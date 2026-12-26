@@ -5,8 +5,9 @@
 // list's foot with List more and List all. A row shows, at every width, its
 // picture with its length, its title, and under it why the filters leave it
 // out, else its date and, where the list mixes makers, who made it (Mixes
-// and playlists of several channels do), after why it isn't ticked or that
-// a pasted link stands for it. A click, Space or Enter turns a
+// and playlists of several channels do), after why it isn't ticked, that
+// a pasted link stands for it or where the file of one you have is, which a
+// button opens and another shows in its folder. A click, Space or Enter turns a
 // row; Shift-click turns every row from the last click to it as the clicked
 // one turns, and Shift with an arrow carries the state of the row focus
 // leaves onto the rows it passes. Find looks only in what is listed and says
@@ -22,6 +23,7 @@
 // profile or turned away by the download's has a profile menu, Show filters the rows by profile and Set profile gives the
 // ticked rows shown one; the rest not listed yet takes the download's.
 import {
+  memo,
   useCallback,
   useContext,
   useEffect,
@@ -62,7 +64,8 @@ import {
   UserRoundPen,
   X,
 } from "lucide-react";
-import { OneLine } from "@/components/coded";
+import { ActionIcon } from "@/components/action-icon";
+import { folderOf, OneLine } from "@/components/coded";
 import { Button } from "@/components/ui/button";
 import { Checkbox, CheckMark } from "@/components/ui/checkbox";
 import {
@@ -92,7 +95,7 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/in
 import { Kbd } from "@/components/ui/kbd";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
-import { ListGrid, useListRow } from "@/components/list-grid";
+import { ListGrid, rowKeyOf, useListRow } from "@/components/list-grid";
 import { keysText } from "@/components/shortcut";
 import { Hinted, isCut } from "@/components/hint";
 import { keysOf, useArea, useCommand } from "@/commands/dispatch";
@@ -100,6 +103,8 @@ import { PaneArea } from "@/components/pane";
 import { type Coded, useText } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { type Action, type Listed, type Plan, useListed, useStore } from "@/store";
+import { useAct } from "@/view/action";
+import { sameRow } from "@/view/sameRow";
 import { slotOf, slotValue } from "@/view/slots";
 import type { questionOf } from "@/view/task";
 import {
@@ -239,6 +244,8 @@ type Choice = { readonly key: ProfileKey; readonly name: string };
 /** A profile key as text, for a React key and a form value: never empty, which reads as none. */
 const keyText = (k: ProfileKey) => (k === own ? "own" : `:${k}`);
 
+const none: ReadonlyArray<Entry> = [];
+
 /** A tick that may reach past what is listed: the first `n` you don't have, or positions `from` to `to`. */
 type Reach =
   | { readonly kind: "first"; readonly n: number }
@@ -256,15 +263,12 @@ export function EntryList({
   onBase,
   onBar,
   screened,
-  missingPicked = false,
 }: {
   p: EntriesPrompt;
   /** The list was pasted: One for all's profile is the paste bar's, on its settings line, not the pane's. */
   onBar?: boolean | undefined;
-  /** The core's judgment of the answer as picked: entries given a profile judged under it, and which entries the preselection then keeps. */
+  /** The core's judgment of the answer as picked: each entry it judges otherwise than its record says, by a profile given or a choice changed, and which entries the preselection then keeps. */
   screened: Screened | undefined;
-  /** A profile is picked for the entries the list's kind leaves none of (the `missing` prompt): they read as the core judges them under it. */
-  missingPicked?: boolean;
   /** The profile every entry takes unless given another, the download's or the one picked for all of them: a key; none until the core has named the download's. */
   base: string | undefined;
   /** One for all of them: the profile every entry the answer keeps takes, which the download's own stays beside. */
@@ -280,7 +284,9 @@ export function EntryList({
   lookBusy: boolean;
 }) {
   const x = useText();
-  const listed = useListed(p.listed.of);
+  // `listed` is every row, `coming` a long list's first ones, shown until the rest are in.
+  const { listed, coming } = useListed(p.listed.of);
+  const loading = listed === undefined;
   const [profiles, setProfiles] = useState<Profiles>(start?.state.profiles ?? "one");
   const [given, setGiven] = useState<Given>(start?.state.given ?? new Map());
   const some = profiles === "some";
@@ -295,16 +301,12 @@ export function EntryList({
     () => (screened?.preselected === undefined ? undefined : new Set<string>(screened.preselected)),
     [screened],
   );
-  // An entry given a profile reads as that profile judges it, once the core has.
+  // An entry reads as the answer judges it, once the core has.
   const entries = useMemo(
     (): ReadonlyArray<Entry> =>
-      (listed ?? []).map((e) => {
+      (listed ?? coming ?? []).map((e) => {
         const id = (e.ref as { entry: string }).entry;
-        const g = given.get(id);
-        const v =
-          (some && g !== undefined && g !== base) || (missingPicked && e.out?.code === "wrong_kind")
-            ? verdicts.get(id)
-            : undefined;
+        const v = verdicts.get(id);
         return {
           ...e,
           id,
@@ -319,7 +321,7 @@ export function EntryList({
           turnedAway: e.out !== undefined,
         };
       }),
-    [listed, given, base, some, verdicts, preselected, missingPicked],
+    [listed, coming, verdicts, preselected],
   );
   const [order, setOrder] = useState<Order>("list");
   const ordered = useMemo(() => orderOf(entries, order), [entries, order]);
@@ -351,15 +353,17 @@ export function EntryList({
   }, [more, p, screened]);
   // The rest takes the download's profile, so Show of another hides its row.
   const restShown = restOf !== undefined && !(some && show !== undefined && show !== own);
-  const count = countOf(ticks, entries, restOf);
-  const answer = answerOf(ticks, entries, restOf);
-  const toSend = some ? profilesOf(entries, given, base) : [];
+  // Counted and answered only once every row is known.
+  const known = loading ? none : entries;
+  const count = countOf(ticks, known, restOf);
+  const answer = answerOf(ticks, known, restOf);
+  const toSend = some ? profilesOf(known, given, base) : [];
   // The answer follows the ticks, the profiles and the rows listed meanwhile.
   const said = JSON.stringify([answer, count.total, toSend, profiles, [...given]]);
   useEffect(() => {
-    // Until the core's listing arrives no row is there to tick, so a touched list's answer would
-    // read "none", which a held question saves over the picks it was reopened with.
-    if (listed === undefined && answer !== undefined) return;
+    // Until every entry is in, none counts (`known`), so a touched list's answer would read
+    // "none", which a held question saves over the picks it was reopened with.
+    if (loading && answer !== undefined) return;
     onPick({
       value: answer?.keep,
       again: answer?.again,
@@ -404,7 +408,10 @@ export function EntryList({
           entries.find((e) => e.id === key)!,
           restOf,
         );
-  const set = (t: Ticks) => setTicks(t);
+  // Never from a long list's first rows, which Tick all would take for every one.
+  const set = (t: Ticks) => {
+    if (!loading) setTicks(t);
+  };
   // A date order, Only the first… or Positions… reaching past what is
   // listed: once the listing is idle, List all lists the whole list for a
   // date order, once per pick of it, so Stop listing stops it; List more
@@ -490,6 +497,7 @@ export function EntryList({
       ),
     );
   };
+  const act = useAct();
   const tickable = shown.filter((r) => !r.original.out);
   const showing = some && show !== undefined;
   const filtered = find !== "" || showing;
@@ -534,6 +542,14 @@ export function EntryList({
         else n.set(id, key);
       return n;
     });
+  // What a row does, the same functions at every draw, so a scroll draws only the rows it brings.
+  const now = useRef({ pick, act, give });
+  now.current = { pick, act, give };
+  const [does] = useState(() => ({
+    pick: (key: string, how: "toggle" | "range") => now.current.pick(key, how),
+    act: (a: Action) => void now.current.act(a),
+    give: (id: string, key: ProfileKey) => now.current.give([id], key),
+  }));
   const shownTicked = tickable.filter((r) => isTicked(ticks, r.original, restOf));
   // The profiles a row may take: the download's first, then each other one offered.
   const choices: ReadonlyArray<Choice> = [
@@ -546,12 +562,25 @@ export function EntryList({
   const inUse = new Set(entries.map(profileOf));
   const showable = choices.filter((c) => inUse.has(c.key) || c.key === show);
   const anyOn = count.listed > 0 || count.rest || count.unlisted > 0;
+  // Every row on, those you have too, which `allOn` leaves out.
+  const everyOn = allOn && tickable.every((r) => isTicked(ticks, r.original, restOf));
   // What Untick all would act on: the rows shown with a filter on, else every row.
   const anyShownOn = filtered ? shownTicked.length > 0 : anyOn;
   const [focusAt, setFocusAt] = useState<string>();
   const onFocusRow = useCallback((k: string | undefined) => setFocusAt(k), []);
   const scroller = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  // The row focus is on opens its file from the key, as in Downloads. Its folder has only a
+  // button: Downloads' key for that is Download's here, which works on a row too.
+  const focusedOpen = () => {
+    const at = document.activeElement;
+    const key = at && listRef.current?.contains(at) ? rowKeyOf(at) : undefined;
+    return fileAction(shown.find((r) => r.id === key)?.original, "open_file");
+  };
+  useCommand("row.open", () => void act(focusedOpen()!), {
+    area: useArea("list", listRef),
+    enabled: () => focusedOpen() !== undefined,
+  });
   const findRef = useRef<HTMLInputElement>(null);
   const tickRef = useRef<HTMLButtonElement>(null);
   const rowHeight = useRowHeight();
@@ -575,7 +604,7 @@ export function EntryList({
   // lies after it, never between it and the choices below. Those are longer
   // than any pane (`data-long`), so the list leaves room for their top alone.
   const [room, setRoom] = useState<number>();
-  const drawn = listed !== undefined;
+  const drawn = !loading || coming !== undefined;
   useLayoutEffect(() => {
     const list = listRef.current;
     const host = list && scrollHostOf(list);
@@ -660,32 +689,38 @@ export function EntryList({
         base={base}
         onBase={onBase}
         onBar={onBar === true}
-        downloads={count.total}
-        loading={listed === undefined}
+        downloads={count.total || undefined}
+        loading={loading}
       />
       <h3 className="sr-only">{x.t("question.entries", { entryWord: p.list.entryWord })}</h3>
-      {listed === undefined ? (
+      {!drawn ? (
         <div className="flex flex-col gap-2 rounded-lg border p-3" aria-busy>
           {[0, 1, 2].map((k) => (
             <Skeleton key={k} className="h-4 rounded-md" />
           ))}
         </div>
       ) : (
+        // While the rest is still coming, the first rows can be scrolled, not acted on.
         <>
           <div className="flex items-center gap-2 ps-3 text-xs text-muted-foreground">
             <Checkbox
-              checked={allOn && anyOn}
-              indeterminate={anyOn && !allOn}
-              onCheckedChange={(c) => tickAll(c)}
+              disabled={loading}
+              checked={anyOn && everyOn}
+              indeterminate={anyOn && !everyOn}
+              // A press with only those you have left unticked unticks the rest.
+              onCheckedChange={() => tickAll(!(allOn && anyOn))}
               aria-label={x.t("chooser.tickAll", { entryWord: p.list.entryWord })}
             />
             <span aria-live="polite">
-              {tickedWords}
-              {after ? ` · ${after}` : null}
+              {loading ? <Spinner className="size-3" /> : tickedWords}
+              {after && !loading ? ` · ${after}` : null}
             </span>
           </div>
           {/* In less room the menus wrap under Find rather than squeeze it. */}
-          <div className="@container/menus flex flex-wrap items-center gap-2">
+          <div
+            className="@container/menus flex flex-wrap items-center gap-2 inert:opacity-50"
+            inert={loading}
+          >
             <InputGroup className="h-8 min-w-40 flex-1">
               <InputGroupAddon>
                 <Search aria-hidden />
@@ -934,11 +969,15 @@ export function EntryList({
             elementRef={listRef}
           >
             <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto">
-              <div role="presentation" style={{ height: v.getTotalSize(), position: "relative" }}>
+              <div
+                role="presentation"
+                inert={loading}
+                style={{ height: v.getTotalSize(), position: "relative" }}
+              >
                 {v.getVirtualItems().map((it) => {
                   const r = shown[it.index]!;
                   return (
-                    <EntryRow
+                    <DrawnEntryRow
                       key={r.id}
                       e={r.original}
                       ticked={isTicked(ticks, r.original, restOf)}
@@ -950,20 +989,19 @@ export function EntryList({
                           ? {
                               value: profileOf(r.original),
                               choices,
-                              onPick: (k) => give([r.id], k),
                             }
                           : undefined
                       }
                       height={it.size}
                       top={it.start}
                       index={it.index}
-                      pick={pick}
+                      {...does}
                     />
                   );
                 })}
               </div>
             </div>
-            {restOf && restShown ? (
+            {restOf && restShown && !loading ? (
               <RestRow
                 word={p.list.entryWord}
                 ticked={restTicked(ticks, restOf)}
@@ -1063,6 +1101,61 @@ function EntryThumb({ e }: { e: Entry }) {
   );
 }
 
+/** The core's action on the file of an entry the person has, offered while the file is there. */
+const fileAction = (e: Entry | undefined, code: "open_file" | "show_folder"): Action | undefined =>
+  e?.had ? e.actions.find((a) => a.code === code) : undefined;
+
+/**
+ * A row's buttons for the file of an entry the person has: Open, where the core offers it, and
+ * Show in folder. Pressing one leaves the row's tick as it is. The two share one hint, which
+ * names the one the pointer or focus is on: a hint of its own for each slows the scrolling.
+ */
+function FileButtons({
+  x,
+  open,
+  reveal,
+  folder,
+  act,
+}: {
+  x: ReturnType<typeof useText>;
+  open: Action | undefined;
+  reveal: Action;
+  folder: string;
+  act: (a: Action) => void;
+}) {
+  const [onOpen, setOnOpen] = useState(false);
+  const button = (action: Action, label: string) => {
+    const enter = () => setOnOpen(action === open);
+    return (
+      <Button
+        size="icon-xs"
+        variant="ghost"
+        tabIndex={-1}
+        className="text-muted-foreground"
+        aria-label={label}
+        onPointerEnter={enter}
+        onFocus={enter}
+        onClick={(ev) => {
+          ev.stopPropagation();
+          act(action);
+        }}
+      >
+        <ActionIcon code={action.code} />
+      </Button>
+    );
+  };
+  return (
+    <Hinted
+      hint={onOpen ? x.t("action.openFile") : x.t("action.revealIn", { folder })}
+      {...(onOpen ? { keys: keysOf("row.open") } : {})}
+      render={<span className="flex shrink-0 items-center" />}
+    >
+      {open ? button(open, x.t("action.openFile")) : null}
+      {button(reveal, x.t("action.reveal"))}
+    </Hinted>
+  );
+}
+
 function EntryRow({
   e,
   ticked,
@@ -1074,6 +1167,8 @@ function EntryRow({
   top,
   index,
   pick,
+  act,
+  give,
 }: {
   e: Entry;
   ticked: boolean;
@@ -1082,12 +1177,11 @@ function EntryRow({
   positions: boolean;
   /** Its list mixes makers, so the row names its own. */
   channels: boolean;
-  /** With a different profile for some: the row's, what it may take, and a pick. */
+  /** With a different profile for some: the row's, and what it may take. */
   profile:
     | {
         readonly value: ProfileKey;
         readonly choices: ReadonlyArray<Choice>;
-        readonly onPick: (key: ProfileKey) => void;
       }
     | undefined;
   height: number;
@@ -1095,6 +1189,10 @@ function EntryRow({
   /** Its place among the list's rows, drawn or not, from 0. */
   index: number;
   pick: (key: string, how: "toggle" | "range") => void;
+  /** Sends one of its file's actions. */
+  act: (a: Action) => void;
+  /** Gives it another profile. */
+  give: (id: string, key: ProfileKey) => void;
 }) {
   const x = useText();
   const title = e.title ?? x.t("question.lookingUp");
@@ -1104,11 +1202,17 @@ function EntryRow({
   // each keeps its own direction and the line the window's.
   const by = channels ? e.by : undefined;
   const age = date ? x.age(date) : undefined;
-  const facts = [by, age].filter(Boolean).join(" · ");
+  const reveal = fileAction(e, "show_folder");
+  const open = fileAction(e, "open_file");
+  const file = reveal?.params?.["path"];
+  const folder = typeof file === "string" ? folderOf(file) : undefined;
+  const shownIn = folder === undefined ? undefined : x.name.homeShort(folder);
+  const place = shownIn === undefined ? undefined : x.t("chooser.haveItIn", { folder: shownIn });
+  const facts = [place, by, age].filter(Boolean).join(" · ");
   const length = e.duration ? x.length(e.duration) : undefined;
   // What the row's name leaves out, which its picture and line show: told
   // to screen readers as its description.
-  const about = [length, by, age].filter(Boolean).join(", ");
+  const about = [length, place, by, age].filter(Boolean).join(", ");
   const aboutId = useId();
   // A cut title, or a cut reason, shows whole in a hint on hover and while
   // the row has keyboard focus.
@@ -1203,7 +1307,9 @@ function EntryRow({
                   {why}
                   {/* The facts stay muted after the reason, as on a row without one. */}
                   <span className={cn(why && "text-muted-foreground")}>
-                    {why && (by || age) ? " · " : null}
+                    {why && facts ? " · " : null}
+                    {place}
+                    {place && (by || age) ? " · " : null}
                     {by ? <bdi>{by}</bdi> : null}
                     {by && age ? " · " : null}
                     {age}
@@ -1218,7 +1324,9 @@ function EntryRow({
             </span>
           ) : null}
         </span>
-        {e.had && !why ? (
+        {reveal && shownIn ? (
+          <FileButtons x={x} open={open} reveal={reveal} folder={shownIn} act={act} />
+        ) : e.had && !why ? (
           <Hinted
             hint={x.t("add.haveIt")}
             render={<span className="flex shrink-0 items-center text-muted-foreground" />}
@@ -1245,7 +1353,7 @@ function EntryRow({
               <Select<ProfileKey>
                 value={profile.value}
                 itemToStringValue={keyText}
-                onValueChange={(v) => v !== null && profile.onPick(v)}
+                onValueChange={(v) => v !== null && give(e.id, v)}
                 items={profile.choices.map((c) => ({ value: c.key, label: c.name }))}
               >
                 <SelectTrigger
@@ -1279,6 +1387,7 @@ function EntryRow({
     </div>
   );
 }
+const DrawnEntryRow = memo(EntryRow, sameRow);
 
 // Only the first… or Positions…: a line under the list's controls that
 // takes how many or which positions, and ticks them once Tick lists as far
@@ -1552,10 +1661,10 @@ function ProfileSection({
   onBase: (profile: string) => void;
   /** One for all's profile is the paste bar's, so the section offers none of its own. */
   onBar: boolean;
-  /** How many downloads the answer makes, when counted. */
+  /** How many downloads the answer makes, when counted and any. */
   downloads: number | undefined;
   /**
-   * The list hasn't arrived: there are no rows to give a profile to, and a choice made now would
+   * The list isn't all here: not every row can be given a profile yet, and a choice made now would
    * be held back with the answer and lost if the question closes first, so none is offered.
    */
   loading: boolean;

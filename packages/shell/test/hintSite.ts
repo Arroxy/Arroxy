@@ -70,6 +70,8 @@ const get = (src) => fetch(src, { mode: "cors" }).then((r) => r.text());
 const go = (url) => { location.href = url; };
 const finish = () => fetch("/done");
 const report = (name, value) => fetch("/report/" + name, { method: "POST", body: JSON.stringify(value) });
+// Not from a frame, which loses a request when its page moves on.
+const failed = async (e) => top === self && fetch("/failed", { method: "POST", body: location.pathname + ": " + e });
 `;
 
 /** What a page of a scenario answers: its headers and body. */
@@ -416,7 +418,10 @@ export const hintSite = async (name: ScenarioName) => {
   const requests: Array<Seen> = [];
   const reported = new Map<string, unknown>();
   let finished = () => {};
-  const done = new Promise<void>((r) => (finished = r));
+  let failed = (_why: Error) => {};
+  const done = new Promise<void>((ok, fail) => ((finished = ok), (failed = fail)));
+  // A test that waits for a request alone never reads it.
+  done.catch(() => {});
   let port = 0;
   const at = (h: Host, path: string) => `http://${hostName[h]}:${port}${path}`;
   const waiting = new Map<string, () => void>();
@@ -436,6 +441,15 @@ export const hintSite = async (name: ScenarioName) => {
     if (url.pathname === "/done") {
       res.writeHead(204, { "Access-Control-Allow-Origin": "*" }).end();
       finished();
+      return;
+    }
+    if (url.pathname === "/failed") {
+      let why = "";
+      req.on("data", (c: Buffer) => (why += c.toString()));
+      req.on("end", () => {
+        res.writeHead(204, { "Access-Control-Allow-Origin": "*" }).end();
+        failed(new Error(`A step of the page ${host}${why}`));
+      });
       return;
     }
     waiting.get(url.pathname)?.();
@@ -458,7 +472,7 @@ export const hintSite = async (name: ScenarioName) => {
       res.writeHead(200, { ...common, "Content-Type": "text/plain" }).end("x");
     } else {
       const p = page(at);
-      const body = `<!doctype html><meta charset=utf-8><body><script type="module">${steps}${p.script ?? ""}</script>`;
+      const body = `<!doctype html><meta charset=utf-8><body><script type="module">${steps}try { ${p.script ?? ""} } catch (e) { await failed(e); }</script>`;
       res
         .writeHead(p.status ?? 200, { ...common, "Content-Type": "text/html", ...p.headers })
         .end(p.status === undefined || p.status < 300 ? body : "");
@@ -483,6 +497,7 @@ export const hintSite = async (name: ScenarioName) => {
       }),
     /** What a page reported of its own browser (`asks`: its `page`). */
     reported,
+    /** Resolves once the scenario's last page has finished; rejects as soon as a step of a page itself fails, such as a request with no answer. */
     done,
     close: () => {
       server.close();

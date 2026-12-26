@@ -17,10 +17,19 @@
 // changed at its site starts over, and so does one the site can't continue
 // or gives nothing to tell by, and a `.part` left before its size was noted,
 // by a run stopped before its first progress line: it is deleted first, and
-// one its drive won't give up keeps the fetch waiting.  Nothing shows a version
-// that came within one run, in a drop yt-dlp went on from, where the site
-// serves yt-dlp and never the adapter or gives neither a word nor a size, or
-// where it came before the adapter's request was answered.
+// one its drive won't give up keeps the fetch waiting.  Where the site serves
+// yt-dlp and never the adapter, yt-dlp goes on under a condition the site itself
+// holds it to (`If-Range`), by the version tag the site gave the adapter before,
+// or by the date it gave yt-dlp's look-up of a link straight to the file.
+//
+// What passes for one version and may be two, since nothing shows it: a file
+// that changed, keeping its size,
+// - while it was stopped, at a site that refuses the adapter and gives no such
+//   tag or date, doesn't heed the condition, or had the file begun again for one
+//   already;
+// - within one run, in a drop yt-dlp went on from, where the site refuses the
+//   adapter or gives neither a word nor a size;
+// - before the adapter's request was answered.
 //
 // Facts this module depends on, checked against yt-dlp 2026.12.12:
 // - `-J` prints the info as one JSON line on stdout, with `_version` set;
@@ -30,7 +39,10 @@
 //   frozen Windows build ignores PYTHONUTF8 and PYTHONIOENCODING (Windows
 //   11 x64, console OEM 437, 2026-12-09).
 // - A whole file's download resumes from its `.part` with a bare `Range`,
-//   no `If-Range`, and appends whatever the site serves from there; while
+//   and `If-Range` only where a format's `http_headers` hold one, and appends
+//   whatever the site serves from there; answered with the whole file (200),
+//   it writes that over what is there.  The generic extractor's `timestamp` is
+//   the link's `Last-Modified`, and it shows no `ETag`.  While
 //   it transfers (`downloading`), it reports `total_bytes` as the whole
 //   size the site gave this request.  A fixup, such as for a DASH `.m4a`,
 //   then rewrites the file, so its size on disk differs.
@@ -73,6 +85,7 @@ import {
   FiberSet,
   FileSystem,
   Option,
+  type PlatformError,
   Result,
   type Scope,
   Semaphore,
@@ -104,6 +117,7 @@ import {
   continues,
   isEmpty,
   look as lookAt,
+  type Looked,
   see,
   type Seen,
 } from "@arroxy/engine/sameFile";
@@ -227,13 +241,19 @@ export const errorTable: ReadonlyArray<ErrorRule> = [
     keepsLine: true,
     said: true,
   },
+  // A file larger than its drive takes, as one over 4 GB on FAT32.
+  {
+    match: /(?:unable to write data|Unable to download video): \[Errno 27\]/i,
+    code: "file_too_big",
+    outcome: final,
+    keepsLine: true,
+  },
   // The OS refusing yt-dlp its own file, as in a folder it may not write to
-  // or on a read-only drive, or a file larger than its drive takes (27), as
-  // one over 4 GB on FAT32: no wait changes that.  Only of a line about a
+  // or on a read-only drive: no wait changes that.  Only of a line about a
   // file, since a refused connection has the same numbers.
   {
     match:
-      /unable to write data: \[(?:Errno (?:1|13|27|30)|WinError (?:5|19))\]|Unable to download video: \[Errno 27\]|\[(?:Errno (?:1|13|30)|WinError (?:5|19))\] [^:]*: <file>$/i,
+      /unable to write data: \[(?:Errno (?:1|13|30)|WinError (?:5|19))\]|\[(?:Errno (?:1|13|30)|WinError (?:5|19))\] [^:]*: <file>$/i,
     code: "write_refused",
     outcome: final,
     keepsLine: true,
@@ -248,6 +268,7 @@ export const errorTable: ReadonlyArray<ErrorRule> = [
       /unable to write data: \[|Unable to download video: \[(?:Errno (?!(?:1|13|30)\])|WinError (?!(?:5|19)\]))\d+\]/i,
     code: "write",
     outcome: backoff,
+    keepsLine: true,
   },
   { match: /DRM protected/i, code: "drm", outcome: final },
   // ---- One site's own words, each row held to its site by `from`.
@@ -463,6 +484,13 @@ export const errorTable: ReadonlyArray<ErrorRule> = [
     match: /unable to download video webpage: 404/,
     code: "removed",
     outcome: "gone",
+  },
+  // Its owner lets it play only on sites they chose (`tiedToSites`).
+  {
+    from: /^vimeo/,
+    match: /Cannot download embed-only video without embedding URL/,
+    code: "embedded_only",
+    outcome: final,
   },
   // Vimeo, whose API is asked for the event alone, and whose key for signed-in
   // requests a refused network doesn't get.
@@ -1699,13 +1727,33 @@ const subtitleOf = (key: string, automatic: boolean): Part | undefined => {
   };
 };
 
+// The language the item is spoken in, as yt-dlp knows it, or undefined.
+// On YouTube only its `-orig` speech recognition says it; elsewhere the
+// item's `language`, unless the extractor fills it in whatever the item
+// says (`und`; PeerTube's and Reddit's `en`).
+const spokenLanguageOf = (info: Obj): string | undefined => {
+  if (str(info, "extractor_key") === "Youtube") {
+    const auto = info["automatic_captions"];
+    const orig = isObj(auto) ? Object.keys(auto).find((k) => k.endsWith("-orig")) : undefined;
+    return orig === undefined ? undefined : subtitleOf(orig, true)?.language;
+  }
+  const said = str(info, "language")?.toLowerCase();
+  if (said === undefined || said === "und") return undefined;
+  if (said === "en" && ["PeerTube", "Reddit"].includes(str(info, "extractor_key") ?? ""))
+    return undefined;
+  return subtitleOf(said, false)?.language;
+};
+const primary = (language: string) => language.split("-")[0];
+
 // The item's subtitle tracks: every uploaded one, and of the automatic
 // ones only those in the spoken language, never a machine translation
 // (any whose URL asks for one with `tlang`).  On a proxy route, only files
 // fetched over HTTP.  Two keys naming one track keep the first: YouTube's
-// `-orig` one over its plain alias.
+// `-orig` one over its plain alias.  A track in the spoken language
+// (`spokenLanguageOf`), its primary subtag compared, says so.
 const subtitlesOf = (info: Obj, route: Route): ReadonlyArray<SubtitleTrack> => {
   const tracks = new Map<string, SubtitleTrack>();
+  const spoken = spokenLanguageOf(info);
   const add = (from: string, automatic: boolean) => {
     const byKey = info[from];
     if (!isObj(byKey)) return;
@@ -1722,8 +1770,12 @@ const subtitlesOf = (info: Obj, route: Route): ReadonlyArray<SubtitleTrack> => {
       );
       if (entries.length === 0 || entries.some((e) => /[?&]tlang=/.test(str(e, "url") ?? "")))
         continue;
-      const part = subtitleOf(key, automatic);
-      if (part === undefined || tracks.has(part.id)) continue;
+      const found = subtitleOf(key, automatic);
+      if (found === undefined || tracks.has(found.id)) continue;
+      const part =
+        spoken !== undefined && primary(found.language!) === primary(spoken)
+          ? { ...found, inSpokenLanguage: true as const }
+          : found;
       const name = entries.map((e) => str(e, "name")).find((n) => n !== undefined);
       tracks.set(part.id, {
         key,
@@ -1739,6 +1791,26 @@ const subtitlesOf = (info: Obj, route: Route): ReadonlyArray<SubtitleTrack> => {
 };
 const subtitleFormatId = (t: SubtitleTrack, ext: string) =>
   `${t.automatic ? "auto" : "sub"}:${t.key}:${ext}`;
+
+// A song's words, which yt-dlp's music extractors list among the subtitles,
+// under a key that names no language: `lyrics` at NetEase Cloud Music,
+// `origin` at QQ Music, ZingMP3 and Bilibili's audio.  NetEase's
+// `lyrics_translated` and `lyrics_merged` hold a translation, so are never
+// taken.  On a proxy route, only a file fetched over HTTP, or words the
+// answer itself holds.
+const LYRICS_KEYS = ["lyrics", "origin"];
+const lyricsOf = (info: Obj, route: Route): Obj | undefined => {
+  const byKey = info["subtitles"];
+  if (!isObj(byKey)) return undefined;
+  return LYRICS_KEYS.flatMap((key) => objs(byKey, key)).find(
+    (e) =>
+      str(e, "ext") === "lrc" &&
+      (str(e, "data") !== undefined ||
+        route._tag === "direct" ||
+        OVER_HTTP.has(protocolOf(e) ?? "")),
+  );
+};
+const LYRICS_FORMAT = "lyrics:lrc";
 
 const ms = (seconds: number | undefined) =>
   seconds === undefined ? undefined : Math.round(seconds * 1000);
@@ -1976,36 +2048,10 @@ const SAID = "arroxy_file";
 const askedFile = (info: Obj, link: string, run: Run): Effect.Effect<Obj> => {
   const format = barely(info);
   const from = format === undefined ? undefined : askedOf(run, format);
-  if (format === undefined || from === undefined) return Effect.succeed(info);
+  if (info[SAID] !== undefined || format === undefined || from === undefined)
+    return Effect.succeed(info);
   return lookAt(from).pipe(
-    Effect.map((l): Obj => {
-      const name = l.name === undefined ? undefined : nameInHeader(l.name);
-      const file = fileServed(
-        compact<Parameters<typeof fileServed>[0]>({
-          name,
-          type: l.type,
-          start: l.start,
-          links: [from.url, link],
-          media: isMedia,
-        }),
-      );
-      const ending = /\.([a-z0-9]+)$/i.exec(name ?? "")?.[1]?.toLowerCase();
-      const media = file === undefined && ending !== undefined && isMedia(ending);
-      return {
-        ...info,
-        formats: [
-          compact<{ [k: string]: Json }>({
-            ...format,
-            filesize: l.size,
-            ...(media ? { ext: ending } : {}),
-            ...(media && soundOnly.test(ending) ? { vcodec: "none" } : {}),
-          }),
-        ],
-        ...(file === undefined
-          ? {}
-          : { [SAID]: { ...file, ...(l.restarts === true ? { restarts: true } : {}) } }),
-      };
-    }),
+    Effect.map((l) => fileSaid(info, format, l, [from.url, link])),
     // Asked once more: a passing refusal would take the file for a video.
     Effect.retry({
       times: 1,
@@ -2016,6 +2062,98 @@ const askedFile = (info: Obj, link: string, run: Run): Effect.Effect<Obj> => {
       const file = fileOfLink(from.url) ?? fileOfLink(link);
       return file === undefined ? info : { ...info, [SAID]: { ...file } };
     }),
+  );
+};
+// The info with what its site's answer says of the file at its one format.
+const fileSaid = (info: Obj, format: Obj, l: Looked, links: ReadonlyArray<string>): Obj => {
+  const name = l.name === undefined ? undefined : nameInHeader(l.name);
+  const file = fileServed(
+    compact<Parameters<typeof fileServed>[0]>({
+      name,
+      type: l.type,
+      start: l.start,
+      links,
+      media: isMedia,
+    }),
+  );
+  const ending = /\.([a-z0-9]+)$/i.exec(name ?? "")?.[1]?.toLowerCase();
+  const media = file === undefined && ending !== undefined && isMedia(ending);
+  return {
+    ...info,
+    formats: [
+      compact<{ [k: string]: Json }>({
+        ...format,
+        filesize: l.size,
+        ...(media ? { ext: ending } : {}),
+        ...(media && soundOnly.test(ending) ? { vcodec: "none" } : {}),
+      }),
+    ],
+    ...(file === undefined
+      ? {}
+      : { [SAID]: { ...file, ...(l.restarts === true ? { restarts: true } : {}) } }),
+  };
+};
+
+// The most of a file's first bytes read to tell what it is: as many as `look` gives.
+const FIRST = 4096;
+// A file's first bytes as text, those of UTF-16 too where its mark says so: other files
+// hold NULs of their own, such as an MP4's first four bytes.
+const firstText = (bytes: Uint8Array) => {
+  const text = Buffer.from(bytes.subarray(0, FIRST)).toString("latin1");
+  return /^(?:\u00ff\u00fe|\u00fe\u00ff)/.test(text)
+    ? text.slice(2).replaceAll("\0", "")
+    : text.replace(/^\u00ef\u00bb\u00bf/, "");
+};
+// Whether a file that begins so is a web page: its first tag says so, whatever its XML
+// declaration and comments before it.  Of one its site gave no type (`typed`) and that doesn't
+// call itself XML, any tag a bare page begins with counts, by the WHATWG's list for telling a
+// page by its bytes (MIME Sniffing, "identifying a resource with an unknown MIME type") and a few
+// more, and so does a comment that doesn't end within the bytes, which hides that tag.  With a
+// type, such as a README's, those may begin a text.
+const isWebPage = (text: string, typed: boolean) =>
+  /^(?:\s|<!--(?:(?!-->).)*-->|<\?(?:(?!\?>).)*\?>)*<(?:!doctype\s+html|html)[\s>]/is.test(text) ||
+  (!typed &&
+    /^(?:\s|<!--(?:(?!-->).)*-->)*<(?:!--(?!.*?-->)|(?:head|script|iframe|h[1-6]|div|font|table|a|style|title|b|body|br|p|meta|link|center|form|pre|span|img|noscript)[\s/>])/is.test(
+      text,
+    ));
+// The field an info says in that its file begins as a page does, and is none: `typed` or
+// `untyped`, as its site gave it (`isWebPage`).
+const MARKUP = "arroxy_markup";
+// The info of a file that yt-dlp's generic extractor took for a page and could
+// read nothing from, as it does with any bytes that begin with `<` (`is_html`
+// in its utils, yt-dlp 2026.12.12): a Mac's link file, a track of places.  Its site
+// is asked once for its first bytes, and it is one only where the site sends it as a
+// file, by name, or the link names one, and neither its type nor those bytes are a
+// web page's, which is never saved as if it were the file.  A picture stays the next
+// downloader's.
+const fileNotPage = (link: string, run: Run): Effect.Effect<Obj | undefined> => {
+  const format: Obj = { format_id: "0", url: link, ext: "unknown_video" };
+  const from = askedOf(run, format);
+  if (from === undefined) return Effect.succeed(undefined);
+  return lookAt(from).pipe(
+    Effect.map((l) => {
+      const name = l.name === undefined ? undefined : nameInHeader(l.name);
+      if (name === undefined && fileOfLink(link) === undefined) return undefined;
+      if (/^\s*(?:text\/html|application\/xhtml\+xml|image\/)/i.test(l.type ?? ""))
+        return undefined;
+      const typed = !/^\s*(?:$|;|application\/octet-stream|binary\/)/i.test(l.type ?? "");
+      if (isWebPage(firstText(l.start), typed)) return undefined;
+      const info: Obj = {
+        id: name ?? link,
+        title: name ?? link,
+        direct: true,
+        formats: [format],
+        webpage_url: link,
+        extractor: "generic",
+        extractor_key: "Generic",
+        ext: "unknown_video",
+        _type: "video",
+        [MARKUP]: typed ? "typed" : "untyped",
+      };
+      const said = fileSaid(info, format, l, [link]);
+      return said[SAID] === undefined ? undefined : said;
+    }),
+    Effect.orElseSucceed(() => undefined),
   );
 };
 // Its offer, under the link asked for: the address that link leads to may be
@@ -2167,7 +2305,7 @@ export const offerOf = (info: Obj, link: string, route: Route): Offer => {
   ];
 
   return compact<Offer>({
-    link: archivedLink(info) ?? str(info, "webpage_url") ?? link,
+    link: archivedLink(info) ?? linkFrom(str(info, "webpage_url") ?? link),
     siteId: siteIdOf(info),
     catalog: catalogOf(info),
     parts,
@@ -2178,6 +2316,7 @@ export const offerOf = (info: Obj, link: string, route: Route): Offer => {
     chapters: chaptersOf(info),
     thumbnails: thumbnails.length === 0 ? undefined : thumbnails,
     vr: flag(vr),
+    lyrics: lyricsOf(info, route) === undefined ? undefined : LYRICS_FORMAT,
   });
 };
 
@@ -2385,8 +2524,14 @@ const probedOf = (
       engineError("upcoming", at === undefined ? { _tag: "not_yet" } : { _tag: "not_yet", at }),
     );
   }
-  if (onlyPreview(info, stderr))
-    return Effect.fail(engineError("preview_only", { _tag: "wall", reason: "preview" }));
+  if (onlyPreview(info, stderr)) {
+    // Not the page asked, where that shows another site's item.
+    const own = str(info, "webpage_url");
+    return Effect.fail({
+      ...engineError("preview_only", { _tag: "wall", reason: "preview" }),
+      ...(own === undefined ? {} : { stoppedAt: own }),
+    });
+  }
   const { whole: read, section } = unclipped(info);
   const gives = signedInGivesOf(stderr);
   const lost = lostOf(stderr, info, route);
@@ -2544,14 +2689,22 @@ interface Call {
   readonly report: DownloaderReport;
 }
 
+// A write of the adapter's own that failed: one the system refused, no wait
+// changes.
+const unwritten = (e: PlatformError.PlatformError) =>
+  ["EPERM", "EACCES", "EROFS"].includes(
+    String((e.cause as { readonly code?: unknown } | undefined)?.code),
+  )
+    ? engineError("write_refused", final, { raw: String(e) })
+    : engineError("write", backoff, { raw: String(e) });
+
 // Writes the info a run loads into the folder, as `info.json` or
 // `info.<name>.json`.
 const writeInfo = (c: Call, info: Obj, name?: string) => {
   const file = `${c.folder}/info${name === undefined ? "" : `.${name}`}.json`;
-  return c.fs.writeFileString(file, JSON.stringify(info)).pipe(
-    Effect.as(file),
-    Effect.mapError((e) => engineError("write", notReadable, { raw: String(e) })),
-  );
+  return c.fs
+    .writeFileString(file, JSON.stringify(info))
+    .pipe(Effect.as(file), Effect.mapError(unwritten));
 };
 
 // The arguments every run of a fetch starts with, loading `infoFile`.
@@ -2640,6 +2793,9 @@ const notesIn = (fs: FileSystem.FileSystem, folder: string) =>
     const sizes: Record<string, number> = {};
     // What the site answered the adapter's own request, of each file it did.
     const seen: Record<string, Seen> = {};
+    // What yt-dlp's look-up said of a file's date as it was begun (`dateOf`),
+    // and the address that said it, as `Seen`'s.
+    const dates: Record<string, { readonly at: string; readonly date: string }> = {};
     // The files whose last check didn't get through (`goesOn`).
     const tried = new Set<string>();
     // The files known to be of two versions, until they are gone: no
@@ -2653,8 +2809,9 @@ const notesIn = (fs: FileSystem.FileSystem, folder: string) =>
     // there, by the file (`linksOf`).
     const differs = new Map<string, Set<string>>();
     // The files that their site's word alone called another version, and those
-    // begun again for that: once for each download, since a site whose servers
-    // each give their own word would start it over at every pause.
+    // begun again for that, by the site itself too: once for each download,
+    // since a site whose servers each give their own word would start it over at
+    // every pause.
     const doubted = new Set<string>();
     const unsure = new Set<string>();
     const read = yield* Effect.result(fs.readFileString(sizesFile));
@@ -2683,6 +2840,9 @@ const notesIn = (fs: FileSystem.FileSystem, folder: string) =>
       if (Array.isArray(no)) differs.set(id, new Set(no.filter((l) => typeof l === "string")));
       if (o["doubted"] === true) doubted.add(id);
       if (o["unsure"] === true) unsure.add(id);
+      const looked = isObj(o["looked"]) ? o["looked"] : {};
+      const [from, date] = [str(looked, "at"), str(looked, "date")];
+      if (from !== undefined && date !== undefined) dates[id] = { at: from, date };
       const at = str(o, "at");
       if (at !== undefined)
         seen[id] = compact<Seen>({
@@ -2696,6 +2856,7 @@ const notesIn = (fs: FileSystem.FileSystem, folder: string) =>
     const forget = (id: string) => {
       delete sizes[id];
       delete seen[id];
+      delete dates[id];
       tried.delete(id);
       mixed.delete(id);
       spent.delete(id);
@@ -2729,6 +2890,7 @@ const notesIn = (fs: FileSystem.FileSystem, folder: string) =>
               ...((differs.get(id)?.size ?? 0) > 0 ? { differs: [...differs.get(id)!] } : {}),
               ...(doubted.has(id) ? { doubted: true } : {}),
               ...(unsure.has(id) ? { unsure: true } : {}),
+              ...(dates[id] === undefined ? {} : { looked: dates[id] }),
             },
           ]),
         ),
@@ -2750,6 +2912,7 @@ const notesIn = (fs: FileSystem.FileSystem, folder: string) =>
     return {
       sizes,
       seen,
+      dates,
       tried,
       mixed,
       spent,
@@ -2827,8 +2990,9 @@ const linksOf = (data: Obj, format: Obj) =>
 // lets nothing through.  The second time in a row the site serves yt-dlp alone,
 // or lets nobody ask much, so the file goes on unchecked from then on (`spent`),
 // as does one whose link serves a single request, which the check used up.
-// Then only its size tells of a change, which yt-dlp reports, and the check at
-// its end, where that gets through.  A web page in the place of a file its link
+// Then its size tells of a change, which yt-dlp reports, the site where it holds
+// yt-dlp to a condition (`conditionOf`), and the check at its end, where that
+// gets through.  A web page in the place of a file its link
 // leads straight to is never gone on past.  `asking`: `again`, that look-up of
 // the link it came from, just answered, so the file goes on unchecked at once;
 // `new`, a link that may lead to another file, which is never gone on from
@@ -2861,11 +3025,12 @@ const goesOn = (
     });
   return Effect.gen(function* () {
     // A mix tells nothing of a new link, which may well be the same file's.
-    if (mixed.has(id)) return asking === "new" ? "cannot" : "another";
+    if (mixed.has(id)) return "mixed";
     if (spent.has(id) && asking !== "new" && !saidNo) return "yes";
     const from = askedOf(c.run, format);
     const kept = yield* keptAs(c.fs, file);
-    if (sizes[id] === undefined || from === undefined) return "cannot";
+    if (sizes[id] === undefined) return "unnoted";
+    if (from === undefined) return "cannot";
     if (kept.size === 0) return "yes";
     const size = sizes[id] === NO_LENGTH ? undefined : sizes[id];
     const {
@@ -2876,6 +3041,7 @@ const goesOn = (
       from,
       kept,
       (unsure.has(id) ? undefined : seen[id]) ?? compact<Seen>({ at: "", size }),
+      asking === "new",
     );
     tried.delete(id);
     const no = differs.get(id) ?? new Set();
@@ -2925,13 +3091,67 @@ const goesOn = (
 // Whether the link led straight to a file's bytes, with no page of a site's.
 const straight = (info: Obj) => info["direct"] === true;
 
-// Whether what came begins as a page does.  yt-dlp takes a link's bytes for a
-// file only where they don't, so of a link straight to a file it is no file,
-// but what the site says of a link that stopped working since.
-const cameAsPage = (fs: FileSystem.FileSystem, file: string) =>
+// The date its site gave a file the link leads straight to, as yt-dlp's look-up
+// read it, in the words of a header; none where it is the time of the answer, as
+// a script that forbids caching sends, by this computer's clock.
+const dateOf = (info: Obj): string | undefined => {
+  const date = num(info, "timestamp");
+  if (!straight(info) || str(info, "extractor_key") !== "Generic") return undefined;
+  if (date === undefined || date <= 0) return undefined;
+  const asked = num(info, "epoch");
+  return asked !== undefined && asked - date < 60 ? undefined : new Date(date * 1000).toUTCString();
+};
+
+// What the site is told of the version kept as yt-dlp asks for the rest
+// unchecked, so that it sends the whole file where that is another now: its
+// strong tag, else its date, else the look-up's, each only to the address that
+// gave it, since a mirror has its own for the same file.  None once the file was begun again for its site's word.
+const conditionOf = (
+  { seen, dates, unsure }: Notes,
+  id: string,
+  format: Obj,
+): string | undefined => {
+  if (unsure.has(id)) return undefined;
+  const at = addressOf(format);
+  const said = seen[id]?.at === at ? seen[id] : undefined;
+  const looked = dates[id]?.at === at ? dates[id] : undefined;
+  return (said?.tag?.startsWith('"') === true ? said.tag : said?.date) ?? looked?.date;
+};
+// A format's address as `Seen` has it, without its query.
+const addressOf = (format: Obj) => str(format, "url")?.replace(/[?#].*$/s, "");
+// The info with those conditions in the requests of its formats, by their ids.
+const withConditions = (info: Obj, conditions: ReadonlyMap<string, string>): Obj =>
+  conditions.size === 0
+    ? info
+    : {
+        ...info,
+        formats: objs(info, "formats").map((f) => {
+          const condition = conditions.get(str(f, "format_id") ?? "");
+          if (condition === undefined) return f;
+          // yt-dlp sends a format's own headers in place of the info's.
+          const headers = f["http_headers"] ?? info["http_headers"];
+          return {
+            ...f,
+            http_headers: { ...(isObj(headers) ? headers : {}), "If-Range": condition },
+          };
+        }),
+      };
+
+// Whether a format has a picture or a sound, as far as yt-dlp says.
+const hasTracks = (f: Obj) => str(f, "vcodec") !== "none" || str(f, "acodec") !== "none";
+
+// Whether what came begins as a page does.  No picture or sound does, and yt-dlp
+// takes a link's bytes for a file only where they don't, so of either it is no
+// file, but what the site says of a link that stopped working since.  A file that
+// was known to begin so (`fileNotPage`) is one still, unless a web page came.
+const cameAsPage = (fs: FileSystem.FileSystem, file: string, info: Obj) =>
   keptAs(fs, file).pipe(
-    Effect.flatMap((f) => f.read(0, Math.min(f.size, 1024))),
-    Effect.map((bytes) => /^\s*</.test(new TextDecoder().decode(bytes))),
+    Effect.flatMap((f) => f.read(0, Math.min(f.size, FIRST))),
+    Effect.map((bytes) => {
+      const text = firstText(bytes);
+      const markup = info[MARKUP];
+      return markup === undefined ? /^\s*</.test(text) : isWebPage(text, markup === "typed");
+    }),
     // Whoever takes the file next says so.
     Effect.orElseSucceed(() => false),
   );
@@ -3056,8 +3276,10 @@ const fetchFormats = (call: Call, picks: ReadonlyArray<Pick>, fresh: boolean) =>
       // writes an answer that isn't the rest, as the page a link expired into,
       // over what is there (yt-dlp 2026.12.12, `downloader/http.py`).  A link
       // straight to a file often expires so: each drop ends its run, and what
-      // is there is compared before the next (`goesOn`).
-      ...(straight(c.data) ? ["--retries", "0"] : []),
+      // is there is compared before the next (`goesOn`).  So it does where a
+      // condition holds, which each of yt-dlp's own tries would send again, for
+      // the version before.
+      ...(once ? ["--retries", "0"] : []),
       // `-O` makes yt-dlp quiet, and it starts FFmpeg with `-loglevel quiet`;
       // FFmpeg's arguments given after win, so its reason for stopping,
       // such as a certificate it can't verify, reaches stderr.
@@ -3095,7 +3317,7 @@ const fetchFormats = (call: Call, picks: ReadonlyArray<Pick>, fresh: boolean) =>
     // Without them a good part would read as one that can't be gone on from.
     if (notes.unread !== undefined && !fresh)
       return yield* Effect.fail(engineError("write", backoff, { raw: notes.unread }));
-    const { sizes, seen, mixed, doubted, unsure, forget } = notes;
+    const { sizes, seen, dates, mixed, spent, doubted, unsure, forget } = notes;
     const looks = yield* FiberSet.make<void>();
     const asked = (id: string) => askedOf(c.run, formatIn(c.data, id));
     // A person's own file is never begun again unsaid: the fetch fails with
@@ -3132,6 +3354,8 @@ const fetchFormats = (call: Call, picks: ReadonlyArray<Pick>, fresh: boolean) =>
     // The lengths gone on from.  What the site says of such a file later is no
     // word of the version it was begun as.
     const had = new Map<string, number>();
+    // What the site is held to for those that go on unchecked.
+    const conditions = new Map<string, string>();
     const left = yield* names;
     for (const id of whole) {
       const format = formatIn(c.data, id);
@@ -3154,24 +3378,30 @@ const fetchFormats = (call: Call, picks: ReadonlyArray<Pick>, fresh: boolean) =>
         is = yield* goesOn({ fs: c.fs, run, data: c.data }, notes, id, format, at(part));
         if (is === "yes") {
           had.set(id, size);
+          const condition = spent.has(id) ? conditionOf(notes, id, format) : undefined;
+          if (condition !== undefined && size > 0) conditions.set(id, condition);
           continue;
         }
       }
       if (own && !fresh) {
         yield* notes.keep;
         return yield* Effect.fail(
-          engineError(is === "another" ? "another_file" : "cannot_continue", startsOver),
+          engineError(
+            is === "another" ? "another_file" : is === "unnoted" ? "not_noted" : "cannot_continue",
+            startsOver,
+          ),
         );
       }
       yield* drop(id);
     }
     yield* notes.keep;
+    const once = straight(c.data) || conditions.size > 0;
 
     // A file transferred as another size than its download started at, or
     // whose site says at its end that it is another version, was stitched
     // from two: one more run fetches it whole; a person's own stays, known as
     // mixed, until the core begins it again.
-    const infoFile = yield* writeInfo(c, c.data);
+    const infoFile = yield* writeInfo(c, withConditions(c.data, conditions));
     // Of a link straight to a file, those a run of this fetch brings from their
     // first byte: over a single connection, so of a single version, whatever
     // the site has by their end.
@@ -3224,11 +3454,23 @@ const fetchFormats = (call: Call, picks: ReadonlyArray<Pick>, fresh: boolean) =>
         // The site served it from its start after all: another one is begun,
         // or a web page in its place.  Its noted size stays, which tells them
         // apart from the file.
+        let again: Effect.Effect<void> = Effect.void;
         if ((num(p, "downloaded_bytes") ?? Infinity) < (had.get(id) ?? 0)) {
           lost = true;
           delete seen[id];
+          delete dates[id];
           looking.delete(id);
           had.delete(id);
+          const changed = conditions.delete(id);
+          // Another version's by the site's own word, so its size is the one noted.
+          if (changed) {
+            unsure.add(id);
+            sizes[id] = num(p, "total_bytes") ?? NO_LENGTH;
+          }
+          again = Effect.andThen(
+            notes.keep,
+            c.report.beganAgain?.(changed ? "another" : "cannot") ?? Effect.void,
+          );
         }
         if (straight(c.data) && !had.has(id)) single.add(id);
         // A run that sends no length can't be checked, and a length first
@@ -3238,10 +3480,14 @@ const fetchFormats = (call: Call, picks: ReadonlyArray<Pick>, fresh: boolean) =>
         const first = noted === undefined || (noted === NO_LENGTH && total !== NO_LENGTH);
         const other = !first && total !== NO_LENGTH && total !== noted && !mixed.has(id);
         if (first) sizes[id] = total;
+        const date = noted === undefined && !had.has(id) ? dateOf(c.data) : undefined;
+        const from = addressOf(formatIn(c.data, id));
+        if (date !== undefined && from !== undefined) dates[id] = { at: from, date };
         if (other) mixed.add(id);
         const note = first || other;
         came.add(id);
         return (note ? notes.keep : notes.keepOwed).pipe(
+          Effect.andThen(again),
           Effect.andThen(progress(p, id)),
           Effect.andThen(looking.has(id) ? Effect.void : FiberSet.run(looks, look(id, total))),
           Effect.asVoid,
@@ -3275,7 +3521,7 @@ const fetchFormats = (call: Call, picks: ReadonlyArray<Pick>, fresh: boolean) =>
         // Whatever else went wrong goes first, as a write that failed beside it.
         const refused = error._tag === "engine_error" && error.code === "media_url_refused";
         if (refused && at !== undefined && answered.has(at) && !came.has(at)) {
-          notes.spent.add(at);
+          spent.add(at);
           yield* notes.keep;
         }
         // A drop of a run that got further, which yt-dlp was given no retry for:
@@ -3283,7 +3529,7 @@ const fetchFormats = (call: Call, picks: ReadonlyArray<Pick>, fresh: boolean) =>
         // were lost, as at a site that can't continue a file, each try is the
         // whole file again, so the waits between them grow.
         if (
-          straight(c.data) &&
+          once &&
           at !== undefined &&
           came.has(at) &&
           error._tag === "engine_error" &&
@@ -3305,15 +3551,28 @@ const fetchFormats = (call: Call, picks: ReadonlyArray<Pick>, fresh: boolean) =>
             raw: ran.stderr.slice(-5).join("\n"),
           }),
         );
-      if (straight(c.data))
-        for (const id of ids)
-          if (yield* cameAsPage(c.fs, files.get(id)!)) {
-            yield* drop(id);
-            yield* notes.keep;
-            return yield* Effect.fail(engineError("media_url_refused", reprobe));
-          }
+      const pages: Array<string> = [];
+      for (const id of ids)
+        if (
+          (straight(c.data) || hasTracks(formatIn(c.data, id))) &&
+          (yield* cameAsPage(c.fs, files.get(id)!, c.data))
+        )
+          pages.push(id);
+      if (pages.length > 0) {
+        for (const id of pages) yield* drop(id);
+        yield* notes.keep;
+        return yield* Effect.fail(engineError("media_url_refused", reprobe));
+      }
       const stitched: Array<string> = [];
       for (const id of ids) {
+        // One that went on unchecked is held to every size it was ever said to have.
+        const got = spent.has(id) && had.has(id) ? wrote.get(id) : undefined;
+        const lengths = [sizes[id], measure(formatIn(c.data, id), "filesize")];
+        if (
+          got !== undefined &&
+          lengths.some((n) => n !== undefined && n !== NO_LENGTH && n !== got)
+        )
+          mixed.add(id);
         const from = asked(id);
         const then = seen[id];
         const is = mixed.has(id)
@@ -4105,9 +4364,7 @@ const fetchPart = (c: Call, picks: ReadonlyArray<Pick>, range: Range) =>
         cuts.push([id, cutFile, Math.ceil((landed - first) * 1000 - 1e-6) + 0]);
       }
       for (const [id, cutFile, starts] of cuts) {
-        yield* c.fs
-          .rename(cutFile, finalOf(id, starts))
-          .pipe(Effect.mapError((e) => engineError("write", notReadable, { raw: String(e) })));
+        yield* c.fs.rename(cutFile, finalOf(id, starts)).pipe(Effect.mapError(unwritten));
         finished.set(id, starts);
       }
     }
@@ -4119,7 +4376,10 @@ const fetchPart = (c: Call, picks: ReadonlyArray<Pick>, range: Range) =>
     }));
   });
 
-const SUBTITLE_FORMAT = /^(?:sub|auto):.+:[^:]+$/;
+// A song's words (`LYRICS_FORMAT`) are fetched as a subtitle track is.
+const SUBTITLE_FORMAT = /^(?:(?:sub|auto):.+:[^:]+|lyrics:lrc)$/;
+// What a song's words are fetched under, in place of a track's part.
+const LYRICS = "subtitle:lyrics";
 
 // The picked subtitle tracks, in one run.  The info it loads holds only
 // them, each under its part's tag (`en-x-auto`), so yt-dlp names each
@@ -4135,6 +4395,8 @@ const fetchSubtitles = (c: Call, picks: ReadonlyArray<Pick>) =>
         t.entries.map((e) => [subtitleFormatId(t, str(e, "ext")!), { part: t.part.id, entry: e }]),
       ),
     );
+    const words = lyricsOf(c.data, c.route);
+    if (words !== undefined) offered.set(LYRICS_FORMAT, { part: LYRICS, entry: words });
     const chosen = new Map<string, { readonly format: string; readonly entry: Obj }>();
     for (const p of picks) {
       const track = offered.get(p.format);
@@ -4150,7 +4412,8 @@ const fetchSubtitles = (c: Call, picks: ReadonlyArray<Pick>) =>
       subtitles: Object.fromEntries([...chosen].map(([part, s]) => [tagOf(part), [s.entry]])),
       automatic_captions: {},
     };
-    const infoFile = yield* writeInfo(c, info, "subtitles");
+    // The words' run may go beside the subtitles' own, in the same folder.
+    const infoFile = yield* writeInfo(c, info, chosen.has(LYRICS) ? "lyrics" : "subtitles");
     const spacing = yield* c.run.spacing.get;
     const args = [
       ...fetchArgs(c, infoFile, spacing),
@@ -4192,7 +4455,7 @@ const fetchSubtitles = (c: Call, picks: ReadonlyArray<Pick>) =>
         );
       fetched.push({
         format: s.format,
-        parts: [part],
+        parts: part === LYRICS ? [] : [part],
         path,
       });
     }
@@ -4425,9 +4688,10 @@ const youtubeListOf = (link: string): YoutubeList | undefined => {
 // episode as the playlist or the video it shows.  yt-dlp (2026.12.12) reads
 // `/podcast/<id>` as an empty list and fails on `/browse/MPED<id>` and
 // `/show/VL<id>`; it does read `/browse/MPSP<id>`, as that same playlist.
+// And a Vimeo video with the page it plays on (`linkFor`).
 const askedLink = (link: string): string => {
   const parsed = parseYoutubeLink(link);
-  if (parsed?.podcast !== true) return link;
+  if (parsed?.podcast !== true) return linkFor(link);
   const { page, list } = parsed;
   if (page.page === "video" && page.video !== undefined)
     return `https://www.youtube.com/watch?${new URLSearchParams({
@@ -4648,22 +4912,84 @@ const LIVE: { readonly [status: string]: Entry["live"] } = {
   post_live: "was_live",
 };
 const SMUGGLED = /#__youtubedl_smuggle=.*$/;
-// The id yt-dlp smuggled in a row's link for the item's own extractor
-// (`force_videoid`), as the generic extractor does a feed item's GUID
-// (utils' `smuggle_url`: the JSON, form-encoded in the fragment).
-const smuggledId = (raw: string): string | undefined => {
-  const at = raw.indexOf("#");
+// What yt-dlp smuggled in a link for the item's own extractor (utils'
+// `smuggle_url`: the JSON, form-encoded in a last fragment), by its name there.
+const smuggled = (raw: string, name: string): string | undefined => {
+  const at = raw.lastIndexOf("#");
   if (at < 0) return undefined;
   try {
     const data = JSON.parse(
       new URLSearchParams(raw.slice(at + 1)).get("__youtubedl_smuggle") ?? "",
     );
-    return isObj(data) && typeof data["force_videoid"] === "string" && data["force_videoid"] !== ""
-      ? data["force_videoid"]
-      : undefined;
+    return isObj(data) ? str(data, name) : undefined;
   } catch {
     return undefined;
   }
+};
+// The id of a row's item (`force_videoid`), as the generic extractor smuggles a
+// feed item's GUID.
+const smuggledId = (raw: string) => smuggled(raw, "force_videoid");
+
+// A Vimeo video whose owner lets it play only on sites they chose is refused
+// where the request names none of them, which yt-dlp reports as a network
+// Vimeo blocks.  yt-dlp smuggles the page it met the video on in the video's
+// link; outside this module the link names that page's site as a parameter of
+// its own (`PAGE`), so the video can be asked for by itself, now or after a
+// restart.  The site alone, as a browser tells Vimeo: the page's address may
+// hold a key, and the link goes into the library and the file's tags.
+const VIMEO_HOST = /^(?:www\.|player\.)?vimeo\.com$/;
+const PAGE = "referrer";
+// How long a look at why Vimeo refused may take.
+const WHY_WAIT = "15 seconds";
+/**
+ * Whether Vimeo refuses the video `link` names because its owner lets it play
+ * only on sites they chose, as its player's page says.  yt-dlp (2026.12.12)
+ * asks that page too, but misses the words and blames the network.
+ */
+const tiedToSites = (link: string, run: Run): Effect.Effect<boolean> => {
+  const u = URL.canParse(link) ? new URL(link) : undefined;
+  // A video by its number, alone, after a list's or an owner's path, or before
+  // the key of an unlisted one; not a list by its own.
+  const video = /^(?!\/(?:album|showcase|event)\/\d+\/?$).*\/(\d+)(?:\/([\da-f]{10}))?\/?$/.exec(
+    u?.pathname ?? "",
+  );
+  // One asked for with its page was refused for something else.
+  if (u === undefined || !VIMEO_HOST.test(u.hostname) || u.searchParams.has(PAGE) || video === null)
+    return Effect.succeed(false);
+  const key = u.searchParams.get("h") ?? video[2];
+  const player = `https://player.vimeo.com/video/${video[1]}${key === undefined ? "" : `?h=${encodeURIComponent(key)}`}`;
+  const asked = Effect.gen(function* () {
+    const res = yield* run.http.execute(HttpClientRequest.get(player));
+    return res.status === 403 && /Because of its privacy settings/.test(yield* res.text);
+  }).pipe(
+    Effect.timeout(WHY_WAIT),
+    Effect.orElseSucceed(() => false),
+  );
+  return Effect.flatMap(run.spacing.get, (spacing) =>
+    spacing === undefined ? asked : Effect.delay(asked, Duration.millis(spacing)),
+  );
+};
+/** A link yt-dlp gave, as the core takes it. */
+const linkFrom = (raw: string): string => {
+  const link = raw.replace(SMUGGLED, "");
+  const page = smuggled(raw, "referer");
+  if (page === undefined || !URL.canParse(page) || !URL.canParse(link)) return link;
+  const u = new URL(link);
+  if (!VIMEO_HOST.test(u.hostname)) return link;
+  u.searchParams.set(PAGE, `${new URL(page).origin}/`);
+  return u.href;
+};
+/** Such a link, as yt-dlp takes it. */
+const linkFor = (link: string): string => {
+  if (!URL.canParse(link)) return link;
+  const u = new URL(link);
+  const page = u.searchParams.get(PAGE);
+  if (!VIMEO_HOST.test(u.hostname) || page === null || !/^https?:\/\//.test(page)) return link;
+  u.searchParams.delete(PAGE);
+  u.hash = new URLSearchParams({
+    __youtubedl_smuggle: JSON.stringify({ referer: page }),
+  }).toString();
+  return u.href;
 };
 
 // A row as an entry.  A row the extractor resolved whole (a `video`, with
@@ -4677,7 +5003,7 @@ const entryOf = (row: Obj, position: number, dump: Dump, route: Route): Entry | 
   if (raw === undefined) return undefined;
   const id = str(row, "id");
   const archived = flat ? undefined : archivedLink(row);
-  const link = archived ?? raw.replace(SMUGGLED, "");
+  const link = archived ?? linkFrom(raw);
   // The list's own id for the row: a feed's item's GUID, which no link of
   // it carries, or the id of a row that carries its list's own link, as a
   // post's attachments do, so each is an entry of its own.
@@ -5522,9 +5848,9 @@ const instance = (
 ): Instance => ({
   // The probe writes nothing; it runs in the call's scratch folder.  Given
   // a walk, it lists the link (see Listing).
-  probe: ({ link: given, walk, own, watching, run, report }) =>
+  probe: ({ link: asked, walk, own, watching, given, run, report }) =>
     Effect.gen(function* () {
-      const link = askedLink(given);
+      const link = askedLink(asked);
       const tools = yield* toolsOf(run, false);
       yield* writeRoute(route, run);
       const dump = dumpBy(tools.ytdlp, run);
@@ -5601,7 +5927,15 @@ const instance = (
       // A list's link gives the list's own fields alone: flat, so no entry
       // is probed, and with no entry requested, so none is listed.
       if (own === undefined) {
-        const info = yield* dumpOf(["--flat-playlist", "--playlist-items", "0"]);
+        const info = yield* dumpOf(["--flat-playlist", "--playlist-items", "0"]).pipe(
+          Effect.catchIf(
+            (e) => e._tag === "engine_error" && e.code === "unsupported_url",
+            (e) =>
+              Effect.flatMap(fileNotPage(link, run), (file) =>
+                file === undefined ? Effect.fail(e) : Effect.succeed(file),
+              ),
+          ),
+        );
         const probed = yield* probedOf(info, link, dump, route, run, watching === true, told);
         return { _tag: "probed" as const, probed, appliedAtSite: [] };
       }
@@ -5669,7 +6003,19 @@ const instance = (
             );
       const probed = yield* probedOf(one, link, dump, route, run, watching === true, told);
       return { _tag: "probed" as const, probed, appliedAtSite: [] };
-    }),
+    }).pipe(
+      Effect.catchIf(
+        (e) =>
+          given === true &&
+          e._tag === "engine_error" &&
+          e.class._tag === "cooldown" &&
+          e.class.blocked === true,
+        (e) =>
+          Effect.flatMap(tiedToSites(asked, run), (tied) =>
+            Effect.fail(tied ? engineError("embedded_only", final) : e),
+          ),
+      ),
+    ),
 
   // The media formats, the subtitle tracks and the thumbnail each come in
   // a run of their own, in that order.
@@ -5783,7 +6129,9 @@ const leavesOf =
       "thumbnail" in p
         ? ["thumbnail."]
         : SUBTITLE_FORMAT.test(p.format)
-          ? p.parts.map((x) => `${named(x.replace(/:/g, "."))}.`)
+          ? (p.format === LYRICS_FORMAT ? [LYRICS] : p.parts).map(
+              (x) => `${named(x.replace(/:/g, "."))}.`,
+            )
           : [`${named(p.format)}.`],
     );
     const own = names.filter((n) => stems.some((x) => named(n).startsWith(x)));
@@ -6470,7 +6818,7 @@ const answered = <A>(
 const ROOT_WAIT = Duration.seconds(5);
 // Each root's search still in flight, which a search of it started meanwhile
 // waits on rather than search it again: a file call under a root that doesn't
-// answer goes on after the search passes it over, holding one of libuv's few
-// threads (4 by default, shared with `dns.lookup` and the other file calls)
+// answer goes on after the search passes it over, holding one of the
+// daemon's few file threads (shared with `dns.lookup` and the other file calls)
 // until the root answers, so a second search would hold another.
 const searching = new Map<string, Deferred.Deferred<unknown>>();

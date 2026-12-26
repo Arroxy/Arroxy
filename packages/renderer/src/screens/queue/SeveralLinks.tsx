@@ -24,6 +24,7 @@ import { cn } from "@/lib/utils";
 import {
   foundIn,
   groupsOf,
+  isHad,
   readFiles,
   otherSites,
   type SeveralDraft,
@@ -266,10 +267,16 @@ export function SeveralLinksPane({
     ...(had ? [x.t("several.had", { count: had })] : []),
     ...(inDownloads ? [x.t("several.inDownloads", { count: inDownloads })] : []),
   ]);
+  // Every link is one you have, so Look up waits for a tick.
+  const nothingNew =
+    found.links.length > 0 &&
+    ticked.length === 0 &&
+    found.links.every((l) => plans.has(l) && isHad(plans.get(l)!));
   const note = !found.links.length
     ? x.t("several.empty")
     : x.joined([
-        ...(left > 0 ? [x.t("several.left", { count: left })] : []),
+        ...(nothingNew ? [x.t("pastePane.nothingNew")] : []),
+        ...(left > 0 && !nothingNew ? [x.t("several.left", { count: left })] : []),
         ...(waiting > 0 ? [x.t("several.replaces", { count: waiting })] : []),
       ]) || undefined;
   return (
@@ -413,14 +420,17 @@ export function SeveralLinksPane({
                   ? x.t("several.otherSites", { count: g.sites })
                   : x.name.site(g.key);
               const open = opened.has(g.key);
-              const all = g.ticked === g.links.length;
               return (
                 <li key={g.key} className="flex flex-col">
                   <div className="flex items-center gap-2 px-3 py-2">
                     <Checkbox
-                      checked={all}
-                      indeterminate={g.ticked > 0 && !all}
-                      onCheckedChange={(on) => setDraft(turn(draft, g.links, on))}
+                      checked={g.ticked === g.links.length}
+                      indeterminate={g.ticked > 0 && g.ticked < g.links.length}
+                      // It leaves the links you have unticked, as a playlist's Tick all does, so a
+                      // press with all the others ticked unticks them.
+                      onCheckedChange={() =>
+                        setDraft(turn(draft, g.all ? g.links : g.reach, !g.all))
+                      }
                       aria-label={name}
                     />
                     <Button
@@ -444,7 +454,7 @@ export function SeveralLinksPane({
                         aria-hidden
                       />
                       <span className="ms-auto shrink-0 text-xs text-muted-foreground tabular-nums">
-                        {all || g.ticked === 0
+                        {g.ticked === g.links.length || g.ticked === 0
                           ? x.number(g.links.length)
                           : x.t("several.someTicked", {
                               ticked: g.ticked,

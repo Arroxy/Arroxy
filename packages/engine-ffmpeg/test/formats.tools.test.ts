@@ -3,10 +3,11 @@
 // downloaded binary: `ARROXY_DEV_TOOLS` names the dev tools cache that
 // `scripts/tools/build.ts` made.  Without it the suite fails, never skips.
 
-import { spawnSync } from "node:child_process";
+import { execFile } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { expect, it } from "@effect/vitest";
+import { Effect } from "effect";
 import { ONLY_ITSELF } from "@arroxy/engine/formats";
 import { tempFolder } from "@arroxy/dev/temp";
 import { unpackDevTool } from "@arroxy/dev/tools";
@@ -68,20 +69,38 @@ it("reads a file of every kind a site serves", async () => {
   };
   const unmade: Array<string> = [];
   const unread: Array<string> = [];
-  const read = (kind: string) => {
-    const args = ["-v", "error", ...ONLY_ITSELF, path.join(dir, kind)];
-    if (spawnSync(tool.files["ffprobe"]!, args, { env }).status !== 0) unread.push(kind);
-  };
+  const runs = (tool: string, args: ReadonlyArray<string>) =>
+    Effect.promise(
+      () => new Promise<boolean>((done) => execFile(tool, args, { env }, (e) => done(e === null))),
+    );
+  const read = (kind: string) =>
+    Effect.map(
+      runs(tool.files["ffprobe"]!, ["-v", "error", ...ONLY_ITSELF, path.join(dir, kind)]),
+      (ok) => void (ok || unread.push(kind)),
+    );
+  const makeAndRead = (from: ReadonlyArray<string>, kind: string, as: string) =>
+    Effect.flatMap(
+      runs(tool.files["ffmpeg"]!, [
+        "-nostdin",
+        "-v",
+        "error",
+        ...from,
+        ...as.split(" "),
+        path.join(dir, kind),
+      ]),
+      (ok) => (ok ? read(kind) : Effect.sync(() => void unmade.push(kind))),
+    );
   fs.writeFileSync(path.join(dir, "jxl"), Buffer.from(jxl, "base64"));
-  read("jxl");
-  for (const [from, kinds] of [
-    [picture, pictures],
-    [sound, sounds],
-  ] as const)
-    for (const [kind, as] of Object.entries(kinds)) {
-      const args = ["-nostdin", "-v", "error", ...from, ...as.split(" "), path.join(dir, kind)];
-      if (spawnSync(tool.files["ffmpeg"]!, args, { env }).status !== 0) unmade.push(kind);
-      else read(kind);
-    }
+  // A few at once: each is a process or two of its own, most of whose time is its start.
+  await Effect.runPromise(
+    Effect.all(
+      [
+        read("jxl"),
+        ...Object.entries(pictures).map(([kind, as]) => makeAndRead(picture, kind, as)),
+        ...Object.entries(sounds).map(([kind, as]) => makeAndRead(sound, kind, as)),
+      ],
+      { concurrency: 4 },
+    ),
+  );
   expect({ unmade, unread }).toEqual({ unmade: [], unread: [] });
 });

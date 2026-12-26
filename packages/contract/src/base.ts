@@ -363,12 +363,19 @@ export const ProfileState = enumOf("ProfileState", {
 });
 // Where a link's profile came from, highest first (ARCHITECTURE.md, Adds
 // and subscriptions, "Which profile a link gets"): the download's own pick,
-// its site's, or the device's.  A pick equal to what the site remembers is
-// the site's, since it is the site's profile that shows.
+// one of the lines a person sees and changes: its site's, its kind of
+// link's, the device's, or, where that one takes nothing of what the link
+// holds, the line for that one thing.  A profile named in an add is a pick,
+// which no line replaces; one equal to what its site's or its kind's line
+// gives is shown as that line's.
 export const ProfileFrom = enumOf("ProfileFrom", {
   download: "Picked for this download",
   site: "The profile its site remembers",
+  music: "The profile for music",
+  podcasts: "The profile for podcasts",
   yours: "Your profile, which new downloads use",
+  pictures: "The profile for a link with only pictures, where the one before it takes none",
+  sound: "The profile for a link with only sound, where the one before it takes none",
 });
 
 export const ClientKind = annotate(
@@ -494,6 +501,7 @@ export const StepKind = enumOf(
     screen: "Screens a list's entries",
     fetch: "Gets files from the site",
     segments: "Gets SponsorBlock's segments",
+    lyrics: "Gets a song's lyrics, from its own site or lrclib.net",
     pass: "Makes or changes files",
     deliver: "Moves the finished files into their folder",
     seed: "Seeds a torrent",
@@ -504,6 +512,7 @@ export const StepKind = enumOf(
     screen: "screening",
     fetch: "download",
     segments: "sponsor segment lookup",
+    lyrics: "lyrics lookup",
     pass: "processing",
     deliver: "delivery",
     seed: "seeding",

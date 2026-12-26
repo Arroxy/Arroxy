@@ -3,8 +3,10 @@
 // repository, `.github/workflows/check.yml` runs there, and the branch goes
 // away again.  It decides nothing: the queue's own run still does.
 //
-//   node scripts/hosted-check.ts <stack>             says what it would push;
-//                                                    changes nothing on GitHub
+//   node scripts/hosted-check.ts <stack>             says what it would push,
+//                                                    with the links it adds, for
+//                                                    a person to read; changes
+//                                                    nothing on GitHub
 //   node scripts/hosted-check.ts <stack> --push      pushes, starts the run,
 //                                                    waits for it, and deletes
 //                                                    the branch
@@ -32,6 +34,7 @@ import { readFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
 import { git } from "./git.ts";
+import { addedLinks } from "./queue/added-links.ts";
 import { haveCommits } from "./queue/forgejo.ts";
 import { publicTwin } from "./queue/public-twin.ts";
 import { readState } from "./queue/store.ts";
@@ -371,6 +374,8 @@ const main = async (): Promise<number> => {
     haveCommits(
       process.cwd(),
       record.entries.flatMap((e) => (ids.includes(e.id) ? [e.on ?? e.base, e.vetted] : [])),
+      // Every other branch's, to tell whose commits one holds.
+      record.entries.flatMap((e) => [e.vetted, ...(e.newer === undefined ? [] : [e.newer.vetted])]),
     );
     const stop = new AbortController();
     for (const s of ["SIGINT", "SIGTERM", "SIGHUP"] as const)
@@ -382,7 +387,18 @@ const main = async (): Promise<number> => {
         jobs: values.jobs === undefined ? undefined : readFileSync(values.jobs, "utf8"),
         minutes,
       },
-      (at) => publicTwin(process.cwd(), { next, stack, record, queue, main: at }),
+      (at) => {
+        const twin = publicTwin(process.cwd(), { next, stack, record, queue, main: at });
+        if (!values.push && !("refused" in twin)) {
+          const links = addedLinks(process.cwd(), twin.onto, twin.tip);
+          console.log(
+            links.length === 0
+              ? "it adds no link that main lacks, but to example hosts"
+              : `read the links it adds; each must be made up or public already:\n  ${links.join("\n  ")}`,
+          );
+        }
+        return twin;
+      },
       hosted(),
       console.log,
       {

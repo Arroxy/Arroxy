@@ -1,0 +1,1 @@
+Explore's shield no longer says it blocks ads when Arroxy couldn't get the list of ads to block. It says so, and Arroxy tries again.

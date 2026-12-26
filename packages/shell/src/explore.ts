@@ -51,6 +51,7 @@ import type {
   ExploreToasts,
   ExploreVerb,
 } from "@arroxy/client/explore";
+import { zoomOf, zoomStep } from "@arroxy/client/explore";
 import {
   cookiesToClear,
   cookiesToTake,
@@ -70,7 +71,6 @@ import {
   spaced,
   waitsForExplore,
   withoutPartitioned,
-  zooms,
 } from "./exploreRules.ts";
 import { popupPreferences, popupWindow } from "./explorePopup.ts";
 import { pressesIn } from "./presses.ts";
@@ -158,7 +158,7 @@ export const explore = (opts: {
     if (placed === undefined) return undefined;
     const zoom = pageZoom / 100;
     return {
-      width: Math.round(placed.width / zoom),
+      width: Math.round((whole ?? placed.width) / zoom),
       height: Math.round(placed.height / zoom),
     };
   };
@@ -256,34 +256,56 @@ export const explore = (opts: {
   let view: WebContentsView | undefined;
   let attached: BrowserWindow | undefined;
   let placed: Bounds | undefined;
+  // The address on its way that the person asked for, until its page opens or it ends in none.
+  let asked: string | undefined;
+  // How wide the page is laid out, where that is wider than `placed` (`ExplorePlace`).
+  let whole: number | undefined;
   let signingIn:
-    | { readonly site: string; readonly since: number; readonly action?: AccessAction }
+    | {
+        readonly site: string;
+        readonly since: number;
+        readonly action?: AccessAction;
+        readonly task?: string;
+      }
     | undefined;
   let adBlock = kept.adBlock === true;
-  let pageZoom = zooms.includes(kept.pageZoom ?? 0) ? kept.pageZoom! : 100;
+  let pageZoom = zoomOf(kept.pageZoom ?? 100);
   let fullscreen = false;
   let proxyAuth: { readonly username?: string; readonly password?: string } = {};
   let routeProblem: ExploreProblem | undefined;
   let pageProblem: ExploreProblem | undefined;
   // What pages asked to download by themselves, the first shown, and what
   // adds it.
-  let asks: ReadonlyArray<ExploreAsk & { readonly url: string; readonly call: unknown }> = [];
-  let asked = 0;
-  let adProblem: ExploreProblem | undefined;
+  let asks: ReadonlyArray<
+    ExploreAsk & { readonly by: string; readonly url: string; readonly call: unknown }
+  > = [];
+  let lastAsk = 0;
+  // Whether the ad lists stop requests now, or couldn't be fetched.
+  let adsStopped = false;
+  let adsFailed = false;
+  const ads = (): ExploreState["adBlock"] =>
+    !adBlock ? "off" : adsStopped ? "on" : adsFailed ? "failed" : "starting";
 
   const state = (): ExploreState => {
     const wc = view?.webContents;
-    const problem = routeProblem ?? pageProblem ?? (adBlock ? adProblem : undefined);
+    const problem =
+      routeProblem ??
+      pageProblem ??
+      (ads() === "failed" ? ({ code: "ad_lists_failed" } as const) : undefined);
     return {
-      url: wc?.getURL() || kept.url || "",
+      url: asked ?? (wc?.getURL() || kept.url || ""),
       canBack: wc?.navigationHistory.canGoBack() ?? false,
       canForward: wc?.navigationHistory.canGoForward() ?? false,
       loading: wc?.isLoading() ?? false,
-      adBlock,
+      adBlock: ads(),
       pageZoom,
       ...(signingIn === undefined
         ? {}
-        : { signingIn: signingIn.site, signInAction: signingIn.action }),
+        : {
+            signingIn: signingIn.site,
+            signInAction: signingIn.action,
+            signInTask: signingIn.task,
+          }),
       ...(problem === undefined ? {} : { problem }),
       ...(asks[0] === undefined
         ? {}
@@ -385,11 +407,15 @@ export const explore = (opts: {
         async (url: string) => {
           const r = await listFetch(url);
           if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`);
-          return r;
+          const text = await r.text();
+          if (text.trimStart().startsWith("<")) throw new Error(`${url}: a web page, no list`);
+          return new Response(text);
         },
         adsAndTrackingLists,
         { loadCosmeticFilters: false, loadNetworkFilters: true },
       );
+      // A page a network answers with in the lists' place reads as a few odd rules.
+      if (b.getFilters().networkFilters.length < 1_000) throw new Error("no list of ads came");
       await fs.promises.writeFile(listsFile, b.serialize()).catch(() => {});
       return b;
     } catch (e) {
@@ -403,26 +429,32 @@ export const explore = (opts: {
   const blockAds = async () => {
     if (!adBlock) {
       look.ads(undefined);
+      adsStopped = false;
       return;
     }
     if (blocker === undefined && Date.now() - failedAt < listsRetry) return;
     blocker ??= lists();
-    const had = adProblem;
+    const had = ads();
     try {
       const b = await blocker;
-      adProblem = undefined;
-      if (adBlock) look.ads(b);
+      adsFailed = false;
+      if (adBlock) {
+        look.ads(b);
+        adsStopped = true;
+      }
     } catch (e) {
       console.error("Explore's ad lists:", e);
       blocker = undefined;
       failedAt = Date.now();
-      adProblem = { code: "ad_lists_failed" };
+      adsFailed = true;
       setTimeout(() => void (adBlock && blockAds()), listsRetry + 1_000);
     }
-    if (adProblem?.code !== had?.code) tell();
+    if (ads() !== had) tell();
   };
   if (adBlock) void blockAds();
   const setAdBlock = (on: boolean) => {
+    // Turned on past the wait, the lists are asked for again at once.
+    if (on && Date.now() - failedAt >= listsRetry) adsFailed = false;
     adBlock = on;
     keep({ adBlock });
     tell();
@@ -463,9 +495,8 @@ export const explore = (opts: {
     tell();
   };
   const step = (d: -1 | 1) => {
-    const i = zooms.indexOf(pageZoom);
-    const z = zooms[Math.min(zooms.length - 1, Math.max(0, i + d))];
-    if (z !== undefined && z !== pageZoom) zoomTo(z);
+    const z = zoomStep(pageZoom, d);
+    if (z !== pageZoom) zoomTo(z);
   };
 
   // ---- Downloads.
@@ -482,23 +513,34 @@ export const explore = (opts: {
     { label: say("explore.copyImageAddress"), click: () => clipboard.writeText(image) },
   ];
   // The sign-in just made reaches the core before the add.
-  const addAfterPush = (call: unknown) =>
-    void within(5_000, pushes.now()).then(() => opts.add(call));
+  // One begun on the page beside the window's own controls is the window's to
+  // send, whose Downloads then shows it; any other is told in a notification.
+  // `window`: pressed in Explore's toolbar, whether or not its page shows now.
+  const addAfterPush = (call: unknown, from: WebContents | "window" | undefined) =>
+    void within(5_000, pushes.now()).then(() =>
+      from === "window" ||
+      (placed !== undefined && from !== undefined && from === view?.webContents)
+        ? tellRenderer(opts.window(), "arroxy:explore-add", call)
+        : opts.add(call),
+    );
   ses.on("will-download", (e, item, from) => {
     const url = item.getURL();
-    const d = pageDownload(url, savingAs.delete(url), from?.getURL() ?? "");
+    // The address asked for, before any redirect led to `url`.
+    const asked = item.getURLChain()[0] ?? url;
+    const d = pageDownload(url, savingAs.delete(asked), from?.getURL() ?? "");
     if (d._tag === "save") return;
     e.preventDefault();
-    if (
-      from !== undefined &&
-      pressed.get(from)?.takes(item.getURLChain()[0] ?? url, item.hasUserGesture())
-    )
-      return addAfterPush(d.call);
-    const site = URL.parse(from?.getURL() ?? "")?.host || new URL(url).host;
+    if (from !== undefined && pressed.get(from)?.takes(asked, item.hasUserGesture()))
+      return addAfterPush(d.call, from);
+    // Who asks: a window opened empty has the site of the page that opened it,
+    // though not its address.  One no longer known counts as one site with others.
+    const by =
+      URL.parse(from?.getURL() ?? "")?.host || URL.parse(from?.mainFrame.origin ?? "")?.host || "";
     // A site that asks on and on for the same, or for ever more, adds nothing.
-    if (asks.filter((a) => a.site === site).length >= mostAsks || asks.some((a) => a.url === url))
+    if (asks.filter((a) => a.by === by).length >= mostAsks || asks.some((a) => a.url === url))
       return;
-    asks = [...asks, { id: ++asked, site, name: item.getFilename(), url, call: d.call }];
+    const site = by || new URL(url).host;
+    asks = [...asks, { id: ++lastAsk, by, site, name: item.getFilename(), url, call: d.call }];
     tell();
   });
 
@@ -567,10 +609,10 @@ export const explore = (opts: {
             // group of its own and marks the first of any with none marked.
             type: "checkbox",
             checked: e.current,
-            click: () => addAfterPush(e.call),
+            click: () => addAfterPush(e.call, wc),
           };
         case "add":
-          return { label: e.label, click: () => addAfterPush(e.call) };
+          return { label: e.label, click: () => addAfterPush(e.call, wc) };
       }
     };
     const groups = inGroups([...profileGroups.values()], [...profiles.values()])
@@ -592,8 +634,8 @@ export const explore = (opts: {
   const pages = new Set<WebContents>();
   // What was pressed in each.
   const pressed = new WeakMap<WebContents, ReturnType<typeof pressesIn>>();
-  const loadIn = (wc: WebContents, url: string, asked = false) => {
-    pressed.get(wc)?.loads(url, asked);
+  const loadIn = (wc: WebContents, url: string, by?: "person" | "page" | undefined) => {
+    pressed.get(wc)?.loads(url, by);
     void wc.loadURL(url);
   };
   // What every page of Explore's, its own or a popup, may and may not do.
@@ -630,12 +672,15 @@ export const explore = (opts: {
     const presses = pressesIn(wc);
     pressed.set(wc, presses);
     wc.setWindowOpenHandler(({ url, disposition }) => {
-      if (!web(url)) return { action: "deny" };
       // A tab, a middle or Ctrl click's too, opens in the page it was asked
       // from, since Explore has no tabs; a popup, such as a site's "sign in
       // with" window, opens as one, so it can answer the page that opened it.
-      if (disposition !== "new-window") {
-        loadIn(wc, url, true);
+      // Some sites open it empty and send it to its page after: from there
+      // `guard` keeps it on the web, as any page.
+      const popup = disposition === "new-window";
+      if (!web(url) && !(popup && url === "about:blank")) return { action: "deny" };
+      if (!popup) {
+        loadIn(wc, url, "page");
         return { action: "deny" };
       }
       if (!presses.mayOpen()) return { action: "deny" };
@@ -688,6 +733,37 @@ export const explore = (opts: {
       keep({ url });
   };
 
+  // Lays the page out as wide as `whole`, however narrow its view, by the mode
+  // Electron has for trying a page at another size.  Its desktop form, given
+  // the size alone, changes nothing else a site can ask of its browser.  It
+  // holds for one document's frame, so each new page is told `afresh`, before
+  // it first paints.  Electron ends the whole app when the page has no frame to
+  // tell, before its first document and once its process has gone.
+  let framed = false;
+  let laidOut = "";
+  const layOut = (afresh = false) => {
+    const wc = view?.webContents;
+    if (!framed || wc === undefined || wc.isDestroyed() || wc.isCrashed()) return;
+    const size =
+      whole === undefined || placed === undefined || fullscreen
+        ? undefined
+        : { width: Math.round(whole), height: Math.round(placed.height) };
+    const to = size === undefined ? "" : `${size.width}x${size.height}`;
+    // Not on each step of the line's drag, which moves the view's edge alone.
+    if (to === laidOut && !(afresh && size !== undefined)) return;
+    laidOut = to;
+    if (size === undefined) return wc.disableDeviceEmulation();
+    // Its types ask for a place too, which would be the one a site reads as its window's.
+    wc.enableDeviceEmulation({
+      screenPosition: "desktop",
+      viewSize: size,
+    } as Electron.Parameters);
+  };
+  const unframed = () => {
+    framed = false;
+    laidOut = "";
+  };
+
   // Whether the page gets the keyboard once it opens: one the user asked for
   // does, for its search box or its keys, unless they press something in the
   // window first, such as the address.  A page that goes on by itself, as a
@@ -705,9 +781,12 @@ export const explore = (opts: {
       },
     });
     const wc = v.webContents;
+    unframed();
     guard(wc);
     layer.watch(wc);
     wc.on("did-start-navigation", (d) => {
+      // One that no frame began is the window's, or the person's own way back.
+      if (d.isMainFrame && !d.isSameDocument) asked = d.initiator ? undefined : d.url;
       if (d.isMainFrame && !d.isSameDocument && pageProblem !== undefined) {
         pageProblem = undefined;
         tell();
@@ -726,10 +805,19 @@ export const explore = (opts: {
       tell();
     });
     wc.on("did-start-loading", tell);
-    wc.on("did-stop-loading", tell);
+    wc.on("did-stop-loading", () => {
+      // One that opened no page, such as a file's.
+      asked = undefined;
+      tell();
+    });
     wc.on("did-navigate", () => {
+      asked = undefined;
       // Chromium keeps zoom per host: each host Explore reaches gets its zoom.
       wc.setZoomFactor(pageZoom / 100);
+      // The page before it may have stopped as this one was on its way.
+      pageProblem = undefined;
+      framed = true;
+      layOut(true);
       keepShown();
       giveKeys();
       tell();
@@ -743,6 +831,7 @@ export const explore = (opts: {
       tell();
     });
     wc.on("render-process-gone", (_e, d) => {
+      unframed();
       if (d.reason === "clean-exit") return;
       console.error(`Explore's page stopped: ${d.reason}`);
       pageProblem = { code: "crashed", fix: "reload" };
@@ -756,6 +845,7 @@ export const explore = (opts: {
     };
     wc.on("enter-html-full-screen", () => {
       fullscreen = true;
+      layOut();
       fill();
       opts.window()?.on("resize", fill);
     });
@@ -766,6 +856,8 @@ export const explore = (opts: {
     wc.on("leave-html-full-screen", () => {
       leaveFullscreen();
       if (placed !== undefined) v.setBounds(rounded(placed));
+      // A page that crashed leaves full screen first, its frame gone and nothing saying so yet.
+      setTimeout(layOut, 0);
     });
     // A page closed in full screen leaves the window there, which on Windows
     // and Linux has no way out of its own.
@@ -798,32 +890,34 @@ export const explore = (opts: {
   // No page goes out before the route is known, the session has its look and
   // a clear has ended, after which it would store something again; of the
   // pages asked for until then, the last opens.
-  let opening: string | undefined;
-  const load = (url: string) => {
+  let opening: { readonly url: string; readonly by?: "person" | undefined } | undefined;
+  const load = (url: string, by?: "person") => {
     const first = opening === undefined;
-    opening = url;
+    opening = { url, by };
+    asked = url;
+    tell();
     if (first)
       void Promise.all([routeReady, looking])
         .then(() => cleared)
         .then(() => {
-          const u = opening!;
+          const last = opening!;
           opening = undefined;
-          if (view !== undefined) loadIn(view.webContents, u);
+          if (view !== undefined) loadIn(view.webContents, last.url, last.by);
         });
   };
   // The page, made on first use and opened at `first`.
-  const viewNow = (first: string) => {
+  const viewNow = (first: string, by?: "person") => {
     if (view !== undefined) return view;
     givesKeys = true;
     view = make();
-    load(first);
+    load(first, by);
     return view;
   };
   const go = (url: string) => {
     if (!web(url)) return;
     givesKeys = true;
-    if (view === undefined) viewNow(url);
-    else load(url);
+    if (view === undefined) viewNow(url, "person");
+    else load(url, "person");
   };
   // Hidden and muted while the Explore screen isn't shown.
   const leave = () => {
@@ -850,6 +944,7 @@ export const explore = (opts: {
   const closePages = async () => {
     if (view !== undefined) attached?.contentView.removeChildView(view);
     view = undefined;
+    asked = undefined;
     signingIn = undefined;
     pageProblem = undefined;
     const closed = [...pages].map(
@@ -894,12 +989,15 @@ export const explore = (opts: {
       {
         of: { _tag: "signin", where: {} },
         // One Explore must clear is cleared now; a sign-in Explore was
-        // opened for ends once Explore signed the site in.
+        // opened for ends once Explore signed the site in, but a visit for
+        // access, where the account is signed in all along and its cookies
+        // rotate meanwhile, only once the person ends it.
         f: (r: Record<string, unknown>) => {
           const s = read(SignInRecord, r);
           if (waitsForExplore(s)) void pushes.now();
           if (
             signingIn !== undefined &&
+            signingIn.action !== "get_access" &&
             s.ref.site === signingIn.site &&
             signedInHere(s, signingIn.since)
           ) {
@@ -964,9 +1062,12 @@ export const explore = (opts: {
       }
       // The renderer measures in its CSS pixels, which the window's zoom
       // scales into the content's.
-      placed = scaled(p.bounds, w.webContents.getZoomFactor());
+      const zoom = w.webContents.getZoomFactor();
+      placed = scaled(p.bounds, zoom);
+      whole = p.whole === undefined ? undefined : p.whole * zoom;
       keepShown();
       if (!fullscreen) v.setBounds(rounded(placed));
+      layOut();
       v.setVisible(true);
       v.webContents.setAudioMuted(false);
       layer.over(true);
@@ -1003,13 +1104,14 @@ export const explore = (opts: {
             site: verb.site,
             since: Date.now(),
             ...(verb.action === undefined ? {} : { action: verb.action }),
+            ...(verb.task === undefined ? {} : { task: verb.task }),
           };
           go(verb.page);
           return tell();
         case "answerDownload": {
           const ask = asks.find((a) => a.id === verb.id);
           asks = asks.filter((a) => a !== ask);
-          if (ask !== undefined && verb.take) addAfterPush(ask.call);
+          if (ask !== undefined && verb.take) addAfterPush(ask.call, "window");
           tell();
           return;
         }
@@ -1027,7 +1129,7 @@ export const explore = (opts: {
         case "adBlock":
           return setAdBlock(verb.on);
         case "pageZoom":
-          if (zooms.includes(verb.pageZoom)) zoomTo(verb.pageZoom);
+          zoomTo(zoomOf(verb.pageZoom));
           return;
         case "push":
           return void (await within(5_000, pushes.now()));

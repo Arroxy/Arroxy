@@ -273,10 +273,12 @@ export function Player({
     else void frame.current?.requestFullscreen().catch(() => {});
   };
 
-  const qualityWord =
-    quality === "auto"
-      ? x.t("explore.watch.qualityAuto")
-      : x.t("explore.watch.height", { height: quality });
+  // A picture's name, the core's for it, else its own height, as an older core gives none.
+  const pictureName = (height: number) =>
+    x.t("explore.watch.height", {
+      height: playback.pictures?.find((p) => p.height === height)?.pictureSize ?? height,
+    });
+  const qualityWord = quality === "auto" ? x.t("explore.watch.qualityAuto") : pictureName(quality);
   const captionWord =
     caption < 0
       ? x.t("explore.watch.captionsOff")
@@ -438,7 +440,7 @@ export function Player({
                   { value: "auto", label: x.t("explore.watch.qualityAuto") },
                   ...heights.map((h) => ({
                     value: String(h),
-                    label: x.t("explore.watch.height", { height: h }),
+                    label: pictureName(h),
                   })),
                 ]}
                 onPick={(v) => pickQuality(v === "auto" ? "auto" : Number(v))}

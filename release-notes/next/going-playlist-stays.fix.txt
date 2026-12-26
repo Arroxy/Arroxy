@@ -1,0 +1,1 @@
+Removing a playlist that is still downloading, picked with other rows, no longer drops its row while its videos go on.

@@ -149,6 +149,41 @@ function Host({ node, kept }: { node: HTMLElement; kept: { current: HTMLElement 
   );
 }
 
+/**
+ * What is drawn once and moves between places, such as beside and over the
+ * main area, without remounting: put `drawn` where it always is, and `host`
+ * where it shows now. `node` holds it, and can take the focus itself.
+ */
+export function useMoving() {
+  const [node] = useState(() => {
+    const n = document.createElement("div");
+    n.className = "flex min-h-0 min-w-0 flex-1 flex-col outline-none";
+    // A page focuses the pane itself, so focus there is kept like any in it.
+    n.tabIndex = -1;
+    return n;
+  });
+  // The control in it that last had focus, given back when the node moves.
+  const kept = useRef<HTMLElement>(undefined);
+  useLayoutEffect(() => {
+    const onIn = (e: FocusEvent) => (kept.current = e.target as HTMLElement);
+    // Focus leaving for somewhere else is the user's: a move leaves it on nothing.
+    const onOut = (e: FocusEvent) => {
+      if (e.relatedTarget && !node.contains(e.relatedTarget as Node)) kept.current = undefined;
+    };
+    node.addEventListener("focusin", onIn);
+    node.addEventListener("focusout", onOut);
+    return () => {
+      node.removeEventListener("focusin", onIn);
+      node.removeEventListener("focusout", onOut);
+    };
+  }, [node]);
+  return {
+    node,
+    drawn: (what: React.ReactNode) => createPortal(what, node),
+    host: <Host node={node} kept={kept} />,
+  };
+}
+
 export function Split({
   main,
   side,
@@ -166,28 +201,7 @@ export function Split({
   const x = useText();
   const pane = usePanelRef();
   // The pane renders once, into this node, which moves between beside and page.
-  const [node] = useState(() => {
-    const n = document.createElement("div");
-    n.className = "flex min-h-0 min-w-0 flex-1 flex-col outline-none";
-    // A page focuses the pane itself, so focus there is kept like any in it.
-    n.tabIndex = -1;
-    return n;
-  });
-  // The control in the pane that last had focus, given back when the node moves.
-  const kept = useRef<HTMLElement>(undefined);
-  useLayoutEffect(() => {
-    const onIn = (e: FocusEvent) => (kept.current = e.target as HTMLElement);
-    // Focus leaving for somewhere else is the user's: a move leaves it on nothing.
-    const onOut = (e: FocusEvent) => {
-      if (e.relatedTarget && !node.contains(e.relatedTarget as Node)) kept.current = undefined;
-    };
-    node.addEventListener("focusin", onIn);
-    node.addEventListener("focusout", onOut);
-    return () => {
-      node.removeEventListener("focusin", onIn);
-      node.removeEventListener("focusout", onOut);
-    };
-  }, [node]);
+  const { node, drawn, host } = useMoving();
   // The main area's last focus, and its row's key in case the row is redrawn.
   const home = useRef<{ el: HTMLElement; key: string | undefined }>(undefined);
   const { ref, width, form, mainProps, cover } = useCover({
@@ -213,11 +227,10 @@ export function Split({
         home.current = { el: e.target, key: rowKeyOf(e.target) };
       }}
     >
-      {createPortal(
+      {drawn(
         <TopArea start={form === "page"}>
           <PaneForm.Provider value={paneForm}>{side}</PaneForm.Provider>
         </TopArea>,
-        node,
       )}
       <ResizablePanelGroup
         orientation="horizontal"
@@ -255,7 +268,6 @@ export function Split({
               panelRef={pane}
               defaultSize={rem(savedWidth() ?? sideUsual)}
               minSize={rem(paneMin)}
-              maxSize={rem(Math.max(paneMin, width - mainMin))}
               groupResizeBehavior="preserve-pixel-size"
               className="flex min-w-0"
             >
@@ -264,7 +276,7 @@ export function Split({
                 className="flex min-w-0 flex-1 flex-col bg-background"
                 aria-label={label}
               >
-                <Host node={node} kept={kept} />
+                {host}
               </aside>
             </ResizablePanel>
           </>
@@ -280,7 +292,7 @@ export function Split({
         >
           {/* The window's page now, the screen's own heading under it out of reach. */}
           <h1 className="sr-only">{label}</h1>
-          <Host node={node} kept={kept} />
+          {host}
         </section>
       ) : null}
     </div>

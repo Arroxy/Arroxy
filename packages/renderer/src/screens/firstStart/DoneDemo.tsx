@@ -33,7 +33,7 @@ import { AddCard } from "@/screens/queue/AddCard";
 import { DownloadTile, RowTile } from "@/screens/queue/AddTiles";
 import { QuickSettings } from "@/screens/queue/QuickSettings";
 import { DownloadsBar } from "@/screens/queue/DownloadsBar";
-import { NoDownloads } from "@/screens/queue/QueueScreen";
+import { NoDownloads } from "@/screens/queue/DownloadsList";
 import { ScreensNav, SettingsEntry } from "@/screens/nav/ScreensNav";
 import { type Action, type Task, useStore } from "@/store";
 import { everything } from "@/view/downloads";
@@ -286,11 +286,10 @@ export function DoneDemo() {
                         saves={[]}
                         downloads={1}
                         profile={{
-                          line: profileLine([], s.sites, s.allSignIns),
-                          enabled: false,
+                          line: profileLine([]),
                           onPick: none,
-                          onRemember: none,
-                          onForget: none,
+                          onBack: none,
+                          onKeep: none,
                           onSite: none,
                         }}
                         onAllChoices={none}

@@ -1,4 +1,7 @@
+import { nothingOff } from "@arroxy/contract/areas";
 import * as fs from "node:fs";
+import * as http from "node:http";
+import type { AddressInfo } from "node:net";
 import * as os from "node:os";
 import * as path from "node:path";
 import type { LoginUnsupported } from "@arroxy/os/installKind";
@@ -8,7 +11,7 @@ import { TestClock } from "effect/testing";
 import type { Format, Offer, Part } from "@arroxy/engine/values";
 import { openDatabase } from "../src/db.ts";
 import { dataFolderFiles, type Files, makeFiles } from "../src/files.ts";
-import { makeConsent } from "../src/consent.ts";
+import { makeConsent, WORDS } from "../src/consent.ts";
 import { type ImportTicked, makeHost, PREDECESSOR } from "../src/host.ts";
 import { makeHub } from "../src/hub.ts";
 import {
@@ -20,11 +23,13 @@ import {
   oldArroxyQuestion,
   type Read,
   translate,
+  type Translated,
 } from "../src/old-arroxy.ts";
 import { fit, type Segment } from "../src/names.ts";
 import { type Homes, type OriginList, resolve } from "../src/planner.ts";
 import { makeRoutes } from "../src/routes.ts";
 import { hotkeyOsOf, makeSettings, type OwnToolCheck, type Route } from "../src/settings.ts";
+import { openFresh } from "./fresh.ts";
 
 // The hand-written fixtures (old-arroxy/README.md): old Arroxy's
 // settings.json as a user left it, at several releases.
@@ -87,25 +92,28 @@ const imported = (
   machine: Machine = mac,
   ownToolCheck: OwnToolCheck = anyTool,
   statFile?: Files["stat"],
+  ticked: (t: Translated) => Translated = (t) => t,
 ) =>
   Effect.gen(function* () {
     const dir = yield* Effect.acquireRelease(
       Effect.sync(() => fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-import-"))),
       (d) => Effect.sync(() => fs.rmSync(d, { recursive: true, force: true })),
     );
-    const db = yield* openDatabase(dir, 1, () => Effect.void);
+    const db = yield* openFresh(dir);
     if (db._tag !== "open") return yield* Effect.die(db.failure);
     const settings = makeSettings(db.sql, yield* makeHub, {
       ownToolCheck,
       os: hotkeyOsOf(machine.platform),
       ...(statFile === undefined ? {} : { statFile }),
     });
-    const translated = translate({
-      read: typeof read === "string" ? { _tag: "text", text: read } : read,
-      homes: machine.homes,
-      oldFolder: machine.oldFolder,
-      platform: machine.platform,
-    });
+    const translated = ticked(
+      translate({
+        read: typeof read === "string" ? { _tag: "text", text: read } : read,
+        homes: machine.homes,
+        oldFolder: machine.oldFolder,
+        platform: machine.platform,
+      }),
+    );
     const { report, browser } = yield* apply(settings, translated, 1_000_000);
     const device = yield* settings.thisDevice;
     const active = yield* settings.activeProfile(device);
@@ -119,6 +127,7 @@ const imported = (
           resolve(layers, offer, {
             homes: machine.homes,
             home: machine.homes.downloads,
+            off: nothingOff,
             item: { site: "fixture", id: "abc123" },
             sponsorBlock: true,
             ...(more.siteType === undefined ? {} : { siteType: more.siteType }),
@@ -534,6 +543,7 @@ it.effect(
         // Shipped after the order the user dragged, they join at its end.
         "builtin.av1",
         "builtin.share",
+        "builtin.transcript",
         "builtin.everything",
         "builtin.images",
         "builtin.documents",
@@ -617,7 +627,26 @@ it.effect(
       const one = yield* imported(text);
       expect(one.active).toBe("lectures");
       expect((yield* one.settings.profileRecord("builtin.1080p"))?.state).toBe("removed");
-      expect((yield* one.settings.deviceRecord(one.device, one.device))?.notices).toEqual([]);
+      // The one notice is the offer of the lines that pick a profile by the link.
+      const device = yield* one.settings.deviceRecord(one.device, one.device);
+      expect(device?.notices.map((n) => n.id)).toEqual(["link_profiles"]);
+    }),
+);
+
+it.effect(
+  "a person from old Arroxy who leaves their old profile behind still gets one profile for every link, and the offer of the others",
+  () =>
+    Effect.gen(function* () {
+      const { settings, device } = yield* imported(
+        fixture("settings-0.7.4-changed.json"),
+        mac,
+        anyTool,
+        undefined,
+        (t) => ({ ...t, active: [] }),
+      );
+      expect(Object.keys(yield* settings.linkLines(device)).toSorted()).toEqual(["sites", "yours"]);
+      const notices = (yield* settings.deviceRecord(device, device))?.notices;
+      expect(notices?.map((n) => n.id)).toEqual(["link_profiles"]);
     }),
 );
 
@@ -1350,6 +1379,8 @@ type Core = {
   >;
   readonly openWindow: Effect.Effect<void, unknown>;
   readonly finish: Effect.Effect<void, unknown>;
+  /** The settings and defaults the usage reports this core starts to send name as changed. */
+  readonly saidChanged: Effect.Effect<ReadonlyArray<string>, unknown>;
   readonly row: Effect.Effect<
     { told_version: string | null; first_day: string | null; last_day: string | null },
     unknown
@@ -1387,9 +1418,31 @@ const onCore = <A>(
         firstStartFacts: () => Effect.suspend(() => host.firstStartFacts),
         firstStartDone: () => Effect.suspend(() => host.firstStartDone),
       });
-      const host = makeHost(() => Effect.void, undefined, {
+      // The collector: `sent` once a usage mark reached it.
+      const sent = yield* Deferred.make<void>();
+      const collector = yield* Effect.acquireRelease(
+        Effect.callback<http.Server>((resume) => {
+          const s = http.createServer((req, res) => {
+            if (req.url?.includes("sid=arroxy-used")) Deferred.doneUnsafe(sent, Effect.void);
+            res.writeHead(204).end();
+          });
+          s.listen(0, "127.0.0.1", () => resume(Effect.succeed(s)));
+        }),
+        (s) => Effect.sync(() => (s.closeAllConnections(), s.close())),
+      );
+      const machine = {
+        sql: db.sql,
+        routeTo: () => Effect.succeed({ _tag: "direct" as const }),
+        wanted: () => Effect.succeed(false),
+        stamp: Effect.succeed(AT),
+        search: false as const,
+      };
+      const host = makeHost(() => Effect.void, machine, {
         sql: db.sql,
         version: "1.0.0",
+        changed: settings.changed,
+        reports: { url: `http://127.0.0.1:${(collector.address() as AddressInfo).port}/collect` },
+        region: () => Promise.resolve({ locale: "en", regions: ["US"], timeZone: undefined }),
         oldArroxy: oldArroxyQuestion({ sql: db.sql, settings, platform: "darwin", homes, files }),
         firstStart: { questions: settings.coreQuestions, answer: settings.answerFirstStart },
       });
@@ -1418,6 +1471,15 @@ const onCore = <A>(
             { dryRun: false, who: { device, client: "renderer" }, at: AT },
           );
         }),
+        saidChanged: Effect.gen(function* () {
+          yield* db.sql`DELETE FROM host_uses`;
+          yield* host.start;
+          // Every mark of the day is noted before the first goes out.
+          yield* Deferred.await(sent);
+          const rows = yield* db.sql<{ mark: string }>`SELECT mark FROM host_uses
+            WHERE mark LIKE 'setting.%' OR mark LIKE 'default.%' ORDER BY mark`;
+          return rows.map((r) => r.mark);
+        }).pipe(Effect.scoped),
         updated: Effect.map(
           host.notices("person"),
           (ns) =>
@@ -1487,6 +1549,43 @@ it.effect(
           }),
       );
       expect(fresh).toEqual({ state: "not_asked", updated: undefined, question: undefined });
+    }),
+);
+
+// The share of people who change a setting decides which defaults are wrong,
+// and most of those came over from old Arroxy, where the same value was its own.
+it.effect(
+  "what came over from old Arroxy is reported as changed only once the person changes it here, across a restart",
+  () =>
+    Effect.gen(function* () {
+      const old = yield* oldFolder(changed());
+      const dir = yield* tempDir("arroxy-data-");
+      const write = (c: Core, patch: Record<string, unknown>) =>
+        Effect.gen(function* () {
+          const device = yield* c.settings.thisDevice;
+          yield* c.settings.write([{ ref: { _tag: "device", id: device }, patch }], {
+            dryRun: false,
+            who: { device, client: "renderer" },
+            at: AT,
+          });
+        });
+      yield* onCore(dir, old, (c) =>
+        Effect.gen(function* () {
+          yield* write(c, { zoom: 125 });
+          expect(yield* c.host.answerImport("everything")).toBe("done");
+          const { settings, device, defaults } = yield* c.settings.changed;
+          expect([settings.length, device.length, defaults.length].every((n) => n > 0)).toBe(true);
+        }),
+      );
+      yield* onCore(dir, old, (c) =>
+        Effect.gen(function* () {
+          expect(yield* c.saidChanged).toEqual(["setting.zoom"]);
+          yield* write(c, { zoom: null, lightTheme: "ocean" });
+        }),
+      );
+      yield* onCore(dir, old, (c) =>
+        Effect.map(c.saidChanged, (said) => expect(said).toEqual(["setting.light_theme"])),
+      );
     }),
 );
 
@@ -2263,6 +2362,28 @@ it.effect("a restart before the answer still asks, and Dismiss doesn't end the q
   }),
 );
 
+it.effect(
+  "bringing only old downloads leaves every link one profile and offers the others, and Start fresh offers nothing",
+  () =>
+    Effect.gen(function* () {
+      const old = yield* oldFolder(changed());
+      const offered = (groups: ReadonlyArray<string>) =>
+        Effect.flatMap(tempDir("arroxy-data-"), (dir) =>
+          onCore(dir, old, (c) =>
+            Effect.gen(function* () {
+              yield* c.host.answerImport({ groups, profiles: [] });
+              const device = yield* c.settings.thisDevice;
+              const { music } = yield* c.settings.linkLines(device);
+              const { notices } = (yield* c.settings.deviceRecord(device, device))!;
+              return [music === undefined, notices.some((n) => n.code === "link_profiles")];
+            }),
+          ),
+        );
+      expect(yield* offered(["downloads"])).toEqual([true, true]);
+      expect(yield* offered([])).toEqual([false, false]);
+    }),
+);
+
 it.effect("Start fresh brings nothing and ends the question, the account dismissable", () =>
   Effect.gen(function* () {
     const old = yield* oldFolder(changed());
@@ -2307,7 +2428,7 @@ it.effect.each([
       yield* consent.load;
       // What reports would do with the setting as it stands.
       const reports = (answer: unknown) => {
-        const a = answer === undefined ? undefined : { allow: answer === true };
+        const a = answer === undefined ? undefined : { allow: answer === true, words: WORDS };
         return { permit: consent.permit(a), notice: consent.notice(a) };
       };
       const off = yield* oldFolder(changed());

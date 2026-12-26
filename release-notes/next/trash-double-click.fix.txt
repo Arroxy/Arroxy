@@ -1,0 +1,1 @@
+A double click on Move to trash can no longer delete a file for good where its drive has no trash.

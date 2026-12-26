@@ -766,6 +766,12 @@ describe("the error table", () => {
       { code: "no_space" },
     ],
     [
+      "a file past the largest a FAT32 drive takes",
+      // Hand-written: the full disk's lines with the system's words for EFBIG.
+      ["[out#0/mp4 @ 0x600003a10000] Error writing trailer: File too large"],
+      { code: "file_too_big" },
+    ],
+    [
       "WebM refusing a codec",
       [
         "[webm @ 0x12f004080] Only VP8 or VP9 or AV1 video and Vorbis or Opus audio and WebVTT subtitles are supported for WebM.",

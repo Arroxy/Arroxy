@@ -5,6 +5,7 @@
 import {
   ArrowRightLeft,
   AudioLines,
+  Ban,
   Copy,
   Download,
   ExternalLink,
@@ -18,11 +19,14 @@ import {
   ListX,
   MessageSquare,
   MessageSquareWarning,
+  MicOff,
+  MicVocal,
   MousePointer2,
   Pause,
   Play,
   RotateCcw,
   Scissors,
+  ScrollText,
   ShieldBan,
   Star,
   Trash2,
@@ -46,6 +50,7 @@ export const actionIcons: Readonly<Record<string, LucideIcon>> = {
   download_again: Download,
   // Off the list, its files kept: only what takes files shows a bin.
   remove: ListX,
+  drop_extra: Ban,
   copy_link: Copy,
   open_at_site: ExternalLink,
   move_to_trash: Trash2,
@@ -60,9 +65,13 @@ export const actionIcons: Readonly<Record<string, LucideIcon>> = {
   change_container: FileType,
   embed: Layers,
   sponsorblock: ShieldBan,
+  get_lyrics: MicVocal,
+  look_again: MicVocal,
+  remove_lyrics: MicOff,
   // Where a file that moved is now.
   find_it: FileSearch,
   pick_result_file: MousePointer2,
+  make_transcript: ScrollText,
 };
 
 /** The icon of the verb `code`, decorative beside its words; none for a verb without one. */

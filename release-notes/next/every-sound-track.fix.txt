@@ -1,0 +1,1 @@
+A video or song from a direct link keeps every sound track its file has when Sound tracks is set to All of them, and Arroxy says which it leaves out otherwise. A finished file with several sound tracks is no longer replaced by an MP3 of only one of them.

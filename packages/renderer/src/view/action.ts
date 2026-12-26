@@ -39,6 +39,14 @@ export function useSuggestionText() {
   return (g: Suggestion) => unmarked(x.code("suggestion", g));
 }
 
+/**
+ * An action's key among those it is listed with: its code, and its
+ * parameters too, since a code may be offered once per thing it acts on,
+ * as Don't make is once per extra.
+ */
+export const actionKey = (a: Action) =>
+  a.params === undefined ? a.code : `${a.code}:${JSON.stringify(a.params)}`;
+
 /** An action's label: its code's catalog entry with the core's parameters, and its reach on a set. */
 export function useActionText() {
   const x = useText();
@@ -104,6 +112,13 @@ export const startTimeAction = (t: Task): Action | undefined => {
 /** Whether `a` asks for its value before it is sent, beside the list it was pressed in. */
 export const opensPane = (a: Action) => a.code === "limit_speed";
 
+/** The id of the one record `a` acts on; undefined for an action on a set, of one too. */
+export const oneOf = (a: Action): string | undefined =>
+  a.reach !== undefined
+    ? undefined
+    : (a.call as { batch?: ReadonlyArray<{ ref?: { id?: string } }> } | undefined)?.batch?.[0]?.ref
+        ?.id;
+
 /**
  * Shows a file or folder in the file manager, or says why the window can't:
  * a window in a browser has no shell, a path that moved isn't there, and a
@@ -137,7 +152,9 @@ export function useOpenFile() {
     const by = (code: string) => t.actions.find((a) => a.code === code);
     const a = (where === "file" ? by("open_file") : undefined) ?? by("show_folder");
     const away = filesGone(t);
-    const path = t.outputs.find((o) => o.required && o.state === "delivered")?.files[0];
+    const path = t.outputs.find(
+      (o) => (t.transcript ? o.output === "transcript" : o.required) && o.state === "delivered",
+    )?.files[0];
     return a ?? (away !== undefined && path !== undefined ? { away, path } : undefined);
   };
   return {
@@ -188,13 +205,15 @@ export function useTellReport() {
  * still returned; `tell` takes that telling over for a call that goes
  * through `said`, for a caller that sends many and says them together,
  * except one that would download again a video in Downloads, whose own
- * toast names that copy (`inDownloadsToast`), and Find it's that found no
- * file, whose own offers the ways on (`notFoundToast`). A
+ * toast names that copy (`inDownloadsToast`), and Find it's that left a
+ * file not found, whose own offers the ways on (`notFoundToast`). A
  * write that retried more than one task says how many (`retriedBy`) in a
  * toast. New link… without a link opens the details at its field; Choose sites opens Sites, Sign in on Sites the site's row there, Send feedback the form in the
  * side pane, Report this the same form about its download, and Star on GitHub its page before its call.
+ * `task`: the download whose actions these are, which Explore offers to try
+ * again once the person has got access at its site.
  */
-export function useAct() {
+export function useAct(task?: string) {
   const now = useStoreNow();
   const go = useGo();
   const feedback = useFeedbackPane();
@@ -311,7 +330,7 @@ export function useAct() {
       // nothing.
       const named = (a.params as { readonly page?: unknown } | undefined)?.page;
       if (named === undefined) {
-        const after = fixAfterText(x.t, a.params, on);
+        const after = fixAfterText(x.t, a, on);
         return void s.toast({
           key: "action.atSource",
           values: { action: after === undefined ? x.action(a) : `${x.action(a)}. ${after}` },
@@ -340,6 +359,7 @@ export function useAct() {
           : a.code === "confirm_at_site"
             ? { action: "confirm_at_site" }
             : {}),
+        ...(task === undefined ? {} : { task }),
       });
       return void go("explore");
     }
@@ -378,11 +398,9 @@ export function useAct() {
     // A speed limit: one download's, or a list's, is a row of its details; several's, the side
     // pane asks for and sends back here filled, as it does for one whose details ask a question.
     if (opensPane(a) && fills.length === 0) {
-      const one = (a.call as { batch?: ReadonlyArray<{ ref?: { id?: string } }> } | undefined)
-        ?.batch?.[0]?.ref?.id;
+      const one = oneOf(a);
       const asks = s.tasks.some((t) => t.ref.id === one && questionOf(t) !== undefined);
-      if (a.reach !== undefined || one === undefined || asks)
-        return void actionPane.show({ action: a });
+      if (one === undefined || asks) return void actionPane.show({ action: a });
       return void go("queue", { task: one, row: "speedLimit" });
     }
     // An add's start time is a row of each download that waits for it.
@@ -428,6 +446,7 @@ export function useAct() {
     });
     if (used === undefined) return;
     if ("unsaved" in used) return void s.toast(missed ?? unsavedToast(used.unsaved));
+    if (missed) s.toast(missed);
     return counted(a, used.done);
   };
 }

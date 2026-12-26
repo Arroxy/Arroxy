@@ -1,0 +1,1 @@
+Explore's page zoom now opens in its toolbar, so the page stays in sight, and goes from 25 to 500%. You can also type the size you want.

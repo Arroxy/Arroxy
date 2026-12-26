@@ -1,0 +1,1 @@
+arroxy task list says under a finished list why it kept nothing, as the window does. It also says when a finished download took what its link had instead of what you asked for, and when its site gives signed-in people more.

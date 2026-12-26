@@ -1,7 +1,8 @@
 // The daemon's entry point: `node main.ts --data <folder> [--tools <folder>]
 // [--reports-url <url> [--channel <name>]] [--feedback-url <url>]
 // [--mount-parent <folder>]…`.  On a computer the app starts it; on a
-// server, whatever runs it does.  `--tools` names the tools list this
+// server, whatever runs it does, with `UV_THREADPOOL_SIZE` set to 16 as the
+// app sets it (`FILE_THREADS`, packages/os/src/environment.ts).  `--tools` names the tools list this
 // build trusts (daemon.ts, ToolsSource); `--reports-url`, the collector
 // usage reports go to, and `--channel`, how this install came (reports.ts):
 // without a URL, as in dev, tests and source runs, none go out;
@@ -132,6 +133,7 @@ const daemon = runDaemon(
     ...(process.argv[1] === undefined ? {} : { script: process.argv[1] }),
     fixtureSite: args.includes("--fixture-site"),
     allAreas: args.includes("--all-areas"),
+    ownLog: args.includes("--own-log"),
     ...(appUpdate === undefined ? {} : { appUpdate }),
     ...(install === undefined ? {} : install),
     ...(oldArroxy === undefined ? {} : { oldArroxy }),

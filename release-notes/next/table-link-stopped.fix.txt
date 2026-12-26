@@ -1,0 +1,1 @@
+In Downloads as a table, a download whose link stopped working says so, not only how much of it is here.

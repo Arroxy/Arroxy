@@ -844,6 +844,22 @@ const extractorError = /^\[(?!download\]|gallery-dl\])[^\]]+\]\[error\] /;
 // Whether `e` is the error gallery-dl's words gave Arroxy no reading of.
 const isGeneric = (e: DownloaderError) => e._tag === "engine_error" && e.code === "gallery_dl";
 
+// What a system's error on a file of the run's own means, by its number: any
+// other may pass (`write`).  A name the drive can't hold comes from the site.
+const driveErrors: Readonly<Record<string, readonly [code: string, class_: DownloaderClass]>> = {
+  "Errno 28": ["no_space", backoff],
+  "WinError 112": ["no_space", backoff],
+  "Errno 27": ["file_too_big", final],
+  "Errno 1": ["write_refused", final],
+  "Errno 13": ["write_refused", final],
+  "Errno 30": ["write_refused", final],
+  "WinError 5": ["write_refused", final],
+  "WinError 19": ["write_refused", final],
+  "Errno 36": ["gallery_dl", unreadable],
+  "Errno 63": ["gallery_dl", unreadable],
+  "WinError 123": ["gallery_dl", unreadable],
+  "WinError 206": ["gallery_dl", unreadable],
+};
 // A failed run's error from what it logged: the last error line's class
 // and message, or the last HTTP status a download met or request of one that
 // got no answer.
@@ -855,12 +871,11 @@ export const classifyLog = (
   for (const line of stderr.toReversed()) {
     // An error of a file's own, which ends the run (job.py, `run`): it says
     // nothing of the site, whatever an earlier file met there.
-    if (
-      /\]\[error\] Unable to download data:\s+(?!Connection|gaierror)\w+: \[(?:Errno|WinError) \d+\]/.test(
+    const own =
+      /\]\[error\] Unable to download data:\s+(?!Connection|gaierror)\w+: \[((?:Errno|WinError) \d+)\]/.exec(
         line,
-      )
-    )
-      return engineError("gallery_dl", unreadable, line);
+      );
+    if (own !== null) return engineError(...(driveErrors[own[1]!] ?? ["write", backoff]), line);
     const e = /^\[[^\]]+\]\[error\] (\w+): (.*)$/.exec(line);
     if (e !== null) return classify(e[1]!, e[2]!, now);
     // An extraction that aborts is logged by its message alone, with no class

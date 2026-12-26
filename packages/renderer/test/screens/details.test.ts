@@ -240,7 +240,7 @@ test("a download's quality grid starts at the formats the quality rule picks; fo
 
 // Bug: a list's downloads stood in a row for each section, so none of them
 // paused or cancelled the whole list.
-test("a list's row pauses the whole list by its button, moving to Paused still picked, and resumes it; Cancel in its details cancels what is left of it and keeps what is done", async () => {
+test("a list's row pauses the whole list by its button, moving to Paused still picked, and resumes it; Cancel in its details cancels what is left of it and keeps what is done, which its row, opened and ticked, counts and Copy links copies without the list itself", async () => {
   const { page, scenario } = await journey(browser, "list-downloading");
   const details = page.getByRole("complementary", {
     name: /^(Download details|Choose from the |Download this video)/,
@@ -265,4 +265,18 @@ test("a list's row pauses the whole list by its button, moving to Paused still p
   await expect(row).toContainText("4 videos · Finished");
   await expect(inSection("Paused")).toHaveCount(0);
   await expect(inSection("Downloading")).toHaveCount(0);
+  // Under it are the four done and the one cancelled.
+  // Bug: ticked while open, it counted 6 for the 5, and copied its own link beside theirs.
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await details.getByRole("button", { name: "Close" }).click();
+  await expect(row).toHaveAttribute("aria-selected", "false");
+  await row.getByRole("button", { name: "Show its downloads" }).click();
+  await row.getByRole("checkbox").click();
+  const bar = page.getByRole("toolbar", { name: "Selected downloads" });
+  await expect(bar).toContainText("5 selected");
+  await bar.getByRole("button", { name: "Copy links" }).click();
+  await expect(page.getByText("Copied 5 links.")).toBeVisible();
+  const links = (await page.evaluate(() => navigator.clipboard.readText())).split(/\r?\n/);
+  expect(links.filter((l) => l.includes("/list/"))).toEqual([]);
+  expect(new Set(links).size).toBe(5);
 });

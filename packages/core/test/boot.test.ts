@@ -36,6 +36,16 @@ it.each([
     { code: "data_folder_unwritable", params: { path: data } },
   ],
   [
+    "a database whose drive is full",
+    [sqlite(13, "database or disk is full")],
+    { code: "disk_full", params: { path: data } },
+  ],
+  [
+    "a file there is no room to write, which its error doesn't name",
+    [Object.assign(new Error("ENOSPC: no space left on device, write"), { code: "ENOSPC" })],
+    { code: "disk_full", params: { path: data } },
+  ],
+  [
     "a refusal outside the data folder, such as a download's folder",
     [os("EACCES", path.join(path.sep, "users", "u", "Videos", "x.part"))],
     {

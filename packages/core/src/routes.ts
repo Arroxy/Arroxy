@@ -23,22 +23,25 @@
 // direct one included: a step's second request in a row to a host that got
 // no answer makes the host quiet, and while it is, each step bound there
 // waits (`no_answer`) without starting its tool.  The first step offered
-// once the host's wait is over checks it with one HEAD through the route,
-// and a check that passes lets that step out alone, as the host's trial,
-// as does a direct check that fails on a link host the name servers say
-// doesn't exist, whose tool then fails it as not found (`host_not_found`):
+// once the host's wait is over has it checked with one HEAD through the
+// route, which no offer waits on: every step holds meanwhile.  A check
+// that passes lets one step out alone, as the host's trial, as does a
+// direct check that fails on a link host the name servers say doesn't
+// exist, whose tool then fails it as not found (`host_not_found`):
 // its first bytes, or any word of the site's own, wake every step waiting
 // on the host, and its silence makes the wait before the next check longer
-// (10 s, 30 s, then each minute), which a failed check doesn't.  Why: the network coming back moves every
-// download within seconds with no one acting, an offline computer starts
-// no tool, and a site the network blocks by name costs one try a minute,
-// never one per download.  An OS online event would do neither: Node has
-// none, the daemon runs without Electron's, and no interface changes when
-// a router or a VPN comes back.
+// (10 s, 30 s, then each minute), which a failed check doesn't.  Once that
+// wait is over every step is woken too, since one that waited behind a trial
+// has no time of its own (`wakeWhenDue`).  Why: the
+// network coming back moves every download within seconds with no one acting,
+// an offline computer starts no tool, and a site the network blocks by name
+// costs one try a minute, never one per download.  An OS online event would
+// do neither: Node has none, the daemon runs without Electron's, and no
+// interface changes when a router or a VPN comes back.
 
 import * as net from "node:net";
 import Undici from "@effect/platform-node/Undici";
-import { Effect } from "effect";
+import { Deferred, Duration, Effect, Exit } from "effect";
 import { closingDead, type Looks } from "./connections.ts";
 import { linkHostMissing, type Unresolved } from "./hostNames.ts";
 import { readProxyAddress } from "./proxyAddress.ts";
@@ -147,16 +150,28 @@ const hostAnswers = (route: Route, origin: string) =>
 // network that blocks the site by name costs one step's try a minute.
 const QUIET_WAITS = [10, 30, 60].map((s) => s * 1_000_000);
 
+// How long a passed check lets a step out: past it, as when the host's one
+// step was paused meanwhile, the host is checked again.  Long, since a step
+// may wait for its slot between a check and its pass, and a pass that ended
+// first would have it wait for a slot again for good.
+const PASS_KEPT = 3600 * 1_000_000;
+
+// How long a passed check is kept for a step whose Try now waited for it,
+// which may be paused or held on something else by then.
+const PRESSED_FIRST = 1_000_000;
+
 // What a step waiting on a quiet host is told: since when it is quiet,
-// when it is checked next, absent while a trial is out, which wakes it by
-// its key, and the keys that wake it.  `answered`: the step was the host's
+// when it asks again, absent while a trial is out, which wakes it by its
+// key, and the keys that wake it.  `answered`: the step was the host's
 // trial, so the host answered a check (or its name is unknown) just before
-// the step's request got no answer.
+// the step's request got no answer.  `trying`: a Try now of the step's own
+// waits for its answer.
 export interface QuietHold {
   readonly since: Micros;
   readonly answered?: true;
   readonly until?: Micros;
   readonly keys: ReadonlyArray<string>;
+  readonly trying?: boolean;
 }
 
 // How a step's request to a host ended, as Sites tells it: the host
@@ -185,29 +200,95 @@ export const makeRoutes = (
   hostMissing: (unresolved: Unresolved) => Effect.Effect<boolean> = linkHostMissing,
 ) => {
   // Host liveness: each host whose steps got no answer on a route, by
-  // route and origin; `checked` is when it was last checked, on the clock
-  // and as a stamp, `trial` the step a passed check let out, `wait` an
-  // index into `QUIET_WAITS`.
-  const quiet = new Map<
-    string,
-    { since: Micros; checked: Micros; stamp: Micros; wait: number; trial?: string | undefined }
-  >();
+  // route and origin; `checked` is when its last check began and `stamp`
+  // the stamp up to which every Try now has had its answer, `running` that
+  // check's end while it runs, `passed` when it passed, until a step goes out,
+  // `pressed` that a Try now waits for it, `trial` the step that went out,
+  // `wait` an index into `QUIET_WAITS`.
+  interface Quiet {
+    since: Micros;
+    checked: Micros;
+    stamp: Micros;
+    wait: number;
+    running?: Deferred.Deferred<void> | undefined;
+    passed?: Micros | undefined;
+    pressed?: boolean;
+    trial?: string | undefined;
+  }
+  const quiet = new Map<string, Quiet>();
   const quietKey = (route: Route, origin: string) => `${routeKey(route)} ${origin}`;
   const hostUpKey = (key: string) => `host-up:${key}`;
   const trialKey = (key: string) => `host-trial:${key}`;
-  const quietHold = (
-    key: string,
-    q: {
-      readonly since: Micros;
-      readonly checked: Micros;
-      readonly wait: number;
-      readonly trial?: string | undefined;
-    },
-  ): QuietHold => ({
-    since: q.since,
-    ...(q.trial === undefined ? { until: (q.checked + QUIET_WAITS[q.wait]!) as Micros } : {}),
-    keys: [hostUpKey(key), trialKey(key), ROUTE_KEY],
-  });
+  // Of the steps whose Try now waits for its answer: a passed check
+  // wakes every step, but a pass of the queue may skip one with no key the
+  // others lack, and a failed check wakes these alone, since it answers a
+  // Try now made before it and one made since brings the next.
+  const triedKey = (key: string) => `host-tried:${key}`;
+  const untilOf = (q: Quiet, at: Micros) => {
+    if (q.trial !== undefined) return undefined;
+    // Asked again after a wait more, where the check's end doesn't wake it.
+    if (q.running !== undefined) return at + QUIET_WAITS[q.wait]!;
+    if (q.passed !== undefined) return q.passed + PRESSED_FIRST;
+    return q.checked + QUIET_WAITS[q.wait]!;
+  };
+  const quietHold = (key: string, q: Quiet, at: Micros, pressed = false): QuietHold => {
+    const until = untilOf(q, at) as Micros | undefined;
+    return {
+      since: q.since,
+      ...(until === undefined ? {} : { until }),
+      keys: [hostUpKey(key), trialKey(key), ...(pressed ? [triedKey(key)] : []), ROUTE_KEY],
+      ...(pressed ? { trying: true } : {}),
+    };
+  };
+  // Wakes the steps waiting on a quiet host when it may be asked again, unless
+  // one brought a check before.  One that waits behind a trial has no time of
+  // its own, and a pass of the queue may skip it for another that got a time,
+  // which may be paused or removed before that comes: nothing else would wake it.
+  const wakeWhenDue = (key: string, q: Quiet) =>
+    Effect.gen(function* () {
+      const { checked } = q;
+      const at = yield* now;
+      yield* Effect.forkDetach(
+        Effect.andThen(
+          Effect.sleep(
+            Duration.micros(BigInt(Math.max(0, Math.ceil((untilOf(q, at) ?? at) - at)))),
+          ),
+          Effect.suspend(() =>
+            quiet.get(key) === q &&
+            q.checked === checked &&
+            q.trial === undefined &&
+            q.running === undefined
+              ? onKey(trialKey(key))
+              : Effect.void,
+          ),
+        ),
+      );
+    });
+  // Runs a quiet host's check, begun at `stamp`.  One that fails on a name
+  // the name servers say doesn't exist lets a step out too, for its tool to
+  // fail it as not found; one that breaks counts as failed.
+  const runCheck = (key: string, q: Quiet, stamp: Micros, route: Route, origin: string) =>
+    Effect.gen(function* () {
+      const passed = yield* Effect.exit(
+        Effect.flatMap(answers(route, origin), (ok) =>
+          ok
+            ? Effect.succeed(true)
+            : hostMissing({ link: origin, direct: route._tag === "direct" }),
+        ),
+      );
+      // The host answered a step meanwhile.
+      if (quiet.get(key) !== q) return;
+      q.running = undefined;
+      if (Exit.isSuccess(passed) && passed.value) {
+        q.passed = yield* now;
+        yield* onKey(trialKey(key));
+      } else {
+        q.pressed = false;
+        q.stamp = stamp;
+      }
+      yield* onKey(triedKey(key));
+      yield* wakeWhenDue(key, q);
+    });
   // The trial a step holds ends with no word on its host: its wait is over
   // now, so the next step offered checks the host again.
   const freeTrial = (step: string) =>
@@ -217,7 +298,6 @@ export const makeRoutes = (
         ([key, q]) => {
           q.trial = undefined;
           q.checked = at - QUIET_WAITS[q.wait]!;
-          q.stamp = -Infinity as Micros;
           return onKey(trialKey(key));
         },
         { discard: true },
@@ -289,14 +369,17 @@ export const makeRoutes = (
       }),
     // Before a step's request to `origin` on `route`: its wait while the
     // host is quiet.  Once the wait since the last check is over, or the
-    // step's Try now (`tryAt`, a stamp, read against the check's `stamp`
-    // as every Try now is) is newer than that check, the first step
-    // offered checks the host again, and a check that passes lets that
-    // step out alone, as the host's trial, as does a direct check that
-    // fails on a link host the name servers say doesn't exist; the others
-    // wait on its end.  `"tried"`: the step goes as the trial because its
-    // Try now came before the wait was over, so its end is that try's.  A
-    // step let out that doesn't go after all ends it with `none`.
+    // step's Try now (`tryAt`, a stamp, read as every Try now is) has had
+    // no answer yet, the first step offered starts a check, one at a time
+    // for each host, and holds as every other does until it ends: an offer
+    // never waits on the network, since the queue makes one at a time.  A
+    // check that passes lets one step out alone, as the host's trial, the
+    // others waiting on its end: in the first second only one with a Try now
+    // not answered yet, if one waited for the check, then any.  `"tried"`: the
+    // step goes as the trial with a Try now of its own, so its end is that
+    // try's.  A step let out that doesn't go after all ends it with `none`.
+    // A step outside the queue, which no one offers again, waits for the
+    // check with `checkEnd`.
     hostGate: (
       route: Route,
       origin: string,
@@ -309,25 +392,41 @@ export const makeRoutes = (
         const key = quietKey(route, origin);
         const q = quiet.get(key);
         if (q === undefined || q.trial === step) return undefined;
-        if (q.trial !== undefined) return quietHold(key, q);
+        const pressed = (tryAt ?? -1) > q.stamp;
+        if (q.trial !== undefined || q.running !== undefined) {
+          if (pressed && q.running !== undefined) q.pressed = true;
+          return quietHold(key, q, at, pressed);
+        }
+        // Passed later than now: the clock was set back.
+        if (q.passed !== undefined) q.passed = Math.min(q.passed, at) as Micros;
+        if (q.passed !== undefined && at < q.passed + PASS_KEPT) {
+          if (q.pressed === true && !pressed && at < q.passed + PRESSED_FIRST)
+            return quietHold(key, q, at);
+          q.trial = step;
+          q.passed = undefined;
+          q.pressed = false;
+          return pressed ? "tried" : undefined;
+        }
         // Checked while the clock ran ahead, it is due as soon as that is set
         // right; a step may read its time a moment before another's check.
         const waited = at < q.checked - QUIET_WAITS[0]! || at >= q.checked + QUIET_WAITS[q.wait]!;
-        const tried = !waited && (tryAt ?? -1) > q.stamp;
-        if (!waited && !tried) return quietHold(key, q);
-        // Marked checked first, so the steps offered meanwhile wait.
+        if (!waited && !pressed) return quietHold(key, q, at);
         q.checked = at;
-        q.stamp = stamp;
-        // A check that fails on a name the name servers say doesn't exist
-        // never passes, so the step goes out as the trial for its tool to
-        // fail it as not found.
-        if (
-          !(yield* answers(route, origin)) &&
-          !(yield* hostMissing({ link: origin, direct: route._tag === "direct" }))
-        )
-          return quietHold(key, q);
-        q.trial = step;
-        return tried ? "tried" : undefined;
+        q.passed = undefined;
+        q.pressed = pressed;
+        const end = (q.running = yield* Deferred.make<void>());
+        const held = quietHold(key, q, at, pressed);
+        yield* Effect.forkDetach(
+          Effect.ensuring(runCheck(key, q, stamp, route, origin), Deferred.succeed(end, undefined)),
+          { startImmediately: true },
+        );
+        return held;
+      }),
+    // Until the check of `origin` on `route` that runs now, if any, ends.
+    checkEnd: (route: Route, origin: string): Effect.Effect<void> =>
+      Effect.suspend(() => {
+        const running = quiet.get(quietKey(route, origin))?.running;
+        return running === undefined ? Effect.void : Deferred.await(running);
       }),
     // A step's request ended (`HostEnd`): an answer wakes every step
     // waiting on the host; silence makes the host quiet from the step's
@@ -354,7 +453,7 @@ export const makeRoutes = (
           return undefined;
         }
         if (was === undefined && end.inRow < 2) return undefined;
-        const q =
+        const q: Quiet =
           was === undefined
             ? { since: end.at, checked: end.at, stamp: end.stamp, wait: 0 }
             : was.trial === step
@@ -366,9 +465,12 @@ export const makeRoutes = (
                 }
               : was;
         quiet.set(key, q);
-        if (was?.trial !== step) return quietHold(key, q);
+        const hold = quietHold(key, q, end.at);
+        // A host quiet again at once may have steps still waiting from before.
+        if (was === undefined || was.trial === step) yield* wakeWhenDue(key, q);
+        if (was?.trial !== step) return hold;
         yield* onKey(trialKey(key));
-        return { ...quietHold(key, q), answered: true };
+        return { ...hold, answered: true };
       }),
   };
 };

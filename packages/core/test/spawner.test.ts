@@ -8,7 +8,6 @@ import { TestClock } from "effect/testing";
 import type { ToolRef } from "@arroxy/engine/values";
 import { daemonEnvironment } from "@arroxy/os/environment";
 import { startsOf } from "@arroxy/os/processes";
-import { openDatabase } from "../src/db.ts";
 import {
   makeSpawner,
   reapLeftovers,
@@ -16,13 +15,14 @@ import {
   refusesStart,
   SpawnScope,
 } from "../src/spawner.ts";
+import { openFresh } from "./fresh.ts";
 
 const database = Effect.gen(function* () {
   const dir = yield* Effect.acquireRelease(
     Effect.sync(() => fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-spawner-"))),
     (d) => Effect.sync(() => fs.rmSync(d, { recursive: true, force: true })),
   );
-  const db = yield* openDatabase(dir, 1, () => Effect.void);
+  const db = yield* openFresh(dir);
   if (db._tag !== "open") return yield* Effect.die(db.failure);
   return { sql: db.sql, dir };
 });

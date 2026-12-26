@@ -1,0 +1,1 @@
+In a paste of thousands of links, ticking or unticking one no longer keeps Arroxy busy for many seconds.

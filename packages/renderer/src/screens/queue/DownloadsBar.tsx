@@ -149,7 +149,7 @@ export function DownloadsBar({
       ref={ref}
       className={cn(
         bulk === undefined ? "min-h-9" : "min-h-(--tall)",
-        "@container/bar relative flex flex-wrap content-end items-center gap-2 pt-2 pb-3 @max-lg/bar:has-data-open:[&>:not(:has([data-slot=find-box]))]:invisible",
+        "@container/bar relative flex shrink-0 flex-wrap content-end items-center gap-2 pt-2 pb-3 @max-lg/bar:has-data-open:[&>:not(:has([data-slot=find-box]))]:invisible",
         shows === "table" ? "px-4" : column,
       )}
     >

@@ -134,7 +134,7 @@ export const makeFeedback = (
   config: FeedbackConfig,
   deps: {
     readonly route: CurrentRoute;
-    // Called once a report went out, and never for one that didn't.
+    // Called once feedback went out, never for a report that didn't, nor for a vote.
     readonly onSent?: (by: Audience) => Effect.Effect<void>;
     readonly sql?: SqlClient.SqlClient;
   },
@@ -276,21 +276,22 @@ export const makeFeedback = (
      * that got no answer, after its screenshots (stripped WebP files, at most
      * three; the report says how many were posted).  `about`: the download it
      * is about, which tells two reports of the same words apart and isn't
-     * sent.  `by`: whose client sends it.  Never fails, and keeps nothing: the
+     * sent.  `by`: whose client sends it; left out for a vote, which goes the
+     * same way and says nothing of Arroxy.  Never fails, and keeps nothing: the
      * caller keeps the contact (`remember`).
      */
     send: (
       body: FeedbackBody,
       images: ReadonlyArray<Uint8Array> = [],
       about?: string,
-      by: Audience = "none",
+      by?: Audience,
     ): Effect.Effect<Sent> =>
       Effect.flatMap(now, (at) => {
         const key = sameReport(body, images, about);
         return Effect.tap(post(idOf(key, at), body, images), (sent) => {
           if (sent._tag !== "sent") return Effect.void;
           unanswered.delete(key);
-          return deps.onSent?.(by) ?? Effect.void;
+          return (by === undefined ? undefined : deps.onSent?.(by)) ?? Effect.void;
         });
       }),
   };

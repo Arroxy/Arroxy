@@ -1,0 +1,2 @@
+A page of logs in Settings.
+It shows what failed, what Arroxy waited on and which tools it set up, with no titles or links, so you can copy a line and post it as it is. A feedback report's diagnostics now carry the last 50 lines of the past week, which you can read before you send.

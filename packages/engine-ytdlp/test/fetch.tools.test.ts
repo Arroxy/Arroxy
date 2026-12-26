@@ -103,6 +103,10 @@ const keyframesOf = (file: string): Array<number> => {
     .sort((a, b) => a - b);
 };
 
+// The most yt-dlp may say it has while its file is still empty: what Python
+// keeps in memory before it writes.  Stopped any sooner, it may leave nothing.
+const BUFFER = 131_072;
+
 beforeAll(async () => {
   tools = { "yt-dlp": await unpackTool("yt-dlp"), ffmpeg: await unpackTool("ffmpeg") };
   // A 12 s clip with a keyframe every 2 s, served whole over plain HTTP.
@@ -557,7 +561,6 @@ it.live.each(["paused and resumed", "cut off, which yt-dlp goes on from by itsel
       // As the video of a page, since a run of a link straight to a file ends
       // with its connection.
       const data = { ...(probed.probed.data as object), direct: false } as never;
-      // Enough that yt-dlp, which writes in blocks, has some of it in the file.
       const begun = yield* Deferred.make<void>();
       const fetch = inst.fetch({
         data,
@@ -568,7 +571,7 @@ it.live.each(["paused and resumed", "cut off, which yt-dlp goes on from by itsel
         report: {
           ...quiet,
           progress: (p) =>
-            (p.done ?? 0) > 65_536 ? Deferred.succeed(begun, undefined) : Effect.void,
+            (p.done ?? 0) > BUFFER ? Deferred.succeed(begun, undefined) : Effect.void,
         },
       });
       site.misbehave(file, { _tag: "stall", at: old.length >> 1 });
@@ -589,6 +592,75 @@ it.live.each(["paused and resumed", "cut off, which yt-dlp goes on from by itsel
       }
       expect(fs.readFileSync(fetched[0]!.path).equals(changed)).toBe(true);
     }).pipe(Effect.scoped, Effect.provide(Layer.merge(NodeFileSystem.layer, spawner))),
+);
+
+// Bug: where a site serves yt-dlp and refuses Arroxy's check, the rest of a
+// new version of the same size was joined to what was kept of the old one.
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.live.each's Effect.gen
+it.live.each([
+  ["that changed meanwhile, its size the same, comes whole, begun again once", "same size"],
+  ["that changed meanwhile, and is longer now, comes whole, begun again once", "longer"],
+  ["that didn't change goes on from what is kept", undefined],
+] as const)("at a site that refuses Arroxy's check, a stopped file %s", ([, changes]) =>
+  Effect.gen(function* () {
+    const file = "/media/clip.mp4";
+    const old = new Uint8Array(fs.readFileSync(path.join(mediaDir, "clip.mp4")));
+    const next = Uint8Array.from([
+      ...old.map((b) => b ^ 0xff),
+      ...(changes === "longer" ? old : []),
+    ]);
+    const dated = (bytes: Uint8Array, day: number) =>
+      site.misbehave(file, {
+        _tag: "change",
+        bytes,
+        date: `Thu, 0${day} Jan 2026 00:00:00 GMT`,
+      });
+    yield* Effect.addFinalizer(() => Effect.sync(() => site.behave(file)));
+    dated(old, 1);
+    const inst = yield* ytdlp.open({
+      identity: { _tag: "anonymous" },
+      route: { _tag: "proxy", url: site.proxy },
+    });
+    // `runOf`'s own requests are all refused; yt-dlp's go to the site.
+    const run = runOf();
+    const probed = yield* inst.probe({ link: fixture.mediaLink("clip.mp4"), run, report: quiet });
+    if (probed._tag !== "probed") throw new Error(`probed ${probed._tag}`);
+    const { offer, data } = probed.probed;
+    const folder = tempFolder("unchecked");
+    const begun = yield* Deferred.make<void>();
+    const again: Array<string> = [];
+    const fetch = Effect.scoped(
+      inst.fetch({
+        data,
+        picks: offer.formats.map((f) => ({ format: f.id, parts: f.carries })),
+        folder,
+        run,
+        ending: Effect.never,
+        report: {
+          ...quiet,
+          beganAgain: (why) => Effect.sync(() => void again.push(why)),
+          progress: (p) =>
+            (p.done ?? 0) > BUFFER ? Deferred.succeed(begun, undefined) : Effect.void,
+        },
+      }),
+    );
+    site.misbehave(file, { _tag: "stall", at: old.length >> 1 });
+    const first = yield* Effect.forkChild(fetch);
+    yield* Effect.promise(() => site.reached(file));
+    yield* Deferred.await(begun);
+    yield* Fiber.interrupt(first);
+    if (changes !== undefined) dated(next, 2);
+    // Refused once, the check waits for a look-up; refused again, yt-dlp goes on alone.
+    expect((yield* Effect.exit(fetch))._tag).toBe("Failure");
+    const before = site.requests.length;
+    const fetched = yield* fetch;
+    const got = new Uint8Array(fs.readFileSync(fetched[0]!.path));
+    expect(Buffer.compare(got, changes === undefined ? old : next)).toBe(0);
+    expect(again).toEqual(changes === undefined ? [] : ["another"]);
+    expect(site.requests.slice(before)).toEqual([
+      expect.stringMatching(/^GET \/media\/clip\.mp4 bytes=[1-9]\d*-$/),
+    ]);
+  }).pipe(Effect.scoped, Effect.provide(Layer.merge(NodeFileSystem.layer, spawner))),
 );
 
 // Bug: asked again after a dropped connection, a link that had expired into a
@@ -619,7 +691,7 @@ it.live("a link that expires into a web page while it is downloaded keeps what c
         report: {
           ...quiet,
           progress: (p) =>
-            (p.done ?? 0) > 65_536 ? Deferred.succeed(begun, undefined) : Effect.void,
+            (p.done ?? 0) > BUFFER ? Deferred.succeed(begun, undefined) : Effect.void,
         },
       }),
     );

@@ -8,17 +8,17 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { expect, it } from "@effect/vitest";
 import { Effect } from "effect";
-import { openDatabase } from "../src/db.ts";
 import type { Line } from "../src/media-transcript.ts";
 import { makeTranscripts, type Outcome } from "../src/transcripts.ts";
 import type { Micros } from "../src/time.ts";
+import { openFresh } from "./fresh.ts";
 
 const setup = Effect.gen(function* () {
   const dir = yield* Effect.acquireRelease(
     Effect.sync(() => fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-transcripts-"))),
     (d) => Effect.sync(() => fs.rmSync(d, { recursive: true, force: true })),
   );
-  const db = yield* openDatabase(dir, 1, () => Effect.void);
+  const db = yield* openFresh(dir);
   if (db._tag !== "open") return yield* Effect.die(db.failure);
   const sql = db.sql;
   const store = makeTranscripts(sql);

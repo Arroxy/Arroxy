@@ -10,10 +10,11 @@
 // the rest, which wait for the next.  With versions it has tried, only time
 // lets one go, at `paces`, and its failure counts toward no such three.
 //
-// The paces begin again once no download waits there.  All is kept in memory
-// alone, so after a start they and the count begin again too.  A try that
-// never says how it ended passes its turn on after `LEASE`.  Two at once
-// then do no harm: the site's pacing still holds.
+// The paces begin again once no download waits there.  Its caller keeps them
+// over a restart (`pace`, `resume`), so opening Arroxy asks a site no sooner
+// than its gap says; the rest is in memory alone, so the count of failures
+// begins again.  A try that never says how it ended passes its turn on after
+// `LEASE`.  Two at once then do no harm: the site's pacing still holds.
 
 import type { Check } from "./model.ts";
 import type { Micros } from "./time.ts";
@@ -48,6 +49,13 @@ export type Turn =
   | { readonly _tag: "wait"; readonly until?: Micros }
   // Others tried these versions and failed: they count as tried for it too.
   | { readonly _tag: "passed_over" };
+
+/** Where a group's paces stand after a try: when one of them last tried, when time lets the next one go, and how many timed waits came before. */
+export interface Pace {
+  readonly last: Micros;
+  readonly at: Micros;
+  readonly waits: number;
+}
 
 interface Waiters {
   // The newest versions any of them asked with, which `failed` counts on.
@@ -106,9 +114,9 @@ export const makeTries = (paces: ReadonlyArray<Micros>) => {
     const pace = paceOf(waits);
     if (pace !== undefined) s.next = { at: at + pace, waits };
   };
-  // When time lets one go: before any wait here is known, as after a start,
-  // `since` its own began.  A time further off than any wait lasts was set
-  // before the clock went back: it begins again.
+  // When time lets one go: before any wait here is known, as after a start
+  // that kept none, `since` its own began.  A time further off than any wait
+  // lasts was set before the clock went back: it begins again.
   const due = (s: Waiters, since: Micros, at: Micros): Micros | undefined => {
     const first = paceOf(0);
     if (first === undefined) return undefined;
@@ -159,8 +167,24 @@ export const makeTries = (paces: ReadonlyArray<Micros>) => {
         return { _tag: "wait", until: t.at + LEASE };
       return go();
     },
-    /** When time lets the next of them go; none before one has waited, or with no paces. */
-    nextAt: (key: string): Micros | undefined => all.get(key)?.next?.at,
+    /** Where their paces stand; none before one has waited, or with no paces. */
+    pace: (key: string): Pace | undefined => {
+      const { last, next } = all.get(key) ?? {};
+      return last === undefined || next === undefined ? undefined : { last, ...next };
+    },
+    /** Drops a pace resumed for downloads none of which is left; any that waits keeps it. */
+    forget: (key: string) => {
+      const s = all.get(key);
+      if (s === undefined || s.waiting.size > 0) return;
+      delete s.next;
+      delete s.last;
+    },
+    /** Goes on at `pace`, as an earlier start kept it for downloads that still wait. */
+    resume: (key: string, { last, at, waits }: Pace) => {
+      const s = waitersOf(key);
+      s.last = last;
+      s.next = { at, waits };
+    },
     /**
      * Where `id`'s wait, which began at `since`, stands: when one of them
      * last tried, when time lets the next, and whether one does now, when

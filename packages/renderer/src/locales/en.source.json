@@ -102,7 +102,7 @@
     },
     "apps": {
       "text": "Add to an app",
-      "note": "Name of a row on the Agents screen with one button per AI agent app (Claude Desktop, Grok Build, VS Code, LM Studio, Kiro) that adds Arroxy's MCP server to that app."
+      "note": "Name of a row on the Agents screen with one button per AI agent app (Claude Desktop, Grok Build, VS Code, VSCodium, LM Studio, Kiro) that adds Arroxy's MCP server to that app."
     },
     "appsHint": {
       "text": "Opens the app, which asks you before it adds Arroxy.",
@@ -338,8 +338,8 @@
       "note": "Label of a checkbox or switch: when on, technical details about the app and computer are sent along with the feedback."
     },
     "sites": {
-      "text": "Your last downloads: {sites}",
-      "note": "Line under the Include diagnostics checkbox. {sites} is the list of the sites the person's last downloads were from, which the report names, such as: YouTube, moewalls.com, another site."
+      "text": "Sites the diagnostics name: {sites}",
+      "note": "Line under the Include diagnostics checkbox. {sites} is the list of the sites that the diagnostics sent with a report name, from the person's last downloads and from Arroxy's log, such as: YouTube, moewalls.com, another site."
     },
     "anotherSite": {
       "text": "another site",
@@ -996,7 +996,7 @@
       "note": "Line above one setting (notifications) that the earlier Arroxy did not have, on the first-start screen for someone who came from it, when only this one is asked."
     },
     "reportsWhat": {
-      "text": "Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site and whether you were signed in, and how setting up its tools went. It also sends how you use it, by name only: the features and buttons you used (command line and agent apps too), the settings you changed, and whether its requests, such as for a star on GitHub or for feedback, came up and got a yes. Our server also counts your country. The reports never hold your links, files, sign-ins or a setting's value. They show which sites broke, so they get fixed sooner. Nothing is sent until you answer, and you can answer later in Downloads.",
+      "text": "Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site, why some failed and whether you were signed in, and how setting up its tools went. It also sends how you use it, by name only: the features and buttons you used (command line and agent apps too), whether you downloaded videos, sound, pictures or other files, the settings you changed, and whether its requests, such as for a star on GitHub or for feedback, came up and got a yes. Our server also counts your country. The reports never hold your links, files, sign-ins or a setting's value. They show which sites broke, so they get fixed sooner. Nothing is sent until you answer, and you can answer later in Downloads.",
       "note": "Text on the first-start screen that asks whether anonymous usage reports may be sent. It says what a report holds, in the same words as the client catalog's usage_reportsHint, and that nothing is sent before the answer."
     },
     "fromEarlier": {
@@ -1028,6 +1028,22 @@
     "hotkeyWayHint": {
       "text": "Arroxy downloads the link you copied, without opening its window.",
       "note": "Hint under the download shortcut row on the last first-start screen."
+    },
+    "soundByItself": {
+      "text": "Music and podcasts come as sound.",
+      "note": "First start, under the choice of the profile new downloads use: links to music and podcasts get the profile Audio only by themselves. A button that says Always use one profile follows."
+    },
+    "useOne": {
+      "text": "Always use one profile",
+      "note": "Button after 'Music and podcasts come as sound.': every link, music and podcasts too, then gets the profile picked above."
+    },
+    "oneProfile": {
+      "text": "Every link gets this profile, music and podcasts too.",
+      "note": "First start, in place of 'Music and podcasts come as sound.' once the person pressed Always use one profile."
+    },
+    "byLink": {
+      "text": "Music and podcasts as sound",
+      "note": "Button after 'Every link gets this profile, music and podcasts too.': links to music and podcasts come as sound again."
     }
   },
   "goBack": {
@@ -1155,6 +1171,10 @@
     }
   },
   "common": {
+    "close": {
+      "text": "Close",
+      "note": "Accessible label of the X that closes a dialog or a side panel without acting."
+    },
     "asksFirst": {
       "text": "{label}…",
       "note": "Pattern for a button label whose action will ask the person to confirm first; the ellipsis signals this. {label} is the action's own label, such as Delete files."
@@ -1248,6 +1268,10 @@
       "text": "Downloads",
       "note": "Heading and accessible name of the screen listing current downloads. Same word as the sidebar item."
     },
+    "transcript": {
+      "text": "Transcript",
+      "note": "What a row in Downloads and its details are about, where it only made the text of what is said in a video: shown after “Finished 9:42 PM ·”, beside the video's title, and as its type in the table."
+    },
     "speed": {
       "text": "{speed}/s",
       "note": "A running download's speed in its row, after how long is left. {speed} is a data amount such as '2.4 MB'; the '/s' means per second."
@@ -1259,6 +1283,14 @@
     "pausedBannerStay": {
       "text": "{count, plural, one {# is paused separately and stays paused.} other {# are paused separately and stay paused.}}",
       "note": "Second sentence of the banner shown while all downloads are paused, beside the Resume downloads button: that button will not continue the downloads the person paused one by one or added paused. {count} is how many of those there are. Plural by count."
+    },
+    "profileRemoved": {
+      "text": "Your profile {profile} was removed, so yours is now {now}",
+      "note": "Line at the top of Downloads, with the buttons Restore and Dismiss: the profile (saved settings set) this person used was deleted by another app or from another device, so Arroxy picked them another. {profile} is the removed profile's name; {now} is the name of the one they use now."
+    },
+    "profileHidden": {
+      "text": "Your profile {profile} was hidden, so yours is now {now}",
+      "note": "The same line as profileRemoved for a profile that comes with Arroxy, which is hidden rather than deleted; its buttons are Show again and Dismiss."
     },
     "find": {
       "text": "Find",
@@ -1317,6 +1349,10 @@
         "text": "Paste a link above to download it.",
         "note": "Empty-state message on the downloads screen: the list is empty and a link pasted into the field above will start a download."
       },
+      "explore": {
+        "text": "Open a video on the page and press Download, or right-click its link.",
+        "note": "Empty-state message in the Downloads panel beside Explore's page: nothing is downloading yet, and this is how to add from the site shown there."
+      },
       "pasted": {
         "text": "Press Download to start what you pasted.",
         "note": "Empty-state message when the person pasted links that are ready but not yet started: Download is the button above the list that starts them."
@@ -1365,6 +1401,10 @@
     "moreActions": {
       "text": "More",
       "note": "Button in the selection bar that opens a menu with further actions for the selected downloads."
+    },
+    "dropExtras": {
+      "text": "Don't make",
+      "note": "Item of a download's ⋯ menu that opens a submenu of the extra files (subtitles, thumbnail, description, transcript) it still makes, each item turning one off. Shown only when two or more are left; with one, the menu lists that item alone."
     },
     "reachMore": {
       "text": "{names} and {count, plural, other {# more}}",
@@ -1644,6 +1684,10 @@
       "cancelled": {
         "text": "Cancelled",
         "note": "Status of one download in its table row: the person cancelled it. One download, so singular where the language tells it apart (the filter over the list says it of many)."
+      },
+      "linkStopped": {
+        "text": "Link stopped",
+        "note": "Status of one download in its table row, beside a button 'New link…': the address it was downloading from stopped working before it finished, so it waits for another. Short, as its cell is narrow; the row's hint says it in full: 'This link stopped working'."
       }
     }
   },
@@ -1955,8 +1999,8 @@
       "note": "Tooltip or accessible name of a button that empties the paste box while it holds links that aren't pasted yet; the links already pasted below it stay."
     },
     "lookingUp": {
-      "text": "Reading the links…",
-      "note": "Progress message while the app reads the pasted links. Ends with an ellipsis."
+      "text": "{count, plural, one {Reading the link…} other {Reading # links…}}",
+      "note": "Progress message while the app reads the pasted links, which may take half a minute for thousands. # is how many. Ends with an ellipsis."
     },
     "repeat": {
       "text": "Same as link {n}",
@@ -2203,44 +2247,20 @@
         "text": "{of, select, list {Profile for these downloads} other {{count, plural, one {Profile for this download} other {Profile for these # downloads}}}}",
         "note": "Title of the add bar's profile picker. {count} is how many downloads the pick covers. {of} is list for a playlist's or channel's link, whose downloads aren't counted yet."
       },
-      "scopeNoSite": {
-        "text": "{of, select, list {Only these downloads.} other {{count, plural, one {Only this download.} other {Only these # downloads.}}}}",
-        "note": "Line under the add bar's profile picker title when no link is pasted yet: a pick covers only what is added next. {of} is list for a playlist's or channel's link, whose downloads aren't counted yet."
-      },
-      "scopeOne": {
-        "text": "{of, select, list {Only these downloads.} other {{count, plural, one {Only this download.} other {Only these # downloads.}}}} Tick Remember for {site} to use it for every {site} link from now on.",
-        "note": "Line under the add bar's profile picker title. {count} is how many downloads the pick covers; {site} is the pasted link's website, such as instagram.com. {of} is list for a playlist's or channel's link, whose downloads aren't counted yet."
-      },
-      "remember": {
-        "text": "Remember for {site}",
-        "note": "Checkbox beside the add bar's profile picker: keep the shown profile for every later link of this website. {site} is the website, such as instagram.com."
-      },
-      "remembered": {
-        "text": "Remembered for {site}",
-        "note": "Ticked checkbox beside the add bar's profile picker: this website keeps the shown profile. {site} is the website."
-      },
-      "rememberedShort": {
-        "text": "remembered",
-        "note": "Small note beside a website's profile in the add bar's Per site list: the website keeps this profile."
-      },
       "forget": {
-        "text": "Forget",
+        "text": "Remove",
         "note": "Button beside a website's profile: the website stops keeping it, so its links use the person's own profile."
       },
       "perSite": {
-        "text": "Per site",
+        "text": "Per link",
         "note": "Add bar's profile picker when the pasted links' websites give different profiles: each website's own."
       },
-      "keptCount": {
-        "text": "{count, plural, one {# remembered} other {# remembered}}",
-        "note": "Small tag on the add bar's Per site picker: how many of the pasted links' websites keep a profile."
-      },
       "perSiteTitle": {
-        "text": "Profiles per site",
+        "text": "Profiles per link",
         "note": "Title of the add bar's Per site popover, listing each pasted website with its profile."
       },
       "perSiteScope": {
-        "text": "Each link takes its own site's profile. Pick one profile below to use it for {of, select, list {all these downloads} other {{count, plural, one {this download} other {all # downloads}}}}, this paste only.",
+        "text": "Each link gets its own profile. Pick one profile below to use it for {of, select, list {all these downloads} other {{count, plural, one {this download} other {all # downloads}}}}, this paste only.",
         "note": "Line under the Per site popover's title. {count} is how many downloads the paste starts. {of} is list for a playlist's or channel's link, whose downloads aren't counted yet."
       },
       "siteMenu": {
@@ -2251,41 +2271,21 @@
         "text": "{of, select, list {Use one profile for all of them} other {{count, plural, one {Use one profile for it} other {Use one profile for all #}}}}",
         "note": "Menu button in the Per site popover: pick one profile for every download of this paste. {count} is how many. {of} is list for a playlist's or channel's link, whose downloads aren't counted yet."
       },
-      "whySite": {
-        "text": "{profile} because {site} remembers it. Untick to forget it.",
-        "note": "Line under the add bar: the website keeps this profile. {site} is the website; {profile} the profile's name, shown bold."
-      },
-      "whySiteMany": {
-        "text": "{profile}: each of the {count, plural, one {# site} other {# sites}} remembers it. Untick to forget it for all of them.",
-        "note": "Line under the add bar: every pasted link's website keeps this profile. {count} is how many websites; {profile} the profile, shown bold."
-      },
-      "whyPerSite": {
-        "text": "Each link takes its own site's profile: {sites}.",
-        "note": "Line under the add bar when the pasted links' websites give different profiles. {sites} lists each website with its profile."
-      },
-      "siteGets": {
-        "text": "{site}: {profile}",
-        "note": "One item of the Per site line: a website and the profile it keeps."
-      },
-      "siteGetsYours": {
-        "text": "{site}: {profile} (your profile)",
-        "note": "One item of the Per site line: a website that keeps no profile, so it gets the person's own."
-      },
-      "whyOnce": {
-        "text": "Your profile stays {yours}.",
-        "note": "Line under the add bar after a profile was picked for this paste only; the profile row above it already names the pick and says it is for this download. It says what didn't change: the person's own profile, which new downloads get. {yours} is that profile's name, shown bold."
-      },
-      "whyOnceSite": {
-        "text": "{site} keeps {kept}; tick the box to give it {profile}.",
-        "note": "Line under the add bar after a profile was picked for this paste only, while the website remembers another profile; the row above already names the pick. {site} is the website; {kept} the profile it keeps, shown bold; {profile} the picked one. The box is the Remember checkbox beside the profile picker."
-      },
-      "whyOnceSiteKept": {
-        "text": "{site} keeps {kept}.",
-        "note": "Same line as whyOnceSite while the Remember box can't be ticked, such as when links are typed over the paste: it says which profile the website keeps ({kept}, shown bold), without pointing to the box."
-      },
       "embedSameProfile": {
         "text": "The page is on {page}, so the {word, select, videos {video} tracks {track} posts {post} other {item}} it embeds from {host} gets the same profile as the page.",
         "note": "Line under the add bar, alone or after another sentence there, when the pasted page's video or track is embedded from another website: the page's website decides which profile applies. {page} is the page's website, such as saltyshots.blog; {host} is the other website's address, such as youtube.com; {word} is what that website calls its media: videos, tracks, posts, or items when unknown."
+      },
+      "scopeOnly": {
+        "text": "{of, select, list {Only these downloads.} other {{count, plural, one {Only this download.} other {Only these # downloads.}}}}",
+        "note": "Line under the add bar's profile picker title when no link is pasted yet: a pick covers only what is added next. {of} is list for a playlist's or channel's link, whose downloads aren't counted yet."
+      },
+      "scope": {
+        "text": "{of, select, list {Only these downloads.} other {{count, plural, one {Only this download.} other {Only these # downloads.}}}} Once picked, you can use it for more.",
+        "note": "Line under the add bar's profile picker title when no link is pasted yet: a pick covers only what is added next. {of} is list for a playlist's or channel's link, whose downloads aren't counted yet. After it: once a profile is picked, the line under the box offers to use it for more links."
+      },
+      "itsLine": {
+        "text": "its line",
+        "note": "In the list of a paste's websites: this website has a line of its own in the list Profiles for links."
       }
     },
     "once": {
@@ -2399,6 +2399,10 @@
         "text": "Choose first…",
         "note": "Tile under the add bar's download tiles: opens the link's choices (a list's entries, a video's formats) in the side pane before anything starts."
       },
+      "openListHint": {
+        "text": "Go back to the list this was pasted from, and choose from it. Nothing starts yet.",
+        "note": "Hint of the tile under Choose first… that reads, such as, 'Open the playlist': the person pasted a video inside a list and picked the video alone; the tile brings the list back, so they can choose its entries."
+      },
       "chooseFirstHint": {
         "text": "Pick what to download, its formats and files, before anything starts. Enter in the box does it too.",
         "note": "Hint of Choose first…, naming that Enter in the link box opens it as well."
@@ -2462,8 +2466,8 @@
         "note": "Phrase inside the line under the tiles before the list's look-up has counted it: Download keeps at most its first {limit} entries."
       },
       "both": {
-        "text": "This {word, select, tracks {track} posts {post} items {item} other {video}}: just this one · {list}: {does}",
-        "note": "Line under the two tiles of a link to a video inside a list: what each tile takes. {list} is the second tile's title, such as 'The playlist'; {does} a list phrase, such as 'the first 100 of 300 (All 300 in its ▾)'."
+        "text": "{list}: {does}",
+        "note": "Line under the two tiles of a link to a video inside a list, while the second tile takes only a part of the list: which part. {list} is that tile's title, such as 'The playlist'; {does} a list phrase, such as 'the first 100 of 300 (All 300 in its ▾)'."
       },
       "unsaid": {
         "text": "Not known yet if it's a list: {images, select, yes {One item takes one (a gallery's first) · A gallery takes} other {One video takes one (a list's first) · A playlist takes}} {all, select, yes {all of it} no {up to the first {limit, number}} other {its first ones}}",
@@ -2471,7 +2475,7 @@
       },
       "unsaidList": {
         "text": "It's a list: the first tile takes one · the second {does}",
-        "note": "Line under the two tiles once the look-up found the link is a list. {does} is a list phrase, such as 'all 24'."
+        "note": "Line under the two tiles once the look-up found the link is a list and Download takes only a part of it. {does} is a list phrase, such as 'the first 100 of 300 (All 300 in its ▾)'."
       },
       "missing": {
         "text": "Download leaves it in Needs you until you pick what to make of it",
@@ -2697,6 +2701,14 @@
       "text": "Playlists only",
       "note": "Menu item that ticks only playlists and unticks single videos."
     },
+    "nothingNew": {
+      "text": "You have these already, or they are in Downloads. To download one again, tick it.",
+      "note": "Shown over a list of pasted links with checkboxes, none of them ticked, when the person has already downloaded every one of them or has it in the Downloads list. Says what they can still do. Downloads is the screen's name; 'Tick' means putting a check mark in a link's checkbox."
+    },
+    "nothingNewChoose": {
+      "text": "You have these already, or they are in Downloads. To download one again, tick it under Choose…",
+      "note": "In the row that sums up several pasted links, when the person has already downloaded every one of them or has it in the Downloads list, so the Download button beside it is off. Downloads is the screen's name; Choose… is the button beside it (`pastePane.choose`), which opens the list of links with checkboxes."
+    },
     "allButHad": {
       "text": "All but those you have",
       "note": "Menu item that ticks everything except items the person has already downloaded before."
@@ -2901,6 +2913,14 @@
       "text": "{count, plural, one {Added # download} other {Added # downloads}}",
       "note": "Brief pop-up confirming downloads were added to the queue. {count} is the number of downloads."
     },
+    "lookUpFailed": {
+      "text": "{count, plural, one {Couldn't look up the link} other {Couldn't look up # links}}",
+      "note": "Heading of a brief pop-up after a press on Download, when Arroxy could read none of the pasted links, so nothing downloads. Why, such as a missing tool, follows under it. {count} is the number of links."
+    },
+    "makingTranscript": {
+      "text": "{count, plural, one {Making a transcript} other {Making # transcripts}}",
+      "note": "Brief pop-up after a press on Make a transcript, while Arroxy still works on it. {count} is the number of transcripts."
+    },
     "copiedAdded": {
       "text": "Link added from clipboard",
       "note": "Brief pop-up when a link copied to the clipboard was put in the link box automatically, with Undo."
@@ -2965,6 +2985,10 @@
       "text": "Some files are still there",
       "note": "Brief pop-up heading when a person moved downloads' files to the trash and some of them stayed where they were. Detail lines under it name each file and why, such as its drive not being connected."
     },
+    "someNotFound": {
+      "text": "Some files weren't found",
+      "note": "Brief pop-up heading when a person had Arroxy look for a download's moved files and it found some of them but two or more not. Detail lines under it name each file not found and why."
+    },
     "noFiles": {
       "text": "No files here to move to the trash",
       "note": "Brief pop-up when a person asks to move a downloaded playlist's files to the trash and there is none to move: they were removed before, or the filter in use shows no finished download of it."
@@ -3019,8 +3043,8 @@
         "note": "Section heading in the download options for optional additions such as chapters, thumbnails and metadata."
       },
       "sponsorBlock": {
-        "text": "SponsorBlock",
-        "note": "Section heading for options that skip or mark sponsor and similar segments. It is the name of an outside service and stays as a name."
+        "text": "SponsorBlock and cutting",
+        "note": "Section heading for the options that cut a video: SponsorBlock's (leaving out or marking sponsor and similar segments), Split into chapters, and How to cut. SponsorBlock is the name of an outside service and stays as a name."
       },
       "library": {
         "text": "Library",
@@ -3084,6 +3108,10 @@
         "text": "Players show a music or podcast cover square; a video thumbnail is wide, so it would show with bars.",
         "note": "Help text under the option for the shape of a cover picture put into a file. Square suits music and podcast players; a wide video thumbnail shows with bars there."
       },
+      "extras.lyrics": {
+        "text": "Looks each song up at lrclib.net, a free lyrics site. It gets the song's title, artist and length, and your IP address.",
+        "note": "Help text under the switch Lyrics, which saves a song's words with the song. “It” is the website lrclib.net (a name: keep it as is): the text says what that site learns, so nobody turns it on without knowing."
+      },
       "convert.quality": {
         "text": "Arroxy turns this into each encoder's own setting, so it means the same on the graphics card and on the processor.",
         "note": "Help text under the option for how good a converted picture is. An encoder is the program or graphics-card part that makes the picture; the graphics card and the processor are the two places a conversion can run."
@@ -3091,6 +3119,10 @@
       "convert.speed": {
         "text": "Slower squeezes more out of the processor; the graphics card is fast either way.",
         "note": "Help text under the option for how long a conversion may take. Slower makes smaller files on the processor; the graphics card's speed does not change."
+      },
+      "convert.missing": {
+        "text": "Where a site has no format in the codec you pick, or only a higher frame rate than you allow, Arroxy converts the picture after the download. The graphics card is fast; the processor can take longer than the video itself.",
+        "note": "Hint under the switch 'Convert when the site doesn't have it' in Settings and in a profile: it covers the video codec and the highest frame rate, and is slow without a suitable graphics card."
       }
     },
     "mixed": {
@@ -3582,7 +3614,7 @@
       },
       "paste": {
         "text": "Paste a new link",
-        "note": "Label of the text box for a new link to the same file, where the page the old link came from isn't known."
+        "note": "Label of the text box for a new link to the same file, where it is the first way on: the page the old link came from isn't known, or a sign-in below it is the other way."
       },
       "continue": {
         "text": "Continue",
@@ -3612,6 +3644,14 @@
         "text": "Nothing was changed. Paste a link from another site, or start over with that link: the part already downloaded is deleted, and the whole file is downloaded again.",
         "note": "Under that heading, above the button Start over. 'That link' is the one just refused, even when another is typed in the field above."
       },
+      "changed": {
+        "text": "The file at this link has changed",
+        "note": "Heading of a warning after the person tried an unfinished download's own link again: it works, but its site has another version of the file there now."
+      },
+      "orStartOverChanged": {
+        "text": "Paste a link to the earlier file, or start over: the part already downloaded is deleted, and the new file is downloaded whole.",
+        "note": "Under that heading, above the button Start over. 'The earlier file' is the one this link had before, of which a part is downloaded already."
+      },
       "separately": {
         "text": "Download it separately",
         "note": "Button in the warning that the new link leads to another file: downloads that file as a download of its own."
@@ -3629,6 +3669,10 @@
       "why": {
         "text": "{why, select, cannot_continue {This site can't continue a file from the middle.} file_changed {The file changed at its site.} other {}} You don't need to do anything.",
         "note": "Under that heading. {why}: cannot_continue when the site only sends a file whole; file_changed when the file at the site is no longer the one the download began with; other, which says nothing, when the reason isn't known."
+      },
+      "drive": {
+        "text": "The drive lost part of the file while it was being saved. You don't need to do anything.",
+        "note": "Under the same heading as why, when the drive (a memory stick, disk or network share) the file was being saved to was pulled out and put back, or failed for a moment, so part of the file never reached it."
       }
     },
     "tab": {
@@ -3643,6 +3687,80 @@
       "steps": {
         "text": "Steps",
         "note": "Tab name in the download details showing the steps taken and attempts made for this download."
+      },
+      "transcript": {
+        "text": "Transcript",
+        "note": "Tab name in the download details showing what the video says, as text with the time of each paragraph."
+      }
+    },
+    "transcript": {
+      "source": {
+        "uploaded": {
+          "text": "From the uploader's captions",
+          "note": "First part of the line above a transcript, saying where its words came from: the captions the uploader wrote."
+        },
+        "automatic": {
+          "text": "From the site's automatic captions",
+          "note": "First part of the line above a transcript, saying where its words came from: captions the site made by itself, which may have mistakes."
+        }
+      },
+      "made": {
+        "text": "made {when}",
+        "note": "Last part of the line above a transcript, saying on what day it was made. {when} is a short date such as 7 Dec."
+      },
+      "find": {
+        "text": "Find in the transcript",
+        "note": "Name of the box in a transcript's tab where a person types words to find in what the video says."
+      },
+      "copy": {
+        "text": "Copy text",
+        "note": "Name of the button in a transcript's tab that copies the transcript's words to the clipboard."
+      },
+      "copied": {
+        "text": "Copied the transcript",
+        "note": "Short message shown after the transcript's words were copied to the clipboard."
+      },
+      "notCopied": {
+        "text": "Couldn't copy the transcript",
+        "note": "Short message shown when the transcript's words could not be copied to the clipboard."
+      },
+      "show": {
+        "text": "Show the transcript file",
+        "note": "Name of the button in a transcript's tab that shows the transcript's text file in the computer's file manager."
+      },
+      "noMatch": {
+        "text": "Nothing said matches those words.",
+        "note": "Message in a transcript's tab when the words a person searched for are not in it."
+      },
+      "unchecked": {
+        "text": "This download has no transcript.",
+        "note": "Message in a transcript's tab when a download has no transcript and Arroxy has no reason to give."
+      },
+      "why": {
+        "no_captions": {
+          "text": "The site has no captions for this video.",
+          "note": "Message in a transcript's tab: the site offers no captions, so no transcript could be made."
+        },
+        "no_spoken_captions": {
+          "text": "The site has no captions in the language this video is spoken in.",
+          "note": "Message in a transcript's tab: the site has captions, but none in the language spoken, so no transcript was made."
+        },
+        "captions_not_sent": {
+          "text": "The site didn't send its captions. Try again later.",
+          "note": "Message in a transcript's tab: the site did not send its captions when asked, so no transcript was made yet."
+        }
+      },
+      "sourceOther": {
+        "text": "From another source",
+        "note": "First part of the line above a transcript when Arroxy has no words for where its text came from."
+      },
+      "unread": {
+        "text": "Couldn't read the transcript.",
+        "note": "Message in a transcript's tab when the core refused to give the transcript's text."
+      },
+      "empty": {
+        "text": "This transcript has no words.",
+        "note": "Message in a transcript's tab when it exists but holds no text."
       }
     },
     "listFiles": {
@@ -3656,6 +3774,28 @@
     "rightFile": {
       "text": "Not the right file?",
       "note": "Question under a downloaded file that was moved and that Arroxy now has at a new place, just before a button 'Point at the file', with which the person shows Arroxy the right file if it took the wrong one."
+    },
+    "lyrics": {
+      "title": {
+        "text": "Lyrics",
+        "note": "Heading over a song's words in the details of a downloaded song."
+      },
+      "from": {
+        "text": "{state} · from {source}",
+        "note": "Line under the heading Lyrics: how the words are (such as “Timed”), then the website they came from."
+      },
+      "showAll": {
+        "text": "{count, plural, one {Show the whole line} other {Show all # lines}}",
+        "note": "Button under the first lines of a song's lyrics: shows all of them."
+      },
+      "showLess": {
+        "text": "Show less",
+        "note": "Button under a song's whole lyrics: shows only the first lines again."
+      },
+      "gone": {
+        "text": "The lyrics file isn't there now",
+        "note": "Shown where a song's lyrics would be, when the file they are in was moved or deleted, or its drive is away."
+      }
     },
     "extra": {
       "text": "(extra)",
@@ -3694,10 +3834,6 @@
     "profile": {
       "text": "Profile",
       "note": "Label of the row showing which profile (saved set of choices) the download uses."
-    },
-    "profileOwn": {
-      "text": "Not the one it was added with",
-      "note": "Note on the profile row: this is a different profile from the one the download was added with."
     },
     "own": {
       "text": "{reach, select, entries {Set for this list} other {Set for this download}}",
@@ -3848,6 +3984,10 @@
     "tryWithoutSignIn": {
       "text": "Try without a sign-in",
       "note": "Button on a download waiting for a sign-in that Arroxy only guessed was needed: it runs the download again without the sign-in."
+    },
+    "trySameAccount": {
+      "text": "Try again",
+      "note": "Button on a download the site refused: to the signed-in account, such as a members-only video, where it asks the site once more with the same account once the person has joined; or a link to a file, which it asks for once more."
     }
   },
   "source": {
@@ -3873,6 +4013,10 @@
       "text": "Subtitles, {language}",
       "note": "Name of a file kind in the file list: a subtitles file. {language} is the language name."
     },
+    "allSubtitles": {
+      "text": "Subtitles",
+      "note": "Name of the subtitles as one extra, in the submenu of a download's Don't make line, beside Transcript and Thumbnail: all of the download's subtitle files, with no language named."
+    },
     "thumbnail": {
       "text": "Thumbnail",
       "note": "Name of a file kind in the file list: the picture that represents the video."
@@ -3884,6 +4028,10 @@
     "metadata": {
       "text": "Info file for media servers",
       "note": "Name of a file kind in the file list: an info file that media server programs read to show titles and details."
+    },
+    "lyrics": {
+      "text": "Lyrics",
+      "note": "Name of a file kind in the file list: a song's words, in a text file beside the song."
     },
     "transcript": {
       "text": "Transcript",
@@ -3922,6 +4070,10 @@
     "segments": {
       "text": "Get SponsorBlock's segments",
       "note": "Name of one step in a download's list of steps: fetching SponsorBlock's list of marked segments (sponsors, intros) for the video."
+    },
+    "lyrics": {
+      "text": "Look up the lyrics",
+      "note": "Name of one step in a download's list of steps: looking up a song's words at a lyrics website."
     },
     "deliver": {
       "text": "Move into its folder",
@@ -3978,6 +4130,10 @@
         "text": "Make the thumbnail",
         "note": "Name of one step in a download's list of steps: the download's cover picture is made as a JPEG file beside the media."
       },
+      "transcript": {
+        "text": "Write the transcript",
+        "note": "Name of one step in a download's list of steps: the text of what is said, made from the site's captions, is written."
+      },
       "description": {
         "text": "Write the description",
         "note": "Name of one step in a download's list of steps: the item's description is written as a text file beside the media."
@@ -3985,6 +4141,10 @@
       "metadata": {
         "text": "Write the info file for media servers",
         "note": "Name of one step in a download's list of steps: an NFO file with the item's details, which media servers read, is written beside the media."
+      },
+      "lyrics": {
+        "text": "Save the lyrics",
+        "note": "Name of one step in a download's list of steps: the song's words are written to a file beside the song."
       },
       "list_files": {
         "text": "Make the list's own files",
@@ -4702,10 +4862,6 @@
       "text": "Used for new downloads",
       "note": "Tooltip on a star icon marking the profile that new downloads currently use."
     },
-    "isActive": {
-      "text": "Used for new downloads",
-      "note": "Badge in the profile's details showing this profile is the one new downloads use."
-    },
     "makeActive": {
       "text": "Use for new downloads",
       "note": "Button that makes this profile the one used for new downloads."
@@ -4839,6 +4995,10 @@
         "text": "Only the subtitles, no picture or sound.",
         "note": "Line under the name of the built-in profile Subtitles only in Profiles, saying what it makes."
       },
+      "transcript": {
+        "text": "Only the text of what's said, from the site's captions, with the time of each line.",
+        "note": "Line under the name of the built-in profile Transcript in Profiles, saying what it makes."
+      },
       "everything": {
         "text": "Every part the link has: video, sound, images and files.",
         "note": "Line under the name of the built-in profile Everything in Profiles, saying what it makes."
@@ -4931,12 +5091,8 @@
       "note": "Title of the dialog that asks before hiding a built-in profile some websites keep. {name} is the profile's name."
     },
     "removeSites": {
-      "text": "{count, plural, one {A site remembers it: {sites}. It forgets it and uses your profile, {yours}.} other {# sites remember it: {sites}. They forget it and use your profile, {yours}.}} Downloads already added keep {name}. Undo brings them back.",
-      "note": "Text of that dialog. {sites} lists the websites; {yours} is the person's own profile; {name} the profile being removed."
-    },
-    "yourProfileNext": {
-      "text": "the one that takes its place",
-      "note": "Words standing for the person's own profile in that dialog when the profile being removed is their own, so another takes its place."
+      "text": "Profiles for links uses it for {sites}, and {count, plural, one {that line is switched off} other {those lines are switched off}}. Downloads already added keep {name}. Undo brings {count, plural, one {it} other {them}} back.",
+      "note": "Text of the dialog that asks before hiding or deleting a profile that lines of the list Profiles for links use (a page of Settings). {sites} lists the lines, such as Instagram and Music, and {count} is how many; {name} is the profile."
     },
     "devices": {
       "text": "{count, plural, one {# device uses it for new downloads} other {# devices use it for new downloads}}",
@@ -4987,8 +5143,8 @@
       "note": "Placeholder inside the small search box at the top of Settings, before the person types anything."
     },
     "findLabel": {
-      "text": "Find a setting by its name or hint",
-      "note": "Screen-reader label for the Settings search box. Describes that typing finds a setting by its title or its explanatory hint. Not visible."
+      "text": "Find a setting by its name, a value or another word for it",
+      "note": "Accessible name of the search field in Settings, read by screen readers."
     },
     "findNone": {
       "text": "No setting matches “{find}”.",
@@ -5007,31 +5163,70 @@
         "text": "This computer",
         "note": "Name of a Settings section in the side navigation for options tied to this particular computer: tray, shortcut, notifications, terminal command."
       },
-      "downloads": {
-        "text": "Downloads",
-        "note": "Name of the Settings section in the side navigation for options about downloading, such as profile, speed and conversion.",
-        "limit": 15
-      },
       "library": {
         "text": "Library",
         "note": "Name of the Settings section in the side navigation for options about the library: everything Arroxy has downloaded, kept after it leaves the download list. Holds the folders Arroxy looks in for moved files.",
         "limit": 15
       },
-      "network": {
-        "text": "Network",
-        "note": "Name of the Settings section in the side navigation for how the app connects to the internet: direct or proxy, torrents."
-      },
       "explore": {
         "text": "Explore",
         "note": "Name of a Settings section in the side navigation for options of Explore, the app's built-in browser. Translate it as the Explore screen's name in the main navigation."
+      },
+      "downloads": {
+        "text": "Downloads",
+        "note": "Name of the Settings page in the side navigation for where files go: the folder, the names of files, the profile, and the download list.",
+        "limit": 15
+      },
+      "speed": {
+        "text": "Speed",
+        "note": "Name of a Settings page in the side navigation: the speed limit, how many downloads run at once, how gently Arroxy asks sites.",
+        "limit": 20
+      },
+      "converting": {
+        "text": "Converting",
+        "note": "Name of a Settings page in the side navigation about converting video to another format: on the graphics card or the processor, how many at once, and the numbers each quality word means.",
+        "limit": 20
+      },
+      "network": {
+        "text": "Network",
+        "note": "Name of the Settings page in the side navigation for how the app connects to the internet: direct or proxy, torrents."
+      },
+      "pinned": {
+        "text": "Pinned",
+        "note": "Name of a Settings page in the side navigation, the first under the heading Your defaults: the options the person keeps at hand with the pin button beside each. The same word as the text choices.pinned."
+      },
+      "video": {
+        "text": "Video and sound",
+        "note": "Name of a Settings page in the side navigation, under the heading Your defaults: what to download, picture quality, sound quality, SponsorBlock."
+      },
+      "subtitles": {
+        "text": "Subtitles",
+        "note": "Name of a Settings page in the side navigation, under the heading Your defaults: which subtitles to download, their format and where they go."
+      },
+      "lists": {
+        "text": "Playlists and channels",
+        "note": "Name of a Settings page in the side navigation, under the heading Your defaults: how many entries of a playlist or channel to download, in what order, and which ones."
+      },
+      "extras": {
+        "text": "File types and extras",
+        "note": "Name of a Settings page in the side navigation, under the heading Your defaults: the types of files (MP4, MP3…) and what comes with a file, such as chapters, a cover, a thumbnail or a description."
       },
       "updates": {
         "text": "Updates and tools",
         "note": "Name of the Settings section in the side navigation for app updates and the helper tools the app downloads and keeps current."
       },
+      "logs": {
+        "text": "Logs",
+        "note": "Name of a Settings page in the side navigation: the lines of what Arroxy did and what went wrong, such as a download that failed or a tool that was updated. The word people know from other apps for such a page.",
+        "limit": 20
+      },
       "about": {
-        "text": "About",
-        "note": "Name of the last Settings section in the side navigation, with version, links and credits."
+        "text": "About and privacy",
+        "note": "Name of the last Settings page in the side navigation: the app's version and links, the switch for usage reports, and Reset."
+      },
+      "links": {
+        "text": "Profiles for links",
+        "note": "Name of a page in Settings: the list of which profile (saved set of download settings) a link gets, by its website or by what it is."
       }
     },
     "themes": {
@@ -5476,21 +5671,9 @@
       "text": "Install the command line",
       "note": "Screen-reader name of the Install button for the terminal command. Not visible."
     },
-    "newDownloads": {
-      "text": "New downloads",
-      "note": "Heading of a Settings group with options that apply to downloads the person starts from now on."
-    },
     "downloadList": {
       "text": "Download list",
       "note": "Heading of a Settings group with options about the list of downloads in the app, such as removing finished ones."
-    },
-    "profile": {
-      "text": "Profile",
-      "note": "Label of the Settings option that picks which profile (a saved set of download choices, like quality and folder) new downloads use."
-    },
-    "profileHint": {
-      "text": "What new downloads use on this computer.",
-      "note": "Explanatory line under the profile option: the profile that new downloads use on this computer."
     },
     "defaults": {
       "text": "Your defaults",
@@ -5515,14 +5698,6 @@
     "speed": {
       "text": "Speed",
       "note": "Heading of a Settings group about download speed, holding the speed limit and similar options."
-    },
-    "more": {
-      "text": "More settings",
-      "note": "Button that expands the Settings group to show extra, less common options."
-    },
-    "fewer": {
-      "text": "Fewer settings",
-      "note": "Button that collapses the extra options back, the opposite of the show-more button."
     },
     "advanced": {
       "text": "Advanced",
@@ -5671,8 +5846,19 @@
       "note": "Button confirming the person wants to use their own copy of a tool, shown after a check. {tool} is the tool name."
     },
     "diagnosticsHint": {
-      "text": "Versions, this computer, the tools, their recent errors and how your last downloads went, without titles, links or sign-ins.",
+      "text": "Versions, this computer, the tools, their recent errors, how your last downloads went and the last lines of Arroxy's log, without titles, links or sign-ins.",
       "note": "Explanatory line next to a button that saves a diagnostics report. It lists what the report contains (\"how your last downloads went\": whether each finished or failed) and says it excludes the downloads' titles, links and sign-ins."
+    },
+    "logs": {
+      "hint": {
+        "text": "The log names sites, but no titles or links. A feedback report carries its last lines, unless you turn diagnostics off.",
+        "note": "The first words on the Logs page, under its name: what the log holds, so a person knows they can post it, and that the last lines of it go with feedback they send. \"Diagnostics\" is the switch in the feedback form."
+      },
+      "problems": {
+        "text": "Problems only",
+        "note": "Button on the Logs page that stays pressed: shows only the lines of what went wrong, and hides the rest.",
+        "limit": 25
+      }
     },
     "other": {
       "text": "Other",
@@ -5755,6 +5941,36 @@
     "runsOn": {
       "text": "Runs on Electron {electron}, Chromium {chrome} and Node {node}",
       "note": "Technical line in About listing the framework versions the app is built on. {electron}, {chrome} and {node} are version numbers; the three product names stay."
+    },
+    "downloadsPanel": {
+      "title": {
+        "text": "Downloads panel",
+        "note": "Title of a group of options on the Settings page Explore: the list of downloads that stands beside the page of the built-in browser."
+      },
+      "side": {
+        "text": "Side",
+        "note": "Label of an option in the group Downloads panel: whether the panel stands to the right or to the left of the page."
+      },
+      "right": {
+        "text": "Right",
+        "note": "Value of the option Side: the panel stands to the right of the page."
+      },
+      "left": {
+        "text": "Left",
+        "note": "Value of the option Side: the panel stands to the left of the page."
+      },
+      "position": {
+        "text": "Position",
+        "note": "Label of an option in the group Downloads panel: whether the panel takes room from the site or lies over a part of it."
+      },
+      "beside": {
+        "text": "Beside the site",
+        "note": "Value of the option Position: the site gets narrower to make room for the panel, so all of it stays in sight."
+      },
+      "over": {
+        "text": "Over the site",
+        "note": "Value of the option Position: the site keeps its full width and the panel hides a part of it."
+      }
     },
     "engine": {
       "duckduckgo": {
@@ -5930,32 +6146,292 @@
         "note": "Button that turns every question of the group Questions Arroxy asks back on, so Arroxy asks each of them again.",
         "limit": 24
       }
+    },
+    "heading": {
+      "app": {
+        "text": "App",
+        "note": "Small heading over a few page names in the side navigation of Settings. Under it: Appearance, This computer, Explore: about the app itself.",
+        "limit": 24
+      },
+      "downloading": {
+        "text": "Downloading",
+        "note": "Small heading over a few page names in the side navigation of Settings. Under it: Downloads, Speed, Converting, Network: how downloads are made.",
+        "limit": 24
+      },
+      "defaults": {
+        "text": "Your defaults",
+        "note": "Small heading over a few page names in the side navigation of Settings. Under it: Video and sound, Subtitles, Playlists and channels, File types and extras: the options every download starts with. The same words as the text settings.defaults.",
+        "limit": 24
+      },
+      "arroxy": {
+        "text": "Arroxy",
+        "note": "Small heading over a few page names in the side navigation of Settings. The app's name. Under it: Updates and tools, About and privacy.",
+        "limit": 24
+      }
+    },
+    "part": {
+      "again": {
+        "text": "Links you add again",
+        "note": "Title of a group of options on a Settings page. Its one option says what to do with a link that was already downloaded: skip it, download it again or ask."
+      },
+      "seeding": {
+        "text": "Your default for torrents",
+        "note": "Title of a group of options on a Settings page. Its one option says how long to go on uploading (seeding) a finished torrent."
+      },
+      "filters": {
+        "text": "Only entries that fit",
+        "note": "Title of a group of options on a Settings page. Its options pick which entries of a playlist or channel are downloaded: by title, length, date, views and so on."
+      },
+      "inside": {
+        "text": "In the file",
+        "note": "Title of a group of options on a Settings page. What Arroxy puts inside the downloaded file: chapters, tags, a cover."
+      },
+      "beside": {
+        "text": "Beside the file",
+        "note": "Title of a group of options on a Settings page. What Arroxy saves as separate files next to the downloaded one: a thumbnail, a description, info files."
+      }
+    },
+    "about": {
+      "text": "About",
+      "note": "Title of a group on the Settings page About and privacy: the app's name, its version and its links."
+    },
+    "otherFiles": {
+      "text": "Files that aren't media",
+      "note": "Title of a group on the Settings page Downloads. Its one row picks the folder for files that are neither video, sound nor pictures, such as disk images, apps and documents."
+    },
+    "elsewhere": {
+      "text": "Looking for quality? See",
+      "note": "Line on the Settings page Downloads, for people who remember the quality options there. Three links with the names of the pages that hold them and others like them follow it: Video and sound, Subtitles, File types and extras."
+    },
+    "also": {
+      "theme": {
+        "text": "dark mode night day bright",
+        "note": "Never shown: words people type in Settings' search to find the choice of a light or a dark window when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+      },
+      "lightTheme": {
+        "text": "skin style look background",
+        "note": "Never shown: words people type in Settings' search to find the choice of a colour theme when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+      },
+      "accent": {
+        "text": "color highlight",
+        "note": "Never shown: words people type in Settings' search to find the choice of the colour of buttons and marks when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+      },
+      "contrast": {
+        "text": "accessibility readable faint",
+        "note": "Never shown: words people type in Settings' search to find the slider that makes text and lines stand out more or less when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+      },
+      "glass": {
+        "text": "transparent transparency translucent blur effects",
+        "note": "Never shown: words people type in Settings' search to find the slider that makes the window see-through when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+      },
+      "font": {
+        "text": "typeface letters inter",
+        "note": "Never shown: words people type in Settings' search to find the choice of the font when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+      },
+      "textSize": {
+        "text": "font bigger larger smaller letters",
+        "note": "Never shown: words people type in Settings' search to find the slider for the size of the text when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+      },
+      "zoom": {
+        "text": "scale bigger larger smaller",
+        "note": "Never shown: words people type in Settings' search to find the choice of how large everything in the window is when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+      },
+      "language": {
+        "text": "translation locale",
+        "note": "Never shown: words people type in Settings' search to find the choice of the app's language when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+      },
+      "closeToTray": {
+        "text": "background minimize exit quit tray",
+        "note": "Never shown: words people type in Settings' search to find the switch that keeps Arroxy running when its window closes when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+      },
+      "notifications": {
+        "text": "alerts messages sound popup",
+        "note": "Never shown: words people type in Settings' search to find the switch for system notifications when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+      },
+      "clipboardWatch": {
+        "text": "clipboard paste copy automatically",
+        "note": "Never shown: words people type in Settings' search to find the switch that takes links copied in other apps when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+      },
+      "hotkeyOn": {
+        "text": "hotkey keyboard keys global",
+        "note": "Never shown: words people type in Settings' search to find the shortcut that downloads the copied link from any app when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+      },
+      "cli": {
+        "text": "terminal console shell powershell path",
+        "note": "Never shown: words people type in Settings' search to find the row that installs the arroxy command for a terminal when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+      },
+      "asks": {
+        "text": "confirm confirmation ask warning",
+        "note": "Never shown: words people type in Settings' search to find the switches for the questions Arroxy asks before it does something when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+      },
+      "searchEngine": {
+        "text": "search web",
+        "note": "Never shown: words people type in Settings' search to find the choice of the search engine Explore uses when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+      },
+      "downloadsSide": {
+        "text": "queue list sidebar beside dock position",
+        "note": "Never shown: words people type in Settings' search to find the choice of the side the list of downloads stands on in Explore when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+      },
+      "downloadsPosition": {
+        "text": "overlay cover float squeeze width layout",
+        "note": "Never shown: words people type in Settings' search to find the choice of whether the list of downloads stands beside the site or over it in Explore when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+      },
+      "profile": {
+        "text": "template",
+        "note": "Never shown: words people type in Settings' search to find the choice of the profile new downloads use when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+      },
+      "fileFolder": {
+        "text": "path directory location save where",
+        "note": "Never shown: words people type in Settings' search to find the folder for files that aren't video, sound or pictures when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+      },
+      "version": {
+        "text": "update upgrade release changelog",
+        "note": "Never shown: words people type in Settings' search to find the row with Arroxy's version and its update when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+      },
+      "logs": {
+        "text": "errors problems history journal debug",
+        "note": "Never shown: words people type in Settings' search to find the page with what Arroxy did and what went wrong when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+      },
+      "tools": {
+        "text": "update version path binary",
+        "note": "Never shown: words people type in Settings' search to find a tool Arroxy runs, such as yt-dlp or FFmpeg when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+      },
+      "goBack": {
+        "text": "downgrade previous old version uninstall",
+        "note": "Never shown: words people type in Settings' search to find the row that explains how to go back to the old Arroxy when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+      },
+      "reset": {
+        "text": "factory clear erase delete start over",
+        "note": "Never shown: words people type in Settings' search to find the row that resets Arroxy when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+      },
+      "encoders": {
+        "text": "crf cq bitrate encoder",
+        "note": "Never shown: words people type in Settings' search to find the tables with the number each quality and speed word means for a video encoder when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+      },
+      "load_limit": {
+        "text": "playlist batch",
+        "note": "Never shown: words people type in Settings' search to find the setting for how many entries of a list are looked up at a time when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+      },
+      "speed_limit": {
+        "text": "bandwidth throttle slow down mbps",
+        "note": "Never shown: words people type in Settings' search to find the setting that limits the download speed when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+      },
+      "route": {
+        "text": "vpn proxy socks http tor internet",
+        "note": "Never shown: words people type in Settings' search to find the setting for how Arroxy connects to the internet, which can be through a proxy when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+      },
+      "gentle": {
+        "text": "rate limit ban banned block captcha throttle pause",
+        "note": "Never shown: words people type in Settings' search to find the setting that makes Arroxy wait longer between requests to a site when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+      },
+      "sign_in_mode": {
+        "text": "login account cookies",
+        "note": "Never shown: words people type in Settings' search to find the setting for where sign-ins come from when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+      },
+      "sign_in_use": {
+        "text": "login account cookies",
+        "note": "Never shown: words people type in Settings' search to find the setting for when Arroxy uses a sign-in when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+      },
+      "cookies_file": {
+        "text": "login account netscape",
+        "note": "Never shown: words people type in Settings' search to find the setting that picks a cookies file when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+      },
+      "browser": {
+        "text": "chrome firefox edge brave safari cookies login",
+        "note": "Never shown: words people type in Settings' search to find the setting that picks the browser whose sign-ins Arroxy uses when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+      },
+      "connections": {
+        "text": "threads segments parallel faster",
+        "note": "Never shown: words people type in Settings' search to find the setting for how many connections download one file when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+      },
+      "start_at_login": {
+        "text": "startup boot autostart launch",
+        "note": "Never shown: words people type in Settings' search to find the switch that opens Arroxy when the person logs in when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+      },
+      "app_menu_entry": {
+        "text": "launcher icon desktop",
+        "note": "Never shown: words people type in Settings' search to find the switch that lists Arroxy in the computer's app menu when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+      },
+      "remove_done": {
+        "text": "clear clean automatically history",
+        "note": "Never shown: words people type in Settings' search to find the switch that takes finished downloads off the list when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+      },
+      "related_videos": {
+        "text": "recommendations suggestions",
+        "note": "Never shown: words people type in Settings' search to find the switch that shows related videos in Explore when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+      },
+      "usage_reports": {
+        "text": "telemetry analytics tracking statistics privacy data",
+        "note": "Never shown: words people type in Settings' search to find the switch for anonymous usage reports when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+      },
+      "incoming_port": {
+        "text": "bittorrent forwarding router firewall",
+        "note": "Never shown: words people type in Settings' search to find the setting for the port torrents use when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+      },
+      "encoder": {
+        "text": "gpu nvidia amd intel nvenc quicksync hardware acceleration faster",
+        "note": "Never shown: words people type in Settings' search to find the switch that converts video on the graphics card when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+      },
+      "slots": {
+        "network": {
+          "text": "parallel simultaneous concurrent",
+          "note": "Never shown: words people type in Settings' search to find the setting for how many downloads run at the same time when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+        },
+        "probe": {
+          "text": "parallel simultaneous",
+          "note": "Never shown: words people type in Settings' search to find the setting for how many links are looked up at the same time when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+        },
+        "cpu": {
+          "text": "processor parallel simultaneous encode",
+          "note": "Never shown: words people type in Settings' search to find the setting for how many videos are converted at the same time when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+        },
+        "gpu": {
+          "text": "gpu parallel simultaneous encode",
+          "note": "Never shown: words people type in Settings' search to find the setting for how many videos the graphics card converts at the same time when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+        },
+        "upload": {
+          "text": "bittorrent seed upload",
+          "note": "Never shown: words people type in Settings' search to find the setting for how many torrents go on uploading at the same time when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+        }
+      },
+      "library": {
+        "look_in": {
+          "text": "lost missing move rename",
+          "note": "Never shown: words people type in Settings' search to find the folders where Arroxy looks for a file that was moved when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+        }
+      },
+      "site_key": {
+        "tumblr": {
+          "text": "api",
+          "note": "Never shown: words people type in Settings' search to find the field for the person's own Tumblr key when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+        }
+      }
+    },
+    "pinnedHint": {
+      "text": "The pin beside a choice keeps it here, and at the top of every profile and download.",
+      "note": "Line at the top of the Settings page Pinned. The pin is the small button at the end of each option's row."
+    },
+    "pinnedNone": {
+      "text": "Nothing is pinned.",
+      "note": "Shown on the Settings page Pinned when the person has taken every option off it. A button beside the heading brings back the ones Arroxy starts with."
     }
   },
   "sites": {
-    "profileFor": {
-      "text": "Profile for {site}",
-      "note": "Accessible name of the menu that picks the profile a website's links get. {site} is the website's name."
-    },
-    "forgetFor": {
-      "text": "Forget the profile for {site}",
-      "note": "Spoken name of a website's Forget button, on the Sites screen and in the add bar's Per site popover: the website forgets its profile, and any sign-in stays. {site} is the website's name or address."
-    },
     "forgetAll": {
-      "text": "{count, plural, one {Forget # site's profile} other {Forget all #}}",
-      "note": "Button under the Sites list: every website forgets its profile. {count} is how many websites keep one."
+      "text": "{count, plural, one {Remove the line of # site} other {Remove all #}}",
+      "note": "Button under the websites in the list Profiles for links, and in the question it opens: removes every website's line there, which says which profile (saved set of download settings) its links get. Only the lines go: the profiles, the sign-ins and the downloads stay. {count} is how many websites have one."
     },
     "forgetAllTitle": {
-      "text": "{count, plural, one {Forget # site's profile?} other {Forget all # sites' profiles?}}",
-      "note": "Title of the dialog that asks before every website forgets the profile it keeps. {count} is how many websites keep one."
+      "text": "{count, plural, one {Remove the line of # site?} other {Remove the lines of all # sites?}}",
+      "note": "Title of the question before removing every website's line from the list Profiles for links; the text under it says what follows. {count} is how many websites have one."
     },
     "forgetAllText": {
-      "text": "{count, plural, one {{sites} forgets its profile, and its links get your profile, {yours}.} other {{sites} forget their profiles, and their links get your profile, {yours}.}} Downloads already added keep theirs. Undo brings them back.",
-      "note": "Text of that dialog. {sites} lists the websites, such as instagram.com and pinterest.com. {yours} is the name of the person's own profile."
+      "text": "{count, plural, one {{sites} loses its line, and its links go by the lines below.} other {{sites} lose their lines, and their links go by the lines below.}} Downloads already added keep their profiles. Undo brings them back.",
+      "note": "Text of the question before removing every website's line from the list Profiles for links. {sites} is a list of websites and {count} how many."
     },
     "forgotToast": {
-      "text": "{count, plural, one {{sites} forgot its profile} other {# sites forgot their profiles}}",
-      "note": "Toast after websites forget the profile they kept, with an Undo action. {sites} names the website when there is one; {count} is how many."
+      "text": "{count, plural, one {Removed the line for {sites}} other {Removed the lines for # sites}}",
+      "note": "Message after websites' lines were removed from the list Profiles for links, with an Undo button. {sites} names the website when there is one; {count} is how many."
     },
     "setFor": {
       "text": "Give a site a profile…",
@@ -5984,10 +6460,6 @@
     "notASite": {
       "text": "No site Arroxy knows by that name or link.",
       "note": "Error under the form's field when what was typed names no website."
-    },
-    "default": {
-      "text": "Default ({value})",
-      "note": "First option in a website's pickers on the Sites screen (its profile, where its sign-in comes from, when its downloads use it): the website follows what applies to every site. {value} is that value, such as a profile's name or Explore."
     }
   },
   "signIns": {
@@ -6101,6 +6573,10 @@
       "text": "Signed in {when}, from {source}",
       "note": "Status line under a site in the Sign-ins list. {when} is a relative time like '2 days ago'; {source} is where the sign-in came from, e.g. Explore, a cookies.txt file or a browser profile."
     },
+    "maybeVisit": {
+      "text": "Cookies from {source}",
+      "note": "Status of a website on the Sites screen: Arroxy holds cookies for the site and can't tell whether the person signed in or only visited it, so it doesn't say \"signed in\". {source} is where the cookies come from, as the list of sources names it: \"Explore\" (Arroxy's built-in browser), \"cookies.txt file\" or \"Browser profile\"."
+    },
     "expired": {
       "text": "{site} signed Arroxy out. Sign in again.",
       "note": "Warning line under a site in the Sign-ins list: the site ended the saved sign-in. {site} is the website's name. Tells the person to sign in again."
@@ -6116,6 +6592,14 @@
     "signedOut": {
       "text": "Signed out of {site}",
       "note": "Toast confirming the person has been signed out of a site; {site} is the website's name."
+    },
+    "cookiesRemoved": {
+      "text": "Removed {site}'s cookies",
+      "note": "Pop-up after the person pressed Remove cookies for a site whose cookies may be from a visit alone. {site} is the website's name."
+    },
+    "removeCookies": {
+      "text": "Remove cookies",
+      "note": "Button in the place of Sign out, for a site whose cookies may be from a visit alone: it removes what Arroxy holds of the site's cookies."
     },
     "useTitle": {
       "text": "Use your sign-in",
@@ -6290,6 +6774,32 @@
     }
   },
   "explore": {
+    "downloads": {
+      "show": {
+        "text": "Show Downloads",
+        "note": "Tooltip and accessible label of a button in the built-in browser's toolbar: it opens the list of downloads in a panel beside the page. Downloads is the name of the app's screen with that list."
+      },
+      "showWith": {
+        "text": "Show Downloads: {what}",
+        "note": "The same button's tooltip while something goes on. {what} is one or both of the next two texts, such as '3 downloading, 1 needs you'."
+      },
+      "running": {
+        "text": "{count, plural, one {# downloading} other {# downloading}}",
+        "note": "Part of the tooltip 'Show Downloads: …': how many downloads are running."
+      },
+      "needYou": {
+        "text": "{count, plural, one {# needs you} other {# need you}}",
+        "note": "Part of the tooltip 'Show Downloads: …': how many downloads wait for the person to do something."
+      },
+      "hide": {
+        "text": "Hide Downloads",
+        "note": "Tooltip and accessible label of the same button while the panel with the list of downloads shows."
+      },
+      "resize": {
+        "text": "Resize the Downloads panel",
+        "note": "Accessible label of the draggable divider between the browser's page and the list of downloads beside it."
+      }
+    },
     "desktopOnly": {
       "text": "Explore, the browser for signing in and finding things to download, is part of the desktop app.",
       "note": "Notice shown outside the desktop app: Explore is the app's built-in browser, for signing in to sites and finding videos to download, and exists only in the desktop app."
@@ -6330,6 +6840,10 @@
       "text": "Address, or words to search for",
       "note": "Placeholder of the browser address bar: the person can type a web address or search words."
     },
+    "addressEmpty": {
+      "text": "Search {engine} or enter a web address",
+      "note": "Placeholder of the browser's address bar while it is empty; {engine} is the search engine's name, such as Google."
+    },
     "adBlock": {
       "text": "Block ads",
       "note": "Label of a switch in the browser toolbar that turns ad blocking on or off in Explore."
@@ -6341,6 +6855,14 @@
     "adBlockOff": {
       "text": "Not blocking ads",
       "note": "Tooltip or status text shown when ad blocking is currently off in Explore."
+    },
+    "adBlockStarts": {
+      "text": "Getting the list of ads to block",
+      "note": "Tooltip of the ad blocking button in Explore's toolbar for the moment between turning blocking on and the lists of ads being ready."
+    },
+    "adBlockFails": {
+      "text": "Can't block ads right now",
+      "note": "Tooltip of the ad blocking button in Explore's toolbar when blocking is on but the lists of ads couldn't be downloaded."
     },
     "pageZoom": {
       "text": "Page zoom: {zoom}",
@@ -6357,6 +6879,14 @@
     "zoomReset": {
       "text": "Reset",
       "note": "Menu item or button in Explore's zoom control that sets page zoom back to normal size (100%)."
+    },
+    "zoomPercent": {
+      "text": "Zoom, in percent",
+      "note": "Accessible name of the field in Explore's zoom control where the person types the page's zoom, such as 130."
+    },
+    "linkMenu": {
+      "text": "Tip: right-click a video's link on a page to download it without opening it.",
+      "note": "Line shown once in Explore, after the second download, pointing out the menu a right-click on a link opens."
     },
     "notTaken": {
       "text": "Arroxy can't download from this page",
@@ -6394,6 +6924,10 @@
     "gettingAccess": {
       "text": "Get access at {site} on this page, with the account you are signed in with there.",
       "note": "Banner shown in Explore when the person opened a site there because the signed-in account may not see a video yet (a membership, a purchase, an age check); {site} is the website's name."
+    },
+    "tryAgain": {
+      "text": "Try the download again",
+      "note": "Button on the banner above (gettingAccess): the person has got access at the site by now, so Arroxy asks for the download once more with the same account."
     },
     "backToSignIns": {
       "text": "Back to Sites",
@@ -7037,29 +7571,9 @@
       "text": "Profile: {profile}, {from}. Switch profile",
       "note": "Accessible name of the add bar's profile button. {profile} is the profile's name; {from} says where it came from, such as your profile, this download or a website like instagram.com."
     },
-    "labelSaves": {
-      "text": "Profile: {profile}, saves to {folder}. Switch profile",
-      "note": "Accessible name of the profile switcher button, also naming where files are saved. {profile} is the profile name; {folder} is a folder path."
-    },
-    "labelSavesMany": {
-      "text": "Profile: {profile}, saves to {count} folders. Switch profile",
-      "note": "Accessible name of the profile switcher button. {profile} is the profile name; {count} is how many different folders the profile saves to."
-    },
-    "savesMany": {
-      "text": "Saves to {count} folders",
-      "note": "Short label saying the profile saves files to several folders. {count} is the number of folders."
-    },
-    "savesTo": {
-      "text": "Saves to",
-      "note": "Label before a single folder path where the profile saves files; the path follows."
-    },
     "modified": {
       "text": "Modified",
       "note": "Small badge on a profile in the switcher showing it has been edited."
-    },
-    "savesToMany": {
-      "text": "Saves to {count} folders",
-      "note": "Label saying the profile saves to several folders. {count} is the number of folders."
     },
     "edit": {
       "text": "Edit {profile}",
@@ -7081,10 +7595,6 @@
       "text": "Switch profile",
       "note": "Title of the popup for choosing which profile to use."
     },
-    "scope": {
-      "text": "New downloads on this device use it: here, in Explore and from the shortcut.",
-      "note": "Explanation that the chosen profile applies to new downloads on this device, whether started in this window, in Explore or from the keyboard shortcut."
-    },
     "scopeOne": {
       "text": "{count, plural, one {Only for this download.} other {Only for these # downloads.}}",
       "note": "Explanation that the chosen profile applies only to the selected download(s). # is how many downloads are selected."
@@ -7104,6 +7614,10 @@
     "new": {
       "text": "New profile",
       "note": "Menu item that creates a new profile from the switcher."
+    },
+    "savesMany": {
+      "text": "Saves to {count} folders",
+      "note": "Short label saying the profile saves files to several folders. {count} is the number of folders."
     }
   },
   "template": {
@@ -7660,20 +8174,24 @@
     },
     "convert": {
       "box": {
-        "text": "Convert to {codec} when the site doesn't have it",
-        "note": "Label of a checkbox: if the site lacks the chosen video codec, Arroxy converts after downloading. {codec} is a codec name such as AV1."
+        "text": "Convert to {makes, select, rate {{fps} fps} both {{codec} at {fps} fps} other {{codec}}} when the site doesn't have it",
+        "note": "Label of a checkbox: if the site lacks the chosen video codec, or has only a higher frame rate than the limit set, Arroxy converts after downloading. {codec} is a codec name such as AV1; {fps} is the frame rate limit, such as 30; {makes} says which of the two apply."
       },
       "best": {
         "text": "Nothing is converted.",
         "note": "Short note under the convert option when the best available choice is picked: no conversion will take place."
       },
       "off": {
-        "text": "Where the site has no {codec}, another codec is taken; nothing is converted.",
-        "note": "Note under the unchecked convert option: if the site has no file in {codec} (a codec name), another codec is downloaded as is and not converted."
+        "text": "{makes, select, rate {Where the site has only a higher frame rate, the file keeps it; nothing is converted.} other {Where the site has no {codec}, another codec is taken; nothing is converted.}}",
+        "note": "Note under the unchecked convert option: if the site has no file in {codec} (a codec name), another codec is downloaded as is; with only a frame rate limit set (rate), the higher frame rate is kept. Nothing is converted."
       },
       "on": {
-        "text": "Every file ends up in {codec}: where the site has none, the card says so and Arroxy converts after the download, which takes time and loses a little quality.",
-        "note": "Note under the checked convert option. {codec} is a codec name. Where the site lacks it, the choice card says so and Arroxy converts afterwards, slower with a little quality loss."
+        "text": "{makes, select, rate {Every file ends up at {fps} fps or less: where the site has only a higher frame rate, the card says so and Arroxy converts after the download, which takes time and loses a little quality.} both {Every file ends up in {codec} at {fps} fps or less: where the site has none, the card says so and Arroxy converts after the download, which takes time and loses a little quality.} other {Every file ends up in {codec}: where the site has none, the card says so and Arroxy converts after the download, which takes time and loses a little quality.}}",
+        "note": "Note under the checked convert option. {codec} is a codec name. Where the site lacks it, the choice card says so and Arroxy converts afterwards, slower with a little quality loss. With a frame rate limit alone (rate) or beside the codec (both), {fps} is that limit."
+      },
+      "slow": {
+        "text": "The processor makes this one, which can take longer than the video itself.",
+        "note": "Added after the note under the checked convert option when the computer's processor will do the conversion, not its graphics card, so it is slow."
       }
     }
   },
@@ -8083,6 +8601,10 @@
     "untickedByYou": {
       "text": "Unticked by you",
       "note": "Reason shown under a list entry that the person unticked themselves, so it won't download. Sits where other reasons, such as 'You have it', do."
+    },
+    "haveItIn": {
+      "text": "You have it in {folder}",
+      "note": "Line under a list entry the person has already downloaded: where its file is. {folder} is the folder's path, such as ~/Movies/Arroxy."
     }
   },
   "coming": {
@@ -8864,6 +9386,274 @@
       "text": "Asked",
       "note": "Short status shown in place of the Ask for {language} button once the request for that translation was sent, from this or another device. No count follows.",
       "limit": 20
+    }
+  },
+  "links": {
+    "open": {
+      "text": "Profiles for links…",
+      "note": "Button on the Sites screen that opens Settings' page Profiles for links, the list of which profile (saved set of download settings) a link gets."
+    },
+    "line": {
+      "music": {
+        "text": "Music",
+        "note": "Settings' page Profiles for links: a list of which profile (saved set of download settings) a link gets. Name of the line for links to music."
+      },
+      "podcasts": {
+        "text": "Podcasts",
+        "note": "Settings' page Profiles for links: a list of which profile (saved set of download settings) a link gets. Name of the line for links to podcasts."
+      },
+      "yours": {
+        "text": "Everything else",
+        "note": "Settings' page Profiles for links: a list of which profile (saved set of download settings) a link gets. Name of the line for every link no line above it fits: the person's own profile."
+      },
+      "pictures": {
+        "text": "Only pictures",
+        "note": "Settings' page Profiles for links: a list of which profile (saved set of download settings) a link gets. Name of the line for a link that holds only pictures, where the profile it would get, such as one for video, takes none."
+      },
+      "sound": {
+        "text": "Only sound",
+        "note": "Settings' page Profiles for links: a list of which profile (saved set of download settings) a link gets. Name of the line for a link that holds only sound, where the profile it would get, such as one for video, takes none."
+      }
+    },
+    "reach": {
+      "music": {
+        "text": "All music",
+        "note": "A choice after 'Use 1080p video for:': use the profile just picked for every link to music from now on."
+      },
+      "podcasts": {
+        "text": "All podcasts",
+        "note": "A choice after 'Use 1080p video for:': use the profile just picked for every link to a podcast from now on."
+      },
+      "yours": {
+        "text": "All other links",
+        "note": "A choice after 'Use 1080p video for:': use the profile just picked for every link that has no line of its own in the list Profiles for links."
+      },
+      "pictures": {
+        "text": "Links with only pictures",
+        "note": "A choice after 'Use 1080p video for:': use the profile just picked for every link that holds only pictures."
+      },
+      "sound": {
+        "text": "Links with only sound",
+        "note": "A choice after 'Use 1080p video for:': use the profile just picked for every link that holds only sound."
+      }
+    },
+    "siteLinks": {
+      "text": "{site} links",
+      "note": "Links from one website: a choice after 'Use 1080p video for:', and the start of a message such as 'Instagram links: Images'. {site} is the website's name."
+    },
+    "hint": {
+      "music": {
+        "text": "Such as YouTube Music, SoundCloud and Bandcamp",
+        "note": "Settings' page Profiles for links: a list of which profile (saved set of download settings) a link gets. Line under Music: websites whose links count as music."
+      },
+      "podcasts": {
+        "text": "Links that say so, such as Apple Podcasts and podcasts on YouTube Music",
+        "note": "Settings' page Profiles for links: a list of which profile (saved set of download settings) a link gets. Line under Podcasts."
+      },
+      "pictures": {
+        "text": "Such as a photo, when the profile makes video",
+        "note": "Settings' page Profiles for links: a list of which profile (saved set of download settings) a link gets. Line under Only pictures: an example of when it acts."
+      },
+      "sound": {
+        "text": "Such as an MP3, when the profile makes video",
+        "note": "Settings' page Profiles for links: a list of which profile (saved set of download settings) a link gets. Line under Only sound: an example of when it acts."
+      }
+    },
+    "intro": {
+      "text": "Which profile a link gets: the first line here that fits it. A profile you pick for a download goes before them all.",
+      "note": "Settings' page Profiles for links: a list of which profile (saved set of download settings) a link gets. The page's first sentences."
+    },
+    "introOne": {
+      "text": "Every link gets the same profile, unless it finds nothing to take. Your lines are kept for when you want them back.",
+      "note": "Settings' page Profiles for links: a list of which profile (saved set of download settings) a link gets. The page's first sentences while the person gives every link one profile."
+    },
+    "how": {
+      "text": "How a link gets its profile",
+      "note": "Settings' page Profiles for links: a list of which profile (saved set of download settings) a link gets. Name of a pair of buttons, By the link and Always one profile, for screen readers."
+    },
+    "byLink": {
+      "text": "By the link",
+      "note": "Settings' page Profiles for links: a list of which profile (saved set of download settings) a link gets. Button of a pair: each link gets its profile by the lines of the list. Also said of a website without a line of its own, on the Sites screen."
+    },
+    "oneProfile": {
+      "text": "Always one profile",
+      "note": "Settings' page Profiles for links: a list of which profile (saved set of download settings) a link gets. Button of a pair: every link gets the person's own profile, and the lines do nothing."
+    },
+    "offTitle": {
+      "text": "The automatic lines are off",
+      "note": "Settings' page Profiles for links: a list of which profile (saved set of download settings) a link gets. Heading of a note for a person who used the app before it could choose a profile by what a link is, or switched all of that off."
+    },
+    "offText": {
+      "text": "{sites, select, yes {Your sites get their own profiles, and every other link gets {profile}.} other {Every link gets {profile}.}} A link with only a photo asks you for a profile. Turn them on, and Arroxy picks a profile for music, podcasts and photos by itself.",
+      "note": "Settings' page Profiles for links: a list of which profile (saved set of download settings) a link gets. Text under 'The automatic lines are off'. {sites} is whether any website has a line of its own; {profile} is the person's own profile."
+    },
+    "turnOn": {
+      "text": "Turn on",
+      "note": "Settings' page Profiles for links: a list of which profile (saved set of download settings) a link gets. Button beside 'The automatic lines are off': switches the lines for music, podcasts, only pictures and only sound on."
+    },
+    "sites": {
+      "text": "Sites",
+      "note": "Settings' page Profiles for links: a list of which profile (saved set of download settings) a link gets. Heading of the lines for websites."
+    },
+    "noSites": {
+      "text": "None yet. Give a site its own profile here, or as you download from it.",
+      "note": "Settings' page Profiles for links: a list of which profile (saved set of download settings) a link gets. Under the heading Sites while no website has a line."
+    },
+    "kinds": {
+      "text": "Kinds of link",
+      "note": "Settings' page Profiles for links: a list of which profile (saved set of download settings) a link gets. Heading of the lines for music and podcasts."
+    },
+    "rest": {
+      "text": "All other links",
+      "note": "Settings' page Profiles for links: a list of which profile (saved set of download settings) a link gets. Heading over the last line, Everything else: the links that no line above it fits."
+    },
+    "restHint": {
+      "text": "Every link without a line above, added on this device",
+      "note": "Settings' page Profiles for links: a list of which profile (saved set of download settings) a link gets. Line under Everything else. It is the one line that differs between the devices that use one Arroxy."
+    },
+    "restHintUsual": {
+      "text": "Every link without a line above, added on this device. You mostly pick {profile}.",
+      "note": "Settings' page Profiles for links: a list of which profile (saved set of download settings) a link gets. Line under Everything else, for a person who picks another profile by hand most of the time. {profile} is that one."
+    },
+    "only": {
+      "text": "If that profile finds nothing to take",
+      "note": "Settings' page Profiles for links: a list of which profile (saved set of download settings) a link gets. Heading of the lines for a link with only pictures or only sound: the profile it got, such as one for video, finds nothing there to download."
+    },
+    "onlyHint": {
+      "text": "Then Arroxy takes the one thing there is.",
+      "note": "Settings' page Profiles for links: a list of which profile (saved set of download settings) a link gets. Under that heading, while at least one of the two lines is on."
+    },
+    "onlyAsks": {
+      "text": "Then Arroxy asks you which profile to use.",
+      "note": "Settings' page Profiles for links: a list of which profile (saved set of download settings) a link gets. Under that heading, while both lines are set to Ask me."
+    },
+    "files": {
+      "text": "Files such as apps and PDFs are saved as they are.",
+      "note": "Settings' page Profiles for links: a list of which profile (saved set of download settings) a link gets. Last line of the page: the list doesn't reach links to plain files."
+    },
+    "everyLink": {
+      "text": "Every link",
+      "note": "Settings' page Profiles for links: a list of which profile (saved set of download settings) a link gets. Heading over the one line that acts while the person gives every link one profile; also a choice after 'Use 1080p video for:'."
+    },
+    "askMe": {
+      "text": "Ask me",
+      "note": "Settings' page Profiles for links: a list of which profile (saved set of download settings) a link gets. Choice in the profile menu of Only pictures and Only sound: the app asks which profile to use."
+    },
+    "profileFor": {
+      "text": "Profile for {line}",
+      "note": "Settings' page Profiles for links: a list of which profile (saved set of download settings) a link gets. Name of a line's profile menu, for screen readers. {line} is the line, such as Music or Instagram."
+    },
+    "use": {
+      "text": "Use the line for {line}",
+      "note": "Settings' page Profiles for links: a list of which profile (saved set of download settings) a link gets. Name of a line's switch, for screen readers. {line} is the line, such as Music or Instagram."
+    },
+    "remove": {
+      "text": "Remove the line for {line}",
+      "note": "Settings' page Profiles for links: a list of which profile (saved set of download settings) a link gets. Button that removes a website's line. {line} is the website."
+    },
+    "lineOff": {
+      "text": "Off: these links go by the lines below",
+      "note": "Settings' page Profiles for links: a list of which profile (saved set of download settings) a link gets. Under a line that is switched off."
+    },
+    "gone": {
+      "text": "{profile} is hidden or was deleted. Pick another profile.",
+      "note": "Settings' page Profiles for links: a list of which profile (saved set of download settings) a link gets. Under a line whose profile the person hid, as one that comes with the app, or deleted, as one of their own; either switched the line off. {profile} is that profile's name."
+    },
+    "backTo": {
+      "text": "Back to {profile}",
+      "note": "Settings' page Profiles for links: a list of which profile (saved set of download settings) a link gets. Button at the page's top that returns to the page of the profile the person came from. {profile} is its name."
+    },
+    "change": {
+      "text": "Change",
+      "note": "Small button after which profile a link or a website gets; it opens the list Profiles for links at the line that gave it."
+    },
+    "changeFor": {
+      "text": "Change the profile for {line}",
+      "note": "The same button's name for screen readers on the Sites screen. {line} is the website."
+    },
+    "profileOff": {
+      "text": "{profile}, off",
+      "note": "On the Sites screen: the profile in a website's line that is switched off. {profile} is its name."
+    },
+    "useFor": {
+      "text": "Use {profile} for:",
+      "note": "Before a row of buttons under the paste box, once the person picked another profile for the link: what to use that profile for. {profile} is the profile's name, such as '1080p video'. The first button, This download, is on; the others are such as 'YouTube links' and 'Everything else'."
+    },
+    "thisDownload": {
+      "text": "This download",
+      "note": "First button after 'Use 1080p video for:': the picked profile is for this download only."
+    },
+    "onlyHere": {
+      "text": "{profile}, for these downloads only",
+      "note": "Under the paste box, once the person picked one profile for links of several websites. {profile} is its name."
+    },
+    "backToEach": {
+      "text": "Back to each link's own",
+      "note": "Button that takes away the profile picked for several links, so each gets the one the list Profiles for links gives it."
+    },
+    "whyEach": {
+      "text": "Each link gets its own: {sites}",
+      "note": "Under the paste box, when its links get different profiles. {sites} is a list: each website and its profile, or for many websites each profile and how many links get it."
+    },
+    "linkGets": {
+      "text": "{site}: {profile}",
+      "note": "One item of the list in 'Each link gets its own': a website and the profile its links get."
+    },
+    "profileCount": {
+      "text": "{profile} for {count, number}",
+      "note": "One part of the list in 'Each link gets its own: Audio only for 3, 1080p video for 57'. {profile} is a profile's name; {count} is how many of the pasted links get it."
+    },
+    "kept": {
+      "text": "{line} now: {profile}",
+      "note": "Message after the person kept a picked profile for more than one download. {line} is what for, such as 'YouTube links' or 'Music'; {profile} is the profile."
+    },
+    "keptRest": {
+      "text": "Everything else now: {profile}. Links with a line of their own keep theirs.",
+      "note": "Message after the person kept a picked profile for every link without a line of its own in the list Profiles for links. {profile} is the profile."
+    },
+    "keptEvery": {
+      "text": "Every link now: {profile}",
+      "note": "Message after the person kept a picked profile while every link gets one profile. {profile} is the profile."
+    },
+    "useForEvery": {
+      "text": "Use it for every link",
+      "note": "Button of the message 'Everything else now: 720p video': every link gets that profile, and the lines of the list do nothing."
+    },
+    "usedFor": {
+      "text": "Used for: {lines}",
+      "note": "On a profile's page: the lines of the list Profiles for links that give this profile, such as 'Music, Podcasts'. {lines} is that list."
+    },
+    "usedForRest": {
+      "text": "{others, plural, =0 {Used for every link} other {Used for everything but {lines}}}",
+      "note": "On the page of the profile for everything else. {lines} is a list of the lines that give other profiles, such as 'Music and Podcasts'; {others} is how many they are."
+    },
+    "offerText": {
+      "text": "New: Arroxy can pick the profile by itself, such as {profile} for a song.",
+      "note": "Notice in Downloads for a person who used the app before. {profile} is a profile's name, such as Audio only."
+    },
+    "offerSame": {
+      "text": "Everything else stays as it is.",
+      "note": "Second sentence of that notice."
+    },
+    "offerUsual": {
+      "text": "You mostly pick {profile}, so it becomes your usual profile too.{sites, plural, =0 {} one { {site} keeps its own.} other { Your sites keep their own.}}",
+      "note": "Second sentence of that notice for a person who picks another profile by hand most of the time. {profile} is that one; {sites} is how many websites have a profile of their own, and {site} the one, when it is one."
+    },
+    "offerSee": {
+      "text": "See the list",
+      "note": "Button of that notice: opens Settings' page Profiles for links."
+    },
+    "offerNo": {
+      "text": "No thanks",
+      "note": "Button of that notice: ends it for good, on every device; the lines stay in Settings."
+    },
+    "offerDone": {
+      "text": "Arroxy picks the profile by the link now.",
+      "note": "Message after Try it on that notice."
+    },
+    "offerDoneUsual": {
+      "text": "Everything else now gets {profile} in place of {was}. Links with a line of their own get that line's profile.",
+      "note": "Message after Try it on that notice, for a person whose usual profile changed with it. {profile} is the new one and {was} the one before. 'Everything else' is the line of that name in the list Profiles for links; 'a line of their own' is any other line there, such as Music."
     }
   }
 }

@@ -96,10 +96,14 @@ export const takesOf = (p: Problem): ReadonlyArray<string> =>
     : [];
 
 /** A translator over the mounted catalogs, such as i18next's `t`. */
-export type Translate = (
-  key: string,
-  values: { readonly defaultValue: string; readonly [param: string]: unknown },
-) => string;
+export type Translate = {
+  (
+    key: string,
+    values: { readonly defaultValue: string; readonly [param: string]: unknown },
+  ): string;
+  /** The language it speaks, where it says: what a `namer` given none reads sizes and lists in. */
+  readonly lang?: string;
+};
 
 /**
  * How a client words a coded thing under its catalog kind: `text` in a
@@ -239,7 +243,7 @@ export const pathsIn = (kind: CodeKind, c: Coded): { readonly [param: string]: s
  * A coded thing's params as words: a param holding a value `value` names
  * read as that name (a list of them as a list of names, each choice's in
  * quotes), a param `namedParams` names as `name` names it, a size in bytes
- * as `name.bytes` shows it, a path as `name.homeShort` does, a file type as its choice names it,
+ * as `name.bytes` shows it, a path as `name.homeShort` does, a file type as its choice names it, a choice's `value` as its picker does,
  * and any other list of words as a list in `name`'s language; the others as the core sent them.
  * Undefined where a param holds a value this client's contract doesn't
  * know, which the catalog has no words for.
@@ -268,6 +272,12 @@ export const wordedParams = (
     if (typeof ps[p] === "number") names.push([p, name.bytes(ps[p])]);
   for (const p of ["container", "asked", "used"])
     if (typeof ps[p] === "string") names.push([p, containerWords(t, ps[p])]);
+  // A choice's value beside the choice it is of, as its picker words it.
+  if (typeof ps["choice"] === "string" && typeof ps["value"] === "string")
+    names.push([
+      "value",
+      t(codeKey("choice", `${ps["choice"]}.${ps["value"]}`), { defaultValue: ps["value"] }),
+    ]);
   for (const [p, path] of Object.entries(pathsIn(kind, c))) names.push([p, name.homeShort(path)]);
   const withNames = { ...ps, ...Object.fromEntries(names) };
   return Object.fromEntries(
@@ -370,17 +380,20 @@ export const takesText = (
 /**
  * What follows a sign-in fix done at its source, in words, by where
  * the fix sits: on a failure, the person's Retry; on a hold the browser
- * gives the sign-in of, Arroxy checking again by itself. None for Explore's
- * fix, which a window opens, or where nothing follows by itself.
+ * gives the sign-in of, Arroxy checking again by itself, but for access got
+ * for the account, which nothing tells it: the person tries again. None for
+ * Explore's fix, which a window opens, or where nothing follows by itself.
  */
 export const fixAfterText = (
   t: Translate,
-  params: unknown,
+  fix: { readonly code?: string; readonly params?: unknown },
   on: "hold" | "failure" | undefined,
 ): string | undefined => {
-  const kind = (params as { readonly source?: { readonly _tag?: unknown } } | undefined)?.source
+  const kind = (fix.params as { readonly source?: { readonly _tag?: unknown } } | undefined)?.source
     ?._tag;
   if (kind === undefined || kind === "explore" || on === undefined) return undefined;
+  if (on === "hold" && fix.code === "get_access")
+    return t("code.fix_after.access", { defaultValue: "" }) || undefined;
   if (on === "hold" && kind !== "browser") return undefined;
   return t(`code.fix_after.${on}`, { defaultValue: "" }) || undefined;
 };
@@ -864,6 +877,18 @@ export const settingValueText = (
 };
 
 /**
+ * Which profile a link or a download has and why: "Audio only, because this
+ * is music".  `from`: the contract's `ProfileFrom`, or `every` for the profile
+ * of a device that gives every link one; `site`: the name of the site whose
+ * line it is, read for one a site's line gave alone.
+ */
+export const profileFromText = (
+  t: Translate,
+  from: string,
+  names: { readonly profile: string; readonly site: string },
+): string => t(`code.profileFrom.${from}`, { ...names, defaultValue: names.profile });
+
+/**
  * One value of a choice in the catalog's words, for the values a choice
  * offers as plain words, numbers and switches; `message`, the core's
  * English, for a value this catalog has no words for, as a newer core sends.
@@ -939,7 +964,7 @@ export const translator = (lang: string, from: { readonly [lang: string]: Catalo
     }
     return formats.get(key);
   };
-  return (key, values) => {
+  const words = (key: string, values: Parameters<Translate>[1]) => {
     try {
       const f = formatOf(key);
       return f === undefined
@@ -949,4 +974,5 @@ export const translator = (lang: string, from: { readonly [lang: string]: Catalo
       return values.defaultValue;
     }
   };
+  return Object.assign(words, { lang });
 };

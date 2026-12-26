@@ -21,7 +21,7 @@ import {
   Stream,
 } from "effect";
 import { TestClock } from "effect/testing";
-import { openDatabase } from "../src/db.ts";
+import { theDisk } from "./disk.ts";
 import { fileOps } from "../src/files.ts";
 import { type Dispatcher, makeDispatcher } from "../src/dispatcher.ts";
 import { type FolderState, folderOffline, homesOf, makeHost } from "../src/host.ts";
@@ -38,6 +38,7 @@ import {
   taskOfStepId,
 } from "../src/model.ts";
 import { titleOnly } from "../src/names.ts";
+import { makeOldFiles } from "../src/old-files.ts";
 import { makeSettings } from "../src/settings.ts";
 import {
   type FetchData,
@@ -51,6 +52,7 @@ import {
 import { fixedMounts } from "./mounts.ts";
 import { rules, siteKeys } from "./rules.ts";
 import { makeStampClock } from "../src/clock.ts";
+import type { Told } from "../src/log.ts";
 import type { Playing } from "../src/playing.ts";
 import {
   makeTasks,
@@ -62,6 +64,7 @@ import {
   type TaskWhere,
 } from "../src/tasks.ts";
 import { type Micros, now, rfc3339 } from "../src/time.ts";
+import { openFresh } from "./fresh.ts";
 
 type Obj = { readonly [k: string]: unknown };
 type Rec = { readonly [k: string]: any };
@@ -100,6 +103,12 @@ interface ProbeCall {
 // planning other fibers do meanwhile never adds to them.
 const CountsHere = Context.Reference<boolean>("lists.test/CountsHere", {
   defaultValue: () => false,
+});
+
+// The most `setup`'s core keeps of a list no one has seen, where a test sets
+// it, else the core's own: a slow machine takes many seconds to add a thousand.
+const UnseenKeeps = Context.Reference<number | undefined>("lists.test/UnseenKeeps", {
+  defaultValue: () => undefined,
 });
 
 // The statements run from here on that count a list's entries, whichever
@@ -154,11 +163,12 @@ const plansMade = Effect.map(
 );
 
 const setup = Effect.gen(function* () {
+  const unseenKeeps = yield* UnseenKeeps;
   const dir = yield* Effect.acquireRelease(
     Effect.sync(() => fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-lists-"))),
     (d) => Effect.sync(() => fs.rmSync(d, { recursive: true, force: true })),
   );
-  const db = yield* openDatabase(dir, 1, () => Effect.void);
+  const db = yield* openFresh(dir);
   if (db._tag !== "open") return yield* Effect.die(db.failure);
   // The next change `logging.next` names waits before it is logged, with
   // those logged together with it: `entered` once it is committed, until
@@ -252,6 +262,8 @@ const setup = Effect.gen(function* () {
   const landed = yield* Queue.unbounded<string>();
   // How many item tasks ended done, as Host counts them for feedback asks.
   const finishedCount = { n: 0 };
+  // What the log was told.
+  const told: Array<Told> = [];
   const library: typeof real = {
     ...real,
     onLanded: (f) => real.onLanded((l) => Effect.andThen(f(l), Queue.offer(landed, l.task))),
@@ -274,6 +286,8 @@ const setup = Effect.gen(function* () {
   const running = new Set<string>();
   const stopped: Array<string> = [];
   const refusing = new Set<string>();
+  // The version every downloader runs now.
+  const toolVersion = { now: "1" };
   // `slotted.on`: each probe takes one of Host's probe slots, as Sites'
   // does, held while every slot (and the `extra` its lane may run past
   // them) is taken; off, every probe starts.
@@ -422,7 +436,9 @@ const setup = Effect.gen(function* () {
     triedOf: () => [],
     quietOf: () => undefined,
     taskEnded: () => Effect.void,
-    waitMoves: () => Effect.void,
+    itemMoves: () => Effect.void,
+    taskRemoved: () => Effect.void,
+    versionOf: () => Effect.succeed(toolVersion.now),
     madeBy: (d: FetchData) => ({ engine: d.downloader, identity: d.identity }),
     // The manifest's refusal, by host: a test refuses a site by adding it.
     refuses: (link: string) => refusing.has(new URL(link).host),
@@ -469,11 +485,22 @@ const setup = Effect.gen(function* () {
     progressOf: () => undefined,
     opOf: () => undefined,
     encoderOf: () => undefined,
+    cards: () => [],
+    settingsChanged: Effect.void,
     waitOf: () => undefined,
     forget: () => {},
     containerOf: () => undefined,
+    codecOf: () => undefined,
   };
   const homes = homesOf("linux", path.join(dir, "home"));
+  // Old Arroxy's folder, there once a test makes it, and a folder of its
+  // downloads on a drive that gives no answer, each listing of it `asked`,
+  // until the test opens the gate.
+  const oldPlace = path.join(dir, "old-arroxy");
+  const silent = new Map<
+    string,
+    { readonly asked: Deferred.Deferred<void>; readonly open: Deferred.Deferred<void> }
+  >();
   let tasks: Tasks;
   // Each start's Dispatcher lives in its own scope, which a restart closes,
   // as a crash ends the process: no Dispatcher of an earlier start acts.
@@ -512,6 +539,34 @@ const setup = Effect.gen(function* () {
     if (life !== undefined) yield* Scope.close(life, Exit.void);
     life = yield* Scope.make();
     let own: Dispatcher | undefined;
+    const oldFiles = yield* makeOldFiles({
+      sql: db.sql,
+      host: {
+        ...host,
+        homes: Effect.succeed(homes),
+        files: {
+          ...host.files,
+          entries: (folder) => {
+            const gate = silent.get(folder);
+            return gate === undefined
+              ? host.files.entries(folder)
+              : Effect.andThen(
+                  Effect.andThen(
+                    Deferred.succeed(gate.asked, undefined),
+                    Deferred.await(gate.open),
+                  ),
+                  host.files.entries(folder),
+                );
+          },
+        },
+      },
+      library,
+      from: Effect.sync(() =>
+        fs.existsSync(oldPlace) ? { old: oldPlace, folders: [] } : undefined,
+      ),
+      typeOf: () => undefined,
+      platform: process.platform,
+    }).pipe(Scope.provide(life));
     const t = makeTasks(
       db.sql,
       makeStampClock(db.sql),
@@ -532,8 +587,11 @@ const setup = Effect.gen(function* () {
         at: host.at,
         files: host.files,
         itemDone: () => Effect.sync(() => void finishedCount.n++),
+        tell: (what) => Effect.sync(() => void told.push(what)),
         snapshot: db.snapshot,
         playing: () => playing,
+        oldFiles,
+        ...(unseenKeeps === undefined ? {} : { unseenKeeps }),
       },
       {
         signedIn: () => Effect.succeed(false),
@@ -558,6 +616,7 @@ const setup = Effect.gen(function* () {
     yield* Effect.forEach([...leases.keys()], release, { discard: true });
     yield* start;
     yield* tasks.resumeAll;
+    yield* tasks.resumeLookUps;
   });
   const device = yield* settings.thisDevice;
   const session = { device, client: "cli" };
@@ -676,6 +735,7 @@ const setup = Effect.gen(function* () {
     library,
     landed,
     finishedCount,
+    told,
     fetches,
     made,
     dir,
@@ -695,11 +755,13 @@ const setup = Effect.gen(function* () {
     session,
     played,
     refusing,
+    toolVersion,
     slotted,
     spaced,
     requests,
     offline,
     slow,
+    silent,
     cut,
   };
 });
@@ -786,23 +848,17 @@ const notice = (r: Rec, code: string) =>
 // Bug: a plain add of a channel from the CLI or MCP, under a load limit
 // past 1,000 or with how many all, started every entry with no one asked.
 // A how many typed as a number, or a position range's end, bounds it as the
-// person named it, with or without how many all.
-const upTo1100 = { "filter.position": { max: 1100 } };
+// person named it, with or without how many all.  The core keeps 20 here.
+const upTo22 = { "filter.position": { max: 22 } };
 // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
 it.effect.each([
-  ["under a load limit past it", 1500, {}, 1000, true],
-  ["with how many all", 100, { howMany: "all" }, 1000, true],
-  ["with how many typed past it", 100, { howMany: 1100 }, 1100, true],
-  ["with a position range's end past it", 100, upTo1100, 1100, false],
-  [
-    "with how many all and a position range's end",
-    100,
-    { howMany: "all", ...upTo1100 },
-    1100,
-    false,
-  ],
+  ["under a load limit past it", 30, {}, 20, true],
+  ["with how many all", 10, { howMany: "all" }, 20, true],
+  ["with how many typed past it", 10, { howMany: 22 }, 22, true],
+  ["with a position range's end past it", 10, upTo22, 22, false],
+  ["with how many all and a position range's end", 10, { howMany: "all", ...upTo22 }, 22, false],
 ] as const)(
-  "a plain add's list no one has seen keeps at most 1,000 entries, then offers Download the rest, unless what the person typed bounds it: %s",
+  "a plain add's list no one has seen keeps no more than the core keeps of one unseen, then offers Download the rest, unless what the person typed bounds it: %s",
   ([, limit, choices, keeps, stops]) =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -812,7 +868,7 @@ it.effect.each([
       const c = yield* h.probeOf(id);
       // A list it stops on has more past what it listed, by no count, so
       // its Download the rest asks; one a range bounds is listed to its end.
-      yield* walk(c, "PL", pl, [titled(1, 1200)], !stops);
+      yield* walk(c, "PL", pl, [titled(1, 24)], !stops);
       yield* c.end(listed("PL", pl));
       const done = yield* h.until(id, (x) => x["state"]["_tag"] === "done");
       expect((yield* h.entryTasks(key, id)).length).toBe(keeps);
@@ -821,53 +877,83 @@ it.effect.each([
       expect(stopped?.["params"]).toMatchObject({ count: keeps });
       // Its Download the rest asks the person's yes.
       expect((stopped!["actions"] as ReadonlyArray<Rec>)[0]!["size"]).toMatchObject({ ask: true });
+    }).pipe(Effect.provideService(UnseenKeeps, 20)),
+);
+
+// The number itself, which the contract names.  All but ten of the kept
+// entries are written as the walk records them, without their downloads.
+it.effect(
+  "a plain add with how many all keeps the first 1,000 entries of a list no one has seen, then offers Download the rest",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const { id, key } = yield* h.add(linkOf("PL"), { choices: { howMany: "all" } });
+      const c = yield* h.probeOf(id);
+      yield* walk(c, "PL", header("PL"), [titled(1, 4)]);
+      yield* h.sql`WITH RECURSIVE n (i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 990)
+        INSERT INTO tasks_decisions (add_key, entry, list_site, list_id, leads_site, leads_id,
+          is_list, link, walk_task, via, walk_epoch, at, decision, position, kind)
+        SELECT add_key, 'made-' || i, list_site, list_id, leads_site, 'made-' || i,
+          is_list, link || '-' || i, walk_task, via, walk_epoch, at, decision, position, kind
+        FROM n, (SELECT * FROM tasks_decisions WHERE add_key = ${key} AND decision = 'kept' LIMIT 1)`;
+      expect(yield* c.walk!.entries(titled(5, 14), "c2", [], 0)).toBe("enough");
+      yield* c.end(listed("PL", header("PL")));
+      const done = yield* h.until(id, (x) => x["state"]["_tag"] === "done");
+      expect(linksOf(yield* h.entryTasks(key, id))).toEqual(range(1, 10));
+      const stopped = notice(done, "kept_first");
+      expect(stopped?.["params"]).toMatchObject({ count: 1000 });
+      // Its Download the rest asks the person's yes.
+      expect((stopped!["actions"] as ReadonlyArray<Rec>)[0]!["size"]).toMatchObject({ ask: true });
     }),
 );
 
-// A test each, of a list one entry past 1,000: a slow machine takes tens of
-// seconds to add a thousand.
+// Of a list one entry past what the core keeps of one unseen, 20 here, and
+// under a load limit below both, which an answer of all lifts.
 // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
 it.effect.each([
   {
-    name: "one of all, its size asked then, keeps every entry, past 1,000 too",
+    name: "one of all, its size asked then, keeps every entry, past that too",
     answer: "all",
-    kept: 1001,
+    kept: 21,
   },
   {
-    name: "one of a number, edited to all since, keeps at most 1,000 at its Retry",
-    answer: 50,
+    name: "one of a number, edited to all since, keeps no more than that at its Retry",
+    answer: 5,
     edit: "all",
-    kept: 1000,
+    kept: 20,
   },
-])("a how many answered at a list's question: $name", (row) =>
-  Effect.gen(function* () {
-    const h = yield* setup;
-    const pl = header("PL");
-    const past1000 = titled(1, 1001);
-    const { id, key } = yield* h.add(linkOf("PL"), { choices: { howMany: "ask" } });
-    const c = yield* h.probeOf(id);
-    // Listed to its end.
-    yield* walk(c, "PL", pl, [past1000], true);
-    yield* c.end(listed("PL", pl));
-    const q = yield* openQuestion(h, id);
-    expect((yield* send(h, answering(q, { howMany: row.answer, sizeOk: true }))).skipped).toEqual(
-      [],
-    );
-    let done = yield* h.until(id, (x) => x["state"]["_tag"] === "done");
-    if (row.edit !== undefined) {
-      yield* h.write(id, { choices: { howMany: row.edit } });
-      yield* h.write(id, { retry: true });
-      const again = yield* h.probeOf(id, undefined, 2);
-      yield* walk(again, "PL", pl, [past1000], true);
-      yield* again.end(listed("PL", pl));
-      done = yield* h.until(
-        id,
-        (x) => x["state"]["_tag"] === "done" && notice(x, "kept_first") !== undefined,
+])(
+  "a how many answered at a list's question, against what the core keeps of one unseen: $name",
+  (row) =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const pl = header("PL");
+      const onePast = titled(1, 21);
+      yield* h.loadLimit(10);
+      const { id, key } = yield* h.add(linkOf("PL"), { choices: { howMany: "ask" } });
+      const c = yield* h.probeOf(id);
+      // Listed to its end.
+      yield* walk(c, "PL", pl, [onePast], true);
+      yield* c.end(listed("PL", pl));
+      const q = yield* openQuestion(h, id);
+      expect((yield* send(h, answering(q, { howMany: row.answer, sizeOk: true }))).skipped).toEqual(
+        [],
       );
-    }
-    expect((yield* h.entryTasks(key, id)).length).toBe(row.kept);
-    expect(notice(done, "kept_first") !== undefined).toBe(row.kept < past1000.length);
-  }),
+      let done = yield* h.until(id, (x) => x["state"]["_tag"] === "done");
+      if (row.edit !== undefined) {
+        yield* h.write(id, { choices: { howMany: row.edit } });
+        yield* h.write(id, { retry: true });
+        const again = yield* h.probeOf(id, undefined, 2);
+        yield* walk(again, "PL", pl, [onePast], true);
+        yield* again.end(listed("PL", pl));
+        done = yield* h.until(
+          id,
+          (x) => x["state"]["_tag"] === "done" && notice(x, "kept_first") !== undefined,
+        );
+      }
+      expect((yield* h.entryTasks(key, id)).length).toBe(row.kept);
+      expect(notice(done, "kept_first") !== undefined).toBe(row.kept < onePast.length);
+    }).pipe(Effect.provideService(UnseenKeeps, 20)),
 );
 
 // Bug: the core counted the whole list again for each entry it added, and
@@ -1160,7 +1246,8 @@ it.effect(
         ],
       );
       // Music the site rules picked for a YouTube Music link, set in no
-      // layer; the channel's own link, which the call adds, picks General.
+      // layer; the channel's own link, which the call adds, picks General, and
+      // keeps the profile the line for music gave it.
       const h2 = yield* setup;
       const picked = yield* h2.add("https://music.youtube.com/channel/UCdj");
       const c2 = yield* h2.probeOf(picked.id);
@@ -1171,7 +1258,7 @@ it.effect(
         {
           _tag: "add",
           inputs: [{ _tag: "link", url: linkOf("CH") }],
-          profile: "plain",
+          profile: "builtin.audio",
           again: true,
           choices: { libraryType: "music", "filter.tab": ["videos"], duplicates: "skip_present" },
         },
@@ -1733,6 +1820,50 @@ it.effect(
       expect(entry["decisions"][0]["decision"]["taskState"]).toEqual({
         _tag: v4!["state"]["_tag"],
       });
+    }),
+);
+
+it.effect(
+  "the log is told of a download that fails, of an entry added already failed and of one that waits for a person",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const { id, key } = yield* h.add(linkOf("PL"), {
+        inputs: [linkOf("PL"), linkOf("solo")].map((url) => ({ _tag: "link", url })),
+        choices: { "filter.date": { after: "2026-06-01" } },
+      });
+      const [solo] = yield* h.entryTasks(key, id);
+      const failure = {
+        code: "engine_error" as const,
+        params: { engine: "fake", output: "it failed" },
+      };
+      yield* (yield* h.probeOf(solo!.id)).end({ _tag: "failed", failure });
+      yield* h.until(solo!.id, (x) => x["state"]["_tag"] === "failed");
+      const pl = header("PL");
+      const c = yield* h.probeOf(id);
+      yield* walk(c, "PL", pl, [items(1, 2)]);
+      yield* c.end(listed("PL", pl));
+      const es = yield* h.library.entriesOf({ site: SITE, id: "PL" });
+      yield* (yield* h.probeOf(id, es[0]!.id)).end({ _tag: "gone" });
+      yield* (yield* h.probeOf(id, es[1]!.id)).end({
+        _tag: "hold",
+        hold: {
+          code: "sign_in",
+          params: { site: SITE, why: "unknown", tried: [] },
+          since: 0,
+          keys: [`sign_in:${SITE}`],
+          startNow: false,
+          tryNow: false,
+        },
+      });
+      yield* h.until(id, (x) => x["state"]["_tag"] === "done");
+      expect(h.told.map((t) => [t.of, "code" in t ? t.code : undefined])).toEqual(
+        expect.arrayContaining([
+          ["failure", "engine_error"],
+          ["failure", "gone"],
+          ["hold", "sign_in"],
+        ]),
+      );
     }),
 );
 
@@ -3262,8 +3393,8 @@ const heardSince = (h: Effect.Success<typeof setup>, at: number) =>
 
 // Item rows a listing shows whole, title and length included, which no
 // entry probe fills in.
-const titled = (from: number, to: number): ReadonlyArray<WalkRow> =>
-  items(from, to).map((r) => ({ ...r, title: r.leadsTo.id, duration: 60_000 }));
+const titled = (from: number, to: number, ids?: (n: number) => string): ReadonlyArray<WalkRow> =>
+  items(from, to, ids).map((r) => ({ ...r, title: r.leadsTo.id, duration: 60_000 }));
 // The task's question, once its record says it is open.
 const openQuestion = (h: Effect.Success<typeof setup>, id: string) =>
   Effect.map(
@@ -3595,7 +3726,7 @@ it.effect(
 );
 
 it.effect(
-  "a list's question asks once, for all the shown entries its profile's kind leaves none of, which profile they read, preselecting none: the answer's missing profile keeps them, and left out they are turned away as before; an answer under a profile the user doesn't have writes nothing, not even its other choices; a kind the add set asks nothing",
+  "a list's question asks once, for all the shown entries its profile's kind leaves none of, which profile they read, preselecting none, whether the list was added asking which entries, asking everything or looked up first, as a paste is, and a kind the draft picks instead judges them again: the answer's missing profile keeps them, and left out they are turned away as before; an answer under a profile the user doesn't have writes nothing, not even its other choices; a kind the add set asks nothing",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -3691,6 +3822,33 @@ it.effect(
         _tag: "turned_away",
         reason: { code: "wrong_kind" },
       });
+
+      // Asking every choice, or looked up first, it says the same of each entry and asks the
+      // same, tells which of them a kind picked instead judges otherwise, and follows the profile
+      // its add is given meanwhile.
+      const outs = (x: Rec) =>
+        Effect.map(listedOf(h, x), (es) => es.map((e) => (e["out"] as Rec)?.["code"]));
+      for (const [list, facts] of [
+        ["PO", {}],
+        ["PQ", { facts: { lookUp: true } }],
+      ] as const) {
+        const all = yield* ask(list, { profile: "vid", choices: { "*": "ask" }, ...facts });
+        expect(yield* outs(all.q)).toEqual([undefined, "wrong_kind", "wrong_kind"]);
+        expect(missingOf(all.q)).toEqual(missingOf(q));
+        expect(all.q["answer"]["size"]).toEqual(q["answer"]["size"]);
+        const documents = yield* screenedOf(h, answering(all.q, {}, { kind: "documents" }));
+        expect(documents?.["entries"].map((e: Rec) => e["out"]?.["code"])).toEqual([
+          "wrong_kind",
+          undefined,
+          undefined,
+        ]);
+        const switched = { profile: "builtin.everything" };
+        expect(
+          (yield* h.tasks().writeAdd(all.key, switched, undefined, h.session, false)).skipped,
+        ).toEqual([]);
+        const wide = yield* h.until(all.id, (x) => missingOf(x["state"]["question"]) === undefined);
+        expect(yield* outs(wide["state"]["question"])).toEqual([undefined, undefined, undefined]);
+      }
 
       // A kind the add set asks nothing: the person asked for that kind.
       const set = yield* ask("PN", { choices: { entries: "ask", kind: "video" } });
@@ -4645,6 +4803,26 @@ it.effect(
       // The prompt counts them.
       const pl = yield* asked({}, "PL");
       expect(yield* marksOf(pl)).toEqual([1, [true, false]]);
+      // The one it has says where its file is, and opens it, while it is there.
+      const placesOf = (id: string) =>
+        Effect.gen(function* () {
+          const shown = yield* listedOf(h, yield* openQuestion(h, id));
+          // Else no answer that holds the entry leaves the core.
+          expect(strayActions(shown)).toEqual([]);
+          return shown.map((e) =>
+            (e["actions"] as ReadonlyArray<Rec>).map((a) => [
+              a["code"],
+              a["params"] === undefined ? undefined : fs.readFileSync(a["params"]["path"], "utf8"),
+            ]),
+          );
+        });
+      expect(yield* placesOf(pl)).toEqual([
+        [
+          ["open_file", undefined],
+          ["show_folder", "v1"],
+        ],
+        [],
+      ]);
       // Download again set while the question is open.
       yield* h.write(pl, { choices: { duplicates: "again" } });
       expect(yield* marksOf(pl)).toEqual([0, [false, false]]);
@@ -4741,6 +4919,138 @@ it.effect(
       // listed with only sound.
       const pt = yield* served("PT", rows(["sound"], undefined), { kind: "video" });
       expect(yield* marksOf(pt)).toEqual([0, [false, false]]);
+    }),
+);
+
+// ---- Files old Arroxy downloaded (old-files.ts).  Its folders are made up
+// here, as 0.7.4 writes its settings and its playlists' folders.
+
+// The id of a video as YouTube's are.
+const oldId = (n: number) => `aB3dE-fGh_${n}`;
+// Old Arroxy, which downloads to `out`, with `files` where it put them.
+const oldArroxy = (
+  h: Effect.Success<typeof setup>,
+  files: { readonly [file: string]: string },
+  more: { readonly settings?: string; readonly playlist?: string } = {},
+) => {
+  const put = (file: string, text: string) => {
+    const at = path.join(h.dir, file);
+    fs.mkdirSync(path.dirname(at), { recursive: true });
+    fs.writeFileSync(at, text);
+  };
+  put(
+    "old-arroxy/settings.json",
+    more.settings ?? JSON.stringify({ common: { defaultOutputDir: path.join(h.dir, "out") } }),
+  );
+  if (more.playlist !== undefined) {
+    const outputDir = path.join(h.dir, more.playlist);
+    const items = [{ videoId: oldId(1), title: "One" }];
+    put(
+      "old-arroxy/playlist-manifests.json",
+      JSON.stringify({
+        byGroup: { g1: { playlistGroupId: "g1", playlistTitle: "Talks", outputDir, items } },
+      }),
+    );
+  }
+  for (const [file, text] of Object.entries(files)) put(file, text);
+};
+// A playlist of videos with `ids`, asked which of them to download, and which
+// are marked as downloaded.
+const askedOf = (h: Effect.Success<typeof setup>, list: string, ids: ReadonlyArray<string>) =>
+  Effect.gen(function* () {
+    const { id } = yield* h.add(linkOf(list), { choices: { entries: "ask", kind: "video" } });
+    const c = yield* h.probeOf(id);
+    const rows = items(1, ids.length, (n) => ids[n - 1]!);
+    yield* walk(c, list, header(list), [rows.map((r) => ({ ...r, title: "T", duration: 1000 }))]);
+    yield* c.end(listed(list, header(list)));
+    const shown = yield* listedOf(h, yield* openQuestion(h, id));
+    return shown.map((e) => e["had"] === true);
+  });
+
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each([
+  ["a playlist's folder in its download folder", "out/Talks/One", {}],
+  ["the folder it kept for a playlist elsewhere", "far/Talks/One", { playlist: "far/Talks" }],
+  ["the system's Downloads, its settings lost", "home/Downloads/One", { settings: "{" }],
+] as const)(
+  "a playlist's video that old Arroxy downloaded, on no list of its, is marked as downloaded, and one it didn't isn't: in %s",
+  ([, file, more]) =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      oldArroxy(h, { [`${file} [${oldId(1)}].mp4`]: "one" }, more);
+      expect(yield* askedOf(h, "PL", [oldId(1), oldId(2)])).toEqual([true, false]);
+    }),
+);
+
+it.effect(
+  "a folder of old Arroxy's on a drive that gives no answer holds a playlist up two seconds in all, and its videos are marked once it answers",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const gate = { asked: yield* Deferred.make<void>(), open: yield* Deferred.make<void>() };
+      h.silent.set(path.join(h.dir, "out"), gate);
+      oldArroxy(h, { [`out/One [${oldId(1)}].mp4`]: "one" });
+      const { id } = yield* h.add(linkOf("PL"), { choices: { entries: "ask" } });
+      const c = yield* h.probeOf(id);
+      const l = header("PL");
+      yield* c.walk!.list({ site: SITE, id: "PL" }, l);
+      const rows = items(1, 2, oldId).map((r) => ({ ...r, title: "T", duration: 1000 }));
+      const page = yield* Effect.forkChild(c.walk!.entries([rows[0]!], "c1", [], 0));
+      yield* Deferred.await(gate.asked);
+      const from = yield* Clock.currentTimeMillis;
+      yield* Effect.raceFirst(
+        Fiber.join(page),
+        Effect.forever(Effect.andThen(TestClock.adjust(100), Effect.yieldNow)),
+      );
+      // Nothing moves the clock from here on, so a second wait would never end.
+      const waited = (yield* Clock.currentTimeMillis) - from;
+      expect(waited).toBeGreaterThanOrEqual(2000);
+      expect(waited).toBeLessThan(4000);
+      yield* c.walk!.entries([rows[1]!], "c2", [], 0, true);
+      yield* c.end(listed("PL", l));
+      expect(entriesPrompt(yield* openQuestion(h, id))["had"]).toBe(0);
+      yield* Deferred.succeed(gate.open, undefined);
+      yield* h.until(id, (x) => entriesPrompt(x["state"]["question"])["had"] === 1);
+    }),
+);
+
+it.effect(
+  "a folder of old Arroxy's that wasn't there is looked in after a later start, and one looked in never again",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      oldArroxy(h, { [`out/One [${oldId(1)}].mp4`]: "one" }, { playlist: "away/Talks" });
+      expect(yield* askedOf(h, "PL", [oldId(1), oldId(2)])).toEqual([true, false]);
+      yield* h.restart;
+      oldArroxy(
+        h,
+        {
+          [`away/Talks/Two [${oldId(2)}].mp4`]: "two",
+          [`out/Three [${oldId(3)}].mp4`]: "three",
+        },
+        { playlist: "away/Talks" },
+      );
+      expect(yield* askedOf(h, "PM", [oldId(2), oldId(3)])).toEqual([true, false]);
+    }),
+);
+
+it.effect(
+  "old Arroxy's file marks only the video whose id its name ends with, whole and of the kind asked for, never by text that is hardly an id, and not once the person removed it",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      oldArroxy(h, {
+        [`out/Sound [${oldId(1)}].mp3`]: "sound",
+        [`out/Clip [${oldId(2)}] [10s-20s].mp4`]: "clip",
+        [`out/Empty [${oldId(3)}].mp4`]: "",
+        "out/Film [1080p].mp4": "film",
+        [`out/Whole [${oldId(4)}].mp4`]: "whole",
+      });
+      const ids = [oldId(1), oldId(2), oldId(3), "1080p", oldId(4)];
+      expect(yield* askedOf(h, "PL", ids)).toEqual([false, false, false, false, true]);
+      // As Remove leaves it, but for the trash, which is this computer's own.
+      yield* h.sql`UPDATE library_results SET deleted = made WHERE item_id = ${oldId(4)}`;
+      expect(yield* askedOf(h, "PM", [oldId(4)])).toEqual([false]);
     }),
 );
 
@@ -5067,6 +5377,47 @@ it.effect(
       const before = Number(h.hub.current());
       yield* pasted(h, links("new"));
       expect(Number(h.hub.current()) - before).toBeLessThan(40 * 10);
+    }),
+);
+
+// Bug: a tick, and the end of each look-up, had every other link of the paste read and sent
+// again: 5,000 records for one click.
+it.effect(
+  "unticking a video of a paste, or its look-up's end, has the paste's list read again, which takes the video itself once unticked, and none of the paste's other videos",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const { key, ids } = yield* pasted(h, [linkOf("PL"), ...["v1", "x", "y"].map(linkOf)]);
+      const [list, v1, x, y] = ids as [string, string, string, string];
+      const c = yield* h.probeOf(list);
+      yield* walk(c, "PL", header("PL"), [titled(1, 3)]);
+      yield* c.end(listed("PL", header("PL")));
+      yield* openQuestion(h, list);
+      const taken = Effect.map(
+        h.tasks().addRecord(key),
+        (r) => ((r!["paste"] as Rec)["lists"] as ReadonlyArray<Rec>)[0]!["takes"]["count"],
+      );
+      const told = (at: number) =>
+        Effect.map(heardSince(h, at), (es) =>
+          [list, v1, x, y].filter((id) => es.includes(`task:${id}`)),
+        );
+      for (const [id, item] of [
+        [x, "x"],
+        [y, "y"],
+        [v1, "v1"],
+      ] as const) {
+        const at = h.hub.current();
+        yield* (yield* h.probeOf(id)).end(itemProbed(item));
+        yield* openQuestion(h, id);
+        // An edit waits for the link's look-up to have told all it tells.
+        yield* h.write(id, { ticked: true });
+        expect(yield* told(at)).toEqual([list, id]);
+      }
+      expect(yield* taken).toBe(2);
+      const at = h.hub.current();
+      yield* h.write(v1, { ticked: false });
+      expect(yield* told(at)).toEqual([list, v1]);
+      expect(yield* taken).toBe(3);
     }),
 );
 
@@ -5432,6 +5783,203 @@ const addActionOf = (h: Effect.Success<typeof setup>, key: string, code: string)
     expect(strayActions(r)).toEqual([]);
     return (r!.actions as ReadonlyArray<Rec>).find((a) => a["code"] === code);
   });
+// The core stops at each change it tells of the task until a reader has read
+// its record, so what the core tells of is read before it goes on.
+it.effect(
+  "once a paste's Download is pressed, no reader is told a question of its links is open, whether the link turns out a video or a list and whether it adds paused",
+  () =>
+    Effect.gen(function* () {
+      for (const want of ["go", "paused"] as const)
+        for (const list of [false, true]) {
+          const h = yield* setup;
+          const { key, ids } = yield* pasted(h, [linkOf(list ? "PL" : "v1")]);
+          const id = ids[0]!;
+          const title = list ? "PL" : "v1";
+          const probe = yield* h.probeOf(id);
+          const patch = {
+            accept: { sizeOk: true },
+            ...(want === "paused" ? { want } : {}),
+          } as const;
+          yield* h.tasks().writeAdd(key, patch, undefined, h.session, false);
+          const told = yield* Queue.unbounded<Deferred.Deferred<void>>();
+          // What each read showed: its title, its wait, and its question, if any.
+          const seen: Array<readonly [title: unknown, wait: unknown, question: string]> = [];
+          yield* Effect.forkChild(
+            Effect.forever(
+              Effect.gen(function* () {
+                const read = yield* Queue.take(told);
+                const got = yield* Effect.exit(h.record(id));
+                if (Exit.isFailure(got)) seen.push([String(got.cause), "unreadable", "open"]);
+                else {
+                  const { wait, question } = got.value["state"];
+                  const open = question?.["pending"] === true ? "pending" : "open";
+                  seen.push([
+                    got.value["summary"]?.["title"],
+                    wait?.["_tag"],
+                    question === undefined ? "none" : open,
+                  ]);
+                }
+                yield* Deferred.succeed(read, undefined);
+              }),
+            ),
+          );
+          const { publishAll } = h.hub;
+          Object.assign(h.hub, {
+            publishAll: (changes: Iterable<Change>) =>
+              Effect.gen(function* () {
+                const all = [...changes];
+                yield* publishAll(all);
+                if (!all.some((c) => c.type === "task" && c.key === id)) return;
+                const read = yield* Deferred.make<void>();
+                yield* Queue.offer(told, read);
+                yield* Deferred.await(read);
+              }),
+          });
+          if (list) {
+            const head = header("PL", { total: 2, title: "PL" });
+            yield* walk(probe, "PL", head, [items(1, 2)]);
+            yield* probe.end(listed("PL", head));
+          } else yield* probe.end(itemProbed("v1"));
+          yield* h.until(
+            id,
+            (x) => x["summary"]?.["title"] === title && x["state"]["question"] === undefined,
+          );
+          // It was read looked up and not yet answered: the moment itself.
+          expect(seen.filter(([of, , q]) => of === title && q === "pending")).not.toEqual([]);
+          expect(seen.filter(([, wait, q]) => wait === "question" || q === "open")).toEqual([]);
+        }
+    }),
+);
+
+// Every row stored of downloads and the library, but how often a person
+// wrote to a task.
+const storedIn = (h: Effect.Success<typeof setup>) =>
+  Effect.gen(function* () {
+    const all: Record<string, unknown> = {};
+    for (const { name } of yield* h.sql<{ name: string }>`SELECT name FROM pragma_table_list
+      WHERE schema = 'main' AND type = 'table' AND (name GLOB 'tasks_*' OR name GLOB 'library_*')`)
+      all[name] = (yield* h.sql.unsafe<Obj>(`SELECT * FROM ${name}`)).map((r) => {
+        const { touched: _touched, ...row } = r;
+        return row;
+      });
+    return all;
+  });
+// A video's question and a list's, open, each with an answer, the list's to
+// add without starting, and what is stored of it once it is given.
+const answered = {
+  video: (h: Effect.Success<typeof setup>) =>
+    Effect.gen(function* () {
+      const { id, key } = yield* h.add(linkOf("v1"), { choices: { "quality.height": "ask" } });
+      yield* (yield* h.probeOf(id)).end(itemProbed("v1"));
+      const answer = answering(yield* openQuestion(h, id), {}, { "quality.height": 480 });
+      return { id, key, answer, takes: [] };
+    }),
+  list: (h: Effect.Success<typeof setup>) =>
+    Effect.gen(function* () {
+      const { id, key } = yield* h.add(linkOf("PL"), {
+        choices: { entries: "ask", "quality.height": "ask" },
+      });
+      const c = yield* h.probeOf(id);
+      const pl = header("PL", { total: 3 });
+      yield* walk(c, "PL", pl, [titled(1, 3)]);
+      yield* c.end(listed("PL", pl));
+      const pick = { keep: [{ from: 2, to: 2 }] };
+      const a = answering(yield* openQuestion(h, id), pick, { "quality.height": 480 });
+      const answer = { ...a, patch: { ...a.patch, want: "paused" as const } };
+      return { id, key, answer, takes: ["v2"] };
+    }),
+};
+it.effect(
+  "an answer whose write fails, at any of its writes, leaves nothing of it and its question open, and given again it is taken whole, the entries it ticked included",
+  () =>
+    Effect.gen(function* () {
+      const disk = yield* theDisk;
+      for (const of of [answered.video, answered.list]) {
+        const h = yield* setup;
+        const { id, key, answer, takes } = yield* of(h);
+        const before = yield* storedIn(h);
+        // Each try fails one write later, until the answer is stored, whatever
+        // then fails in what follows it.
+        let n = 1;
+        for (; ; n++) {
+          disk.fullAt(n);
+          yield* Effect.exit(send(h, answer));
+          disk.room();
+          const open = yield* h.sql`SELECT 1 FROM tasks_questions WHERE closed IS NULL`;
+          if (open.length === 0) break;
+          expect(yield* storedIn(h)).toEqual(before);
+        }
+        expect(n).toBeGreaterThan(4);
+        const r = (yield* h.record(id))!;
+        expect(r["state"]["question"]).toBeUndefined();
+        expect(r["resolved"]["quality.height"]).toMatchObject({ value: 480 });
+        expect(linksOf(yield* h.entryTasks(key, id))).toEqual(takes);
+      }
+    }),
+);
+it.effect(
+  "a paste's Download that the disk cuts short once it is taken is never said to have failed: once there is room, by itself, as the core sees the room or as Download is pressed again, the list downloads the entries that were ticked, once, and an unticked link goes",
+  () =>
+    Effect.gen(function* () {
+      const disk = yield* theDisk;
+      const h = yield* setup;
+      // Each try is cut a write later, once taken every third, until none is;
+      // each goes on in another of the three ways than the one before it.
+      for (let n = 1, taken = 0; ; n += taken === 0 ? 1 : 3) {
+        const list = `PL${n}`;
+        const { key, ids } = yield* pasted(h, [linkOf(list), linkOf(`other${n}`)]);
+        const [id, other] = ids as [string, string];
+        const c = yield* h.probeOf(id);
+        yield* walk(c, list, header(list), [titled(1, 3, (i) => `${list}-${i}`)]);
+        yield* c.end(listed(list, header(list)));
+        const q = yield* openQuestion(h, id);
+        const save = acting(q, "save_answer");
+        const pick = { keep: [(yield* listedOf(h, q))[1]!["id"]] };
+        yield* send(h, { ...save, patch: { savedAnswer: { ...save.patch.savedAnswer, pick } } });
+        yield* h.write(other, { ticked: false });
+        const press = Effect.map(
+          h.tasks().writeAdd(key, { accept: { sizeOk: true } }, undefined, h.session, false),
+          (r) => [r.outcome, r.skipped],
+        );
+        const state = Effect.map(h.record(id), (r) => r!["state"]);
+        disk.fullAt(n);
+        const out = yield* Effect.exit(press);
+        // Refused before it was taken, it changed nothing.
+        if (Exit.isFailure(out)) {
+          disk.room();
+          const still = (yield* state)["question"];
+          expect([still?.["pending"], still?.["savedAnswer"]?.["pick"]]).toEqual([undefined, pick]);
+          continue;
+        }
+        expect(out.value).toEqual(["changed", []]);
+        const cut = disk.isFull();
+        if (cut) {
+          taken++;
+          yield* TestClock.adjust("1 minute");
+          const { _tag, question } = yield* state;
+          expect([_tag === "failed", question?.["pending"] ?? true]).toEqual([false, true]);
+          // Taken for room too early: it tries once and waits on.
+          yield* h.tasks().diskHasRoom;
+          disk.room();
+          if (taken % 3 === 0) expect(yield* press).toEqual(["changed", []]);
+          else if (taken % 3 === 1) yield* TestClock.adjust("30 seconds");
+          else yield* h.tasks().diskHasRoom;
+        }
+        // All the paste's other tasks, once the unticked link went: the entry.
+        yield* h.until(id, (x) =>
+          Effect.map(h.entryTasks(key, id), (o) => x["state"]["_tag"] === "done" && o.length === 1),
+        );
+        expect(linksOf(yield* h.entryTasks(key, id))).toEqual([`${list}-2`]);
+        expect(
+          yield* h.sql`SELECT 1 FROM tasks_questions WHERE task = ${id} AND answered = 1`,
+        ).toHaveLength(1);
+        if (cut) continue;
+        expect(taken).toBeGreaterThan(5);
+        break;
+      }
+    }),
+);
+
 // The add's Download judges what it adds by each task it covers: a task
 // paused by itself adds paused under an add going, and one given Start now
 // after its add's pause adds downloads that start.
@@ -6070,8 +6618,8 @@ it.effect(
       });
       expect(figures["lists"]).toEqual(
         expect.arrayContaining([
-          { task: pl, takes: { count: 3, known: true }, of: 3 },
-          { task: pm, takes: { count: 2, known: true }, of: 2 },
+          { task: pl, takes: { count: 3, known: true }, of: 3, first: true },
+          { task: pm, takes: { count: 2, known: true }, of: 2, first: true },
         ]),
       );
       const write = (id: string, patch: TaskPatch) =>
@@ -6438,6 +6986,39 @@ it.effect(
       yield* f.end({ _tag: "failed", failure });
       const failed = yield* h.until(other.id, (x) => x["state"]["_tag"] === "failed");
       expect(failed["state"]["failure"]).toMatchObject(failure);
+    }),
+);
+
+it.effect(
+  "a new version of a downloader tries again what kept failing on it in a playlist, but not in one cancelled since",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const failure = {
+        code: "kept_failing",
+        params: { site: SITE, tool: "fake", times: 5, others: true, version: "1" },
+      } as const;
+      // A playlist whose first video kept failing, its second going on.
+      const failedIn = (list: string, from: number) =>
+        Effect.gen(function* () {
+          const { id, key } = yield* h.add(linkOf(list));
+          const c = yield* h.probeOf(id);
+          yield* walk(c, list, header(list), [items(from, from + 1)]);
+          yield* c.end(listed(list, header(list)));
+          const [first, second] = (yield* h.entryTasks(key, id)).filter((t) => t.id !== id);
+          yield* (yield* h.probeOf(first!.id)).end({ _tag: "failed", failure });
+          yield* h.until(first!.id, (r) => r["state"]["_tag"] === "failed");
+          return { video: first!.id, other: second!.id };
+        });
+      const goes = yield* failedIn("PL", 1);
+      const cancelled = yield* failedIn("PM", 11);
+      yield* TestClock.adjust("1 second");
+      yield* h.write(cancelled.other, { want: "cancelled" });
+      yield* h.until(cancelled.other, (r) => r["state"]["_tag"] === "cancelled");
+      h.toolVersion.now = "2";
+      yield* h.tasks().downloaderMayBeNewer;
+      yield* h.until(goes.video, (r) => r["state"]["_tag"] !== "failed");
+      expect((yield* h.record(cancelled.video))["state"]["_tag"]).toBe("failed");
     }),
 );
 
@@ -8273,6 +8854,52 @@ it.effect(
     }),
 );
 
+// Bug: a wait counted a done list's own task beside its downloads, so a list
+// of 2 said 3 done.
+it.effect(
+  "a wait counts a done list's downloads and never its own task, at any depth, so none once they are removed; a list that failed after it started some counts beside them",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const waited = (id: string) =>
+        Effect.gen(function* () {
+          const ids = yield* h.tasks().taskIdsOf({ _tag: "task", id });
+          const { settled, groups } = yield* h.tasks().waitAnswer(ids, 20);
+          return { settled, groups: groups.map((g) => [g.key, [...g.of.where.ids].sort()]) };
+        });
+      const outer = yield* listOf(h, "OUT", ["v1", "IN"]);
+      const inner = yield* walkedBy(h, outer.of["IN"]!, "IN", ["n1", "n2"]);
+      const made = { v1: outer.of["v1"]!, n1: inner["n1"]!, n2: inner["n2"]! };
+      for (const [v, id] of Object.entries(made)) yield* finished(h, id, v);
+      expect(yield* waited(outer.id)).toEqual({
+        settled: true,
+        groups: [[{ state: "done" }, Object.values(made).sort()]],
+      });
+      for (const id of Object.values(made)) yield* h.write(id, { remove: true });
+      expect(yield* waited(outer.id)).toEqual({ settled: true, groups: [] });
+
+      // Listed on past its first page, which failed.
+      yield* h.loadLimit(1);
+      const late = yield* h.add(linkOf("PG"));
+      const pg = header("PG");
+      const first = yield* h.probeOf(late.id);
+      yield* walk(first, "PG", pg, [items(1, 2, (n) => `g${n}`)]);
+      yield* h.until(late.id, (r) => notice(r, "kept_first") !== undefined);
+      yield* h.write(late.id, { rest: { sizeOk: true } });
+      yield* first.end(listed("PG", pg));
+      yield* (yield* h.probeOf(late.id)).end(failedTab);
+      yield* h.until(late.id, (r) => r["state"]["_tag"] === "failed");
+      const { groups } = yield* waited(late.id);
+      expect(groups).toContainEqual([{ state: "failed", failure: "engine_error" }, [late.id]]);
+      const others = groups.flatMap(([key, ids]) =>
+        (key as Obj)["state"] === "failed" ? [] : (ids as ReadonlyArray<string>),
+      );
+      const started = (yield* h.entryTasks(late.key, late.id)).map((t) => t.id);
+      expect(started.length).toBeGreaterThan(0);
+      expect([...others].sort()).toEqual(started.sort());
+    }),
+);
+
 it.effect(
   "a list inside a list is under the outer one's row, and once a list's task is removed what it stood for has rows of its own, which a watch of the rows hears",
   () =>
@@ -8412,6 +9039,62 @@ it.effect(
     }),
 );
 
+// Bug: a playlist picked while it went lost its own row to Remove, and nobody
+// was told that its downloads went on without it.
+it.effect(
+  "Remove over picked rows leaves out a list with a download still to come and takes what finished of it, as many as it says; one that names the list alone takes it and says how many go on",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const { id, of } = yield* listOf(h, "PL", ["v1", "v2", "v3"]);
+      yield* finished(h, of["v1"]!, "v1");
+      const there = Effect.map(h.tasks().select({ ids: [id, ...Object.values(of)] }), ({ rows }) =>
+        rows.map(({ t }) => t.id).toSorted(),
+      );
+      const removeOf = (ids: ReadonlyArray<string>) =>
+        Effect.map(h.tasks().setActions({ ids }), ({ actions }) =>
+          (actions as ReadonlyArray<Rec>).find((a) => a["code"] === "remove"),
+        );
+      const remove = (ref: TaskRef) =>
+        Effect.map(h.tasks().writeItem(ref, { remove: true }, undefined, h.session, false), (out) =>
+          h.tasks().summarize(out, 1),
+        );
+      expect(yield* removeOf([id])).toBeUndefined();
+      expect(yield* remove({ _tag: "task", where: { ids: [id] } })).toMatchObject({
+        changed: [],
+        skipped: [{ code: "no_longer_applies", ids: [id] }],
+      });
+      // Nor does it refuse a call that is made whole or not at all.
+      yield* h.tasks().atomically(
+        [{ _tag: "task", where: { state: ["done"] } }],
+        ([ref]) =>
+          Effect.gen(function* () {
+            const out = yield* h
+              .tasks()
+              .writeItem(ref!, { remove: true }, undefined, h.session, true);
+            expect([...out.outcomes]).toEqual([[of["v1"], { _tag: "changed" }]]);
+          }),
+        true,
+      );
+      const picked = (yield* removeOf([id, of["v1"]!, of["v2"]!]))!;
+      expect(picked["reach"]["count"]).toBe(1);
+      expect((yield* remove(picked["call"]["batch"][0]["ref"])).changed).toEqual([of["v1"]]);
+      const left = [id, of["v2"]!, of["v3"]!].toSorted();
+      expect(yield* there).toEqual(left);
+      expect(yield* remove({ _tag: "task", id })).toMatchObject({
+        changed: [id],
+        notices: [{ code: "list_removed_alone", params: { count: 2 } }],
+      });
+      expect(yield* there).toEqual(left.filter((x) => x !== id));
+      // Named with all that is still to come of it, a list goes with that.
+      const whole = yield* listOf(h, "ALL", ["w1"]);
+      const all = [whole.id, whole.of["w1"]!];
+      expect((yield* remove({ _tag: "task", where: { ids: all } })).changed.toSorted()).toEqual(
+        all.toSorted(),
+      );
+    }),
+);
+
 it.effect(
   "a filter of the finished part's rows finds a list by any finished or cancelled download under it, one that matches all of it, by the title of any list above that download too; `ids` name the rows",
   () =>
@@ -8453,9 +9136,10 @@ it.effect(
 
 // Bug: with thousands in Downloads each look at all of them read past every
 // offer, tens of KB each, and each change read the task of every pasted link,
-// so on Windows a Resume of many stood still.
+// so on Windows a Resume of many stood still; then still the task of every
+// pasted link that waits, so with thousands of them it did on any system.
 it.effect(
-  "a look at every download reads no offer, and a download's change reads neither every pasted link nor a list's entries nobody has looked up",
+  "a look at every download reads no offer, and a download's change reads neither a list's entries nobody has looked up nor any pasted link that waits but those a look-up still shows",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -8474,13 +9158,22 @@ it.effect(
       expect(offers.filter((d) => !d.includes("tasks_offers_light"))).toEqual([]);
       const change = yield* plansMade;
       yield* h.write(one, { retry: true });
-      const asked = (yield* change(h)).filter((p) => p.asks.includes("tasks_tasks_unkeyed"));
+      const asked = (yield* change(h)).filter((p) => p.asks.includes("tasks_adds_look_ups"));
+      // Only links an older core noted nothing of are read one by one, by a
+      // change and by each link added (`unendedOf`).
+      expect(yield* h.sql`SELECT id FROM tasks_tasks WHERE link_item IS NULL`).toEqual([]);
+      // A paste stays a look-up once downloaded, its links then covered.
+      expect(asked.filter((p) => !p.asks.includes("i.covered IS NULL"))).toEqual([]);
       const steps = asked.flatMap((p) => p.steps);
       expect(
-        [...new Set(steps.filter((d) => /^(SCAN|SEARCH) (i|t|tasks_tasks)\b/.test(d)))].toSorted(),
+        [
+          ...new Set(steps.filter((d) => /^(SCAN|SEARCH) (i|t|tasks_tasks)\b|look_ups/.test(d))),
+        ].toSorted(),
       ).toEqual([
-        "SCAN tasks_tasks USING INDEX tasks_tasks_unkeyed",
+        "SCAN a USING INDEX tasks_adds_look_ups",
         "SEARCH i USING COVERING INDEX tasks_tasks_by_item (item_site=? AND item_id=?)",
+        "SEARCH i USING INDEX tasks_tasks_by_link_item (link_item=?)",
+        "SEARCH i USING INDEX tasks_tasks_unread_by_add (add_key=?)",
         "SEARCH t USING INTEGER PRIMARY KEY (rowid=?)",
       ]);
     }),

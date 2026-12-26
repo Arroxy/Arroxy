@@ -24,7 +24,15 @@ import { useWaited } from "@/view/plan";
 import { profileNameOf } from "@/view/profile";
 import type { Prompt } from "@/view/question";
 import { keptLine, keptOf } from "@arroxy/client/status";
-import { hasTitle, questionOf, statusOf, titleOf, waitOf, triesFirst } from "@/view/task";
+import {
+  hasTitle,
+  inListText,
+  questionOf,
+  statusOf,
+  titleOf,
+  waitOf,
+  triesFirst,
+} from "@/view/task";
 import { linkStoppedOf } from "@/view/linkStopped";
 import { looksUp, type Verdict, VerdictNote } from "./PasteRow";
 
@@ -261,17 +269,7 @@ export function AddCard({
     <>
       {x.joined([named.by, named.duration === undefined ? undefined : x.length(named.duration)])}
       {named.by || named.duration !== undefined ? " · " : null}
-      <ListVideo className="inline size-3.5 align-[-0.2em]" aria-hidden />{" "}
-      {/* A Mix's title says Mix already. */}
-      {x.t(listed?.kind === "mix" ? "add.card.inMix" : "add.card.inList", {
-        kind: listed?.kind ?? "playlist",
-        title: t?.summary?.title ?? "",
-        hasTotal: total === undefined ? "no" : "yes",
-        total: total ?? 0,
-        word: listed?.entryWord ?? "videos",
-        had: listed?.had ?? 0,
-        all: total !== undefined && total > 0 && (listed?.had ?? 0) >= total ? "yes" : "no",
-      })}
+      <ListVideo className="inline size-3.5 align-[-0.2em]" aria-hidden /> {inListText(x.t, t)}
     </>
   ) : listFacts ? (
     listFacts

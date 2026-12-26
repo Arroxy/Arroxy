@@ -1,0 +1,1 @@
+At sites Arroxy knows, such as YouTube, a link can lead to another video by the time you retry its download. The video you downloaded is then saved under its own title, never under the new one's. Where it can't be used, Arroxy keeps it and says that the link leads to something else now.

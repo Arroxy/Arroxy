@@ -3,6 +3,7 @@
 // download, a profile, your defaults, or the answer to a download's question);
 // `screens/choices` draws what this returns and decides nothing.
 import { type Fit, findIn } from "@arroxy/client/find";
+import { offChoice, type OffParts } from "@arroxy/contract/areas";
 import { type Pins, pinnedFor } from "@arroxy/client/pins";
 import { codeKey } from "@arroxy/client/text";
 import type { useText } from "../i18n";
@@ -55,6 +56,8 @@ export type Asked = {
 export type EditorInput = {
   /** The layer's own values. */
   readonly values: Draft;
+  /** What the core's off areas own, none of which has a row or stands in a menu. */
+  readonly off: OffParts;
   readonly onChange: (v: Draft) => void;
   /** What the layers beneath give each choice (`beneathFrom`). */
   readonly below: Readonly<Record<string, Below>>;
@@ -76,6 +79,8 @@ export type EditorInput = {
         }) => void;
       }
     | undefined;
+  /** A pinned choice stands in its section too, where the pinned ones are a page of their own. */
+  readonly pinnedStay?: boolean | undefined;
   /** Show the choices about one input, which a profile can't hold. */
   readonly perInput?: boolean | undefined;
   /**
@@ -86,6 +91,16 @@ export type EditorInput = {
   readonly oneItem?: boolean | undefined;
   /** Choices that can't change any more, or that another part of the pane holds: no row, found nowhere. */
   readonly skip?: ReadonlySet<Key> | undefined;
+  /** The sections the rows stand in, where a place has its own, as Settings' pages do; the editor's otherwise. */
+  readonly groups?:
+    | ReadonlyArray<{
+        readonly id: string;
+        readonly name: string;
+        /** What the section itself stands under, whose words find its rows with one of their own. */
+        readonly under?: string;
+        readonly rows: ReadonlyArray<ChoiceRow>;
+      }>
+    | undefined;
   /** What a person typed to find a choice (`Editor.found`). */
   readonly query?: string | undefined;
   /** The choice a link leads to, whose row shows even where it does nothing now. */
@@ -178,6 +193,8 @@ export type Line = {
   readonly foundAs: string | undefined;
   /** Found only by forgiving a slip. */
   readonly guessed: Fit["guessed"];
+  /** Found by a search: how well it fits. */
+  readonly score: number | undefined;
   readonly invalid: Below["invalid"];
   readonly asked: boolean;
   /** Whether it is pinned, and what turns that round; undefined where rows have no pins. */
@@ -197,7 +214,7 @@ export type Editor = {
   readonly asker: "profile" | "defaults" | "other";
   /** The pinned choices, or those the place leads with. */
   readonly lead: ReadonlyArray<Line>;
-  /** Every other choice, by section, in the editor's order. */
+  /** Every other choice (with `pinnedStay`, every one), by section, in the editor's order. */
   readonly sections: ReadonlyArray<{
     readonly id: string;
     readonly name: string;
@@ -321,6 +338,7 @@ export const editorOf = (x: Text, input: EditorInput): Editor => {
   const picksNothing = (k: Key) =>
     onAFile && k.startsWith("quality.") && below[k] === undefined && !setHere(k);
   const canShow = (d: ChoiceRow) =>
+    !input.off.choices.has(d.key) &&
     // A choice of a feature this core doesn't ship has no row: the core says it isn't offered.
     below[d.key]?.reason?.code !== "not_built" &&
     !skip?.has(d.key) &&
@@ -380,8 +398,9 @@ export const editorOf = (x: Text, input: EditorInput): Editor => {
         more.findIndex((w) => same(w, v)) === i,
     ),
   ];
+  const valuesOf = (d: ChoiceRow) => d.values.filter((v) => !offChoice(input.off, d.key, v));
   const offeredOf = (d: ChoiceRow): ReadonlyArray<unknown> =>
-    d.key === subtitles ? subtitleModes(kind) : d.values;
+    d.key === subtitles ? subtitleModes(kind) : valuesOf(d);
   // What every row says, whatever it writes.
   const common = (d: ChoiceRow) => {
     const inactive = idle(d.key);
@@ -400,6 +419,7 @@ export const editorOf = (x: Text, input: EditorInput): Editor => {
       invalid: below[d.key]?.invalid,
       foundAs: undefined,
       guessed: undefined,
+      score: undefined,
       pin: pinOf(d.key),
     };
   };
@@ -598,7 +618,7 @@ export const editorOf = (x: Text, input: EditorInput): Editor => {
         : [],
       options: optionsOf(
         d,
-        k === subtitles ? offeredOf(d) : (a.options ?? d.values),
+        k === subtitles ? offeredOf(d) : (a.options ?? valuesOf(d)),
         a.value,
         a.suggested,
       )
@@ -626,8 +646,12 @@ export const editorOf = (x: Text, input: EditorInput): Editor => {
   const askers = new Set(asks.map((l) => below[l.key]?.askedBy));
   const asker = askers.size === 1 ? [...askers][0] : undefined;
   const leads = new Set([...onTop, ...lead.map((l) => l.key)]);
-  const sections = choiceGroups.flatMap((g) => {
-    const lines = g.rows.filter((d) => !leads.has(d.key) && shows(d)).map(line);
+  const groups: NonNullable<EditorInput["groups"]> =
+    input.groups ?? choiceGroups.map((g) => ({ ...g, name: x.t(`choices.group.${g.id}`) }));
+  const sections = groups.flatMap((g) => {
+    const lines = g.rows
+      .filter((d) => (input.pinnedStay === true || !leads.has(d.key)) && shows(d))
+      .map(line);
     if (!lines.length) return [];
     const telling = lines.filter(
       (l) =>
@@ -638,7 +662,7 @@ export const editorOf = (x: Text, input: EditorInput): Editor => {
     return [
       {
         id: g.id,
-        name: x.t(`choices.group.${g.id}`),
+        name: g.name,
         lines,
         telling,
       },
@@ -650,7 +674,7 @@ export const editorOf = (x: Text, input: EditorInput): Editor => {
       ? undefined
       : findIn(
           query,
-          choiceGroups.flatMap((g) =>
+          groups.flatMap((g) =>
             g.rows
               // A choice the question asks and that has no row now isn't this layer's to set.
               .filter(
@@ -661,13 +685,13 @@ export const editorOf = (x: Text, input: EditorInput): Editor => {
                     !leftOutOfPlans(d.key) &&
                     !picksNothing(d.key)),
               )
-              .map((d) => ({ d, section: x.t(`choices.group.${g.id}`) })),
+              .map((d) => ({ d, section: g.name, under: g.under })),
           ),
-          ({ d, section }) => ({
+          ({ d, section, under }) => ({
             name: label(d.key),
-            section,
+            section: under === undefined ? section : `${under} ${section}`,
             also: x.t(codeKey("value", `ChoiceAlso.${d.key}`), { defaultValue: "" }),
-            values: d.values.map((v) =>
+            values: valuesOf(d).map((v) =>
               valueText(bareWords(x), d.key, d.control === "several" ? [v] : v),
             ),
           }),
@@ -687,9 +711,10 @@ export const editorOf = (x: Text, input: EditorInput): Editor => {
       .map(line),
     found: hits && {
       guessed: hits[0]?.guessed !== undefined,
-      lines: hits.map(({ row: { d, section }, value, guessed }) => ({
+      lines: hits.map(({ row: { d, section }, value, guessed, score }) => ({
         ...line(d),
         guessed,
+        score,
         foundAs:
           value !== undefined
             ? x.t("choices.search.foundBy", { section, value })

@@ -10,7 +10,7 @@ import type { Schema } from "effect";
 import type { Micros } from "./time.ts";
 
 // The probe; the main output's fetch; each extra's own step: its subtitle
-// tracks' fetch, its thumbnail's fetch and SponsorBlock's segments; the
+// tracks' fetch, its thumbnail's fetch, SponsorBlock's segments and its lyrics; the
 // main output's pass (Media's, when its files need one), and its split
 // into chapters (the planner's `split`), which clients see as a pass; one
 // `output` step for each of Media's files of their own (subtitle files, the
@@ -24,6 +24,7 @@ export type StepKind =
   | "subtitles"
   | "thumbnail"
   | "segments"
+  | "lyrics"
   | "pass"
   | "split"
   | "output"
@@ -34,6 +35,7 @@ export const stepKinds: ReadonlyArray<StepKind> = [
   "subtitles",
   "thumbnail",
   "segments",
+  "lyrics",
   "pass",
   "split",
   "output",
@@ -45,7 +47,7 @@ export const stepKinds: ReadonlyArray<StepKind> = [
 export const contractStepOf = (
   k: StepKind,
 ): {
-  readonly kind: "probe" | "fetch" | "segments" | "pass" | "deliver";
+  readonly kind: "probe" | "fetch" | "segments" | "lyrics" | "pass" | "deliver";
   readonly output?: "subtitles" | "thumbnail";
 } =>
   k === "subtitles" || k === "thumbnail"
@@ -127,6 +129,12 @@ export type Hold = HoldReason & {
   // changes nothing, as for an item that waited signed out before, which stays
   // so, or where a site other than the one asked blocks.
   readonly followsUse?: true;
+  // Though Try now passes it, a step held on the same keys gets it again
+  // (Dispatcher, `spend`): Try now readies its own steps without their hold.
+  readonly spends?: true;
+  // Its owner wakes its keys at `until`, when one step may go: any other held
+  // on the same keys would get it again (Dispatcher, "a hold that wakes").
+  readonly wakes?: true;
 };
 
 export type Failed = Coded<typeof failures>;

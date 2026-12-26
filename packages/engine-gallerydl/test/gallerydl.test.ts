@@ -457,7 +457,7 @@ describe("errors", () => {
         ],
         4,
       ),
-    ).toMatchObject({ code: "gallery_dl", class: { why: "unreadable" } });
+    ).toMatchObject({ code: "no_space", class: { _tag: "backoff" } });
     expect(
       classifyLog(["[twitter][error] HttpError: '429 Too Many Requests' for 'https://x'"], 4),
     ).toMatchObject({ class: { _tag: "cooldown" } });

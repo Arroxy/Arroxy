@@ -1,0 +1,1 @@
+Adding a subtitle language to a finished video, or setting its Subtitles to Off, offers to make it again, so its file gains or loses them.

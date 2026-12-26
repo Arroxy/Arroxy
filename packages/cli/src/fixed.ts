@@ -261,7 +261,11 @@ const problemText = (p: Obj, renames: Renames, typed: ReadonlyArray<string>) => 
     p["code"] === "missing" && field !== undefined && isPartPath(path, renames)
       ? ` ${say("fixed.addFlag", { flag: field })}`
       : "";
-  const problem = plainWording.code("problem", p as Coded);
+  // "No such record" is the call's word for a profile.
+  const problem =
+    p["code"] === "not_found" && path.at(-1) === "profile"
+      ? say("report.notFoundKind", { kind: "profile" })
+      : plainWording.code("problem", p as Coded);
   return `  ${field === undefined ? problem : say("fixed.problemOf", { field, problem })}${takes}${add}`;
 };
 

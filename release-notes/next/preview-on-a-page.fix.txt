@@ -1,0 +1,1 @@
+A web page that shows a song SoundCloud plays only in part now offers a sign-in to SoundCloud, not to the page's site.

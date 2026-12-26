@@ -6,7 +6,10 @@
 // calls; it never sees a cursor, a reset or a session.
 //
 // - A watch's `reset` starts a snapshot that is held back until its `live`,
-//   so a screen never shows half of one; events after `live` apply at once.
+//   so a screen never takes half of one for all; only a question's entries,
+//   which may be thousands, show their first ones before (`coming`), and a
+//   filling set what has come so far, saying so (`filling`).
+//   Events after `live` apply at once.
 // - `left` for a record the store doesn't hold is ignored: after a resume
 //   the core may name one it can't tell the client never had.
 // - `actions` and `counts` replace what the set held before.
@@ -146,7 +149,17 @@ export type Watched = {
    * may belong after it, among rows not read yet.
    */
   readonly ahead?: { readonly last: Held; readonly sent: ReadonlySet<string> };
+  /**
+   * On a question's `listed` entries while their first snapshot still comes,
+   * which takes seconds for thousands: the first of them, to look at, never
+   * to act on; `records` is empty until all are in.
+   */
+  readonly coming?: ReadonlyMap<string, Held>;
+  /** On a filling watch: its first snapshot is still coming, so more records are to come. */
+  readonly filling?: true;
 };
+/** How many entries are shown before the rest are in: more than a pane holds. */
+const FIRST_ROWS = 100;
 /** How a paged watch reads `find`: its sort, turned around or not, and how many records a page holds. */
 export type Paging = {
   readonly sort: string;
@@ -165,7 +178,7 @@ export type LiveState = {
   readonly device?: string;
   /** When the daemon of that session started, on the core's clock. */
   readonly daemonStarted?: string;
-  /** Each followed watch's records by name, once its first snapshot is live. */
+  /** Each followed watch's records by name, once its first snapshot is live, or before, `coming` or `filling`. */
   readonly sets: Readonly<Record<string, Watched>>;
   /** The core's names for its sites and tools; none until it answers. */
   readonly names: Names;
@@ -278,12 +291,18 @@ export interface Live {
    * in, or with `refused` when the core refuses to read it.  With
    * "actions", only its set's actions and total are kept, its `records`
    * empty: the core then works out no record for it, however large the set.
+   * With "filling", its set appears with its first record, `filling` until
+   * the rest of the snapshot is in: for a set too long to wait for whole.
    */
-  readonly follow: (name: string, of: object, as?: Paging | "actions") => () => void;
+  readonly follow: (name: string, of: object, as?: Paging | "actions" | "filling") => () => void;
   /** Reads a paged watch's next page, if it has one and isn't reading one. */
   readonly more: (name: string) => void;
-  /** A contract call; rejects `CallRefused` when the core refuses it, `CoreFailed` when it fails on its own bug, `ConnectError` with no session. */
-  readonly call: (method: string, payload: unknown) => Promise<unknown>;
+  /**
+   * A contract call; rejects `CallRefused` when the core refuses it, `CoreFailed` when it fails on
+   * its own bug, `ConnectError` with no session, or once `stop` is aborted, which ends the core's
+   * work on it too: for a read, such as a plan, since a write may be done by then.
+   */
+  readonly call: (method: string, payload: unknown, stop?: AbortSignal) => Promise<unknown>;
   readonly close: () => void;
 }
 
@@ -313,7 +332,19 @@ type Follow = {
   paged: Paged | undefined;
   // Only its set's actions are asked for.
   actions: boolean;
+  // While its first snapshot fills its set: when it is next shown with what
+  // has come (`performance.now()`), since each showing copies them all;
+  // undefined once that snapshot is in, and for a watch that shows it whole.
+  showsAt: number | undefined;
+  // How many records it showed as that snapshot last began: one cut off by a
+  // lost session starts over, and shows only once it holds as many again.
+  shown: number;
 };
+const isListed = (of: object) => (of as { readonly _tag?: unknown })._tag === "listed";
+// How long until a filling set of `n` records is shown again, in ms: longer
+// as it grows, since each showing copies and draws them all.  A change to a
+// record it shows is shown at once.
+const fillsAgain = (n: number) => 500 + n / 2;
 type Refusal = { readonly code: string; readonly message: string };
 const refusalOf = (e: Refused): Refusal => ({
   code: String(e.refusal["_tag"] ?? "refused"),
@@ -443,11 +474,17 @@ export const liveOn = (
     for (const [name, g] of follows) {
       const had = g.held.has(k);
       if (had) g.held.set(k, record);
-      if (g.pending?.has(k)) g.pending.set(k, record);
+      if (g.pending?.has(k)) {
+        g.pending.set(k, record);
+        if (fills(g)) publish(name, g);
+      }
       if (had && g.set?.refused === undefined) publish(name, g);
     }
     return record;
   };
+  // Whether `g` shows its first snapshot as it comes, now.
+  const fills = (g: Follow) =>
+    g.showsAt !== undefined && g.pending !== undefined && g.pending.size >= g.shown;
   let session: Session | undefined;
   // Whether a watch ended since the last session opened, which says its
   // core is stopping.
@@ -474,10 +511,20 @@ export const liveOn = (
     for (const [name, f] of dirty) {
       const p = f.paged;
       // A watch that sends again is no longer refused; a paged one, while its last read was.
-      const { refused: _answered, ahead: _was, ...was } = f.set ?? {};
+      const {
+        refused: _answered,
+        ahead: _was,
+        coming: _first,
+        filling: _whole,
+        ...was
+      } = f.set ?? {};
+      const filling = f.showsAt !== undefined;
       f.set = {
         ...was,
-        records: new Map(p === undefined ? f.held : [...p.pages, ...f.held]),
+        records: new Map(
+          filling ? (f.pending ?? f.held) : p === undefined ? f.held : [...p.pages, ...f.held],
+        ),
+        ...(filling ? { filling } : {}),
         ...(p === undefined ? {} : { more: typeof p.next === "string" }),
         ...(p?.last === undefined || typeof p.next !== "string"
           ? {}
@@ -516,6 +563,7 @@ export const liveOn = (
     if (e._tag === "unknown") return; // an event this client doesn't know: nothing it shows
     if (e._tag === "reset") {
       f.pending = new Map();
+      f.shown = f.set?.records.size ?? 0;
       return;
     }
     if (f.pending === undefined || e._tag === "live") f.cursor = e.cursor;
@@ -525,6 +573,14 @@ export const liveOn = (
         if (e.record._tag === "unknown") return;
         const k = refKey(e.record.ref);
         (f.pending ?? f.held).set(k, newestOf(k, e.record, e.view));
+        if (f.set === undefined && f.pending?.size === FIRST_ROWS && isListed(f.of)) {
+          f.set = { records: f.held, coming: new Map(f.pending) };
+          setSet(name, f.set);
+        }
+        if (fills(f) && performance.now() >= f.showsAt!) {
+          f.showsAt = performance.now() + fillsAgain(f.pending!.size);
+          publish(name, f);
+        }
         break;
       }
       case "left": {
@@ -532,6 +588,7 @@ export const liveOn = (
         f.paged?.reading?.gone.add(k);
         const had = (f.pending ?? f.held).delete(k);
         if (!(f.paged?.pages.delete(k) ?? false) && !had) return;
+        if (fills(f)) publish(name, f);
         break;
       }
       case "live":
@@ -539,6 +596,7 @@ export const liveOn = (
           f.held = f.pending;
           f.pending = undefined;
         }
+        f.showsAt = undefined;
         // A start over may have missed what left: the pages are read again.
         if (f.paged !== undefined) readPage(name, f, true);
         break;
@@ -594,7 +652,8 @@ export const liveOn = (
         if (e instanceof ConnectError) return;
         if (e instanceof Refused) {
           flush();
-          f.set = { ...f.set, records: f.held, refused: refusalOf(e) };
+          const { coming: _first, filling: _whole, ...was } = f.set ?? {};
+          f.set = { ...was, records: f.held, refused: refusalOf(e) };
           setSet(name, f.set);
           return;
         }
@@ -793,7 +852,7 @@ export const liveOn = (
       return () => listeners.delete(l);
     },
     follow: (name, of, as) => {
-      const paging = as === "actions" ? undefined : as;
+      const paging = typeof as === "string" ? undefined : as;
       const actions = as === "actions";
       const old = follows.get(name);
       const f: Follow =
@@ -810,6 +869,8 @@ export const liveOn = (
               set: undefined,
               fiber: undefined,
               actions,
+              showsAt: as === "filling" ? 0 : undefined,
+              shown: 0,
               paged:
                 paging === undefined
                   ? undefined
@@ -842,7 +903,7 @@ export const liveOn = (
       const f = follows.get(name);
       if (f !== undefined) readPage(name, f, false);
     },
-    call: async (method, payload) => {
+    call: async (method, payload, stop) => {
       const s = session;
       // With no session, why there is none, as the connection's state says.
       if (s === undefined)
@@ -850,7 +911,7 @@ export const liveOn = (
           code: noSession[state.connection._tag] ?? "unreachable",
           message: "Not connected to the core",
         });
-      const exit = await Effect.runPromiseExit(s.call(method, payload));
+      const exit = await Effect.runPromiseExit(s.call(method, payload), { signal: stop });
       if (Exit.isSuccess(exit)) return exit.value;
       const e = Option.getOrUndefined(Cause.findErrorOption(exit.cause));
       if (e instanceof Refused) throw new CallRefused(e.refusal);

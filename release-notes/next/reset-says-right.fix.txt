@@ -1,0 +1,1 @@
+Reset Arroxy now counts only the unfinished downloads that have some of their file, and if Arroxy stops in the middle, it no longer says that nothing was saved.

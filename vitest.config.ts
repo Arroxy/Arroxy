@@ -152,11 +152,18 @@ const realToolsAt120 = [
 ];
 
 /**
- * Test files no run on Windows takes: `pnpm land`'s own, since land runs on
- * macOS and Linux, never on Windows.  There, where git and process starts are
- * several times slower, they were most of the suite's time.
+ * Test files no run on Windows takes: `pnpm land`'s own, the queue's and the
+ * release gate's, since those run on macOS and Linux, never on Windows.
+ * There, where git and process starts are several times slower, they were a
+ * large part of the suite's time.  Of the queue's, those of what a Windows job
+ * runs too (ci-gate.ts) stay, and of the gate's, the one of how it drives a
+ * Windows machine.
  */
-const notOnWindows = ["scripts/land*.test.ts"];
+const notOnWindows = [
+  "scripts/land*.test.ts",
+  "scripts/gate/{answer,behind,carried,commands,config,cut,gate,github,hosted,judge,macos,race,record,vault}.test.ts",
+  "scripts/queue/{added-links,decide,forgejo,public-scan,public-twin,quarantine-lift,rejoin,replay,store,tools-check,tools-passed,wake}.test.ts",
+];
 
 /**
  * Test files only a run on Linux takes: the check of yt-dlp's signed
@@ -278,14 +285,21 @@ export const budgets: Readonly<Record<string, number>> = {
 export default defineConfig({
   plugins: [globsUncached],
   test: {
-    // Five files at a time on a tight Linux machine, else vitest's default:
+    // Outside CI, at most six files at a time, as a developer's machine runs
+    // other work beside: on an 18-core Mac six took the core's tests 3.3 GB in
+    // place of 5.9, and no longer (2026-12-24).
+    // In CI, five files at a time on a tight Linux machine, else vitest's default:
     // at seven, the default on the runners' eight cores, the first minute of
     // the groups before the screens took the guest to 7.8 of its 8 GB, and
     // four runs were killed there (exit 137, 2026-12-09).  Summed over the
     // run's processes (an 18-core Mac, screens three at a time, 2026-12-10),
     // that minute peaked 0.5 GB lower at six and 0.8 GB lower at five, which
     // took under a minute more: five leaves the guest about 1 GB.
-    ...(tightLinux ? { maxWorkers: 5 } : {}),
+    ...(tightLinux
+      ? { maxWorkers: 5 }
+      : process.env["CI"] === "true"
+        ? {}
+        : { maxWorkers: Math.min(6, Math.max(1, os.availableParallelism() - 1)) }),
     testTimeout: 60_000,
     hookTimeout: 60_000,
     // A title keeps the whole of a row's `$name`: vitest cuts it at 40
@@ -316,6 +330,7 @@ export default defineConfig({
             ...packaged,
             ...journeys,
             screens,
+            ...leftOut,
           ],
         },
       },

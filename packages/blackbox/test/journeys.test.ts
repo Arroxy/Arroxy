@@ -252,9 +252,9 @@ describe("a daemon", () => {
       // A choice it would otherwise drop without a word, and a question
       // about one: known to this core, so `not_built`, never the update offer.
       for (const [choices, at] of [
-        [{ "extras.transcript": "ask" }, "extras.transcript"],
-        [{ "extras.transcript": true }, "extras.transcript"],
-        [{ kind: "transcript" }, "kind"],
+        [{ seedLimit: "ask" }, "seedLimit"],
+        [{ seedLimit: { _tag: "ratio", ratio: 2 } }, "seedLimit"],
+        [{ "container.documents": "pdf" }, "container.documents"],
         [{ files: ["a"] }, "files"],
         [{ "container.images": "cbz" }, "container.images"],
       ] as const) {

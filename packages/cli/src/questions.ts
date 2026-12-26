@@ -204,7 +204,7 @@ export const answerCommand = (view: SchemaView) => {
           if (lookingUp(task)) {
             const w = yield* Wording;
             if (waited !== undefined)
-              yield* emit("wait", waited.json, () => waitText(waited.wait, w));
+              yield* emit("wait", waited.json, () => waitText(waited.wait, ref, w));
             yield* emitQuestion(task);
             return yield* new Exit({ code: exitOf(waited?.wait) || exitCodes.failed });
           }

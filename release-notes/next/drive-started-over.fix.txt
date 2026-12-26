@@ -1,0 +1,1 @@
+When a drive lost part of a file as it finished, for example because it was pulled out, and the file has to start over, Arroxy now says the drive was the cause, not the site.

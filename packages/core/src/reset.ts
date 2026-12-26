@@ -64,7 +64,7 @@ const REMEMBERED = 8;
 
 export const makeReset = (deps: {
   readonly sql: SqlClient.SqlClient;
-  readonly tasks: Pick<Tasks, "removable" | "removeAll">;
+  readonly tasks: Pick<Tasks, "removable" | "removableUnfinished" | "removeAll">;
   readonly settings: Pick<Settings, "resetItems">;
   readonly signIns: Pick<SignIns, "resetSites">;
   /** What an import still had to bring of `part` stays behind. */
@@ -97,7 +97,7 @@ export const makeReset = (deps: {
   // take it.
   const plan = (device: string) =>
     Effect.gen(function* () {
-      const { rows, count, running, unfinished } = yield* deps.tasks.removable;
+      const { rows, count, running } = yield* deps.tasks.removable;
       const {
         settings: shipped,
         signIns: accounts,
@@ -110,7 +110,7 @@ export const makeReset = (deps: {
       const remove = (batch: ReadonlyArray<object>) => ({ removing: true, batch });
       const signin = (site: string) => ({ _tag: "signin", site });
       const parts = [
-        { part: "downloads", count, running, unfinished },
+        { part: "downloads", count, running },
         { part: "sign_ins", count: sites + ofAccounts, settings: ofAccounts },
         { part: "profiles", count: profiles.length },
         { part: "settings", count: shipped.length },
@@ -265,7 +265,10 @@ export const makeReset = (deps: {
   return {
     /** The `reset_arroxy` record as `session`'s device reads it. */
     record: (session: Session) =>
-      Effect.map(plan(session.device), ({ parts, holds }) => {
+      Effect.gen(function* () {
+        const { parts: counted, holds } = yield* plan(session.device);
+        const unfinished = yield* deps.tasks.removableUnfinished;
+        const parts = counted.map((p) => (p.part === "downloads" ? { ...p, unfinished } : p));
         const revision = createHash("sha256")
           .update(JSON.stringify([parts, holds]))
           .digest("hex")
