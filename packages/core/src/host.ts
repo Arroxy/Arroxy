@@ -96,7 +96,7 @@ import {
   usesOfFailure,
 } from "./uses.ts";
 import type { Area } from "@arroxy/contract/areas";
-import { dotNetOnly } from "@arroxy/os/processes";
+import { dotNetOnly, osProgram } from "@arroxy/os/processes";
 import type { OsRegion } from "@arroxy/os/region";
 import { type FoundTool, makeFoundTools, type NoInstall, toolFolders } from "./found-tools.ts";
 import { type InstallCommand, managerPlaces } from "./install-commands.ts";
@@ -940,7 +940,7 @@ const SEND_TO_BIN =
 const inPowerShell = (script: string, env: Readonly<Record<string, string>>, about: string) =>
   new Promise<{ readonly out: string; readonly noBin: boolean }>((resolve, reject) =>
     execFile(
-      "powershell.exe",
+      osProgram("powershell"),
       ["-NoProfile", "-NonInteractive", "-Command", dotNetOnly + script],
       { env: { ...process.env, ...env }, windowsHide: true, timeout: RECYCLE_MS },
       (error, stdout) =>
@@ -990,7 +990,7 @@ const recycler = () => {
   let last: Promise<unknown> = Promise.resolve();
   const start = (): Running => {
     const child = spawn(
-      "powershell.exe",
+      osProgram("powershell"),
       ["-NoProfile", "-NonInteractive", "-InputFormat", "None", "-Command", RECYCLER],
       // Never in a folder of the user's, which it would hold open.
       { cwd: process.env["SystemRoot"], windowsHide: true, stdio: "pipe" },
@@ -4518,7 +4518,7 @@ const wholeRead = new Map<
 // letters.
 export const wholeMounts: Effect.Effect<ReadonlyArray<Mount>, unknown> = Effect.flatMap(
   run(
-    system32("WindowsPowerShell\\v1.0\\powershell.exe"),
+    osProgram("powershell"),
     [
       "-NoProfile",
       "-NonInteractive",
