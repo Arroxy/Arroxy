@@ -10,7 +10,7 @@ import { ConnectError, type Refused } from "@arroxy/client/session";
 import { Argument, Command, Flag } from "effect/cli";
 import { bytesOf, formatBytes } from "@arroxy/client/bytes";
 import { type FileTask, profileUnused } from "@arroxy/client/file";
-import { soundTilesOf, unusualSound } from "@arroxy/client/formats";
+import { eachWords, soundTilesOf, unusualSound } from "@arroxy/client/formats";
 import { lengthText, lengthTyped } from "@arroxy/client/length";
 import { linksFoundIn, typedLink } from "@arroxy/client/links";
 import { actsUnder, wholeOver } from "@arroxy/client/question";
@@ -670,6 +670,13 @@ const tabs: ReadonlySet<string> = new Set([
   "playlists",
 ]);
 
+// What each of a list's downloads is made as, as the plan of its question `q`
+// has it, under the line that counts its entries.
+const eachLines = (q: Obj): ReadonlyArray<string> => {
+  const each = q["plan"] === undefined ? undefined : read(PlanAnswer, q["plan"]).planned[0]?.each;
+  return each === undefined ? [] : [`    ${eachWords(wordsFor(), each).join(", ")}`];
+};
+
 // A question as text: each prompt with its options, numbered where a
 // number picks one (`numbered`), else bulleted, the one it suggests
 // marked, what it suggests and where that comes from, and the answers it
@@ -763,6 +770,7 @@ export const questionText = (
         lines.push(
           `    ${say("follow.entryCount", { held, entryWord, partial: total === undefined, had, hadRest })}`,
         );
+      lines.push(...eachLines(q));
       if (p["listing"] === true) lines.push(`    ${say("follow.listingMore")}`);
       const failed = p["failed"] as Obj | undefined;
       if (failed !== undefined) {
@@ -1936,6 +1944,7 @@ const lookedUpText = (task: Obj, w: Wording): string => {
           hadRest: (p["hadRest"] as number | undefined) ?? 0,
         })}`,
       );
+    lines.push(...eachLines(stateOf(task).fields["question"] as Obj));
   }
   return lines.join("\n");
 };

@@ -2438,6 +2438,44 @@ export const convertCodecOf = (
     : undefined;
 };
 /**
+ * What these resolved choices make each of a list's downloads (the contract's
+ * `Each`), before any is looked up; none for a kind that may be several
+ * things or has no quality.  It says only what holds whatever the site
+ * serves: a codec where Convert makes it, and never WebM, which a picture
+ * that doesn't fit it replaces.
+ */
+export const eachOf = (choices: Parameters<typeof convertCodecOf>[0]) => {
+  const kind = choices["kind"]?.value;
+  if (kind === "audio") {
+    const set = choices["container.audio"]?.value;
+    const container = set === "auto" ? undefined : (set as string | undefined);
+    return {
+      kind,
+      ...(container === undefined ? {} : { container }),
+      message: ["Sound only", ...(container === undefined ? [] : [fileTypeOf(container)])].join(
+        ", ",
+      ),
+    };
+  }
+  if (kind !== "video" && kind !== "picture") return undefined;
+  const height = capOf(choices["quality.height"]?.value);
+  const codec = convertCodecOf(choices, kind);
+  const set = choices["container.video"]?.value;
+  const container = set === "mp4" || set === "mkv" ? set : undefined;
+  return {
+    kind,
+    ...(height === undefined ? {} : { height }),
+    ...(codec === undefined ? {} : { codec }),
+    ...(container === undefined ? {} : { container }),
+    message: [
+      `Each video${kind === "picture" ? ", without sound" : ""}: ${height === undefined ? "best quality" : `up to ${height}p`}`,
+      ...(codec === undefined ? [] : [codecLabels[codec] ?? codec]),
+      ...(container === undefined ? [] : [fileTypeOf(container)]),
+    ].join(", "),
+  };
+};
+const fileTypeOf = (container: string) => (container === "opus" ? "Opus" : container.toUpperCase());
+/**
  * The frame-rate cap Convert brings a picture of an output `made` down to,
  * under these resolved choices; none when it makes no picture, Convert is off
  * or nobody set a cap.

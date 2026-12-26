@@ -3,7 +3,7 @@
 // each sound track's formats into tiles, and these read them the one way,
 // and say a format in words.
 
-import { codeKey, type Translate } from "./text.ts";
+import { choiceValueText, codeKey, type Translate } from "./text.ts";
 
 /** One option of a prompt, as the contract carries it. */
 type Option = { readonly value: unknown; readonly detail?: unknown };
@@ -76,6 +76,36 @@ export const codecWords = (t: Translate, kind: CodecKind, code: string): string 
 /** A file type in words, as served. */
 export const fileTypeWords = (container: string | undefined): string | undefined =>
   container?.toUpperCase();
+
+/**
+ * What each of a list's downloads is made as (the contract's `Each`), such as
+ * "Each video: up to 1080p" and "MP4", for the client to join.
+ */
+export const eachWords = (
+  t: Translate,
+  each: {
+    readonly kind: string;
+    readonly height?: number | undefined;
+    readonly codec?: string | undefined;
+    readonly container?: string | undefined;
+    readonly message: string;
+  },
+): ReadonlyArray<string> => {
+  const { kind, height, codec, container, message } = each;
+  // A kind a newer core sends has no words here.
+  if (kind !== "video" && kind !== "picture" && kind !== "audio") return [message];
+  const type = kind === "audio" ? "container.audio" : "container.video";
+  return [
+    t(codeKey("choice", "each"), {
+      kind,
+      cap: height === undefined ? "none" : "height",
+      height: height ?? 0,
+      defaultValue: message,
+    }),
+    ...(codec === undefined ? [] : [codecWords(t, "video", codec)]),
+    ...(container === undefined ? [] : [choiceValueText(t, type, container, container)]),
+  ];
+};
 
 /** What of a format says what it is: its picture's size, its codec and its bitrate. */
 export type Lead = {

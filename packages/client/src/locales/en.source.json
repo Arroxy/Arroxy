@@ -5260,6 +5260,10 @@
         "note": "Option for how long to share (seed) a torrent after downloading it, as a time in whole days. {days} is the number of days. Sentence fragment starting with 'For'."
       }
     },
+    "each": {
+      "text": "{kind, select, audio {Sound only} picture {Each video, without sound: {cap, select, none {best quality} other {up to {height}p}}} other {Each video: {cap, select, none {best quality} other {up to {height}p}}}}",
+      "note": "Short line beside the Download button of a playlist or other list, saying what each video in it will be downloaded as. The app may add a codec and a file type after it, with commas, such as 'Each video: up to 1080p, H.264, MP4' or 'Sound only, MP3'. {height} is the largest picture size taken, such as 1080; a video the site has only smaller comes smaller. 'best quality' means no limit is set. 'Sound only': the sound alone, with no picture. 'without sound': the picture alone."
+    },
     "ask": {
       "text": "Ask every time",
       "note": "Value of a setting meaning the app asks the person each time a download is made, instead of using a fixed choice."

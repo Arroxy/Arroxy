@@ -678,7 +678,10 @@ Every pane is built the same, so it is learned once:
 
 - a header that names what it is about: its title, one line of context, and close at its end, at the height of the screen's own bar, so the two borders meet in one line;
 - one body that scrolls;
-- a footer pinned to the bottom: the main action at its end, the pane's other actions on that button's arrow, and at its start only what the pane says nowhere else, such as what a question's Download makes ("1080p VP9, 1 sound track (Opus) · 57 kB"), with a problem or a verdict on a line under it, or, where the question picks no formats, when it was asked.
+- a footer pinned to the bottom: the main action at its end, the pane's other actions on that button's arrow, and at its start only what the pane says nowhere else.
+  For a question that is what its Download makes ("1080p VP9, 1 sound track (Opus) · 57 kB"), with a problem or a verdict on a line under it.
+  For a list it is what each of its videos comes to ("Each video: up to 1080p, MP4"), on one line that gives way to the buttons.
+  With neither, it is when the question was asked.
 
 **The import's question and its result say what matters and keep the rest one click away.**
 The question is one list: a box, an icon, a name and at most one short line for each thing that can come over, with what a group's settings and each profile become behind the row's arrow, closed at first, and everything that stays behind in one place under the list.

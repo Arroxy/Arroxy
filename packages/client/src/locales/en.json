@@ -1538,6 +1538,7 @@
       "seeded": "For {hours, plural, one {# hour} other {# hours}}",
       "days": "For {days, plural, one {# day} other {# days}}"
     },
+    "each": "{kind, select, audio {Sound only} picture {Each video, without sound: {cap, select, none {best quality} other {up to {height}p}}} other {Each video: {cap, select, none {best quality} other {up to {height}p}}}}",
     "ask": "Ask every time",
     "on": "On",
     "off": "Off",

@@ -38,6 +38,7 @@ import {
   enumOf,
   nullOr,
   OwnJsonObject,
+  OwnText,
   oneOf,
   opt,
   optDescribed,
@@ -397,6 +398,32 @@ export const remakeNotBuilt = {
   repack: "A container that would re-encode or drop one of the file's streams",
 } as const;
 
+// What a list's choices make each of its downloads, said before any is looked
+// up: a video's picture size at most (`height`, absent for the best the site
+// has), and the codec and file format it is sure to have.  A preference the
+// site may not meet is left out, such as a codec without Convert.  `message`
+// says it all in English.
+export const Each = annotate(
+  struct({
+    kind: Kind, // video, picture or audio
+    height: opt(Schema.Int),
+    codec: opt(ConvertTarget),
+    container: opt(
+      enumOf("EachContainer", {
+        mp4: "MP4",
+        mkv: "MKV",
+        m4a: "M4A",
+        mp3: "MP3",
+        opus: "Opus",
+        flac: "FLAC",
+        wav: "WAV",
+      }),
+    ),
+    message: OwnText,
+  }),
+  { identifier: "Each" },
+);
+
 export const Planned = annotate(
   struct({
     input: opt(InputPlan),
@@ -542,6 +569,12 @@ export const Planned = annotate(
     // the answer refuses for any reason but naming entries the question
     // doesn't show or a removed profile.
     screened: opt(Screened),
+    // For a list's download: what each of the list's downloads is made as,
+    // under the profile the draft's answer gives them all, else the list's.
+    // Absent where that isn't one thing: the kind takes everything a link
+    // has, the answer gives some entries other profiles, or the kind has no
+    // quality, such as images.
+    each: opt(Each),
   }),
   { identifier: "Planned" },
 );

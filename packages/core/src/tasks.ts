@@ -279,6 +279,7 @@ import {
   builtChoices,
   judge as judgeQuality,
   endsEarly,
+  eachOf,
   entryMaker,
   forEntry,
   readsFrom,
@@ -21338,6 +21339,7 @@ export const makeTasks = (
         unknownNames: true,
         work: workPathOf(sample.plan.folder.value, t.id),
         actions: yield* taskOffers(t, tq.asked.draft),
+        each: eachOf(sample.plan.choices),
         at,
       });
       const offer = parse<Offer>(t.offer);
@@ -24270,6 +24272,18 @@ export const makeTasks = (
         });
       return out;
     });
+  // What each of list task `t`'s downloads is made as under a draft of it,
+  // whose own plan resolves to `own`: by the profile its answer gives them
+  // all, as the entries will read it; none where some get another.
+  const eachUnder = (t: TaskFacts, patch: Obj, own: Plan["choices"]) =>
+    Effect.gen(function* () {
+      const pick = patch["pick"] as ListPick | undefined;
+      if ((pick?.profiles ?? []).length > 0) return undefined;
+      if (pick?.profile === undefined) return eachOf(own);
+      if ((yield* goneProfiles(pick as unknown as Obj)).size > 0) return undefined;
+      const choices = patch["choices"] as Obj | null | undefined;
+      return eachOf((yield* entryMakerOf(t.id, pick.profile, choices)).choices);
+    });
   type Drafted = { readonly actions: ReadonlyArray<Obj>; readonly screened?: Obj };
   // A task's draft that answers its list's question (`pick`): its Accept,
   // the draft sent as it stands, with the size it starts
@@ -24430,6 +24444,8 @@ export const makeTasks = (
     // A list task's draft answer: what it keeps under each profile it
     // gives entries (`draftAnswer`).
     readonly screened?: Obj;
+    // A list's: what each of its downloads is made as (the contract's `Each`).
+    readonly each?: Obj | undefined;
     readonly at: Micros;
     // Over a sample of a link's type: the names wait on the lookup.
     readonly unknownNames?: boolean;
@@ -24484,6 +24500,7 @@ export const makeTasks = (
         ...(why === undefined ? {} : { picks: picksView(why, o.offer === "sample") }),
         actions: o.actions ?? [],
         ...(o.screened === undefined ? {} : { screened: o.screened }),
+        ...(o.each === undefined ? {} : { each: o.each }),
       };
     });
 
@@ -25407,6 +25424,7 @@ export const makeTasks = (
                   workPathOf(p.plan.folder.value, t.id),
                 actions: [...(yield* taskOffers(t, choices)), ...drafted.actions],
                 ...(drafted.screened === undefined ? {} : { screened: drafted.screened }),
+                each: isListTask(t) ? yield* eachUnder(t, item.patch, p.plan.choices) : undefined,
                 at,
               }),
             );

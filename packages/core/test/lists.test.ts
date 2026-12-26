@@ -3813,6 +3813,50 @@ it.effect(
 );
 
 it.effect(
+  "a list's question says what each of its downloads is made as, under the choices changed in it and the profile its answer gives them all, naming a codec only where Convert makes it; nothing where some entries get another profile or the kind takes whatever a link has",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      yield* h.profile("hd", { kind: "video", "quality.height": 1080 });
+      yield* h.profile("song", { kind: "audio", "container.audio": "mp3" });
+      const { id } = yield* h.add(linkOf("PL"), { profile: "hd", choices: { entries: "ask" } });
+      const c = yield* h.probeOf(id);
+      const pl = header("PL");
+      yield* walk(c, "PL", pl, [titled(1, 3)]);
+      yield* c.end(listed("PL", pl));
+      const q = yield* openQuestion(h, id);
+      const said = (r: Rec) => (r["planned"] as ReadonlyArray<Rec>)[0]!["each"]?.["message"];
+      expect(said(q["plan"])).toBe("Each video: up to 1080p");
+      const entry = (yield* listedOf(h, q))[0]!["id"];
+      const drafts: ReadonlyArray<readonly [Obj, Obj, string | undefined]> = [
+        [{}, { "quality.height": 720, "container.video": "mp4" }, "Each video: up to 720p, MP4"],
+        [{}, { "quality.height": "any", "quality.codec": "h264" }, "Each video: best quality"],
+        [
+          {},
+          { "quality.codec": "h264", "convert.missing": true },
+          "Each video: up to 1080p, H.264",
+        ],
+        [{}, { kind: "picture" }, "Each video, without sound: up to 1080p"],
+        [{ profile: "song" }, {}, "Sound only, MP3"],
+        [{ profiles: [{ entries: [entry], profile: "song" }] }, {}, undefined],
+        [{}, { kind: "as_served" }, undefined],
+        [{}, { kind: "images" }, undefined],
+      ];
+      for (const [pick, choices, words] of drafts) {
+        const a = answering(q, pick, choices);
+        const planned = yield* h.tasks().preview(
+          {
+            _tag: "edit",
+            items: [{ ref: a.ref, patch: a.patch as Obj, checked: { invalid: {}, notBuilt: [] } }],
+          },
+          h.session,
+        );
+        expect(said(planned as unknown as Rec)).toBe(words);
+      }
+    }),
+);
+
+it.effect(
   "a list's question asks once, for all the shown entries its profile's kind leaves none of, which profile they read, preselecting none, whether the list was added asking which entries, asking everything or looked up first, as a paste is, and a kind the draft picks instead judges them again: the answer's missing profile keeps them, and left out they are turned away as before; an answer under a profile the user doesn't have writes nothing, not even its other choices; a kind the add set asks nothing",
   () =>
     Effect.gen(function* () {

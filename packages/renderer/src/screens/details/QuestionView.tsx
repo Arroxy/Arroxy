@@ -13,6 +13,7 @@
 import { useAway } from "@/view/away";
 import { useAddFlow } from "@/screens/queue/addFlow";
 import { usePastePane } from "@/screens/queue/pastePane";
+import { eachWords } from "@arroxy/client/formats";
 import { codeKey } from "@arroxy/client/text";
 import { isPlace } from "@arroxy/contract/base";
 import { listLevel } from "@arroxy/contract/choices";
@@ -24,6 +25,7 @@ import { clearKept, keptNow, useKept } from "@/view/kept";
 import { ChevronLeft, ChevronRight, Download, Hand, ListPlus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { PathEnd } from "@/components/coded";
+import { Hinted, isCut } from "@/components/hint";
 import { Button } from "@/components/ui/button";
 import { fromAnswer } from "@/view/ticks";
 import { inDownloadsOf, inDownloadsToast } from "@/view/again";
@@ -176,6 +178,29 @@ const pickerChoices = [
   "subtitles.place",
   "subtitles.format",
 ] as const;
+
+/** What each of a list's downloads is made as, on one line, whole in its hint where it is cut. */
+function EachLine({ text }: { text: string }) {
+  const line = useRef<HTMLSpanElement>(null);
+  const [cut, setCut] = useState(false);
+  return (
+    <Hinted
+      hint={text}
+      open={cut}
+      render={
+        <span
+          ref={line}
+          className="block truncate text-foreground"
+          aria-live="polite"
+          onPointerEnter={() => setCut(isCut(line.current))}
+          onPointerLeave={() => setCut(false)}
+        />
+      }
+    >
+      {text}
+    </Hinted>
+  );
+}
 
 export function QuestionView({
   q,
@@ -995,7 +1020,8 @@ export function QuestionView({
       ? { note: ask.words, actions: ask.buttons }
       : {
           // What Download makes while the formats show, with what else the pane has to say
-          // under it, else that, else when the question was asked.
+          // under it, else that, else what a list's downloads are made as, else when the
+          // question was asked.
           note:
             stacked(
               picked !== undefined ? (
@@ -1054,6 +1080,8 @@ export function QuestionView({
                 />
               ) : added === 0 ? (
                 x.t("question.nothingYet")
+              ) : drafted?.each && !planFailed ? (
+                <EachLine text={x.joined(eachWords(x.t, drafted.each), ", ")} />
               ) : undefined,
             ) ?? (quiet ? undefined : x.t("question.asked", { when: x.relative(q.opened) })),
           actions: (
