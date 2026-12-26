@@ -43,6 +43,7 @@ import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { type Keys, ofHotkey } from "@/commands/keys";
 import { cn } from "@/lib/utils";
+import { TopStrip } from "@/view/topRow";
 import { useText } from "@/i18n";
 import { useLanguageHint } from "@/components/language-hint";
 import { AskLanguage } from "@/components/ask-language";
@@ -198,19 +199,14 @@ export function FirstStart({
       className="flex h-full flex-col bg-background"
       data-testid="first-start"
     >
-      <div
-        className={cn(
-          "flex min-h-0 flex-1 flex-col items-center overflow-auto px-6 pt-12 pb-6 [@media(max-height:700px)]:pt-4",
-          // Done says most: closer together, it shows in the window the app opens with.
-          done && "[@media(max-height:850px)]:pt-3 [@media(max-height:850px)]:pb-2",
-        )}
-      >
+      <TopStrip>
+        <StepMascot step={key} />
+      </TopStrip>
+      {/* The scrollbar's room at both sides, so the step's middle stays under the mascot. */}
+      <div className="flex min-h-0 flex-1 flex-col items-center overflow-auto px-6 pt-2 pb-4 [scrollbar-gutter:stable_both-edges]">
         <div
           // Done's column is as wide as its demonstration needs for the add bar's buttons to carry their words.
-          className={cn(
-            "flex w-full flex-col gap-5",
-            done ? "max-w-[37rem] [@media(max-height:850px)]:gap-2" : "max-w-lg",
-          )}
+          className={cn("flex w-full flex-col gap-5", done ? "max-w-[37rem]" : "max-w-lg")}
         >
           <Heading step={key} asks={welcome.asks} id={titleId} />
           {done ? null : <LanguageLine />}
@@ -318,6 +314,27 @@ function LanguageLine() {
   );
 }
 
+/**
+ * The mascot over `step`, in the window's top row, which would else stand
+ * empty: the middle is clear of the window's buttons on every system.  He
+ * stands as far down on every step, further in a taller window, and stays as
+ * the step scrolls; a low window has him no taller than the row, and zooming
+ * in never gives him more than a share of the window's height.
+ */
+function StepMascot({ step }: { step: Step | "done" }) {
+  const big = step === "welcome" || step === "import";
+  return (
+    <Mascot
+      pose={step === "done" ? "finished" : big ? "hi" : "choosing"}
+      waves="first start"
+      className={cn(
+        "mt-[clamp(0.75rem,15vh_-_6.4rem,4rem)] [@media(max-height:700px)]:mt-1 [@media(max-height:700px)]:h-10",
+        big ? "h-[min(6rem,13vh)]" : "h-[min(3.5rem,13vh)]",
+      )}
+    />
+  );
+}
+
 function Heading({
   step,
   asks,
@@ -329,9 +346,6 @@ function Heading({
   id: string;
 }) {
   const x = useText();
-  const pose =
-    step === "done" ? "finished" : step === "welcome" || step === "import" ? "hi" : "choosing";
-  const big = step === "welcome" || step === "import";
   const title = x.t(`firstStart.title.${step}`);
   const about = step === "downloads" && !asks.includes("folder") ? "quality" : step;
   const lead =
@@ -340,7 +354,6 @@ function Heading({
       : x.t(`firstStart.lead.${about}`, { defaultValue: "" });
   return (
     <div className="flex flex-col items-center gap-2 text-center">
-      <Mascot pose={pose} waves="first start" className={big ? "h-24" : "h-14"} />
       <h1 id={id} tabIndex={-1} className="text-lg font-semibold outline-none">
         {title}
       </h1>
@@ -796,7 +809,7 @@ function Done({ upgraded, command }: { upgraded: boolean; command: boolean }) {
   const keys =
     s.prefs.hotkeyOn && s.prefs.hotkey !== undefined ? ofHotkey(s.prefs.hotkey) : undefined;
   return (
-    <div className="flex flex-col items-center gap-4 [@media(max-height:850px)]:gap-3">
+    <div className="flex flex-col items-center gap-5">
       <DoneDemo />
       {s.shell !== undefined ? <OtherWays shell={s.shell} keys={keys} command={command} /> : null}
       {upgraded && imported !== undefined && toldShort(x, imported).sentences.length > 0 ? (

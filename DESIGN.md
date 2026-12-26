@@ -712,7 +712,7 @@ Why: a title bar over a row that names the same screen spent two rows on one, an
   The icon rail is narrower than the buttons, so with it the mascot goes and the top row runs over the rail to the window's edge, one bar under all the buttons.
   Where that row wraps, as Explore's in a narrow window, its second line stays beside the rail, so the rail's icons don't move from under the pointer that just pressed one.
 - In full screen on macOS the buttons go, and the row takes their room back.
-- What has no row of its own at the top, such as first start, keeps an empty one.
+- What has no row of its own at the top, such as the startup screen, keeps an empty one. In first start's the mascot stands, in the middle, so the window's buttons never meet him at either end.
 
 **A toast shows at the bottom of the main area's start**, beside the sidebar, over the list, and it rises above a footer at the main area's foot, such as a page's or the Profiles list's.
 Why: a pane's footer and a settings row put their action at the end, so a toast in the window's end corner covered Apply, Retry, More and Install until it went.

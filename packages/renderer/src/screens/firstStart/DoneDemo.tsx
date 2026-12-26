@@ -178,7 +178,7 @@ export function DoneDemo() {
     onSelect: none,
   });
   return (
-    <div className="flex w-full flex-col gap-3" aria-hidden inert>
+    <div className="flex w-full flex-col gap-5" aria-hidden inert>
       {/* The browser the link is copied from: its tab on the video's page and its address bar, left to right in every language, as an address reads. */}
       <div className="flex flex-col overflow-hidden rounded-xl border bg-muted/50" dir="ltr">
         <div className="flex items-end gap-2 px-3 pt-2">
