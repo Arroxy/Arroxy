@@ -811,9 +811,9 @@ it("a site laid out wider than its part of the window is as wide from its first 
           ?.executeJavaScript("[innerWidth, screenX, screenY]"),
       url,
     );
-  const [x, y] = await app.evaluate(({ BrowserWindow }) =>
-    BrowserWindow.getAllWindows()[0]!.getPosition(),
-  );
+  // Where a page reads its window is, as Arroxy's own does: on Windows that may
+  // count the unseen border, which `getPosition` leaves out.
+  const [x, y] = await page.evaluate(() => [screenX, screenY]);
   const show = (height: number, whole?: number) =>
     explore(page, "place", {
       _tag: "show",
