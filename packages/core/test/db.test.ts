@@ -6,10 +6,10 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { expect, it } from "@effect/vitest";
-import { onTestFinished } from "vitest";
 import { Deferred, Duration, Effect, Fiber, Logger, Scheduler } from "effect";
 import type { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
+import { onTestFinished, vi } from "vitest";
 import { migrations, ON_CREATE_LIMIT, openDatabase } from "../src/db.ts";
 import { fileOps } from "../src/files.ts";
 import { linkProfiles } from "../src/migrations/link-profiles.ts";
@@ -175,6 +175,21 @@ it.effect(
       expect(roomy.opened).toMatchObject({ failure: { code: "migration_failed" } });
       expect(roomy.copies).toEqual(["arroxy-schema-0.db"]);
     }),
+);
+
+// Bug: such a drive read as full, so no start there could upgrade.  Hand-written
+// as libfuse answers for a file system that tells no sizes.
+it.effect("an upgrade goes ahead on a drive that reports no sizes at all", () =>
+  Effect.gen(function* () {
+    const dir = yield* folder;
+    older(dir, "CREATE TABLE kept (x)");
+    const none = { blocks: 0, bavail: 0, bsize: 512 };
+    const asked = vi.spyOn(fs.promises, "statfs").mockResolvedValue(none as never);
+    onTestFinished(() => asked.mockRestore());
+    const opened = yield* logging([], Effect.scoped(openDatabase(dir, 1, () => Effect.void)));
+    expect(opened._tag).toBe("open");
+    expect(asked).toHaveBeenCalled();
+  }),
 );
 
 // A database with a table of numbers, and its count as a read.

@@ -79,6 +79,7 @@ import { isFull, isOffline, mountingOf, Offline } from "./files.ts";
 import {
   folderFailure,
   folderFull,
+  fullAgain,
   folderOffline,
   type FolderState,
   type Host,
@@ -1958,8 +1959,6 @@ export interface EncoderRow {
 const familyOrder = ["videotoolbox", "nvenc", "qsv", "amf"];
 const familyRank = (encoder: string) => familyOrder.findIndex((f) => encoder.endsWith(`_${f}`));
 
-// The longest a run that found its drive full waits while enough is free.
-const FULL_WAIT = 60 * 60 * 1_000_000;
 // The waits of a processor's backoff, one longer for each failure in a row.
 const BACKOFFS = [5, 30, 120, 600].map((s) => s * 1_000_000);
 
@@ -2481,7 +2480,8 @@ export const makeMedia = Effect.fn(function* (
   // right.  It asks for `need`, the output's size, or a quarter more than the
   // run had written (`wrote`), if that is more: a cut's pieces and a
   // conversion may take more than their inputs.  With that much free already,
-  // as once another program gave its own back, only time says when to try
+  // as once another program gave its own back, or on a drive that doesn't say
+  // how much is free, only time says when to try
   // again: each such run waits twice as long as the last, up to an hour.
   const fullEnd = (step: StepRef, key: string, work: string, need: number, wrote: number) =>
     Effect.gen(function* (): Effect.fn.Return<Stopped> {
@@ -2494,10 +2494,7 @@ export const makeMedia = Effect.fn(function* (
       const hold = folderFull(work, at, room);
       return {
         _tag: "hold",
-        hold:
-          state.free < room
-            ? hold
-            : { ...hold, until: at + Math.min((hold.until! - at) * 2 ** (runs - 1), FULL_WAIT) },
+        hold: state.free !== undefined && state.free < room ? hold : fullAgain(hold, runs),
       };
     });
   // The bytes of the files in a work folder, as far as they can be read.

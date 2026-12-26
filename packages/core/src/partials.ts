@@ -67,7 +67,8 @@
 // A pause may come between a failed write and its tool's end, so one with the
 // drive nearly full (`FULL`) counts as such a failure.  Where someone made room
 // within that moment it doesn't, and the file is trusted: closing that too
-// would make every pause lose its last seconds.
+// would make every pause lose its last seconds.  Nor does it on a drive that
+// doesn't say how much is free, for the same reason.
 //
 // A folder with no note is one an older Arroxy left: what can be told
 // without one is, from the zeros.
@@ -737,9 +738,10 @@ export const fetchInto = <A, E, R>(
       const exit = yield* Effect.exit(restore(fetch));
       yield* Fiber.interrupt(saving);
       const stopped = Exit.hasInterrupts(exit);
-      const full =
-        stopped &&
-        ((yield* Effect.orElseSucceed(o.files.room(o.folder), () => undefined)) ?? FULL) < FULL;
+      const room = stopped
+        ? yield* Effect.orElseSucceed(o.files.room(o.folder), () => undefined)
+        : undefined;
+      const full = typeof room === "number" && room < FULL;
       const written = Exit.isSuccess(exit) || failedAtSite(exit) || (stopped && !full);
       // Marked when the drive is gone, but not when it is only slow.
       const last = (saves: Effect.Effect<void, unknown>) =>

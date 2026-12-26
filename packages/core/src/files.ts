@@ -858,15 +858,17 @@ export const makeFiles = (
           ),
         ),
       ),
-    // The bytes free to this user in a folder it may write; undefined when
-    // `dir` isn't one.  Unchecked: Host's own look at a folder.
-    room: (dir: string): Effect.Effect<number | undefined, unknown> =>
+    // The bytes free to this user in a folder it may write; `untold` where its
+    // drive reports no sizes at all, as some FUSE mounts, which isn't a full
+    // one; undefined when `dir` isn't such a folder.  Unchecked: Host's own
+    // look at a folder.
+    room: (dir: string): Effect.Effect<number | "untold" | undefined, unknown> =>
       on(dir, async () => {
         try {
           if (!(await fs.promises.stat(dir)).isDirectory()) return undefined;
           await fs.promises.access(dir, fs.constants.W_OK);
           const s = await fs.promises.statfs(dir);
-          return s.bavail * s.bsize;
+          return s.blocks === 0 ? "untold" : s.bavail * s.bsize;
         } catch {
           return undefined;
         }

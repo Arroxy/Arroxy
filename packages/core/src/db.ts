@@ -467,7 +467,8 @@ const roomToWriteBack = (sql: SqlClient.SqlClient, file: string) =>
     const after = (yield* one("page_count")) * (yield* one("page_size"));
     const free = yield* files.room(path.dirname(file));
     const needs = after - (yield* sizeOf(file)) + Math.min(after, LAST_OF_LOG);
-    if (free !== undefined && free < needs) return yield* new DriveFull({ missing: needs - free });
+    if (typeof free === "number" && free < needs)
+      return yield* new DriveFull({ missing: needs - free });
   });
 // What an upgrade needs beside the room its copy and its log take, for what
 // the core writes as it starts.
@@ -488,7 +489,8 @@ const noRoom = (cause: Cause.Cause<unknown>, file: string, sql: Database, backup
     const size = yield* sizeOf(file);
     const log = yield* sizeOf(`${file}-wal`);
     const folder = path.dirname(file);
-    const free = (yield* Effect.orElseSucceed(files.room(folder), () => undefined)) ?? 0;
+    const room = yield* Effect.orElseSucceed(files.room(folder), () => undefined);
+    const free = typeof room === "number" ? room : 0;
     const missing = Math.max(
       short,
       Math.ceil(size + 1.1 * Math.max(size, log) + SPARE - (free + log + (yield* sizeOf(backup)))),

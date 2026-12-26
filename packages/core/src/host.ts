@@ -248,7 +248,8 @@ export interface Volume {
 export const mountsKey = "mounts";
 
 // `ready` carries the volume's key, which Library records with its files,
-// and the volume's learned name limit.  A hold is the step's whole answer,
+// the volume's learned name limit, and the bytes free, absent where the drive
+// reports no sizes, which holds nothing for room.  A hold is the step's whole answer,
 // which callers pass up unchanged; `state` names it, or a failure, as
 // `plan` shows it.  A folder on a volume never seen mounted, or one this OS
 // can't use, is a failure whose fix is picking a folder, never a hold.
@@ -258,7 +259,7 @@ export type FolderState =
   | {
       readonly _tag: "ready";
       readonly volume: string;
-      readonly free: number;
+      readonly free?: number;
       readonly nameLimit?: number;
     }
   | {
@@ -399,6 +400,18 @@ export const folderFull = (folder: string, at: Micros, need: number): Hold => ({
   startNow: false,
   tryNow: false,
 });
+
+/**
+ * `hold`, a full drive's, for one that filled `runs` times in a row though it
+ * had read as roomy enough, as under a quota, or doesn't say how much is free:
+ * only time says when to try again, so each waits twice as long as the last, up
+ * to an hour.
+ */
+export const fullAgain = (hold: Hold, runs: number): Hold => ({
+  ...hold,
+  until: hold.since + Math.min(RECHECK * 2 ** (runs - 1), FULL_WAIT),
+});
+const FULL_WAIT = 60 * 60 * 1_000_000;
 
 // A folder's state while it is held offline or full.
 const heldOffline = (folder: string, at: Micros): FolderState => ({
@@ -2171,15 +2184,15 @@ export const makeHost = (
       const room = yield* quietly(raw.room(existing));
       if (Option.isNone(room)) return heldOffline(folder, at);
       if (room.value === undefined) return failed(folder);
-      const free = room.value;
+      const free = room.value === "untold" ? undefined : room.value;
       const v = yield* record(here, at);
       answered.set(here.point, v.key);
       if (largest > FAT_LARGEST && FAT.has(here.type)) return failed(folder, "too_big");
-      if (need > 0 && free < need) return heldFull(folder, at, need, free);
+      if (need > 0 && free !== undefined && free < need) return heldFull(folder, at, need, free);
       return {
         _tag: "ready",
         volume: v.key,
-        free,
+        ...(free === undefined ? {} : { free }),
         ...(v.nameLimit === undefined ? {} : { nameLimit: v.nameLimit }),
       } satisfies FolderState;
     });

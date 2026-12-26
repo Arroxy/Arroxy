@@ -128,6 +128,7 @@ import {
   folderFailure,
   type FolderState,
   folderFull,
+  fullAgain,
   folderOffline,
   type Host,
   joinRecorded,
@@ -4292,6 +4293,7 @@ export const makeTasks = (
       if (folder === t.wf_folder) return;
       yield* stopMove(id);
       lackedRoom.delete(id);
+      filledUnseen.delete(id);
       // A rename still to be found out about stays known (`settleRename`).
       yield* writeMoving(wf, { ...movingOf(wf), folder });
     });
@@ -10767,6 +10769,9 @@ export const makeTasks = (
   // copy was made though it had read as roomy enough, as under a quota: more
   // than it had then.
   const lackedRoom = new Map<string, number>();
+  // How many copies in a row filled a drive that doesn't say how much is free,
+  // by task (`fullAgain`).
+  const filledUnseen = new Map<string, number>();
   // The task's whole files, from its work folder.
   const wholeFiles = (id: string) =>
     Effect.map(
@@ -10880,6 +10885,7 @@ export const makeTasks = (
   const movedNow = (id: string, step: StepRef) =>
     Effect.gen(function* () {
       lackedRoom.delete(id);
+      filledUnseen.delete(id);
       yield* dispatcher().withdraw(step);
       yield* hub.publish({ type: "task", key: id });
       yield* advanceU(id);
@@ -10996,6 +11002,7 @@ export const makeTasks = (
       );
       copying.delete(id);
       lackedRoom.delete(id);
+      filledUnseen.delete(id);
       yield* Effect.ignoreCause(sweepWorkFolder(wf));
       yield* hub.publish({ type: "task", key: id });
       yield* advanceU(id).pipe(failOnDefect(id));
@@ -11032,7 +11039,7 @@ export const makeTasks = (
             ? Effect.void
             : locked(id)(
                 Effect.suspend(() =>
-                  isMine() ? moveFailed(step, cause, from, wf, m) : Effect.void,
+                  isMine() ? moveFailed(step, cause, from, wf, m, room.need) : Effect.void,
                 ),
               ),
         ),
@@ -11056,6 +11063,7 @@ export const makeTasks = (
     from: string,
     wf: WorkFolder,
     m: Moving,
+    need: number,
   ) =>
     Effect.gen(function* () {
       const id = step.task;
@@ -11073,6 +11081,11 @@ export const makeTasks = (
       if (isFull(e)) {
         const s = yield* env.folderState(yield* env.follow(folder), yield* now);
         const free = s._tag === "ready" ? s.free : 0;
+        if (free === undefined) {
+          const runs = (filledUnseen.get(id) ?? 0) + 1;
+          filledUnseen.set(id, runs);
+          return yield* readyHeld(t, step, fullAgain(folderFull(folder, yield* now, need), runs));
+        }
         lackedRoom.set(id, free + 1);
         return yield* readyHeld(t, step, folderFull(folder, yield* now, free + 1));
       }
@@ -23988,7 +24001,10 @@ export const makeTasks = (
       (f) => ({
         path: folder,
         ...(f._tag === "ready"
-          ? { state: coded(folderStates, "ready"), free: f.free }
+          ? {
+              state: coded(folderStates, "ready"),
+              ...(f.free === undefined ? {} : { free: f.free }),
+            }
           : f._tag === "hold"
             ? {
                 state:

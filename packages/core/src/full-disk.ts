@@ -43,8 +43,8 @@ export const makeFullDisk = (deps: {
   /** The folder with the database. */
   readonly folder: string;
   readonly now: Effect.Effect<Micros>;
-  /** The bytes free in a folder; undefined or a failure where nothing says. */
-  readonly room: (folder: string) => Effect.Effect<number | undefined, unknown>;
+  /** The bytes free in a folder; another answer or a failure where nothing says. */
+  readonly room: (folder: string) => Effect.Effect<number | "untold" | undefined, unknown>;
   /** The OS's number of the disk a path is on; undefined for nothing there. */
   readonly diskOf: (p: string) => Effect.Effect<number | undefined, unknown>;
   /** The folders downloads wait for room in. */
@@ -62,7 +62,9 @@ export const makeFullDisk = (deps: {
   let free: number | undefined;
   // The room the last look saw, for `SOON` after it.
   let fresh: number | undefined;
-  const room = Effect.map(Effect.option(deps.room(deps.folder)), Option.getOrUndefined);
+  const room = Effect.map(Effect.option(deps.room(deps.folder)), (r) =>
+    Option.isSome(r) && typeof r.value === "number" ? r.value : undefined,
+  );
   // A folder not made yet is on the disk of the nearest one that is there.
   const diskOf = (p: string): Effect.Effect<number | undefined> =>
     Effect.flatMap(Effect.option(deps.diskOf(p)), (d) =>
