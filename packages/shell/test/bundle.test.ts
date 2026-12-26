@@ -162,8 +162,9 @@ it("the bundled arroxy mcp is one file that imports only Node's own modules, and
     });
     fs.rmSync(copy, { recursive: true, force: true });
     const listed = (await ask(2, "tools/list")).result as { readonly tools: ReadonlyArray<object> };
-    const called = (await ask(3, "tools/call", { name: "find", arguments: { type: "task" } }))
-      .result as {
+    const called = (
+      await ask(3, "tools/call", { name: "find", arguments: { of: { _tag: "task", where: {} } } })
+    ).result as {
       readonly isError: boolean;
       readonly structuredContent: { readonly code: string };
     };
