@@ -9,7 +9,10 @@
 // blob's blocks, giving an artifact's address only to a call that names the job
 // that uploaded it, which its list says, oldest first, and answering the first
 // create and block 503 and breaking the first download off, as a passing outage
-// does.
+// does.  With `slow` too, no answer carries more than that many bytes of a file
+// before it breaks off, as a slow connection's does at the client's time limit,
+// and an address answers for one download alone, then 403, as a signed one does
+// once it has run out.
 
 import { createHash } from "node:crypto";
 import * as http from "node:http";
@@ -23,7 +26,7 @@ afterEach(() => {
 
 // The run's artifacts, by name, as the server finalized them, and how many
 // it was asked to create.
-export const forgejo = async (run: string, { github = false } = {}) => {
+export const forgejo = async (run: string, { github = false, slow = Infinity } = {}) => {
   const artifacts = new Map<string, Buffer>();
   const state = { url: "", artifacts, created: 0 };
   const pending = new Map<string, Array<Buffer>>();
@@ -33,6 +36,9 @@ export const forgejo = async (run: string, { github = false } = {}) => {
   const out = new Set(
     github ? ["CreateArtifact null", "UploadArtifact block", "DownloadArtifact null"] : [],
   );
+  // The addresses given to download from, and those that have run out.
+  let given = 0;
+  const over = new Set<string>();
   const server = http.createServer((req, res) => {
     const chunks: Array<Buffer> = [];
     req.on("data", (c: Buffer) => chunks.push(c));
@@ -70,8 +76,22 @@ export const forgejo = async (run: string, { github = false } = {}) => {
       }
       if (method === "DownloadArtifact") {
         const bytes = artifacts.get(url.searchParams.get("artifactName") ?? "");
-        if (bytes === undefined || url.searchParams.get("sig") !== "s") return fail(404);
-        return res.end(bytes);
+        const sig = url.searchParams.get("sig") ?? "";
+        if (bytes === undefined || !sig.startsWith("s")) return fail(404);
+        if (over.has(sig)) return fail(403);
+        if (slow < Infinity) over.add(sig);
+        // As Azure answers a Range, for a GitHub run.
+        const range = github ? /^bytes=(\d+)-(\d+)$/.exec(req.headers.range ?? "") : null;
+        const from = Number(range?.[1] ?? 0);
+        const part = range === null ? bytes : bytes.subarray(from, Number(range[2]) + 1);
+        res.writeHead(range === null ? 200 : 206, {
+          "content-length": part.length,
+          ...(range && {
+            "content-range": `bytes ${from}-${from + part.length - 1}/${bytes.length}`,
+          }),
+        });
+        if (part.length <= slow) return res.end(part);
+        return res.write(part.subarray(0, slow), () => res.destroy());
       }
       const scopes = Buffer.from(req.headers.authorization?.split(".")[1] ?? "", "base64url");
       if (!scopes.toString().includes(`Actions.Results:${run}:`)) return fail(401);
@@ -133,7 +153,7 @@ export const forgejo = async (run: string, { github = false } = {}) => {
         return res.end(
           JSON.stringify({
             [github ? "signed_url" : "signedUrl"]:
-              `http://127.0.0.1:${address.port}/twirp/x/DownloadArtifact?sig=s&artifactName=${encodeURIComponent(body.name)}`,
+              `http://127.0.0.1:${address.port}/twirp/x/DownloadArtifact?sig=s${++given}&artifactName=${encodeURIComponent(body.name)}`,
           }),
         );
       }
