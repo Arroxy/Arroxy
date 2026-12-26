@@ -398,17 +398,19 @@ const comparePlaces = (p: RowPlace, q: RowPlace) => {
 const OFFERED_WITHIN = "2 seconds";
 // How often a watch of the queue sends a change that only moved progress.
 const QUEUE_PROGRESS_EVERY = 1_000_000;
-// How long a watch rests after a batch whose work took `took`, both in µs:
-// four times as long, and not at all after a quick one, as nearly every batch
-// is.  Why: what one change moved may take a read of every download there is
-// to tell, a tenth of a second with thousands, and seconds where the disk's
-// reads are dear.  Watches that did it again after each change took the core's
-// whole time: a Pause of 200 took over half a minute, downloads didn't start
-// and small calls waited for seconds.  At most 2 s, which is as old as a count
-// a window shows may get while downloads start and finish.  What a rest is longer than
-// `REST_KEPT` ends with a client's write (`pressed`), whose person waits to see
-// it; so much holds even then, since a client may write once for each of many
-// downloads.  All that changes during a rest is one batch.
+// How long a watch rests after a batch, `took` being its work since the last
+// rest, both in µs: four times as long, and not at all while that is little, as
+// after nearly every batch.  Why: what one change moved may take a read of every
+// download there is to tell, a tenth of a second with thousands, and seconds
+// where the disk's reads are dear.  Watches that did it again after each change
+// took the core's whole time: a Pause of 200 took over half a minute, downloads
+// didn't start and small calls waited for seconds.  Quick batches in a row count
+// together (`unrested`), since a Resume of a thousand logs hundreds of them.  At
+// most 2 s, which is as old as a count a window shows may get while downloads
+// start and finish.  What a rest is longer than `REST_KEPT` ends with a client's
+// write (`pressed`), whose person waits to see it; so much holds even then, since
+// a client may write once for each of many downloads, but only as far as the last
+// batch was long itself.  All that changes during a rest is one batch.
 const restAfter = (took: number) => (took < 50_000 ? 0 : Math.min(4 * took, 2_000_000));
 const REST_KEPT = 500_000;
 // The most tasks one write puts ahead of what its watchers still have to
@@ -5621,6 +5623,11 @@ export const makeFront = (deps: {
         // What the batch under way has cost (`restAfter`): the watch's own
         // work, never a wait for its client to take what it sends.
         let worked = 0;
+        // The work of the batches before it that neither a rest nor the time
+        // between them, at the rate of a rest, has paid off, and when the last
+        // of them ended.
+        let unrested = 0;
+        let batchEnded = 0;
         // The writes seen as it began: one since may have changed what it
         // didn't read.
         let seen = 0;
@@ -5635,8 +5642,12 @@ export const makeFront = (deps: {
         // moment is sent at once.  The log keeps what comes meanwhile, and a
         // stop ends the rest.
         const restAfterBatch = (es: ReadonlyArray<Logged>) =>
-          Effect.suspend(() => {
-            const pause = restAfter(worked);
+          Effect.flatMap(now, (at) => {
+            const quiet = Math.max(0, at - worked - batchEnded);
+            const took = Math.max(0, unrested - quiet / 4) + worked;
+            const pause = restAfter(took);
+            unrested = pause === 0 ? took : 0;
+            batchEnded = at;
             if (pause === 0) return Effect.void;
             const rest = (us: number) => Effect.sleep(Duration.micros(BigInt(us)));
             // Once a client's write is done, so that one look tells it, or a
@@ -5653,7 +5664,7 @@ export const makeFront = (deps: {
             // wait nearly always while downloads run.
             const kept = es.every((e) => e.change.progress === true)
               ? 0
-              : Math.min(pause, REST_KEPT);
+              : Math.min(restAfter(worked), REST_KEPT);
             return Effect.race(
               Effect.andThen(
                 rest(kept),

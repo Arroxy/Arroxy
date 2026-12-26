@@ -5758,6 +5758,50 @@ it.effect(
     }),
 );
 
+// Bug: a Resume of a thousand logs its changes in hundreds of quick batches,
+// and a watch that worked its set out after each took most of the core's time.
+it.effect(
+  "a set watch whose quick work on changes in a row adds up sends the next ones together once it has rested, or at once when a client writes, and after a quiet while sends each at once again",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      yield* h.call("edit", { batch: [{ ref: theQueue, patch: { want: "paused" } }] });
+      const ids: Array<string> = [];
+      for (let i = 0; i < 8; i++)
+        ids.push((yield* h.add({ inputs: [{ _tag: "link", url: `https://fake.test/${i}` }] })).id);
+      const next = yield* h.watch({ of: { _tag: "task", where: {} } });
+      yield* eventsUntil(next, (e) => e["_tag"] === "live");
+      h.setCounts.takes = 20;
+      const heard = yield* Queue.unbounded<Rec>();
+      yield* Effect.forkScoped(Effect.forever(Effect.flatMap(next, (e) => Queue.offer(heard, e))));
+      const batch = Effect.map(
+        eventsUntil(Queue.take(heard), (e) => e["_tag"] === "actions"),
+        (es) => es.flatMap((e) => (e["_tag"] === "record" ? [e["record"]["ref"]["id"]] : [])),
+      );
+      const alone = (id: string) =>
+        Effect.gen(function* () {
+          yield* h.write(id, { want: "paused" });
+          expect(yield* batch).toEqual([id]);
+        });
+      for (const id of ids.slice(0, 3)) yield* alone(id);
+      // The clock stands still, so the watch rests until it is moved.
+      for (const id of ids.slice(3, 5)) yield* h.write(id, { want: "paused" });
+      yield* TestClock.adjust("239 millis");
+      expect(yield* Queue.size(heard)).toBe(0);
+      yield* TestClock.adjust("1 millis");
+      expect(yield* batch).toEqual(ids.slice(3, 5));
+      yield* TestClock.adjust("80 millis");
+      for (const id of ids.slice(5)) yield* alone(id);
+      // It rests again now.
+      yield* h.write(ids[0]!, { want: "go" });
+      yield* TestClock.adjust("1 millis");
+      expect(yield* Queue.size(heard)).toBe(0);
+      const pressed = { _tag: "task", id: ids[1]! };
+      yield* h.call("edit", { batch: [{ ref: pressed, patch: { want: "go" } }] });
+      expect((yield* batch).toSorted()).toEqual(ids.slice(0, 2).toSorted());
+    }),
+);
+
 // A watch of the set, read until it is live: its cursor.
 const liveCursor = (h: Effect.Success<typeof setup>, of: Obj) =>
   Effect.gen(function* () {
