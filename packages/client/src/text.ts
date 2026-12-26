@@ -541,6 +541,12 @@ const holdHelpKey = (hold: Held): string => {
           ? "shared"
           : "unkeyed"
     }`;
+  if (hold.code === "proxy_refused") {
+    const p = hold.params as { readonly account?: unknown; readonly computer?: unknown };
+    return `code.hold_help.proxy_refused.${p.computer === true ? "computer_" : ""}${
+      p.account === true ? "wrong" : "missing"
+    }`;
+  }
   if (hold.code === "page_unread")
     return `code.hold_help.page_unread.${
       (hold.params as { readonly own?: unknown } | undefined)?.own === true ? "own" : "newer"

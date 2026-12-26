@@ -1,0 +1,1 @@
+When your proxy doesn't accept the name and password in its address, or wants them and has none, downloads now say so, where they said that the site gave no answer.

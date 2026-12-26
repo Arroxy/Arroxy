@@ -8266,7 +8266,7 @@ export const makeSites = Effect.fn(function* (deps: {
             },
           } as const;
         }
-        const routeDown = yield* host.routeGate(route, at);
+        const routeDown = yield* host.routeGate(route, at, tryAt);
         if (routeDown !== undefined) return { _tag: "hold", hold: routeDown } as const;
         const origin = originOf(opts.link);
         // Its first bytes or any word from the site: the host answers, which

@@ -1261,10 +1261,10 @@ it.effect(
 
 // A local server taking TCP connections on `port` (any free one when 0),
 // as a proxy that is up does, until the test's scope ends.
-const listening = (port = 0) =>
+const listening = (port = 0, answers = (socket: net.Socket): unknown => socket.destroy()) =>
   Effect.acquireRelease(
     Effect.callback<net.Server>((resume) => {
-      const server = net.createServer((socket) => socket.destroy());
+      const server = net.createServer((socket) => void answers(socket));
       server.listen(port, "127.0.0.1", () => resume(Effect.succeed(server)));
     }),
     (server) => Effect.callback<void>((resume) => void server.close(() => resume(Effect.void))),
@@ -1817,6 +1817,82 @@ it.effect.each([
       expect(yield* finish(yield* call, { error: failing({ _tag: "backoff" }) })).toMatchObject({
         e: { _tag: "hold", hold: { code: "backoff", until: 65 * S } },
       });
+    }).pipe(Effect.scoped),
+);
+
+// Bug: a wrong password at the proxy read as no answer from the site.  `lets`
+// is whether the proxy takes the account now, else its own word for a refusal.
+const proxies: ReadonlyArray<
+  readonly [string, string, (s: net.Socket, lets: () => boolean) => void]
+> = [
+  [
+    "an HTTP proxy",
+    "http",
+    (s, lets) =>
+      s.once("data", (asked) => {
+        const right = String(asked).includes(Buffer.from("me:pw").toString("base64"));
+        s.end(`HTTP/1.1 ${right && lets() ? "502 Bad Gateway" : "407 Sign in"}\r\n\r\n`);
+      }),
+  ],
+  [
+    "a SOCKS5 proxy that wants another way to sign in",
+    "socks5",
+    (s, lets) => s.once("data", () => s.write(Uint8Array.of(5, lets() ? 0 : 255))),
+  ],
+  [
+    "a SOCKS5 proxy",
+    "socks5",
+    (s, lets) =>
+      s.once("data", () => {
+        s.write(Uint8Array.of(5, 2));
+        s.once("data", (sent) => {
+          const right = Buffer.of(1, 2, ...Buffer.from("me"), 2, ...Buffer.from("pw")).equals(sent);
+          s.write(Uint8Array.of(1, right && lets() ? 0 : 1));
+        });
+      }),
+  ],
+];
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each(proxies)(
+  "%s that refuses the name and password holds every step on it, saying so without them, and is asked again only an hour on or at a Try now",
+  ([, scheme, answers]) =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      let lets = false;
+      let asked = 0;
+      const port = yield* listening(0, (s) => {
+        asked += 1;
+        answers(s, () => lets);
+      });
+      h.set.route = { _tag: "proxy", url: `${scheme}://me:pw@127.0.0.1:${port}` };
+      const probe = (id: string, tryAt?: number) =>
+        h.probe(id, `http://fixture.test/item/${id}`, tryAt === undefined ? {} : { tryAt });
+      yield* probe("a");
+      const held = yield* h.finish(yield* h.call, { error: failing({ _tag: "backoff" }) });
+      const refused = (until: number) => ({
+        _tag: "hold",
+        hold: {
+          code: "proxy_refused",
+          params: { address: `127.0.0.1:${port}`, account: true, computer: false },
+          until,
+          tryNow: true,
+        },
+      });
+      expect(held.e).toMatchObject(refused(3600 * S));
+      // Its keys, which name the route, never leave the core.
+      expect(JSON.stringify((held.e as { hold: Hold }).hold.params)).not.toContain("pw");
+      yield* TestClock.adjust("59 minutes");
+      expect(yield* probe("b")).toMatchObject(refused(3600 * S));
+      expect(asked).toBe(1);
+      // One press over many downloads asks it once.
+      const pressed = 59 * 60 * S + 1;
+      yield* TestClock.adjust("1 second");
+      for (const id of ["a", "b"])
+        expect(yield* probe(id, pressed)).toMatchObject(refused((59 * 60 + 1 + 3600) * S));
+      expect(asked).toBe(2);
+      lets = true;
+      yield* TestClock.adjust("1 hour");
+      expect(yield* probe("a")).toEqual({ _tag: "started" });
     }).pipe(Effect.scoped),
 );
 

@@ -4814,7 +4814,7 @@ const onFinishedVideo = [
 // and the notice of a tool Arroxy can't download lead to the route, which
 // the app opens in Settings and the CLI names.
 it.effect(
-  "a wait on a download that got no answer, a tool's or a site's, or that a site refused on this network, or whose proxy Arroxy can't use, and the notice of a tool Arroxy can't download offer Settings at the route",
+  "a wait on a download that got no answer, a tool's or a site's, or that a site refused on this network, or whose proxy Arroxy can't use or refuses its password, and the notice of a tool Arroxy can't download offer Settings at the route",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -4829,6 +4829,11 @@ it.effect(
           ...heldBy("blocked", false),
           code: "proxy_unusable",
           params: { route: "socks_proxy", why: "socks4" },
+        },
+        {
+          ...heldBy("blocked", true),
+          code: "proxy_refused",
+          params: { route: "http_proxy", address: "a.test:80", account: true, computer: false },
         },
       ] satisfies ReadonlyArray<Hold>) {
         const { id } = yield* h.add();

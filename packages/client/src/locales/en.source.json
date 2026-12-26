@@ -844,6 +844,10 @@
       "text": "{known, select, true {The proxy at {address} isn't answering} other {Your proxy isn't answering}}",
       "note": "Queue status: downloads wait because the proxy the person set in Arroxy takes no connection, as when its app was closed. {address} is the proxy's address, such as 127.0.0.1:7890; 'other' is for when it isn't known. When Arroxy tries again may follow. A button beside it may go back to how Arroxy connected before."
     },
+    "proxy_refused": {
+      "text": "{account, select, true {The proxy at {address} didn't accept the name and password} other {The proxy at {address} wants a name and password}}",
+      "note": "Queue status: downloads wait because the proxy server Arroxy goes through refused to let it in. 'true': the proxy's address in Arroxy has a user name and password, and the proxy said they are wrong. 'other': the address has none, and the proxy asks for them. {address} is the proxy's address, such as 127.0.0.1:7890. A button beside it opens the proxy's setting."
+    },
     "proxy_unusable": {
       "text": "{why, select, socks4 {Arroxy doesn't support SOCKS4 proxies} kind {Arroxy doesn't support this type of proxy} unreadable {Arroxy can't read your proxy's address} other {Arroxy can't use your proxy}}",
       "note": "Queue status: downloads wait because the proxy server the person set, often brought over from their earlier Arroxy, is one Arroxy can't use. A button beside it opens the proxy's setting. {why} selects the reason. SOCKS4 is a proxy type name."
@@ -3603,6 +3607,24 @@
     "failing": {
       "text": "Arroxy goes on trying by itself.",
       "note": "Help sentence under a waiting download whose status says it failed several times in a row. The downloader's own words for the error follow it, as in: yt-dlp said: “…”."
+    },
+    "proxy_refused": {
+      "wrong": {
+        "text": "Correct the name and password in the proxy's address, in Arroxy's settings, and the downloads go on.",
+        "note": "Help under a download whose status says that the proxy didn't accept the name and password, which are part of the proxy's address the person typed in Arroxy's settings. A button beside it opens that setting."
+      },
+      "missing": {
+        "text": "In the proxy's address, in Arroxy's settings, put name:password@ right before {address}.",
+        "note": "Help under a download whose status says that the proxy wants a name and password ('them'). 'name:password@' shows how to type them, followed at once by {address}: translate 'name' and 'password', and keep the ':' and the '@' as they are, with no spaces. {address} is the proxy's address, such as 127.0.0.1:7890. A button beside it opens that setting."
+      },
+      "computer_wrong": {
+        "text": "The name and password come from this computer's own proxy settings. In Arroxy's settings, pick Through a proxy and type the address with the right name and password, as in {route, select, socks_proxy {socks5://} other {http://}}name:password@{address}.",
+        "note": "Help under a download whose status says that the proxy didn't accept the name and password. Arroxy uses the proxy set in the computer's own settings, not one typed in Arroxy. 'Through a proxy' is a choice's name in Arroxy's settings. Translate 'name' and 'password' in the example, and keep '://', ':' and '@' as they are, with no spaces. {address} is the proxy's address, such as 127.0.0.1:7890."
+      },
+      "computer_missing": {
+        "text": "Arroxy can't read the name and password this computer uses. In Arroxy's settings, pick Through a proxy and type the address with them, as in {route, select, socks_proxy {socks5://} other {http://}}name:password@{address}.",
+        "note": "Help under a download whose status says that the proxy wants a name and password. Arroxy uses the proxy set in the computer's own settings, which keeps its password to itself. 'Through a proxy' is a choice's name in Arroxy's settings. Translate 'name' and 'password' in the example, and keep '://', ':' and '@' as they are, with no spaces. {address} is the proxy's address, such as 127.0.0.1:7890."
+      }
     },
     "proxy_found": {
       "site": {

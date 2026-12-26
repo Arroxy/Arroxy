@@ -114,7 +114,7 @@ import type { noInstallReasons } from "@arroxy/contract/outcomes";
 import { APP_VERSION } from "@arroxy/contract/handshake";
 import { ownToolWords } from "@arroxy/contract/values";
 import type { Failed, Hold, Progress } from "./model.ts";
-import { type CurrentRoute, RECHECK } from "./routes.ts";
+import { type CurrentRoute, lookAgainAt } from "./routes.ts";
 import { now, type Micros } from "./time.ts";
 import { dataFolderFiles as files, type FileStat, type Files } from "./files.ts";
 import { makeAgents, readBody } from "./http.ts";
@@ -1072,22 +1072,16 @@ export const makeTools = (config: ToolsConfig, deps: ToolsDeps) => {
               s.report.firstFailure ??= f._tag;
               if ("reason" in f) s.report.error = f.reason;
             }
-            // A download no server answered, on a route found down, costs
-            // no try: the steps waiting for the tool hold `route_down`
-            // until it answers, and a setup ahead tries again once its
-            // recheck is due.
-            if (f._tag === "network" && !f.answered) {
+            // A download that failed on a route found down costs no try:
+            // the steps waiting for the tool hold as the route does until
+            // it answers, and a setup ahead looks again meanwhile.  Asked
+            // too where something answered, since a proxy that refuses the
+            // account does.
+            if (f._tag === "network") {
               const down = yield* deps.route.downAfter(buildSources(list, build), yield* now);
               if (down !== undefined) {
                 s.phase = idle;
-                if (down.until !== undefined)
-                  yield* Effect.forkDetach(
-                    Effect.andThen(
-                      Effect.sleep(Duration.micros(BigInt(Math.max(0, down.until - (yield* now))))),
-                      setUpUnasked,
-                    ),
-                  );
-                return;
+                return yield* unaskedAgain(down);
               }
             }
             return yield* afterFailure(f);
@@ -1211,6 +1205,10 @@ export const makeTools = (config: ToolsConfig, deps: ToolsDeps) => {
                 if (have._tag === "ready") return;
                 const s = yield* stateFor(tool, newest.version);
                 if (s.phase._tag !== "idle") return;
+                // Not asked here: a proxy may take seconds to stay silent,
+                // and a setup that fails asks it.
+                const down = yield* deps.route.known(buildSources(list, newest.build), yield* now);
+                if (down !== undefined) return yield* unaskedAgain(down);
                 // Removed or changed at rest, as antivirus does: set up again,
                 // or told now, as a step would find it.
                 if (have._tag === "broken") {
@@ -1224,6 +1222,22 @@ export const makeTools = (config: ToolsConfig, deps: ToolsDeps) => {
           { discard: true },
         ),
   );
+
+  // Runs `setUpUnasked` again when its route, which `down` holds, is looked at
+  // again: once, however many tools wait for it.
+  let unaskedWaits = false;
+  const unaskedAgain = (down: Hold): Effect.Effect<void> =>
+    Effect.gen(function* () {
+      if (unaskedWaits) return;
+      unaskedWaits = true;
+      const at = yield* now;
+      yield* Effect.forkDetach(
+        Effect.sleep(Duration.micros(BigInt(lookAgainAt(down, at) - at))).pipe(
+          Effect.andThen(Effect.sync(() => (unaskedWaits = false))),
+          Effect.andThen(setUpUnasked),
+        ),
+      );
+    });
 
   // Deletes a broken version so it can be set up again, or fails it
   // blocked or changed until a person retries (header).  A delete the disk
@@ -1286,22 +1300,19 @@ export const makeTools = (config: ToolsConfig, deps: ToolsDeps) => {
   // Fetches the next list once, from each host of the list in force in
   // turn, taking the first newer one; else it judges the list in
   // force if a host serves it, or else the first that checks out.  `unreachable` keeps everything as it was, and so does a
-  // route found down, answered with when its recheck is due, when to fetch
+  // route found down, answered with when to look at it again, when to fetch
   // again; a refused list becomes the core record's notice until a
   // newer one is taken.  Since hosts are untrusted, a list only one host
   // signed badly is refused only when no host served a good one.
   type Refreshed = Verdict | "unreachable" | "rejected" | { readonly routeDownUntil: Micros };
-  // A proxy no request can go out on has no recheck of its own, since only
-  // another route ends that wait: the list looks again as for one down.
   const downUntil = (h: Hold | undefined, at: Micros) =>
-    h === undefined ? undefined : { routeDownUntil: h.until ?? at + RECHECK };
+    h === undefined ? undefined : { routeDownUntil: lookAgainAt(h, at) };
   const refreshList: Effect.Effect<Refreshed> = Effect.gen(function* () {
     const sources = listSources(list);
     if (sources.length === 0) return "unreachable";
     const at = yield* now;
     const held = downUntil(yield* deps.route.gate(sources, at), at);
     if (held !== undefined) return held;
-    let answered = false; // some host answered, if only to refuse
     let served = false; // some host served a list and its signature
     let judged: Verdict | undefined;
     for (const url of sources) {
@@ -1311,10 +1322,9 @@ export const makeTools = (config: ToolsConfig, deps: ToolsDeps) => {
         return { list: yield* fetchBytes(url), signature: theirs };
       }).pipe(Effect.result);
       if (signed._tag === "Failure") {
-        if (signed.failure._tag !== "network" || signed.failure.answered) answered = true;
         continue;
       }
-      answered = served = true;
+      served = true;
       // The list in force anywhere means nothing was refused.
       if (signed.success === "in force") {
         judged = "same";
@@ -1330,11 +1340,12 @@ export const makeTools = (config: ToolsConfig, deps: ToolsDeps) => {
       }
       if (judged === undefined || verdict === "same") judged = verdict;
     }
-    if (!answered) {
+    // Asked too where something answered, since a proxy that refuses the
+    // account does.
+    if (!served) {
       const later = yield* now;
       return downUntil(yield* deps.route.downAfter(sources, later), later) ?? "unreachable";
     }
-    if (!served) return "unreachable";
     const why = judged ?? "signature";
     if (why !== "same")
       rejected = {
@@ -1514,10 +1525,10 @@ export const makeTools = (config: ToolsConfig, deps: ToolsDeps) => {
       // Each attempt starts on the newest listed version: the step waits
       // for it, and falls back only once it has failed.
       if (s.phase._tag !== "running") {
-        // No setup starts on a route found down: the step holds
-        // `route_down`, which lifts once the route answers, or once the tool
-        // is there another way, as when the user sets their own.
-        const down = yield* deps.route.gate(buildSources(list, newest.build), at);
+        // No setup starts on a route found down: the step holds as the route
+        // does, which lifts once it answers, or once the tool is there another
+        // way, as when the user sets their own.
+        const down = yield* deps.route.gate(buildSources(list, newest.build), at, tryAt);
         if (down !== undefined)
           return (
             (yield* fallback) ??

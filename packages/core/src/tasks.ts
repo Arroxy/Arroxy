@@ -14997,6 +14997,7 @@ export const makeTasks = (
     "no_answer",
     "route_down",
     "system_proxy_down",
+    "proxy_refused",
     "pick_folder",
     "folder_not_shared",
     "folder_never_shared",
@@ -20831,6 +20832,7 @@ export const makeTasks = (
     replace_unfinished: none,
     day_open: none, // its task's moves (`heldOn`)
     route_down: (_p, t) => backOrProxy(t),
+    proxy_refused: showRoute,
     proxy_unusable: showRoute,
     system_proxy_down: (_p, t) => backOrProxy(t),
     not_yet: none,

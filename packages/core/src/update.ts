@@ -43,7 +43,7 @@ import { updateHow } from "@arroxy/contract/codes";
 import { canReplaceFile, FLATPAK_ID, type Install } from "@arroxy/os/installKind";
 import { english } from "./english.ts";
 import { DOWNLOAD_LINK, RELEASE_FEEDS } from "./feeds.ts";
-import type { CurrentRoute } from "./routes.ts";
+import { type CurrentRoute, lookAgainAt } from "./routes.ts";
 import {
   dataFolderFiles as files,
   type FileStat,
@@ -53,7 +53,7 @@ import {
 import { type Agents, fetchFile, type FetchFailure, readBody, type Wanted } from "./http.ts";
 import type { Hold } from "./model.ts";
 import { offeredIn, type OfferedLines, RELEASES_LIMIT, releasesBeside } from "./offered-notes.ts";
-import { now } from "./time.ts";
+import { type Micros, now } from "./time.ts";
 
 /** The page of `version`'s release notes, What's new. */
 export const releaseNotesPage = (version: string) => `${DOWNLOAD_LINK}/tag/v${version}`;
@@ -567,10 +567,10 @@ export const makeUpdateCheck = (config: UpdateConfig) =>
       const hash = yield* Effect.orElseSucceed(files.hash(final, "sha512"), () => "");
       if (hash === w.file.sha512) yield* ready(version, final, w.file, st);
     });
-    // Waits until `until` or the route changes.
+    // Waits until the route is to be looked at again, or changes.
     const heldUntil = (hold: Hold, at: number) =>
       Effect.raceFirst(
-        Effect.sleep(untilMicros(hold.until, at)),
+        Effect.sleep(untilLook(hold, at)),
         Effect.suspend(() => Deferred.await(downloadWake)),
       );
 
@@ -742,7 +742,7 @@ export const makeUpdateCheck = (config: UpdateConfig) =>
       Effect.gen(function* () {
         const at = yield* now;
         const held = yield* deps.route.gate(feeds, at);
-        if (held !== undefined) return untilMicros(held.until, at);
+        if (held !== undefined) return untilLook(held, at);
         const answer = yield* firstAnswer(deps);
         const said = yield* notesFor(deps, answer);
         // `took` may wait on the route's probe, which a route change cuts
@@ -821,7 +821,7 @@ export const makeUpdateCheck = (config: UpdateConfig) =>
           const down = yield* deps.route.downAfter(feeds, later);
           return down === undefined
             ? Duration.fromInputUnsafe(AFTER_FAILURE)
-            : untilMicros(down.until, later);
+            : untilLook(down, later);
         }
         if (answer._tag === "nothing") return Duration.fromInputUnsafe(DAY);
         // A feed other than the one the offer came from never lowers it: a
@@ -944,10 +944,10 @@ export const makeUpdateCheck = (config: UpdateConfig) =>
   });
 export type UpdateCheck = Effect.Success<ReturnType<typeof makeUpdateCheck>>;
 
-// From `at` until `until` (both in microseconds), never negative; a hold
-// with no end waits for a route change.
-const untilMicros = (until: number | undefined, at: number) =>
-  until === undefined ? Duration.infinity : Duration.micros(BigInt(Math.max(0, until - at)));
+// From `at` (in microseconds) until the route that `hold` is about is to be
+// looked at again.
+const untilLook = (hold: Hold, at: number) =>
+  Duration.micros(BigInt(lookAgainAt(hold, at as Micros) - at));
 
 /** The update as the queue's record and the hello carry it. */
 export const offerOf = (u: AppUpdate) => ({

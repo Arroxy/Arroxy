@@ -963,6 +963,7 @@ const waitsOut = {
   starts_at: false,
   live_processing: false,
   route_down: false,
+  proxy_refused: false,
   proxy_unusable: false,
   system_proxy_down: false,
   folder_offline: false,

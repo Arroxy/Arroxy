@@ -2401,7 +2401,9 @@ export const start = async (items: ReadonlyArray<Item>, folders: Options = {}): 
     const host = (req.url ?? "").replace(/:\d+$/, "");
     const to = ownHost(host);
     if (to === undefined) {
-      denied.push(host);
+      // No network has a name under `.invalid`: the core asks a proxy for one to
+      // learn whether it lets Arroxy in.
+      if (!host.endsWith(".invalid")) denied.push(host);
       client.end("HTTP/1.1 403 Forbidden\r\n\r\n");
       return;
     }

@@ -16,8 +16,11 @@
 // and found down it holds every request on it with `route_down`, before
 // any tool, slot or request; the first request offered once the last
 // check is `RECHECK` old checks again, for every step held on it
-// (`Hold.wakes`), waking them all once it answers.  What is down lives only
-// in memory: a new core checks afresh.
+// (`Hold.wakes`), waking them all once it answers.  One that answers but
+// refuses the account its address has, or wants one where it has none, holds
+// them all the same as `proxy_refused`, since only a person can put that right:
+// it is asked again after a Try now, or an hour (`REFUSED_RECHECK`).  What is
+// down lives only in memory: a new core checks afresh.
 //
 // Host liveness is the same per host on a route, for every route, the
 // direct one included: a step's second request in a row to a host that got
@@ -39,13 +42,13 @@
 // do neither: Node has none, the daemon runs without Electron's, and no
 // interface changes when a router or a VPN comes back.
 
-import * as net from "node:net";
 import Undici from "@effect/platform-node/Undici";
 import { Deferred, Duration, Effect, Exit } from "effect";
 import { closingDead, type Looks } from "./connections.ts";
 import { linkHostMissing, type Unresolved } from "./hostNames.ts";
 import { readProxyAddress } from "./proxyAddress.ts";
 import { addressOf } from "./proxyApps.ts";
+import { proxyState } from "./proxyCheck.ts";
 import type { Route } from "./settings.ts";
 import type { Hold } from "./model.ts";
 import { type Micros, now } from "./time.ts";
@@ -55,6 +58,11 @@ export const routeKey = (r: Route) => (r._tag === "direct" ? "direct" : r.url);
 // The route's kind, as the contract names it.
 export const routeKind = (r: Route) =>
   r._tag === "direct" ? "direct" : readProxyAddress(r.url).kind;
+// Whether a proxy's address has an account to sign in to it with.
+const hasAccount = (r: Route) => {
+  const read = r._tag === "direct" ? undefined : readProxyAddress(r.url);
+  return read?._tag === "usable" && read.account !== undefined;
+};
 // The route as a downloader's tools take it: a proxy address with its
 // scheme, in a form yt-dlp and gallery-dl both read.  An address no
 // request can go out on, whose steps hold before any runs (`gate`), is a
@@ -107,24 +115,18 @@ export const ROUTE_KEY = "route";
 // How long a route found down stays so before a request offered then
 // checks it again.
 export const RECHECK = 30 * 1_000_000;
+// The same for a proxy that refused the account: some lock one that is tried
+// wrongly often.
+const REFUSED_RECHECK = 3600 * 1_000_000;
 
-// Whether a proxy takes a connection at all: a TCP connection to its host
-// and port, closed at once, given up after 5 seconds.  A proxy that takes
-// none is down, whatever the sites behind it do.
-const proxyAnswers = (url: string) =>
-  Effect.callback<boolean>((resume) => {
-    const read = readProxyAddress(url);
-    if (read._tag === "unusable") return resume(Effect.succeed(false));
-    const socket = net.connect({ host: read.host, port: read.port });
-    const done = (ok: boolean) => {
-      socket.destroy();
-      resume(Effect.succeed(ok));
-    };
-    socket.setTimeout(5000, () => done(false));
-    socket.once("connect", () => done(true));
-    socket.once("error", () => done(false));
-    return Effect.sync(() => socket.destroy());
-  });
+/**
+ * When Host's own work that `hold`, a route's, keeps waiting looks at its route
+ * again: within `RECHECK`, however long the hold lasts, since what it needs may
+ * go another way by then, or its proxy take the account after another's Try now.
+ * A look asks the proxy nothing before its time (`gate`).
+ */
+export const lookAgainAt = (hold: Hold, at: Micros) =>
+  Math.max(at, Math.min(hold.until ?? Infinity, at + RECHECK));
 
 // Whether a site's host answers on a route at all: any HTTP answer to a
 // HEAD of its root, through the route, within 5 seconds.  A refusal or an
@@ -372,17 +374,92 @@ export const makeRoutes = (
         { discard: true },
       ),
     );
-  // `wakes`: a wake at the end of its hold's time is on its way.
+  // `refused`: by a proxy that answers.  `tried`: the last Try now it was asked
+  // again for.  `wakes`: a wake at the end of its hold's time is on its way.
   interface Down {
     readonly since: Micros;
     checked: Micros;
+    readonly refused: boolean;
+    tried?: Micros;
     wakes?: boolean;
   }
   const down = new Map<string, Down>();
+  // A step may read its time a moment before another's check; much earlier, the
+  // clock was set back.
+  const isFresh = (d: Down, at: Micros) =>
+    at >= d.checked - QUIET_WAITS[0]! && at < d.checked + (d.refused ? REFUSED_RECHECK : RECHECK);
   const upKey = (key: string) => `route-up:${key}`;
+  // Asks a route's proxy, begun at `at`, and answers what is down of it, if
+  // anything; one that is up wakes what waited for it.  Those who ask while it
+  // is asked share that answer, so steps that fail together sign in to it once,
+  // and it goes on when who asked stops waiting.
+  const asking = new Map<string, Deferred.Deferred<Down | undefined>>();
+  const ask = (route: Route & { readonly _tag: "proxy" }, at: Micros) =>
+    Effect.suspend(() => {
+      const key = routeKey(route);
+      const under = asking.get(key);
+      if (under !== undefined) return Deferred.await(under);
+      const answer = Deferred.makeUnsafe<Down | undefined>();
+      let found: Down | undefined;
+      const asked = Effect.flatMap(proxyState(route.url), (state) => {
+        // Whoever is woken below finds the check over.
+        asking.delete(key);
+        const was = down.get(key);
+        if (state === "up") return down.delete(key) ? onKey(upKey(key)) : Effect.void;
+        const refused = state === "refused";
+        // One still down the same way stays as it is, with the wake it has.
+        if (was?.refused === refused) {
+          was.checked = at;
+          found = was;
+        } else {
+          found = {
+            since: at,
+            checked: at,
+            refused,
+            ...(was?.tried === undefined ? {} : { tried: was.tried }),
+          };
+          down.set(key, found);
+        }
+        // Its wake is seen to here, as who asked may have stopped waiting.
+        return Effect.asVoid(hold(route, found));
+      }).pipe(
+        Effect.ensuring(
+          Effect.suspend(() => {
+            if (asking.get(key) === answer) asking.delete(key);
+            return Deferred.succeed(answer, found);
+          }),
+        ),
+      );
+      return Effect.andThen(
+        Effect.forkDetach(
+          Effect.suspend(() => {
+            asking.set(key, answer);
+            return asked;
+          }),
+          { startImmediately: true },
+        ),
+        Deferred.await(answer),
+      );
+    });
   // A proxy of the computer's (the `system` route) is named as such.
-  const holdOn = (route: Route, d: Down): Hold => {
-    const own = route._tag === "proxy" && route.computer !== true;
+  const holdOn = (route: Route & { readonly _tag: "proxy" }, d: Down): Hold => {
+    if (d.refused)
+      return {
+        code: "proxy_refused",
+        params: {
+          route: routeKind(route),
+          address: addressOf(route) ?? "",
+          account: hasAccount(route),
+          computer: route.computer === true,
+        },
+        since: d.since,
+        until: d.checked + REFUSED_RECHECK,
+        keys: [upKey(routeKey(route)), ROUTE_KEY],
+        startNow: false,
+        tryNow: true,
+        spends: true,
+      };
+    const own = route.computer !== true;
     const read = own ? readProxyAddress(route.url) : undefined;
     // No check finds this one back: only another route ends the wait.
     if (read?._tag === "unusable")
@@ -396,7 +473,7 @@ export const makeRoutes = (
       };
     const address = own ? addressOf(route) : undefined;
     return {
-      code: route._tag === "proxy" && route.computer === true ? "system_proxy_down" : "route_down",
+      code: own ? "route_down" : "system_proxy_down",
       params: {
         route: routeKind(route),
         ...(address === undefined ? {} : { known: true, address }),
@@ -409,14 +486,15 @@ export const makeRoutes = (
       tryNow: false,
     };
   };
-  // The hold of a step on a route that is down, whose keys wake at its time.
+  // The hold of a step on a route that is down, whose keys wake at its time,
+  // but for one refused, whose steps each wake by themselves an hour on.
   // Each hold given sees to that, so a step offered a hair early, which gets
   // the same hold again, has its wake too.  Never later than `RECHECK`, however
   // the clock was set meanwhile; whole, so none counts as on its way that isn't.
-  const hold = (route: Route, d: Down) =>
+  const hold = (route: Route & { readonly _tag: "proxy" }, d: Down) =>
     Effect.gen(function* () {
       const held = holdOn(route, d);
-      if (held.until === undefined || d.wakes === true) return held;
+      if (held.until === undefined || held.wakes !== true || d.wakes === true) return held;
       const key = routeKey(route);
       const wait = Math.min(RECHECK, Math.max(0, Math.ceil(held.until - (yield* now))));
       d.wakes = true;
@@ -425,7 +503,7 @@ export const makeRoutes = (
           Effect.sleep(Duration.micros(BigInt(wait))),
           Effect.suspend(() => {
             d.wakes = false;
-            return down.get(key) === d ? onKey(upKey(key)) : Effect.void;
+            return down.has(key) ? onKey(upKey(key)) : Effect.void;
           }),
         ),
       );
@@ -433,8 +511,10 @@ export const makeRoutes = (
     }).pipe(Effect.uninterruptible);
   return {
     // Before a request on `route`: its hold while the route is down,
-    // checked again once the last check is `RECHECK` old.
-    gate: (route: Route, at: Micros): Effect.Effect<Hold | undefined> =>
+    // checked again once the last check is `RECHECK` old, or `REFUSED_RECHECK`
+    // where the proxy refused the account, or at once for a Try now (`tryAt`)
+    // made since.
+    gate: (route: Route, at: Micros, tryAt?: Micros): Effect.Effect<Hold | undefined> =>
       Effect.gen(function* () {
         if (route._tag === "direct") return undefined;
         const key = routeKey(route);
@@ -443,16 +523,25 @@ export const makeRoutes = (
         // or one the OS gives that Arroxy can't use, is down from its first
         // request.
         if (!down.has(key) && readProxyAddress(route.url)._tag === "unusable")
-          down.set(key, { since: at, checked: at });
+          down.set(key, { since: at, checked: at, refused: false });
         const d = down.get(key);
         if (d === undefined) return undefined;
-        if (at >= d.checked && at < d.checked + RECHECK) return yield* hold(route, d);
+        const pressed = d.refused && (tryAt ?? -1) > Math.max(d.checked, d.tried ?? -1);
+        if (isFresh(d, at) && !pressed) return yield* hold(route, d);
         // Marked checked first, so the requests offered meanwhile hold.
         d.checked = at;
-        if (!(yield* proxyAnswers(route.url))) return yield* hold(route, d);
-        down.delete(key);
-        yield* onKey(upKey(key));
-        return undefined;
+        if (pressed) d.tried = tryAt!;
+        const still = yield* ask(route, at);
+        return still === undefined ? undefined : yield* hold(route, still);
+      }),
+    // The hold of a route already known to be down, until it is to be checked
+    // again: asked of nobody, so it never waits.
+    known: (route: Route, at: Micros): Effect.Effect<Hold | undefined> =>
+      Effect.suspend(() => {
+        const d = route._tag === "direct" ? undefined : down.get(routeKey(route));
+        return route._tag === "direct" || d === undefined || !isFresh(d, at)
+          ? Effect.succeed(undefined)
+          : hold(route, d);
       }),
     // After a request on `route` failed as one that may pass: its hold if
     // the route is down, as a check made now finds it, or one made since
@@ -462,12 +551,9 @@ export const makeRoutes = (
         if (route._tag === "direct") return undefined;
         const key = routeKey(route);
         const was = down.get(key);
-        if (was !== undefined && at >= was.checked && at < was.checked + RECHECK)
-          return yield* hold(route, was);
-        if (yield* proxyAnswers(route.url)) return undefined;
-        const d: Down = { since: was?.since ?? at, checked: at };
-        down.set(key, d);
-        return yield* hold(route, d);
+        if (was !== undefined && isFresh(was, at)) return yield* hold(route, was);
+        const d = yield* ask(route, at);
+        return d === undefined ? undefined : yield* hold(route, d);
       }),
     // The wait `hostGate` gives a step until a check passed, asked before the
     // step queues for its site's turn or a slot: a check needs neither, and each
@@ -571,10 +657,11 @@ export type Routes = ReturnType<typeof makeRoutes>;
 /**
  * The route each of Host's own requests goes out on, by the URL it asks, as
  * `routeTo` (settings.ts) says, with its liveness.  `to` answers none while
- * the route setting can't be read.  `gate` and `downAfter` take the URLs a
+ * the route setting can't be read.  `gate`, `known` and `downAfter` take the URLs a
  * piece of work may ask, any of which will do, such as the feeds: they hold
  * it only while the route to every one of them is down, so a host this
- * computer sends around its proxy is asked while the proxy is down.  A
+ * computer sends around its proxy is asked while the proxy is down.  `tryAt`:
+ * the Try now the work is for.  A
  * redirect to a host whose route is down is a request that failed, held by
  * neither: only the URLs given are known before it is asked.
  */
@@ -584,18 +671,23 @@ export const currentRoute = (
 ) => {
   const to = (url: string) => Effect.orElseSucceed(routeTo(url), () => undefined);
   const all =
-    (f: (route: Route, at: Micros) => Effect.Effect<Hold | undefined>) =>
-    (urls: ReadonlyArray<string>, at: Micros) =>
+    (f: (route: Route, at: Micros, tryAt?: Micros) => Effect.Effect<Hold | undefined>) =>
+    (urls: ReadonlyArray<string>, at: Micros, tryAt?: Micros) =>
       Effect.gen(function* () {
         let first: Hold | undefined;
         for (const url of urls) {
           const route = yield* to(url);
-          const hold = route === undefined ? undefined : yield* f(route, at);
+          const hold = route === undefined ? undefined : yield* f(route, at, tryAt);
           if (hold === undefined) return undefined;
           first ??= hold;
         }
         return first;
       });
-  return { to, gate: all(routes.gate), downAfter: all(routes.downAfter) };
+  return {
+    to,
+    gate: all(routes.gate),
+    known: all(routes.known),
+    downAfter: all(routes.downAfter),
+  };
 };
 export type CurrentRoute = ReturnType<typeof currentRoute>;

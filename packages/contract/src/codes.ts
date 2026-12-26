@@ -457,6 +457,17 @@ export const holds = {
       address: Schema.optionalKey(OwnText),
     },
   ),
+  // The proxy answers, but refuses the account its address has, or, with no
+  // `account` there, wants one: all that needs the network waits until a person
+  // changes the route or the account at the proxy.  Arroxy asks it again after a
+  // Try now, or once an hour.  `address`: its host and port, never the account in
+  // it; `computer`: it is this computer's own proxy, which the route follows.
+  proxy_refused: h(
+    "network",
+    "person",
+    "{account, select, true {The proxy at {address} didn't accept the name and password} other {The proxy at {address} wants a name and password}}",
+    { route: OwnText, address: OwnText, account: Schema.Boolean, computer: Schema.Boolean },
+  ),
   // The proxy the route setting names is one no request can go out on, so
   // nothing goes out until a person changes it: old Arroxy's, kept as it was
   // typed there, since a write here refuses one (`route_address`).

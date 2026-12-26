@@ -202,7 +202,8 @@ const setup = (
     );
     // Each look for a list, and each download, as it asks whether the route
     // answers, before any request goes out.
-    const looks = { n: 0 };
+    // `known`: each setup of its own, as it reads what is known of the route.
+    const looks = { n: 0, known: 0 };
     const tools = makeTools(
       {
         folder,
@@ -218,6 +219,11 @@ const setup = (
             Effect.suspend(() => {
               looks.n++;
               return served.gate(urls, at);
+            }),
+          known: (urls, at) =>
+            Effect.suspend(() => {
+              looks.known++;
+              return served.known(urls, at);
             }),
         },
         wanted: () => Effect.succeed(want.yes),
@@ -1152,6 +1158,48 @@ it.effect(
       expect(tag(yield* tools.ensureTool("yt-dlp", 35 * S))).toBe("tool_setup");
       yield* key("yt-dlp");
       expect(tag(yield* tools.ensureTool("yt-dlp", 35 * S + 1))).toBe("ready");
+    }),
+);
+
+// Bug: the proxy's own word on a wrong password read as the tool's server
+// failing, and each try, those Arroxy makes by itself too, sent it again,
+// which locks the account at some proxies.
+it.effect(
+  "a tool's download through a proxy that refuses the password waits for a person, and no setup sends it again meanwhile",
+  () =>
+    Effect.gen(function* () {
+      const a = yield* Effect.promise(() => archive());
+      const { tools, key, route, looks } = yield* setup(
+        listOf(1, [{ version: "1", build: build("https://127.0.0.1:1/y.tar.br", a) }]),
+      );
+      let sent = 0;
+      const port = yield* Effect.acquireRelease(
+        Effect.callback<net.Server>((resume) => {
+          const s = net.createServer((socket) =>
+            socket.once("data", () => {
+              sent++;
+              socket.end("HTTP/1.1 407 Proxy Authentication Required\r\n\r\n");
+            }),
+          );
+          s.listen(0, "127.0.0.1", () => resume(Effect.succeed(s)));
+        }),
+        (s) => Effect.sync(() => s.close()),
+      ).pipe(Effect.map((s) => (s.address() as AddressInfo).port));
+      route.now = { _tag: "proxy", url: `http://me:pw@127.0.0.1:${port}` };
+      expect(tag(yield* tools.ensureTool("yt-dlp", 0))).toBe("tool_setup");
+      yield* key("yt-dlp");
+      const refused = { _tag: "hold", hold: { code: "proxy_refused", until: 3600 * S } };
+      expect(yield* tools.ensureTool("yt-dlp", 1)).toMatchObject(refused);
+      const before = { sent, looks: looks.known };
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          yield* tools.setUpAhead(["yt-dlp"]);
+          yield* tools.start;
+          while (looks.known < before.looks + 4) yield* TestClock.adjust("30 seconds");
+        }),
+      );
+      expect(yield* tools.ensureTool("yt-dlp", 600 * S)).toMatchObject(refused);
+      expect(sent).toBe(before.sent);
     }),
 );
 

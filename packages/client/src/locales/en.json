@@ -229,6 +229,7 @@
     "replace_unfinished": "Waiting for another change to this file to finish",
     "day_open": "Waiting until every item of {day} is listed",
     "route_down": "{known, select, true {The proxy at {address} isn't answering} other {Your proxy isn't answering}}",
+    "proxy_refused": "{account, select, true {The proxy at {address} didn't accept the name and password} other {The proxy at {address} wants a name and password}}",
     "proxy_unusable": "{why, select, socks4 {Arroxy doesn't support SOCKS4 proxies} kind {Arroxy doesn't support this type of proxy} unreadable {Arroxy can't read your proxy's address} other {Arroxy can't use your proxy}}",
     "system_proxy_down": "This computer's proxy isn't answering",
     "sign_in": "{why, select, sign_in {Waiting for a sign-in to {site}} age {Age-restricted: sign in to {site}} members {Members only: sign in to {site}} premium {Premium only: sign in to {site}} private {Private: sign in to {site}} unknown {Waiting for a sign-in to {site}} link_refused {{site} refused this link} link_refused_signed_in {{site} refused this link} connection {Waiting for a sign-in to {site}} expired {Waiting for a new sign-in to {site}} chosen {Waiting for a sign-in to {site}} own_list {Waiting for a sign-in to {site}} refused {Waiting for another sign-in to {site}} no_access {Waiting for another account at {site}} account_age {Waiting for another account at {site}} account_members {Waiting for another account at {site}} user_agent {Waiting for a sign-in to {site} from its browser} other {Waiting for a sign-in to {site}}}",
@@ -1013,6 +1014,12 @@
     },
     "no_connection": "No answer from {tool}'s download server. If you're online, a VPN or proxy may be needed: turn on its system proxy or TUN mode, or set a proxy in Arroxy's settings.",
     "failing": "Arroxy goes on trying by itself.",
+    "proxy_refused": {
+      "wrong": "Correct the name and password in the proxy's address, in Arroxy's settings, and the downloads go on.",
+      "missing": "In the proxy's address, in Arroxy's settings, put name:password@ right before {address}.",
+      "computer_wrong": "The name and password come from this computer's own proxy settings. In Arroxy's settings, pick Through a proxy and type the address with the right name and password, as in {route, select, socks_proxy {socks5://} other {http://}}name:password@{address}.",
+      "computer_missing": "Arroxy can't read the name and password this computer uses. In Arroxy's settings, pick Through a proxy and type the address with them, as in {route, select, socks_proxy {socks5://} other {http://}}name:password@{address}."
+    },
     "proxy_found": {
       "site": "{by, select, computer {This computer uses a proxy ({address}).} other {A proxy app is running on this computer ({address}).}} You may need it to reach {site}.",
       "tool": "{by, select, computer {This computer uses a proxy ({address}).} other {A proxy app is running on this computer ({address}).}} You may need it to reach {tool}'s download server.",

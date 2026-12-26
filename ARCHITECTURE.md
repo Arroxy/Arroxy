@@ -733,6 +733,10 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Why: any other user of a Mac, and by default of a Linux computer, can read a command line, and a link may carry a key its site gave the person.
 - **An error met while the step's route is down or its folder is offline or full becomes that hold and costs no attempt:** Sites checks the folder with Host's `folderState`, per step, as Media checks its folder, and its route with Host, which keeps whether each route answers for a site's attempts and Host's own setup of a tool alike (`routes.ts`).
   Try now never passes `route_down`, which the recheck or a route change lifts.
+  A proxy that takes connections but refuses the account in its address, or wants one where it has none, holds every request on it as `proxy_refused`, for a person to put right, and only on the proxy's own word: HTTP's 407 or SOCKS5's refusal, asked for by the core alone, naming no site (`proxyCheck.ts`).
+  It is asked again at a Try now or once an hour, not every 30 seconds, since some proxies lock an account that is tried wrongly often. Whatever else it answers leaves the site's or the route's own wait.
+  One limit is known: through an HTTP proxy, a plain `http://` link's 407 comes as if from the site, so that link alone never leads to the check; once any other request did, it holds too.
+  Why: the tools' errors say only that nothing answered, so a wrong password read as every site being down.
   A folder on a volume this core has never seen mounted, or a path its OS can't hold, is a failure whose fix is picking a folder, never that hold (`host.ts`, "A folder on a volume never seen mounted").
   Why: an unplugged drive waits instead of failing 200 tasks, and a warm instance serving several folders holds only the step whose folder went away.
 - **When a drive is gone, full or silent, its downloads wait and go on by themselves once it is back; when it reports an error, Arroxy tries again for some minutes, then stops that download, names the drive by its folder and offers Retry.**
