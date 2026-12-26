@@ -865,7 +865,10 @@ export const explore = (opts: {
     // A page closed in full screen leaves the window there, which on Windows
     // and Linux has no way out of its own.
     wc.once("destroyed", () => {
-      if (fullscreen && process.platform !== "darwin") opts.window()?.setFullScreen(false);
+      const w = opts.window();
+      // As the app quits, the window may have gone first.
+      if (fullscreen && process.platform !== "darwin" && w?.isDestroyed() === false)
+        w.setFullScreen(false);
       leaveFullscreen();
     });
     wc.on("zoom-changed", (_e, d) => step(d === "in" ? 1 : -1));
