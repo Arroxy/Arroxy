@@ -8,10 +8,10 @@ import { DatabaseSync } from "node:sqlite";
 import { expect, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { makeConsent } from "../src/consent.ts";
-import { openDatabase } from "../src/db.ts";
 import { makeHub } from "../src/hub.ts";
 import { makeSettings } from "../src/settings.ts";
 import { wordsOf } from "../src/uses.ts";
+import { openFresh } from "./fresh.ts";
 
 const saved = path.join(import.meta.dirname, "captured", "databases");
 // The releases whose question didn't name what was used: a later one's yes covers it.
@@ -33,7 +33,7 @@ const updated = (release: string, answer: boolean | undefined) =>
       ).run(JSON.stringify(answer));
       db.close();
     }
-    const db = yield* openDatabase(dir, 1, () => Effect.void);
+    const db = yield* openFresh(dir);
     if (db._tag !== "open") return yield* Effect.die(db.failure);
     return makeSettings(db.sql, yield* makeHub);
   });

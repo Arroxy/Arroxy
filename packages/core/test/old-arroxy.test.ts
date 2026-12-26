@@ -29,6 +29,7 @@ import { fit, type Segment } from "../src/names.ts";
 import { type Homes, type OriginList, resolve } from "../src/planner.ts";
 import { makeRoutes } from "../src/routes.ts";
 import { hotkeyOsOf, makeSettings, type OwnToolCheck, type Route } from "../src/settings.ts";
+import { openFresh } from "./fresh.ts";
 
 // The hand-written fixtures (old-arroxy/README.md): old Arroxy's
 // settings.json as a user left it, at several releases.
@@ -98,7 +99,7 @@ const imported = (
       Effect.sync(() => fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-import-"))),
       (d) => Effect.sync(() => fs.rmSync(d, { recursive: true, force: true })),
     );
-    const db = yield* openDatabase(dir, 1, () => Effect.void);
+    const db = yield* openFresh(dir);
     if (db._tag !== "open") return yield* Effect.die(db.failure);
     const settings = makeSettings(db.sql, yield* makeHub, {
       ownToolCheck,

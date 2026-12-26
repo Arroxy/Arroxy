@@ -36,13 +36,13 @@ interface Item {
   readonly said: Map<Name, { readonly opened: boolean; readonly at: number }>;
 }
 
-const walk = (seed: number, pages: boolean) =>
+const walk = (sql: SqliteClient.SqliteClient, seed: number, pages: boolean) =>
   Effect.gen(function* () {
     const next = random(seed);
     const chance = (p: number) => next() < p;
     const pick = <A>(xs: ReadonlyArray<A>): A => xs[Math.floor(next() * xs.length)]!;
-    const sql = yield* SqliteClient.make({ filename: ":memory:" });
-    for (const s of migrations.flat()) yield* sql.unsafe(s);
+    yield* sql`DELETE FROM sites_account_answers`;
+    yield* sql`DELETE FROM sites_account_tries`;
 
     let clock = 1_000_000;
     const tick = Effect.sync(() => (clock += 1_000_000));
@@ -213,13 +213,16 @@ const walk = (seed: number, pages: boolean) =>
     press(items);
     yield* settle;
     expect(unanswered().length, `a press got no further\n${why()}`).toBeLessThan(before);
-  }).pipe(Effect.scoped, Effect.provide(Reactivity.layer));
+  });
 
 // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
 it.effect.each([["links to files", false] as const, ["links to files and pages", true] as const])(
   "whatever order %s are refused, tried, pressed, removed and restarted in, one at a time tries the account, no more than three in a row are refused with it, no file asks it again without a press, each press reaches one it hasn't answered, and no file that might go is left asleep",
   ([, pages]) =>
     Effect.gen(function* () {
-      for (let seed = 1; seed <= 150; seed++) yield* walk(seed, pages);
-    }),
+      // One database for every walk, each on empty tables: building it is most of a walk's work.
+      const sql = yield* SqliteClient.make({ filename: ":memory:" });
+      for (const s of migrations.flat()) yield* sql.unsafe(s);
+      for (let seed = 1; seed <= 150; seed++) yield* walk(sql, seed, pages);
+    }).pipe(Effect.provide(Reactivity.layer)),
 );

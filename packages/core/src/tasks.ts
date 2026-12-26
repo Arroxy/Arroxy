@@ -668,6 +668,9 @@ export interface TasksEnv {
   // The areas this core turns off, whose choices act on nothing; none, as
   // in a dev or test core.
   readonly off?: ReadonlyArray<Area>;
+  // The most a plain add keeps of a list no one has seen, 1,000 by default;
+  // a test sets its own.
+  readonly unseenKeeps?: number;
   readonly folderState: (
     folder: string,
     at: Micros,
@@ -7719,6 +7722,7 @@ export const makeTasks = (
     library,
     sites,
     off: offParts,
+    ...(env.unseenKeeps === undefined ? {} : { unseenKeeps: env.unseenKeeps }),
     // A paste's links, the add's top-level tasks, read by the index on
     // them, so a walk that screens many entries reads only those few.
     pastedAs: (add) =>

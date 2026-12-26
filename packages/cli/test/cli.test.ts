@@ -25,7 +25,7 @@ import { commandLine, jsonWord, shellWord } from "@arroxy/os/commandLine";
 import { hostPrompt } from "@arroxy/os/hostCommand";
 import { Core } from "../src/fixed.ts";
 import { fakeCore } from "./fakeCore.ts";
-import { exitCode, online, program } from "../src/main.ts";
+import { commandsOf, exitCode, online, program } from "../src/main.ts";
 import { doneAsking } from "../src/out.ts";
 import { shownInTerminal } from "../src/report.ts";
 import { plainWording, wordingOf } from "../src/words.ts";
@@ -102,6 +102,10 @@ const newer = (...codes: ReadonlyArray<unknown>) => {
   );
   return readSchema(record as never);
 };
+// With no further entries, made once: nothing changes a view, and the
+// served schema takes far longer to make than most of these tests to run.
+let plainNewer: ReturnType<typeof newer> | undefined;
+const newerOnce = () => (plainNewer ??= newer());
 
 // Runs `arroxy <args>` against a core answering `answer(method, payload)`,
 // which refuses the call where the answer is a `Refused`, and fails it
@@ -120,7 +124,8 @@ const run = async (
   answer: (method: string, payload: Obj) => unknown,
   events: ReadonlyArray<unknown> | ((payload: Obj) => ReadonlyArray<unknown>) = [],
   typed?: Array<readonly [prompt: string | RegExp, line: string]>,
-  view = newer(),
+  view = newerOnce(),
+  root = commandsOf(view),
 ) => {
   const calls: Array<{ readonly method: string; readonly payload: Obj }> = [];
   const printed: Array<string> = [];
@@ -145,7 +150,7 @@ const run = async (
   vi.spyOn(process.stdout, "write").mockImplementation(print);
   vi.spyOn(process.stderr, "write").mockImplementation(print);
   const exit = await Effect.runPromiseExit(
-    online(view, args).pipe(
+    online(view, args, root).pipe(
       Effect.provideService(Core, {
         hello: {} as never,
         device: "d",
@@ -182,18 +187,24 @@ const run = async (
   };
 };
 
+// A view's commands are built once for all the help read of it, in the
+// language of the first: a test in another language reads a view of its own.
+const built = new WeakMap<ReturnType<typeof readSchema>, ReturnType<typeof commandsOf>>();
+
 // `arroxy <args>` in process against `view`, for what it prints, the
 // console's lines first: effect/cli prints help through console.log, and a
 // mistyped command's errors through console.error.  Far faster
 // than `runMain`, which fetches the whole served schema (over a megabyte)
 // through a socket on every run.
 const helpOf = async (args: ReadonlyArray<string>, view: ReturnType<typeof readSchema>) => {
+  const root = built.get(view) ?? commandsOf(view);
+  built.set(view, root);
   const logged: Array<string> = [];
   const keep = (s: unknown) => void logged.push(`${s}\n`);
   const log = vi.spyOn(console, "log").mockImplementation(keep);
   const error = vi.spyOn(console, "error").mockImplementation(keep);
   try {
-    const r = await run(args, () => ({}), [], undefined, view);
+    const r = await run(args, () => ({}), [], undefined, view, root);
     return { code: r.code, printed: logged.join("") + r.printed };
   } finally {
     log.mockRestore();
@@ -3079,7 +3090,7 @@ it("signin list asks the core for the sites you set, and --every for each site A
     method: "find",
     payload: { of: { _tag: "signin", where: { every: true } } },
   });
-  const help = await helpOf(["signin", "list", "--help"], newer());
+  const help = await helpOf(["signin", "list", "--help"], newerOnce());
   expect(help.printed).toMatch(/--every\b.*Every site Arroxy knows a sign-in for/);
 });
 
@@ -6742,7 +6753,7 @@ it("task list --count-by sends the set's counts query, prints each count with it
 // alone (calls.ts, `rowsFind`: no fields, groups, sort, export or watch).
 it("a list offers --sort and --count-by only where its find takes them: a site page's rows and a video's comments neither, a question's listed entries a sort, the downloads both, with the keys they count by", async () => {
   const flags = async (noun: string) => {
-    const help = await helpOf([noun, "list", "--help"], newer());
+    const help = await helpOf([noun, "list", "--help"], newerOnce());
     expect(help.code).toBe(0);
     return help.printed;
   };
@@ -6771,7 +6782,7 @@ it("a list offers --sort and --count-by only where its find takes them: a site p
 // the core refuses for a site page's rows and a video's comments (refs.ts,
 // OneRef; calls.ts, WatchPayload).
 it("a noun has show only where the core gets its records by ref and watch only where it watches them: a site page's rows and a video's comments are listed alone, search suggestions shown alone", async () => {
-  const verbs = async (noun: string, view = newer()) => {
+  const verbs = async (noun: string, view = newerOnce()) => {
     const help = await helpOf([noun, "--help"], view);
     expect(help.code).toBe(0);
     return (help.printed.split("SUBCOMMANDS")[1] ?? "")
@@ -7059,7 +7070,7 @@ it("a record named by more than one field takes a flag for each beside its word:
   expect(bare.code).toBe(2);
   expect(bare.calls).toEqual([]);
   expect(bare.printed).toMatch(/--site/);
-  const help = await helpOf(["search-suggestions", "show", "--help"], newer());
+  const help = await helpOf(["search-suggestions", "show", "--help"], newerOnce());
   expect(help.printed).toContain("arroxy search-suggestions show veritasium --site youtube");
   const address = "https://www.youtube.com/@veritasium";
   const page = await run(["site-page", "show", address], () => ({
@@ -8902,29 +8913,34 @@ it("queue's help lists what only its notices offer apart from its own commands, 
 // contract decides them (served.ts, which leaves out each setting and
 // action of an off area too).
 it("on a core that turns the release's areas off, the CLI has no command for what they own, which it has on a core with them on", async () => {
-  const help = async (off: typeof offInRelease, ...of: ReadonlyArray<string>) => {
-    const schema = served(off);
-    const core = await fakeCore({ answer: () => schema });
-    const r = await runMain([...of, "--help"], core.dir);
+  const on = readSchema(served());
+  const released = readSchema(served(offInRelease));
+  const help = async (view: typeof on, ...of: ReadonlyArray<string>) => {
+    const r = await helpOf([...of, "--help"], view);
     expect(r.code).toBe(0);
     return r.printed;
   };
-  const commands = async (off: typeof offInRelease) =>
-    ((await help(off)).split("SUBCOMMANDS")[1] ?? "")
+  const commands = async (view: typeof on) =>
+    ((await help(view)).split("SUBCOMMANDS")[1] ?? "")
       .split("EXAMPLES")[0]!
       .split("\n")
       .map((l) => l.trim().split(" ")[0]);
   const owned = ["passage", "site-page", "site-page-row", "site-comment", "search-suggestions"];
-  expect(await commands([])).toEqual(expect.arrayContaining(owned));
-  const off = await commands(offInRelease);
+  expect(await commands(on)).toEqual(expect.arrayContaining(owned));
+  const off = await commands(released);
   for (const name of owned) expect(off).not.toContain(name);
+  // A whole run asks the core that runs for its commands.
+  const core = await fakeCore({ answer: () => served(offInRelease) });
+  const whole = await runMain(["--help"], core.dir);
+  expect(whole.printed).toMatch(/\n\s+task\s/);
+  expect(whole.printed).not.toMatch(/\n\s+passage\s/);
   // Nor a flag, a value or a verb of transcripts, or an example of one.
   for (const of of [[], ["add"], ["result"], ["task"], ["defaults", "set"]]) {
-    expect(await help(offInRelease, ...of), of.join(" ")).not.toMatch(/transcript|drop-extra/i);
+    expect(await help(released, ...of), of.join(" ")).not.toMatch(/transcript|drop-extra/i);
   }
-  expect(await help([], "add")).toMatch(/--transcript/);
-  expect(await help([], "result")).toMatch(/make-transcript/);
-  expect(await help([], "task")).toMatch(/drop-extra/);
+  expect(await help(on, "add")).toMatch(/--transcript/);
+  expect(await help(on, "result")).toMatch(/make-transcript/);
+  expect(await help(on, "task")).toMatch(/drop-extra/);
 });
 
 // Gentle (a level, or `custom` with a factor) and the route

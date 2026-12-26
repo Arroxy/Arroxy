@@ -571,6 +571,9 @@ export interface ListsDeps {
   readonly library: Library;
   readonly sites: () => Sites;
   readonly off?: OffParts; // what the core's off areas own; nothing when absent
+  // The most a plain add keeps of a list no one has seen (`plannedAt`),
+  // `sizeAsksPast` by default; a test sets its own.
+  readonly unseenKeeps?: number;
   readonly context: (task: string) => Effect.Effect<WalkContext | undefined, unknown>;
   // The walk's screen is about to judge rows: Tasks fixes the tab filter the
   // walk reads, if it has not (`context` then reads it as fixed).
@@ -1438,7 +1441,7 @@ export interface AnswerSize {
 }
 
 export const makeLists = (deps: ListsDeps) => {
-  const { sql, library } = deps;
+  const { sql, library, unseenKeeps = sizeAsksPast } = deps;
 
   // ---- Reading the walk.
 
@@ -1810,7 +1813,7 @@ export const makeLists = (deps: ListsDeps) => {
       !c.asks.which &&
       !c.asks.howMany &&
       !typed;
-    return unseen ? (b === "all" ? sizeAsksPast : Math.min(b, sizeAsksPast)) : b;
+    return unseen ? (b === "all" ? unseenKeeps : Math.min(b, unseenKeeps)) : b;
   };
   // The list's budget for the add: its row's, else `planned`.  A row holds
   // a which-entries answer's budget (an edited preselection's being its how

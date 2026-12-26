@@ -30,7 +30,6 @@ import { NodeFileSystem } from "@effect/platform-node";
 import { browserProfiles } from "@arroxy/engine-ytdlp/ytdlp";
 import { shellWord } from "@arroxy/os/commandLine";
 import { NoDisplay, NotTaken } from "@arroxy/os/opening";
-import { openDatabase } from "../src/db.ts";
 import { filledChapters, shiftChapters } from "../src/media-cuts.ts";
 import { type Dispatcher, makeDispatcher } from "../src/dispatcher.ts";
 import { CONTRACT_VERSION } from "@arroxy/contract/calls";
@@ -105,6 +104,7 @@ import { makeTasks, type TaskPatch, type Tasks, type TaskWhere } from "../src/ta
 import { makeStampClock } from "../src/clock.ts";
 import { type Micros, now } from "../src/time.ts";
 import { makeTranscripts } from "../src/transcripts.ts";
+import { openFresh } from "./fresh.ts";
 import { type Area, offInRelease, partsOff } from "@arroxy/contract/areas";
 
 type Obj = { readonly [k: string]: unknown };
@@ -154,7 +154,7 @@ const setup = Effect.gen(function* () {
     Effect.sync(() => fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-tasks-"))),
     (d) => Effect.sync(() => fs.rmSync(d, { recursive: true, force: true })),
   );
-  const db = yield* openDatabase(dir, 1, () => Effect.void);
+  const db = yield* openFresh(dir);
   if (db._tag !== "open") return yield* Effect.die(db.failure);
   // The next change `logging.next` names waits before it is logged, with
   // those logged together with it: `entered` once its owner committed it,
@@ -312,6 +312,8 @@ const setup = Effect.gen(function* () {
       },
     },
     recycle,
+    // Else each look at the bin starts PowerShell.
+    binLimit: async () => Number.MAX_SAFE_INTEGER,
     mounts: Effect.sync(() => [
       { point: "/", type: "apfs", source: "/dev/disk1" },
       ...(drive.plugged ? [{ point: drive.point, type: drive.type, source: "test-drive" }] : []),
@@ -14963,7 +14965,7 @@ it.effect(
       const h = yield* setup;
       const source = yield* finished(h, path.join(h.dir, "out"));
       const other = yield* finished(h, path.join(h.dir, "other"), false, { duplicates: "again" });
-      const { sent, ended, comes } = copying(h, source);
+      const { comes } = copying(h, source);
       const mp3 = { "container.audio": "mp3" };
       expect(yield* comes(mp3)).toBe("made");
       for (const choices of [
@@ -14992,6 +14994,16 @@ it.effect(
       yield* h.defaults({ "container.audio": null, "embed.cover": false });
       expect(yield* comes({ "container.audio": "m4a" })).toBe("had");
       expect(yield* comes({})).toBe("had");
+    }),
+);
+
+it.effect(
+  "a second copy of a finished file with the same choices waits for the first and counts as had, and a download of the video's sound counts any copy of it",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const source = yield* finished(h, path.join(h.dir, "out"));
+      const { sent, ended, comes } = copying(h, source);
       // A second add waits while the same copy is being made; another doesn't.
       const wav = { "container.audio": "wav" };
       h.passWaits.next = true;
@@ -15013,29 +15025,34 @@ it.effect(
 
 // Bug: a copy was told by the choices as they last stood, not by its file: an
 // MP3 switched to Opus while it was being made, or changed since, counted as
-// what it wasn't, and so did one made before its video was changed.
+// what it wasn't, and so did one made before its video was changed.  Each of
+// the three starts from a finished H.264 and AAC video of a site SponsorBlock
+// covers, so it can be cut in place.
+const read = { videoCodec: "h264", audioCodec: "aac" };
+const copied = Effect.gen(function* () {
+  const h = yield* setup;
+  const { id } = yield* h.add({
+    choices: { folder: path.join(h.dir, "out"), "embed.cover": false },
+  });
+  yield* h.probe(rich(), "fixture");
+  h.passArrived.next = read;
+  yield* h.fetched(yield* Queue.take(h.fetches));
+  const doneOf = (task: string) => h.until(task, (r) => r["state"]["_tag"] === "done");
+  const source = (yield* doneOf(id))["result"]["ref"]["id"] as string;
+  delete h.passArrived.next;
+  const { sent, ended, comes } = copying(h, source);
+  const twice = (choices: Rec) => Effect.all([comes(choices), comes(choices)]);
+  return { h, source, doneOf, sent, ended, comes, twice };
+});
+const mp3 = { "container.audio": "mp3" };
+const opus = { "container.audio": "opus" };
+const even = { kind: "video", loudness: "adjust" };
+
 it.effect(
-  "a copy counts as the file it is: a type picked while it is being made, a change to it since, or one to its video since never passes it off as the copy asked for",
+  "a copy whose type is picked while it is being made counts as the file it is, never as the copy asked for",
   () =>
     Effect.gen(function* () {
-      const h = yield* setup;
-      // A site SponsorBlock covers, so the video can be cut in place.
-      const { id } = yield* h.add({
-        choices: { folder: path.join(h.dir, "out"), "embed.cover": false },
-      });
-      yield* h.probe(rich(), "fixture");
-      const read = { videoCodec: "h264", audioCodec: "aac" };
-      h.passArrived.next = read;
-      yield* h.fetched(yield* Queue.take(h.fetches));
-      const doneOf = (task: string) => h.until(task, (r) => r["state"]["_tag"] === "done");
-      const source = (yield* doneOf(id))["result"]["ref"]["id"] as string;
-      delete h.passArrived.next;
-      const { sent, ended, comes } = copying(h, source);
-      const twice = (choices: Rec) => Effect.all([comes(choices), comes(choices)]);
-      const mp3 = { "container.audio": "mp3" };
-      const opus = { "container.audio": "opus" };
-      const even = { kind: "video", loudness: "adjust" };
-
+      const { h, sent, ended, comes } = yield* copied;
       h.passWaits.next = true;
       const switched = yield* sent(mp3);
       const pass = yield* Queue.take(h.passRuns);
@@ -15094,7 +15111,14 @@ it.effect(
         "had",
         "made",
       ]);
+    }),
+);
 
+it.effect(
+  "a copy changed since it was made counts as the file it is now, never as the copy it was",
+  () =>
+    Effect.gen(function* () {
+      const { h, doneOf, sent, twice } = yield* copied;
       // Remade in place in another type, its streams as they were.
       const first = yield* sent(even);
       const remake = yield* h.call("add", {
@@ -15115,7 +15139,15 @@ it.effect(
       delete h.passArrived.next;
       expect(yield* twice(at320(opus))).toEqual(["made", "had"]);
       expect(yield* twice(at320(mp3))).toEqual(["made", "had"]);
+    }),
+);
 
+it.effect(
+  "a copy made before its video was changed never passes for a copy of the video as it is now",
+  () =>
+    Effect.gen(function* () {
+      const { h, source, doneOf, comes, twice } = yield* copied;
+      expect([yield* comes(mp3), yield* comes(even)]).toEqual(["made", "made"]);
       // The video cut in place, then its picture in another codec, as Convert
       // leaves it: its sound is the same.
       h.passArrived.next = read;

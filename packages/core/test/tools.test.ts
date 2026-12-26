@@ -16,7 +16,6 @@ import type { ToolName } from "@arroxy/engine/values";
 import { type Build, encodeList, type Manifest } from "@arroxy/manifest/manifest";
 import { generateKeys, sign } from "@arroxy/manifest/sign";
 import { packTarBr } from "@arroxy/manifest/tar";
-import { openDatabase } from "../src/db.ts";
 import { makeHost } from "../src/host.ts";
 import { fixedMounts } from "./mounts.ts";
 import { makeRoutes } from "../src/routes.ts";
@@ -32,6 +31,7 @@ import {
   toolOps,
   toolWords,
 } from "../src/tools.ts";
+import { openFresh } from "./fresh.ts";
 import { selfSigned } from "@arroxy/dev/selfSigned";
 import { tempFolder } from "@arroxy/dev/temp";
 
@@ -840,7 +840,7 @@ it.effect("sets up to its end the tool a read of the browser's cookies asked for
     const data = yield* Effect.acquireRelease(Effect.sync(tmp), (d) =>
       Effect.sync(() => fs.rmSync(d, { recursive: true, force: true })),
     );
-    const db = yield* openDatabase(data, 1, () => Effect.void);
+    const db = yield* openFresh(data);
     if (db._tag !== "open") return yield* Effect.die(db.failure);
     const keyQueue = yield* Queue.unbounded<string>();
     const changes = yield* Queue.unbounded<void>();
@@ -901,7 +901,7 @@ it.effect(
       // Host over a data folder, as the daemon makes it, on a list of `versions`.
       const hostOn = (data: string, versions: Parameters<typeof listOf>[1]) =>
         Effect.gen(function* () {
-          const db = yield* openDatabase(data, 1, () => Effect.void);
+          const db = yield* openFresh(data);
           if (db._tag !== "open") return yield* Effect.die(db.failure);
           return makeHost(
             (k) => Queue.offer(keyQueue, k),
@@ -981,7 +981,7 @@ const ownYtdlpHost = (
   options: Parameters<typeof makeHost>[2] = {},
 ) =>
   Effect.gen(function* () {
-    const db = yield* openDatabase(data, 1, () => Effect.void);
+    const db = yield* openFresh(data);
     if (db._tag !== "open") return yield* Effect.die(db.failure);
     const keyQueue = yield* Queue.unbounded<string>();
     const host = makeHost(

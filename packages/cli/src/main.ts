@@ -313,11 +313,9 @@ const asksJson = (argv: ReadonlyArray<string>) =>
     return json;
   });
 
-// Runs `argv` against one core's commands, which its schema serves, worded
-// as that core names its sites and tools, reading the core's text as
-// printable unless the run prints JSON.
-export const online = (view: SchemaView, argv: ReadonlyArray<string>) => {
-  const root = make(
+// One core's commands, which its schema serves.
+export const commandsOf = (view: SchemaView) =>
+  make(
     [
       addCommand(view),
       planCommand(view),
@@ -332,6 +330,11 @@ export const online = (view: SchemaView, argv: ReadonlyArray<string>) => {
     about,
     everydayOf(view),
   );
+
+// Runs `argv` against one core's commands, worded as that core names its
+// sites and tools, reading the core's text as printable unless the run
+// prints JSON.  `root`: those commands, where the caller has built them.
+export const online = (view: SchemaView, argv: ReadonlyArray<string>, root = commandsOf(view)) => {
   return Command.runWith(root, { version: APP_VERSION })(argv).pipe(
     // A command that refused what it was given ends with the command that
     // shows everything it takes, as a mistyped one does (`presenterFor`).

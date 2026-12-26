@@ -9,7 +9,6 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { describe, expect, it } from "@effect/vitest";
 import { Deferred, Effect, Fiber } from "effect";
-import { openDatabase } from "../src/db.ts";
 import { makeFront } from "../src/front.ts";
 import { makeVotes } from "../src/votes.ts";
 import type { Feedback } from "../src/feedback.ts";
@@ -21,6 +20,7 @@ import type { SignIns } from "../src/signins.ts";
 import type { Homes } from "../src/shipped.ts";
 import type { Settings } from "../src/settings.ts";
 import type { Tasks } from "../src/tasks.ts";
+import { openFresh } from "./fresh.ts";
 import { rules } from "./rules.ts";
 
 type Obj = { readonly [k: string]: any };
@@ -82,7 +82,7 @@ const harness = (state: {
       Effect.sync(() => fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-front-import-"))),
       (d) => Effect.sync(() => fs.rmSync(d, { recursive: true, force: true })),
     );
-    const db = yield* openDatabase(dir, 1, () => Effect.void);
+    const db = yield* openFresh(dir);
     if (db._tag !== "open") return yield* Effect.die(db.failure);
     const hub = yield* makeHub;
     const answers: Array<unknown> = [];

@@ -15,7 +15,6 @@ import { type Catalog, type Command, Spawner, type ToolRef } from "@arroxy/engin
 import { loudnessArgs, loudnessOf } from "@arroxy/engine-ffmpeg/ffmpeg";
 import { tempFolder } from "@arroxy/dev/temp";
 import { unpackDevTool } from "@arroxy/dev/tools";
-import { openDatabase } from "../src/db.ts";
 import { makeHost } from "../src/host.ts";
 import {
   type Made,
@@ -30,6 +29,7 @@ import type { OutputInput } from "../src/media-outputs.ts";
 import type { Ended } from "../src/model.ts";
 import { makeSpawner, SpawnScope } from "../src/spawner.ts";
 import { now } from "../src/time.ts";
+import { openFresh } from "./fresh.ts";
 import { fixedMounts } from "./mounts.ts";
 
 type Obj = { readonly [k: string]: any };
@@ -566,7 +566,7 @@ const mediaWith = (trial: (c: Command) => Command) =>
       Effect.sync(() => tempFolder("media-db")),
       (d) => Effect.sync(() => fs.rmSync(d, { recursive: true, force: true })),
     );
-    const db = yield* openDatabase(dir, 1, () => Effect.void);
+    const db = yield* openFresh(dir);
     if (db._tag !== "open") return yield* Effect.die(db.failure);
     const host = {
       ...makeHost(() => Effect.void, undefined, { mounts: fixedMounts }),

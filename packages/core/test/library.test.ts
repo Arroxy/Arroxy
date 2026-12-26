@@ -5,7 +5,6 @@ import * as path from "node:path";
 import { describe, expect, it } from "@effect/vitest";
 import { Effect, Exit, Fiber, Queue } from "effect";
 import { TestClock } from "effect/testing";
-import { openDatabase } from "../src/db.ts";
 import { folderOffline, makeHost } from "../src/host.ts";
 import { LostBytes, Offline, fileOps, makeFiles } from "../src/files.ts";
 import type { Change } from "../src/hub.ts";
@@ -26,6 +25,7 @@ import {
 } from "../src/library.ts";
 import { titleOnly } from "../src/names.ts";
 import { renderName } from "../src/planner.ts";
+import { openFresh } from "./fresh.ts";
 
 // Volumes as Host records them: everything under `usb` is on one volume,
 // mounted at `state.at`, which a test unplugs or mounts elsewhere, where a
@@ -147,7 +147,7 @@ const setupOn = () =>
       Effect.sync(() => fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-library-"))),
       (d) => Effect.sync(() => fs.rmSync(d, { recursive: true, force: true })),
     );
-    const db = yield* openDatabase(dir, 1, () => Effect.void);
+    const db = yield* openFresh(dir);
     if (db._tag !== "open") return yield* Effect.die(db.failure);
     const keys: Array<string> = [];
     // `heard`: told each key as it is emitted.
@@ -168,7 +168,13 @@ const setupOn = () =>
       fs.renameSync(file, path.join(bin, path.basename(file)));
       return "trashed" as const;
     };
-    const host = makeHost(record, undefined, { home, recycle, mounts: fixedMounts });
+    const host = makeHost(record, undefined, {
+      home,
+      recycle,
+      // Else each look at the bin starts PowerShell.
+      binLimit: async () => Number.MAX_SAFE_INTEGER,
+      mounts: fixedMounts,
+    });
     // `refuses`: every file, or only the one at this path.
     const trash = {
       refuses: false as boolean | string,

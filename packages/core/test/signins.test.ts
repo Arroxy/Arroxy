@@ -5,7 +5,6 @@ import * as path from "node:path";
 import { describe, expect, it } from "@effect/vitest";
 import { Deferred, Effect, Exit, Fiber, Logger, Stream } from "effect";
 import { TestClock } from "effect/testing";
-import { openDatabase } from "../src/db.ts";
 import { type Change, makeHub } from "../src/hub.ts";
 import {
   type BrowserRead,
@@ -17,6 +16,7 @@ import {
   type Mode,
 } from "../src/signins.ts";
 import { makeFiles, Offline } from "../src/files.ts";
+import { openFresh } from "./fresh.ts";
 import type { BrowserProfile } from "@arroxy/engine-ytdlp/ytdlp";
 import { rules } from "./rules.ts";
 
@@ -28,7 +28,7 @@ const setup = Effect.gen(function* () {
     Effect.sync(() => fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-signins-"))),
     (d) => Effect.sync(() => fs.rmSync(d, { recursive: true, force: true })),
   );
-  const db = yield* openDatabase(dir, 1, () => Effect.void);
+  const db = yield* openFresh(dir);
   if (db._tag !== "open") return yield* Effect.die(db.failure);
   const set: {
     mode?: Mode;

@@ -152,11 +152,18 @@ const realToolsAt120 = [
 ];
 
 /**
- * Test files no run on Windows takes: `pnpm land`'s own, since land runs on
- * macOS and Linux, never on Windows.  There, where git and process starts are
- * several times slower, they were most of the suite's time.
+ * Test files no run on Windows takes: `pnpm land`'s own, the queue's and the
+ * release gate's, since those run on macOS and Linux, never on Windows.
+ * There, where git and process starts are several times slower, they were a
+ * large part of the suite's time.  Of the queue's, those of what a Windows job
+ * runs too (ci-gate.ts) stay, and of the gate's, the one of how it drives a
+ * Windows machine.
  */
-const notOnWindows = ["scripts/land*.test.ts"];
+const notOnWindows = [
+  "scripts/land*.test.ts",
+  "scripts/gate/{answer,behind,carried,commands,config,cut,gate,github,hosted,judge,macos,race,record,vault}.test.ts",
+  "scripts/queue/{added-links,decide,forgejo,public-scan,public-twin,quarantine-lift,rejoin,replay,store,tools-check,tools-passed,wake}.test.ts",
+];
 
 /**
  * Test files only a run on Linux takes: the check of yt-dlp's signed
@@ -323,6 +330,7 @@ export default defineConfig({
             ...packaged,
             ...journeys,
             screens,
+            ...leftOut,
           ],
         },
       },

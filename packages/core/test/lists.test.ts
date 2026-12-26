@@ -21,7 +21,6 @@ import {
   Stream,
 } from "effect";
 import { TestClock } from "effect/testing";
-import { openDatabase } from "../src/db.ts";
 import { fileOps } from "../src/files.ts";
 import { type Dispatcher, makeDispatcher } from "../src/dispatcher.ts";
 import { type FolderState, folderOffline, homesOf, makeHost } from "../src/host.ts";
@@ -64,6 +63,7 @@ import {
   type TaskWhere,
 } from "../src/tasks.ts";
 import { type Micros, now, rfc3339 } from "../src/time.ts";
+import { openFresh } from "./fresh.ts";
 
 type Obj = { readonly [k: string]: unknown };
 type Rec = { readonly [k: string]: any };
@@ -102,6 +102,12 @@ interface ProbeCall {
 // planning other fibers do meanwhile never adds to them.
 const CountsHere = Context.Reference<boolean>("lists.test/CountsHere", {
   defaultValue: () => false,
+});
+
+// The most `setup`'s core keeps of a list no one has seen, where a test sets
+// it, else the core's own: a slow machine takes many seconds to add a thousand.
+const UnseenKeeps = Context.Reference<number | undefined>("lists.test/UnseenKeeps", {
+  defaultValue: () => undefined,
 });
 
 // The statements run from here on that count a list's entries, whichever
@@ -156,11 +162,12 @@ const plansMade = Effect.map(
 );
 
 const setup = Effect.gen(function* () {
+  const unseenKeeps = yield* UnseenKeeps;
   const dir = yield* Effect.acquireRelease(
     Effect.sync(() => fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-lists-"))),
     (d) => Effect.sync(() => fs.rmSync(d, { recursive: true, force: true })),
   );
-  const db = yield* openDatabase(dir, 1, () => Effect.void);
+  const db = yield* openFresh(dir);
   if (db._tag !== "open") return yield* Effect.die(db.failure);
   // The next change `logging.next` names waits before it is logged, with
   // those logged together with it: `entered` once it is committed, until
@@ -583,6 +590,7 @@ const setup = Effect.gen(function* () {
         snapshot: db.snapshot,
         playing: () => playing,
         oldFiles,
+        ...(unseenKeeps === undefined ? {} : { unseenKeeps }),
       },
       {
         signedIn: () => Effect.succeed(false),
@@ -838,23 +846,17 @@ const notice = (r: Rec, code: string) =>
 // Bug: a plain add of a channel from the CLI or MCP, under a load limit
 // past 1,000 or with how many all, started every entry with no one asked.
 // A how many typed as a number, or a position range's end, bounds it as the
-// person named it, with or without how many all.
-const upTo1100 = { "filter.position": { max: 1100 } };
+// person named it, with or without how many all.  The core keeps 20 here.
+const upTo22 = { "filter.position": { max: 22 } };
 // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
 it.effect.each([
-  ["under a load limit past it", 1500, {}, 1000, true],
-  ["with how many all", 100, { howMany: "all" }, 1000, true],
-  ["with how many typed past it", 100, { howMany: 1100 }, 1100, true],
-  ["with a position range's end past it", 100, upTo1100, 1100, false],
-  [
-    "with how many all and a position range's end",
-    100,
-    { howMany: "all", ...upTo1100 },
-    1100,
-    false,
-  ],
+  ["under a load limit past it", 30, {}, 20, true],
+  ["with how many all", 10, { howMany: "all" }, 20, true],
+  ["with how many typed past it", 10, { howMany: 22 }, 22, true],
+  ["with a position range's end past it", 10, upTo22, 22, false],
+  ["with how many all and a position range's end", 10, { howMany: "all", ...upTo22 }, 22, false],
 ] as const)(
-  "a plain add's list no one has seen keeps at most 1,000 entries, then offers Download the rest, unless what the person typed bounds it: %s",
+  "a plain add's list no one has seen keeps no more than the core keeps of one unseen, then offers Download the rest, unless what the person typed bounds it: %s",
   ([, limit, choices, keeps, stops]) =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -864,7 +866,7 @@ it.effect.each([
       const c = yield* h.probeOf(id);
       // A list it stops on has more past what it listed, by no count, so
       // its Download the rest asks; one a range bounds is listed to its end.
-      yield* walk(c, "PL", pl, [titled(1, 1200)], !stops);
+      yield* walk(c, "PL", pl, [titled(1, 24)], !stops);
       yield* c.end(listed("PL", pl));
       const done = yield* h.until(id, (x) => x["state"]["_tag"] === "done");
       expect((yield* h.entryTasks(key, id)).length).toBe(keeps);
@@ -873,53 +875,83 @@ it.effect.each([
       expect(stopped?.["params"]).toMatchObject({ count: keeps });
       // Its Download the rest asks the person's yes.
       expect((stopped!["actions"] as ReadonlyArray<Rec>)[0]!["size"]).toMatchObject({ ask: true });
+    }).pipe(Effect.provideService(UnseenKeeps, 20)),
+);
+
+// The number itself, which the contract names.  All but ten of the kept
+// entries are written as the walk records them, without their downloads.
+it.effect(
+  "a plain add with how many all keeps the first 1,000 entries of a list no one has seen, then offers Download the rest",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const { id, key } = yield* h.add(linkOf("PL"), { choices: { howMany: "all" } });
+      const c = yield* h.probeOf(id);
+      yield* walk(c, "PL", header("PL"), [titled(1, 4)]);
+      yield* h.sql`WITH RECURSIVE n (i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 990)
+        INSERT INTO tasks_decisions (add_key, entry, list_site, list_id, leads_site, leads_id,
+          is_list, link, walk_task, via, walk_epoch, at, decision, position, kind)
+        SELECT add_key, 'made-' || i, list_site, list_id, leads_site, 'made-' || i,
+          is_list, link || '-' || i, walk_task, via, walk_epoch, at, decision, position, kind
+        FROM n, (SELECT * FROM tasks_decisions WHERE add_key = ${key} AND decision = 'kept' LIMIT 1)`;
+      expect(yield* c.walk!.entries(titled(5, 14), "c2", [], 0)).toBe("enough");
+      yield* c.end(listed("PL", header("PL")));
+      const done = yield* h.until(id, (x) => x["state"]["_tag"] === "done");
+      expect(linksOf(yield* h.entryTasks(key, id))).toEqual(range(1, 10));
+      const stopped = notice(done, "kept_first");
+      expect(stopped?.["params"]).toMatchObject({ count: 1000 });
+      // Its Download the rest asks the person's yes.
+      expect((stopped!["actions"] as ReadonlyArray<Rec>)[0]!["size"]).toMatchObject({ ask: true });
     }),
 );
 
-// A test each, of a list one entry past 1,000: a slow machine takes tens of
-// seconds to add a thousand.
+// Of a list one entry past what the core keeps of one unseen, 20 here, and
+// under a load limit below both, which an answer of all lifts.
 // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
 it.effect.each([
   {
-    name: "one of all, its size asked then, keeps every entry, past 1,000 too",
+    name: "one of all, its size asked then, keeps every entry, past that too",
     answer: "all",
-    kept: 1001,
+    kept: 21,
   },
   {
-    name: "one of a number, edited to all since, keeps at most 1,000 at its Retry",
-    answer: 50,
+    name: "one of a number, edited to all since, keeps no more than that at its Retry",
+    answer: 5,
     edit: "all",
-    kept: 1000,
+    kept: 20,
   },
-])("a how many answered at a list's question: $name", (row) =>
-  Effect.gen(function* () {
-    const h = yield* setup;
-    const pl = header("PL");
-    const past1000 = titled(1, 1001);
-    const { id, key } = yield* h.add(linkOf("PL"), { choices: { howMany: "ask" } });
-    const c = yield* h.probeOf(id);
-    // Listed to its end.
-    yield* walk(c, "PL", pl, [past1000], true);
-    yield* c.end(listed("PL", pl));
-    const q = yield* openQuestion(h, id);
-    expect((yield* send(h, answering(q, { howMany: row.answer, sizeOk: true }))).skipped).toEqual(
-      [],
-    );
-    let done = yield* h.until(id, (x) => x["state"]["_tag"] === "done");
-    if (row.edit !== undefined) {
-      yield* h.write(id, { choices: { howMany: row.edit } });
-      yield* h.write(id, { retry: true });
-      const again = yield* h.probeOf(id, undefined, 2);
-      yield* walk(again, "PL", pl, [past1000], true);
-      yield* again.end(listed("PL", pl));
-      done = yield* h.until(
-        id,
-        (x) => x["state"]["_tag"] === "done" && notice(x, "kept_first") !== undefined,
+])(
+  "a how many answered at a list's question, against what the core keeps of one unseen: $name",
+  (row) =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const pl = header("PL");
+      const onePast = titled(1, 21);
+      yield* h.loadLimit(10);
+      const { id, key } = yield* h.add(linkOf("PL"), { choices: { howMany: "ask" } });
+      const c = yield* h.probeOf(id);
+      // Listed to its end.
+      yield* walk(c, "PL", pl, [onePast], true);
+      yield* c.end(listed("PL", pl));
+      const q = yield* openQuestion(h, id);
+      expect((yield* send(h, answering(q, { howMany: row.answer, sizeOk: true }))).skipped).toEqual(
+        [],
       );
-    }
-    expect((yield* h.entryTasks(key, id)).length).toBe(row.kept);
-    expect(notice(done, "kept_first") !== undefined).toBe(row.kept < past1000.length);
-  }),
+      let done = yield* h.until(id, (x) => x["state"]["_tag"] === "done");
+      if (row.edit !== undefined) {
+        yield* h.write(id, { choices: { howMany: row.edit } });
+        yield* h.write(id, { retry: true });
+        const again = yield* h.probeOf(id, undefined, 2);
+        yield* walk(again, "PL", pl, [onePast], true);
+        yield* again.end(listed("PL", pl));
+        done = yield* h.until(
+          id,
+          (x) => x["state"]["_tag"] === "done" && notice(x, "kept_first") !== undefined,
+        );
+      }
+      expect((yield* h.entryTasks(key, id)).length).toBe(row.kept);
+      expect(notice(done, "kept_first") !== undefined).toBe(row.kept < onePast.length);
+    }).pipe(Effect.provideService(UnseenKeeps, 20)),
 );
 
 // Bug: the core counted the whole list again for each entry it added, and

@@ -15,11 +15,11 @@ import { DAEMON_EXIT, RENDERER_ORIGIN } from "@arroxy/contract/handshake";
 import { discoveryPath, readDiscovery } from "@arroxy/os/discovery";
 import type { SystemProxy } from "@arroxy/os/systemProxy";
 import { runDaemon } from "../src/daemon.ts";
-import { openDatabase } from "../src/db.ts";
 import { type Mount, pathOps } from "../src/host.ts";
 import { manualTimers } from "./timers.ts";
 import { greet } from "./greet.ts";
 import { ids, requests } from "../../contract/test/rpc-lines.ts";
+import { openFresh } from "./fresh.ts";
 
 // The daemon's own signal handlers, which this process must not keep.
 const snapshotSignals = () => {
@@ -149,7 +149,7 @@ const greetIn = (data: string) =>
 // until the test ends, as a program that opened it to change it holds it.
 const heldDatabase = (data: string) =>
   Effect.gen(function* () {
-    yield* Effect.scoped(openDatabase(data, 1, () => Effect.void));
+    yield* Effect.scoped(openFresh(data));
     return yield* Effect.acquireRelease(
       Effect.sync(() => {
         const db = new DatabaseSync(path.join(data, "arroxy.db"));

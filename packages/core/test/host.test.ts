@@ -53,6 +53,7 @@ import {
 import { plainNotes } from "../src/release-notes.ts";
 import { toolKey } from "../src/tools.ts";
 import type { UpdateCheck } from "../src/update.ts";
+import { openFresh } from "./fresh.ts";
 import { tempFolder } from "@arroxy/dev/temp";
 
 const recorder = () => {
@@ -625,7 +626,7 @@ describe.skipIf(process.platform === "win32")("volumes", () => {
   it.effect("keeps the volumes it saw, and the name limits it learned, in the database", () =>
     Effect.gen(function* () {
       const dir = tmp();
-      const db = yield* openDatabase(dir, 1, () => Effect.void);
+      const db = yield* openFresh(dir);
       if (db._tag !== "open") return yield* Effect.die(db.failure);
       const t = machine();
       const [drive, elsewhere] = [t.at("drive"), t.at("drive 1")];
@@ -667,7 +668,7 @@ describe.skipIf(process.platform === "win32")("volumes", () => {
     "a file recorded on %s Host never saw, not mounted now, is on that drive once it is mounted, after a restart too, and never on the system disk",
     ([, mount]) =>
       Effect.gen(function* () {
-        const db = yield* openDatabase(tmp(), 1, () => Effect.void);
+        const db = yield* openFresh(tmp());
         if (db._tag !== "open") return yield* Effect.die(db.failure);
         const t = machine();
         const more = { sql: db.sql, mountParents: [t.at("")] };
@@ -1585,7 +1586,7 @@ describe("usage reports", () => {
   const machine = (url: string, published?: Map<string, Uint8Array>) =>
     Effect.gen(function* () {
       const dir = tmp();
-      const db = yield* openDatabase(dir, 1, () => Effect.void);
+      const db = yield* openFresh(dir);
       if (db._tag !== "open") return yield* Effect.die(db.failure);
       const keys = generateKeys();
       const list = encodeList({

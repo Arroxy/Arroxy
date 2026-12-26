@@ -6,7 +6,7 @@ import { expect, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { tempFolder } from "@arroxy/dev/temp";
 import { type Asks, makeAsks, STAR_PAGE } from "../src/asks.ts";
-import { openDatabase } from "../src/db.ts";
+import { openFresh } from "./fresh.ts";
 
 const folder = () => tempFolder("asks");
 
@@ -14,7 +14,7 @@ const folder = () => tempFolder("asks");
 // opening it again over the same `dir` is a restart.
 const open = (dir: string, enabled = true) =>
   Effect.gen(function* () {
-    const db = yield* openDatabase(dir, 1, () => Effect.void);
+    const db = yield* openFresh(dir);
     if (db._tag !== "open") return yield* Effect.die(db.failure);
     const changes = { n: 0 };
     const marks: Array<string> = [];

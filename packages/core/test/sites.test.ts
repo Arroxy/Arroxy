@@ -57,7 +57,6 @@ import {
   Stream,
 } from "effect";
 import { TestClock } from "effect/testing";
-import { openDatabase } from "../src/db.ts";
 import { makeDispatcher } from "../src/dispatcher.ts";
 import { shiftedClock } from "../src/clock.ts";
 import type { GiveUpAfter } from "../src/giving-up.ts";
@@ -97,6 +96,7 @@ import {
   type WalkRow,
   siteRules,
 } from "../src/sites.ts";
+import { openFresh } from "./fresh.ts";
 import type { CommentsRead, PageFailure, PageRead, Reader } from "@arroxy/pages/reader";
 import { recognize as recognizeYoutube } from "@arroxy/pages-youtube/reader";
 import { fixedMounts } from "./mounts.ts";
@@ -268,7 +268,7 @@ const dataFolder = Effect.gen(function* () {
     // scope has closed Sites, its attempts and the database.
     (d) => Effect.promise(() => fs.promises.rm(d, { recursive: true, force: true, maxRetries: 5 })),
   );
-  const db = yield* openDatabase(dir, 1, () => Effect.void);
+  const db = yield* openFresh(dir);
   if (db._tag !== "open") return yield* Effect.die(db.failure);
   // The core's own stamp clock, which writes: a Try now's `tryAt` is one.
   return { dir, sql: db.sql, stamp: makeStampClock(db.sql) };

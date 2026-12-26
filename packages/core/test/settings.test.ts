@@ -8,7 +8,6 @@ import { AnyRecord, strayActions } from "@arroxy/contract/records";
 import type { HotkeyOs } from "@arroxy/contract/writes";
 import { expect, it } from "@effect/vitest";
 import { Effect, Result, Stream } from "effect";
-import { openDatabase } from "../src/db.ts";
 import { makeFiles } from "../src/files.ts";
 import { makeHub } from "../src/hub.ts";
 import { cachedComputerProxy, type ComputerProxy, FRESH } from "../src/computerProxy.ts";
@@ -17,6 +16,7 @@ import { profileSiteOfWord, siteRules } from "../src/sites.ts";
 import type { Feedback } from "../src/feedback.ts";
 import { makeVotes } from "../src/votes.ts";
 import { type Item, makeSettings, type Obj, type Report, type Written } from "../src/settings.ts";
+import { openFresh } from "./fresh.ts";
 
 // Settings on a real database in a temp data folder, its migration run, the
 // hub's events recorded.  Writes go through `write` and `remove` as the
@@ -38,7 +38,7 @@ const setupOn = (
       Effect.sync(() => fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-settings-"))),
       (d) => Effect.sync(() => fs.rmSync(d, { recursive: true, force: true })),
     );
-    const db = yield* openDatabase(dir, 1, () => Effect.void);
+    const db = yield* openFresh(dir);
     if (db._tag !== "open") return yield* Effect.die(db.failure);
     const hub = yield* makeHub;
     const rules = siteRules({ fixture: false });
@@ -1270,7 +1270,7 @@ const languageSetup = (
       Effect.sync(() => fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-settings-"))),
       (d) => Effect.sync(() => fs.rmSync(d, { recursive: true, force: true })),
     );
-    const db = yield* openDatabase(dir, 1, () => Effect.void);
+    const db = yield* openFresh(dir);
     if (db._tag !== "open") return yield* Effect.die(db.failure);
     const asked = o.asked ?? [];
     const hub = yield* makeHub;

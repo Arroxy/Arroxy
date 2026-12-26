@@ -15,7 +15,6 @@ import { Effect, Queue } from "effect";
 import { TestClock } from "effect/testing";
 import type { Route } from "@arroxy/engine/values";
 import { noRegion } from "../src/consent.ts";
-import { openDatabase } from "../src/db.ts";
 import type { Install } from "@arroxy/os/installKind";
 import {
   type AnswerCount,
@@ -34,6 +33,7 @@ import { servedRoute } from "./served-route.ts";
 import { now } from "../src/time.ts";
 import { makeUses, marks } from "../src/uses.ts";
 import type { SetupReport } from "../src/tools.ts";
+import { openFresh } from "./fresh.ts";
 
 // A collector answering `status`, each hit's query as an object.
 interface Collector {
@@ -86,7 +86,7 @@ const harness = Effect.gen(function* () {
     Effect.sync(() => fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-reports-"))),
     (d) => Effect.sync(() => fs.rmSync(d, { recursive: true, force: true })),
   );
-  const db = yield* openDatabase(dir, 1, () => Effect.void);
+  const db = yield* openFresh(dir);
   if (db._tag !== "open") return yield* Effect.die(db.failure);
   const on = { yes: true, answered: true };
   const route: { now: Route } = { now: { _tag: "direct" } };

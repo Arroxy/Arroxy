@@ -9,7 +9,6 @@ import { describe, expect, it } from "@effect/vitest";
 import { Deferred, Effect, Fiber } from "effect";
 import { TestClock } from "effect/testing";
 import { forward } from "@arroxy/contract/decode";
-import { openDatabase } from "../src/db.ts";
 import { checkImages, type Feedback, type FeedbackBody, type Sent } from "../src/feedback.ts";
 import { makeFront } from "../src/front.ts";
 import { makeVotes } from "../src/votes.ts";
@@ -22,6 +21,7 @@ import type { Settings } from "../src/settings.ts";
 import type { Tasks } from "../src/tasks.ts";
 import { rfc3339 } from "../src/time.ts";
 import type { ToolRow } from "../src/tools.ts";
+import { openFresh } from "./fresh.ts";
 import { rules } from "./rules.ts";
 
 type Obj = { readonly [k: string]: any };
@@ -42,7 +42,7 @@ const harness = (opts: { feedback?: boolean; languages?: ReadonlyArray<string> }
       Effect.sync(() => fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-front-fb-"))),
       (d) => Effect.sync(() => fs.rmSync(d, { recursive: true, force: true })),
     );
-    const db = yield* openDatabase(dir, 1, () => Effect.void);
+    const db = yield* openFresh(dir);
     if (db._tag !== "open") return yield* Effect.die(db.failure);
     const hub = yield* makeHub;
     const sent: Array<FeedbackBody> = [];
