@@ -343,6 +343,23 @@ describe("where subtitles go is one row over the two switches", () => {
         expect(r.at(label)).toBeUndefined();
   });
 
+  it("is named by its own words where a setting made for one place says why it does nothing", () => {
+    const needs = (choice: string) => ({
+      inactive: { code: "needs_choice", message: "", params: { choice } },
+    });
+    const { at } = editor(
+      { "embed.showSubtitles": true, "subtitles.format": "vtt" },
+      {
+        ...(filesHere as object),
+        "embed.showSubtitles": { ...given("add", true), ...needs("embed.subtitles") },
+        "subtitles.format": { ...given("add", "vtt"), ...needs("extras.subtitles") },
+      } as never,
+      "add",
+    );
+    expect(at("Play with subtitles on")!.inactiveText).toBe("Used only with “Inside the video” on");
+    expect(at("Subtitle format")!.inactiveText).toBe("Used only with “As separate files” on");
+  });
+
   it("writes both switches at once, takes both back, and shows a pick before the core has read it", () => {
     const { place: row, written } = editor({}, filesHere, "add");
     for (const v of ["files", "inside", "both", undefined]) row!.set(v);

@@ -422,6 +422,12 @@ const rowRules = (x: Text, input: RowInput) => {
   };
   const inactiveText = (k: Key) => {
     const why = idle(k);
+    const needs = (why?.params as { readonly choice?: string } | undefined)?.choice as Key;
+    // A place subtitles go is a value of the one row, by whose words the reason names it.
+    if (why?.code === "needs_choice" && !apart && whereSwitches.includes(needs))
+      return x.t(codeKey("inactive", "needs_choice"), {
+        choice: valueText(bareWords(x), whereRow, needs === insideSwitch ? "inside" : "files"),
+      });
     return why ? x.code("inactive", why) : aboutLists(k) ? x.t("choices.listsOnly") : undefined;
   };
   return {
