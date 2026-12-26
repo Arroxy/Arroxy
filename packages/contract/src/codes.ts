@@ -659,8 +659,8 @@ export const holds = {
 // (core, tasks.ts, `failureFixes`).
 export const failures = {
   wrong_kind: fl("choice", "The item has no {kind} part", { ...kind, ...has }),
-  // The item has its kind's parts, but the filters on parts named leave none, or
-  // a video without its sound or its picture.
+  // The item has its kind's parts, but the filters named leave none, or a video
+  // without its sound or its picture, or what it comes to isn't of the size asked.
   filtered_out: fl("choice", "The filters leave it out", {
     filters: Schema.Array(ChoiceKey.strict),
   }),

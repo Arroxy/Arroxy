@@ -148,8 +148,11 @@
 //    entry is judged by them all, as its Download would take them
 //    (`shownUnder`): why, a pasted list says what one added at once does,
 //    but that no entry is looked up for a choice still asked, so one whose
-//    listing doesn't say what it holds stays unmarked.  A change to the filters the site applies lists the list again
-//    from its top (`relist`).  A list
+//    listing doesn't say what it holds stays unmarked.  Nor is any looked
+//    up for a language or a size, which would ask the site about every
+//    entry: one they leave out is shown as kept until the answer's screen
+//    turns it away.  A change to the filters the site applies lists the
+//    list again from its top (`relist`).  A list
 //    entry the tab filter turns away is decided, tabs being fixed when the
 //    listing starts.  On any other page one they turn away is decided.  No
 //    other entry's task exists before the answer.  The question is pending
@@ -281,6 +284,7 @@ import {
   type EntryMaker,
   type Plan,
   type Prompt,
+  readsOffer,
   reversed,
   type ScreenRow,
   screen,
@@ -352,6 +356,9 @@ export interface WalkContext {
   // walk's own choices about items (`itemChoicesOf`), under which a
   // turn-away about an item is written and shared.
   readonly judgedUnder?: string;
+  // In a copy judging as an entry's own profile has it (`underMaker`): what a
+  // task for the entry would make.  Its walk's own otherwise.
+  readonly maker?: EntryMaker;
   // What its question asks: its choice prompts (the planner's
   // `listPrompts`) and their keys, which a page's screen leaves unset, and
   // whether it asks which entries (`entries: ask`, or Interactive) or how
@@ -1398,7 +1405,7 @@ const answeredBudget = (
 // and `gone`, the profiles it gives that the user no longer has.
 export interface AnswerDraft {
   readonly choices: { readonly [key: string]: Plan["choices"][string] | undefined };
-  readonly maker: (profile: string) => Effect.Effect<EntryMaker, unknown>;
+  readonly maker: (profile?: string) => Effect.Effect<EntryMaker, unknown>;
   readonly gone?: ReadonlySet<string>;
 }
 // What a draft answer keeps under each profile it gives entries: the
@@ -2435,6 +2442,7 @@ export const makeLists = (deps: ListsDeps) => {
     const { judgedUnder: _judgedUnder, ...walk } = c;
     return {
       ...walk,
+      maker: p,
       plan: {
         ...c.plan,
         kind: p.kind,
@@ -2542,6 +2550,16 @@ export const makeLists = (deps: ListsDeps) => {
       (rows) => new Set(rows.map((r) => r.entry)),
     );
 
+  const entryMakerOf = (c: WalkContext) =>
+    c.maker === undefined ? deps.entryMaker(c.task) : Effect.succeed(c.maker);
+  // `c` with the maker `judge` reads, read once for a caller that judges many
+  // rows, where its choices need one.
+  const withMaker = (
+    c: WalkContext,
+    maker = entryMakerOf(c),
+  ): Effect.Effect<WalkContext, unknown> =>
+    readsOffer(c.plan.choices) ? Effect.map(maker, (m) => ({ ...c, maker: m })) : Effect.succeed(c);
+
   // How the screen judges a row under `c`'s choices: turned away, with
   // the same reason, when another entry of the add leading to its item was
   // turned away for a reason about the item under the same choices about
@@ -2586,11 +2604,15 @@ export const makeLists = (deps: ListsDeps) => {
       }
       const data =
         list === undefined ? yield* listDataByKey(c, keyOf(r.list_site, r.list_id)) : list.data;
+      const offer = yield* offerOf(r, d);
       const s = screen(
-        screenRowOf(d, data, yield* offerOf(r, d)),
+        screenRowOf(d, data, offer),
         c.plan.choices,
         d.atSite ?? [],
         deps.off,
+        d.row.isList || offer === undefined || !readsOffer(c.plan.choices)
+          ? []
+          : (yield* entryMakerOf(c)).filteredBy(offer),
       );
       return s._tag === "turned_away"
         ? ({
@@ -2755,15 +2777,17 @@ export const makeLists = (deps: ListsDeps) => {
       const known = d.outcome !== undefined || d.probed !== undefined;
       // An entry is looked up for what an unasked choice needs of it, never
       // for one still asked: a paste would ask its site about each entry
-      // before the person decided anything.
+      // before the person decided anything.  Nor for a language or a size,
+      // which would do the same to every entry: the answer's screen does.
+      const needs = s._tag === "probe" && s.fields.some((f) => f !== "offer");
       const lacks =
         !d.row.isList &&
         !known &&
         (page.which
           ? page.fill &&
             out === undefined &&
-            (s._tag === "probe" || row.title === undefined || row.duration === undefined)
-          : s._tag === "probe");
+            (needs || row.title === undefined || row.duration === undefined)
+          : needs);
       const { probe: _p, out: _o, lib: _l, ...rest } = d;
       yield* setRow(r, "shown", {
         ...rest,
@@ -2939,6 +2963,8 @@ export const makeLists = (deps: ListsDeps) => {
         .update(
           JSON.stringify([
             itemEntryKeys.map((k) => at.plan.choices[k] ?? null),
+            // What a download comes to is every choice's.
+            ...(readsOffer(at.plan.choices) ? [itemChoicesOf(at.plan)] : []),
             ...(away === 0 ? [] : [away, judgedUnderOf(at)]),
           ]),
         )
@@ -2946,10 +2972,11 @@ export const makeLists = (deps: ListsDeps) => {
       const data = listDataOf(l);
       if (data.judged === judged) return;
       const others = yield* awayOf(at);
+      const under = yield* withMaker(at);
       for (const r of yield* entryRowsOf(c.task, c.epoch, keyOf(l.list_site, l.list_id), "shown")) {
         const d = rowDataOf(r);
         if (d.row.isList || d.picked === true) continue;
-        const out = yield* outOf(at, r, d, { data }, others);
+        const out = yield* outOf(under, r, d, { data }, others);
         if (JSON.stringify(out) === JSON.stringify(d.out)) continue;
         const { out: _o, ...rest } = d;
         yield* setRow(r, "shown", { ...rest, ...(out === undefined ? {} : { out }) });
@@ -4717,6 +4744,8 @@ export const makeLists = (deps: ListsDeps) => {
       const asksItems = itemEntryKeys.some((k) => k in c.plan.choices && !(k in shown));
       // Read once for every row judged afresh, a look-up's whole page among them.
       const away = differs || asksItems ? yield* awayOf(after) : undefined;
+      const judging =
+        away === undefined ? after : yield* withMaker(after, draft?.maker() ?? entryMakerOf(after));
       const givenAll = [
         ...o.profiles.values(),
         ...(taken.profile === undefined ? [] : [taken.profile]),
@@ -4776,7 +4805,7 @@ export const makeLists = (deps: ListsDeps) => {
           (differs || (asksItems && !d.row.isList)) &&
           (edited || kept || screening)
         ) {
-          const s = yield* judge(after, r, d, list, away);
+          const s = yield* judge(judging, r, d, list, away);
           out = s._tag === "turned_away" ? s.reason : undefined;
           if (screening && JSON.stringify(out) !== JSON.stringify(d.out))
             entries.push({

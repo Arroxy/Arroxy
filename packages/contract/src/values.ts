@@ -1287,8 +1287,10 @@ export const choiceMessages = {
   "filter.views": "Keep entries within this view count",
   "filter.live": "Live streams and recordings: include, exclude or only",
   "filter.media": "Keep only these kinds of an item's parts",
-  "filter.size": "Keep parts within this size, in bytes",
-  "filter.language": "Keep parts in these languages",
+  "filter.size":
+    "Keep items whose download is within this size, in bytes, a site's estimate included; one whose size no site says stays",
+  "filter.language":
+    "Keep items with sound in these languages, and of their tracks only those; a track whose language no site says stays",
   "filter.position":
     "Keep entries whose position in the listing, as it stands now, lies in this range",
   "filter.tab":

@@ -2223,6 +2223,86 @@ it.effect(
     }),
 );
 
+// A video with sound in `language`, or in one its site doesn't name, that
+// comes to `size` bytes, or to what its site doesn't say.
+const spoken = (id: string, language?: string, size?: number): SiteEnded<Probed> => {
+  const p = itemProbed(id);
+  if (p._tag !== "done") throw new Error("not done");
+  const offer = {
+    ...p.value.offer,
+    parts: [
+      { id: "picture", kind: "picture" },
+      { id: "sound", kind: "sound", ...(language === undefined ? {} : { language }) },
+    ],
+    formats: [
+      {
+        id: "f",
+        carries: ["picture", "sound"],
+        height: 720,
+        videoCodec: "h264",
+        audioCodec: "aac",
+        ...(size === undefined ? {} : { size }),
+      },
+    ],
+  } as Offer;
+  return { ...p, value: { ...p.value, offer } };
+};
+
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each([
+  {
+    by: "a language",
+    choices: { "filter.language": ["uk"] },
+    fits: spoken("v2", "uk"),
+    unsaid: spoken("v3"),
+    code: "filter.language",
+  },
+  {
+    by: "a size",
+    choices: { "filter.size": { max: 100 } },
+    fits: spoken("v2", "en", 100),
+    unsaid: spoken("v3", "en"),
+    code: "filter.size",
+  },
+])(
+  "a list leaves out the entries $by keeps out and goes on until how many fit, looking up no more than it needs, and none for its question, and offers one it left out again without the filter",
+  ({ choices, fits, unsaid, code }) =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const pl = header("PL");
+      const { id, key } = yield* h.add(linkOf("PL"), {
+        choices: { entries: "ask", howMany: 2, ...choices },
+      });
+      const c = yield* h.probeOf(id);
+      yield* walk(c, "PL", pl, [titled(1, 5)]);
+      yield* c.end(listed("PL", pl));
+      const q = yield* openQuestion(h, id);
+      const lookedUp = Effect.map(h.started, (all) =>
+        all.flatMap((x) => (x.step.on === undefined ? [] : [x.step.on])),
+      );
+      expect(yield* lookedUp).toEqual([]);
+      yield* send(h, answering(q, { sizeOk: true }));
+      const es = yield* h.library.entriesOf({ site: SITE, id: "PL" });
+      yield* (yield* h.probeOf(id, es[0]!.id)).end(spoken("v1", "en", 101));
+      yield* (yield* h.probeOf(id, es[1]!.id)).end(fits);
+      // v1 gave its place back, which v3 takes: nothing says it doesn't fit.
+      yield* (yield* h.probeOf(id, es[2]!.id)).end(unsaid);
+      yield* h.until(id, (x) => x["state"]["_tag"] === "done");
+      const tasks = yield* h.entryTasks(key, id);
+      expect(linksOf(tasks)).toEqual(["v2", "v3"]);
+      const out = strict(yield* h.tasks().entries.entryRecord(es[0]!.id, [key]));
+      expect(out["decisions"][0]["decision"]).toMatchObject({ reason: { code: "filter" } });
+      expect(JSON.stringify(out["decisions"][0]["decision"])).toContain(code);
+      const calls = JSON.stringify(out, (k, v) =>
+        k === "actions" ? (v as ReadonlyArray<Rec>).map((a) => a["call"]) : (v as unknown),
+      );
+      expect(calls).toContain(`"${code}":"none"`);
+      // The rest are never looked up, nor the kept ones a second time.
+      expect(yield* lookedUp).toEqual([]);
+      expect((yield* h.started).some((x) => tasks.some((t) => t.id === x.step.task))).toBe(false);
+    }),
+);
+
 it.effect(
   "the log is told of a download that fails, of an entry added already failed and of one that waits for a person",
   () =>
@@ -3545,6 +3625,10 @@ it.effect(
         duplicates: "skip_ever_had",
         "filter.views": { min: 10 },
       });
+      const other = yield* h
+        .tasks()
+        .writeAdd(r.key, { choices: { "filter.language": ["uk"] } }, undefined, h.session, false);
+      expect((other.notices ?? []).filter((n) => n["code"] === "filter_edited").length).toBe(2);
     }),
 );
 

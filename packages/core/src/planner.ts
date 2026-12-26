@@ -194,6 +194,9 @@ export interface Known {
   readonly copies?: true;
   // The task takes a list, whatever offer it is resolved over.
   readonly list?: true;
+  // The item's download began, or its file is here: its size no longer
+  // judges it, whatever a new look-up or an older core's plan says it comes to.
+  readonly begun?: true;
   // The codecs a graphics card on this computer converts to (Media's
   // `cards`); absent, nobody knows yet.
   readonly cards?: ReadonlyArray<string>;
@@ -1448,8 +1451,8 @@ export interface Plan {
   // naming the kinds it has (ARCHITECTURE.md, Tasks, "A choice no engine honors").
   readonly wrongKind?: { readonly kind: KindValue; readonly has: ReadonlyArray<Made> };
   // The item has the kind's parts, but the filters on parts leave none of
-  // them, or a size or language filter all but a video's sound or its
-  // picture: the task fails `filtered_out`, naming a minimal set whose unsetting
+  // them, or a language filter all but a video's sound or its picture, or
+  // what it would download isn't of the size asked: the task fails `filtered_out`, naming a minimal set whose unsetting
   // makes the kind, which its fix unsets before it retries.  Never set
   // with `wrongKind`.
   readonly filteredOut?: { readonly filters: ReadonlyArray<ChoiceKey> };
@@ -2230,8 +2233,7 @@ const under = (
 // they turn away.  Its formats stay: a plan picks each for the parts it
 // needs, never for what else it carries.  `filter.media` keeps, for `video`, pictures and, beside
 // a picture, the item's sound; for `audio` sound; for `image` and
-// `document` theirs; it never judges subtitle tracks.  `filter.size`
-// judges a part by the size the offer gives it; `filter.language` a sound
+// `document` theirs; it never judges subtitle tracks.  `filter.language` a sound
 // or subtitle track by its language, a base code taking its regional
 // variants.  A part the offer says too little of stays, so a guess never
 // drops one.  `by`: the filters that turned a part away, in key order.
@@ -2249,7 +2251,10 @@ const keepsMedia =
     (p.kind === "document" && media.includes("document"));
 // The filters on parts, and `offer` narrowed by those of them in `on` that
 // `choices` sets.
-const partFilters: ReadonlyArray<ChoiceKey> = ["filter.media", "filter.size", "filter.language"];
+const partFilters: ReadonlyArray<ChoiceKey> = ["filter.media", "filter.language"];
+// The filters that read the item's offer: the ones on parts, and the size of
+// what they leave to download (`resolveAll`, "A size").
+const offerFilters: ReadonlyArray<ChoiceKey> = [...partFilters, "filter.size"];
 const narrowUnder = (
   offer: Offer,
   choices: Plan["choices"],
@@ -2257,23 +2262,17 @@ const narrowUnder = (
 ) => {
   const v = <A>(key: ChoiceKey) =>
     on.includes(key) ? (choices[key]?.value as A | undefined) : undefined;
-  return narrow(offer, v("filter.media"), v("filter.size"), v("filter.language"));
+  return narrow(offer, v("filter.media"), v("filter.language"));
 };
 const narrow = (
   offer: Offer,
   media: ReadonlyArray<MediaFilter> | undefined,
-  size: { readonly min?: number; readonly max?: number } | undefined,
   languages: ReadonlyArray<string> | undefined,
 ): { readonly offer: Offer; readonly by: ReadonlyArray<ChoiceKey> } => {
   const byMedia = keepsMedia(
     media,
     offer.parts.some((p) => p.kind === "picture"),
   );
-  const bySize = (p: Part) =>
-    size === undefined ||
-    p.size === undefined ||
-    ((size.min === undefined || p.size >= size.min) &&
-      (size.max === undefined || p.size <= size.max));
   const byLanguage = (p: Part) => {
     const l = p.language;
     if (languages === undefined || l === undefined) return true;
@@ -2282,7 +2281,6 @@ const narrow = (
   };
   const judges = [
     ["filter.media", byMedia],
-    ["filter.size", bySize],
     ["filter.language", byLanguage],
   ] as const;
   const by = judges.filter(([, keeps]) => offer.parts.some((p) => !keeps(p))).map(([k]) => k);
@@ -3078,7 +3076,7 @@ const layersForFile = (
     key === "kind" ||
     key === "libraryType" ||
     isNamesKey(key) ||
-    partFilters.some((k) => k === key) ||
+    offerFilters.some((k) => k === key) ||
     (folder && key === "folder");
   const without = (values: Obj, drops: (key: string) => boolean): Obj =>
     Object.fromEntries(Object.entries(values).filter(([key]) => !drops(key)));
@@ -3291,7 +3289,7 @@ const resolveAll = (all: Layers, offer: Offer | undefined, known: Known): Plan =
   const ownGives = (key: string) => levels.some((l) => isOwn(l) && gives(key, l.values?.[key]));
   // The filters on parts say what to download: an action takes its file whole,
   // unless it sets one itself.
-  if (known.beside !== undefined) for (const k of partFilters) if (!ownGives(k)) delete choices[k];
+  if (known.beside !== undefined) for (const k of offerFilters) if (!ownGives(k)) delete choices[k];
   const namer = subtitlesNamedIn(levels);
   if (namer !== undefined && choices["extras.subtitles"]?.value !== true)
     choices["extras.subtitles"] = {
@@ -3426,8 +3424,7 @@ const resolveAll = (all: Layers, offer: Offer | undefined, known: Known): Plan =
       // What is made, as the plan decides it: from the parts the filters on parts leave.
       const filter = <A>(k: string) => (at(k) ?? undefined) as A | undefined;
       const parts = heldOf(
-        narrow(offer, filter("filter.media"), filter("filter.size"), filter("filter.language"))
-          .offer,
+        narrow(offer, filter("filter.media"), filter("filter.language")).offer,
         known.off,
       );
       // A kind the parts lack is taken as served, as an automatic one is: a set one the plan
@@ -3692,7 +3689,7 @@ const resolveAll = (all: Layers, offer: Offer | undefined, known: Known): Plan =
     (known.brought === true || (known.silent === true && kinds[0] === "picture"));
   const madeUnder = (on: ReadonlyArray<ChoiceKey>) =>
     under(asking, heldOf(narrowedBy(on).offer, known.off), sole);
-  // A size or a language says which items are wanted, never that a video comes
+  // A language says which items are wanted, never that a video comes
   // without its sound or its picture: only `filter.media` asks for one alone.
   const halvedBy = (on: ReadonlyArray<ChoiceKey>) => {
     const whole = madeUnder(on.filter((k) => k === "filter.media"));
@@ -4369,6 +4366,20 @@ const resolveAll = (all: Layers, offer: Offer | undefined, known: Known): Plan =
   };
   const fetched = picks.reduce((sum, p) => sum + sizeOf(p.format), 0);
   const took = picks.map((p) => kept.formats.find((x) => x.id === p.format));
+  // A size judges what the picks come to, a site's estimate included, never
+  // what is known in part to be too small, nor a part of an item whose length
+  // isn't known, which comes to its whole size at most, to be too big.  Not
+  // while a question asks what the picks depend on, nor formats a person
+  // picked themselves.
+  const picking = prompts?.some((p) => ["begin", "fetch"].includes(readerOf(p.key) ?? ""));
+  if (known.begun !== true && picking !== true && formats.length === 0) {
+    const bounds = value<Bounds | undefined>("filter.size");
+    const comes = planSize(kept, picks, [], range);
+    const atMost = range !== undefined && !((kept.duration ?? 0) > 0);
+    const over = bounds?.max !== undefined && !atMost && comes.bytes > bounds.max;
+    const under_ = bounds?.min !== undefined && comes.partial !== true && comes.bytes < bounds.min;
+    if (over || under_) return { ...plan, filteredOut: { filters: ["filter.size"] } };
+  }
   // A section clamped to the item's length, where the offer says it.
   const to =
     range?.to === undefined
@@ -5192,7 +5203,7 @@ export interface ScreenRow {
   readonly preview?: boolean;
 }
 // What a screen needs and the row lacks.
-export type ScreenField = "title" | "date" | "duration" | "live" | "kind";
+export type ScreenField = "title" | "date" | "duration" | "live" | "kind" | "offer";
 // `about`: whether a turn-away is about the item, which another entry of
 // the add leading to that item shares (`sameItemAs`), or about this entry
 // alone: its position, a nested list's kind, which depends on where it
@@ -5232,7 +5243,7 @@ const tabOf = (row: ScreenRow): string | undefined => {
 };
 
 const fold = (s: string) => s.normalize("NFKC").toLowerCase();
-type Verdict = "ok" | "fail" | Exclude<ScreenField, "kind">;
+type Verdict = "ok" | "fail" | Exclude<ScreenField, "kind" | "offer">;
 interface Bounds {
   readonly min?: number;
   readonly max?: number;
@@ -5253,7 +5264,19 @@ export const itemEntryKeys: ReadonlyArray<string> = [
   "filter.views",
   "filter.live",
   "kind",
+  "filter.language",
+  "filter.size",
 ];
+/**
+ * Those of them no listing can judge: what a task for the entry would make of
+ * its offer does (`EntryMaker.filteredBy`), so an entry with none is looked up.
+ * An item added by itself is judged by them too.
+ */
+const byOffer: ReadonlyArray<ChoiceKey> = ["filter.language", "filter.size"];
+export const isByOffer = (key: unknown): boolean => byOffer.some((k) => k === key);
+/** Whether `screen` judges an item entry under `choices` by what its task would make of its offer. */
+export const readsOffer = (choices: Plan["choices"]): boolean =>
+  byOffer.some((k) => choices[k]?.value !== undefined);
 
 // The one judge of a listed row (ARCHITECTURE.md, Lists, "Each entry
 // filter is an ordinary choice"), under the list task's resolved choices.
@@ -5262,8 +5285,9 @@ export const itemEntryKeys: ReadonlyArray<string> = [
 // `listKinds`).  An item the site would give only a preview of is turned
 // away under any choice, unless an offer came, whose own probe judged that.
 // Any other item entry by each item filter, its position and the
-// binding kind: turned away by the first that fails, in that order of
-// cost (position, title, length, date, views, live, kind), even while
+// binding kind, then by the language and the size of what its task would
+// download: turned away by the first that fails, in that order of
+// cost (position, title, length, date, views, live, kind, language, size), even while
 // another lacks what it needs; otherwise sent to an entry probe for every
 // field a filter needs and neither the listing nor an offer gave; otherwise
 // kept.  Titles match as text, case and width folded: kept when they hold
@@ -5276,12 +5300,16 @@ export const itemEntryKeys: ReadonlyArray<string> = [
 // `atSite`: the fields whose filters the downloader applied at the site,
 // which pass where the row doesn't show them.  An Automatic kind keeps
 // every entry, its task steering (ARCHITECTURE.md, Tasks); a binding kind
-// needs the item's offer.
+// needs the item's offer.  So do a language and a size (`readsOffer`), which
+// `filteredBy` judges, the filters that keep a task for the entry from making
+// anything of it; one whose listing says it holds nothing a language is said
+// of needs none for that.
 export const screen = (
   row: ScreenRow,
   choices: Plan["choices"],
   atSite: ReadonlyArray<Filter["field"]> = [],
   off: OffParts = nothingOff,
+  filteredBy: ReadonlyArray<string> = [],
 ): Screened => {
   const valueOf = <A>(key: string) => choices[key]?.value as A | undefined;
   const filter = (key: ChoiceKey): Screened => ({
@@ -5305,7 +5333,7 @@ export const screen = (
     return { _tag: "turned_away", code: "preview_only", params: {}, about: "entry" };
   // A field the row lacks: probe for it unless an offer already came, or
   // the site applied its filter.
-  const lacking = (field: Exclude<ScreenField, "kind">, at?: Filter["field"]): Verdict =>
+  const lacking = (field: Exclude<ScreenField, "kind" | "offer">, at?: Filter["field"]): Verdict =>
     probed || (at !== undefined && atSite.includes(at)) ? "ok" : field;
   const checks: ReadonlyArray<readonly [ChoiceKey, () => Verdict]> = [
     [
@@ -5407,6 +5435,14 @@ export const screen = (
         };
     }
   }
+  const spoken =
+    row.holds === undefined || row.holds.some((h) => h === "sound" || h === "subtitle");
+  for (const key of byOffer) {
+    if (choices[key]?.value === undefined || (key === "filter.language" && !spoken)) continue;
+    if (!probed) {
+      if (!needs.includes("offer")) needs.push("offer");
+    } else if (filteredBy.includes(key)) return filter(key);
+  }
   return needs.length === 0 ? { _tag: "kept" } : { _tag: "probe", fields: needs };
 };
 
@@ -5454,6 +5490,9 @@ export const entryMaker = (layers: Layers, known: Known) => {
       const p = resolve(layers, offer, known);
       return p.made === undefined ? "nothing" : { kind: p.made, parts: p.parts ?? [] };
     },
+    // The filters that keep it from making anything of the offer.
+    filteredBy: (offer: Offer): ReadonlyArray<ChoiceKey> =>
+      resolve(layers, offer, known).filteredOut?.filters ?? [],
   };
 };
 export type EntryMaker = ReturnType<typeof entryMaker>;

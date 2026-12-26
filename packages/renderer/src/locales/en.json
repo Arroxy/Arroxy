@@ -961,6 +961,8 @@
       "filter.duration": "Entries stay in when their site doesn't say.",
       "filter.date": "Entries stay in when their site doesn't say.",
       "filter.views": "Entries stay in when their site doesn't say.",
+      "filter.size": "Entries stay in when their site doesn't say.",
+      "filter.language": "Entries stay in when their site doesn't say.",
       "embed.cover": "None for WebM and WAV files, which can't hold one.",
       "extras.listFiles": "A cover or poster, and a show's info file. None for library types other than Music, Podcasts and Shows.",
       "convert.quality": "Arroxy turns this into each encoder's own setting, so it means the same on the graphics card and on the processor.",

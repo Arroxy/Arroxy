@@ -21578,6 +21578,48 @@ it.effect(
     }),
 );
 
+it.effect(
+  "Size judges a download before its first byte, also while it asks about subtitles alone, and never once it has some, nor when it is tried again for an extra, though a new look-up says it is bigger",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const sized = (size?: number) =>
+        video([
+          {
+            id: "v",
+            carries: ["picture", "sound"],
+            height: 720,
+            videoCodec: "h264",
+            audioCodec: "aac",
+            ...(size === undefined ? {} : { size }),
+          },
+        ]);
+      const add = (more: Obj) =>
+        h.add({
+          choices: { folder: path.join(h.dir, "out"), "filter.size": { max: 100 }, ...more },
+        });
+      const asks = yield* add({ "extras.subtitles": true, "subtitles.languages": "ask" });
+      yield* h.probe(sized(101));
+      const failed = yield* h.until(asks.id, (r) => r["state"]["_tag"] === "failed");
+      expect(failed["state"]["failure"]).toMatchObject({
+        code: "filtered_out",
+        params: { filters: ["filter.size"] },
+      });
+      const { id } = yield* add({});
+      yield* h.probe(sized());
+      const f = yield* Queue.take(h.fetches);
+      fs.writeFileSync(path.join(f.work, "v.part"), "v");
+      yield* f.end({ _tag: "reprobe" });
+      yield* h.probe(sized(101));
+      yield* h.fetched(yield* Queue.take(h.fetches));
+      yield* h.until(id, (r) => r["state"]["_tag"] === "done");
+      yield* h.write(id, { choices: { "extras.description": true }, retry: true });
+      yield* h.probe({ ...sized(101), description: "About one." });
+      const again = yield* h.until(id, (r) => ["done", "failed"].includes(r["state"]["_tag"]));
+      expect(again["state"]["_tag"]).toBe("done");
+    }),
+);
+
 // The item has its kind's parts but the filters on parts leave none: the
 // task fails `filtered_out` before any fetch, and its fix unsets the
 // filters it names and retries (ARCHITECTURE.md, Lists).

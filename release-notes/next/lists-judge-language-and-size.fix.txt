@@ -1,0 +1,1 @@
+A list now leaves out what Languages or Size keeps out, instead of adding downloads that fail, so ten asked for are ten that fit. Size now goes by what a whole download comes to.

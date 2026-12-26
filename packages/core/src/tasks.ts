@@ -364,6 +364,7 @@ import {
   convertCodecOf,
   convertsPicture,
   copyFileOf,
+  isByOffer,
   planSize,
 } from "./planner.ts";
 import { pictureSize } from "./ranking.ts";
@@ -2693,14 +2694,15 @@ const sourceOf = (t: {
     ? undefined
     : ((parse<FetchData>(t.fetch_data)?.data as { source?: ActionSource } | null)?.source ??
       undefined);
-// An entry filter a list task's walk reads, rather than one on parts.
+// A filter that turns a list's entries away, rather than one on parts.
 const isEntryFilter = (key: string) =>
-  key.startsWith("filter.") && (readerOf(key) === "screen" || readerOf(key) === "tabs");
-// An entry filter the task's walk already reads fixed, so an edit to it
+  isByOffer(key) ||
+  (key.startsWith("filter.") && (readerOf(key) === "screen" || readerOf(key) === "tabs"));
+// An entry filter the task's walk already judged by, so an edit to it
 // leaves what the walk decided: one an open which-entries question reads
 // live decides nothing before the answer.
 const refilters = (t: TaskRow) => (key: string) =>
-  isEntryFilter(key) && readerStep(key)! in startedSteps(t);
+  isEntryFilter(key) && (isByOffer(key) ? "screen" : readerStep(key)!) in startedSteps(t);
 // Its probe ended this epoch, writing its offer.
 const probed = (t: TaskRow) => t.offer !== null;
 // The list a task's probe found, once that probe ended.
@@ -4232,6 +4234,14 @@ export const makeTasks = (
       ...(sourceOf(t) === undefined || remakes(t) ? {} : { copies: true as const }),
       language: a.language ?? env.locale,
       ...cardsKnown(),
+      // A Retry keeps `fetch` while it carries files.
+      ...(!isListTask(t) &&
+      (["begin", "fetch"].some((k) => k in startedSteps(t)) ||
+        stateOf(t) === "done" ||
+        t.made_before === 1 ||
+        t.rework !== null)
+        ? { begun: true as const }
+        : {}),
       ...(siteType === undefined ? {} : { siteType }),
       ...(r._tag === "link" ? { names: r.names } : {}),
       ...(r._tag === "link" && r.guessed ? { guessed: true as const } : {}),
@@ -18496,7 +18506,7 @@ export const makeTasks = (
   // profile would make, under that profile and the choices it changes.
   const answerDraft = (t: TaskFacts, choices: Obj | null | undefined) =>
     Effect.gen(function* () {
-      const maker = (profile: string) =>
+      const maker = (profile?: string) =>
         entryMakerOf(t.id, profile, choices === undefined ? {} : choices);
       const a = yield* addRow(t.add_key);
       if (a === undefined) return { choices: {}, maker };

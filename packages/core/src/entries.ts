@@ -54,7 +54,7 @@ import {
 } from "./library.ts";
 import { type Change, itemKeyOf, itemOfKey } from "./hub.ts";
 import { type DecisionRow, type Lists, sized } from "./lists.ts";
-import { joinLayers, type Layers } from "./planner.ts";
+import { isByOffer, joinLayers, type Layers } from "./planner.ts";
 import { type Micros, rfc3339 } from "./time.ts";
 import type { ItemWhere } from "./library-page.ts";
 
@@ -419,7 +419,13 @@ export const makeEntries = (deps: EntriesDeps) => {
   // recording the entry it came from.
   const againCall = (d: DecisionRow) =>
     Effect.map(deps.entryLayers(d), ({ layers, pin, profile, line }) => {
-      const choices = joinLayers(layers);
+      // One the list left out by what its download comes to would be left out
+      // by itself too, so the person's word takes that filter off.
+      const by = d.reason?.params?.["filter"];
+      const choices = {
+        ...joinLayers(layers),
+        ...(isByOffer(by) ? { [String(by)]: "none" } : {}),
+      };
       return {
         _tag: "add",
         inputs: [{ _tag: "link", url: d.link }],

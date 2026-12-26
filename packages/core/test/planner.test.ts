@@ -1909,38 +1909,38 @@ it("sponsor segments with no type picked say that a type is needed, unless a que
   );
 });
 
-// The filters on parts judge an item's
-// parts when its task plans them at `begin`, never its entry.
+// The filters that read an item's offer, as its plan judges them.
 describe("filters on parts", () => {
-  const images: ReadonlyArray<Part> = [
-    { id: "image:1", kind: "image", size: 100 },
-    { id: "image:2", kind: "image", size: 200 },
-    { id: "image:3", kind: "image" },
-  ];
-  // A post with images and a video of its own, as a gallery serves one.
-  const post = offer(
-    [...images, picture, en],
-    [
-      ...images.map((p) => f(p.id, [p.id], { container: "jpg" })),
-      f("v", [picture.id, en.id], { height: 720, videoCodec: "h264", audioCodec: "aac" }),
-    ],
-  );
-
-  // Bounds are inclusive, as every entry filter's are.
-  it("keep parts whose size lies within the bounds, both ends included", () => {
-    const sized = (size: object) =>
-      plan({ add: { "filter.size": size, "filter.media": ["image"] } }, post).parts;
-    expect(sized({ min: 100, max: 100 })).toEqual(["image:1", "image:3"]);
-    expect(sized({ min: 150 })).toEqual(["image:2", "image:3"]);
-    expect(sized({ max: 200 })).toEqual(["image:1", "image:2", "image:3"]);
-  });
-
   // A video whose one sound is English, under a filter that keeps Ukrainian.
   const film = offer(
     [picture, en],
     [f("v", [picture.id], { height: 720 }), f("s", [en.id], { audioCodec: "aac" })],
   );
   const ukrainian = { "filter.language": ["uk"] };
+
+  // The picture and its sound together, both ends of the bounds included.
+  it("a size judges what the download comes to, and one its site gives in part is never called too small", () => {
+    const sized = (sizes: readonly [number, number?], size: object) =>
+      plan(
+        { add: { kind: "video", "filter.size": size } },
+        offer(
+          [picture, en],
+          [
+            f("v", [picture.id], { height: 720, videoCodec: "h264", size: sizes[0] }),
+            f("s", [en.id], {
+              audioCodec: "aac",
+              ...(sizes[1] === undefined ? {} : { size: sizes[1] }),
+            }),
+          ],
+        ),
+      ).filteredOut;
+    const out = { filters: ["filter.size"] };
+    expect(sized([90, 10], { min: 100, max: 100 })).toBeUndefined();
+    expect(sized([90, 10], { max: 99 })).toEqual(out);
+    expect(sized([90, 10], { min: 101 })).toEqual(out);
+    expect(sized([90], { min: 101 })).toBeUndefined();
+    expect(sized([90], { max: 89 })).toEqual(out);
+  });
 
   it.each([
     ["Everything", { add: { kind: "as_served", ...ukrainian } }, ["filter.language"]],
