@@ -74,6 +74,20 @@ export const inputText = (i: Task["input"]): string =>
 export const titleOf = (t: Task) => t.name;
 /** Whether its site gave it a title, which names it; an empty one is none, as for the core's name. */
 export const hasTitle = (t: Task) => (t.summary?.title ?? "") !== "";
+/** The list a video's link names beside it, with its size and how many of it the person has; a Mix's title says Mix already. */
+export const inListText = (t: TFunction, task: Task | undefined) => {
+  const list = task?.summary?.list;
+  const total = list?.total;
+  return t(list?.kind === "mix" ? "add.card.inMix" : "add.card.inList", {
+    kind: list?.kind ?? "playlist",
+    title: task?.summary?.title ?? "",
+    hasTotal: total === undefined ? "no" : "yes",
+    total: total ?? 0,
+    word: list?.entryWord ?? "videos",
+    had: list?.had ?? 0,
+    all: total !== undefined && total > 0 && (list?.had ?? 0) >= total ? "yes" : "no",
+  });
+};
 /** Who made it, as the site names them; a link's own file names no one, so the site it is from. */
 export const byOf = (t: Task) =>
   t.summary?.by ?? (t.summary?.sort === undefined ? undefined : hostOf(t.summary.link));

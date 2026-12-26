@@ -255,6 +255,7 @@ function answerOf(
     formats,
     parts,
     byId,
+    pictures,
     sounds,
     soundIds,
     tiles,
@@ -275,10 +276,15 @@ function answerOf(
 /**
  * What Download makes with the picker's answer as it stands, in one line, such
  * as "1080p VP9, 1 sound track (Opus) · 57 kB", with the size once the core
- * has it, for the question's footer to say.
+ * has it, for the question's footer to say; none where the site offers nothing to
+ * pick from, as a file served whole, which Download makes all the same.
  */
-export function pickedLine(x: ReturnType<typeof useText>, props: FormatsPickerProps): string {
-  const { said } = answerOf(x, props);
+export function pickedLine(
+  x: ReturnType<typeof useText>,
+  props: FormatsPickerProps,
+): string | undefined {
+  const { said, pictures, sounds } = answerOf(x, props);
+  if (said.length === 0 && pictures.length + sounds.length === 0 && !props.tracks) return undefined;
   return said.length
     ? x.t("picker.picked.line", {
         what: x.joined(said, ", "),

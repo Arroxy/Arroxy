@@ -909,6 +909,7 @@ export function QuestionView({
           codec: codecOf(),
         }
       : undefined;
+  const picked = picker && pickedLine(x, picker);
   // With a profile for all of them, the choices about items asked are still offered, and say
   // that only what is changed here holds over that profile: see `forAll`.
   const readsProfile =
@@ -957,9 +958,9 @@ export function QuestionView({
           // under it, else that, else when the question was asked.
           note:
             stacked(
-              picker ? (
+              picked !== undefined ? (
                 <span className="text-foreground" aria-live="polite">
-                  {pickedLine(x, picker)}
+                  {picked}
                 </span>
               ) : undefined,
               problem ? (

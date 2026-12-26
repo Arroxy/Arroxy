@@ -986,15 +986,19 @@ function Panel({
   // Until its first page is listed no one knows which entries Download keeps, so it is told as
   // before the look-up answered, never as a count that turns into "the first" a moment later.
   // One video chosen from the list's link is known at once.
+  const oneVideo =
+    listed === undefined && takesNow?.known === true && t?.choicesReach !== "entries";
   const listing =
-    takesNow?.known !== true &&
-    (listed === undefined || (t !== undefined && questionOf(t)?.pending === true));
+    !oneVideo && (listed === undefined || (t !== undefined && questionOf(t)?.pending === true));
   // Whether what Download keeps is the list's first, as the core says: else only its count is told.
   const itsFirst = kept !== undefined && listed?.first === true;
   const keptOf = (n: number | undefined) => {
+    // What the video asks is still to be answered, so Download leaves it.
+    if (oneVideo && n === 0) return undefined;
     if (n !== undefined && total !== undefined && n >= total) return undefined;
     if (n === undefined || listing)
-      return limit === "all"
+      // Its limit cuts nothing from a list no longer than it, so it isn't named.
+      return limit === "all" || (limit !== undefined && total !== undefined && total <= limit)
         ? undefined
         : limit === undefined
           ? x.t("add.does.listFirstSome", { word })

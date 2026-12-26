@@ -49,6 +49,7 @@ import {
   byOf,
   filesGone,
   holdAsks,
+  inListText,
   overDownloads,
   listStatusOf,
   type Status,
@@ -103,7 +104,7 @@ import {
   TaskTitle,
 } from "@/components/coded";
 import { QuestionView } from "./QuestionView";
-import { entriesOf, listKindOf } from "./paneName";
+import { entriesOf, isOneOfList, listKindOf } from "./paneName";
 import { useFormatsText } from "./FormatGrid";
 import { exactText } from "@/view/value";
 import { profileNameOf } from "@/view/profile";
@@ -494,16 +495,19 @@ export function TaskDetails({
   // The pane is about what its offer is: a video looked up alone out of a list its row reads as
   // the list of is still named for the video.
   const entries = entriesOf(t);
+  const oneOfList = isOneOfList(t);
   const isList =
-    entries !== undefined || t.summary?.list !== undefined || t.choicesReach === "entries";
+    !oneOfList &&
+    (entries !== undefined || t.summary?.list !== undefined || t.choicesReach === "entries");
   const looking = q?.pending === true && isList;
   const total = t.summary?.list?.total ?? entries?.total;
   const word = entries?.list.entryWord ?? t.summary?.list?.entryWord ?? "items";
   const heading = looking
     ? x.t("chooser.lookingUpList", { kind: listKindOf(t) })
     : (t.offer?.catalog.title ?? titleOf(t));
-  // One line under it: a list says what it is, who made it and how many it holds; a file,
-  // its sort, size and site; else who made it and how long it runs.
+  // One line under it: a list says what it is, who made it and how many it holds; a video chosen
+  // from a list's link, the list it is in; a file, its sort, size and site; else who made it and
+  // how long it runs.
   const length = t.summary?.duration ? x.length(t.summary.duration) : undefined;
   const facts =
     q === undefined || !isList
@@ -552,8 +556,7 @@ export function TaskDetails({
         ) : (
           x.joined([
             makesTranscript(t) ? x.t("queue.transcript") : undefined,
-            ...(fileFacts(x, t) ?? [by]),
-            length,
+            ...(oneOfList ? [inListText(x.t, t)] : [...(fileFacts(x, t) ?? [by]), length]),
           ]) || undefined
         )
       }
