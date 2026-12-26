@@ -15175,7 +15175,7 @@ it.effect(
 // Bug: an action sent again over every finished file met the copies it had
 // made, each a file with no copy of its own, and made one more of each.
 it.effect(
-  "evening the loudness of every finished file, again and again, makes each its copy once and leaves the copies as they are",
+  "evening the loudness of every finished file, again and again, makes each its copy once and leaves the copies as they are, unless the action itself says to make them again",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -15209,6 +15209,8 @@ it.effect(
       yield* h.sql`UPDATE library_results SET made_from = json_remove(made_from, '$.made')
         WHERE made_from IS NOT NULL`;
       expect([yield* round(even, "aac"), yield* round(mp3, "mp3")]).toEqual([0, 0]);
+      const all = (yield* files).length;
+      expect(yield* round({ ...even, duplicates: "again" }, "aac")).toBe(all);
     }),
 );
 

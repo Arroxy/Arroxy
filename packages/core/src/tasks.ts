@@ -4754,7 +4754,10 @@ export const makeTasks = (
   // action's copy that is evened already, or a file no evening reaches, as an
   // MP4 of several sound tracks: the copy it would make is that file again.
   // Why: an action sent over every finished file meets the copies it made the
-  // last time, and would make one more of each at every round.
+  // last time, and would make one more of each at every round.  An action that
+  // itself says to make it again is asked for that copy, as after the person
+  // changed it outside Arroxy, which no record tells; not for a file no
+  // evening reaches, whose copy would be no more even.
   const evenedAlready = (
     plan: Plan,
     offer: Offer,
@@ -4775,6 +4778,7 @@ export const makeTasks = (
     // One that converts, or encodes the sound, makes another file.
     if (next === undefined || next.convert !== undefined || next.loudness === "adjust")
       return false;
+    if (own["duplicates"] === "again" && next.loudness !== "off") return false;
     // Packaging the action sets of its own still changes a download's file, but
     // for what is compared below.
     const compared = ["loudness", "container.video", "container.audio", "embed.tags"];
