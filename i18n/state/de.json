@@ -31211,10 +31211,6 @@
       "back": "Explore uses a newer browser engine with security fixes from November and December. A window opened by a website always shows that website's address, and when a page wants to start a download by itself, Arroxy asks you beforehand."
     }
   },
-  "models": {
-    "review": "codex",
-    "translate": "default"
-  },
   "glossary": {
     "download": "Download",
     "queue": "Warteschlange",

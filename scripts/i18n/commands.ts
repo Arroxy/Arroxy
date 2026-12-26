@@ -62,7 +62,7 @@ export const USAGE = [
   "                        also every string shipped with an objection or kept in English after two readings",
   "  glossary <lang>       have claude word the product terms (i18n/terms.json) the language's glossary lacks",
   "  translate <lang>      have claude translate the pending strings, a chunk at a time",
-  "  review <lang>         have codex translate each draft back and say whether it means the same (needs --review-model)",
+  "  review <lang>         have codex translate each draft back and say whether it means the same (needs --review-model or --exchange)",
   "  finish <lang>         run the deterministic checks and remove what fails",
   "  all <lang>            translate, review, then the retries and polishes the review asked for, review, finish",
   "flags: --run (without it a command only prints its plan), --model <id> (claude), --review-model <id>,",
@@ -226,11 +226,13 @@ export const main = async (argv: ReadonlyArray<string>, d: Deps): Promise<number
     return STOPPED;
   }
   const reviewModel = values["review-model"];
+  const dir = values.exchange;
   if (
     (command === "review" || command === "all") &&
+    dir === undefined &&
     (reviewModel === undefined || reviewModel === "")
   ) {
-    d.say("review needs --review-model <id>: no default is chosen for it");
+    d.say("review needs --review-model <id>, or --exchange <dir>: no default is chosen for it");
     return 2;
   }
   const run: Run = {
@@ -241,13 +243,11 @@ export const main = async (argv: ReadonlyArray<string>, d: Deps): Promise<number
     sleep: d.sleep,
     say: d.say,
     retryFailed: values["retry-failed"] === true,
-    ids: { translate: values.model ?? "default", review: reviewModel ?? "" },
   };
   const claude = claudeModel({
     spawn: d.spawn,
     ...(values.model === undefined ? {} : { model: values.model }),
   });
-  const dir = values.exchange;
   const waits = new Set<string>();
   const writer = dir === undefined ? claude : exchangeModel({ dir, role: "translate", waits });
   const glossaryWriter =

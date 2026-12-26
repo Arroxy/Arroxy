@@ -29850,10 +29850,6 @@
       "back": "Explore's browser engine is now newer and includes the November and December security fixes. A window opened by a site always shows that site's address. When a page tries to start a download automatically, Arroxy first asks you whether to download it."
     }
   },
-  "models": {
-    "review": "codex",
-    "translate": "default"
-  },
   "glossary": {
     "download": "ダウンロード",
     "queue": "キュー",

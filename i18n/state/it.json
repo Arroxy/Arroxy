@@ -30454,10 +30454,6 @@
       "back": "Explore uses a more recent browser engine, with security fixes from November and December. A window opened by a site always shows that site's address, and if a page tries to start a download by itself, Arroxy asks you to confirm first."
     }
   },
-  "models": {
-    "review": "codex",
-    "translate": "default"
-  },
   "glossary": {
     "download": "download",
     "queue": "coda",

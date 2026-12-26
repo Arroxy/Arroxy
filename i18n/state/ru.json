@@ -30371,10 +30371,6 @@
       "back": "Explore runs on a newer browser engine with security fixes for November and December. In a window opened by a site, that site's address is always visible, and if a page starts a download itself, Arroxy asks you first."
     }
   },
-  "models": {
-    "review": "codex",
-    "translate": "default"
-  },
   "glossary": {
     "download": "загрузка",
     "queue": "очередь",

@@ -29870,10 +29870,6 @@
       "back": "Explore runs on a newer browser engine that includes the security fixes of November and December. A window a site opens always shows that site's address; if a page wants to start a download by itself, Arroxy asks you first."
     }
   },
-  "models": {
-    "review": "codex",
-    "translate": "default"
-  },
   "glossary": {
     "download": "İndirme",
     "queue": "Kuyruk",

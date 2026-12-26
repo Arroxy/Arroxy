@@ -32117,10 +32117,6 @@
       "back": "Explore runs on a newer browser engine, with security fixes from November and December. A window opened by a site always shows that site's address, and when a page starts a download by itself, Arroxy first asks for your consent."
     }
   },
-  "models": {
-    "review": "codex",
-    "translate": "default"
-  },
   "glossary": {
     "download": "pobieranie",
     "queue": "kolejka",

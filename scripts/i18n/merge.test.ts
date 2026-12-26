@@ -28,8 +28,7 @@ const record = (hash: string, back = "") => ({
 });
 
 /** A state file as `pnpm i18n` writes it: each string recorded once reviewed, a new one last. */
-const state = (client: Record<string, unknown>) =>
-  jsonText({ client, renderer: {}, core: {}, models: { translate: "opus" } });
+const state = (client: Record<string, unknown>) => jsonText({ client, renderer: {}, core: {} });
 
 describe("the words' files merge by key", () => {
   it("a merged en.json is the build of the merged en.source.json, either order", () => {
@@ -48,7 +47,7 @@ describe("the words' files merge by key", () => {
     }
   });
 
-  it("two records that name other models as the last ones run still merge, keeping this side's", () => {
+  it("two records that still name the models an older script ran merge into one that names none", () => {
     const file = (review: string, client: Record<string, unknown>) =>
       jsonText({ client, models: { translate: "t", review } });
     const merged = mergeJson(
@@ -59,7 +58,6 @@ describe("the words' files merge by key", () => {
     );
     expect(JSON.parse(merged ?? "null")).toEqual({
       client: { "a.a": record("a"), "a.b": record("b") },
-      models: { translate: "t", review: "r2" },
     });
   });
 });
