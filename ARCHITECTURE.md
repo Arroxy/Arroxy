@@ -800,6 +800,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   A file the index holds is read again before it is taken, so one moved away since, with another saved at its path, is never taken for it.
   The file ID within its volume, confirmed by the same size and modified time, relocates a file with no read;
   else its hash decides, and another hash relocates it as changed, a retag then a move, only for a file of its extension made no later than Arroxy last saw it, since the OS gives a deleted file's ID to new files.
+  While the file its ID names is seen but can't be read, as when another app holds it, that file is a candidate and no copy is taken in its place, not by Find it either, unless it was made after Arroxy last saw the missing one.
   Otherwise the same size and hash relocate it, the copy nearest its old place first.
   Otherwise the item a file's tags name relocates it as changed, a retag then a move, the nearest first: Arroxy's key for the item, which tagging writes only where tags are embedded, and not in MP4 or M4A, where a tag of Arroxy's own would cost a copy of the file;
   else the item's link there as the site's rules key it, so files tagged before the key existed, and every MP4, are known too.

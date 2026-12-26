@@ -3223,6 +3223,39 @@ it.effect(
     }),
 );
 
+// Bug: Find it took the copy, which Remove would then have trashed.
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each(["EBUSY", "EACCES"] as const)(
+  "Find it never takes a copy for a file retagged and moved that can't be read just then (%s), but shows that file, and finds it once it reads",
+  (code) =>
+    Effect.gen(function* () {
+      const s = yield* setup;
+      yield* s.library.begin(s.making("t1"), 1);
+      const d = yield* s.deliver("t1", "One", big("one"));
+      fs.copyFileSync(d.files[0]!.path, path.join(s.folder, "Copy.mp4"));
+      // As a check at this time records it.
+      yield* s.db.sql`UPDATE library_files SET seen = ${Date.now() * 1000}`;
+      fs.appendFileSync(d.files[0]!.path, " with tags");
+      const mine = path.join(s.folder, "Mine.mp4");
+      moveTo(d.files[0]!.path, mine);
+      const real = fileOps.hash;
+      yield* Effect.addFinalizer(() => Effect.sync(() => void (fileOps.hash = real)));
+      fileOps.hash = (f, alive, digest) =>
+        f === mine
+          ? Promise.reject(Object.assign(new Error(`${code}: open '${f}'`), { code }))
+          : real(f, alive, digest);
+      expect(yield* s.library.locate(d.result, undefined, false)).toMatchObject({
+        files: [{ _tag: "not_located", candidates: [mine] }],
+      });
+      fileOps.hash = real;
+      // A drive that keeps no time a file was made leaves it a candidate.
+      if (fs.statSync(mine).birthtimeMs === 0) return;
+      expect(yield* s.library.locate(d.result, undefined, false)).toMatchObject({
+        files: [{ _tag: "relocated", to: mine, by: "id" }],
+      });
+    }),
+);
+
 // Bug: the search's kept hash of a file edited in place, keeping its file
 // ID, size and time, still named it, so the search ended at it, and a
 // true copy elsewhere waited for the next search.

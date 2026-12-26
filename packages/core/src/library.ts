@@ -4952,14 +4952,18 @@ export const makeLibrary = (
     readonly beside?: Relocation;
   }
   // A way a found file is known to be a missing one: its relocation, or a
-  // file that may be it, offered as a candidate.
+  // file that may be it, offered as a candidate; `unread` where its ID names
+  // that file and its contents can't be read, as while another app holds it,
+  // so it is likelier the missing one than any copy.
   type Matcher = (
     m: Missing,
     free: (c: Spotted) => boolean,
     read: Pick<ReturnType<typeof hasher>, "hashOf" | "keyOf"> & {
       readonly looseOf: ReturnType<typeof loose>;
     },
-  ) => Effect.Effect<Relocation | { readonly candidate: string } | undefined>;
+  ) => Effect.Effect<
+    Relocation | { readonly candidate: string; readonly unread?: Spotted } | undefined
+  >;
   // The matchers, strongest first, each tried over every missing file
   // before the next (ARCHITECTURE.md, Library, "A missing media file
   // is searched for").
@@ -4979,10 +4983,12 @@ export const makeLibrary = (
           return { m, to: c, by: "id", changed: m.changed === 1 } as const;
         const h = yield* hashOf(c);
         if (h === m.hash) return { m, to: c, by: "id", changed: false } as const;
-        return h !== undefined &&
-          c.birth !== undefined &&
-          m.seen !== null &&
-          c.birth * 1000 <= m.seen &&
+        // Whether it was made by then, where both times are known.
+        const inTime =
+          c.birth === undefined || m.seen === null ? undefined : c.birth * 1000 <= m.seen;
+        if (h === undefined)
+          return inTime === false ? { candidate: c.at } : { candidate: c.at, unread: c };
+        return inTime === true &&
           path.extname(c.at).toLowerCase() === path.extname(m.path).toLowerCase()
           ? ({ m, to: c, by: "id", changed: true } as const)
           : { candidate: c.at };
@@ -5044,7 +5050,7 @@ export const makeLibrary = (
   // indexed again and the match tried again.  Under `searchLock`.
   // `byId`: those only their own file ID finds, since what is known may hold
   // a copy and not yet the file; or `asked`, a person's Find it, which goes on
-  // past a file whose contents can't be read.
+  // past a file whose contents can't be read, but for the one its ID names.
   const search = (
     missing: ReadonlyArray<Missing>,
     walks: Walks,
@@ -5083,14 +5089,23 @@ export const makeLibrary = (
             return silent ? undefined : r;
           });
           let r = yield* matched;
-          for (let tries = 0; r !== undefined && !("candidate" in r); tries++) {
-            const there = yield* thereNow(r.to);
+          for (let tries = 0; r !== undefined; tries++) {
+            const c = "candidate" in r ? r.unread : r.to;
+            if (c === undefined) break;
+            const there = yield* thereNow(c);
+            const last = tries === 2;
+            // No copy is taken for one its ID names that stays unread, as while
+            // an app writes to it, not even by a person's Find it.
+            if ("candidate" in r && (there === "ok" || (there === "stale" && last))) {
+              unsure.add(m);
+              break;
+            }
             if (there === "ok") break;
-            if (there === "offline" || there === "failed") {
+            if (there === "offline") {
               state.offline = true;
               unsure.add(m);
             }
-            r = there === "stale" && tries < 2 ? yield* matched : undefined;
+            r = there === "stale" && !last ? yield* matched : undefined;
           }
           if (r === undefined) continue;
           if ("candidate" in r) offer(m, r.candidate);
@@ -5113,9 +5128,9 @@ export const makeLibrary = (
     });
   // Whether the file the index holds at `c.at` is still there as it
   // holds it, with its file ID, size and time (`ok`); else the index takes
-  // what is there now, and `offline` says its volume stopped answering,
-  // `failed` that it answered with an error that says nothing of the file,
-  // `stale` that another file or none is there.
+  // what is there now, and `stale` says that another file or none is there;
+  // `offline`, that its volume gave no answer or an error, a refusal too, so
+  // the file may still be there.
   const thereNow = (c: Spotted) =>
     Effect.gen(function* () {
       const st = yield* Effect.result(disk.stat(c.at));
@@ -5128,8 +5143,7 @@ export const makeLibrary = (
         st.success.mtime === c.mtime
       )
         return "ok" as const;
-      if (st._tag === "Failure" && isOffline(st.failure)) return "offline" as const;
-      if (st._tag === "Failure" && saysNothing(st.failure)) return "failed" as const;
+      if (st._tag === "Failure") return "offline" as const;
       index.forget(c.at);
       yield* Effect.ignore(walkInto(c.at));
       return "stale" as const;
