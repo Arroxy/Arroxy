@@ -1,11 +1,42 @@
 // Times and shares through `Intl`, in a client's language, never by string
 // building, so every language reads them its own way.
 
+// Building a formatter takes far longer than using one, and a table says
+// two dates or more in each of its rows, so each is kept by its language and
+// options.
+const kept = <T>(make: (lang: string, options: object) => T) => {
+  const by = new Map<string, T>();
+  return {
+    of: (lang: string, options: object): T => {
+      const key = `${lang} ${JSON.stringify(options)}`;
+      const had = by.get(key);
+      if (had !== undefined) return had;
+      const made = make(lang, options);
+      by.set(key, made);
+      return made;
+    },
+    clear: () => by.clear(),
+  };
+};
+const numbers = kept((lang, options) => new Intl.NumberFormat(lang, options));
+const dates = kept((lang, options) => new Intl.DateTimeFormat(lang, options));
+let datesMade = 0;
+/** `Intl.NumberFormat`, built once for a language and its options. */
+export const numberFormat = (lang: string, options: Intl.NumberFormatOptions) =>
+  numbers.of(lang, options);
+/** `Intl.DateTimeFormat` so too, anew each minute, since one keeps the time zone the computer had as it was built. */
+const dateFormat = (lang: string, options: Intl.DateTimeFormatOptions) => {
+  const minute = Math.floor(Date.now() / 60_000);
+  if (minute !== datesMade) dates.clear();
+  datesMade = minute;
+  return dates.of(lang, options);
+};
+
 /** A point in time, such as "14:30", with its day unless it is `now`'s. */
 export const formatTime = (lang: string, iso: string, now: number) => {
   const at = new Date(iso);
   const sameDay = at.toDateString() === new Date(now).toDateString();
-  return new Intl.DateTimeFormat(lang, {
+  return dateFormat(lang, {
     ...(sameDay ? {} : { dateStyle: "medium" }),
     timeStyle: "short",
   }).format(at);
@@ -25,12 +56,12 @@ export const timeParams = (lang: string, now: number, params: unknown): Record<s
 
 /** A day and time, such as "Nov 14, 2026, 3:14 PM", whichever day it is. */
 export const formatDateTime = (lang: string, iso: string) =>
-  new Intl.DateTimeFormat(lang, { dateStyle: "medium", timeStyle: "short" }).format(new Date(iso));
+  dateFormat(lang, { dateStyle: "medium", timeStyle: "short" }).format(new Date(iso));
 
 /** A day alone, such as "Nov 14", with its year unless it is `now`'s. */
 export const formatDay = (lang: string, iso: string, now: number) => {
   const at = new Date(iso);
-  return new Intl.DateTimeFormat(lang, {
+  return dateFormat(lang, {
     month: "short",
     day: "numeric",
     ...(at.getFullYear() === new Date(now).getFullYear() ? {} : { year: "numeric" }),
@@ -40,7 +71,7 @@ export const formatDay = (lang: string, iso: string, now: number) => {
 /** A day with its time, such as "Nov 14, 3:14 PM", with the year unless it is `now`'s. */
 export const formatDayTime = (lang: string, iso: string, now: number) => {
   const at = new Date(iso);
-  return new Intl.DateTimeFormat(lang, {
+  return dateFormat(lang, {
     month: "short",
     day: "numeric",
     hour: "numeric",
@@ -74,7 +105,7 @@ export const formatDue = (lang: string, iso: string, now: number) =>
 
 /** A length of time in one unit, such as "2 min". */
 const lengthIn = (lang: string) => (n: number, unit: "second" | "minute" | "hour" | "day") =>
-  new Intl.NumberFormat(lang, { style: "unit", unit, unitDisplay: "short" }).format(n);
+  numberFormat(lang, { style: "unit", unit, unitDisplay: "short" }).format(n);
 
 /**
  * How long until `iso`, in one unit rounded as `formatRelative` rounds,
@@ -110,4 +141,4 @@ export const formatWait = (lang: string, iso: string, now: number): string | und
 };
 
 export const formatPercent = (lang: string, ratio: number) =>
-  new Intl.NumberFormat(lang, { style: "percent" }).format(ratio);
+  numberFormat(lang, { style: "percent" }).format(ratio);
