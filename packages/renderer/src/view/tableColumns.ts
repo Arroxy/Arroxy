@@ -34,7 +34,7 @@ export const columnSizes: Readonly<
   left: { size: 92, min: 72 },
   channel: { size: 120, min: 80 },
   site: { size: 120, min: 72 },
-  quality: { size: 84, min: 56 },
+  quality: { size: 104, min: 56 },
   added: { size: 140, min: 80 },
   ended: { size: 136, min: 80 },
   folder: { size: 240, min: 100 },

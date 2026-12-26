@@ -20,6 +20,7 @@ import { flushSync } from "react-dom";
 import { sortText } from "@arroxy/client/file";
 import { keptLine, keptOf, makesTranscript } from "@arroxy/client/status";
 import { noticeWhy } from "@arroxy/client/text";
+import { isPlace } from "@arroxy/contract/base";
 import { ChevronDown, FileX, MoreHorizontal, X, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { WorkingButton } from "@/components/working-button";
@@ -1342,15 +1343,52 @@ const rowName = "min-w-0 truncate text-sm font-medium";
 const noticeInShort = (x: ReturnType<typeof useText>, n: Task["notices"][number]) =>
   x.t(`table.told.${n.code}`, { ...n.params, defaultValue: x.code("notice", n) });
 
+/** What `key` is set to for a download, unless it is known not to act on what the download makes. */
+const chosen = (t: Task, key: "quality.height" | "container.audio" | "folder") => {
+  const r = t.resolved[key];
+  return r === undefined || r.inactive !== undefined ? undefined : r.value;
+};
+
+/** Whether a person picked the very formats it takes. */
+const exact = (t: Task) => {
+  const formats = t.resolved["quality.formats"]?.value;
+  return typeof formats === "object" && formats !== null;
+};
+
+/**
+ * A download's quality in a cell: its picture's size once its file is there,
+ * until then the most it may take, or nothing where exact formats were
+ * picked, which only its page names; for sound its file type, since a record
+ * doesn't say which bitrate it has. Undefined where nothing is known of it yet.
+ */
+const qualityText = (x: ReturnType<typeof useText>, t: Task, file: string | undefined) => {
+  if (t.kind === "audio") {
+    const type =
+      file === undefined
+        ? chosen(t, "container.audio")
+        : /\.([a-z0-9]+)$/i.exec(file)?.[1]?.toLowerCase();
+    if (type === undefined || type === "auto" || type === "ask") return undefined;
+    const name = String(type);
+    return x.t(`code.choice.container.audio.${name}`, { defaultValue: name.toUpperCase() });
+  }
+  const height = t.result?.media?.height;
+  if (height !== undefined) return valueText(bareWords(x), "quality.height", height);
+  if (t.kind !== "video" || t.state._tag === "done" || exact(t)) return undefined;
+  const most = chosen(t, "quality.height");
+  return typeof most === "number" ? x.t("add.line.height", { n: most }) : undefined;
+};
+
 /** What a table's columns say of a record, whatever its state but for its status; a day's heading leaves the day to itself. */
 function useRecordCells() {
   const x = useText();
   return (t: Task, byDay: boolean): Cells => {
     const size = sizeOf(t);
     const sort = t.summary?.sort;
-    const height = t.result?.media?.height;
     const file = t.outputs.find((o) => o.required && o.state === "delivered")?.files[0];
-    const folder = typeof file === "string" ? folderOf(file) : undefined;
+    const made = typeof file === "string" ? file : undefined;
+    // Where its file is, or until it has one the folder chosen, under which a list makes its own.
+    const folder = made === undefined ? chosen(t, "folder") : folderOf(made);
+    const quality = qualityText(x, t, made);
     const fetching = fetchParts(x, statusOf(t));
     const until = statusOf(t).values?.["left"];
     return {
@@ -1365,7 +1403,7 @@ function useRecordCells() {
       left: fetching && typeof until === "string" ? <bdi>{x.left(until)}</bdi> : undefined,
       channel: byOf(t) && <bdi title={byOf(t)}>{byOf(t)}</bdi>,
       site: t.site && <bdi>{x.name.site(t.site)}</bdi>,
-      quality: height === undefined ? undefined : valueText(bareWords(x), "quality.height", height),
+      quality: quality && <span title={quality}>{quality}</span>,
       added: <span title={x.dateTime(t.added.at)}>{x.dayTime(t.added.at)}</span>,
       ended:
         "ended" in t.state ? (
@@ -1373,7 +1411,14 @@ function useRecordCells() {
             {byDay ? x.timeOfDay(t.state.ended) : x.dayTime(t.state.ended)}
           </span>
         ) : undefined,
-      folder: folder === undefined ? undefined : <PathEnd path={folder} />,
+      folder:
+        typeof folder !== "string" ? undefined : isPlace(folder) ? (
+          <span title={valueText(x, "folder", folder)}>
+            {valueText(bareWords(x), "folder", folder)}
+          </span>
+        ) : (
+          <PathEnd path={folder} />
+        ),
     };
   };
 }
