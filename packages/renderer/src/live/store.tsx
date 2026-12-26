@@ -888,8 +888,12 @@ export function useLiveProfileRecords(): ReadonlyMap<string, unknown> {
 }
 const noRecords: ReadonlyMap<string, unknown> = new Map();
 
-/** Keeps the actions of these tasks current while the calling screen shows them. */
-export function useSetActions(ids: ReadonlyArray<string>) {
+/**
+ * Keeps the actions of these tasks current while the calling screen shows them;
+ * none until the core says. While `pick` stays the same, tasks that join or
+ * leave by themselves leave the last ones standing until the new ones come.
+ */
+export function useSetActions(ids: ReadonlyArray<string>, pick?: unknown) {
   const l = useCore();
   const name = setName(ids);
   useEffect(
@@ -899,7 +903,11 @@ export function useSetActions(ids: ReadonlyArray<string>) {
     [l, name],
   );
   const actions = useSyncExternalStore(l.subscribe, () => l.get().sets[name]?.actions);
-  return (actions ?? noActions) as ReadonlyArray<Action>;
+  const last = useRef<{ readonly pick: unknown; readonly actions: typeof actions }>(undefined);
+  if (ids.length === 0 || pick === undefined || last.current?.pick !== pick)
+    last.current = undefined;
+  if (actions !== undefined) last.current = { pick, actions };
+  return (actions ?? last.current?.actions ?? noActions) as ReadonlyArray<Action>;
 }
 const noActions: ReadonlyArray<Action> = [];
 

@@ -4,7 +4,16 @@
 // ended. The cards and the table draw the same rows.
 import type { ReactNode } from "react";
 import type { Action, Task } from "@/store";
-import { all, choose, type How, type Row as RowKey, type Selection } from "./selection";
+import {
+  all,
+  choose,
+  follow,
+  type How,
+  isPicked,
+  type Row as RowKey,
+  type Selection,
+  stillWhole,
+} from "./selection";
 import { sections } from "./task";
 
 /** A group of rows under its heading: a section of what is still to come, or a day of the finished part. */
@@ -476,11 +485,82 @@ export const allAmong = (
   return { ...every, picked: without(every.picked, under), base: without(every.base, under) };
 };
 
+/** Whether a key is a list's one row, which may be missing: as it moves to the finished part, or under a filter. */
+const isOneRow = (key: string) =>
+  key.startsWith("list:") && !sections.some((g) => key.startsWith(`list:${g}:`));
+
+/**
+ * `s` as the rows now stand. A row picked whole gains what joined it, as
+ * `follow` says; then what no person sees to be picked goes: what is in a
+ * closed row, a list's or a trouble's, unless that row is picked and stands
+ * for it, a list's own task while its row isn't picked, and a list's cancelled
+ * download, which has no row while the list goes on. A pick a filter hides
+ * stays, as the bar says so, and so does one whose open row is still being
+ * read. A closed row that shows as picked is picked whole from then on, but not
+ * a list's one row by its downloads alone: it holds only those still to come,
+ * and would stand for all of them once it finishes. So they go as it finishes,
+ * or as another joins them. One no longer picked whole, or gone, but for a
+ * list's one row, is forgotten, so nothing that went comes back. A row a plain
+ * pick took alone is `follow`'s to keep.
+ *
+ * `every`: as `follow` takes it; `open`: the keys of the rows open, or not
+ * known yet to be closed; `tasks`: where the picked ones' records are. `s`
+ * itself when nothing changes, as its answer given back does.
+ */
+export const inSight = (
+  s: Selection,
+  rows: ReadonlyArray<DownloadRow>,
+  every: ReadonlyArray<DownloadRow>,
+  open: ReadonlySet<string>,
+  tasks: ReadonlyArray<Task>,
+): Selection => {
+  if (s.whole !== undefined || (s.picked.size === 0 && s.base.size === 0)) return s;
+  const grown = follow(s, every);
+  const shown = new Set<string>();
+  const folded = new Set<string>();
+  const whole = new Set(s.rows);
+  // The lists with one row for all of them: what finished has no other row.
+  const lists = new Map<string, { readonly closed: boolean; readonly going: boolean }>();
+  for (const r of rows) {
+    const closed = r.task === undefined && !open.has(r.key);
+    const oneRow = r.listTask !== undefined && (r.over || r.section !== undefined);
+    if (oneRow) lists.set(r.listTask, { closed, going: !r.over });
+    const picked = isPicked(grown, r);
+    if (closed && picked && (!oneRow || grown.picked.has(r.listTask))) whole.add(r.key);
+    if (r.task !== undefined || picked) for (const id of r.ids) shown.add(id);
+    else if (closed) for (const id of r.ids) folded.add(id);
+  }
+  for (const t of lists.size === 0 ? [] : tasks)
+    if (
+      t.section !== "needsYou" &&
+      (lists.has(t.ref.id) ||
+        t.origin.some((o) => o.task && lists.get(o.task)?.closed) ||
+        (lists.get(t.origin[0]?.task ?? "")?.going && t.state._tag === "cancelled"))
+    )
+      folded.add(t.ref.id);
+  const gone = new Set(
+    [...grown.picked, ...grown.base].filter((id) => folded.has(id) && !shown.has(id)),
+  );
+  const left =
+    gone.size === 0
+      ? grown
+      : { ...grown, picked: without(grown.picked, gone), base: without(grown.base, gone) };
+  if (whole.size === 0) return left;
+  const now = new Set(stillWhole({ ...left, rows: whole }, every).rows);
+  const there = new Set(every.map((r) => r.key));
+  for (const key of whole) if (!there.has(key) && isOneRow(key)) now.add(key);
+  const same = now.size === (s.rows?.size ?? 0) && [...now].every((key) => s.rows?.has(key));
+  return same ? left : { ...left, rows: now };
+};
+
 /**
  * How many videos Find shows by itself under the finished lists they are in: as many as
  * one page holds, so a letter that matches thousands opens nothing.
  */
 const FOUND = 100;
+
+const namedBy = (list: Task, words: string) =>
+  list.name.toLowerCase().includes(words.toLowerCase());
 /**
  * The keys of the finished lists Find opens, first to last while their matches fit in
  * `FOUND` together, so what matched is named. One whose own title has the words stays
@@ -495,12 +575,24 @@ export const openedByFind = (
   let room = FOUND;
   for (const t of lists) {
     const n = counts.get(t.ref.id) ?? 0;
-    if (n === 0 || n > room || t.name.toLowerCase().includes(words.toLowerCase())) continue;
+    if (n === 0 || n > room || namedBy(t, words)) continue;
     room -= n;
     open.add(`list:${t.ref.id}`);
   }
   return open;
 };
+
+/**
+ * The keys of the finished lists Find's words don't account for yet: their rows
+ * are from the words before, or `counts` is still on its way, so whether they
+ * are open isn't known.
+ */
+export const unsettledByFind = (
+  lists: ReadonlyArray<Task>,
+  words: string,
+  counts: ReadonlyMap<string, number>,
+): ReadonlyArray<string> =>
+  lists.flatMap((t) => (counts.get(t.ref.id) || namedBy(t, words) ? [] : [`list:${t.ref.id}`]));
 
 const comingOrder = ["downloading", "inLine", "paused"];
 /** Orders a list's downloads still to come: by section, then by their places in it, a nested list's within that list's own. */

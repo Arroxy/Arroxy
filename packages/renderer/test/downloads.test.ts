@@ -4,15 +4,17 @@ import {
   allAmong,
   countedOf,
   type DownloadRow,
+  inSight,
   openedByFind,
   pickAmong,
   rowsBy,
   rowsOf,
+  unsettledByFind,
   wholeListsOf,
   withUnder,
 } from "../src/view/downloadRows.ts";
 import { everything, finishedUnder, within } from "../src/view/downloads.ts";
-import { type How, none } from "../src/view/selection.ts";
+import { type How, none, stillWhole } from "../src/view/selection.ts";
 import { sameRow } from "../src/view/sameRow.ts";
 
 it("Move to trash on a playlist reaches only the finished downloads its row shows: none under Cancelled, and under a site, a kind, a time or Find those alone", () => {
@@ -145,6 +147,97 @@ it("a finished playlist picked is all its videos shown, and one unpicked leaves 
   ]);
 });
 
+// Bug: with two videos ticked and their playlist closed, the bar said "2 selected, 2 hidden by
+// the filter" with no filter on, and its Remove took them unseen.
+it("no action takes a download picked out of sight in a closed row, a playlist's or a trouble's, however it closed, while one a filter hides stays picked; and a going playlist picked beside another row takes in what comes, until one of its videos is unpicked", () => {
+  const video = (id: string, section = "done", list = "l", state = "done") => ({
+    ref: { id },
+    section,
+    state: { _tag: state },
+    origin: list === "" ? [] : [{ task: list }],
+  });
+  const y = { key: "y", ids: ["y"], task: video("y", "done", "") };
+  const nested = (...ids: ReadonlyArray<string>) =>
+    ids.map((id) => ({ key: id, ids: [id], task: video(id), nested: true }));
+  const rowsWith = (...rows: ReadonlyArray<object>) =>
+    [...rows, y] as unknown as ReadonlyArray<DownloadRow>;
+  const over = { key: "list:l", ids: ["l"], listTask: "l", over: true };
+  const going = (...ids: ReadonlyArray<string>) => ({
+    key: "list:l",
+    ids,
+    listTask: "l",
+    section: "downloading",
+  });
+  const known = [
+    ...["a", "b", "c"].map((id) => video(id)),
+    video("x", "done", "l", "cancelled"),
+    video("l", "downloading", ""),
+  ] as unknown as ReadonlyArray<Task>;
+  const open = new Set(["list:l"]);
+  const shut = new Set<string>();
+  const of = (...ids: ReadonlyArray<string>) => ({ picked: new Set(ids), base: new Set(ids) });
+  const seen = (s: typeof none, rows: ReadonlyArray<DownloadRow>, expanded = shut) =>
+    inSight(s, rows, rows, expanded, known);
+  const pick = (s: typeof none, rows: ReadonlyArray<DownloadRow>, key: string, how: How) =>
+    stillWhole(pickAmong(s, rows, key, how), rows);
+  const ids = (s: typeof none) => [...s.picked].sort();
+
+  // A finished playlist: closed over its videos, closed while picked itself, and open.
+  expect(ids(seen(of("a", "y"), rowsWith(over)))).toEqual(["y"]);
+  expect(ids(seen(of("l", "a", "y"), rowsWith(over)))).toEqual(["l", "y"]);
+  expect(ids(seen(of("a", "y"), rowsWith(over, ...nested("a", "b")), open))).toEqual(["a", "y"]);
+  // Open with a filter hiding one, or hiding its row too: the bar tells of it.
+  expect(ids(seen(of("a", "y"), rowsWith(over, ...nested("b")), open))).toEqual(["a", "y"]);
+  expect(ids(seen(of("a", "y"), rowsWith()))).toEqual(["a", "y"]);
+  // A range made anew after it closed doesn't bring its video back.
+  const ranged = { picked: new Set(["y"]), base: new Set(["a"]), anchor: "y" };
+  expect(ids(pick(seen(ranged, rowsWith(over)), rowsWith(over), "y", "range"))).toEqual(["y"]);
+
+  // Failures folded into one closed row, and more joining it once it is picked.
+  const trouble = (...ids: ReadonlyArray<string>) => rowsWith({ key: "trouble", ids, trouble: {} });
+  expect(ids(seen(of("f", "y"), trouble("f", "g")))).toEqual(["y"]);
+  const both = trouble("f", "g");
+  const folded = pick(of("y"), both, "trouble", "toggle");
+  expect(ids(seen(folded, trouble("f", "g", "h")))).toEqual(["f", "g", "h", "y"]);
+  // Each picked by itself, the closed row shows as picked, and is.
+  expect(ids(seen(seen(of("f", "g"), both), trouble("f", "g", "h")))).toEqual(["f", "g", "h"]);
+  // Gone, as once its downloads go on, it takes in none that fail that way later.
+  const on = rowsWith({ key: "f", ids: ["f"], task: video("f", "downloading", "") });
+  expect(ids(seen(seen(folded, on), trouble("h", "k")))).toEqual(["f", "g", "y"]);
+  // Find unfolds it, and one of its downloads falls into another closed row: that pick goes for
+  // good, not back and forth at each draw.
+  const inLine = rowsWith({ key: "list:inLine:x", ids: ["f", "k"], listTask: "x" });
+  const split = inSight(folded, inLine, [...both, ...inLine], shut, known);
+  expect(ids(split)).toEqual(["g", "y"]);
+  expect(inSight(split, inLine, [...both, ...inLine], shut, known)).toBe(split);
+
+  // A playlist picked while its links are read, whose own task its row holds until then: it
+  // takes in what comes, and is picked still once it is finished.
+  const first = pick(of("y"), rowsWith(going("l", "a")), "list:l", "toggle");
+  const later = seen(first, rowsWith(going("a", "b")));
+  expect(ids(later)).toEqual(["a", "b", "y"]);
+  expect(ids(seen(later, rowsWith(over)))).toEqual(["l", "y"]);
+  // A picked link that turns out to be a playlist is the playlist picked.
+  const link = seen(of("l", "y"), rowsWith(going("l")));
+  expect(ids(seen(link, rowsWith(going("l", "a"))))).toEqual(["a", "l", "y"]);
+  // One of its videos unpicked: nothing more joins, and closing it leaves none of it picked.
+  const opened = rowsWith(going("l", "a", "b"), ...nested("a", "b"));
+  const less = pick(seen(first, opened, open), opened, "a", "toggle");
+  expect(
+    ids(seen(less, rowsWith(going("l", "a", "b", "c"), ...nested("a", "b", "c")), open)),
+  ).toEqual(["b", "y"]);
+  expect(ids(seen(less, rowsWith(going("a", "b"))))).toEqual(["y"]);
+  // One of them cancelled has no row while the playlist goes on; one that finished has.
+  expect(
+    ids(seen(of("x", "a", "y"), rowsWith(going("l", "b"), ...nested("b", "a")), open)),
+  ).toEqual(["a", "y"]);
+  // Its only video picked isn't the playlist picked.
+  const only = pick(of("y"), rowsWith(going("a"), ...nested("a")), "a", "toggle");
+  expect(ids(seen(only, rowsWith(going("a", "b"), ...nested("a", "b")), open))).toEqual(["a", "y"]);
+  // Nor is it once closed over the last one to come, when it finishes with all it has.
+  expect(ids(seen(seen(only, rowsWith(going("a"))), rowsWith(over)))).toEqual(["y"]);
+});
+
 it("Find opens the finished playlists a match is in, but none whose own title has the words, nor one with more matches than a page", () => {
   const list = (id: string, name: string) =>
     ({ ref: { _tag: "task", id }, name }) as unknown as Task;
@@ -162,4 +255,6 @@ it("Find opens the finished playlists a match is in, but none whose own title ha
     ["last", 2],
   ]);
   expect([...openedByFind(lists, "cats", counts)]).toEqual(["list:one", "list:last"]);
+  // Whether one with no match and no such title is open isn't known: its row is from the words before.
+  expect(unsettledByFind(lists, "cats", counts)).toEqual(["list:none"]);
 });

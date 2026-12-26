@@ -2,8 +2,8 @@
 // click, Shift+click from the anchor, select all, clear. It holds items' ids,
 // not rows' places, so it follows each item through updates and filters; a
 // row may stand for several items (a list's entries in one section), which
-// it selects together, and a row a plain pick took stays picked whole as its
-// items change. Pure, so a test drives it without a screen.
+// it selects together, and a row picked itself stays picked whole as items
+// join it. Pure, so a test drives it without a screen.
 
 /** One row, in order: its key and the ids of the items it stands for. */
 export type Row = { readonly key: string; readonly ids: ReadonlyArray<string> };
@@ -26,6 +26,8 @@ export type Selection = {
    * `seen`, which the person may have taken out since.
    */
   readonly comes?: { readonly of: string; readonly seen: ReadonlySet<string> };
+  /** The rows for several items picked beside others, by key, which `follow` keeps picked as items join them. */
+  readonly rows?: ReadonlySet<string>;
 };
 
 export const none: Selection = { picked: new Set(), base: new Set() };
@@ -34,6 +36,14 @@ export const none: Selection = { picked: new Set(), base: new Set() };
 export type How = "plain" | "toggle" | "range";
 
 const idsOf = (rows: ReadonlyArray<Row>) => rows.flatMap((r) => r.ids);
+
+/** The rows `s` holds whole, with those of `more` that stand for several items. */
+const wholeWith = (s: Selection, more: ReadonlyArray<Row>): ReadonlySet<string> =>
+  new Set([
+    ...(s.rows ?? []),
+    ...(s.whole === undefined ? [] : [s.whole]),
+    ...more.flatMap((r) => (r.ids.length === 1 && r.ids[0] === r.key ? [] : [r.key])),
+  ]);
 
 /** Whether every item a row stands for is picked. */
 export const isPicked = (s: Selection, row: Row) =>
@@ -71,13 +81,20 @@ export function choose(
       picked: new Set([...base, ...idsOf(rows.slice(a, b + 1))]),
       anchor: rows[start]!.key,
       base,
+      rows: wholeWith(s, rows.slice(a, b + 1)),
     };
   }
   if (how === "toggle") {
     const picked = new Set(s.picked);
     if (isPicked(s, row)) row.ids.forEach((id) => picked.delete(id));
     else row.ids.forEach((id) => picked.add(id));
-    return { picked, anchor: key, base: picked, ...(s.comes ? { comes: s.comes } : {}) };
+    return {
+      picked,
+      anchor: key,
+      base: picked,
+      rows: wholeWith(s, [row]),
+      ...(s.comes ? { comes: s.comes } : {}),
+    };
   }
   const picked = new Set(row.ids);
   if (row.ids.length === 1 && row.ids[0] === key) return { picked, anchor: key, base: new Set() };
@@ -87,17 +104,45 @@ export function choose(
 /**
  * The selection as it stands: a row a plain pick took alone stays picked
  * whole, the items it gains and loses with it, such as a list's entries
- * arriving; any other pick, Cmd/Ctrl, a range, all or none, ends that.
+ * arriving. One picked beside others (`rows`) gains items the same way; what
+ * leaves it stays picked where it went.
  * `existing` is every row that exists, shown or hidden by a filter or find,
  * which doesn't end the pick; the other functions take the rows shown.
  * While the row is gone, such as a section emptied between a list's
  * entries, nothing is picked, and the row comes back picked.
  */
 export const follow = (s: Selection, existing: ReadonlyArray<Row>): Selection => {
-  if (s.whole === undefined) return s;
-  const row = existing.find((r) => r.key === s.whole);
-  return { ...s, picked: new Set(row?.ids ?? []) };
+  if (s.whole !== undefined) {
+    const row = existing.find((r) => r.key === s.whole);
+    return { ...s, picked: new Set(row?.ids ?? []) };
+  }
+  if (!s.rows?.size || s.picked.size === 0) return s;
+  const picked = new Set(s.picked);
+  const base = new Set(s.base);
+  for (const r of existing) {
+    if (!s.rows.has(r.key) || isPicked(s, r)) continue;
+    // A range made anew keeps the row whole too, where it was picked before the range.
+    if (r.ids.every((id) => !s.picked.has(id) || s.base.has(id)))
+      for (const id of r.ids) base.add(id);
+    for (const id of r.ids) picked.add(id);
+  }
+  return picked.size === s.picked.size ? s : { ...s, picked, base };
 };
+
+/**
+ * `s` after a pick, holding whole only those of its `rows` that still are: not
+ * one with an item unpicked, nor one a filter shows in part. `existing` as
+ * `follow` takes it.
+ */
+export const stillWhole = (s: Selection, existing: ReadonlyArray<Row>): Selection =>
+  s.rows === undefined
+    ? s
+    : {
+        ...s,
+        rows: new Set(
+          existing.flatMap((r) => (s.rows!.has(r.key) && isPicked(s, r) ? [r.key] : [])),
+        ),
+      };
 
 /** Every item the rows shown stand for; `coming`: the list they are of, while more of its rows are still to come. */
 export const all = (s: Selection, rows: ReadonlyArray<Row>, coming?: string): Selection => {
@@ -107,6 +152,7 @@ export const all = (s: Selection, rows: ReadonlyArray<Row>, coming?: string): Se
     ...(s.anchor === undefined ? {} : { anchor: s.anchor }),
     picked,
     base: picked,
+    rows: wholeWith(s, rows),
     ...(coming === undefined ? {} : { comes: { of: coming, seen: new Set(ids) } }),
   };
 };
@@ -115,7 +161,7 @@ export const all = (s: Selection, rows: ReadonlyArray<Row>, coming?: string): Se
  * The selection with the rows that came into list `of` since Select all took
  * it; `s` itself where none did, or where it took another list or no list that
  * was still filling.  A row the person took out, such as a playlist's, stays
- * out with all that comes into it.
+ * out with all that comes into it; one taken is picked whole, as `all` takes it.
  */
 export const withComers = (s: Selection, rows: ReadonlyArray<Row>, of: string): Selection => {
   if (s.comes?.of !== of) return s;
@@ -128,7 +174,17 @@ export const withComers = (s: Selection, rows: ReadonlyArray<Row>, of: string): 
     ),
   );
   const picked = new Set([...s.picked, ...fresh.filter((id) => !out.has(id))]);
-  return { ...s, picked, base: picked, comes: { of, seen: new Set([...seen, ...fresh]) } };
+  // Not one that was there: the person may have taken out what has left it since.
+  const taken = rows.filter(
+    (r) => isPicked({ ...s, picked }, r) && !r.ids.some((id) => seen.has(id)),
+  );
+  return {
+    ...s,
+    picked,
+    base: picked,
+    rows: wholeWith(s, taken),
+    comes: { of, seen: new Set([...seen, ...fresh]) },
+  };
 };
 
 /** The selection as it is, taking no more rows by itself. */

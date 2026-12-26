@@ -104,6 +104,7 @@ import {
   none,
   prune,
   settled,
+  stillWhole,
   withComers,
 } from "@/view/selection";
 import {
@@ -156,11 +157,13 @@ import {
   countedOf,
   type DownloadRow,
   type Group,
+  inSight,
   isOver,
   openedByFind,
   pickAmong,
   rowsOf,
   standsForList,
+  unsettledByFind,
   type Trouble,
   type WholeList,
   withUnder,
@@ -292,7 +295,14 @@ export function useTaskList({
   /** Opens a task's details, or none; `through`: the tasks they step through. */
   onSelect: (id: string | undefined, through?: ReadonlyArray<string>) => void;
 }) {
-  const [chosen, setSel] = useState<Selection>(none);
+  const [chosen, setChosen] = useState<Selection>(none);
+  // Counts the picks the person makes, and what takes one of them out of sight: until it goes up,
+  // the bar's buttons stand while their downloads change.
+  const [picks, setPicks] = useState(0);
+  const setSel = (to: Selection) => {
+    setChosen(to);
+    setPicks((n) => n + 1);
+  };
   const [work, drawWork] = useState<Work>();
   const nowWork = useRef(work);
   const setWork = (to: Work) => {
@@ -310,7 +320,7 @@ export function useTaskList({
   // The picks and the lists' heads `all` doesn't hold, read by id.
   const elsewhere = useNamedTasks({
     ids: [
-      ...[...chosen.picked].filter((id) => !read.has(id)),
+      ...[...new Set([...chosen.picked, ...chosen.base])].filter((id) => !read.has(id)),
       // A list's one row is its outermost list's, any other its innermost's.
       ...all.flatMap((t) =>
         [t.origin[0]?.task, t.origin.at(-1)?.task].flatMap((head) =>
@@ -323,7 +333,7 @@ export function useTaskList({
   // core, and, for one still going, from the window's own tasks, which hold a
   // download as it finishes, before that read does, so its row is never
   // without it.
-  const { tasks: live } = useStore();
+  const { tasks: live, downloadsComing } = useStore();
   // While words stand in Find, the finished lists with a match open by themselves, and what
   // the person opens or closes of them holds until the words change: clearing them brings
   // back what was open before.
@@ -351,14 +361,10 @@ export function useTaskList({
     setTurned(undefined);
   }, [over]);
   const found = new Set(foundIn.map((t) => `list:${t.ref.id}`));
-  const expanded = new Set([
-    ...opened,
-    ...openedByFind(
-      foundIn,
-      words,
-      new Map((last.current.counts ?? []).map((g) => [g.key["origin"]!, g.count])),
-    ),
-  ]);
+  const counts = new Map(
+    (last.current.counts ?? []).map((g) => [g.key["origin"]!, g.count] as const),
+  );
+  const expanded = new Set([...opened, ...openedByFind(foundIn, words, counts)]);
   if (!over)
     for (const [key, open] of turned?.to ?? [])
       // One going again is no longer Find's to open.
@@ -411,6 +417,11 @@ export function useTaskList({
   const rows = shown.flatMap((g) => g.rows);
   const everyRow = every.flatMap((g) => rowsOf(g, known, expanded, finished));
   const there = new Set<string>(known.map((t) => t.ref.id));
+  // What began the selection, where that decides whether it is a bulk one, until nothing is
+  // picked or another pick. A long-press on a touch screen starts one, which stays on, even of
+  // the task the details show; a right click picks one row for its menu, which is none, though
+  // it opens no details.
+  const [begun, setBegun] = useState<"press" | "menu">();
   const stands = prune(chosen, (id) => !elsewhere.complete || there.has(id));
   // What Select all took goes on taking rows until the last is in, whose draw it still takes, the
   // finished ones that wait for it too.  Of another list, as once a filter changes, it would act on
@@ -421,17 +432,52 @@ export function useTaskList({
       : stands.comes.of === coming?.of
         ? withComers(stands, rows, coming.of)
         : none;
-  const kept = filled.comes !== undefined && coming?.more !== true ? settled(filled) : filled;
-  /** Select all has yet to take rows still to come, so its buttons would reach fewer than all. */
-  const waits = kept.comes !== undefined;
-  // A pick the core no longer has goes for good, so a later read can't bring it back.
+  const taken = filled.comes !== undefined && coming?.more !== true ? settled(filled) : filled;
+  // The one the details show stays picked, as they stay open.
+  const detailed =
+    begun !== "press" &&
+    taken.picked.size === 1 &&
+    selected !== undefined &&
+    taken.picked.has(selected);
+  const kept = detailed
+    ? taken
+    : inSight(
+        taken,
+        rows,
+        everyRow,
+        new Set([...expanded, ...unsettledByFind(foundIn, words, counts)]),
+        [...known, ...(last.current.under ?? [])],
+      );
+  // What Select all takes, or what a row picked whole holds, a filter's matches or not, may have
+  // yet to come, so the buttons would reach fewer than all.
+  const waits =
+    kept.comes !== undefined ||
+    (downloadsComing !== undefined && (kept.whole !== undefined || !!kept.rows?.size));
+  // Whether what the person sees as picked lost one, other than a list's own task or one that
+  // ended under it, while the list stays picked and stands for both.
+  const lost = () => {
+    const lists = new Set<string>(
+      rows.flatMap((r) => (r.listTask && isPicked(kept, r) ? [r.listTask] : [])),
+    );
+    return known.some(
+      (t) =>
+        chosen.picked.has(t.ref.id) &&
+        !kept.picked.has(t.ref.id) &&
+        !lists.has(t.ref.id) &&
+        !(t.section === "done" && t.origin.some((o) => o.task && lists.has(o.task))),
+    );
+  };
+  const unseen = kept !== chosen && lost();
+  // A pick the core no longer has, or a row closed over, goes for good, so nothing later
+  // brings it back.
   useEffect(() => {
     if (kept === chosen) return;
-    setSel(kept);
+    setChosen(kept);
+    if (unseen) setPicks((n) => n + 1);
     // Work that ends before the next draw finds it.
     nowChosen.current = kept;
     if (nowWork.current?.of === chosen) setWork({ ...nowWork.current, of: kept });
-  }, [kept, chosen]);
+  }, [kept, chosen, unseen]);
   const own = follow(kept, everyRow);
   // Whether a selection is just what the details show: that task, or the
   // entries of the list's row whose task they show. Any other is a bulk selection, such as
@@ -447,11 +493,6 @@ export function useTaskList({
       ? choose(none, rows, list.key, "plain")
       : { picked: new Set([id]), anchor: id, base: new Set() };
   };
-  // What began the selection, where that decides whether it is a bulk one, until nothing is
-  // picked or another pick. A long-press on a touch screen starts one, which stays on, even of
-  // the task the details show; a right click picks one row for its menu, which is none, though
-  // it opens no details.
-  const [begun, setBegun] = useState<"press" | "menu">();
   useEffect(() => {
     if (begun && own.picked.size === 0) setBegun(undefined);
   }, [begun, own.picked.size]);
@@ -463,7 +504,11 @@ export function useTaskList({
   // While an open list's downloads are still read, its row alone stands for them: each page
   // would be another set, whose actions the bar waits for.
   const reading = openLists.length > 0 && (under === undefined || under.more !== undefined);
-  const offered = useSetActions(bulk && !waits ? [...(reading ? own : sel).picked] : []);
+  // A row closed or opened may drop picks as a click does, so nothing offered before it stands.
+  const offered = useSetActions(
+    bulk && !waits ? [...(reading ? own : sel).picked] : [],
+    [picks, ...expanded].join(" "),
+  );
   // While a pick narrows what a finished list's row shows, the Remove of a selection with one in
   // it takes what is left of that list, beside the other rows picked: the two sets' as one.
   // One the pick hides, or whose row isn't read, loses nothing to it.
@@ -539,7 +584,7 @@ export function useTaskList({
     // A selection at work has done its part: a pick meanwhile adds nothing to it, though a row
     // of it can still be taken out.
     const drops = how === "toggle" && rows.some((r) => r.key === key && isPicked(sel, r));
-    setSel(pickAmong(working && !drops ? none : sel, rows, key, how, from));
+    setSel(stillWhole(pickAmong(working && !drops ? none : sel, rows, key, how, from), everyRow));
     // Adding to a long-press's selection keeps it on; any pick after a right click's is its own.
     if (how === "plain" || begun === "menu") setBegun(undefined);
     const row = rows.find((r) => r.key === key);
@@ -715,7 +760,12 @@ export function useTaskList({
     },
     press,
     selectAll: () => {
-      setSel(allAmong(working ? none : sel, rows, coming?.more ? coming.of : undefined));
+      setSel(
+        stillWhole(
+          allAmong(working ? none : sel, rows, coming?.more ? coming.of : undefined),
+          everyRow,
+        ),
+      );
       if (begun === "menu") setBegun(undefined);
     },
     /** Drops what is picked; none while that is just what the details show, which closing them drops. */
