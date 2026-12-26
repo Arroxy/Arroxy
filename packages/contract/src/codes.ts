@@ -1413,11 +1413,12 @@ export const notices = {
   ), // action add_channel_videos
   // A search's complete walk never added a task, though nobody left a result
   // out and no link of its paste took one: the site gives only a preview of
-  // `count` of them (`preview_only`).
+  // `count` of them (`preview_only`).  Only a new search looks again: what
+  // this one decided stays, whoever signs in after it.
   // `entryWord`: what the site calls its entries.
   only_previews: c(
     "site",
-    "Nothing to download: {site} gives only a preview of {count, plural, one {# entry} other {# entries}}",
+    "Nothing to download: {site} gives only a preview of {count, plural, one {# entry} other {# entries}}. With a membership, sign in and search again to find whole ones",
     { ...site, count: Tallied, entryWord: EntryWord.strict },
   ),
   // A list task's complete walk turned `count` entries away `wrong_kind`,
