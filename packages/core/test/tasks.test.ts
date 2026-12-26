@@ -2148,6 +2148,46 @@ const formatsOf = (picks: ReadonlyArray<Pick>) => picks.map((p) => p.format).sor
 
 // ---- The add: profile, language, pin.
 
+// The plans of links nobody has looked up yet are kept for all that rest on
+// the same: these two hold the same values, and differ in which are built in.
+it.effect(
+  "a built-in profile and its copy, planned in either order, each say whether their quality is built in",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const copyOf = (profile: string) =>
+        Effect.map(
+          h.call("edit", {
+            batch: [
+              {
+                ref: { _tag: "profile" },
+                patch: { name: `Copy of ${profile}`, copyOf: { profile } },
+              },
+            ],
+          }),
+          (r) => r["results"][0]["created"]["key"] as string,
+        );
+      const source = (profile: string) =>
+        Effect.map(
+          h.call("plan", {
+            of: {
+              _tag: "add",
+              inputs: [{ _tag: "link", url: "https://fake.test/one" }],
+              profile,
+            },
+          }),
+          (p) => p["planned"][0]["choices"]["quality.height"]["source"] as string,
+        );
+      const copy1080 = yield* copyOf("builtin.1080p");
+      const copy720 = yield* copyOf("builtin.720p");
+      expect([yield* source("builtin.1080p"), yield* source(copy1080)]).toEqual([
+        "built_in",
+        "set",
+      ]);
+      expect([yield* source(copy720), yield* source("builtin.720p")]).toEqual(["set", "built_in"]);
+    }),
+);
+
 // The bar's Remember box and `--remember` travel in the add's own call, so
 // the add and its sites never disagree halfway.
 it.effect(

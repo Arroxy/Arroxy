@@ -2504,6 +2504,9 @@ const WRITE_AGAIN_MOST = 3_600_000;
 const KEEP_KEYS = 200_000;
 const FOUND_FOR = 60_000_000; // µs a hold may last for its step to keep the folder its look found (`offer`)
 const START_NOW_EXTRA = 3; // how far past the network's and probe's slots Start now and the question lane run
+// How many plans of links not looked up yet are kept (`keptBlind`): those of
+// a few pastes, each with a few sorts of link.
+const BLIND_KEPT = 64;
 // How many new tasks are readied with the thread held (`readiedTogether`),
 // and how many turns others then get before the next ones: one read of a long
 // queue takes hundreds, so with a turn a chunk it would wait out the list.
@@ -3831,6 +3834,31 @@ export const makeTasks = (
   // as served's picture and sound, else its plan's.
   const kindOf = (plan: { readonly made?: string; readonly kind: { readonly value: string } }) =>
     plan.made ?? plan.kind.value;
+  // Keeps what `work` makes of a link nobody has looked up yet, by all that it
+  // rests on: every link of a paste of thousands has the same layers and says
+  // the same of itself, and each is planned several times before its look-up.
+  // What it makes is shared, so it is never changed.
+  const keptBlind = <A>(work: (layers: Layers, known: Known, sample?: string) => A) => {
+    const made = new Map<string, A>();
+    return (layers: Layers, known: Known, sample?: string): A => {
+      // An entry's place in its list and an item's key are each their own.
+      if (known.origin !== undefined || known.item !== undefined)
+        return work(layers, known, sample);
+      // Neither changes while this core runs.
+      const { homes: _homes, off: _off, ...said } = known;
+      // A set, as of a profile's values that are built in, is `{}` in JSON.
+      const key = JSON.stringify([layers, said, sample], (_, v: unknown) =>
+        v instanceof Set ? [...v] : v,
+      );
+      const had = made.get(key);
+      if (had !== undefined) return had;
+      const plan = work(layers, known, sample);
+      if (made.size >= BLIND_KEPT) made.clear();
+      made.set(key, plan);
+      return plan;
+    };
+  };
+  const blindPlan = keptBlind((layers, known) => resolve(layers, undefined, known));
   const planOf = (t: TaskFacts, a: AddRow, offer: Offer | undefined = parse<Offer>(t.offer)) =>
     Effect.gen(function* () {
       const l = yield* layersOf(t, a);
@@ -3848,10 +3876,8 @@ export const makeTasks = (
           { ...knownOf(t, a), beside: { stem: sourceOf(t)?.stem ?? "" } },
         );
       const origin = yield* originLists(t.id);
-      return resolve(l, offer, {
-        ...knownOf(t, a),
-        ...(origin.length === 0 ? {} : { origin }),
-      });
+      const known = { ...knownOf(t, a), ...(origin.length === 0 ? {} : { origin }) };
+      return offer === undefined ? blindPlan(l, known) : resolve(l, offer, known);
     });
   // The kind of each done task of `ts` that made its file, as its result
   // has it from the plan that made it (`library.begin`), in one read: planning
@@ -21461,8 +21487,8 @@ export const makeTasks = (
 
   // A plan over a sample: the type the layers give (the sample's, when
   // asked), its sample offer, and what the blind resolve leaves pending.
-  const sampled = (layers: Layers, known: Known, sample?: string) => {
-    const blind = resolve(layers, undefined, known);
+  const sampled = keptBlind((layers, known, sample) => {
+    const blind = blindPlan(layers, known);
     const type = sample ?? blind.libraryType.value;
     // Subtitle tracks in the languages the plan asks, whichever they are.
     const asked = blind.choices["subtitles.languages"]?.value;
@@ -21491,7 +21517,7 @@ export const makeTasks = (
         if (walks !== undefined) choices[k] = walks;
       }
     return { plan: { ...plan, choices }, offer, type };
-  };
+  });
 
   // A list task's sample plan, which is an item's and reads none of a walk's
   // choices, with those the list's own plan reads under the same layers.
