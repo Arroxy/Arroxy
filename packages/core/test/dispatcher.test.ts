@@ -105,6 +105,41 @@ it.effect(
     }),
 );
 
+// Bug: Start now on a download the pass had offered before waited until the
+// pass had offered every other one, seconds with thousands waiting.
+it.effect(
+  "a step readied again while a pass runs is offered next, though the pass offered it before; one whose hold's time comes then waits for the pass to end",
+  () =>
+    Effect.gen(function* () {
+      const offered: Array<string> = [];
+      const all = yield* Deferred.make<void>();
+      const d: Effect.Success<ReturnType<typeof makeDispatcher>> = yield* makeDispatcher((s) =>
+        Effect.gen(function* () {
+          offered.push(s.task);
+          if (s.task === "3") {
+            yield* d.ready(step("1"), { turn: "A", lane: "now" });
+            // Comes while this offer is under way.
+            yield* TestClock.adjust("1 second");
+          }
+          if (offered.length === 11) yield* Deferred.succeed(all, undefined);
+          return offered.length > 2
+            ? started
+            : ({
+                _tag: "hold",
+                hold: hold(
+                  { code: "pacing", params: { site: "s", cap: false } },
+                  s.task === "2" ? { until: (yield* now) + 1_000_000 } : { keys: ["other"] },
+                ),
+              } as const);
+        }),
+      );
+      for (let i = 1; i <= 9; i++)
+        yield* d.ready(step(String(i)), { turn: "A", lane: "turn", order: i });
+      yield* Deferred.await(all);
+      expect(offered).toEqual(["1", "2", "3", "1", "4", "5", "6", "7", "8", "9", "2"]);
+    }),
+);
+
 // Bug: after a route change, a download whose proxy couldn't be used stayed
 // held for good when another site's cooldown on the new route came first.
 it.effect(

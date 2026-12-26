@@ -674,6 +674,9 @@ export const makeDispatcher = Effect.fn(function* (
             }),
             Effect.suspend(() => {
               e.again = true;
+              // In the next pass if this one offered it: steps held for a
+              // site's spacing come due together, again and again, and would
+              // keep a pass from the steps behind them.
               running?.place(e);
               return Effect.asVoid(Queue.offer(wakes, undefined));
             }),
@@ -793,10 +796,12 @@ export const makeDispatcher = Effect.fn(function* (
         const past = h ?? lastHolds.get(id) ?? old?.past;
         if (past !== undefined) e.past = past;
         put(e);
-        running?.place(e);
         const woke = h?.keys.some((k) => (lastWake.get(k) ?? -1) >= h.since) === true;
         if (h !== undefined && !woke) yield* hold(e, h);
         else {
+          // In the running pass, though it offered the step before: a Start
+          // now would else wait until a pass over thousands ends.
+          running?.retry(e);
           yield* lift(step);
           yield* Queue.offer(wakes, undefined);
         }
