@@ -938,6 +938,7 @@ const ReworkRefused = phrasesOf("ReworkRefused", {
   not_found: "the file wasn't found",
   deleted: "the result was deleted",
   changed: "the file changed since Arroxy delivered it",
+  unread: "Arroxy doesn't know all that is in it, and would lose the rest",
   cut: "the file is already cut",
   nothing: "nothing to remake",
   other_task: "another task made the file; this one had it",
@@ -3426,7 +3427,7 @@ export const editability = {
   }),
   at_retry: e("Applies at Retry"),
   at_retry_discarding: e("Applies at Retry, discarding the downloaded part"),
-  rework: e("Remakes the delivered file"),
+  rework: e("Changes the file when it's made again"), // a Rework, which an edit offers and never sends
   fixed: e("Fixed: {why}", { why: FixedWhy.strict }),
 };
 

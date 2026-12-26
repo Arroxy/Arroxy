@@ -818,6 +818,8 @@ const actionLine = (
 // second remake the core would refuse (`remake_underway`, the words the
 // window shows); any other state is the file's own.
 const heldText = (a: Obj, w: Wording) => {
+  const refused = a["refused"] as { readonly code: string; readonly message: string } | undefined;
+  if (refused !== undefined) return ` ${say("tree.held", { why: w.code("skip", refused) })}`;
   const state = a["unavailable"];
   // A set's action that leaves tasks out says why in its `leftOut` tail.
   if (typeof state !== "string" || a["leftOut"] !== undefined) return "";

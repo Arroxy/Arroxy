@@ -15123,6 +15123,119 @@ it.effect(
     }),
 );
 
+// Bug: the offer to make a finished file again was in the edit's answer
+// alone, so once that was gone nothing led to it, and a file changed or gone
+// since got no word of why the edit came to nothing.
+it.effect(
+  "a finished download offers to make its file again as long as its choices ask for something the file isn't, several together with their number, and says why where the file was changed or is gone",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const folder = path.join(h.dir, "out");
+      const one = yield* doneTask(h, folder);
+      const two = yield* doneTask(h, path.join(h.dir, "other"));
+      yield* TestClock.adjust("1 minute");
+      const remake = (r: Rec) =>
+        (r["actions"] as ReadonlyArray<Rec>).find((a) => a["code"] === "rework");
+      const set = Effect.map(
+        h.call("find", {
+          of: { _tag: "task", where: { ids: [one.id, two.id] } },
+        }),
+        remake,
+      );
+      expect(remake(one.done)).toBeUndefined();
+      expect(yield* set).toBeUndefined();
+      const tags = { choices: { "embed.tags": false } };
+      const saved = yield* h.write(one.id, tags);
+      expect(remake(saved as never)).toBeDefined();
+      yield* h.write(two.id, tags);
+      expect(remake(yield* h.record(two.id))?.["refused"]).toBeUndefined();
+      const both = (yield* set)!;
+      expect(both["reach"]["count"]).toBe(2);
+      yield* send(h, both);
+      for (const { id } of [one, two]) {
+        const made = yield* h.until(id, (r) => r["state"]["_tag"] === "done" && r["epoch"] === 2);
+        expect(remake(made)).toBeUndefined();
+      }
+      yield* TestClock.adjust("1 minute");
+      // A choice taken back asks for it too, and one put back as the file is for nothing.
+      yield* h.write(one.id, { choices: { "embed.tags": null } });
+      expect(remake(yield* h.record(one.id))).toBeDefined();
+      yield* h.write(one.id, tags);
+      expect(remake(yield* h.record(one.id))).toBeUndefined();
+      const said = (id: string) =>
+        Effect.gen(function* () {
+          const w = yield* h.write(id, { choices: { "embed.tags": true } });
+          return {
+            changed: w.changed,
+            why: w.skipped.map((k) => [k.code, k.params]),
+            offers: w.actions?.map((a) => a["code"]),
+            record: remake(yield* h.record(id))?.["refused"]?.["params"],
+          };
+        });
+      fs.appendFileSync(one.file, "edited");
+      expect(yield* said(one.id)).toEqual({
+        changed: [one.id],
+        why: [["rework_refused", { why: "changed" }]],
+        offers: ["download_again"],
+        record: { why: "changed" },
+      });
+      fs.rmSync(path.join(h.dir, "other", "One [one].mp4"));
+      expect(yield* said(two.id)).toEqual({
+        changed: [two.id],
+        why: [["rework_refused", { why: "not_found" }]],
+        offers: ["find_it", "download_again"],
+        record: { why: "not_found" },
+      });
+      expect(yield* set).toBeUndefined();
+    }),
+);
+
+// Bug: a file that couldn't take a cover, or a video with subtitles of its
+// own, was judged by what it lacks, so the offer never went, and its button
+// took those subtitles out.
+it.effect(
+  "the offer to make a finished file again asks only for what was chosen since it was made: never for a cover its file can't hold; it stays through a Retry for something else, and leaves a video's own subtitles in",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const { id } = yield* h.add({
+        choices: { folder: path.join(h.dir, "out"), "subtitles.languages": [] },
+      });
+      yield* h.probe(rich());
+      yield* h.fetched(yield* Queue.take(h.fetches));
+      yield* h.fetched(yield* Queue.take(h.fetches));
+      yield* h.until(id, (x) => x["state"]["_tag"] === "done");
+      const remake = Effect.map(h.record(id), (r) =>
+        (r["actions"] as ReadonlyArray<Rec>).find((a) => a["code"] === "rework"),
+      );
+      // As Media records a WebM that came with subtitles in it.
+      yield* h.sql`UPDATE library_results SET record = json_set(record, '$.container', 'webm',
+        '$.embedded.cover', json('false'),
+        '$.embedded.subtitles', json('[{"language":"fr","automatic":false}]'))`;
+      yield* TestClock.adjust("1 minute");
+      yield* h.write(id, { choices: { "extras.description": true } });
+      expect(yield* remake).toBeUndefined();
+      yield* h.write(id, { choices: { "embed.tags": false } });
+      expect((yield* remake)!["call"]["batch"][0]["patch"]).toEqual({
+        retry: true,
+        rework: ["media"],
+      });
+      // A Retry for the description leaves the file, and so the offer, as they were.
+      yield* TestClock.adjust("1 minute");
+      yield* h.write(id, { retry: true });
+      yield* h.probe(rich());
+      yield* h.until(id, (x) => x["state"]["_tag"] === "done" && x["epoch"] === 2);
+      expect(yield* remake).toBeDefined();
+      // Chosen since, they are what it asks for.
+      yield* h.write(id, { choices: { "subtitles.languages": ["en"], "embed.subtitles": true } });
+      expect((yield* remake)!["call"]["batch"][0]["patch"]["choices"]).toEqual({
+        "subtitles.languages": ["en"],
+        "embed.subtitles": true,
+      });
+    }),
+);
+
 // A remake is a pass, which subtitles alone have none of.
 it.effect(
   "a finished subtitles-only download given another language offers no remake, which would never end",

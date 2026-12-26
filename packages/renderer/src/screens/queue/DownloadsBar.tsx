@@ -60,6 +60,7 @@ import {
   withSpan,
 } from "@/view/downloads";
 import { showEverything } from "@/view/picked";
+import { takesAway } from "@/view/remake";
 import { type Span, spans } from "@/view/span";
 import type { View } from "@/view/tableColumns";
 import { bareWords, valueText } from "@/view/value";
@@ -248,10 +249,9 @@ export function DownloadsBar({
             </ToggleGroup>
           ) : null}
           {found?.map((a) => {
-            // Those that take downloads away are a selection's; a Retry that remakes a file is no such one.
+            // Those that take downloads away are a selection's.
             // One that asks for a value first is a menu's.
-            if ((a.deletes && a.code !== "retry") || (a.reach?.count ?? 0) === 0 || asksValue(a))
-              return null;
+            if (takesAway(a) || (a.reach?.count ?? 0) === 0 || asksValue(a)) return null;
             const Icon = actionIcons[a.code];
             return (
               <Hinted

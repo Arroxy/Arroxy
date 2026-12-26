@@ -433,6 +433,10 @@ export interface ResultRecord {
     // moved them from `segments`; a record written before this has none.
     readonly kept?: ReadonlyArray<{ readonly from: number; readonly to?: number }>;
   };
+  // The choices a rework remakes a file by, as they were when this one was made
+  // or last remade by its download, those set to nothing left out; absent in a
+  // record from before they were kept, and in an action's copy.
+  readonly made?: { readonly [choice: string]: unknown };
   // What the file's own tags said over its page's (Media's `Passed.own`);
   // absent in a record from before it was kept.
   readonly own?: SongTags;
@@ -482,7 +486,7 @@ export type Reworkable =
     }
   | {
       readonly _tag: "refused";
-      readonly why: "not_found" | "deleted" | "changed" | "other_task" | "split";
+      readonly why: "not_found" | "deleted" | "changed" | "unread" | "other_task" | "split";
     };
 
 // How a rework's replace ended: the new file in place, `kept` naming the
@@ -10225,8 +10229,13 @@ export const makeLibrary = (
     // a look at its size and modification time unchanged since Library
     // recorded it (ARCHITECTURE.md,
     // Library, "Rework remakes").  Cheap enough for a dry run: `replace`
-    // compares the whole hash before it touches the file.
-    reworkable: (result: string, task: string | undefined): Effect.Effect<Reworkable, unknown> =>
+    // compares the whole hash before it touches the file.  `look` off stores
+    // nothing of what it finds, for a record read, which can't.
+    reworkable: (
+      result: string,
+      task: string | undefined,
+      look = true,
+    ): Effect.Effect<Reworkable, unknown> =>
       Effect.gen(function* () {
         const r = (yield* sql<{
           kind: string;
@@ -10246,7 +10255,7 @@ export const makeLibrary = (
         // Several files of its chapters, none of which is the one remade.
         if ((JSON.parse(r.record) as ResultRecord).split !== undefined)
           return { _tag: "refused", why: "split" } as const;
-        yield* check([result]);
+        if (look) yield* check([result]);
         const f = (yield* sql<{
           path: string;
           volume: string;
@@ -10260,11 +10269,9 @@ export const makeLibrary = (
           SELECT path, volume, size, mtime, hash, arrived, not_found, changed FROM library_files
           WHERE result = ${result} AND output = 'media' ORDER BY length(path), path`)[0];
         if (f === undefined) return { _tag: "refused", why: "not_found" } as const;
-        // Relocated by a pick or with another hash, or an old download's,
-        // whose parts a pass isn't told and would drop: not the file delivered.
-        // The same, below, for one delivered as it was fetched (`asFetched`).
-        if (f.changed === 1 || neverRead(f)) return { _tag: "refused", why: "changed" } as const;
-        const at = yield* host.at(f.volume, f.path, 0, true);
+        // Relocated by a pick or with another hash: not the file delivered.
+        if (f.changed === 1) return { _tag: "refused", why: "changed" } as const;
+        const at = yield* host.at(f.volume, f.path, 0, look);
         const file = at.path;
         let there: "present" | "absent" | "offline" =
           at._tag === "offline" ? "offline" : f.not_found !== null ? "absent" : "present";
@@ -10275,15 +10282,17 @@ export const makeLibrary = (
             .pipe(Effect.catchIf(isOffline, () => Effect.succeed(null)));
           if (st === undefined) return { _tag: "refused", why: "not_found" } as const;
           if (st === null) there = "offline";
-          else if (st.size !== f.size || st.mtime !== f.mtime)
+          else if (!neverRead(f) && (st.size !== f.size || st.mtime !== f.mtime))
             return { _tag: "refused", why: "changed" } as const;
         }
         const parts = (yield* sql<{ part: string }>`
           SELECT part FROM library_result_parts WHERE result = ${result}`).map((p) => p.part);
         const made = { kind: r.kind, parts };
         const read = f.arrived === null ? undefined : { arrived: JSON.parse(f.arrived) as unknown };
-        if (asFetched(made, (JSON.parse(r.record) as ResultRecord).container))
-          return { _tag: "refused", why: "changed" } as const;
+        // An old download's, or one delivered as it was fetched, holds what no
+        // pass is told of and would drop.
+        if (neverRead(f) || asFetched(made, (JSON.parse(r.record) as ResultRecord).container))
+          return { _tag: "refused", why: "unread" } as const;
         return {
           _tag: there === "present" ? "ready" : "offline",
           path: file,
@@ -10649,6 +10658,7 @@ const StoredRecord = Schema.Struct({
       kept: optional(Schema.Array(Schema.Struct({ from: Num, to: optional(Num) }))),
     }),
   ),
+  made: optional(Obj),
   own: optional(
     Schema.Struct({
       title: optional(Str),

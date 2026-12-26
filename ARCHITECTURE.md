@@ -888,6 +888,8 @@ A few rules describe features designed but not built yet, such as subscriptions,
   A rework that fails leaves its task done, with a notice; one cancelled leaves it done, its want go again.
   The old file of a container change goes to the OS's trash, or stays beside the new one with a notice when the trash refuses it or the drive fails as the new file gets its name.
   It serves Embed now, Cut again and an edit to a done task's container, embedding, subtitle languages or SponsorBlock, whose report offers it and never runs it.
+  As long as such a task's own choices differ from those its file was made with, which Library keeps with the result (`made`), its record and a set's actions offer it too, so a client that missed the report still can (`tasks.ts`, `remakeAsked`): never by what the file lacks, which a site or a container may never give.
+  Where the file can't be remade, the report skips `rework_refused` with the choices stored, and the record's Rework carries that skip (`refused`).
   Why: subtitles that came late or segments SponsorBlock learned later never cost a second download, and Arroxy never rewrites a file the user changed.
 - **Library owns every file name:** the planner renders the names choice into fields, and one Library function makes them safe on every OS and fits them to the volume's limits, for `plan`, `begin`, later edits and delivery (`names.ts`, "Library's file names").
   `begin` fails `path_too_long` before any fetch when even the shortest name can't fit, and a names change that can't fit a task's fixed folder, through its add, Use current or a profile switch, leaves that task its old names, held as a started value until a restart, while a direct edit of that task's names is refused, both with the same code.

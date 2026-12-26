@@ -1027,6 +1027,7 @@ interface AddRow {
   readonly profile_named: number; // 1 when the add or an edit of it named its profile
   readonly language: string | null;
   readonly choices: string | null;
+  readonly choices_at: number | null; // when they were last written
   readonly saved: string | null; // `Saved`, the add layer's
   readonly facts: string;
   readonly device: string | null;
@@ -1458,6 +1459,8 @@ type Outcome =
       // it says again, since a rework fetches subtitles only for an edit
       // about them.
       readonly rework?: Obj;
+      // The result whose missing file keeps that remake from being offered.
+      readonly lostFile?: string;
       // Parts of the patch skipped while others applied, such as Try now
       // beside a want on a task no hold of which Try now passes.
       readonly partSkips?: ReadonlyArray<{
@@ -2049,6 +2052,37 @@ export const editabilityOf = (state: TaskState, key: string, ctx: Ctx): Editable
     return { code: "at_retry" };
   return ended && !(l.files && listFileChoice(key)) ? { code: "at_retry" } : own;
 };
+// The choices of which subtitles a video with them inside holds.
+const picksSubtitles = (key: string) =>
+  key === "subtitles.languages" || key === "subtitles.tracks" || key === "subtitles.sources";
+// Whether a file can't be remade since what it holds is not, or can't be told
+// to be, what was delivered: an action on it fails with one code for both.
+const notDelivered = (why: string) => why === "changed" || why === "unread";
+// Those that only Convert carries out on a finished file.
+const byConvert = (key: string) =>
+  key === "quality.codec" || key === "quality.frameRate" || key === "convert.missing";
+// A choice's value, undefined where it is set to nothing.
+const setTo = (key: string, v: unknown) =>
+  v == null || isNone(key, v) || (Array.isArray(v) && v.length === 0) ? undefined : v;
+// What a finished file was made with, of the choices a rework remakes it by
+// (Library's `ResultRecord`, `made`): as its run read them, never a value set
+// once their step had started.
+const fileMadeWith = (t: TaskRow, plan: Plan): Pick<ResultRecord, "made"> => {
+  const steps = startedSteps(t);
+  const started: Obj = Object.assign({}, ...Object.values(steps));
+  const made = Object.fromEntries(
+    Object.entries(plan.choices).flatMap(([k, c]) => {
+      const tooLate = !switches(k) && !(k in started) && (readerStep(k) ?? "") in steps;
+      return (reworked(k) || picksSubtitles(k)) && !tooLate && setTo(k, c.value) !== undefined
+        ? [[k, c.value] as const]
+        : [];
+    }),
+  );
+  return nonEmpty(made) === undefined ? {} : { made };
+};
+// Whether a run's steps started to make a video with its subtitles inside.
+const embedsSubtitles = (steps: StartedSteps) =>
+  Object.values(steps).some((s) => (s as Obj | undefined)?.["embed.subtitles"] === true);
 const ownEditability = (state: TaskState, key: string, ctx: Ctx): Editable | undefined => {
   const fixed = (why: Why): Editable => ({ code: "fixed", params: { why } });
   const byFiles = fixedByFiles(key);
@@ -2063,9 +2097,11 @@ const ownEditability = (state: TaskState, key: string, ctx: Ctx): Editable | und
       ? ctx.owns === false
         ? fixed("delivered")
         : { code: "rework" }
-      : key.startsWith("extras.") || key.startsWith("subtitles.")
-        ? { code: "at_retry" }
-        : fixed("delivered");
+      : picksSubtitles(key) && ctx.owns !== false && embedsSubtitles(ctx.steps)
+        ? { code: "rework" }
+        : key.startsWith("extras.") || key.startsWith("subtitles.")
+          ? { code: "at_retry" }
+          : fixed("delivered");
   // Names kept past `begin` hold until a restart.
   if (key in ((ctx.steps[KEPT] ?? {}) as Kept)) return fixed("started");
   // Item or list is read by the look-up alone: once a step has started or an
@@ -4409,13 +4445,14 @@ export const makeTasks = (
 
   // Whether the task made the result its media was delivered as, which
   // rework alone may remake (ARCHITECTURE.md, Library, "Rework remakes").
-  const ownsResult = (t: TaskFacts) =>
+  const ownResult = (t: TaskFacts) =>
     Effect.gen(function* () {
       const result = (yield* delivered(t.id, t.epoch)).find(
         (o) => o.output === "media" && o.state === "delivered",
       )?.result;
-      return result != null && (yield* library.madeBy(result)) === t.id;
+      return result != null && (yield* library.madeBy(result)) === t.id ? result : undefined;
     });
+  const ownsResult = (t: TaskFacts) => Effect.map(ownResult(t), (r) => r !== undefined);
 
   const writeStarted = (id: string, epoch: number, steps: StartedSteps | undefined) =>
     sql`UPDATE tasks_tasks SET started_values = ${
@@ -4719,13 +4756,15 @@ export const makeTasks = (
               ) !== true,
           );
     // A square cover turned back to as served is the thumbnail again.
+    const set = made === "audio" ? plan.container.audio : plan.container.video;
+    const into = set === undefined || set === "auto" ? rec.container : set;
     const thumbnail =
       emb?.cover === true &&
       (had?.cover !== true || (had.square === true && emb.square !== true)) &&
-      plan.thumbnail !== undefined;
+      plan.thumbnail !== undefined &&
+      (into === undefined || holdsCover(into as Container));
     const segments =
       sb !== undefined && !cutDone && (sb.mode === "cut" || rec.cut?.marked === undefined);
-    const set = made === "audio" ? plan.container.audio : plan.container.video;
     const container = set !== undefined && set !== "auto" && set !== rec.container;
     // The site's tracks in the file whose languages the edit no longer
     // chooses.  One the video came with, or whose record doesn't say, stays:
@@ -11114,7 +11153,7 @@ export const makeTasks = (
           })} WHERE id = ${t.id}`;
         }
         if (v._tag === "refused") {
-          if (v.why === "changed")
+          if (notDelivered(v.why))
             yield* end(t.id, "failed", { code: "source_changed", params: { result: id } });
           else if (v.why === "split")
             yield* end(t.id, "failed", { code: "result_split", params: {} });
@@ -12144,6 +12183,7 @@ export const makeTasks = (
                 },
               }
             : {}),
+          ...(w.source === undefined ? fileMadeWith(t, w.plan) : {}),
         } as ResultRecord,
         w.plan.embed?.square,
       );
@@ -12336,6 +12376,7 @@ export const makeTasks = (
           ...now_,
           ...(embedded === undefined ? {} : { embedded }),
           ...(held === undefined ? {} : { chapters: held }),
+          ...(w.remake === undefined ? fileMadeWith(t, w.plan) : {}),
           cut: {
             ...(before?.section === undefined ? {} : { section: before.section }),
             ...(before?.segments === undefined ? {} : { segments: before.segments }),
@@ -12436,7 +12477,7 @@ export const makeTasks = (
           // An action's remake fails as its probe does: the file changed
           // since, or is gone.
           if (target?.action === true)
-            return r.why === "changed"
+            return notDelivered(r.why)
               ? yield* end(t.id, "failed", {
                   code: "source_changed",
                   params: { result: target.result },
@@ -14599,9 +14640,94 @@ export const makeTasks = (
   // hasn't ended (`withOlder`'s `held`): only a verb that reads `held` leaves any.
   const leftOutBy = (rows: ReadonlyArray<{ readonly t: LightFacts; readonly f: Facts }>, v: Verb) =>
     rows.filter((r) => r.f.held === true && !v.applies(r.f) && v.applies({ ...r.f, held: false }));
+  // Of a set's finished tasks, those whose record offers the Rework their
+  // choices ask for (`remakeAsked`), with the subtitle choices it says again,
+  // but one whose file another remake is making.  Each is worked out once per
+  // revision, and only where it may be asked (`asksRemake`), since that plans
+  // it and reads its file: a file moved since is told when the call is sent.
+  // One read works out `LOOKS` of them, so a set's answer stays quick when
+  // thousands of downloads' choices were changed.  Those past it count on their
+  // choices' word alone until a later read gets to them (sent, one with nothing
+  // to remake is skipped), but for one that chose subtitles, which waits for
+  // it, since its call must say them.  Refused ones, whose files may be back
+  // since, are looked at again in turn, `LOOKS_AGAIN` a read.
+  const LOOKS = 200;
+  const LOOKS_AGAIN = 20;
+  const remakesKnown = new Map<
+    string,
+    {
+      readonly revision: number;
+      readonly asked: { readonly says: Obj; readonly result: string } | undefined;
+      readonly refused: boolean;
+      readonly look: number; // its place among the looks
+    }
+  >();
+  let looksTaken = 0;
+  const remakesIn = (rows: ReadonlyArray<{ readonly t: LightFacts; readonly f: Facts }>) =>
+    Effect.gen(function* () {
+      const done = rows.flatMap(({ t }) => (t.end_state === "done" ? [t] : []));
+      const out: Array<{ readonly id: string; readonly revision: number; readonly says: Obj }> = [];
+      if (done.length === 0) return out;
+      const first = done.reduce((x, t) => Math.min(x, t.added), Infinity);
+      const chosen = new Map(
+        (yield* sql<Pick<AddRow, "key" | "choices" | "choices_at">>`
+          SELECT key, choices, choices_at FROM tasks_adds
+          WHERE choices_at > ${first} AND json_array_length(inputs) = 1`).map((a) => [a.key, a]),
+      );
+      const known = (t: LightFacts) => {
+        const k = remakesKnown.get(t.id);
+        return k?.revision === t.revision ? k : undefined;
+      };
+      const look = (t: LightFacts) =>
+        Effect.gen(function* () {
+          const whole = yield* taskRow(t.id);
+          const a = whole === undefined ? undefined : yield* addRow(whole.add_key);
+          const asked =
+            whole === undefined || a === undefined ? undefined : yield* remakeAsked(whole, a);
+          const refused = asked?.refused !== undefined;
+          remakesKnown.set(t.id, {
+            revision: t.revision,
+            asked: refused ? undefined : asked,
+            refused,
+            look: ++looksTaken,
+          });
+        });
+      const asking = done.filter((t) => asksRemake(t, chosen.get(t.add_key)));
+      const again = asking
+        .filter((t) => known(t)?.refused === true)
+        .toSorted((x, y) => known(x)!.look - known(y)!.look)
+        .slice(0, LOOKS_AGAIN);
+      const fresh = asking.filter((t) => known(t) === undefined);
+      yield* Effect.forEach([...fresh.slice(0, LOOKS), ...again], look, { discard: true });
+      const making = asking.length === 0 ? undefined : yield* unendedRemakes;
+      for (const t of asking) {
+        const { id, revision } = t;
+        const k = known(t);
+        if (k !== undefined) {
+          if (k.asked !== undefined && making?.has(k.asked.result) !== true)
+            out.push({ id, revision, says: k.asked.says });
+          continue;
+        }
+        const own = Object.keys(
+          parse<Obj>(
+            t.choices ?? (t.input_index === null ? null : (chosen.get(t.add_key)?.choices ?? null)),
+          ) ?? {},
+        );
+        if (
+          t.media_delivered === 1 &&
+          choseAt(t, chosen.get(t.add_key)) >= (t.ended ?? 0) &&
+          own.some(reworked) &&
+          !own.some(aboutSubtitles) &&
+          !remakes(t)
+        )
+          out.push({ id, revision, says: {} });
+      }
+      return out;
+    });
   const setCounts = (w: TaskWhere) =>
     Effect.gen(function* () {
       const { total, rows, removed } = yield* rowsReached(w);
+      const toRemake = (yield* remakesIn(rows)).length;
       const read = outsideCounts(w);
       const outside = read === undefined ? undefined : yield* read;
       return {
@@ -14610,6 +14736,7 @@ export const makeTasks = (
         counts:
           [
             `total:${total}`,
+            `rework:${toRemake}`,
             ...verbs.map((v) => {
               const of = v.code === "remove" ? removed : rows;
               const left = leftOutBy(of, v).length;
@@ -14857,7 +14984,34 @@ export const makeTasks = (
         }
         return id;
       };
-      return { total, actions: [...(yield* setFixes(w, rows, keep)), ...out] };
+      const asking = yield* remakesIn(rows);
+      const remake: Array<Obj> = [];
+      if (asking.length > 0) {
+        const refOf = (of: typeof asking) => ({
+          _tag: "task",
+          where: {
+            reach: keep({ verb: "fix", keys: new Map(of.map((x) => [x.id, x.revision])) }),
+          },
+        });
+        // One item for each choice of subtitles said again.
+        const groups = Map.groupBy(asking, (x) => canon(x.says));
+        const call = {
+          _tag: "edit",
+          batch: [...groups.values()].map((of) => ({
+            ref: refOf(of),
+            patch: reworkPatch(of[0]!.says),
+          })),
+        };
+        remake.push({
+          code: "rework",
+          params: { output: "media" },
+          message: english(actionEntry("rework"), { output: "media" }),
+          reach: { count: asking.length, of: refOf(asking) },
+          call,
+          ...deletesMarkOver(call, asking.length),
+        });
+      }
+      return { total, actions: [...(yield* setFixes(w, rows, keep)), ...remake, ...out] };
     });
   // The list's own speed limit, which a download under it without a nearer
   // one follows: its record offers it once ended too, beside `actionsUnder`,
@@ -15808,8 +15962,10 @@ export const makeTasks = (
     result: string,
     except: string,
     also: ReadonlyArray<Parameters<typeof toolSetChanged>[0][number]> = [],
-  ) =>
-    Effect.flatMap(
+  ) => {
+    // The remake may have made the change the result's own task asks for.
+    for (const [id, k] of remakesKnown) if (k.asked?.result === result) remakesKnown.delete(id);
+    return Effect.flatMap(
       sql<{
         id: string;
         failure_code: string | null;
@@ -15820,6 +15976,7 @@ export const makeTasks = (
           AND json_extract(rework, '$.result') = ${result}`,
       (held) => toolSetChanged([...also, ...held]),
     );
+  };
 
   // Deletes the files the task's fetches finished, for a restart that must
   // fetch them again; one that can't go now stays, and is carried.
@@ -16151,6 +16308,7 @@ export const makeTasks = (
       lastProgress.delete(id);
       walkTold.delete(id);
       olderKnown.delete(id);
+      remakesKnown.delete(id);
       media().forget(id);
       // The add a removal of it is under way for goes with its last task,
       // before either's watchers hear of it.
@@ -16614,11 +16772,18 @@ export const makeTasks = (
   const writeLayer = (to: LayerAt, after: Obj, saved: Saved | undefined) =>
     Effect.gen(function* () {
       const at = yield* stamp;
-      const json = Object.keys(after).length === 0 ? null : JSON.stringify(after);
+      // None is stored for an empty layer, but a finished download's stays,
+      // for its stamp: what was cleared may ask for a remake (`asksRemake`).
+      const finished = yield* "add" in to
+        ? sql`SELECT 1 FROM tasks_tasks WHERE add_key = ${to.add} AND end_state = 'done' LIMIT 1`
+        : sql`SELECT 1 FROM tasks_tasks WHERE id = ${to.task} AND end_state = 'done'`;
+      const empty = Object.keys(after).length === 0 && finished.length === 0;
+      const json = empty ? null : JSON.stringify(after);
       const when = json === null ? null : at;
       const marks = saved === undefined ? null : JSON.stringify(saved);
       if ("add" in to) {
-        yield* sql`UPDATE tasks_adds SET choices = ${json}, choices_at = ${when}, saved = ${marks},
+        yield* sql`UPDATE tasks_adds SET choices = ${json},
+          choices_at = ${when}, saved = ${marks},
           revision = revision + 1 WHERE key = ${to.add}`;
         // Each of its tasks reads this layer, so each moves on with it: a
         // question's answer read before this write is stale, and a client
@@ -16626,7 +16791,7 @@ export const makeTasks = (
         yield* sql`UPDATE tasks_tasks SET revision = revision + 1 WHERE add_key = ${to.add}`;
         yield* hub.publish({ type: "add", key: to.add });
       } else if ((yield* lists.layerOf(to.task)).home) {
-        yield* lists.setLayer(to.task, json === null ? undefined : after, marks, at);
+        yield* lists.setLayer(to.task, nonEmpty(after), marks, at);
         yield* sql`UPDATE tasks_tasks SET revision = revision + 1 WHERE id = ${to.task}`;
         yield* listsAbove(to.task);
       } else {
@@ -16900,11 +17065,26 @@ export const makeTasks = (
   // Whether a rework can run on a done task: its result's media file there
   // and unchanged, and something for it to remake once the patch's choices
   // apply; a cut asked of a result already cut is refused.
-  const reworkCheck = (p: TaskPatch, t: TaskFacts, a: AddRow, state: TaskState) =>
+  // `asked`: the choices that ask for it, none of which remakes anything where
+  // only Convert could.  `look`: `Library.reworkable`'s.
+  const reworkCheck = (
+    p: TaskPatch,
+    t: TaskFacts,
+    a: AddRow,
+    state: TaskState,
+    asked?: ReadonlyArray<string>,
+    look = true,
+  ) =>
     Effect.gen(function* () {
       type Check =
         | { readonly verdict: "not_settable" | "not_ended" }
-        | { readonly verdict: "rework_refused"; readonly why: string }
+        | {
+            readonly verdict: "rework_refused";
+            readonly why: string;
+            // Whether the subtitles in the file are what it would change, or
+            // some of it.
+            readonly ofSubtitles?: boolean;
+          }
         | {
             readonly verdict: "apply";
             readonly target: ReworkOf;
@@ -16922,9 +17102,15 @@ export const makeTasks = (
         (o) => o.output === "media" && o.state === "delivered",
       )?.result;
       const offer = parse<Offer>(t.offer);
-      if (result == null || offer === undefined) return refused("not_found");
-      const r = yield* library.reworkable(result, t.id);
-      if (r._tag === "refused") return refused(r.why);
+      if (result == null) return refused("not_found");
+      const found = yield* library.reworkable(result, t.id, look);
+      // A download brought over has no offer.
+      if (offer === undefined) return refused(found._tag === "refused" ? found.why : "unread");
+      // A file that can't be remade is still judged by its record, so what
+      // would change nothing is refused as that.
+      const recorded = found._tag === "refused" ? yield* library.recordOf(result) : undefined;
+      if (found._tag === "refused" && recorded === undefined) return refused(found.why);
+      const r = recorded ?? (found as Exclude<typeof found, { readonly _tag: "refused" }>);
       // Subtitles alone, images and documents have no pass to make them again.
       if (!passes(r.kind)) return refused("nothing");
       const c =
@@ -16950,11 +17136,9 @@ export const makeTasks = (
       // failure or a cancel, still makes what the first one's edit chose,
       // unless other subtitles were chosen since.
       const last = parse<ReworkOf>(t.rework);
+      const hash = found._tag === "refused" ? undefined : found.hash;
       const unmade =
-        !picks &&
-        last?.hash !== undefined &&
-        last.hash === r.hash &&
-        same(last.choseSubtitles, chose)
+        !picks && last?.hash !== undefined && last.hash === hash && same(last.choseSubtitles, chose)
           ? last
           : undefined;
       const target: ReworkOf = {
@@ -16970,12 +17154,88 @@ export const makeTasks = (
           ? same(p.choices?.["subtitles.languages"], []) && p.choices?.["subtitles.tracks"] == null
           : unmade?.noSubtitles === true && p.choices?.["embed.subtitles"] !== true,
         ...(picks || unmade !== undefined ? { choseSubtitles: chose } : {}),
-        hash: r.hash,
+        ...(hash === undefined ? {} : { hash }),
       };
       const needs = reworkNeeds(plan, offer, target);
       if (!needs.changes) return refused(needs.cutAgain ? "cut" : "nothing");
+      if (asked?.every(byConvert) === true && !needs.convert) return refused("nothing");
       const { ofSubtitles } = needs;
+      if (found._tag === "refused")
+        return {
+          verdict: "rework_refused" as const,
+          why: found.why,
+          ofSubtitles,
+        } satisfies Check as Check;
       return { verdict: "apply" as const, target, ofSubtitles } satisfies Check as Check;
+    });
+  // When a download's own choices were last written, those of its add included
+  // where they are its own (`landsOnAdd`); `one`: its add's, if it has one input.
+  const choseAt = (
+    t: Pick<LightRow, "choices_at" | "input_index">,
+    one: Pick<AddRow, "choices_at"> | undefined,
+  ) => Math.max(t.choices_at ?? -1, (t.input_index === null ? null : one?.choices_at) ?? -1);
+  // Whether a finished download's choices may ask for a remake (`remakeAsked`),
+  // told without working it out: written since its one run began, or, run more
+  // than once, since it was added.
+  const asksRemake = (
+    t: Pick<LightRow, "added" | "started" | "ended" | "epoch" | "choices_at" | "input_index">,
+    one: Pick<AddRow, "choices_at"> | undefined,
+  ) => (t.epoch === 1 ? choseAt(t, one) >= (t.started ?? t.ended ?? 0) : choseAt(t, one) > t.added);
+  // What remake of its own file a finished download's choices ask for:
+  // `result`, which its file is; `says`, the subtitle choices its Rework says
+  // again, since one takes subtitles in or out only for an edit that chose
+  // them; `refused`, why its file can't be remade.  None while the file is what
+  // they ask for: they are judged by what they give now beside what the file
+  // was made with (`fileMadeWith`; for one from an older core, what its last run
+  // read), never by what it holds, which may lack for good what the site or
+  // its container couldn't give.  Only its own choices count: those of a list
+  // above it, or of an add of several, are for what comes next.
+  const remakeAsked = (t: TaskFacts, a: AddRow) =>
+    Effect.gen(function* () {
+      const one = oneInput(a) ? a : undefined;
+      if (t.end_state !== "done" || !asksRemake(t, one) || remakes(t) || isListTask(t))
+        return undefined;
+      const result = yield* ownResult(t);
+      if (result === undefined) return undefined;
+      const own = yield* ownLayerOf(t, a);
+      const { started: _started, startedSources: _sources, ...layers } = yield* layersOf(t, a);
+      const plan = resolve(layers, parse<Offer>(t.offer), knownOf(t, a));
+      const made = (yield* library.recordOf(result))?.record.made;
+      const read = made ?? startedLayer(t) ?? {};
+      const differs = (k: string) => {
+        const c = plan.choices[k];
+        if (c?.layer === "list" || (c?.layer === "add" && own.at !== "add")) return false;
+        const v = setTo(k, c?.value);
+        if (k in read) return !same(setTo(k, read[k]), v);
+        // An older core's record doesn't name every choice it read.
+        const chosen = choseAt(t, one) >= (t.ended ?? 0) && k in (own.layer.values ?? {});
+        return v !== undefined && (made !== undefined || chosen);
+      };
+      const asked = [...new Set([...Object.keys(plan.choices), ...Object.keys(read)])].filter(
+        (k) => (reworked(k) || picksSubtitles(k)) && differs(k),
+      );
+      if (asked.length === 0) return undefined;
+      const says = Object.fromEntries(
+        Object.entries(own.layer.values ?? {}).filter(
+          ([k, v]) =>
+            aboutSubtitles(k) &&
+            asked.includes(k) &&
+            own.layer.saved?.[k] === undefined &&
+            decides(k, v),
+        ),
+      );
+      const v = yield* reworkCheck(
+        { rework: ["media"], ...(Object.keys(says).length === 0 ? {} : { choices: says }) },
+        t,
+        a,
+        "done",
+        asked,
+        false,
+      );
+      if (v.verdict === "apply") return { says, result };
+      return v.verdict === "rework_refused" && v.why !== "nothing" && v.why !== "cut"
+        ? { says, result, refused: v.why }
+        : undefined;
     });
   // `reworkCheck`, recording why it refused and the target it found for the
   // edit that runs under the task's lock; a plan, which holds none, calls
@@ -17987,6 +18247,7 @@ export const makeTasks = (
             return v;
           };
           let rework = false;
+          let lostFile: string | undefined;
           // A restart its check let through and its write found another
           // remake of the result begun since (`restart`).
           let overtaken: "retry" | "startOver" | undefined;
@@ -18034,11 +18295,27 @@ export const makeTasks = (
             // Convert off or an audio download's, it is fixed as delivered
             // rather than offered and then refused.
             if (rework) {
-              const v = yield* reworkCheck({ choices: p.choices, rework: ["media"] }, t, a, "done");
+              const v = yield* reworkCheck(
+                { choices: p.choices, rework: ["media"] },
+                t,
+                a,
+                "done",
+                c.keys.filter((k) => reworked(k) || aboutSubtitles(k)),
+              );
               // Which subtitles come is about their files too, made at Retry:
               // it offers a remake only where those in the video would change.
-              if (!c.keys.some(reworked)) rework = v.verdict === "apply" && v.ofSubtitles;
-              else if (v.verdict === "rework_refused" && v.why === "nothing") {
+              const changes = v.verdict === "apply" || v.verdict === "rework_refused";
+              if (!c.keys.some(reworked) && !(changes && v.ofSubtitles === true)) rework = false;
+              else if (v.verdict === "rework_refused" && v.why !== "nothing") {
+                // Stored all the same, for its Download again.
+                rework = false;
+                if (v.why === "not_found") lostFile = yield* ownResult(t);
+                partSkips.push({
+                  code: "rework_refused",
+                  params: { why: v.why },
+                  path: ["patch", "choices"],
+                });
+              } else if (v.verdict === "rework_refused") {
                 rework = false;
                 notMade = [
                   ...notMade,
@@ -18333,6 +18610,13 @@ export const makeTasks = (
                   ...notMade.filter((n) => n.why === "downloaded_part"),
                   ...(has ? asked.map((key) => ({ key, why: "delivered" as const })) : []),
                 ];
+                // One whose file can't be remade, as it is gone or was changed,
+                // is made anew by the Retry, so there is nothing to say of that.
+                const refused = partSkips.findIndex((x) => x.code === "rework_refused");
+                if (!has && refused >= 0 && asked.some(reworked)) {
+                  partSkips.splice(refused, 1);
+                  lostFile = undefined;
+                }
               } else overtaken = "retry";
             }
           }
@@ -18449,6 +18733,7 @@ export const makeTasks = (
                   ),
                 }
               : {}),
+            ...(lostFile === undefined ? {} : { lostFile }),
             partSkips: partSkips.map((s) => (s.code === "not_found" ? { ...s, ...newProfile } : s)),
             ...(refiltered.length === 0 ? {} : { notices: refiltered }),
           } as const;
@@ -18605,6 +18890,15 @@ export const makeTasks = (
         choices: { ...choices, "container.audio": "m4a" },
       };
     });
+  // Find it on a result's missing file.
+  const findIt = (result: string) => ({
+    code: "find_it",
+    message: actionMessage("find_it"),
+    call: {
+      _tag: "edit",
+      batch: [{ ref: { _tag: "result", id: result }, patch: { locate: {} } }],
+    },
+  });
   const idsRef = (ids: ReadonlyArray<string>) => ({ _tag: "task", where: { ids } });
   // Start over on the tasks whose downloaded part fixes a change.
   const startOverAction = (ids: ReadonlyArray<string>) => {
@@ -18691,6 +18985,7 @@ export const makeTasks = (
     const reworks: Array<string> = [];
     const reworkSays: Obj = {}; // one edit's, so the same of each
     const anew: Array<string> = [];
+    const lost: Array<string> = [];
     let playback: PlaybackPaths | undefined;
     let skippedWhole = 0;
     const partCodes: Array<{ readonly code: string }> = [];
@@ -18728,8 +19023,10 @@ export const makeTasks = (
       if (o.anew === true) anew.push(id);
       if (o.startedFixed === true) fixedMoved.push(id);
       if (o.kept === true) kept.add(id);
+      if (o.lostFile !== undefined) lost.push(o.lostFile);
       for (const x of o.partSkips ?? []) {
         partCodes.push(x);
+        if (x.code === "rework_refused") anew.push(id);
         const k = `${x.code} ${canon(x.params ?? {})} ${canon(x.path)} ${canon(x.about ?? {})}`;
         const g = by.get(k) ?? {
           code: x.code,
@@ -18782,22 +19079,25 @@ export const makeTasks = (
           ? []
           : [
               (() => {
-                const patch = {
-                  ...(Object.keys(reworkSays).length === 0 ? {} : { choices: reworkSays }),
-                  retry: true,
-                  rework: ["media"],
+                const call = {
+                  _tag: "edit",
+                  batch: [{ ref: idsRef(reworks), patch: reworkPatch(reworkSays) }],
                 };
-                const call = { _tag: "edit", batch: [{ ref: idsRef(reworks), patch }] };
                 return {
                   code: "rework",
                   params: { output: "media" },
                   message: english(actionEntry("rework"), { output: "media" }),
+                  ...(reworks.length === 1
+                    ? {}
+                    : { reach: { count: reworks.length, of: idsRef(reworks) } }),
                   ...deletesMarkOver(call, reworks.length),
                   call,
                 };
               })(),
             ]),
-        ...(anew.length === 0 ? [] : [downloadAgainAction(anew)]),
+        // Several missing files are each found from their own record.
+        ...(lost.length === 1 ? [findIt(lost[0]!)] : []),
+        ...(anew.length === 0 ? [] : [downloadAgainAction([...new Set(anew)])]),
       ],
     };
   };
@@ -19780,12 +20080,14 @@ export const makeTasks = (
   // Rework of the media from the delivered file: Embed now sets the
   // subtitles to be embedded; Cut again and a done task's edit need nothing
   // set (ARCHITECTURE.md, Library, "Rework remakes").
+  // `choices`: those it says with it, a Rework's own subtitle choices.
+  const reworkPatch = (choices: Obj = {}) => ({
+    ...(Object.keys(choices).length === 0 ? {} : { choices }),
+    retry: true,
+    rework: ["media"],
+  });
   const reworkAction = (t: TaskRow, choices?: Obj) => {
-    const call = taskCall(t, {
-      ...(choices === undefined ? {} : { choices }),
-      retry: true,
-      rework: ["media"],
-    });
+    const call = taskCall(t, reworkPatch(choices));
     return {
       code: "rework",
       params: { output: "media" },
@@ -20512,14 +20814,7 @@ export const makeTasks = (
     result_split: none,
     // Find it on the result the action reads, then Retry; or the item again.
     source_not_found: (p) => [
-      {
-        code: "find_it",
-        message: actionMessage("find_it"),
-        call: {
-          _tag: "edit",
-          batch: [{ ref: { _tag: "result", id: String(p["result"]) }, patch: { locate: {} } }],
-        },
-      },
+      findIt(String(p["result"])),
       {
         code: "download_again",
         message: actionMessage("download_again"),
@@ -21376,7 +21671,9 @@ export const makeTasks = (
           ? undefined
           : {
               profile: a.profile,
-              ...(a.choices === null ? {} : { choices: parse<Obj>(a.choices)! }),
+              ...(nonEmpty(parse<Obj>(a.choices)) === undefined
+                ? {}
+                : { choices: parse<Obj>(a.choices)! }),
             },
       ),
     duplicatesOf: (walkTask, add, kept) =>
@@ -22287,6 +22584,60 @@ export const makeTasks = (
             ? offered.filter((x) => x["code"] !== "download_again")
             : offered;
       const goingUnder = adds && t.ended !== null ? yield* actionsUnder(t.id, pin) : [];
+      const toRemake = yield* remakeAsked(t, a);
+      const heldRemakeOf =
+        toRemake !== undefined && (yield* remakingOf(toRemake.result, t.id)) !== undefined;
+      // A notice's own Rework makes what its choices ask for too, so it says
+      // the subtitles they chose.
+      const withAsked = <A extends object>(x: A): A => {
+        const says = toRemake?.refused === undefined ? toRemake?.says : undefined;
+        if (says === undefined) return x;
+        const patch = (x as Obj as { call: { batch: ReadonlyArray<{ patch: Obj }> } }).call
+          .batch[0]!.patch;
+        return { ...x, ...reworkAction(t, { ...(patch["choices"] as Obj | undefined), ...says }) };
+      };
+      const noticed = yield* Effect.forEach(ns, (n) =>
+        Effect.gen(function* () {
+          const params = JSON.parse(n.params) as Obj;
+          // Download the rest's size, read from the list's walk; unknown
+          // where the walk can't be read, so the client asks.
+          const size =
+            n.code !== "kept_first"
+              ? undefined
+              : pausedSize(
+                  walk === undefined
+                    ? ({ known: false, ask: true } as const)
+                    : yield* lists.restSize(walk, params["entry"] as string | undefined),
+                  addsPaused(t, a, false),
+                );
+          const layers =
+            n.code !== "nothing_kept"
+              ? undefined
+              : yield* againLayers(t, a, {
+                  add: addLayerRead(a),
+                  task: yield* storedLayerOf(t.id, t),
+                });
+          const again =
+            layers === undefined
+              ? undefined
+              : (over: Obj) => listAgainCall(t, a, layers, plan.libraryType, over);
+          const everyTrack =
+            n.code === "one_sound_track" ? yield* everyTrackCall(t, a, plan) : undefined;
+          return {
+            ...coded(notices, n.code, params),
+            id: n.id,
+            cause: noticeCause(n.code, params),
+            at: rfc3339(n.at),
+            actions: noticeActions(n.code, params, t, plan, size, again, everyTrack)
+              .map(holdRestart)
+              .map((x) => (x.code === "rework" ? withAsked(x) : x)),
+          };
+        }),
+      );
+      // Beside such a notice, it is offered there alone.
+      const noticeRemakes =
+        toRemake?.refused === undefined &&
+        noticed.some((n) => n.actions.some((x) => x.code === "rework"));
       const underActs =
         // One tried again, that failed before its list was heard, takes no limit.
         goingUnder.length > 0 && isListTask(t)
@@ -22304,44 +22655,7 @@ export const makeTasks = (
         revision: String(t.revision),
         message: `${lead === "transcript" ? "Transcript of " : ""}${name === "" ? "A task" : name}: ${said}`,
         name,
-        notices: yield* Effect.forEach(ns, (n) =>
-          Effect.gen(function* () {
-            const params = JSON.parse(n.params) as Obj;
-            // Download the rest's size, read from the list's walk; unknown
-            // where the walk can't be read, so the client asks.
-            const size =
-              n.code !== "kept_first"
-                ? undefined
-                : pausedSize(
-                    walk === undefined
-                      ? ({ known: false, ask: true } as const)
-                      : yield* lists.restSize(walk, params["entry"] as string | undefined),
-                    addsPaused(t, a, false),
-                  );
-            const layers =
-              n.code !== "nothing_kept"
-                ? undefined
-                : yield* againLayers(t, a, {
-                    add: addLayerRead(a),
-                    task: yield* storedLayerOf(t.id, t),
-                  });
-            const again =
-              layers === undefined
-                ? undefined
-                : (over: Obj) => listAgainCall(t, a, layers, plan.libraryType, over);
-            const everyTrack =
-              n.code === "one_sound_track" ? yield* everyTrackCall(t, a, plan) : undefined;
-            return {
-              ...coded(notices, n.code, params),
-              id: n.id,
-              cause: noticeCause(n.code, params),
-              at: rfc3339(n.at),
-              actions: noticeActions(n.code, params, t, plan, size, again, everyTrack).map(
-                holdRestart,
-              ),
-            };
-          }),
-        ),
+        notices: noticed,
         // A done download leads with the file it made, shown in its folder,
         // while it is where the core put it: finding the file is the job after it.
         actions: [
@@ -22366,6 +22680,17 @@ export const makeTasks = (
                 },
               ]
             : []),
+          ...(toRemake === undefined || noticeRemakes
+            ? []
+            : [
+                {
+                  ...reworkAction(t, toRemake.says),
+                  ...(heldRemakeOf ? { unavailable: "being_made" as const } : {}),
+                  ...(toRemake.refused === undefined
+                    ? {}
+                    : { refused: coded(skips, "rework_refused", { why: toRemake.refused }) }),
+                },
+              ]),
           // Those over its downloads lead, as on its rows, since its own Remove
           // keeps them; a failed list leads with what mends it.
           ...(state === "failed" ? [...ownActs, ...underActs] : [...underActs, ...ownActs]),
@@ -22383,7 +22708,7 @@ export const makeTasks = (
             : []),
         ],
         spec: {
-          ...(mine.values === undefined ? {} : { choices: mine.values }),
+          ...(nonEmpty(mine.values) === undefined ? {} : { choices: mine.values }),
           ...(t.profile_own === 0 ? {} : { profile: t.profile }),
           ...(ownLimit === null ? {} : { speedLimit: ownLimit }),
         },
@@ -22581,7 +22906,7 @@ export const makeTasks = (
       // Its Download's size and a paste's figures read it: most of what the record costs.
       const covered =
         a.removing === 1 || !(asks("actions") || asks("paste")) ? [] : yield* coverableOf(a);
-      const choices = parse<Obj>(a.choices);
+      const choices = nonEmpty(parse<Obj>(a.choices));
       const lt = oneInput(a) ? (yield* listTasksOf(key))[0] : undefined;
       const completeness = full ? yield* entries.ofAdd(key) : undefined;
       // Offered while a task reading the layer can still take one of its rows.
@@ -25056,17 +25381,27 @@ export const makeTasks = (
             const drafted: Drafted =
               ref["_tag"] === "task" ? yield* draftAnswer(t, item.patch) : { actions: [] };
             // A done task's change that rework would remake nothing of is shown
-            // fixed as delivered, as the edit will report it, not as a remake.
+            // fixed as delivered, as the edit will report it, not as a remake;
+            // one of which subtitles come, by whether those in its file change.
             const remakes =
               ref["_tag"] === "task" &&
               state === "done" &&
               ctx.owns !== false &&
               choices !== undefined &&
               choices !== null &&
-              Object.keys(choices).some(reworked)
-                ? yield* reworkCheck({ choices, rework: ["media"] }, t, a, "done")
+              Object.keys(choices).some((k) => reworked(k) || picksSubtitles(k))
+                ? yield* reworkCheck(
+                    { choices, rework: ["media"] },
+                    t,
+                    a,
+                    "done",
+                    Object.keys(choices).filter((k) => reworked(k) || picksSubtitles(k)),
+                  )
                 : undefined;
             const none = remakes?.verdict === "rework_refused" && remakes.why === "nothing";
+            const inFile =
+              (remakes?.verdict === "apply" || remakes?.verdict === "rework_refused") &&
+              remakes.ofSubtitles === true;
             planned.push(
               yield* plannedOf({
                 task: t.id,
@@ -25078,7 +25413,9 @@ export const makeTasks = (
                 editable: (k) =>
                   none && reworked(k) && k in (choices ?? {})
                     ? ({ code: "fixed", params: { why: "delivered" } } satisfies Editable)
-                    : editabilityOf(state, k, ctx),
+                    : remakes !== undefined && picksSubtitles(k) && k in (choices ?? {})
+                      ? ({ code: inFile ? "rework" : "at_retry" } satisfies Editable)
+                      : editabilityOf(state, k, ctx),
                 step: taskStep(t),
                 ...(ref["_tag"] === "task"
                   ? { own: ownOf(onAdd ? own.add : own.task!, { profile, pin }, p.plan) }

@@ -72,6 +72,7 @@ import {
   waitOf,
   triesFirst,
 } from "@/view/task";
+import { remakeOf, takesAway } from "@/view/remake";
 import { siteWaitOf } from "@/view/siteWait";
 import { SiteWaitCard } from "./SiteWaitCard";
 import { SongLyrics } from "./SongLyrics";
@@ -213,7 +214,7 @@ export function TaskDetails({
   // What deletes the task leaves nothing here to look at; what deletes its
   // list's downloads leaves the list.
   const ran = (a: Action) => {
-    if (a.deletes && !overDownloads(t, a)) onClose();
+    if (takesAway(a) && !overDownloads(t, a)) onClose();
   };
   const runner = useRunner(ran);
   const offered = useAsked();
@@ -391,7 +392,9 @@ export function TaskDetails({
     ...own.filter((a) => a.deletes),
   ]
     .filter((a, i, all) => all.findIndex((b) => actionKey(b) === actionKey(a)) === i)
-    .filter((a) => ![...inCard, ...cardFixes].some((c) => c?.code === a.code) && a !== report);
+    .filter((a) => ![...inCard, ...cardFixes].some((c) => c?.code === a.code) && a !== report)
+    // In its own card, which says what it is for.
+    .filter((a) => a.code !== "rework");
   const [cardFix, ...otherCardFixes] = cardFixes;
   const [main, ...rest] = ordered;
   const help = hold ? x.holdHelp(hold) : undefined;
@@ -761,6 +764,7 @@ export function TaskDetails({
             {x.code("skip", heldWhy)}
           </p>
         ) : null}
+        <RemakeCard t={t} act={act} />
         {t.notices.map((n) => (
           <NoticeLine
             key={n.id}
@@ -856,6 +860,44 @@ export function TaskDetails({
         </TabsContent>
       ) : null}
     </Tabs>,
+  );
+}
+
+/**
+ * That the download's choices ask for something its file isn't, as long as
+ * they do, with Make the download again; or why its file can't be made
+ * again, with the ways on (`remakeOf`).
+ */
+function RemakeCard({ t, act }: { t: Task; act: (a: Action) => void }) {
+  const x = useText();
+  const label = useActionText();
+  const result = useResultNow(t.result?.ref.id);
+  const remake = remakeOf(t, result?.actions ?? []);
+  if (!remake) return null;
+  return (
+    <div className="flex flex-col items-start gap-2 rounded-lg border p-3 text-sm">
+      <p>{x.t("details.remakeWaits")}</p>
+      <p className="text-xs text-muted-foreground">
+        {remake.refused
+          ? x.code("skip", remake.refused)
+          : isHeld(remake.action)
+            ? x.code("skip", heldWhy)
+            : x.t("actionPane.inPlaceNote")}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        {(remake.refused ? remake.ways : [remake.action]).map((a) => (
+          <Button
+            key={a.code}
+            size="sm"
+            variant="outline"
+            disabled={isHeld(a)}
+            onClick={() => act(a)}
+          >
+            {label(a)}
+          </Button>
+        ))}
+      </div>
+    </div>
   );
 }
 

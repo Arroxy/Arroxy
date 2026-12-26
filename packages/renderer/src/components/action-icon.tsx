@@ -10,6 +10,7 @@ import {
   Download,
   ExternalLink,
   File,
+  FileCog,
   FileSearch,
   FileType,
   FolderInput,
@@ -42,6 +43,8 @@ export const actionIcons: Readonly<Record<string, LucideIcon>> = {
   resume_add: Play,
   resume_downloads: Play,
   retry: RotateCcw,
+  // The file on disk made anew, where Download again fetches another.
+  rework: FileCog,
   try_now: Zap,
   new_link: Link,
   start_now: Zap,

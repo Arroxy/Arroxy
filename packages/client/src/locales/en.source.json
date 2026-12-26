@@ -2194,8 +2194,8 @@
       "note": "Warning that an action would start a large batch of downloads, or add them waiting paused without starting, and needs confirmation. {paused} is true when they would be added paused; {known} says whether the count is known; {count} is the number of downloads."
     },
     "rework_refused": {
-      "text": "Can't remake it from the delivered file: {why, select, not_found {the file isn't where Arroxy put it} deleted {its result was removed} changed {the file has changed since} cut {the file is already cut} nothing {there's nothing to remake} other_task {another download made that file} split {it was split into chapters} one_track {the file type picked holds one sound track and this file has several, so pick one that holds them all, such as M4A} other {{why}}}",
-      "note": "Reason remaking an output from the downloaded file is impossible. {why}: file moved, removed, changed, already cut, nothing to remake, made by another download, split into chapters, or the file type picked (such as MP3) can hold only one audio track while the file has several."
+      "text": "Can't remake it from the delivered file: {why, select, not_found {the file isn't where Arroxy put it} deleted {its result was removed} changed {the file has changed since} unread {Arroxy doesn't know all that is in it, and would lose the rest} cut {the file is already cut} nothing {there's nothing to remake} other_task {another download made that file} split {it was split into chapters} one_track {the file type picked holds one sound track and this file has several, so pick one that holds them all, such as M4A} other {{why}}}",
+      "note": "Reason remaking an output from the downloaded file is impossible. {why}: file moved, removed, changed, holding parts Arroxy never read (so a new file would lack them), already cut, nothing to remake, made by another download, split into chapters, or the file type picked (such as MP3) can hold only one audio track while the file has several."
     },
     "not_settable": {
       "text": "Not settable here",
@@ -2767,8 +2767,8 @@
       "note": "Status beside a setting on a task: the change applies at the next Retry, and the partially downloaded data is thrown away and fetched again."
     },
     "rework": {
-      "text": "Remakes the delivered file",
-      "note": "Status beside a setting on a finished task: changing it makes the app produce the already delivered file again."
+      "text": "Changes the file when you make it again",
+      "note": "Status beside a setting on a finished download: saving it leaves the downloaded file as it is, until the person presses Make the download again. Short phrase."
     },
     "fixed": {
       "text": "Fixed: {why, select, started {it has started} downloaded_part {part of it is downloaded} delivered {it's delivered} outcome {what it does to the file was decided when it was added} other {{why}}}",

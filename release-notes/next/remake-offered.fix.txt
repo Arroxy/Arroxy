@@ -1,0 +1,1 @@
+Changing the choices of a finished video in the window now offers to make its file again, and says why where it can't.

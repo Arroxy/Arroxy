@@ -3021,6 +3021,14 @@
       "text": "The profile you picked was removed. Pick another one.",
       "note": "Said when the person downloads a list's videos with a profile, or gives one download a profile, that was removed somewhere else, such as on another device, after they picked it. Stands alone beside the Download button, or as a detail line in a pop-up headed 'Not saved'. A profile is a saved set of download choices."
     },
+    "remakeOffered": {
+      "text": "Saved. The file stays as it is until you make it again.",
+      "note": "Brief pop-up after the person changed the settings of a finished download. Nothing was done to the downloaded file yet; the button beside it, Make the download again, does it."
+    },
+    "remakeRefused": {
+      "text": "Saved, but the file can't be changed",
+      "note": "Heading of a brief pop-up after the person changed the settings of a finished download whose file is missing or was changed by another program. A line under it gives the reason; buttons beside it offer Download again and Find it."
+    },
     "usesFile": {
       "text": "Now uses “{file}”{renamed, select, yes { for “{was}”} other {}}",
       "note": "Brief pop-up heading after a person showed Arroxy which file on their computer is a finished download's, and Arroxy took it although it isn't the same as the one it made. {file}: the name of the file they picked. {was}: the name of the download's file it now stands for. renamed: yes when the two names differ. A line under it says that the file differs from the one Arroxy made."
@@ -4012,6 +4020,10 @@
     "trySameAccount": {
       "text": "Try again",
       "note": "Button on a download the site refused: to the signed-in account, such as a members-only video, where it asks the site once more with the same account once the person has joined; or a link to a file, which it asks for once more."
+    },
+    "remakeWaits": {
+      "text": "The file doesn't have your latest choices yet.",
+      "note": "Line in a finished download's details, over the button Make the download again, or over the reason why the file can't be made again: the person changed the download's settings after its file was made."
     }
   },
   "source": {
@@ -4689,6 +4701,10 @@
     "remove": {
       "text": "{count, plural, other {Remove # from list}}",
       "note": "Button or menu item that removes a group of downloads from the list without deleting their files. # is how many downloads it affects."
+    },
+    "rework": {
+      "text": "{count, plural, one {Make # download again} other {Make # downloads again}}",
+      "note": "Button or menu item that makes the files of a group of finished downloads again, from the files themselves, with the choices changed since. # is how many downloads it affects."
     }
   },
   "size": {
@@ -4867,6 +4883,16 @@
     "neverHint": {
       "text": "Turn it back on in Settings › This computer.",
       "note": "Small line under the checkbox Don't ask again. 'It' is the question. Settings and This computer are names from the Settings screen: keep them as they are there."
+    },
+    "rework": {
+      "title": {
+        "text": "{count, plural, one {Make # download again?} other {Make # downloads again?}}",
+        "note": "Heading of a confirmation dialog before Arroxy makes the files of several finished downloads again, with the choices changed since. # is how many downloads."
+      },
+      "body": {
+        "text": "Their files change to your latest choices; the old files go to the trash.",
+        "note": "Explanation in the dialog about making the files of several finished downloads again: each file is replaced by a new one, and the old one is moved to the system's trash, where it can be restored."
+      }
     }
   },
   "profiles": {

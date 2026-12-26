@@ -590,7 +590,7 @@
     "reset_part_failed": "Couldn't reset all of this: {part}. Try it again",
     "reset_running": "Arroxy is being reset already",
     "size_unconfirmed": "{paused, select, true {{known, select, true {It adds {count, number} downloads paused} other {It adds many downloads paused, or an unknown number}}} other {{known, select, true {It starts {count, number} downloads} other {It starts many downloads, or an unknown number}}}}: confirm it first",
-    "rework_refused": "Can't remake it from the delivered file: {why, select, not_found {the file isn't where Arroxy put it} deleted {its result was removed} changed {the file has changed since} cut {the file is already cut} nothing {there's nothing to remake} other_task {another download made that file} split {it was split into chapters} one_track {the file type picked holds one sound track and this file has several, so pick one that holds them all, such as M4A} other {{why}}}",
+    "rework_refused": "Can't remake it from the delivered file: {why, select, not_found {the file isn't where Arroxy put it} deleted {its result was removed} changed {the file has changed since} unread {Arroxy doesn't know all that is in it, and would lose the rest} cut {the file is already cut} nothing {there's nothing to remake} other_task {another download made that file} split {it was split into chapters} one_track {the file type picked holds one sound track and this file has several, so pick one that holds them all, such as M4A} other {{why}}}",
     "not_settable": "Not settable here",
     "want_in_batch": "A managedBy batch never writes wants",
     "with_add_only": "Removed only with its add",
@@ -748,7 +748,7 @@
     "stops_step": "Changes now, stopping its {step, select, probe {lookup} entry_probe {item lookup} screen {screening} fetch {download} segments {sponsor segment lookup} lyrics {lyrics lookup} pass {processing} deliver {delivery} seed {seeding} other {{step}}} step",
     "at_retry": "Applies at Retry",
     "at_retry_discarding": "Applies at Retry, discarding the downloaded part",
-    "rework": "Remakes the delivered file",
+    "rework": "Changes the file when you make it again",
     "fixed": "Fixed: {why, select, started {it has started} downloaded_part {part of it is downloaded} delivered {it's delivered} outcome {what it does to the file was decided when it was added} other {{why}}}"
   },
   "kind": {

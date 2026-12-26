@@ -16,6 +16,7 @@ import { unmarked } from "@/lib/direction";
 import { useActionPane, useFeedbackPane, useGo, useImportPane, useNotesPane } from "./nav";
 import { usePick } from "./pick";
 import { inDownloadsToast } from "./again";
+import { remakeToast } from "./remake";
 import {
   notFoundToast,
   otherFileToast,
@@ -188,7 +189,8 @@ const atSite = new Set(["sign_in", "sign_in_other_account", "get_access", "confi
  * What a write's report comes to: `made`; `offered` where it would download
  * again a video in Downloads, whose toast names that copy with the core's
  * Download again (`inDownloadsToast`); else why it wasn't made, for the
- * caller to say where the person is looking.
+ * caller to say where the person is looking.  One a finished file doesn't
+ * have yet is `made`, and a toast offers to make the file again (`remakeToast`).
  */
 export function useTellReport() {
   const s = useStore();
@@ -197,7 +199,11 @@ export function useTellReport() {
     const copy = inDownloadsToast(r, (task) => go("queue", { task }));
     if (copy) s.toast(copy);
     if (copy?.actions?.length) return "offered";
-    return unsavedIn(r) ?? "made";
+    const no = unsavedIn(r);
+    if (no !== undefined) return no;
+    const remake = remakeToast(r);
+    if (remake) s.toast(remake);
+    return "made";
   };
 }
 

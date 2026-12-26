@@ -78,6 +78,7 @@ import { useText } from "@/i18n";
 import { actionKey, asksValue, useActionText, useListActions, useOpenFile } from "@/view/action";
 import { placeActions, type Placing, shownActions } from "@/view/bar";
 import { heldWhy, isHeld } from "@/view/held";
+import { takesAway } from "@/view/remake";
 import { escapeIsFree } from "@/components/pane";
 import { columnOfRows } from "@/components/page";
 import { useWaited } from "@/view/plan";
@@ -2265,8 +2266,8 @@ export function BulkBar({
     { enabled: () => list.working },
   );
   const actions = list.barActions;
-  const kept = actions.filter((a) => !a.deletes);
-  const last = actions.filter((a) => a.deletes);
+  const kept = actions.filter((a) => !takesAway(a));
+  const last = actions.filter(takesAway);
   // Placed as the core's answer brings them, so a button never moves under the pointer.
   const [ranked, setRanked] = useState<Placing>({ selection: "", codes: [] });
   const placing = placeActions(
@@ -2315,7 +2316,9 @@ export function BulkBar({
   const every = (a: Action) =>
     (a.reach?.count ?? counted.size) >= counted.size &&
     !(a.code === "remove" && list.known.some((t) => counted.has(t.ref.id) && !taken(t, a)));
-  const text = (a: Action) => label(every(a) ? unreached(a) : a);
+  // A remake's words name one file, so it says how many even where it takes them all.
+  const text = (a: Action) =>
+    label(every(a) && !(a.code === "rework" && counted.size > 1) ? unreached(a) : a);
   // The rows an action takes, those of the selection whose record offers it, and how many in all.
   const named = (a: Action) => {
     const on = list.known.filter(
@@ -2350,7 +2353,7 @@ export function BulkBar({
       size: "sm" as const,
       variant: "outline" as const,
       // Held, it stays hoverable, so its hint says why; `aria-disabled` only marks it, so it is drawn dim.
-      className: cn(a.deletes && "text-destructive", isHeld(a) && "opacity-50"),
+      className: cn(takesAway(a) && "text-destructive", isHeld(a) && "opacity-50"),
       disabled: isHeld(a),
       focusableWhenDisabled: true,
       press: () => onRun(a),
@@ -2369,7 +2372,7 @@ export function BulkBar({
   const item = (a: Action) => (
     <DropdownMenuItem
       key={a.code}
-      variant={a.deletes ? "destructive" : "default"}
+      variant={takesAway(a) ? "destructive" : "default"}
       disabled={isHeld(a)}
       onClick={() => {
         void onRun(a);
@@ -2658,6 +2661,8 @@ function RowMenu({
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-52" {...place(at)}>
         {actions
+          // Its details say why a file can't be made again; its ways on are here.
+          .filter((a) => a.refused === undefined)
           .map((a) => asked(a, { tasks }))
           .map((a) =>
             // Each extra still to come has its Don't make, so with two or
@@ -2681,7 +2686,7 @@ function RowMenu({
             ) : (
               <DropdownMenuItem
                 key={actionKey(a)}
-                variant={a.deletes ? "destructive" : "default"}
+                variant={takesAway(a) ? "destructive" : "default"}
                 disabled={isHeld(a)}
                 title={isHeld(a) ? x.code("skip", heldWhy) : undefined}
                 // Its words and its hint's, as one name.

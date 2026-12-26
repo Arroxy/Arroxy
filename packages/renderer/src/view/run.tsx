@@ -18,6 +18,7 @@ import { useAct, useActionText } from "./action";
 import { asks, mayStop, type Question, setAsks, useAsks } from "./asking";
 import { type Unsaved, unsavedBy, unsavedIn, unsavedToast } from "./refused";
 import { reportNotices } from "./report";
+import { takesAway } from "./remake";
 
 /** What a confirming dialog says of the downloads its action reaches. */
 export type Reached = {
@@ -195,7 +196,7 @@ export function useRunner(after: (a: Action) => void): {
           </Button>
           <Button
             ref={goAhead}
-            variant={told ? "default" : "destructive"}
+            variant={asking && !takesAway(asking) ? "default" : "destructive"}
             onClick={() => {
               setConfirming(undefined);
               if (!confirming) return;

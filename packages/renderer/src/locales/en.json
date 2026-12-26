@@ -831,6 +831,8 @@
     "noFiles": "No files here to move to the trash",
     "addUnknown": "Arroxy couldn't tell whether these links were added. Check your downloads before adding them again.",
     "profileGone": "The profile you picked was removed. Pick another one.",
+    "remakeOffered": "Saved. The file stays as it is until you make it again.",
+    "remakeRefused": "Saved, but the file can't be changed",
     "usesFile": "Now uses “{file}”{renamed, select, yes { for “{was}”} other {}}"
   },
   "problem": {
@@ -1131,7 +1133,8 @@
     },
     "triedHeading": "What Arroxy tried",
     "tryWithoutSignIn": "Try without a sign-in",
-    "trySameAccount": "Try again"
+    "trySameAccount": "Try again",
+    "remakeWaits": "The file doesn't have your latest choices yet."
   },
   "source": {
     "set": "Your choice",
@@ -1320,7 +1323,8 @@
     "limit_speed": "{count, plural, other {Limit speed of #…}}",
     "change_folder": "{count, plural, other {Change folder of #…}}",
     "cancel": "{count, plural, other {Cancel #}}",
-    "remove": "{count, plural, other {Remove # from list}}"
+    "remove": "{count, plural, other {Remove # from list}}",
+    "rework": "{count, plural, one {Make # download again} other {Make # downloads again}}"
   },
   "size": {
     "known": "{count, plural, one {Start # download?} other {Start # downloads?}}",
@@ -1375,7 +1379,11 @@
       "more": "{count, plural, one {and # more} other {and # more}}"
     },
     "never": "Don't ask again",
-    "neverHint": "Turn it back on in Settings › This computer."
+    "neverHint": "Turn it back on in Settings › This computer.",
+    "rework": {
+      "title": "{count, plural, one {Make # download again?} other {Make # downloads again?}}",
+      "body": "Their files change to your latest choices; the old files go to the trash."
+    }
   },
   "profiles": {
     "title": "Profiles",

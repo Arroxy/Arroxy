@@ -45,6 +45,7 @@ import {
   SuggestionCode,
   suggestions,
 } from "./codes.ts";
+import { Refused } from "./choices.ts";
 import { Tally } from "./refs.ts";
 import { ChoiceKey } from "./values.ts";
 import { Call, Size } from "./writes.ts";
@@ -203,6 +204,11 @@ export const Action = annotate(
     // Retry, Check again or Download again, or a fix of its failure that runs it again: `being_made`, while another remake of its
     // result hasn't ended; on a set's one of them, when that leaves it nothing to reach.
     unavailable: opt(ResultState),
+    // On a finished task's Rework: the skip its call would be refused with
+    // now, as when its file was changed by another program since.  Its choices
+    // still ask for the remake, so a client says why it can't be made, with
+    // the task's Download again and its result's Find it as the ways on.
+    refused: opt(Refused),
   }),
   { identifier: "Action" },
 );
