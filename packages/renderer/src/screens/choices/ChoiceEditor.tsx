@@ -518,7 +518,7 @@ export function Section({
             section describes it. */}
         <div
           data-ground="box"
-          className="relative flex min-h-9 flex-wrap items-center gap-x-2.5 gap-y-0.5 rounded-md px-1 py-1 hover:bg-accent"
+          className="relative flex min-h-9 flex-wrap items-center gap-x-2.5 gap-y-0.5 rounded-md px-1 py-1 hover:bg-muted/50"
         >
           <Heading className={onPage(level) ? "text-base font-semibold" : "text-sm font-medium"}>
             <CollapsibleTrigger
