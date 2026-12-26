@@ -14849,10 +14849,10 @@ export const makeTasks = (
   // `t`'s add goes once `t`, being removed, is its last task.
   const addGoesWithLast = (t: TaskRow) =>
     Effect.gen(function* () {
-      const left = yield* sql<{
-        id: string;
-      }>`SELECT id FROM tasks_tasks WHERE add_key = ${t.add_key}`;
-      if (left.some((u) => u.id !== t.id)) return;
+      // One is enough to know: a list's thousands go one by one.
+      const left = yield* sql`
+        SELECT 1 FROM tasks_tasks WHERE add_key = ${t.add_key} AND id <> ${t.id} LIMIT 1`;
+      if (left.length > 0) return;
       yield* sql`UPDATE tasks_adds SET removing = 1 WHERE key = ${t.add_key}`;
       yield* dropAddIfDone(t.add_key);
     });
