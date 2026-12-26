@@ -67,6 +67,12 @@ import { Clock, Deferred, Duration, Effect, Fiber, Queue, References } from "eff
 import { type Hold, type StepRef, stepId } from "./model.ts";
 import { now } from "./time.ts";
 
+// How many offers a pass makes before it lets others have the thread.  Why:
+// Effect's own yield counts operations since a fiber last resumed, and an
+// offer that waits for a lock restarts that count, so a pass over thousands
+// held the thread for seconds.
+const OFFERS_A_TURN = 8;
+
 export type Lane = "now" | "question" | "turn";
 /**
  * What an offer answers.  `wait`: its owner works on the step away from the
@@ -524,6 +530,7 @@ export const makeDispatcher = Effect.fn(function* (
       };
       running = Object.assign(order, { woke, retry, spend, keys });
       for (;;) {
+        if (offers % OFFERS_A_TURN === 0) yield* Effect.yieldNow;
         const e = order.first();
         if (e === undefined) return;
         const id = stepId(e.step);

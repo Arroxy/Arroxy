@@ -131,6 +131,31 @@ it.effect(
     }),
 );
 
+// Bug: a Resume of thousands let no one in for seconds while it offered them all.
+it.effect("a pass over many steps lets others go on after every few offers", () =>
+  Effect.gen(function* () {
+    let offered = 0;
+    const { readyAll } = yield* harness(() => {
+      offered++;
+      return { _tag: "hold", hold: keyed("never") };
+    });
+    const many = 500;
+    const most = { inARow: 0 };
+    const other = yield* Effect.forkChild(
+      Effect.gen(function* () {
+        for (let seen = 0; seen < many;) {
+          yield* Effect.yieldNow;
+          most.inARow = Math.max(most.inARow, offered - seen);
+          seen = offered;
+        }
+      }),
+    );
+    yield* readyAll(Array.from({ length: many }, (_, i) => [`t${i}`, "A", "turn"] as const));
+    yield* Fiber.join(other);
+    expect(most.inARow).toBeLessThan(20);
+  }),
+);
+
 // A Dispatcher whose offers each answer the next of their task's `answers`,
 // running it first, then `started`; each offer is recorded, in the order
 // made, as its step's task, and what it was given as found, by task;
