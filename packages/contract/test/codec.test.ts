@@ -172,6 +172,7 @@ const byName: { readonly [name: string]: (r: Rng) => Json } = {
   proof: (r) => r() < 0.5,
   signIn: (r) => r() < 0.5,
   bot: (r) => r() < 0.5,
+  limit: (r) => r() < 0.5,
   keptNone: (r) => r() < 0.5,
   names: str,
   source: (r) =>

@@ -211,7 +211,6 @@
     "proxy_unusable": "{why, select, socks4 {O Arroxy não oferece suporte a proxies SOCKS4} kind {O Arroxy não oferece suporte a este tipo de proxy} unreadable {O Arroxy não consegue ler o endereço do seu proxy} other {O Arroxy não consegue usar o seu proxy}}",
     "system_proxy_down": "O proxy deste computador não está respondendo",
     "page_unread": "Ainda não dá para ler o site {site}",
-    "turned_away": "{site} não deixou a gente entrar",
     "account_check": "{site} quer que você confirme sua identidade",
     "not_yet": "Indisponível até {at}",
     "starts_at": "Início: {at}",

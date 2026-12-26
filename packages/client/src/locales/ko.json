@@ -211,7 +211,6 @@
     "proxy_unusable": "{why, select, socks4 {Arroxy는 SOCKS4 프록시를 지원하지 않습니다} kind {Arroxy는 이 유형의 프록시를 지원하지 않습니다} unreadable {Arroxy에서 프록시 주소를 인식할 수 없습니다} other {Arroxy에서 설정된 프록시를 사용할 수 없습니다}}",
     "system_proxy_down": "이 컴퓨터의 프록시에 연결할 수 없습니다",
     "page_unread": "아직 {site} 페이지를 읽을 수 없습니다",
-    "turned_away": "{site}에서 들여보내 주지 않았습니다",
     "account_check": "{site}에서 본인 확인을 요청합니다",
     "not_yet": "{at}에 공개될 예정입니다",
     "starts_at": "{at}에 시작",

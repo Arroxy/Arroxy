@@ -211,7 +211,6 @@
     "proxy_unusable": "{why, select, socks4 {Arroxy 不支持 SOCKS4 代理} kind {Arroxy 不支持此类型的代理} unreadable {Arroxy 无法识别你的代理地址} other {Arroxy 无法使用你的代理}}",
     "system_proxy_down": "这台电脑的代理没有响应",
     "page_unread": "暂时无法读取 {site} 页面",
-    "turned_away": "{site} 没让我们进门",
     "account_check": "{site} 需要你确认身份",
     "not_yet": "要到 {at} 才可用",
     "starts_at": "将于 {at} 开始",

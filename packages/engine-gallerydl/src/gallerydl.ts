@@ -61,8 +61,10 @@
 //   out a 429.
 
 import { writeFile } from "node:fs/promises";
+import { promisify } from "node:util";
+import { gunzip } from "node:zlib";
 import { Duration, Effect, FileSystem, type Scope, Stream } from "effect";
-import { HttpClient } from "effect/http";
+import { HttpClient, HttpClientRequest } from "effect/http";
 import {
   type Downloader,
   type Left,
@@ -98,6 +100,14 @@ import {
   type ThumbnailPick,
   type ToolRef,
 } from "@arroxy/engine/values";
+import {
+  facebookLink,
+  type FacebookLink,
+  facebookPage,
+  type FacebookPage,
+  type FacebookPost,
+  facebookVideoAt,
+} from "./facebook.ts";
 
 type Obj = { readonly [k: string]: Json };
 const isObj = (j: unknown): j is Obj => typeof j === "object" && j !== null && !Array.isArray(j);
@@ -220,8 +230,11 @@ const fileKind = (ext: string | undefined): FileKind | undefined =>
 // file's index among the files gallery-dl yields for it (`--range`), with
 // the name it had, which the fetch checks it still has: a post edited
 // since the probe would otherwise put another file in a part's place.
+// `direct`: the files are fetched by their own addresses instead, so the
+// post's pages aren't asked for again (`probeFacebook`).
 interface Data {
   readonly link: string;
+  readonly direct?: true;
   readonly files: ReadonlyArray<{
     readonly index: number;
     readonly ext: string;
@@ -295,7 +308,9 @@ const extOfFile = (m: Message) => {
 //   the pin's `/pin/<id>/` link by the pin's id, as yt-dlp ids it; a story
 //   pin's videos by their `media_id`, with no hand-off.
 // - TikTok: a video post's id, yt-dlp's id for its one video, handed off at
-//   the post's link.  Elsewhere: the file's name, else its number in the
+//   the post's link.
+// - Facebook: a post's one video by its number, handed off at its own page
+//   (`probeFacebook`).  Elsewhere: the file's name, else its number in the
 //   post.
 // X's, Bluesky's and Instagram's ids and links here are the ones yt-dlp
 // gives the same videos (captured 2026-11-16, test/captured).
@@ -372,6 +387,15 @@ const videoOf = (m: Message, index: number): Video => {
     case "imgur":
       return { id: idOf(k, "id") ?? fallback, sound: k["has_sound"] !== false };
     case "tiktok": {
+      const id = idOf(k, "id");
+      const link = postLinkOf(k);
+      return {
+        id: id ?? fallback,
+        sound: true,
+        ...(id === undefined || link === undefined ? {} : { handOff: { link, id } }),
+      };
+    }
+    case "facebook": {
       const id = idOf(k, "id");
       const link = postLinkOf(k);
       return {
@@ -609,6 +633,16 @@ const engineError = (
   ...(said === undefined || said === "" ? {} : { said }),
 });
 
+// Facebook showing this network no more without an account for a while.
+const networkLimit = (raw: string, said?: string) =>
+  engineError(
+    "sign_in",
+    { _tag: "downloader", why: "turned_away", limit: true },
+    raw,
+    undefined,
+    said,
+  );
+
 // What an HTTP status the site answered means: removed, a refusal with no
 // reason given, the site's rate limit, or trouble that may pass.
 const byStatus = (status: number, raw: string): DownloaderError =>
@@ -690,6 +724,11 @@ export const classify = (
     /^Protected Tweet$|'s Tweets are protected$| blocked your account$/.test(message)
   )
     return engineError("private", { _tag: "wall", reason: "private" }, raw);
+  // Facebook sending a visitor from a page anyone may see to its sign-in page
+  // (facebook.py): it shows a network only so many without an account.  What
+  // it keeps from the visitor alone it answers otherwise (`facebookPage`).
+  if (error === "AuthRequired" && message.startsWith("You must be logged in to continue viewing"))
+    return networkLimit(message);
   // gallery-dl's own "log in", which its extractors raise on a status or a
   // redirect as often as on the site's word.
   if (/^(?:AuthRequired|AuthorizationError|AuthenticationError)$/.test(error))
@@ -717,13 +756,7 @@ export const classify = (
   // Facebook refusing the network or the account for a while (facebook.py),
   // whose words go on with gallery-dl's own advice.
   if (error === "AbortExtraction" && /^You've been temporarily blocked\b/.test(message))
-    return engineError(
-      "sign_in",
-      { _tag: "downloader", why: "turned_away" },
-      raw,
-      undefined,
-      message.split("\n")[0],
-    );
+    return networkLimit(raw, message.split("\n")[0]);
   // Any site's limit, and its check that the visitor is a person, as
   // extractors word them.
   if (
@@ -1459,6 +1492,298 @@ const probeItem = (
     );
     return yield* itemOf(link, messages, own);
   });
+// ---- Facebook.  A post's page, read here (`facebook.ts`), says what the post
+// holds and how many; gallery-dl then reads each picture's page for its file.
+// So a post costs a page each for itself, its set and every picture, and its
+// fetch none, since it takes the files by the addresses found.
+
+// The least time between two of its pages: it sends a network that asks for
+// many to its sign-in page for a while, its videos' pages included.  Some 60
+// pages 5 s apart passed from a home line, and four from a VPN's address did
+// not (2026-12-26).  A starting value.
+const FACEBOOK_SPACING = 3000;
+// The most files taken of a post whose page doesn't say how many it has.
+const UNCOUNTED_MOST = 200;
+const FACEBOOK = "https://www.facebook.com";
+const REDIRECTS = 5;
+// What Firefox asks a page with; Facebook answers a client it doesn't take
+// for a browser with an error.
+const pageHeaders = (run: Run) => ({
+  "user-agent":
+    run.cookies?.userAgent ??
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:159.0) Gecko/20100101 Firefox/159.0",
+  accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+  "accept-language": "en-US,en;q=0.5",
+  "accept-encoding": "gzip",
+  "sec-fetch-dest": "document",
+  "sec-fetch-mode": "navigate",
+  "sec-fetch-site": "none",
+});
+const unzip = promisify(gunzip);
+
+// A post's page, or the video's its link is sent on to.
+const facebookPost = (
+  run: Run,
+  link: string,
+  requests: RequestCount,
+): Effect.Effect<FacebookPage | { readonly _tag: "video"; readonly id: string }, DownloaderError> =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const http = HttpClient.withScope(run.http);
+      const lost = (e: unknown) =>
+        engineError("connection", { _tag: "backoff", noAnswer: true }, String(e));
+      const { pathname, search } = new URL(link);
+      let at = `${FACEBOOK}${pathname}${search}`;
+      for (let hops = 0; hops <= REDIRECTS; hops++) {
+        yield* requests.one;
+        const res = yield* http
+          .execute(HttpClientRequest.get(at).pipe(HttpClientRequest.setHeaders(pageHeaders(run))))
+          .pipe(Effect.mapError(lost));
+        const to = res.headers["location"];
+        if (res.status >= 300 && res.status < 400 && to !== undefined && URL.canParse(to, at)) {
+          at = new URL(to, at).href;
+          if (/^\/(?:login|checkpoint)\b/.test(new URL(at).pathname)) return { _tag: "sign_in" };
+          const video = facebookVideoAt(at);
+          if (video !== undefined) return { _tag: "video", id: video };
+          continue;
+        }
+        if (res.status === 404 || res.status === 410) return { _tag: "closed" };
+        if (res.status !== 200)
+          return yield* Effect.fail(byStatus(res.status, `'${res.status}' for '${at}'`));
+        const body = yield* res.arrayBuffer.pipe(Effect.mapError(lost));
+        const bytes = /gzip/i.test(res.headers["content-encoding"] ?? "")
+          ? yield* Effect.tryPromise({ try: () => unzip(new Uint8Array(body)), catch: lost })
+          : new Uint8Array(body);
+        return facebookPage(new TextDecoder().decode(bytes));
+      }
+      return { _tag: "unread" };
+    }),
+  );
+
+// Looks up what a Facebook link names.
+const probeFacebook = (
+  spawner: Spawner["Service"],
+  route: Route,
+  link: string,
+  at: FacebookLink,
+  run: Run,
+  report: ProbeReport,
+) =>
+  Effect.gen(function* () {
+    if (at._tag === "other") return yield* Effect.fail(engineError("unsupported", noReader, link));
+    if (at._tag === "whole")
+      return yield* Effect.fail(engineError("whole_page_not_yet", final, link));
+    const requests = requestCount(report);
+    const spacing = Math.max((yield* run.spacing.get) ?? 0, FACEBOOK_SPACING);
+    // The files of the pages gallery-dl reads from `from` on, `most` at most,
+    // each at its number there.
+    const read = <E = never>(
+      from: string,
+      most: number,
+      onFile: (n: number, m: Message) => Effect.Effect<void, E>,
+    ): Effect.Effect<void, E | DownloaderError, Scope.Scope> =>
+      runJson(
+        spawner,
+        run,
+        route,
+        // Its own spacing is no wait of the site's, as one Sites sets isn't.
+        {
+          ...requests,
+          wait: (ms) => (ms <= spacing + 1 ? requests.again : requests.wait(ms)),
+        },
+        [
+          "-o",
+          `extractor.facebook.sleep-request=${spacing / 1000}`,
+          // Whether it waits a minute, each time, to ask again for a picture
+          // whose page came without its file.
+          "-o",
+          "extractor.facebook.fallback-retries=0",
+          "--range",
+          `1-${most}`,
+          `${FACEBOOK}/${from}`,
+        ],
+        (m) => (m.type === 3 && m.url !== "" ? onFile(num(m.kwdict, "num") ?? 1, m) : Effect.void),
+      ).pipe(
+        // Facebook has one answer for what was removed and what it keeps from
+        // this visitor.
+        Effect.mapError((e) => {
+          const error = e as DownloaderError;
+          return error._tag === "gone"
+            ? engineError("sign_in", refused, "HTTP 404")
+            : run.cookies === undefined
+              ? e
+              : asAccount(error);
+        }),
+      );
+    // The offer of `files`, as a post's or a picture's own.
+    const offered = (own: Obj, files: ReadonlyArray<Message>, uncounted = false) =>
+      Effect.map(
+        itemOf(link, [{ type: 2, kwdict: { category: "facebook", ...own } }, ...files]),
+        (made) => ({
+          ...made,
+          probed: {
+            ...made.probed,
+            offer: { ...made.probed.offer, ...(uncounted ? { uncounted: true as const } : {}) },
+            data: { ...(made.probed.data as Obj), direct: true },
+          },
+        }),
+      );
+    const said = (post: FacebookPost): Obj => ({
+      ...(post.owner === undefined ? {} : { user_id: post.owner }),
+      ...(post.author === undefined ? {} : { username: post.author }),
+      ...(post.text === undefined ? {} : { description: post.text }),
+      ...(post.at === undefined ? {} : { date: new Date(post.at * 1000).toISOString() }),
+    });
+    // One picture, by its number; `post`, what the post that holds it says.
+    const photo = (id: string, post?: FacebookPost) =>
+      Effect.gen(function* () {
+        let file: Message | undefined;
+        yield* read(`photo/?fbid=${id}`, 1, (_, m) => Effect.sync(() => void (file ??= m)));
+        if (file === undefined)
+          return yield* Effect.fail(engineError("gallery_dl", unreadable, "a photo with no file"));
+        // Its album's name, which gallery-dl titles it by, only where it says
+        // nothing itself.
+        const { title, caption, ...k } = file.kwdict;
+        const own = post === undefined ? {} : said(post);
+        const words = str(own, "description") ?? str({ caption: caption ?? null }, "caption");
+        return yield* offered(
+          {
+            ...(words === undefined ? { title: title ?? null } : { description: words }),
+            ...own,
+            subcategory: "photo",
+            id,
+          },
+          [{ ...file, kwdict: k }],
+        );
+      });
+    const video = (id: string, post?: FacebookPost) => {
+      const kwdict = { category: "facebook", subcategory: "video", id };
+      return offered({ ...(post === undefined ? {} : said(post)), ...kwdict }, [
+        {
+          type: 3,
+          url: `ytdl:${postLinkOf(kwdict)!}`,
+          kwdict: { ...kwdict, filename: id, extension: "mp4" },
+        },
+      ]);
+    };
+    if (at._tag === "photo") return yield* photo(at.id);
+
+    const page = yield* facebookPost(run, link, requests);
+    if (page._tag === "sign_in") {
+      const limited = networkLimit("the sign-in page");
+      return yield* Effect.fail(run.cookies === undefined ? limited : asAccount(limited));
+    }
+    if (page._tag === "closed")
+      return yield* Effect.fail(
+        engineError("sign_in", refused, "This content isn't available right now"),
+      );
+    if (page._tag === "video") return yield* video(page.id);
+    const post = page._tag === "post" ? page.post : undefined;
+    if (post?.holds._tag === "unknown")
+      return yield* Effect.fail(
+        engineError("gallery_dl", unreadable, "a post that shares another"),
+      );
+    // Read by Arroxy itself, so no other downloader finds more there.
+    if (post?.holds._tag === "nothing") return yield* Effect.fail(engineError("no_files", final));
+    if (post?.holds._tag === "video") return yield* video(post.holds.id, post);
+    yield* Effect.sleep(Duration.millis(spacing));
+    if (post?.holds._tag === "photo") return yield* photo(post.holds.id, post);
+
+    // A set, from its first picture on.  A page that says nothing Arroxy knows
+    // leaves the link's own word for the post, whose set goes by it, and no
+    // number to check what comes against.
+    //
+    // gallery-dl goes from picture to picture by what each page names next in
+    // the set and, where it names none, as at a video or the set's end, by
+    // the next one of its owner's, which may be one it had or another post's.
+    // A set's pictures share its post's time, to the second, on every page
+    // looked at; so the first one's time tells the rest, and the walk ends at
+    // one of another time or one it had.  What it missed is told by its place.
+    const holds = post?.holds._tag === "set" ? post.holds : undefined;
+    const set = holds?.set ?? `pcb.${at.id}`;
+    const count = holds?.count;
+    const files = new Map<number, Message>();
+    const had = new Set<string>();
+    let time: string | undefined;
+    const onwards = (id: string) => `photo/?fbid=${id}&set=${set}&setextract`;
+    let from = holds?.first === undefined ? `media/set/?set=${set}` : onwards(holds.first);
+    for (let before = 0; ;) {
+      let next: string | undefined;
+      const size = files.size;
+      yield* read(from, (count ?? UNCOUNTED_MOST) - before, (n, m) =>
+        Effect.suspend(() => {
+          const id = str(m.kwdict, "id") ?? "";
+          const date = str(m.kwdict, "date") ?? "";
+          time ??= date;
+          if (had.has(id) || date !== time) {
+            next = undefined;
+            return Effect.fail({ _tag: "strayed" as const });
+          }
+          had.add(id);
+          files.set(before + n, m);
+          requests.reach(files.size);
+          next = str(m.kwdict, "next_photo_id");
+          return report.progress({
+            done: files.size,
+            ...(count === undefined ? {} : { total: count }),
+            unit: "entries",
+          });
+        }),
+      ).pipe(
+        Effect.catch((e) =>
+          e._tag === "strayed"
+            ? Effect.void
+            : Effect.fail(
+                post === undefined && isRefused(e)
+                  ? engineError("gallery_dl", unreadable, "the post's page wasn't understood")
+                  : e,
+              ),
+        ),
+      );
+      before = Math.max(0, ...files.keys());
+      // One that ended early is asked for again from where it stopped, which
+      // says why, as gallery-dl doesn't once it printed a file (the header's
+      // facts).
+      const all = before >= (count ?? UNCOUNTED_MOST);
+      if (all || files.size === size || next === undefined || had.has(next)) break;
+      from = onwards(next);
+      yield* Effect.sleep(Duration.millis(spacing));
+    }
+    if (files.size === 0)
+      return yield* Effect.fail(engineError("gallery_dl", unreadable, "a set with no file"));
+    const places = Array.from({ length: Math.max(count ?? 0, ...files.keys()) }, (_, i) => i + 1);
+    const first = files.get(Math.min(...files.keys()))!.kwdict;
+    return yield* offered(
+      {
+        ...(post === undefined
+          ? { username: first["username"] ?? null, date: first["date"] ?? null }
+          : { ...said(post), id: post.id }),
+        ...(post?.group === undefined ? {} : { group_id: post.group }),
+        // "Photos from <author>'s post".
+        ...(post?.text === undefined ? { title: first["title"] ?? null } : {}),
+        subcategory: "post",
+      },
+      // One that didn't come, or a video among the pictures, by its place.
+      places.map((n): Message => {
+        const m = files.get(n);
+        if (m === undefined) return { type: 3, url: "", kwdict: { filename: `#${n}` } };
+        const { title: _, id: __, user_id: ___, caption: ____, ...k } = m.kwdict;
+        return { ...m, kwdict: k };
+      }),
+      count === undefined,
+    );
+  });
+const isRefused = (e: DownloaderError) =>
+  e._tag === "engine_error" && e.class._tag === "downloader" && e.class.why === "refused";
+// Facebook's limit on a network without an account (`networkLimit`), met with
+// one: its sign-in page then means that it no longer knows the account.
+const asAccount = (e: DownloaderError): DownloaderError =>
+  e._tag !== "engine_error" || e.class._tag !== "downloader" || e.class.why !== "turned_away"
+    ? e
+    : e.said === undefined
+      ? engineError("sign_in", refused, e.raw)
+      : { ...e, class: { _tag: "downloader", why: "turned_away" } };
+
 // Whether a message is kept, given those kept so far, for a post whose header
 // is printed again alike (Wikimedia Commons prints a file page's header once
 // for each older version of the file): one post, whose first files are its
@@ -1658,6 +1983,19 @@ export const postLinkOf = (k: Obj): string | undefined => {
       if (permalink?.startsWith("/") === true) return `https://www.reddit.com${permalink}`;
       const id = at("id");
       return id === undefined ? undefined : `https://www.reddit.com/comments/${id}/`;
+    }
+    // A post by its number: its `pfbid…` differs from link to link.  A post
+    // of one picture or video is that one, so its links lead to one item.
+    case "facebook": {
+      const id = at("id");
+      if (id === undefined) return undefined;
+      const of = str(k, "subcategory");
+      if (of === "video") return `https://www.facebook.com/watch/?v=${id}`;
+      if (of === "photo") return `https://www.facebook.com/photo/?fbid=${id}`;
+      const group = at("group_id");
+      if (group !== undefined) return `https://www.facebook.com/groups/${group}/posts/${id}`;
+      const user = at("user_id");
+      return user === undefined ? undefined : `https://www.facebook.com/${user}/posts/${id}`;
     }
     // By its author's DID, which a handle change keeps (see docs/adr/0010-items-keyed-by-site-id.md).
     case "bluesky": {
@@ -2344,10 +2682,13 @@ const instance = (
   fs: FileSystem.FileSystem,
   route: Route,
 ): Instance => ({
-  probe: ({ link, walk, own, run, report }) =>
-    walk === undefined
+  probe: ({ link, walk, own, run, report }) => {
+    const facebook = facebookLink(link);
+    if (facebook !== undefined) return probeFacebook(spawner, route, link, facebook, run, report);
+    return walk === undefined
       ? probeItem(spawner, route, link, run, report, own)
-      : probeList(spawner, route, link, run, report, walk.cursor, walk.account === true),
+      : probeList(spawner, route, link, run, report, walk.cursor, walk.account === true);
+  },
 
   // The picked files, in one run, each landing in the folder under its
   // number in the post and its own name.  Each starts with a marker line
@@ -2423,6 +2764,17 @@ const instance = (
       const rate = yield* run.rate.get;
       const paths: Array<string> = [];
       let started = 0;
+      // The picked files' own addresses, one a line; in a file, since Windows
+      // takes no command line as long as a big post's. Given several,
+      // gallery-dl names each on stderr, among its errors, unless told not to.
+      const addresses = `${run.scratch}/addresses.txt`;
+      if (d.direct === true)
+        yield* fs
+          .writeFileString(
+            addresses,
+            indexes.map((i) => `${d.files.find((x) => x.index === i)!.url!}\n`).join(""),
+          )
+          .pipe(Effect.mapError((e) => engineError("write", backoff, String(e))));
       const ran = yield* runGalleryDl(
         spawner,
         (extra) =>
@@ -2439,11 +2791,11 @@ const instance = (
               folder,
               "-f",
               "{num:?/_/}{filename}.{extension}",
-              "--range",
-              indexes.join(","),
               "--Print",
               `prepare:${FILE_MARK}{filename}`,
-              d.link,
+              ...(d.direct === true
+                ? ["-o", "output.progress=false", "-i", addresses]
+                : ["--range", indexes.join(","), d.link]),
             ],
             folder,
           ),
@@ -2474,6 +2826,9 @@ const instance = (
         const refused =
           error._tag === "gone" ||
           (error._tag === "engine_error" && ["sign_in", "http_status"].includes(error.code));
+        // An address of its own that is no longer good says nothing of the post.
+        if (d.direct === true && refused)
+          return yield* Effect.fail(engineError("files_changed", reprobe, String(error._tag)));
         let once = false;
         for (const n of refused ? answered : [])
           if ((yield* sizeOf(`${folder}/${n}`)) === had.get(n)) {

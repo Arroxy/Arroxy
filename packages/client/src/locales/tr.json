@@ -211,7 +211,6 @@
     "proxy_unusable": "{why, select, socks4 {Arroxy SOCKS4 proxy'lerini desteklemiyor} kind {Arroxy bu proxy türünü desteklemiyor} unreadable {Arroxy proxy'nizin adresini okuyamıyor} other {Arroxy proxy'nizi kullanamıyor}}",
     "system_proxy_down": "Bu bilgisayarın proxy'si yanıt vermiyor",
     "page_unread": "{site} sayfası henüz okunamıyor",
-    "turned_away": "{site} bizi içeri almadı",
     "account_check": "{site}, kimliğinizi doğrulamanızı istiyor",
     "not_yet": "{at} tarihine kadar kullanılamıyor",
     "starts_at": "Başlangıç: {at}",

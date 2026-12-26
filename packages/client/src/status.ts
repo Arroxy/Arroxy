@@ -485,6 +485,14 @@ export const statusOf = (t: Task, where: "row" | "pane" = "row"): Status => {
     run.kind === "probe" ||
     run.kind === "entry_probe" ||
     run.kind === "screen";
+  // A post read a page a picture, which takes a while for a big one.
+  const read = run?.kind === "probe" && run.progress?.unit === "entries" ? run.progress : undefined;
+  if (read?.done !== undefined && read.total !== undefined)
+    return {
+      tone: "lookingUp",
+      key: "status.readingPost",
+      values: { done: read.done, total: read.total },
+    };
   return looking
     ? { tone: "lookingUp", key: "status.lookingUp" }
     : { tone: "running", key: "status.pass.other" };

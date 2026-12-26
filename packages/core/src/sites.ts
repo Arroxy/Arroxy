@@ -226,6 +226,9 @@ interface Named {
     readonly mine?: true;
   };
   readonly share?: { readonly list?: ListKind };
+  // At a site whose videos have links of their own, a link that names none:
+  // a post, a picture, or a page of them (`Shape`).
+  readonly post?: true;
   // The library type the link itself says, before its host's (`SiteRule.types`).
   readonly libraryType?: string;
   // A fallback's reading, since the link doesn't say whether it names an
@@ -241,9 +244,15 @@ const namesSomething = (n: Named) =>
   n.item !== undefined || n.list !== undefined || n.share !== undefined;
 // What a link names, as the order of its site's downloaders is kept by
 // (`orders.ts`): an item, a list (a share link is followed before any
-// downloader reads it), or anything else.
+// downloader reads it), anything else, or a site's `post`.
 const shapeOf = (n: Named): Shape =>
-  n.item !== undefined ? "item" : n.list !== undefined || n.share !== undefined ? "list" : "video";
+  n.post === true
+    ? "post"
+    : n.item !== undefined
+      ? "item"
+      : n.list !== undefined || n.share !== undefined
+        ? "list"
+        : "video";
 
 // `names`: what a link on the site names.  `types`: the library type a
 // host's links are, which the planner's type pick takes first
@@ -739,13 +748,21 @@ const byPathItem =
   (u: URL): Named => {
     const named = names(u);
     if (named === NONE) return NONE;
-    return namesSomething(named) ? named : { item: `${u.pathname}${u.search}`, guessed: true };
+    return namesSomething(named)
+      ? named
+      : { ...named, item: `${u.pathname}${u.search}`, guessed: true };
   };
 const digits = (s: string | undefined) => (s !== undefined && /^\d+$/.test(s) ? s : undefined);
 // Facebook: a video by its numeric id (`watch?v=`, `video.php?v=`,
-// `<page>/videos/[<x>/]<id>`, `reel/<id>`); a post by the post's id, as
+// `<page>/videos/[<x>/]<id>`, `reel/<id>`); a picture by its own, as
+// `photos/<id>` (`photo?fbid=`, `<page>/photos/[<album>/]<id>`), whichever
+// post or album the link opens it in; a post by the post's id, as
 // `posts/<id>`, whoever's page or group links it, since a post's id isn't
-// its video's.  A share link (`share/…`, `fb.watch`) names what it shares.
+// its video's, and so its set of pictures (`media/set?set=pcb.<id>`).  A
+// post's `pfbid…` differs from link to link, so its look-up tells its number.
+// A share link (`share/…`, `fb.watch`) names what it shares.  gallery-dl's
+// adapter reads the same links (its facebook.ts, `facebookLink`): a new form
+// goes in both.
 const FB_POST = /^(?:pfbid[A-Za-z0-9]+|\d+)$/;
 const facebookNames = (u: URL): Named => {
   const p = segments(u);
@@ -753,13 +770,22 @@ const facebookNames = (u: URL): Named => {
   if (["login", "login.php", "checkpoint", "recover"].includes(p[0] ?? "")) return NONE;
   const story = u.searchParams.get("story_fbid") ?? "";
   if ((p[0] === "permalink.php" || p[0] === "story.php") && FB_POST.test(story))
-    return { item: `posts/${story}` };
-  // A group's post may carry a hash before its id (`posts/<hex>/<id>`).
+    return { item: `posts/${story}`, post: true };
+  // A post may carry its first words or a hash before its id (`posts/<x>/<id>`).
   const postAt = p.findIndex((s, i) => i > 0 && (s === "posts" || s === "permalink"));
   const post = p.slice(postAt + 1);
-  const postId = post.length === 2 && /^[0-9a-f]+$/.test(post[0]!) ? post[1] : post[0];
-  if (postAt > 0 && post.length <= 2 && FB_POST.test(postId ?? ""))
-    return { item: `posts/${postId}` };
+  const postId = post.length <= 2 ? post.findLast((s) => FB_POST.test(s)) : undefined;
+  if (postAt > 0 && postId !== undefined) return { item: `posts/${postId}`, post: true };
+  const set = /^pcb\.(.+)$/.exec(u.searchParams.get("set") ?? "")?.[1];
+  if (p[0] === "media" && p[1] === "set" && p.length === 2 && FB_POST.test(set ?? ""))
+    return { item: `posts/${set}`, post: true };
+  const photo =
+    (p[0] === "photo" || p[0] === "photo.php") && p.length === 1
+      ? digits(u.searchParams.get("fbid") ?? undefined)
+      : p[1] === "photos"
+        ? p.slice(2).findLast((s) => digits(s) !== undefined)
+        : undefined;
+  if (photo !== undefined) return { item: `photos/${photo}`, post: true };
   const v = digits(u.searchParams.get("v") ?? undefined);
   if (
     (p[0] === "watch" || ["video.php", "video/video.php", "photo.php"].includes(p.join("/"))) &&
@@ -771,7 +797,7 @@ const facebookNames = (u: URL): Named => {
     const id = p.slice(2).find((s) => digits(s) !== undefined);
     if (id !== undefined) return { item: id };
   }
-  return {};
+  return { post: true };
 };
 // Pinterest's domains, a country's own among them, as yt-dlp's reader lists
 // them (its pinterest.py, 2026.12.12).  gallery-dl's reads any host that begins
@@ -3724,6 +3750,9 @@ export interface Tried {
   readonly version?: string;
   // The site asked to confirm the visitor isn't a bot, which the hold says.
   readonly bot?: true;
+  // The site shows this network only so much without an account, which the
+  // hold says.
+  readonly limit?: true;
   // The downloader read the post and named its files, none of which Arroxy
   // can download: `nothing`, on a page that wasn't empty.
   readonly unusable?: true;
@@ -3875,6 +3904,12 @@ const asksIfBot = (e: DownloaderError) =>
   e._tag === "engine_error" &&
   e.class._tag === "downloader" &&
   (e.class.why === "bot_check" || (e.class.why === "turned_away" && e.class.bot === true));
+// Whether a site shows this network no more without an account for a while.
+const limitsNetwork = (e: DownloaderError) =>
+  e._tag === "engine_error" &&
+  e.class._tag === "downloader" &&
+  e.class.why === "turned_away" &&
+  e.class.limit === true;
 // The holds a look-up meets between its requests and goes on from by itself:
 // its site's spacing or hourly allowance, a slot, a tool being set up, another's
 // look-up of the item, or a try again after an error.  Most pass in moments; a
@@ -6267,7 +6302,11 @@ export const makeSites = Effect.fn(function* (deps: {
         ...(waiting === "turned_away"
           ? {
               code: "turned_away" as const,
-              params: { ...params, ...(w.tried.some((t) => t.bot === true) ? { bot: true } : {}) },
+              params: {
+                ...params,
+                ...(w.tried.some((t) => t.bot === true) ? { bot: true } : {}),
+                ...(w.tried.some((t) => t.limit === true) ? { limit: true } : {}),
+              },
             }
           : {
               code: "page_unread" as const,
@@ -7766,6 +7805,7 @@ export const makeSites = Effect.fn(function* (deps: {
             ...(said === undefined ? {} : { said }),
             ...(version === undefined ? {} : { version }),
             ...(asksIfBot(e) ? { bot: true as const } : {}),
+            ...(limitsNetwork(e) ? { limit: true as const } : {}),
             ...(e._tag === "engine_error" && e.code === "files_unsupported"
               ? { unusable: true as const }
               : {}),

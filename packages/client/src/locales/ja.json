@@ -211,7 +211,6 @@
     "proxy_unusable": "{why, select, socks4 {Arroxy は SOCKS4 プロキシに対応していません} kind {Arroxy はこの種類のプロキシに対応していません} unreadable {Arroxy でプロキシのアドレスを読み取れません} other {Arroxy で、設定されているプロキシを使用できません}}",
     "system_proxy_down": "このコンピューターのプロキシが応答しません",
     "page_unread": "まだ{site}を読み込めません",
-    "turned_away": "{site}に入れてもらえませんでした",
     "account_check": "{site}が本人確認を求めています",
     "not_yet": "{at}まで利用できません",
     "starts_at": "{at} に開始",

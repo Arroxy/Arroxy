@@ -111,8 +111,15 @@ export type DownloaderClass =
       readonly _tag: "downloader";
       readonly why: Exclude<DownloaderWhy, "allowance" | "turned_away">;
     }
-  // `bot`: the site asked to confirm the visitor isn't a bot.
-  | { readonly _tag: "downloader"; readonly why: "turned_away"; readonly bot?: true }
+  // `bot`: the site asked to confirm the visitor isn't a bot.  `limit`: it
+  // shows a network only so much without an account, as Facebook does, which
+  // then answers with its sign-in page for a while.
+  | {
+      readonly _tag: "downloader";
+      readonly why: "turned_away";
+      readonly bot?: true;
+      readonly limit?: true;
+    }
   // Its own key's allowance, shared by everyone who uses the tool, is
   // spent until `until` (RFC 3339), never the site's limit on the user.
   | { readonly _tag: "downloader"; readonly why: "allowance"; readonly until?: string }
@@ -470,6 +477,9 @@ export interface Offer {
   // their kind, each by its file name, in the post's order; absent when it
   // left none out.  Core says so on the task (`files_skipped`).
   readonly skipped?: ReadonlyArray<string>;
+  // The downloader couldn't tell how many files the post has, so there may be
+  // more than these.  Core says so on the task (`files_uncounted`).
+  readonly uncounted?: true;
   // What a signed-in account would get beyond this offer, where the
   // downloader knows: it said so for this item (a higher quality, the
   // original file, more of a post's files, more formats).  Absent when it

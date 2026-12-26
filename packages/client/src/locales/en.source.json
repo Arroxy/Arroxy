@@ -362,6 +362,10 @@
       "text": "{count, plural, one {# file of this post was left out, as Arroxy can't download it: {names}} other {# files of this post were left out, as Arroxy can't download them, such as {names}}}",
       "note": "Notice that some files of a post were left out of the download because Arroxy cannot download them, such as audio, an archive or a project file, or a file the site gives no name. {count} is how many files; {names} names up to three of them, each by its file name, separated by commas."
     },
+    "files_uncounted": {
+      "text": "Couldn't check whether these are all the files of this post",
+      "note": "Notice on a download of a post's pictures: the site's page no longer tells Arroxy how many the post has, so there may be more than the ones downloaded."
+    },
     "took_item": {
       "text": "The link names a list too; took the item",
       "note": "Notice that the pasted link pointed at one item inside a list, so only that item was downloaded, not the whole list."
@@ -853,8 +857,8 @@
       "note": "Queue status: none of the programs Arroxy downloads with could read the site's page, often because the site changed it; Arroxy tries again later. Shown beside a picture of Arroxy's mascot asleep. Keep it short. {site} is the website's name."
     },
     "turned_away": {
-      "text": "{site} didn't let us in",
-      "note": "Queue status: the site turned away this computer's internet connection, often because it takes it for a bot or a VPN. Shown beside a picture of Arroxy's mascot in front of a closed door, so \"us\" is Arroxy and the user. A short, natural line matters more than the joke. {site} is the website's name."
+      "text": "{limit, select, true {{site} limits how much this network may open without an account} other {{site} didn't let us in}}",
+      "note": "Queue status: the site turned away this computer's internet connection. First form: the site (Facebook) shows visitors with no account only so many pages from one internet connection, and this one has reached that for now; Arroxy tries again by itself. Second form: often because it takes it for a bot or a VPN; a short, natural line matters more than the joke. Shown beside a picture of Arroxy's mascot in front of a closed door, so \"us\" is Arroxy and the user. {site} is the website's name."
     },
     "account_check": {
       "text": "{site} wants you to confirm it's you",
@@ -1087,6 +1091,10 @@
     "reddit_list_refused": {
       "text": "Reddit won't show this list, even signed in. Its Top and Best lists work",
       "note": "Error: Reddit refuses to show this list (a New, Hot or Rising list, a search, or r/all) to every account, signed in or not, so the list cannot be read. Lists sorted as Top or Best, and single posts, still work. Does not say how to fix it."
+    },
+    "whole_page_not_yet": {
+      "text": "Arroxy can't download whole albums or profiles from {site} yet",
+      "note": "Error: the link leads to an album or a person's or page's profile at the website, and this version of the app downloads only single posts, pictures and videos from there. {site} is the website's name."
     },
     "share_not_followed": {
       "text": "This share link doesn't lead to a post or profile",
@@ -6142,6 +6150,10 @@
     "lookingUp": {
       "text": "Looking up the link",
       "note": "Status line while the app reads a pasted link to find out what it points to."
+    },
+    "readingPost": {
+      "text": "Reading the post: {done} of {total}",
+      "note": "Status line while the app looks up a social-media post with many pictures, which it reads one by one before the download starts. {done} is how many it has read, {total} how many the post has; both are numbers."
     },
     "checkingLink": {
       "text": "Checking the link",

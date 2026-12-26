@@ -5487,13 +5487,17 @@ it.effect(
 );
 
 it.effect(
-  "a site that turned a download away says whether it asked to confirm it isn't a bot, while it waits, tries again and after a restart",
+  "a site that turned a download away says whether it asked to confirm it isn't a bot, or shows this network only so much, while it waits, tries again and after a restart",
   () =>
     Effect.gen(function* () {
       const h = yield* toolSetup;
       const asks = { code: "turned_away", params: { bot: true } };
       expect(yield* h.tries("a", h.asksIfBot)).toMatchObject({ e: { hold: asks } });
       expect(yield* h.tries("b", h.away)).not.toMatchObject({ e: { hold: asks } });
+      const limited = failing({ _tag: "downloader", why: "turned_away", limit: true });
+      expect(yield* h.tries("c", { error: limited })).toMatchObject({
+        e: { hold: { code: "turned_away", params: { limit: true } } },
+      });
       yield* h.restart;
       expect(yield* h.offered("a")).toMatchObject({ hold: asks });
       h.setUp["yt-dlp"] = "2";
@@ -5593,6 +5597,29 @@ it.effect(
       }
       expect(yield* h.offered("d")).toMatchObject({ _tag: "hold", hold: unreadWait });
       yield* clipFails("f");
+    }),
+);
+
+it.effect(
+  "a Facebook post or picture yt-dlp finds no video in goes on to gallery-dl; a video's link stays yt-dlp's",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* toolSetup;
+      const both = { anonymous: ["yt-dlp", "gallery-dl"] };
+      h.orders.value = { facebook: { post: both, video: { anonymous: ["yt-dlp"] } } };
+      const none = { error: failing({ _tag: "downloader", why: "refused" }) };
+      for (const [task, link, goesOn] of [
+        ["a", "https://www.facebook.com/tidemuseum/posts/pfbid0Abc", true],
+        ["b", "https://www.facebook.com/photo/?fbid=12", true],
+        ["c", "https://www.facebook.com/watch/?v=12", false],
+      ] as const) {
+        expect(yield* h.offered(task, { link })).toEqual({ _tag: "started" });
+        const ended = yield* h.finish(yield* h.ytd, none);
+        if (goesOn) {
+          yield* h.offered(task, { link });
+          yield* h.finish(yield* h.gdl, none);
+        } else expect(ended).toMatchObject({ e: { _tag: "hold", hold: { code: "sign_in" } } });
+      }
     }),
 );
 
@@ -6653,6 +6680,32 @@ it.each([
   [
     "https://www.facebook.com/story.php?story_fbid=10153871240555942&id=123",
     k("facebook", "posts/10153871240555942"),
+    undefined,
+  ],
+  [
+    "https://www.facebook.com/somepage/posts/our-new-hall/pfbid02abcDEF",
+    k("facebook", "posts/pfbid02abcDEF"),
+    undefined,
+  ],
+  [
+    "https://www.facebook.com/media/set/?set=pcb.10153807558977570&type=1",
+    k("facebook", "posts/10153807558977570"),
+    undefined,
+  ],
+  // A picture by its own id, whichever post or album its link opens it in.
+  [
+    "https://www.facebook.com/photo/?fbid=10160743390456729&set=pcb.12",
+    k("facebook", "photos/10160743390456729"),
+    undefined,
+  ],
+  [
+    "https://m.facebook.com/photo.php?fbid=10160743390456729&id=3",
+    k("facebook", "photos/10160743390456729"),
+    undefined,
+  ],
+  [
+    "https://www.facebook.com/Facebook/photos/a.10152716010956729/10160743390456729",
+    k("facebook", "photos/10160743390456729"),
     undefined,
   ],
   [

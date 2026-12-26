@@ -7239,6 +7239,7 @@ export const makeTasks = (
           count: offer.skipped.length,
           names: offer.skipped.slice(0, 3).join(", "),
         });
+      if (offer.uncounted === true) yield* noticeOnce(t.id, t.epoch, "files_uncounted", {});
       // What the downloader's tool left out for want of a site proof it
       // couldn't make, whoever the offer was made as.
       if (offer.lost !== undefined && offer.lost.length > 0)
@@ -20830,6 +20831,7 @@ export const makeTasks = (
     password_needed: none, // a choice that takes one: not built
     embedded_only: none, // that page's link is a new download
     reddit_list_refused: none,
+    whole_page_not_yet: none,
     share_not_followed: none,
     no_files: none,
     files_unsupported: none,

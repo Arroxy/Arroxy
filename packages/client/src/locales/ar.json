@@ -211,7 +211,6 @@
     "proxy_unusable": "{why, select, socks4 {لا يدعم Arroxy الخوادم الوكيلة من نوع SOCKS4} kind {لا يدعم Arroxy هذا النوع من الخوادم الوكيلة} unreadable {يتعذّر على Arroxy قراءة عنوان الخادم الوكيل} other {يتعذّر على Arroxy استخدام الخادم الوكيل}}",
     "system_proxy_down": "الخادم الوكيل لهذا الكمبيوتر لا يستجيب",
     "page_unread": "تتعذّر قراءة صفحة {site} حاليًا",
-    "turned_away": "لم يُسمح لنا بدخول {site}",
     "account_check": "يطلب {site} تأكيد هويتك",
     "not_yet": "غير متاح حتى {at}",
     "starts_at": "البدء في {at}",

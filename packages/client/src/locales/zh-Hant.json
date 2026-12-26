@@ -211,7 +211,6 @@
     "proxy_unusable": "{why, select, socks4 {Arroxy 不支援 SOCKS4 Proxy} kind {Arroxy 不支援這種類型的 Proxy} unreadable {Arroxy 無法辨識您的 Proxy 位址} other {Arroxy 無法使用您的 Proxy}}",
     "system_proxy_down": "這台電腦的 Proxy 沒有回應",
     "page_unread": "暫時無法讀取 {site} 頁面",
-    "turned_away": "{site} 不讓我們進門",
     "account_check": "{site} 要求您確認是本人",
     "not_yet": "{at} 前無法取得",
     "starts_at": "將於 {at} 開始",

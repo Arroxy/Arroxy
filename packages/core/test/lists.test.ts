@@ -2248,25 +2248,31 @@ it.effect(
     }),
 );
 
-it.effect("an entry whose listing row's offer says files were left out says so on its task", () =>
-  Effect.gen(function* () {
-    const h = yield* setup;
-    const { id, key } = yield* h.add(linkOf("PL"));
-    const c = yield* h.probeOf(id);
-    const v = itemProbed("v");
-    if (v._tag !== "done") throw new Error("not an offer");
-    const row = {
-      ...items(1, 1, () => "v")[0]!,
-      probed: { ...v.value, offer: { ...v.value.offer, skipped: ["a.mp3", "b.psd"] } },
-    };
-    yield* walk(c, "PL", header("PL"), [[row]]);
-    yield* c.end(listed("PL", header("PL")));
-    yield* h.until(id, (x) => x["state"]["_tag"] === "done");
-    const [entry] = yield* h.entryTasks(key, id);
-    expect(notice(yield* h.record(entry!.id), "files_skipped")).toMatchObject({
-      params: { count: 2, names: "a.mp3, b.psd" },
-    });
-  }),
+it.effect(
+  "an entry whose listing row's offer says files were left out, or that nobody could count them, says so on its task",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const { id, key } = yield* h.add(linkOf("PL"));
+      const c = yield* h.probeOf(id);
+      const v = itemProbed("v");
+      if (v._tag !== "done") throw new Error("not an offer");
+      const row = {
+        ...items(1, 1, () => "v")[0]!,
+        probed: {
+          ...v.value,
+          offer: { ...v.value.offer, skipped: ["a.mp3", "b.psd"], uncounted: true as const },
+        },
+      };
+      yield* walk(c, "PL", header("PL"), [[row]]);
+      yield* c.end(listed("PL", header("PL")));
+      yield* h.until(id, (x) => x["state"]["_tag"] === "done");
+      const [entry] = yield* h.entryTasks(key, id);
+      expect(notice(yield* h.record(entry!.id), "files_skipped")).toMatchObject({
+        params: { count: 2, names: "a.mp3, b.psd" },
+      });
+      expect(notice(yield* h.record(entry!.id), "files_uncounted")).toBeDefined();
+    }),
 );
 
 it.effect(

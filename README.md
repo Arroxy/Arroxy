@@ -406,7 +406,7 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
 <details>
 <summary><strong>🌐 Sites</strong></summary>
 
-- Thousands of sites, as [yt-dlp](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) and [gallery-dl](https://github.com/mikf/gallery-dl/blob/master/docs/supportedsites.md) list them, with their own handling for YouTube, Bandcamp, Bluesky, DeviantArt, Imgur, Instagram, MangaDex, Pixiv, Reddit, SoundCloud, TikTok, Tumblr, Vimeo and X.
+- Thousands of sites, as [yt-dlp](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) and [gallery-dl](https://github.com/mikf/gallery-dl/blob/master/docs/supportedsites.md) list them, with their own handling for YouTube, Bandcamp, Bluesky, DeviantArt, Facebook, Imgur, Instagram, MangaDex, Pixiv, Reddit, SoundCloud, TikTok, Tumblr, Vimeo and X.
 - A video embedded in a web page: paste the page, get the video.
 - Tracking parts are taken out of links.
 - When a site says no, Arroxy says why in plain words: a country block, copy protection, an age check, members only, removed.

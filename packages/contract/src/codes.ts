@@ -476,13 +476,20 @@ export const holds = {
   // Unlike `blocked` it holds the one download, since the site still serves
   // others, and a sign-in may get past it (`signIn`).  Arroxy tries again by
   // itself now and then, one download at a site at a time.  `bot`: the site
-  // asked to confirm it isn't a bot.
-  turned_away: h("network", "arroxy", "{site} didn't let us in", {
-    ...site,
-    bot: Schema.optionalKey(Schema.Boolean),
-    signIn: Schema.optionalKey(Schema.Boolean),
-    ...tried,
-  }),
+  // asked to confirm it isn't a bot.  `limit`: it shows a network only so much
+  // without an account.
+  turned_away: h(
+    "network",
+    "arroxy",
+    "{limit, select, true {{site} limits how much this network may open without an account} other {{site} didn't let us in}}",
+    {
+      ...site,
+      bot: Schema.optionalKey(Schema.Boolean),
+      limit: Schema.optionalKey(Schema.Boolean),
+      signIn: Schema.optionalKey(Schema.Boolean),
+      ...tried,
+    },
+  ),
   // The site asks the signed-in account to confirm it's a person
   // (ARCHITECTURE.md, Sign-ins, "A site asking the signed-in account").
   account_check: h("sign_in", "person", "{site} wants you to confirm it's you", site),
@@ -780,6 +787,13 @@ export const failures = {
   reddit_list_refused: fl(
     "site",
     "Reddit won't show this list, even signed in. Its Top and Best lists work",
+  ),
+  // A link to a site's album, or to a profile, at a site Arroxy reads single
+  // posts, pictures and videos of alone.
+  whole_page_not_yet: fl(
+    "site",
+    "Arroxy can't download whole albums or profiles from {site} yet",
+    site,
   ),
   // A share link whose site gave no redirect to a post or list it names.
   share_not_followed: fl("site", "This share link doesn't lead to a post or profile"),
@@ -1412,6 +1426,9 @@ export const notices = {
       names: SiteText,
     },
   ),
+  // A post whose page no longer says how many files it has in a way Arroxy
+  // reads: it has the ones found, and there may be more.
+  files_uncounted: c("site", "Couldn't check whether these are all the files of this post"),
   // `won`: the choice that ranked above it, when one did, such as
   // `quality.hdr` for HDR `avoid` over a height cap.
   not_honored: c("choice", "No downloader honors {choice} for this item", {
@@ -2023,6 +2040,7 @@ export const endingNotices = [
   "extra_not_made",
   "part_gone",
   "files_skipped",
+  "files_uncounted",
   "live_gap",
   "segments_missing",
   "not_split",
