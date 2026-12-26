@@ -43,6 +43,8 @@ export type Group = {
   readonly finished?: boolean;
   /** Its rows in this order, a list's by its own record and its downloads under it, as a table sorts them; troubles stay first. */
   readonly order?: ((a: Task, b: Task) => number) | undefined;
+  /** Some of its tasks may still come, so a list's row doesn't say how many of it need the user. */
+  readonly coming?: boolean;
 };
 
 /**
@@ -68,6 +70,8 @@ export type Trouble = {
   /** Unique in the list and the same across reads, which keeps it open. */
   readonly key: string;
   readonly count: number;
+  /** More of its tasks may still come, so its row says no count and offers nothing yet. */
+  readonly coming?: boolean;
   readonly until?: string | undefined;
   readonly why?: string | undefined;
   readonly tasks: ReadonlyArray<Task>;
@@ -204,7 +208,8 @@ export function rowsOf(
     lists,
     finished = false,
     order,
-  }: Pick<Group, "key" | "tasks" | "troubles" | "lists" | "finished" | "order">,
+    coming = false,
+  }: Pick<Group, "key" | "tasks" | "troubles" | "lists" | "finished" | "order" | "coming">,
   all: ReadonlyArray<Task>,
   expanded: ReadonlySet<string>,
   ended: ReadonlyArray<Task> = [],
@@ -214,7 +219,7 @@ export function rowsOf(
   const byId = new Map<string, Task>(all.map((t) => [t.ref.id, t] as const));
   // What needs the user, by the list that was added for it, itself among them.
   const needing = new Map<string, Array<Task>>();
-  for (const t of all) {
+  for (const t of coming ? [] : all) {
     if (t.section !== "needsYou") continue;
     const id = t.origin[0]?.task ?? t.ref.id;
     const of = needing.get(id);
@@ -461,8 +466,12 @@ export const pickAmong = (
 };
 
 /** `all`, each finished list's row standing for the downloads under it. */
-export const allAmong = (s: Selection, rows: ReadonlyArray<DownloadRow>): Selection => {
-  const every = all(s, rows);
+export const allAmong = (
+  s: Selection,
+  rows: ReadonlyArray<DownloadRow>,
+  coming?: string,
+): Selection => {
+  const every = all(s, rows, coming);
   const under = new Set(openLists(rows).flatMap((l) => l.under));
   return { ...every, picked: without(every.picked, under), base: without(every.base, under) };
 };

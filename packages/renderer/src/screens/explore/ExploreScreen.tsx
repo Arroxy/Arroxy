@@ -1304,7 +1304,7 @@ export function ExploreScreen({ downloads }: { downloads: OpenDownload }) {
           <Problem problem={e.problem} reload={() => void explore.do({ _tag: "reload" })} />
         ) : null}
         {/* Its copy removed, as from another window, it has nothing to show. */}
-        {repeat && s.tasks.some((t) => t.ref.id === repeat.of) ? (
+        {repeat && (s.downloadsComing || s.tasks.some((t) => t.ref.id === repeat.of)) ? (
           <p className="border-b px-3 py-2 text-sm text-muted-foreground" role="status">
             <VerdictNote
               v={{ _tag: "in_downloads", task: repeat.of }}

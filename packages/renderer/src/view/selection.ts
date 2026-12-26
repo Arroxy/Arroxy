@@ -20,6 +20,12 @@ export type Selection = {
    * own row isn't kept, so the task stays picked wherever it moves.
    */
   readonly whole?: string;
+  /**
+   * What Select all took while rows were still to come, and of which list
+   * (`of`): each row that comes into it is picked too (`withComers`), but none of
+   * `seen`, which the person may have taken out since.
+   */
+  readonly comes?: { readonly of: string; readonly seen: ReadonlySet<string> };
 };
 
 export const none: Selection = { picked: new Set(), base: new Set() };
@@ -71,7 +77,7 @@ export function choose(
     const picked = new Set(s.picked);
     if (isPicked(s, row)) row.ids.forEach((id) => picked.delete(id));
     else row.ids.forEach((id) => picked.add(id));
-    return { picked, anchor: key, base: picked };
+    return { picked, anchor: key, base: picked, ...(s.comes ? { comes: s.comes } : {}) };
   }
   const picked = new Set(row.ids);
   if (row.ids.length === 1 && row.ids[0] === key) return { picked, anchor: key, base: new Set() };
@@ -93,11 +99,40 @@ export const follow = (s: Selection, existing: ReadonlyArray<Row>): Selection =>
   return { ...s, picked: new Set(row?.ids ?? []) };
 };
 
-/** Every item the rows shown stand for. */
-export const all = (s: Selection, rows: ReadonlyArray<Row>): Selection => {
-  const picked = new Set([...s.picked, ...idsOf(rows)]);
-  return { ...(s.anchor === undefined ? {} : { anchor: s.anchor }), picked, base: picked };
+/** Every item the rows shown stand for; `coming`: the list they are of, while more of its rows are still to come. */
+export const all = (s: Selection, rows: ReadonlyArray<Row>, coming?: string): Selection => {
+  const ids = idsOf(rows);
+  const picked = new Set([...s.picked, ...ids]);
+  return {
+    ...(s.anchor === undefined ? {} : { anchor: s.anchor }),
+    picked,
+    base: picked,
+    ...(coming === undefined ? {} : { comes: { of: coming, seen: new Set(ids) } }),
+  };
 };
+
+/**
+ * The selection with the rows that came into list `of` since Select all took
+ * it; `s` itself where none did, or where it took another list or no list that
+ * was still filling.  A row the person took out, such as a playlist's, stays
+ * out with all that comes into it.
+ */
+export const withComers = (s: Selection, rows: ReadonlyArray<Row>, of: string): Selection => {
+  if (s.comes?.of !== of) return s;
+  const { seen } = s.comes;
+  const fresh = idsOf(rows).filter((id) => !seen.has(id));
+  if (fresh.length === 0) return s;
+  const out = new Set(
+    idsOf(
+      rows.filter((r) => r.ids.some((id) => seen.has(id)) && !r.ids.some((id) => s.picked.has(id))),
+    ),
+  );
+  const picked = new Set([...s.picked, ...fresh.filter((id) => !out.has(id))]);
+  return { ...s, picked, base: picked, comes: { of, seen: new Set([...seen, ...fresh]) } };
+};
+
+/** The selection as it is, taking no more rows by itself. */
+export const settled = ({ comes: _taken, ...s }: Selection): Selection => s;
 
 /** Drops the items that no longer exist; returns `s` itself when nothing went. */
 export function prune(s: Selection, exists: (id: string) => boolean): Selection {

@@ -146,6 +146,14 @@ export function DownloadsList({
   const { list, told, clear, picked, table, sort, onSort, columns, hint } = shows;
   const clearing = useClearing(picked);
   const total = shows.counts[picked.chip];
+  const { coming } = shows;
+  // Said as of now, not told as it moves: a screen reader would read out every step.
+  const soFar =
+    coming === undefined
+      ? undefined
+      : coming.of === undefined || coming.of < coming.read
+        ? x.t("done.soFar", { read: coming.read })
+        : x.t("done.soFarOf", { read: coming.read, count: coming.of });
   const footer =
     total === undefined || finishedRows(picked) === undefined
       ? undefined
@@ -208,6 +216,7 @@ export function DownloadsList({
           order={`${sort} ${JSON.stringify(picked)}`}
           label={x.t("queue.label")}
           footer={footer}
+          coming={soFar}
           table={
             table
               ? {
@@ -217,6 +226,8 @@ export function DownloadsList({
               : undefined
           }
         />
+      ) : soFar !== undefined ? (
+        <p className="px-4 py-20 text-center text-sm text-muted-foreground tabular-nums">{soFar}</p>
       ) : shows.answered ? (
         <NoDownloads
           picked={picked}

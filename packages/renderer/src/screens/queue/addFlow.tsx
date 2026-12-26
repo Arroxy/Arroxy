@@ -1441,7 +1441,8 @@ export function AddFlowProvider({
   }, [here, sizing === undefined]);
   const [repeatOf, setRepeat] = useState<Repeat>();
   // The copies still in Downloads: one another window removed leaves nothing to show.
-  const copies = repeatOf?.of.filter((id) => s.tasks.some((t) => t.ref.id === id)) ?? [];
+  const copies =
+    repeatOf?.of.filter((id) => s.downloadsComing || s.tasks.some((t) => t.ref.id === id)) ?? [];
   const repeat =
     repeatOf && copies.length > 0 && paste.some((a) => repeatOf.adds.has(a.ref.key))
       ? { ...repeatOf, of: copies }

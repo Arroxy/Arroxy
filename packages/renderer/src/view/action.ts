@@ -294,7 +294,7 @@ export function useAct(task?: string) {
       // A list's own write counts itself alone, whatever it has and will add; its task may
       // have ended, so not every one is among those read here.
       const t = s.tasks.find((k) => k.ref.id === one);
-      if (one !== undefined && (t === undefined || t.downloads !== undefined))
+      if (one !== undefined && (t === undefined ? !s.downloadsComing : t.downloads !== undefined))
         s.toast({ key: "toast.listFolderChanged", values: { folder } });
       else if (count > 0) s.toast({ key: "toast.folderChanged", values: { count, folder } });
     }

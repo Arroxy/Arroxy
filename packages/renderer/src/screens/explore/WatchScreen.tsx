@@ -162,7 +162,7 @@ function useWatchLookUp(link: string, ready: boolean, session: number) {
   const seen = useRef<Task>(undefined);
   if (task) seen.current = task;
   const last = seen.current?.ref.id === mine?.task ? seen.current : undefined;
-  const gone = ready && last !== undefined && task === undefined;
+  const gone = ready && !s.downloadsComing && last !== undefined && task === undefined;
   useEffect(() => {
     const id = seen.current?.ref.id;
     if (!gone || id === undefined) return;

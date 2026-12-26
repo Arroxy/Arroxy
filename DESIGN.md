@@ -608,6 +608,15 @@ Sites, kinds and the time are in one menu beside Find; each one picked is a chip
 The time narrows only what ended: what runs or needs the person has no end yet, so it stays.
 Why: a finished download that moved to another screen left the person looking for it, and one list by state and day says both what goes on and what was done.
 
+**The window opens on the first downloads while the rest load.**
+They come in the order the list shows, so nearly every later row goes below those already there, and one that doesn't moves nothing under the pointer; what finished waits under the last of them; the line at the foot says how far it is, "Still loading: 1,840 of 2,500 unfinished", as the finished ones, which it doesn't count, are in the total that takes its place.
+Until the last is in, no chip, heading or folded row says a number, since one that grows reads as the truth, and Retry all comes with its count.
+Select all takes each row as it comes, but for those the person takes out, a playlist whole, and its buttons come with the last row, so no press reaches fewer than all; another filter meanwhile clears it.
+Find and the filters search every download from the start.
+A table sorted by anything but the day would put later rows between those there, so it shows once all are in, and the foot's count stands in its place.
+Why: with 5,000 downloads the window said Starting Arroxy… for seconds, though the first screenful is ready in a moment.
+Ruled out: empty rows for those to come, since a playlist of 300 is one row and nobody knows how many rows there will be until they are read.
+
 **Cards or a table, as the person picks on each device.**
 Cards come first for everyone; where there is room for every column, one line offers the table until it is tried or closed.
 The table is the same rows, picks, keys and menus, one line each across the screen's width: a name, then the columns the person keeps, whose order and widths are theirs; a row's main action sits in its status, its button beside ⋯ shows under the pointer or with the keyboard's focus, and the rest is under ⋯.

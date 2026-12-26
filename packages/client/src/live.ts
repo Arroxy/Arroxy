@@ -293,7 +293,11 @@ export const callFailureText = (
 
 export interface Live {
   readonly get: () => LiveState;
-  /** Calls `listener` after each change; answers its removal. */
+  /**
+   * Calls `listener` after each change; answers its removal.  In a burst of
+   * changes to a set of thousands, once in a while, with all that came
+   * meanwhile (`burstEvery`), and once a write of this client is answered.
+   */
   readonly subscribe: (listener: () => void) => () => void;
   /**
    * Keeps a watch of `of` under `name` across reconnects until every
@@ -311,12 +315,13 @@ export interface Live {
    * the rest of the snapshot is in: for a set too long to wait for whole.
    * Tasks come without `resolved` but for a row's few choices
    * (`rowChoices`); "whole" asks for all of it, for the few tasks whose
-   * choices are on screen.
+   * choices are on screen.  With `fields`, its records hold those alone, for a
+   * record whose others take the core long to work out: one such follow a type.
    */
   readonly follow: (
     name: string,
     of: object,
-    as?: Paging | "actions" | "filling" | "whole",
+    as?: Paging | "actions" | "filling" | "whole" | { readonly fields: ReadonlyArray<string> },
   ) => () => void;
   /** Reads a paged watch's next page, if it has one and isn't reading one. */
   readonly more: (name: string) => void;
@@ -359,6 +364,8 @@ type Follow = {
   actions: boolean;
   // Its tasks are asked for whole, `leftOut` too.
   whole: boolean;
+  // The only fields of its records asked for.
+  only: ReadonlyArray<string> | undefined;
   // While its first snapshot fills its set: when it is next shown with what
   // has come (`performance.now()`), since each showing copies them all;
   // undefined once that snapshot is in, and for a watch that shows it whole.
@@ -366,12 +373,24 @@ type Follow = {
   // How many records it showed as that snapshot last began: one cut off by a
   // lost session starts over, and shows only once it holds as many again.
   shown: number;
+  // How many changes of a long set may still show at once, as of `at`
+  // (`performance.now()`), and the timer that shows those that wait.
+  room: { left: number; at: number };
+  later: ReturnType<typeof setTimeout> | undefined;
 };
 const isListed = (of: object) => (of as { readonly _tag?: unknown })._tag === "listed";
+// A set of this many records shows its changes one by one only while few come:
+// each showing copies and draws them all, so of a burst, as when a start brings
+// thousands of downloads in line, one shows every `burstEvery` ms with all
+// that came meanwhile.  What a write of this client changed shows once it is
+// answered, as its person waits to see it.
+const LONG_SET = 1_000;
+const burstEvery = (n: number) => n / 4;
+const AT_ONCE = 4;
+const writes: ReadonlySet<string> = new Set(["add", "edit", "remove"]);
 // How long until a filling set of `n` records is shown again, in ms: longer
-// as it grows, since each showing copies and draws them all.  A change to a
-// record it shows is shown at once.
-const fillsAgain = (n: number) => 500 + n / 2;
+// as it grows, for the same reason, but soon while it doesn't fill a screen yet.
+const fillsAgain = (n: number) => (n < FIRST_ROWS ? 100 : 500 + n / 2);
 // What a list isn't sent of a task: every choice resolved, with its reasons
 // and the layers under it, about nine tenths of the record.  The few a row
 // shows come by their paths, each one's value and why it doesn't act.
@@ -386,11 +405,12 @@ const sentToLists = [...rowFields, ...rowChoiceKeys.flatMap((k) => [valueAt(k), 
 type Cut = "whole" | "row";
 const cutOf = (f: Follow): Cut => {
   const { _tag, where } = f.of as { readonly _tag?: unknown; readonly where?: unknown };
+  if (f.only !== undefined) return "row";
   return f.whole || _tag !== "task" || where === undefined ? "whole" : "row";
 };
 // The fields a follow asks for, or undefined for whole records.
 const fieldsOf = (f: Follow): ReadonlyArray<string> | undefined =>
-  f.actions ? [] : cutOf(f) === "row" ? sentToLists : undefined;
+  f.actions ? [] : (f.only ?? (cutOf(f) === "row" ? sentToLists : undefined));
 // A cut record as the store holds one: it lacks only what wasn't asked for,
 // and has a row's choices as `rowChoices`.
 const cutRecord = (r: Read<typeof Projected>): Held =>
@@ -399,14 +419,18 @@ const cutRecord = (r: Read<typeof Projected>): Held =>
     ref: r.ref,
     revision: r.revision,
     ...readProjected(r),
-    rowChoices: Object.fromEntries(
-      rowChoiceKeys.flatMap((k) => {
-        const [value, code] = [r.fields[valueAt(k)], r.fields[inactiveAt(k)]];
-        return value === undefined
-          ? []
-          : [[k, { value, ...(code === undefined ? {} : { inactive: { code } }) }]];
-      }),
-    ),
+    ...(r.type !== "task"
+      ? {}
+      : {
+          rowChoices: Object.fromEntries(
+            rowChoiceKeys.flatMap((k) => {
+              const [value, code] = [r.fields[valueAt(k)], r.fields[inactiveAt(k)]];
+              return value === undefined
+                ? []
+                : [[k, { value, ...(code === undefined ? {} : { inactive: { code } }) }]];
+            }),
+          ),
+        }),
   }) as unknown as Held;
 type Refusal = { readonly code: string; readonly message: string };
 const refusalOf = (e: Refused): Refusal => ({
@@ -556,9 +580,9 @@ export const liveOn = (
       if (had) g.held.set(k, record);
       if (g.pending?.has(k)) {
         g.pending.set(k, record);
-        if (fills(g)) publish(name, g);
+        if (fills(g)) publishChange(name, g);
       }
-      if (had && g.set?.refused === undefined) publish(name, g);
+      if (had && g.set?.refused === undefined) publishChange(name, g);
     }
     return record;
   };
@@ -641,6 +665,28 @@ export const liveOn = (
     dirty.set(name, f);
     changed();
   };
+  // Shows a change of a set, with the others of its burst where it is long.
+  const publishChange = (name: string, f: Follow) => {
+    if (f.later !== undefined) return;
+    const n = (f.pending ?? f.held).size;
+    if (n < LONG_SET) return publish(name, f);
+    const now = performance.now();
+    // Every event of one batch shows in the same notice.
+    if (dirty.has(name)) return;
+    const left = Math.min(AT_ONCE, f.room.left + (now - f.room.at) / burstEvery(n));
+    f.room = { left: Math.max(0, left - 1), at: now };
+    if (left >= 1) return publish(name, f);
+    f.later = setTimeout(() => showLater(name, f), (1 - left) * burstEvery(n));
+  };
+  // Shows the changes that wait, if any do.
+  const showLater = (name: string, f: Follow) => {
+    if (f.later === undefined) return;
+    clearTimeout(f.later);
+    f.later = undefined;
+    // Refused, or its session lost as it filled, it stays as it last showed.
+    const stands = f.set?.refused === undefined && (f.showsAt === undefined || fills(f));
+    if (stands && follows.get(name) === f) publish(name, f);
+  };
   // Sets one set, or with none takes it away, after the batch so far.
   const setSet = (name: string, set: Watched | undefined) => {
     flush();
@@ -694,6 +740,7 @@ export const liveOn = (
         if (f.actions && held.has(k)) return;
         const record = cutRecord(e.record);
         held.set(k, f.actions ? record : newestOf(f, k, record, e.view));
+        if (record._tag === "queue") namePicked(pickedIn(record));
         filled(name, f);
         break;
       }
@@ -702,7 +749,7 @@ export const liveOn = (
         f.paged?.reading?.gone.add(k);
         const had = (f.pending ?? f.held).delete(k);
         if (!(f.paged?.pages.delete(k) ?? false) && !had) return;
-        if (fills(f)) publish(name, f);
+        if (fills(f)) publishChange(name, f);
         break;
       }
       case "live":
@@ -724,7 +771,9 @@ export const liveOn = (
         // An event this client doesn't know: nothing it shows.
         return;
     }
-    if (f.pending === undefined) publish(name, f);
+    if (f.pending !== undefined) return;
+    if (e._tag === "live") publish(name, f);
+    else publishChange(name, f);
   };
 
   const once = (s: Session, name: string, f: Follow) => {
@@ -988,7 +1037,8 @@ export const liveOn = (
       return () => listeners.delete(l);
     },
     follow: (name, of, as) => {
-      const paging = typeof as === "string" ? undefined : as;
+      const only = typeof as === "object" && "fields" in as ? as.fields : undefined;
+      const paging = typeof as === "object" && "sort" in as ? as : undefined;
       const actions = as === "actions";
       const whole = as === "whole";
       const old = follows.get(name);
@@ -996,7 +1046,7 @@ export const liveOn = (
         old !== undefined &&
         old.actions === actions &&
         old.whole === whole &&
-        refKey([old.of, old.paged?.paging]) === refKey([of, paging])
+        refKey([old.of, old.paged?.paging, old.only]) === refKey([of, paging, only])
           ? old
           : {
               of,
@@ -1009,7 +1059,10 @@ export const liveOn = (
               actions,
               showsAt: as === "filling" ? 0 : undefined,
               shown: 0,
+              room: { left: AT_ONCE, at: 0 },
+              later: undefined,
               whole,
+              only,
               paged:
                 paging === undefined
                   ? undefined
@@ -1051,6 +1104,11 @@ export const liveOn = (
           message: "Not connected to the core",
         });
       const exit = await Effect.runPromiseExit(s.call(method, payload), { signal: stop });
+      if (writes.has(method))
+        for (const [name, f] of follows) {
+          showLater(name, f);
+          f.room.left = AT_ONCE;
+        }
       if (Exit.isSuccess(exit)) return exit.value;
       const e = Option.getOrUndefined(Cause.findErrorOption(exit.cause));
       if (e instanceof Refused) throw new CallRefused(e.refusal);
@@ -1063,8 +1121,10 @@ export const liveOn = (
     },
     close: () => {
       Effect.runFork(Fiber.interrupt(loop));
-      for (const f of follows.values())
+      for (const f of follows.values()) {
+        clearTimeout(f.later);
         if (f.fiber !== undefined) Effect.runFork(Fiber.interrupt(f.fiber));
+      }
       listeners.clear();
     },
   };

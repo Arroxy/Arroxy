@@ -1,6 +1,15 @@
 // DESIGN.md's list rules for selecting rows, as the queue follows them.
 import { describe, expect, it } from "vitest";
-import { all, choose, follow, hidden, none, prune, type Row } from "../src/view/selection.ts";
+import {
+  all,
+  choose,
+  follow,
+  hidden,
+  none,
+  prune,
+  type Row,
+  withComers,
+} from "../src/view/selection.ts";
 
 const rows: ReadonlyArray<Row> = ["a", "b", "c", "d", "e"].map((k) => ({ key: k, ids: [k] }));
 const picked = (s: { picked: ReadonlySet<string> }) => [...s.picked].sort();
@@ -28,6 +37,28 @@ describe("selecting rows", () => {
     const s = all(choose(none, rows, "a", "plain"), rows.slice(2));
     expect(picked(s)).toEqual(["a", "c", "d", "e"]);
     expect(hidden(s, rows.slice(2))).toBe(1);
+  });
+
+  it("select all while a list still loads takes each row that comes, but none the person has taken out, nor any of another list", () => {
+    const s = choose(all(none, rows.slice(0, 3), "list"), rows.slice(0, 3), "b", "toggle");
+    const more = withComers(s, rows.slice(0, 4), "list");
+    expect(picked(more)).toEqual(["a", "c", "d"]);
+    const less = choose(more, rows.slice(0, 4), "d", "toggle");
+    expect(picked(withComers(less, rows, "list"))).toEqual(["a", "c", "e"]);
+    expect(picked(withComers(less, rows, "another"))).toEqual(["a", "c"]);
+    // A playlist's row taken out stays out, whatever of it comes later; one still picked takes it in.
+    const lists = (n: number): ReadonlyArray<Row> =>
+      ["x", "y"].map((k) => ({ key: k, ids: Array.from({ length: n }, (_, i) => `${k}${i}`) }));
+    const one = choose(all(none, lists(2), "list"), lists(2), "x", "toggle");
+    expect(picked(withComers(withComers(one, lists(3), "list"), lists(4), "list"))).toEqual([
+      "y0",
+      "y1",
+      "y2",
+      "y3",
+    ]);
+    // A plain pick, or Select all of a list that has come whole, takes nothing later.
+    for (const other of [choose(s, rows, "a", "plain"), all(none, rows.slice(0, 3))])
+      expect(withComers(other, rows, "list")).toBe(other);
   });
 
   it("an item that is gone leaves the selection; the rest stay", () => {

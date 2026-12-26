@@ -1406,6 +1406,10 @@
       "text": "{count, plural, other {# selected}} in {filter}, {hidden} hidden",
       "note": "Selection bar text: {count} selected within the filter named {filter}, and {hidden} selected ones are not visible because of the filter. {hidden} is a number."
     },
+    "selectedComing": {
+      "text": "The rest is still loading",
+      "note": "Shown in the selection bar beside the count, in place of its buttons, after Select all while the list of thousands of downloads is still loading, for a few seconds after a start."
+    },
     "deselect": {
       "text": "Deselect",
       "note": "Button in the selection bar that clears the selection."
@@ -1887,6 +1891,14 @@
     "footerAll": {
       "text": "{count, number} in all",
       "note": "Line under the downloads list once every download is shown. {count} is how many downloads the list holds."
+    },
+    "soFar": {
+      "text": "Still loading: {read, number}",
+      "note": "Line under the downloads list while it is still loading after a start, before it is known how many there are. {read} is how many downloads have loaded."
+    },
+    "soFarOf": {
+      "text": "Still loading: {read, number} of {count, number} unfinished",
+      "note": "Line under the downloads list while it is still loading after a start. {read} is how many of the unfinished downloads (waiting, running, paused or failed) have loaded and {count} how many of those there are. Finished ones load later and are not counted here, so the line must say unfinished: once all is loaded, it gives way to the number of all downloads, finished ones too, which is higher."
     }
   },
   "task": {

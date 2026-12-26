@@ -6774,8 +6774,10 @@ it.effect(
       const of = { _tag: "task", where: {} };
       const next = yield* h.watch({ of });
       const first = yield* readWatch(next);
+      // As Downloads shows them: what failed, then what waits, the newest first.
+      expect(first.seen).toEqual(["reset", failed, endsLater, live, "actions", "live"]);
+      // What ended meanwhile comes last.
       const outsideDone = ["reset", failed, live, endsLater, "actions", "live"];
-      expect(first.seen).toEqual(outsideDone);
       const cursor = first.last["cursor"] as string;
       // It ends while the client reads nothing, until the log drops it.
       yield* TestClock.adjust("1 second");
@@ -6916,7 +6918,7 @@ it.effect(
 // list done with entries kept as tasks is no download of its own, as
 // Downloads shows them in its place.
 it.effect(
-  "each download sits in one section: Needs you though it started, Done once ended, Paused though it started, Downloading once started though held, else In line, and a done list whose entries became tasks in none; the queue counts each with the list it opens",
+  "each download sits in one section: Needs you though it started, Done once ended, Paused though it started, Downloading once started though held, else In line, and a done list whose entries became tasks in none; the queue counts each with the list it opens, and a watch starts with them in that order",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -7058,6 +7060,13 @@ it.effect(
       expect(sections.map((g) => [g["key"]["section"], g["count"]])).toEqual(
         expected.map(([section, ids]) => [section, ids.length]),
       );
+      // A window's watch starts with them as Downloads shows them, section by section, what
+      // failed first and the newest added first, so of thousands the first read are the ones
+      // looked at; what is over is left to its pages.
+      expect((yield* h.tasks.watchStart({ quietLookUp: false }, undefined)).send).toEqual([
+        failed.id,
+        ...[signIn, asking, full, cooling, running, waiting, addPaused, paused].map((t) => t.id),
+      ]);
       // Quit asks about those downloading alone: what waits on a person has nothing to stop.
       expect(queue["ifStopped"]).toMatchObject([{ code: "running", params: { count: 2 } }]);
       // Each count's ref lists what it counted, as `task list --section` does,

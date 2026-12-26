@@ -250,7 +250,13 @@ export function useLayerWrites<V extends Values>(
     moved.current.size ? s.tasks.map((t) => [t.ref.id, t.revision]) : [],
   );
   for (const [id, m] of moved.current)
-    if (!shows.has(id) || (m.was === undefined ? shows.get(id) === m.now : shows.get(id) !== m.was))
+    if (
+      !shows.has(id)
+        ? !s.downloadsComing
+        : m.was === undefined
+          ? shows.get(id) === m.now
+          : shows.get(id) !== m.was
+    )
       moved.current.delete(id);
   useEffect(() => {
     if (line.current.now) return;

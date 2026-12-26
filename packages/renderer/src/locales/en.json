@@ -385,6 +385,7 @@
     "selectedHidden": "{count, plural, one {# selected} other {# selected}}, {hidden} hidden by the filter",
     "selectedIn": "{count, plural, other {# selected}} in {filter}",
     "selectedInHidden": "{count, plural, other {# selected}} in {filter}, {hidden} hidden",
+    "selectedComing": "The rest is still loading",
     "deselect": "Deselect",
     "deselectHint": "Clear the selection (Escape)",
     "moreActions": "More",
@@ -520,7 +521,9 @@
       "refused": "This core can't list finished downloads. Update Arroxy where the core runs."
     },
     "footer": "More downloads load as you scroll · {count, number} in all",
-    "footerAll": "{count, number} in all"
+    "footerAll": "{count, number} in all",
+    "soFar": "Still loading: {read, number}",
+    "soFarOf": "Still loading: {read, number} of {count, number} unfinished"
   },
   "task": {
     "progress": "Progress",

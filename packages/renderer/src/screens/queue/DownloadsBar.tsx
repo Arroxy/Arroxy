@@ -102,8 +102,8 @@ export function DownloadsBar({
   onFind: (text: string, composing: boolean) => void;
   /** How many rows each chip shows, once the core has said. */
   counts: Readonly<Record<Chip, number | undefined>>;
-  /** What is still to come, whatever is picked, which the menu counts by site and kind. */
-  toCome: ToCome;
+  /** What is still to come, whatever is picked, which the menu counts by site and kind; none until all of it is read. */
+  toCome: ToCome | undefined;
   sort: DoneSort;
   onSort: (to: DoneSort) => void;
   /** Whether the finished part, which the order is for, shows. */
@@ -410,9 +410,10 @@ export type ToCome = {
 function useRowCounts(
   by: "site" | "kind",
   picked: Picked,
-  toCome: ToCome,
+  toCome: ToCome | undefined,
 ): ReadonlyMap<string, number> | undefined {
-  const [{ tasks, lists }] = useState(toCome);
+  const [atOpen] = useState(toCome);
+  const { tasks, lists } = atOpen ?? toCome ?? { tasks: [], lists: [] };
   const last = useRef<ReadonlyMap<string, number> | undefined>(undefined);
   const others = { ...picked, ...(by === "site" ? { sites: [] } : { kinds: [] }) };
   const ended = useCountsOnce(finishedRows(others), by);
@@ -426,7 +427,7 @@ function useRowCounts(
   );
   const words = liveMatches({ ...picked, sites: [], kinds: [] });
   const found = useMatches(words);
-  if (!ended || !done || (words && !found)) return last.current;
+  if ((atOpen ?? toCome) === undefined || !ended || !done || (words && !found)) return last.current;
   const among = (picks: ReadonlyArray<string>, value: string | undefined) =>
     picks.length === 0 || (value !== undefined && picks.includes(value));
   const counts = new Map(
@@ -455,7 +456,7 @@ function useRowCounts(
 function useFilterGroups(
   picked: Picked,
   onPick: (to: Picked) => void,
-  toCome: ToCome,
+  toCome: ToCome | undefined,
 ): ReadonlyArray<FilterGroup> {
   const x = useText();
   const bySite = useRowCounts("site", picked, toCome);

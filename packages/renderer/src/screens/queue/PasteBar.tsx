@@ -351,8 +351,8 @@ export function PasteBar({
       s.defaults.revision,
       flow.known ? rows.map((t) => t.ref.id) : [],
       // And when a task joins Downloads or ends, which may change what a
-      // link's verdict says.
-      flow.known
+      // link's verdict says, once all are read.
+      flow.known && !s.downloadsComing
         ? s.tasks.flatMap((t) =>
             t.state._tag === "queued" || t.state._tag === "active" ? [t.ref.id] : [],
           )

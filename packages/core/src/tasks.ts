@@ -14892,7 +14892,32 @@ export const makeTasks = (
         w.needsPerson === undefined && w.section === undefined && troubles === undefined
           ? undefined
           : yield* pausesOf(found, adds);
+      const standsIn = (t: LightFacts) =>
+        Effect.gen(function* () {
+          if (pauses === undefined) return true;
+          const { needsPerson, section, troubled } = yield* standingOf(t, pauses);
+          if (w.needsPerson !== undefined && needsPerson !== w.needsPerson) return false;
+          if (w.section !== undefined && (section === undefined || !w.section.includes(section)))
+            return false;
+          const tr = troubled?.trouble;
+          return (
+            troubles === undefined ||
+            (tr !== undefined &&
+              troubles.some(
+                ({ x, site }) =>
+                  sameTrouble(x, tr) ||
+                  (site !== undefined && sameTrouble({ ...x, about: site }, tr)),
+              ))
+          );
+        });
       for (const t of found) {
+        // Where its place isn't known yet it takes a record, milliseconds each, so of those
+        // a text is looked for in, as while a start's thousands still load, only its matches.
+        const late =
+          text !== undefined &&
+          pauses !== undefined &&
+          t.ended === null &&
+          placed(t.id, t.epoch) === undefined;
         const end = ends?.get(t.id);
         if (
           end !== undefined &&
@@ -14913,27 +14938,10 @@ export const makeTasks = (
               : (yield* pauseShown(t, a, q, stamped!.has(t.id)))(f.pausedBy);
           if (by === undefined || !w.pausedBy.includes(by)) continue;
         }
-        const stands = pauses === undefined ? undefined : yield* standingOf(t, pauses);
-        if (w.needsPerson !== undefined && stands!.needsPerson !== w.needsPerson) continue;
-        if (w.section !== undefined) {
-          const { section } = stands!;
-          if (section === undefined || !w.section.includes(section)) continue;
-        }
+        if (!late && !(yield* standsIn(t))) continue;
         if (siteKeys !== undefined && t.item_site === null) {
           const site = siteOfTask(t);
           if (site === undefined || !siteKeys.has(site)) continue;
-        }
-        if (troubles !== undefined) {
-          const tr = stands!.troubled?.trouble;
-          if (
-            tr === undefined ||
-            !troubles.some(
-              ({ x, site }) =>
-                sameTrouble(x, tr) ||
-                (site !== undefined && sameTrouble({ ...x, about: site }, tr)),
-            )
-          )
-            continue;
         }
         // Text, then kind, each read only when asked: the title and the
         // plan cost more than the row's own fields.
@@ -14969,6 +14977,7 @@ export const makeTasks = (
           };
           if (!(yield* Effect.gen(matches))) continue;
         }
+        if (late && !(yield* standsIn(t))) continue;
         if (w.kind !== undefined) {
           const kind = yield* kindOfTask(t, a, kinds);
           if (kind === undefined || !w.kind.includes(kind)) continue;
@@ -23637,12 +23646,20 @@ export const makeTasks = (
   const byState = (rows: ReadonlyArray<LightFacts>, where: Obj) => {
     const counts = new Map<string, number>();
     for (const r of rows) counts.set(stateOf(r), (counts.get(stateOf(r)) ?? 0) + 1);
-    return [...counts].map(([state, count]) => ({
+    return inStates(
+      [...counts].map(([state, count]) => ({ state, count })),
+      where,
+    );
+  };
+  const inStates = (
+    counts: ReadonlyArray<{ readonly state: string; readonly count: number }>,
+    where: Obj,
+  ) =>
+    counts.map(({ state, count }) => ({
       key: { state },
       count,
       of: { _tag: "task", where: { ...where, state: [state] } },
     }));
-  };
 
   // The adds a set names, oldest first: by key, by the device that added
   // them, by whether they offer Download (`offersDownloadWhere`), all in
@@ -24093,6 +24110,75 @@ export const makeTasks = (
       };
     });
   type Pauses = Effect.Success<ReturnType<typeof pausesOf>>;
+  // `ts` as Downloads shows them: by section, those that failed first in Needs
+  // you, then the newest added first, a list's downloads to come all where its
+  // one row stands (`listSection`).  Told from each one's row alone where its
+  // place isn't known yet, since a record takes milliseconds: one held for
+  // something only its record tells, such as a missing sign-in, comes later
+  // than it shows.
+  const shownFirst = (ts: ReadonlyArray<LightFacts>) =>
+    Effect.gen(function* () {
+      const pauses = yield* pausesOf(ts);
+      const asks = new Set(
+        (yield* sql<{ task: string }>`SELECT DISTINCT task FROM tasks_questions
+          WHERE closed IS NULL`).map((r) => r.task),
+      );
+      const toCome = ts.filter((t) => t.ended === null).map((t) => t.id);
+      const begun = (yield* sql<{ list: string }>`SELECT DISTINCT d.walk_task AS list
+          FROM tasks_decisions d JOIN tasks_tasks t ON t.id = d.task
+          WHERE t.end_state = 'done' AND d.walk_task IN (
+            SELECT walk_task FROM tasks_decisions
+            WHERE task IN (SELECT value FROM json_each(${JSON.stringify(toCome)})))`).map(
+        (r) => r.list,
+      );
+      const above = yield* lists.outermostOver([...toCome, ...begun]);
+      const topOf = (id: string) => above.get(id)?.[0] ?? id;
+      const started = new Set(begun.map(topOf));
+      const sectionsOf = new Map<string, TaskSection | undefined>();
+      const under = new Map<string, Set<TaskSection | undefined>>();
+      for (const t of ts) {
+        const known = placed(t.id, t.epoch);
+        const section =
+          t.ended !== null
+            ? endedSection(t)
+            : known !== undefined
+              ? standing(known, yield* pauses(t, known.lane)).section
+              : asks.has(t.id)
+                ? "needsYou"
+                : (yield* pauses(t, "turn")) !== undefined
+                  ? "paused"
+                  : stateOf(t) === "active"
+                    ? "downloading"
+                    : "inLine";
+        sectionsOf.set(t.id, section);
+        if (t.ended !== null || section === "needsYou") continue;
+        const top = topOf(t.id);
+        under.set(top, (under.get(top) ?? new Set()).add(section));
+      }
+      const rankOf = (t: LightFacts) => {
+        const own = sectionsOf.get(t.id);
+        const all = own === "needsYou" || t.ended !== null ? undefined : under.get(topOf(t.id));
+        const section =
+          all === undefined
+            ? own
+            : all.has("downloading") || (all.has("inLine") && started.has(topOf(t.id)))
+              ? "downloading"
+              : all.has("inLine")
+                ? "inLine"
+                : own;
+        return section === undefined
+          ? -1
+          : sectionOrder.indexOf(section) * 2 + (t.ended === null ? 1 : 0);
+      };
+      const ranks = new Map(ts.map((t) => [t.id, rankOf(t)]));
+      return ts.toSorted(
+        (x, y) =>
+          ranks.get(x.id)! - ranks.get(y.id)! ||
+          y.added - x.added ||
+          (x.input_index ?? 0) - (y.input_index ?? 0) ||
+          x.turn_order - y.turn_order,
+      );
+    });
   const standsNowhere: Standing = { section: undefined, needsPerson: false, troubled: undefined };
   // Where a task stands, as its record says.  `pauses`: read for it, when
   // the caller reads many.
@@ -24318,6 +24404,24 @@ export const makeTasks = (
   // way it costs nothing.  Later ones don't wait: they know most places, and
   // after a press on thousands the counts would come last of all its work.
   let everCounted = false;
+  // The queue's record less all that takes counting (contract `queueCounted`),
+  // which the database counts alone: a window shows nothing before it, and a
+  // read of every task (`everyTask`) lets all else that a start does in between.
+  // Paused, its Resume comes without how many it reaches, and Retry, which says
+  // so, never comes.
+  const queueBrief = Effect.gen(function* () {
+    const q = yield* queueRow;
+    const states = yield* sql.unsafe<{ state: string; count: number }>(
+      `SELECT ${STATE} AS state, count(*) AS count FROM tasks_tasks t WHERE NOT (${quietWhere})
+        GROUP BY 1 ORDER BY min(t.added)`,
+    );
+    return {
+      revision: String(q.revision),
+      want: q.want ?? "go",
+      actions: q.want === "paused" ? queueActions(q) : yield* pauseOffers(q),
+      tasks: inStates(states, { quietLookUp: false }),
+    };
+  });
   const queueView = Effect.gen(function* () {
     const q = yield* queueRow;
     const rows = (yield* everyTask())?.rows ?? (yield* readLight(withLight));
@@ -26869,7 +26973,8 @@ export const makeTasks = (
     // tasks it sends: every member of a set naming tasks or adds; for any
     // other set, those outside the section `done` and those that ended at or after
     // `endedSince`, the time the client's last cursor carries, none on a
-    // fresh watch.
+    // fresh watch, in the order Downloads shows them, so what a client has read
+    // of thousands is what is looked at first (`shownFirst`).
     watchStart: (w: TaskWhere, endedSince: Micros | undefined) =>
       Effect.gen(function* () {
         const all = w.ids !== undefined || w.add !== undefined;
@@ -26882,21 +26987,17 @@ export const makeTasks = (
               .map((r) => r.id),
           };
         }
-        const { rows } = yield* select(w);
-        const ends =
-          endedSince === undefined ? new Map() : yield* shownEndsOf(rows.map((r) => r.t));
-        return {
-          members: rows.map(({ t }) => t.id),
-          send: rows
-            .filter(
-              ({ t }) =>
-                all ||
-                t.ended === null ||
-                !inHistory(t) ||
-                (endedSince !== undefined && (ends.get(t.id) ?? -1) >= endedSince),
-            )
-            .map(({ t }) => t.id),
-        };
+        const rows = (yield* select(w)).rows.map((r) => r.t);
+        const members = rows.map((t) => t.id);
+        if (all) return { members, send: members };
+        const ends = endedSince === undefined ? new Map() : yield* shownEndsOf(rows);
+        const send = rows.filter(
+          (t) =>
+            t.ended === null ||
+            !inHistory(t) ||
+            (endedSince !== undefined && (ends.get(t.id) ?? -1) >= endedSince),
+        );
+        return { members, send: (yield* shownFirst(send)).map((t) => t.id) };
       }),
     // How many of set `w`'s tasks share each combination of `keys`' values
     // that occurs, in the order the set lists its first task, each with the
@@ -27167,6 +27268,7 @@ export const makeTasks = (
         (ks) => ks.length > 0,
       ),
     queueView,
+    queueBrief,
     /** `queueView`'s revision alone, which reads no task. */
     queueRevision: Effect.map(queueRow, (q) => String(q.revision)),
     dues,

@@ -103,6 +103,8 @@ import {
   isPicked,
   none,
   prune,
+  settled,
+  withComers,
 } from "@/view/selection";
 import {
   byOf,
@@ -266,6 +268,7 @@ export function useTaskList({
   every = groups,
   all,
   within = nothing,
+  coming,
   selected,
   onSelect,
 }: {
@@ -280,6 +283,12 @@ export function useTaskList({
   all: ReadonlyArray<Task>;
   /** What narrows the finished part, as filters of the core, which an open list's finished downloads are read by, and its Remove and Move to trash reach by. */
   within?: object;
+  /**
+   * Which list these are the rows of, as its picks tell it, and whether more of
+   * what is still to come has yet to join it: Select all then takes each as it
+   * comes, and offers nothing until the last is in.
+   */
+  coming?: { readonly of: string; readonly more: boolean } | undefined;
   selected: string | undefined;
   /** Opens a task's details, or none; `through`: the tasks they step through. */
   onSelect: (id: string | undefined, through?: ReadonlyArray<string>) => void;
@@ -403,7 +412,19 @@ export function useTaskList({
   const rows = shown.flatMap((g) => g.rows);
   const everyRow = every.flatMap((g) => rowsOf(g, known, expanded, finished));
   const there = new Set<string>(known.map((t) => t.ref.id));
-  const kept = prune(chosen, (id) => !elsewhere.complete || there.has(id));
+  const stands = prune(chosen, (id) => !elsewhere.complete || there.has(id));
+  // What Select all took goes on taking rows until the last is in, whose draw it still takes, the
+  // finished ones that wait for it too.  Of another list, as once a filter changes, it would act on
+  // the part that had come, so it goes.
+  const filled =
+    stands.comes === undefined
+      ? stands
+      : stands.comes.of === coming?.of
+        ? withComers(stands, rows, coming.of)
+        : none;
+  const kept = filled.comes !== undefined && coming?.more !== true ? settled(filled) : filled;
+  /** Select all has yet to take rows still to come, so its buttons would reach fewer than all. */
+  const waits = kept.comes !== undefined;
   // A pick the core no longer has goes for good, so a later read can't bring it back.
   useEffect(() => {
     if (kept === chosen) return;
@@ -443,11 +464,11 @@ export function useTaskList({
   // While an open list's downloads are still read, its row alone stands for them: each page
   // would be another set, whose actions the bar waits for.
   const reading = openLists.length > 0 && (under === undefined || under.more !== undefined);
-  const offered = useSetActions(bulk ? [...(reading ? own : sel).picked] : []);
+  const offered = useSetActions(bulk && !waits ? [...(reading ? own : sel).picked] : []);
   // While a pick narrows what a finished list's row shows, the Remove of a selection with one in
   // it takes what is left of that list, beside the other rows picked: the two sets' as one.
   // One the pick hides, or whose row isn't read, loses nothing to it.
-  const narrowed = bulk && narrowing(within);
+  const narrowed = bulk && !waits && narrowing(within);
   const lists = new Set<string>(
     narrowed ? pickedTasks.flatMap((t) => (standsForList(t) && isOver(t) ? [t.ref.id] : [])) : [],
   );
@@ -669,6 +690,8 @@ export function useTaskList({
      * no Resume takes the place of the Pause just pressed.
      */
     barActions: working?.actions ?? setActions,
+    /** Whether the bulk selection waits for rows still to come before it can do anything. */
+    waits: bulk && waits,
     /** Whether an action of the bulk selection is at work (`onSet`). */
     working: working !== undefined,
     menus: { menu, setMenu, ask, place, removes },
@@ -693,7 +716,7 @@ export function useTaskList({
     },
     press,
     selectAll: () => {
-      setSel(allAmong(working ? none : sel, rows));
+      setSel(allAmong(working ? none : sel, rows, coming?.more ? coming.of : undefined));
       if (begun === "menu") setBegun(undefined);
     },
     /** Drops what is picked; none while that is just what the details show, which closing them drops. */
@@ -762,6 +785,7 @@ export function TaskGrid({
   list,
   label,
   footer,
+  coming,
   table,
   order,
 }: {
@@ -770,6 +794,8 @@ export function TaskGrid({
   /** What picks the rows and what they run by: another starts the list from its top. */
   order?: string;
   footer?: ReactNode;
+  /** While more rows are still to come: how far that is, under the grid, in place of `footer`. */
+  coming?: ReactNode;
   /** Draws the rows as a table of these columns, under `heads`; as cards without it. */
   table?: { readonly columns: Columns; readonly heads: ReactNode } | undefined;
 }) {
@@ -864,8 +890,8 @@ export function TaskGrid({
     },
   });
   // Rows that come or go above the view leave those in view where they are, but not at the very
-  // top, where what is new shows at once, nor while the person scrolls, nor as another order
-  // starts from its top.  The browser's own scroll anchoring is off (`overflow-anchor`), or both
+  // top, where what is new shows at once, except while the list loads under the pointer or with
+  // focus in it, nor while the person scrolls, nor as another order starts from its top.  The browser's own scroll anchoring is off (`overflow-anchor`), or both
   // would move the list.
   const seen = useRef<{
     readonly at: number;
@@ -911,7 +937,10 @@ export function TaskGrid({
     // after a write above.
     const at = v.scrollOffset ?? 0;
     const rows: Array<Seen> = [];
-    if (at >= (v.measurementsCache[0]?.end ?? 0))
+    if (
+      at >= (v.measurementsCache[0]?.end ?? 0) ||
+      (coming !== undefined && el.matches(":hover, :focus-within"))
+    )
       for (let i = v.getVirtualItemForOffset(at)?.index ?? items.length; i < items.length; i++) {
         const start = startOf(i);
         if (start === undefined || start >= at + el.clientHeight) break;
@@ -1170,9 +1199,9 @@ export function TaskGrid({
                     })}
                   </ListGrid>
                 </MeasureCtx.Provider>
-                {footer ? (
-                  <p className="shrink-0 border-t px-4 py-1.5 text-center text-xs text-muted-foreground">
-                    {footer}
+                {(coming ?? footer) ? (
+                  <p className="shrink-0 border-t px-4 py-1.5 text-center text-xs text-muted-foreground tabular-nums">
+                    {coming ?? footer}
                   </p>
                 ) : null}
               </MenuCtx.Provider>
@@ -1849,7 +1878,7 @@ function TroubleRow({
   const lead = troubleFixes(one, trouble.actions, trouble.why);
   // The row says how many, so its buttons don't; its menu does, where the catalog words a set's.
   const menuText = (a: Action) => (x.has(`set.${a.code}`) ? label(a) : label(unreached(a)));
-  const buttons = !p.bulk || whole;
+  const buttons = (!p.bulk || whole) && trouble.coming !== true;
   // Cut words show whole in a hint on hover and while the row has keyboard focus.
   const wordsRef = useRef<HTMLElement>(null);
   const [cut, setCut] = useState(false);
@@ -1858,9 +1887,11 @@ function TroubleRow({
   // The proxy its first button is about, which only these words name.
   const route = routeFixOf(one);
   const help = route && x.holdHelp(route.hold);
-  const count = until
-    ? x.t("queue.troubleCountUntil", { count: trouble.count, until: x.due(until) })
-    : x.t("queue.troubleCount", { count: trouble.count });
+  const count = trouble.coming
+    ? undefined
+    : until
+      ? x.t("queue.troubleCountUntil", { count: trouble.count, until: x.due(until) })
+      : x.t("queue.troubleCount", { count: trouble.count });
   const button = (a: Action, n: number) => {
     const props = {
       size: "xs",
@@ -2607,15 +2638,16 @@ export function BulkBar({
   );
   // The links of every selected download, each once, hidden picks too, in the order the rows
   // show them and those they don't after.
-  const links = copyLinks
-    ? [
-        ...new Map(
-          [...list.rows.flatMap((r) => (r.task ? [r.task] : (r.kids ?? []))), ...list.known]
-            .filter((t) => counted.has(t.ref.id))
-            .map((t) => [t.ref.id, t] as const),
-        ).values(),
-      ].flatMap((t) => siteLinkOf(t) ?? [])
-    : [];
+  const links =
+    copyLinks && !list.waits
+      ? [
+          ...new Map(
+            [...list.rows.flatMap((r) => (r.task ? [r.task] : (r.kids ?? []))), ...list.known]
+              .filter((t) => counted.has(t.ref.id))
+              .map((t) => [t.ref.id, t] as const),
+          ).values(),
+        ].flatMap((t) => siteLinkOf(t) ?? [])
+      : [];
   const copy = () =>
     void (
       navigator.clipboard?.writeText(links.join("\n")) ?? Promise.reject(new Error("No clipboard"))
@@ -2632,7 +2664,7 @@ export function BulkBar({
         ),
       );
   // Their files, whatever the bar has room for: under More, last.
-  const filed = withFiles(list.pickedTasks, list.within);
+  const filed = list.waits ? [] : withFiles(list.pickedTasks, list.within);
   const showCopy = links.length > 0 && room === ALL_FIT;
   const underCopy = links.length > 0 && !showCopy;
   const items = (
@@ -2697,6 +2729,11 @@ export function BulkBar({
       <span className="shrink-0 font-medium" aria-live="polite">
         {x.t(`queue.selected${filter ? "In" : ""}${hiddenCount ? "Hidden" : ""}`, said)}
       </span>
+      {list.waits ? (
+        <span className="min-w-0 truncate text-muted-foreground">
+          {x.t("queue.selectedComing")}
+        </span>
+      ) : null}
       {kept.filter((a) => most.has(a.code)).map(button)}
       {showCopy ? (
         <Button size="sm" variant="outline" onClick={copy}>

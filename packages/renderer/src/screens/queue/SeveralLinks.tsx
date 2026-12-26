@@ -117,9 +117,9 @@ export function useSitePlans(links: ReadonlyArray<string>): {
   const [failed, setFailed] = useState(false);
   const [tries, setTries] = useState(0);
   const asked = useRef(new Set<string>());
-  // The tasks Downloads holds unended, by id.
+  // The tasks Downloads holds unended, by id, once all are read.
   const queue = JSON.stringify(
-    s.tasks.flatMap((t) =>
+    (s.downloadsComing ? [] : s.tasks).flatMap((t) =>
       t.state._tag === "queued" || t.state._tag === "active" ? [t.ref.id] : [],
     ),
   );

@@ -65,6 +65,7 @@ import {
   GotProjected,
   DiagnosticsRecord,
   type NotesRecord,
+  queueCounted,
   strayActions,
   withoutActions,
 } from "@arroxy/contract/records";
@@ -411,6 +412,19 @@ const comparePlaces = (p: RowPlace, q: RowPlace) => {
 const OFFERED_WITHIN = "2 seconds";
 // How often a watch of the queue sends a change that only moved progress.
 const QUEUE_PROGRESS_EVERY = 1_000_000;
+// What a queue's record holds in place of what it hasn't counted
+// (`queueCounted`), for a watch that asks for none of it.
+const uncounted = {
+  needsPerson: { count: 0, of: { _tag: "task", where: { needsPerson: true } } },
+  sections: [],
+  troubles: [],
+  running: [],
+  progress: undefined,
+  unsized: undefined,
+  waiting: undefined,
+} as const;
+const counts = (fields: ReadonlyArray<string> | undefined) =>
+  fields === undefined || fields.some((f) => queueCounted.includes(f.split(".")[0]!));
 // How long a watch rests after a batch, `took` being its work since the last
 // rest, both in µs: four times as long, and not at all while that is little, as
 // after nearly every batch.  Why: what one change moved may take a read of every
@@ -833,11 +847,14 @@ export const makeFront = (deps: {
       : Effect.succeed(v),
   );
   // A record with the view it was read at, as a watch sends it.
-  const recordViewed = (ref: Watched, session: Session) =>
+  // `fields`: those it will be cut to, so that what costs most can be left out.
+  const recordViewed = (ref: Watched, session: Session, fields?: ReadonlyArray<string>) =>
     deps.snapshot(
       Effect.gen(function* () {
         const view = yield* viewNow;
-        const record = yield* readRecord(ref, false, session);
+        const record = yield* ref._tag === "queue"
+          ? queueRecord(session, counts(fields))
+          : readRecord(ref, false, session);
         return record === undefined ? undefined : { record, view };
       }),
     );
@@ -1159,10 +1176,12 @@ export const makeFront = (deps: {
     const picked = deps.picked?.() ?? [];
     return picked.length === 0 ? {} : { picked };
   };
-  const queueRecord = (session: Session) =>
+  // `counted`: false for a read cut to none of `queueCounted`, which then
+  // aren't what they say.
+  const queueRecord = (session: Session, counted = true) =>
     Effect.map(
       Effect.all([
-        tasks.queueView,
+        counted ? tasks.queueView : Effect.map(tasks.queueBrief, (q) => ({ ...uncounted, ...q })),
         deps.notices(audienceOf(session)),
         Effect.succeed(settings.ownToolActions(deps.found(), deps.installs())),
         deps.encoderNumbers ?? Effect.succeed([] as EncoderNumbers),
@@ -5728,6 +5747,30 @@ export const makeFront = (deps: {
                   record: { type: "task", ref, revision: String(revision), fields: {} },
                 },
           );
+        // The last change logged as each record sent was read, by its ref: the
+        // record holds every one up to it, so none of those sends it again.  A
+        // fill of thousands lasts seconds, in which most may change.
+        const readAt = new Map<string, number>();
+        let readUpTo = -1;
+        const viewed = (ref: Watched) =>
+          Effect.suspend(() => {
+            readUpTo = hub.current();
+            readAt.set(JSON.stringify(ref), readUpTo);
+            return recordViewed(ref, session, fields);
+          });
+        // The queue's record cut to a few fields, as last sent: thousands of
+        // downloads move it, and most of those move none of them.
+        let queueSent: string | undefined;
+        const sameQueue = (e: unknown) => {
+          const { _tag, record } = e as Obj;
+          if (_tag !== "projected" || of["_tag"] !== "queue") return false;
+          const now = JSON.stringify(record);
+          if (now === queueSent) return true;
+          queueSent = now;
+          return false;
+        };
+        const toldAlready = ({ m, seq }: { readonly m: Match; readonly seq: number }) =>
+          !m.left && m.record === undefined && (readAt.get(JSON.stringify(m.ref)) ?? -1) >= seq;
         const recordEvent = (
           ref: Watched,
           seq: number,
@@ -5741,7 +5784,7 @@ export const makeFront = (deps: {
                   ? Effect.succeed(undefined)
                   : read !== undefined
                     ? Effect.succeed(read)
-                    : recordViewed(ref, session),
+                    : viewed(ref),
                 (got) =>
                   readAnswer(
                     WatchEvent,
@@ -5907,7 +5950,7 @@ export const makeFront = (deps: {
         // Sends `ms`, each at its event's cursor.  The tasks clients write
         // meanwhile (`wrote`) go before what is left, at the last cursor sent:
         // a resume from there still reads all they went ahead of, and their own
-        // events, which send them once more in their turn.  After as many as went
+        // events, which send again what those records didn't hold yet.  After as many as went
         // ahead, as many of those left go before it looks again: a client that
         // writes without a pause at most doubles what the rest wait.
         let aheadRead = wrote.count;
@@ -5942,15 +5985,14 @@ export const makeFront = (deps: {
             Stream.mapEffect(([k, { m, seq }]) =>
               Effect.gen(function* () {
                 const out = yield* ahead;
-                if (left.has(k))
-                  out.push(
-                    yield* recordEvent(
-                      m.ref,
-                      seq,
-                      m.left,
-                      m.record === undefined ? undefined : { record: m.record, view: m.view! },
-                    ),
-                  );
+                if (!left.has(k)) return out;
+                const e = yield* recordEvent(
+                  m.ref,
+                  seq,
+                  m.left,
+                  m.record === undefined ? undefined : { record: m.record, view: m.view! },
+                );
+                if (!sameQueue(e)) out.push(e);
                 return out;
               }).pipe(working),
             ),
@@ -5967,6 +6009,7 @@ export const makeFront = (deps: {
               Effect.andThen(
                 Effect.sync(() => {
                   told.clear();
+                  queueSent = undefined;
                   lastCounts = undefined;
                   held = () => false;
                 }),
@@ -6045,7 +6088,9 @@ export const makeFront = (deps: {
               // What was read of the batch's tasks is told; one ahead of the
               // rest is looked at anew.
               batchIn = undefined;
-              const xs = [...sent.values()];
+              const xs = [...sent.values()].filter((x) => !toldAlready(x));
+              // Every change from here on is after all it read.
+              if (es[0]!.seq > readUpTo) readAt.clear();
               if (moved === undefined || actionsOf === undefined) return sending(xs);
               // Until the actions are sent, no record's cursor is past what moved
               // them: a client cut off before them reads that event again, and

@@ -1097,6 +1097,23 @@ export const QueueRecord = record("queue", OwnText, QueueOne, {
   // until Arroxy runs again, live recordings that get a gap, ….
   ifStopped: arr(coded("IfStoppedCode", ifStopped, IfStoppedCode, { onUpdate: Schema.Boolean })),
 });
+/**
+ * What of the queue's record the core tells only once it has found where each
+ * download stands, which takes seconds for thousands after a start.  A read cut
+ * to other fields is answered at once; a paused queue's Resume then may come
+ * without its `reach`, and Retry may not come at all.
+ */
+export const queueCounted: ReadonlyArray<string> = [
+  "message",
+  "needsPerson",
+  "sections",
+  "needsYou",
+  "progress",
+  "unsized",
+  "waiting",
+  "troubles",
+  "ifStopped",
+];
 
 // ---- The library.
 

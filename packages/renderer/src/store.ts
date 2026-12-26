@@ -366,8 +366,15 @@ export type Toast = {
 
 export type Store = {
   readonly tasks: ReadonlyArray<Task>;
-  /** Links of a paste still waiting are still to come into `tasks`, as after a start with thousands; every download is there. */
+  /** Some of a paste's links or of the downloads are still to come into `tasks`, as after a start with thousands. */
   readonly tasksComing?: true;
+  /**
+   * Some of the downloads still to come are yet to be read, which come in the
+   * order Downloads shows them: one that isn't in `tasks` may be one of these,
+   * so nothing is counted, and nothing taken for gone or for all there is,
+   * until this goes. How many are read, and of how many once the core has said.
+   */
+  readonly downloadsComing?: { readonly read: number; readonly of: number | undefined };
   readonly queue: Queue;
   readonly profiles: ReadonlyArray<Profile>;
   /** The groups the profiles sort into, in no order: `order` gives it. */

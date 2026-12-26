@@ -63,6 +63,34 @@ const inTrouble = (t: Task, key: { readonly [k: string]: unknown }) =>
 const gone = new Set<string>();
 
 const noTasks: ReadonlyArray<Task> = [];
+// How many of what Find or a pick found are read before the rest of the list is in: more than a
+// window shows.
+const FOUND_FIRST = 100;
+
+/** What folds tasks into one row: a trouble the core counts, or one told from the tasks themselves. */
+type Folding = Pick<
+  NonNullable<ReturnType<typeof useStore>["queue"]["troubles"]>[number],
+  "key" | "count" | "of" | "until" | "why"
+>;
+/** The troubles of `tasks` as the queue's record counts them, for as long as it hasn't. */
+const troublesIn = (tasks: ReadonlyArray<Task>): ReadonlyArray<Folding> => {
+  const by = new Map<string, { key: Folding["key"]; count: number }>();
+  for (const t of tasks) {
+    if (t.trouble === undefined || t.section === undefined) continue;
+    const key = { section: t.section, trouble: t.trouble } as Folding["key"];
+    const id = refKey(key);
+    const had = by.get(id);
+    if (had) had.count++;
+    else by.set(id, { key, count: 1 });
+  }
+  return [...by.values()].map(
+    (g) =>
+      ({
+        ...g,
+        of: { _tag: "task", where: { section: [g.key["section"]], trouble: [g.key["trouble"]] } },
+      }) as Folding,
+  );
+};
 
 /**
  * How many finished rows a chip counts. The picked chip's are counted by the
@@ -129,8 +157,31 @@ export function useDownloads({
     () => (paged === undefined ? noTasks : inOrder(paged, sort, siteWord).filter(isOver)),
     [paged, sort, siteWord],
   );
-  // ---- What is still to come, which the window's own watch holds whole.
-  const tasks = useMemo(() => s.tasks.filter((t) => t.section !== "done"), [s.tasks]);
+  // The first pick has no last answer: the rows stay until its own.
+  const lastMatches = useRef<ReadonlySet<string> | undefined>(undefined);
+  if (!asked) lastMatches.current = undefined;
+  else if (matches !== undefined) lastMatches.current = matches.ids;
+  const matching = lastMatches.current;
+  // ---- What is still to come, which the window's own watch holds whole, once all of it has come.
+  // Until then the first of what the core found that hasn't are read by id.
+  const coming = s.downloadsComing !== undefined;
+  const here = useMemo(() => new Set<string>(s.tasks.map((t) => t.ref.id)), [s.tasks]);
+  const missing = coming && matching ? [...matching].filter((id) => !here.has(id)) : [];
+  const { tasks: fetched } = useNamedTasks({ ids: missing.slice(0, FOUND_FIRST) });
+  const tasks = useMemo(() => {
+    const read = [...s.tasks, ...fetched.filter((t) => !here.has(t.ref.id))];
+    if (read.length > s.tasks.length)
+      read.sort((a, b) => String(b.added.at).localeCompare(String(a.added.at)));
+    return read.filter((t) => t.section !== "done");
+  }, [s.tasks, fetched, here]);
+  // Whether rows of what is picked are still to come: nothing is counted then, and what finished,
+  // which stands under the last of them, waits.
+  const filling =
+    coming &&
+    showsLive &&
+    (asked ? matches === undefined || missing.length > fetched.length : true);
+  // In an order of its own a table would put later rows between those already there, so it waits.
+  const held = filling && table && !runsByDay(sort);
   // A list's row heads with its list's task, which may have ended before its
   // entries: read by id, so the row can head with it.
   const heads = [...new Set(tasks.flatMap((t) => t.origin[0]?.task ?? []))];
@@ -155,11 +206,6 @@ export function useDownloads({
       t.section !== undefined &&
       (t.section === "needsYou" || !over.has(t.origin[0]?.task ?? t.ref.id)),
   );
-  // The first pick has no last answer: the rows stay until its own.
-  const lastMatches = useRef<ReadonlySet<string> | undefined>(undefined);
-  if (!asked) lastMatches.current = undefined;
-  else if (matches !== undefined) lastMatches.current = matches.ids;
-  const matching = lastMatches.current;
   // What the core offers of the live downloads left under the chip, which under All are the
   // matches: for the words before while the new ones are asked for, so the bar keeps its buttons,
   // which nobody can press meanwhile.
@@ -196,7 +242,7 @@ export function useDownloads({
   const placedAll = placedIn(going, wholes);
   const shown = live.flatMap(placedAll);
   const placed = placedIn(shown, wholes);
-  const bySection = sections.flatMap((g) => {
+  const bySection = (held ? [] : sections).flatMap((g) => {
     const list = placed(g).sort((a, b) =>
       g === "needsYou" ? Number(b.state._tag === "failed") - Number(a.state._tag === "failed") : 0,
     );
@@ -210,34 +256,36 @@ export function useDownloads({
     picked.sites.length === 1 ||
     new Set(finished.flatMap((t) => (t.item ? [t.item.site] : []))).size <= 1;
   const days = runsByDay(sort) ? daysOf(finished) : [];
-  const finishedGroups = !runsByDay(sort)
-    ? finished.length === 0
-      ? []
-      : [
-          {
-            key: "finished",
-            label: x.t("queue.finishedPart"),
-            tasks: finished,
-            finished: true,
-            dated: true,
-            bySize: sort === "largest" || sort === "smallest",
-            omitSite,
-            count: null,
-            ...more,
-          },
-        ]
-    : days.map((d, i) => ({
-        key: `day:${d.key}`,
-        label: x.dayHeading(d.at),
-        tasks: d.tasks,
-        finished: true,
-        byDay: true,
-        omitSite,
-        // The last day read so far isn't whole while pages remain, nor is any
-        // count the new set's while the rows are the last one's.
-        count: read === undefined || (i === days.length - 1 && read.more) ? null : d.tasks.length,
-        ...(i === days.length - 1 ? more : {}),
-      }));
+  const finishedGroups = filling
+    ? []
+    : !runsByDay(sort)
+      ? finished.length === 0
+        ? []
+        : [
+            {
+              key: "finished",
+              label: x.t("queue.finishedPart"),
+              tasks: finished,
+              finished: true,
+              dated: true,
+              bySize: sort === "largest" || sort === "smallest",
+              omitSite,
+              count: null,
+              ...more,
+            },
+          ]
+      : days.map((d, i) => ({
+          key: `day:${d.key}`,
+          label: x.dayHeading(d.at),
+          tasks: d.tasks,
+          finished: true,
+          byDay: true,
+          omitSite,
+          // The last day read so far isn't whole while pages remain, nor is any
+          // count the new set's while the rows are the last one's.
+          count: read === undefined || (i === days.length - 1 && read.more) ? null : d.tasks.length,
+          ...(i === days.length - 1 ? more : {}),
+        }));
 
   // ---- The core's own notices, such as a tool that can't be set up: those
   // that need a person show with Needs you, all of them with everything. The
@@ -258,9 +306,12 @@ export function useDownloads({
   // shows, each folding the tasks whose own record carries its key into one
   // row.  Each one's set is followed while it shows, only for the row's
   // actions, which come once it answers: folding never waits on it.
-  const folding = (s.queue.troubles ?? []).filter(
-    (c) => c.count >= 2 && liveSections[picked.chip].includes(String(c.key["section"])),
-  );
+  // Until the core has counted them, those whose tasks are here fold by their own records, so
+  // hundreds held alike don't show one by one first; `counted`: its sections are always there then.
+  const counted = s.queue.sections.length > 0;
+  const folding: ReadonlyArray<Folding> = (
+    counted ? (s.queue.troubles ?? []) : troublesIn(visible)
+  ).filter((c) => c.count >= 2 && liveSections[picked.chip].includes(String(c.key["section"])));
   // Its row's set is never more than the row says: a list's row stands for its
   // own downloads, so where a trouble holds some of them it is the rest, and
   // where a site or a kind is picked, those it leaves.
@@ -274,7 +325,7 @@ export function useDownloads({
         }
       : c.of;
   };
-  const followed = useRefSets(folding.map(setOf), "actions");
+  const followed = useRefSets(filling || !counted ? [] : folding.map(setOf), "actions");
   const troublesOf = (g: string, here: ReadonlyArray<Task>): ReadonlyArray<Trouble> =>
     folding.flatMap((c, i) =>
       c.key["section"] !== g
@@ -283,6 +334,7 @@ export function useDownloads({
             {
               key: `trouble:${refKey(c.key)}`,
               count: c.count,
+              ...(filling ? { coming: true } : {}),
               until: c.until,
               why: c.why,
               tasks: here.filter((t) => inTrouble(t, c.key)),
@@ -350,8 +402,9 @@ export function useDownloads({
         tasks: here,
         warn: g === "needsYou",
         // A list is one of them, however many downloads it holds.
-        count: countOf(here, wholes),
+        count: filling ? null : countOf(here, wholes),
         lists: wholes,
+        coming: filling,
         order: table && !runsByDay(sort) ? compareTasks(sort, siteWord) : undefined,
         // A Find wants rows, so troubles unfold to the rows it matches.
         troubles: picked.text ? undefined : troublesOf(g, here),
@@ -401,6 +454,7 @@ export function useDownloads({
       return [...known, ...finished.filter((t) => !here.has(t.ref.id))];
     }, [known, finished]),
     within: useMemo(() => within(picked), [picked]),
+    coming: useMemo(() => ({ of: JSON.stringify(picked), more: filling }), [picked, filling]),
     selected,
     onSelect,
   });
@@ -417,32 +471,36 @@ export function useDownloads({
   const rowsIn = (chip: Chip) =>
     liveSections[chip].reduce((n, g) => n + countOf(placedAll(g), wholes), 0);
   const counts = {
-    all: ended === undefined ? undefined : rowsIn("all") + ended,
-    needsYou: rowsIn("needsYou"),
-    inProgress: rowsIn("inProgress"),
+    all: ended === undefined || coming ? undefined : rowsIn("all") + ended,
+    needsYou: coming ? undefined : rowsIn("needsYou"),
+    inProgress: coming ? undefined : rowsIn("inProgress"),
     finished: done,
     cancelled,
   };
   // What a pick hides of what needs the person, Arroxy's own notices too.
   const isShown = new Set(shown.map((t) => t.ref.id));
-  const hidden = narrows(picked)
-    ? visible.filter((t) => t.section === "needsYou" && !isShown.has(t.ref.id)).length +
-      notices.filter((n) => n.needsPerson && !told.includes(n)).length
-    : 0;
+  const hidden =
+    narrows(picked) && !coming
+      ? visible.filter((t) => t.section === "needsYou" && !isShown.has(t.ref.id)).length +
+        notices.filter((n) => n.needsPerson && !told.includes(n)).length
+      : 0;
   return {
     list,
     told,
     counts,
-    toCome: { tasks: visible, lists: wholes },
+    /** What is still to come, whatever is picked; none until all of it is read. */
+    toCome: coming ? undefined : { tasks: visible, lists: wholes },
+    /** How far the read of what is still to come is, while rows of what is picked may be among the rest. */
+    coming: filling ? s.downloadsComing : undefined,
     hidden,
     /** The actions on the live downloads that Find, a site or a kind leaves under the chip; none where nothing narrows them. */
     found,
     /** Whether `found` is still what the core offered for the words or picks before. */
     foundWaits: asked && offers === undefined,
     /** Every row's task, for whether there is any. */
-    any: shown.length > 0 || finished.length > 0,
+    any: !held && (shown.length > 0 || (finished.length > 0 && !filling)),
     /** Whether the core has answered for what is picked. */
-    answered,
+    answered: answered && !filling,
     /** Whether the first of its answers is in, which shows that Find, a site or a kind did something. */
     begun: showsLive ? !liveFirst : !!read,
     refused: matches?.refused ?? read?.refused,

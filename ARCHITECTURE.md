@@ -1548,6 +1548,10 @@ A few rules describe features designed but not built yet, such as subscriptions,
   A cursor from another start of the daemon, or older than its oldest event, gets a reset, then a snapshot of the matching records, never the rest of the history or the library.
   A watch of tasks, whatever its filters, snapshots the matching tasks outside the section `done` and those that ended at or after the time its cursor carries, none of that section's on a watch with no cursor, so a failure, which waits in Needs you or with its paste, always comes;
   a set that names its tasks or its adds (`ids`, `add`) holds every one it names, ended or not.
+  It sends them in the order Downloads shows them (`tasks.ts`, `shownFirst`), so a window shows the first rows while thousands are still being read (`live.ts`, `filling`), and says until the last is in that more are to come.
+  Until then a client takes nothing missing from the set for gone, counts nothing, and acts on all of it only through the core (`Store.downloadsComing`).
+  A record isn't sent for a change it already held when it was read (`front.ts`, `readAt`), as most of thousands change once while a start sends them.
+  The queue's counts need every download's record, so a window reads the queue without them first (contract `queueCounted`).
   A client that shows what finished, as Downloads and History do, pages it with `find` and watches the same set for what changes; a start counts every member of the set as held by the client, sent or not, so a task the client paged hears it leave.
   Records that never end, such as sign-ins, all match; with `groupBy` it sends changed counts.
   A record isn't sent again because a number about its add moved, such as how many downloads its add's pause holds, which is right whenever the record is read:

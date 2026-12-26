@@ -63,10 +63,14 @@ export function PanelButton({ closeOther }: Pick<OpenDownload, "closeOther">) {
   const x = useText();
   const panel = useDownloadsPanel();
   const open = panel.open === true && !panel.waits;
-  // Rows, as the list counts them: a playlist is one.
-  const running = new Set(
-    s.tasks.filter((t) => t.section === "downloading").map((t) => t.origin[0]?.task ?? t.ref.id),
-  ).size;
+  // Rows, as the list counts them: a playlist is one; none said until every download is read.
+  const running = s.downloadsComing
+    ? 0
+    : new Set(
+        s.tasks
+          .filter((t) => t.section === "downloading")
+          .map((t) => t.origin[0]?.task ?? t.ref.id),
+      ).size;
   // Not Arroxy's own notices, which the panel doesn't show.
   const needs = s.queue.needsPerson.count;
   const what = [

@@ -6,7 +6,12 @@ import { type Action, type Store, type Task, useStore, type WriteReport } from "
 /** How long after the core's answer the window waits for its records to show the change. */
 const longest = 30_000;
 
-type Seen = { readonly tasks: ReadonlyArray<Task>; readonly queue: Store["queue"] };
+type Seen = {
+  readonly tasks: ReadonlyArray<Task>;
+  readonly queue: Store["queue"];
+  /** Downloads are still being read, so one that comes may be an old one. */
+  readonly coming: boolean;
+};
 /** An item of an `edit`, as far as what it writes of what runs. */
 type Item = {
   readonly ref?: {
@@ -58,7 +63,9 @@ const shows = (a: Action, r: WriteReport, was: Seen, now: Seen): boolean => {
   const after = new Set(now.tasks.map((t) => t.ref.id));
   const left = was.tasks.filter((t) => !after.has(t.ref.id)).length;
   const moved = now.tasks.filter((t) =>
-    before.has(t.ref.id) ? before.get(t.ref.id) !== t.revision : !("ended" in t.state),
+    before.has(t.ref.id)
+      ? before.get(t.ref.id) !== t.revision
+      : !now.coming && !("ended" in t.state),
   ).length;
   return sets.every((m) => left + moved >= m.count);
 };
@@ -69,11 +76,12 @@ const shows = (a: Action, r: WriteReport, was: Seen, now: Seen): boolean => {
  * `longest`; at once for a call that failed.
  */
 export function useShown(tasks: ReadonlyArray<Task>) {
-  const { queue } = useStore();
-  const now = useRef<Seen>({ tasks, queue });
+  const { queue, downloadsComing } = useStore();
+  const coming = downloadsComing !== undefined;
+  const now = useRef<Seen>({ tasks, queue, coming });
   const waits = useRef(new Set<() => void>());
   useEffect(() => {
-    now.current = { tasks, queue };
+    now.current = { tasks, queue, coming };
     for (const look of waits.current) look();
   });
   return (a: Action) => {

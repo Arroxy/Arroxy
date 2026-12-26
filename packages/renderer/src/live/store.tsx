@@ -27,6 +27,8 @@ import {
   NotesRecord,
   SitePageRecord,
   LyricsRecord,
+  QueueRecord,
+  queueCounted,
   ResultRecord,
   TaskRecord,
 } from "@arroxy/contract/records";
@@ -111,6 +113,14 @@ const base = {
   // None where the core has no feedback address.
   votes: { _tag: "vote" },
 } as const;
+
+// The queue's record without what takes the core long to count, which no window waits for: its
+// pause and its notices, until the whole one comes.
+const queueFirst = {
+  fields: Object.keys(QueueRecord.strict.fields).filter(
+    (k) => !["_tag", "ref", "revision", ...queueCounted].includes(k),
+  ),
+};
 
 // The other tasks, those that wait quietly, such as the links of a paste: on their own, as the
 // core may take a minute to read a paste of thousands, which no window waits for.
@@ -267,8 +277,15 @@ let opened: Live | undefined;
 const core = () => {
   if (opened) return opened;
   const l = live(reachOf());
-  for (const [name, of] of Object.entries(base)) l.follow(name, of);
+  for (const [name, of] of Object.entries(base))
+    l.follow(name, of, name === "tasks" ? "filling" : undefined);
   l.follow("quiet", quiet, "filling");
+  const uncounted = l.follow("queueFirst", base.queue, queueFirst);
+  const off = l.subscribe(() => {
+    if (l.get().sets["queue"] === undefined) return;
+    off();
+    uncounted();
+  });
   return (opened = l);
 };
 const pictures = thumbnails((ref) => core().call("get", { ref }));
@@ -385,9 +402,28 @@ const deviceOf = (s: LiveState) =>
   records<Device>(s, "devices").find((d) => (d.ref as { id?: string }).id === s.device);
 const none: ReadonlyArray<string> = [];
 
-// Whether some of the quiet tasks are still to come.
+// Whether some of the downloads still to come are yet to be read, and whether any task is.
+const downloadsComing = (s: LiveState) => s.sets["tasks"]?.filling === true;
 const tasksComing = (s: LiveState) =>
-  s.sets["quiet"] === undefined || s.sets["quiet"].filling === true;
+  downloadsComing(s) || s.sets["quiet"] === undefined || s.sets["quiet"].filling === true;
+// The queue as far as the core has told it: until its counts are in, what comes without them.
+const queueOf = (s: LiveState): Queue => {
+  const [whole] = s.sets["queue"]?.records.values() ?? [];
+  const [first] = s.sets["queueFirst"]?.records.values() ?? [];
+  return whole !== undefined
+    ? (whole as unknown as Queue)
+    : first === undefined
+      ? noQueue
+      : ({ ...noQueue, ...first } as unknown as Queue);
+};
+// How many downloads the core has still to come, failed ones too, by its counts of their states.
+const unfinishedIn = (q: Queue): number | undefined =>
+  q === noQueue
+    ? undefined
+    : q.tasks.reduce(
+        (n, g) => (["done", "cancelled"].includes(String(g.key["state"])) ? n : n + g.count),
+        0,
+      );
 // One that a Download takes moves from one watch to the other, whose newer copy counts while both
 // hold it; for a moment neither may.
 const tasksOf = (s: LiveState): ReadonlyArray<Task> => {
@@ -420,12 +456,15 @@ const heldCounts = (() => {
 })();
 
 // The window's connection: ready only once every base watch has its first
-// snapshot, so no screen shows a record missing, but for the quiet tasks
-// (`Store.tasksComing`); failed when the core refuses one, as a window
+// snapshot, so no screen shows a record missing, but for the tasks, which may
+// be thousands and show as they come (`Store.downloadsComing`, `tasksComing`),
+// and the queue's counts, which wait for them; failed when the core refuses one, as a window
 // without it can't work.
 const connectionOf = (s: LiveState): Connection => {
   if (s.connection._tag !== "ready") return s.connection;
-  const sets = Object.keys(base).map((n) => s.sets[n]);
+  const sets = Object.keys(base).map(
+    (n) => s.sets[n] ?? (n === "queue" ? s.sets["queueFirst"] : undefined),
+  );
   const refused = sets.find((w) => w?.refused !== undefined)?.refused;
   if (refused) return { _tag: "failed", reason: refused };
   return sets.some((w) => w === undefined) ? { _tag: "starting" } : s.connection;
@@ -508,10 +547,16 @@ const storeFrom = ({ core: l, own }: Held, s: LiveState): Store => {
       String(b.added.at).localeCompare(String(a.added.at)) ||
       (a.inputIndex ?? 0) - (b.inputIndex ?? 0),
   );
+  const queue = queueOf(s);
   return {
     tasks,
     ...(tasksComing(s) ? { tasksComing: true as const } : {}),
-    queue: ([...(s.sets["queue"]?.records.values() ?? [])][0] as Queue | undefined) ?? noQueue,
+    ...(downloadsComing(s)
+      ? {
+          downloadsComing: { read: s.sets["tasks"]!.records.size, of: unfinishedIn(queue) },
+        }
+      : {}),
+    queue,
     profiles: records<Profile>(s, "profiles"),
     profileGroups: records<ProfileGroup>(s, "profileGroups"),
     signIns: records<SignIn>(s, "signIns"),
