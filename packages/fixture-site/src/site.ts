@@ -70,12 +70,15 @@
 //
 // And SponsorBlock's API, as `sponsor.ajay.app/api` serves it, which a
 // site rule points at `http://fixture.test/sponsorblock`:
-//   GET /sponsorblock/skipSegments?videoID=<id>&categories=["sponsor",…]
-//                                  the item's segments in those categories
-//                                  (`sponsor` alone when none are named), as
-//                                  [{ category, actionType, segment: [from, to],
-//                                  UUID, videoDuration, locked, votes, description }],
-//                                  or 404 when it has none
+//   GET /sponsorblock/skipSegments/<prefix>?categories=["sponsor",…]
+//                                  the segments in those categories (`sponsor`
+//                                  alone when none are named) of the item the
+//                                  SHA-256 of whose ID begins with <prefix>, as
+//                                  [{ videoID, segments: [{ category, actionType,
+//                                  segment: [from, to], UUID, videoDuration,
+//                                  locked, votes, description }] }], after those
+//                                  of a video of no item here, or 404 when it
+//                                  has none
 //
 // And lrclib.net's API (https://lrclib.net/docs), which a site rule points
 // at `http://fixture.test/lrclib`; its words are made up:
@@ -1922,7 +1925,7 @@ export const start = async (items: ReadonlyArray<Item>, folders: Options = {}): 
   // SponsorBlock's skipSegments: the categories as a JSON array or repeated
   // `category`, `sponsor` alone by default, and `skip` segments unless
   // `actionTypes` names others.
-  const skipSegments = (q: URLSearchParams, res: http.ServerResponse) => {
+  const skipSegments = (prefix: string, q: URLSearchParams, res: http.ServerResponse) => {
     const list = (json: string, one: string, fallback: ReadonlyArray<string>) => {
       const raw = q.get(json);
       if (raw !== null) {
@@ -1937,10 +1940,9 @@ export const start = async (items: ReadonlyArray<Item>, folders: Options = {}): 
       const each = q.getAll(one);
       return each.length > 0 ? each : fallback;
     };
-    const video = q.get("videoID");
     const categories = list("categories", "category", ["sponsor"]);
     const actions = list("actionTypes", "actionType", ["skip"]);
-    if (video === null || categories === undefined || actions === undefined) {
+    if (!/^[0-9a-f]{4,32}$/.test(prefix) || categories === undefined || actions === undefined) {
       res.writeHead(400).end("Bad Request");
       return;
     }
@@ -1948,9 +1950,12 @@ export const start = async (items: ReadonlyArray<Item>, folders: Options = {}): 
       res.writeHead(503).end("Service Unavailable");
       return;
     }
-    const duration = byId.get(video)?.duration ?? 0;
+    const video = [...byId.keys()].find((id) =>
+      createHash("sha256").update(id).digest("hex").startsWith(prefix),
+    );
+    const duration = (video === undefined ? undefined : byId.get(video)?.duration) ?? 0;
     const found =
-      sponsorMode === "none"
+      sponsorMode === "none" || video === undefined
         ? []
         : (segments.get(video) ?? [])
             .filter(
@@ -1970,7 +1975,13 @@ export const start = async (items: ReadonlyArray<Item>, folders: Options = {}): 
       res.writeHead(404).end("Not Found");
       return;
     }
-    res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(found));
+    const other = { ...found[0], segment: [0, 1], videoDuration: 0 };
+    res.writeHead(200, { "content-type": "application/json" }).end(
+      JSON.stringify([
+        { videoID: "another", segments: [other] },
+        { videoID: video, segments: found },
+      ]),
+    );
   };
 
   // One page of a list from a position on.  A listing from the top turns a
@@ -2205,8 +2216,9 @@ export const start = async (items: ReadonlyArray<Item>, folders: Options = {}): 
       return;
     }
     if (botguard(req, res, url.pathname)) return;
-    if (url.pathname === "/sponsorblock/skipSegments" && req.method === "GET") {
-      skipSegments(url.searchParams, res);
+    const hashed = /^\/sponsorblock\/skipSegments\/([^/]*)$/.exec(url.pathname)?.[1];
+    if (hashed !== undefined && req.method === "GET") {
+      skipSegments(hashed, url.searchParams, res);
       return;
     }
     if (url.pathname === "/lrclib/get" && req.method === "GET") {

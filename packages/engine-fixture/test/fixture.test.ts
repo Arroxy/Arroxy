@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import * as fsp from "node:fs/promises";
 import * as os from "node:os";
 import { afterAll, beforeAll, expect, it } from "@effect/vitest";
@@ -270,48 +271,57 @@ it.effect(
     }).pipe(Effect.provide(services)),
 );
 
-it.effect("answers SponsorBlock's skipSegments by video and category, or none, or as down", () =>
-  Effect.gen(function* () {
-    const http = yield* viaProxy();
-    const ask = (query: string) =>
-      Effect.gen(function* () {
-        const res = yield* http.get(`http://fixture.test/sponsorblock/skipSegments?${query}`);
-        return { status: res.status, body: res.status === 200 ? yield* res.json : undefined };
-      }).pipe(Effect.orDie);
-    const both = encodeURIComponent(JSON.stringify(["sponsor", "selfpromo"]));
-    const answered = yield* ask(`videoID=subtitled&categories=${both}`);
-    expect(answered.status).toBe(200);
-    expect(answered.body).toEqual([
-      expect.objectContaining({
-        category: "sponsor",
-        actionType: "skip",
-        segment: [30, 45],
-        videoDuration: 120,
-      }),
-      expect.objectContaining({ category: "selfpromo", actionType: "skip", segment: [95, 105] }),
-    ]);
-    // `sponsor` alone by default, and repeated `category` as well as JSON.
-    expect((yield* ask("videoID=subtitled")).body).toEqual([
-      expect.objectContaining({ category: "sponsor" }),
-    ]);
-    expect((yield* ask("videoID=subtitled&category=intro")).body).toEqual([
-      expect.objectContaining({ category: "intro", segment: [0, 8] }),
-    ]);
-    expect((yield* ask("videoID=video")).status).toBe(404);
-    expect((yield* ask("categories=%5B%5D")).status).toBe(400);
-    // Viewers report a segment later.
-    site.segments("video", [{ category: "sponsor", segment: [10, 20] }]);
-    expect((yield* ask("videoID=video")).body).toEqual([
-      expect.objectContaining({ segment: [10, 20] }),
-    ]);
-    site.sponsorBlock("none");
-    expect((yield* ask(`videoID=subtitled&categories=${both}`)).status).toBe(404);
-    site.sponsorBlock("down");
-    expect((yield* ask(`videoID=subtitled&categories=${both}`)).status).toBe(503);
-    site.sponsorBlock("answers");
-    site.segments("video", []);
-    expect(site.denied).toEqual([]);
-  }),
+it.effect(
+  "answers SponsorBlock's skipSegments by hash prefix and category, or none, or as down",
+  () =>
+    Effect.gen(function* () {
+      const http = yield* viaProxy();
+      const ask = (id: string, query = "") =>
+        Effect.gen(function* () {
+          const prefix = createHash("sha256").update(id).digest("hex").slice(0, 5);
+          const res = yield* http.get(
+            `http://fixture.test/sponsorblock/skipSegments/${prefix}?${query}`,
+          );
+          if (res.status !== 200) return { status: res.status, segments: undefined };
+          const videos = (yield* res.json) as ReadonlyArray<{ videoID: string; segments: unknown }>;
+          // Another video that shares the prefix comes first.
+          expect(videos.map((v) => v.videoID)).toEqual(["another", id]);
+          return { status: res.status, segments: videos[1]!.segments };
+        }).pipe(Effect.orDie);
+      const both = `categories=${encodeURIComponent(JSON.stringify(["sponsor", "selfpromo"]))}`;
+      expect((yield* ask("subtitled", both)).segments).toEqual([
+        expect.objectContaining({
+          category: "sponsor",
+          actionType: "skip",
+          segment: [30, 45],
+          videoDuration: 120,
+        }),
+        expect.objectContaining({ category: "selfpromo", actionType: "skip", segment: [95, 105] }),
+      ]);
+      // `sponsor` alone by default, and repeated `category` as well as JSON.
+      expect((yield* ask("subtitled")).segments).toEqual([
+        expect.objectContaining({ category: "sponsor" }),
+      ]);
+      expect((yield* ask("subtitled", "category=intro")).segments).toEqual([
+        expect.objectContaining({ category: "intro", segment: [0, 8] }),
+      ]);
+      expect((yield* ask("video")).status).toBe(404);
+      expect((yield* http.get("http://fixture.test/sponsorblock/skipSegments/xyz")).status).toBe(
+        400,
+      );
+      // Viewers report a segment later.
+      site.segments("video", [{ category: "sponsor", segment: [10, 20] }]);
+      expect((yield* ask("video")).segments).toEqual([
+        expect.objectContaining({ segment: [10, 20] }),
+      ]);
+      site.sponsorBlock("none");
+      expect((yield* ask("subtitled", both)).status).toBe(404);
+      site.sponsorBlock("down");
+      expect((yield* ask("subtitled", both)).status).toBe(503);
+      site.sponsorBlock("answers");
+      site.segments("video", []);
+      expect(site.denied).toEqual([]);
+    }),
 );
 
 // ---- Playing an item: the made-up files of the fixture's `play`.

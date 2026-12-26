@@ -8,6 +8,7 @@
 // document's extras, a JPEG thumbnail copied as it is) and assert what a
 // video's steps did up to its pass; extras.tools.test.ts delivers video.
 
+import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "@effect/vitest";
@@ -270,9 +271,12 @@ describe("a video's extras up to its pass", () => {
         expect(seg).toMatchObject({ state: "done", resource: "probe", outputs: ["media"] });
         expect(noticeOf(rec, "segments_missing")).toBeUndefined();
         expect(rec["state"]["failure"]["code"]).toBe("no_tool_for_platform");
-        const asked = requested(`GET /sponsorblock/skipSegments?videoID=${id}`);
-        expect(asked).toHaveLength(1);
-        expect(decodeURIComponent(asked[0]!)).toContain('["sponsor","intro"]');
+        // By the start of the ID's hash, so the service never learns the ID.
+        const prefix = createHash("sha256").update(id).digest("hex").slice(0, 5);
+        const asked = requested(`GET /sponsorblock/skipSegments/${prefix}?`);
+        expect(asked.map(decodeURIComponent)).toEqual([
+          `GET /sponsorblock/skipSegments/${prefix}?categories=["sponsor","intro"]`,
+        ]);
       }
     }),
   );

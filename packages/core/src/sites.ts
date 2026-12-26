@@ -259,7 +259,7 @@ const shapeOf = (n: Named): Shape =>
 // host's links are, which the planner's type pick takes first
 // (ARCHITECTURE.md, Library types).  `named`: how names show an item's id,
 // when not as it is.  `sponsorBlock`: the base of the SponsorBlock API that
-// covers the site's items, asked by their id.
+// covers the site's items, asked by the start of their ID's hash.
 interface SiteRule {
   readonly site: string;
   // The site's name for people, which the core serves and its English
@@ -3515,7 +3515,9 @@ const KEEP_IDENTITY = 30 * 24 * HOUR;
 
 // What a service Arroxy asks about an item answers one request: its JSON, or
 // undefined for a 404, which says it has none.  A 429 is the service's own
-// limit, on every request to it.
+// limit, on every request to it.  An answer past `MOST_ANSWERED` bytes, far
+// more than any holds, is read no further and counts as none given.
+const MOST_ANSWERED = 4 * 1024 * 1024;
 const serviceAnswer = <E, R>(
   asked: Effect.Effect<HttpClientResponse.HttpClientResponse, E, R>,
 ): Effect.Effect<unknown, DownloaderError, R> =>
@@ -3542,12 +3544,24 @@ const serviceAnswer = <E, R>(
         coded("http_status", { _tag: "downloader", why: "unreadable" }, String(res.status)),
       );
     // A body that isn't JSON was an answer all the same.
-    return yield* res.json.pipe(
+    return yield* decodedBody(res, MOST_ANSWERED).pipe(
+      Effect.flatMap((body) =>
+        Effect.try({
+          try: () => {
+            if (body._tag !== "body") throw new Error(`unread: ${body._tag}`);
+            const text = Buffer.from(body.bytes).toString("utf8");
+            return text === "" ? null : (JSON.parse(text) as unknown);
+          },
+          catch: (e) => e,
+        }),
+      ),
       Effect.mapError((e) => coded("connection", { _tag: "backoff" }, String(e))),
     );
   });
 // SponsorBlock's API (https://wiki.sponsor.ajay.app/w/API_Docs): the skip
-// segments of the categories asked.
+// segments of the categories asked.  It is asked by the first characters of
+// the SHA-256 of the video's ID, as many as its docs recommend, and answers
+// for every video that shares them, so it isn't told which one this is.
 const anyRoute: ReadonlyArray<RouteKind> = ["direct", "http_proxy", "socks_proxy"];
 const sponsorBlock = (
   base: string,
@@ -3561,10 +3575,13 @@ const sponsorBlock = (
   routes: anyRoute,
   attempt: (run) =>
     Effect.gen(function* () {
-      const url = `${base}/skipSegments?videoID=${encodeURIComponent(id)}&categories=${encodeURIComponent(JSON.stringify(categories))}`;
+      const prefix = createHash("sha256").update(id).digest("hex").slice(0, 5);
+      const url = `${base}/skipSegments/${prefix}?categories=${encodeURIComponent(JSON.stringify(categories))}`;
       const body = yield* serviceAnswer(run.http.get(url));
-      if (body === undefined) return { segments: [], none: "none_yet" } satisfies Segments;
-      const segments = segmentsOf(body, categories, duration);
+      const own = (Array.isArray(body) ? body : []).find(
+        (v: { readonly videoID?: unknown } | null) => v?.videoID === id,
+      ) as { readonly segments?: unknown } | undefined;
+      const segments = segmentsOf(own?.segments, categories, duration);
       return segments.length === 0
         ? ({ segments, none: "none_yet" } satisfies Segments)
         : ({ segments } satisfies Segments);
@@ -11779,7 +11796,7 @@ export const makeSites = Effect.fn(function* (deps: {
           : Effect.as(onEnd({ _tag: "reprobe" } as SiteEnded<never>), { _tag: "ended" } as const),
       ).pipe(Effect.map(wakesOnRefusal)),
 
-    // SponsorBlock's segments for a video of `item`'s site, asked by its id,
+    // SponsorBlock's segments for a video of `item`'s site (`sponsorBlock`),
     // those timed on another cut of it dropped where its `duration` (ms) is
     // known; anonymous, on the route, in a probe slot, under SponsorBlock's own key
     // and pacing.  An outage (its cooldown, a backoff) holds the step for

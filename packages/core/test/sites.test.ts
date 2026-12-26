@@ -4119,13 +4119,25 @@ it.effect("drops segments timed on another cut of the video, and whole-video lab
     set.route = api.route;
     api.answers.push({
       status: 200,
+      // As SponsorBlock answers a hash's start: every video that shares it.
       body: [
-        { segment: [10, 20], category: "sponsor", actionType: "skip", videoDuration: 300.4 },
-        { segment: [30, 40], category: "sponsor", actionType: "skip", videoDuration: 290 },
-        { segment: [50, 150], category: "sponsor", actionType: "skip", videoDuration: 296 },
-        { segment: [160, 165], category: "sponsor", actionType: "skip", videoDuration: 296 },
-        { segment: [170, 175], category: "sponsor", actionType: "skip", videoDuration: 0 },
-        { segment: [0, 0], category: "sponsor", actionType: "skip", videoDuration: 300 },
+        {
+          videoID: "another",
+          segments: [
+            { segment: [1, 9], category: "sponsor", actionType: "skip", videoDuration: 300 },
+          ],
+        },
+        {
+          videoID: video.id,
+          segments: [
+            { segment: [10, 20], category: "sponsor", actionType: "skip", videoDuration: 300.4 },
+            { segment: [30, 40], category: "sponsor", actionType: "skip", videoDuration: 290 },
+            { segment: [50, 150], category: "sponsor", actionType: "skip", videoDuration: 296 },
+            { segment: [160, 165], category: "sponsor", actionType: "skip", videoDuration: 296 },
+            { segment: [170, 175], category: "sponsor", actionType: "skip", videoDuration: 0 },
+            { segment: [0, 0], category: "sponsor", actionType: "skip", videoDuration: 300 },
+          ],
+        },
       ],
     });
     yield* sites.segments(

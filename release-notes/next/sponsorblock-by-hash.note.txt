@@ -1,0 +1,1 @@
+When SponsorBlock is on, its server is no longer told which video you download: Arroxy asks for a group of videos and picks yours out itself.
