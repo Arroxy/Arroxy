@@ -2565,6 +2565,12 @@ const WRITE_AGAIN = 30_000;
 const WRITE_AGAIN_MOST = 3_600_000;
 const KEEP_KEYS = 200_000;
 const FOUND_FOR = 60_000_000; // µs a hold may last for its step to keep the folder its look found (`offer`)
+// How a list with more than `LONG_WALK` entries to look up catches up with
+// its look-ups that ended (`advanceOwed`): it waits `CATCH_UP_SHARE` times as
+// long as it took the last time, at most `CATCH_UP_WITHIN` ms.
+const LONG_WALK = 256;
+const CATCH_UP_SHARE = 3;
+const CATCH_UP_WITHIN = 500;
 const START_NOW_EXTRA = 3; // how far past the network's and probe's slots Start now and the question lane run
 // How many plans of links not looked up yet are kept (`keptBlind`): those of
 // a few pastes, each with a few sorts of link.
@@ -6130,8 +6136,9 @@ export const makeTasks = (
   // Tasks removed while their rework's replace ran, removed once it ends.
   const removing = new Set<string>();
   const removeLater = (id: string) => (removing.delete(id) ? removeNow(id) : Effect.void);
-  // Deliveries' fibers, and those of work folders whose drive is waited for,
-  // which a drain interrupts.
+  // Deliveries' fibers, those of work folders whose drive is waited for, and
+  // those of walks to be brought in line (`advanceOwed`), which a drain
+  // interrupts.
   const deliveries = new Set<Fiber.Fiber<void, unknown>>();
   // For a step held for a free slot of the processor or the graphics card:
   // how many conversions run on it, and how many steps of any kind wait for
@@ -6209,6 +6216,10 @@ export const makeTasks = (
     Effect.suspend(() =>
       !runningStep(step) && media().roomFor(step) > 0 ? media().stop(step) : Effect.void,
     );
+  // Whether `takeBack` would do anything for the step.
+  const inLine = (step: StepRef) =>
+    dispatcher().isReady(step) ||
+    (!runningStep(step) && (sites().othersWaitOn(step) || media().roomFor(step) > 0));
   // Takes a step out of line, as a pause does.  A try held between its
   // requests, as on its site's spacing, gives its turn up, as a running one
   // does when stopped.
@@ -6699,6 +6710,7 @@ export const makeTasks = (
     Effect.gen(function* () {
       const c = yield* walkContext(t.id);
       if (c === undefined) return;
+      const began = performance.now();
       const walk = yield* lists.steps(c);
       // Its shown rows' verdicts, judged after the walk's write.
       if (walk.judged) yield* hub.publish({ type: "task", key: t.id });
@@ -6742,10 +6754,21 @@ export const makeTasks = (
           .map((k) => stepRef(t, k))
           .filter((s) => !walk.all.some((x) => stepId(x) === stepId(s))),
       ].filter(runningStep);
-      const lanes = new Map<string, Readied>();
       const walked = byStep(walk.steps);
-      for (const s of steps) lanes.set(stepId(s.step), yield* walkReadied(t, a, s.step, walked));
-      for (const s of d.readyOf(t.id)) if (!lanes.has(stepId(s))) yield* takeBack(s);
+      const mayRun = byStep(steps);
+      const lanes = new Map<string, Readied>();
+      // How a step that may run is readied, worked out once it is asked for: a
+      // long list has thousands, of which only the first few run.
+      const readiedAs = (s: StepRef) =>
+        Effect.gen(function* () {
+          const id = stepId(s);
+          const known = lanes.get(id);
+          if (known !== undefined || !mayRun.has(id)) return known;
+          const as = yield* walkReadied(t, a, s, walked);
+          lanes.set(id, as);
+          return as;
+        });
+      for (const s of d.readyOf(t.id)) if (!mayRun.has(stepId(s))) yield* takeBack(s);
       // Paused by its own want, it stays paused until Resume, as a task
       // whose step a pause stopped does, so that Resume reaches the tasks
       // that copied its pause.
@@ -6760,23 +6783,25 @@ export const makeTasks = (
       const q = yield* queueRow;
       // A pause holds the rest of the walk, not the probes of the entries an
       // answer kept, which only decide them: nothing downloads until Resume.
-      const answeredIds = new Set(
-        steps.filter((x) => x.answered === true).map((x) => stepId(x.step)),
-      );
       // A probe of a list asked Download the rest lists through its add's
       // pause asked before (`WalkStep.restAt`); the list's own other steps
       // stay held (`pausedOf`).
-      const restAts = new Map(steps.map((x) => [stepId(x.step), x.restAt ?? -1]));
       const paused = (s: StepRef) =>
-        !answeredIds.has(stepId(s)) &&
-        pausedOf(
-          t,
-          a,
-          q,
-          lanes.get(stepId(s))?.lane ?? "turn",
-          s.kind === "probe" ? Math.max(t.rest_at ?? -1, restAts.get(stepId(s)) ?? -1) : undefined,
-        ) !== undefined;
-      const stopped = running.filter(paused);
+        Effect.gen(function* () {
+          const may = mayRun.get(stepId(s));
+          if (may?.answered === true) return false;
+          const as = yield* readiedAs(s);
+          return (
+            pausedOf(
+              t,
+              a,
+              q,
+              as?.lane ?? "turn",
+              s.kind === "probe" ? Math.max(t.rest_at ?? -1, may?.restAt ?? -1) : undefined,
+            ) !== undefined
+          );
+        });
+      const stopped = yield* Effect.filter(running, paused);
       for (const s of stopped) yield* stopStep(s);
       if (stopped.length > 0) yield* hub.publish({ type: "task", key: t.id });
       // At most the probe slots, plus Start now's extra, ready or running;
@@ -6785,20 +6810,24 @@ export const makeTasks = (
       const cap = (yield* probeSlots) + START_NOW_EXTRA;
       let n = running.length - stopped.length;
       for (const { step: s } of steps) {
-        if (paused(s)) {
+        const full = n >= cap && !firstProbe(t, s);
+        if (full && !inLine(s)) continue;
+        if (yield* paused(s)) {
           yield* takeBack(s);
           continue;
         }
         if (runningStep(s)) continue;
-        if (n >= cap && !firstProbe(t, s)) {
+        if (full) {
           yield* takeBack(s);
           continue;
         }
         n++;
-        const as = lanes.get(stepId(s))!;
+        const as = (yield* readiedAs(s))!;
         if (d.isReady(s) && d.laneOf(s) === as.lane) continue;
         yield* d.ready(s, { turn: t.add_key, ...as });
       }
+      if (walk.all.length > LONG_WALK) longWalks.set(t.id, performance.now() - began);
+      else longWalks.delete(t.id);
     });
 
   // A list task's offer, probed again for its own picture: its fetch data
@@ -7985,13 +8014,17 @@ export const makeTasks = (
   // `Effect.forkDetach`, its fiber yielding as any other though forked
   // where yielding is off (`readiedTogether`), which a child inherits, and
   // telling at once, since it may outlive `toldOnce`.
-  const forkFree = <A, E, R>(self: Effect.Effect<A, E, R>) =>
+  const forkFree = <A, E, R>(
+    self: Effect.Effect<A, E, R>,
+    options?: { readonly startImmediately?: boolean },
+  ) =>
     Effect.forkDetach(
       Effect.provideService(
         Effect.provideService(self, ToldOnce, undefined),
         References.PreventSchedulerYield,
         false,
       ),
+      options,
     );
   // The library type a list's task picks, and its entries with it: the type
   // the list was first delivered under, else what the site says, by the
@@ -8097,11 +8130,62 @@ export const makeTasks = (
     dismiss,
     locked,
     advance: (id) => Effect.andThen(advanceU(id), hub.publish({ type: "task", key: id })),
+    advanceLanded: (id) =>
+      Effect.sync(() => {
+        owedAdvance.add(id);
+      }),
     entryMaker: (id, profile) => entryMakerOf(id, profile),
     ...(env.oldFiles === undefined ? {} : { oldFiles: env.oldFiles }),
   });
 
   // ---- How each step's end lands.
+
+  // The tasks whose ended steps wrote their walk and left bringing its steps
+  // in line to be done once for them all (lists.ts, `advanceLanded`): by the
+  // last of them waiting to land, or, on a long walk (`longWalks`), which
+  // reads thousands of rows for it, after a wait a few times as long as the
+  // last time took, in which others get their turn and more look-ups land.
+  // `catchingUp`: the tasks that wait so.  Each time measures the next
+  // (`advanceList`).  Until its event is out the record stays marked
+  // changing, as the lock marks it.
+  const owedAdvance = new Set<string>();
+  const longWalks = new Map<string, number>();
+  const catchingUp = new Set<string>();
+  const advanceOwed = (task: string): Effect.Effect<void> => {
+    const owed = Effect.suspend(() =>
+      owedAdvance.has(task)
+        ? Effect.andThen(advanceU(task), hub.publish({ type: "task", key: task }))
+        : Effect.void,
+    ).pipe(
+      failOnDefect(task),
+      Effect.ensuring(Effect.sync(() => owedAdvance.delete(task))),
+      Effect.asVoid,
+    );
+    return Effect.gen(function* () {
+      if (!owedAdvance.has(task) || catchingUp.has(task)) return;
+      const took = longWalks.get(task);
+      longWalks.delete(task);
+      if (took === undefined) {
+        for (const id of landingSteps.keys())
+          if (taskOfStepId(id) === task) return yield* hub.publish({ type: "task", key: task });
+        return yield* owed;
+      }
+      catchingUp.add(task);
+      const later = Effect.sleep(Math.min(took * CATCH_UP_SHARE, CATCH_UP_WITHIN)).pipe(
+        Effect.ensuring(Effect.sync(() => catchingUp.delete(task))),
+        Effect.andThen(locked(task)(owed)),
+      );
+      const add = locks.get(task)?.add;
+      const marked = hub.changing(
+        { type: "task", key: task },
+        add === undefined ? later : hub.changing({ type: "add", key: add }, later),
+      );
+      // Marked before the lock gives its own mark back.
+      const fiber = yield* forkFree(marked, { startImmediately: true });
+      deliveries.add(fiber);
+      fiber.addObserver(() => deliveries.delete(fiber));
+    });
+  };
 
   // A step's end lands under its task's lock, after the offer that started
   // it, which may still hold the lock when an engine ends at once.  Until
@@ -8120,7 +8204,9 @@ export const makeTasks = (
           if (n <= 0) landingSteps.delete(id);
           else landingSteps.set(id, n);
         });
-        const land = locked(step.task)(Effect.andThen(landed, body(e)));
+        const land = locked(step.task)(
+          Effect.andThen(landed, Effect.andThen(body(e), advanceOwed(step.task))),
+        );
         return detach ? Effect.asVoid(forkFree(land)) : Effect.asVoid(land);
       });
 
@@ -22329,6 +22415,7 @@ export const makeTasks = (
     const d = dispatcher();
     const running = new Set([
       ...[...landingSteps.keys()].map(taskOfStepId),
+      ...owedAdvance,
       ...replacing,
       ...[...inLineBy].flatMap(([id, by]) => (by.goes ? [id] : [])),
       ...library.carriedTasks(),
@@ -26164,7 +26251,7 @@ export const makeTasks = (
     ).pipe(Effect.catchCause(() => Effect.void)),
 
     // On a drain: interrupts every delivery; its journal finishes the move
-    // at the next start.
+    // at the next start, which also brings each walk in line.
     drainDeliveries: Effect.andThen(
       Effect.suspend(() => Fiber.interruptAll([...deliveries])),
       library.drain,

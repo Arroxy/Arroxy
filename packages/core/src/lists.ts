@@ -634,6 +634,9 @@ export interface ListsDeps {
   readonly entryMaker: (task: string, profile?: string) => Effect.Effect<EntryMaker, unknown>;
   // Under the list task's lock: brings its steps in line after a write.
   readonly advance: (task: string) => Effect.Effect<void, unknown>;
+  // The same as a step's end lands, but once for all those ended by now: it
+  // reads the whole walk, and look-ups of a long list end many at a time.
+  readonly advanceLanded: (task: string) => Effect.Effect<void, unknown>;
   // Of a paste's add, the items its ticked links lead to alone, each with
   // that link's input, the first link's where two do: an entry leading to
   // one isn't preselected (`overlapsOf`).  None for any other add.
@@ -3062,9 +3065,10 @@ export const makeLists = (deps: ListsDeps) => {
         data = { ...data, trail: walked.trail, ...(walked.stop ? { bound: r.position } : {}) };
       }
       if (data.toEnd === true && !asksListEntries(c)) {
-        const rows = (yield* entryRowsOf(c.task, c.epoch, list)).filter(
-          (r) => r.state !== "refused",
-        );
+        // Two tell that there is more than one.
+        const rows = yield* sql<WalkedDb>`SELECT * FROM tasks_walked
+          WHERE task = ${c.task} AND epoch = ${c.epoch} AND row = 'entry'
+            AND list_site = ${list.site} AND list_id = ${list.id} AND state <> 'refused' LIMIT 2`;
         const only = rows.length === 1 ? rows[0]! : undefined;
         if (only?.state === "shown" && rowDataOf(only).row.isList)
           yield* screenOne(at, only, added);
@@ -3137,15 +3141,16 @@ export const makeLists = (deps: ListsDeps) => {
   const writing = <A>(
     task: string,
     body: (added: Array<Added>) => Effect.Effect<A, unknown>,
+    advance = deps.advance,
   ): Effect.Effect<A, unknown> =>
     Effect.gen(function* () {
       const added: Array<Added> = [];
       const a = yield* sql.withTransaction(body(added));
-      yield* written(task, added);
+      yield* written(task, added, advance);
       return a;
     });
-  const written = (task: string, added: ReadonlyArray<Added>) =>
-    Effect.andThen(deps.added(added), deps.advance(task));
+  const written = (task: string, added: ReadonlyArray<Added>, advance = deps.advance) =>
+    Effect.andThen(deps.added(added), advance(task));
 
   // ---- The walk's listing handler, which Sites calls for each page.
 
@@ -3339,9 +3344,7 @@ export const makeLists = (deps: ListsDeps) => {
           ...(r.state === "shown"
             ? { question: "fills" as const }
             : { turnOrder: turnOrderIn(c, r) }),
-          ...(r.state === "probing" && rowDataOf(r).answered === true
-            ? { answered: true as const }
-            : {}),
+          ...(r.answered === 1 ? { answered: true as const } : {}),
           ...restAt(own.list_site, own.list_id),
         });
       }
@@ -3355,6 +3358,8 @@ export const makeLists = (deps: ListsDeps) => {
             OR (e.state = 'unscreened' AND l.state IN ('open', 'ended')))`;
       return {
         steps,
+        // Every step of the walk that may be running, as `candidates`.
+        all: probesOf(c.task, c.epoch, [...lists, ...rows]),
         complete:
           !c.probing &&
           steps.length === 0 &&
@@ -3363,24 +3368,40 @@ export const makeLists = (deps: ListsDeps) => {
       };
     });
   // The entry rows whose entry probe is wanted: to screen them, or to fill
-  // in a shown one.
+  // in a shown one.  Every step of the walk reads them, so without their data.
+  const wantsProbe = sql.literal(
+    `(state = 'probing' OR (state = 'shown' AND json_extract(data, '$.probe') = 1))`,
+  );
   const probedRows = (task: string, epoch: number) =>
-    sql<WalkedDb>`SELECT * FROM tasks_walked
-      WHERE task = ${task} AND epoch = ${epoch} AND row = 'entry'
-        AND (state = 'probing' OR (state = 'shown' AND json_extract(data, '$.probe') = 1))
+    sql<{
+      entry: string;
+      list_site: string;
+      list_id: string;
+      position: number;
+      state: string;
+      answered: number | null;
+    }>`SELECT entry, list_site, list_id, position, state,
+        CASE WHEN state = 'probing' THEN json_extract(data, '$.answered') END AS answered
+      FROM tasks_walked
+      WHERE task = ${task} AND epoch = ${epoch} AND row = 'entry' AND ${wantsProbe}
       ORDER BY seq`;
 
+  const probesOf = (
+    task: string,
+    epoch: number,
+    rows: ReadonlyArray<{ readonly entry: string }>,
+  ): ReadonlyArray<StepRef> =>
+    rows.map((r) => ({
+      task,
+      epoch,
+      kind: "probe",
+      ...(r.entry === "" ? {} : { on: r.entry }),
+    }));
   // Every probe step the walk may have running, for a pause or a cancel.
   const candidates = (task: string, epoch: number) =>
     Effect.gen(function* () {
       const lists = yield* listRowsOf(task, epoch);
-      const rows = yield* probedRows(task, epoch);
-      return [...lists, ...rows].map((r): StepRef => ({
-        task,
-        epoch,
-        kind: "probe",
-        ...(r.entry === "" ? {} : { on: r.entry }),
-      }));
+      return probesOf(task, epoch, [...lists, ...(yield* probedRows(task, epoch))]);
     });
 
   // What a walk step of the list task is about: its own list's next page
@@ -3392,7 +3413,10 @@ export const makeLists = (deps: ListsDeps) => {
       const l = yield* listRowOf(step.task, step.epoch, via);
       if (l !== undefined) return { _tag: "walk", row: l, link: listDataOf(l).link ?? "" } as const;
       if (step.on === undefined) return undefined;
-      const r = (yield* probedRows(step.task, step.epoch)).find((x) => x.entry === step.on);
+      const [r] = yield* sql<WalkedDb>`SELECT * FROM tasks_walked
+        WHERE task = ${step.task} AND epoch = ${step.epoch} AND row = 'entry'
+          AND entry = ${step.on} AND ${wantsProbe}
+        ORDER BY seq LIMIT 1`;
       return r === undefined
         ? undefined
         : ({ _tag: "entry", row: r, link: rowDataOf(r).link } as const);
@@ -3420,7 +3444,8 @@ export const makeLists = (deps: ListsDeps) => {
   // A walk step's end, as Sites reported it: `held` when the step waits
   // out a hold, which Tasks readies it with; `failed` when the task's own
   // list failed past its first page, which fails the task; otherwise the
-  // walk is written and the list task brought in line.
+  // walk is written and the list task brought in line, after an entry's
+  // look-up perhaps a moment later (`advanceLanded`).
   const onEnd = (step: StepRef, e: Ended<Probed>) =>
     Effect.gen(function* () {
       const c = yield* deps.context(step.task);
@@ -3496,91 +3521,98 @@ export const makeLists = (deps: ListsDeps) => {
           catalog: o.catalog,
         });
       }
-      yield* writing(step.task, (added) =>
-        Effect.gen(function* () {
-          const r = (yield* stepOf(step))!;
-          if (r._tag !== "entry") return;
-          const d = rowDataOf(r.row);
-          yield* keepProbe(r.row, outcome._tag === "offer" ? outcome.probed : undefined);
-          const kept: RowOutcome =
-            outcome._tag === "offer"
-              ? { _tag: "offer", probed: rowProbedOf(outcome.probed) }
-              : outcome;
-          const row =
-            outcome._tag === "offer"
-              ? {
-                  ...d.row,
-                  ...(outcome.probed.offer.catalog.date === undefined
-                    ? {}
-                    : { date: outcome.probed.offer.catalog.date }),
-                  ...(outcome.probed.offer.duration === undefined
-                    ? {}
-                    : { duration: outcome.probed.offer.duration }),
-                }
-              : d.row;
-          // A shown entry is filled in, its outcome kept on its row until
-          // the answer decides it, and on a which-entries page judged
-          // again by what it learned, as is Library's verdict once an
-          // offer says what its task would make.
-          if (r.row.state === "shown") {
-            const { probe: _p, out: _o, ...rest } = d;
-            const rejudge = !d.row.isList && outcome._tag === "offer";
-            const filled: RowData = { ...rest, row, outcome: kept };
-            const l = yield* listByKey(c, keyOf(r.row.list_site, r.row.list_id));
-            const at = unaskedOf(c);
-            const out =
-              l !== undefined && !d.row.isList && d.picked !== true && (yield* asksWhich(c, l))
-                ? yield* outOf(shownUnder(c), r.row, filled, { data: listDataOf(l) })
-                : undefined;
-            yield* setRow(r.row, "shown", { ...filled, ...(out === undefined ? {} : { out }) });
-            if (rejudge) {
-              if (d.lib !== undefined) stale.add(rowKeyOf(r.row));
-              unjudged.add(c.task);
+      let stops = false;
+      yield* writing(
+        step.task,
+        (added) =>
+          Effect.gen(function* () {
+            const r = (yield* stepOf(step))!;
+            if (r._tag !== "entry") return;
+            const d = rowDataOf(r.row);
+            yield* keepProbe(r.row, outcome._tag === "offer" ? outcome.probed : undefined);
+            const kept: RowOutcome =
+              outcome._tag === "offer"
+                ? { _tag: "offer", probed: rowProbedOf(outcome.probed) }
+                : outcome;
+            const row =
+              outcome._tag === "offer"
+                ? {
+                    ...d.row,
+                    ...(outcome.probed.offer.catalog.date === undefined
+                      ? {}
+                      : { date: outcome.probed.offer.catalog.date }),
+                    ...(outcome.probed.offer.duration === undefined
+                      ? {}
+                      : { duration: outcome.probed.offer.duration }),
+                  }
+                : d.row;
+            // A shown entry is filled in, its outcome kept on its row until
+            // the answer decides it, and on a which-entries page judged
+            // again by what it learned, as is Library's verdict once an
+            // offer says what its task would make.
+            if (r.row.state === "shown") {
+              const { probe: _p, out: _o, ...rest } = d;
+              const rejudge = !d.row.isList && outcome._tag === "offer";
+              const filled: RowData = { ...rest, row, outcome: kept };
+              const l = yield* listByKey(c, keyOf(r.row.list_site, r.row.list_id));
+              const at = unaskedOf(c);
+              const out =
+                l !== undefined && !d.row.isList && d.picked !== true && (yield* asksWhich(c, l))
+                  ? yield* outOf(shownUnder(c), r.row, filled, { data: listDataOf(l) })
+                  : undefined;
+              yield* setRow(r.row, "shown", { ...filled, ...(out === undefined ? {} : { out }) });
+              if (rejudge) {
+                if (d.lib !== undefined) stale.add(rowKeyOf(r.row));
+                unjudged.add(c.task);
+              }
+              // The date it learned joins the asking list's run toward the
+              // date bound, which stops its listing as it stops a walk.
+              if (l === undefined || (yield* standing(c, l)) !== "asking") return;
+              const data = listDataOf(l);
+              const walked = extendTrail(at, l, filled);
+              stops = walked.stop && data.bound === undefined;
+              return yield* setListData(l, {
+                ...data,
+                trail: walked.trail,
+                ...(stops ? { bound: r.row.position } : {}),
+              });
             }
-            // The date it learned joins the asking list's run toward the
-            // date bound, which stops its listing as it stops a walk.
-            if (l === undefined || (yield* standing(c, l)) !== "asking") return;
-            const data = listDataOf(l);
-            const walked = extendTrail(at, l, filled);
-            return yield* setListData(l, {
-              ...data,
-              trail: walked.trail,
-              ...(walked.stop && data.bound === undefined ? { bound: r.row.position } : {}),
-            });
-          }
-          yield* sql`UPDATE tasks_walked SET state = 'unscreened',
+            yield* sql`UPDATE tasks_walked SET state = 'unscreened',
               data = ${JSON.stringify({ ...d, row, outcome: kept } satisfies RowData)}
             WHERE task = ${r.row.task} AND epoch = ${r.row.epoch} AND row = 'entry'
               AND list_site = ${r.row.list_site} AND list_id = ${r.row.list_id} AND entry = ${r.row.entry}`;
-          const again = (yield* sql<WalkedDb>`SELECT * FROM tasks_walked
+            const again = (yield* sql<WalkedDb>`SELECT * FROM tasks_walked
             WHERE task = ${r.row.task} AND epoch = ${r.row.epoch} AND row = 'entry'
               AND list_site = ${r.row.list_site} AND list_id = ${r.row.list_id}
               AND entry = ${r.row.entry}`)[0]!;
-          // Screened now, ahead of the rows past it: it already counted,
-          // unless an answer lowered the budget below it since, which
-          // leaves it to wait like the rows past it.  The date it learned
-          // joins the run toward the date bound.  A paused walk leaves it to
-          // `settle` on Resume, unless an answer kept it while its probe ran:
-          // the answer decided it, so it is decided now, its task held back
-          // by the pause it copies.
-          if (!c.paused || d.answered === true) {
-            const room =
-              (yield* passes(c, again)) ||
-              (yield* leftOf(c, keyOf(again.list_site, again.list_id))).left > 0;
-            if (room)
-              yield* screenOne(d.answered === true ? { ...c, paused: false } : c, again, added);
-            const l = yield* listByKey(c, keyOf(r.row.list_site, r.row.list_id));
-            if (l !== undefined && (l.state === "open" || l.state === "ended")) {
-              const walked = extendTrail(c, l, rowDataOf(again));
-              yield* setListData(
-                l,
-                { ...listDataOf(l), trail: walked.trail },
-                walked.stop ? "bounded" : undefined,
-              );
+            // Screened now, ahead of the rows past it: it already counted,
+            // unless an answer lowered the budget below it since, which
+            // leaves it to wait like the rows past it.  The date it learned
+            // joins the run toward the date bound.  A paused walk leaves it to
+            // `settle` on Resume, unless an answer kept it while its probe ran:
+            // the answer decided it, so it is decided now, its task held back
+            // by the pause it copies.
+            if (!c.paused || d.answered === true) {
+              const room =
+                (yield* passes(c, again)) ||
+                (yield* leftOf(c, keyOf(again.list_site, again.list_id))).left > 0;
+              if (room)
+                yield* screenOne(d.answered === true ? { ...c, paused: false } : c, again, added);
+              const l = yield* listByKey(c, keyOf(r.row.list_site, r.row.list_id));
+              if (l !== undefined && (l.state === "open" || l.state === "ended")) {
+                const walked = extendTrail(c, l, rowDataOf(again));
+                stops = walked.stop && l.state === "open";
+                yield* setListData(
+                  l,
+                  { ...listDataOf(l), trail: walked.trail },
+                  walked.stop ? "bounded" : undefined,
+                );
+              }
             }
-          }
-          yield* settleAll(c, added);
-        }),
+            yield* settleAll(c, added);
+          }),
+        // A listing its date ended stops at once, before it asks for a page more.
+        (task) => (stops ? deps.advance(task) : deps.advanceLanded(task)),
       );
       return { _tag: "advanced" } as const;
     });
@@ -4894,14 +4926,13 @@ export const makeLists = (deps: ListsDeps) => {
           }),
         );
         yield* deps.added(added);
-        // After every look-up's end and after an answer, which settles the
-        // rows its question showed: both take the walk's steps again.
+        // Once for the look-ups that ended and after an answer, which settles
+        // the rows its question showed: both take the walk's steps again.
         yield* passDays(c);
         // The rows it showed, judged now that its transaction is over.
         const judged = yield* judgePending(c);
         return {
           ...(yield* listSteps(c)),
-          all: yield* candidates(c.task, c.epoch),
           stop,
           judged,
         };

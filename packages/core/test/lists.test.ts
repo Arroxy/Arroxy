@@ -131,6 +131,26 @@ const countsMade = Effect.map(
       made.n,
 );
 
+// The rows of walks (`tasks_walked`) the statements run from here on answer.
+const walkedRowsRead = Effect.map(
+  Effect.acquireRelease(
+    Effect.sync(() => {
+      const read = { n: 0 };
+      const all = StatementSync.prototype.all;
+      StatementSync.prototype.all = function (this: StatementSync, ...args) {
+        const rows = all.apply(this, args as Parameters<typeof all>);
+        if (this.sourceSQL.includes("FROM tasks_walked")) read.n += rows.length;
+        return rows;
+      };
+      return { read, all };
+    }),
+    ({ all }) => Effect.sync(() => void (StatementSync.prototype.all = all)),
+  ),
+  ({ read }) =>
+    () =>
+      read.n,
+);
+
 // How SQLite reads the tables for each statement run from here on: the
 // steps of its plan, by the statement.
 const plansMade = Effect.map(
@@ -1953,6 +1973,55 @@ it.effect(
       const [v1] = yield* h.entryTasks(key, id);
       expect((yield* h.record(v1!.id))!["item"]).toEqual({ site: SITE, id: "v1" });
       expect((yield* h.started).some((x) => x.step.task === v1!.id)).toBe(false);
+    }),
+);
+
+// A list of thousands is looked up for minutes, in which other downloads and
+// the window wait behind whatever each look-up's end reads.
+it.effect(
+  "look-ups of a long list that end together cost the core about what one does, not that each, and the next ones then start",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      yield* h.loadLimit(400);
+      const { id } = yield* h.add(linkOf("PL"), { choices: { entries: "ask" } });
+      const c = yield* h.probeOf(id);
+      const l = header("PL");
+      // No titles: each entry on the page is filled in by its look-up.
+      yield* walk(c, "PL", l, [items(1, 400)]);
+      yield* c.end(listed("PL", l));
+      const place = (e: { readonly leadsTo: { readonly id: string } }) =>
+        Number(e.leadsTo.id.slice(1));
+      const es = (yield* h.library.entriesOf({ site: SITE, id: "PL" })).toSorted(
+        (a, b) => place(a) - place(b),
+      );
+      let asked = 0;
+      const nextOnes = (n: number) =>
+        Effect.forEach(es.slice(asked, (asked += n)), (e) => h.probeOf(id, e.id));
+      // Two slots, and three past them for an open question.
+      const running = yield* nextOnes(5);
+      const rows = yield* walkedRowsRead;
+      // Ends `n` look-ups at once, and answers how many rows of the walk were
+      // read by the time as many others started.
+      const ending = (n: number) =>
+        Effect.gen(function* () {
+          const before = rows();
+          yield* Effect.forEach(
+            running.splice(0, n),
+            (p) => p.end(itemProbed(`v${place(es.find((e) => e.id === p.step.on)!)}`)),
+            { concurrency: "unbounded" },
+          );
+          running.push(
+            ...(yield* Effect.raceFirst(
+              nextOnes(n),
+              Effect.forever(Effect.andThen(TestClock.adjust(100), Effect.yieldNow)),
+            )),
+          );
+          return rows() - before;
+        });
+      const one = yield* ending(1);
+      const five = yield* ending(5);
+      expect(five).toBeLessThan(2 * one);
     }),
 );
 
