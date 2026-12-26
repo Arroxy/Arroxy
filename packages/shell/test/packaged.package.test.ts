@@ -842,9 +842,15 @@ const runEntry = async (name: string) =>
  * against 8 s unquoted), and a quoted `/D=` keeps the quote in the folder
  * electron-builder's installer reads.
  */
-const nsis = (exe: string, args: ReadonlyArray<string>, last: string) =>
+const nsis = (
+  exe: string,
+  args: ReadonlyArray<string>,
+  last: string,
+  env: NodeJS.ProcessEnv = process.env,
+) =>
   new Promise<void>((done, fail) => {
     const child = spawn(exe, [...args, last], {
+      env,
       argv0: `"${exe}"`,
       windowsVerbatimArguments: true,
       stdio: "ignore",
@@ -995,6 +1001,55 @@ it.runIf(onCiWindows)(
       outside: false,
     });
     expect(fs.existsSync(path.join(installed, "Arroxy.exe"))).toBe(true);
+  },
+);
+
+// A drive of `mb` megabytes, mounted as an empty folder until the test ends.
+// It lies outside the test's temporary folder, whose name has letters
+// diskpart can't read in a script.
+const smallDrive = async (mb: number) => {
+  const dir = fs.mkdtempSync(path.join(process.env["PUBLIC"]!, "arroxy-drive-"));
+  const [file, at, script] = ["small.vhd", "small", "script.txt"].map((n) => path.join(dir, n));
+  const diskpart = (...lines: ReadonlyArray<string>) => {
+    fs.writeFileSync(script!, lines.join("\r\n"));
+    return run("diskpart", ["/s", script!]);
+  };
+  onTestFinished(async () => {
+    await diskpart(`select vdisk file="${file}"`, "detach vdisk");
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+  fs.mkdirSync(at!);
+  await diskpart(
+    `create vdisk file="${file}" maximum=${mb}`,
+    "attach vdisk",
+    "create partition primary",
+    "format fs=ntfs quick",
+    `assign mount="${at}"`,
+  );
+  return at!;
+};
+
+it.runIf(onCiWindows)(
+  "an update with no room to unpack it ends with Windows' code for a full disk and leaves the installed Arroxy whole",
+  async () => {
+    await keepUserPath();
+    const { dir } = sandbox();
+    const installed = path.join(dir, "installed");
+    const setup = path.join(pack, "Arroxy-win-x64-Setup.exe");
+    onTestFinished(() =>
+      nsis(path.join(installed, "Uninstall Arroxy.exe"), ["/S"], `_?=${installed}`).catch(() => {}),
+    );
+    await nsis(setup, ["/S"], `/D=${installed}`);
+    const before = tree(installed);
+    const temp = await smallDrive(64);
+    await expect(
+      nsis(setup, ["/S", "--updated"], `/D=${installed}`, {
+        ...process.env,
+        TEMP: temp,
+        TMP: temp,
+      }),
+    ).rejects.toThrow("exited with 112");
+    expect(tree(installed)).toEqual(before);
   },
 );
 

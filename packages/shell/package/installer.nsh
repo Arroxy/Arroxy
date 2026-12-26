@@ -18,6 +18,101 @@
 !define LOGIN_KEY "Software\Microsoft\Windows\CurrentVersion\Run"
 !define LOGIN_KEPT "StartAtLogin"
 
+; Ends the install, touching nothing, where a drive lacks the room for it,
+; and says how much it needs.  Without this the old Arroxy is removed first,
+; and the copy that then fails is taken for a running Arroxy
+; (app-builder-lib 26.18.0, `extractAppPackage.nsh`: `appCannotBeClosed`).
+; - The temporary folder's drive takes the packed app and the unpacked one,
+;   and, where it is the user's own drive as it mostly is, the copy of the
+;   installer kept for the next update (`APP_INSTALLER_STORE_FILE`).
+; - The install folder's takes the app.  The room the one it replaces takes
+;   isn't counted on: an update used 240 MB more than the sum with it, probably
+;   since Windows frees a program that has just run a little late.
+; The words are Windows' and NSIS's own, so they come in the user's language.
+; An update the app started has closed it, so that one opens again, and the
+; words show though the update is silent (`preInit` closes them for the next
+; try); any other silent install, such as WinGet's, only ends with Windows'
+; code for a full disk.
+!define ERROR_DISK_FULL 112
+!macro endWithoutRoom
+  ; $R0: the MB the temporary folder's drive needs; $R1: the install
+  ; folder's; $R2 and $R3: those drives; $R8: what to say, empty with room.
+  ; ($R9 is what `isUpdated` and `isForceRun` write to.)
+  StrCpy $R8 ""
+  ; The 16 are for what a drive adds by rounding each file up.
+  IntOp $R1 ${ESTIMATED_SIZE} / 1024
+  IntOp $R1 $R1 + 16
+  FileOpen $R4 "$EXEPATH" r
+  FileSeek $R4 0 END $R0
+  FileClose $R4
+  IntOp $R0 $R0 / 524288
+  IntOp $R0 $R0 + $R1
+  System::Call 'kernel32::GetVolumePathNameW(w "$TEMP", w .R2, i ${NSIS_MAX_STRLEN})'
+  System::Call 'kernel32::GetVolumePathNameW(w "$INSTDIR", w .R3, i ${NSIS_MAX_STRLEN})'
+  ${if} $R2 == $R3
+    IntOp $R0 $R0 + $R1
+    StrCpy $R1 0
+  ${endIf}
+  !insertmacro sayRoomMissing $R2 $R0
+  !insertmacro sayRoomMissing $R3 $R1
+  ClearErrors
+  ${if} $R8 != ""
+    System::Call 'kernel32::FormatMessageW(i 0x12FF, p 0, i ${ERROR_DISK_FULL}, i 0, w .R4, i ${NSIS_MAX_STRLEN}, p 0)'
+    SetErrorLevel ${ERROR_DISK_FULL}
+    ${if} ${isForceRun}
+      ${if} ${FileExists} "$INSTDIR\${APP_EXECUTABLE_FILENAME}"
+        ${StdUtils.ExecShellAsUser} $R5 "$INSTDIR\${APP_EXECUTABLE_FILENAME}" "open" ""
+      ${endIf}
+      MessageBox MB_OK|MB_ICONEXCLAMATION|MB_TOPMOST|MB_SETFOREGROUND "$R4$R8"
+    ${else}
+      MessageBox MB_OK|MB_ICONEXCLAMATION "$R4$R8" /SD IDOK
+    ${endIf}
+    Quit
+  ${endIf}
+!macroend
+
+; Adds to $R8 what DRIVE needs and has, where it has less than NEED MB.  One
+; that doesn't say what it has is taken to have enough.
+!macro sayRoomMissing DRIVE NEED
+  System::Call 'kernel32::GetDiskFreeSpaceExW(w "${DRIVE}", *l .R4, p 0, p 0) i .R5'
+  ${if} $R5 <> 0
+    System::Int64Op $R4 / 1048576
+    Pop $R4
+    ${if} $R4 < ${NEED}
+      StrCpy $R8 "$R8$\n$\n${DRIVE}$\n$(^SpaceRequired)${NEED}$(^Mega)$(^Byte)$\n$(^SpaceAvailable)$R4$(^Mega)$(^Byte)"
+    ${endIf}
+  ${endIf}
+!macroend
+
+; Runs first of all.  An installer whose message about room is still open keeps
+; any other from starting (app-builder-lib 26.18.0,
+; `allowOnlyOneInstallerInstance.nsh`), and an update the person starts again
+; then ends at once, with its app closed for it: this closes that message and
+; waits for its installer to end, ten seconds at most.
+!ifndef BUILD_UNINSTALLER
+  !macro preInit
+    ${if} ${isForceRun}
+      StrCpy $R0 40
+      ${doWhile} $R0 > 0
+        ; SYNCHRONIZE.
+        System::Call 'kernel32::OpenMutexW(i 0x100000, i 0, w "${APP_GUID}") p .R1'
+        ${if} $R1 P= 0
+          ${exitDo}
+        ${endIf}
+        System::Call 'kernel32::CloseHandle(p R1)'
+        FindWindow $R1 "#32770" "$(^SetupCaption)"
+        ; A message's text, which the installer's own window doesn't have.
+        GetDlgItem $R2 $R1 65535
+        ${if} $R2 P<> 0
+          SendMessage $R1 ${WM_CLOSE} 0 0 /TIMEOUT=2000
+        ${endIf}
+        IntOp $R0 $R0 - 1
+        Sleep 250
+      ${loop}
+    ${endIf}
+  !macroend
+!endif
+
 ; What the installer and the uninstaller do about a running Arroxy, before
 ; they touch a file: an update or a silent run ends it, any other asks first.
 ; electron-builder calls this in place of its own check (app-builder-lib
@@ -36,6 +131,27 @@
   ; the last look found.
   StrCpy $R5 0
   StrCpy $R6 0
+  ${if} ${isUpdated}
+    ; The app that started this update still ends by itself, saving what its
+    ; pages keep.
+    ${do}
+      !insertmacro countRunningFromFolder $R5 $R7
+      ${if} $R7 = 0
+      ${orIf} $R6 = 10
+        ${exitDo}
+      ${endIf}
+      IntOp $R6 $R6 + 1
+      Sleep 500
+    ${loop}
+    StrCpy $R6 0
+  ${endIf}
+  ; Before anything is asked or ended, but once the app an update started from
+  ; had time to end, so that it can be opened again.
+  !ifndef BUILD_UNINSTALLER
+    !insertmacro endWithoutRoom
+    StrCpy $R5 0
+    StrCpy $R6 0
+  !endif
   ${do}
     !insertmacro countRunningFromFolder $R5 $R7
     ${if} $R7 = 0
@@ -43,14 +159,7 @@
     ${endIf}
     IntOp $R6 $R6 + 1
     ${if} $R5 = 0
-      ${if} ${isUpdated}
-        ; The app that started this update still ends by itself, saving what
-        ; its pages keep.
-        ${if} $R6 <= 10
-          Sleep 500
-          ${continue}
-        ${endIf}
-      ${else}
+      ${ifNot} ${isUpdated}
         MessageBox MB_OKCANCEL|MB_ICONEXCLAMATION "$(appRunning)" /SD IDOK IDOK +2
         Quit
       ${endIf}
