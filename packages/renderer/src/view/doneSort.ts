@@ -56,17 +56,17 @@ const going = (t: Task) => t.downloads?.section !== undefined;
 const end = (t: Task) => ("ended" in t.state && !going(t) ? Date.parse(t.state.ended) : 0);
 /**
  * How many bytes a download got, or a list's downloads together, or, until it
- * ends, will get as far as is known, by its fetch or, for a link straight to a
- * file, by its look-up; none for one cancelled after an earlier finish, which
- * got nothing in its last run.
+ * ends, gets in all: what its site gives, else what its fetch says so far; none
+ * for one cancelled after an earlier finish, which got nothing in its last run.
  */
 export const sizeOf = (t: Task): number | undefined => {
   if (t.downloads?.size !== undefined) return t.downloads.size;
   if (t.state._tag === "done") return t.result?.size;
   if ("ended" in t.state) return undefined;
+  const said = t.size ?? t.summary?.size;
+  if (said !== undefined) return said;
   const p = t.steps.find((s) => s.kind === "fetch" && s.progress?.total)?.progress;
-  if (p === undefined) return t.summary?.size;
-  return p.unit === undefined || p.unit === "bytes" ? p.total : undefined;
+  return p?.unit === undefined || p.unit === "bytes" ? p?.total : undefined;
 };
 
 /**

@@ -779,6 +779,14 @@ export const TaskRecord = record("task", SiteText, TaskOne, {
   // where Arroxy converted it.  Absent for what downloads no video and no
   // sound, as a list, subtitles alone or a change to a file already made.
   picked: opt(struct({ height: opt(Schema.Int), audioBitrate: opt(Schema.Int) })),
+  // The bytes it downloads in all, what is here already included, from its
+  // look-up until it ends: `result.size` then says what its files are, which
+  // Arroxy may have put together or converted.  Only where its site gives the
+  // exact size of everything it takes, never a guess or a part: absent
+  // otherwise, as for a part of a video, while it asks a question, whose answer
+  // may change it, and for a list.  The cover, and subtitles without a size,
+  // tiny beside the rest, aren't counted.
+  size: opt(Bytes),
   // Every choice resolved, the library type the planner picked included.
   resolved: ResolvedChoices,
   // The pin it reads every layer at, and the layers newer versions would

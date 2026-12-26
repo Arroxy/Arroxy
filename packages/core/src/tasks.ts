@@ -21844,6 +21844,18 @@ export const makeTasks = (
     const said = Object.entries(all).filter(([, n]) => n > 0);
     return said.length === 0 ? {} : { picked: Object.fromEntries(said) as Partial<typeof all> };
   };
+  // What an unended task downloads (contract `size`), from the plan its record
+  // is made of anyway.  Not an approximate figure, which a downloader works out
+  // from the bitrate and the length as often as the site gives it.
+  const sizeToCome = (w: Work | undefined, { size }: Plan) =>
+    w?.main !== undefined &&
+    "picks" in w.main &&
+    size !== undefined &&
+    size.bytes > 0 &&
+    size.estimate !== true &&
+    size.partial !== true
+      ? { size: size.bytes }
+      : {};
   // `added`: as `add` reports the task, whose wait is its question as soon
   // as one exists, pending included, so an agent learns of it before it
   // reports the add done (ARCHITECTURE.md, Adds and subscriptions, "An add
@@ -22842,6 +22854,7 @@ export const makeTasks = (
               result: madeResultView(made),
             }),
         ...(state === "active" ? takenBy(w) : {}),
+        ...(t.ended === null && tq === undefined ? sizeToCome(w, plan) : {}),
         resolved: resolvedView(plan, {
           editable: (k) => editabilityOf(state, k, ctx),
           step: taskStep(t),

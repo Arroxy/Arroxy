@@ -2746,6 +2746,9 @@ const recordText = (
         }: ${commandText(noun, r["ref"] as Obj, n, tryNow, acts)}`,
       );
   }
+  // What a download is to get.
+  const toGet = r["_tag"] === "task" ? r["size"] : undefined;
+  if (typeof toGet === "number") lines.push(`  size: ${formatBytes("en-US", toGet)}`);
   // An ended task's result, whether its files are still there, and what the
   // download got.
   const result = r["_tag"] === "task" ? (r["result"] as Obj | undefined) : undefined;
