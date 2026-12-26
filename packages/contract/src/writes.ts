@@ -648,11 +648,18 @@ const routeW = writable(
   { value: unsettable(settingFields.route, settingKeyMessages.route) },
   { adopt: Yes, routeOk: Yes, ...dismiss },
 );
+// `reportsOk`: the same for a write of `usage_reports` that may let usage
+// reports go out, skipped as `reports_unconfirmed` without it.
+const reportsW = writable(
+  { value: unsettable(settingFields.usage_reports, settingKeyMessages.usage_reports) },
+  { adopt: Yes, reportsOk: Yes, ...dismiss },
+);
 export const SettingW = {
   ...(Object.fromEntries(
     (Object.keys(settingFields) as Array<SK>).map((k) => [k, settingW(k)]),
-  ) as { readonly [K in Exclude<SK, "route">]: ReturnType<typeof settingW<K>> }),
+  ) as { readonly [K in Exclude<SK, "route" | "usage_reports">]: ReturnType<typeof settingW<K>> }),
   route: routeW,
+  usage_reports: reportsW,
 };
 
 export const Cookie = struct({

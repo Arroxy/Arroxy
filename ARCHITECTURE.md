@@ -1635,7 +1635,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
 - **A wait through MCP returns within 50 seconds and names the next call, by the answer's shape alone:** `wait` again while unsettled, else `find` on the tasks that wait on a person when there are any, else none, as the settled answer says what its downloads brought (`made`), and `find` on the waited tasks only where it doesn't.
   An answer past one result leaves out its groups' refs, names only the first of the tasks that need someone and, last, drops `made`'s lines for each download, never leaving out whether it settled, its counts or that next call (`packages/mcp/src/wait.ts`).
   Why: agent hosts end a tool call after about 60 seconds, and an agent that knows the next call never polls blindly.
-- **An agent changes how Arroxy connects only on the person's yes, whichever way:** the core skips its change of the setting `route` as `route_unconfirmed` without `routeOk` (`settings.ts`, `personSets`), the adapter asks in the host's form and drops a yes the agent wrote, and where the host shows no form the skip names the command the person runs (`packages/mcp/src/route.ts`).
+- **An agent changes how Arroxy connects only on the person's yes, whichever way:** the core skips its change of the setting `route` as `route_unconfirmed` without `routeOk` (`settings.ts`, `personSets`), the adapter asks in the host's form and drops a yes the agent wrote, and where the host shows no form the skip names the command the person runs (`packages/mcp/src/personSettings.ts`).
   An agent's yes to bringing old Arroxy's things over still brings the person's old proxy, which the import's question names.
   Why: whoever runs a proxy sees where Arroxy goes, going around the person's own shows sites their address, and a site's text can talk an agent into a write.
 - **An agent uses a server by its own address (`\\server\share`) only where the person uses it already, or on their yes:** a core on Windows refuses its plan, add or edit whole as `server_unconfirmed` before anything looks there (`front.ts`, `serversAsked`).
@@ -1848,6 +1848,7 @@ Everyone means the window, on a line at the top of Downloads, under All, unless 
   Why: an agent can't answer for the person, and nagging a script is noise; two asks at once is nagging, and feedback is what the maintainers most need; after an answer the next ask waits for the next time the person uses Arroxy; Arroxy can't see a star, so asking on could ask someone who already gave one.
 - **A no to usage reports stays a no.**
   Every answer writes the one `usage_reports` setting, so all clients answer alike.
+  A yes is the person's alone: an agent's over MCP is skipped as `reports_unconfirmed` without `reportsOk`, and put to the person as its change of the route is ("An agent changes how Arroxy connects"); the question stands until they answer, while an agent's no, which only sends less, is taken.
   Old Arroxy's no counts as one, so its person is never asked (Updates, "The import from old Arroxy waits for the user's answer").
 - **A failed update's notice carries the offer's Dismiss** until one client used it.
   The window's bar shows only a notice that has one; the CLI and agents still read the failure.

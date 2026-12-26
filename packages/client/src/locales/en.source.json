@@ -2197,6 +2197,10 @@
       "text": "It would change how Arroxy connects to every site, which only the person may choose: they can run {command}",
       "note": "Why an AI agent's change of the Connection setting (directly, through a proxy, or like this computer) wasn't made: only the person at the computer may choose it. {command} is a shell command they can run to make it, kept as written."
     },
+    "reports_unconfirmed": {
+      "text": "It may let usage reports go out, which only the person may allow: they can run {command}",
+      "note": "Why an AI agent's change of the usage reports setting wasn't made: only the person may let Arroxy send anonymous usage reports. {command} is a shell command they can run to do it, kept as written."
+    },
     "reset_unconfirmed": {
       "text": "It would reset more than was agreed to: ask the person first",
       "note": "Why a reset of the app wasn't done: it would take more than the person said yes to, as when a download was added since the question was shown."

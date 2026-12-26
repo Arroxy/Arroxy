@@ -1442,6 +1442,72 @@ describe("a change of how Arroxy connects", () => {
   });
 });
 
+describe("an agent's yes to usage reports", () => {
+  // Hand-written, modeled on the core's write of the usage reports setting (settings.ts, `personSets`).
+  const ref = { _tag: "setting", key: "usage_reports" };
+  const args = { edit: { batch: [{ ref, patch: { value: true, reportsOk: true } }] } };
+  const command = "arroxy setting set usage_reports --set value=true";
+  const core = (now = { on: false, after: true }) =>
+    recording(({ payload }) => ({
+      results: [
+        payload.batch[0].patch.reportsOk === true
+          ? { ref, outcome: "changed", skipped: [] }
+          : {
+              ref,
+              outcome: "refused",
+              revision: "0",
+              skipped: [{ code: "reports_unconfirmed", params: { ...now, command } }],
+            },
+      ],
+    }));
+
+  it("is dropped, and the person asked in a form that says what goes out, whose yes alone turns them on", async () => {
+    const { core: c, sent } = core();
+    const ask = await asks(args, c, forms, "write");
+    expect(patchOf(sent)).toEqual({ value: true });
+    expect(ask.form.message).toContain("anonymous usage reports. Allow them? Arroxy sends");
+    const say = (answer: string) =>
+      run("write", args, c, accept(ask.state, { usage_reports: answer }));
+    expect((await say("keep")).result.structuredContent).toEqual({
+      asked: { outcome: "not_sent" },
+    });
+    expect(sent).toHaveLength(1);
+    await say("change");
+    expect(patchOf(sent)).toEqual({ value: true, reportsOk: true });
+  });
+
+  it("is asked for in words true where reports go out already, and where it would forget the person's answer", async () => {
+    const words = async (value: true | null, now: { on: boolean; after: boolean }) => {
+      const batch = [{ ref, patch: { value } }];
+      return (await asks({ edit: { batch } }, core(now).core, forms, "write")).form.message;
+    };
+    expect(await words(true, { on: true, after: true })).toContain("They go out now; you can turn");
+    expect(await words(null, { on: false, after: true })).toContain(
+      "Forget it? Arroxy then sends them until you say no",
+    );
+    expect(await words(null, { on: true, after: false })).toContain(
+      "Forget it? Arroxy then sends none, and asks you again",
+    );
+  });
+
+  it("is refused beside another write, where its no goes with the rest", async () => {
+    const other = { ref: { _tag: "setting", key: "gentle" }, patch: { value: true } };
+    const beside = (value: boolean) => ({ edit: { batch: [other, { ref, patch: { value } }] } });
+    const { core: c, sent } = recording(() => ({ results: [] }));
+    expect((await run("write", beside(true), c, forms)).result.isError).toBe(true);
+    expect(sent).toEqual([]);
+    expect((await run("write", beside(false), c, forms)).result.isError).toBeFalsy();
+    expect(sent).toHaveLength(1);
+  });
+
+  it("is dropped where the host shows no form, and the answer names the person's own command", async () => {
+    const { core: c, sent } = core();
+    const r = await run("write", args, c);
+    expect(patchOf(sent)).toEqual({ value: true });
+    expect(JSON.stringify(r.result)).toContain(command);
+  });
+});
+
 describe("a removal of files their drive's trash won't take", () => {
   // Hand-written, modeled on the core's removal of two results (front.ts,
   // `resultRemoval`): the first went to the trash, the second's drive has none.

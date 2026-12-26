@@ -3432,7 +3432,7 @@ it.effect(
           { code: "decline_usage_reports", message: "Don't allow" },
         ],
       });
-      // Anyone's to answer, and no one's to be pulled to: it needs no person.
+      // No one's to be pulled to: it needs no person.
       expect(notice["needsPerson"]).toBeUndefined();
       const value = Effect.map(
         h.call("get", { ref: { _tag: "setting", key: "usage_reports" } }),
@@ -3883,6 +3883,60 @@ it.effect(
         { spec: { value: file }, userSet: true },
       );
       yield* h.until(id, (r) => r["state"]["_tag"] !== "failed");
+    }),
+);
+
+// The law asks for the person's own yes, and what a site wrote can talk an agent
+// into one.
+it.effect(
+  "an AI agent never lets usage reports go out by itself, whether beside other edits, in an atomic call or by the question's own action: the answer stays unset and it gets the command the person runs; its no is taken, unsetting that no isn't, and the person's yes to either is",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      h.toolNotices.push({
+        id: "usage_reports_unanswered",
+        code: "usage_reports_unanswered",
+        params: {},
+        at: 1_000_000,
+        usageReports: "ask",
+      });
+      const edit = (batch: ReadonlyArray<Rec>, more: Rec = {}) =>
+        Effect.map(
+          h.callAs("mcp", "edit", { batch, ...more }, h.device),
+          (r) => r["results"] as ReadonlyArray<Rec>,
+        );
+      const set = (key: string, value: unknown) => ({
+        ref: { _tag: "setting", key },
+        patch: { value },
+      });
+      const spec = (key: string) =>
+        Effect.map(h.call("get", { ref: { _tag: "setting", key } }), (r) => r["spec"]);
+      const refused = (command: string, after = true) => ({
+        outcome: "refused",
+        skipped: [{ code: "reports_unconfirmed", params: { on: false, after, command } }],
+      });
+      const yes = "arroxy setting set usage_reports --set value=true";
+      const queue = yield* h.callAs("mcp", "get", { ref: { _tag: "queue" } }, h.device);
+      const [allow] = (queue["notices"] as ReadonlyArray<Rec>)[0]!["actions"];
+
+      expect(yield* edit(allow["call"].batch)).toMatchObject([refused(yes)]);
+      expect(yield* edit([set("load_limit", 50), set("usage_reports", true)])).toMatchObject([
+        { outcome: "changed" },
+        refused(yes),
+      ]);
+      const atomic = yield* edit([set("load_limit", 60), set("usage_reports", true)], {
+        atomic: true,
+      });
+      expect(atomic[1]).toMatchObject(refused(yes));
+      expect(yield* spec("usage_reports")).toEqual({});
+
+      expect(yield* edit([set("usage_reports", false)])).toMatchObject([{ outcome: "changed" }]);
+      expect(yield* edit([set("usage_reports", null)])).toMatchObject([
+        refused("arroxy setting unset usage_reports", false),
+      ]);
+      expect(yield* spec("usage_reports")).toEqual({ value: false });
+      const agreed = { ...set("usage_reports", true), patch: { value: true, reportsOk: true } };
+      expect(yield* edit([agreed])).toMatchObject([{ outcome: "changed" }]);
     }),
 );
 

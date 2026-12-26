@@ -264,8 +264,11 @@ const thisDeviceOnly: ReadonlySet<string> = new Set(["browser", "cookies_file"])
 // be asked for it; and it changes the route, either way, only with the person's
 // yes, `routeOk`: whoever runs a proxy sees where Arroxy goes, and going around
 // theirs shows sites their own address (see
-// docs/adr/0011-every-request-on-the-users-route.md).  What a site wrote can
-// talk an agent into a write.  An agent with a shell has the person's rights
+// docs/adr/0011-every-request-on-the-users-route.md).  Nor does it let usage
+// reports go out without the person's yes, `reportsOk`, which the law asks of
+// them; a plain no, which only sends less, needs none, and any other write may,
+// as unsetting the answer does where reports go out by default.  What a site
+// wrote can talk an agent into a write.  An agent with a shell has the person's rights
 // already, so the CLI isn't limited.
 // Asked before anything is looked at or sent for the value.
 const personSets = (
@@ -273,12 +276,15 @@ const personSets = (
   patch: Obj,
   who: Who,
   own: string,
-): "this_device_only" | "route_unconfirmed" | undefined => {
+): "this_device_only" | "route_unconfirmed" | "reports_unconfirmed" | undefined => {
   const agent = who.client === "mcp";
   // Any key of its patch but `dismiss`, which hides a notice, may change it.
+  const changes = Object.keys(patch).some((k) => k !== "dismiss");
   if (key === "route")
-    return agent && patch["routeOk"] !== true && Object.keys(patch).some((k) => k !== "dismiss")
-      ? "route_unconfirmed"
+    return agent && patch["routeOk"] !== true && changes ? "route_unconfirmed" : undefined;
+  if (key === "usage_reports")
+    return agent && patch["reportsOk"] !== true && changes && patch["value"] !== false
+      ? "reports_unconfirmed"
       : undefined;
   const value = patch["value"];
   const tool = key.startsWith("tools.");
@@ -2041,7 +2047,12 @@ export const makeSettings = (
             {
               ...(left === "route_unconfirmed"
                 ? { to: routeShown((value ?? shippedSettings["route"]) as RouteSetting) }
-                : {}),
+                : left === "reports_unconfirmed"
+                  ? {
+                      on: (now.value ?? usageReportsOnByDefault?.()) === true,
+                      after: (value ?? usageReportsOnByDefault?.()) === true,
+                    }
+                  : {}),
               command: commandLine(
                 value === null
                   ? ["arroxy", "setting", "unset", key]

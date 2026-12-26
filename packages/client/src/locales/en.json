@@ -591,6 +591,7 @@
     "pick_both": "The answer names an item both to leave out and to also keep: name it once",
     "links_unconfirmed": "{count, plural, one {It would send the link of # download} other {It would send the links of # downloads}}: ask the person first",
     "route_unconfirmed": "It would change how Arroxy connects to every site, which only the person may choose: they can run {command}",
+    "reports_unconfirmed": "It may let usage reports go out, which only the person may allow: they can run {command}",
     "reset_unconfirmed": "It would reset more than was agreed to: ask the person first",
     "reset_part_failed": "Couldn't reset all of this: {part}. Try it again",
     "reset_running": "Arroxy is being reset already",

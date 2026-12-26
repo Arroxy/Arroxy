@@ -3100,6 +3100,14 @@ export const skips = {
     "It would change how Arroxy connects to every site, which only the person may choose: they can run {command}",
     { to: Schema.optionalKey(Route.strict), command: OwnText },
   ),
+  // The setting `usage_reports` allowed or unset by an AI agent over MCP
+  // without the person's yes (writes.ts, `reportsOk`): whether reports go out
+  // now (`on`) and would once it is made (`after`), and the `arroxy` command
+  // that makes it, for the person to run where nothing can ask them.
+  reports_unconfirmed: e(
+    "It may let usage reports go out, which only the person may allow: they can run {command}",
+    { on: Schema.Boolean, after: Schema.Boolean, command: OwnText },
+  ),
   // An edit or an answer setting a value the item can't take: a part that
   // runs past the item's end (its length in ms), once the offer says it, or
   // sound tracks naming no language for a kind with sound.
