@@ -90,6 +90,13 @@ export const looksUp = (t: Task) => {
     (t.summary === undefined || isListRow(t))
   );
 };
+type NamedKind = NonNullable<NonNullable<Planned["input"]>["list"]>["kind"] | undefined;
+/**
+ * What a link's look-up is of, for its words: the list it names, `named` until the look-up says
+ * its kind, or `link` for anything else, as where only its video is taken.
+ */
+export const lookedUpKind = (t: Task | undefined, named: NamedKind) =>
+  t?.spec.choices?.["itemOrList"] === "item" ? "link" : (t?.summary?.list?.kind ?? named ?? "link");
 // Whether the row's task is a list, which its record says before the core counts it.
 export const isListRow = (t: Task) => t.summary?.list !== undefined || t.choicesReach === "entries";
 
@@ -127,7 +134,7 @@ export function PasteRow({
   /** Opens a task in Downloads, as the verdict's Show does. */
   show?: ((task: string) => void) | undefined;
   /** What the link names before its look-up says, which words the look-up. */
-  kind: NonNullable<NonNullable<Planned["input"]>["list"]>["kind"] | undefined;
+  kind: NamedKind;
   /** The other links pasted that lead to this same download. */
   repeats: ReadonlyArray<string>;
   /** The side pane shows it. */
@@ -233,7 +240,7 @@ export function PasteRow({
             <span className="flex min-w-0 items-start gap-1.5 text-xs text-muted-foreground">
               <Spinner className="mt-px size-3.5 shrink-0" aria-hidden />
               <bdi dir={x.dir} id={statusId} className="min-w-0 [overflow-wrap:anywhere]">
-                {x.t("add.lookingUpKind", { kind: listed?.kind ?? kind ?? "link" })}
+                {x.t("add.lookingUpKind", { kind: lookedUpKind(t, kind) })}
               </bdi>
             </span>
           ) : lookedUp ? (

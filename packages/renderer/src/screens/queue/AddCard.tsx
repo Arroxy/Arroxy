@@ -34,7 +34,7 @@ import {
   triesFirst,
 } from "@/view/task";
 import { linkStoppedOf } from "@/view/linkStopped";
-import { looksUp, type Verdict, VerdictNote } from "./PasteRow";
+import { lookedUpKind, looksUp, type Verdict, VerdictNote } from "./PasteRow";
 
 type Kind = NonNullable<NonNullable<Plan["planned"][number]["input"]>["list"]>["kind"];
 type Missing = Extract<Prompt, { _tag: "missing" }>;
@@ -226,7 +226,7 @@ export function AddCard({
     <>
       <Spinner className="size-3.5 shrink-0" aria-hidden />
       <span id={statusId} className="truncate">
-        {x.t("add.lookingUpKind", { kind: listed?.kind ?? kind ?? "link" })}
+        {x.t("add.lookingUpKind", { kind: lookedUpKind(t, kind) })}
       </span>
     </>
   ) : failedNote ? (
@@ -356,7 +356,7 @@ export function AddCard({
                 {spin && picture && !quiet ? (
                   <Spinner className="me-1.5 inline size-3.5 align-[-0.2em]" aria-hidden />
                 ) : null}
-                {quietWords ?? x.t("add.lookingUpKind", { kind: listed?.kind ?? kind ?? "link" })}
+                {quietWords ?? x.t("add.lookingUpKind", { kind: lookedUpKind(t, kind) })}
               </span>
             )}
             {idle ? null : (
