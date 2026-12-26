@@ -8073,7 +8073,7 @@ it.effect("a stopped download whose part is gone from the disk is looked up as a
 // Bug: such a link took the place of the wait for a new link, with no way to
 // give another.
 it.effect(
-  "a download whose link stopped takes another link while the one asked needs a sign-in, or, its own asked again, gets no answer, and goes on from what is kept",
+  "a download whose link stopped takes another link while the one asked needs a sign-in, or gets no answer, its own asked again or a new one as its download begins, and goes on from what is kept",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -8107,6 +8107,25 @@ it.effect(
       const look = yield* Queue.take(h.looks);
       expect(look.link).toBe("https://fake.test/two");
       yield* f.looked(look, f.offer("os.iso", 10), "yes");
+      const since = (yield* Clock.currentTimeMillis) * 1000;
+      yield* (yield* Queue.take(h.fetches)).end({
+        _tag: "hold",
+        hold: {
+          code: "no_answer",
+          params: { site: "fake.test" },
+          since,
+          until: since + 5 * minute,
+          keys: [],
+          startNow: false,
+          tryNow: true,
+        },
+      } as never);
+      const quiet = yield* f.heldOn("no_answer");
+      expect((quiet["actions"] as ReadonlyArray<Rec>).map((a) => a["code"])).toContain("new_link");
+      yield* h.write(f.id, { newLink: "https://fake.test/three" });
+      const third = yield* Queue.take(h.looks);
+      expect(third.link).toBe("https://fake.test/three");
+      yield* f.looked(third, f.offer("os.iso", 10), "yes");
       expect((yield* Queue.take(h.fetches)).more?.own?.fresh).toBe(false);
       expect(fs.readFileSync(f.partial, "utf8")).toBe("1234");
     }),

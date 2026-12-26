@@ -17943,6 +17943,32 @@ export const makeTasks = (
   };
 
   // A new link to the file whose link stopped working, in the call's slot.
+  // Whether a download offers a new link beside its wait: one that waits for
+  // a link that works, while it is paused or held on what the link last asked
+  // needs, such as a sign-in; and one that went on, once that link's site went
+  // quiet or asked for a sign-in before new bytes came.
+  // None where its hold offers one itself.
+  const wantsAnotherLink = (
+    t: TaskFacts,
+    wait:
+      | {
+          readonly _tag: string;
+          readonly hold?: { readonly code: string; readonly actions: ReadonlyArray<Obj> };
+        }
+      | undefined,
+  ) =>
+    Effect.gen(function* () {
+      const s = linkStateOf(t);
+      const hold = wait?.hold;
+      if (hold?.actions.some((a) => a["code"] === "new_link") === true) return false;
+      const wants =
+        s.stopped !== undefined
+          ? wait?._tag === "paused" || hold !== undefined
+          : s.waited === true &&
+            hold !== undefined &&
+            (hold.code === "sign_in" || siteAway.has(hold.code as Hold["code"]));
+      return wants && t.ended === null && (yield* takesLink(t));
+    });
   const newLinkAction = (t: TaskRow) => ({
     code: "new_link",
     message: actionMessage("new_link"),
@@ -20603,14 +20629,7 @@ export const makeTasks = (
           // Those over its downloads lead, as on its rows, since its own Remove
           // keeps them; a failed list leads with what mends it.
           ...(state === "failed" ? [...ownActs, ...underActs] : [...underActs, ...ownActs]),
-          // Paused, or held on what the new link last given asks for, such as
-          // a sign-in, its wait for one that works has no hold to offer it.
-          ...(t.ended === null &&
-          linkStateOf(t).stopped !== undefined &&
-          (wait?._tag === "paused" ||
-            (wait !== undefined && "hold" in wait && wait.hold.code !== "link_stopped"))
-            ? [newLinkAction(t)]
-            : []),
+          ...((yield* wantsAnotherLink(t, wait)) ? [newLinkAction(t)] : []),
           ...(tq?.list === undefined ? yield* answerAgain(t, a, asked) : []),
           // Last, after each way to get the file: most failures need no report.
           ...(state === "failed" && env.feedback === true
