@@ -2494,7 +2494,8 @@ export const actions = {
     "none",
   ),
   // A link's adds, on its plan (plan.ts, InputPlan): each an `add` of that
-  // link alone under the plan's profile and pin. A link that names an item
+  // link alone under the plan's pin, and its profile where the plan's draft
+  // named one; else the link gets what its line gives as it is added. A link that names an item
   // in a list offers the item and the list, each said outright, so the
   // profile's item-or-list choice doesn't turn one into the other.
   download: a("Download"),

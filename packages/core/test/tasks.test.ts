@@ -21253,11 +21253,10 @@ it.effect(
       expect(yield* goesOn(soundOnly())).toEqual(["builtin.audio", "sound"]);
       expect(yield* goesOn(pictures)).toEqual(["builtin.images", "pictures"]);
       expect(yield* goesOn(silent)).toEqual(["builtin.1080p", "yours"]);
-      for (const offer of [soundOnly(), pictures, silent])
-        expect(yield* asks(offer, { profile: "builtin.720p" })).toEqual([
-          "builtin.720p",
-          "download",
-        ]);
+      // The device's own profile, named, is a pick as any other.
+      for (const profile of ["builtin.720p", "builtin.1080p"])
+        for (const offer of [soundOnly(), pictures, silent])
+          expect(yield* asks(offer, { profile })).toEqual([profile, "download"]);
       yield* h.call("edit", {
         batch: [
           {

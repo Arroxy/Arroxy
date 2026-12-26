@@ -890,8 +890,8 @@ export const SiteW = writable(
 
 // The add's spec, as AddW declares it, plus what only `add` takes.  Each
 // input becomes a task at once; a subscription's `start` defaults to this
-// call's time; `profile` absent gives each link its site's profile, else
-// the session device's active one.
+// call's time; `profile` absent gives each link what its line gives
+// (`ProfileFrom`).
 const { profile: _profile, ...addSpec } = AddW.specFields;
 export const addPayload = {
   key: optDescribed(
@@ -899,7 +899,10 @@ export const addPayload = {
     "Your own key for this add: the same key again never adds twice; absent, the core makes one",
   ),
   ...addSpec,
-  profile: opt(ProfileKey),
+  profile: optDescribed(
+    ProfileKey,
+    "Name one only when the person picked it: it holds for every link here; absent, each link gets its site's, its kind's or else the device's",
+  ),
   want: optDescribed(GroupWant, "Whether its downloads run or wait paused; absent: run"), // the add's own
   // Written on each task it creates: Download now in one call.
   taskWant: optDescribed(Now, "now: each download it makes starts at once, beside the queue"),

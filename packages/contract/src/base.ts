@@ -365,8 +365,9 @@ export const ProfileState = enumOf("ProfileState", {
 // and subscriptions, "Which profile a link gets"): the download's own pick,
 // one of the lines a person sees and changes: its site's, its kind of
 // link's, the device's, or, where that one takes nothing of what the link
-// holds, the line for that one thing.  A pick equal to what a line gives is
-// the line's, since it is the line's profile that shows.
+// holds, the line for that one thing.  A profile named in an add is a pick,
+// which no line replaces; one equal to what its site's or its kind's line
+// gives is shown as that line's.
 export const ProfileFrom = enumOf("ProfileFrom", {
   download: "Picked for this download",
   site: "The profile its site remembers",

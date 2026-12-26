@@ -2164,9 +2164,10 @@ const speedLimitOf = (
 // Which profile a link gets (ARCHITECTURE.md, Adds and subscriptions,
 // "Which profile a link gets"): the add's own pick, else the one its line
 // gives (link-profiles.ts), resolved per link when the add is made and kept
-// on it (`profilesFor`).  Where it came from is what was stored, but a pick
-// equal to what the link's line gives is the line's, since the line's
-// profile is then the one that shows.
+// on it (`profilesFor`).  Where it came from is what was stored: a profile
+// an add names is always a pick, which no line replaces, though a record
+// says it by its line where a site's or a kind's gives the same one
+// (`fromOf`).
 type ProfileFrom = "download" | LineName;
 // An add's Remember met a removed profile, which no site keeps: the add's
 // transaction rolls back.
@@ -3349,18 +3350,14 @@ export const makeTasks = (
             own: !oneInputAdd && g.from !== "yours",
           })),
         };
-      // A pick is the download's own unless it is what each link would get
-      // anyway, as a link's Download names the profile its plan showed: a
-      // link then keeps where its profile came from.
+      // As `fromOf` says it of the add once made.
       const each = given.map((g) => ({
         profile: named,
-        from: g.profile === named ? (g.from as ProfileFrom) : ("download" as const),
+        from: g.profile === named && g.from !== "yours" ? g.from : ("download" as const),
         line: g,
         own: false,
       }));
-      const froms = new Set(each.map((e) => e.from));
-      const from: ProfileFrom = froms.size === 1 ? [...froms][0]! : "download";
-      return { add: named, from, each };
+      return { add: named, from: "download" as const, each };
     });
   // Where an add's profile came from, as its record says it: a pick is a
   // line's when that line gives it to every one of its links, but for the
@@ -19606,7 +19603,16 @@ export const makeTasks = (
         const r: LayerReader = { profile, pin };
         const s = yield* settings.layers(r.profile, pin);
         const layers = forEntry(yield* entryListLayers(d.walk.task, s, a, r), d.walk.task);
-        return { layers, pin, profile };
+        const reads = own ?? walker;
+        const line =
+          a !== undefined &&
+          reads !== undefined &&
+          !picked(reads, a) &&
+          lineFor(
+            yield* settings.linkLines(a.device ?? undefined),
+            linkAtOf({ _tag: "link", url: d.link }),
+          ).profile === profile;
+        return { layers, pin, profile, ...(line ? { line } : {}) };
       }),
     addOf: (key) =>
       Effect.map(addRow(key), (a) =>
@@ -22881,8 +22887,9 @@ export const makeTasks = (
 
   // A link's adds (codes.ts, `download`…), each an add of that link alone
   // as the draft describes it, its choices under the add's own; the plan
-  // passes a draft that names its profile and pin. None for a link no
-  // downloader takes.
+  // passes a draft that names its pin, and its profile only where someone
+  // picked it, since an add that names one holds it over the link's line.
+  // None for a link no downloader takes.
   const downloadsOf = (ip: Obj, draft: Obj) => {
     if (ip["taken"] !== true) return [];
     // Each is its own add, under a key of its own.
@@ -23038,7 +23045,11 @@ export const makeTasks = (
           const { libraryType, at: _at, ...seen } = ip;
           const mine = resolved.each[j]!;
           const { layers, pinned, acts } = yield* underOf(mine.profile);
-          const input: Obj = { ...seen, actions: downloadsOf(seen, pinned) };
+          const { profile: _shown, ...unpicked } = pinned;
+          const input: Obj = {
+            ...seen,
+            actions: downloadsOf(seen, named === undefined ? unpicked : pinned),
+          };
           const known: Known = {
             homes: env.homes,
             home: env.home,
@@ -23208,9 +23219,8 @@ export const makeTasks = (
             const src = sourceOf(t);
             // A clip without sound is taken as it is only until a profile is
             // picked for it.
-            const repicked = switched && item.patch["profile"] !== profileOf(t, a);
             const known = {
-              ...knownOf(repicked ? { ...read, silent_clip: 0 } : read, a),
+              ...knownOf(switched ? { ...read, silent_clip: 0 } : read, a),
               ...(origin.length === 0 ? {} : { origin }),
               ...(src === undefined ? {} : { beside: { stem: src.stem }, sponsorBlock: false }),
             };

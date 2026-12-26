@@ -879,8 +879,8 @@ export const AddRecord = record("add", OwnText, AddOne, {
   added: Stamp,
   facts: AddFacts,
   // Where its profile came from: `download`, picked for it by the add or an
-  // edit of it, unless the add named what each link would get anyway, or one
-  // line gives it to every one of its links; else the line its one link came
+  // edit of it, unless one site's or kind's line gives it to every one of
+  // its links; else the line its one link came
   // by, else `yours`.  A link of several that came by a line of its own has it
   // on its task.
   profileFrom: ProfileFrom,
