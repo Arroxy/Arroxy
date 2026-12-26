@@ -17,10 +17,10 @@
 // - `-j -o output.jsonl=true` prints each message on stdout as one JSON
 //   line: `[2, kwdict]` a post's metadata, `[3, url, kwdict]` one file,
 //   `[6, url, kwdict]` a link for another extractor.  An extraction error
-//   stops it and is never printed: `DataJob.run` keeps it for the array
-//   dump this mode skips, and logs nothing (1.32.19 and 1.32.20, job.py).
-//   Plain `-j` prints the run's messages as one JSON array, indented, at
-//   the run's end, the error last as `[-1, {error, message}]`.  Both exit 0.
+//   stops it and is printed last, `[-1, {error, message}]` (1.32.23, job.py);
+//   earlier versions, which a person's own may be, print none here and log
+//   nothing.  Plain `-j` prints the run's messages as one JSON array, indented,
+//   at the run's end, the error last in every version.  Both exit 0.
 // - A profile's extractor (subcategory `user`) prints only `[6, <listing>,
 //   {category, subcategory}]`, one for each listing its `include` option
 //   names; `-o extractor.<category>.include=<listing>` sets it for one
@@ -1743,7 +1743,9 @@ const probeFacebook = (
         }),
       ).pipe(
         Effect.catch((e) =>
-          e._tag === "strayed"
+          // Trouble that may pass, after some came: asked again from there.
+          e._tag === "strayed" ||
+          (files.size > size && e._tag === "engine_error" && e.class._tag === "backoff")
             ? Effect.void
             : Effect.fail(
                 post === undefined && isRefused(e)
@@ -1753,9 +1755,9 @@ const probeFacebook = (
         ),
       );
       before = Math.max(0, ...files.keys());
-      // One that ended early is asked for again from where it stopped, which
-      // says why, as gallery-dl doesn't once it printed a file (the header's
-      // facts).
+      // One that ended early is asked for again from where it stopped: it goes
+      // on, or says why, which an earlier gallery-dl doesn't once it printed a
+      // file (the header's facts).
       const all = before >= (count ?? UNCOUNTED_MOST);
       if (all || files.size === size || next === undefined || had.has(next)) break;
       from = onwards(next);

@@ -6,7 +6,7 @@
 // whether it was the last one or one it couldn't get, and takes a post's set
 // from the first one on the page, which for a post of one picture or a video
 // is another post's, shown below it as a recent one (facebook.py,
-// `parse_post_page`, 1.33.0-dev of 2026-10-31).
+// `parse_post_page`, 1.32.23).
 //
 // The page's data is JSON in its `<script type="application/json">` blocks,
 // as the site sent it signed out on 2026-12-26 for posts of a page, a person

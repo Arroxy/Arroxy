@@ -602,10 +602,10 @@ const walked = (
     return { probe, calls, batches, cursors, headers, requests, waits };
   });
 
-// gallery-dl 1.32.20's `-j` (job.py, `DataJob.run`), hand-written from its
-// source: with `-o output.jsonl=true` it prints each message as it comes
-// but never an extraction error, which it keeps for the array dump that
-// mode skips; without it, it prints every message, the error last as
+// gallery-dl's `-j` before 1.32.23 (job.py, `DataJob.run`), hand-written from
+// 1.32.20's source: with `-o output.jsonl=true` it prints each message as it
+// comes but never an extraction error, which from 1.32.23 on is its last line;
+// without it, it prints every message, the error last as
 // `[-1, {error, message}]`, as one JSON array indented by 2 at the run's
 // end.  It stops at the error and exits 0 either way.
 const dataJob =

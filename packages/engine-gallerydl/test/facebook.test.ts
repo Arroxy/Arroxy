@@ -2,7 +2,8 @@
 // gallery-dl and for the site.  The post's page is hand-written, cut down to
 // what the reader takes, after the pages Facebook sent signed out on
 // 2026-12-26 for posts of a page, a person and a group; gallery-dl's lines
-// after what the pinned 1.33.0-dev (2026.10.31) printed for them that day.
+// after what its 1.33.0-dev of 2026-10-31 printed for them that day, an error's
+// after 1.32.23's own code.
 
 import * as fs from "node:fs";
 import * as os from "node:os";
@@ -97,6 +98,7 @@ const post = "https://www.facebook.com/tidemuseum/posts/pfbid0Abc";
 // link, or the error it ends with.
 const running = <A, E>(
   o: {
+    readonly quiet?: boolean; // as before 1.32.23
     readonly site?: (url: string) => Answer;
     readonly tool?: (link: string) => ReadonlyArray<unknown>;
     readonly cookies?: NonNullable<Run["cookies"]>;
@@ -147,14 +149,14 @@ const running = <A, E>(
           const input = at < 0 ? undefined : fs.readFileSync(c.args[at + 1]!, "utf8");
           calls.push({ args: c.args, ...(input === undefined ? {} : { input }) });
           const out = o.tool?.(input ?? c.args.at(-1)!) ?? [];
-          // Without JSON lines it prints one array, its error last, which the
-          // lines leave out (gallerydl.ts, the header's facts).
+          // Without JSON lines it prints one array, its error last, which
+          // before 1.32.23 the lines leave out (gallerydl.ts, the header's facts).
           const lines =
             input !== undefined
               ? (out as ReadonlyArray<string>)
               : c.args.includes("output.jsonl=true")
                 ? out
-                    .filter((m) => (m as ReadonlyArray<unknown>)[0] !== -1)
+                    .filter((m) => o.quiet !== true || (m as ReadonlyArray<unknown>)[0] !== -1)
                     .map((m) => JSON.stringify(m))
                 : JSON.stringify(out, null, 2).split("\n");
           return {
@@ -278,6 +280,22 @@ it.effect(
       expect(strayed.offer!.parts).toHaveLength(2);
       expect(strayed.offer!.skipped).toEqual(["#3", "#4", "#5"]);
       expect(strayed.calls).toHaveLength(1);
+      // One lost answer among them costs none of those that came.
+      for (const quiet of [false, true]) {
+        const lost = yield* looked(post, {
+          quiet,
+          site,
+          tool: (link) =>
+            link.includes("fbid=3&")
+              ? pictures(["3", "4", "5"])
+              : [
+                  ...pictures(["1", "2"], "3"),
+                  [-1, { error: "HttpError", message: "'503 Service Unavailable' for 'x'" }],
+                ],
+        });
+        expect(lost.offer!.parts).toHaveLength(5);
+        expect(lost.offer!.skipped).toBeUndefined();
+      }
     }),
 );
 
@@ -379,11 +397,15 @@ it.effect(
       expect(w.calls[0]!.args.at(-1)).toBe("https://www.facebook.com/media/set/?set=pcb.pfbid0Abc");
       expect(w.offer).toMatchObject({ link: post, uncounted: true });
       expect(w.offer!.parts).toHaveLength(2);
-      const cut = yield* looked(post, {
-        site: () => ({ body: "<html>made anew</html>" }),
-        tool: (link) => (link.includes("fbid=3&") ? atSignIn : pictures(["1", "2"], "3")),
-      });
-      expect(cut.failure).toMatchObject({ class: { why: "turned_away", limit: true } });
+      for (const quiet of [false, true]) {
+        const cut = yield* looked(post, {
+          quiet,
+          site: () => ({ body: "<html>made anew</html>" }),
+          tool: (link) =>
+            link.includes("fbid=3&") ? atSignIn : [...pictures(["1", "2"], "3"), ...atSignIn],
+        });
+        expect(cut.failure).toMatchObject({ class: { why: "turned_away", limit: true } });
+      }
     }),
 );
 
