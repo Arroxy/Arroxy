@@ -141,6 +141,9 @@ export type Hold = HoldReason & {
   // time, once it is over: any other held on the same keys would get it again
   // (Dispatcher, "a hold that wakes").
   readonly wakes?: true;
+  // On a step that keeps failing: it did for long enough that what can do
+  // without it waits no more.
+  readonly lasting?: true;
 };
 
 export type Failed = Coded<typeof failures>;

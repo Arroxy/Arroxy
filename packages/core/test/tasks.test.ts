@@ -15313,6 +15313,78 @@ it.effect("waits to embed the subtitles while their site gives no answer, then e
   }),
 );
 
+// Sites' hold of a step that failed the same way `times` times in a row.
+const refusedAgain = (times: number, lasting = false): OwnEnded<never> => ({
+  _tag: "hold",
+  hold: {
+    code: "failing",
+    params: { site: "fake", tool: "yt-dlp", times, said: "HTTP Error 403: Forbidden" },
+    since: 1,
+    until: Number.MAX_SAFE_INTEGER,
+    keys: ["backoff:fake"],
+    startNow: false,
+    tryNow: true,
+    ...(lasting ? { lasting: true as const } : {}),
+  },
+});
+
+// Bug: subtitles the site refused on fresh links too held back a video that was
+// all here, for good.
+it.effect(
+  "a video that is all here waits for subtitles that keep failing until they have for long enough, then comes without them, and says how to get them, again where they fail again",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const folder = path.join(h.dir, "out");
+      const { id } = yield* h.add({
+        choices: {
+          folder,
+          "embed.subtitles": true,
+          "extras.subtitles": true,
+          "embed.cover": false,
+        },
+      });
+      const heldAt = (times: number) =>
+        h.until(
+          id,
+          (r) =>
+            r["state"]["_tag"] === "done" ||
+            r["state"]["wait"]?.["hold"]?.["params"]?.["times"] === times,
+        );
+      yield* h.probe(rich());
+      const video_ = yield* Queue.take(h.fetches);
+      yield* h.fetched(video_);
+      yield* (yield* Queue.take(h.fetches)).end(refusedAgain(3));
+      expect((yield* heldAt(3))["state"]["_tag"]).toBe("active");
+      expect(h.passes).toHaveLength(0);
+      yield* h.write(id, { tryAt: true });
+      yield* (yield* Queue.take(h.fetches)).end(refusedAgain(4, true));
+      const done = yield* h.until(id, (r) => r["state"]["_tag"] === "done");
+      expect(h.passes.at(-1)?.embed?.subtitles).toEqual([]);
+      expect(tree(folder)).toEqual(["One [one].mp4"]);
+      expect(
+        (done["notices"] as ReadonlyArray<Rec>).find((n) => n["code"] === "extra_not_made"),
+      ).toMatchObject({
+        params: {
+          output: "subtitles",
+          reason: {
+            code: "kept_failing",
+            params: { site: "fake", times: 4, others: false, said: "HTTP Error 403: Forbidden" },
+          },
+        },
+        actions: [{ code: "make_extra" }],
+      });
+      // Embed now meets the same refusal, and ends too.
+      yield* send(h, actionOfNotice(done, "subtitles_not_embedded", "rework"));
+      const again = yield* Queue.take(h.fetches);
+      expect(again.step).toMatchObject({ kind: "subtitles", epoch: 2 });
+      yield* again.end(refusedAgain(4, true));
+      const still = yield* h.until(id, (r) => r["state"]["_tag"] === "done" && r["epoch"] === 2);
+      expect(noticeCodes(still)).toContain("subtitles_not_embedded");
+      expect(tree(folder)).toEqual(["One [one].mp4"]);
+    }),
+);
+
 it.effect("lets the video through a subtitle cooldown, and Embed now remakes it in place", () =>
   Effect.gen(function* () {
     const h = yield* setup;
@@ -15422,10 +15494,11 @@ it.effect.each(["pick_tracks_again", "use_track_languages"])(
 
 // Bugs: a new container waited out the cooldown of subtitles it didn't ask
 // for; with any track in the file, a language it lacked was nothing to do;
-// subtitles added to a file that was cut kept the whole video's times; and
-// turned off, they stayed in the file.
+// subtitles added to a file that was cut kept the whole video's times;
+// turned off, they stayed in the file; and changed for a language that couldn't
+// be had, they were gone from it.
 it.effect(
-  "a finished download's change fetches subtitles only when it is about them, only those in a language the file lacks, cuts them as the file was cut, and takes them out once they are turned off",
+  "a finished download's change fetches subtitles only when it is about them, only those in a language the file lacks, cuts them as the file was cut, and takes them out once they are turned off or others came in their place",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -15543,6 +15616,49 @@ it.effect(
       yield* remade(16, []);
       yield* h.write(id, { choices: { "embed.tags": false }, ...rework });
       yield* remade(17, []);
+      yield* TestClock.adjust("1 minute");
+      yield* h.write(id, { choices: { "subtitles.languages": ["en"] }, ...rework });
+      yield* remade(18, ["subtitle:en"]);
+      // One changed for another that the site refuses stays in the file, which
+      // isn't written again, until the other comes.
+      const refused = Effect.gen(function* () {
+        yield* (yield* Queue.take(h.fetches)).end(refusedAgain(4, true));
+      });
+      const passes = h.passes.length;
+      yield* h.write(id, { choices: { "subtitles.languages": ["de"] }, ...rework });
+      yield* refused;
+      const as = yield* remade(19, []);
+      const embedNowAsks = (r: Rec) =>
+        actionOfNotice(r, "subtitles_not_embedded", "rework")["call"]["batch"][0]["patch"][
+          "choices"
+        ];
+      expect(h.passes).toHaveLength(passes);
+      expect(embedNowAsks(as.done)).toEqual({
+        "embed.subtitles": true,
+        "subtitles.languages": ["de"],
+      });
+      yield* send(h, actionOfNotice(as.done, "subtitles_not_embedded", "rework"));
+      const swapped = yield* remade(20, ["subtitle:de"]);
+      expect(swapped.embed?.subtitles?.map((x) => x.language)).toEqual(["de"]);
+      expect(swapped.embed?.without).toEqual(["en"]);
+      yield* h.write(id, {
+        choices: { "subtitles.languages": ["en"], "container.video": "mkv" },
+        ...rework,
+      });
+      yield* refused;
+      const both = yield* remade(21, []);
+      expect(h.passes).toHaveLength(passes + 2);
+      expect(both.embed?.subtitles).toEqual([]);
+      expect(both.embed).not.toHaveProperty("without");
+      expect(embedNowAsks(both.done)).toEqual({
+        "embed.subtitles": true,
+        "subtitles.languages": ["en"],
+      });
+      // For one only added, Embed now tries again, and the edit is made.
+      yield* h.write(id, { choices: { "subtitles.languages": ["en", "de"] }, ...rework });
+      yield* refused;
+      const added = yield* remade(22, []);
+      expect(embedNowAsks(added.done)).toEqual({ "embed.subtitles": true });
     }),
 );
 

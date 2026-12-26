@@ -4435,13 +4435,18 @@ interface Failing {
   readonly code: string;
   readonly times: number;
   readonly counted: number;
+  // How long the step was held between them, a wait the user cut short left
+  // out; absent in a row stored before it was kept.
+  readonly waited?: Micros;
   readonly said?: string;
   // The most any of its attempts got (`report`), across a restart too.
   readonly most?: Most;
 }
 // The errors of a downloader that count toward giving up: those that may
 // pass, or a run stopped at a ceiling.  Never a site that gives no answer or
-// asks to slow down, which says how long, nor a refusal or the drive's own.
+// asks to slow down, which says how long, nor the drive's own, nor one that
+// asks for fresh links, but where those met it too, which `backoff` in
+// `outcomeAfter` counts.
 const wearsOut = (e: DownloaderError, noAnswer: boolean) =>
   e._tag === "engine_error" &&
   !noAnswer &&
@@ -4449,6 +4454,11 @@ const wearsOut = (e: DownloaderError, noAnswer: boolean) =>
   (e.class._tag === "backoff"
     ? e.class.after === undefined
     : e.class._tag === "downloader" && (e.class.why === "too_many" || e.class.why === "too_slow"));
+// A step that failed the same way this often in a row and was held at least
+// this long between, as the first waits of its ladder make, is
+// `Hold.lasting`.  Why both: Try now, pressed often, makes it no sooner.  Why
+// the waits and no clock: one set back would keep it from lasting for hours.
+const LASTING = { times: 4, over: 150 * 1_000_000 };
 // `quiet`: the step's requests in a row that got no answer (`silent`); from
 // the second the backoff holds as `no_answer`.
 // `same`: its attempts in a row that ended the same way (`Failing`); from
@@ -4472,11 +4482,12 @@ const backoffHold = (
   };
   if (same === undefined || same.times < 2)
     return { code: quiet >= 2 ? "no_answer" : "backoff", params, ...rest };
-  const { engine: tool, times, said } = same;
+  const { engine: tool, times, said, waited = LASTING.over } = same;
   return {
     code: "failing",
     params: { ...params, tool, times, ...(said === undefined ? {} : { said }) },
     ...rest,
+    ...(times >= LASTING.times && waited >= LASTING.over ? { lasting: true as const } : {}),
   };
 };
 
@@ -6850,7 +6861,11 @@ export const makeSites = Effect.fn(function* (deps: {
     // that got no answer, the step holds
     // `no_answer`, which says a VPN or proxy may be needed.
     // `fromSite`: the site's own error or silence brought it, which a trial's turn names.
-    const backoff = (after?: number, noAnswer?: true, fromSite?: true) =>
+    // `freshFailed`: the error asks for fresh links, which met it too: it
+    // counts toward giving up.  Not an extra's, looked up again once alone:
+    // its later tries go out with those same links, and its file's refusal
+    // says nothing of the site's others.
+    const backoff = (after?: number, noAnswer?: true, fromSite?: true, freshFailed?: true) =>
       Effect.gen(function* (): Effect.fn.Return<SiteEnded<never>> {
         const n = retries.backoffs;
         const quiet = noAnswer === true ? (silent.get(id) ?? 0) + 1 : 0;
@@ -6866,7 +6881,10 @@ export const makeSites = Effect.fn(function* (deps: {
         // A try the user pressed for counts for nothing: pressing often ends
         // no download sooner.
         const pressed = tryingNow();
-        const counts = signed.wears !== undefined && !pressed && wearsOut(e, noAnswer === true);
+        const counts =
+          signed.wears !== undefined &&
+          !pressed &&
+          ((freshFailed === true && signed.beside !== true) || wearsOut(e, noAnswer === true));
         const again =
           e._tag === "engine_error" && last?.engine === engine && last.code === e.code
             ? last
@@ -6879,6 +6897,13 @@ export const makeSites = Effect.fn(function* (deps: {
                 code: e.code,
                 times: (again?.times ?? 0) + 1,
                 counted: (again?.counted ?? 0) + (counts ? 1 : 0),
+                waited:
+                  again === undefined
+                    ? 0
+                    : (again.waited ?? LASTING.over) +
+                      (pressed || retries.backoff === undefined
+                        ? 0
+                        : retries.backoff.until - retries.backoff.since),
                 ...(said === undefined ? {} : { said }),
                 ...(most === undefined ? {} : { most }),
               };
@@ -7933,7 +7958,9 @@ export const makeSites = Effect.fn(function* (deps: {
       case "reprobe": {
         // A probe can't be answered by probing again: it backs off.
         // Past every backoff it had, for other errors too, so the next waits.
-        return mayReprobe ? reprobe(retries, retries.backoffs + 1) : backoff();
+        return mayReprobe
+          ? reprobe(retries, retries.backoffs + 1)
+          : backoff(undefined, undefined, undefined, a.request === "probe" ? undefined : true);
       }
       case "wall":
         return signInMayHelp();

@@ -1,0 +1,1 @@
+A video no longer waits for good for subtitles its site keeps refusing: after a few minutes it comes without them, and Embed now tries them again. Changing a finished video's subtitles to a language the site refuses no longer takes out the ones it has. A file its site keeps refusing stops after as long as Settings says, or sooner where others get through.

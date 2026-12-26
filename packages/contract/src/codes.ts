@@ -948,7 +948,9 @@ export const failures = {
   // `give_up_after` setting has it try; or, with `others`, five times while
   // others from the site got through.  `said`: the tool's own words for the
   // last, a site's text.  Arroxy retries it by itself once `tool` has another
-  // version than `version`, the one that failed.
+  // version than `version`, the one that failed.  As why an extra wasn't made:
+  // it failed so four times or more, over some three minutes, and its download
+  // went on without it; nothing retries it by itself.
   kept_failing: fl(
     "tool",
     "{others, select, true {Failed {times} times in a row, though other downloads from {site} worked} other {Failed {times} times in a row}}",

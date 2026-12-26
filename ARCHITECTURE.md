@@ -771,7 +771,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Same means the same downloader and the same error code of its adapter's, a drive's errors aside; another error, a request that got no answer, the site asking to slow down, or progress past any earlier attempt's starts the count again.
   Why: a download that can't work otherwise reads as about to go on, for good.
 - **A download that keeps failing gives up** (`giving-up.ts`; `kept_failing`), its step ending as any that fails does.
-  Only errors that may pass and that the downloader ended with count: never no answer, a wait the site named, a refusal, a drive's own error, or a try the user pressed for.
+  Only errors that may pass and that the downloader ended with count, and one that asks for fresh links where those met it too, but for an extra's: never no answer, a wait the site named, any other refusal, a drive's own error, or a try the user pressed for.
   It is this download's own after five alike in a row, about 13 minutes, where another finished the same kind of request since the fourth, on the same route, signed in or out alike and into the same folder; otherwise it ends after as many as an hour, a day (as shipped) or a week of trying makes (`give_up_after`), the waits growing to an hour; with `never` it doesn't end, by either rule.
   Once three different downloads failed so since one last finished, those that haven't tried there wait (`site_failing`) unless one there gets bytes.
   They are let in one by one, from the head, the end and the middle of the line in turn, each after a tenth of the time that has lasted, from two minutes to an hour;
@@ -788,6 +788,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Ruled out: an OS online event, which Node lacks and the daemon can't take from Electron, and which no router or VPN coming back raises; and waking on any request answered alone, which never comes while every step waits.
 - **A task's main output is required; extras are optional.**
   An extra waits like any step, but one whose step fails ends as a notice whose action makes it again; how one held for what Tasks doesn't wait out ends is Tasks' (`tasks.ts`, "The holds an extra waits out").
+  One that failed the same way four times in a row, over some three minutes, holds nothing back any more once the download's own files are here: the media is made and delivered without it, with that notice.
   An extra fetched over the network gets a step of its own, which starts from the offer's data like any fetch, and Media never folds a transcript into another output's pass.
   SponsorBlock's segments come in a step of their own; a video with none yet, or whose step is still held after a bounded wait, is delivered at once, uncut, with a notice whose action is Cut again.
   A song's lyrics do too, and a song whose look-up found none, or waited two minutes for an answer, is delivered without them and without a notice: its result says how the look-up ended, and an action on it asks lrclib.net once more.
@@ -924,6 +925,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Why: Arroxy never rewrites a file the user changed nor loses one they kept.
 - **Rework remakes a delivered output from the result's own file, downloading nothing it has:** `{retry, rework: [outputs]}`, a new epoch that moves no pin, whose plan is the result's recorded embedding and cut state plus what the task's container, embedding and SponsorBlock choices now change, fetching only what that needs, such as segments or subtitles.
   Subtitles are fetched only in a language the file holds none in, and only by an edit about them or one that changes nothing else, so a new container never waits for the site; they are cut to the stretches of the item the file holds.
+  A language an edit changes for others goes from the file only once one of those came: where none could be had, the file keeps it, and the change stays offered.
   It works beside the file where it is now, its new files taking that file's stem, and is refused, with Download again, when the file is not found, its result deleted or its hash changed since the rework was sent, by the user or by a remake that ended first, as is a cut of a result already cut, or a result another task made; Library puts the remade file in place (`library.ts`, `replace`).
   A rework that fails leaves its task done, with a notice; one cancelled leaves it done, its want go again.
   The old file of a container change goes to the OS's trash, or stays beside the new one with a notice when the trash refuses it or the drive fails as the new file gets its name.

@@ -2380,6 +2380,79 @@ it.effect(
     }),
 );
 
+// Bug: a file refused on fresh links too was tried for good, a look-up each
+// time, while Settings said when Arroxy stops.
+it.effect(
+  "a fetch refused on fresh links too ends once it failed for as long as Settings says, and never where they say to go on",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const link = "http://fixture.test/item/f";
+      yield* h.probe("p", link);
+      const ok = yield* h.finish(yield* h.call, { ok: probed(link) });
+      const data = (ok.e as { value: Probed }).value.fetchData;
+      const ends = (task: string) =>
+        Effect.gen(function* () {
+          const met: Array<string> = [];
+          for (let i = 0; i < 20; i++) {
+            yield* h.fetch(task, "fixture", data);
+            const { e } = yield* h.finish(yield* h.call, { error: failing({ _tag: "reprobe" }) });
+            met.push(e._tag === "failed" ? e.failure.code : e._tag);
+            if (e._tag === "failed") return met;
+            if (e._tag === "hold") yield* TestClock.adjust("1 hour");
+          }
+          return met;
+        });
+      h.set.giveUpAfter = "never";
+      expect(yield* ends("goes on")).not.toContain("kept_failing");
+      h.set.giveUpAfter = "hour";
+      const met = yield* ends("ends");
+      expect(met.at(-1)).toBe("kept_failing");
+      // One look-up for each of the seven times an hour of trying makes.
+      expect(met.filter((x) => x === "reprobe")).toHaveLength(7);
+    }),
+);
+
+it.effect(
+  "subtitles refused again and again last once they failed four times over some three minutes, never sooner for a Try now pressed often, and leave other videos' subtitles their try",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const link = "http://fixture.test/item/f";
+      yield* h.probe("p", link);
+      const ok = yield* h.finish(yield* h.call, { ok: probed(link) });
+      const data = (ok.e as { value: Probed }).value.fetchData;
+      // Whether a refusal's hold lasts; the first asks for a look-up instead.
+      const refused = (task: string, tryAt?: number) =>
+        Effect.gen(function* () {
+          const started = yield* h.fetch(task, "fixture", data, {
+            request: "subtitles",
+            role: "extra",
+            ...(tryAt === undefined ? {} : { tryAt }),
+          });
+          expect(started).toEqual({ _tag: "started" });
+          const { e } = yield* h.finish(yield* h.call, { error: failing({ _tag: "reprobe" }) });
+          return e._tag === "hold" ? (e.hold as Hold).lasting === true : e._tag;
+        });
+      for (const task of ["a", "b", "c", "d"])
+        expect([yield* refused(task), yield* refused(task)]).toEqual(["reprobe", false]);
+      const waited: Array<unknown> = [];
+      const pressed: Array<unknown> = [];
+      for (let i = 0; i < 3; i++) {
+        yield* TestClock.adjust("1 second");
+        pressed.push(yield* refused("d", (yield* Clock.currentTimeMillis) * 1000));
+      }
+      for (let i = 0; i < 3; i++) {
+        yield* TestClock.adjust("10 minutes");
+        waited.push(yield* refused("a"));
+      }
+      expect([pressed, waited]).toEqual([
+        [false, false, false],
+        [false, false, true],
+      ]);
+    }),
+);
+
 // The format's own trouble, as a surround track its site refuses.
 it.effect(
   "a fetch says which format it won't get past once fresh links are refused too, it failed three times alike or it ends, never for its drive, its folder or a site that doesn't answer",
