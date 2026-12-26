@@ -123,6 +123,7 @@ import { Defaults, DefaultsProvider, PinnedDefaults } from "./Defaults";
 import { Logs } from "./Logs";
 import { headings, landing, type Page, pageOfChoice } from "./pages";
 import { Reset } from "./Reset";
+import { TitleLanguage } from "./TitleLanguage";
 import { Tools } from "./Tools";
 import { LibrarySection } from "./Library";
 import { LinksPage } from "./Links";
@@ -169,6 +170,7 @@ const placed = new Set([
   "remove_done",
   "give_up_after",
   "related_videos",
+  "title_language",
   "incoming_port",
   "usage_reports",
   "library.look_in",
@@ -529,7 +531,7 @@ function PageOf({
 }) {
   switch (k) {
     case "appearance":
-      return <Appearance />;
+      return <Appearance titles={<SettingRow k="title_language" />} />;
     case "computer":
       return <Computer />;
     case "library":
@@ -1485,7 +1487,7 @@ export function SettingRow({
     <Row
       label={label ?? name}
       icon={icon}
-      values={valuesOf(x, k)}
+      values={valuesOf(x, r)}
       also={`${settingHintText(x.t, r) ?? ""} ${x.t(`settings.also.${k}`, { defaultValue: "" })}`}
       reset={
         unset && {
@@ -1608,14 +1610,19 @@ function ShellLoginRow({ shell, icon }: { shell: Shell; icon?: ReactNode }) {
 }
 
 // The values a setting's control offers in words, which a search finds it by.
-const valuesOf = (x: ReturnType<typeof useText>, k: string): ReadonlyArray<string> | undefined =>
+const valuesOf = (
+  x: ReturnType<typeof useText>,
+  { ref: { key: k }, values }: Setting,
+): ReadonlyArray<string> | undefined =>
   k === "gentle"
     ? gentles.map((g) => x.t(`code.choice.gentle.${g}`))
     : k === "encoder"
       ? encoderWays.map((g) => x.t(`code.choice.encoder.${g}`))
       : k === "route"
         ? (["system", "direct", "proxy"] as const).map((w) => x.t(`settings.${w}`))
-        : undefined;
+        : k === "title_language"
+          ? (values as ReadonlyArray<string> | undefined)?.map(x.name.language)
+          : undefined;
 const gentles = ["off", "balanced", "careful"] as const;
 const encoderWays = ["auto", "cpu"] as const;
 
@@ -1761,6 +1768,17 @@ function Control({
         name={name}
         disabled={disabled}
         press={press}
+      />
+    );
+  if (k === "title_language")
+    return (
+      <TitleLanguage
+        value={value as string | undefined}
+        codes={(r.values ?? []) as ReadonlyArray<string>}
+        unset={unsetWords ?? ""}
+        name={name}
+        disabled={disabled}
+        set={set}
       />
     );
   const placedHere = placed.has(k);

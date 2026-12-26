@@ -42,6 +42,7 @@ export interface OldFileRow {
   readonly isList: boolean;
   readonly link: string;
   readonly title?: string;
+  readonly englishTitle?: string; // as the engine's `Entry`
 }
 
 export interface OldFiles {
@@ -181,6 +182,8 @@ export const makeOldFiles = (o: {
         const taking = [...takes.values()];
         for (let i = 0; i < taking.length; i += BATCH) {
           const batch = taking.slice(i, i + BATCH);
+          // The item's record holds no title a person's language gave the list.
+          const titleOf = (row: OldFileRow) => row.englishTitle ?? row.title;
           const looked = yield* Effect.forEach(
             batch.flatMap((row) => byId.get(row.leadsTo.id)!.map((n) => ({ row, file: n.path }))),
             ({ row, file }) =>
@@ -189,7 +192,7 @@ export const makeOldFiles = (o: {
                   id: randomId("r"),
                   item: row.leadsTo,
                   link: row.link,
-                  ...(row.title === undefined ? {} : { title: row.title }),
+                  ...(titleOf(row) === undefined ? {} : { title: titleOf(row) }),
                   kind: kindOf(file) ?? "video",
                   partCopy: false,
                   libraryType: o.typeOf(row.link) ?? "general",

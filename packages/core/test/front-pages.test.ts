@@ -50,6 +50,7 @@ const harness = (
       tasks: { select: () => Effect.succeed({ rows: [] }) } as unknown as Tasks,
       settings: {
         languageOf: () => Effect.succeed("en-US"),
+        titleLanguage: () => Effect.succeed("en"),
         thisDevice: Effect.succeed("d"),
         deviceIds: () => Effect.succeed(["d"]),
         profileKeys: () => Effect.succeed([]),
@@ -89,7 +90,7 @@ const harness = (
       settingsChanged: Effect.void,
       signInSourceChanged: Effect.void,
       thumbnail: () => Effect.succeed({ _tag: "absent" }),
-      page: (address, token, only, limit) =>
+      page: (address, _titles, token, only, limit) =>
         Effect.gen(function* () {
           if (only !== "recognize") limits.push(limit);
           // Telling a page's kind asks the site nothing.

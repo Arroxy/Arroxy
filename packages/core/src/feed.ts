@@ -50,6 +50,12 @@ export interface Feed {
 /** `open`: refresh when stale; `now`: refresh; `cached`: read nothing. */
 export type Refresh = "open" | "now" | "cached";
 
+/** Who reads the feed: their device, and the language they read titles in, by the site's code. */
+export interface FeedReaderOf {
+  readonly device: string;
+  readonly titles: string;
+}
+
 // A channel's Videos tab, by the key the library knows it by.  Only
 // YouTube's channels and the fixture site's have one.
 const videosOf = (item: ItemKey): string | undefined =>
@@ -69,22 +75,20 @@ const UNIT: { readonly [unit: string]: number } = {
   year: 365 * 86400,
 };
 
-/**
- * How long before a read a row was put up, in microseconds, from the site's
- * own words ("Streamed 3 days ago"): to the unit, so it only orders the rows
- * of different channels.  A row with no such words (a live stream, a premiere
- * not yet on) is taken as put up at once.
- */
-export const ageOf = (published: string | undefined): number => {
-  const m = /(\d+)\s+(second|minute|hour|day|week|month|year)s?\s+ago/i.exec(published ?? "");
-  return m === null ? 0 : Number(m[1]) * UNIT[m[2]!.toLowerCase()]! * 1_000_000;
+// How long before a read a row was put up, in microseconds, or undefined where
+// the site's words give none (a live stream, a premiere not yet on).  A row an
+// older core kept has its words alone, in English.
+const knownAgeOf = (row: PageRow): number | undefined => {
+  if (row.age !== undefined) return row.age * 1_000_000;
+  const m = /(\d+)\s+(second|minute|hour|day|week|month|year)s?\s+ago/i.exec(row.published ?? "");
+  return m === null ? undefined : Number(m[1]) * UNIT[m[2]!.toLowerCase()]! * 1_000_000;
 };
 
-/** How long ago a row was put up, or `undefined` when the site's words give none. */
-const knownAgeOf = (published: string | undefined): number | undefined =>
-  /(\d+)\s+(second|minute|hour|day|week|month|year)s?\s+ago/i.test(published ?? "")
-    ? ageOf(published)
-    : undefined;
+/**
+ * `knownAgeOf`, to the unit the site gives, so it only orders the rows of
+ * different channels; a row with none is taken as put up at once.
+ */
+export const ageOf = (row: PageRow): number => knownAgeOf(row) ?? 0;
 
 interface Cached {
   readonly site: string;
@@ -97,12 +101,19 @@ interface Cached {
 export const makeFeed = (deps: {
   readonly sql: SqlClient.SqlClient;
   readonly now: Effect.Effect<Micros>;
-  /** The first page of an address, as Sites reads it. */
-  readonly page: (address: string) => Effect.Effect<PageAnswer>;
+  /** The first page of an address, as Sites reads it, with its titles in the language `titles`. */
+  readonly page: (address: string, titles: string) => Effect.Effect<PageAnswer>;
   /** Told of each followed channel whose rows a read changed. */
   readonly touched: (item: ItemKey) => Effect.Effect<void>;
 }) => {
   const { sql, now } = deps;
+  // The language each channel's titles were last asked in, and the one each
+  // device last opened the feed in, as far as this run knows.  A device whose
+  // language changed since checks the channels not yet asked in the new one;
+  // two devices that differ share what either read, so neither's opening
+  // makes the other's old.
+  const askedIn = new Map<string, string>();
+  const openedIn = new Map<string, string>();
   const cached = (channels: ReadonlyArray<Channel>) =>
     Effect.gen(function* () {
       const all = yield* sql<Cached>`SELECT site, id, checked, gone, rows FROM sites_channel_rows`;
@@ -110,7 +121,11 @@ export const makeFeed = (deps: {
       return all.filter((r) => wanted.has(`${r.site}\0${r.id}`));
     });
 
-  const read = (channels: ReadonlyArray<Channel>, refresh: Refresh): Effect.Effect<Feed, unknown> =>
+  const read = (
+    channels: ReadonlyArray<Channel>,
+    refresh: Refresh,
+    { device, titles }: FeedReaderOf,
+  ): Effect.Effect<Feed, unknown> =>
     Effect.gen(function* () {
       const at = yield* now;
       let rows = yield* cached(channels);
@@ -122,11 +137,17 @@ export const makeFeed = (deps: {
       // it was: it counts as the oldest.
       const past = rows.map((r) => (r.checked > at ? { ...r, checked: 0 } : r));
       const checked = new Map(past.map((r) => [`${r.site}\0${r.id}`, r.checked]));
+      const changed = (openedIn.get(device) ?? titles) !== titles;
+      const inAnother = (c: Channel) =>
+        videosOf(c.item) !== undefined && askedIn.get(`${c.item.site}\0${c.item.id}`) !== titles;
       const unknown = channels.filter(
-        (c) => videosOf(c.item) !== undefined && !checked.has(`${c.item.site}\0${c.item.id}`),
+        (c) =>
+          videosOf(c.item) !== undefined &&
+          (!checked.has(`${c.item.site}\0${c.item.id}`) || (changed && inAnother(c))),
       );
       // Opening checks every channel when the newest check is old, and
-      // otherwise only a channel just followed, so it shows at once.
+      // otherwise only a channel just followed, or one kept in another
+      // language, so it shows at once.
       const stale =
         refresh === "now" || (refresh === "open" && at - checkedAt(past) > REFRESH_AFTER);
       if (stale || (refresh === "open" && unknown.length > 0)) {
@@ -146,8 +167,12 @@ export const makeFeed = (deps: {
           (c) =>
             Effect.gen(function* () {
               if (stopped) return;
-              const answer = yield* deps.page(videosOf(c.item)!);
+              const answer = yield* deps.page(videosOf(c.item)!, titles);
               const when = yield* now;
+              const waits =
+                answer._tag === "problem" &&
+                (answer.problem._tag === "held" || answer.problem._tag === "route");
+              if (!waits) askedIn.set(`${c.item.site}\0${c.item.id}`, titles);
               if (answer._tag === "page") {
                 const name = answer.header?.kind === "channel" ? answer.header.title : undefined;
                 // A row's title is bounded and its description dropped: the
@@ -196,11 +221,14 @@ export const makeFeed = (deps: {
             yield* sql`DELETE FROM sites_channel_rows WHERE site = ${r.site} AND id = ${r.id}`;
         rows = yield* cached(channels);
       }
+      // One still to be asked, as after a hold, is asked at the next opening.
+      if (refresh !== "cached" && !(changed && channels.some(inAnother)))
+        openedIn.set(device, titles);
       const feed: Array<FeedRow> = [];
       for (const r of rows) {
         const from = { site: r.site, id: r.id };
         for (const row of JSON.parse(r.rows) as ReadonlyArray<PageRow>)
-          feed.push({ row, from, at: (r.checked - ageOf(row.published)) as Micros });
+          feed.push({ row, from, at: (r.checked - ageOf(row)) as Micros });
       }
       // Newest first; rows of one channel keep the site's order.
       const order = new Map(rows.map((r, n) => [`${r.site}\0${r.id}`, n]));
@@ -231,7 +259,7 @@ export const makeFeed = (deps: {
         if (r === undefined) return undefined;
         let newest: number | undefined;
         for (const row of JSON.parse(r.rows) as ReadonlyArray<PageRow>) {
-          const age = knownAgeOf(row.published);
+          const age = knownAgeOf(row);
           if (age !== undefined && (newest === undefined || r.checked - age > newest))
             newest = r.checked - age;
         }

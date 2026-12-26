@@ -1447,6 +1447,7 @@ const UnsetMeaning = enumOf("UnsetMeaning", {
   automatic: "Automatic",
   arroxys: "Arroxy's own",
   shared: "Shared key",
+  arroxys_language: "The language Arroxy is shown in",
   none: "None",
   unanswered: "Not answered yet",
 });

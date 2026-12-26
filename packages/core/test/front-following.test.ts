@@ -121,6 +121,7 @@ const harness = (opts: {
       } as unknown as Tasks,
       settings: {
         languageOf: () => Effect.succeed("en-US"),
+        titleLanguage: () => Effect.succeed("en"),
         thisDevice: Effect.succeed("d"),
         deviceIds: () => Effect.succeed(["d"]),
         profileKeys: () => Effect.succeed([]),

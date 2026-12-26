@@ -1,0 +1,2 @@
+YouTube titles in your language
+When you choose from a YouTube playlist, channel or search, you see the titles uploaders wrote in the language you use Arroxy in, or in another you pick in Settings. Files keep the original title.

@@ -8,6 +8,8 @@
 // the library.
 
 import type { Named, Row } from "@arroxy/pages/reader";
+import { ageIn } from "./ages.ts";
+import { countIn } from "./counts.ts";
 
 /** One field deep in a parsed node, or `undefined` where any step is missing. */
 export const at = (node: unknown, ...path: ReadonlyArray<string | number>): unknown => {
@@ -38,18 +40,6 @@ const list = (node: unknown, ...path: ReadonlyArray<string | number>): ReadonlyA
 export const typeOf = (node: unknown): string | undefined => {
   const t = at(node, "type");
   return typeof t === "string" ? t : undefined;
-};
-
-/** A count as the site writes it: "107,902 views", "21.5M subscribers", "No views". */
-export const countOf = (written: string | undefined): number | undefined => {
-  if (written === undefined) return undefined;
-  if (/^no\b/i.test(written)) return 0;
-  const m = /([\d.,]+)\s*([KMB])?/i.exec(written);
-  if (m === null) return undefined;
-  const n = Number(m[1]!.replace(/,/g, ""));
-  if (!Number.isFinite(n)) return undefined;
-  const scale = { K: 1e3, M: 1e6, B: 1e9 }[(m[2] ?? "").toUpperCase() as "K" | "M" | "B"] ?? 1;
-  return Math.round(n * scale);
 };
 
 /** "1:02:03" or "4:13" in seconds. */
@@ -144,24 +134,36 @@ const isShort = (node: unknown): boolean => {
   );
 };
 
-// What a metadata row's text parts say, by their wording: the library gives
-// them as a flat list of strings with no field names.
-const partsOf = (metadata: unknown): ReadonlyArray<string> =>
-  list(metadata, "metadata_rows").flatMap((row) =>
-    list(row, "metadata_parts").flatMap((p) => {
-      const t = text(p, "text");
-      return t === undefined ? [] : [t];
-    }),
-  );
-const AGE =
-  /\b(ago|streamed|premiered|premieres|scheduled|watching)\b|^\d+\s+(second|minute|hour|day|week|month|year)/i;
-const VIEWS = /\bviews?\b|\bwatching\b/i;
+// What a lockup's metadata rows say, by their place, which is the same in
+// every language: the library gives them as plain text with no field names.
+export const rowsSaid = (metadata: unknown): ReadonlyArray<ReadonlyArray<string>> =>
+  list(metadata, "metadata_rows")
+    .map((row) =>
+      list(row, "metadata_parts").flatMap((p) => {
+        const t = text(p, "text");
+        return t === undefined ? [] : [t];
+      }),
+    )
+    .filter((row) => row.length > 0);
+
+/**
+ * A channel's subscribers, from its own rows: its handle, then its subscribers
+ * and its videos.  One figure alone may be either, so it is none.
+ */
+export const subscribersIn = (
+  rows: ReadonlyArray<ReadonlyArray<string>>,
+  language: string,
+): number | undefined => {
+  const said = rows.flat();
+  const handle = said.findIndex((p) => p.startsWith("@"));
+  return handle < 0 || said.length < handle + 3 ? undefined : countIn(language, said[handle + 1]);
+};
 
 /** A node that is deliberately no row (a Short, a Mix), apart from `undefined`, a mapped node that gave none. */
 const DROPPED = "dropped" as const;
 type Made = Row | typeof DROPPED | undefined;
 
-const ofVideo = (n: unknown, channelOf?: Named): Made => {
+const ofVideo = (n: unknown, language: string, channelOf?: Named): Made => {
   const id = text(n, "video_id") ?? text(n, "id");
   const title = text(n, "title");
   if (isShort(n)) return DROPPED;
@@ -170,8 +172,12 @@ const ofVideo = (n: unknown, channelOf?: Named): Made => {
   const upcoming = at(n, "is_upcoming") === true || at(n, "upcoming") instanceof Date;
   const length =
     num(n, "duration", "seconds") ?? num(n, "length", "seconds") ?? clock(text(n, "length_text"));
-  const views = countOf(text(n, "view_count") ?? text(n, "short_view_count") ?? text(n, "views"));
+  const views = countIn(
+    language,
+    text(n, "view_count") ?? text(n, "short_view_count") ?? text(n, "views"),
+  );
   const published = text(n, "published");
+  const age = live || upcoming ? undefined : ageIn(language, published);
   const thumbnail = largest(at(n, "thumbnails"));
   const channel = named(at(n, "author")) ?? channelOf;
   return {
@@ -181,12 +187,13 @@ const ofVideo = (n: unknown, channelOf?: Named): Made => {
     ...(channel === undefined ? {} : { channel }),
     ...(length === undefined || length === 0 ? {} : { length }),
     ...(published === undefined ? {} : { published }),
+    ...(age === undefined ? {} : { age }),
     ...(views === undefined ? {} : { views }),
     ...(thumbnail === undefined ? {} : { thumbnail }),
   };
 };
 
-const ofLockup = (n: unknown, channelOf?: Named): Made => {
+const ofLockup = (n: unknown, language: string, channelOf?: Named): Made => {
   const id = text(n, "content_id");
   const type = text(n, "content_type");
   const title = text(n, "metadata", "title");
@@ -195,57 +202,53 @@ const ofLockup = (n: unknown, channelOf?: Named): Made => {
   const primary = at(image, "primary_thumbnail") ?? image;
   const thumbnail = largest(at(primary, "image"));
   const badges = list(primary, "overlays").flatMap((o) => list(o, "badges"));
-  const badge = (re: RegExp) =>
-    badges.map((b) => text(b, "text")).find((t) => t !== undefined && re.test(t));
-  const parts = partsOf(at(n, "metadata", "metadata"));
+  const said = badges.flatMap((b) => text(b, "text") ?? []);
+  const rows = rowsSaid(at(n, "metadata", "metadata"));
   const avatar = largest(at(n, "metadata", "image", "avatar", "image"));
-  const who = text(n, "metadata", "image", "a11y_label")?.replace(/^Go to channel /, "");
+  // On no channel's own page, a row before the others names whose it is.
+  const who = rows.length > 1 ? rows[0]![0] : undefined;
   const from: Named | undefined =
-    who !== undefined ? { name: who, ...(avatar === undefined ? {} : { avatar }) } : channelOf;
+    channelOf ??
+    (who === undefined ? undefined : { name: who, ...(avatar === undefined ? {} : { avatar }) });
   if (type === "VIDEO") {
-    const views = parts.find((p) => VIEWS.test(p) && !/watching/i.test(p));
-    const live =
-      badges.some((b) => /^live$/i.test(text(b, "text") ?? "")) ||
-      parts.some((p) => /watching/i.test(p));
-    const published = parts.find((p) => AGE.test(p) && !/watching/i.test(p));
-    const clockText = badge(/^\d{1,3}(?::\d{2}){1,2}$/);
-    const length = clock(clockText);
-    const channel = parts.find((p) => p !== views && p !== published && !/watching/i.test(p));
-    const upcoming = parts.some((p) => /^(premieres|scheduled)/i.test(p));
+    const live = badges.some((b) => text(b, "badge_style")?.endsWith("_LIVE") === true);
+    const length = said.map(clock).find((l) => l !== undefined);
+    // One still to come has a badge that says so where others have their length.
+    const upcoming = !live && length === undefined && said.length > 0;
+    // Its views, then when it came out; one on now says who watches, and one to
+    // come who waits, then when it starts.
+    const facts = rows.at(-1) ?? [];
+    const published = live ? undefined : facts.at(-1);
+    const age = live || upcoming ? undefined : ageIn(language, published);
+    const views = live || upcoming || facts.length < 2 ? undefined : countIn(language, facts[0]);
     return {
       kind: live ? "live" : upcoming ? "upcoming" : "video",
       link: videoLink(id),
       title,
-      ...(from !== undefined
-        ? { channel: from }
-        : channel === undefined
-          ? {}
-          : { channel: { name: channel } }),
+      ...(from === undefined ? {} : { channel: from }),
       ...(length === undefined ? {} : { length }),
       ...(published === undefined ? {} : { published }),
-      ...(views === undefined ? {} : { views: countOf(views)! }),
+      ...(age === undefined ? {} : { age }),
+      ...(views === undefined ? {} : { views }),
       ...(thumbnail === undefined ? {} : { thumbnail }),
     };
   }
   if (type === "PLAYLIST" || type === "PODCAST") {
     if (/^(RD|LL|WL)/.test(id)) return DROPPED;
-    const count = badges
-      .map((b) => text(b, "text"))
-      .find((t) => t !== undefined && /\bvideos?\b|\bepisodes?\b/i.test(t));
-    const n2 = countOf(count);
+    // Its badge: "12 videos".
+    const count = said.map((t) => countIn(language, t)).find((c) => c !== undefined);
     return {
       kind: "playlist",
       link: playlistLink(id),
       title,
       ...(type === "PODCAST" ? { podcast: true as const } : {}),
       ...(from === undefined ? {} : { channel: from }),
-      ...(n2 === undefined ? {} : { count: n2 }),
+      ...(count === undefined ? {} : { count }),
       ...(thumbnail === undefined ? {} : { thumbnail }),
     };
   }
   if (type === "CHANNEL") {
-    const subs = parts.find((p) => /subscribers?/i.test(p));
-    const count = countOf(subs);
+    const count = subscribersIn(rows, language);
     return {
       kind: "channel",
       link: channelLink(id),
@@ -257,11 +260,14 @@ const ofLockup = (n: unknown, channelOf?: Named): Made => {
   return DROPPED;
 };
 
-const ofChannel = (n: unknown): Made => {
+const ofChannel = (n: unknown, language: string): Made => {
   const id = text(n, "id") ?? text(n, "author", "id");
   const title = text(n, "author", "name");
   if (id === undefined || title === undefined) return undefined;
-  const count = countOf(text(n, "subscriber_count") ?? text(n, "short_byline"));
+  // The site puts the handle where its subscribers were, and them where its
+  // videos were.
+  const first = text(n, "subscriber_count") ?? text(n, "short_byline");
+  const count = countIn(language, first?.startsWith("@") === true ? text(n, "video_count") : first);
   const thumbnail = largest(at(n, "author", "thumbnails"));
   const description = text(n, "description_snippet");
   return {
@@ -274,13 +280,13 @@ const ofChannel = (n: unknown): Made => {
   };
 };
 
-const ofPlaylist = (n: unknown): Made => {
+const ofPlaylist = (n: unknown, language: string): Made => {
   const id = text(n, "id");
   const title = text(n, "title");
   if (id !== undefined && /^(RD|LL|WL)/.test(id)) return DROPPED;
   if (id === undefined || title === undefined) return undefined;
   const channel = named(at(n, "author"));
-  const count = countOf(text(n, "video_count") ?? text(n, "video_count_short"));
+  const count = countIn(language, text(n, "video_count") ?? text(n, "video_count_short"));
   const thumbnail = largest(at(n, "thumbnails"));
   return {
     kind: "playlist",
@@ -292,11 +298,11 @@ const ofPlaylist = (n: unknown): Made => {
   };
 };
 
-const ofShort = (n: unknown): Made => {
+const ofShort = (n: unknown, language: string): Made => {
   const id = text(n, "on_tap_endpoint", "payload", "videoId") ?? text(n, "video_id");
   const title = text(n, "overlay_metadata", "primary_text") ?? text(n, "headline");
   if (id === undefined || title === undefined) return undefined;
-  const views = countOf(text(n, "overlay_metadata", "secondary_text"));
+  const views = countIn(language, text(n, "overlay_metadata", "secondary_text"));
   const thumbnail = largest(at(n, "thumbnail")) ?? largest(at(n, "thumbnails"));
   return {
     kind: "video",
@@ -338,9 +344,11 @@ export interface Found {
  * The rows of `nodes`, in order, with the page's continuation token where
  * one ends them.  `shorts`: this is a channel's Shorts tab, where a Short
  * is a row.  `channelOf`: whose page it is, for rows that name no channel.
+ * `language`: the page's, which its counts are written in.
  */
 export const rowsOf = (
   nodes: ReadonlyArray<unknown>,
+  language: string,
   options: { readonly shorts?: boolean; readonly channelOf?: Named } = {},
 ): Found => {
   const found: Found = { rows: [], unread: 0, unknown: [] };
@@ -361,7 +369,7 @@ export const rowsOf = (
       return;
     }
     if (type === "ShortsLockupView" || type === "ReelItem") {
-      if (options.shorts === true) push(() => ofShort(n));
+      if (options.shorts === true) push(() => ofShort(n, language));
       return;
     }
     if (QUIET.has(type)) return;
@@ -370,19 +378,19 @@ export const rowsOf = (
       case "GridVideo":
       case "CompactVideo":
       case "PlaylistVideo":
-        return push(() => ofVideo(n, options.channelOf));
+        return push(() => ofVideo(n, language, options.channelOf));
       case "LockupView":
         if (text(n, "content_type") === "SHORT") {
-          if (options.shorts === true) push(() => ofShort(n));
+          if (options.shorts === true) push(() => ofShort(n, language));
           return;
         }
-        return push(() => ofLockup(n, options.channelOf));
+        return push(() => ofLockup(n, language, options.channelOf));
       case "Channel":
       case "GridChannel":
-        return push(() => ofChannel(n));
+        return push(() => ofChannel(n, language));
       case "Playlist":
       case "GridPlaylist":
-        return push(() => ofPlaylist(n));
+        return push(() => ofPlaylist(n, language));
       default:
         found.unknown.push(type);
     }

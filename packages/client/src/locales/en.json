@@ -1448,6 +1448,7 @@
       "automatic": "Automatic",
       "arroxys": "Arroxy's own",
       "shared": "Shared key",
+      "arroxys_language": "Same as Arroxy",
       "none": "None",
       "unanswered": "Not answered yet"
     },
@@ -1953,6 +1954,8 @@
     "remove_doneHint": "Downloads that finish after you turn this on leave Downloads 5 seconds later; their files stay. A playlist's own row stays, and so does a download that ends with a problem.",
     "related_videos": "Show related videos",
     "related_videosHint": "Turn it off to see a video and nothing else beside it.",
+    "title_language": "Title language",
+    "title_languageHint": "Shows YouTube titles in this language when the uploader has translated them. Title filters use these titles too. Files keep the original title.",
     "usage_reports": "Send anonymous usage reports",
     "usage_reportsHint": "Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site, why some failed and whether you were signed in, and how setting up its tools went. It also sends how you use it, by name only: the features and buttons you used (command line and agent apps too), whether you downloaded videos, sound, pictures or other files, the settings you changed, and whether its requests, such as for a star on GitHub or for feedback, came up and got a yes. Our server also counts your country. The reports never hold your links, files, sign-ins or a setting's value.",
     "usage_reportsUnanswered": "Not answered yet, so nothing is sent. Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site, why some failed and whether you were signed in, and how setting up its tools went. It also sends how you use it, by name only: the features and buttons you used (command line and agent apps too), whether you downloaded videos, sound, pictures or other files, the settings you changed, and whether its requests, such as for a star on GitHub or for feedback, came up and got a yes. Our server also counts your country. The reports never hold your links, files, sign-ins or a setting's value.",

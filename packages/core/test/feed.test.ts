@@ -7,7 +7,13 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { expect, it } from "@effect/vitest";
 import { Effect } from "effect";
-import { type Channel, makeFeed, REFRESH_AFTER, REFRESH_AT_ONCE } from "../src/feed.ts";
+import {
+  type Channel,
+  makeFeed,
+  type Refresh,
+  REFRESH_AFTER,
+  REFRESH_AT_ONCE,
+} from "../src/feed.ts";
 import type { PageAnswer, PageRow } from "../src/sites.ts";
 import type { Micros } from "../src/time.ts";
 import { openFresh } from "./fresh.ts";
@@ -55,7 +61,7 @@ const setup = (site: (address: string, n: number) => PageAnswer) =>
     const clock = { at: 10_000 * MINUTE };
     const asked: Array<string> = [];
     const touched: Array<string> = [];
-    const feed = makeFeed({
+    const made = makeFeed({
       touched: (item) => Effect.sync(() => void touched.push(item.id)),
       sql: db.sql,
       now: Effect.sync(() => clock.at as Micros),
@@ -65,6 +71,12 @@ const setup = (site: (address: string, n: number) => PageAnswer) =>
           return site(address, asked.length);
         }),
     });
+    // Read by the computer, in English, unless `by` says otherwise.
+    const feed = {
+      ...made,
+      read: (channels: ReadonlyArray<Channel>, refresh: Refresh, titles = "en", device = "mac") =>
+        made.read(channels, refresh, { device, titles }),
+    };
     return { feed, clock, asked, touched, sql: db.sql };
   });
 
@@ -174,7 +186,8 @@ it.effect(
       const { feed, touched } = yield* setup((address) =>
         pageOf(address, [
           video("a1a1a1a1a1a"),
-          video("b1b1b1b1b1b", "3 days ago"),
+          // As a read in another language gives it: the words, and what they come to.
+          { ...video("b1b1b1b1b1b", "3 дні тому"), age: 3 * 86400 },
           video("c1c1c1c1c1c", "2 weeks ago"),
         ]),
       );
@@ -184,5 +197,38 @@ it.effect(
       // A row with no age words (a live stream) tells nothing: the newest dated row is 3 days old.
       expect(yield* feed.newestOf(c.item)).toBe(10_000 * MINUTE - 3 * 86400 * SECOND);
       expect(touched).toEqual([c.item.id]);
+    }),
+);
+
+it.effect(
+  "once a person's language of titles changes, openings read each channel anew, one a hold stopped as well, and a phone in another language reads none again",
+  () =>
+    Effect.gen(function* () {
+      const hold = { code: "cooldown", params: { site: "youtube" }, until: 99 * SECOND };
+      const { feed, clock, asked } = yield* setup((a, n) =>
+        n === 4
+          ? {
+              _tag: "problem",
+              kind: "channel",
+              canonical: a,
+              problem: { _tag: "held", hold: hold as never },
+            }
+          : pageOf(a, [video("a1a1a1a1a1a")]),
+      );
+      const both = [channel(1), channel(2)];
+      yield* feed.read(both, "open");
+      clock.at += MINUTE;
+      yield* feed.read(both, "open");
+      expect(asked).toHaveLength(2);
+      yield* feed.read(both, "open", "de", "phone");
+      expect(asked).toHaveLength(2);
+      yield* feed.read(both, "open", "uk");
+      expect(asked).toHaveLength(4);
+      yield* feed.read(both, "open", "uk");
+      expect(asked).toHaveLength(5);
+      expect(asked[4]).toBe(asked[3]);
+      yield* feed.read(both, "open", "uk");
+      yield* feed.read(both, "open", "de", "phone");
+      expect(asked).toHaveLength(5);
     }),
 );

@@ -6693,6 +6693,10 @@
         "text": "crf cq bitrate encoder",
         "note": "Never shown: words people type in Settings' search to find the tables with the number each quality and speed word means for a video encoder when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
       },
+      "title_language": {
+        "text": "youtube translated translation original locale",
+        "note": "Never shown: words people type in Settings' search to find the setting for the language YouTube's titles are shown in when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+      },
       "load_limit": {
         "text": "playlist batch",
         "note": "Never shown: words people type in Settings' search to find the setting for how many entries of a list are looked up at a time when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."

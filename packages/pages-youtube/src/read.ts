@@ -14,16 +14,18 @@ import type {
   SearchFilters,
 } from "@arroxy/pages/reader";
 import { Parser, YT, YTNodes, type Innertube } from "youtubei.js";
+import { countIn } from "./counts.ts";
 import { decodeFilters, encodeFilters } from "./filters.ts";
 import {
   at,
   channelLink,
-  countOf,
   isChannelId,
   listOf,
   MAPPED,
   num,
   rowsOf,
+  rowsSaid,
+  subscribersIn,
   text,
   typeOf,
   type Found,
@@ -91,15 +93,6 @@ const TABS = {
 } as const;
 export type Tab = keyof typeof TABS;
 export const isTab = (s: string): s is Tab => Object.hasOwn(TABS, s);
-/** A tab's title on the channel page, as its path segment. */
-const SEGMENT: { readonly [title: string]: Tab } = {
-  videos: "videos",
-  shorts: "shorts",
-  live: "streams",
-  playlists: "playlists",
-  podcasts: "podcasts",
-  releases: "releases",
-};
 
 const call = async (yt: Innertube, path: string, args: { readonly [k: string]: unknown }) => {
   // Without `parse`, the library hands back the answer's JSON, which is
@@ -109,6 +102,9 @@ const call = async (yt: Innertube, path: string, args: { readonly [k: string]: u
   };
   return parsed(res.data);
 };
+
+/** The language a session asks the site's pages in. */
+const languageOf = (yt: Innertube): string => yt.session.context.client.hl;
 
 /** What a parsed response holds under `key`: the library wraps a page's one node as a result with `item()`. */
 const itemOf = (page: unknown, key: string): unknown => {
@@ -133,7 +129,7 @@ const appended = (page: Parsed): ReadonlyArray<unknown> =>
 const continued = async (
   yt: Innertube,
   token: string,
-  options: Parameters<typeof rowsOf>[1],
+  options: Parameters<typeof rowsOf>[2],
 ): Promise<PageRead> => {
   // `path`, the continuation, and for a channel's tab whose page it is.
   const [path = "", continuation = "", whose] = token.split("\n");
@@ -142,7 +138,10 @@ const continued = async (
   const channelOf = whose === undefined ? undefined : (JSON.parse(whose) as Named);
   const { page, failed } = await call(yt, path, { continuation });
   return done(
-    rowsOf(appended(page), { ...options, ...(channelOf === undefined ? {} : { channelOf }) }),
+    rowsOf(appended(page), languageOf(yt), {
+      ...options,
+      ...(channelOf === undefined ? {} : { channelOf }),
+    }),
     failed,
     undefined,
   );
@@ -178,7 +177,7 @@ const readSearch = async (
   )?.getType(YTNodes.SectionList)?.[0];
   if (list === undefined) throw new Empty("No contents found in search response");
   const estimated = num(page, "estimated_results");
-  return done(rowsOf(listOf(list, "contents")), failed, {
+  return done(rowsOf(listOf(list, "contents"), languageOf(yt)), failed, {
     kind: "search",
     words,
     filters,
@@ -222,16 +221,11 @@ const readChannel = async (
   const tabs = listOf(itemOf(page, "contents"), "tabs");
   const here = tabs.find((t) => at(t, "selected") === true);
   const holds = at(here, "content");
-  const meta = listOf(at(header, "content", "metadata"), "metadata_rows").flatMap((r) =>
-    listOf(r, "metadata_parts").flatMap((p) => {
-      const t = text(p, "text");
-      return t === undefined ? [] : [t];
-    }),
-  );
-  const handle = meta.find((m) => m.startsWith("@")) ?? text(header, "channel_handle");
-  const subscribers = countOf(
-    meta.find((m) => /subscribers?$/i.test(m)) ?? text(header, "subscribers"),
-  );
+  const language = languageOf(yt);
+  const meta = rowsSaid(at(header, "content", "metadata"));
+  const handle = meta.flat().find((m) => m.startsWith("@")) ?? text(header, "channel_handle");
+  const subscribers =
+    subscribersIn(meta, language) ?? countIn(language, text(header, "subscribers"));
   const avatar =
     text(at(header, "content", "image", "avatar", "image", 0), "url") ??
     text(at(header, "author", "thumbnails", 0), "url");
@@ -239,14 +233,14 @@ const readChannel = async (
   const segments = [
     ...new Set(
       tabs.flatMap((t) => {
-        const title = (text(t, "title") ?? "").toLowerCase();
-        return Object.hasOwn(SEGMENT, title) ? [SEGMENT[title]!] : [];
+        const segment = text(t, "endpoint", "metadata", "url")?.split("/").at(-1) ?? "";
+        return isTab(segment) ? [segment] : [];
       }),
     ),
   ];
   const body = typeOf(holds) === undefined ? [] : [holds];
   const channelOf: Named = { name: title, link: channelLink(id) };
-  const found = rowsOf(body, { shorts: tab === "shorts", channelOf });
+  const found = rowsOf(body, language, { shorts: tab === "shorts", channelOf });
   // Its next rows are the same channel's.
   if (found.next !== undefined) found.next = `${found.next}\n${JSON.stringify(channelOf)}`;
   return done(found, failed, {
@@ -277,20 +271,28 @@ const readPlaylist = async (
   const info = list.info as unknown;
   const title = text(info, "title");
   if (title === undefined) throw new Error("a playlist page with no title");
-  const author = text(info, "author", "name")?.replace(/^by\s+/i, "");
+  // "by Redlist" is one text, and another language's word before the name can't
+  // be told from it: the channel's handle stands for it there.
+  const named = text(info, "author", "name");
+  const handle = /\/(@[^/?]+)$/.exec(text(info, "author", "url") ?? "")?.[1];
+  const author = languageOf(yt).startsWith("en")
+    ? named?.replace(/^by\s+/i, "")
+    : handle === undefined
+      ? named
+      : decodeURIComponent(handle);
   const authorId = text(info, "author", "id");
   const avatar = text(at(info, "author", "thumbnails", 0), "url");
-  const count = countOf(text(info, "total_items"));
+  const count = countIn(languageOf(yt), text(info, "total_items"));
   const updated = text(info, "last_updated");
   const description = text(info, "description");
-  const found = rowsOf(list.items as ReadonlyArray<unknown>);
+  const found = rowsOf(list.items as ReadonlyArray<unknown>, languageOf(yt));
   const continuation = (
     page["contents_memo"] as
       | { getType: (...c: ReadonlyArray<unknown>) => ReadonlyArray<unknown> }
       | undefined
   )?.getType(YTNodes.ContinuationItem, YTNodes.ContinuationItemView);
   const last = continuation?.at(0);
-  const more = last === undefined ? undefined : rowsOf([last]).next;
+  const more = last === undefined ? undefined : rowsOf([last], languageOf(yt)).next;
   if (more !== undefined) found.next = more;
   return done(found, failed, {
     kind: "playlist",
@@ -314,10 +316,19 @@ const readPlaylist = async (
 
 // ---- Watch.
 
+/** The words a watch page dates its video with. */
+const datedOf = (page: Parsed): string | undefined => {
+  const results = at(itemOf(page, "contents"), "results") as
+    | { firstOfType: (c: unknown) => unknown }
+    | undefined;
+  return text(results?.firstOfType(YTNodes.VideoPrimaryInfo), "published");
+};
+
 const readWatch = async (
   yt: Innertube,
   id: string,
   token: string | undefined,
+  english: () => Promise<Innertube>,
 ): Promise<PageRead> => {
   if (token !== undefined) return continued(yt, token, {});
   const { page, failed } = await call(yt, "/next", { videoId: id });
@@ -343,14 +354,20 @@ const readWatch = async (
   const live = at(primary, "view_count", "is_live") === true;
   // The count the page writes; the site sends originalViewCount as "0"
   // beside it on most videos, so that number is read only where no words are.
+  const viewed = text(primary, "view_count", "view_count");
   const views =
-    countOf(text(primary, "view_count", "view_count")) ??
-    num(primary, "view_count", "original_view_count");
+    viewed === undefined
+      ? num(primary, "view_count", "original_view_count")
+      : countIn(languageOf(yt), viewed);
   const description = text(info, "description");
+  // Only the date's words tell one still to come from one on now, so a live
+  // page in another language is asked for once more in English.
+  const told =
+    live && languageOf(yt) !== "en"
+      ? datedOf((await call(await english(), "/next", { videoId: id })).page)
+      : published;
   const starts =
-    published !== undefined && /^(premieres|scheduled|starts)/i.test(published)
-      ? published
-      : undefined;
+    told !== undefined && /^(premieres|scheduled|starts)/i.test(told) ? published : undefined;
   const bar = at(itemOf(page, "player_overlays"), "decorated_player_bar", "player_bar");
   const chapters = listOf(bar, "markers_map")
     .flatMap((m) => listOf(m, "value", "chapters"))
@@ -367,7 +384,7 @@ const readWatch = async (
     )?.contents ??
     (secondary as unknown as ReadonlyArray<unknown> | undefined) ??
     [];
-  const related = rowsOf(feed);
+  const related = rowsOf(feed, languageOf(yt));
   return done(related, failed, {
     kind: "watch",
     title,
@@ -441,8 +458,8 @@ const commentOf = (video: string, view: unknown): Comment | undefined => {
   const author = text(view, "author", "id");
   const avatar = text(at(view, "author", "thumbnails", 0), "url");
   const published = text(view, "published_time");
-  const likes = countOf(text(view, "like_count") ?? "0");
-  const replies = countOf(text(view, "reply_count") ?? "0");
+  const likes = countIn("en", text(view, "like_count") ?? "0");
+  const replies = countIn("en", text(view, "reply_count") ?? "0");
   return {
     id,
     link: `https://www.youtube.com/watch?v=${video}&lc=${encodeURIComponent(id)}`,
@@ -492,7 +509,8 @@ const readComments = async (
     const type = typeOf(n);
     if (type === "CommentsHeader") {
       const written = text(n, "count");
-      count = written !== undefined && /^[\d,]+ /.test(written) ? countOf(written) : undefined;
+      count =
+        written !== undefined && /^[\d,]+ /.test(written) ? countIn("en", written) : undefined;
     } else if (type === "CommentThread") {
       const view = at(n, "comment");
       const c = commentOf(video, view);

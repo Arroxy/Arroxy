@@ -2,6 +2,7 @@
 // preload, which proves the page and names the daemon's endpoint; in a
 // browser, through the dev server's same-origin path (`dev/core.ts`), so a
 // page opened on another device reaches it the same way.
+import { languageShown } from "@arroxy/client/language";
 import type { Reach } from "@arroxy/client/live";
 import type { Prover } from "@arroxy/client/session";
 import { bridge } from "./bridge";
@@ -30,6 +31,7 @@ export const reachOf = (): Reach => {
       startsCore: true,
       client: "renderer",
       language: navigator.language,
+      shown: languageShown(undefined, navigator.languages).shown,
     };
   const scheme = location.protocol === "https:" ? "wss:" : "ws:";
   return {
@@ -37,6 +39,7 @@ export const reachOf = (): Reach => {
     prover: sameOriginProver,
     client: "renderer",
     language: navigator.language,
+    shown: languageShown(undefined, navigator.languages).shown,
   };
 };
 

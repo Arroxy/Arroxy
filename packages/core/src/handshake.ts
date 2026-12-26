@@ -57,6 +57,7 @@ export type Outcome =
       readonly _tag: "session";
       readonly client: string;
       readonly language?: string;
+      readonly shown?: string;
       readonly agent?: string;
     }
   | { readonly _tag: "stop" }
@@ -219,10 +220,12 @@ export const handshake = async (socket: Duplex, view: DaemonView): Promise<Outco
         });
       reader.detach();
       const language = f["language"];
+      const shown = f["shown"];
       return {
         _tag: "session",
         client: String(hello["client"]),
         ...(typeof language === "string" ? { language } : {}),
+        ...(typeof shown === "string" ? { shown } : {}),
         ...(typeof f["agent"] === "string" ? { agent: f["agent"] } : {}),
       };
     }

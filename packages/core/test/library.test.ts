@@ -2093,6 +2093,32 @@ const listed = (
       { id: `listing of ${list.id}`, fromTop: true },
     );
   });
+
+it.effect("a list listed again for another language shows its entries' titles in that one", () =>
+  Effect.gen(function* () {
+    const { library } = yield* setup;
+    yield* listed(library, five, "Five", []);
+    const titleOnceListed = (title: string, englishTitle?: string) =>
+      Effect.gen(function* () {
+        const row = {
+          leadsTo: { site: "fixture", id: "a" },
+          isList: false,
+          position: 1,
+          title,
+          ...(englishTitle === undefined ? {} : { englishTitle }),
+          catalog: { title: "A review" },
+        };
+        const listing = { id: `for ${title}`, fromTop: true };
+        const [entry] = yield* library.noteEntries(five, [row], 1, listing);
+        return (yield* library.entry(entry!.id))?.title;
+      });
+    expect(yield* titleOnceListed("A review")).toBe("A review");
+    expect(yield* titleOnceListed("Огляд", "A review")).toBe("Огляд");
+    expect(yield* titleOnceListed("Test", "A review")).toBe("Test");
+    expect(yield* titleOnceListed("A review")).toBe("A review");
+  }),
+);
+
 // An entry's making: its item, the list it lands under, its folder's levels
 // rendered as the planner renders `{list}`, and the list whose playlist it joins.
 const entryOf = (

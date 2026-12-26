@@ -1162,6 +1162,13 @@ A few rules describe features designed but not built yet, such as subscriptions,
   A watch page's rows are the videos its site relates to it; while `related_videos` is off the core gives none, and no page after them, to every client alike.
   Why: a look-up per page would write an add, a task and its entries for every click and wait a downloader's process start per page.
   Ruled out: a page reader as a lister in a site's downloader order, which would make browsing write list tasks.
+- **The language of titles is one setting, `title_language`, for lists, searches and site pages alike; unset, it is the language Arroxy is shown in to the person who asks, or who added the list.**
+  A download's own look-up is never given it, so its file keeps the title its uploader wrote.
+  A list is listed in English, and a second run beside it reads its videos' titles alone (`titlesBeside`), so its name, its folder, its counts and why it failed never depend on the setting.
+  A row keeps its English title too, for a title filter written by it.
+  A site page is read once, in that language, and a count it words is read by that language's words or left out, never guessed (`counts.ts`).
+  Why: a video under two titles, one in Downloads and one in Explore, looks like two videos, and a file or folder whose name follows a translation changes with the setting.
+  Ruled out: listing once in that language, where yt-dlp reads views wrong, loses which videos are still to come, and names the list in it.
 - **Sites reads pages through one reader per site (`packages/pages`), anonymous, on the route, under its own pacing of two at once 250 ms apart and the site's cooldowns.**
   A reader's `recognize` says, with no request, whether an address has a page and its canonical form; its `read` gets the route's client only, never a sign-in.
   A page that needs an account offers Look it up, which the downloader's identity ladder serves.
@@ -1176,7 +1183,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   A page it can't read at all is `unreadable`; the site's refusals (HTTP 429 or 403) are the site's cooldown, which downloads share, and an empty answer the site didn't mark backs off that read alone, once, and is never the site's cooldown.
 - **The front builds Following from Library's followed lists and Sites' cache of each one's newest uploads, which a refresh reads within a budget.**
   `find` of site page rows with `following` gives the newest videos of the followed channels, newest first, and its next pages read only what the first page's check kept.
-  A refresh reads at most 50 channels, never checked first and then the least recently checked, three at once as page pacing allows, when Following opens and its newest check is over 30 minutes old, or when the person asks; a refusal stops the rest and the answer says when it goes on.
+  A refresh reads at most 50 channels, never checked first and then the least recently checked, three at once as page pacing allows, when Following opens and its newest check is over 30 minutes old or the person's title language changed since they last opened it, or when they ask; a refusal stops the rest and the answer says when it goes on.
   A channel that reads as missing is marked gone on its record and stays followed, to be unfollowed.
   The cache (`sites_channel_rows`) holds nothing the site wouldn't give again, so a migration may drop it; a page read writes no Library record, and only the Follow edit does.
   Why: one list for every followed channel needs no account, and a bounded refresh keeps Following from becoming a crawl of the site.

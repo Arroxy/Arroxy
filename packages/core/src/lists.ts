@@ -323,6 +323,8 @@ export interface WalkContext {
   readonly paused: boolean;
   readonly pausedAsking: boolean;
   readonly plan: Plan;
+  readonly language?: string; // the one its add was made in
+  readonly device?: string; // the one its add came from
   readonly loadLimit: number; // the setting, which Automatic how many takes
   // A look-up's walk (ARCHITECTURE.md, Adds and subscriptions, "A look-up
   // is an add"), whose preselection keeps the load limit (`preselecting`).
@@ -3165,6 +3167,8 @@ export const makeLists = (deps: ListsDeps) => {
       ...(data.listing?.cursor === undefined || data.header?.changes === true
         ? {}
         : { cursor: data.listing.cursor }),
+      ...(c.language === undefined ? {} : { language: c.language }),
+      ...(c.device === undefined ? {} : { device: c.device }),
       list: (list, header) =>
         Effect.gen(function* () {
           const facts = factsOf(header);
@@ -3958,7 +3962,10 @@ export const makeLists = (deps: ListsDeps) => {
   const shownOf = (r: WalkedDb, e: EntryRow | undefined) => {
     const d = rowDataOf(r);
     const kept = keptProbed(d);
-    const title = kept?.catalog.title ?? d.row.title ?? e?.title;
+    // A title in the person's language stays once the look-up brings the
+    // item's own, so none changes while they choose.
+    const translated = d.row.englishTitle === undefined ? undefined : d.row.title;
+    const title = translated ?? kept?.catalog.title ?? d.row.title ?? e?.title;
     const catalog = kept?.catalog ?? e?.catalog;
     const duration = kept?.duration ?? d.row.duration;
     const live = kept === undefined ? d.row.live : kept.live;

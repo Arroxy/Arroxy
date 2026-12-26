@@ -146,6 +146,96 @@ it.effect("a watch page is read from /next alone, with its details and related v
   }),
 );
 
+// A captured page as YouTube gives it in another language: `words`, by the
+// language asked, put in place of its English ones.
+const inWords = (
+  name: string,
+  language: string,
+  words: { readonly [language: string]: ReadonlyArray<readonly [from: string, to: string]> },
+) => {
+  const fixture = load(name);
+  const sent: Array<Sent> = [];
+  const http = fixtureHttp(fixture, {
+    sent,
+    answer: (_path, response, status, asked) => {
+      let said = JSON.stringify(response);
+      for (const [from, to] of words[asked ?? ""] ?? []) {
+        if (name === "watch") expect(said).toContain(from);
+        said = said.replaceAll(from, to);
+      }
+      return new Response(said, { status });
+    },
+  });
+  return Effect.map(
+    youtubeReader("US").read(fixture.address, undefined, http, language),
+    (page) => ({ page, asked: sent.map((s) => s.language) }),
+  );
+};
+const viewed = (text: string) => `"viewCount":{"simpleText":"${text}"}`;
+const dated = (text: string) => `"dateText":{"simpleText":"${text}"}`;
+
+it.effect(
+  "a page in another language keeps its channel's subscribers, its rows' views and ages, and a premiere's start",
+  () =>
+    Effect.gen(function* () {
+      const english = yield* read("channel");
+      const { page, asked } = yield* inWords("channel", "uk", {
+        uk: [
+          ["21.5M subscribers", "21,5 млн підписників"],
+          ["M views", " млн переглядів"],
+          ["K views", " тис. переглядів"],
+          ["1 year ago", "1 рік тому"],
+          ["years ago", "роки тому"],
+          ["1 month ago", "1 місяць тому"],
+          ["months ago", "місяців тому"],
+          ["weeks ago", "тижні тому"],
+          ["days ago", "днів тому"],
+        ],
+      });
+      expect(new Set(asked)).toEqual(new Set(["uk"]));
+      const kept = (p: PageRead) => ({
+        subscribers: p.header?.kind === "channel" ? p.header.subscribers : undefined,
+        rows: p.rows.map((r) => [r.views, r.age]),
+      });
+      expect(kept(page)).toEqual(kept(english));
+      expect(kept(page).subscribers).toBe(21_500_000);
+      expect(page.rows[0]!.age).toBeGreaterThan(0);
+      const live = (when: string, waiting: string) =>
+        [
+          [viewed("450,457,757 views"), `${viewed(waiting)},"isLive":true`],
+          [dated("Apr 24, 2005"), dated(when)],
+        ] as const;
+      const premiere = yield* inWords("watch", "uk", {
+        uk: live("Прем’єра відбудеться 28 груд. 2026 р.", "Чекають: 15"),
+        en: live("Premieres Dec 28, 2026", "15 waiting"),
+      });
+      expect(premiere.page.header).toMatchObject({
+        live: true,
+        starts: "Прем’єра відбудеться 28 груд. 2026 р.",
+      });
+    }),
+);
+
+it.effect("a playlist in another language names its owner without the word before the name", () =>
+  Effect.gen(function* () {
+    const { page } = yield* inWords("playlist", "uk", {
+      uk: [["by Redlist", "власник: Redlist"]],
+    });
+    expect(page.header).toMatchObject({ owner: { name: "@Redlist-JustHits" }, count: 200 });
+  }),
+);
+
+// The page's own originalViewCount says "0" beside whatever its words say.
+it.effect("a video with one view, which Arabic writes with no digit, shows no count, not 0", () =>
+  Effect.gen(function* () {
+    const { page } = yield* inWords("watch", "ar", {
+      ar: [[viewed("450,457,757 views"), viewed("مشاهدة واحدة")]],
+    });
+    expect(page.header).toMatchObject({ kind: "watch", title: "Me at the zoo" });
+    expect(page.header).not.toHaveProperty("views");
+  }),
+);
+
 it.effect(
   "a channel's handle is asked of the site once, then its tab, and each request reads uncompressed",
   () =>

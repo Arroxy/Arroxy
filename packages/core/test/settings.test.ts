@@ -1269,6 +1269,42 @@ it.effect(
     }),
 );
 
+it.effect(
+  "titles come in the language Arroxy is shown in, by YouTube's code for it, until another is picked",
+  () =>
+    Effect.gen(function* () {
+      const { settings, write } = yield* setup;
+      const read = (asked: ReadonlyArray<string | undefined>) =>
+        Effect.forEach(asked, (a) => settings.titleLanguage(a, "phone"));
+      expect(
+        yield* read(["uk", "pt-BR", "zh-Hant-HK", "zh-Hans", "es-MX", "en-US", undefined]),
+      ).toEqual(["uk", "pt", "zh-TW", "zh-CN", "es", "en", "en"]);
+      // Arroxy has no words in Greek: it is shown in the next language the
+      // phone's system has, which its app says.
+      expect(yield* read(["el"])).toEqual(["en"]);
+      settings.appShows("phone", "de");
+      expect(yield* read(["el", "uk"])).toEqual(["de", "uk"]);
+      yield* write([{ ref: { _tag: "setting", key: "title_language" }, patch: { value: "el" } }]);
+      expect(yield* read(["uk", undefined])).toEqual(["el", "el"]);
+    }),
+);
+
+it.effect("a title language YouTube doesn't have is refused with those it has", () =>
+  Effect.gen(function* () {
+    const { settings, write } = yield* setup;
+    const pick = (value: string | null) =>
+      write([{ ref: { _tag: "setting", key: "title_language" }, patch: { value } }]);
+    yield* pick("uk");
+    expect(yield* pick("ukrainian")).toMatchObject({
+      _tag: "invalid",
+      problems: [
+        { path: ["batch", 0, "patch", "value"], allowed: expect.arrayContaining(["uk", "iw"]) },
+      ],
+    });
+    expect(yield* settings.titleLanguage(undefined, undefined)).toBe("uk");
+  }),
+);
+
 // A proxy address the core's own requests or the tools can't go out on
 // would hold every download: saving it is refused, saying why and which
 // forms work, while every form yt-dlp takes and Arroxy can use is kept as

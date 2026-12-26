@@ -5005,6 +5005,10 @@
         "text": "Shared key",
         "note": "What a site's key setting means while the user leaves it empty: the downloader's key shared among everyone who uses it, not the user's own. Shown as the setting's value."
       },
+      "arroxys_language": {
+        "text": "Same as Arroxy",
+        "note": "What the title language setting means while the user leaves it empty: YouTube's titles come in the same language as Arroxy's own window. Shown as the setting's value and as the first choice of its menu, above the languages."
+      },
       "none": {
         "text": "None",
         "note": "What a file or browser setting means while the user leaves it empty: nothing is read. Shown as the setting's value or an empty field's placeholder."
@@ -6566,6 +6570,14 @@
     "related_videosHint": {
       "text": "Turn it off to see a video and nothing else beside it.",
       "note": "Explanation under that switch. It leaves out the list of other videos the site suggests beside a video."
+    },
+    "title_language": {
+      "text": "Title language",
+      "note": "Label of a menu of languages, such as Ukrainian: the language YouTube's video titles are shown in, in the lists a person adds, such as a playlist, a channel or a search."
+    },
+    "title_languageHint": {
+      "text": "Shows YouTube titles in this language when the uploader has translated them. Title filters use these titles too. Files keep the original title.",
+      "note": "Explanation under that menu. Many uploaders write a video's title in several languages, and YouTube then shows the one asked for. Title filters are the user's own rules that keep or leave out a list's videos by words in their titles: they compare with the titles shown in this language. A downloaded file's name always uses the title in the uploader's own language."
     },
     "usage_reports": {
       "text": "Send anonymous usage reports",

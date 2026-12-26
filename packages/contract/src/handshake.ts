@@ -194,10 +194,14 @@ export const ClientFrame = frames([
   // `language`: the OS locale of the app that opens the session, which
   // becomes its device's `locale`.  Why: the core's own OS locale is the
   // server's on a NAS, not the user's.
+  // `shown`: the language that app shows its words in to a person who picked
+  // none, by all their system's languages in order.  Titles follow it where
+  // Arroxy has no words for `language`, the first of them.
   // `agent`: the name the agent app gives itself, from the MCP adapter; free
   // text, which the core only matches against the apps it knows (uses.ts).
   Schema.TaggedStruct("session", {
     language: Schema.optionalKey(OwnText),
+    shown: Schema.optionalKey(OwnText),
     agent: Schema.optionalKey(OwnText),
   }),
   Schema.TaggedStruct("stop", {}), // drains, as Quit does, and ends the app

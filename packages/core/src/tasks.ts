@@ -8416,6 +8416,8 @@ export const makeTasks = (
         paused: pausedOf(t, a, q, "turn", rest) !== undefined,
         pausedAsking: pausedOf(t, a, q, askingLane, rest) !== undefined,
         plan: { ...plan, choices },
+        language: a.language ?? env.locale,
+        ...(a.device == null ? {} : { device: a.device }),
         loadLimit: yield* loadLimit,
         lookUp: markedLookUp(a),
         howManyAnswered: howManyAnswered(a, t.id, choices["howMany"]?.value),
@@ -14831,7 +14833,7 @@ export const makeTasks = (
           const catalog =
             entry === undefined
               ? item && known.get(itemKeyOf(item))
-              : { ...entry.catalog, title: entry.catalog.title ?? entry.title };
+              : { ...entry.catalog, title: entry.title ?? entry.catalog.title };
           out.set(t.id, {
             url: inputUrl(t),
             link: undefined,
@@ -22157,7 +22159,7 @@ export const makeTasks = (
       const entry =
         kept === undefined || kept.isList ? undefined : yield* library.entry(kept.entry);
       if (kept !== undefined && entry !== undefined) {
-        const title = entry.catalog.title ?? entry.title;
+        const title = entry.title ?? entry.catalog.title;
         return {
           ...summaryOf(
             inputUrl(t),

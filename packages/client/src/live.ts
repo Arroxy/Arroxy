@@ -122,6 +122,8 @@ export type Reach = {
   readonly client: string;
   /** The locale of the app or browser the window runs in, which the session reports as its device's. */
   readonly language?: string;
+  /** The language the window shows its words in for the system's languages, which the session reports too. */
+  readonly shown?: string;
 };
 
 /** A record as the store holds it: read leniently, keyed by its ref. */
@@ -510,7 +512,7 @@ export const dial = (reach: Reach): Effect.Effect<Dialed, never, Scope.Scope> =>
     const connection = connectionOf(h.value.state);
     if (connection._tag !== "ready") return { _tag: "not_ready", connection } as const;
     const s = yield* Effect.exit(
-      open(channel, reach.prover, reach.client, translated, reach.language),
+      open(channel, reach.prover, reach.client, translated, reach.language, undefined, reach.shown),
     );
     // Gone between the hello and the session: tried again like any other.
     return Exit.isSuccess(s)

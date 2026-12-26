@@ -51,7 +51,8 @@ export type RowKind = "video" | "live" | "upcoming" | "channel" | "playlist";
  * One row of a page: a link with what the site shows of it.  Never an offer:
  * what is downloaded or played goes through a look-up.  Counts are numbers;
  * `published` is the site's own words ("3 weeks ago"), the only date a list
- * row gives.  Every text field is the site's.
+ * row gives, and `age` how many seconds ago they say, to their unit, where the
+ * video is out and they do.  Every text field is the site's.
  */
 export interface Row {
   readonly kind: RowKind;
@@ -60,6 +61,7 @@ export interface Row {
   readonly channel?: Named;
   readonly length?: number;
   readonly published?: string;
+  readonly age?: number;
   readonly views?: number;
   readonly thumbnail?: string;
   /** A playlist's videos, a channel's subscribers. */
@@ -191,7 +193,8 @@ export interface Reader {
   readonly version: string;
   readonly recognize: (address: string) => Recognized;
   /**
-   * Reads `canonical` (a `recognize`d address), or the rows after `token`.
+   * Reads `canonical` (a `recognize`d address), or the rows after `token`, in
+   * `language` where the user picked one for titles, by the site's own code.
    * Every request goes through `http`, anonymous, and none through any
    * other path.
    */
@@ -199,6 +202,7 @@ export interface Reader {
     canonical: string,
     token: string | undefined,
     http: HttpClient.HttpClient,
+    language?: string,
   ) => Effect.Effect<PageRead, PageFailure>;
   /**
    * The comments of the watch page at `canonical`, in `sort`'s order, or

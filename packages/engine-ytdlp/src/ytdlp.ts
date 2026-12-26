@@ -83,6 +83,7 @@ import {
   Exit,
   FiberSet,
   FileSystem,
+  Latch,
   Option,
   type PlatformError,
   Result,
@@ -1189,6 +1190,8 @@ const baseArgs = (a: {
   readonly tools: Tools;
   readonly spacing: number | undefined;
   readonly listing?: boolean;
+  /** The language the run asks YouTube in (`titlesBeside`); left out, yt-dlp's own, English. */
+  readonly titles?: string | undefined;
   /** The call downloads, so the FFmpeg yt-dlp starts for a stream gets TLS checks (`ffmpegInput`). */
   readonly downloads?: boolean;
 }): ReadonlyArray<string> => [
@@ -1199,6 +1202,7 @@ const baseArgs = (a: {
   ...(a.route._tag === "proxy"
     ? ["--config-locations", routeFile(a.run), ROUTE_READ]
     : ["--proxy", ""]),
+  ...(a.titles === undefined ? [] : ["--extractor-args", `youtube:lang=${a.titles}`]),
   // yt-dlp hands some streams to FFmpeg, which can't use the route's proxy
   // (`beyondFfmpeg`); forced native, it keeps HLS and DASH to itself.  A
   // stream it hands over anyway, such as a manifest its own downloader
@@ -5300,6 +5304,7 @@ const stop = (reason: Stop["reason"]): Stop => ({ _tag: "stop", reason });
 
 interface Listing {
   readonly spawner: Spawner["Service"];
+  readonly fs: FileSystem.FileSystem;
   readonly route: Route;
   readonly run: Run;
   readonly tools: Tools;
@@ -5339,6 +5344,98 @@ const listOffer = (header: ListHeader, applied: ReadonlyArray<number>, info?: Ob
     appliedAtSite: applied,
   };
 };
+
+// The titles of a YouTube list's videos in the language the person reads them
+// in, by a second run beside the listing `target` and `items` name, for as
+// long as its scope is open.  The listing itself stays in yt-dlp's English: in
+// another language yt-dlp reads counts wrong ("72 млн" as 72), loses which
+// videos are still to come, YouTube says in that language why a list is gone,
+// and a list's own name changes, and with it its folder (2026.10.26).
+//
+// The answer lays the titles over a batch of its rows, once this run has gone
+// past the batch or ended: a title it didn't give, as after it failed, stays
+// as listed.  A list among the rows keeps the name it is listed under.  Its
+// requests count as the listing's, so one that loops ends both.
+const titlesBeside = (
+  l: Listing,
+  language: string,
+  spacing: number | undefined,
+  items: ReadonlyArray<string>,
+  target: string,
+) =>
+  Effect.gen(function* () {
+    const titles = new Map<string, string>();
+    let reached = 0;
+    const moved = Latch.makeUnsafe(false);
+    // yt-dlp writes its cookies file as it ends, which the listing may be
+    // reading: this run has a copy of its own.
+    const { cookies, ...run } = l.run;
+    const copy = path.join(run.scratch, "titles-cookies.txt");
+    if (cookies !== undefined) yield* Effect.orDie(l.fs.copyFile(cookies.file, copy));
+    const asked: Run =
+      cookies === undefined ? run : { ...run, cookies: { ...cookies, file: copy } };
+    const args = [
+      ...baseArgs({
+        route: l.route,
+        run: asked,
+        tools: l.tools,
+        spacing,
+        listing: true,
+        titles: language,
+      }),
+      ...PROBING,
+      "--flat-playlist",
+      "--lazy-playlist",
+      ...items,
+      "-O",
+      "%(.{id,title,playlist_index})j",
+      ...(yield* linkArgs(run, [target])),
+    ];
+    const onLine = (line: string) =>
+      Effect.sync(() => {
+        let row: Json;
+        try {
+          row = JSON.parse(line) as Json;
+        } catch {
+          return;
+        }
+        if (!isObj(row)) return;
+        const [id, title] = [str(row, "id"), str(row, "title")];
+        if (id !== undefined && title !== undefined) titles.set(id, title);
+        reached = Math.max(reached, int(row, "playlist_index") ?? 0);
+        moved.openUnsafe();
+      });
+    yield* runYtdlp(
+      l.spawner,
+      commandOf(l.tools, args, run.scratch),
+      onLine,
+      asked,
+      l.requests,
+    ).pipe(
+      Effect.ignore,
+      Effect.ensuring(
+        Effect.sync(() => {
+          reached = Infinity;
+          moved.openUnsafe();
+        }),
+      ),
+      Effect.forkScoped,
+    );
+    return (rows: ReadonlyArray<{ readonly entry: Entry; readonly id: string }>) =>
+      Effect.gen(function* () {
+        const last = rows.at(-1)?.entry.position ?? 0;
+        while (reached < last) {
+          moved.closeUnsafe();
+          yield* moved.await;
+        }
+        return rows.map(({ entry, id }) => {
+          const title = titles.get(id);
+          return title === undefined || title === entry.title || entry.isList
+            ? { entry, id }
+            : { entry: compact<Entry>({ ...entry, title, englishTitle: entry.title }), id };
+        });
+      });
+  });
 
 // A channel's own page, with no entry listed (`-J -I 0`): its name and id.
 const channelPage = (l: Listing, root: string) =>
@@ -5499,7 +5596,11 @@ const listProbe = (l: Listing) =>
     let channel = tabbed?.channel;
     const range = positionRange(l.walk);
     const cursor = cursorOf(l.walk.cursor);
-    const spacing = yield* l.run.spacing.get;
+    const { titleLanguage } = l.run;
+    const language = yt === undefined || titleLanguage === "en" ? undefined : titleLanguage;
+    // Two runs beside each other keep the pace of one.
+    const pace = yield* l.run.spacing.get;
+    const spacing = pace === undefined || language === undefined ? pace : pace * 2;
     let header: ListHeader | undefined;
     let item: Obj | undefined;
     let closing: Obj | undefined;
@@ -5527,6 +5628,10 @@ const listProbe = (l: Listing) =>
           ...(yield* linkArgs(l.run, [target])),
         ];
         const batch: Array<{ readonly entry: Entry; readonly id: string }> = [];
+        const titled =
+          language === undefined
+            ? undefined
+            : yield* titlesBeside(l, language, spacing, items, target);
         let further = false; // a row came, past the walk's cursor
         let checking = check;
         // yt-dlp pages through the rows before `from` to reach it.
@@ -5537,11 +5642,11 @@ const listProbe = (l: Listing) =>
         // `last`: no row follows in the list either.
         const flush = (ended: boolean, last = ended) =>
           Effect.gen(function* () {
-            const rows = yield* bareTracksResolved(
-              l,
-              spacing,
-              batch.splice(0, ended ? batch.length : BATCH),
-            );
+            const listed = batch.splice(0, ended ? batch.length : BATCH);
+            const rows =
+              titled === undefined
+                ? yield* bareTracksResolved(l, spacing, listed)
+                : yield* titled(listed);
             const end = rows.at(-1);
             if (end === undefined) return;
             const answer = yield* l.report.entries(
@@ -5625,7 +5730,7 @@ const listProbe = (l: Listing) =>
           ),
           Effect.catchTag("stop", () => Effect.succeed("enough" as const)),
         );
-      });
+      }).pipe(Effect.scoped);
 
     const resumable = cursor !== undefined && yt?.kind !== "mix" && cursor.position >= range.from;
     // Lists `target` on from the cursor, or from the top once its row moved.
@@ -6050,6 +6155,7 @@ const instance = (
       if (walk !== undefined && !INSTAGRAM_POST.test(link))
         return yield* listProbe({
           spawner,
+          fs,
           route,
           run,
           tools,

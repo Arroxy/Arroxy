@@ -144,7 +144,7 @@ import {
   type TaskGroupKey,
 } from "./tasks.ts";
 import { holdView } from "./hold-view.ts";
-import type { Channel, Feed, Refresh } from "./feed.ts";
+import type { Channel, Feed, FeedReaderOf, Refresh } from "./feed.ts";
 import { fitted, leftOutOf, type Unfit } from "./fitted.ts";
 import { type Micros, now, rfc3339 } from "./time.ts";
 import type { Call } from "./uses.ts";
@@ -648,11 +648,12 @@ export const makeFront = (deps: {
   readonly signInSourceChanged: Effect.Effect<void>;
   // An item's thumbnail, from Sites' cache or fetched on the route (see docs/adr/0011-every-request-on-the-users-route.md).
   readonly thumbnail: (item: ItemKey) => Effect.Effect<ThumbnailAnswer>;
-  // What a site shows at an address, read by Sites' reader; the token is the
-  // one a page's answer gave for the rows after it, and `limit` the most
-  // rows the answer gives.
+  // What a site shows at an address, read by Sites' reader, its titles in the
+  // language `titles`; the token is the one a page's answer gave for the rows
+  // after it, and `limit` the most rows the answer gives.
   readonly page: (
     address: string,
+    titles: string,
     token?: string,
     only?: "recognize",
     limit?: number,
@@ -673,6 +674,7 @@ export const makeFront = (deps: {
   readonly feed: (
     channels: ReadonlyArray<Channel>,
     refresh: Refresh,
+    reader: FeedReaderOf,
   ) => Effect.Effect<Feed, unknown>;
   // When a followed channel's newest video was put up, as the feed's cache
   // has it, for its record.
@@ -1792,11 +1794,20 @@ export const makeFront = (deps: {
       const { next: _next, ...rest } = a;
       return { ...rest, rows: [], unread: 0 };
     });
-  const sitePageRecord = (ref: Obj) =>
+  // The language a session's person reads titles in.
+  const titlesFor = (session: Session) =>
+    Effect.flatMap(settings.languageOf(session.device), (language) =>
+      settings.titleLanguage(
+        language ?? Intl.DateTimeFormat().resolvedOptions().locale,
+        session.device,
+      ),
+    ).pipe(Effect.orDie);
+  const sitePageRecord = (ref: Obj, session: Session) =>
     Effect.gen(function* () {
       const a = yield* Effect.flatMap(
         deps.page(
           String(ref["address"]),
+          yield* titlesFor(session),
           undefined,
           ref["recognize"] === true ? "recognize" : undefined,
         ),
@@ -1879,16 +1890,25 @@ export const makeFront = (deps: {
   // The rows of a page after a token (the page's first read when none), at
   // most `limit` of them, each keyed by the page's canonical address and its
   // own link.
-  const sitePageRows = (address: string, after: string | undefined, limit: number) =>
+  const sitePageRows = (
+    address: string,
+    after: string | undefined,
+    limit: number,
+    session: Session,
+  ) =>
     Effect.gen(function* () {
+      const titles = yield* titlesFor(session);
       // A later page of a watch page's related videos, while they are off,
       // has none, and the site isn't asked for it.
       if (after !== undefined && (yield* relatedOff)) {
-        const seen = yield* deps.page(address, undefined, "recognize");
+        const seen = yield* deps.page(address, titles, undefined, "recognize");
         if (seen._tag === "seen" && seen.kind === "watch")
           return { rows: [] as ReadonlyArray<Obj> };
       }
-      const a = yield* Effect.flatMap(deps.page(address, after, undefined, limit), shownPage);
+      const a = yield* Effect.flatMap(
+        deps.page(address, titles, after, undefined, limit),
+        shownPage,
+      );
       if (a._tag === "none" || a._tag === "bad_token" || a._tag === "seen")
         return { bad: true as const };
       if (a._tag === "problem")
@@ -1964,7 +1984,12 @@ export const makeFront = (deps: {
   // first page checks the channels that are due (`refresh` checks them all
   // now) and the next pages read what that check kept; a page's token is
   // the number of rows before it.
-  const followingRows = (after: string | undefined, limit: number, refresh: boolean) =>
+  const followingRows = (
+    after: string | undefined,
+    limit: number,
+    refresh: boolean,
+    session: Session,
+  ) =>
     Effect.gen(function* () {
       if (after !== undefined && !/^\d+$/.test(after)) return { bad: true as const };
       const followed = yield* tasks.entries.following();
@@ -1972,6 +1997,7 @@ export const makeFront = (deps: {
         .feed(
           followed.map(({ item, link }) => ({ item, link })),
           after !== undefined ? "cached" : refresh ? "now" : "open",
+          { device: session.device, titles: yield* titlesFor(session) },
         )
         .pipe(Effect.orDie);
       const at = yield* now;
@@ -2204,7 +2230,7 @@ export const makeFront = (deps: {
     const tag = ref["_tag"];
     if (tag === "thumbnail") return thumbnailRecord(ref);
     if (tag === "lyrics") return lyricsRecord(ref);
-    if (tag === "site_page") return sitePageRecord(ref);
+    if (tag === "site_page") return sitePageRecord(ref, session);
     if (tag === "search_suggestions") return suggestionsRecord(ref);
     if (tag === "diagnostics") return diagnosticsRecord;
     if (tag === "feedback")
@@ -5411,7 +5437,7 @@ export const makeFront = (deps: {
         );
       }
       if (of["_tag"] === "site_page_row" && where?.["following"] === true) {
-        const read = yield* followingRows(after, limit, where["refresh"] === true);
+        const read = yield* followingRows(after, limit, where["refresh"] === true, session);
         if ("bad" in read) return yield* notAPage();
         const { records, next } = yield* fitting(
           read.rows,
@@ -5458,7 +5484,7 @@ export const makeFront = (deps: {
             message: refusals.invalid.message,
             problems: [{ path: ["of", "where", "page"], ...said("missing") }],
           });
-        const read = yield* sitePageRows(address, after, limit);
+        const read = yield* sitePageRows(address, after, limit, session);
         if ("bad" in read)
           return after !== undefined
             ? yield* notAPage()
@@ -5472,7 +5498,7 @@ export const makeFront = (deps: {
           "next" in read ? read.next : undefined,
           // What a site gave is kept, so this asks it nothing.
           (held) =>
-            Effect.map(sitePageRows(address, after, held), (a) =>
+            Effect.map(sitePageRows(address, after, held, session), (a) =>
               "next" in a ? a.next : undefined,
             ),
         );
@@ -6528,13 +6554,15 @@ export const makeFront = (deps: {
       );
     },
     // A session opened: its app's OS locale, as the session frame reports
-    // it, becomes its device's `locale`.
+    // it, becomes its device's `locale`; `shown`, as that frame says, is kept
+    // for titles.
     // A person's window opening on a device starts its first start, once
     // (the `welcome` notice); the CLI's and an agent's sessions don't.
     // (ARCHITECTURE.md, Daemon, "A session is answered once its opening is
     // written".)
-    sessionOpened: (session: Session, locale: string | undefined) =>
+    sessionOpened: (session: Session, locale: string | undefined, shown?: string) =>
       Effect.gen(function* () {
+        if (shown !== undefined) settings.appShows(session.device, shown);
         const writes = yield* deps.snapshot(
           settings.openingWrites(
             session.device,

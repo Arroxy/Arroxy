@@ -1845,6 +1845,28 @@ describe("screening an entry", () => {
   });
 });
 
+// Bug: a list's row under its title in the user's language passed, and its look-up,
+// which gives the video's own title, turned it away; and a filter written while lists
+// came in English matched none of their rows any more.
+it.each([
+  [{ matches: ["огляд"] }, kept],
+  [{ matches: ["review"] }, kept],
+  [{ excludes: ["review"] }, away("filter.title")],
+  [{ matches: ["hands-on"] }, kept],
+  [{ excludes: ["hands-on"] }, away("filter.title")],
+  [{ matches: ["trailer"] }, away("filter.title")],
+])(
+  "a title filter, %j, reads a video's title as shown, in English and its own",
+  (value, screened) => {
+    const looked = row({
+      title: "Огляд камери",
+      englishTitle: "Camera hands-on",
+      offer: { ...offer([picture], []), catalog: { title: "Camera review" } },
+    });
+    expect(screen(looked, walkOf({ add: { "filter.title": value } }))).toEqual(screened);
+  },
+);
+
 describe("screening a nested list", () => {
   const list = (more: Partial<ScreenRow>) => row({ isList: true, ...more });
 

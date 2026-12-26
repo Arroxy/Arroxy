@@ -77,8 +77,11 @@ import { commandLine, jsonWord } from "@arroxy/os/commandLine";
 import { idFrom, randomId } from "./ids.ts";
 import type { BrowserSetting, Mode, SignInsSettings, Use } from "./signins.ts";
 import { type Micros, now as clockNow, rfc3339 } from "./time.ts";
+import { matchLanguage } from "@arroxy/contract/language";
 import { WORDS } from "./consent.ts";
+import { shippedLanguages } from "./release-notes.ts";
 import { type OwnToolName, ownToolNames } from "./tools.ts";
+import { youtubeLanguages } from "@arroxy/youtube-links/languages";
 import { distance } from "./nearest.ts";
 import { clashKey } from "./names.ts";
 import type { EncoderNumbers } from "./media.ts";
@@ -329,6 +332,7 @@ const resetWith: { readonly [K in SettingKey]: "settings" | "sign_ins" | "keep" 
   connections: "settings",
   start_at_login: "keep",
   remove_done: "settings",
+  title_language: "settings",
   related_videos: "settings",
   incoming_port: "settings",
   usage_reports: "keep",
@@ -371,11 +375,11 @@ export const shippedSettings: Obj = {
 // record (`unset`): the speed limit none; each slot but probes' Host's
 // automatic count, and connections each tool's own; a tool's file and the
 // encoders' numbers Arroxy's, and so the pinned choices; a site's key the
-// downloader's shared one; and no cookies file or browser read, and no
-// look-in folder beyond the download folders.  Every other setting ships a value,
-// but usage reports (`unanswered` while they ship off) and one this core
-// doesn't act on yet, which means nothing; the core's test holds every
-// setting to that.
+// downloader's shared one; titles in the language Arroxy is shown in; and no
+// cookies file or browser read, and no look-in folder beyond the download
+// folders.  Every other setting ships a value, but usage reports (`unanswered`
+// while they ship off) and one this core doesn't act on yet, which means
+// nothing; the core's test holds every setting to that.
 const unsetMeaningOf = (key: string): string | undefined => {
   if (notBuiltSettings.has(key)) return undefined;
   return key === "speed_limit"
@@ -386,11 +390,13 @@ const unsetMeaningOf = (key: string): string | undefined => {
         ? "arroxys"
         : key.startsWith("site_key.")
           ? "shared"
-          : key === "cookies_file" || key === "browser" || key === "library.look_in"
-            ? "none"
-            : key === "pinned_choices"
-              ? "arroxys"
-              : undefined;
+          : key === "title_language"
+            ? "arroxys_language"
+            : key === "cookies_file" || key === "browser" || key === "library.look_in"
+              ? "none"
+              : key === "pinned_choices"
+                ? "arroxys"
+                : undefined;
 };
 export type SettingKey = keyof typeof settingFields;
 
@@ -1552,6 +1558,7 @@ export const makeSettings = (
     d?.locale == null || d.locale === "C" || d.locale === "POSIX" || d.locale.startsWith("C.")
       ? undefined
       : d.locale;
+  const shownOn = new Map<string, string>();
   const languageOf = (device: string) =>
     Effect.map(deviceRow(device), (d) => d?.language ?? localeOf(d));
   // The language a device's person asked for that this build has no words
@@ -2669,6 +2676,15 @@ export const makeSettings = (
     items.flatMap((item, i) => {
       const at = item.at ?? ["batch", i];
       if (item.ref["_tag"] === "setting") {
+        const language = item.ref["key"] === "title_language" ? item.patch["value"] : undefined;
+        if (typeof language === "string" && !youtubeLanguages.includes(language))
+          return [
+            {
+              path: [...at, "patch", "value"],
+              ...said("invalid"),
+              allowed: [...youtubeLanguages],
+            },
+          ];
         const value = item.patch["value"] as Route | null | undefined;
         const read =
           item.ref["key"] !== "route" || value?._tag !== "proxy"
@@ -3241,6 +3257,7 @@ export const makeSettings = (
         ...(computer === undefined ? {} : { computer }),
         ...(more.pending ? { pending: true } : {}),
         ...(key === "sign_in_mode" ? { values: GlobalSignInMode.strict.literals } : {}),
+        ...(key === "title_language" ? { values: youtubeLanguages } : {}),
       };
     });
 
@@ -4069,6 +4086,24 @@ export const makeSettings = (
       (r) => (r.value ?? shippedSettings["give_up_after"]) as GiveUpAfter,
     ),
     connections: Effect.map(read("connections"), (r) => r.value as number | undefined),
+    // The language a person reads YouTube's titles in, by YouTube's own code:
+    // the one they picked, else the one Arroxy is shown in on `device`, whose
+    // language is `asked`, and English where YouTube has none like it.  Where
+    // Arroxy has no words for `asked`, that is what the device's app last said
+    // it shows (`appShows`), in English until one opened since this start.
+    titleLanguage: (asked: string | undefined, device: string | undefined) =>
+      Effect.map(read("title_language"), (r) => {
+        if (typeof r.value === "string") return r.value;
+        const shown =
+          (asked === undefined ? undefined : matchLanguage([asked], shippedLanguages)) ??
+          (device === undefined ? undefined : shownOn.get(device));
+        return (shown === undefined ? undefined : matchLanguage([shown], youtubeLanguages)) ?? "en";
+      }),
+    // The language `device`'s app says it shows its words in, as its session
+    // opens (contract handshake.ts, `shown`).
+    appShows: (device: string, shown: string) => {
+      shownOn.set(device, shown);
+    },
     siteKey: (site: string) =>
       Effect.map(read(`site_key.${site}` as SettingKey), (r) =>
         typeof r.value === "string" && r.value !== "" ? r.value : undefined,

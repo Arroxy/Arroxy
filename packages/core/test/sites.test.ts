@@ -370,6 +370,7 @@ const setupWith = (
         );
       }),
       connections: Effect.sync(() => set.connections),
+      titleLanguage: (asked: string | undefined) => Effect.succeed(asked ?? "en"),
       siteKey: (site: string) => Effect.sync(() => set.siteKeys[site]),
     };
     // `asking.next`: the next folder check waits, after the attempt ended,
@@ -9873,6 +9874,7 @@ const pagesBy = (
 ) => {
   const log = {
     reads: 0,
+    languages: [] as Array<string | undefined>,
     comments: [] as Array<string | undefined>,
     suggestions: [] as Array<string>,
   };
@@ -9880,7 +9882,11 @@ const pagesBy = (
     site: "youtube",
     version: "test",
     recognize: recognizeYoutube,
-    read: () => Effect.suspend(() => answer(++log.reads)),
+    read: (_canonical, _token, _http, language) =>
+      Effect.suspend(() => {
+        log.languages.push(language);
+        return answer(++log.reads);
+      }),
     comments: (_canonical, _sort, token) =>
       Effect.suspend(() => {
         log.comments.push(token);
@@ -9902,17 +9908,48 @@ it.effect("an address with no page is no page, with why, and nothing is asked of
   Effect.gen(function* () {
     const { reader, log } = pagesBy(() => Effect.succeed(pageRead()));
     const { sites } = yield* inPages(reader);
-    expect(yield* sites.page("https://www.youtube.com/feed/history")).toEqual({
+    expect(yield* sites.page("https://www.youtube.com/feed/history", "en")).toEqual({
       _tag: "none",
       reason: "no_page",
     });
-    expect(yield* sites.page("https://music.youtube.com/watch?v=aaaaaaaaaaa")).toEqual({
+    expect(yield* sites.page("https://music.youtube.com/watch?v=aaaaaaaaaaa", "en")).toEqual({
       _tag: "none",
       reason: "music",
     });
-    expect(yield* sites.page("https://example.org/x")).toEqual({ _tag: "none", reason: "no_page" });
+    expect(yield* sites.page("https://example.org/x", "en")).toEqual({
+      _tag: "none",
+      reason: "no_page",
+    });
     expect(log.reads).toBe(0);
   }),
+);
+
+it.effect(
+  "the language of titles reaches a list's downloader, never a single video's, and a page's reader, and a page kept in the last one isn't shown in the next",
+  () =>
+    Effect.gen(function* () {
+      const { reader, log } = pagesBy(() => Effect.succeed(pageRead()));
+      const { sites, probe, call, finish } = yield* inPages(reader);
+      yield* sites.page(pageVideo, "en");
+      yield* TestClock.adjust("1 second");
+      yield* sites.page(pageVideo, "uk");
+      yield* sites.page(pageVideo, "uk");
+      expect(log.languages).toEqual(["en", "uk"]);
+      const link = "https://www.youtube.com/playlist?list=PLaaaaaaaaaaaaaaaa";
+      const askedIn = (task: string, at: string, walk?: SitesWalk) =>
+        Effect.gen(function* () {
+          // Past the site's spacing between look-ups.
+          yield* TestClock.adjust("1 minute");
+          expect(yield* probe(task, at, walk === undefined ? {} : { walk })).toEqual({
+            _tag: "started",
+          });
+          const c = yield* call;
+          yield* finish(c, { ok: probed(c.link) });
+          return c.run.titleLanguage;
+        });
+      expect(yield* askedIn("list", link, { ...walkOf([]).walk, language: "uk" })).toBe("uk");
+      expect(yield* askedIn("video", pageVideo)).toBeUndefined();
+    }),
 );
 
 const aComment = {
@@ -9951,7 +9988,7 @@ it.effect(
       expect(log.comments).toEqual([undefined, "SITE-TOKEN"]);
       // A token is its order's alone, and no page's.
       expect(yield* sites.comments(pageVideo, "newest", next)).toEqual({ _tag: "bad_token" });
-      expect(yield* sites.page(pageVideo, next)).toEqual({ _tag: "bad_token" });
+      expect(yield* sites.page(pageVideo, "en", next)).toEqual({ _tag: "bad_token" });
       expect(yield* sites.comments("https://www.youtube.com/@some/videos", "top")).toEqual({
         _tag: "none",
       });
@@ -9995,20 +10032,20 @@ it.effect(
       const channel = "https://www.youtube.com/@some/videos";
       const rowsOf = (a: PageAnswer) => (a._tag === "page" ? a.rows.map((r) => r.link) : a._tag);
       const nextOf = (a: PageAnswer) => (a._tag === "page" ? a.next : undefined);
-      const first = yield* sites.page(channel, undefined, undefined, 2);
+      const first = yield* sites.page(channel, "en", undefined, undefined, 2);
       expect(rowsOf(first)).toEqual(links.slice(0, 2));
       const cut = nextOf(first);
       expect(cut).toEqual(expect.any(String));
       // Back to the first part: the kept read, the same token for its rest.
-      const back = yield* sites.page(channel, undefined, undefined, 2);
+      const back = yield* sites.page(channel, "en", undefined, undefined, 2);
       expect(rowsOf(back)).toEqual(links.slice(0, 2));
       expect(nextOf(back)).toBe(cut);
-      expect(rowsOf(yield* sites.page(channel, cut, undefined, 2))).toEqual(links.slice(2));
+      expect(rowsOf(yield* sites.page(channel, "en", cut, undefined, 2))).toEqual(links.slice(2));
       expect(log.reads).toBe(1);
       // A cut's token is its page's alone.
-      expect(yield* sites.page("https://www.youtube.com/@other/videos", cut, undefined, 2)).toEqual(
-        { _tag: "bad_token" },
-      );
+      expect(
+        yield* sites.page("https://www.youtube.com/@other/videos", "en", cut, undefined, 2),
+      ).toEqual({ _tag: "bad_token" });
       // Past the site's spacing between reads.
       yield* TestClock.adjust("1 second");
       const comments = yield* sites.comments(pageVideo, "top", undefined, 2);
@@ -10022,9 +10059,9 @@ it.effect(
       // Past the read's keeping for Back, and once a newer read of the page
       // replaced it, a cut's token still gives the rest of its own read.
       yield* TestClock.adjust("6 minutes");
-      expect(rowsOf(yield* sites.page(channel, undefined, undefined, 2))).toEqual([newer]);
+      expect(rowsOf(yield* sites.page(channel, "en", undefined, undefined, 2))).toEqual([newer]);
       expect(log.reads).toBe(2);
-      const rest = yield* sites.page(channel, cut, undefined, 2);
+      const rest = yield* sites.page(channel, "en", cut, undefined, 2);
       expect(rowsOf(rest)).toEqual(links.slice(2));
       const last = yield* sites.comments(pageVideo, "top", more, 2);
       expect(last).toMatchObject({ _tag: "comments", comments: [{ id: "c3" }] });
@@ -10035,7 +10072,7 @@ it.effect(
       expect(next).toEqual(expect.any(String));
       expect(next).not.toBe(cut);
       yield* TestClock.adjust("1 second");
-      expect(rowsOf(yield* sites.page(channel, next, undefined, 2))).toEqual([newer]);
+      expect(rowsOf(yield* sites.page(channel, "en", next, undefined, 2))).toEqual([newer]);
       expect(log.reads).toBe(3);
     }),
 );
@@ -10052,7 +10089,7 @@ it.effect(
       // An address no request can go out on, which is down from the first.
       set.route = { _tag: "proxy", url: "", computer: true };
       const asks = {
-        page: () => sites.page("https://www.youtube.com/@some/videos"),
+        page: () => sites.page("https://www.youtube.com/@some/videos", "en"),
         comments: () => sites.comments(pageVideo, "top"),
         suggestions: () => sites.suggestions("youtube", "a"),
       };
@@ -10088,7 +10125,7 @@ it.effect(
             : yield* sites.suggestions("youtube", "x");
         const held = { _tag: "held", hold: { code: "cooldown", params: { site: "youtube" } } };
         expect(answer).toMatchObject({ _tag: "problem", problem: held });
-        expect(yield* sites.page("https://www.youtube.com/@some/videos")).toMatchObject({
+        expect(yield* sites.page("https://www.youtube.com/@some/videos", "en")).toMatchObject({
           problem: held,
         });
         expect(log.reads).toBe(0);
@@ -10130,7 +10167,7 @@ it.effect("a read the site never answers is an empty answer, tried once more", (
     const { reader, log } = pagesBy(() => Effect.never);
     const h = yield* inPages(reader);
     const fiber = yield* Effect.forkChild(
-      h.sites.page("https://www.youtube.com/results?search_query=x"),
+      h.sites.page("https://www.youtube.com/results?search_query=x", "en"),
     );
     yield* Effect.yieldNow;
     yield* TestClock.adjust("31 seconds");
@@ -10149,7 +10186,7 @@ it.effect(
         Effect.fail({ _tag: "gone", text: "The playlist does not exist." }),
       );
       const { sites } = yield* inPages(reader);
-      expect(yield* sites.page("https://www.youtube.com/playlist?list=PLabc")).toMatchObject({
+      expect(yield* sites.page("https://www.youtube.com/playlist?list=PLabc", "en")).toMatchObject({
         _tag: "problem",
         problem: { _tag: "gone", text: "The playlist does not exist.", private: true },
       });
@@ -10164,7 +10201,7 @@ it.effect(
         Effect.fail({ _tag: "unreadable", version: "18.3.0", why: "TypeError" }),
       );
       const { sites } = yield* inPages(reader);
-      expect(yield* sites.page(pageVideo)).toMatchObject({
+      expect(yield* sites.page(pageVideo, "en")).toMatchObject({
         problem: { _tag: "unreadable", version: "18.3.0" },
       });
     }),
@@ -10174,7 +10211,7 @@ it.effect("a route that failed under a read is no change of the page", () =>
   Effect.gen(function* () {
     const { reader } = pagesBy(() => Effect.fail({ _tag: "network", cause: {} as never }));
     const { sites } = yield* inPages(reader);
-    expect(yield* sites.page(pageVideo)).toMatchObject({
+    expect(yield* sites.page(pageVideo, "en")).toMatchObject({
       _tag: "problem",
       problem: { _tag: "route" },
     });
@@ -10186,7 +10223,7 @@ it.effect(
   () =>
     Effect.gen(function* () {
       const { sites } = yield* setupWith();
-      const answer = yield* sites.page("http://fixture.test/channel/abc");
+      const answer = yield* sites.page("http://fixture.test/channel/abc", "en");
       expect(answer).toMatchObject({
         _tag: "page",
         kind: "channel",

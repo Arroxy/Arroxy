@@ -5169,6 +5169,7 @@ export interface ScreenRow {
   readonly inList?: string;
   readonly inTab?: string;
   readonly title?: string;
+  readonly englishTitle?: string; // as the engine's `Entry`
   readonly date?: string; // RFC 3339 full-date
   readonly duration?: number; // ms
   readonly views?: number;
@@ -5307,10 +5308,16 @@ export const screen = (
         const matches = t?.matches ?? [];
         const excludes = t?.excludes ?? [];
         if (matches.length === 0 && excludes.length === 0) return "ok";
-        const title = o?.catalog.title ?? row.title;
-        if (title === undefined) return lacking("title");
+        // Where the site translates a title, the one the list shows, the
+        // English one and the item's own differ.  The filter reads each it
+        // has: a person writes it by the titles they see, and one written
+        // before the language of titles changed keeps matching.
+        const titles = [row.title, row.englishTitle, o?.catalog.title].flatMap((x) =>
+          x === undefined ? [] : [x],
+        );
+        if (titles.length === 0) return lacking("title");
         const has = (words: ReadonlyArray<string>) =>
-          words.some((w) => fold(title).includes(fold(w)));
+          words.some((w) => titles.some((x) => fold(x).includes(fold(w))));
         return (matches.length === 0 || has(matches)) && !has(excludes) ? "ok" : "fail";
       },
     ],

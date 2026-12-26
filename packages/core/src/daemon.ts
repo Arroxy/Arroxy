@@ -547,7 +547,7 @@ export const runDaemon = (
             // database, the write going on: a client waits no longer.
             const opening = runFork(
               current.front
-                .sessionOpened(session, o.language)
+                .sessionOpened(session, o.language, o.shown)
                 .pipe(
                   Effect.catchCause((c) =>
                     log("session_opening_failed", { error: Cause.pretty(c) }),
@@ -1152,12 +1152,13 @@ export const runDaemon = (
         lookInChanged: library.lookInChanged,
         lookPicked: host.lookPicked,
         thumbnail: (item) => Effect.suspend(() => sites!.thumbnail(item)),
-        page: (address, token, only, limit) =>
-          Effect.suspend(() => sites!.page(address, token, only, limit)),
+        page: (address, titles, token, only, limit) =>
+          Effect.suspend(() => sites!.page(address, titles, token, only, limit)),
         comments: (address, sort, after, limit) =>
           Effect.suspend(() => sites!.comments(address, sort, after, limit)),
         suggestions: (site, words) => Effect.suspend(() => sites!.suggestions(site, words)),
-        feed: (channels, refresh) => Effect.suspend(() => sites!.feed(channels, refresh)),
+        feed: (channels, refresh, reader) =>
+          Effect.suspend(() => sites!.feed(channels, refresh, reader)),
         newestUpload: (item) => Effect.suspend(() => sites!.newestUpload(item)).pipe(Effect.orDie),
         results: library,
         snapshot: opened.snapshot,

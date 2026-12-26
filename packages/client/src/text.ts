@@ -922,8 +922,8 @@ export const settingHintText = (
  * A setting's value in the words Settings shows it in, for the values it
  * shows as words: a switch, a level of Go easy on sites or of converting on
  * the graphics card, where sign-ins come from and when they are used, how
- * Arroxy connects, and the speed limit in MB/s, the unit its field takes,
- * in `lang`; undefined for any other, which a client shows as it is.
+ * Arroxy connects, the language of titles by its name, and the speed limit
+ * in MB/s, the unit its field takes, in `lang`; undefined for any other, which a client shows as it is.
  */
 export const settingValueText = (
   t: Translate,
@@ -945,6 +945,7 @@ export const settingValueText = (
       url: typeof route.url === "string" ? route.url : "",
       defaultValue: route._tag,
     });
+  if (key === "title_language" && typeof value === "string") return languageWords(t, lang)(value);
   if (key === "speed_limit" && typeof value === "number") return formatSpeed(lang, value);
   return undefined;
 };

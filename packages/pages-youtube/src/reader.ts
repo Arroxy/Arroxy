@@ -212,13 +212,19 @@ export const youtubeReader = (region: string): Reader => {
   const through = <A>(
     http: HttpClient.HttpClient,
     continuing: boolean,
-    read: (yt: Awaited<ReturnType<typeof makeSession>>) => Promise<A>,
+    read: (
+      yt: Awaited<ReturnType<typeof makeSession>>,
+      english: () => ReturnType<typeof makeSession>,
+    ) => Promise<A>,
+    language?: string,
   ): Effect.Effect<A, PageFailure> =>
     Effect.tryPromise({
       try: async (signal) => {
         const seen: Seen = {};
         try {
-          return await read(await makeSession(bridged(http, seen, signal), region));
+          const session = (asked?: string) =>
+            makeSession(bridged(http, seen, signal), region, asked);
+          return await read(await session(language), () => session());
         } catch (e) {
           throw Object.assign(new Error("read failed"), {
             failure: failureOf(e, seen, continuing),
@@ -233,8 +239,13 @@ export const youtubeReader = (region: string): Reader => {
     site: "youtube",
     version: LIBRARY_VERSION,
     recognize,
-    read: (canonical, token, http) =>
-      through(http, token !== undefined, (yt) => readOf(yt, canonical, token, ids)),
+    read: (canonical, token, http, language) =>
+      through(
+        http,
+        token !== undefined,
+        (yt, english) => readOf(yt, canonical, token, ids, english),
+        language,
+      ),
     comments: (canonical, sort, token, http) =>
       through(http, token !== undefined, (yt) => commentsOf(yt, canonical, sort, token)),
     suggestionsFrom: Constants.URLS.YT_SUGGESTIONS,
@@ -260,6 +271,8 @@ export const readOf = async (
   canonical: string,
   token: string | undefined,
   ids: Ids = new Map(),
+  // A session whose pages come in English, where `yt`'s may not.
+  english: () => ReturnType<typeof makeSession> = () => Promise.resolve(yt),
 ): Promise<PageRead> => {
   const known = recognize(canonical);
   if (!known.viewable) throw new Error(`not a page: ${known.reason}`);
@@ -274,7 +287,7 @@ export const readOf = async (
         token,
       );
     case "watch":
-      return reads.readWatch(yt, u.searchParams.get("v")!, token);
+      return reads.readWatch(yt, u.searchParams.get("v")!, token, english);
     case "playlist":
       return reads.readPlaylist(yt, u.searchParams.get("list")!, token);
     case "channel": {

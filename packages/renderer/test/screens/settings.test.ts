@@ -27,7 +27,7 @@ test("Settings, picking a language whose words can't be fetched, says so under L
   await p.getByRole("button", { name: "Settings" }).first().click();
   const words = /\/assets\/de-[^/]*$/;
   await p.route(words, (r) => r.abort());
-  await p.getByRole("combobox", { name: "Language" }).click();
+  await p.getByRole("combobox", { name: "Language", exact: true }).click();
   await p.getByRole("option", { name: /German|Deutsch/ }).click();
   const note = p.getByText(
     /^Arroxy couldn't fetch its \u2068?German\u2069? words, so it shows \u2068?English\u2069?\.$/,

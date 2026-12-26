@@ -2717,6 +2717,10 @@ export interface SitesWalk {
   // A batch's cursor from an earlier walk of this list, to list on right
   // after that batch's last row.
   readonly cursor?: Json;
+  // The language its add was made in and the device it came from, which its
+  // titles follow (`SitesSettings.titleLanguage`).
+  readonly language?: string;
+  readonly device?: string;
   // Once, before any rows: the list's key, from its header's own link.
   readonly list: (list: ItemKey, header: ListHeader) => Effect.Effect<void>;
   // Each batch in listing order, with the cursor right after its last row,
@@ -2912,6 +2916,11 @@ export interface SitesSettings {
   readonly gentle: Effect.Effect<Gentle, unknown>; // what the user set, else what it ships as
   readonly connections: Effect.Effect<number | undefined, unknown>; // unset: each tool's own
   readonly giveUpAfter: Effect.Effect<GiveUpAfter, unknown>; // what the user set, else what it ships as
+  // The language titles are asked in for a person at `device`, whose language is `asked`.
+  readonly titleLanguage: (
+    asked: string | undefined,
+    device: string | undefined,
+  ) => Effect.Effect<string, unknown>;
   // The user's own key for a site (`site_key.<site>`), never served or logged;
   // unset, the downloader's shared one.
   readonly siteKey: (site: string) => Effect.Effect<string | undefined, unknown>;
@@ -9860,6 +9869,7 @@ export const makeSites = Effect.fn(function* (deps: {
   };
   const pageOf = (
     address: string,
+    titles: string,
     after?: string,
     only?: "recognize",
     limit?: number,
@@ -9882,11 +9892,11 @@ export const makeSites = Effect.fn(function* (deps: {
         return pageCut(given.cut.read as PageAnswer, given.cut.from, limit);
       const at0 = yield* now;
       const token = given?.token;
-      const key = `${canonical}\0${after ?? ""}`;
+      const key = `${canonical}\0${after ?? ""}\0${titles}`;
       const kept = pagesKept.get(key);
       if (kept !== undefined && kept.until > at0) return pageCut(kept.answer, 0, limit);
       const went = yield* readPaced(site, canonical, (http) =>
-        reading.read(canonical, token, http),
+        reading.read(canonical, token, http, titles),
       );
       if ("stale" in went) return yield* Effect.die("a page read is always wanted");
       if ("problem" in went)
@@ -10342,9 +10352,13 @@ export const makeSites = Effect.fn(function* (deps: {
                     }),
                 };
 
+          const titleLanguage =
+            walk === undefined
+              ? undefined
+              : yield* settings.titleLanguage(walk.language, walk.device).pipe(Effect.orDie);
           const exit = yield* Effect.exit(
             ceilinged(
-              run,
+              titleLanguage === undefined ? run : { ...run, titleLanguage },
               report,
               (run, report) =>
                 inst.probe({
@@ -12075,7 +12089,8 @@ export const makeSites = Effect.fn(function* (deps: {
     noteOldThumbnails,
     // What a site shows at an address, read through the site's reader (see
     // `PageAnswer`).  The front's `get` of a site page ref, and `find` of its
-    // rows with a page's token, at most `limit` of them.
+    // rows with a page's token, at most `limit` of them, its titles in the
+    // language `titles` (`titleLanguage`).
     page: pageOf,
     // A video's comments, read only when asked (see `CommentsAnswer`): the
     // front's `find` of a page's comments, at most `limit` of them.
@@ -12089,7 +12104,7 @@ export const makeSites = Effect.fn(function* (deps: {
       const feed = makeFeed({
         sql,
         now,
-        page: (address) => pageOf(address),
+        page: (address, titles) => pageOf(address, titles),
         touched: deps.itemChanged ?? (() => Effect.void),
       });
       return { feed: feed.read, newestUpload: feed.newestOf };

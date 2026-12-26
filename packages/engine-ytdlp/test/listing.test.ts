@@ -42,15 +42,19 @@ interface Script {
   readonly stderr?: ReadonlyArray<string>;
   readonly exit?: number;
 }
-// Each run plays the next script, never a process.
+// Each run plays the next script, never a process.  A run for titles in another
+// language (`youtube:lang`), which goes beside a listing, plays the last.
 const playback = (scripts: ReadonlyArray<Script>) => {
   const commands: Array<Command> = [];
+  let played = 0;
   const layer = Layer.merge(
     NodeFileSystem.layer,
     Layer.succeed(Spawner, {
       spawn: (c) =>
         Effect.sync(() => {
-          const script = scripts[Math.min(commands.length, scripts.length - 1)]!;
+          const titles = c.args.some((a) => a.startsWith("youtube:lang="));
+          const script =
+            scripts[titles ? scripts.length - 1 : Math.min(played++, scripts.length - 1)]!;
           commands.push({ ...c, args: givenLinks(c.args, "--batch-file") });
           return {
             stdin: Sink.drain,
@@ -102,6 +106,7 @@ const list = (
   walk: Walk = { filters: [] },
   answer: (n: number, entries: ReadonlyArray<Entry>, cursor: Json) => "more" | "enough" = () =>
     "more",
+  titleLanguage?: string,
 ) => {
   const { commands, layer } = playback(scripts);
   const headers: Array<ListHeader> = [];
@@ -133,7 +138,12 @@ const list = (
   };
   return Effect.gen(function* () {
     const inst = yield* ytdlp.open({ identity: { _tag: "anonymous" }, route: { _tag: "direct" } });
-    const result = yield* inst.probe({ link, walk, run, report });
+    const result = yield* inst.probe({
+      link,
+      walk,
+      run: titleLanguage === undefined ? run : { ...run, titleLanguage },
+      report,
+    });
     if (result._tag !== "probed") return yield* Effect.die(result);
     const rows = batches.flatMap((b) => b.entries);
     return { commands, headers, batches, order, rows, requests, result };
@@ -332,6 +342,69 @@ it.effect("applies a position range at the site, and says which filters it appli
     expect(result.appliedAtSite).toEqual([1, 2]);
     // What it declares before any call is what it applies.
     expect(ytdlp.filtersAtSite).toEqual(["position"]);
+  }),
+);
+
+// A second run's rows, as `titlesBeside` prints them.
+const inUkrainian = (
+  rows: ReadonlyArray<{ readonly id: string; readonly playlist_index: number }>,
+) =>
+  rows.map(({ id, playlist_index }) =>
+    JSON.stringify({ id, playlist_index, title: `Відео ${id}` }),
+  );
+
+it.effect(
+  "a YouTube list shows its videos' titles in the person's language, a video's that is in it twice as well, and all else, its own name included, as in English",
+  () =>
+    Effect.gen(function* () {
+      const videos = [...tabRows(120), { ...tabRows(1)[0]!, playlist_index: 121 }];
+      const listing = { stdout: lines(videos) };
+      const english = yield* list(VIDEOS, [listing]);
+      const { rows, headers, batches, commands } = yield* list(
+        VIDEOS,
+        [listing, { stdout: inUkrainian(videos) }],
+        undefined,
+        undefined,
+        "uk",
+      );
+      expect(commands.map((c) => flag(c.args, "--extractor-args")).toSorted()).toEqual([
+        [],
+        ["youtube:lang=uk"],
+      ]);
+      expect(headers).toEqual(english.headers);
+      expect(batches.map((b) => b.cursor)).toEqual(english.batches.map((b) => b.cursor));
+      expect(rows).toEqual(
+        english.rows.map((e) => ({
+          ...e,
+          title: `Відео ${videos[e.position - 1]!.id}`,
+          englishTitle: e.title,
+        })),
+      );
+    }),
+);
+
+it.effect("titles in the person's language that YouTube doesn't give leave a list in English", () =>
+  Effect.gen(function* () {
+    const listing = { stdout: lines(tabRows(60)) };
+    const english = yield* list(VIDEOS, [listing]);
+    const { rows } = yield* list(
+      VIDEOS,
+      [
+        listing,
+        {
+          stdout: inUkrainian(tabRows(1)),
+          stderr: ["ERROR: [youtube:tab] HTTP Error 429: Too Many Requests"],
+          exit: 1,
+        },
+      ],
+      undefined,
+      undefined,
+      "uk",
+    );
+    expect(rows.map((r) => r.title)).toEqual([
+      `Відео ${tabRows(1)[0]!.id}`,
+      ...english.rows.slice(1).map((r) => r.title),
+    ]);
   }),
 );
 

@@ -1293,6 +1293,7 @@ export interface ListedRow {
   readonly siteNumber?: string;
   readonly date?: string; // RFC 3339 full-date
   readonly title?: string;
+  readonly englishTitle?: string; // as the engine's `Entry`
   readonly catalog?: Catalog;
   readonly listKind?: string; // a list entry's kind
   readonly tab?: string; // a tab entry's tab
@@ -1638,6 +1639,7 @@ const makeLists = (
 
   // Fills in what an entry lacks; views and whether it is live follow the
   // latest word, since they change at the site.  Never a number it has.
+  // `retitled`: the title that takes the place of the one it has.
   const fill = (
     id: string,
     f: {
@@ -1651,11 +1653,12 @@ const makeLists = (
       readonly views?: number;
       readonly live?: string;
     },
+    retitled?: string,
   ) =>
     sql`UPDATE library_entries SET
       site_number = COALESCE(site_number, ${f.siteNumber ?? null}),
       date_day = COALESCE(date_day, ${dayOf(f.date)}),
-      title = COALESCE(title, ${f.title ?? null}),
+      title = COALESCE(${retitled ?? null}, title, ${f.title ?? null}),
       catalog = json_patch(${JSON.stringify(f.catalog ?? {})}, catalog),
       duration = COALESCE(duration, ${whole(f.duration)}),
       list_kind = COALESCE(list_kind, ${f.listKind ?? null}),
@@ -1752,7 +1755,13 @@ const makeLists = (
             for (const r of rows) {
               const known = yield* byLeads(list, r.leadsTo);
               if (known !== undefined) {
-                yield* fill(known.id, r);
+                // Its title follows the language the list is listed for: the
+                // catalog's is the English one, so any other is a translation.
+                const english = catalogOf(known.catalog).title;
+                const retitled =
+                  r.englishTitle !== undefined ||
+                  (english !== undefined && known.title !== english);
+                yield* fill(known.id, r, retitled ? r.title : undefined);
                 noted.push({ id: known.id, isNew: false });
                 continue;
               }
@@ -6861,7 +6870,9 @@ export const makeLibrary = (
   // count, then as recorded.
   const inNumberOrder = (list: ItemKey) =>
     sql<{ leads_site: string; leads_id: string; title: string | null; duration: number | null }>`
-      SELECT leads_site, leads_id, title, duration FROM library_entries
+      SELECT leads_site, leads_id, duration,
+        COALESCE(json_extract(catalog, '$.title'), title) AS title
+      FROM library_entries
       WHERE list_site = ${list.site} AND list_id = ${list.id} AND is_list = 0
         AND NOT (leads_site = list_site AND leads_id = list_id)
       ORDER BY place IS NULL, place, date_day IS NULL, date_day, date_count IS NULL, date_count,
@@ -7015,7 +7026,7 @@ export const makeLibrary = (
   // read it.  UTF-8, which media servers assume for `.m3u`.
   // Both are taken where they lie on their volumes: the folder as given, or a
   // file recorded before its folder moved to another drive, may lead there
-  // through a link.
+  // through a link.  A title is the listing's own, never a translation of it.
   const playlistText = (list: ItemKey, kind: string, dir: string) =>
     Effect.gen(function* () {
       const lies = new Map<string, string>();

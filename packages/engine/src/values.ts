@@ -284,6 +284,11 @@ export interface Run {
   // Pieces of one file fetched at once, read once per attempt; absent, the
   // tool's own default.
   readonly connections?: number;
+  // The language the user wants titles in, by YouTube's code, for a list's
+  // rows on a site that keeps a title in several; absent, as the site gives
+  // them.  A download's own probe is never given it: a file keeps the title
+  // its uploader wrote.
+  readonly titleLanguage?: string;
   // The site proof its site demands for `binding` (a visitor's or an
   // account's id, or an item's), which Sites makes and records the attempt
   // sending: given only to a downloader that declares `siteProofs`, where
@@ -601,6 +606,9 @@ export interface Entry {
   readonly siteNumber?: string; // the site's own number for it, such as an episode's
   readonly date?: string; // RFC 3339 full-date
   readonly title?: string;
+  // The title in English, where `title` is in the language the person reads
+  // titles in (`Run.titleLanguage`): a title filter reads both.
+  readonly englishTitle?: string;
   readonly catalog?: Catalog;
   readonly duration?: number; // ms
   readonly views?: number;

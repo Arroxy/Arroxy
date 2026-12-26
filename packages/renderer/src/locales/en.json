@@ -1879,6 +1879,7 @@
       "goBack": "downgrade previous old version uninstall",
       "reset": "factory clear erase delete start over",
       "encoders": "crf cq bitrate encoder",
+      "title_language": "youtube translated translation original locale",
       "load_limit": "playlist batch",
       "speed_limit": "bandwidth throttle slow down mbps",
       "route": "vpn proxy socks http tor internet",

@@ -23,14 +23,19 @@ const lock = () => {
 
 /**
  * A session that asks nothing at creation: its identity is made here, kept
- * by nothing, and its language is English so the site's reasons read alike
- * everywhere; `region` is the core's own.  Every request goes through `fetch`.
+ * by nothing.  `region` is the core's own; `language`, YouTube's code of the one
+ * its pages come in, with the titles their uploaders wrote in it: English
+ * unless the user picked another.  Every request goes through `fetch`.
  */
-export const makeSession = (fetch: typeof globalThis.fetch, region: string): Promise<Innertube> => {
+export const makeSession = (
+  fetch: typeof globalThis.fetch,
+  region: string,
+  language = "en",
+): Promise<Innertube> => {
   lock();
   return Innertube.create({
     fetch,
-    lang: "en",
+    lang: language,
     location: region,
     generate_session_locally: true,
     retrieve_player: false,

@@ -69,6 +69,8 @@ export interface Sent {
   readonly origin: string;
   readonly path: string;
   readonly headers: Readonly<Record<string, string>>;
+  /** The language it asks its answer in. */
+  readonly language?: string | undefined;
 }
 
 /**
@@ -79,7 +81,12 @@ export const fixtureHttp = (
   fixture: Captured,
   options: {
     readonly sent?: Array<Sent>;
-    readonly answer?: (path: string, response: unknown, status: number) => Response | undefined;
+    readonly answer?: (
+      path: string,
+      response: unknown,
+      status: number,
+      language: string | undefined,
+    ) => Response | undefined;
   } = {},
 ): HttpClient.HttpClient =>
   HttpClient.make((request) =>
@@ -88,17 +95,18 @@ export const fixtureHttp = (
       const path = url.pathname.replace("/youtubei/v1", "");
       const raw =
         request.body._tag === "Uint8Array" ? new TextDecoder().decode(request.body.body) : "{}";
-      const { context: _context, ...rest } = (
+      const { context, ...rest } = (
         request.method === "GET" ? Object.fromEntries(url.searchParams) : JSON.parse(raw)
-      ) as { context?: unknown };
-      options.sent?.push({ origin: url.origin, path, headers: { ...request.headers } });
+      ) as { context?: { client?: { hl?: string } } };
+      const language = context?.client?.hl;
+      options.sent?.push({ origin: url.origin, path, headers: { ...request.headers }, language });
       const want = JSON.stringify(scrub(rest));
       const hit = fixture.exchanges.find(
         (x) => x.path === path && JSON.stringify(x.request) === want,
       );
       if (hit === undefined)
         return yield* Effect.die(new Error(`no capture for ${path} ${want.slice(0, 120)}`));
-      const own = options.answer?.(path, hit.response, hit.status);
+      const own = options.answer?.(path, hit.response, hit.status, language);
       return HttpClientResponse.fromWeb(
         request,
         own ?? new Response(bodyOf(hit.response), { status: hit.status }),

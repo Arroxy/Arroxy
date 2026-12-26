@@ -62,14 +62,15 @@ type ThemeId = Prefs["lightTheme"];
 // The Language box's System entry, which no language tag can be.
 const systemLanguage = "system";
 
-export function Appearance() {
+/** `titles`: the row of the core's language for titles, which stands under the app's own. */
+export function Appearance({ titles }: { titles: ReactNode }) {
   return (
     <>
       <LightOrDark />
       <Themes />
       <Colours />
       <TextGroup />
-      <Language />
+      <Language titles={titles} />
     </>
   );
 }
@@ -832,7 +833,7 @@ function TextGroup() {
   );
 }
 
-function Language() {
+function Language({ titles }: { titles: ReactNode }) {
   const s = useStore();
   const x = useText();
   const language = x.pref("language");
@@ -878,6 +879,7 @@ function Language() {
           </SelectContent>
         </Select>
       </Row>
+      {titles}
     </Group>
   );
 }
