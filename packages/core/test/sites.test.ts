@@ -976,6 +976,44 @@ it.effect(
     }),
 );
 
+// Bug: while one download was let out to try a quiet host, the others waited with
+// no time of their own.  The queue then gave the next check's time to a signed-in
+// one alone; paused before it, that one left the rest waiting until a restart.
+it.effect(
+  "a step that waited behind another's try of a quiet host is woken each time the host may be asked again, though the other never comes back",
+  () =>
+    Effect.gen(function* () {
+      const { probe, call, finish, set, wakes } = yield* setup;
+      const silent = failing({ _tag: "backoff", noAnswer: true });
+      for (let i = 0; i < 2; i++) {
+        yield* TestClock.adjust("5 seconds");
+        yield* probe("a", "https://example.org/a");
+        yield* finish(yield* call, { error: silent });
+      }
+      yield* TestClock.adjust("10 seconds");
+      expect(yield* probe("a", "https://example.org/a")).toEqual({ _tag: "started" });
+      const trial = yield* call;
+      yield* TestClock.adjust("3 seconds");
+      const behind = yield* probe("b", "https://example.org/b");
+      expect((behind as { hold: Hold }).hold.until).toBeUndefined();
+      yield* finish(trial, { error: silent });
+      const woken = (seconds: number) =>
+        Effect.gen(function* () {
+          const heard = yield* Effect.forkChild(Effect.timeoutOption(wakes(behind), "1 minute"), {
+            startImmediately: true,
+          });
+          yield* TestClock.adjust(`${seconds} seconds`);
+          yield* TestClock.adjust("1 minute");
+          return Option.isSome(yield* Fiber.join(heard));
+        });
+      expect(yield* woken(30)).toBe(true);
+      // The check it brings fails, and it is woken for the next as well.
+      set.hostAnswers = false;
+      yield* probe("b", "https://example.org/b");
+      expect(yield* woken(30)).toBe(true);
+    }),
+);
+
 // As after turning a VPN on while the old network's check still runs.
 it.effect(
   "a Try now pressed while a quiet host's check runs has the host checked again as soon as that one fails",

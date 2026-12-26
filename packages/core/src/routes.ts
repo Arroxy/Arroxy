@@ -30,7 +30,9 @@
 // exist, whose tool then fails it as not found (`host_not_found`):
 // its first bytes, or any word of the site's own, wake every step waiting
 // on the host, and its silence makes the wait before the next check longer
-// (10 s, 30 s, then each minute), which a failed check doesn't.  Why: the
+// (10 s, 30 s, then each minute), which a failed check doesn't.  Once that
+// wait is over every step is woken too, since one that waited behind a trial
+// has no time of its own (`wakeWhenDue`).  Why: the
 // network coming back moves every download within seconds with no one acting,
 // an offline computer starts no tool, and a site the network blocks by name
 // costs one try a minute, never one per download.  An OS online event would
@@ -39,7 +41,7 @@
 
 import * as net from "node:net";
 import Undici from "@effect/platform-node/Undici";
-import { Deferred, Effect, Exit } from "effect";
+import { Deferred, Duration, Effect, Exit } from "effect";
 import { closingDead, type Looks } from "./connections.ts";
 import { linkHostMissing, type Unresolved } from "./hostNames.ts";
 import { readProxyAddress } from "./proxyAddress.ts";
@@ -238,6 +240,30 @@ export const makeRoutes = (
       ...(pressed ? { trying: true } : {}),
     };
   };
+  // Wakes the steps waiting on a quiet host when it may be asked again, unless
+  // one brought a check before.  One that waits behind a trial has no time of
+  // its own, and a pass of the queue may skip it for another that got a time,
+  // which may be paused or removed before that comes: nothing else would wake it.
+  const wakeWhenDue = (key: string, q: Quiet) =>
+    Effect.gen(function* () {
+      const { checked } = q;
+      const at = yield* now;
+      yield* Effect.forkDetach(
+        Effect.andThen(
+          Effect.sleep(
+            Duration.micros(BigInt(Math.max(0, Math.ceil((untilOf(q, at) ?? at) - at)))),
+          ),
+          Effect.suspend(() =>
+            quiet.get(key) === q &&
+            q.checked === checked &&
+            q.trial === undefined &&
+            q.running === undefined
+              ? onKey(trialKey(key))
+              : Effect.void,
+          ),
+        ),
+      );
+    });
   // Runs a quiet host's check, begun at `stamp`.  One that fails on a name
   // the name servers say doesn't exist lets a step out too, for its tool to
   // fail it as not found; one that breaks counts as failed.
@@ -261,6 +287,7 @@ export const makeRoutes = (
         q.stamp = stamp;
       }
       yield* onKey(triedKey(key));
+      yield* wakeWhenDue(key, q);
     });
   // The trial a step holds ends with no word on its host: its wait is over
   // now, so the next step offered checks the host again.
@@ -439,6 +466,8 @@ export const makeRoutes = (
               : was;
         quiet.set(key, q);
         const hold = quietHold(key, q, end.at);
+        // A host quiet again at once may have steps still waiting from before.
+        if (was === undefined || was.trial === step) yield* wakeWhenDue(key, q);
         if (was?.trial !== step) return hold;
         yield* onKey(trialKey(key));
         return { ...hold, answered: true };
