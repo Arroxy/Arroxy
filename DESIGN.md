@@ -588,7 +588,7 @@ A heading never repeats the item already highlighted in the sidebar or the list 
 
 **The field a bar exists for gets the width.**
 In a toolbar, the address or the search field grows; the rest shrinks to icons with hints or moves into a menu.
-The address keeps at least 350 px, the least that reads an address whole.
+The address takes all the room there is, and gives way down to 96 px, 64 while the zoom is open, before anything wraps: a second line that comes and goes with a count or a longer word moves the page under it.
 Where the rest still doesn't fit beside it, the rest wraps to a second line, in the order it is read, so Tab follows the eye.
 
 **A list of cards keeps to one column, however wide the window.**
@@ -922,7 +922,7 @@ The card on the update's buttons (An update shows twice) may too, since it opens
 In the toolbar the pointer gets the computer's own hint (`title`), and the keyboard gets the usual one beside its button, over the toolbar, on one line that is cut where the toolbar ends.
 
 For the same reason the page's zoom opens in the toolbar and not in a popup, which would cover the very page it changes.
-It takes its room from the address, so the page stays where it was, and stays open until it is closed.
+It takes its room from the address and, on a narrow toolbar, from Download's word, whose button shows its icon alone meanwhile, so the page stays where it was; it stays open until it is closed.
 
 **The shield says what happens to ads, not what was asked for**: on, off, getting its lists, or unable to block, in amber; the line under the toolbar says why, unless the page itself has a problem to tell.
 Before, it said it blocked ads while it had no lists and blocked none.

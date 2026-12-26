@@ -227,7 +227,7 @@ function PageZoom({
           </IconButton>
           <Input
             ref={field}
-            className="h-7 w-13 px-1 text-center text-xs tabular-nums md:text-xs"
+            className="h-7 w-[calc(3.25rem*var(--words))] px-1 text-center text-xs tabular-nums md:text-xs"
             inputMode="numeric"
             aria-label={x.t("explore.zoomPercent")}
             value={typed ?? x.percent(zoom / 100)}
@@ -632,14 +632,14 @@ function ViewSwitch({
         render={<ToggleGroupItem value="arroxy" aria-label={x.t("explore.view.arroxy")} />}
       >
         <AppMark className="size-4" />
-        <span className="@max-[41rem]/bar:hidden">{x.t("explore.view.arroxy")}</span>
+        <span className="@max-[60.57em]/bar:hidden">{x.t("explore.view.arroxy")}</span>
       </Hinted>
       <Hinted
         hint={x.t("explore.view.originalHint")}
         render={<ToggleGroupItem value="original" aria-label={x.t("explore.view.original")} />}
       >
         <Globe aria-hidden />
-        <span className="@max-[41rem]/bar:hidden">{x.t("explore.view.original")}</span>
+        <span className="@max-[60.57em]/bar:hidden">{x.t("explore.view.original")}</span>
       </Hinted>
     </ToggleGroup>
   );
@@ -1019,7 +1019,12 @@ export function ExploreScreen({ downloads }: { downloads: OpenDownload }) {
   const openDownload = (id: string) => downloads.onSelect(id, [id]);
   const lookUp = results ? ask : (list ?? plain ?? item);
   const named = profile && { profile: profileName(x.t, profile) };
-  const hint = named ? x.t("explore.downloadHint", named) : x.t("explore.downloadPageHint");
+  // Download again says so in its hint too, since its word is hidden where the toolbar is narrow.
+  const hint = again
+    ? x.joined([x.action(again), named?.profile])
+    : named
+      ? x.t("explore.downloadHint", named)
+      : x.t("explore.downloadPageHint");
   const menuName = named ? x.t("switcher.label", named) : x.t("switcher.labelNone");
   const ProfileIcon = profile ? profileIcon(profile) : Download;
   // The profiles and Just this once show what the page's own Download would do.
@@ -1027,6 +1032,9 @@ export function ExploreScreen({ downloads }: { downloads: OpenDownload }) {
     pickerOpen.current = open;
     if (open) setOwnDownload(true);
   };
+  // The two adds' words show only where the row holds them beside all else, in the language with
+  // the longest, and never while the zoom is open.
+  const addWords = zooming ? "sr-only" : "@max-[75.4em]/bar:sr-only";
   // The download carries one-time changes: a dot on its button says so.
   const changed = Object.keys(once).length ? (
     <span
@@ -1038,13 +1046,15 @@ export function ExploreScreen({ downloads }: { downloads: OpenDownload }) {
   return (
     <div ref={root} className="flex min-h-0 min-w-0 flex-1 flex-col">
       <h1 className="sr-only">{x.t("nav.explore")}</h1>
-      {/* On a narrow toolbar the address keeps room to be read beside the navigation buttons, and the rest of the controls wrap to a second line, in the order they are read. */}
+      {/* On a narrow toolbar the address gives way first, then the controls after it wrap to a second line, in the order they are read. */}
       <OverPage.Provider value={!arroxy && off !== undefined}>
         <div
           ref={tall}
           className={cn(
             // Its own least height, whatever it tells the rows beside it.
-            "[--top-row-height:3rem] @container/bar flex min-h-12 flex-wrap items-center gap-1 border-b px-(--row-pad) py-1.5 [--row-pad:0.5rem]",
+            // An `em` of the row's queries grows with larger text and never shrinks with smaller, as
+            // its icons don't.
+            "[--top-row-height:3rem] @container/bar flex min-h-12 flex-wrap text-[length:calc(0.875rem*var(--words))] items-center gap-1 border-b px-(--row-pad) py-1.5 [--row-pad:0.5rem]",
             top,
           )}
           role="toolbar"
@@ -1091,13 +1101,14 @@ export function ExploreScreen({ downloads }: { downloads: OpenDownload }) {
           </IconButton>
           <form
             // At least so wide, and all of it still fits one row in a window as it first opens, also
-            // beside the window's own buttons on Windows and Linux.
+            // beside the window's own buttons on Windows and Linux, with downloads counted at the
+            // row's end and Download again on the button, in the language with the longest words.
             className={cn(
               "relative mx-1 flex-1",
-              // The open zoom takes its room from the address, so the page under them stays put.
+              // The open zoom takes its room from the address and Download's word, so the page under them stays put.
               zooming
-                ? "min-w-[min(5rem,calc(100%-0.5rem))]"
-                : "min-w-[min(12rem,calc(100%-0.5rem))]",
+                ? "min-w-[min(4rem,calc(100%-0.5rem))]"
+                : "min-w-[min(6rem,calc(100%-0.5rem))]",
             )}
             // An address reads left to right in every language, its lock beside its start.
             dir="ltr"
@@ -1148,7 +1159,7 @@ export function ExploreScreen({ downloads }: { downloads: OpenDownload }) {
             open={zooming}
             setOpen={setZooming}
           />
-          {/* On a narrow toolbar the two adds show only their icons (their words stay for readers), so it stays one line. */}
+          {/* Where words are hidden, only icons show and the words stay for readers, so the toolbar stays one line. */}
           <ButtonGroup className="ms-1 shrink-0">
             {item && list ? (
               <>
@@ -1164,7 +1175,7 @@ export function ExploreScreen({ downloads }: { downloads: OpenDownload }) {
                   }
                 >
                   <Download aria-hidden />
-                  <span className="@max-[41rem]/bar:sr-only">{x.action(again ?? item)}</span>
+                  <span className={addWords}>{x.action(again ?? item)}</span>
                 </Hinted>
                 <Hinted
                   hint={
@@ -1175,7 +1186,7 @@ export function ExploreScreen({ downloads }: { downloads: OpenDownload }) {
                   render={<Button size="sm" disabled={adding} onClick={onPress(() => add(list))} />}
                 >
                   <ListVideo aria-hidden />
-                  <span className="@max-[41rem]/bar:sr-only">{x.action(list)}</span>
+                  <span className={addWords}>{x.action(list)}</span>
                   {changed}
                 </Hinted>
               </>
@@ -1207,11 +1218,18 @@ export function ExploreScreen({ downloads }: { downloads: OpenDownload }) {
                 }
               >
                 {watched ? (
-                  <Download className="@max-[53rem]/bar:hidden" aria-hidden />
+                  <Download className={cn(!zooming && "@max-[60.57em]/bar:hidden")} aria-hidden />
                 ) : (
-                  <ProfileIcon className="@max-[53rem]/bar:hidden" aria-hidden />
+                  <>
+                    <ProfileIcon className="@max-[60.57em]/bar:hidden" aria-hidden />
+                    {zooming ? (
+                      <Download className="@min-[60.57em]/bar:hidden" aria-hidden />
+                    ) : null}
+                  </>
                 )}
-                {shownAgain ? x.action(shownAgain) : x.t("explore.download")}
+                <span className={cn(zooming && "@max-[60.57em]/bar:sr-only")}>
+                  {shownAgain ? x.action(shownAgain) : x.t("explore.download")}
+                </span>
                 {watched ? null : changed}
               </Hinted>
             )}
