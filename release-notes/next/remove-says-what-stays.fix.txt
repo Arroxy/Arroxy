@@ -1,0 +1,1 @@
+Remove, with a finished playlist and a download still waiting picked, says how many downloads it takes.

@@ -2280,11 +2280,20 @@ export function BulkBar({
   const more = kept.filter((a) => !most.has(a.code));
   const apart = room < 0 ? [] : last;
   const under = room < 0 ? last : [];
-  // A list still going, whose own task a Remove leaves.
-  const stays = (t: Task) => standsForList(t) && !isOver(t);
-  const leaves = list.known.some((t) => counted.has(t.ref.id) && stays(t));
+  // The row's own `a`, where the bar's takes the row: a Remove leaves a list still going, and,
+  // while the rows are narrowed, a picked list they show nothing of.
+  const shows = new Set(list.rows.flatMap((r) => r.ids));
+  const taken = (t: Task, a: Action) =>
+    a.code === "remove" &&
+    standsForList(t) &&
+    (!isOver(t) || (narrowing(list.within) && !shows.has(t.ref.id)))
+      ? undefined
+      : t.actions.find((b) => b.code === a.code && !isHeld(b) && !overDownloads(t, b));
+  // Only a Remove counts the downloads under a closed list's row, so its count alone can't tell
+  // that it leaves another row.
   const every = (a: Action) =>
-    !(a.code === "remove" && leaves) && (a.reach?.count ?? counted.size) >= counted.size;
+    (a.reach?.count ?? counted.size) >= counted.size &&
+    !(a.code === "remove" && list.known.some((t) => counted.has(t.ref.id) && !taken(t, a)));
   const text = (a: Action) => label(every(a) ? unreached(a) : a);
   // The rows an action takes, those of the selection whose record offers it, and how many in all.
   const named = (a: Action) => {
@@ -2292,17 +2301,23 @@ export function BulkBar({
       (t) =>
         // Where an open list's videos are picked with it, it is they that go.
         (a.code === "remove" ? counted : list.sel.picked).has(t.ref.id) &&
-        !(a.code === "remove" && stays(t)) &&
-        t.actions.some((b) => b.code === a.code && !isHeld(b) && !overDownloads(t, b)),
+        taken(t, a) !== undefined,
     );
     const shown = on.slice(0, 3);
     const names = x.lists({ type: "unit" }).format(shown.map(titleOf));
-    const rest = (a.reach?.count ?? on.length) - shown.length;
-    const reached = isHeld(a)
-      ? undefined
-      : rest > 0
-        ? x.t("queue.reachMore", { names, count: rest })
-        : names;
+    // A list's name stands for every download its own Remove takes.
+    const standing = shown.reduce(
+      (n, t) => n + (standsForList(t) ? (taken(t, a)?.reach?.count ?? 1) : 1),
+      0,
+    );
+    // Never fewer than the picked rows left: a narrowed list's Remove takes less than its own does.
+    const rest = Math.max((a.reach?.count ?? on.length) - standing, on.length - shown.length);
+    const reached =
+      isHeld(a) || shown.length === 0
+        ? undefined
+        : rest > 0
+          ? x.t("queue.reachMore", { names, count: rest })
+          : names;
     // The tasks it leaves out because another remake of their result hasn't ended.
     const left = a.leftOut ? x.t("queue.leftOut", { count: a.leftOut.count }) : undefined;
     return [reached, left].filter((p) => p !== undefined).join(" · ");
