@@ -54,6 +54,7 @@ import {
 } from "@/store";
 import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
+import { CookiesFileHelp } from "@/components/cookies-file-help";
 import { NoticeLine } from "@/components/notice";
 import { SettingRow, settingValue } from "@/screens/settings/SettingsScreen";
 import { useAct, useActionText } from "@/view/action";
@@ -292,6 +293,9 @@ function SignInActions({
               : x.t(`signIns.action.${a.code}`, { defaultValue: label(a) })}
           </Button>
         ))}
+      {!waysIn && r.actions.some((a) => a.code === "pick_cookies_file") ? (
+        <CookiesFileHelp />
+      ) : null}
     </>
   );
 }
@@ -379,6 +383,12 @@ function SignInToSite({
             </li>
           ) : null}
         </ul>
+        {/* Once under them all, not beside each site's button. */}
+        {shown.some(({ r }) => r.actions.some((a) => a.code === "pick_cookies_file")) ? (
+          <div className="px-1">
+            <CookiesFileHelp />
+          </div>
+        ) : null}
         {s.explore ? (
           <Button
             variant="outline"
@@ -777,7 +787,14 @@ export function SignInOptions() {
         <UseRadios />
       </Group>
       <Group title={x.t("signIns.sourcesList")}>
-        <SettingRow k="cookies_file" />
+        <SettingRow
+          k="cookies_file"
+          hint={
+            <>
+              {x.t(codeKey("setting", "cookies_fileHint"))} <CookiesFileHelp />
+            </>
+          }
+        />
         <SettingRow
           k="browser"
           controls={isPick}

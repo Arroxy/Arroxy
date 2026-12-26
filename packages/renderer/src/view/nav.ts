@@ -52,6 +52,8 @@ export type ChoicesRow = "speedLimit" | "startTime";
 export const GoCtx = createContext<(s: Screen, at?: At) => void>(() => {});
 /** Shows another of the window's screens, at `at` when given. */
 export const useGo = () => useContext(GoCtx);
+/** The screen that is up, whatever pane or panel stands beside it. */
+export const ScreenCtx = createContext<Screen>("queue");
 
 /**
  * The feedback form in the side pane: `open` while it shows, `show`

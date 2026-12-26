@@ -1932,6 +1932,18 @@
     "noSiteMatches": "No site matches.",
     "empty": "No site has a sign-in or a profile of its own",
     "emptyHint": "Sign in where a video needs an account. Give a site its own profile to download it differently.",
+    "cookiesFile": {
+      "how": "How do I get a cookies.txt file?",
+      "title": "Get a cookies.txt file",
+      "what": "It lets Arroxy download as you, from the sites you're signed in to in your browser.",
+      "add": "Add an extension that saves cookies.txt files to your browser.",
+      "trusted": "yt-dlp's help names the ones it trusts.",
+      "export": "Sign in to the site and export its cookies with the extension. For YouTube, do both in a private window (allow the extension there first), and close it right after, or the file soon stops working.",
+      "choose": "Choose the file in Arroxy. It replaces the one chosen before.",
+      "keep": "Keep the file to yourself: anyone who has it can use your accounts.",
+      "simpler": "It's simpler to sign in in Explore.",
+      "explore": "Open Explore"
+    },
     "optionsFor": "Options for {site}",
     "siteSource": "Sign-in comes from",
     "ownSource": "sign-in from {source}"

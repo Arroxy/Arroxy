@@ -4,7 +4,16 @@
 // at its end and the rest on that button's arrow. `Split` says whether the
 // pane is beside the main area or a page over it; as a page, Back
 // stands where close was.
-import { createContext, type ReactNode, type Ref, useContext, useId } from "react";
+import {
+  createContext,
+  type ReactNode,
+  type Ref,
+  type RefObject,
+  useContext,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown, ChevronLeft, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -16,6 +25,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Popover } from "@/components/ui/popover";
 import { useText } from "@/i18n";
 import { type Area, keysOf, useArea, useCommand } from "@/commands/dispatch";
 import type { CommandId } from "@/commands/table";
@@ -285,12 +295,22 @@ export type More = {
   hint?: ReactNode;
   /** Drawn before the label. */
   icon?: ReactNode;
-  onClick: () => void;
   /** Ends or deletes what the pane shows: listed last, after a gap. */
   ends?: boolean;
   /** Shown but not offered now, such as while the main action is on its way. */
   disabled?: boolean;
-};
+} & (
+  | { onClick: () => void; box?: undefined }
+  | {
+      onClick?: undefined;
+      /** Opens a box beside the arrow: its popover's content, with a `PopoverClose` in it, given where it stands and what closes it. */
+      box: (at: {
+        readonly anchor: RefObject<HTMLButtonElement | null>;
+        readonly finalFocus: RefObject<HTMLButtonElement | null>;
+        readonly close: () => void;
+      }) => ReactNode;
+    }
+);
 
 /**
  * A pane's main action, filled, with its other actions on the arrow beside
@@ -325,10 +345,26 @@ export function SplitButton({
   moreLabel: string;
 }) {
   const variant = quiet ? "outline" : "default";
+  const arrow = useRef<HTMLButtonElement>(null);
+  // The box asked for in the menu, by its item's key, and the one open. It opens once the
+  // menu has closed, which gives focus back to the arrow and would take it from the box.
+  const asked = useRef<string>(undefined);
+  const [box, setBox] = useState<string>();
+  // Its item gone, the box is closed for good: the item back later opens nothing by itself.
+  if (box !== undefined && !more.some((m) => m.key === box)) setBox(undefined);
   const kept = more.filter((m) => !m.ends);
   const ends = more.filter((m) => m.ends);
   const item = (m: More) => (
-    <DropdownMenuItem key={m.key} disabled={m.disabled ?? false} onClick={m.onClick}>
+    <DropdownMenuItem
+      key={m.key}
+      disabled={m.disabled ?? false}
+      onClick={
+        m.onClick ??
+        (() => {
+          asked.current = m.key;
+        })
+      }
+    >
       {m.icon}
       <span className="flex flex-col">
         {m.label}
@@ -378,10 +414,16 @@ export function SplitButton({
         </Button>
       )}
       {more.length ? (
-        <DropdownMenu>
+        <DropdownMenu
+          onOpenChangeComplete={(open) => {
+            if (!open && asked.current !== undefined) setBox(asked.current);
+            asked.current = undefined;
+          }}
+        >
           <DropdownMenuTrigger
             render={
               <Button
+                ref={arrow}
                 size="icon-sm"
                 variant={variant}
                 aria-label={moreLabel}
@@ -398,6 +440,22 @@ export function SplitButton({
           </DropdownMenuContent>
         </DropdownMenu>
       ) : null}
+      {more.map((m) =>
+        m.box ? (
+          <Popover
+            key={m.key}
+            // With no trigger of its own, Tab past its end would lead nowhere: it goes round,
+            // which Base UI does only for a box with a `PopoverClose`.
+            modal="trap-focus"
+            open={box === m.key}
+            onOpenChange={(open) => {
+              if (!open) setBox(undefined);
+            }}
+          >
+            {m.box({ anchor: arrow, finalFocus: arrow, close: () => setBox(undefined) })}
+          </Popover>
+        ) : null,
+      )}
     </ButtonGroup>
   );
 }

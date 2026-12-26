@@ -1,0 +1,1 @@
+Where a sign-in can come from a cookies.txt file, Arroxy now says how to get one, and how to keep one for YouTube working.

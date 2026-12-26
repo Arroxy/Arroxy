@@ -6860,6 +6860,48 @@
       "text": "Sign in where a video needs an account. Give a site its own profile to download it differently.",
       "note": "Line under that heading saying what the two buttons below it are for."
     },
+    "cookiesFile": {
+      "how": {
+        "text": "How do I get a cookies.txt file?",
+        "note": "Link, or an item in a button's menu, beside every place Arroxy asks for a cookies.txt file, a file that holds a browser's sign-ins. It opens a small box with the steps. Keep the file's name as it is."
+      },
+      "title": {
+        "text": "Get a cookies.txt file",
+        "note": "Heading of that small box."
+      },
+      "what": {
+        "text": "It lets Arroxy download as you, from the sites you're signed in to in your browser.",
+        "note": "First line of that box, about the cookies.txt file."
+      },
+      "add": {
+        "text": "Add an extension that saves cookies.txt files to your browser.",
+        "note": "Step 1 in that box. The next text, a link, follows it on the same line. An extension is a small program added to a web browser."
+      },
+      "trusted": {
+        "text": "yt-dlp's help names the ones it trusts.",
+        "note": "Link after step 1, to the help page of yt-dlp, the program Arroxy downloads with. 'The ones' are browser extensions. Keep the name yt-dlp."
+      },
+      "export": {
+        "text": "Sign in to the site and export its cookies with the extension. For YouTube, do both in a private window (allow the extension there first), and close it right after, or the file soon stops working.",
+        "note": "Step 2 in that box. A private window is the browser's incognito window."
+      },
+      "choose": {
+        "text": "Choose the file in Arroxy. It replaces the one chosen before.",
+        "note": "Step 3 in that box: the person picks the cookies.txt file they saved."
+      },
+      "keep": {
+        "text": "Keep the file to yourself: anyone who has it can use your accounts.",
+        "note": "Warning in that box, about the cookies.txt file."
+      },
+      "simpler": {
+        "text": "It's simpler to sign in in Explore.",
+        "note": "Last line of that box, before a button that opens Explore, Arroxy's own browser. 'Explore' names a screen."
+      },
+      "explore": {
+        "text": "Open Explore",
+        "note": "Button after that line. 'Explore' names a screen."
+      }
+    },
     "optionsFor": {
       "text": "Options for {site}",
       "note": "Accessible name of the … button on a website's row on the Sites screen, which opens its sign-in options and its sign in and sign out buttons. {site} is the website's name."

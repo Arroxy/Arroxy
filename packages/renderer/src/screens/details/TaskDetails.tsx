@@ -106,6 +106,7 @@ import { useAway } from "@/view/away";
 import { unsaved, type Unsaved, unsavedBy, unsavedToast, useUnsavedText } from "@/view/refused";
 import { describedByHeld, heldWhy, heldWhyId, isHeld } from "@/view/held";
 import { siteLinkOf } from "@/view/link";
+import { CookiesFileSteps } from "@/components/cookies-file-help";
 import { NoticeLine } from "@/components/notice";
 import { SavedInput } from "@/components/saved-input";
 import { SpeedField } from "@/components/speed-field";
@@ -457,14 +458,25 @@ export function TaskDetails({
       {label(a)}
     </>
   );
-  const more = (as: ReadonlyArray<Action>): More[] =>
-    as.map((a) => ({
+  // `as` on the arrow beside `main`; how to get a cookies.txt file comes right after the
+  // action that takes one, first where that is `main`.
+  const more = (as: ReadonlyArray<Action>, main?: Action): More[] => {
+    const items = as.map((a): More => ({
       key: actionKey(a),
       label: named(a),
       onClick: () => act(a),
       ends: !!a.deletes,
       disabled: isHeld(a),
     }));
+    const at = [main, ...as].findLastIndex((a) => a?.code === "pick_cookies_file");
+    if (at >= 0)
+      items.splice(at, 0, {
+        key: "cookies_file_help",
+        label: x.t("signIns.cookiesFile.how"),
+        box: (place) => <CookiesFileSteps {...place} />,
+      });
+    return items;
+  };
   const reportButton = report ? (
     <Button variant="outline" onClick={() => act(report)}>
       {label(report)}
@@ -483,7 +495,7 @@ export function TaskDetails({
             }
             moreLabel={x.t("pane.more")}
             more={[
-              ...more(rest),
+              ...more(rest, main),
               ...(withFiles([t]).length > 0
                 ? [
                     {
@@ -695,7 +707,7 @@ export function TaskDetails({
                     disabled={isHeld(cardFix)}
                     describedBy={describedByHeld(cardFix)}
                     moreLabel={x.t("pane.more")}
-                    more={more(otherCardFixes)}
+                    more={more(otherCardFixes, cardFix)}
                   />
                 ) : null}
                 {reportButton}
@@ -717,7 +729,7 @@ export function TaskDetails({
           <SiteWaitCard
             wait={siteWait}
             tryNow={tryLeads}
-            more={more(siteFixes)}
+            more={more(siteFixes, tryLeads)}
             signIn={signInToo}
             act={act}
           />
@@ -748,7 +760,7 @@ export function TaskDetails({
                     describedBy={describedByHeld(fix)}
                     quiet={!!fix.deletes}
                     moreLabel={x.t("pane.more")}
-                    more={more(otherFixes)}
+                    more={more(otherFixes, beside ?? fix)}
                   />
                 ) : null}
                 {tryToo ? (

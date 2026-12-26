@@ -2,7 +2,8 @@
 // One list, so the window, the menu and a browser's page agree.
 // `github` is the project's page, `donate` its own DONATE.md and `feedback`
 // its issues, all at the one GitHub address; `website` is its site, and
-// Discord's invite is the community's.
+// Discord's invite is the community's.  `cookiesFile` is yt-dlp's own help on
+// making a cookies.txt file, whose makers keep its list of browser extensions.
 
 export const APP_LINKS = {
   github: "https://github.com/Arroxy/arroxy",
@@ -10,4 +11,5 @@ export const APP_LINKS = {
   discord: "https://discord.gg/ueGvXwQH8y",
   donate: "https://github.com/Arroxy/arroxy/blob/main/DONATE.md",
   feedback: "https://github.com/Arroxy/arroxy/issues",
+  cookiesFile: "https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-to-yt-dlp",
 } as const;

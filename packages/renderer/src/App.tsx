@@ -84,6 +84,7 @@ import {
   NotesPaneCtx,
   ActionPaneCtx,
   type ActionShown,
+  ScreenCtx,
   shownKey,
   type Screen,
 } from "@/view/nav";
@@ -311,19 +312,21 @@ function Window() {
         </FirstStartWindow>
       ) : (
         <GoCtx.Provider value={go}>
-          {/* The add bar's work outlives Downloads and a reconnect: above both. */}
-          <AddFlowProvider here={screen === "queue"} goHere={() => go("queue")}>
-            <ToastPlace.Provider value={setOver}>
-              <Frame
-                screen={screen}
-                at={at}
-                visit={visit}
-                setScreen={go}
-                over={over}
-                notes={news}
-              />
-            </ToastPlace.Provider>
-          </AddFlowProvider>
+          <ScreenCtx.Provider value={screen}>
+            {/* The add bar's work outlives Downloads and a reconnect: above both. */}
+            <AddFlowProvider here={screen === "queue"} goHere={() => go("queue")}>
+              <ToastPlace.Provider value={setOver}>
+                <Frame
+                  screen={screen}
+                  at={at}
+                  visit={visit}
+                  setScreen={go}
+                  over={over}
+                  notes={news}
+                />
+              </ToastPlace.Provider>
+            </AddFlowProvider>
+          </ScreenCtx.Provider>
         </GoCtx.Provider>
       )}
     </MainFeet>
