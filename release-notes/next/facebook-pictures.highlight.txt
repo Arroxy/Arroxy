@@ -1,2 +1,0 @@
-Pictures from Facebook.
-Paste a Facebook post with pictures, or a link to a photo, and Arroxy downloads them all. If some of a post's pictures don't come, it says so. Whole albums and profiles don't work yet.

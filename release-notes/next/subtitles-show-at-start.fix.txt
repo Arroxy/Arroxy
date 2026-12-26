@@ -1,1 +1,0 @@
-Subtitles inside a video show when it starts, also in Matroska and WebM files, where players kept them hidden until you picked them.

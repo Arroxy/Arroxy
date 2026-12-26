@@ -1,1 +1,0 @@
-The Downloads table also sorts by site, channel and quality. It shows how big a download will be before it starts, wherever its site gives the exact size.

@@ -1,2 +1,0 @@
-The right profile for each link.
-Arroxy can pick a profile by the link: music and podcasts come as sound, photos as images, and any site can have a profile of its own. After an update your links keep the profiles they have until you turn this on, in Downloads or in Settings under Profiles for links, where you can also change each one.

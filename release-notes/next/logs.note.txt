@@ -1,1 +1,0 @@
-Settings has a page of logs: what failed, what Arroxy waited on and which tools it set up. It holds no titles or links, so you can post a line as it is.

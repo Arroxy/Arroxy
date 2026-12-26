@@ -1,1 +1,0 @@
-Usage reports can now also say whether you downloaded videos, sound, pictures or other files, why some downloads failed and whether Explore was opened. You can turn them off in Settings.

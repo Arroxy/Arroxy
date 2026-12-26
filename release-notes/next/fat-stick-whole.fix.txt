@@ -1,1 +1,0 @@
-On Linux, a file finished on a FAT32 USB stick is no longer empty when the stick is pulled out soon after.

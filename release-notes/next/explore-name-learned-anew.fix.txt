@@ -1,1 +1,0 @@
-Explore opens your router's or home server's page by its name again after you moved to another network.
