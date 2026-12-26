@@ -12298,6 +12298,27 @@ it.effect(
     }),
 );
 
+it.effect("a paste's plan with a choice changed grows with its links, not with their square", () =>
+  Effect.gen(function* () {
+    const h = yield* setup;
+    const lengthFor = (links: number) =>
+      Effect.map(
+        h.call("plan", {
+          of: {
+            _tag: "add",
+            inputs: Array.from({ length: links }, (_, i) => ({
+              _tag: "link",
+              url: `https://fake.test/many-${i}`,
+            })),
+            choices: { "quality.height": 480 },
+          },
+        }),
+        (p) => JSON.stringify(p).length,
+      );
+    expect(yield* lengthFor(200)).toBeLessThan(2.1 * (yield* lengthFor(100)));
+  }),
+);
+
 it.effect(
   "plans an add draft with no link as one download of the sample, its choices over the profile's and its save offers, and Update keeps them on the profile",
   () =>

@@ -25156,7 +25156,10 @@ export const makeTasks = (
               acts:
                 of._tag === "add"
                   ? yield* profileOffers(
-                      { add: { _tag: "add", ...pinned } },
+                      // Without the draft's links, which saving never reads: every link's plan
+                      // carries these offers, so with them a paste of thousands ran the core out
+                      // of memory.
+                      { add: { _tag: "add", ...pinned, inputs: [] } },
                       yield* rowsOf({ add: pinned }, session),
                     )
                   : [],
