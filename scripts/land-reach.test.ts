@@ -562,15 +562,17 @@ describe("busyFolder", () => {
       } finally {
         shell.kill();
       }
+      // A group of its own, so that what the shell runs ends with it.
       const running = spawn("sh", ["-c", 'node -e "setInterval(() => {}, 1000)"; :'], {
         cwd: dir,
         stdio: "ignore",
+        detached: true,
       });
       try {
         await new Promise((r) => running.once("spawn", r));
         expect(busyFolder(dir)).toBe(true);
       } finally {
-        running.kill();
+        process.kill(-running.pid!);
       }
     },
   );
