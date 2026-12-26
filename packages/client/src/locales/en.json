@@ -2289,6 +2289,7 @@
       "linkNotWorking": "That link didn't work. Nothing was changed.",
       "linkCannotContinue": "That link's site can't continue a download. Nothing was changed.",
       "startOverWith": "to delete what is kept and download the whole file from that link: {command}",
+      "lastLink": "{why, select, another_file {{sized, select, yes {The link tried last leads to another file: it is {size}, yours is {yours}} other {The link tried last leads to another file}}} cannot_continue {The link tried last is from a site that can't continue a download} other {The link tried last didn't work}}",
       "sameItemAs": "{why}, as entry {entry} was",
       "notSet": "not set",
       "isSet": "{name} is set",

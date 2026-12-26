@@ -6544,6 +6544,110 @@ it("plan --look-up sends the plan's Look up, waits for it, and prints what each 
   expect(help[said + 1]?.trim()).toBe("arroxy plan --look-up <link>");
 });
 
+// A download of a file whose link stopped working, `task`'s record and its
+// wait's answer, after the link `refused` changed nothing.  Hand-written,
+// modeled on the core's records of one (tasks.test.ts, a stopped link).
+const stoppedFile = (refused: { readonly why: string; readonly size?: number }) => {
+  const ref = { _tag: "task", id: "t_1" };
+  const edit = (patch: object) => ({ _tag: "edit", batch: [{ ref, patch, revision: "1" }] });
+  const startOver = {
+    code: "start_over",
+    message: "Start over",
+    deletes: true,
+    call: edit({ startOver: true }),
+  };
+  const state = {
+    _tag: "active",
+    wait: {
+      _tag: "held",
+      message: "This link stopped working",
+      step: "t_1.1.probe",
+      output: "main",
+      hold: {
+        code: "link_stopped",
+        params: { site: "x.test", kept: 4_000_000, size: 10_000_000, refused },
+        message: "This link stopped working",
+        cause: "site",
+        movedBy: "person",
+        since: "2026-12-26T00:00:00.000Z",
+        passes: { startNow: false, tryNow: true },
+        actions: refused.why === "cannot_continue" ? [startOver] : [],
+      },
+    },
+  };
+  const of = { _tag: "task", where: { ids: ["t_1"] } };
+  return {
+    record: {
+      _tag: "task",
+      ref,
+      revision: "1",
+      message: "os.iso: This link stopped working",
+      name: "os.iso",
+      steps: [
+        {
+          id: "t_1.1.probe",
+          kind: "probe",
+          state: "waiting",
+          outputs: [],
+          resource: "probe",
+          hold: state.wait.hold,
+        },
+      ],
+      notices: [],
+      actions: [],
+      state,
+      summary: { sort: "disk_image", title: "os.iso", size: 10_000_000 },
+    },
+    wait: {
+      settled: true,
+      groups: [{ key: { state: "active", hold: "link_stopped" }, count: 1, of }],
+      onPerson: {
+        count: 1,
+        of,
+        tasks: [{ ref, title: "os.iso", message: "os.iso: This link stopped working", state }],
+      },
+    },
+  };
+};
+
+// Bug: an add of a stopped download's own file from another link said only
+// that the download goes on, though the link was then refused.
+it("a download whose link stopped working says why the link tried last didn't take it on, once an add gave it that link, in task wait and in task show, and names Start over only where the core offers it", async () => {
+  const added = async (refused: Parameters<typeof stoppedFile>[0]) => {
+    const { record, wait } = stoppedFile(refused);
+    const copy = { _tag: "task", id: "t_1" };
+    const skipped = [
+      {
+        code: "in_downloads",
+        message: "Already in Downloads",
+        count: 1,
+        of: copy,
+        copy,
+        path: ["inputs", 0],
+        actions: [],
+      },
+    ];
+    const add = await run(["add", "https://x.test/os.iso?key=2"], (m) =>
+      m === "add" ? { outcome: "refused", tasks: [], skipped, notices: [] } : record,
+    );
+    const waited = await run(["task", "wait", "t_1"], () => wait);
+    const shown = await run(["task", "show", "t_1"], () => record);
+    return [add.printed, waited.printed, shown.printed];
+  };
+  for (const printed of await added({ why: "cannot_continue" })) {
+    expect(printed).toContain("is from a site that can't continue a download");
+    expect(printed).toContain("arroxy task start-over t_1");
+  }
+  for (const printed of await added({ why: "another_file", size: 12_000_000 })) {
+    expect(printed).toContain("leads to another file: it is 12 MB, yours is 10 MB");
+    expect(printed).not.toContain("start-over");
+  }
+  for (const printed of await added({ why: "not_working" })) {
+    expect(printed).toContain("The link tried last didn't work");
+    expect(printed).not.toContain("start-over");
+  }
+});
+
 it("plan of a link that doesn't say whether it is one video or a list says so first, with the add that takes just one and the one that takes the whole list, and a gallery's in a gallery's words, each add the plan's own with its profile and choices; a link that says what it is gets no such line", async () => {
   // Hand-written, modeled on PlanAnswer (plan.ts): `input.names`, and its
   // `list` for a link read as a gallery.

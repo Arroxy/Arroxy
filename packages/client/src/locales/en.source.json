@@ -7782,6 +7782,10 @@
         "text": "to delete what is kept and download the whole file from that link: {command}",
         "note": "Line under the previous one. {command} is the command, left in English, that starts the download over."
       },
+      "lastLink": {
+        "text": "{why, select, another_file {{sized, select, yes {The link tried last leads to another file: it is {size}, yours is {yours}} other {The link tried last leads to another file}}} cannot_continue {The link tried last is from a site that can't continue a download} other {The link tried last didn't work}}",
+        "note": "Terminal line under a download of one file whose link stopped working: why the link asked most recently, a new one or its own again, didn't get it going. {size} is that link's file, {yours} the size of the file being downloaded. No final period."
+      },
       "sameItemAs": {
         "text": "{why}, as entry {entry} was",
         "note": "Reason an entry of a list would be left out, ending by pointing to the entry it duplicates. {why} is the reason already in the user's language; {entry} is the other entry's number."

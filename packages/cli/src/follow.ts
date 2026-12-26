@@ -113,6 +113,37 @@ const stoppedText = (why: string, hold: Coded) => {
   });
 };
 
+const offersStartOver = (hold: Obj) =>
+  ((hold["actions"] as ReadonlyArray<Obj> | undefined) ?? []).some(
+    (a) => a["code"] === "start_over",
+  );
+/** Why the link tried last didn't take a stopped download on, as its hold says; none where no link was refused. */
+export const refusedText = (hold: Coded): string | undefined => {
+  if (hold.code !== "link_stopped") return undefined;
+  const { refused, size } = (hold.params ?? {}) as {
+    readonly refused?: { readonly why: string; readonly size?: number };
+    readonly size?: number;
+  };
+  if (refused === undefined) return undefined;
+  const sized = refused.size !== undefined && size !== undefined && refused.size !== size;
+  return say("follow.lastLink", {
+    why: refused.why,
+    sized: sized ? "yes" : "no",
+    size: sized ? formatBytes(language(), refused.size!) : "",
+    yours: sized ? formatBytes(language(), size) : "",
+  });
+};
+// `refusedText` of the stopped download `id`, and the command that starts it
+// over from that link where the core offers it.
+const refusedLines = (id: string, hold: Coded & Obj): ReadonlyArray<string> => {
+  const why = refusedText(hold);
+  if (why === undefined) return [];
+  const over = commandLine(["arroxy", "task", "start-over", id]);
+  return [
+    `  ${why}`,
+    ...(offersStartOver(hold) ? [`  ${say("follow.startOverWith", { command: over })}`] : []),
+  ];
+};
 /** That a download goes on with a link just given: which, and how much of its file is kept. */
 export const continuesText = (task: Obj) => {
   const { done, size } = keptOf(task as never);
@@ -206,6 +237,7 @@ const sayStopped = (
             waiting: true,
             why: stoppedText(w.code("hold", hold), hold),
           }),
+          ...refusedLines(id, hold),
           `  ${say("follow.getNewLink", { command: `arroxy task new-link ${id} "<new link>"` })}`,
         ].join("\n"),
       );
@@ -251,6 +283,7 @@ export const waitText = (wait: Wait, ref: Obj, w: Wording) => {
     );
     if (stopped !== undefined) {
       lines.push(
+        ...refusedLines(t.ref.id, stopped as Coded & Obj),
         `  ${say("follow.getNewLink", { command: `arroxy task new-link ${t.ref.id} "<new link>"` })}`,
       );
       continue;

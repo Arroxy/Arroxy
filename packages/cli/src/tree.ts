@@ -47,6 +47,7 @@ import { goBackText, noWayBack } from "./go-back.ts";
 import { notesText } from "./notes.ts";
 import {
   continuesText,
+  refusedText,
   exitOf,
   notFound,
   reportAdded,
@@ -2649,9 +2650,11 @@ const recordText = (
     lines.push(
       `  wait: ${w.wait(wait)}${percentOf((wait["hold"] as Obj | undefined)?.["progress"])}`,
     );
+    const hold = wait["hold"] as Coded | undefined;
+    const refused = hold && refusedText(hold);
+    if (refused !== undefined) lines.push(`  why: ${refused}`);
     const help = w.waitHelp(wait);
     if (help !== undefined) lines.push(`  to do: ${help}`);
-    const hold = wait["hold"] as Coded | undefined;
     if (hold !== undefined) lines.push(...triedLines(w.tried(hold)));
     // A wait Arroxy only guessed at lets Try now pass it, by trying without
     // a sign-in, and one for another account by asking again with this one.
