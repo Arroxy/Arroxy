@@ -103,6 +103,10 @@ const keyframesOf = (file: string): Array<number> => {
     .sort((a, b) => a - b);
 };
 
+// The most yt-dlp may say it has while its file is still empty: what Python
+// keeps in memory before it writes.  Stopped any sooner, it may leave nothing.
+const BUFFER = 131_072;
+
 beforeAll(async () => {
   tools = { "yt-dlp": await unpackTool("yt-dlp"), ffmpeg: await unpackTool("ffmpeg") };
   // A 12 s clip with a keyframe every 2 s, served whole over plain HTTP.
@@ -557,7 +561,6 @@ it.live.each(["paused and resumed", "cut off, which yt-dlp goes on from by itsel
       // As the video of a page, since a run of a link straight to a file ends
       // with its connection.
       const data = { ...(probed.probed.data as object), direct: false } as never;
-      // Enough that yt-dlp, which writes in blocks, has some of it in the file.
       const begun = yield* Deferred.make<void>();
       const fetch = inst.fetch({
         data,
@@ -568,7 +571,7 @@ it.live.each(["paused and resumed", "cut off, which yt-dlp goes on from by itsel
         report: {
           ...quiet,
           progress: (p) =>
-            (p.done ?? 0) > 65_536 ? Deferred.succeed(begun, undefined) : Effect.void,
+            (p.done ?? 0) > BUFFER ? Deferred.succeed(begun, undefined) : Effect.void,
         },
       });
       site.misbehave(file, { _tag: "stall", at: old.length >> 1 });
@@ -637,7 +640,7 @@ it.live.each([
           ...quiet,
           beganAgain: (why) => Effect.sync(() => void again.push(why)),
           progress: (p) =>
-            (p.done ?? 0) > 65_536 ? Deferred.succeed(begun, undefined) : Effect.void,
+            (p.done ?? 0) > BUFFER ? Deferred.succeed(begun, undefined) : Effect.void,
         },
       }),
     );
@@ -688,7 +691,7 @@ it.live("a link that expires into a web page while it is downloaded keeps what c
         report: {
           ...quiet,
           progress: (p) =>
-            (p.done ?? 0) > 65_536 ? Deferred.succeed(begun, undefined) : Effect.void,
+            (p.done ?? 0) > BUFFER ? Deferred.succeed(begun, undefined) : Effect.void,
         },
       }),
     );
