@@ -17,12 +17,15 @@
 // (host.ts, `desktopTrash`), and Windows' `attrib`, which hides a dot-named
 // folder `mkdir` made, waited for `HIDE_MS` at most.
 //
-// Windows refuses to rename a file, or over one, that another program has
-// open, and antivirus and the search indexer open files just written or
-// read for a moment; so there a refused rename is tried again for about a
-// second, waiting on the real clock, before it counts.  Why: a plain
-// rename fails now and then on a user's computer and never in a test on
-// POSIX, and one waited out by blocking froze every client and download.
+// Windows refuses to rename or delete a file, or rename over one, that
+// another program has open, and antivirus and the search indexer open files
+// just written or read for a moment; so there a refused rename or delete is
+// tried again for about a second, waiting on the real clock, before it
+// counts.  Why: a plain rename fails now and then on a user's computer and
+// never in a test on POSIX, and one waited out by blocking froze every client
+// and download.  Not by Node's own `maxRetries`: it waits anew at each folder
+// above the file, 3 s, then 12 s, then 50, all inside the guard, which then
+// takes the drive for offline.
 
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -159,7 +162,7 @@ export type Flushed = "flushed" | "unable" | "refused";
 export const fileOps = {
   link: (from: string, dest: string): unknown => fs.promises.link(from, dest),
   rename: (from: string, dest: string): unknown => fs.promises.rename(from, dest),
-  // The wait before a refused rename's next try.  It runs on the real
+  // The wait before a refused call's next try (`onceLetGo`).  It runs on the real
   // clock, as Host's guard times its calls (`pathOps.timer` in host.ts),
   // because another program lets go of a file in real time; on the core's
   // clock, a test that holds that clock still would never see the rename end.
@@ -290,7 +293,8 @@ const closedToFlush = new Set(["EPERM", "EACCES", "EBUSY", "EROFS"]);
 // flush.
 const driveFailed = new Set(["EIO", "ENXIO", "ENODEV", "ENOSPC", "EROFS"]);
 // What Windows answers a call on a file another program holds.
-const held = new Set(["EPERM", "EACCES", "EBUSY"]);
+// A folder whose last file is still going isn't empty yet.
+const held = new Set(["EPERM", "EACCES", "EBUSY", "ENOTEMPTY"]);
 /** `call`, tried again for about a second while Windows answers that another program, such as a virus scanner, holds its file. */
 export const onceLetGo = <A>(
   platform: NodeJS.Platform,
@@ -887,30 +891,23 @@ export const makeFiles = (
       ),
     rename,
     // Gone, with whatever it holds; nothing when it wasn't there, unless
-    // the drive it was on has left.  On Windows, a file another program
-    // holds open a moment is tried again a few times.
-    remove: (p: string): Effect.Effect<void, unknown> =>
-      Effect.asVoid(
-        checked(
-          [p],
-          (found) => !found,
-          on(p, async () => {
-            try {
-              await renewing(p, () =>
-                fs.promises.rm(p, {
-                  recursive: true,
-                  ...(platform === "win32" ? { maxRetries: 3 } : {}),
-                }),
-              );
-              for (const [id, l] of lost) if (l.file.startsWith(p + path.sep)) lost.delete(id);
-              return true;
-            } catch (e) {
-              if (absent.has(codeOf(e))) return false;
-              throw e;
-            }
-          }),
-        ),
-      ),
+    // the drive it was on has left.  `once`: one Windows refuses isn't tried
+    // again, for a caller with many to delete that comes back to them.
+    remove: (p: string, once = false): Effect.Effect<void, unknown> => {
+      const call = on(p, async () => {
+        try {
+          await renewing(p, () => fs.promises.rm(p, { recursive: true }));
+          for (const [id, l] of lost) if (l.file.startsWith(p + path.sep)) lost.delete(id);
+          return true;
+        } catch (e) {
+          if (absent.has(codeOf(e))) return false;
+          throw e;
+        }
+      });
+      return Effect.asVoid(
+        checked([p], (found) => !found, once ? call : onceLetGo(platform, call)),
+      );
+    },
     // A file removed only while it is still empty, as best it can: one the
     // OS won't remove, such as one another program holds open on Windows,
     // stays.  Fails only `Offline`.

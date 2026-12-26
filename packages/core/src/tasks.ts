@@ -7054,9 +7054,9 @@ export const makeTasks = (
   type WorkKey = Pick<WorkFolder, "volume" | "path" | "made_by">;
   // The folders waiting for a drive that gave no answer, by their paths.
   const sweepsWaiting = new Set<string>();
-  const sweepWorkFolder = (wf: WorkKey): Effect.Effect<void, unknown> =>
+  const sweepWorkFolder = (wf: WorkKey, once = false): Effect.Effect<void, unknown> =>
     Effect.gen(function* () {
-      if (yield* workFolders.withPermits(1)(sweepWhileHeld(wf))) return;
+      if (yield* workFolders.withPermits(1)(sweepWhileHeld(wf, once))) return;
       const at = yield* workAt(wf, false);
       if (sweepsWaiting.has(at.path)) return;
       sweepsWaiting.add(at.path);
@@ -7076,13 +7076,14 @@ export const makeTasks = (
   // (`sweepWorkFolder`), else at the next sweep, at the next start, after a
   // delivery lands or before its path is reused (`workPathOf`), never on the
   // return of a drive that left, which keeps no watch going for it.  Whether
-  // no such folder is left there.  Its caller holds `workFolders`.
-  const sweepWhileHeld = (wf: WorkKey) =>
+  // no such folder is left there.  Its caller holds `workFolders`.  `once`:
+  // a file in use isn't waited for (`files.remove`).
+  const sweepWhileHeld = (wf: WorkKey, once = false) =>
     Effect.gen(function* () {
       const owner = yield* sql<{ task: string | null }>`
         SELECT task FROM tasks_work_folders WHERE volume = ${wf.volume} AND path = ${wf.path}`;
       if (owner[0] === undefined || owner[0].task !== null) return true;
-      if (!(yield* emptyWorkFolder(wf))) return false;
+      if (!(yield* emptyWorkFolder(wf, once))) return false;
       yield* sql`DELETE FROM tasks_work_folders
         WHERE volume = ${wf.volume} AND path = ${wf.path} AND task IS NULL`;
       return true;
@@ -7092,19 +7093,19 @@ export const makeTasks = (
   // the task that made it), which it goes once they land, or the system
   // refuses (`removed`).  Whether it is gone.  Its caller holds
   // `workFolders`.
-  const emptyWorkFolder = (wf: WorkKey) =>
+  const emptyWorkFolder = (wf: WorkKey, once = false) =>
     Effect.gen(function* () {
       const at = yield* workAt(wf);
       if (at._tag === "offline") return false;
       if (yield* library.delivering(wf.made_by)) return false;
-      return yield* removed(at.path);
+      return yield* removed(at.path, once);
     });
   // Deletes something of a work folder's.  Whether it is gone: false on a
   // drive that doesn't answer, or when the system refuses, as Windows does
   // while another program holds a file open, and then its record must stay
   // too.  Never a failure: what is left over stops no task and no start.
-  const removed = (p: string) =>
-    files.remove(p).pipe(
+  const removed = (p: string, once = false) =>
+    files.remove(p, once).pipe(
       Effect.as(true),
       Effect.catch((e) =>
         isOffline(e)
@@ -7112,11 +7113,14 @@ export const makeTasks = (
           : Effect.as(Effect.logWarning("a work folder's files can't be deleted yet", e), false),
       ),
     );
-  const sweepUnowned = Effect.gen(function* () {
-    for (const w of yield* sql<WorkKey>`
-      SELECT volume, path, made_by FROM tasks_work_folders WHERE task IS NULL`)
-      yield* sweepWorkFolder(w);
-  });
+  // Each once, since a start waits for this and many may hold a file in use;
+  // but the folder task `of` made, which goes only now, is waited for.
+  const sweepUnowned = (of?: string) =>
+    Effect.gen(function* () {
+      for (const w of yield* sql<WorkKey>`
+        SELECT volume, path, made_by FROM tasks_work_folders WHERE task IS NULL`)
+        yield* sweepWorkFolder(w, w.made_by !== of);
+    });
   // Records a new work folder for a task, in `where`, made on a drive that
   // is there now, and answers its path: one an earlier attempt left at the
   // same path goes first, and where it can't, the new one takes the next
@@ -11348,7 +11352,7 @@ export const makeTasks = (
           INSERT OR IGNORE INTO tasks_outputs (task, epoch, output, part, required, state, result, at)
           VALUES (${t.id}, ${t.epoch}, 'media', '', 1, 'delivered', ${r.result}, ${yield* now})`;
       yield* library.abandon(step.task);
-      yield* sweepUnowned;
+      yield* sweepUnowned(step.task);
       if (t !== undefined) yield* hub.publish({ type: "task", key: t.id });
       yield* removeLater(step.task);
     });
@@ -25636,7 +25640,7 @@ export const makeTasks = (
             yield* reworkLanded(t, s.replaced);
           }),
         );
-      yield* sweepUnowned;
+      yield* sweepUnowned();
       yield* endStaleWatches;
       const rows = yield* toResume(false);
       lookUpsLeft = yield* toResume(true);
