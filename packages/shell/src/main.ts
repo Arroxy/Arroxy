@@ -660,7 +660,13 @@ const session = Effect.scoped(
         ? undefined
         : oldSignIns({
             call: core.call,
-            explore: { push: b.push, spared: b.spared, spare: b.spare, take: b.takeOld },
+            explore: {
+              copying: b.copying,
+              push: b.push,
+              spared: b.spared,
+              spare: b.spare,
+              take: b.takeOld,
+            },
           });
     yield* Effect.addFinalizer(() =>
       Effect.sync(() => {

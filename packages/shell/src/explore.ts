@@ -92,6 +92,9 @@ const web = (url: string) => /^https?:\/\//i.test(url);
 const settle = 2_000;
 const gap = 60_000;
 const signInGapless = 5 * 60_000;
+// How long a clear of Explore's data waits for a copy of old Arroxy's
+// sign-ins: past what a copy of thousands of cookies takes.
+const turnFor = 30_000;
 // The ad blocker's lists are fetched again a week after the last fetch,
 // and a failed fetch is tried again five minutes on.
 const listsFor = 7 * 24 * 3600_000;
@@ -887,6 +890,22 @@ export const explore = (opts: {
 
   // The clear that runs now, or the last one's end.
   let cleared: Promise<unknown> = Promise.resolve();
+  // Ends once no clear runs or waits, one asked for meanwhile too.
+  const allCleared = async () => {
+    for (let last; last !== cleared;) await (last = cleared);
+  };
+  // A clear and a copy of old Arroxy's sign-ins take turns, as they are asked
+  // for: a clear in the middle of a copy would take the sign-ins copied so far
+  // alone.  A copy whose turn lasts too long, as on a core that doesn't
+  // answer, no longer keeps a clear waiting; a copy waits for a clear's end,
+  // however slow the disk, or it would lose what it set.  After a clear a copy
+  // still brings its sign-ins: the person said yes to them, and hasn't had them.
+  let turn: Promise<unknown> = Promise.resolve();
+  const inTurn = <A>(f: () => Promise<A>, longest?: number): Promise<A> => {
+    const ends = turn.then(f);
+    turn = turn.then(() => (longest === undefined ? ends.catch(() => {}) : within(longest, ends)));
+    return ends;
+  };
   // No page goes out before the route is known, the session has its look and
   // a clear has ended, after which it would store something again; of the
   // pages asked for until then, the last opens.
@@ -898,7 +917,7 @@ export const explore = (opts: {
     tell();
     if (first)
       void Promise.all([routeReady, looking])
-        .then(() => cleared)
+        .then(allCleared)
         .then(() => {
           const last = opening!;
           opening = undefined;
@@ -958,20 +977,26 @@ export const explore = (opts: {
   // both clears: after `clearStorageData` alone, compiled scripts and
   // Chromium's records of servers and sites still name them, and after
   // `clearData` alone, the logs of local storage and service workers.
-  const clear = async () => {
-    // Forgotten at once, so no page opened meanwhile opens there; the files
-    // come last, so a write that fails stops nothing else from being cleared.
+  const clear = () => {
+    // At once, before its turn: no page opened meanwhile opens where the last
+    // one was, and one that is waits for the clear (`load`) and stays.
     kept = { ...kept, url: undefined };
-    await closePages();
-    asks = [];
-    tell();
+    const closed = closePages().then(() => {
+      asks = [];
+      tell();
+    });
+    return inTurn(() => closed.then(clearSession));
+  };
+  // The files come last, so a write that fails stops nothing else from being cleared.
+  const clearSession = async () => {
     await ses.clearStorageData();
     await ses.clearData();
     look.forgetHints();
     await ses.clearAuthCache();
     await ses.cookies.flushStore();
     await within(5_000, pushes.now());
-    await write({ url: undefined });
+    // With no cookie left, no host holds a part of a copy cut short (`spared`).
+    await write({ url: undefined, spared: undefined });
     await hintsWrite;
     if (written !== latest) throw new Error("what sites asked for couldn't be cleared");
   };
@@ -1149,6 +1174,8 @@ export const explore = (opts: {
     },
     /** Hands the jar to the core now; rejects where it couldn't be told. */
     push,
+    /** Runs a copy of old Arroxy's sign-ins, whole, once no clear runs, and holds the next clear back until it ends. */
+    copying: <A>(f: () => Promise<A>) => inTurn(f, turnFor),
     /** The hosts `spare` last kept, over a restart too. */
     spared: () => kept.spared,
     spare: (hosts: ReadonlyArray<string> | undefined) => write({ spared: hosts }),
