@@ -722,6 +722,11 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Why: a downloader's failure says nothing sure about the site, so the sign-in is asked only when the site said so or every downloader had its turn;
   and a site's own words, whatever they are, tell a person more than a wait for an update that can't help, as most lines no rule knows were (2026-12-24, 20 sites' readers).
   Ruled out: trying an answer no rule knows for a day more, which keeps every dead link in the queue; and a rule for each line alone, which reads a site's next wording as a broken downloader.
+- **No command line Arroxy starts says what a person downloads:** links reach yt-dlp and gallery-dl, and a finished file's tags reach FFmpeg, in a file of the run's own that only its user may read, as a proxy's address does (`packages/engine/src/privateFile.ts`, `ffmpeg.ts`, `filedTags`).
+  A downloader's lies in the attempt's scratch folder, deleted with it and at each start; FFmpeg's lies in the work folder and goes after its pass.
+  gallery-dl takes an empty file for a link that holds nothing, so a run that never says it started on its link fails (`gallerydl.ts`, `STARTED`).
+  Two things stay: the names of files, and the address of a stream yt-dlp hands to FFmpeg itself.
+  Why: any other user of a Mac, and by default of a Linux computer, can read a command line, and a link may carry a key its site gave the person.
 - **An error met while the step's route is down or its folder is offline or full becomes that hold and costs no attempt:** Sites checks the folder with Host's `folderState`, per step, as Media checks its folder, and its route with Host, which keeps whether each route answers for a site's attempts and Host's own setup of a tool alike (`routes.ts`).
   Try now never passes `route_down`, which the recheck or a route change lifts.
   A folder on a volume this core has never seen mounted, or a path its OS can't hold, is a failure whose fix is picking a folder, never that hold (`host.ts`, "A folder on a volume never seen mounted").

@@ -858,7 +858,7 @@ const languageOf = (tag: string | undefined): string | undefined => {
 // What `make` wrote beside the output before its last run, which that
 // run's arguments name.
 export interface Prepared {
-  // The FFMETADATA file: the chapters, and Ogg's cover and long tags as
+  // The FFMETADATA file: the chapters, and Ogg's cover and the file's tags as
   // tags; in Ogg and Opus the chapters are tags too (`metadataFile`).
   readonly meta?: string;
   // Per input cut, by its place in `inputs`: what it is read through
@@ -1448,12 +1448,13 @@ const tagPairs = (m: Tagged): ReadonlyArray<readonly [string, string]> => {
     ...words,
   ];
 };
-// The tags that go in the FFMETADATA file, for being too long to be
-// arguments: a Windows command line holds 32,767 characters in all, and an
-// MP4's description is given twice.
-const LONG_TAG = 4_000;
-const longTags = (make: Tagged): ReturnType<typeof tagPairs> =>
-  tagPairs(make).filter(([, v]) => v.length > LONG_TAG);
+// The tags that go in the FFMETADATA file, never on the command line: they say
+// what the person downloaded, its link among them, and other users of the
+// computer can read a command line.  Windows' also holds 32,767 characters in
+// all, and an MP4's description is given twice.  An empty one, which takes a
+// tag out, says so only as an argument.
+const filedTags = (make: Tagged): ReturnType<typeof tagPairs> =>
+  tagPairs(make).filter(([, v]) => v !== "");
 
 // The ReplayGain track tags FFmpeg writes for a sound of loudness `m`, in
 // the container's own form: R128_TRACK_GAIN for Opus (Q7.8 dB to −23 LUFS,
@@ -1720,22 +1721,20 @@ export const makeArgs = (make: Make, run: ProcessorRun, prepared: Prepared = {})
     );
 
   // Global tags: the first input's unless `none`, those of the FFMETADATA
-  // file (Ogg's cover and chapters, and long tags) before them, then each
-  // other tag over them.
-  const long = meta === undefined ? [] : longTags(make).map(([k]) => k);
-  const filed = meta !== undefined && (isOgg(c) || long.length > 0);
+  // file (`filedTags`, and Ogg's cover and chapters) before them, then those
+  // taken out.
+  const filed = meta !== undefined && (isOgg(c) || filedTags(make).length > 0);
   if (make.tags === "none") args.push("-map_metadata:g", filed ? String(meta) : "-1");
   else if (filed || unopened) {
     if (filed) args.push("-map_metadata:g", String(meta));
     args.push("-map_metadata:g", String(tagsFrom));
     // Named so, the first input's tags bring these, which FFmpeg leaves out
     // by itself (ffmpeg_mux_init.c, `copy_metadata_default`).
-    if (!isOgg(c))
-      for (const k of ["creation_time", "company_name", "product_name", "product_version"])
-        args.push("-metadata", `${k}=`);
+    for (const k of ["creation_time", "company_name", "product_name", "product_version"])
+      args.push("-metadata", `${k}=`);
   }
   for (const [k, v] of tagPairs(make)) {
-    if (!long.includes(k)) args.push("-metadata", `${k}=${v}`);
+    if (v === "") args.push("-metadata", `${k}=`);
     // Ogg keeps the file's tags on its sound track, and FFmpeg writes those a
     // track brings from its input over the file's.  Its other tags stay.
     if (isOgg(c) && (songKeys.has(k) || k === lyricsKey(c))) args.push("-metadata:s:a:0", `${k}=`);
@@ -2042,8 +2041,8 @@ const vorbisTime = (ms: number) => {
   return `${two(Math.floor(t / 3_600_000))}:${two(Math.floor(t / 60_000) % 60)}:${two(Math.floor(t / 1000) % 60)}.${String(t % 1000).padStart(3, "0")}`;
 };
 
-// The FFMETADATA file a pass reads its chapters, Ogg's cover and its long
-// tags (`longTags`) from.
+// The FFMETADATA file a pass reads its chapters, Ogg's cover and its tags
+// (`filedTags`) from.
 // With `vorbis` (Ogg and Opus) the chapters are the tags `CHAPTERnnn` and
 // `CHAPTERnnnNAME` of the Vorbis chapter extension, which a player reads
 // from the file's comments, written here because FFmpeg's own Ogg writer
@@ -2697,9 +2696,16 @@ const makeFile = (
       }),
     );
     const written = (e: PlatformError.PlatformError) => unwritten(m, e);
+    // For its user alone, as one a crash left may not be: the work folder can
+    // lie where others read, and the tags say what was downloaded.
     const write = (path: string, text: string) => {
       temps.push(path);
-      return fsys.writeFileString(path, text).pipe(Effect.mapError(written));
+      return fsys
+        .remove(path, { force: true })
+        .pipe(
+          Effect.andThen(fsys.writeFileString(path, text, { mode: 0o600 })),
+          Effect.mapError(written),
+        );
     };
     // The inputs that ended early (`MakeDone`): FFmpeg writes what such a
     // file still holds and exits 0.
@@ -2726,10 +2732,10 @@ const makeFile = (
         ? flacPicture(yield* fsys.readFile(m.cover).pipe(Effect.mapError(written)))
         : undefined;
     let prepared: Prepared = {};
-    const long = longTags(m);
-    if (chapters.length > 0 || oggCover !== undefined || long.length > 0) {
+    const filed = filedTags(m);
+    if (chapters.length > 0 || oggCover !== undefined || filed.length > 0) {
       const meta = `${m.output}.meta.txt`;
-      yield* write(meta, metadataFile(chapters, oggCover, isOgg(c), long));
+      yield* write(meta, metadataFile(chapters, oggCover, isOgg(c), filed));
       prepared = { ...prepared, meta };
     }
     const pic = m.inputs.flatMap((input) =>

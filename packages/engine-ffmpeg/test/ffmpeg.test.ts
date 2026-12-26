@@ -948,14 +948,49 @@ describe("make embeds", () => {
 
   it.effect("writes Arroxy's key for the item as a tag of its own, beside the others", () =>
     Effect.gen(function* () {
-      const { args } = yield* makeWith({
-        ...merge,
-        container: "mkv",
-        output: "/w/out.mkv",
-        tags: { title: "T", item: "youtube/abc" },
-      });
-      expect(flag(args, "-metadata")).toEqual(["title=T", "ARROXY_ITEM=youtube/abc"]);
+      const output = path.join(tempFolder("ffmpeg"), "out.mkv");
+      let written = "";
+      yield* makeWith(
+        { ...merge, container: "mkv", output, tags: { title: "T", item: "youtube/abc" } },
+        (c) => {
+          if (c.file === "ffmpeg") written = fs.readFileSync(`${output}.meta.txt`, "utf8");
+          return {};
+        },
+      );
+      expect(written).toBe(";FFMETADATA1\ntitle=T\nARROXY_ITEM=youtube/abc\n");
     }),
+  );
+
+  // Other users of a computer can read a command line, and a crash may have
+  // left a file there that they can read too.
+  it.effect(
+    "a file's tags, the link it came from among them, reach FFmpeg in a file only its user may read, gone after the pass, never on its command line; an empty artist still takes the old one out",
+    () =>
+      Effect.gen(function* () {
+        const output = path.join(tempFolder("ffmpeg"), "out.mp4");
+        const meta = `${output}.meta.txt`;
+        fs.writeFileSync(meta, "left", { mode: 0o644 });
+        let mode = 0;
+        let written = "";
+        const { args } = yield* makeWith(
+          {
+            ...merge,
+            output,
+            tags: { title: "Holiday", artist: "", link: "https://fake.test/watch?key=s3cret" },
+          },
+          (c) => {
+            if (c.file !== "ffmpeg") return {};
+            mode = fs.statSync(meta).mode;
+            written = fs.readFileSync(meta, "utf8");
+            return {};
+          },
+        );
+        expect(args!.join(" ")).not.toMatch(/Holiday|fake\.test/);
+        expect(flag(args, "-metadata")).toContain("artist=");
+        expect(written).toContain("\ncomment=https://fake.test/watch?key\\=s3cret\n");
+        if (process.platform !== "win32") expect(mode & 0o077).toBe(0);
+        expect(fs.existsSync(meta)).toBe(false);
+      }),
   );
 
   // Bug: a file `make` couldn't write kept the person's folder in its failure.
@@ -1094,10 +1129,9 @@ describe("make embeds", () => {
           },
         );
         expect(args!.join(" ").length).toBeLessThan(2_000);
-        expect(flag(args, "-metadata")).toContain("title=Short");
         expect(flag(args, "-map_metadata:g")).toEqual(["1", "0"]);
         const text = `${"a\\=b\\\r\\\n".repeat(5_000)}\\\\ `;
-        expect(written).toBe(`;FFMETADATA1\ndescription=${text}\nsynopsis=${text}\n`);
+        expect(written).toBe(`;FFMETADATA1\ntitle=Short\ndescription=${text}\nsynopsis=${text}\n`);
         fs.rmSync(dir, { recursive: true, force: true });
       }),
   );
