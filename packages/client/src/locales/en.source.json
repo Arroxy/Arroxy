@@ -2569,8 +2569,8 @@
       "note": "Instruction in the go-back guide for the Linux AppImage: download the earlier version's file and use it instead of the current file. {file} is a file name."
     },
     "unpack_tarball": {
-      "text": "Download {file}, delete this Arroxy's folder, and unpack the file where it was",
-      "note": "Instruction in the go-back guide for the Linux archive (tarball) install: download it, delete the current app folder, and unpack the archive in its place. {file} is a file name."
+      "text": "Download {file}, unpack it into a new folder and run your earlier Arroxy from there, in place of this one",
+      "note": "Instruction in the go-back guide for the Linux archive (tarball) install: download it, unpack it into a folder of its own, not over the current one, and start the earlier version from that folder instead of this version. {file} is a file name."
     },
     "flatpak_uninstall": {
       "text": "Run {command}: it removes this Arroxy's Flatpak and keeps everything it saved",
@@ -2593,8 +2593,8 @@
       "note": "Warning in the go-back guide: the earlier version shows an update banner at each start. Close it and don't press the Install button, or this newer version returns."
     },
     "remove_this": {
-      "text": "Once your earlier Arroxy runs, you can delete {folder}, where this Arroxy kept its own settings; your downloads stay",
-      "note": "Final step in the go-back guide: once the earlier version works, the person may delete the newer version's settings folder; downloads stay. {folder} is a folder path."
+      "text": "Once your earlier Arroxy runs, move out anything you saved in {folder} yourself. Then you can delete it: this Arroxy kept its own settings there",
+      "note": "Final step in the go-back guide: once the earlier version works, the person may delete the newer version's settings folder, but first moves any files of their own out of it, which deleting it would lose; the warning must come before the deletion. {folder} is a folder path."
     }
   },
   "reason": {

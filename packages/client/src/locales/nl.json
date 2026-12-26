@@ -661,13 +661,11 @@
     "brew_uninstall": "Voer eerst {command} uit, anders brengt Homebrew deze versie terug wanneer het Arroxy bijwerkt",
     "replace_app": "Download {file}, open het en sleep Arroxy naar Apps om deze te vervangen",
     "replace_appimage": "Download {file} en gebruik het in plaats van het bestand van deze versie",
-    "unpack_tarball": "Download {file}, verwijder de map van deze Arroxy en pak het bestand uit waar die stond",
     "flatpak_uninstall": "Voer {command} uit: dit verwijdert de Flatpak van deze Arroxy en bewaart alles wat hij heeft opgeslagen",
     "flatpak_install": "Download {file} naar je map Downloads en voer daarna {command} uit",
     "flatpak_mask": "Voer daarna {command} uit, anders brengt flatpak update deze terug",
     "download": "Download je eerdere Arroxy voor deze computer via {link}",
-    "banner": "Je eerdere Arroxy biedt bij elke start de nieuwe versie aan: sluit de banner en druk niet op Installeren, want dan komt deze terug",
-    "remove_this": "Zodra je vorige versie van Arroxy werkt, kun je {folder} verwijderen, de map met de instellingen van deze versie. Je downloads blijven behouden"
+    "banner": "Je eerdere Arroxy biedt bij elke start de nieuwe versie aan: sluit de banner en druk niet op Installeren, want dan komt deze terug"
   },
   "reason": {
     "layer": "uit {layer}",

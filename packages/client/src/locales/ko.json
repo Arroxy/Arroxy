@@ -661,13 +661,11 @@
     "brew_uninstall": "먼저 {command} 명령을 실행하세요. 그렇지 않으면 Homebrew 업그레이드가 이 버전을 다시 설치합니다",
     "replace_app": "{file} 파일을 다운로드하여 열고 Arroxy를 응용 프로그램 폴더로 드래그해 이 버전을 대체하세요",
     "replace_appimage": "{file} 파일을 다운로드하여 이 버전의 파일 대신 사용하세요",
-    "unpack_tarball": "{file} 파일을 다운로드하고 이 Arroxy의 폴더를 삭제한 뒤, 그 위치에 파일의 압축을 푸세요",
     "flatpak_uninstall": "{command} 명령을 실행하세요. 이 Arroxy의 Flatpak은 제거되고 저장된 내용은 모두 유지됩니다",
     "flatpak_install": "{file} 파일을 다운로드 폴더에 다운로드한 뒤 {command} 명령을 실행하세요",
     "flatpak_mask": "그런 다음 {command} 명령을 실행하세요. 그렇지 않으면 flatpak update 명령이 이 버전을 다시 설치합니다",
     "download": "{link}에서 이 컴퓨터용 이전 Arroxy를 다운로드하세요",
-    "banner": "이전 Arroxy는 시작할 때마다 새 버전을 설치하라는 배너를 표시합니다. 배너를 닫고 설치를 누르지 마십시오. 누르면 이 버전이 다시 설치됩니다",
-    "remove_this": "이전 Arroxy가 실행되면 이 Arroxy가 자체 설정을 보관한 {folder} 폴더를 삭제해도 됩니다. 다운로드한 파일은 유지됩니다"
+    "banner": "이전 Arroxy는 시작할 때마다 새 버전을 설치하라는 배너를 표시합니다. 배너를 닫고 설치를 누르지 마십시오. 누르면 이 버전이 다시 설치됩니다"
   },
   "reason": {
     "layer": "{layer}에서 설정됨",

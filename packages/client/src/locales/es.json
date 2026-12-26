@@ -661,13 +661,11 @@
     "brew_uninstall": "Ejecuta primero {command}; si no, las actualizaciones de Homebrew reinstalarán esta versión",
     "replace_app": "Descarga {file}, ábrelo y arrastra Arroxy a Aplicaciones para reemplazar esta versión",
     "replace_appimage": "Descarga {file} y úsalo en lugar del archivo de esta versión",
-    "unpack_tarball": "Descarga {file}, elimina la carpeta de este Arroxy y descomprime el archivo donde estaba",
     "flatpak_uninstall": "Ejecuta {command}: elimina el Flatpak de este Arroxy y conserva todo lo que guardó",
     "flatpak_install": "Descarga {file} en tu carpeta Descargas y después ejecuta {command}",
     "flatpak_mask": "Después ejecuta {command}; si no, flatpak update reinstalará esta versión",
     "download": "Descarga tu versión anterior de Arroxy para este equipo desde {link}",
-    "banner": "Tu Arroxy anterior ofrece la nueva versión cada vez que se inicia: cierra el banner y no presiones Instalar, porque reinstalaría esta versión",
-    "remove_this": "Cuando tu Arroxy anterior funcione, puedes eliminar {folder}, donde este Arroxy guardaba sus propios ajustes; tus descargas no se borran"
+    "banner": "Tu Arroxy anterior ofrece la nueva versión cada vez que se inicia: cierra el banner y no presiones Instalar, porque reinstalaría esta versión"
   },
   "reason": {
     "layer": "según {layer}",

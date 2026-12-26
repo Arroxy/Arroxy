@@ -661,13 +661,11 @@
     "brew_uninstall": "請先執行 {command}，否則 Homebrew 的升級會把此版裝回來",
     "replace_app": "下載 {file}，開啟後將 Arroxy 拖到「應用程式」資料夾，取代此版",
     "replace_appimage": "下載 {file}，並改用該檔案取代此版的檔案",
-    "unpack_tarball": "下載 {file}，刪除此版 Arroxy 的資料夾，然後將檔案解壓縮到原本的位置",
     "flatpak_uninstall": "執行 {command}：它會移除此版 Arroxy 的 Flatpak，並保留其儲存的所有內容",
     "flatpak_install": "將 {file} 下載到您的「下載」資料夾，然後執行 {command}",
     "flatpak_mask": "接著執行 {command}，否則 flatpak update 會把此版裝回來",
     "download": "從 {link} 下載適用於這台電腦的舊版 Arroxy",
-    "banner": "舊版 Arroxy 每次啟動時都會提示新版本：請關閉更新提示，不要按「安裝」，否則會把此版裝回來",
-    "remove_this": "舊版 Arroxy 能正常執行後，您就能刪除 {folder}，那是此版 Arroxy 存放自身設定的地方；您的下載會保留"
+    "banner": "舊版 Arroxy 每次啟動時都會提示新版本：請關閉更新提示，不要按「安裝」，否則會把此版裝回來"
   },
   "reason": {
     "layer": "來自{layer}",

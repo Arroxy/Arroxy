@@ -661,13 +661,11 @@
     "brew_uninstall": "Önce {command} komutunu çalıştırın; yoksa Homebrew güncellemeleri bu sürümü geri getirir",
     "replace_app": "{file} dosyasını indirip açın ve Arroxy'yi Uygulamalar klasörüne sürükleyerek bunun yerine koyun",
     "replace_appimage": "{file} dosyasını indirin ve bu sürümün dosyası yerine onu kullanın",
-    "unpack_tarball": "{file} dosyasını indirin, bu Arroxy'nin klasörünü silin ve dosyayı o klasörün bulunduğu yere açın",
     "flatpak_uninstall": "{command} komutunu çalıştırın: bu Arroxy'nin Flatpak'ini kaldırır ve kaydettiği her şeyi korur",
     "flatpak_install": "{file} dosyasını İndirilenler klasörünüze indirin, ardından {command} komutunu çalıştırın",
     "flatpak_mask": "Ardından {command} komutunu çalıştırın; yoksa flatpak update bu sürümü geri getirir",
     "download": "Bu bilgisayar için önceki Arroxy'nizi {link} adresinden indirin",
-    "banner": "Önceki Arroxy'niz her açılışta yeni sürümü önerir: güncelleme bandını kapatın ve “Yükle” düğmesine basmayın, yoksa bu sürüm geri gelir",
-    "remove_this": "Önceki Arroxy'niz çalışınca, bu Arroxy'nin kendi ayarlarını tuttuğu {folder} klasörünü silebilirsiniz; indirmeleriniz kalır"
+    "banner": "Önceki Arroxy'niz her açılışta yeni sürümü önerir: güncelleme bandını kapatın ve “Yükle” düğmesine basmayın, yoksa bu sürüm geri gelir"
   },
   "reason": {
     "layer": "{layer} kaynaklı",

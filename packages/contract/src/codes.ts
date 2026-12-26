@@ -1177,8 +1177,10 @@ export const goBack = {
     fileLink,
   ),
   replace_appimage: e("Download {file} and use it in place of this one's file", fileLink),
+  // Never to delete this one's folder: it may be the person's Downloads, or
+  // hold files of theirs.
   unpack_tarball: e(
-    "Download {file}, delete this Arroxy's folder, and unpack the file where it was",
+    "Download {file}, unpack it into a new folder and run your earlier Arroxy from there, in place of this one",
     fileLink,
   ),
   flatpak_uninstall: e(
@@ -1197,7 +1199,7 @@ export const goBack = {
     "Your earlier Arroxy offers the new version each time it starts: close its banner and don't press Install, which brings this one back",
   ),
   remove_this: e(
-    "Once your earlier Arroxy runs, you can delete {folder}, where this Arroxy kept its own settings; your downloads stay",
+    "Once your earlier Arroxy runs, move out anything you saved in {folder} yourself. Then you can delete it: this Arroxy kept its own settings there",
     folder,
   ),
 };

@@ -694,13 +694,13 @@
     "brew_uninstall": "Run {command} first, or Homebrew's upgrades bring this one back",
     "replace_app": "Download {file}, open it and drag Arroxy into Applications, replacing this one",
     "replace_appimage": "Download {file} and use it in place of this one's file",
-    "unpack_tarball": "Download {file}, delete this Arroxy's folder, and unpack the file where it was",
+    "unpack_tarball": "Download {file}, unpack it into a new folder and run your earlier Arroxy from there, in place of this one",
     "flatpak_uninstall": "Run {command}: it removes this Arroxy's Flatpak and keeps everything it saved",
     "flatpak_install": "Download {file} to your Downloads folder, then run {command}",
     "flatpak_mask": "Then run {command}, or flatpak update brings this one back",
     "download": "Download your earlier Arroxy for this computer from {link}",
     "banner": "Your earlier Arroxy offers the new version each time it starts: close its banner and don't press Install, which brings this one back",
-    "remove_this": "Once your earlier Arroxy runs, you can delete {folder}, where this Arroxy kept its own settings; your downloads stay"
+    "remove_this": "Once your earlier Arroxy runs, move out anything you saved in {folder} yourself. Then you can delete it: this Arroxy kept its own settings there"
   },
   "reason": {
     "layer": "from {layer}",
