@@ -768,6 +768,8 @@ function Frame({
             <SpeedPane
               key={shownKey(actionShown)}
               action={actionShown.action}
+              // Its field can take focus once the pane shows.
+              shown={edit.shown === undefined}
               onClose={() => setActionShown(undefined)}
             />
           ) : picked ? (

@@ -112,6 +112,13 @@ export const startTimeAction = (t: Task): Action | undefined => {
 /** Whether `a` asks for its value before it is sent, beside the list it was pressed in. */
 export const opensPane = (a: Action) => a.code === "limit_speed";
 
+/** The id of the one record `a` acts on; undefined for an action on a set, of one too. */
+export const oneOf = (a: Action): string | undefined =>
+  a.reach !== undefined
+    ? undefined
+    : (a.call as { batch?: ReadonlyArray<{ ref?: { id?: string } }> } | undefined)?.batch?.[0]?.ref
+        ?.id;
+
 /**
  * Shows a file or folder in the file manager, or says why the window can't:
  * a window in a browser has no shell, a path that moved isn't there, and a
@@ -391,11 +398,9 @@ export function useAct(task?: string) {
     // A speed limit: one download's, or a list's, is a row of its details; several's, the side
     // pane asks for and sends back here filled, as it does for one whose details ask a question.
     if (opensPane(a) && fills.length === 0) {
-      const one = (a.call as { batch?: ReadonlyArray<{ ref?: { id?: string } }> } | undefined)
-        ?.batch?.[0]?.ref?.id;
+      const one = oneOf(a);
       const asks = s.tasks.some((t) => t.ref.id === one && questionOf(t) !== undefined);
-      if (a.reach !== undefined || one === undefined || asks)
-        return void actionPane.show({ action: a });
+      if (one === undefined || asks) return void actionPane.show({ action: a });
       return void go("queue", { task: one, row: "speedLimit" });
     }
     // An add's start time is a row of each download that waits for it.
