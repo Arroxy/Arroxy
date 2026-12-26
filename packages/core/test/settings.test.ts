@@ -1225,6 +1225,10 @@ it.effect(
         yield* one([{ ref: { _tag: "setting", key: "incoming_port" }, patch: { value: 6881 } }]),
       ).toMatchObject({ outcome: "refused", skipped: [{ code: "not_built" }] });
       expect(yield* setting("incoming_port")).toMatchObject({ notBuilt: true, spec: {} });
+      // How many torrents seed: no torrent is downloaded yet, so it has no meaning unset either.
+      const seeds = yield* setting("slots.upload");
+      expect(seeds).toMatchObject({ notBuilt: true, spec: {} });
+      expect(seeds).not.toHaveProperty("unset");
       for (const key of ["route", "slots.probe", "gentle", "load_limit", "start_at_login"] as const)
         expect(yield* setting(key), key).not.toHaveProperty("notBuilt");
       // A newer Arroxy that acts on it set it, and this one opened the same

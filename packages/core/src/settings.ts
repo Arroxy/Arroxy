@@ -249,7 +249,7 @@ const label = (p: { readonly key: string; readonly name?: string; readonly built
 
 // The settings this core knows but doesn't act on yet: a write is skipped
 // `not_built` rather than stored and ignored.
-export const notBuiltSettings: ReadonlySet<string> = new Set(["incoming_port"]);
+export const notBuiltSettings: ReadonlySet<string> = new Set(["incoming_port", "slots.upload"]);
 // The settings that give Arroxy something private on the core's computer,
 // which only a session of that computer may set; a tool's own file
 // (`tools.<tool>`) is the other.
@@ -339,8 +339,9 @@ export const shippedSettings: Obj = {
 // but usage reports (`unanswered` while they ship off) and one this core
 // doesn't act on yet, which means nothing; the core's test holds every
 // setting to that.
-const unsetMeaningOf = (key: string): string | undefined =>
-  key === "speed_limit"
+const unsetMeaningOf = (key: string): string | undefined => {
+  if (notBuiltSettings.has(key)) return undefined;
+  return key === "speed_limit"
     ? "no_limit"
     : (key.startsWith("slots.") && shippedSettings[key] === undefined) || key === "connections"
       ? "automatic"
@@ -353,6 +354,7 @@ const unsetMeaningOf = (key: string): string | undefined =>
             : key === "pinned_choices"
               ? "arroxys"
               : undefined;
+};
 export type SettingKey = keyof typeof settingFields;
 
 // The setting `pinned_choices` may hold a choice this core doesn't know, one a

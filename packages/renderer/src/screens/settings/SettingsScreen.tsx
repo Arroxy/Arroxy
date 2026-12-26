@@ -1201,10 +1201,13 @@ function Network() {
       <Group title={x.t("settings.connection")} hint={x.t("settings.connectionHint")}>
         <SettingRow k="route" />
       </Group>
-      <Group title={x.t("settings.torrents")}>
-        <SettingRow k="incoming_port" />
-        <SettingRow k="slots.upload" />
-      </Group>
+      {/* No row while the core doesn't act on either, and then no heading. */}
+      <div className={hideWhenEmpty}>
+        <Group title={x.t("settings.torrents")}>
+          <SettingRow k="incoming_port" />
+          <SettingRow k="slots.upload" />
+        </Group>
+      </div>
       <Defaults page="network" />
     </>
   );
