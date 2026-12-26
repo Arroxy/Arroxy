@@ -105,7 +105,15 @@ import type { FixSource } from "./signins.ts";
 import { type Area, partsOff } from "@arroxy/contract/areas";
 import { BUILT_IN_PREFIX, TaskSection as TaskSectionSchema } from "@arroxy/contract/base";
 import { choiceOptions, noneKeys, profileHolds } from "@arroxy/contract/choices";
-import { channelOf, compareNames, qualityRank } from "@arroxy/contract/order";
+import {
+  channelOf,
+  compareNames,
+  endedStanding,
+  liveStanding,
+  qualityRank,
+  statusKey,
+  toldInRow,
+} from "@arroxy/contract/order";
 import type { remakeNotBuilt } from "@arroxy/contract/plan";
 import { MADE_FILES, MADE_LISTED, MADE_NOTICES } from "@arroxy/contract/calls";
 import { asEntry, withoutTurns } from "@arroxy/engine/files";
@@ -1125,12 +1133,15 @@ const taskSorts = [
   "site",
   "channel",
   "quality",
+  "status",
+  "folder",
+  "progress",
 ] as const;
 export type TaskSort = (typeof taskSorts)[number];
 export const isTaskSort = (s: unknown): s is TaskSort =>
   (taskSorts as ReadonlyArray<unknown>).includes(s);
 // Those that go by text, as `compareNames` orders it.
-const byText: ReadonlySet<TaskSort> = new Set(["name", "site", "channel"]);
+const byText: ReadonlySet<TaskSort> = new Set(["name", "site", "channel", "status", "folder"]);
 // Those that go by when, where the newest ended says nothing more.
 const byTime: ReadonlySet<TaskSort> = new Set(["added", "ended", "ended_oldest"]);
 // Where a task stands in a set listed in one of those orders, compared field
@@ -22878,6 +22889,84 @@ export const makeTasks = (
         }
       return out as ReadonlyMap<string, number>;
     });
+  // The folder that holds what each row's finished tasks delivered in their
+  // last run (`foldersHolding`); none for a row that delivered nothing.
+  const foldersTogetherOf = (
+    rows: ReadonlyArray<{
+      readonly id: string;
+      readonly whole: ReadonlyArray<{ readonly id: string }>;
+    }>,
+  ) =>
+    Effect.gen(function* () {
+      const ids = JSON.stringify([...new Set(rows.flatMap((r) => r.whole.map((t) => t.id)))]);
+      const made = new Map(
+        (yield* sql<{ task: string; result: string }>`SELECT o.task, o.result FROM tasks_outputs o
+          JOIN tasks_tasks t ON t.id = o.task AND t.epoch = o.epoch
+          WHERE o.task IN (SELECT value FROM json_each(${ids})) AND o.output = 'media' AND o.part = ''
+            AND o.state = 'delivered' AND o.result IS NOT NULL`).map((o) => [o.task, o.result]),
+      );
+      return yield* library.foldersHolding(
+        new Map(rows.map((r) => [r.id, r.whole.flatMap((t) => made.get(t.id) ?? [])] as const)),
+      );
+    });
+  // How each task stands, as `status` orders them; none for one no section of
+  // Downloads shows.  A list whose look-up ended goes by its row's section
+  // while a download of it is still to come, looked at only where one may be
+  // (`mayGoOn`), never among the finished part's rows.
+  const statusesOf = (ts: ReadonlyArray<LightFacts>, mayGoOn: boolean) =>
+    Effect.gen(function* () {
+      const over = ts.filter((t) => t.state === "done" || t.state === "cancelled");
+      const made = yield* newestMade(over.map((t) => t.id));
+      const states = yield* library.statesOf([...made.values()].map((m) => m.result));
+      const lacking = new Set<string>();
+      for (const n of yield* sql<{ task: string; code: string; params: string }>`
+        SELECT n.task, n.code, n.params FROM tasks_tasks t JOIN tasks_notices n ON
+          ${sql.literal(noticeShown)}
+        WHERE t.id IN (SELECT value FROM json_each(${JSON.stringify(over.map((t) => t.id))}))`)
+        if (toldInRow({ code: n.code, params: parse<Obj>(n.params) })) lacking.add(n.task);
+      const out = new Map<string, string>();
+      for (const t of over) {
+        const toCome =
+          mayGoOn && t.headed === 1
+            ? yield* listSection(
+                t.id,
+                endedSection(t),
+                (yield* lists.downloadsUnder(t.id, undefined)).done,
+              )
+            : undefined;
+        const stands =
+          toCome === undefined
+            ? endedStanding({
+                cancelled: t.state === "cancelled",
+                files: states.get(made.get(t.id)?.result ?? ""),
+                lacks: lacking.has(t.id),
+              })
+            : liveStanding({
+                section: toCome,
+                asks: false,
+                failed: false,
+                does: "fetching",
+                held: false,
+              });
+        if (stands !== undefined) out.set(t.id, statusKey(stands));
+      }
+      const rest = ts.filter((t) => t.state !== "done" && t.state !== "cancelled");
+      const pauses = yield* pausesOf(rest);
+      const makes = new Set(media().runningTasks());
+      for (const t of rest) {
+        const place = yield* placeOfFacts(t);
+        const { section, troubled } = yield* standingOf(t, pauses);
+        const stands = liveStanding({
+          section,
+          asks: place?.asks === "person",
+          failed: t.ended !== null,
+          does: makes.has(t.id) ? "making" : t.offered === 0 ? "lookingUp" : "fetching",
+          held: place?.held !== undefined,
+        });
+        if (stands !== undefined) out.set(t.id, statusKey(stands, troubled?.trouble.code));
+      }
+      return out as ReadonlyMap<string, string>;
+    });
   // The formats a begun task's fetch takes (contract `picked`), as its site
   // says each; nothing for a task that fetches no video and no sound.
   const takenBy = (w: Work | undefined) => {
@@ -23548,10 +23637,15 @@ export const makeTasks = (
         ofRow.length === 0
           ? undefined
           : (yield* sizesTogether([{ id: t.id, whole: ofRow }])).get(t.id);
+      const folder =
+        ofRow.length === 0
+          ? undefined
+          : (yield* foldersTogetherOf([{ id: t.id, whole: ofRow }])).get(t.id);
       const downloads = far && {
         ...far,
         ...(rowIn === undefined ? {} : { section: rowIn }),
         ...(size === undefined ? {} : { size }),
+        ...(folder === undefined ? {} : { folder }),
       };
       const ns = yield* sql<{ id: string; code: string; params: string; at: number }>`
         SELECT id, code, params, at FROM tasks_notices
@@ -27447,6 +27541,35 @@ export const makeTasks = (
           sort === "quality"
             ? yield* qualitiesMade(rows.flatMap((t) => (t.ended === null ? [] : [t.id])))
             : undefined;
+        // How much of each is here, from 0 to 1, once any of it is.
+        const shares = new Map<string, number>();
+        if (sort === "progress")
+          for (const { t } of whole) {
+            if (t.ended !== null) continue;
+            const w = yield* weigh(t);
+            if (w._tag === "known" && w.done > 0 && w.total > 0) shares.set(t.id, w.done / w.total);
+          }
+        const statuses =
+          sort === "status"
+            ? yield* statusesOf(
+                whole.map((r) => r.t),
+                finished === undefined,
+              )
+            : undefined;
+        const folders =
+          sort === "folder"
+            ? yield* foldersTogetherOf(
+                finished ??
+                  (yield* Effect.forEach(
+                    whole.filter(({ t }) => t.ended !== null),
+                    ({ t }) =>
+                      // As its record says it, by the downloads that stand for it.
+                      t.headed === 1
+                        ? Effect.map(finishedStanding(t.id), (of) => ({ id: t.id, whole: of }))
+                        : Effect.succeed({ id: t.id, whole: [t] }),
+                  )),
+              )
+            : undefined;
         // What the order goes by; undefined for a task without it, which it leaves last.
         const valueOf = (t: (typeof rows)[number]): number | string | undefined => {
           const words = named?.get(t.id);
@@ -27457,6 +27580,14 @@ export const makeTasks = (
               return taskNameOf(words, facts.get(t.id)!.t);
             case "channel":
               return words && channelOf(words);
+            case "status":
+              return statuses!.get(t.id);
+            case "folder":
+              return folders!.get(t.id);
+            case "progress": {
+              const far = shares.get(t.id);
+              return far === undefined ? undefined : -far;
+            }
             case "site": {
               const site = siteOfTask(facts.get(t.id)!.t);
               return site === undefined ? undefined : siteName(site);
@@ -27521,8 +27652,9 @@ export const makeTasks = (
     // (records.ts, TaskRecord's `result`), and each remake of it, whose
     // Retry and Download again are held while another remake of the result
     // hasn't ended, and each task that only added a transcript to it, whose
-    // record says whether that file is there.  Asked of a whole batch at
-    // once, since it looks through every task.
+    // record says whether that file is there, and the outermost list above each
+    // (records.ts, `downloads.folder`).  Asked of a whole batch at once, since
+    // it looks through every task.
     touchedBy: (
       cs: ReadonlyArray<Change>,
     ): Effect.Effect<ReadonlyMap<string, ReadonlySet<string>>, unknown> =>
@@ -27541,6 +27673,13 @@ export const makeTasks = (
           WHERE ${remakesWhere()} AND json_extract(rework, '$.result')
             IN (SELECT value FROM json_each(${JSON.stringify(results)}))`;
         for (const { id, result } of remakes) by.set(result, (by.get(result) ?? new Set()).add(id));
+        // The lists above them, whose records say where all their files are.
+        const above = yield* lists.outermostOver([...by.values()].flatMap((ids) => [...ids]));
+        for (const [result, ids] of by)
+          by.set(
+            result,
+            new Set([...ids, ...[...ids].flatMap((id) => [...(above.get(id) ?? [])])]),
+          );
         return by;
       }),
     addRecord,

@@ -294,3 +294,13 @@ export const buttonWords = (x: ValueWords, key: Key, v: unknown) => ({
   }),
   hint: x.t(`choices.buttons.${key}.hint.${String(v)}`, { defaultValue: "" }),
 });
+
+/** A folder choice as a path: a place by its folder on the core's computer, where the core serves one. */
+export const placePath = (
+  names: { readonly placeFolder: (place: string) => string | undefined },
+  choice: string,
+): string => {
+  const place = parsePlace(choice);
+  const at = place && names.placeFolder(place.place);
+  return at === undefined ? choice : [at, ...place!.under].join(at.includes("\\") ? "\\" : "/");
+};

@@ -146,7 +146,7 @@ import {
   tableLine,
   useDoneOf,
 } from "@/components/downloads-table";
-import { qualityOf, sizeOf } from "@/view/doneSort";
+import { folderOfTask, progressOf, qualityOf, sizeOf } from "@/view/doneSort";
 import { rowsWithin } from "@/view/downloads";
 import { movedUnder, type Seen } from "@/view/place";
 import { alike, sameRow } from "@/view/sameRow";
@@ -1525,8 +1525,8 @@ function useRecordCells() {
     const sort = t.summary?.sort;
     const file = t.outputs.find((o) => o.required && o.state === "delivered")?.files[0];
     const made = typeof file === "string" ? file : undefined;
-    // Where its file is, or until it has one the folder chosen, under which a list makes its own.
-    const folder = made === undefined ? chosen(t, "folder") : folderOf(made);
+    const folder = folderOfTask(t);
+    const progress = progressOf(t);
     const quality = qualityText(x, t, made);
     const fetching = fetchParts(x, statusOf(t));
     const until = statusOf(t).values?.["left"];
@@ -1535,6 +1535,7 @@ function useRecordCells() {
         sort !== undefined
           ? sortText(x.t, sort)
           : t.kind && valueText(bareWords(x), "kind", t.kind),
+      progress: progress === undefined ? undefined : <bdi>{x.percent(progress)}</bdi>,
       size: size === undefined ? undefined : <bdi>{x.bytes(size)}</bdi>,
       speed: fetching && <bdi>{fetching.speed}</bdi>,
       left: fetching && typeof until === "string" ? <bdi>{x.left(until)}</bdi> : undefined,
@@ -1549,7 +1550,7 @@ function useRecordCells() {
           </span>
         ) : undefined,
       folder:
-        typeof folder !== "string" ? undefined : isPlace(folder) ? (
+        folder === undefined ? undefined : isPlace(folder) ? (
           <span title={valueText(x, "folder", folder)}>
             {valueText(bareWords(x), "folder", folder)}
           </span>
@@ -1718,6 +1719,7 @@ function ListRow({
       }
       cells={() => ({
         ...(head ? { ...record(head, false), ended: undefined, size: undefined } : {}),
+        progress: doing.ratio === undefined ? undefined : <bdi>{x.percent(doing.ratio)}</bdi>,
         status: (
           <StatusCell
             s={doing}
@@ -2351,10 +2353,19 @@ function TaskRow({
     // Of a size the site doesn't say, how much so far.
     const got = s.values?.["done"];
     const far =
-      s.ratio !== undefined ? x.percent(s.ratio) : typeof got === "number" ? x.bytes(got) : "";
+      s.ratio === undefined
+        ? typeof got === "number"
+          ? x.bytes(got)
+          : ""
+        : columns?.visible.progress
+          ? undefined
+          : x.percent(s.ratio);
     const speed = columns?.visible.speed ? undefined : fetchParts(x, s)?.speed;
     const until = s.values?.["left"];
     const left = columns?.visible.left || typeof until !== "string" ? undefined : x.left(until);
+    // Each of them has a column of its own, or isn't known.
+    if (far === undefined && !speed && !left)
+      return statusText({ tone: "running", key: "status.downloading" });
     const also = (what: string) => <bdi dir={x.dir}>{x.t("done.also", { what })}</bdi>;
     return (
       // One line high: what has no room for the whole of it wraps out of sight, the time left
@@ -2363,9 +2374,13 @@ function TaskRow({
         title={statusText(s)}
         className="flex h-lh flex-wrap gap-x-1 overflow-hidden whitespace-nowrap"
       >
-        <span className="min-w-[4ch] text-end">{far}</span>
-        {speed && <span className="min-w-[8ch]">{also(speed)}</span>}
-        {left && <span>{also(left)}</span>}
+        {far === undefined ? null : <span className="min-w-[4ch] text-end">{far}</span>}
+        {speed && (
+          <span className="min-w-[8ch]">
+            {far === undefined ? <bdi>{speed}</bdi> : also(speed)}
+          </span>
+        )}
+        {left && <span>{far === undefined && !speed ? <bdi>{left}</bdi> : also(left)}</span>}
       </span>
     );
   };

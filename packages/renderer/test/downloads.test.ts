@@ -13,6 +13,7 @@ import {
   wholeListsOf,
   withUnder,
 } from "../src/view/downloadRows.ts";
+import { compareTasks, progressTaken } from "../src/view/doneSort.ts";
 import { everything, finishedUnder, within } from "../src/view/downloads.ts";
 import { type How, none, stillWhole } from "../src/view/selection.ts";
 import { sameRow } from "../src/view/sameRow.ts";
@@ -257,4 +258,34 @@ it("Find opens the finished playlists a match is in, but none whose own title ha
   expect([...openedByFind(lists, "cats", counts)]).toEqual(["list:one", "list:last"]);
   // Whether one with no match and no such title is open isn't known: its row is from the words before.
   expect(unsettledByFind(lists, "cats", counts)).toEqual(["list:none"]);
+});
+
+it("by progress the rows stay as the heading's press put them while downloads run, and one that begins later, or is tried again, comes last, moving no other", () => {
+  const at = (id: string, done?: number, epoch = 1) =>
+    ({
+      ref: { _tag: "task", id },
+      section: "downloading",
+      state: { _tag: "active" },
+      origin: [],
+      epoch,
+      steps: [
+        {
+          kind: "fetch",
+          state: "running",
+          ...(done === undefined ? {} : { progress: { done, total: 100, unit: "bytes" } }),
+        },
+      ],
+    }) as unknown as Task;
+  const order = (sort: "furthest" | "least", tasks: ReadonlyArray<Task>) => {
+    const progress = progressTaken(sort, tasks);
+    return tasks
+      .toSorted(compareTasks(sort, { site: (s) => s, folder: (f) => f, progress }))
+      .map((t) => t.ref.id);
+  };
+  expect(order("furthest", [at("a", 10), at("b", 60), at("c")])).toEqual(["b", "a", "c"]);
+  const later = [at("a", 90), at("b", 61), at("c", 99), at("new", 95)];
+  expect(order("furthest", later)).toEqual(["b", "a", "c", "new"]);
+  // Pressed again, it is taken anew.
+  expect(order("least", later)).toEqual(["b", "a", "new", "c"]);
+  expect(order("least", [at("b", 5, 2), at("a", 91), at("c", 100)])).toEqual(["a", "c", "b"]);
 });

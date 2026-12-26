@@ -55,6 +55,7 @@ import { endingAmongTools, isHarmless, savedEnding } from "@arroxy/engine/files"
 import { languageKey } from "@arroxy/engine/media";
 import type { SongTags } from "@arroxy/engine/processor";
 import { type Catalog, counted, type ListKind, type PartKind } from "@arroxy/engine/values";
+import { folderHolding } from "@arroxy/contract/order";
 import { catalogFields, NameField } from "@arroxy/contract/values";
 import {
   DRIVE_WAITS,
@@ -9356,26 +9357,16 @@ export const makeLibrary = (
           SELECT f.volume, f.path FROM library_files f JOIN library_results r ON r.id = f.result
           WHERE f.result IN (SELECT value FROM json_each(${JSON.stringify(results)}))
             AND f.output = 'media' AND f.not_found IS NULL AND r.deleted IS NULL`;
-        const dirs = new Map(
-          rows.map((f) => {
-            const dir = path.dirname(f.path);
-            return [`${f.volume} ${dir}`, { volume: f.volume, dir }] as const;
-          }),
-        );
-        const all = [...dirs.values()];
-        const [first] = all;
-        if (first === undefined || all.some((d) => d.volume !== first.volume))
-          return { count: all.length };
-        let shared = first.dir.split(path.sep);
-        for (const { dir } of all) {
-          const parts = dir.split(path.sep);
-          const differs = shared.findIndex((p, i) => p !== parts[i]);
-          if (differs >= 0) shared = shared.slice(0, differs);
-        }
-        const within = shared.join(path.sep);
-        if (within === "" || within === ".") return { count: all.length };
-        const at = yield* host.at(first.volume, within, 0, false);
-        return { count: all.length, ...(at._tag === "mounted" ? { folder: at.path } : {}) };
+        const count = new Set(rows.map((f) => `${f.volume} ${path.dirname(f.path)}`)).size;
+        const volume = rows[0]?.volume;
+        if (volume === undefined || rows.some((f) => f.volume !== volume)) return { count };
+        const at = yield* host.at(volume, "", 0, false);
+        if (at._tag !== "mounted") return { count };
+        const held = (files: ReadonlyArray<string>) =>
+          folderHolding(files.map((f) => joinRecorded(at.path, f)));
+        const folder = held(rows.map((f) => f.path));
+        // The volume's root alone says nothing.
+        return { count, ...(folder === undefined || folder === held(["x"]) ? {} : { folder }) };
       }),
 
     // The newest of `results`, with its state by `stateOf`'s rule, its
@@ -9449,6 +9440,72 @@ export const makeLibrary = (
           ...(r.images < 2 || r.images_size === null ? {} : { imagesSize: r.images_size }),
           ...(r.sort === null ? {} : { sort: r.sort }),
         };
+      }),
+
+    // Where the media files of each group of results are, as `folderHolding`
+    // tells it from the paths `filesOf` gives, a file gone since included; a
+    // group without a file, on several volumes or without such a folder is
+    // absent.
+    foldersHolding: (groups: ReadonlyMap<string, ReadonlyArray<string>>) =>
+      Effect.gen(function* () {
+        const rows = yield* sql<{ result: string; volume: string; path: string }>`
+          SELECT result, volume, path FROM library_files
+          WHERE output = 'media' AND result IN
+            (SELECT value FROM json_each(${JSON.stringify([...new Set([...groups.values()].flat())])}))`;
+        const files = new Map<string, Array<{ readonly volume: string; readonly path: string }>>();
+        // A volume's mount point once, whatever it holds.
+        const roots = new Map<string, string>();
+        for (const f of rows) {
+          let root = roots.get(f.volume);
+          if (root === undefined) {
+            root = (yield* host.at(f.volume, "", 0, false)).path;
+            roots.set(f.volume, root);
+          }
+          const at = { volume: f.volume, path: joinRecorded(root, f.path) };
+          if (files.get(f.result)?.push(at) === undefined) files.set(f.result, [at]);
+        }
+        const out = new Map<string, string>();
+        for (const [key, results] of groups) {
+          const held = results.flatMap((r) => files.get(r) ?? []);
+          if (held.some((f) => f.volume !== held[0]!.volume)) continue;
+          const folder = folderHolding(held.map((f) => f.path));
+          if (folder !== undefined) out.set(key, folder);
+        }
+        return out as ReadonlyMap<string, string>;
+      }),
+
+    // The state of each of `results`, as `newestOf` says one's.
+    statesOf: (results: ReadonlyArray<string>) =>
+      Effect.gen(function* () {
+        const ids = JSON.stringify(results);
+        const deleted = yield* sql<{ id: string; deleted: number | null }>`
+          SELECT id, deleted FROM library_results WHERE id IN (SELECT value FROM json_each(${ids}))`;
+        const files = new Map<
+          string,
+          Array<{
+            readonly part: string;
+            readonly volume: string;
+            readonly not_found: number | null;
+          }>
+        >();
+        for (const f of yield* sql<{
+          result: string;
+          part: string;
+          volume: string;
+          not_found: number | null;
+        }>`SELECT result, part, volume, not_found FROM library_files
+          WHERE output = 'media' AND result IN (SELECT value FROM json_each(${ids}))`)
+          if (files.get(f.result)?.push(f) === undefined) files.set(f.result, [f]);
+        const out = new Map<string, RecordedState>();
+        for (const r of deleted)
+          out.set(
+            r.id,
+            yield* stateOf({
+              deleted: r.deleted !== null,
+              media: decidingOf(files.get(r.id) ?? []),
+            }),
+          );
+        return out as ReadonlyMap<string, RecordedState>;
       }),
 
     // How good the one media file of each of `results` is, as `newestOf` says

@@ -3,6 +3,7 @@
 // `status` words with the sizes, speeds and times in the client's language,
 // so the window and the command line say a task the one way.
 import type { Read } from "@arroxy/contract/codec";
+import { toldInRow } from "@arroxy/contract/order";
 import type { QueueRecord, TaskRecord } from "@arroxy/contract/records";
 import { codecWords } from "./formats.ts";
 import type { Coded, CodeKind, Translate } from "./text.ts";
@@ -55,36 +56,9 @@ const unended = (t: Task): Unended | undefined =>
 export const questionOf = (t: Task) => unended(t)?.question;
 export const waitOf = (t: Task) => unended(t)?.wait;
 
-/** The notices that say what a list turned away: all of its entries, or those of a kind it can't take. */
-const turnedAway: ReadonlySet<string> = new Set(["nothing_kept", "entries_wrong_kind"]);
-const rowNotices: ReadonlySet<string> = new Set([
-  ...turnedAway,
-  "taken_as_served",
-  "better_signed_in",
-  "duplicate",
-  "copy_had",
-]);
-/**
- * The notice a finished task's row says under its state, if it has one, since
- * a plain Finished would hide it: what a list turned away, that a download
- * whose link lacked what was asked took what the link had, that a signed-in
- * account gets more at the site, which one download says for all of them,
- * that Arroxy had the file already, so none is in the folder this one was
- * for, and that lyrics a click asked for weren't found.  Other notices stay with the
- * task's own page, since many repeat on every download of a profile or only
- * matter while it runs.
- */
-export const rowNoticeOf = (t: Pick<Task, "state" | "notices" | "summary">) =>
-  t.state._tag === "done"
-    ? t.notices.find(
-        (n) =>
-          rowNotices.has(n.code) ||
-          (n.code === "sound_tracks_left_out" && n.params?.why === "empty") ||
-          (n.code === "extra_not_made" &&
-            n.params?.output === "lyrics" &&
-            (n.params.reason as { readonly code?: string } | undefined)?.code !== "dropped"),
-      )
-    : undefined;
+/** The notice a finished task's row says under its state (`toldInRow`), if it has one. */
+export const rowNoticeOf = (t: Pick<Task, "state" | "notices">) =>
+  t.state._tag === "done" ? t.notices.find(toldInRow) : undefined;
 
 /** A status line: a catalog key and its values, a tone and a progress ratio. */
 export type Status = {

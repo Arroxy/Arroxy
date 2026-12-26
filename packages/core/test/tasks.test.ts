@@ -21228,6 +21228,34 @@ it.effect(
     }),
 );
 
+it.effect(
+  "by progress, the furthest along comes first, a paused one by the bytes it has, and one that hasn't begun or is over last both ways",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const folder = path.join(h.dir, "out");
+      const starts = (link: string, name: string, done: number) =>
+        Effect.gen(function* () {
+          const { id } = yield* addLink(h, link, folder);
+          yield* probeAs(h, name, { ...separate, link });
+          const f = yield* Queue.take(h.fetches);
+          h.progress.set(stepId(f.step), { done, total: 20, unit: "bytes", rate: 5 });
+          return id;
+        });
+      const near = yield* starts("https://fake.test/one", "one", 15);
+      const far = yield* starts("https://fake.test/two", "two", 5);
+      const none = (yield* addLink(h, "https://fake.test/five", folder)).id;
+      yield* h.write(near, { want: "paused" });
+      yield* h.until(near, (r) => r["state"]["wait"]?.["_tag"] === "paused");
+      const by = (reverse: boolean) =>
+        Effect.map(h.tasks.page({}, "progress", undefined, 10, reverse), (p) =>
+          p!.rows.map(({ t }) => t.id),
+        );
+      expect(yield* by(false)).toEqual([near, far, none]);
+      expect(yield* by(true)).toEqual([far, near, none]);
+    }),
+);
+
 // Bug: a paused download counted none of its bytes in the queue's figure,
 // though its partial file held them, and one cancelled or failed, or one that
 // ended as a duplicate, counted as done at its whole size, so the figure read

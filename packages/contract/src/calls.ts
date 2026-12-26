@@ -441,6 +441,12 @@ const findExtras = {
         "By who made it, such as its channel, A to Z as by name, a link's own file by its host; tasks that name no one come last",
       quality:
         "By the quality of the file an ended task's record shows (its result's media), best first: videos by picture size, then sounds by bitrate; tasks whose file doesn't say, or that have none, come last",
+      status:
+        "By how it stands: what needs a person, what runs, what is in line, what is paused, then what finished, first what lacks something or whose file is gone, and what was cancelled last; a finished list by itself, whatever became of its downloads' files",
+      folder:
+        "By the folder an ended task's files are in, A to Z as by name, a list by the one that holds all of its downloads'; tasks without a file come last",
+      progress:
+        "By how much of it is downloaded, the furthest along first; lists, and tasks that haven't begun, whose size isn't known, or that ended, come last",
     }),
     "The order of the records",
   ),

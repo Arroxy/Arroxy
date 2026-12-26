@@ -736,14 +736,16 @@ export const TaskRecord = record("task", SiteText, TaskOne, {
   // absent where it has none, each download that needs a person standing
   // for itself.
   // `size`: the files its done downloads made, together, as the order
-  // `largest` places its row; on an ended list nothing of which is to come
-  // alone, and absent where none was made.
+  // `largest` places its row, and `folder` the deepest folder that holds all
+  // their files, by which `folder` does; on an ended list nothing of which is
+  // to come alone, and absent where none was made, or no one folder holds them.
   downloads: opt(
     struct({
       done: Tallied,
       total: opt(Tallied),
       section: opt(TaskSection),
       size: opt(Bytes),
+      folder: opt(SitePath),
     }),
   ),
   // Its trouble (GLOSSARY.md, trouble): on a held task, the hold it waits

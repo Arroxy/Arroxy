@@ -624,6 +624,8 @@ A running row's status says the percent (how much so far, of a size nobody says)
 Under 45 rem, an open pane counted and larger text needing more, cards show and the pick is kept; a phone has cards alone.
 On glass too the table takes the whole width, past the column that cards keep to.
 A heading sorts only by what the core can order, and looks like one that sorts only then; speed and time left never do, as rows would move under the pointer. A sort orders each section by itself: what needs the person and what runs stay on top whatever is sorted by.
+By Status, rows that stand alike stand together, those that lack something or whose file is gone first among what finished, then those on a drive that isn't connected: one drive left at home would otherwise bury the few files that are gone.
+Progress has a column of its own only once picked, since the status says the percent. Its order is taken as the heading is pressed and stays until the next press, and a download that begins meanwhile goes last: ordered by the second, rows would change places under the pointer.
 Each column's edge is at its start, since the name takes what the others leave: the edge then follows the pointer.
 Why: cards read best for a few downloads, and with thousands a person compares sizes, channels and dates.
 

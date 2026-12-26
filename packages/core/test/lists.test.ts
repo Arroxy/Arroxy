@@ -9617,6 +9617,71 @@ it.effect(
 );
 
 it.effect(
+  "by status, finished downloads that lack something or whose file is gone come first, then those on a drive away, the whole ones, those whose files were removed and the cancelled, alike ones the newest first; by folder they go by where their files are, a list by the folder that holds all of its downloads', as its record says",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      // Each with its file in a folder of its own.
+      const one = (v: string, folder: string) => Effect.tap(alone(h, v), (id) => put(id, folder));
+      const put = (id: string, folder: string) =>
+        h.sql`UPDATE library_files SET path = ${`${folder}/${id}.jpg`}
+          WHERE result IN (SELECT result FROM tasks_outputs WHERE task = ${id})`;
+      const file = (id: string, set: "not_found" | "deleted" | "volume") => {
+        const of = h.sql`(SELECT result FROM tasks_outputs WHERE task = ${id})`;
+        return set === "deleted"
+          ? h.sql`UPDATE library_results SET deleted = made WHERE id IN ${of}`
+          : set === "not_found"
+            ? h.sql`UPDATE library_files SET not_found = 1 WHERE result IN ${of}`
+            : h.sql`UPDATE library_files SET volume = 'unplugged' WHERE result IN ${of}`;
+      };
+      yield* file(yield* one("gone", "b"), "not_found");
+      yield* file(yield* one("away", "zz"), "volume");
+      const lacks = yield* one("lacks", "a");
+      yield* h.sql`INSERT INTO tasks_notices (id, task, epoch, code, params, at)
+        SELECT 'n_lacks', id, epoch, 'better_signed_in', '{}', 1 FROM tasks_tasks WHERE id = ${lacks}`;
+      yield* one("whole", "C 10");
+      yield* file(yield* one("removed", "d"), "deleted");
+      yield* cancelled(h, (yield* h.add(linkOf("stopped"))).id);
+      const { id, of } = yield* listOf(h, "PL", ["v1", "v2"]);
+      yield* finished(h, of["v1"]!, "v1");
+      yield* finished(h, of["v2"]!, "v2");
+      yield* put(of["v1"]!, "C 9/PL/one");
+      yield* put(of["v2"]!, "C 9/PL/two");
+      const both = (sort: TaskSort) => Effect.all([rowsOf(h, {}, sort), rowsOf(h, {}, sort, true)]);
+      expect(yield* both("status")).toEqual([
+        ["lacks", "gone", "away", "PL", "whole", "removed", "stopped"],
+        ["stopped", "removed", "PL", "whole", "away", "lacks", "gone"],
+      ]);
+      const [there, back] = yield* both("folder");
+      const mounted = (rows: ReadonlyArray<string>) => rows.filter((v) => v !== "away");
+      expect(mounted(there)).toEqual(["lacks", "gone", "PL", "whole", "removed", "stopped"]);
+      expect(mounted(back)).toEqual(["removed", "whole", "PL", "gone", "lacks", "stopped"]);
+      expect((yield* h.record(id))["downloads"].folder).toMatch(/C 9.PL$/);
+    }),
+);
+
+it.effect(
+  "by status, every task goes by Downloads' sections: what asks a person, what runs, what is in line, what is paused, then what is over",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      yield* alone(h, "over");
+      const paused = yield* h.add(linkOf("paused"));
+      yield* h.write(paused.id, { want: "paused" });
+      const asks = yield* h.add(linkOf("asks"), { choices: { folder: "ask" } });
+      yield* (yield* h.probeOf(asks.id)).end(imageProbed("asks", "asks"));
+      yield* h.until(asks.id, (r) => r["state"]["wait"]?.["_tag"] === "question");
+      const runs = yield* h.add(linkOf("runs"));
+      yield* (yield* h.probeOf(runs.id)).end(imageProbed("runs", "runs"));
+      yield* h.until(runs.id, () => h.fetches.some((f) => f.step.task === runs.id));
+      const page = yield* h.tasks().page({}, "status", undefined, 10);
+      expect(
+        page!.rows.map(({ t }) => nameOf((JSON.parse(t.input) as { url: string }).url)),
+      ).toEqual(["asks", "runs", "paused", "over"]);
+    }),
+);
+
+it.effect(
   "a fresh watch of the finished part sends none of what had ended before it, though those rows are its members, so a client that holds only what a watch sends misses them; a page has them all",
   () =>
     Effect.gen(function* () {

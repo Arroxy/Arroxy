@@ -4,7 +4,7 @@
 // both draw what this gives, and every count, the line on what is hidden and
 // Clear come from the same picks, so none of them disagree.
 import { siteInMessage } from "@arroxy/client/names";
-import { useCallback, useEffect, useId, useMemo, useRef } from "react";
+import { useEffect, useId, useMemo, useRef } from "react";
 import { Hinted } from "@/components/hint";
 import { Button } from "@/components/ui/button";
 import { useStatusText } from "@/components/task-bits";
@@ -24,7 +24,14 @@ import {
 } from "@/store";
 import { useActionText } from "@/view/action";
 import { isAsk, useAskPlace } from "@/view/asks";
-import { compareTasks, type DoneSort, inOrder, pageOrder, runsByDay } from "@/view/doneSort";
+import {
+  compareTasks,
+  type DoneSort,
+  inOrder,
+  pageOrder,
+  progressTaken,
+  runsByDay,
+} from "@/view/doneSort";
 import {
   countOf,
   daysOf,
@@ -47,6 +54,7 @@ import {
   within,
 } from "@/view/downloads";
 import { sections, troubleFixes, troubleStatus } from "@/view/task";
+import { placePath } from "@/view/value";
 import { isUpdateNotice } from "@/view/update";
 
 // Whether a task is in the trouble a count of the queue's `troubles` keys:
@@ -132,8 +140,16 @@ export function useDownloads({
   const label = useActionText();
   const statusText = useStatusText();
   const retryWhy = useId();
-  // As the core names a site where it orders by it.
-  const siteWord = useCallback((site: string) => siteInMessage(x.name, site), [x.name]);
+  // As the core names a site and a place where it orders by them.
+  const words = useMemo(
+    () => ({
+      site: (site: string) => siteInMessage(x.name, site),
+      folder: (choice: string) => placePath(x.name, choice),
+      // Nothing that is over has any.
+      progress: () => undefined,
+    }),
+    [x.name],
+  );
   // Sites and Find ask the core (`find`'s `site` and `text`), so every client
   // finds the same downloads.  Until it has answered, the last answer still
   // picks the rows.
@@ -154,8 +170,8 @@ export function useDownloads({
   if (read) last.current = read;
   const paged = finishedRows(picked) === undefined ? undefined : (read ?? last.current);
   const finished = useMemo(
-    () => (paged === undefined ? noTasks : inOrder(paged, sort, siteWord).filter(isOver)),
-    [paged, sort, siteWord],
+    () => (paged === undefined ? noTasks : inOrder(paged, sort, words).filter(isOver)),
+    [paged, sort, words],
   );
   // The first pick has no last answer: the rows stay until its own.
   const lastMatches = useRef<ReadonlySet<string> | undefined>(undefined);
@@ -185,7 +201,7 @@ export function useDownloads({
   // A list's row heads with its list's task, which may have ended before its
   // entries: read by id, so the row can head with it.
   const heads = [...new Set(tasks.flatMap((t) => t.origin[0]?.task ?? []))];
-  const { tasks: named, complete } = useNamedTasks({ ids: heads });
+  const { tasks: named, complete, reading } = useNamedTasks({ ids: heads });
   const known = useMemo(() => {
     const here = new Set(tasks.map((t) => t.ref.id));
     return [...tasks, ...named.filter((t) => !here.has(t.ref.id))];
@@ -394,6 +410,7 @@ export function useDownloads({
     const here = placedIn(visible, wholes)(g);
     return { key: g, tasks: here, troubles: troublesOf(g, here), lists: wholes };
   });
+  const progress = progressTaken(sort, reading || coming ? noTasks : known);
   const list = useTaskList({
     groups: [
       ...bySection.map(({ g, list: here }) => ({
@@ -405,7 +422,7 @@ export function useDownloads({
         count: filling ? null : countOf(here, wholes),
         lists: wholes,
         coming: filling,
-        order: table && !runsByDay(sort) ? compareTasks(sort, siteWord) : undefined,
+        order: table && !runsByDay(sort) ? compareTasks(sort, { ...words, progress }) : undefined,
         // A Find wants rows, so troubles unfold to the rows it matches.
         troubles: picked.text ? undefined : troublesOf(g, here),
         extra:

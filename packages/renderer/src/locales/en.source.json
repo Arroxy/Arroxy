@@ -1745,6 +1745,10 @@
       "text": "Status",
       "note": "Column heading in the downloads table: how far the download is or how it ended."
     },
+    "progress": {
+      "text": "Progress",
+      "note": "A column of the Downloads table: how much of each download is here, in percent. Keep it short."
+    },
     "size": {
       "text": "Size",
       "note": "Column heading in the downloads table: how large the files are."
@@ -1911,6 +1915,30 @@
       "worst": {
         "text": "Lowest quality first",
         "note": "Order of the downloads, picked from a table heading: sounds by bitrate, the lowest first, then videos by picture size, 480p before 1080p."
+      },
+      "status": {
+        "text": "By status, what lacks something first",
+        "note": "Order of the downloads, picked from the table's Status heading: among those that finished, the ones with a file gone or something missing come first and the cancelled last."
+      },
+      "status_back": {
+        "text": "By status, the cancelled first",
+        "note": "Order of the downloads, picked from the table's Status heading a second time: the cancelled first, those with a file gone or something missing last."
+      },
+      "folder": {
+        "text": "Folder",
+        "note": "Order of the downloads, picked from a table heading: by the folder each is saved in, A to Z."
+      },
+      "folder_back": {
+        "text": "Folder, Z to A",
+        "note": "Order of the downloads, picked from a table heading: by the folder each is saved in, from the end of the alphabet."
+      },
+      "furthest": {
+        "text": "Furthest along first",
+        "note": "Order of the downloads, picked from the table's Progress heading: those with the most of their file here first."
+      },
+      "least": {
+        "text": "Least far along first",
+        "note": "Order of the downloads, picked from the table's Progress heading a second time: those with the least of their file here first."
       }
     },
     "today": {

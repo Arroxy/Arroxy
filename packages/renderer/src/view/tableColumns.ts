@@ -8,6 +8,7 @@ export const columnIds = [
   "name",
   "type",
   "status",
+  "progress",
   "size",
   "speed",
   "left",
@@ -29,6 +30,7 @@ export const columnSizes: Readonly<
   name: { size: 220, min: 160 },
   type: { size: 96, min: 64 },
   status: { size: 180, min: 120 },
+  progress: { size: 88, min: 64 },
   size: { size: 84, min: 64 },
   speed: { size: 92, min: 72 },
   left: { size: 92, min: 72 },
@@ -79,16 +81,17 @@ export const shareOf = (visible: Readonly<Record<ColumnId, boolean>>, width: num
 };
 
 const usual: ReadonlySet<ColumnId> = new Set(["name", "status", "size", "channel", "ended"]);
-/** Shown only once picked: a list of videos alone would say the same word in every row. */
-const onRequest: ReadonlySet<ColumnId> = new Set(["type"]);
+/** Shown only once picked: a list of videos alone would say the same word in every row, and a running row's status says its percent. */
+const onRequest: ReadonlySet<ColumnId> = new Set(["type", "progress"]);
 
 /** Columns of figures, which line up at their end. */
-export const figures: ReadonlySet<ColumnId> = new Set(["size", "speed", "left"]);
+export const figures: ReadonlySet<ColumnId> = new Set(["progress", "size", "speed", "left"]);
 
 /**
  * The orders a column's heading gives, on the first press and on the next; a
  * column without any can't be sorted by: speed and time left would move rows
- * under the pointer, and the core has no order for the others.
+ * under the pointer, as progress doesn't, whose order stays as the press took it
+ * (`progressTaken`), and the core has no order for the others.
  */
 export const columnSorts: Partial<Readonly<Record<ColumnId, readonly [DoneSort, DoneSort]>>> = {
   name: ["name", "name_back"],
@@ -98,6 +101,9 @@ export const columnSorts: Partial<Readonly<Record<ColumnId, readonly [DoneSort, 
   site: ["site", "site_back"],
   channel: ["channel", "channel_back"],
   quality: ["best", "worst"],
+  status: ["status", "status_back"],
+  folder: ["folder", "folder_back"],
+  progress: ["furthest", "least"],
 };
 /** The orders whose values go up the list's length, as `aria-sort` says it. */
 export const ascending: ReadonlySet<DoneSort> = new Set([
@@ -108,6 +114,9 @@ export const ascending: ReadonlySet<DoneSort> = new Set([
   "site",
   "channel",
   "worst",
+  "status",
+  "folder",
+  "least",
 ]);
 
 /** What the person changed of the columns; what is absent is as it comes. */

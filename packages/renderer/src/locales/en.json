@@ -477,6 +477,7 @@
     "name": "Name",
     "type": "Type",
     "status": "Status",
+    "progress": "Progress",
     "size": "Size",
     "speed": "Speed",
     "left": "Time left",
@@ -525,7 +526,13 @@
       "channel": "Channel",
       "channel_back": "Channel, Z to A",
       "best": "Best quality first",
-      "worst": "Lowest quality first"
+      "worst": "Lowest quality first",
+      "status": "By status, what lacks something first",
+      "status_back": "By status, the cancelled first",
+      "folder": "Folder",
+      "folder_back": "Folder, Z to A",
+      "furthest": "Furthest along first",
+      "least": "Least far along first"
     },
     "today": "Today",
     "yesterday": "Yesterday",
