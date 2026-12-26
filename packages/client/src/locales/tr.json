@@ -584,7 +584,6 @@
     "language_shipped": "Arroxy zaten {language} dilinde",
     "not_trashed": "{path} çöp kutusuna taşınamadı: {why, select, offline {bağlı olmayan bir sürücüde} refused {çöp kutusu reddetti} changed {Arroxy oluşturduktan sonra değişti ve çöp kutusu onu almıyor} other {{why}}}",
     "not_deleted": "{path} silinemedi",
-    "goes_for_good": "Devam ederseniz {path} kalıcı olarak silinir: {why, select, no_trash {çöp kutusu bu klasördeki dosyaları almıyor} too_large {sürücüsünün çöp kutusu için çok büyük} other {{why}}}",
     "no_longer_applies": "Artık geçerli değil",
     "expired": "Görünümü yenileyin: Arroxy yeniden başlatıldığından o küme artık yok",
     "started": "Adımı başladı",

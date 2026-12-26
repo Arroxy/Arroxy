@@ -584,7 +584,6 @@
     "language_shipped": "Arroxy에 이미 {language} 버전이 있습니다",
     "not_trashed": "{path} 파일을 휴지통으로 옮기지 못했습니다: {why, select, offline {연결되지 않은 드라이브에 있습니다} refused {휴지통에서 거부했습니다} changed {Arroxy가 만든 후 변경되었고 휴지통에 넣을 수 없습니다} other {{why}}}",
     "not_deleted": "{path} 파일을 삭제하지 못했습니다",
-    "goes_for_good": "계속하면 {path} 파일이 영구적으로 삭제됩니다: {why, select, no_trash {파일이 있는 폴더에서는 휴지통을 사용할 수 없습니다} too_large {드라이브의 휴지통에 넣기에는 너무 큽니다} other {{why}}}",
     "no_longer_applies": "더 이상 해당되지 않습니다",
     "expired": "다시 불러오세요: 현재 실행 중인 Arroxy에는 해당 집합이 더 이상 없습니다",
     "started": "해당 단계가 이미 시작되었습니다",

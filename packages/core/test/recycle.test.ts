@@ -101,7 +101,7 @@ describe.runIf(process.platform === "win32")("Windows' Recycle Bin", () => {
       const file = path.join(fs.realpathSync.native(tempFolder("recycle")), "Kept.mp4");
       fs.writeFileSync(file, "kept");
       binOffByPolicy();
-      expect(await binLimit(path.parse(file).root)).toBeUndefined();
+      expect(await binLimit(path.parse(file).root)).toBe("trash_off");
       expect(await recycleBin(file)).toBe("no_trash");
       expect(fs.readFileSync(file, "utf8")).toBe("kept");
     },
@@ -149,8 +149,8 @@ describe.runIf(process.platform === "win32")("Windows' Recycle Bin", () => {
     ]);
   });
 
-  // The shell deletes a longer one for good and answers success, and takes the
-  // file `Foo` for `Foo.`.
+  // Some versions' shell deletes a longer one for good and answers success, and
+  // every one's takes the file `Foo` for `Foo.`.
   it("takes a path as long as the shell holds, and leaves a longer one and a name that ends in a dot where they are", async () => {
     const folder = fs.realpathSync.native(tempFolder("recycle"));
     const long = (length: number) => path.join(folder, "n".repeat(length - folder.length - 1));

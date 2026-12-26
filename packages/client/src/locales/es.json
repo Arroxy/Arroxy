@@ -584,7 +584,6 @@
     "language_shipped": "Arroxy ya está disponible en {language}",
     "not_trashed": "{path} no se pudo mover a la papelera: {why, select, offline {está en una unidad que no está conectada} refused {la papelera lo rechazó} changed {cambió desde que Arroxy lo creó, y la papelera no lo admite} other {{why}}}",
     "not_deleted": "No se pudo eliminar {path}",
-    "goes_for_good": "{path} se eliminaría definitivamente: {why, select, no_trash {la papelera no admite archivos de su carpeta} too_large {es demasiado grande para la papelera de su unidad} other {{why}}}",
     "no_longer_applies": "Ya no procede",
     "expired": "Vuelve a cargar: Arroxy se reinició y esos datos ya no son válidos",
     "started": "Su paso ya comenzó",

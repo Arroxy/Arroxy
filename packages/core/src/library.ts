@@ -180,7 +180,8 @@ export interface LibraryHost {
   // The volume's name limit becomes at most `bytes`.
   readonly lowerNameLimit: (volume: string, bytes: number) => Effect.Effect<void>;
   // Moves a file to the OS's trash: `no_trash`, the file left in place,
-  // when the trash takes none from its folder; fails when it refuses the file.
+  // where that can't take it, for which `trashLook` has the reason; fails
+  // when the trash refuses it.
   readonly trash: (file: string) => Effect.Effect<"trashed" | "no_trash", unknown>;
   // Whether `trash` would take a file of that size, for one removal's files.
   readonly trashLook: () => (file: string, size: number) => Effect.Effect<TrashTakes>;
@@ -1155,8 +1156,8 @@ export type RemovedResult =
       readonly files: ReadonlyArray<LeftFile>;
     };
 /**
- * A file a removal left where it is, and why.  `no_trash` and `too_large`:
- * the trash won't take it, so it goes for good only on the person's yes.
+ * A file a removal left where it is, and why.  One of `trashWont`: the trash
+ * won't take it, so it goes for good only on the person's yes.
  * `unseen`: a media file neither found nor gone from a folder that is there;
  * `folder_gone` where its folder's drive answers that the folder isn't there.
  */

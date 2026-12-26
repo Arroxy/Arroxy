@@ -584,7 +584,6 @@
     "language_shipped": "Arroxy gibt es bereits auf {language}",
     "not_trashed": "{path} konnte nicht in den Papierkorb verschoben werden: {why, select, offline {die Datei liegt auf einem Laufwerk, das nicht verbunden ist} refused {der Papierkorb hat die Datei abgelehnt} changed {die Datei wurde geändert, seit Arroxy sie erstellt hat, und der Papierkorb nimmt sie nicht auf} other {{why}}}",
     "not_deleted": "{path} konnte nicht gelöscht werden",
-    "goes_for_good": "{path} würde endgültig gelöscht: {why, select, no_trash {der Papierkorb nimmt keine Dateien aus diesem Ordner auf} too_large {die Datei ist zu groß für den Papierkorb des Laufwerks} other {{why}}}",
     "no_longer_applies": "Trifft nicht mehr zu",
     "expired": "Neu laden: Arroxy wurde seitdem neu gestartet und hat diesen Stand nicht mehr",
     "started": "Sein Schritt hat bereits begonnen",

@@ -584,7 +584,6 @@
     "language_shipped": "O Arroxy já está disponível em {language}",
     "not_trashed": "{path} não pôde ir para a lixeira: {why, select, offline {está em uma unidade que não está conectada} refused {a lixeira o recusou} changed {mudou desde que o Arroxy o criou, e a lixeira não o aceita} other {{why}}}",
     "not_deleted": "Não foi possível excluir {path}",
-    "goes_for_good": "{path} seria excluído definitivamente: {why, select, no_trash {a lixeira não aceita arquivos da pasta em que ele está} too_large {ele é grande demais para a lixeira da unidade} other {{why}}}",
     "no_longer_applies": "Não se aplica mais",
     "expired": "Recarregue: o Arroxy foi reiniciado desde então e não mantém mais esse conjunto",
     "started": "A etapa já começou",

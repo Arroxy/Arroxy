@@ -45,6 +45,7 @@ import {
   placesOffered,
   shareOf,
   seedUpgrade,
+  type binLimit,
   type HostOptions,
   type OldArroxyQuestion,
   type FolderState,
@@ -1871,11 +1872,11 @@ describe("trash", () => {
 
   // A person is asked to delete for good by this answer alone.
   it.skipIf(process.platform !== "win32")(
-    "says which files a drive's Recycle Bin takes by the size it holds, none on a drive with no bin or by a path too long for it, and any where that can't be told, asking each drive once",
+    "says why a drive's Recycle Bin won't take a file: no bin on the drive, one turned off or more than the bin holds, whatever its path, else a path too long or a name that ends in a dot; takes any other where the drive can't tell, asking each drive once",
     async () => {
       const root = path.parse(tmp()).root.toUpperCase();
       const file = path.join(root, "One.mp4");
-      const answers = (type: string, limit: () => Promise<number | undefined>, of = file) => {
+      const answers = (type: string, limit: () => ReturnType<typeof binLimit>, of = file) => {
         let asked = 0;
         const look = makeHost(() => Effect.void, undefined, {
           mounts: Effect.succeed([{ point: root, type, source: "test-drive" }]),
@@ -1895,21 +1896,29 @@ describe("trash", () => {
         takes: ["takes", "too_large"],
         asked: 1,
       });
-      expect(await answers("local", async () => undefined)).toEqual({
-        takes: ["no_trash", "no_trash"],
-        asked: 1,
-      });
-      expect(await answers("smb", async () => 100)).toEqual({
-        takes: ["no_trash", "no_trash"],
-        asked: 0,
-      });
-      expect(
-        await answers("local", async () => 100, path.join(root, "a".repeat(130), "b".repeat(130))),
-      ).toEqual({ takes: ["no_trash", "no_trash"], asked: 0 });
-      expect((await answers("local", () => Promise.reject(new Error("no answer")))).takes).toEqual([
-        "takes",
-        "takes",
-      ]);
+      const long = path.join(root, "a".repeat(130), "b".repeat(130));
+      for (const of of [file, long])
+        for (const why of ["no_trash", "trash_off"] as const)
+          expect(await answers("local", async () => why, of)).toEqual({
+            takes: [why, why],
+            asked: 1,
+          });
+      for (const of of [file, long])
+        expect(await answers("smb", async () => 100, of)).toEqual({
+          takes: ["no_trash", "no_trash"],
+          asked: 0,
+        });
+      const untold = () => Promise.reject(new Error("no answer"));
+      for (const [why, of] of [
+        ["long_path", long],
+        ["odd_name", path.join(root, "Album.", "One.mp4")],
+      ] as const)
+        for (const [limit, larger] of [
+          [async () => 100, "too_large"],
+          [untold, why],
+        ] as const)
+          expect((await answers("local", limit, of)).takes).toEqual([why, larger]);
+      expect((await answers("local", untold)).takes).toEqual(["takes", "takes"]);
     },
   );
 });

@@ -584,7 +584,6 @@
     "language_shipped": "Arroxy 已有{language}版",
     "not_trashed": "{path} 无法移到回收站：{why, select, offline {它所在的驱动器未连接} refused {系统拒绝将其移入回收站} changed {它在 Arroxy 创建后已被更改，回收站无法存放它} other {{why}}}",
     "not_deleted": "无法删除 {path}",
-    "goes_for_good": "如果继续，{path} 将被永久删除：{why, select, no_trash {回收站不接收它所在文件夹中的文件} too_large {文件太大，所在驱动器的回收站放不下} other {{why}}}",
     "no_longer_applies": "不再适用",
     "expired": "请刷新：Arroxy 已重新启动，不再保留那组数据",
     "started": "其步骤已开始",

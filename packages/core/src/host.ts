@@ -589,7 +589,7 @@ export interface HostOptions {
   // sets its own; only the test of `recycleBin` itself touches the real one.
   readonly recycle?: typeof recycleBin;
   // What a drive's Recycle Bin takes, `binLimit` by default.
-  readonly binLimit?: (root: string, volume?: string) => Promise<number | undefined>;
+  readonly binLimit?: typeof binLimit;
   // Whether a site's host answers on a route: a HEAD through it by default
   // (routes.ts); a test gives its own, so no check reaches the network.
   readonly hostAnswers?: (route: Route, origin: string) => Effect.Effect<boolean>;
@@ -889,8 +889,8 @@ export const redact = <T>(
 // Recycle Bin, and on `volume` (its `{GUID}`, from the mount table, else
 // asked of `mountvol`; a volume neither names has none) the user may have
 // set theirs to delete at once, or too small to take the file.  A path the
-// shell can't hold, or reads as another file's, has none either
-// (`binDrive`).  A policy, the user's or the computer's (`NoRecycleFiles`, on
+// shell may not hold, or reads as another file's, is never given to it
+// (`pathWont`).  A policy, the user's or the computer's (`NoRecycleFiles`, on
 // when it isn't 0), can turn every bin off.  Fails when PowerShell does, and
 // when Windows won't let it read one of these settings (the `throw` in
 // `BIN_CAP`: without it `binLimit`'s PowerShell goes on past a failed read,
@@ -900,14 +900,14 @@ export const redact = <T>(
 // asks the person first; the call makes them again, since a setting may
 // change in between.
 const RECYCLE_MS = 60_000;
-const NO_RECYCLE_BIN = 3;
 // Leaves in `$cap` the most bytes a file may have for the bin of `$root` to
-// take it, none where that drive has no bin; an error where a setting can't be
-// read.  `$v` is the drive's volume where the caller knows it, else empty.
+// take it, none where it takes no file, with why in `$none`: `no_trash`, the
+// drive has no bin, or `trash_off`, it is turned off; an error where a setting
+// can't be read.  `$v` is the drive's volume where the caller knows it, else empty.
 // A bin whose size the user never set holds 10% of its drive's first 40 GB
 // and 5% of the rest (Windows Vista on): 5% of the drive is never more.
 const BIN_CAP =
-  "$cap = $null; " +
+  "$cap = $null; $none = 'no_trash'; " +
   "try { $d = [System.IO.DriveInfo]::new($root) } catch { $d = $null }; " +
   "if ($null -ne $d -and $d.DriveType -eq 'Fixed') { " +
   "if (-not $v -and \"$(mountvol $root /L)\" -match '\\{[0-9a-fA-F-]+\\}') { $v = $Matches[0] }; " +
@@ -920,7 +920,8 @@ const BIN_CAP =
   "{ [int][Microsoft.Win32.Registry]::GetValue($h + $p, 'NoRecycleFiles', $null) } } " +
   "catch { throw }; " +
   "if ($nuke -ne 1 -and -not ($off -ne 0)) " +
-  "{ $cap = if ($null -ne $max) { [int64]$max * 1MB } else { [int64]($d.TotalSize / 20) } } } }; ";
+  "{ $cap = if ($null -ne $max) { [int64]$max * 1MB } else { [int64]($d.TotalSize / 20) } } " +
+  "else { $none = 'trash_off' } } }; ";
 // The shell's own `SHFileOperation`: FO_DELETE (3) with FOF_ALLOWUNDO |
 // FOF_NO_UI (0x654); an aborted operation answers ERROR_CANCELLED (1223).
 // Visual Basic's `FileSystem.DeleteFile` would be one line, but it ignores
@@ -952,17 +953,15 @@ const SEND_TO_BIN =
   "$r = $shell::SHFileOperationW($op); if ($r -eq 0 -and $m::ReadInt32($op, 36) -ne 0) { $r = 1223 }; " +
   "$m::FreeHGlobal($from); ";
 const inPowerShell = (script: string, env: Readonly<Record<string, string>>, about: string) =>
-  new Promise<{ readonly out: string; readonly noBin: boolean }>((resolve, reject) =>
+  new Promise<string>((resolve, reject) =>
     execFile(
       osProgram("powershell"),
       ["-NoProfile", "-NonInteractive", "-Command", dotNetOnly + script],
       { env: { ...process.env, ...env }, windowsHide: true, timeout: RECYCLE_MS },
       (error, stdout) =>
         error === null
-          ? resolve({ out: stdout.trim(), noBin: false })
-          : error.code === NO_RECYCLE_BIN
-            ? resolve({ out: "", noBin: true })
-            : reject(error.killed ? new Offline({ path: about }) : error),
+          ? resolve(stdout.trim())
+          : reject(error.killed ? new Offline({ path: about }) : error),
     ),
   );
 // Takes each line of its input as one file, its path and volume in base64 of
@@ -1088,21 +1087,31 @@ export const recycleBin: ReturnType<typeof recycler> = (file, volume, signal) =>
   return send(file, volume, signal);
 };
 // The most bytes a file may have for the Recycle Bin of the drive `root`
-// (`D:\\`) to take it, none where it has no bin, by the checks `recycleBin`
+// (`D:\\`) to take it, or why it takes none, by the checks `recycleBin`
 // makes; fails as it does where they can't be made.
-export const binLimit = async (root: string, volume?: string): Promise<number | undefined> => {
-  const { out, noBin } = await inPowerShell(
-    `$root = $env:ARROXY_ROOT; $v = $env:ARROXY_VOLUME; ${BIN_CAP}if ($null -eq $cap) { exit ${NO_RECYCLE_BIN} }; "$cap"`,
+export const binLimit = async (
+  root: string,
+  volume?: string,
+): Promise<number | "no_trash" | "trash_off"> => {
+  const out = await inPowerShell(
+    `$root = $env:ARROXY_ROOT; $v = $env:ARROXY_VOLUME; ${BIN_CAP}if ($null -eq $cap) { $none } else { "$cap" }`,
     { ARROXY_ROOT: root, ARROXY_VOLUME: volume ?? "" },
     root,
   );
-  if (noBin) return undefined;
+  if (out === "no_trash" || out === "trash_off") return out;
   if (!/^\d+$/.test(out)) throw new Error(`the Recycle Bin of ${root}: ${out}`);
   return Number(out);
 };
 
-/** Whether the OS's trash takes a file, and why not: it takes none from the file's folder, or the file is over what the bin holds. */
-export type TrashTakes = "takes" | "no_trash" | "too_large";
+/**
+ * Why the OS's trash wouldn't take a file, so deleting it is for good: it
+ * takes none from the file's folder (`no_trash`), as on a drive that has none,
+ * or it is turned off on the drive (`trash_off`); the file is larger than it
+ * holds; its path is longer than the trash can take (`long_path`), or holds a
+ * name that ends in a dot or a space (`odd_name`).
+ */
+export const trashWont = ["no_trash", "trash_off", "too_large", "long_path", "odd_name"] as const;
+export type TrashTakes = "takes" | (typeof trashWont)[number];
 
 // Moves a file to the OS's trash, where a user can take it back: the
 // Finder's on macOS, Windows' Recycle Bin (`recycle`), and the
@@ -1110,11 +1119,11 @@ export type TrashTakes = "takes" | "no_trash" | "too_large";
 // read to restore it.  A file on another volume than the home goes to that
 // volume's own trash, where the OS's file manager puts it (`volumeTrash`),
 // never copied into the home's (library.ts, "Removes a result").
-// `no_trash`, the file left
-// where it was, when its volume has no trash (only Windows tells).  Fails
-// when the trash refuses it, the file left where it was.  Every call on the file goes through
-// `files`, Host's guarded service, so a drive that doesn't answer fails
-// `Offline`, before PowerShell runs too.
+// `no_trash`, the file left where it was, when its volume's trash can't take
+// it (only Windows tells, `recycle`).  Fails when the trash refuses it, the
+// file left where it was.  Every call on the file goes through `files`,
+// Host's guarded service, so a drive that doesn't answer fails `Offline`,
+// before PowerShell runs too.
 export const trashFile = (
   file: string,
   platform: NodeJS.Platform,
@@ -3385,11 +3394,12 @@ export const makeHost = (
     // Moves a file to the OS's trash (`trashFile`, or in the Flatpak
     // `trashFromSandbox`); fails when it refuses.  The desktop's trash takes
     // no file in a folder the Flatpak was given through the system's folder
-    // picker (`pickedMount`), so there it answers `no_trash`, but for a file that is
-    // gone from one that opens.
+    // picker (`pickedMount`), so there it answers `no_trash`, but for a file
+    // that is gone from one that opens.
     // On Windows, only a volume mounted at a drive letter, not a network
-    // one, has a Recycle Bin: anywhere else sending a file there deletes it
-    // for good, so it answers `no_trash`.
+    // one, has a Recycle Bin: anywhere else sending a file there may delete
+    // it for good, as it may one with a path the bin isn't given
+    // (`pathWont`), so it answers `no_trash`.
     trash: (file: string): Effect.Effect<"trashed" | "no_trash", unknown> =>
       Effect.gen(function* () {
         const picked = yield* pickedMount(file);
@@ -3401,7 +3411,7 @@ export const makeHost = (
         let volume: string | undefined;
         if (platform === "win32") {
           const drive = binDrive(file, yield* mountTable());
-          if (drive === undefined) return "no_trash";
+          if (drive === undefined || pathWont(file) !== undefined) return "no_trash";
           volume = drive.volume;
         }
         const recycle = (f: string, signal: AbortSignal) => bin(f, volume, signal);
@@ -3417,11 +3427,12 @@ export const makeHost = (
             );
       }),
     // Answers, for one removal's files, whether `trash` would take a file of
-    // `size` bytes: `no_trash` and `too_large` where it would answer
-    // `no_trash`, and `takes` too where that can't be told, since `trash`
-    // then keeps the file.  Each drive is asked once.
+    // `size` bytes: why not where it would answer `no_trash`, the path's
+    // reason last, since a shorter or better name helps with none of the
+    // others; and `takes` too where the drive can't tell, since `trash` then
+    // keeps the file.  Each drive is asked once.
     trashLook: (): ((file: string, size: number) => Effect.Effect<TrashTakes>) => {
-      const limits = new Map<string, Promise<number | undefined>>();
+      const limits = new Map<string, ReturnType<typeof binLimit>>();
       return (file, size) =>
         platform !== "win32"
           ? Effect.map(pickedMount(file), (m) => (m === undefined ? "takes" : "no_trash"))
@@ -3432,8 +3443,9 @@ export const makeHost = (
                 limits.get(drive.root) ?? (options.binLimit ?? binLimit)(drive.root, drive.volume);
               limits.set(drive.root, limit);
               const most = yield* Effect.tryPromise(() => limit);
-              return most === undefined ? "no_trash" : size > most ? "too_large" : "takes";
-            }).pipe(Effect.orElseSucceed(() => "takes" as const));
+              if (typeof most === "string") return most;
+              return size > most ? "too_large" : (pathWont(file) ?? "takes");
+            }).pipe(Effect.orElseSucceed(() => pathWont(file) ?? "takes"));
     },
     // Watches `folders` and every folder under them until closed
     // (`watchFolders`); undefined where Host watches no folder.
@@ -4740,19 +4752,26 @@ export const parseNetUse = (text: string): ReadonlyArray<Mount> =>
 
 // The drive whose Recycle Bin a file on Windows goes to, or none where it can
 // have none: only a volume mounted at a drive letter, not a network one, has
-// one.  Nor does the shell's call take every file there: one whose path is
-// longer than `MAX_PATH` it deletes for good and answers success, and in a path
-// with a name that ends in a dot or a space it drops that end, so it takes the
-// file of the name without it.
+// one.
 const binDrive = (
   file: string,
   mounts: ReadonlyArray<Mount>,
 ): { readonly root: string; readonly volume: string | undefined } | undefined => {
-  if (file.length > pathLimit("win32") || /[. ](?:\\|$)/.test(file)) return undefined;
   const m = mountAt(file, mounts, "win32");
   if (!/^[a-z]:\\$/i.test(m.point) || networkTypes.has(m.type)) return undefined;
   return { root: m.point, volume: /\{[0-9a-f-]+\}/i.exec(m.source)?.[0] };
 };
+// Why no Recycle Bin on Windows is given a file by its path, if none is: some
+// versions' shell call deletes one longer than `MAX_PATH` for good and answers
+// success (Windows 11 26300's takes it), and in a path with a name that ends
+// in a dot or a space every one's drops that end, so it takes the file of the
+// name without it.
+const pathWont = (file: string): "long_path" | "odd_name" | undefined =>
+  file.length > pathLimit("win32")
+    ? "long_path"
+    : /[. ](?:\\|$)/.test(file)
+      ? "odd_name"
+      : undefined;
 const networkTypes = new Set([
   "smb", // a Windows mapped drive (`parseNetUse`)
   "smbfs",

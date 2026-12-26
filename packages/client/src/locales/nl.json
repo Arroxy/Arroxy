@@ -584,7 +584,6 @@
     "language_shipped": "Arroxy is al in het {language} beschikbaar",
     "not_trashed": "{path} kon niet naar de prullenbak: {why, select, offline {het staat op een schijf die niet is aangesloten} refused {de prullenbak weigerde het} changed {het is gewijzigd sinds Arroxy het maakte en de prullenbak kan het niet opnemen} other {{why}}}",
     "not_deleted": "{path} kon niet worden verwijderd",
-    "goes_for_good": "{path} zou definitief worden verwijderd: {why, select, no_trash {de prullenbak neemt geen bestanden uit deze map op} too_large {het is te groot voor de prullenbak van de schijf} other {{why}}}",
     "no_longer_applies": "Niet meer van toepassing",
     "expired": "Laad opnieuw: Arroxy is intussen opnieuw gestart en heeft die set niet meer",
     "started": "De stap waar het om gaat, is al begonnen",

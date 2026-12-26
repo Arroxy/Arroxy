@@ -158,7 +158,14 @@ import type { FoundTool } from "./found-tools.ts";
 import { type RouteOffers, useProxyAction } from "./proxyApps.ts";
 import type { InstallCommand } from "./install-commands.ts";
 import { type Audience, isPersonsClient } from "./asks.ts";
-import type { HostNotice, ImportOutcome, ImportQuestion, ImportTicked, SetupLine } from "./host.ts";
+import {
+  type HostNotice,
+  type ImportOutcome,
+  type ImportQuestion,
+  type ImportTicked,
+  type SetupLine,
+  trashWont,
+} from "./host.ts";
 import { SIGN_INS } from "./old-data.ts";
 import { lookKeys, wearAurora, wearOwn } from "./old-look.ts";
 import { lengthOf, LONGEST_RECORD, MESSAGE_ROOM } from "./messages.ts";
@@ -3935,7 +3942,7 @@ export const makeFront = (deps: {
             const its = { _tag: "result", id };
             if (r._tag === "refused") {
               removing.together.delete(id);
-              const asks = r.files.filter((f) => f.why === "no_trash" || f.why === "too_large");
+              const asks = r.files.filter((f) => trashWont.some((w) => w === f.why));
               for (const f of r.files)
                 skipped.push(
                   f.why === "not_deleted"

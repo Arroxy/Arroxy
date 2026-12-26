@@ -584,7 +584,6 @@
     "language_shipped": "Arroxyにはすでに{language}版があります",
     "not_trashed": "{path} をゴミ箱に移動できませんでした：{why, select, offline {接続されていないドライブにあります} refused {ゴミ箱への移動が拒否されました} changed {Arroxy が作成した後に変更されており、ゴミ箱には入れられません} other {{why}}}",
     "not_deleted": "{path} を削除できませんでした",
-    "goes_for_good": "{path} は完全に削除されることになります：{why, select, no_trash {このファイルがあるフォルダーからはゴミ箱に移動できません} too_large {ドライブのゴミ箱に入れるには大きすぎます} other {{why}}}",
     "no_longer_applies": "該当しなくなりました",
     "expired": "再読み込みしてください。Arroxy が再起動したため、その内容は保持されていません",
     "started": "そのステップは既に開始しています",

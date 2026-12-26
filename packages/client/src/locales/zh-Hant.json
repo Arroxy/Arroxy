@@ -584,7 +584,6 @@
     "language_shipped": "Arroxy 已經有{language}翻譯",
     "not_trashed": "{path} 無法移到垃圾桶：{why, select, offline {它所在的磁碟機未連接} refused {垃圾桶拒絕了它} changed {Arroxy 製作此檔案後，檔案已有變更，垃圾桶無法存放} other {{why}}}",
     "not_deleted": "無法刪除 {path}",
-    "goes_for_good": "如果繼續，{path} 將會永久刪除：{why, select, no_trash {垃圾桶不接受它所在資料夾中的檔案} too_large {檔案太大，所在磁碟機的垃圾桶放不下} other {{why}}}",
     "no_longer_applies": "不再適用",
     "expired": "請重新載入：Arroxy 已重新啟動，不再保有那組資料",
     "started": "其步驟已開始",

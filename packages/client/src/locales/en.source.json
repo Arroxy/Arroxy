@@ -2210,8 +2210,8 @@
       "note": "Reason a file is still there after the person agreed to delete it permanently, as when another app has it open. {path} is the file."
     },
     "goes_for_good": {
-      "text": "{path} would be deleted for good: {why, select, no_trash {the trash takes no files from its folder} too_large {it's too large for its drive's trash} other {{why}}}",
-      "note": "Reason a file was not moved to the trash yet: the system can't keep it there, so removing it would delete it permanently, and Arroxy asks the person first. {path} is the file; {why} is the reason: the trash or recycle bin takes no files from the folder it is in, as on a drive that has none or in a folder the system lets the app use but not trash from, or the file is larger than that trash can hold."
+      "text": "{path} would be deleted for good: {why, select, no_trash {the trash takes no files from its folder} trash_off {its drive's trash is turned off} too_large {it's too large for its drive's trash} long_path {its path is too long for the trash} odd_name {a name in its path ends in a dot or a space, which the trash can't take} other {{why}}}",
+      "note": "Reason a file was not moved to the trash yet: the system can't keep it there, so removing it would delete it permanently, and Arroxy asks the person first. {path} is the file; {why} is the reason: the trash or recycle bin takes no files from the folder it is in, as on a drive that has none or in a folder the system lets the app use but not trash from; the drive's trash is turned off, by the person or by a rule set for the computer; the file is larger than the trash can hold; the path, folders included, has too many characters for it; or the file or a folder it is in has a name whose last character is a dot or a space."
     },
     "no_longer_applies": {
       "text": "No longer applies",
@@ -6726,7 +6726,7 @@
       },
       "forGoodAsk": {
         "text": "Delete {count, plural, one {this file} other {these # files}} for good? {count, plural, one {It} other {They}} can't be brought back.",
-        "note": "Question asked on the terminal, under a list that names the files, when a person moves downloaded files to the trash and the system can't keep some of them there: the trash or recycle bin takes no files from their folder, or they are too large for it. The answer is typed y or n after it. {count} is how many files."
+        "note": "Question asked on the terminal, under a list that names the files, when a person moves downloaded files to the trash and the system can't keep some of them there, such as where the trash or recycle bin takes no files from their folder. The answer is typed y or n after it. {count} is how many files."
       },
       "remakeNotBuilt": {
         "text": "{label} can't change this file in place yet: {why}",

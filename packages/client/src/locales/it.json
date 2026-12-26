@@ -584,7 +584,6 @@
     "language_shipped": "Arroxy è già disponibile in {language}",
     "not_trashed": "Impossibile spostare {path} nel cestino: {why, select, offline {si trova su un'unità non collegata} refused {il cestino l'ha rifiutato} changed {è cambiato da quando Arroxy l'ha creato e il cestino non lo accetta} other {{why}}}",
     "not_deleted": "Impossibile eliminare {path}",
-    "goes_for_good": "{path} verrebbe eliminato definitivamente: {why, select, no_trash {il cestino non accetta file dalla sua cartella} too_large {è troppo grande per il cestino della sua unità} other {{why}}}",
     "no_longer_applies": "Non più applicabile",
     "expired": "Ricarica: Arroxy è stato riavviato e non ha più quell'insieme",
     "started": "Il suo passaggio è già iniziato",

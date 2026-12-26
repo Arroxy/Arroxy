@@ -3246,7 +3246,10 @@ export const skips = {
     path: SitePathText,
     why: phrasesOf("NoTrash", {
       no_trash: "the trash takes no files from its folder",
+      trash_off: "its drive's trash is turned off",
       too_large: "it is too large for its drive's trash",
+      long_path: "its path is too long for the trash",
+      odd_name: "a name in its path ends in a dot or a space, which the trash can't take",
     }).strict,
   }), // action delete_for_good
   // One a person agreed to delete for good that is still there, such as a

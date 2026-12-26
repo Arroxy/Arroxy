@@ -1,0 +1,1 @@
+When a finished download's file can't go to the Recycle Bin, Arroxy now gives the real reason before it asks to delete it for good, such as a path that is too long.

@@ -43,6 +43,7 @@ import {
   mountsKey,
   redact,
   type SetupLine,
+  type TrashTakes,
 } from "../src/host.ts";
 import type { FoundTool } from "../src/found-tools.ts";
 import type { InstallCommand } from "../src/install-commands.ts";
@@ -263,8 +264,8 @@ const setup = Effect.gen(function* () {
     // On Windows, whether it has a Recycle Bin, which one mounted at a folder
     // hasn't.
     bin: false,
-    // Whether, on any system, it has no trash at all.
-    noTrash: false,
+    // Why, on any system, its trash takes nothing, if it doesn't.
+    noTrash: undefined as Exclude<TrashTakes, "takes"> | undefined,
     // Real, as the paths Host matches against its mounts are.
     point: path.join(fs.realpathSync(dir), "drive"),
     plugged: true,
@@ -361,14 +362,14 @@ const setup = Effect.gen(function* () {
           under(starting, folder) ? Effect.succeed("starts_things") : host.barred(folder),
         ),
       trash: (file) =>
-        drive.noTrash
+        drive.noTrash !== undefined
           ? Effect.succeed("no_trash")
           : process.platform === "win32" && drive.bin
             ? Effect.tryPromise(() => recycle(file))
             : host.trash(file),
       trashLook: () => (file, size) =>
-        drive.noTrash
-          ? Effect.succeed("no_trash")
+        drive.noTrash !== undefined
+          ? Effect.succeed(drive.noTrash)
           : drive.bin
             ? Effect.succeed("takes")
             : host.trashLook()(file, size),
@@ -14595,11 +14596,11 @@ it.effect(
 );
 
 it.effect(
-  "a result's Remove on a drive with no trash leaves its file and offers Delete for good, whose call deletes it, or leaves one changed since Arroxy made it",
+  "a result's Remove leaves a file the trash won't take, says why, such as a path too long for it, and offers Delete for good, whose call deletes it, or leaves one changed since Arroxy made it",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
-      h.drive.noTrash = true;
+      h.drive.noTrash = "long_path";
       const { file } = yield* doneTask(h, h.drive.point);
       const [result] = (yield* h.call("find", { of: { _tag: "result", where: {} } }))[
         "records"
@@ -14609,7 +14610,7 @@ it.effect(
       const asked = (yield* h.call("remove", { batch }))["results"][0];
       expect(asked).toMatchObject({
         outcome: "refused",
-        skipped: [{ code: "goes_for_good", params: { path: file, why: "no_trash" }, of: ref }],
+        skipped: [{ code: "goes_for_good", params: { path: file, why: "long_path" }, of: ref }],
         actions: [{ code: "delete_for_good", deletes: true, confirm: true }],
       });
       expect(fs.existsSync(file)).toBe(true);

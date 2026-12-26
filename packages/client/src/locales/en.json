@@ -594,7 +594,7 @@
     "language_shipped": "Arroxy has {language} words already",
     "not_trashed": "{path} couldn't go to the trash: {why, select, offline {it's on a drive that isn't connected} refused {the trash refused it} changed {it changed since Arroxy made it, and the trash won't take it} other {{why}}}",
     "not_deleted": "{path} couldn't be deleted",
-    "goes_for_good": "{path} would be deleted for good: {why, select, no_trash {the trash takes no files from its folder} too_large {it's too large for its drive's trash} other {{why}}}",
+    "goes_for_good": "{path} would be deleted for good: {why, select, no_trash {the trash takes no files from its folder} trash_off {its drive's trash is turned off} too_large {it's too large for its drive's trash} long_path {its path is too long for the trash} odd_name {a name in its path ends in a dot or a space, which the trash can't take} other {{why}}}",
     "no_longer_applies": "No longer applies",
     "expired": "Read again: this start of Arroxy no longer holds that set",
     "started": "Its step has started",

@@ -5061,7 +5061,7 @@
       },
       "body": {
         "text": "{count, plural, one {This file can't go to the trash, so it can't be brought back.} other {These files can't go to the trash, so they can't be brought back.}}",
-        "note": "Explanation under that heading: the trash or Recycle Bin takes no files from their folder, or they are too large for it, so deleting them is permanent. {count} is how many files."
+        "note": "Explanation under that heading: the trash or Recycle Bin can't take these files, so deleting them is permanent. Each file is listed below with the reason. {count} is how many files."
       },
       "moved": {
         "text": "{count, plural, one {# download's files went to the trash.} other {The files of # downloads went to the trash.}}",
