@@ -4074,7 +4074,12 @@ export const makeTasks = (
     } = {},
   ): Effect.Effect<Ctx, unknown> =>
     Effect.gen(function* () {
-      const files = yield* holdsFiles(t.id);
+      const fetch = stepRef(t, "fetch");
+      // A running fetch that has some of its file holds one: asking its drive
+      // would wait behind what the fetch writes, for seconds on a slow one.
+      const files =
+        (runningStep(fetch) && (sites().progressOf(fetch)?.done ?? 0) > 0) ||
+        (yield* holdsFiles(t.id));
       const a = only.have === undefined ? yield* addRow(t.add_key) : only.have.a;
       const plan =
         a === undefined || t.ended !== null
