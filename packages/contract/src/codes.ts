@@ -2283,6 +2283,9 @@ export const actions = {
   // no_h264's fix: Convert on for H.264 on the task, and the delivered file
   // remade from itself, with nothing downloaded again.
   convert_it: a("Convert it"),
+  // one_sound_track's fix for a copy whose file type was Automatic: another
+  // copy of the same file, in a type that holds every sound track.
+  extract_all_tracks: a("Extract every language as M4A"),
   // A result's actions (outcomes.ts, `Action.outcome`): an add of the
   // result with these choices set, which a dialog over `plan` completes.
   trim: a("Trim"),
@@ -2745,6 +2748,7 @@ export const actionOn = {
   show_setting: ["task", "queue_notice"],
   use_own_key: ["task"],
   convert_it: ["task"],
+  extract_all_tracks: ["task"],
   trim: ["result"],
   extract_audio: ["result"],
   convert: ["result"],

@@ -1502,6 +1502,10 @@
       "text": "Convert it",
       "note": "Button on a notice saying a finished video may not play on some TVs: remakes the file with an H.264 picture, from the file already downloaded."
     },
+    "extract_all_tracks": {
+      "text": "Extract every language as M4A",
+      "note": "Button on a notice of a finished sound file made from a video with several languages: the file's type holds one, so the others were left out. Makes another sound file from the same video, in the M4A type, with all of them; the first file stays."
+    },
     "trim": {
       "text": "Trim",
       "note": "Menu item on a downloaded video or sound: opens a dialog to cut a part out of it. Makes a new file beside it and leaves the original."

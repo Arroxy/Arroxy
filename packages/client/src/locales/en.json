@@ -404,6 +404,7 @@
     "pick_result_file": "Point at the file",
     "use_this_file": "Use {path}",
     "convert_it": "Convert it",
+    "extract_all_tracks": "Extract every language as M4A",
     "trim": "Trim",
     "extract_audio": "Extract audio",
     "convert": "Convert",

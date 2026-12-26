@@ -18238,6 +18238,33 @@ export const makeTasks = (
       again: true,
     };
   };
+  // Another copy of the file the ended action `t` copied, by its own choices
+  // (`againLayers`), in a type that holds every sound track: none where the
+  // person picked the type, which left the rest out as they chose, or where
+  // that file is gone.
+  const everyTrackCall = (t: TaskFacts, a: AddRow, plan: Plan) =>
+    Effect.gen(function* () {
+      const source = resultOf(t);
+      const type = plan.choices["container.audio"];
+      if (source === undefined || remakes(t) || t.ended === null) return undefined;
+      if (type !== undefined && type.source !== "automatic") return undefined;
+      const file = (yield* library.resultRecord(source))?.files.find((f) => f.output === "media");
+      if (file === undefined || file.state === "not_found" || file.state === "deleted")
+        return undefined;
+      const own = joinLayers(
+        yield* againLayers(t, a, {
+          add: addLayerRead(a),
+          task: yield* storedLayerOf(t.id, t),
+        }),
+      );
+      const { duplicates: _, ...choices } = own;
+      return {
+        _tag: "add",
+        inputs: [{ _tag: "result", id: source }],
+        profile: profileOf(t, a),
+        choices: { ...choices, "container.audio": "m4a" },
+      };
+    });
   const idsRef = (ids: ReadonlyArray<string>) => ({ _tag: "task", where: { ids } });
   // Start over on the tasks whose downloaded part fixes a change.
   const startOverAction = (ids: ReadonlyArray<string>) => {
@@ -19478,9 +19505,20 @@ export const makeTasks = (
     plan: Plan,
     size?: Size,
     again?: (over: Obj) => Obj,
+    everyTrack?: Obj,
   ): ReadonlyArray<Obj> => {
     const ended = t.ended !== null;
     switch (code) {
+      case "one_sound_track":
+        return everyTrack === undefined
+          ? []
+          : [
+              {
+                code: "extract_all_tracks",
+                message: actionMessage("extract_all_tracks"),
+                call: everyTrack,
+              },
+            ];
       // Add the channel's videos: a channel never falls back to its Videos
       // tab by itself.  When the tab filter alone turned its entries away,
       // and that filter is not the user's but Music's Automatic Releases or
@@ -21925,12 +21963,16 @@ export const makeTasks = (
               layers === undefined
                 ? undefined
                 : (over: Obj) => listAgainCall(t, a, layers, plan.libraryType, over);
+            const everyTrack =
+              n.code === "one_sound_track" ? yield* everyTrackCall(t, a, plan) : undefined;
             return {
               ...coded(notices, n.code, params),
               id: n.id,
               cause: noticeCause(n.code, params),
               at: rfc3339(n.at),
-              actions: noticeActions(n.code, params, t, plan, size, again).map(holdRestart),
+              actions: noticeActions(n.code, params, t, plan, size, again, everyTrack).map(
+                holdRestart,
+              ),
             };
           }),
         ),
