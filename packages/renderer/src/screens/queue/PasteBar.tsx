@@ -61,7 +61,7 @@ import { useMakeDefault } from "@/view/makeDefault";
 import { usePastePane } from "@/screens/queue/pastePane";
 import { SeveralLinksPane } from "@/screens/queue/SeveralLinks";
 import { readFiles, withFiles } from "@/view/several";
-import { QuickSettings } from "@/screens/queue/QuickSettings";
+import { QuickSettings, withoutChanges } from "@/screens/queue/QuickSettings";
 import { type Covers, ProfileWhy, useKeepFor, usePickFor } from "@/screens/queue/SiteProfile";
 import { linesNow } from "@/view/links";
 import { useForget } from "@/screens/signins/SiteProfiles";
@@ -1790,7 +1790,7 @@ function PasteChoices({
           <SaveOffer
             downloads={covers}
             actions={offers.plan?.actions ?? []}
-            onBack={() => options.change({})}
+            onBack={() => options.change(withoutChanges(options.values as Draft))}
           />
         )}
         <ChoiceEditor

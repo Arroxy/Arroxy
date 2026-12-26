@@ -501,7 +501,7 @@ function useBack(key: string | undefined, each: boolean) {
 }
 
 /** `values` without its changes, keeping what is no change: a link's own answer, the list's own picks. */
-const withoutChanges = (values: Draft): Draft =>
+export const withoutChanges = (values: Draft): Draft =>
   Object.fromEntries(
     Object.entries(values).filter(([k]) => notChanges.has(k) || !sets(values, k)),
   ) as Draft;
