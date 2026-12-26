@@ -351,6 +351,10 @@
       }
     },
     "v1_2_2": {
+      "own-tools-only": {
+        "text": "When Arroxy looks for tools on your computer, it starts only the ones you chose yourself.",
+        "note": "A fix in Arroxy 1.2.2's release notes, shown in What's new as one bullet under its heading: one or two plain sentences."
+      },
       "agents-trial-run": {
         "text": "If an AI agent asks for a trial run of a change or a deletion but words it wrong, Arroxy now says so instead of doing it for real.",
         "note": "A fix in Arroxy 1.2.2's release notes, shown in What's new as one bullet under its heading: one or two plain sentences."

@@ -3,6 +3,10 @@
     "version": "1.2.2",
     "notes": [
       {
+        "slug": "own-tools-only",
+        "kind": "fix"
+      },
+      {
         "slug": "agents-trial-run",
         "kind": "fix"
       },
