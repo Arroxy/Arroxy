@@ -13,6 +13,7 @@ import { expect, it } from "@effect/vitest";
 import { Effect, Fiber, Layer, type Scope, Sink, Stream } from "effect";
 import { HttpClient, HttpClientResponse } from "effect/http";
 import { TestClock } from "effect/testing";
+import { givenLinks } from "@arroxy/dev/givenLinks";
 import type { Progress } from "@arroxy/engine/downloader";
 import { type Json, type Run, Spawner } from "@arroxy/engine/values";
 import { gallerydl } from "../src/gallerydl.ts";
@@ -111,7 +112,10 @@ const running = <A, E>(
 ) =>
   Effect.gen(function* () {
     const asked: Array<string> = [];
-    const calls: Array<{ readonly args: ReadonlyArray<string>; readonly input?: string }> = [];
+    const calls: Array<{
+      readonly args: ReadonlyArray<string>;
+      readonly links: ReadonlyArray<string>;
+    }> = [];
     const shown: Array<Progress> = [];
     const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-fb-"));
     const run: Run = {
@@ -145,24 +149,24 @@ const running = <A, E>(
     const spawner = Layer.succeed(Spawner, {
       spawn: (c) =>
         Effect.sync(() => {
-          const at = c.args.indexOf("-i");
-          const input = at < 0 ? undefined : fs.readFileSync(c.args[at + 1]!, "utf8");
-          calls.push({ args: c.args, ...(input === undefined ? {} : { input }) });
-          const out = o.tool?.(input ?? c.args.at(-1)!) ?? [];
+          const args = givenLinks(c.args, "--input-file");
+          // The file's lines stand after the arguments but the two that name it.
+          const links = args.slice(c.args.length - 2);
+          calls.push({ args, links });
+          const out = o.tool?.(links.join("\n")) ?? [];
           // Without JSON lines it prints one array, its error last, which
           // before 1.32.23 the lines leave out (gallerydl.ts, the header's facts).
-          const lines =
-            input !== undefined
-              ? (out as ReadonlyArray<string>)
-              : c.args.includes("output.jsonl=true")
-                ? out
-                    .filter((m) => o.quiet !== true || (m as ReadonlyArray<unknown>)[0] !== -1)
-                    .map((m) => JSON.stringify(m))
-                : JSON.stringify(out, null, 2).split("\n");
+          const lines = args.includes("--Print")
+            ? (out as ReadonlyArray<string>)
+            : args.includes("output.jsonl=true")
+              ? out
+                  .filter((m) => o.quiet !== true || (m as ReadonlyArray<unknown>)[0] !== -1)
+                  .map((m) => JSON.stringify(m))
+              : JSON.stringify(out, null, 2).split("\n");
           return {
             stdin: Sink.drain,
             stdout: Stream.fromIterable(lines),
-            stderr: Stream.empty,
+            stderr: Stream.make("[gallery-dl][debug] Starting DataJob for 'the link'"),
             exit: Effect.succeed(0),
           };
         }),
@@ -177,8 +181,18 @@ const running = <A, E>(
         Effect.result,
       ),
     );
-    yield* TestClock.adjust("10 minutes");
+    // Its waits come between writes to the disk, which the test's clock doesn't
+    // see: each passes once the turn that began it is over.
+    const passing = yield* Effect.forkChild(
+      Effect.forever(
+        Effect.andThen(
+          TestClock.adjust("1 minute"),
+          Effect.promise(() => new Promise((r) => setImmediate(r))),
+        ),
+      ),
+    );
     const result = yield* Fiber.join(going);
+    yield* Fiber.interrupt(passing);
     fs.rmSync(scratch, { recursive: true, force: true });
     return { result, asked, calls, shown };
   });
@@ -432,15 +446,12 @@ it.effect(
       const w = yield* running(
         {
           tool: (input) =>
-            (input as string)
-              .trim()
-              .split("\n")
-              .flatMap((url) => {
-                const name = path.basename(new URL(url).pathname, ".jpg");
-                const file = path.join(folder, `${name}.jpg`);
-                fs.writeFileSync(file, "x");
-                return [`@@arroxy-file:${name}`, file];
-              }),
+            (input as string).split("\n").flatMap((url) => {
+              const name = path.basename(new URL(url).pathname, ".jpg");
+              const file = path.join(folder, `${name}.jpg`);
+              fs.writeFileSync(file, "x");
+              return [`@@arroxy-file:${name}`, file];
+            }),
         },
         (inst, run) =>
           inst.fetch({
@@ -463,7 +474,7 @@ it.effect(
           { parts: ["image:3"], path: path.join(folder, "3_n.jpg") },
         ],
       });
-      expect(w.calls[0]!.input!.trim().split("\n")).toEqual([
+      expect(w.calls[0]!.links).toEqual([
         "https://scontent.example/1_n.jpg?oe=7FFFFFFF&a=b%20#c-skip=false",
         "https://scontent.example/3_n.jpg?oe=7FFFFFFF",
       ]);

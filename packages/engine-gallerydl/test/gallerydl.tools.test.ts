@@ -44,11 +44,14 @@ const linesOf = (r: Readable) =>
   Stream.fromAsyncIterable(readline.createInterface({ input: r, crlfDelay: Infinity }), () => {
     throw new Error("unreadable output");
   });
+// Called with a run's arguments as it starts.
+let starting: (args: ReadonlyArray<string>) => void = () => {};
 // A plain spawner for the test: each process lives as long as its scope.
 const spawner = Layer.succeed(Spawner, {
   spawn: (c) =>
     Effect.acquireRelease(
       Effect.sync(() => {
+        starting(c.args);
         const file = c.tool.files[c.file ?? Object.keys(c.tool.files)[0]!]!;
         const p = spawn(file, [...c.args], {
           cwd: c.cwd,
@@ -81,7 +84,8 @@ const runOf = (): Run => ({
   tools: { "gallery-dl": gdlRef },
   http: undefined as never,
   cacheDir: tempFolder("cache"),
-  scratch: tempFolder("scratch"),
+  // As under a user name in any script: a tool opens its links' file there.
+  scratch: tempFolder("Олена 写真"),
   spacing: unset,
   rate: unset,
 });
@@ -242,6 +246,31 @@ it.effect("what a stopped download left is kept while its file can't be had", ()
       );
     }),
   ),
+);
+
+// gallery-dl exits 0 on an empty file, as it does over a link that holds nothing.
+it.effect(
+  "a links' file gallery-dl finds empty is a failure to try again, never an empty link",
+  () =>
+    via(
+      Effect.gen(function* () {
+        const inst = yield* gallerydl.open({
+          identity: { _tag: "anonymous" },
+          route: { _tag: "proxy", url: site.proxy },
+        });
+        yield* Effect.acquireRelease(
+          Effect.sync(() => {
+            starting = (args) => fs.writeFileSync(args[args.indexOf("--input-file") + 1]!, "");
+          }),
+          () => Effect.sync(() => void (starting = () => {})),
+        );
+        const link = fixture.mediaLink("photo.jpg");
+        expect(yield* Effect.flip(inst.probe({ link, run: runOf(), report }))).toMatchObject({
+          code: "write",
+          class: { _tag: "backoff" },
+        });
+      }),
+    ),
 );
 
 it.effect("a file the site no longer has fails its fetch as gone", () =>

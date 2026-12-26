@@ -16,6 +16,7 @@ import { HttpClient, HttpClientResponse } from "effect/http";
 import { describe, expect, it } from "@effect/vitest";
 import {
   Cause,
+  Deferred,
   Effect,
   type Exit,
   Fiber,
@@ -26,8 +27,11 @@ import {
   Stream,
 } from "effect";
 import { TestClock } from "effect/testing";
+import { givenLinks } from "@arroxy/dev/givenLinks";
+import { tempFolder } from "@arroxy/dev/temp";
 import type { ProbeReport } from "@arroxy/engine/downloader";
 import {
+  type Command,
   type Entry,
   type Json,
   type ListHeader,
@@ -505,6 +509,11 @@ describe("errors", () => {
 // ---- Walks, through the adapter with a stand-in for the tool that prints
 // the given lines and exits 0, recording each call's arguments.
 
+const scratch = tempFolder("gdl-scratch");
+// What gallery-dl logs as it starts on the link it was given (`main`), and what
+// it runs on: its arguments, its links read from their file.
+const STARTED = "[gallery-dl][debug] Starting DataJob for 'the link'";
+const given = (c: Command) => givenLinks(c.args, "--input-file");
 const runOf = (more: Partial<Run> = {}): Run => ({
   tools: {
     "gallery-dl": {
@@ -516,7 +525,7 @@ const runOf = (more: Partial<Run> = {}): Run => ({
   },
   http: undefined as never,
   cacheDir: "/c",
-  scratch: "/s",
+  scratch,
   spacing: { get: Effect.succeed(undefined), changes: Stream.empty },
   rate: { get: Effect.succeed(undefined), changes: Stream.empty },
   ...more,
@@ -549,6 +558,7 @@ const walked = (
 ) =>
   Effect.gen(function* () {
     const calls: Array<ReadonlyArray<string>> = [];
+    const raw: Array<ReadonlyArray<string>> = [];
     const batches: Array<ReadonlyArray<Entry>> = [];
     const cursors: Array<Json> = [];
     const headers: Array<ListHeader> = [];
@@ -557,16 +567,18 @@ const walked = (
     const spawner = Layer.succeed(Spawner, {
       spawn: (c) =>
         Effect.sync(() => {
-          calls.push(c.args);
+          const args = given(c);
+          raw.push(c.args);
+          calls.push(args);
           return {
             stdin: Sink.drain,
             stdout: Stream.fromIterable(
               // A captured line as the tool printed it, else a message written out.
-              (typeof out === "function" ? out(c.args.at(-1)!, c.args) : out).map((l) =>
+              (typeof out === "function" ? out(args.at(-1)!, args) : out).map((l) =>
                 typeof l === "string" ? l : JSON.stringify(l),
               ),
             ),
-            stderr: Stream.fromIterable(how.stderr ?? []),
+            stderr: Stream.fromIterable([STARTED, ...(how.stderr ?? [])]),
             exit: Effect.succeed(how.exit ?? 0),
           };
         }),
@@ -609,7 +621,7 @@ const walked = (
               }),
         }),
     ).pipe(Effect.scoped, Effect.provide(Layer.merge(spawner, NodeFileSystem.layer)));
-    return { probe, calls, batches, cursors, headers, requests, waits };
+    return { probe, calls, raw, batches, cursors, headers, requests, waits };
   });
 
 // gallery-dl's `-j` before 1.32.23 (job.py, `DataJob.run`), hand-written from
@@ -636,12 +648,13 @@ const probed = (
     const spawner = Layer.succeed(Spawner, {
       spawn: (c) =>
         Effect.sync(() => {
-          const out = outOf(c.args, calls.length);
-          calls.push(c.args);
+          const args = given(c);
+          const out = outOf(args, calls.length);
+          calls.push(args);
           return {
             stdin: Sink.drain,
             stdout: Stream.fromIterable(out.filter((l) => l !== logged)),
-            stderr: Stream.fromIterable(out.filter((l) => l === logged)),
+            stderr: Stream.fromIterable([STARTED, ...out.filter((l) => l === logged)]),
             exit: Effect.succeed(out.some((l) => l === logged) ? 4 : 0),
           };
         }),
@@ -686,10 +699,15 @@ it.effect(
           "utf8",
         ),
       ) as { readonly runs: ReadonlyArray<{ readonly stdout: ReadonlyArray<string> }> };
-      const wall = (args: ReadonlyArray<string>) => runs[jsonl(args) ? 0 : 1]!.stdout;
+      const first = yield* Deferred.make<void>();
+      const wall = (args: ReadonlyArray<string>) => {
+        Deferred.doneUnsafe(first, Effect.void);
+        return runs[jsonl(args) ? 0 : 1]!.stdout;
+      };
       const calls: Array<ReadonlyArray<string>> = [];
       const spaced = runOf({ spacing: { get: Effect.succeed(5000), changes: Stream.empty } });
       const fiber = yield* Effect.forkChild(probed(link, wall, spaced, undefined, calls));
+      yield* Deferred.await(first);
       yield* TestClock.adjust("4999 millis");
       expect(calls).toHaveLength(1);
       yield* TestClock.adjust("1 millis");
@@ -747,7 +765,7 @@ it.effect(
           const spawner = Layer.succeed(Spawner, {
             spawn: (c) =>
               Effect.sync(() => {
-                seen.push({ ...(c.file === undefined ? {} : { file: c.file }), args: c.args });
+                seen.push({ ...(c.file === undefined ? {} : { file: c.file }), args: given(c) });
                 const fetching = c.args.includes("--Print");
                 const out = browser(c.args)
                   ? fetching
@@ -764,7 +782,7 @@ it.effect(
                 return {
                   stdin: Sink.drain,
                   stdout: Stream.fromIterable(out),
-                  stderr: Stream.fromIterable(fetching && !browser(c.args) ? [logged] : []),
+                  stderr: Stream.fromIterable(fetching && !browser(c.args) ? [logged] : [STARTED]),
                   exit: Effect.succeed(fetching && !browser(c.args) ? 4 : 0),
                 };
               }),
@@ -3016,6 +3034,27 @@ describe("an attempt's sign-in, spacing and speed limit", () => {
         expect(args.join(" ")).not.toContain("S3CRET");
         const without = yield* walked(link, tweets([7]), undefined, undefined, runOf());
         expect(without.calls[0]).not.toContain("-c");
+      }),
+  );
+
+  // Other users of a computer can read a command line, and a link says what
+  // the person downloads and may carry a key its site gave them.
+  it.effect(
+    "a link reaches gallery-dl in a file of the run's that only its user may read, never on its command line; a file gallery-dl can't read is tried again",
+    () =>
+      Effect.gen(function* () {
+        const link = "https://x.com/jo/status/7?key=s3cret";
+        const { raw } = yield* walked(link, tweets([7]), undefined, undefined, runOf());
+        expect(raw[0]!.join(" ")).not.toContain("x.com/jo");
+        const file = raw[0]![raw[0]!.indexOf("--input-file") + 1]!;
+        expect(fs.readFileSync(file, "utf8")).toBe(`${link}\n`);
+        if (process.platform !== "win32") expect(fs.statSync(file).mode & 0o077).toBe(0);
+        // Captured: gallery-dl 2026.10.31, given a missing file, 2026-12-26.
+        const unread = "[inputfile][error] [Errno 2] No such file or directory: 'links-1.txt'";
+        expect(classifyLog([unread], 32)).toMatchObject({
+          code: "write",
+          class: { _tag: "backoff" },
+        });
       }),
   );
 

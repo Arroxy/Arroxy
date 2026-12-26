@@ -60,7 +60,6 @@
 //   `wait` and `sleep`).  With `--retries 0` its own requests never wait
 //   out a 429.
 
-import { writeFile } from "node:fs/promises";
 import { promisify } from "node:util";
 import { gunzip } from "node:zlib";
 import { Duration, Effect, FileSystem, type Scope, Stream } from "effect";
@@ -75,6 +74,7 @@ import {
 } from "@arroxy/engine/downloader";
 import { staleAtOfUrls } from "@arroxy/engine/expiry";
 import { continues } from "@arroxy/engine/sameFile";
+import { writeLinks, writePrivate } from "@arroxy/engine/privateFile";
 import { unresolvedIn } from "@arroxy/engine/unresolved";
 import { partId } from "@arroxy/engine/media";
 import {
@@ -931,6 +931,9 @@ export const classifyLog = (
   exit: number,
   now: Date = new Date(),
 ): DownloaderError => {
+  // A run that couldn't read its link's file (`linkArgs`), as one held for a moment.
+  const unread = stderr.find((l) => l.startsWith("[inputfile][error] "));
+  if (unread !== undefined) return engineError("write", backoff, unread);
   for (const line of stderr.toReversed()) {
     // An error of a file's own, which ends the run (job.py, `run`): it says
     // nothing of the site, whatever an earlier file met there.
@@ -1045,11 +1048,20 @@ const ownConfig = (run: Run, route: Route) => {
       .reduce<object>((inner, name, i) => ({ [name]: i === 0 ? key?.key : inner }), {}),
     ...(route._tag === "proxy" ? { proxy: route.url } : {}),
   };
-  return Effect.tryPromise({
-    try: () => writeFile(file, JSON.stringify(config), { mode: 0o600 }),
-    catch: (e) => engineError("write", backoff, String(e)),
-  }).pipe(Effect.uninterruptible, Effect.as(file));
+  return writePrivate(file, JSON.stringify(config)).pipe(
+    Effect.mapError((e) => engineError("write", backoff, String(e))),
+    Effect.as(file),
+  );
 };
+// The arguments that give a run its `link`, in a file of the run's own: a link
+// says what the person downloads, and may carry a key its site gave them.
+// gallery-dl ends a run whose file it can't read, but a run whose file it
+// finds empty as if the link held nothing (`unlinked`).
+const linkArgs = (run: Run, ...links: ReadonlyArray<string>) =>
+  writeLinks(run.scratch, links).pipe(
+    Effect.map((file) => ["--input-file", file]),
+    Effect.mapError((e) => engineError("write", backoff, String(e))),
+  );
 
 // gallery-dl's TikTok reader answers TikTok's JavaScript challenge with a
 // cookie that lives 5 s (its own `expires`, tiktok.py at the pin) and asks
@@ -1236,6 +1248,7 @@ const runOnce = <E>(
     let refused = false;
     let apiHost: string | undefined;
     let byApi: DownloaderError | undefined;
+    let started = false;
     const take = (l: string) =>
       Effect.suspend(() => {
         if (isChallenge(l)) return Effect.sync(() => void held.push(l));
@@ -1256,6 +1269,7 @@ const runOnce = <E>(
           const answer = /^\[pinterest\]\[debug\] Server response: (.*)$/.exec(l)?.[1];
           if (apiHost !== undefined && answer !== undefined) byApi = refusedByApi(apiHost, answer);
           if (UNANSWERED.test(l)) refused = true;
+          started ||= STARTED.test(l);
           const wait = waitOf(l);
           return Effect.andThen(
             requests === undefined || wait === undefined ? Effect.void : requests.wait(wait),
@@ -1267,8 +1281,18 @@ const runOnce = <E>(
       { concurrency: "unbounded" },
     );
     for (const l of arrayLines(out)) yield* take(l);
-    return { exit, stderr, held, printed, refused, ...(byApi === undefined ? {} : { byApi }) };
+    return {
+      exit,
+      stderr,
+      held,
+      printed,
+      refused,
+      started,
+      ...(byApi === undefined ? {} : { byApi }),
+    };
   });
+// What `-v` logs as gallery-dl starts on a link it read (`main`, at the pinned commit).
+const STARTED = /^\[gallery-dl\]\[debug\] Starting \w+ for '/;
 // How gallery-dl goes out as a browser: Firefox's headers and TLS ciphers.
 const AS_BROWSER = ["-o", "browser=firefox"];
 
@@ -1279,7 +1303,16 @@ type Ran = {
   readonly printed: boolean;
   readonly refused: boolean;
   readonly byApi?: DownloaderError;
+  readonly started: boolean; // on a link, as a verbose run's log says
 };
+// The failure of a verbose run that found its link's file empty, which ends as
+// over a link that holds nothing.
+const unlinked = (ran: Ran) =>
+  ran.exit === 0 && !ran.started && !ran.printed && ran.held.length === 0
+    ? Effect.fail(
+        engineError("write", backoff, "gallery-dl found no link in the file it was given"),
+      )
+    : Effect.void;
 const pause = (run: Run) =>
   Effect.gen(function* () {
     const spacing = yield* run.spacing.get;
@@ -1316,6 +1349,7 @@ const runGalleryDl = <E = never>(
 ) =>
   Effect.gen(function* () {
     const ran = yield* withBrowserRetry(run, (extra) => runOnce(spawner, command(extra), onLine));
+    yield* unlinked(ran);
     for (const l of ran.held) yield* onLine(l);
     return { exit: ran.exit, stderr: ran.stderr };
   });
@@ -1359,6 +1393,8 @@ const rangesAfter = (p: Passed, one = false): ReadonlyArray<string> => {
 // answer, not the list or the post, whose first messages came; a run that goes
 // on past earlier ones and finds a page gone says as little of the list, but
 // for the extractor's own word that the account or list is (`NotFoundError`).
+// A run that never says it started on the link found its file empty, and
+// exits 0 as over a link that holds nothing, so it fails.
 const runJsonRaw = <E>(
   spawner: Spawner["Service"],
   run: Run,
@@ -1373,12 +1409,13 @@ const runJsonRaw = <E>(
     const tool = yield* toolOf(run);
     const spacing = yield* run.spacing.get;
     const config = yield* ownConfig(run, route);
+    const source = yield* linkArgs(run, target.at(-1)!);
     const command = (more: ReadonlyArray<string>): Command =>
       commandOf(
         tool,
         run,
         // Verbose, so each request shows in its log (the header's facts).
-        [...baseArgs(run, spacing, config), "-v", "-j", ...more, ...target],
+        [...baseArgs(run, spacing, config), "-v", "-j", ...more, ...target.slice(0, -1), ...source],
         run.scratch,
       );
     let failed: Message | undefined;
@@ -1412,6 +1449,7 @@ const runJsonRaw = <E>(
           requests,
         );
         if (failed !== undefined || ran.held.length > 0 || ran.exit !== 0) return ran;
+        yield* unlinked(ran);
         if (ran.printed && !(ran.refused && listing())) return ran;
         // Past posts it printed, the log tells of each of them again.
         emptied = !ran.printed;
@@ -2819,20 +2857,16 @@ const instance = (
       yield* notes.write;
       const spacing = yield* run.spacing.get;
       const config = yield* ownConfig(run, route);
+      // The picked files' own addresses for a direct one, in their order.
+      const source = yield* linkArgs(
+        run,
+        ...(d.direct === true
+          ? indexes.map((i) => d.files.find((x) => x.index === i)!.url!)
+          : [d.link]),
+      );
       const rate = yield* run.rate.get;
       const paths: Array<string> = [];
       let started = 0;
-      // The picked files' own addresses, one a line; in a file, since Windows
-      // takes no command line as long as a big post's. Given several,
-      // gallery-dl names each on stderr, among its errors, unless told not to.
-      const addresses = `${run.scratch}/addresses.txt`;
-      if (d.direct === true)
-        yield* fs
-          .writeFileString(
-            addresses,
-            indexes.map((i) => `${d.files.find((x) => x.index === i)!.url!}\n`).join(""),
-          )
-          .pipe(Effect.mapError((e) => engineError("write", backoff, String(e))));
       const ran = yield* runGalleryDl(
         spawner,
         (extra) =>
@@ -2842,6 +2876,8 @@ const instance = (
             [
               ...extra,
               ...baseArgs(run, spacing, config),
+              // Its log alone says that it read its link (`unlinked`).
+              "-v",
               ...(rate === undefined
                 ? []
                 : ["--limit-rate", String(Math.max(1, Math.floor(rate)))]),
@@ -2851,9 +2887,11 @@ const instance = (
               "{num:?/_/}{filename}.{extension}",
               "--Print",
               `prepare:${FILE_MARK}{filename}`,
+              // Given several, it names each on stderr, among its errors, unless told not to.
               ...(d.direct === true
-                ? ["-o", "output.progress=false", "-i", addresses]
-                : ["--range", indexes.join(","), d.link]),
+                ? ["-o", "output.progress=false"]
+                : ["--range", indexes.join(",")]),
+              ...source,
             ],
             folder,
           ),
