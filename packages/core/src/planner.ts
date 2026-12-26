@@ -2590,16 +2590,29 @@ interface AskedSwitch {
   readonly key: string;
   readonly values: ReadonlyArray<unknown>;
 }
-// Every way to pick one answer per switch, as indexes into their answers
-// (`within`: only those in each switch's set).
-const answerSets = (
-  ss: ReadonlyArray<AskedSwitch>,
-  within?: ReadonlyArray<ReadonlySet<number>>,
-): Array<Array<number>> =>
-  ss.reduce<Array<Array<number>>>(
-    (acc, s, n) => acc.flatMap((a) => [...(within?.[n] ?? s.values.keys())].map((j) => [...a, j])),
+// Every way to pick one answer to each switch `asked`, as indexes into their
+// answers, the last switch's changing fastest, and what each of `all` makes,
+// `under`, in the same order.  One is shared by every choice these switches
+// can switch, dozens in a question.
+interface Ways<U> {
+  readonly asked: ReadonlyArray<AskedSwitch>;
+  readonly all: ReadonlyArray<ReadonlyArray<number>>;
+  readonly under: ReadonlyArray<U>;
+}
+const waysOver = <U>(
+  asked: ReadonlyArray<AskedSwitch>,
+  makes: (answers: ReadonlyMap<string, unknown>) => U,
+): Ways<U> => {
+  const all = asked.reduce<Array<Array<number>>>(
+    (acc, s) => acc.flatMap((a) => s.values.map((_, j) => [...a, j])),
     [[]],
   );
+  return {
+    asked,
+    all,
+    under: all.map((way) => makes(new Map(asked.map((s, n) => [s.key, s.values[way[n]!]])))),
+  };
+};
 // When `key` acts (`acts`), over the answers to the other switches the
 // question asks: `false` under none, so it isn't asked; `true` under every
 // one; else the terms of its `actsWhile`.  Each term grows from an answer
@@ -2609,29 +2622,40 @@ const answerSets = (
 // switch it (`affects`); that they name only prompts asked before this one
 // rests on `choiceMessages` putting each switch before the settings it
 // switches.
-const actsWhileOf = (
+const actsWhileOf = <U>(
   key: string,
   asked: ReadonlyArray<AskedSwitch>,
-  acts: (key: string, answers: ReadonlyMap<string, unknown>) => boolean,
+  ways: (asked: ReadonlyArray<AskedSwitch>) => Ways<U>,
+  acts: (key: string, under: U) => boolean,
 ): boolean | ReadonlyArray<ReadonlyArray<ActsWhen>> => {
-  const others = asked.filter((s) => s.key !== key && switches[s.key]?.affects(key) !== false);
-  const all = answerSets(others);
-  const met = new Set(
-    all
-      .filter((a) => acts(key, new Map(others.map((s, n) => [s.key, s.values[a[n]!]]))))
-      .map((a) => a.join()),
+  const {
+    asked: others,
+    all,
+    under,
+  } = ways(asked.filter((s) => s.key !== key && switches[s.key]?.affects(key) !== false));
+  const met = under.map((u) => acts(key, u));
+  if (!met.includes(true)) return false;
+  if (!met.includes(false)) return true;
+  // How far apart two ways are that differ by one answer to a switch.
+  const strides = others.map((_, n) =>
+    others.slice(n + 1).reduce((k, s) => k * s.values.length, 1),
   );
-  if (met.size === 0) return false;
-  if (met.size === all.length) return true;
   const terms: Array<Array<Set<number>>> = [];
-  const holds = (t: ReadonlyArray<ReadonlySet<number>>) =>
-    answerSets(others, t).every((a) => met.has(a.join()));
-  for (const a of all) {
-    if (!met.has(a.join()) || terms.some((t) => t.every((s, n) => s.has(a[n]!)))) continue;
+  // Whether every way within the term, with only answer `j` to switch `n`, acts.
+  const holds = (t: ReadonlyArray<ReadonlySet<number>>, n: number, j: number) => {
+    const from = (at: number, way: number): boolean => {
+      if (at === t.length) return met[way]!;
+      if (at === n) return from(at + 1, way + j * strides[at]!);
+      for (const a of t[at]!) if (!from(at + 1, way + a * strides[at]!)) return false;
+      return true;
+    };
+    return from(0, 0);
+  };
+  for (const [way, a] of all.entries()) {
+    if (!met[way] || terms.some((t) => t.every((s, n) => s.has(a[n]!)))) continue;
     const t = a.map((j) => new Set([j]));
     for (const [n, s] of others.entries())
-      for (const j of s.values.keys())
-        if (!t[n]!.has(j) && holds(t.with(n, new Set([j])))) t[n]!.add(j);
+      for (const j of s.values.keys()) if (!t[n]!.has(j) && holds(t, n, j)) t[n]!.add(j);
     terms.push(t);
   }
   return terms.map((t) =>
@@ -3267,15 +3291,15 @@ const resolveAll = (all: Layers, offer: Offer | undefined, known: Known): Plan =
       ) !== undefined;
     const switched = (key: string) => choices[key]?.value === true;
     // Whether a choice acts under these answers to the switches the
-    // question asks, the rest as the choices give them.  One set of answers
-    // is asked about for each of dozens of choices, so what is made under it
-    // is kept, by the answers that differ from the choices.
-    const madeUnder = new Map<string, ReturnType<typeof underAnswers>>();
-    const actsAnswered = (key: string, a: ReadonlyMap<string, unknown>) => {
-      const by = JSON.stringify([...a].filter(([k, v]) => v !== (choices[k]?.value ?? null)));
-      let u = madeUnder.get(by);
-      if (u === undefined) madeUnder.set(by, (u = underAnswers(a)));
-      return u !== false && actsOn(key, u.made, u.under);
+    // question asks, the rest as the choices give them.
+    const actsAnswered = (key: string, u: ReturnType<typeof underAnswers>) =>
+      u !== false && actsOn(key, u.made, u.under);
+    const over = new Map<string, Ways<ReturnType<typeof underAnswers>>>();
+    const ways = (of: ReadonlyArray<AskedSwitch>) => {
+      const key = of.map((s) => s.key).join();
+      const had = over.get(key) ?? waysOver(of, underAnswers);
+      over.set(key, had);
+      return had;
     };
     const underAnswers = (a: ReadonlyMap<string, unknown>) => {
       const at = (k: string) => (a.has(k) ? a.get(k) : (choices[k]?.value ?? null));
@@ -3354,13 +3378,13 @@ const resolveAll = (all: Layers, offer: Offer | undefined, known: Known): Plan =
       return [{ key, values }];
     });
     for (;;) {
-      const acting = asked.filter((s) => actsWhileOf(s.key, asked, actsAnswered) !== false);
+      const acting = asked.filter((s) => actsWhileOf(s.key, asked, ways, actsAnswered) !== false);
       if (acting.length === asked.length) break;
       asked = acting;
     }
     prompts = [];
     for (const { key, by } of named) {
-      const actsWhile = actsWhileOf(key, asked, actsAnswered);
+      const actsWhile = actsWhileOf(key, asked, ways, actsAnswered);
       if (actsWhile === false) continue;
       mark(key, by);
       const decline = declineOf(key);
@@ -3375,7 +3399,7 @@ const resolveAll = (all: Layers, offer: Offer | undefined, known: Known): Plan =
       unasked = keys.flatMap((key) => {
         if (prompted.has(key) || !isBuilt(key) || walkKeys.has(key) || key === "itemOrList")
           return [];
-        const actsWhile = actsWhileOf(key, asked, actsAnswered);
+        const actsWhile = actsWhileOf(key, asked, ways, actsAnswered);
         return actsWhile === true ? [] : [{ choice: key, actsWhile: actsWhile || [] }];
       });
     }
