@@ -855,6 +855,9 @@ interface LightFacts extends LightRow {
   readonly wf_moves: number; // 1 while its files go to another folder
   readonly delivered: number; // this epoch's outputs ended, delivered or not made
   readonly media_delivered: number; // 1 once this epoch delivered its main output
+  // While it runs again, 1 when an epoch before made its main output, beside
+  // which this one puts what it still makes.
+  readonly made_before: number;
   readonly state: TaskState; // `STATE`
   readonly quiet: number; // 1 while it waits quietly as a look-up's (`quietWhere`)
   readonly headed: number; // 1 once its entries' tasks stand for it (`headedWhere`)
@@ -2215,6 +2218,13 @@ const factsOf = (
   pausedBy: pausedOf(t, a, q),
   failure: t.failure_code ?? undefined,
   ...(isListTask(t) ? { list: true } : {}),
+  ...(t.wf === null &&
+  t.rework === null &&
+  t.media_delivered === 0 &&
+  t.made_before === 0 &&
+  addsToOf(t) === undefined
+    ? { unstarted: true }
+    : {}),
   ...(t.quiet === 1 ? { quiet: true } : {}),
   ...(t.quiet === 1 && t.unticked === 1 ? { unticked: true } : {}),
   // A profile a line gave its link is no one's pick.
@@ -2958,6 +2968,9 @@ export const makeTasks = (
       (SELECT count(*) FROM tasks_outputs o WHERE o.task = t.id AND o.epoch = t.epoch) AS delivered,
       (SELECT count(*) FROM tasks_outputs o WHERE o.task = t.id AND o.epoch = t.epoch
         AND o.output = 'media' AND o.state = 'delivered') AS media_delivered,
+      CASE WHEN t.ended IS NULL AND t.epoch > t.own_from THEN EXISTS (SELECT 1 FROM tasks_outputs o
+        WHERE o.task = t.id AND o.epoch BETWEEN t.own_from AND t.epoch - 1
+          AND o.output = 'media' AND o.state = 'delivered') ELSE 0 END AS made_before,
       ${STATE} AS state, ${quietWhere} AS quiet, ${headedWhere} AS headed,
       f.size IS NOT NULL AS offered, coalesce(f.list, 0) AS found_list,
       (
@@ -4539,6 +4552,43 @@ export const makeTasks = (
             }),
         );
       });
+  // `self`, given those of `ids` whose lock was free, under all their locks: it
+  // waits for none, so it holds many without a deadlock.  For a write of
+  // many short enough that what comes to one of them meanwhile can wait.
+  const lockedFree = <A, E, R>(
+    ids: ReadonlyArray<string>,
+    self: (free: ReadonlySet<string>) => Effect.Effect<A, E, R>,
+  ): Effect.Effect<A, E, R> =>
+    Effect.flatMap(Effect.fiberId, (fiber) =>
+      Effect.acquireUseRelease(
+        Effect.sync(() => {
+          const free = new Map(
+            ids
+              .filter((id) => !locks.has(id))
+              .map((id): [string, { readonly lock: Semaphore.Semaphore; users: number }] => [
+                id,
+                { lock: Semaphore.makeUnsafe(0), users: 1 },
+              ]),
+          );
+          for (const [id, l] of free) {
+            locks.set(id, l);
+            holders.set(id, fiber);
+          }
+          return free;
+        }),
+        (free) => hub.changing({ type: "task" }, self(new Set(free.keys()))),
+        (free) =>
+          Effect.forEach(
+            free,
+            ([id, l]) => {
+              holders.delete(id);
+              if (--l.users === 0) locks.delete(id);
+              return l.lock.resize(1);
+            },
+            { discard: true },
+          ),
+      ),
+    );
   // `self` under the task's lock, or `busyAnswer` at once while a look at a
   // work folder (`lookAt`) holds or waits for it; the task's last look to
   // end then wakes its lock key, for an offer to answer `wait` on.  Behind
@@ -12650,6 +12700,8 @@ export const makeTasks = (
         return { inheritProfile: true };
       case "ticked":
         return { ticked: v.write.ticked };
+      case "folder":
+        return { choices: {} };
       case "speedLimit":
       case "remove":
         return {};
@@ -14742,9 +14794,18 @@ export const makeTasks = (
       const out: Array<Obj> = [];
       for (const v of verbs) {
         const members = v.code === "remove" ? removed : rows;
-        const keys = new Map(
-          members.filter((r) => v.applies(r.f)).map((r) => [r.t.id, r.t.revision]),
-        );
+        const reached = members.filter((r) => v.applies(r.f));
+        // Written in this order.  A list's own folder is written after those of
+        // the tasks under it, the outermost last: one that lands on its add
+        // moves all the add's revisions, and theirs would no longer match.
+        const inTurn =
+          v.write._tag === "folder"
+            ? [
+                ...reached.filter((r) => r.f.list !== true),
+                ...reached.filter((r) => r.f.list === true).toReversed(),
+              ]
+            : reached;
+        const keys = new Map(inTurn.map((r) => [r.t.id, r.t.revision]));
         // The tasks it would reach but for another remake of their result
         // that hasn't ended (`withOlder`'s `held`).
         const left = new Map(leftOutBy(members, v).map((r) => [r.t.id, r.t.revision]));
@@ -14800,7 +14861,9 @@ export const makeTasks = (
   // The list's own speed limit, which a download under it without a nearer
   // one follows: its record offers it once ended too, beside `actionsUnder`,
   // while any goes on.
-  const limitsSpeed = verbs.find((v) => v.code === "limit_speed")!;
+  const limitsSpeed = verbOf("limit_speed")!;
+  // Its folder too, while one of them can still go to another.
+  const changesFolder = verbOf("change_folder")!;
   // What an ended list's record offers over the tasks under it, at any
   // depth, that haven't ended, lists still walked included: Pause, Resume
   // and Cancel, each where it applies to some, counted now.  An ended task
@@ -17403,6 +17466,131 @@ export const makeTasks = (
         : Effect.asVoid(
             sql`UPDATE tasks_tasks SET touched = touched + 1 WHERE add_key = ${of.add}`,
           );
+  // Change folder over `members`, each written as `writeItem` writes it, but
+  // all judged and stored in one transaction: what came of each, less those left
+  // to be written by themselves: a list, whose folder others read; one whose
+  // question the folder may answer; and one whose lock someone holds, which may
+  // be beginning.  Only those the verb applies to, so no file moves.
+  // Why: each written, told and offered again before the next, thousands of
+  // downloads took a minute.
+  const foldersTogether = (
+    members: ReadonlyArray<{ readonly id: string; readonly revision?: number }>,
+    folder: string,
+    verb: Verb,
+  ) =>
+    lockedFree(
+      members.map((m) => m.id),
+      (free) =>
+        Effect.gen(function* () {
+          const outcomes = new Map<string, Outcome>();
+          const d = dispatcher();
+          const some = members.filter(
+            (m) => free.has(m.id) && !d.readyOf(m.id).some((step) => d.laneOf(step) === askingLane),
+          );
+          const ids = JSON.stringify(some.map((m) => m.id));
+          const { written, adds } = yield* sql.withTransaction(
+            Effect.gen(function* () {
+              const q = yield* queueRow;
+              const rows = new Map(
+                (yield* readLight(`${withLight} WHERE t.id IN (SELECT value FROM json_each(?))`, [
+                  ids,
+                ])).map((t) => [t.id, t] as const),
+              );
+              const adds = yield* addsOf([...rows.values()].map((t) => t.add_key));
+              const parents = yield* lists.parentsOf([...rows.keys()]);
+              const alone = new Set(
+                (yield* sql<{ task: string }>`SELECT task FROM tasks_list_layers
+                WHERE task IN (SELECT value FROM json_each(${ids}))
+              UNION SELECT task FROM tasks_questions
+                WHERE task IN (SELECT value FROM json_each(${ids})) AND closed IS NULL`).map(
+                  (r) => r.task,
+                ),
+              );
+              const layers: Record<
+                "add" | "task",
+                Array<readonly [string, string, string | null]>
+              > = {
+                add: [],
+                task: [],
+              };
+              const written: Array<string> = [];
+              const judged: Array<string> = [];
+              for (const m of some) {
+                const t = rows.get(m.id);
+                const a = t === undefined ? undefined : adds.get(t.add_key);
+                if (t !== undefined && (isListTask(t) || alone.has(t.id))) continue;
+                judged.push(m.id);
+                if (t === undefined || a === undefined) {
+                  outcomes.set(m.id, { _tag: "skipped", code: "changed_since" });
+                  continue;
+                }
+                const layer = oneInput(a) && !parents.has(t.id) ? "add" : "task";
+                const own = layer === "add" ? a : t;
+                const w = writeOf(parse<Obj>(own.choices) ?? {}, { folder }, savedOf(own.saved));
+                if (m.revision !== undefined && m.revision !== t.revision)
+                  outcomes.set(
+                    m.id,
+                    w.keys.length === 0
+                      ? { _tag: "unchanged" }
+                      : { _tag: "skipped", code: "changed_since" },
+                  );
+                else if (!verb.applies(factsOf(t, a, q)))
+                  outcomes.set(m.id, { _tag: "skipped", code: "no_longer_applies" });
+                else if (w.keys.length === 0) outcomes.set(m.id, { _tag: "unchanged" });
+                else {
+                  layers[layer].push([
+                    layer === "add" ? a.key : t.id,
+                    JSON.stringify(w.after),
+                    w.saved === undefined ? null : JSON.stringify(w.saved),
+                  ]);
+                  written.push(t.id);
+                  outcomes.set(m.id, { _tag: "changed", paths: [["choices", "folder"]], layer });
+                }
+              }
+              yield* touch({ ids: judged });
+              const at = yield* stamp;
+              for (const [table, key, rows] of [
+                ["tasks_tasks", "id", layers.task],
+                ["tasks_adds", "key", layers.add],
+              ] as const)
+                if (rows.length > 0)
+                  yield* sql.unsafe(
+                    `UPDATE ${table} SET choices = w.choices, choices_at = ?, saved = w.saved,
+                     revision = revision + 1
+                   FROM (SELECT value ->> '$[0]' AS at, value ->> '$[1]' AS choices,
+                     value ->> '$[2]' AS saved FROM json_each(?)) w WHERE ${table}.${key} = w.at`,
+                    [at, JSON.stringify(rows)],
+                  );
+              // Its tasks read an add's layer, so each moves on with it (`writeLayer`).
+              const moved = layers.add.map(([key]) => key);
+              if (moved.length > 0)
+                yield* sql`UPDATE tasks_tasks SET revision = revision + 1
+                WHERE add_key IN (SELECT value FROM json_each(${JSON.stringify(moved)}))`;
+              return { written, adds: moved };
+            }),
+          );
+          // The folder is no part of a waiting download's place or its size.
+          yield* (yield* changesOf(
+            [
+              ...adds.map((key) => ({ type: "add" as const, key })),
+              ...written.map((key) => ({ type: "task" as const, key })),
+            ],
+            (id) => ({ place: places.get(id)?.held === undefined, size: true }),
+          )).log;
+          for (const id of new Map(
+            [...(yield* lists.parentsOf(written))].map(([id, list]) => [list, id]),
+          ).values())
+            yield* listsAbove(id);
+          // One that its old folder held, whose hold names it, is offered again;
+          // the rest read their folder when they begin.
+          for (const step of written.flatMap((id) => d.readyOf(id)))
+            if ("path" in (d.lastHold(step)?.params ?? {})) {
+              yield* waitsNoMore(step);
+              yield* d.reoffer(step);
+            }
+          return outcomes;
+        }),
+    );
   // One item of a write: a task, or a set's tasks.  `expected` is the
   // revision the item was read at, for a single task.  Nothing changes when
   // `dry`; the outcomes say what would.  `notBuilt`: the patch's choices
@@ -18271,7 +18459,18 @@ export const makeTasks = (
         ).pipe(locked(m.id));
       yield* toldOnce(
         Effect.gen(function* () {
-          for (const m of members) outcomes.set(m.id, yield* one(m));
+          const folder = p.choices?.["folder"];
+          const together =
+            !dry &&
+            verb?.write._tag === "folder" &&
+            members.length > 1 &&
+            Object.keys(p).length === 1 &&
+            // Being asked for one opens a question on each, the ordinary way's to do.
+            typeof folder === "string" &&
+            folder !== "ask"
+              ? yield* foldersTogether(members, folder, verb)
+              : undefined;
+          for (const m of members) outcomes.set(m.id, together?.get(m.id) ?? (yield* one(m)));
         }),
       );
       return { outcomes, notBuilt };
@@ -18297,6 +18496,8 @@ export const makeTasks = (
         return p.ticked === v.write.ticked;
       case "speedLimit":
         return p.speedLimit !== undefined;
+      case "folder":
+        return Object.keys(p.choices ?? {}).join() === "folder";
     }
   };
 
@@ -22088,7 +22289,13 @@ export const makeTasks = (
       const underActs =
         // One tried again, that failed before its list was heard, takes no limit.
         goingUnder.length > 0 && isListTask(t)
-          ? [...goingUnder, taskAction(limitsSpeed, t, pin)]
+          ? [
+              ...goingUnder,
+              taskAction(limitsSpeed, t, pin),
+              ...(editabilityOf(state, "folder", ctx)?.code === "changes_now"
+                ? [taskAction(changesFolder, t, pin)]
+                : []),
+            ]
           : goingUnder;
       return {
         _tag: "task",

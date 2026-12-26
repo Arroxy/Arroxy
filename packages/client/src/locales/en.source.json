@@ -1310,6 +1310,10 @@
       "text": "Limit speed…",
       "note": "Button or menu item on downloads; asks for a speed limit, then sets it as each download's own. The ellipsis says it asks first."
     },
+    "change_folder": {
+      "text": "Change folder…",
+      "note": "Button or menu item on downloads that haven't started; asks for a folder, and they are then saved there instead of the folder set before. Moves no file. The ellipsis says it asks first."
+    },
     "new_link": {
       "text": "New link…",
       "note": "Button on a download whose link stopped working; opens the place to paste a new link to the same file, which the download then continues with. The three dots say something opens first."

@@ -290,7 +290,9 @@ export const outputStateText = (t: TFunction, state: string) =>
 
 /**
  * Whether `a`, on `t`'s record, reaches only the downloads of its list: an
- * ended task has nothing of its own left to pause, resume, cancel or slow down.
+ * ended task has nothing of its own left to pause, resume, cancel, slow down or
+ * save to another folder.
  */
 export const overDownloads = (t: Task, a: Action) =>
-  "ended" in t.state && ["pause", "resume", "cancel", "limit_speed"].includes(a.code);
+  "ended" in t.state &&
+  ["pause", "resume", "cancel", "limit_speed", "change_folder"].includes(a.code);

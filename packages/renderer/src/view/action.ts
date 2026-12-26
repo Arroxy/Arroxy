@@ -29,6 +29,7 @@ import {
 import { leftBy, retriedBy } from "./retried";
 import { filesGone, questionOf, waitOf } from "./task";
 import { openPicks, slotValue, standingFills, type Suggestion } from "./slots";
+import { folderName } from "./value";
 
 /**
  * A name the core suggests, in the window's words.  Without the marks an
@@ -82,8 +83,8 @@ export const ofList = (set: ReadonlyArray<Action>): ReadonlyArray<Action> =>
 /**
  * The actions on all that is still to come of the list `id`, once read,
  * followed by the list, so a download that ends leaves them as they are;
- * none without one. Its Limit speed… is the list's own task's, whose limit
- * what it adds later follows too.
+ * none without one. Its Limit speed… and Change folder… are the list's own task's,
+ * whose limit and folder what it adds later follows too.
  */
 export function useListActions(id: string | undefined): ReadonlyArray<Action> {
   const [set] = useRefSets(
@@ -93,11 +94,13 @@ export function useListActions(id: string | undefined): ReadonlyArray<Action> {
     "actions",
   );
   return ofList(set?.actions ?? []).map((a) => {
-    if (id === undefined || !opensPane(a)) return a;
+    if (id === undefined || !asksValue(a)) return a;
     const { reach: _, ...plain } = a;
+    const patch = (a.call as { readonly batch?: ReadonlyArray<{ readonly patch?: unknown }> })
+      .batch?.[0]?.patch;
     return {
       ...plain,
-      call: { _tag: "edit", batch: [{ ref: { _tag: "task", id }, patch: {} }] },
+      call: { _tag: "edit", batch: [{ ref: { _tag: "task", id }, patch }] },
     } as Action;
   });
 }
@@ -112,6 +115,12 @@ export const startTimeAction = (t: Task): Action | undefined => {
 
 /** Whether `a` asks for its value before it is sent, beside the list it was pressed in. */
 export const opensPane = (a: Action) => a.code === "limit_speed";
+
+/**
+ * Whether `a` asks for its value first, there or in the system's folder picker: it stands in a
+ * menu, never as a button of its own, and leaves its selection until the value is sent.
+ */
+export const asksValue = (a: Action) => opensPane(a) || a.code === "change_folder";
 
 /** The id of the one record `a` acts on; undefined for an action on a set, of one too. */
 export const oneOf = (a: Action): string | undefined =>
@@ -210,8 +219,9 @@ export function useTellReport() {
  * file not found, whose own offers the ways on (`notFoundToast`). A file
  * the person pointed at that isn't as Arroxy made it is said too (`otherFileToast`). A
  * write that retried more than one task says how many (`retriedBy`) in a
- * toast. New link… without a link opens the details at its field; Choose sites opens Sites, Sign in on Sites the site's row there, Send feedback the form in the
+ * toast, and one that changed the folder of some says how many and where to. New link… without a link opens the details at its field; Choose sites opens Sites, Sign in on Sites the site's row there, Send feedback the form in the
  * side pane, Report this the same form about its download, and Star on GitHub its page before its call.
+ * `latest`: the action as the core offers it once the person has picked its folder or file.
  * `task`: the download whose actions these are, which Explore offers to try
  * again once the person has got access at its site.
  */
@@ -262,9 +272,24 @@ export function useAct(task?: string) {
   // A write that retried more than one task says how many, as nothing
   // else on screen does until each row moves, and a Remove that left some in
   // the list how many; a refused one's toast says why instead.
-  const counted = (a: Action, r: WriteReport | undefined) => {
+  const counted = (a: Action, r: WriteReport | undefined, picked?: string) => {
     if (r === undefined || unsavedIn(r)) return r;
     const s = now();
+    if (a.code === "change_folder" && picked !== undefined) {
+      const folder = folderName(x, picked);
+      const one = oneOf(a);
+      // Those that go there by now, one that did already too: all but those skipped whole,
+      // not at a part of the write, as what a list has begun is.
+      const count = r.results
+        .flatMap((k) => k.skipped.filter((s) => s.path === undefined))
+        .reduce((n, k) => n - (k.count ?? 1), a.reach?.count ?? 1);
+      // A list's own write counts itself alone, whatever it has and will add; its task may
+      // have ended, so not every one is among those read here.
+      const t = s.tasks.find((k) => k.ref.id === one);
+      if (one !== undefined && (t === undefined || t.downloads !== undefined))
+        s.toast({ key: "toast.listFolderChanged", values: { folder } });
+      else if (count > 0) s.toast({ key: "toast.folderChanged", values: { count, folder } });
+    }
     const n = retriedBy(a, r);
     if (n > 1) s.toast({ key: "toast.retrying", values: { count: n } });
     const left = leftBy(a, r);
@@ -276,6 +301,7 @@ export function useAct(task?: string) {
     fills: ReadonlyArray<Fill> = [],
     on?: "hold" | "failure",
     tell?: (u: Unsaved) => void,
+    latest?: () => Action | undefined,
   ): Promise<WriteReport | undefined> => {
     const s = now();
     // The feedback form is the window's own, with no call.
@@ -437,10 +463,15 @@ export function useAct(task?: string) {
       return void s.toast({ key: "action.cantHere", values: { action: x.action(a) } });
     const held = slotValue(a, slot);
     let missed: ReturnType<typeof notFoundToast>;
+    let picked: string | undefined;
+    // While the person picks, a set's reach may be let go, and its downloads change.
+    let sent = a;
     const used = await pick(slot.need, label(a), {
       ...(typeof held === "string" && held !== "" ? { at: held } : {}),
       use: async (path) => {
-        const r = await s.send(a, [...standing, { at: slot.at, value: path }]);
+        picked = path;
+        sent = latest?.() ?? a;
+        const r = await s.send(sent, [...standing, { at: slot.at, value: path }]);
         const no = unsavedIn(r);
         missed = notFoundToast(r);
         return no ? { unsaved: no } : { done: r };
@@ -449,6 +480,6 @@ export function useAct(task?: string) {
     if (used === undefined) return;
     if ("unsaved" in used) return void s.toast(missed ?? unsavedToast(used.unsaved));
     if (missed) s.toast(missed);
-    return counted(a, used.done);
+    return counted(sent, used.done, picked);
   };
 }

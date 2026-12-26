@@ -813,6 +813,8 @@
     "answered": "Choice saved",
     "entriesAdded": "{count, plural, one {Added # item} other {Added # items}}",
     "retrying": "{count, plural, one {Retrying # download} other {Retrying # downloads}}",
+    "folderChanged": "{count, plural, one {# download will be saved to {folder}} other {# downloads will be saved to {folder}}}",
+    "listFolderChanged": "This list now saves to {folder}. Downloads that started or got a folder of their own keep it.",
     "stayed": "{count, plural, one {# download changed meanwhile, so it stays in the list} other {# downloads changed meanwhile, so they stay in the list}}",
     "signedIn": "Signed in to {site}",
     "profileSaved": "Profile saved",
@@ -1316,6 +1318,7 @@
     "retry": "{count, plural, other {Retry #}}",
     "try_now": "{count, plural, other {Try # now}}",
     "limit_speed": "{count, plural, other {Limit speed of #…}}",
+    "change_folder": "{count, plural, other {Change folder of #…}}",
     "cancel": "{count, plural, other {Cancel #}}",
     "remove": "{count, plural, other {Remove # from list}}"
   },

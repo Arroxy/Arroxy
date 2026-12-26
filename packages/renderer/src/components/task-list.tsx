@@ -74,7 +74,7 @@ import {
   useStoreNow,
 } from "@/store";
 import { useText } from "@/i18n";
-import { actionKey, opensPane, useActionText, useListActions, useOpenFile } from "@/view/action";
+import { actionKey, asksValue, useActionText, useListActions, useOpenFile } from "@/view/action";
 import { placeActions, type Placing, shownActions } from "@/view/bar";
 import { heldWhy, isHeld } from "@/view/held";
 import { escapeIsFree } from "@/components/pane";
@@ -467,6 +467,8 @@ export function useTaskList({
             : joined(parts.map((p) => p && (p.actions.find((a) => a.code === "remove") ?? null)))),
         ]
   ).map((a) => asked(a, { tasks: pickedTasks }));
+  const nowOffered = useRef(setActions);
+  nowOffered.current = setActions;
   const [menu, setMenu] = useState<ListMenu>();
   const [removes] = useState(() => new Map<string, Action>());
   // A menu whose row or selection has gone closes for good, so neither brings it back by itself.
@@ -589,7 +591,10 @@ export function useTaskList({
     onSet: (a: Action) => {
       // As the core offers it now: another's work may have changed the downloads since the bar drew it.
       const live = setActions.find((o) => o.code === a.code) ?? a;
-      const sent = run(live, undefined, { tasks: pickedTasks });
+      const sent = run(live, undefined, {
+        tasks: pickedTasks,
+        latest: () => nowOffered.current.find((o) => o.code === a.code),
+      });
       if (sent === undefined) return undefined;
       const last = nowWork.current;
       const at =
@@ -2245,7 +2250,7 @@ export function BulkBar({
   const placing = placeActions(
     ranked,
     selection,
-    kept.filter((a) => !opensPane(a)),
+    kept.filter((a) => !asksValue(a)),
   );
   if (placing !== ranked) setRanked(placing);
   // As many of the two as the bar holds, and Copy links while it holds more; below none, those
@@ -2348,7 +2353,7 @@ export function BulkBar({
         void onRun(a);
         // Its menu closes with the press, so nothing here could show it at work.
         // While a button is, the bar closes with the last to end.
-        if (!a.confirm && !opensPane(a) && !list.working) onDeselect();
+        if (!a.confirm && !asksValue(a) && !list.working) onDeselect();
       }}
     >
       {hintOf(a) === "" ? (
@@ -2551,6 +2556,8 @@ function RowMenu({
   const { menu, setMenu, place, removes } = useContext(MenuCtx);
   const remove = actions.find((a) => a.code === "remove");
   const asked = useAsked();
+  const offered = useRef(actions);
+  offered.current = actions;
   useEffect(() => {
     if (!remove) return;
     removes.set(rowKey, remove);
@@ -2664,7 +2671,12 @@ function RowMenu({
                 aria-keyshortcuts={
                   keys?.[a.code] === undefined ? undefined : ariaKeys(keys[a.code]!)
                 }
-                onClick={() => run(a, undefined, { tasks })}
+                onClick={() =>
+                  run(a, undefined, {
+                    tasks,
+                    latest: () => offered.current.find((o) => o.code === a.code),
+                  })
+                }
               >
                 <ActionIcon code={a.code} />
                 {hints?.[a.code] === undefined ? (

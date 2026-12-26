@@ -9474,6 +9474,93 @@ it.effect("a list's own files wait for its add's start time, though its walk run
 );
 
 it.effect(
+  "Change folder… moves only downloads that haven't begun and says how many: from a list's record those the list holds, but one given its own; from several picked, those that still haven't begun as it is sent, a list still looked up and what it adds after included, and those that waited to be asked for their folder go on",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const { id: pl, of } = yield* listOf(h, "PL", ["v1", "v2", "v3", "v4"]);
+      const alone = (yield* h.add(linkOf("one"))).id;
+      const began = (v: string) =>
+        Effect.gen(function* () {
+          yield* (yield* h.probeOf(of[v]!)).end(imageProbed(v, v));
+          yield* h.until(of[v]!, () => h.fetches.some((f) => f.step.task === of[v]!));
+        });
+      const folderOf = (id: string) =>
+        Effect.map(h.record(id), (r) => r["resolved"]["folder"].value);
+      // An action sent as a client sends it, the folder at its slot.
+      const move = (actions: ReadonlyArray<Rec>, folder: string) => {
+        const a = actions.find((x) => x["code"] === "change_folder")!;
+        const { ref, revision } = itemOf(a);
+        const patch = { choices: { folder } } as TaskPatch;
+        return Effect.map(h.tasks().writeItem(ref, patch, revision, h.session, false), (out) => [
+          a["reach"]?.count,
+          h.tasks().summarize(out, 1).changed.length,
+        ]);
+      };
+      const [own, lists, picked] = ["own", "lists", "picked"].map((d) => path.join(h.dir, d));
+
+      yield* began("v1");
+      const first = yield* folderOf(of["v1"]!);
+      expect((yield* h.record(of["v1"]!))["actions"].map((a: Rec) => a["code"])).not.toContain(
+        "change_folder",
+      );
+      yield* move((yield* h.record(of["v2"]!))["actions"], own!);
+      yield* move((yield* h.record(pl))["actions"], lists!);
+      const all = ["v1", "v2", "v3", "v4"].map((v) => of[v]!);
+      expect(yield* Effect.forEach(all, folderOf)).toEqual([first, own, lists, lists]);
+
+      // One picked begins before the folder is chosen: it keeps its own, and isn't counted.
+      const set = yield* h.tasks().setActions({ ids: [...all, alone] });
+      yield* began("v3");
+      expect(yield* move(set.actions, picked!)).toEqual([4, 3]);
+      expect(yield* Effect.forEach([...all, alone], folderOf)).toEqual([
+        first,
+        picked,
+        lists,
+        picked,
+        picked,
+      ]);
+
+      // A list still looked up, picked with its downloads: each goes there,
+      // one with a folder of its own too, and so does what it adds after.
+      const long = yield* h.add(linkOf("LONG"));
+      const { walk: rows } = yield* h.probeOf(long.id);
+      yield* rows!.list({ site: SITE, id: "LONG" }, header("LONG"));
+      const adds = (n: number) =>
+        rows!.entries(
+          items(n, n, (i) => `w${i}`),
+          `c${n}`,
+          [],
+          0,
+          false,
+        );
+      yield* adds(1);
+      yield* adds(2);
+      const under = Effect.map(h.entryTasks(long.key, long.id), (ts) => ts.map((t) => t.id));
+      const [w1, w2] = yield* under;
+      yield* move((yield* h.record(w1!))["actions"], own!);
+      const going = yield* h.tasks().setActions({ ids: [long.id, w1!, w2!] });
+      expect(yield* move(going.actions, picked!)).toEqual([3, 3]);
+      yield* adds(3);
+      expect(yield* Effect.forEach(yield* under, folderOf)).toEqual([picked, picked, picked]);
+
+      // Those that wait to be asked for their folder have it, so they go on.
+      const asks = yield* Effect.forEach(["q1", "q2"], (v) =>
+        Effect.gen(function* () {
+          const { id } = yield* h.add(linkOf(v), { choices: { folder: "ask" } });
+          yield* (yield* h.probeOf(id)).end(imageProbed(v, v));
+          yield* h.until(id, (r) => r["state"]["wait"]?.["_tag"] === "question");
+          return id;
+        }),
+      );
+      expect(yield* move((yield* h.tasks().setActions({ ids: asks })).actions, own!)).toEqual([
+        2, 2,
+      ]);
+      for (const id of asks) yield* h.until(id, () => h.fetches.some((f) => f.step.task === id));
+    }),
+);
+
+it.effect(
   "a list's speed limit holds for its downloads but one with its own, those already made and those left when its row is removed included, and whoever watches one that follows it hears of a change",
   () =>
     Effect.gen(function* () {

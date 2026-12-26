@@ -29,6 +29,8 @@ export type Reached = {
    * Remove always asks (asking.ts, `mayStop`).
    */
   readonly tasks?: ReadonlyArray<Task>;
+  /** The action as the core offers it by then, for one sent only once the person has picked a folder. */
+  readonly latest?: () => Action | undefined;
 };
 
 /**
@@ -124,7 +126,7 @@ export function useRunner(after: (a: Action) => void): {
     }
   };
   const run: Run = (a, fills, reached) => {
-    if (!a.confirm) return act(a, fills);
+    if (!a.confirm) return act(a, fills, undefined, undefined, reached?.latest);
     if (a.deletes) ask(a, fills, reached, false);
     else void tell(a, fills);
     return undefined;

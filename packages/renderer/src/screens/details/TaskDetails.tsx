@@ -276,8 +276,9 @@ export function TaskDetails({
     .filter(
       (a) =>
         !isFollow(a) &&
-        // Its row below is where it leads.
+        // Its row below is where it leads, as the Folder row of Choices is.
         (q !== undefined || !opensPane(a)) &&
+        a.code !== "change_folder" &&
         (t.state._tag !== "failed" || !t.state.failure.actions.some((f) => f.code === a.code)),
     )
     .map((a) => offered(a, reached));

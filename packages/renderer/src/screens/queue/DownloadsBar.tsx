@@ -46,7 +46,7 @@ import { sleepWaitsText } from "@arroxy/client/status";
 import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { type Action, type Queue, type Task, useCountsOnce, useWhole } from "@/store";
-import { opensPane, useAct, useActionText } from "@/view/action";
+import { asksValue, useAct, useActionText } from "@/view/action";
 import { type DoneSort, menuSorts } from "@/view/doneSort";
 import { rowsBy, type WholeList } from "@/view/downloadRows";
 import {
@@ -250,7 +250,7 @@ export function DownloadsBar({
           {found?.map((a) => {
             // Those that take downloads away are a selection's; a Retry that remakes a file is no such one.
             // One that asks for a value first is a menu's.
-            if ((a.deletes && a.code !== "retry") || (a.reach?.count ?? 0) === 0 || opensPane(a))
+            if ((a.deletes && a.code !== "retry") || (a.reach?.count ?? 0) === 0 || asksValue(a))
               return null;
             const Icon = actionIcons[a.code];
             return (

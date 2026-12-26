@@ -79,6 +79,10 @@ export interface Facts {
   readonly ownStepRuns?: boolean;
   // A list's task, which makes no output of its own to make again.
   readonly list?: boolean;
+  // Nothing of it began: it has no work folder, so its files can still go to
+  // another folder.  Never one whose files go beside a file already made: a
+  // remake, or a download run again for what it lacks.
+  readonly unstarted?: boolean;
   // A look-up's task still waiting quietly for Download:
   // Remove clears it from its paste before it ends.
   readonly quiet?: boolean;
@@ -99,7 +103,8 @@ export const isEnded = (s: TaskState) => s === "done" || s === "failed" || s ===
 // (`tryAt: now`), `retry` with the duplicates choice set to download again
 // (`again`), the `inheritProfile` intent, a quiet look-up's tick
 // (`ticked`), its own speed limit (`speedLimit`, which the action's slot
-// carries: its call as composed writes none), or the task's removal.
+// carries: its call as composed writes none), its folder (`folder`, alone
+// among its choices, at the action's slot too), or the task's removal.
 export type Write =
   | { readonly _tag: "want"; readonly want: TaskWant }
   | { readonly _tag: "retry" }
@@ -109,6 +114,7 @@ export type Write =
   | { readonly _tag: "inheritProfile" }
   | { readonly _tag: "ticked"; readonly ticked: boolean }
   | { readonly _tag: "speedLimit" }
+  | { readonly _tag: "folder" }
   | { readonly _tag: "remove" };
 
 export interface Verb {
@@ -210,6 +216,15 @@ const defs = [
     write: { _tag: "speedLimit" },
     slots: [{ at: ["batch", 0, "patch", "speedLimit"], need: "byteRate" }],
     applies: (f) => live(f) && f.quiet !== true,
+  },
+  // The folder it is saved to, which the person gives at the action's slot.  A
+  // list still walked takes it for what it adds; a download that began keeps
+  // its own, which only Start over would change.
+  {
+    code: "change_folder",
+    write: { _tag: "folder" },
+    slots: [{ at: ["batch", 0, "patch", "choices", "folder"], need: "folder" }],
+    applies: (f) => live(f) && f.quiet !== true && (f.list === true || f.unstarted === true),
   },
   // A profile of its own, which a list's answer or an edit gave a task, goes
   // back to its list's, else its add's.

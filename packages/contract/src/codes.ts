@@ -2129,6 +2129,8 @@ export const actions = {
   back_in_line: a("Back in line"), // `want: go` on a task started now: back to its turn
   try_now: a("Try now"),
   limit_speed: a("Limit speed…", {}, "input"), // a slot for the limit, bytes/s or null
+  // On downloads not started yet: a slot for the folder they go to instead.
+  change_folder: a("Change folder…", {}, "input"),
   // On an add with downloads not started yet, and on each that waits for its
   // time: a slot for the add's start time, or null for none.
   change_start_time: a("Change start time…", {}, "input"),
@@ -2700,6 +2702,7 @@ export const actionOn = {
   back_in_line: ["task"],
   try_now: ["task"],
   limit_speed: ["task"],
+  change_folder: ["task"],
   change_start_time: ["add", "task"],
   cancel: ["task"],
   retry: ["task", "queue"],

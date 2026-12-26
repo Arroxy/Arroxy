@@ -2949,6 +2949,14 @@
       "text": "{count, plural, one {Retrying # download} other {Retrying # downloads}}",
       "note": "Brief pop-up after a fix or Retry started again several downloads that had failed or were held, such as after picking another folder for every download a full drive stopped. {count} is how many downloads it started again. Plural by count."
     },
+    "folderChanged": {
+      "text": "{count, plural, one {# download will be saved to {folder}} other {# downloads will be saved to {folder}}}",
+      "note": "Brief pop-up after Change folder on downloads that haven't started: where they will be saved once they download. {count} is how many; {folder} is the folder as a path, such as ~/Videos/Trips. Plural by count."
+    },
+    "listFolderChanged": {
+      "text": "This list now saves to {folder}. Downloads that started or got a folder of their own keep it.",
+      "note": "Brief pop-up after Change folder on a whole playlist, channel or other list in Downloads: its downloads that wait, and those it still adds, go to the new folder; those that started, and those the person gave a folder by themselves, stay with theirs. {folder} is the folder as a path, such as ~/Videos/Trips."
+    },
     "stayed": {
       "text": "{count, plural, one {# download changed meanwhile, so it stays in the list} other {# downloads changed meanwhile, so they stay in the list}}",
       "note": "Brief pop-up after Remove or Clear finished over several downloads took the others but left some in the Downloads list, because they had changed since the person last saw them, such as one started again from another device. {count} is how many stayed. Plural by count."
@@ -4669,6 +4677,10 @@
     "limit_speed": {
       "text": "{count, plural, other {Limit speed of #…}}",
       "note": "Button or menu item that opens a side pane to set the speed limit of a group of downloads. # is how many downloads it affects; the ellipsis says it asks for the limit first."
+    },
+    "change_folder": {
+      "text": "{count, plural, other {Change folder of #…}}",
+      "note": "Button or menu item over several picked downloads: sets the folder that those not started yet are saved to. # is how many it affects, fewer than are picked where some have started; the ellipsis says it asks for the folder first."
     },
     "cancel": {
       "text": "{count, plural, other {Cancel #}}",
