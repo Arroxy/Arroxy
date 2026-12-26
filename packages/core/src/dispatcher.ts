@@ -1007,8 +1007,9 @@ export const makeDispatcher = Effect.fn(function* (
         yield* Effect.timeoutOption(answered(id), within);
       }),
     // Waits, at most `within`, until every wake made before the call has
-    // been acted on, and those of `steps` whose offer then answered wait
-    // have their answer: none of them shows a hold that is already gone.
+    // been acted on, and those of `steps` still to be offered again, as behind
+    // others of their turn key, or whose offer then answered wait have their
+    // answer: none of them shows a hold that is already gone.
     caughtUp: (steps: ReadonlyArray<StepRef>, within: Duration.Input) =>
       Effect.gen(function* () {
         const d = yield* Deferred.make<void>();
@@ -1016,7 +1017,10 @@ export const makeDispatcher = Effect.fn(function* (
         yield* Queue.offer(wakes, undefined);
         yield* Deferred.await(d);
         yield* Effect.forEach(
-          steps.map(stepId).filter((id) => entries.get(id)?.waiting !== undefined),
+          steps.map(stepId).filter((id) => {
+            const e = entries.get(id);
+            return e?.waiting !== undefined || e?.again === true;
+          }),
           answered,
           { concurrency: "unbounded", discard: true },
         );

@@ -885,8 +885,8 @@ type Stored<R extends LightFacts> = Omit<R, "listed" | "follow"> & {
 // How long every task's facts, read for a set (`everyTask`), stay after the
 // last read that used them, in ms: past the pauses of someone typing.
 const KEPT_FOR = 60_000;
-// How many waiting downloads a press on Pause or Resume brings in line before
-// it tells of them.
+// How many waiting downloads a press on Pause or Resume, or a paste's edit,
+// brings in line before it tells of them.
 const TOLD_TOGETHER = 64;
 // `LightRow`'s columns, by name, so a set's read names each.
 const lightColumns = Object.keys({
@@ -1962,6 +1962,10 @@ const byMedia: ReadonlySet<Reader | undefined> = new Set([
 ]);
 const madeByMedia = (key: string) => key !== "duplicates" && byMedia.has(readerOf(key));
 
+// The choices a downloaded part fixes until Start over.
+const fixedByFiles = (key: string) =>
+  readerOf(key) === "fetch" || key === "folder" || key === "libraryType";
+
 // Whether an edit to `key` changes it on the task now, and how
 // (ARCHITECTURE.md, Tasks, "Whether a choice can still change"): before
 // its first reader starts it changes now; once it has, it is fixed.  On an
@@ -2026,9 +2030,8 @@ export const editabilityOf = (state: TaskState, key: string, ctx: Ctx): Editable
   return ended && !(l.files && listFileChoice(key)) ? { code: "at_retry" } : own;
 };
 const ownEditability = (state: TaskState, key: string, ctx: Ctx): Editable | undefined => {
-  const reader = readerOf(key);
   const fixed = (why: Why): Editable => ({ code: "fixed", params: { why } });
-  const byFiles = reader === "fetch" || key === "folder" || key === "libraryType";
+  const byFiles = fixedByFiles(key);
   // A remake stays the sort its add gave it: an edit can't turn it into a
   // cut of the whole file, so what isn't packaging is fixed.
   if (ctx.remake === true && state !== "done" && !packagesOnly(key)) return fixed("outcome");
@@ -2739,6 +2742,8 @@ export const makeTasks = (
   // dropped and that changes again never gets back a number it had.  It is
   // on db.ts' `mark` order, so a read tells whether its view holds a change.
   const changes = new Map<string, number>();
+  // Marks a change of the task stored but told of later (`changes`).
+  const changedNow = (id: string) => Effect.map(mark, (at) => void changes.set(id, at));
   // Whether a value worked out now may be kept under `at`, the task's change
   // number read before working it out: what it read holds every change
   // marked up to `at`, and nothing that may roll back.  A snapshot's view
@@ -4165,13 +4170,14 @@ export const makeTasks = (
   // layers give now, if they may (`movable`): only that records it, so a
   // default changed in Settings later moves nothing.  One already on its way
   // elsewhere stops, and starts again from the folder that has the files,
-  // which is also how one picked back is settled.
-  const noteMove = (id: string) =>
+  // which is also how one picked back is settled.  `may`: a caller's that
+  // judged it under the lock it still holds.
+  const noteMove = (id: string, may = false) =>
     Effect.gen(function* () {
       const t = yield* taskRow(id);
       const a = t === undefined ? undefined : yield* addRow(t.add_key);
       const wf = t === undefined ? undefined : yield* workFolderOf(id);
-      if (t === undefined || wf === undefined || !(yield* movable(t, a))) return;
+      if (t === undefined || wf === undefined || !(may || (yield* movable(t, a)))) return;
       const begin = startedSteps(t)["begin"] ?? {};
       const steps = Object.entries({ ...startedSteps(t), begin }).map(([step, v]) => [
         step,
@@ -4195,31 +4201,37 @@ export const makeTasks = (
 
   // `alone`: without what the tasks under a list's task make of its choices;
   // `list`: that, already worked out; `have`: its add and plan, when the
-  // caller has read them in the same view.
+  // caller has read them in the same view; `keys`: the only choices the
+  // caller asks about, which spares reading what the others' answers need.
   const ctxOf = (
     t: TaskFacts,
     only: {
+      readonly keys?: ReadonlyArray<string>;
       readonly alone?: true;
       readonly list?: NonNullable<Ctx["list"]>;
       readonly have?: { readonly a: AddRow; readonly plan: Plan; readonly w?: Work | undefined };
     } = {},
   ): Effect.Effect<Ctx, unknown> =>
     Effect.gen(function* () {
+      const asks = (about: (key: string) => boolean) =>
+        only.keys === undefined || only.keys.some(about);
       const fetch = stepRef(t, "fetch");
       // A running fetch that has some of its file holds one: asking its drive
       // would wait behind what the fetch writes, for seconds on a slow one.
       const files =
-        (runningStep(fetch) && (sites().progressOf(fetch)?.done ?? 0) > 0) ||
-        (yield* holdsFiles(t.id));
+        asks(fixedByFiles) &&
+        ((runningStep(fetch) && (sites().progressOf(fetch)?.done ?? 0) > 0) ||
+          (yield* holdsFiles(t.id)));
       const a = only.have === undefined ? yield* addRow(t.add_key) : only.have.a;
+      // Only a running step's end asks it (`endsEarly`).
       const plan =
-        a === undefined || t.ended !== null
+        a === undefined || t.ended !== null || !stepKeys.some((k) => runningStep(stepRef(t, k)))
           ? undefined
           : (only.have?.plan ?? (yield* planOf(t, a)));
       const owns = t.end_state === "done" ? yield* ownsResult(t) : undefined;
-      const goesAlong = yield* movable(t, a, only.have?.w);
+      const goesAlong = asks((k) => k === "folder") && (yield* movable(t, a, only.have?.w));
       const lookUp =
-        t.ended === null && t.started === null
+        asks((k) => k === "itemOrList") && t.ended === null && t.started === null
           ? ((yield* sql.unsafe<{ n: number }>(
               `SELECT count(*) AS n FROM tasks_tasks t WHERE t.id = ? AND ${undecidedTop}`,
               [t.id],
@@ -4229,7 +4241,7 @@ export const makeTasks = (
         only.list ??
         (only.alone === true || a === undefined || !isListTask(t)
           ? undefined
-          : yield* listCtxOf(t, a));
+          : yield* listCtxOf(t, a, only.keys));
       return {
         steps: startedSteps(t),
         files,
@@ -6977,14 +6989,19 @@ export const makeTasks = (
     Effect.gen(function* () {
       const t = yield* taskRow(id);
       if (t === undefined) return;
-      if (t.ended !== null) return yield* hub.publish({ type: "task", key: id });
-      for (const step of dispatcher().readyOf(id)) {
-        yield* waitsNoMore(step);
-        yield* dispatcher().reoffer(step);
+      if (t.ended === null) {
+        yield* offeredAgain(id);
+        yield* advanceU(id);
       }
-      yield* advanceU(id);
       yield* hub.publish({ type: "task", key: id });
     });
+  // Its held steps alone, which reads nothing.
+  const offeredAgain = (id: string) =>
+    Effect.forEach(
+      dispatcher().readyOf(id),
+      (step) => Effect.andThen(waitsNoMore(step), dispatcher().reoffer(step)),
+      { discard: true },
+    );
 
   // Those of tasks `ids`, not done, that have a whole file: the ones an edit
   // of a folder may move (`noteMove`).
@@ -15159,8 +15176,8 @@ export const makeTasks = (
   // By task, the newest `bringInLine` that has yet to come to it, and whether
   // it lets it go on.
   const inLineBy = new Map<string, { readonly goes: boolean }>();
-  // Brings each of `tasks` in line with the wants stored now, in a fiber of
-  // its own, so the write that stored them answers meanwhile.  Those that
+  // Brings each of `tasks` in line with the wants, or a paste's choices,
+  // stored now, in a fiber of its own, so the write that stored them answers meanwhile.  Those that
   // run go first and beside each other, before `tell` tells anyone of the
   // write, whose watches then read thousands of rows: how long a paused one
   // still runs is how long its tool takes to stop, however many wait and
@@ -18908,17 +18925,18 @@ export const makeTasks = (
 
       const paths: Array<Path> = [];
       const reach = new Set<string>();
+      // Those whose files go along to the folder it sets (`movable`).
+      const along = new Set<string>();
       const acts: Array<Obj> = [];
       if (keys.length > 0) {
         const notMade: Array<readonly [string, ReadonlyArray<NotMade>]> = [];
         const fixedOutcome: Array<string> = [];
         for (const t of ts) {
           reach.add(t.id);
-          const n = notMadeOf(
-            stateOf(t),
-            w.readingFor({ profile: profileOf(t, a), pin: t.pin }),
-            yield* ctxOf(t),
-          );
+          const reading = w.readingFor({ profile: profileOf(t, a), pin: t.pin });
+          const ctx = yield* ctxOf(t, { keys: reading });
+          if (ctx.movable === true) along.add(t.id);
+          const n = notMadeOf(stateOf(t), reading, ctx);
           if (n.length > 0) notMade.push([t.id, n]);
           if (movesOutcome(t, n, keys, after["loudness"])) fixedOutcome.push(t.id);
         }
@@ -19171,11 +19189,30 @@ export const makeTasks = (
         // its look-up went, as a task's own edit may.  `unended` is as read
         // before the write.
         for (const t of unended) yield* lookUpAgain(t, a, session);
-        if (switching || moves.length > 0 || keys.includes("folder"))
+        // Beside another choice, which may change what counts as whole, each
+        // is judged again by the choices as they are now.
+        if (switching || moves.length > 0 || (keys.length > 1 && keys.includes("folder")))
           for (const id of yield* holdingWhole(ts.map((t) => t.id))) yield* noteMove(id);
-        for (const t of unended) yield* reofferU(t.id);
+        else for (const id of along) yield* noteMove(id, true);
         for (const t of ts) if (t.ended !== null) yield* hub.publish({ type: "task", key: t.id });
-        yield* hub.publish({ type: "add", key });
+        // What a paste's edit stored is the answer: with thousands under it,
+        // bringing each in line takes seconds, so that goes on after it.  Not
+        // the held steps' offers, which a wait sent next goes by, nor the
+        // mark of their change, without which a Pause that overtakes the rest
+        // would keep the sizes known before it.
+        const told = hub.publish({ type: "add", key });
+        if (unended.length <= TOLD_TOGETHER) {
+          for (const t of unended) yield* reofferU(t.id);
+          yield* told;
+        } else {
+          for (const t of unended) {
+            yield* changedNow(t.id);
+            yield* offeredAgain(t.id);
+          }
+          yield* bringInLine("go", unended, advanceU, told, told, (ids) =>
+            hub.publishAll(ids.map((id) => ({ type: "task", key: id }))),
+          );
+        }
       }
       const now_ = (yield* addRow(key)) ?? a;
       return {

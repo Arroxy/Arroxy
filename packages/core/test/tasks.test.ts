@@ -7551,6 +7551,64 @@ it.effect.each([
     }),
 );
 
+// Bug: a changed choice of a paste of 5,000 downloads under way was answered
+// after 4 seconds, since each was planned twice before it.
+it.effect(
+  "a changed choice of a paste of many downloads under way is answered without planning each, and each then goes on by it",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const names = Array.from({ length: 70 }, (_, i) => `m${i}`);
+      const added = yield* h.call("add", {
+        inputs: names.map((n) => ({ _tag: "link", url: `https://fake.test/${n}` })),
+        choices: { folder: path.join(h.dir, "out") },
+      });
+      const ids: ReadonlyArray<string> = added["tasks"].map((t: Rec) => t["ref"]["id"]);
+      for (const task of ids) {
+        const step = { task, epoch: 1, kind: "pass" } as const;
+        h.passRooms.set(stepId(step), { step, room: 2 ** 50 });
+      }
+      for (const n of names) yield* h.probe(separate, "fake", n);
+      for (const _ of names) yield* h.fetched(yield* Queue.take(h.fetches));
+      for (const id of ids)
+        yield* h.until(id, (r) => r["state"]["wait"]?.["hold"]?.["code"] === "folder_full");
+      h.passRooms.clear();
+      let reads = 0;
+      const report = yield* Effect.acquireUseRelease(
+        Effect.sync(() => {
+          const all = StatementSync.prototype.all;
+          StatementSync.prototype.all = function (this: StatementSync, ...args) {
+            reads++;
+            return all.apply(this, args as Parameters<typeof all>);
+          };
+          return all;
+        }),
+        () =>
+          h.call("edit", {
+            batch: [
+              {
+                ref: { _tag: "add", key: added["add"]["key"] },
+                patch: { choices: { "embed.tags": false } },
+              },
+            ],
+          }),
+        (all) => Effect.sync(() => void (StatementSync.prototype.all = all)),
+      );
+      expect(report["results"][0]).toMatchObject({ outcome: "changed" });
+      expect(reads).toBeLessThan(ids.length * 8);
+      // Sent at once, it isn't settled by the hold the last one had.
+      const last = ids.at(-1)!;
+      yield* h.call("wait", { ref: { _tag: "task", id: last } });
+      expect((yield* h.record(last))["state"]["_tag"]).toBe("done");
+      for (const id of ids) {
+        const done = yield* h.until(id, (r) => ["done", "failed"].includes(r["state"]["_tag"]));
+        expect(done["state"]["_tag"]).toBe("done");
+      }
+      const ran = h.passes.slice(-ids.length);
+      expect(ran.map((p) => p.embed?.tags)).toEqual(ids.map(() => undefined));
+    }),
+);
+
 // Bug: with its drive gone for good, a download whose files had all come was
 // told to take them along to every folder picked, so it waited for ever; so
 // was one tried again after it failed.
