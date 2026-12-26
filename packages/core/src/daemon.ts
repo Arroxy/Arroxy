@@ -1123,6 +1123,8 @@ export const runDaemon = (
         update: update.current,
         updateState: update.state,
         updateCheck: update.checked,
+        updateLookedAt: update.lookedAt,
+        lookForUpdate: update.looks ? update.lookNow : undefined,
         server: unknown,
         installUpdate: update.install,
         cancelUpdate: update.cancel,

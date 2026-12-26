@@ -117,6 +117,7 @@ export const actionHelp: {
     not_now: "Answer an ask, such as for feedback or a star, with not now",
     keep_usage_reports: "Keep usage reports on, as their notice offers",
     decline_usage_reports: "Don't allow usage reports",
+    look_for_update: "Check now whether a newer Arroxy is out",
     test_encoder: "Test one of Convert's encoders again",
     restore_encoder: "Give one of Convert's encoders back Arroxy's numbers",
     install_tool: "Install the tool with this computer's package manager",

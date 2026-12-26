@@ -3507,8 +3507,8 @@ it("queue show says how to take the update the core offers: the command, the mov
 // A terminal on a network that blocks the update feeds was told nothing,
 // and the window that it was up to date.  Hand-written, modeled on the
 // queue's record (records.ts, `updateCheck`).
-it("queue show says, while no update is offered, whether the last check found Arroxy up to date or got no answer", async () => {
-  const shown = async (updateCheck?: string) =>
+it("queue show says, while no update is offered, whether the last check found Arroxy up to date, and when, or got no answer", async () => {
+  const shown = async (updateCheck?: string, updateLookedAt?: string) =>
     (
       await run(["queue", "show"], () => ({
         _tag: "queue",
@@ -3517,13 +3517,69 @@ it("queue show says, while no update is offered, whether the last check found Ar
         notices: [],
         actions: [],
         ...(updateCheck === undefined ? {} : { updateCheck }),
+        ...(updateLookedAt === undefined ? {} : { updateLookedAt }),
       }))
     ).printed;
   expect(await shown("current")).toContain("  update: Up to date\n");
+  expect(await shown("current", "2026-01-02T12:33:00Z")).toMatch(
+    / {2}update: Up to date\n {4}Last checked: .*2026.*:33/,
+  );
   expect(await shown("unanswered")).toContain(
     "  update: Couldn't check for updates: no update server answered. If you're online, a VPN or proxy may be needed; Arroxy tries again by itself.\n",
   );
   expect(await shown()).not.toContain("update:");
+});
+
+// Hand-written, modeled on the queue's record while the core has update feeds
+// (records.ts, `updateLookedAt`).
+it("queue look-for-update waits for the look to end and says what it found, or what a look moments ago found", async () => {
+  const early = "2026-01-02T09:15:00Z";
+  const queue = (more: Obj) => ({
+    _tag: "queue",
+    ref: { _tag: "queue" },
+    message: "Idle",
+    notices: [],
+    actions: [
+      {
+        code: "look_for_update",
+        message: "Check for updates",
+        call: {
+          _tag: "edit",
+          batch: [{ ref: { _tag: "queue" }, patch: { lookForUpdate: true } }],
+        },
+      },
+    ],
+    updateCheck: "current",
+    updateLookedAt: early,
+    ...more,
+  });
+  const look = (outcome: string, events: ReadonlyArray<Obj>) =>
+    run(
+      ["queue", "look-for-update"],
+      (method) =>
+        method === "edit"
+          ? { dryRun: false, notices: [], results: [refReport({ _tag: "queue" }, outcome)] }
+          : queue({}),
+      [...events.map((record) => ({ _tag: "record", record })), staysOpen],
+    );
+  const later = "2026-01-02T12:33:00Z";
+  const found = await look("changed", [
+    queue({}),
+    queue({
+      updateLookedAt: later,
+      update: {
+        version: "2.0.0",
+        how: { code: "from_app", message: "Update from the app" },
+        state: "offered",
+      },
+    }),
+  ]);
+  expect(found.printed).toContain("update: Version 2.0.0 is out. Update from the app");
+  expect(found.printed).not.toContain("Up to date");
+  const none = await look("changed", [queue({}), queue({ updateLookedAt: later })]);
+  expect(none.printed).toMatch(/update: Up to date\n {2}Last checked: .*:33/);
+  const recent = await look("unchanged", [queue({})]);
+  expect(recent.printed).toMatch(/update: Up to date\n {2}Last checked: .*:15/);
 });
 
 // The offered update is also a notice (its actions are the notice's), so the

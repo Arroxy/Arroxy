@@ -2662,6 +2662,8 @@ export const actions = {
     version: OwnText.annotateKey({ description: "The newer release, such as 1.4.0" }),
   }),
   cancel_update: a("Stop downloading the update"),
+  // Looks at once whether a newer Arroxy is out (QueueW's `lookForUpdate`).
+  look_for_update: a("Check for updates"),
   restart_to_update: a(
     "Restart to update",
     {
@@ -2954,6 +2956,7 @@ export const actionOn = {
   restore_encoder: ["queue"],
   update: ["queue", "queue_notice"],
   cancel_update: ["queue", "queue_notice"],
+  look_for_update: ["queue"],
   restart_to_update: ["queue", "queue_notice"],
   download: ["link"],
   download_item: ["link", "add"],

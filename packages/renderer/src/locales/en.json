@@ -1651,6 +1651,7 @@
     "version": "Version {version}",
     "progress": "{done} of {total}",
     "update": {
+      "checked": "Last checked: {time}",
       "offered": "Version {version} is out.",
       "downloading": "Downloading version {version}…",
       "ready": "Version {version} is downloaded.",

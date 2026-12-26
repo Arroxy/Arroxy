@@ -329,14 +329,16 @@ export const usesOf = (c: Call): ReadonlyArray<string> => {
   }
   const answer = objOf(c.answer);
   if (p["dryRun"] === true || answer["outcome"] === "refused") return [];
-  // A write's items that did something, but a crash the window reports by itself.
+  // A write's items that did something, but a crash the window reports by
+  // itself, and the look for an update it asks for as its page opens.
   const results = listOf(answer["results"]);
   const did =
     c.method === "edit" || c.method === "remove"
       ? listOf(p["batch"]).filter(
           (item, i) =>
             DID.has(String(results[i]?.["outcome"])) &&
-            objOf(item["ref"])["_tag"] !== "diagnostics",
+            objOf(item["ref"])["_tag"] !== "diagnostics" &&
+            !(c.client === "renderer" && objOf(item["patch"])["lookForUpdate"] === true),
         )
       : [];
   // Or an add told to ask.  The window's own look-up tells every add to ask,

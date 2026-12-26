@@ -133,6 +133,8 @@ export function useText() {
     age: (iso: string) => formatAge(lang, iso, now),
     /** The time of day alone, such as "14:30", for a time under a heading that names its day. */
     timeOfDay: (iso: string) => formatTime(lang, iso, Date.parse(iso)),
+    /** The time of day, with its day unless that is today, such as "14:30", for what happened lately. */
+    time: (iso: string) => formatTime(lang, iso, now),
     /** The day with the time, such as "Nov 14, 2026, 3:14 PM", for a time under no heading that names its day. */
     dateTime: (iso: string) => formatDateTime(lang, iso),
     /** The day alone, such as "Nov 14", where the day with the time has no room. */

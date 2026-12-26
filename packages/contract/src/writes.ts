@@ -601,6 +601,12 @@ export const AddW = writable(
 // releases every step waiting on it (codes.ts, action `retry_tool`).
 // `update`: a version downloads that offered update for the app to install
 // (action `update`), null stops its download (`cancel_update`).
+// `lookForUpdate` looks for a newer Arroxy now (action `look_for_update`); a
+// client sends it when a person opens the page that says whether Arroxy is up
+// to date.  `unchanged`, with no new look, for ten minutes after a look
+// some feed answered, a minute after any other; asked for during a look, it is
+// that look; on a route that is down it looks once that is up.  What it finds
+// comes on the queue's record, whose `updateLookedAt` then moves.
 export const QueueW = writable(
   {
     // Sleep when done: once the queue is done for now, the app on the
@@ -630,6 +636,7 @@ export const QueueW = writable(
     // write arrives, giving back Arroxy's numbers (action `restore_encoder`).
     restoreEncoder: EncoderId,
     update: nullOr(OwnText),
+    lookForUpdate: Yes,
     ...dismiss,
   },
 );

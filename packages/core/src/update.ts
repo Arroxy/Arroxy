@@ -24,9 +24,10 @@
 // itself, since only the Docker socket could, and it gives root on the
 // host.
 //
-// Host checks at its start and daily, on the route the user set, as it
-// does the tools manifest, reading the feeds in turn (ARCHITECTURE.md,
-// Updates, "Host reads a list of feeds").  When a user picks Install, Host
+// Host looks at its start, about every hour and when a person asks
+// (`lookNow`), on the route the user set, as it does for the tools manifest
+// (looks.ts), reading the feeds in turn (ARCHITECTURE.md, Updates, "Host reads
+// a list of feeds").  When a user picks Install, Host
 // downloads the release file the feed that answered lists for this OS on
 // that route, checks its size
 // and SHA-512 and keeps it under the data folder, reporting progress, a
@@ -51,6 +52,7 @@ import {
   watchDir as osWatchDir,
 } from "./files.ts";
 import { type Agents, fetchFile, type FetchFailure, readBody, type Wanted } from "./http.ts";
+import { askedGap, untilHourlyLook } from "./looks.ts";
 import type { Hold } from "./model.ts";
 import { offeredIn, type OfferedLines, RELEASES_LIMIT, releasesBeside } from "./offered-notes.ts";
 import { type Micros, now } from "./time.ts";
@@ -90,11 +92,15 @@ export type UpdateAnswer = How | { readonly code: "up_to_date"; readonly params?
 
 /** How an install with no updater of its own updates: by hand. */
 export const byHand: How = { code: "steps", params: { link: DOWNLOAD_LINK } };
-const DAY = "1 day";
-const AFTER_FAILURE = "1 hour";
 const FEED_LIMIT = 1 << 20;
 // The longest a look waits for the offered release's page before it tells of the offer without.
 const NOTES_WAIT = "10 seconds";
+// How long the words read there stand before a look reads them again: the page
+// lists every release, hundreds of times a feed's size.  Until it has some for
+// the version, which it may list a little after the feed does, it is asked at
+// most this often in that time, counted anew on a new route.
+const NOTES_FOR: Micros = 24 * 60 * 60 * 1_000_000;
+const NOTES_TRIES = 3;
 
 /**
  * The install's `app-update.yml`, in the app's resources beside the
@@ -350,6 +356,9 @@ export type UpdateState =
       readonly sha512: string;
     };
 
+/** What `lookNow` did: `under_way`, a look goes on already; `recent`, one just ended. */
+export type LookStart = "started" | "under_way" | "recent" | "no_feed";
+
 /** What `install` did. */
 export type InstallStart = "started" | "already" | "stale";
 
@@ -357,7 +366,7 @@ export type InstallStart = "started" | "already" | "stale";
 export interface WatchDeps {
   readonly route: CurrentRoute;
   readonly agents: Agents;
-  // `current()`, `checked()` or `state()` changed.
+  // `current()`, `checked()`, `lookedAt()` or `state()` changed.
   readonly onChange: Effect.Effect<void>;
 }
 
@@ -411,20 +420,24 @@ export const makeUpdateCheck = (config: UpdateConfig) =>
     let answered: string | undefined;
     // What the page of `version` says is new, as last read.
     let notes: { readonly version: string; readonly lines: OfferedLines } | undefined;
-    // Whether a feed answered the latest finished look, with a version or
-    // with nothing for this computer; undefined before the first ends.
-    let looked: "answered" | "unanswered" | undefined;
-    // What the last settled look left, once its settle and its telling
-    // ended: a look a route change cut short leaves its change to the next.
-    let told: {
-      readonly looked: typeof looked;
-      readonly listed: string | undefined;
-      readonly feedText: string | undefined;
-      readonly notes: typeof notes;
-    } = { looked: undefined, listed: undefined, feedText: undefined, notes: undefined };
+    // The asks of that page for `version` since `at`, whatever came of them.
+    let asked:
+      | { readonly version: string; readonly at: Micros; readonly tries: number }
+      | undefined;
+    // The latest finished look: when it ended, and whether a feed answered it,
+    // with a version or with nothing for this computer; undefined before the
+    // first ends.
+    let looked: { readonly at: Micros; readonly answered: boolean } | undefined;
+    let looking = false;
+    // What the last settled look listed, once its settle ended: a look a route
+    // change cut short leaves its change to the next.
+    let settled: { readonly listed: string | undefined; readonly feedText: string | undefined } = {
+      listed: undefined,
+      feedText: undefined,
+    };
     // Resolved by a route change: a look under way on the old route stops,
-    // and the check looks again now. `lookSoon`, by a downloaded copy that
-    // failed its check: the check waiting for its next look looks now, and
+    // and the check looks again now. `lookSoon`, by a person's ask or by a
+    // downloaded copy that failed its check: the check waiting for its next look looks now, and
     // a look under way goes on and is followed by another, so failed tries
     // never cut short the look they wait for. `downloadWake`, by a route
     // change: a download held by the route tries again.
@@ -737,9 +750,11 @@ export const makeUpdateCheck = (config: UpdateConfig) =>
         return reached ? ({ _tag: "nothing" } as const) : undefined;
       });
     // One look at the feeds: when to look again.  Clients are told once a
-    // look ends, of whatever changed since they were last told.
+    // look ends.
     const check = (deps: WatchDeps) =>
       Effect.gen(function* () {
+        // From before the gate, which may ask a proxy whether it is back.
+        looking = true;
         const at = yield* now;
         const held = yield* deps.route.gate(feeds, at);
         if (held !== undefined) return untilLook(held, at);
@@ -748,42 +763,49 @@ export const makeUpdateCheck = (config: UpdateConfig) =>
         // `took` may wait on the route's probe, which a route change cuts
         // short: until it ends, the look isn't finished.
         const after = yield* took(deps, answer, said);
-        looked = answer === undefined ? "unanswered" : "answered";
-        const shown = { looked, listed, feedText, notes };
-        if (told.listed !== listed || told.feedText !== feedText) {
+        if (settled.listed !== listed || settled.feedText !== feedText) {
+          const now_ = { listed, feedText };
           // A settle cut short has changed what clients see all the same, so
-          // the next look settles and tells, whatever it lists.
-          told = { looked, listed: undefined, feedText: undefined, notes: undefined };
+          // the next look settles, whatever it lists.
+          settled = { listed: undefined, feedText: undefined };
           yield* settle;
+          settled = now_;
         }
-        if (
-          told.looked !== looked ||
-          told.listed !== listed ||
-          told.feedText !== feedText ||
-          told.notes !== notes
-        )
-          yield* deps.onChange;
-        told = shown;
+        // Ended and told of in one step: an ask that reads this look's time
+        // is never answered as if the look still went on.
+        const ended = yield* now;
+        looked = { at: ended, answered: answer !== undefined };
+        looking = false;
+        yield* deps.onChange;
         return after;
-      });
+      }).pipe(Effect.ensuring(Effect.sync(() => void (looking = false))));
     // What the page of the release `answer` lists says is new, where that is
     // an update; the notes held where it isn't or the page doesn't answer.
-    // Read at each look, since a page may be edited after its release, and
-    // before anything of the look counts: an offer, its notes and the end of
-    // the download it replaces come at once, so nobody can install one whose
-    // look goes on.
+    // Read for a new version, and again once a day (`NOTES_FOR`), since a page may be edited
+    // after its release, and before anything of the look counts: an offer, its
+    // notes and the end of the download it replaces come at once, so nobody can
+    // install one whose look goes on.
     const notesFor = (deps: WatchDeps, answer: Effect.Success<ReturnType<typeof firstAnswer>>) =>
       Effect.gen(function* () {
         const [folder] = folders;
         if (
           answer?._tag !== "listed" ||
           folder === undefined ||
-          !isNewerVersion(answer.version, config.version)
+          !isNewerVersion(answer.version, config.version) ||
+          lowers(answer)
         )
           return notes;
         const { version } = answer;
+        const at = yield* now;
+        const before =
+          asked?.version === version && at >= asked.at && at - asked.at < NOTES_FOR
+            ? asked
+            : undefined;
+        if (before !== undefined && (notes?.version === version || before.tries >= NOTES_TRIES))
+          return notes;
         const url = releasesBeside(folder);
-        if ((yield* deps.route.gate([url], yield* now)) !== undefined) return notes;
+        if ((yield* deps.route.gate([url], at)) !== undefined) return notes;
+        asked = { version, at: before?.at ?? at, tries: (before?.tries ?? 0) + 1 };
         const read = yield* Effect.result(
           Effect.flatMap(
             Effect.mapError(deps.agents.request(url), (f) => f.reason),
@@ -804,10 +826,13 @@ export const makeUpdateCheck = (config: UpdateConfig) =>
         }
         const lines = offeredIn(new TextDecoder().decode(read.success.value), version);
         if (lines === undefined) yield* without("it has none for that version");
-        const said = lines === undefined ? undefined : { version, lines };
-        // The same words are no change to tell of.
-        return JSON.stringify(said) === JSON.stringify(notes) ? notes : said;
+        return lines === undefined ? undefined : { version, lines };
       });
+    // A feed other than the one the offer came from never lowers it: a feed
+    // that lags would otherwise take back the offer, and the copy downloaded
+    // for it, until the next look.
+    const lowers = (answer: { readonly url: string; readonly version: string }) =>
+      answer.url !== answered && listed !== undefined && isNewerVersion(listed, answer.version);
     // What one look's `answer` changes: the listing, from the feed that
     // listed a version; when to look again.
     const took = (
@@ -819,25 +844,15 @@ export const makeUpdateCheck = (config: UpdateConfig) =>
         if (answer === undefined) {
           const later = yield* now;
           const down = yield* deps.route.downAfter(feeds, later);
-          return down === undefined
-            ? Duration.fromInputUnsafe(AFTER_FAILURE)
-            : untilLook(down, later);
+          return down === undefined ? yield* untilHourlyLook : untilLook(down, later);
         }
-        if (answer._tag === "nothing") return Duration.fromInputUnsafe(DAY);
-        // A feed other than the one the offer came from never lowers it: a
-        // feed that lags would otherwise take back the offer, and the copy
-        // downloaded for it, until the next look.
-        if (
-          answer.url !== answered &&
-          listed !== undefined &&
-          isNewerVersion(listed, answer.version)
-        )
-          return Duration.fromInputUnsafe(DAY);
+        if (answer._tag === "nothing") return yield* untilHourlyLook;
+        if (lowers(answer)) return yield* untilHourlyLook;
         answered = answer.url;
         listed = answer.version;
         feedText = answer.text;
         notes = said;
-        return Duration.fromInputUnsafe(DAY);
+        return yield* untilHourlyLook;
       });
 
     return {
@@ -850,12 +865,35 @@ export const makeUpdateCheck = (config: UpdateConfig) =>
       checked: (): UpdateCheckState | undefined =>
         looked === undefined || offer() !== undefined
           ? undefined
-          : looked === "answered"
+          : looked.answered
             ? "current"
             : "unanswered",
+      /** The queue record's `updateLookedAt`: when the latest finished look ended. */
+      lookedAt: (): Micros | undefined => looked?.at,
+      /** Whether this install reads a feed at all, so whether `lookNow` can look. */
+      looks: feeds.length > 0,
+      /**
+       * Looks now, for a person who asks, as by opening the page that says
+       * whether Arroxy is up to date.  Returns at once: what the look finds
+       * comes as any other's.  However many ask, one look runs: one asked for
+       * during a look is that look (`under_way`), and one asked for too soon
+       * after it (`askedGap`) does nothing.  While the route is held it looks
+       * once that lifts.  A dry run answers the same and starts nothing.
+       */
+      lookNow: (dryRun = false): Effect.Effect<LookStart> =>
+        Effect.flatMap(now, (at) => {
+          if (feeds.length === 0) return Effect.succeed("no_feed" as const);
+          if (looking) return Effect.succeed("under_way" as const);
+          // A clock set back since makes the last look no recent one.
+          const since = looked === undefined ? undefined : at - looked.at;
+          if (since !== undefined && since >= 0 && since < askedGap(looked!.answered))
+            return Effect.succeed("recent" as const);
+          const started = Effect.succeed("started" as const);
+          return dryRun ? started : Effect.andThen(Deferred.succeed(lookSoon, undefined), started);
+        }),
       /** What the handshake's `update` answers. */
       answer: (): UpdateAnswer =>
-        looked === "answered" && offer() === undefined ? { code: "up_to_date" } : how,
+        looked?.answered === true && offer() === undefined ? { code: "up_to_date" } : how,
       /** Where the offer's download stands. */
       state: (): UpdateState =>
         offer() !== undefined && phaseVersion === offer() ? phase : { phase: "offered" },
@@ -934,6 +972,8 @@ export const makeUpdateCheck = (config: UpdateConfig) =>
       /** The route changed: look again now, and try a held download again. */
       routeChanged: Effect.suspend(() =>
         Effect.gen(function* () {
+          // The new route may reach the notes the old one couldn't.
+          if (asked !== undefined && notes?.version !== asked.version) asked = undefined;
           const held = downloadWake;
           downloadWake = yield* Deferred.make<void>();
           yield* Deferred.succeed(held, undefined);

@@ -88,7 +88,7 @@
 
 import * as crypto from "node:crypto";
 import * as path from "node:path";
-import { Duration, Effect, Fiber, Random, type Scope, Semaphore } from "effect";
+import { Duration, Effect, Fiber, type Scope, Semaphore } from "effect";
 import type { ToolName, ToolRef } from "@arroxy/engine/values";
 import {
   type Build,
@@ -118,6 +118,7 @@ import { type CurrentRoute, lookAgainAt } from "./routes.ts";
 import { now, type Micros } from "./time.ts";
 import { dataFolderFiles as files, type FileStat, type Files } from "./files.ts";
 import { makeAgents, readBody } from "./http.ts";
+import { askedGap, untilHourlyLook } from "./looks.ts";
 
 export interface SignedList {
   readonly list: Uint8Array;
@@ -365,17 +366,8 @@ export const lookOwn = (
 
 const BACKOFFS = [5, 30, 120, 600].map((s) => s * 1_000_000);
 const CHECKS = 5; // failed checks in a row before a person must act
-// How long after a look the next comes, in minutes, drawn anew each time, so
-// installs an outage or a release brought into step drift apart again.  The
-// wait starts once a look ends, so a computer that slept through several wakes
-// to one.
-const LOOK_EVERY = [54, 66] as const;
 /** The key told as a look for a newer list starts and ends, and once the next one's time is known. */
 export const LOOK_KEY = "tools:look";
-// How long a look when asked holds back the next one asked for: the first
-// after one some host served a list in, the second after any other.
-const ASKED_GAP: Micros = 600_000_000;
-const UNANSWERED_GAP: Micros = 60_000_000;
 const LIST_LIMIT = 1 << 20;
 // How long at least an old version outlives its last use, and the setup of the
 // one that takes its place: whoever was answered with it just before has begun by then
@@ -1372,7 +1364,7 @@ export const makeTools = (config: ToolsConfig, deps: ToolsDeps) => {
         Effect.map(now, (at) => {
           const unanswered = r === "unreachable" || typeof r === "object";
           lastLook = at;
-          askAgainAt = at + (unanswered ? UNANSWERED_GAP : ASKED_GAP);
+          askAgainAt = at + askedGap(!unanswered);
         }),
       );
     }).pipe(Effect.ensuring(Effect.sync(() => void (looking = false)))),
@@ -1958,9 +1950,7 @@ export const makeTools = (config: ToolsConfig, deps: ToolsDeps) => {
           Effect.flatMap(lookForList, (r) =>
             typeof r === "object"
               ? Effect.flatMap(now, (at) => untilNextLook(Math.max(0, r.routeDownUntil - at)))
-              : Effect.flatMap(Random.nextBetween(...LOOK_EVERY), (m) =>
-                  untilNextLook(Math.round(m * 60_000_000)),
-                ),
+              : Effect.flatMap(untilHourlyLook, (d) => untilNextLook(Duration.toMillis(d) * 1_000)),
           ),
         ),
       );

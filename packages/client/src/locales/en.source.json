@@ -1806,6 +1806,10 @@
       "text": "Keep it unconverted",
       "note": "Button shown when converting a downloaded file to another format failed; keeps the file in its original format."
     },
+    "look_for_update": {
+      "text": "Check for updates",
+      "note": "Name of the action that looks at once whether a newer version of Arroxy itself is out. An imperative."
+    },
     "test_encoder": {
       "text": "Test again",
       "note": "Button that runs the check of video encoding settings again to see if they work now."
@@ -4695,7 +4699,7 @@
       },
       "unanswered": {
         "text": "Couldn't check for updates: no update server answered. If you're online, a VPN or proxy may be needed; Arroxy tries again by itself.",
-        "note": "What Arroxy's last check for a newer version of itself found: none of its update servers answered, as on a network that blocks them, so Arroxy can't tell whether a newer version is out. Arroxy can't tell being offline from a network that blocks the servers, so the hint stays conditional. It checks again by itself; there is no command to check now."
+        "note": "What Arroxy's last check for a newer version of itself found: none of its update servers answered, as on a network that blocks them, so Arroxy can't tell whether a newer version is out. Arroxy can't tell being offline from a network that blocks the servers, so the hint stays conditional. It checks again by itself."
       }
     },
     "LyricsState": {
@@ -6883,6 +6887,10 @@
       "doneForNow": {
         "text": "done for now: nothing runs, and nothing starts by itself within the hour",
         "note": "Line of the CLI's queue view when downloads are done for now. Lowercase, like the view's other lines."
+      },
+      "updateChecked": {
+        "text": "Last checked: {time}",
+        "note": "Line of the CLI's queue view under “Up to date”: when Arroxy last looked for a newer version of itself. {time} is a time of day, such as 14:30, with the day before it when it wasn't today."
       },
       "sleepsAt": {
         "text": "sleeps at {at}: arroxy queue dont-sleep keeps the computer awake",

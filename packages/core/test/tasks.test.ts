@@ -1420,6 +1420,9 @@ const setup = Effect.gen(function* () {
     found?: AppUpdate;
     state: UpdateState;
     asked: Array<string | null>;
+    // Whether the install reads a feed, and when Host last looked there.
+    looks?: true;
+    lookedAt?: number;
   } = { state: { phase: "offered" }, asked: [] };
   // Each step as the Dispatcher begins its offer, which goes on at once to its
   // download's lock, and each offer's answer, as the Dispatcher gets it.
@@ -1684,6 +1687,17 @@ const setup = Effect.gen(function* () {
           return update.found?.version === version ? "started" : "stale";
         }),
       cancelUpdate: Effect.sync(() => void update.asked.push(null)),
+      updateLookedAt: () => update.lookedAt,
+      get lookForUpdate() {
+        return update.looks === undefined
+          ? undefined
+          : (dryRun: boolean) =>
+              Effect.sync(() => {
+                if (update.lookedAt !== undefined) return "recent" as const;
+                if (!dryRun) update.lookedAt = 1_000_000;
+                return "started" as const;
+              });
+      },
       routeChanged: Effect.void,
       settingsChanged: Effect.andThen(signIns.settingsChanged, t.settingsChanged),
       lookInChanged: library.lookInChanged,
@@ -22581,6 +22595,28 @@ it.effect(
           n["actions"].map((a: Rec) => a["code"]),
         ]),
       ).toEqual([["update_not_downloaded", ["update"]]]);
+    }),
+);
+
+// What the window sends as Updates and tools opens, and the CLI and an agent
+// when asked: each goes by the queue's record alone.
+it.effect(
+  "the queue's Check for updates has the core look for a newer Arroxy, and right after a look does nothing; its record says when it last looked",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      h.update.looks = true;
+      const get = h.call("get", { ref: { _tag: "queue" } });
+      const before = yield* get;
+      expect(before).not.toHaveProperty("updateLookedAt");
+      const look = (before["actions"] as ReadonlyArray<Rec>).find(
+        (a) => a["code"] === "look_for_update",
+      )!;
+      expect(look["message"]).toBe("Check for updates");
+      const outcome = Effect.map(send(h, look), (r) => r["results"][0]["outcome"]);
+      expect(yield* outcome).toBe("changed");
+      expect((yield* get)["updateLookedAt"]).toBe("1970-01-01T00:00:01.000000Z");
+      expect(yield* outcome).toBe("unchanged");
     }),
 );
 

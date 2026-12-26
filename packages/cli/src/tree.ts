@@ -1073,8 +1073,14 @@ const run = (
       )
         return yield* usageSay("tree.needsYes", () => ({ label: label() }));
     }
+    // Read before the write, so a look that ends at once is still told apart.
+    const lookedBefore =
+      code === "look_for_update"
+        ? ((yield* core.call("get", { ref })) as Obj)["updateLookedAt"]
+        : undefined;
     const answer = yield* core.call(method, payload);
     if (code === "new_link") return yield* reportNewLink(ref, answer, o.link!);
+    if (code === "look_for_update") return yield* reportLook(ref, answer, lookedBefore);
     // An offered add answers as `add` does, not as a write.  An action on a
     // result is followed as `arroxy add` follows one; any other, such as a
     // notice's fix, returns once it is sent, as every verb does: its tasks
@@ -1092,6 +1098,65 @@ const run = (
     // Try now on a set says what it let go: the one trial and those that follow.
     if (code === "try_now" && "where" in ref && !(yield* Json)) yield* triedNow(answer as Obj, w);
   });
+
+// What a look for a newer Arroxy found, once it ended: the update offered, or
+// how the look went.  Where the core looked moments ago, so that it makes no
+// new look (`unchanged`), what that look found.
+const reportLook = (ref: Obj, answer: unknown, lookedBefore: unknown) =>
+  Effect.gen(function* () {
+    yield* reportWrite(answer);
+    const outcome = ((answer as Obj)["results"] as ReadonlyArray<Obj>)[0]?.["outcome"];
+    if (outcome === "refused") return;
+    const w = yield* Wording;
+    const core = yield* Core;
+    const got = yield* core.watch({ of: ref }).pipe(
+      Stream.map((e) => ((e as Obj)["_tag"] === "record" ? ((e as Obj)["record"] as Obj) : {})),
+      Stream.filter(
+        (r) =>
+          r["updateLookedAt"] !== undefined &&
+          (outcome === "unchanged" || r["updateLookedAt"] !== lookedBefore),
+      ),
+      Stream.runHead,
+      // A watch ends only when its core stops.
+      Effect.flatMap(
+        Option.match({
+          onNone: () => coreStopped(dataFolder()),
+          onSome: (r) => Effect.succeed(r),
+        }),
+      ),
+      Effect.timeoutOption("2 minutes"),
+    );
+    if (Option.isNone(got)) {
+      // As while the route is down.
+      const now = (yield* core.call("get", { ref })) as Obj;
+      yield* emit("status", { code: "looking_for_update" }, () =>
+        [say("follow.stillGoing"), ...updateStands(now, w)].join("\n"),
+      );
+      return yield* new Exit({ code: exitCodes.timedOut });
+    }
+    yield* emit("record", got.value, () => updateStands(got.value, w).join("\n"));
+  });
+
+// How the queue's record `r` stands on updates: the one the core offers and
+// how to take it, or, while none is offered, what the core's last look at the
+// update feeds found: up to date, or that no feed answered, which never reads
+// as the newest version.
+const updateStands = (r: Obj, w: Wording): ReadonlyArray<string> => {
+  const update = r["update"] as Obj | undefined;
+  if (update !== undefined) {
+    const [first, ...rest] = updateLines(update, "update_how", w);
+    return [`update: ${first}`, ...rest];
+  }
+  const checked = r["updateCheck"];
+  if (typeof checked !== "string") return [];
+  const at = r["updateLookedAt"];
+  return [
+    `update: ${w.value("UpdateCheck", checked)}`,
+    ...(checked === "current" && typeof at === "string"
+      ? [`  ${say("tree.updateChecked", { time: formatTime(language(), at, Date.now()) })}`]
+      : []),
+  ];
+};
 
 // What a new link given to the file's download `ref` came to, once its site
 // has answered: the download goes on, or it is as it was and why.
@@ -2974,23 +3039,14 @@ const recordText = (
       }
     }
   }
-  // The queue's: the update the core offers, and how to take it.  Its
-  // notice, where it still stands, says it is out, and the way to take it
-  // goes under that notice, so the update is never said twice.
+  // The queue's updates.  The notice of an offered one, where it still
+  // stands, says it is out, and the way to take it goes under that notice, so
+  // the update is never said twice.
   const update = r["update"] as Obj | undefined;
   const noticed = ((r["notices"] as ReadonlyArray<Obj> | undefined) ?? []).some((notice) =>
     updateNotices.has(String(notice["code"])),
   );
-  if (update !== undefined && !noticed) {
-    const [first, ...rest] = updateLines(update, "update_how", w);
-    lines.push(`  update: ${first}`, ...rest.map((l) => `  ${l}`));
-  }
-  // While none is offered, what the core's last look at the update feeds
-  // found: up to date, or that no feed answered, which never reads as the
-  // newest version.
-  const checked = r["updateCheck"];
-  if (update === undefined && typeof checked === "string")
-    lines.push(`  update: ${w.value("UpdateCheck", checked)}`);
+  if (update === undefined || !noticed) lines.push(...updateStands(r, w).map((l) => `  ${l}`));
   // A setting the app can't apply on this computer, and why.
   if (typeof r["unsupported"] === "string")
     lines.push(`  can't apply here: ${w.value("SettingUnsupported", r["unsupported"])}`);

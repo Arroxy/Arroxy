@@ -8,7 +8,7 @@ import type { AddressInfo } from "node:net";
 import * as os from "node:os";
 import * as path from "node:path";
 import { afterEach, expect, it } from "@effect/vitest";
-import { Clock, Deferred, type Duration, Effect, Exit, Logger, Queue, Ref } from "effect";
+import { Clock, Deferred, type Duration, Effect, Exit, Logger, Queue, Random, Ref } from "effect";
 import { TestClock } from "effect/testing";
 import { makeAgents } from "../src/http.ts";
 import { makeRoutes } from "../src/routes.ts";
@@ -110,8 +110,11 @@ const checking = (o: {
     const asked = yield* Deferred.make<void>();
     // Each ask for the list of releases that gets no answer.
     const hung = yield* Queue.unbounded<void>();
+    // How often each path was asked for.
+    const asks: Record<string, number> = {};
     const server = http.createServer((req, res) => {
       Deferred.doneUnsafe(asked, Exit.void);
+      asks[req.url ?? ""] = (asks[req.url ?? ""] ?? 0) + 1;
       if (hang > 0) {
         hang--;
         return;
@@ -204,6 +207,7 @@ const checking = (o: {
     return {
       check,
       asked: Deferred.await(asked),
+      asks,
       hung: Queue.take(hung),
       changed: Deferred.await(changed),
       // The next change told; `missing`, the feed's next answers that are 404s.
@@ -223,10 +227,22 @@ const checked = (o: Parameters<typeof checking>[0]) =>
     return yield* c.outcome;
   });
 
+// Goes on to the start of the hourly look after one that just ended, and says
+// how many minutes that took.  Each step ends before a request the look sends
+// would be given up on the test's clock, which real answers don't move.
+const untilLooking = (check: UpdateCheck) =>
+  Effect.gen(function* () {
+    yield* TestClock.adjust("53 minutes");
+    let steps = 0;
+    for (; (yield* check.lookNow(true)) === "started"; steps++)
+      yield* TestClock.adjust("20 seconds");
+    return 53 + steps / 3;
+  });
+
 // What a release brings is its page's own text, which the maintainer may still
 // change after the release, and which a network may keep from the core.
 it.effect(
-  "an offered release brings what its page says is new, as it reads at each look, and is offered all the same when that page isn't there",
+  "an offered release brings what its page says is new, read once a day, or three times while it has no words for it, and is offered all the same when that page isn't there",
   () =>
     Effect.gen(function* () {
       const page = (version: string, news: string) =>
@@ -239,14 +255,72 @@ it.effect(
       yield* c.next;
       expect(yield* brought).toEqual(says("First words"));
       releases = page("1.2.0", "Better words");
-      yield* TestClock.adjust("1 day");
-      yield* c.next;
+      const day = 24 * 60 * 60 * 1_000_000;
+      const first = c.check.lookedAt()!;
+      while (c.check.lookedAt()! - first < day) {
+        expect(yield* brought).toEqual(says("First words"));
+        expect(c.asks["/feed/releases.atom"]).toBe(1);
+        yield* untilLooking(c.check);
+        yield* c.next;
+      }
       expect(yield* brought).toEqual(says("Better words"));
+      expect(c.asks["/feed/releases.atom"]).toBe(2);
       for (const other of [undefined, page("1.1.0", "An older release's words")]) {
-        const { current } = yield* checked({ ...install, releases: () => other });
+        const w = yield* checking({ ...install, releases: () => other });
+        yield* w.next;
+        for (let look = 0; look < 4; look++) {
+          yield* untilLooking(w.check);
+          yield* w.next;
+        }
+        const { current } = yield* w.outcome;
         expect([current?.version, current?.notes]).toEqual(["1.2.0", undefined]);
+        expect(w.asks["/feed/releases.atom"]).toBe(3);
       }
     }),
+);
+
+// Bug: a core up since before a release said "Up to date" for the rest of the day.
+it.effect(
+  "looks for a newer Arroxy about every hour, never evenly, and at once when a person asks, once for however many ask within ten minutes, or a minute when no feed answered",
+  () =>
+    Effect.gen(function* () {
+      const c = yield* checking({ listed: "1.1.0", version: "1.1.0", platform: "win32" });
+      const looks = () => c.asks["/feed/latest.yml"];
+      const ask = Effect.forEach(Array.from({ length: 10 }), () => c.check.lookNow());
+      yield* c.next;
+      const first = c.check.lookedAt()!;
+      expect(c.check.checked()).toBe("current");
+      expect(new Set(yield* ask)).toEqual(new Set(["recent"]));
+      yield* TestClock.adjust("10 minutes");
+      expect(looks()).toBe(1);
+      expect((yield* ask)[0]).toBe("started");
+      yield* c.next;
+      expect(looks()).toBe(2);
+      expect(c.check.lookedAt()! - first).toBeGreaterThanOrEqual(600_000_000);
+      yield* TestClock.adjust("9 minutes");
+      expect(new Set(yield* ask)).toEqual(new Set(["recent"]));
+      // After a look no feed answered, a minute is enough.
+      yield* TestClock.adjust("1 minute");
+      yield* c.miss(1);
+      yield* ask;
+      yield* c.next;
+      expect(c.check.checked()).toBe("unanswered");
+      expect((yield* ask)[0]).toBe("recent");
+      yield* TestClock.adjust("1 minute");
+      expect((yield* ask)[0]).toBe("started");
+      yield* c.next;
+      expect(c.check.checked()).toBe("current");
+      expect(looks()).toBe(4);
+      // By itself: the minutes from one look's end to the next one's start.
+      const waits: Array<number> = [];
+      for (let look = 0; look < 5; look++) {
+        waits.push(yield* untilLooking(c.check));
+        yield* c.next;
+      }
+      expect(Math.min(...waits)).toBeGreaterThanOrEqual(54);
+      expect(Math.max(...waits)).toBeLessThanOrEqual(66 + 1 / 3);
+      expect(new Set(waits).size).toBeGreaterThan(1);
+    }).pipe(Random.withSeed("looks")),
 );
 
 // An offer told before its look had ended was one whose Install the end of
@@ -268,7 +342,7 @@ it.effect(
       const before = yield* offered;
       expect(before).toEqual(["1.2.0", [{ kind: "paragraph", text: "Words" }]]);
       [listed, releases] = ["1.3.0", "hangs"];
-      yield* TestClock.adjust("1 day");
+      yield* untilLooking(c.check);
       yield* c.hung;
       expect(yield* offered).toEqual(before);
       yield* TestClock.adjust("10 seconds");
@@ -1030,7 +1104,7 @@ it.effect.each([
 const feedFile = (feed: string) => `${feed}latest-linux.yml`;
 
 it.effect(
-  "a look no feed answered on a route that is up is made again an hour later, not at a proxy's recheck",
+  "a look no feed answered on a route that is up is made again about an hour later, not at a proxy's recheck",
   () =>
     Effect.gen(function* () {
       const d = yield* downloading({ primary: "down", fallback: "down" });
@@ -1047,7 +1121,7 @@ it.effect(
         ),
       );
       const [first, next] = d.askedAt.filter((a) => a.url === feedFile(PRIMARY));
-      expect(next!.at - first!.at).toBeGreaterThanOrEqual(60 * 60 * 1000);
+      expect(next!.at - first!.at).toBeGreaterThanOrEqual(54 * 60 * 1000);
     }).pipe(Effect.scoped),
 );
 
@@ -1071,13 +1145,13 @@ it.effect(
       yield* check.install("1.2.0");
       const ready = yield* d.until(check, (s) => s.phase === "ready");
       yield* d.relist("down", PRIMARY);
-      // The next day's look, which the fallback answers, and then the look
+      // The next look, which the fallback answers, and then the look
       // after it, so the fallback's has ended.
-      yield* TestClock.adjust("1 day");
+      yield* untilLooking(check);
       yield* d.askedFor(feedFile(FALLBACK));
       while (!(yield* Queue.take(looks)).startsWith(`Update feed ${feedFile(FALLBACK)}`));
       yield* Effect.promise(() => new Promise<void>((r) => setImmediate(r)));
-      yield* TestClock.adjust("1 day");
+      yield* untilLooking(check);
       yield* d.askedFor(feedFile(PRIMARY));
       expect({
         current: check.current()?.version,
@@ -1106,7 +1180,7 @@ it.effect(
 
 // Bug: our host's feed names its files without a version, so a release
 // published since the look made Install end damaged, and the newer one was
-// offered only at the next day's look.
+// offered only at the next look.
 for (const [length, newer] of [
   ["as long as the listed one", "1.3.0"],
   ["shorter than the listed one", "1.3.1"],

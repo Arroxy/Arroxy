@@ -5852,6 +5852,10 @@
       "note": "Progress text under a progress bar, for example an update or tool download. {done} and {total} are file sizes already formatted, such as 3 MB."
     },
     "update": {
+      "checked": {
+        "text": "Last checked: {time}",
+        "note": "Status line under “Up to date”: when the app last looked for a newer version of itself. {time} is a time of day, such as 14:30, with the day before it when it wasn't today."
+      },
       "offered": {
         "text": "Version {version} is out.",
         "note": "Status line: a newer app version exists and can be installed. {version} is the new version number."

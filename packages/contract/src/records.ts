@@ -1059,16 +1059,20 @@ export const QueueRecord = record("queue", OwnText, QueueOne, {
   // `update` offers nothing: `current`, a feed answered with nothing newer
   // for this computer; `unanswered`, none answered, as on a network that
   // blocks them, so no client can say this is the newest version.  The
-  // core looks again within the hour, and at once when the route changes;
-  // while the route is held, the last look's answer stands.  Absent before
-  // the first look ends, and for an install that reads no feed, such as a
-  // checkout's or a server's.
+  // core looks again about every hour, at once when the route changes and
+  // when a person asks (action `look_for_update`); while the route is held,
+  // the last look's answer stands.  Absent before the first look ends, and
+  // for an install that reads no feed, such as a checkout's or a server's.
   updateCheck: opt(
     enumOf("UpdateCheck", {
       current: "Up to date",
       unanswered: "No update feed answered",
     }),
   ),
+  // When that look ended, whatever it found, an update that `update` offers
+  // included: `updateCheck` says how things stood then.  Absent as that is,
+  // and from a core that doesn't say.
+  updateLookedAt: opt(Instant),
   // Done for now (ARCHITECTURE.md, Waits, "Sleep when done"): nothing goes
   // on, and nothing Arroxy starts by itself is due within the hour.  Absent:
   // not done, or a core older than Sleep when done.  Told when the queue

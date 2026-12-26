@@ -173,6 +173,7 @@ import {
   type InstallStart,
   type NotDownloaded,
   offerOf,
+  type LookStart,
   type UpdateCheckState,
   type UpdateState,
 } from "./update.ts";
@@ -596,6 +597,10 @@ export const makeFront = (deps: {
   readonly server?: boolean;
   // What its latest look found while no newer release is offered (`checked`).
   readonly updateCheck?: () => UpdateCheckState | undefined;
+  // When that look ended (`lookedAt`), and one asked for (`lookNow`), absent
+  // for an install that reads no feed.
+  readonly updateLookedAt?: () => Micros | undefined;
+  readonly lookForUpdate?: ((dryRun: boolean) => Effect.Effect<LookStart>) | undefined;
   // Its download (see docs/adr/0011-every-request-on-the-users-route.md): where it stands, Install of a version, and its stop.
   readonly updateState?: () => UpdateState;
   readonly installUpdate?: (version: string, dryRun: boolean) => Effect.Effect<InstallStart>;
@@ -1234,6 +1239,19 @@ export const makeFront = (deps: {
                 : updateActions(u, deps.updateState?.() ?? offeredState, q.revision))(
               deps.update(),
             ),
+            // Asked by the page's opening, so of no revision.
+            ...(deps.lookForUpdate === undefined
+              ? []
+              : [
+                  {
+                    code: "look_for_update",
+                    message: actions.look_for_update.message,
+                    call: {
+                      _tag: "edit",
+                      batch: [{ ref: { _tag: "queue" }, patch: { lookForUpdate: true } }],
+                    },
+                  },
+                ]),
           ],
           want: q.want,
           daemon: {
@@ -1259,6 +1277,9 @@ export const makeFront = (deps: {
             deps.update(),
           ),
           ...((c) => (c === undefined ? {} : { updateCheck: c }))(deps.updateCheck?.()),
+          ...((at) => (at === undefined ? {} : { updateLookedAt: rfc3339(at) }))(
+            deps.updateLookedAt?.(),
+          ),
           ...sleep,
           ...(sleepAt === undefined ? {} : { sleepAt: rfc3339(sleepAt) }),
           ifStopped:
@@ -2564,6 +2585,7 @@ export const makeFront = (deps: {
     | { readonly _tag: "encoder"; readonly encoder: string; readonly item: Item }
     | { readonly _tag: "restore_encoder"; readonly encoder: string; readonly item: Item }
     | { readonly _tag: "update"; readonly version: string | null; readonly item: Item }
+    | { readonly _tag: "look_for_update"; readonly item: Item }
     | { readonly _tag: "dismiss"; readonly ids: ReadonlyArray<string>; readonly item: Item }
     | {
         readonly _tag: "task";
@@ -3474,6 +3496,12 @@ export const makeFront = (deps: {
           item,
           skips: beside(["update"]),
         } as Planned;
+      if (tag === "queue" && patch["lookForUpdate"] === true)
+        return {
+          _tag: "look_for_update",
+          item,
+          skips: beside(["lookForUpdate"]),
+        } as Planned;
       if (tag === "queue" && typeof patch["restoreEncoder"] === "string")
         return {
           _tag: "restore_encoder",
@@ -4365,6 +4393,21 @@ export const makeFront = (deps: {
               outcome: stale ? "refused" : "changed",
               changed: [],
               skipped: stale ? [skipEntry("no_longer_applies", {}, undefined, 1, x.item.ref)] : [],
+              reach: noReach,
+              notices: [],
+            });
+            continue;
+          }
+          if (x._tag === "look_for_update") {
+            const look = yield* deps.lookForUpdate?.(dryRun) ?? Effect.succeed("no_feed" as const);
+            results.push({
+              ref: x.item.ref,
+              outcome: look === "no_feed" ? "refused" : look === "recent" ? "unchanged" : "changed",
+              changed: [],
+              skipped:
+                look === "no_feed"
+                  ? [skipEntry("no_longer_applies", {}, undefined, 1, x.item.ref)]
+                  : [],
               reach: noReach,
               notices: [],
             });

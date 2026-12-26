@@ -1225,6 +1225,13 @@ function Updates() {
   const notes = q.actions.find((a) => a.code === "release_notes");
   // Whether an action is under way, such as a Restart to update whose download runs first.
   const [busy, setBusy] = useState(false);
+  // Opening the page asks whether a newer version is out: the core looks at
+  // once unless it just did, and the row says when it last looked.
+  useEffect(() => {
+    const look = s.queue.actions.find((a) => a.code === "look_for_update");
+    if (look) s.send(look, [], { quiet: true }).catch(() => {});
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- once for each opening
+  }, []);
   return (
     <>
       <Group title={x.t("app.name")}>
@@ -1252,7 +1259,16 @@ function Updates() {
                 ) : null}
               </>
             ) : q.updateCheck !== undefined ? (
-              x.t(codeKey("value", `UpdateCheck.${q.updateCheck}`), { defaultValue: "" })
+              <>
+                <span className="block">
+                  {x.t(codeKey("value", `UpdateCheck.${q.updateCheck}`), { defaultValue: "" })}
+                </span>
+                {q.updateCheck === "current" && q.updateLookedAt !== undefined ? (
+                  <span className="block">
+                    {x.t("settings.update.checked", { time: x.time(q.updateLookedAt) })}
+                  </span>
+                ) : null}
+              </>
             ) : null
           }
         >
