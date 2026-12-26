@@ -144,6 +144,8 @@ const byProfile = (sites: ReadonlyArray<PasteSite>) => {
   return [...counts].toSorted(([, a], [, b]) => b - a);
 };
 
+const keepPart = "h-auto min-h-7 min-w-0 shrink py-1 text-xs whitespace-normal";
+
 /** Stands in a text for the profile's name, which the line draws in its own way. */
 const NAME = "\u0001";
 
@@ -219,9 +221,11 @@ export function ProfileWhy({
                   part,
                 ])}
             </span>
+            {/* One track at any width: in less room each part's words wrap. */}
             <ToggleGroup
               variant="outline"
               size="sm"
+              className="max-w-full"
               aria-labelledby="keep-for"
               value={["this"]}
               onValueChange={(v) => {
@@ -229,11 +233,11 @@ export function ProfileWhy({
                 if (to !== undefined) onKeep(to as LineId);
               }}
             >
-              <ToggleGroupItem value="this" className="text-xs">
+              <ToggleGroupItem value="this" className={keepPart}>
                 {x.t("links.thisDownload")}
               </ToggleGroupItem>
               {keeps.map((id) => (
-                <ToggleGroupItem key={id} value={id} className="text-xs">
+                <ToggleGroupItem key={id} value={id} className={keepPart}>
                   {links.one ? x.t("links.everyLink") : links.linksOf(id)}
                 </ToggleGroupItem>
               ))}
