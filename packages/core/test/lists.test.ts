@@ -237,7 +237,11 @@ const setup = Effect.gen(function* () {
   };
   let dispatcher: Dispatcher | undefined;
   const wake = (k: string) => (dispatcher === undefined ? Effect.void : dispatcher.wake(k));
-  const host = makeHost(wake, undefined, { home: path.join(dir, "home"), mounts: fixedMounts });
+  const host = makeHost(wake, undefined, {
+    home: path.join(dir, "home"),
+    mounts: fixedMounts,
+    dispatcher: () => dispatcher,
+  });
   // Folders a test takes offline: Library's look before it writes there
   // holds, as Host's does for a drive that isn't mounted.
   const offline = new Set<string>();
@@ -379,7 +383,7 @@ const setup = Effect.gen(function* () {
       extra = 0,
     ) =>
       Effect.gen(function* () {
-        const lease = slotted.on ? yield* host.lease("probe", yield* now, extra) : undefined;
+        const lease = slotted.on ? yield* host.lease("probe", yield* now, extra, step) : undefined;
         if (lease !== undefined && !("release" in lease))
           return { _tag: "hold", hold: lease } as const;
         const hold = yield* spacing;
@@ -783,6 +787,7 @@ const setup = Effect.gen(function* () {
     refusing,
     toolVersion,
     slotted,
+    useSettings: host.useSettings,
     spaced,
     requests,
     offline,
@@ -8283,6 +8288,67 @@ it.effect(
 // ---- A list's look-ups and its downloads share its site's requests.
 // Expected values from ARCHITECTURE.md, Waits, "A list's entry is looked up
 // at its own place", and Library's numbering comment.
+
+// Bug: pasted links took each look-up place as it freed, so while a paste of
+// 1,000 was looked up, for some 20 minutes, no download in line started.
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each([
+  { places: 2, late: "waits its turn" },
+  { places: 1, late: "waits its turn" },
+  { places: 2, late: "is started now" },
+  { places: 2, late: "is paused" },
+])(
+  "a paste is looked up in every place there is, $places and Start now's three, but takes turns at the $places with the downloads in line, one started now first, while one waits: late $late",
+  ({ places, late }) =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      h.slotted.on = true;
+      yield* h.useSettings({ slots: { probe: places } });
+      const links = Array.from({ length: 12 }, (_, i) => linkOf(`p${i}`));
+      yield* h.add(links[0]!, {
+        inputs: links.map((url) => ({ _tag: "link", url })),
+        choices: { "*": "ask" },
+        facts: { lookUp: true },
+      });
+      const going: Array<ProbeCall> = [];
+      const seen = new Set<string>();
+      const goOn = Effect.gen(function* () {
+        const c = yield* h.nextStarted;
+        going.push(c);
+        if (links.includes(c.link)) seen.add(c.link);
+        return c.step.task;
+      });
+      while (going.length < 3 + places) yield* goOn;
+      const end = (c: ProbeCall) => c.end(itemProbed(linksOf([c])[0]!));
+      const waiting = Effect.fnUntraced(function* (link: string) {
+        const { id } = yield* h.add(linkOf(link));
+        yield* h.until(id, (r) =>
+          (r["steps"] as ReadonlyArray<Rec>).some((x) => x["hold"]?.["code"] === "slot"),
+        );
+        return id;
+      });
+      const ahead = late === "is started now" ? yield* waiting("ahead") : undefined;
+      const id = yield* waiting("late");
+      if (late === "is started now") yield* h.write(id, { want: "now" });
+      if (late === "is paused") yield* h.write(id, { want: "paused" });
+      // The first three run past the places, so the last is in one.
+      yield* end(going.pop()!);
+      const next = yield* goOn;
+      if (late === "is paused") expect(next).not.toBe(id);
+      else expect(next).toBe(id);
+      if (ahead !== undefined) {
+        yield* end(going.pop()!);
+        expect(yield* goOn).not.toBe(ahead);
+        yield* end(going.pop()!);
+        expect(yield* goOn).toBe(ahead);
+      }
+      // The paste goes on in every place, to its end.
+      while (seen.size < links.length) {
+        yield* end(going.shift()!);
+        yield* goOn;
+      }
+    }),
+);
 
 // The task an entry's link got, once its list's walk added it.
 const taskOf = (h: Effect.Success<typeof setup>, link: string) =>

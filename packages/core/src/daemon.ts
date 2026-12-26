@@ -779,6 +779,7 @@ export const runDaemon = (
           // reports ask first; a test names its own.
           region: osMounts.region ?? (() => readOsRegion()),
           waiting: Effect.sync(() => dispatcher?.waitsOn(mountsKey) === true),
+          dispatcher: () => dispatcher,
           // Old Arroxy's folder, found as the database was built, is in
           // Host's record, so the question needs no flag of its own.
           oldArroxy: oldArroxyQuestion({

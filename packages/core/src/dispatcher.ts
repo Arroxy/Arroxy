@@ -49,7 +49,8 @@
 // for the others, whose holds `lastHold` answers with its time, or with none
 // while it has none, as while one step tries for all.  Held longer
 // (`STANDS_FOR`) or by anything else, as the site's cap or a full resource, it
-// says nothing of them, so each is offered.  A Start now among them whose owner
+// says nothing of them, so each is offered; but in the question lane, whose
+// steps all wait for the same look-up slots, a full one is such a hold too.  A Start now among them whose owner
 // answers for it later keeps the others back until then.  Why: a turn that comes every few seconds offered all of
 // thousands, and one that needs no answer from its owner took it from the
 // Start now each time.

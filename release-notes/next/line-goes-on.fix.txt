@@ -1,0 +1,1 @@
+While a long paste is looked up, downloads in line from other sites start too, instead of waiting until its last link is looked up.

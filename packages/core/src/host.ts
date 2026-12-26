@@ -38,8 +38,9 @@ import {
 } from "effect";
 import type { SqlClient } from "effect/sql";
 import { Spawner, type ToolName, type ToolRef } from "@arroxy/engine/values";
-import type { Failed, Hold, Progress } from "./model.ts";
+import type { Failed, Hold, Progress, StepRef } from "./model.ts";
 import { currentRoute, makeRoutes } from "./routes.ts";
+import type { Dispatcher } from "./dispatcher.ts";
 import { linkHostMissing, type Unresolved } from "./hostNames.ts";
 import { type OwnToolCheck, type Route, shippedSettings } from "./settings.ts";
 import { folderAt, type Homes } from "./shipped.ts";
@@ -182,6 +183,10 @@ const unsetSlots = (r: Resource): number => {
 const pastable: ReadonlySet<Resource> = new Set(["network", "probe"]);
 
 export const slotKey = (r: Resource) => `slot:${r}`;
+// What a step in the question lane waits on for a look-up slot (`lease`).  A
+// key of its own: the Dispatcher stops at the first step that gets the same
+// hold again, and that lane's come before the queue's.
+const askedKey = (r: Resource) => `${slotKey(r)}:question`;
 
 // The settings Host acts on, as Settings holds them: each resource's slot
 // count (`slots.<resource>`, unset meaning automatic) and the speed limit
@@ -514,6 +519,9 @@ export interface HostOptions {
   // looks at the mount table every 2 s while one is, or while a fiber waits on
   // `untilMountsChange`.
   readonly waiting?: Effect.Effect<boolean>;
+  // The Dispatcher, made after Host: which lane a step that asks for a slot is
+  // in, and which steps wait on a key (`lease`).
+  readonly dispatcher?: () => Pick<Dispatcher, "laneOf" | "heldOn" | "lastHold"> | undefined;
   // Whether this is Arroxy's Flatpak.  A folder its sandbox doesn't share
   // with the computer can still be made and written there, in memory, and
   // goes with all it holds when Arroxy closes, so `folderState` refuses it.
@@ -1743,6 +1751,15 @@ export const makeHost = (
   const used: Record<Resource, number> = { network: 0, probe: 0, cpu: 0, gpu: 0, upload: 0 };
   // Of those, the leases taken past the slots (`lease`).
   const past: Record<Resource, number> = { network: 0, probe: 0, cpu: 0, gpu: 0, upload: 0 };
+  // Whether the last look-up slot went to a step in the question lane (`lease`).
+  let askedLast = false;
+  // Whether a step of the queue, or a Start now, waits for a slot of `r`.
+  const othersWait = (r: Resource) => {
+    const d = options.dispatcher?.();
+    return d?.heldOn(slotKey(r)).some((s) => d.laneOf(s) !== "question") === true;
+  };
+  // Wakes every step that waits for a slot of `r`.
+  const freed = (r: Resource) => Effect.andThen(onKey(slotKey(r)), onKey(askedKey(r)));
   const platform = process.platform;
   const volumes = volumeStore(options.sql);
   const osTable = options.mounts ?? readMounts(platform);
@@ -2741,29 +2758,62 @@ export const makeHost = (
     );
 
   return {
+    // The key a step in the question lane waits on for a look-up slot, which
+    // its site's spacing names in its holds too: so whichever of the two holds
+    // the first of thousands, it stands for those behind it (Dispatcher, "a
+    // hold that wakes").
+    askedKeys: (step: StepRef): ReadonlyArray<string> =>
+      options.dispatcher?.()?.laneOf(step) === "question" ? [askedKey("probe")] : [],
     // A slot, or the hold that waits for one.  `extra`: how many past its
     // slots Start now and the question lane may run, on a resource they may
     // run past (`pastable`).  Such a lease goes past them while fewer than
     // `extra` do, and into a slot only then; one past them stays past until
     // released or moved into a free slot (`intoSlot`) (ARCHITECTURE.md,
-    // Waits, "Start now jumps the queue").
-    // Releasing it emits the resource's slot key, which wakes the steps
-    // held on it.
-    lease: (resource: Resource, at: Micros, extra = 0): Effect.Effect<Lease | Hold> =>
+    // Waits, "Start now jumps the queue").  A `step` in the question lane
+    // takes turns at the look-up slots with the queue's steps, after Start
+    // now's: it gets none while one of those waits and the last went to that
+    // lane.
+    // Releasing it emits the resource's slot keys, which wakes the steps
+    // held on them.
+    lease: (
+      resource: Resource,
+      at: Micros,
+      extra = 0,
+      step?: StepRef,
+    ): Effect.Effect<Lease | Hold> =>
       Effect.sync(() => {
         const passes = pastable.has(resource);
         let isPast = passes && past[resource] < extra;
-        if (!isPast && used[resource] - past[resource] >= slots(resource))
+        // Unknown for a step's later attempt, which goes on in its turn.
+        const lane =
+          resource === "probe" && step !== undefined
+            ? options.dispatcher?.()?.laneOf(step)
+            : undefined;
+        const asks = lane === "question";
+        const before = asks ? options.dispatcher?.()?.lastHold(step!) : undefined;
+        if (
+          !isPast &&
+          (used[resource] - past[resource] >= slots(resource) ||
+            (asks && askedLast && othersWait(resource)))
+        )
           return {
             code: "slot",
             params: { resource },
             since: at,
-            keys: [slotKey(resource)],
+            // One its site's spacing held before keeps those keys: the steps
+            // behind it still wait on them, and would get this hold too.
+            keys: asks
+              ? before?.keys.includes(askedKey(resource)) === true
+                ? before.keys
+                : [askedKey(resource)]
+              : [slotKey(resource)],
+            ...(asks ? { wakes: true as const } : {}),
             startNow: passes,
             tryNow: false,
           } satisfies Hold;
         used[resource]++;
         if (isPast) past[resource]++;
+        else if (lane !== undefined) askedLast = asks;
         const part = resource === "network" ? share() : undefined;
         let released = false;
         return {
@@ -2772,7 +2822,7 @@ export const makeHost = (
             released = true;
             used[resource]--;
             if (isPast) past[resource]--;
-            return onKey(slotKey(resource));
+            return freed(resource);
           }),
           intoSlot: Effect.sync(() => {
             if (released) return false;
@@ -2792,7 +2842,7 @@ export const makeHost = (
       }),
 
     // Call at start and whenever one of these settings changes, with all of
-    // them.  A resource whose slots rose emits its slot key; one whose slots
+    // them.  A resource whose slots rose emits its slot keys; one whose slots
     // fell lets its running steps finish while new ones wait.  A new speed
     // limit applies from each step's next attempt.  Usage reports turned
     // off drop the setup reports waiting to be sent.
@@ -2814,7 +2864,7 @@ export const makeHost = (
           yield* machine.onChange;
         yield* Effect.forEach(
           resources.filter((r, i) => slots(r) > before[i]!),
-          (r) => onKey(slotKey(r)),
+          freed,
           { discard: true },
         );
         const ownNow = own();

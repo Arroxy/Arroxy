@@ -2844,11 +2844,14 @@ export const savedKey = (folder: string) => `saved:${path.basename(folder)}`;
 // skips a step for another's hold on the same keys, and an account's wait says
 // nothing of a signed-out step's.
 const accountPacingKey = (site: string) => `pacing-account:${site}`;
+// Named beside it by the hold of a look-up a person waits on, which Gentle
+// doesn't slow, so its time says nothing of the site's other steps.
+const lookUpPacingKey = (site: string) => `pacing-look-up:${site}`;
 // Every hold a probe or fetch answers wakes on it too, so a step held at a
 // site a newer manifest refuses is offered again and meets its refusal.
 const REFUSALS_KEY = "refusals";
 const wakesOnRefusal = <E extends { readonly _tag: string }>(e: E): E =>
-  e._tag === "hold" && "hold" in e
+  e._tag === "hold" && "hold" in e && !(e.hold as Hold).keys.includes(REFUSALS_KEY)
     ? ({ ...e, hold: { ...(e.hold as Hold), keys: [...(e.hold as Hold).keys, REFUSALS_KEY] } } as E)
     : e;
 
@@ -8305,13 +8308,14 @@ export const makeSites = Effect.fn(function* (deps: {
                 ? hold
                 : {
                     ...hold,
-                    ...(credential === undefined
-                      ? {}
-                      : { keys: [...hold.keys, accountPacingKey(site)] }),
-                    // A look-up's own probe may go sooner than the others.
-                    ...(hold.until === undefined || opts.lookUp === true
-                      ? {}
-                      : { wakes: true as const }),
+                    keys: [
+                      ...hold.keys,
+                      ...(credential === undefined ? [] : [accountPacingKey(site)]),
+                      // A look-up's own probe may go sooner than the others.
+                      ...(opts.lookUp === true ? [lookUpPacingKey(site)] : []),
+                      ...host.askedKeys(step),
+                    ],
+                    ...(hold.until === undefined ? {} : { wakes: true as const }),
                   },
           } as const);
         const gate = gateOf(a, id, at, tryAt);
@@ -8381,7 +8385,7 @@ export const makeSites = Effect.fn(function* (deps: {
         const lease =
           opts.noSlot === true
             ? { release: Effect.void, intoSlot: Effect.succeed(true), rate: () => undefined }
-            : yield* host.lease(resource, at, extra);
+            : yield* host.lease(resource, at, extra, step);
         if ("code" in lease) return yield* held(lease);
         // Its host last, once nothing else holds it: a step a quiet host
         // lets out as its trial goes out at once, so no other hold passes

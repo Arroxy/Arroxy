@@ -377,8 +377,11 @@ const setupWith = (
     const asking: {
       next?: { readonly entered: Deferred.Deferred<void>; readonly go: Deferred.Deferred<void> };
     } = {};
+    // The queue whose steps Host tells apart, once a test has one.
+    const queued: { by?: Effect.Success<ReturnType<typeof makeDispatcher>> } = {};
     const base = makeHost(onKey, undefined, {
       mounts: fixedMounts,
+      dispatcher: () => queued.by,
       linkHostMissing: hostWith?.linkHostMissing ?? (() => Effect.succeed(false)),
       hostAnswers: () =>
         Effect.suspend(() => {
@@ -662,6 +665,7 @@ const setupWith = (
       get sites() {
         return sites;
       },
+      queued,
       gone,
       quieted,
       restart,
@@ -3173,6 +3177,57 @@ it.effect("a site's turn has the queue offer it a few of the downloads that wait
     for (let i = 0; i < 3; i++) expect(yield* turn).toBeLessThan(6);
     expect(went).toEqual([0, 1, 2, 3].map((i) => `https://example.org/${i}`));
   }),
+);
+
+// Bug: each second, each of 1,000 pasted links was asked again whether it may go,
+// which took the core that second, so no download in line was ever asked.
+it.effect(
+  "while many pasted links of one site are looked up, the queue offers a few of them at each of its turns and at each end, not all, also with every place taken, and the next place goes to a download in line",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      h.set.gentle = "off";
+      let offers = 0;
+      const queue = yield* makeDispatcher(({ task }) =>
+        Effect.suspend(() => {
+          offers++;
+          return task === "line"
+            ? h.probe(task, "https://vimeo.com/76979871")
+            : h.probe(task, `https://example.org/${task}`, { lookUp: true, extra: 3 });
+        }),
+      );
+      h.queued.by = queue;
+      const probe = (task: string) => ({ task, kind: "probe", epoch: 1 }) as const;
+      for (let order = 0; order < 40; order++)
+        yield* queue.ready(probe(`${order}`), { turn: "paste", lane: "question", order });
+      const during = (what: Effect.Effect<unknown>) =>
+        Effect.gen(function* () {
+          yield* queue.caughtUp([], "1 minute");
+          const before = offers;
+          yield* what;
+          for (const key of h.keys.splice(0)) yield* queue.wake(key);
+          yield* queue.caughtUp([], "1 minute");
+          return offers - before;
+        });
+      const second = during(TestClock.adjust("1 second"));
+      // Three run past the two places, so the last of five is in one.
+      const going = [yield* h.call];
+      for (let turn = 0; turn < 4; turn++) {
+        expect(yield* second).toBeLessThan(6);
+        going.push(yield* h.call);
+      }
+      for (let turn = 0; turn < 3; turn++) expect(yield* second).toBeLessThan(6);
+      for (let turn = 0; turn < 3; turn++) {
+        const c = going.pop()!;
+        expect(yield* during(h.finish(c, { ok: probed(c.link) }))).toBeLessThan(6);
+        going.push(yield* h.call);
+        expect(yield* second).toBeLessThan(6);
+      }
+      yield* queue.ready(probe("line"), { turn: "line", lane: "turn", order: 0 });
+      const c = going.pop()!;
+      expect(yield* during(h.finish(c, { ok: probed(c.link) }))).toBeLessThan(6);
+      expect((yield* h.call).link).toBe("https://vimeo.com/76979871");
+    }),
 );
 
 // ARCHITECTURE.md, Waits, "Start now jumps the queue": it runs beside the
