@@ -17996,7 +17996,7 @@ export const makeTasks = (
                 yield* sql`UPDATE tasks_tasks SET rest_at = ${yield* stamp} WHERE id = ${m.id}`;
               }
               const again = p.choices?.["duplicates"] === "again";
-              const asked = moved.filter((k) => madeByMedia(k) && !(rework && reworked(k)));
+              const asked = moved.filter(madeByMedia);
               // One that walks a list leaves its item's file, and one that
               // carries a part has that to give up first (Start over).
               const has =
@@ -18109,14 +18109,16 @@ export const makeTasks = (
             notMade,
             ...(readersNotMade.length === 0 ? {} : { readersNotMade }),
             // Only of one that ended, since no other can start again, and that
-            // makes a file.  Not of a remake in place, whose Download again
+            // makes a file, for a change that remaking the file (`rework`) wouldn't make.  Not of a remake in place, whose Download again
             // deletes the old file: its own record offers it so marked.
             ...(!dry &&
             isEnded(stateOf(t)) &&
             !isListTask(t) &&
             !remakes(t) &&
             addsToOf(t) === undefined &&
-            notMade.some((n) => n.why === "delivered" && madeByMedia(n.key))
+            notMade.some(
+              (n) => n.why === "delivered" && madeByMedia(n.key) && !(rework && reworked(n.key)),
+            )
               ? { anew: true as const }
               : {}),
             startedFixed,
