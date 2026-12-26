@@ -670,8 +670,8 @@ export const makeFront = (deps: {
     (update?.phase === "downloading" && update.hold === undefined) ||
     tools.some((t) => t.progress !== undefined);
   // Sleep when done (whenDone.ts).  What a write leaves for after its
-  // answer's check, such as a removal's trashing or an import, runs inside
-  // `busy`, which counts as going on.
+  // answer's check, such as a removal's trashing or an import, and a Reset
+  // Arroxy a start finishes run inside `busy`, which counts as going on.
   let filing = 0;
   const busy = <A, E, R>(self: Effect.Effect<A, E, R>) =>
     Effect.acquireUseRelease(
@@ -6064,7 +6064,7 @@ export const makeFront = (deps: {
     }),
     methods: Object.keys(methods),
     // Finishes a Reset Arroxy the last run was stopped in the middle of.
-    resumeReset: reset?.resume ?? Effect.void,
+    resumeReset: reset === undefined ? Effect.void : busy(reset.resume),
   };
 };
 export type Front = ReturnType<typeof makeFront>;
