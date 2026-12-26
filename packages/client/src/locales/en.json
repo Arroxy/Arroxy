@@ -264,7 +264,7 @@
   },
   "failure": {
     "wrong_kind": "The item has no {kind, select, as_served {media} video {video} audio {sound} picture {picture} images {image} documents {document} files {file} subtitles {subtitle} transcript {sound} other {{kind}}} part",
-    "filtered_out": "The filters left none of its parts",
+    "filtered_out": "The filters leave it out",
     "gone": "Removed at {site}",
     "leads_elsewhere": "The link leads to something else now",
     "unsupported_link": "No downloader found anything at this link",

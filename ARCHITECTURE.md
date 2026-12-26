@@ -411,6 +411,8 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Removing the list's task keeps that pick, its task layer and the profile they read through it for them, each entry taking that profile as its own.
   Why: entries that expand an hour later follow the add, not a profile edited since, a Retry after fixing a profile picks the fix up for every task alike, and a retried entry keeps the list question's answers.
 - **Each entry filter is an ordinary choice:** one on a file field judges parts, one on an item field item entries, one on a list field nested lists, such as a channel tab's kind.
+  A size or a language that would leave a video without its sound or its picture leaves the whole video out, since only the parts to keep (`filter.media`) and the kind ask for one of them alone.
+  An action on a file already here reads no such filter but its own.
   Sites gets every filter, its downloader applies at the site those it can, and Sites reports which it applied; the planner screens with the rest.
   What a restart carries of each list's listing, and when a change to the filters the site applies lists a list again, are the walk's (`lists.ts`, "A restart is a new walk" and "A list's rows and cursor belong to the site filters").
   An entry its listing can't judge, by a filter or the binding kind, gets an entry probe, a probe step of the list's task that Sites runs like any probe, and the screen decides it once that probe ends, unless the walk keeps it without an offer (`lists.ts`, "An entry probe that ends").

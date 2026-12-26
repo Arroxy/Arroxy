@@ -1796,6 +1796,41 @@ describe("filters on parts", () => {
     expect(sized({ min: 150 })).toEqual(["image:2", "image:3"]);
     expect(sized({ max: 200 })).toEqual(["image:1", "image:2", "image:3"]);
   });
+
+  // A video whose one sound is English, under a filter that keeps Ukrainian.
+  const film = offer(
+    [picture, en],
+    [f("v", [picture.id], { height: 720 }), f("s", [en.id], { audioCodec: "aac" })],
+  );
+  const ukrainian = { "filter.language": ["uk"] };
+
+  it.each([
+    ["Everything", { add: { kind: "as_served", ...ukrainian } }, ["filter.language"]],
+    ["Video", { add: { kind: "video", ...ukrainian } }, ["filter.language"]],
+    [
+      "Music, sound by itself",
+      { add: { libraryType: "music", ...ukrainian } },
+      ["filter.language"],
+    ],
+    [
+      "Everything, with images alone to keep",
+      { add: { kind: "as_served", "filter.media": ["image"], ...ukrainian } },
+      ["filter.media", "filter.language"],
+    ],
+  ] as const)(
+    "a language leaves a video in another out whole, never its picture without sound, naming each filter to take off: %s",
+    (_what, layer, filters) => {
+      const left = plan(layer, film);
+      expect(left.parts).toBeUndefined();
+      expect(left.filteredOut).toEqual({ filters });
+    },
+  );
+
+  it("an action on a file already here takes it whole, whatever its profile keeps out", () => {
+    const action = known({ beside: { stem: "One" } });
+    const cut = resolve(layers({ profile: profile(ukrainian) }), film, action);
+    expect(cut.parts).toEqual([picture.id, en.id]);
+  });
 });
 
 // An entry's task reads a choice from its list's layer only where no layer

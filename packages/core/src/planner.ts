@@ -1455,7 +1455,8 @@ export interface Plan {
   // naming the kinds it has (ARCHITECTURE.md, Tasks, "A choice no engine honors").
   readonly wrongKind?: { readonly kind: KindValue; readonly has: ReadonlyArray<Made> };
   // The item has the kind's parts, but the filters on parts leave none of
-  // them: the task fails `filtered_out`, naming a minimal set whose unsetting
+  // them, or a size or language filter all but a video's sound or its
+  // picture: the task fails `filtered_out`, naming a minimal set whose unsetting
   // makes the kind, which its fix unsets before it retries.  Never set
   // with `wrongKind`.
   readonly filteredOut?: { readonly filters: ReadonlyArray<ChoiceKey> };
@@ -3251,6 +3252,9 @@ const resolveAll = (all: Layers, offer: Offer | undefined, known: Known): Plan =
   }
   // Whether the download itself, and no layer beneath it, gives a choice.
   const ownGives = (key: string) => levels.some((l) => isOwn(l) && gives(key, l.values?.[key]));
+  // The filters on parts say what to download: an action takes its file whole,
+  // unless it sets one itself.
+  if (known.beside !== undefined) for (const k of partFilters) if (!ownGives(k)) delete choices[k];
   const namer = subtitlesNamedIn(levels);
   if (namer !== undefined && choices["extras.subtitles"]?.value !== true)
     choices["extras.subtitles"] = {
@@ -3644,9 +3648,19 @@ const resolveAll = (all: Layers, offer: Offer | undefined, known: Known): Plan =
     kind.value === "video" &&
     kinds.length === 1 &&
     (known.brought === true || (known.silent === true && kinds[0] === "picture"));
-  const concrete = under(asking, heldOf(judged, known.off), sole);
-  if ("wrongKind" in concrete) {
-    if (narrowed.by.length === 0 || "wrongKind" in under(asking, held, sole)) {
+  const madeUnder = (on: ReadonlyArray<ChoiceKey>) =>
+    under(asking, heldOf(narrowedBy(on).offer, known.off), sole);
+  // A size or a language says which items are wanted, never that a video comes
+  // without its sound or its picture: only `filter.media` asks for one alone.
+  const halvedBy = (on: ReadonlyArray<ChoiceKey>) => {
+    const whole = madeUnder(on.filter((k) => k === "filter.media"));
+    const left = madeUnder(on);
+    if ("wrongKind" in whole || "wrongKind" in left) return false;
+    return (whole.made === "video" || whole.made === "audio") && left.made !== whole.made;
+  };
+  const concrete = madeUnder(partFilters);
+  if ("wrongKind" in concrete || halvedBy(partFilters)) {
+    if ("wrongKind" in concrete && (narrowed.by.length === 0 || "wrongKind" in madeUnder([]))) {
       // Until a person says what to make of it, it reads as the kind asked
       // would: a choice that kind takes no part of doesn't act, as before
       // the probe, so a paste's settings say so while its question waits.
@@ -3666,12 +3680,8 @@ const resolveAll = (all: Layers, offer: Offer | undefined, known: Known): Plan =
     let blamed = narrowed.by;
     for (const f of narrowed.by) {
       const rest = blamed.filter((x) => x !== f);
-      const made = under(
-        asking,
-        heldOf(narrowedBy(partFilters.filter((k) => !rest.includes(k))).offer, known.off),
-        sole,
-      );
-      if (!("wrongKind" in made)) blamed = rest;
+      const on = partFilters.filter((k) => !rest.includes(k));
+      if (!("wrongKind" in madeUnder(on) || halvedBy(on))) blamed = rest;
     }
     return { ...plan, filteredOut: { filters: blamed } };
   }

@@ -973,8 +973,8 @@
       "note": "Error: the item lacks the requested kind of content. {kind} selects what it lacks (sound for a video with no sound): media, video, sound, picture, image, document, subtitle. Same wording as the notice and turned-away variants."
     },
     "filtered_out": {
-      "text": "The filters left none of its parts",
-      "note": "Error: the person's filters excluded every part of the item, so there is nothing to download."
+      "text": "The filters leave it out",
+      "note": "Why a download failed: the person's own filters, such as a language or a size, keep this item out, so nothing is downloaded."
     },
     "gone": {
       "text": "Removed at {site}",
