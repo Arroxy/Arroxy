@@ -2,14 +2,16 @@
 // in (below): type checks, test runs
 // and VM starts.  However many agent sessions wake at once (a lid opened,
 // a reboot), at most `ARROXY_HEAVY_SLOTS` (2) such jobs run, a small one
-// (`--small`: one package's type check, one test file) taking half a slot.  A
+// (`--small`: one package's type check, one test file) taking half a slot, and a
+// timing run (`--timing`) all of them, so nothing beside it changes its numbers.
+// (A checkout from before sizes takes that for one slot, and may run beside it.)  A
 // job starts only while the 1-minute load average is at most
 // `ARROXY_HEAVY_LOAD` (18 on a Mac, 12 elsewhere) and at least
 // `ARROXY_HEAVY_MEMORY` (15) percent of the memory is available.  A waiting
 // job says what it waits for.
 //
-//   node scripts/heavy.ts run [--label <what>] [--small] [--first] -- <program> [args…]   run it in a slot
-//   node scripts/heavy.ts take --pid <pid> [--label <what>] [--small] [--first]   wait for a slot, then leave it held by <pid>; prints its ticket.  Stops waiting if <pid> ends
+//   node scripts/heavy.ts run [--label <what>] [--small | --short | --timing] [--first] -- <program> [args…]   run it in a slot
+//   node scripts/heavy.ts take --pid <pid> [--label <what>] [--small | --timing] [--first]   wait for a slot, then leave it held by <pid>; prints its ticket.  Stops waiting if <pid> ends
 //   node scripts/heavy.ts pass <ticket> --pid <pid>             hand a held slot to <pid>; prints its new ticket
 //   node scripts/heavy.ts give <ticket>                         free a ticket `take` printed
 //   node scripts/heavy.ts status                                who holds the slots and who waits
@@ -33,10 +35,20 @@
 // - A slot whose holder died (a crash, `kill`, a reboot) is free: a ticket
 //   names its holder's PID and start time, and a ticket whose process is gone
 //   or started at another time is removed by whoever reads it next.
-// - Slots go first come, first served, but for a job that goes first
-//   (`--first`, or `ARROXY_HEAVY_FIRST=1` for all a script starts), such as a
-//   release's: it passes the jobs that wait, never one that runs.  A small job
-//   passes no one either, so a whole one ahead of it is never starved.
+// - Slots go first come, first served, but for two sorts of job, which pass the
+//   jobs that wait, never one that runs.  One goes first (`--first`, or
+//   `ARROXY_HEAVY_FIRST=1` for all a script starts), such as a release's.  The
+//   other is short (`--short`): it promises to end within 30 seconds, takes half a
+//   slot, and passes none that goes first.  While one job waits at the front, at
+//   most `SHORT_IN_A_ROW` short ones pass it, so it is never starved.  A small job
+//   passes no one.
+// - A short job that still runs after 60 seconds is stopped, with every process it
+//   started and still has, and `run` exits with `STOPPED` and says that the line stopped it, so
+//   no one reads it as the job's own failure.
+// - A job that runs and was seen to do no work for 10 minutes is named so by `status`
+//   and to those that wait: it may hang.  Whoever waits or asks for `status` looks, so
+//   the first look alone never says it.  Nothing stops it, and what it does in a VM or the
+//   sandbox can't be seen from here.
 //
 // The tickets are files in ~/.local/state/arroxy-heavy (`ARROXY_HEAVY_DIR`),
 // beside the opt-in.  Taking one follows
@@ -56,6 +68,12 @@
 // the other.  A checkout from before the marks counts every ticket lower than
 // its own as one whole slot; its tickets say no size, and a job goes first
 // only once none of them is ahead, or each could wait for the other.
+//
+// A short job goes first by the same word in its ticket, and takes the word back
+// while it may pass no one.  So every checkout, one from before short jobs too,
+// reads the same order from the tickets, and no two wait for each other.  What has
+// passed the job at the front is counted by files in `passed/`, each made by one
+// short job alone.
 
 import { spawn, spawnSync } from "node:child_process";
 import * as fs from "node:fs";
@@ -76,6 +94,34 @@ const CHOOSING_MS = 100;
 /** A waiter repeats what it waits for this often, so a long wait shows it is alive. */
 const REPEAT_MS = 60_000;
 
+/** How many short jobs in a row may pass the one that waits at the front. */
+const SHORT_IN_A_ROW = 3;
+/** When a short job that still runs is stopped, and how long its processes then have to end. */
+const SHORT_LIMIT_MS = 60_000;
+const SHORT_GRACE_MS = 5_000;
+/** What `run` exits with for a short job the line stopped, as `timeout` does. */
+export const STOPPED = 124;
+/** How often who runs is looked at for work done, and when one is said to do none. */
+const WORK_EVERY_MS = 60_000;
+const NO_WORK_MS = 10 * 60_000;
+/** After as long without a look, such as a night's sleep, a job's time without work starts anew. */
+const LOOK_GAP_MS = 30 * 60_000;
+/** The seconds of CPU between two looks that count as work: a process that only waits uses a little. */
+const WORK_S = 1;
+
+/** Each process's parent, and the seconds of CPU it has used. */
+type Processes = ReadonlyMap<number, { readonly parent: number; readonly cpu: number }>;
+
+/** `pid`, if it runs, and all it started, and they did, that they still have. */
+const familyOf = (processes: Processes, pid: number): number[] => {
+  const family = processes.has(pid) ? [pid] : [];
+  // A process's children are added behind it, and looked at in their turn.
+  for (const parent of family)
+    for (const [child, p] of processes)
+      if (p.parent === parent && child !== parent) family.push(child);
+  return family;
+};
+
 /** What the limit reads and does beyond its own folder; the tests give their own. */
 export interface World {
   /** The folder holding `choosing/` and `tickets/`. */
@@ -92,15 +138,20 @@ export interface World {
   readonly sleep: (ms: number) => Promise<void>;
   /** The start time, in whole seconds, of each of `pids` that runs; one that doesn't is left out. */
   readonly starts: (pids: ReadonlyArray<number>) => ReadonlyMap<number, number>;
+  readonly processes: () => Processes;
   /** This process's PID and working folder. */
   readonly pid: number;
   readonly cwd: string;
   readonly say: (line: string) => void;
 }
 
-/** What a job asks for: half a slot rather than a whole one, and to pass the jobs that wait. */
+/** What a job asks for: half a slot or all of them rather than one, and to pass the jobs that wait. */
 export interface Ask {
   readonly small?: boolean;
+  /** Half a slot, passing the jobs that wait as far as a short job may; `runIn` holds it to its time. */
+  readonly short?: boolean;
+  /** Every slot, so the job runs alone. */
+  readonly timing?: boolean;
   readonly first?: boolean;
   /** The process the slot is for, if not this one: once it has ended, the wait stops with an error. */
   readonly pid?: number;
@@ -127,6 +178,9 @@ interface Ticket {
   /** In half slots; undefined for a checkout that knows no sizes, whose jobs take a whole one. */
   readonly halves: number | undefined;
   readonly first: boolean;
+  /** A short job, whether or not it goes first now. */
+  readonly short: boolean;
+  readonly timing: boolean;
   readonly seq: number;
   readonly takerPid: number;
   readonly takerStart: number;
@@ -183,8 +237,7 @@ const readTickets = (w: World, folder: string): Ticket[] => {
   for (const name of names) {
     const m = NAME.exec(name);
     if (m === null) continue;
-    let about: { label?: string; cwd?: string; since?: number; halves?: number; first?: boolean } =
-      {};
+    let about: Partial<Ticket> = {};
     try {
       about = JSON.parse(fs.readFileSync(join(w.dir, folder, name), "utf8") || "{}");
     } catch {
@@ -195,6 +248,8 @@ const readTickets = (w: World, folder: string): Ticket[] => {
       place: `${m[1]}-${m[2]}-${m[3]}`,
       halves: about.halves,
       first: about.first ?? false,
+      short: about.short ?? false,
+      timing: about.timing ?? false,
       seq: Number(m[1]),
       takerPid: Number(m[2]),
       takerStart: Number(m[3]),
@@ -232,10 +287,14 @@ const live = (w: World, folder: string): Ticket[] => {
 const RUNNING = "running";
 const DAY_MS = 24 * 60 * 60_000;
 
+/** The folder of what has passed the job at the front: `<its place>.<1 to SHORT_IN_A_ROW>`. */
+const PASSED = "passed";
+
 /**
  * Removes the marks over a day old that have no ticket: a job that becomes
  * another program, as sbx-test.sh does, frees its slot by its end alone and
- * leaves its mark, and every waiter lists them all at each look.
+ * leaves its mark, and every waiter lists them all at each look.  So too what
+ * passed a job that no longer has a ticket.
  */
 const sweep = (w: World): void => {
   try {
@@ -250,6 +309,9 @@ const sweep = (w: World): void => {
       const at = fs.statSync(mark, { throwIfNoEntry: false })?.mtimeMs;
       if (at !== undefined && w.now() - at > DAY_MS) fs.rmSync(mark, { force: true });
     }
+    for (const name of fs.readdirSync(join(w.dir, PASSED)))
+      if (!places.has(name.replace(/\.\d+$/, "")))
+        fs.rmSync(join(w.dir, PASSED, name), { force: true });
   } catch {
     // A later job clears them.
   }
@@ -271,13 +333,14 @@ const marked = (w: World): ReadonlySet<string> => {
  * be counted, and mustn't: with more slots of its own (`ARROXY_HEAVY_SLOTS`) it
  * may find room `mine` hasn't, and a row of such jobs would keep `mine` waiting
  * for ever.  Unless a younger job that goes first has passed `mine` since: it
- * took the room those had left, so every job that runs counts then.
+ * took the room those had left, so every job that runs counts then.  And for a
+ * short one always: a younger job may have started while it stood back.
  */
 const aheadOf = (w: World, mine: Ticket, all: ReadonlyArray<Ticket>): Ticket[] => {
   const runs = marked(w);
   const line = inLine(all);
   const at = line.findIndex((t) => t.name === mine.name);
-  const passed = line.slice(0, Math.max(at, 0)).some((t) => older(mine, t));
+  const passed = mine.short || line.slice(0, Math.max(at, 0)).some((t) => older(mine, t));
   // Not `mine` itself, which has its mark once it is about to start.
   return line.filter(
     (t, i) => i < at || (i > at && (passed || older(t, mine)) && runs.has(t.place)),
@@ -287,11 +350,97 @@ const aheadOf = (w: World, mine: Ticket, all: ReadonlyArray<Ticket>): Ticket[] =
 const halvesOf = (tickets: ReadonlyArray<Ticket>): number =>
   tickets.reduce((n, t) => n + (t.halves ?? 2), 0);
 
-const describe = (w: World, t: Ticket): string =>
-  `${t.label} in ${basename(t.cwd)} (pid ${t.pid}, ${Math.round((w.now() - t.since) / 60_000)} min)`;
+/** The job at the front of those `mine`, a short one, would pass; none where it passes no one. */
+const frontOf = (w: World, mine: Ticket, all: ReadonlyArray<Ticket>): Ticket | undefined => {
+  const runs = marked(w);
+  return all
+    .filter((t) => !t.short && !t.first && !runs.has(t.place) && older(t, mine))
+    .toSorted((a, b) => (older(a, b) ? -1 : 1))[0];
+};
+
+const passings = (w: World, front: Ticket): string[] =>
+  Array.from({ length: SHORT_IN_A_ROW }, (_, i) => join(w.dir, PASSED, `${front.place}.${i + 1}`));
+
+/** Whether `mine`, a short job, may go before the jobs that wait now. */
+const mayPass = (w: World, mine: Ticket, all: ReadonlyArray<Ticket>): boolean => {
+  const runs = marked(w);
+  if (all.some((t) => t.first && !t.short && !runs.has(t.place))) return false;
+  const front = frontOf(w, mine, all);
+  return front === undefined || passings(w, front).some((f) => !fs.existsSync(f));
+};
+
+/** Counts one more short job as passing `front`, and returns the file that says so; undefined once enough have. */
+const countPassing = (w: World, front: Ticket): string | undefined =>
+  passings(w, front).find((f) => {
+    try {
+      fs.writeFileSync(f, "", { flag: "wx" });
+      return true;
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code === "EEXIST") return false;
+      throw e;
+    }
+  });
+
+/** Writes `path` whole or not at all, for those that read it meanwhile. */
+const writeWhole = (path: string, text: string): void => {
+  const part = `${path}.${process.pid}.part`;
+  fs.writeFileSync(part, text);
+  fs.renameSync(part, path);
+};
+
+/** The CPU a job that runs had used, by its place, and when it was last seen to have done work. */
+type Work = Readonly<Record<string, { readonly cpu: number; readonly at: number }>>;
 
 /**
- * Waits for a slot, or half of one, and takes it, for `label` (what the job
+ * What each job that runs has done, looked at anew at most once a minute by whoever
+ * asks first.  A job's CPU is its holder's and that of all it started and still has.
+ */
+const workOf = (w: World, all: ReadonlyArray<Ticket>): Work => {
+  const kept = join(w.dir, "work.json");
+  let was: { readonly at: number; readonly jobs: Work } = { at: -Infinity, jobs: {} };
+  try {
+    was = JSON.parse(fs.readFileSync(kept, "utf8"));
+  } catch {
+    // Never looked at yet.
+  }
+  const now = w.now();
+  if (now - was.at < WORK_EVERY_MS) return was.jobs;
+  try {
+    const processes = w.processes();
+    const runs = marked(w);
+    const jobs: Record<string, Work[string]> = {};
+    for (const t of all.filter((o) => runs.has(o.place))) {
+      const cpu = familyOf(processes, t.pid).reduce(
+        (sum, pid) => sum + (processes.get(pid)?.cpu ?? 0),
+        0,
+      );
+      const before = was.jobs[t.place];
+      // Less than before: a process of the job has ended, which is work too.
+      jobs[t.place] =
+        before !== undefined &&
+        now - was.at < LOOK_GAP_MS &&
+        cpu >= before.cpu &&
+        cpu - before.cpu < WORK_S
+          ? before
+          : { cpu, at: now };
+    }
+    writeWhole(kept, JSON.stringify({ at: now, jobs }));
+    return jobs;
+  } catch {
+    // What a job does is only told, so a look that fails holds nothing up.
+    return was.jobs;
+  }
+};
+
+const describe = (w: World, t: Ticket, work: Work): string => {
+  const minutes = (since: number) => Math.round((w.now() - since) / 60_000);
+  const at = work[t.place]?.at;
+  const idle = at !== undefined && w.now() - at >= NO_WORK_MS;
+  return `${t.label} in ${basename(t.cwd)} (pid ${t.pid}, ${minutes(t.since)} min${idle ? `, no work for ${minutes(at)} min` : ""})`;
+};
+
+/**
+ * Waits for a slot, half of one or all of them, and takes it, for `label` (what the job
  * is, as `status` shows it), held by this process until `release` or its end.  Undefined,
  * at once, where the limit is off or this process already runs in a slot
  * (`HOLDER` names a ticket that is still held); otherwise it also sets
@@ -305,8 +454,13 @@ export const take = async (w: World, label: string, ask: Ask = {}): Promise<Slot
   const slots = Math.floor(setting(w, "ARROXY_HEAVY_SLOTS", 2));
   const maxLoad = setting(w, "ARROXY_HEAVY_LOAD", w.platform === "darwin" ? 18 : 12);
   const minMemory = setting(w, "ARROXY_HEAVY_MEMORY", 15);
-  const halves = ask.small === true ? 1 : 2;
-  const first = ask.first === true || w.env["ARROXY_HEAVY_FIRST"] === "1";
+  const timing = ask.timing === true;
+  if (timing && (ask.small === true || ask.short === true))
+    throw new Error("heavy: a timing run takes every slot, so it is neither small nor short");
+  const halves = timing ? slots * 2 : ask.small === true || ask.short === true ? 1 : 2;
+  let first = ask.first === true || w.env["ARROXY_HEAVY_FIRST"] === "1";
+  // One that goes first passes all that wait already.
+  const short = ask.short === true && !first;
   const choosing = join(w.dir, "choosing");
   const tickets = join(w.dir, "tickets");
   const running = join(w.dir, RUNNING);
@@ -314,11 +468,17 @@ export const take = async (w: World, label: string, ask: Ask = {}): Promise<Slot
   if (start === undefined) throw new Error(`heavy: can't read the start time of pid ${w.pid}`);
   const id = `${w.pid}-${start}`;
   const flag = join(choosing, `0-${id}`);
+  const write = ({ name, since }: Ticket, first: boolean) =>
+    writeWhole(
+      join(tickets, name),
+      JSON.stringify({ label, cwd: w.cwd, since, halves, first, short, timing }),
+    );
   let mine: Ticket;
   try {
     fs.mkdirSync(choosing, { recursive: true });
     fs.mkdirSync(tickets, { recursive: true });
     fs.mkdirSync(running, { recursive: true });
+    fs.mkdirSync(join(w.dir, PASSED), { recursive: true });
     sweep(w);
     fs.writeFileSync(flag, "");
     const seq = 1 + Math.max(0, ...readTickets(w, "tickets").map((t) => t.seq));
@@ -327,6 +487,8 @@ export const take = async (w: World, label: string, ask: Ask = {}): Promise<Slot
       place: `${seq}-${id}`,
       halves,
       first,
+      short,
+      timing,
       seq,
       takerPid: w.pid,
       takerStart: start,
@@ -336,10 +498,7 @@ export const take = async (w: World, label: string, ask: Ask = {}): Promise<Slot
       cwd: w.cwd,
       since: w.now(),
     };
-    fs.writeFileSync(
-      join(tickets, mine.name),
-      JSON.stringify({ label, cwd: w.cwd, since: mine.since, halves, first }),
-    );
+    write(mine, first);
   } catch (e) {
     // A folder this process may not write, such as a sandboxed session's:
     // the job runs, as it did before the limit.
@@ -352,18 +511,24 @@ export const take = async (w: World, label: string, ask: Ask = {}): Promise<Slot
   let said = "";
   let saidAt = 0;
   for (;;) {
+    let all: Ticket[];
     let ahead: Ticket[];
     try {
       if (live(w, "choosing").length > 0) {
         await w.sleep(CHOOSING_MS);
         continue;
       }
-      const all = live(w, "tickets");
+      all = live(w, "tickets");
       if (!all.some((t) => t.name === mine.name))
         throw new Gone(`heavy: ticket ${mine.name} vanished while it waited`);
       if (ask.pid !== undefined && !w.starts([ask.pid]).has(ask.pid)) {
         fs.rmSync(join(tickets, mine.name), { force: true });
         throw new Gone(`heavy: pid ${ask.pid}, for which ${label} waited, has ended`);
+      }
+      if (short && mayPass(w, mine, all) !== first) {
+        first = !first;
+        write(mine, first);
+        continue;
       }
       ahead = aheadOf(w, mine, all);
     } catch (e) {
@@ -379,21 +544,27 @@ export const take = async (w: World, label: string, ask: Ask = {}): Promise<Slot
       const runs = marked(w);
       const holders = ahead.filter((t) => runs.has(t.place) || t.halves === undefined);
       const waiting = ahead.length - holders.length;
+      const work = workOf(w, all);
       kind = `slots ${ahead.map((t) => t.name).join(" ")}`;
       why = `${label} waits for a heavy-work slot, ${slots} in all: ${[
-        ...holders.map((t) => describe(w, t)),
+        ...holders.map((t) => describe(w, t, work)),
         ...(waiting > 0 ? [`${waiting} waiting ahead`] : []),
       ].join(", ")} (node scripts/heavy.ts status)`;
     } else {
       const load = w.load();
       const memory = w.memory();
       if (load <= maxLoad && memory >= minMemory) {
+        const front = short && first ? frontOf(w, mine, all) : undefined;
+        const passing = front === undefined ? undefined : countPassing(w, front);
+        // Others passed it meanwhile, as many as may.
+        if (front !== undefined && passing === undefined) continue;
         fs.writeFileSync(mark, "");
         // Read again now that the mark is there: a job that goes first and came
         // in between either sees it, or is seen here.
         const still = halvesOf(aheadOf(w, mine, readTickets(w, "tickets"))) + halves <= slots * 2;
         if (still) break;
         fs.rmSync(mark, { force: true });
+        if (passing !== undefined) fs.rmSync(passing, { force: true });
         await w.sleep(POLL_MS);
         continue;
       }
@@ -455,32 +626,66 @@ export const give = (w: World, name: string): void => {
   fs.rmSync(join(w.dir, RUNNING, `${m[1]}-${m[2]}-${m[3]}`), { force: true });
 };
 
+/** Ends `pid` and all it started: asked to, then, those left after `SHORT_GRACE_MS`, killed. */
+const endFamily = async (pid: number): Promise<void> => {
+  const family = familyOf(psProcesses(), pid);
+  const left = (signal: NodeJS.Signals | 0) =>
+    family.filter((p) => {
+      try {
+        return process.kill(p, signal);
+      } catch {
+        return false; // it has ended
+      }
+    });
+  left("SIGTERM");
+  for (const until = Date.now() + SHORT_GRACE_MS; left(0).length > 0 && Date.now() < until;)
+    await new Promise((r) => setTimeout(r, 100));
+  left("SIGKILL");
+};
+
 /**
  * Runs `program` in `slot`, freed at its end, on this process's own input and
  * output, and resolves to its exit code.  A signal that ends this process goes
- * to the program, so none runs on outside its slot.
+ * to the program, so none runs on outside its slot.  `short` names a short job:
+ * one that still runs after `limitMs` is stopped, which `STOPPED` says.
  */
 export const runIn = (
   slot: Slot | undefined,
   program: string,
   args: ReadonlyArray<string>,
+  short?: string,
+  limitMs = SHORT_LIMIT_MS,
 ): Promise<number> =>
   new Promise((resolve) => {
     const l = launch(program, args);
+    // Held to its time only in a slot of its own.
+    const held = short !== undefined && slot !== undefined && process.platform !== "win32";
     const child = spawn(l.file, [...l.args], { stdio: "inherit", shell: l.shell });
     for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const)
       process.on(signal, () => child.kill(signal));
     const end = (code: number) => {
+      clearTimeout(limit);
       slot?.release();
       resolve(code);
     };
+    let stopped = false;
+    const limit = held
+      ? setTimeout(async () => {
+          stopped = true;
+          if (child.pid !== undefined) await endFamily(child.pid);
+          console.error(
+            `heavy: stopped by the line, not failed: ${short} still ran after ${limitMs / 1000} s, and --short promises 30. Run it without --short.`,
+          );
+          end(STOPPED);
+        }, limitMs)
+      : undefined;
     child.on("error", (e) => {
       console.error(`heavy: ${program}: ${e.message}`);
       end(127);
     });
-    child.on("exit", (code, signal) =>
-      end(code ?? (signal === null ? 1 : 128 + (os.constants.signals[signal] ?? 0))),
-    );
+    child.on("exit", (code, signal) => {
+      if (!stopped) end(code ?? (signal === null ? 1 : 128 + (os.constants.signals[signal] ?? 0)));
+    });
   });
 
 /** Who holds the slots and who waits, in order, as lines. */
@@ -493,13 +698,16 @@ export const status = (w: World): ReadonlyArray<string> => {
   const all = inLine(live(w, "tickets"));
   if (all.length === 0) return [`no heavy work: ${slots} slots free`];
   const runs = marked(w);
+  const work = workOf(w, all);
   // A ticket with no size is of a checkout that marks nothing: it runs once
   // fewer tickets than there are slots are older than it.
   const holds = (t: Ticket) =>
     t.halves === undefined ? all.filter((o) => older(o, t)).length < slots : runs.has(t.place);
+  const size = (t: Ticket) =>
+    t.timing ? "timing, " : t.short ? "short, " : t.halves === 1 ? "half a slot, " : "";
   return all.map(
     (t) =>
-      `${holds(t) ? "holds" : "waits"}  ${t.halves === 1 ? "half a slot, " : ""}${t.first ? "goes first, " : ""}${describe(w, t)}  ticket ${t.name}`,
+      `${holds(t) ? "holds" : "waits"}  ${size(t)}${t.first && !t.short ? "goes first, " : ""}${describe(w, t, work)}  ticket ${t.name}`,
   );
 };
 
@@ -568,6 +776,23 @@ const psStarts = (pids: ReadonlyArray<number>): ReadonlyMap<number, number> => {
   return found;
 };
 
+/** Every process's parent and CPU time from `ps`, whose `time` is `[[days-]hours:]minutes:seconds`. */
+const psProcesses = (): Processes => {
+  const r = spawnSync("ps", ["-axo", "pid=,ppid=,time="], {
+    encoding: "utf8",
+    maxBuffer: 64 * 1024 * 1024,
+    env: { ...process.env, LC_ALL: "C" },
+  });
+  return new Map(
+    (r.stdout ?? "").split("\n").flatMap((line) => {
+      const m = /^\s*(\d+)\s+(\d+)\s+(?:(\d+)-)?([\d:.]+)\s*$/.exec(line);
+      if (m === null) return [];
+      const cpu = (m[4] as string).split(":").reduce((sum, part) => sum * 60 + Number(part), 0);
+      return [[Number(m[1]), { parent: Number(m[2]), cpu: Number(m[3] ?? 0) * 86_400 + cpu }]];
+    }),
+  );
+};
+
 /** This Mac, or wherever the process runs. */
 export const realWorld = (): World => ({
   dir: process.env["ARROXY_HEAVY_DIR"] ?? join(os.homedir(), ".local", "state", "arroxy-heavy"),
@@ -580,14 +805,15 @@ export const realWorld = (): World => ({
   now: Date.now,
   sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
   starts: psStarts,
+  processes: psProcesses,
   pid: process.pid,
   cwd: process.cwd(),
   say: (line) => console.error(`heavy: ${line}`),
 });
 
 const USAGE = `usage:
-  node scripts/heavy.ts run [--label <what>] [--small] [--first] -- <program> [args…]
-  node scripts/heavy.ts take --pid <pid> [--label <what>] [--small] [--first]
+  node scripts/heavy.ts run [--label <what>] [--small | --short | --timing] [--first] -- <program> [args…]
+  node scripts/heavy.ts take --pid <pid> [--label <what>] [--small | --timing] [--first]
   node scripts/heavy.ts pass <ticket> --pid <pid>
   node scripts/heavy.ts give <ticket>
   node scripts/heavy.ts status`;
@@ -602,17 +828,26 @@ if (import.meta.main) {
       label: { type: "string" },
       pid: { type: "string" },
       small: { type: "boolean", default: false },
+      short: { type: "boolean", default: false },
+      timing: { type: "boolean", default: false },
       first: { type: "boolean", default: false },
     },
   });
-  const ask: Ask = { small: values.small, first: values.first };
+  const { small, short, timing, first } = values;
+  const ask: Ask = { small, short, timing, first };
   const [act, ...rest] = positionals;
   const w = realWorld();
+  if ([small, short, timing].filter(Boolean).length > 1) {
+    console.error(`heavy: a job is small, short or a timing run, not two of them\n${USAGE}`);
+    process.exit(2);
+  }
   if (act === "run" && rest.length > 0) {
     const [program, ...args] = rest as [string, ...string[]];
-    const slot = await take(w, values.label ?? [program, ...args].join(" "), ask);
-    process.exit(await runIn(slot, program, args));
-  } else if (act === "take" && rest.length === 0 && /^\d+$/.test(values.pid ?? "")) {
+    const label = values.label ?? [program, ...args].join(" ");
+    const slot = await take(w, label, ask);
+    process.exit(await runIn(slot, program, args, short ? label : undefined));
+    // Only `run` can hold a short job to its time.
+  } else if (act === "take" && !short && rest.length === 0 && /^\d+$/.test(values.pid ?? "")) {
     const slot = await take(w, values.label ?? `pid ${values.pid}`, {
       ...ask,
       pid: Number(values.pid),

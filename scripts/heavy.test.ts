@@ -18,7 +18,8 @@ const mac = (env: NodeJS.ProcessEnv = {}) => {
   const dir = fs.mkdtempSync(join(os.tmpdir(), "heavy-"));
   dirs.push(dir);
   const table = new Map<number, number>();
-  const m = { dir, table, load: 0, memory: 80, clock: 0 };
+  const cpu = new Map<number, { parent: number; cpu: number }>();
+  const m = { dir, table, cpu, load: 0, memory: 80, clock: 0 };
   const proc = (pid: number, own: Partial<World> = {}) => {
     table.set(pid, 1_700_000_000 + pid);
     const lines: string[] = [];
@@ -37,6 +38,7 @@ const mac = (env: NodeJS.ProcessEnv = {}) => {
       },
       starts: (pids) =>
         new Map(pids.filter((p) => table.has(p)).map((p) => [p, table.get(p) as number])),
+      processes: () => cpu,
       pid,
       cwd: `/code/worktrees/arroxy-${pid}`,
       say: (line) => {
@@ -148,6 +150,80 @@ describe("the heavy-work limit", () => {
     expect(await settled(waits)).toBe(false);
     held?.release();
     expect(await waits).toBeDefined();
+  });
+
+  test("a timing run runs alone: it waits for a small job that runs, and a small one behind it waits for its end", async () => {
+    const { proc } = mac({ ARROXY_HEAVY_SLOTS: "2" });
+    const small = await take(proc(461).w, "typecheck", { small: true });
+    const timing = take(proc(462).w, "5,000 rows", { timing: true });
+    const behind = take(proc(463).w, "typecheck", { small: true });
+    expect(await settled(timing)).toBe(false);
+    small?.release();
+    const alone = await timing;
+    expect(await settled(behind)).toBe(false);
+    alone?.release();
+    expect(await behind).toBeDefined();
+  });
+
+  test("three short jobs pass one that waits, and a fourth only once that has started", async () => {
+    const { proc } = mac({ ARROXY_HEAVY_SLOTS: "1" });
+    const runs = await take(proc(471).w, "vitest");
+    const waits = take(proc(472).w, "vitest");
+    expect(await settled(waits)).toBe(false);
+    const started: Array<Slot> = [];
+    const short = [473, 474, 475, 476].map(async (pid) => {
+      const slot = await take(proc(pid).w, "lint", { short: true });
+      if (slot) started.push(slot);
+    });
+    expect(await settled(Promise.race(short))).toBe(false);
+    runs?.release();
+    // Half a slot each: two run beside each other, then the third.
+    expect(await settled(waits)).toBe(false);
+    expect(started).toHaveLength(2);
+    for (const slot of started.splice(0)) slot.release();
+    expect(await settled(waits)).toBe(false);
+    expect(started).toHaveLength(1);
+    started.pop()?.release();
+    const whole = await waits;
+    expect(await settled(Promise.all(short))).toBe(false);
+    expect(started).toHaveLength(0);
+    whole?.release();
+    await Promise.all(short);
+  });
+
+  test("a short job passes none that goes first, though it came before it", async () => {
+    const { proc } = mac({ ARROXY_HEAVY_SLOTS: "1" });
+    const runs = await take(proc(491).w, "vitest");
+    const waits = take(proc(492).w, "vitest");
+    const short = take(proc(493).w, "lint", { short: true });
+    expect(await settled(short)).toBe(false);
+    const release = take(proc(494).w, "release", { first: true });
+    expect(await settled(release)).toBe(false);
+    runs?.release();
+    const first = await release;
+    expect(await settled(short)).toBe(false);
+    first?.release();
+    // Then it may pass the one that waits, or not.
+    await Promise.all([short, waits].map(async (job) => (await job)?.release()));
+  });
+
+  test("status names a job that did no work for ten minutes, and not one whose child's child works", async () => {
+    const { proc, m } = mac();
+    const hangs = proc(481);
+    await take(hangs.w, "hangs", { small: true });
+    await take(proc(482).w, "works", { small: true });
+    m.cpu.set(481, { parent: 1, cpu: 5 });
+    m.cpu.set(482, { parent: 1, cpu: 5 });
+    m.cpu.set(1482, { parent: 482, cpu: 0 });
+    for (let minute = 0; minute <= 11; minute++) {
+      m.clock = minute * 60_000;
+      m.cpu.set(2482, { parent: 1482, cpu: minute * 3 });
+      status(hangs.w);
+    }
+    expect(status(hangs.w).map((l) => /no work for \d+ min/.exec(l)?.[0])).toEqual([
+      "no work for 11 min",
+      undefined,
+    ]);
   });
 
   test("two days on, a job that runs still counts as running, its slot handed on or not, and the mark of one that ended is gone", async () => {
