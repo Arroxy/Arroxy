@@ -2,11 +2,12 @@
 // against servers of the test's own on loopback.
 
 import * as http from "node:http";
-import type { AddressInfo } from "node:net";
+import type { AddressInfo, LookupFunction } from "node:net";
+import Undici from "@effect/platform-node/Undici";
 import { expect, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { makeAgents, readBody } from "../src/http.ts";
-import { currentRoute, makeRoutes } from "../src/routes.ts";
+import { currentRoute, dispatcherFor, makeRoutes } from "../src/routes.ts";
 import type { Route } from "../src/settings.ts";
 import type { Micros } from "../src/time.ts";
 
@@ -127,6 +128,32 @@ it.effect(
       );
       expect(yield* Effect.flip(socks4.request(host.url))).toMatchObject({ answered: false });
       expect(host.seen).toEqual([]);
+    }).pipe(Effect.scoped),
+);
+
+it.effect(
+  "a host with an IPv4 and an IPv6 address answers over the one this computer reaches, though the core is busy for a moment as it connects",
+  () =>
+    Effect.gen(function* () {
+      const host = yield* serving(() => ({ body: "here" }));
+      // The server listens on the first address alone, as on a computer without IPv6.
+      const lookup = ((_name, _options, found) => {
+        found(null, [
+          { address: "127.0.0.1", family: 4 },
+          { address: "::1", family: 6 },
+        ]);
+        // The connection has begun: the thread stays busy past Node's own limit for an address.
+        for (const until = performance.now() + 400; performance.now() < until;);
+      }) as LookupFunction;
+      const agent = yield* Effect.acquireRelease(
+        Effect.sync(() => dispatcherFor(direct, { connect: { lookup } })),
+        (a) => Effect.promise(() => a.destroy()),
+      );
+      const url = host.url.replace("127.0.0.1", "two.example");
+      const got = yield* Effect.promise(() =>
+        Undici.request(url, { dispatcher: agent }).then((r) => r.body.text()),
+      );
+      expect(got).toBe("here");
     }).pipe(Effect.scoped),
 );
 

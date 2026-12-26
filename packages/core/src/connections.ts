@@ -24,6 +24,15 @@ import * as os from "node:os";
 import * as tls from "node:tls";
 import Undici from "@effect/platform-node/Undici";
 
+// How long each address of a host with several may take to connect before the
+// next one is tried, for every connection the core opens.  Node gives each 250
+// ms and only the last one longer: where that is an IPv6 address this computer
+// can't reach, a far host, a lost packet or a core busy just as it connects
+// loses a host that answers.  2 s leave room for a first packet lost and sent
+// again after one, and for a route's check of 5 s (routes.ts).  The price: a
+// first address nothing answers on holds each new connection that long.
+net.setDefaultAutoSelectFamilyAttemptTimeout(2000);
+
 /** How connections are looked at, in ms, which tests shorten. */
 export interface Looks {
   readonly every: number;

@@ -32,10 +32,13 @@ export interface RequestFailure {
 // of being offline.
 const NO_ANSWER =
   /\b(ENOTFOUND|EAI_AGAIN|ENETUNREACH|ENETDOWN|EHOSTUNREACH|EADDRNOTAVAIL|ECONNREFUSED|ETIMEDOUT|UND_ERR_CONNECT_TIMEOUT)\b|ConnectTimeoutError/;
-// An error in words, with its code, which one for several addresses tried in
-// turn (`AggregateError`) carries only there.
+// An error in words, with its code.  One for several addresses tried in turn
+// (`AggregateError`) says how each failed: its own words say nothing, and those
+// undici gives it where one ran out of time name a limit that didn't.
 const reasonOf = (e: unknown) => {
-  const code = (e as { readonly code?: unknown } | null)?.code;
+  const { code, cause } = (e ?? {}) as { readonly code?: unknown; readonly cause?: unknown };
+  const each = [e, cause].find((x) => x instanceof AggregateError)?.errors;
+  if (each !== undefined) return each.map((x) => (x as Error).message).join("; ");
   const text = String(e);
   return typeof code === "string" && !text.includes(code) ? `${text} (${code})` : text;
 };

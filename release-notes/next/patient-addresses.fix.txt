@@ -1,0 +1,1 @@
+Where IPv6 doesn't work, Arroxy now waits longer for a site that is far away or slow to connect.
