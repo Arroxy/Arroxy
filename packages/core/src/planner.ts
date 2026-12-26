@@ -1179,6 +1179,7 @@ export type InactiveWhy =
         | "subtitles_off"
         | "no_subtitles"
         | "no_subtitle_languages"
+        | "no_segment_types"
         | "no_sound_bitrate"
         | "not_covered"
         | "on_a_part"
@@ -2325,6 +2326,7 @@ export interface Acts {
   readonly sponsorBlock: boolean;
   readonly sponsorBlockOn: boolean;
   readonly sponsorBlockCuts: boolean; // its mode is cut
+  readonly noSegmentTypes: boolean; // sponsorBlock.categories names none, and no question asks them or the mode
   readonly subtitleFiles: boolean; // extras.subtitles
   readonly embedSubtitles: boolean; // embed.subtitles
   readonly exactTracks: boolean; // subtitles.tracks set: the languages and sources give way
@@ -2349,7 +2351,8 @@ export const actsOn = (key: string, made: Made, on: Acts): boolean => {
   // The kind's own rule first (kindUses.ts); what follows is the offer's.
   if (!kindActs(key, made, on.takes)) return false;
   // SponsorBlock never acts on a section.
-  if (key === "sponsorBlock.mode") return on.sponsorBlock;
+  if (key === "sponsorBlock.mode")
+    return on.sponsorBlock && !(on.sponsorBlockOn && on.noSegmentTypes);
   if (key.startsWith("sponsorBlock.")) return on.sponsorBlock && on.sponsorBlockOn;
   // Subtitle files and embedding share the languages and sources; the
   // format and place are the files'.
@@ -2412,7 +2415,9 @@ const inactiveWhy = (key: string, made: Made, on: Acts): InactiveWhy => {
       ? { code: "on_a_part" }
       : !on.sponsorBlock
         ? { code: "not_covered" }
-        : { code: "needs_choice", params: { choice: "sponsorBlock.mode" } };
+        : key === "sponsorBlock.mode"
+          ? { code: "no_segment_types" }
+          : { code: "needs_choice", params: { choice: "sponsorBlock.mode" } };
   if (key.startsWith("subtitles.")) {
     const subtitlesOn = made === "subtitles" || on.subtitleFiles || on.embedSubtitles;
     if (
@@ -2459,7 +2464,10 @@ const inactiveWhy = (key: string, made: Made, on: Acts): InactiveWhy => {
 // options, a section over unset or taken (`set`: any value sets it).  Each
 // comes before every setting it switches in `choiceMessages`, the order a
 // question asks in (ARCHITECTURE.md, Questions).
-type Switched = Omit<Acts, "sponsorBlock" | "subtitles" | "noLanguages" | "chapters" | "takes"> & {
+type Switched = Omit<
+  Acts,
+  "sponsorBlock" | "noSegmentTypes" | "subtitles" | "noLanguages" | "chapters" | "takes"
+> & {
   readonly kind: string;
   readonly range: Range | undefined; // the part taken, when it is given
 };
@@ -2983,9 +2991,9 @@ const optionsOf = (
   }
 };
 
-// Whether the subtitle languages are an empty list.
-const namesNone = (choices: { readonly [key: string]: Choice }) => {
-  const v = choices["subtitles.languages"]?.value;
+// Whether a choice that is a list, such as the subtitle languages, is an empty one.
+const namesNone = (choices: { readonly [key: string]: Choice }, key: ChoiceKey) => {
+  const v = choices[key]?.value;
   return Array.isArray(v) && v.length === 0;
 };
 const capOf = (v: unknown) => (typeof v === "number" ? v : undefined);
@@ -3364,11 +3372,13 @@ const resolveAll = (all: Layers, offer: Offer | undefined, known: Known): Plan =
     };
     const guess = madeFor(String(choices["kind"]?.value ?? "as_served"));
     const covers = known.sponsorBlock !== false;
-    const asksLanguages =
-      askedBy(
-        "subtitles.languages",
-        star !== undefined && !notInteractive("subtitles.languages"),
-      ) !== undefined;
+    const asks = (key: ChoiceKey) =>
+      askedBy(key, star !== undefined && !notInteractive(key)) !== undefined;
+    const asksLanguages = asks("subtitles.languages");
+    const noSegmentTypes =
+      namesNone(choices, "sponsorBlock.categories") &&
+      !asks("sponsorBlock.categories") &&
+      !asks("sponsorBlock.mode");
     const switched = (key: string) => choices[key]?.value === true;
     // Whether a choice acts under these answers to the switches the
     // question asks, the rest as the choices give them.
@@ -3401,8 +3411,10 @@ const resolveAll = (all: Layers, offer: Offer | undefined, known: Known): Plan =
           ...s,
           // Never on a section.
           sponsorBlock: covers && moving(made.made) && !s.section,
+          noSegmentTypes,
           subtitles: holds.has("subtitle"),
-          noLanguages: namesNone(choices) && !s.exactTracks && !asksLanguages,
+          noLanguages:
+            namesNone(choices, "subtitles.languages") && !s.exactTracks && !asksLanguages,
           chapters: hasChapters(offer, s.range),
           takes: made.takes,
         },
@@ -3744,12 +3756,16 @@ const resolveAll = (all: Layers, offer: Offer | undefined, known: Known): Plan =
     sponsorBlock: known.sponsorBlock !== false && moving(output) && range === undefined,
     sponsorBlockOn: ![undefined, "off"].includes(value<string | undefined>("sponsorBlock.mode")),
     sponsorBlockCuts: value<string | undefined>("sponsorBlock.mode") === "cut",
+    noSegmentTypes:
+      namesNone(choices, "sponsorBlock.categories") &&
+      choices["sponsorBlock.categories"]?.asked === undefined &&
+      choices["sponsorBlock.mode"]?.asked === undefined,
     subtitleFiles: value("extras.subtitles") === true,
     embedSubtitles: value("embed.subtitles") === true,
     exactTracks: value("subtitles.tracks") !== undefined,
     subtitles: held.has("subtitle"),
     noLanguages:
-      namesNone(choices) &&
+      namesNone(choices, "subtitles.languages") &&
       value("subtitles.tracks") === undefined &&
       choices["subtitles.languages"]?.asked === undefined,
     takes,

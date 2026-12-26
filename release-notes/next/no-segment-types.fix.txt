@@ -1,0 +1,1 @@
+Arroxy now says when Sponsor segments does nothing because no segment type is picked.

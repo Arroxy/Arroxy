@@ -2768,6 +2768,10 @@
       "text": "Used only with a subtitle language picked",
       "note": "Note beside a setting that turns subtitles on, explaining it does nothing because the list of subtitle languages is empty."
     },
+    "no_segment_types": {
+      "text": "Used only with a sponsor segment type picked",
+      "note": "Note beside the Sponsor segments setting (cut out or mark) explaining it does nothing because no type is picked in the setting beside it, Sponsor segment types."
+    },
     "no_sound_bitrate": {
       "text": "Used only where the sound is converted to MP3, M4A or Opus",
       "note": "Note beside the audio bitrate setting explaining it does nothing because the audio file type picked keeps the sound as the site serves it, or has no bitrate, as FLAC and WAV."

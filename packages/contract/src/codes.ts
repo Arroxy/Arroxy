@@ -3561,6 +3561,7 @@ export const inactive = {
   no_spoken_captions: e("No captions in the language it's spoken in"),
   no_chapters: e("The item has no chapters"),
   not_covered: e("SponsorBlock doesn't cover this site"),
+  no_segment_types: e("Used only with a type of segment picked"),
   on_a_part: e("Not used for a part of the item"),
   no_cut: e("Used only to cut out a part or SponsorBlock's segments, or to split into chapters"),
   // Convert, and its quality and speed, under a codec it never makes.

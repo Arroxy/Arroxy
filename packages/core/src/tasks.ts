@@ -2113,6 +2113,15 @@ const byConvert = (key: string) =>
 // A choice's value, undefined where it is set to nothing.
 const setTo = (key: string, v: unknown) =>
   v == null || isNone(key, v) || (Array.isArray(v) && v.length === 0) ? undefined : v;
+// The choices a finished file is made with and judged by: those that act, and
+// SponsorBlock's mode where only an empty list of types keeps it from acting.
+// The types say by themselves that nothing is cut, so the mode isn't changed.
+const judgedOf = (plan: Plan): Plan["choices"] => {
+  const mode = plan.inactive?.["sponsorBlock.mode"];
+  return mode?.why.code === "no_segment_types"
+    ? { ...plan.choices, "sponsorBlock.mode": mode.choice }
+    : plan.choices;
+};
 // What a finished file was made with, of the choices a rework remakes it by
 // (Library's `ResultRecord`, `made`): as its run read them, never a value set
 // once their step had started; and which of them the download's own choices
@@ -2125,7 +2134,7 @@ const fileMadeWith = (
   const steps = startedSteps(t);
   const started: Obj = Object.assign({}, ...Object.values(steps));
   const made = Object.fromEntries(
-    Object.entries(plan.choices).flatMap(([k, c]) => {
+    Object.entries(judgedOf(plan)).flatMap(([k, c]) => {
       const tooLate = !switches(k) && !(k in started) && (readerStep(k) ?? "") in steps;
       return (reworked(k) || picksSubtitles(k)) && !tooLate && setTo(k, c.value) !== undefined
         ? [[k, c.value] as const]
@@ -17726,11 +17735,11 @@ export const makeTasks = (
       if (result === undefined) return undefined;
       const own = yield* ownLayerOf(t, a);
       const { started: _started, startedSources: _sources, ...layers } = yield* layersOf(t, a);
-      const plan = resolve(layers, parse<Offer>(t.offer), knownOf(t, a));
+      const now = judgedOf(resolve(layers, parse<Offer>(t.offer), knownOf(t, a)));
       const { made, madeOwn } = (yield* library.recordOf(result))?.record ?? {};
       const read = made ?? startedLayer(t) ?? {};
       const differs = (k: string) => {
-        const c = plan.choices[k];
+        const c = now[k];
         const mine = c?.layer === "task" || (c?.layer === "add" && own.at === "add");
         if (!mine && madeOwn?.includes(k) !== true) return false;
         const v = setTo(k, c?.value);
@@ -17739,7 +17748,7 @@ export const makeTasks = (
         const chosen = choseAt(t, one) >= (t.ended ?? 0) && k in (own.layer.values ?? {});
         return v !== undefined && (made !== undefined || chosen);
       };
-      const asked = [...new Set([...Object.keys(plan.choices), ...Object.keys(read)])].filter(
+      const asked = [...new Set([...Object.keys(now), ...Object.keys(read)])].filter(
         (k) => (reworked(k) || picksSubtitles(k)) && differs(k),
       );
       if (asked.length === 0) return undefined;

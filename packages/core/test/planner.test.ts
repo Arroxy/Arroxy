@@ -1771,6 +1771,21 @@ describe("screening a nested list", () => {
   });
 });
 
+it("sponsor segments with no type picked say that a type is needed, unless a question asks", () => {
+  const none = { "sponsorBlock.mode": "cut", "sponsorBlock.categories": [] };
+  for (const mode of ["cut", "mark"]) {
+    const why = plan({ add: { ...none, "sponsorBlock.mode": mode } }).inactive;
+    expect(why?.["sponsorBlock.mode"]?.why).toEqual({ code: "no_segment_types" });
+    // The types stay to be picked.
+    expect(why).not.toHaveProperty("sponsorBlock.categories");
+  }
+  const asked = plan({ profile: profile(none), add: { "*": "ask" } });
+  expect(asked.inactive).not.toHaveProperty("sponsorBlock.mode");
+  expect(asked.prompts?.map((x) => x.key)).toEqual(
+    expect.arrayContaining(["sponsorBlock.mode", "sponsorBlock.categories"]),
+  );
+});
+
 // The filters on parts judge an item's
 // parts when its task plans them at `begin`, never its entry.
 describe("filters on parts", () => {
