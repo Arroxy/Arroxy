@@ -2914,8 +2914,8 @@
   },
   "toast": {
     "inDownloads": {
-      "text": "Not changed: that video is already in Downloads",
-      "note": "Brief pop-up when a change to a download, such as its profile or whether it takes a video or its whole list, was not made because the download would then make a second copy of a video another download in the Downloads list already makes. A Show button beside it opens that other download; a Download again button makes the second copy all the same."
+      "text": "Not changed: it's already in Downloads",
+      "note": "Brief pop-up when a change to a download, such as its profile or whether it takes a video or its whole list, was not made because the download would then make a second copy of what another download in the Downloads list already makes. A Show button beside it opens that other download; a Download again button makes the second copy all the same."
     },
     "added": {
       "text": "{count, plural, one {Added # download} other {Added # downloads}}",
@@ -8262,8 +8262,8 @@
       "note": "Title of the side pane for choosing entries from a list. {kind} is the type of list (Mix, channel, playlist, album, liked videos, search results, show, feed, gallery, post and so on), worded as in 'Open the …'. Reads 'Choose from the playlist'."
     },
     "paneOfVideo": {
-      "text": "Download this video",
-      "note": "Title of the side pane for a single video's download choices."
+      "text": "Download this",
+      "note": "Title of the side pane that asks what to download from one link: a video, a song, pictures or another file. Read out by screen readers."
     },
     "lookingUpList": {
       "text": "Looking up the {kind, select, playlist {playlist} album {album} mix {Mix} uploads {channel} liked {liked videos} watch_later {list of videos to watch later} channel {channel} tab {channel} search {search results} show {show} feed {feed} gallery {gallery} post {post} other {playlist}}…",

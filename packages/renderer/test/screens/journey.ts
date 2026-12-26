@@ -363,7 +363,7 @@ export async function openDetails(page: Page, row = page.locator("[role=row][dat
   await expect(row).toBeFocused();
   await page.keyboard.press("Enter");
   const details = page.getByRole("complementary", {
-    name: /^(Download details|Choose from the |Download this video)/,
+    name: /^(Download details|Choose from the |Download this)/,
   });
   await expect(details).toBeVisible();
   return details;

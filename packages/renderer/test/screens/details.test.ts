@@ -35,7 +35,7 @@ async function addSubtitled(p: Page) {
   const row = p.locator("[role=row][data-key]").filter({ hasText: "subtitled" });
   await row.click();
   const details = p.getByRole("complementary", {
-    name: /^(Download details|Choose from the |Download this video)/,
+    name: /^(Download details|Choose from the |Download this)/,
   });
   await details.getByRole("tab", { name: "Choices" }).click();
   return { row, details };
@@ -248,7 +248,7 @@ test("a download's quality grid starts at the formats the quality rule picks; fo
 test("a list's row pauses the whole list by its button, moving to Paused still picked, and resumes it; Cancel in its details cancels what is left of it and keeps what is done, which its row, opened and ticked, counts and Copy links copies without the list itself", async () => {
   const { page, scenario } = await journey(browser, "list-downloading");
   const details = page.getByRole("complementary", {
-    name: /^(Download details|Choose from the |Download this video)/,
+    name: /^(Download details|Choose from the |Download this)/,
   });
   const inSection = (name: string) =>
     page.getByRole("rowgroup", { name: new RegExp(`^${name}`) }).locator("[data-key^='list:']");

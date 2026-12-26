@@ -31,7 +31,7 @@ test("a pasted video's Choose first… pane has its file's name under the title,
   await expect(pasteRow(page, "Fixture")).toContainText("Looked up, ready to download");
   await page.getByRole("button", { name: "Choose first…", disabled: false }).click();
   const pane = page.getByRole("complementary", {
-    name: /^(Download details|Choose from the |Download this video)/,
+    name: /^(Download details|Choose from the |Download this)/,
   });
   const name = pane.getByRole("textbox", { name: "File name", exact: true });
   await expect(name).toHaveValue("Fixture video [video]");

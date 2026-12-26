@@ -804,7 +804,7 @@
     "failed": "The chooser didn't open: {reason}"
   },
   "toast": {
-    "inDownloads": "Not changed: that video is already in Downloads",
+    "inDownloads": "Not changed: it's already in Downloads",
     "added": "{count, plural, one {Added # download} other {Added # downloads}}",
     "lookUpFailed": "{count, plural, one {Couldn't look up the link} other {Couldn't look up # links}}",
     "makingTranscript": "{count, plural, one {Making a transcript} other {Making # transcripts}}",
@@ -2341,7 +2341,7 @@
   },
   "chooser": {
     "paneOfList": "Choose from the {kind, select, playlist {playlist} album {album} mix {Mix} uploads {channel} liked {liked videos} watch_later {list of videos to watch later} channel {channel} tab {channel} search {search results} show {show} feed {feed} gallery {gallery} post {post} other {playlist}}",
-    "paneOfVideo": "Download this video",
+    "paneOfVideo": "Download this",
     "lookingUpList": "Looking up the {kind, select, playlist {playlist} album {album} mix {Mix} uploads {channel} liked {liked videos} watch_later {list of videos to watch later} channel {channel} tab {channel} search {search results} show {show} feed {feed} gallery {gallery} post {post} other {playlist}}…",
     "countingList": "Counting its {entryWord, select, videos {videos} tracks {tracks} posts {posts} items {items} other {items}}",
     "facts": "{kind, select, playlist {Playlist} album {Album} mix {Mix} uploads {Channel} liked {Liked videos} watch_later {Watch later} channel {Channel} tab {Channel} search {Search results} show {Show} feed {Feed} gallery {Gallery} post {Post} other {Playlist}}{tab, select, videos {, Videos tab} shorts {, Shorts tab} streams {, past live streams} podcasts {, Podcasts tab} releases {, Releases tab} playlists {, Playlists tab} other {}}{hasBy, select, yes {{tab, select, videos {, by {by}} shorts {, by {by}} streams {, by {by}} podcasts {, by {by}} releases {, by {by}} playlists {, by {by}} other { by {by}}}} other {}}{hasTotal, select, yes { · {total, plural, one {# {entryWord, select, videos {video} tracks {track} posts {post} items {item} other {item}}} other {# {entryWord, select, videos {videos} tracks {tracks} posts {posts} items {items} other {items}}}}} other {}}",
