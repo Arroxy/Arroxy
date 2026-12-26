@@ -2796,6 +2796,50 @@ it.effect(
     }),
 );
 
+// Bug: Remove would then trash the copy, a file of the person's own.
+it.effect(
+  "a copy on another drive is never taken for a file whose own drive gives no answer, which is found there once it does",
+  () =>
+    Effect.gen(function* () {
+      const s = yield* setupOn({ unwatched: true });
+      const backup = path.join(s.dir, "Backup");
+      fs.mkdirSync(backup);
+      s.lookIn.folders = [backup];
+      const made: Array<{ readonly result: string; readonly at: string }> = [];
+      for (const id of ["One", "Two"]) {
+        const item = { site: "fixture", id, link: `https://fixture.test/${id}` };
+        yield* s.library.begin(s.making(id, { item }), 1);
+        const d = yield* s.deliver(id, id, big(id));
+        made.push({ result: d.result, at: d.files[0]!.path });
+      }
+      const [one, two] = made;
+      fs.copyFileSync(one!.at, path.join(backup, "One.mp4"));
+      const mine = path.join(s.folder, "Mine.mp4");
+      moveTo(one!.at, mine);
+      // Its folder can't be read, though each file in it can be asked for.
+      let silent = true;
+      const asked = Promise.withResolvers<void>();
+      s.looks.stat = (file, stat) =>
+        silent && file === s.folder
+          ? Effect.andThen(
+              Effect.sync(() => asked.resolve()),
+              Effect.fail(new Offline({ path: file })),
+            )
+          : stat(file);
+      const { lib, until } = yield* startedOn(s);
+      yield* lib.mainFile(one!.result);
+      yield* Effect.promise(() => asked.promise);
+      yield* TestClock.adjust("1 minute");
+      expect(yield* lib.locate(two!.result, undefined, false)).toMatchObject({ files: [] });
+      expect((yield* lib.resultRecord(one!.result)) as Rec).toMatchObject({ state: "not_found" });
+      silent = false;
+      fs.rmSync(two!.at);
+      yield* lib.mainFile(two!.result);
+      yield* TestClock.adjust("1 hour");
+      expect(pathOf(yield* until(one!.result, (r) => r["state"] === "present"))).toBe(mine);
+    }),
+);
+
 it.effect("Find it doesn't wait for a look under way, which goes on once it has answered", () =>
   Effect.gen(function* () {
     const { folder, looks, lib, until, one, two } = yield* unwatched;

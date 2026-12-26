@@ -4995,8 +4995,13 @@ export const makeLibrary = (
   // unknown rather than not there.  A file found is read again before it is
   // taken: one the index holds but that is now another file, or none, is
   // indexed again and the match tried again.  Under `searchLock`.
-  // `by`: the matchers it tries, all of them by default.
-  const search = (missing: ReadonlyArray<Missing>, walks: Walks, by = matchers) =>
+  // `byId`: those only their own file ID finds, since what is known may hold
+  // a copy and not yet the file.
+  const search = (
+    missing: ReadonlyArray<Missing>,
+    walks: Walks,
+    byId: ReadonlySet<Missing> = new Set(),
+  ) =>
     Effect.gen(function* () {
       const away = walks === "none" ? [] : yield* indexFolders(walks === "all");
       const recorded = yield* recordedNow;
@@ -5011,12 +5016,23 @@ export const makeLibrary = (
         const c = candidates.get(m) ?? [];
         if (!c.includes(at)) candidates.set(m, [...c, at]);
       };
-      for (const match of by)
+      for (const match of matchers)
         for (const m of missing) {
           if (found.has(m) || unsure.has(m)) continue;
+          if (byId.has(m) && match !== matchers[0]) continue;
           const free = (c: Spotted) =>
             c.size >= MIN_MATCH && !taken.has(inoKey(c.volume, c.ino)) && !recorded(c, m);
-          let r = yield* match(m, free, read);
+          // Its match, none where a file that may be it gave no answer.
+          const matched = Effect.gen(function* () {
+            const before = state.offline;
+            state.offline = false;
+            const r = yield* match(m, free, read);
+            const silent = state.offline;
+            if (silent) unsure.add(m);
+            state.offline ||= before;
+            return silent ? undefined : r;
+          });
+          let r = yield* matched;
           for (let tries = 0; r !== undefined && !("candidate" in r); tries++) {
             const there = yield* thereNow(r.to);
             if (there === "ok") break;
@@ -5024,7 +5040,7 @@ export const makeLibrary = (
               state.offline = true;
               unsure.add(m);
             }
-            r = there === "stale" && tries < 2 ? yield* match(m, free, read) : undefined;
+            r = there === "stale" && tries < 2 ? yield* matched : undefined;
           }
           if (r === undefined) continue;
           if ("candidate" in r) offer(m, r.candidate);
@@ -5098,7 +5114,7 @@ export const makeLibrary = (
         }
         yield* takeNamed(volumes, left, silent);
         if (none()) return silent;
-        const { found } = yield* search(left, "unread", matchers.slice(0, 1));
+        const { found } = yield* search(left, "unread", new Set(left));
         left = left.filter((m) => !found.has(m));
         if (left.length === 0) return silent;
       }
@@ -5419,18 +5435,22 @@ export const makeLibrary = (
   // now saying what is there, so a true copy elsewhere is taken in the same
   // search.  Answers each file as its last search left it, `away` when
   // either search found a volume that stopped answering, and the writes of
-  // both, as `writeWithBeside` does.  `by` as for `search`.  Under
+  // both, as `writeWithBeside` does.  `byId` as for `search`.  Under
   // `searchLock`.
-  const searchAndWrite = (missing: ReadonlyArray<Missing>, walks: Walks, by = matchers) =>
+  const searchAndWrite = (
+    missing: ReadonlyArray<Missing>,
+    walks: Walks,
+    byId?: ReadonlySet<Missing>,
+  ) =>
     Effect.gen(function* () {
-      const s = yield* search(missing, walks, by);
+      const s = yield* search(missing, walks, byId);
       const w = yield* writeInTurn([...s.found.values()]);
       const again = w.stale.filter((r) => s.found.get(r.m) === r);
       if (again.length === 0) return { ...s, ...w };
       const s2 = yield* search(
         again.map((r) => r.m),
         walks === "none" ? "none" : "unread",
-        by,
+        byId,
       );
       const w2 = yield* writeInTurn([...s2.found.values()]);
       const found = new Map(s.found);
@@ -5472,11 +5492,12 @@ export const makeLibrary = (
         const mayBe = news === undefined ? () => true : mayBeAmong(news);
         const rows = (yield* rowsOf(results)).filter((m) => isMedia(m) && mayBe(m));
         if (results === undefined) {
-          // Those owed a look wait for it, but for what a watch told of.
+          // Those owed a look wait for it, but a watch may tell of one's file.
           const missing = rows.filter(
             (m) => m.at !== undefined && (added !== undefined || !owed.has(m.result)),
           );
-          if (missing.length > 0) yield* searchAndWrite(missing, "unread");
+          const byId = new Set(missing.filter((m) => owed.has(m.result)));
+          if (missing.length > 0) yield* searchAndWrite(missing, "unread", byId);
           return;
         }
         for (const m of rows) owed.set(m.result, { since: asked, searched: undefined });
@@ -5485,8 +5506,13 @@ export const makeLibrary = (
         asksLeft = 3;
         const due = (yield* foldersDue(missing)).length > 0;
         yield* takeNamed(new Set(missing.map((m) => m.volume)), missing);
-        const s = yield* searchAndWrite(missing, "unread", due ? matchers.slice(0, 1) : matchers);
-        if (!due) searchedAll(missing, s);
+        yield* indexFolders(false);
+        const byId = due ? new Set(missing) : yield* besideSilence(missing);
+        const s = yield* searchAndWrite(missing, "none", byId);
+        searchedAll(
+          missing.filter((m) => !byId.has(m)),
+          s,
+        );
       }),
     );
   // The results a file of which went missing, until a look for them
@@ -5539,6 +5565,26 @@ export const makeLibrary = (
       }
       return due;
     });
+  // Those of `missing` whose own drive gave no answer, one of `silent` or one
+  // with a folder that didn't as it was last walked: their file may lie there
+  // still, so a copy elsewhere isn't taken for it.
+  const besideSilence = (
+    missing: ReadonlyArray<Missing>,
+    silent: ReadonlySet<string> = new Set(),
+  ) =>
+    Effect.gen(function* () {
+      const out = new Set<Missing>();
+      if (silent.size === 0 && silentFolders.length === 0) return out;
+      for (const m of missing) {
+        const mount = yield* host.mountOf(m.volume);
+        if (mount === undefined || silent.has(m.volume)) out.add(m);
+        else
+          for (const f of silentFolders)
+            if (isWithin(f, mount) && (yield* host.onShare(f)) === (yield* host.onShare(mount)))
+              out.add(m);
+      }
+      return out;
+    });
   // Looks for the files owed one (`readNames`), and answers undefined; or how
   // long to wait first, in µs, while the last look's rest lasts.  A file
   // stays owed while its drive isn't mounted, and where a file or a folder
@@ -5566,22 +5612,17 @@ export const makeLibrary = (
         const ended = yield* now;
         restUntil = ended + Math.max(REST_AT_LEAST, REST_TIMES * (ended - begun));
       }
-      // Whose own drive gave no answer: a copy elsewhere isn't taken for it.
-      const unsure = new Set<Missing>();
-      for (const m of missing) {
-        const mount = yield* host.mountOf(m.volume);
-        if (mount === undefined || silent.has(m.volume)) unsure.add(m);
-        else
-          for (const f of silentFolders)
-            if (isWithin(f, mount) && (yield* host.onShare(f)) === (yield* host.onShare(mount)))
-              unsure.add(m);
+      const byId = yield* besideSilence(missing, silent);
+      const left = missing.filter((m) => owed.get(m.result)?.searched !== index.version());
+      if (left.length > 0) {
+        const s = yield* searchAndWrite(left, "none", byId);
+        searchedAll(
+          left.filter((m) => !byId.has(m)),
+          s,
+        );
       }
-      const left = missing.filter(
-        (m) => !unsure.has(m) && owed.get(m.result)?.searched !== index.version(),
-      );
-      if (left.length > 0) searchedAll(left, yield* searchAndWrite(left, "none"));
       for (const m of missing)
-        if (silent.size === 0 && !unsure.has(m) && owed.get(m.result)?.searched !== undefined)
+        if (silent.size === 0 && !byId.has(m) && owed.get(m.result)?.searched !== undefined)
           owed.delete(m.result);
       return undefined;
     }),
