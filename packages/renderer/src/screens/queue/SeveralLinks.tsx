@@ -17,6 +17,7 @@ import { Hinted } from "@/components/hint";
 import { Shortcut } from "@/components/shortcut";
 import { Pane } from "@/components/pane";
 import { type Plan, type PlanPayload, useStore } from "@/store";
+import { oneAtATime } from "@/view/oneAtATime";
 import { type Verdict, VerdictNote } from "@/screens/queue/PasteRow";
 import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
@@ -100,8 +101,8 @@ const lightOf = (links: ReadonlyArray<string>) =>
 
 /**
  * The light plan's answer for each of `links`, asking the core only about
- * those it hasn't answered for, and again about those it answered for at
- * an older generation; and whether the last first ask failed, with
+ * those it hasn't answered for, and again, one question at a time, about
+ * those it answered for at an older generation; and whether the last first ask failed, with
  * a way to ask again.
  */
 export function useSitePlans(links: ReadonlyArray<string>): {
@@ -151,18 +152,18 @@ export function useSitePlans(links: ReadonlyArray<string>): {
   // back after the queue changed included; a failed one waits for the next.
   const stale = gen < 0 ? [] : links.filter((l) => known.has(l) && askedAt.get(l) !== gen);
   const staleKey = stale.length ? JSON.stringify([gen, stale]) : "";
+  const [askAgain] = useState(oneAtATime);
   useEffect(() => {
     if (!stale.length) return;
     let live = true;
-    const at = generation;
-    s.plan(lightOf(stale)).then(
-      (a) => {
-        if (!live) return;
-        keep(a, at);
-        setAnswered((n) => n + 1);
-      },
-      () => undefined,
-    );
+    askAgain(async () => {
+      if (!live) return;
+      const at = generation;
+      const a = await s.plan(lightOf(stale));
+      if (!live) return;
+      keep(a, at);
+      setAnswered((n) => n + 1);
+    });
     return () => {
       live = false;
     };

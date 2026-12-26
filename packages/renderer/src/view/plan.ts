@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { type Plan, type PlanPayload, useStore } from "@/store";
 import { problemsOf } from "./refused";
+import { oneAtATime } from "./oneAtATime";
 import { type Got, planState, type Refusal } from "./shown-plan";
 
 type Tasks = ReturnType<typeof useStore>["tasks"];
@@ -34,7 +35,8 @@ export type PlanWait = ReturnType<typeof planState> & { readonly retry: () => vo
  * shows them: once a task of an item the answer names starts, ends, goes or
  * stops being a look-up, as the window's tasks show, it asks again, the
  * answer before standing in meanwhile.  What the window holds no task of,
- * such as a result forgotten from the library, it doesn't follow.
+ * such as a result forgotten from the library, it doesn't follow.  It has one
+ * question on its way at a time, the next for what the screen shows by then.
  */
 export function usePlanWait(
   p: PlanPayload | undefined,
@@ -83,14 +85,18 @@ export function usePlanWait(
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [got, itemTasks]);
+  const [ask] = useState(oneAtATime);
   useEffect(() => {
     if (key === "") return;
     let live = true;
     const under = s.tasks;
-    s.plan((JSON.parse(key) as [PlanPayload])[0]).then(
-      (plan) => live && setGot({ key, plan, thing: keep ?? false, under }),
-      (e: unknown) => live && setRefused({ key, problems: problemsOf(e) }),
-    );
+    ask(async () => {
+      if (!live) return;
+      await s.plan((JSON.parse(key) as [PlanPayload])[0]).then(
+        (plan) => live && setGot({ key, plan, thing: keep ?? false, under }),
+        (e: unknown) => live && setRefused({ key, problems: problemsOf(e) }),
+      );
+    });
     return () => {
       live = false;
     };
