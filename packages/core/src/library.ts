@@ -6568,8 +6568,12 @@ export const makeLibrary = (
         part: string;
         not_found: number | null;
         arrived: string | null;
+        claimed: number;
       }>`
-        SELECT i.key AS item, r.id AS result, f.path, f.volume, f.part, f.not_found, f.arrived
+        SELECT i.key AS item, r.id AS result, f.path, f.volume, f.part, f.not_found, f.arrived,
+          EXISTS (SELECT 1 FROM library_files o JOIN library_results s ON s.id = o.result
+            WHERE o.volume = f.volume AND o.path = f.path AND o.result <> f.result
+              AND s.deleted IS NULL) AS claimed
         FROM json_each(${JSON.stringify(items.map((i) => [i.site, i.id]))}) i
         CROSS JOIN library_results r ON r.item_site = i.value ->> 0 AND r.item_id = i.value ->> 1
           AND r.kind = ${kind} AND r.deleted IS NULL AND r.part_copy = 0
@@ -6578,9 +6582,10 @@ export const makeLibrary = (
       let rows = yield* read;
       // Writing a playlist is an act, which checks the files it lists first:
       // here by their folders' listings, one look for all the files in each,
-      // and by a check of their own those a listing doesn't bear out.
+      // and by a check of their own those a listing doesn't bear out, or can't:
+      // where another result records the same place, whose file is there.
       const doubted = new Set<string>();
-      for (const f of rows) if (!(yield* looks.agrees(f))) doubted.add(f.result);
+      for (const f of rows) if (f.claimed !== 0 || !(yield* looks.agrees(f))) doubted.add(f.result);
       if (doubted.size > 0) {
         yield* check([...doubted]);
         rows = yield* read;
