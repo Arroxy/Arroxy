@@ -108,7 +108,7 @@ it.effect(
 // Bug: Start now on a download the pass had offered before waited until the
 // pass had offered every other one, seconds with thousands waiting.
 it.effect(
-  "a step readied again while a pass runs is offered next, though the pass offered it before; one whose hold's time comes then waits for the pass to end",
+  "a step readied again while a pass runs is offered next, though the pass offered it before",
   () =>
     Effect.gen(function* () {
       const offered: Array<string> = [];
@@ -116,27 +116,60 @@ it.effect(
       const d: Effect.Success<ReturnType<typeof makeDispatcher>> = yield* makeDispatcher((s) =>
         Effect.gen(function* () {
           offered.push(s.task);
-          if (s.task === "3") {
-            yield* d.ready(step("1"), { turn: "A", lane: "now" });
-            // Comes while this offer is under way.
-            yield* TestClock.adjust("1 second");
-          }
-          if (offered.length === 11) yield* Deferred.succeed(all, undefined);
-          return offered.length > 2
-            ? started
-            : ({
-                _tag: "hold",
-                hold: hold(
-                  { code: "pacing", params: { site: "s", cap: false } },
-                  s.task === "2" ? { until: (yield* now) + 1_000_000 } : { keys: ["other"] },
-                ),
-              } as const);
+          if (s.task === "3") yield* d.ready(step("1"), { turn: "A", lane: "now" });
+          if (offered.length === 10) yield* Deferred.succeed(all, undefined);
+          return offered.length > 1 ? started : ({ _tag: "hold", hold: keyed("other") } as const);
         }),
       );
       for (let i = 1; i <= 9; i++)
         yield* d.ready(step(String(i)), { turn: "A", lane: "turn", order: i });
       yield* Deferred.await(all);
-      expect(offered).toEqual(["1", "2", "3", "1", "4", "5", "6", "7", "8", "9", "2"]);
+      expect(offered).toEqual(["1", "2", "3", "1", "4", "5", "6", "7", "8", "9"]);
+    }),
+);
+
+// Bug: a site's turn that came up while a pass ran went to the step the pass
+// had come to, so two playlists no longer took turns.
+it.effect(
+  "the turns of two sites that come up while a pass runs go to each one's steps in order, those the pass offered before first, and don't keep it from the steps behind them",
+  () =>
+    Effect.gen(function* () {
+      const went: Array<string> = [];
+      const all = yield* Deferred.make<number>();
+      let offers = 0;
+      const free: Record<string, number> = { r: 1_300_000, s: 1_000_000 };
+      const d = yield* makeDispatcher((s) =>
+        Effect.gen(function* () {
+          offers++;
+          const at = yield* now;
+          const site = s.task[0]!;
+          const next = free[site];
+          if (next !== undefined) {
+            if (at < next)
+              return {
+                _tag: "hold",
+                hold: hold(
+                  { code: "pacing", params: { site, cap: false } },
+                  { until: next, keys: [`pacing:${site}`] },
+                ),
+              } as const;
+            free[site] = at + 1_000_000;
+          }
+          // Of no site that spaces its requests, each of which takes a while.
+          else yield* TestClock.adjust("600 millis");
+          went.push(s.task);
+          if (s.task === "last") yield* Deferred.succeed(all, offers);
+          return started;
+        }),
+      );
+      const many = (site: string) => Array.from({ length: 50 }, (_, i) => `${site}${i + 1}`);
+      const steps = [...many("s"), ...many("r"), ..."abcdef", "s51", "r51", "last"];
+      for (const [order, task] of steps.entries())
+        yield* d.ready(step(task), { turn: "A", lane: "turn", order });
+      const made = yield* Deferred.await(all);
+      expect(went).toEqual(["a", "b", "s1", "c", "r1", "d", "s2", "e", "r2", "f", "s3", "last"]);
+      // Each once, and for each turn the step that took it and the one behind.
+      expect(made).toBeLessThanOrEqual(steps.length + 2 * 5);
     }),
 );
 
