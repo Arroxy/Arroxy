@@ -256,7 +256,9 @@ export const openProject = (base: string, lang: string): Project => {
       state[pkg][l.path] = { hash: "", meaning: meaningOf(l.leaf), prior: refused, refused };
     }
   const labels: Record<string, Project["labels"][string]> = {};
-  const settings = settingNames(source.client.map((l) => ({ path: l.path, text: l.leaf.text })));
+  const settings = settingNames(
+    PACKAGES.flatMap((pkg) => source[pkg].map((l) => ({ path: l.path, text: l.leaf.text }))),
+  );
   for (const [name, screen] of Object.entries(loadScreens(base))) {
     const [pkg, key] = screen.label.split(":") as [Pkg, string];
     const label = words[pkg]?.get(key);
