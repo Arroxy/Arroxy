@@ -72,6 +72,7 @@ import {
   waitsForExplore,
   withoutPartitioned,
 } from "./exploreRules.ts";
+import { adBoxes } from "./adBoxes.ts";
 import { popupPreferences, popupWindow } from "./explorePopup.ts";
 import { pressesIn } from "./presses.ts";
 import type { Look, Surroundings } from "./chromiumLook.ts";
@@ -368,9 +369,28 @@ export const explore = (opts: {
     pushes.change();
   });
 
-  // ---- Ads: requests only, since hiding a page's elements needs a preload
-  // in it.
-  let blocker: Promise<ElectronBlocker> | undefined;
+  // ---- Ads: their requests are stopped, and the boxes they leave hidden by a
+  // style sheet as each page opens (adBoxes.ts).  What only a script in the
+  // page could do is left, such as a video's own ads.
+  let blocker:
+    | Promise<{ readonly stops: ElectronBlocker; readonly boxesOf: (url: string) => string }>
+    | undefined;
+  // The style sheet for a page's ad boxes, while ads stop, and the open page's own.
+  let boxesOf: ((url: string) => string) | undefined;
+  let boxes: { readonly wc: WebContents; readonly key: Promise<string | undefined> } | undefined;
+  // The page just opened has none yet, and none that stood is left as ads are allowed again.
+  const hideBoxes = (wc: WebContents, opened = false) => {
+    const was = boxes?.wc === wc && !opened ? boxes.key : undefined;
+    void was
+      ?.then((key) => (key === undefined ? undefined : wc.removeInsertedCSS(key)))
+      .catch(() => undefined);
+    const css = boxesOf?.(wc.getURL()) ?? "";
+    boxes =
+      css === ""
+        ? undefined
+        : // Of the person's origin, so no rule of the site's shows a box again.
+          { wc, key: wc.insertCSS(css, { cssOrigin: "user" }).catch(() => undefined) };
+  };
   let failedAt = -Infinity;
   const listsFile = path.join(opts.folder, "adblock.bin");
   const cached = async (age: number) => {
@@ -402,6 +422,7 @@ export const explore = (opts: {
     });
   const lists = async () => {
     const fresh = await cached(listsFor).catch(() => undefined);
+    // Lists kept before boxes were hidden hold no rule for them, and serve until they age.
     if (fresh !== undefined) return fresh;
     // Fetched only on the core's route, and a refusal, such as a proxy's
     // 407 or a portal's page, is never taken for a list.
@@ -416,7 +437,7 @@ export const explore = (opts: {
           return new Response(text);
         },
         adsAndTrackingLists,
-        { loadCosmeticFilters: false, loadNetworkFilters: true },
+        { loadCosmeticFilters: true, loadNetworkFilters: true },
       );
       // A page a network answers with in the lists' place reads as a few odd rules.
       if (b.getFilters().networkFilters.length < 1_000) throw new Error("no list of ads came");
@@ -429,22 +450,31 @@ export const explore = (opts: {
       throw e;
     }
   };
+  const useBoxes = (of: typeof boxesOf) => {
+    if (of === boxesOf) return;
+    boxesOf = of;
+    const wc = view?.webContents;
+    // One still to open gets its own as it does.
+    if (wc !== undefined && framed && !wc.isDestroyed()) hideBoxes(wc);
+  };
   // The look owns the session's request hooks, and runs the blocker's.
   const blockAds = async () => {
     if (!adBlock) {
       look.ads(undefined);
       adsStopped = false;
+      useBoxes(undefined);
       return;
     }
     if (blocker === undefined && Date.now() - failedAt < listsRetry) return;
-    blocker ??= lists();
+    blocker ??= lists().then((stops) => ({ stops, boxesOf: adBoxes(stops) }));
     const had = ads();
     try {
       const b = await blocker;
       adsFailed = false;
       if (adBlock) {
-        look.ads(b);
+        look.ads(b.stops);
         adsStopped = true;
+        useBoxes(b.boxesOf);
       }
     } catch (e) {
       console.error("Explore's ad lists:", e);
@@ -816,6 +846,7 @@ export const explore = (opts: {
     });
     wc.on("did-navigate", () => {
       asked = undefined;
+      hideBoxes(wc, true);
       // Chromium keeps zoom per host: each host Explore reaches gets its zoom.
       wc.setZoomFactor(pageZoom / 100);
       // The page before it may have stopped as this one was on its way.
