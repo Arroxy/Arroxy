@@ -94,6 +94,10 @@
       "commands-paste-anywhere": "Sous Windows, les commandes qu’Arroxy vous propose de copier fonctionnent désormais aussi dans l’Invite de commandes.",
       "safer-explore_lead": "Explorer est désormais plus sûr.",
       "safer-explore": "Explorer utilise un moteur de navigateur plus récent, avec des correctifs de sécurité de novembre et décembre. Une fenêtre ouverte par un site affiche toujours l’adresse de ce site, et si une page lance d’elle-même un téléchargement, Arroxy vous demande d’abord votre accord."
+    },
+    "v1_2_2": {
+      "agents-trial-run": "Si un agent IA demande un essai à blanc d’une modification ou d’une suppression mais formule mal sa demande, Arroxy le lui signale désormais au lieu d’exécuter l’opération pour de vrai.",
+      "one-plan-at-a-time": "Quand vous collez mille liens ou plus et les laissez en attente, Arroxy ne s’arrête plus au bout de quelques minutes."
     }
   }
 }

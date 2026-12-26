@@ -94,6 +94,10 @@
       "commands-paste-anywhere": "在 Windows 上，Arroxy 顯示供您複製的命令，現在也能在命令提示字元中使用。",
       "safer-explore_lead": "更安全的「探索」。",
       "safer-explore": "「探索」改用較新的瀏覽器引擎，包含 11 月和 12 月的安全性修正。網站開啟的視窗一律會顯示該網站的網址；如果頁面試圖自行開始下載，Arroxy 會先詢問您。"
+    },
+    "v1_2_2": {
+      "agents-trial-run": "如果 AI 代理程式想試執行一項變更或刪除，但要求寫得不對，Arroxy 現在會指出問題，而不會真的執行。",
+      "one-plan-at-a-time": "貼上一千個或更多連結後擱著不動，Arroxy 不會再於幾分鐘後停止運作。"
     }
   }
 }

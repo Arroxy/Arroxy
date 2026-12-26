@@ -30604,6 +30604,21 @@
       },
       "review": "ok",
       "back": "Explore runs on a newer browser engine, with security patches from November and December. A window opened by a site always shows that site's address, and if a page wants to start a download on its own, Arroxy asks you about it first."
+    },
+    "notes.v1_2_2.agents-trial-run": {
+      "hash": "d89986509e18a96f",
+      "meaning": "f1cb6c5e41c399bf",
+      "review": "ok",
+      "back": "If an AI agent asks for a trial run of a change or deletion but words the request wrongly, Arroxy now reports that instead of really carrying out the action."
+    },
+    "notes.v1_2_2.one-plan-at-a-time": {
+      "hash": "c212121cafb39a89",
+      "meaning": "56ad7cfa2e1f960f",
+      "terms": {
+        "link": "link"
+      },
+      "review": "ok",
+      "back": "If you paste a thousand or more links and leave them there, Arroxy no longer closes itself after a few minutes."
     }
   },
   "models": {

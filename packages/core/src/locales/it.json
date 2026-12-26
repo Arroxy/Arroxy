@@ -94,6 +94,10 @@
       "commands-paste-anywhere": "Su Windows, i comandi che Arroxy ti mostra da copiare ora funzionano anche nel Prompt dei comandi.",
       "safer-explore_lead": "Esplora è più sicuro.",
       "safer-explore": "Esplora usa un motore del browser più recente, con correzioni di sicurezza di novembre e dicembre. Una finestra aperta da un sito mostra sempre l'indirizzo di quel sito, e se una pagina cerca di avviare da sola un download, Arroxy ti chiede prima conferma."
+    },
+    "v1_2_2": {
+      "agents-trial-run": "Se un agente IA chiede di simulare una modifica o un'eliminazione ma formula male la richiesta, ora Arroxy glielo dice invece di eseguire davvero l'operazione.",
+      "one-plan-at-a-time": "Se incolli mille o più link e li lasci in attesa, Arroxy non si chiude più dopo qualche minuto."
     }
   }
 }

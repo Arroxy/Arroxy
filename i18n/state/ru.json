@@ -30369,6 +30369,21 @@
       },
       "review": "ok",
       "back": "Explore runs on a newer browser engine with security fixes for November and December. In a window opened by a site, that site's address is always visible, and if a page starts a download itself, Arroxy asks you first."
+    },
+    "notes.v1_2_2.agents-trial-run": {
+      "hash": "d89986509e18a96f",
+      "meaning": "f1cb6c5e41c399bf",
+      "review": "ok",
+      "back": "If an AI agent asks to carry out a change or deletion in trial mode but words the request incorrectly, Arroxy now tells it so rather than performing the action for real."
+    },
+    "notes.v1_2_2.one-plan-at-a-time": {
+      "hash": "c212121cafb39a89",
+      "meaning": "56ad7cfa2e1f960f",
+      "terms": {
+        "link": "ссылка"
+      },
+      "review": "ok",
+      "back": "If you paste a thousand links or more and leave them to wait, Arroxy no longer stops working after a few minutes."
     }
   },
   "models": {
