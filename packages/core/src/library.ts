@@ -873,6 +873,19 @@ const alsoKept: { readonly [kind: string]: string } = { files: "documents", docu
 // Whether a result recorded as `recorded`, of `parts` parts, is one of `kind`.
 const isOfKind = (kind: string, recorded: string, parts: number) =>
   recorded === kind || (recorded === alsoKept[kind] && parts <= 1);
+// The kinds under which what a task of `kind` makes may be recorded.
+const kindsAs = (kind: string): ReadonlyArray<string> => [kind, alsoKept[kind] ?? kind];
+// Whether a task that makes `theirs` under the kind `as` makes what one of
+// `kind` and `parts` (any when absent) asks for; `hadOf`, of a file not made yet.
+const makes = (
+  kind: string,
+  parts: ReadonlyArray<string> | undefined,
+  as: string,
+  theirs: ReadonlyArray<string>,
+) =>
+  as === kind
+    ? parts === undefined || coversParts(theirs, parts)
+    : isOfKind(kind, as, theirs.length) && (parts?.length ?? 1) === 1;
 // The states a duplicates choice counts as had (`hadOf`).
 const skippedBy = (duplicates: Duplicates): ReadonlyArray<ResultState> =>
   duplicates === "again"
@@ -2741,13 +2754,12 @@ export const makeLibrary = (
     Effect.gen(function* () {
       const h = yield* hadOf(item, kind, parts, duplicates, codec);
       const states = h.found.map((f) => f.state);
-      const making = yield* sql<{ task: string }>`
-        SELECT task FROM library_making
-        WHERE item_site = ${item.site} AND item_id = ${item.id} AND kind = ${kind}
+      const making = yield* sql<{ task: string; kind: string }>`
+        SELECT task, kind FROM library_making
+        WHERE item_site = ${item.site} AND item_id = ${item.id} AND kind IN ${sql.in(kindsAs(kind))}
           AND part_copy = 0`;
       for (const m of making)
-        if (parts === undefined || coversParts(yield* makingParts(m.task), parts))
-          states.push("being_made");
+        if (makes(kind, parts, m.kind, yield* makingParts(m.task))) states.push("being_made");
       const gone = yield* sql<{ gone: number | null }>`
         SELECT gone FROM library_items WHERE site = ${item.site} AND id = ${item.id}`;
       const main = h.had?.state === "present" ? h.had.r.media[0] : undefined;
@@ -7104,14 +7116,16 @@ export const makeLibrary = (
               SELECT task, kind, made_from FROM library_making
               WHERE item_site = ${m.item.site} AND item_id = ${m.item.id} AND task <> ${m.task}
                 AND part_copy = 0`;
-        for (const o of others)
+        for (const o of others) {
+          const theirs = yield* makingParts(o.task);
           if (
-            o.kind === m.kind &&
-            (counts === undefined ? coversParts : sameParts)(yield* makingParts(o.task), m.parts) &&
-            (counts === undefined ||
-              (yield* counts(
-                o.made_from === null ? {} : { from: JSON.parse(o.made_from) as MadeFrom },
-              )))
+            counts === undefined
+              ? makes(m.kind, m.parts, o.kind, theirs)
+              : o.kind === m.kind &&
+                sameParts(theirs, m.parts) &&
+                (yield* counts(
+                  o.made_from === null ? {} : { from: JSON.parse(o.made_from) as MadeFrom },
+                ))
           )
             return answer({
               _tag: "hold",
@@ -7124,6 +7138,7 @@ export const makeLibrary = (
                 tryNow: false,
               },
             });
+        }
       }
       const day = m.delivers === true ? yield* openDay(m) : undefined;
       if (day !== undefined)
@@ -7264,8 +7279,8 @@ export const makeLibrary = (
       yield* check(
         (yield* sql<{ id: string }>`
           SELECT id FROM library_results
-          WHERE item_site = ${m.item.site} AND item_id = ${m.item.id} AND kind = ${m.kind}
-            AND deleted IS NULL`).map((r) => r.id),
+          WHERE item_site = ${m.item.site} AND item_id = ${m.item.id}
+            AND kind IN ${sql.in(kindsAs(m.kind))} AND deleted IS NULL`).map((r) => r.id),
       );
       const seen = new Map<string, unknown>();
       yield* decide(m, at, memoed(host, seen, "record"));

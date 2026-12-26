@@ -4019,17 +4019,24 @@ it.effect.each([
   ["documents", "document:1", "files", "file:1"],
   ["files", "file:1", "documents", "document:1"],
 ] as const)(
-  "a link's one file recorded under %s as %s is had for one asked as %s, and several files aren't",
+  "a link's one file made under %s as %s is waited for, then had, by one asked as %s, and several files aren't",
   ([kind, part, asked, its]) =>
     Effect.gen(function* () {
       const s = yield* setup;
       yield* s.library.begin(s.making("t1", { kind, parts: [part] }), 1);
+      expect(
+        yield* s.library.begin(s.making("t2", { kind: asked, parts: [its] }), 1),
+      ).toMatchObject({ _tag: "hold", hold: { code: "same_parts", params: { task: "t1" } } });
+      expect(yield* s.library.state(s.making("t2").item, asked, [its])).toMatchObject({
+        state: "being_made",
+      });
       const { result } = yield* s.deliver("t1");
       expect(
         yield* s.library.begin(s.making("t2", { kind: asked, parts: [its] }), 1),
       ).toMatchObject({ _tag: "had", result });
       const several = { item: two, kind, parts: [part, `${part}2`] };
       yield* s.library.begin(s.making("t3", several), 1);
+      expect(yield* s.library.state(two, asked, [its])).toMatchObject({ state: "none" });
       yield* s.deliver("t3", "Two");
       expect(
         yield* s.library.begin(s.making("t4", { ...several, kind: asked, parts: [its] }), 1),
