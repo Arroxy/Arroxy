@@ -112,7 +112,6 @@
     "container_forced": "{kind, select, text {텍스트 자막} styled {서식 있는 자막} bitmap {이미지 기반 자막} other {{kind} 자막}}을 포함하도록 {container} 형식으로 만들었습니다",
     "taken_as_served": "항목에 {kind, select, as_served {미디어} video {동영상} audio {오디오} picture {영상} images {이미지} documents {문서} files {파일} subtitles {자막} transcript {오디오} other {{kind}}} 부분이 없어 Arroxy가 있는 그대로 가져왔습니다",
     "wrong_kind": "목록 자체 항목에 {kind, select, as_served {미디어} video {동영상} audio {오디오} picture {영상} images {이미지} documents {문서} files {파일} subtitles {자막} transcript {오디오} other {{kind}}} 부분이 없습니다",
-    "extra_not_made": "{output, select, media {다운로드 파일을 만들지 못했습니다} subtitles {자막을 만들지 못했습니다} thumbnail {썸네일을 만들지 못했습니다} description {설명을 만들지 못했습니다} metadata {정보 파일을 만들지 못했습니다} transcript {스크립트를 만들지 못했습니다} lyrics {가사를 추가하지 못했습니다} list_files {목록 자체의 파일을 만들지 못했습니다} playlist {재생목록 파일을 만들지 못했습니다} other {{output}}}",
     "name_taken": "이름이 이미 사용 중이어서 {name} 이름으로 저장했습니다",
     "program_renamed": "{name} 이름으로 저장했습니다. 이 컴퓨터는 이 폴더에 있는 프로그램을 실행합니다. 파일을 신뢰한다면 이름에서 .download를 지우세요",
     "output_missing": "{output, select, media {다운로드 파일을 찾을 수 없어 다시 만들었습니다} subtitles {자막을 찾을 수 없어 다시 만들었습니다} thumbnail {썸네일을 찾을 수 없어 다시 만들었습니다} description {설명을 찾을 수 없어 다시 만들었습니다} metadata {정보 파일을 찾을 수 없어 다시 만들었습니다} transcript {스크립트를 찾을 수 없어 다시 만들었습니다} lyrics {가사 파일을 찾을 수 없어 다시 만들었습니다} list_files {목록 자체의 파일을 찾을 수 없어 다시 만들었습니다} playlist {재생목록 파일을 찾을 수 없어 다시 만들었습니다} other {{output}}}",

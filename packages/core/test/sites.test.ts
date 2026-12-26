@@ -2414,7 +2414,7 @@ it.effect(
 );
 
 it.effect(
-  "subtitles refused again and again last once they failed four times over some three minutes, never sooner for a Try now pressed often, and leave other videos' subtitles their try",
+  "subtitles refused again and again keep the ones that came, last once they failed four times over some three minutes, never sooner for a Try now pressed often, and leave other videos' subtitles their try",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -2431,7 +2431,11 @@ it.effect(
             ...(tryAt === undefined ? {} : { tryAt }),
           });
           expect(started).toEqual({ _tag: "started" });
-          const { e } = yield* h.finish(yield* h.call, { error: failing({ _tag: "reprobe" }) });
+          const got = [{ format: "en.vtt", parts: ["subtitle:en"], path: "/work/subtitle.en.vtt" }];
+          const { e } = yield* h.finish(yield* h.call, {
+            error: { ...failing({ _tag: "reprobe" }), fetched: got } as DownloaderError,
+          });
+          expect(e).toMatchObject({ got });
           return e._tag === "hold" ? (e.hold as Hold).lasting === true : e._tag;
         });
       for (const task of ["a", "b", "c", "d"])

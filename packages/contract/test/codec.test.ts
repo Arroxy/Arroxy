@@ -317,6 +317,12 @@ const imported = (r: Rng): Json => ({
       }
     : {}),
 });
+const subtitleTracks = (r: Rng): Json =>
+  some(r, 3, (r) => ({
+    part: `subtitle:${str(r)}`,
+    ...maybe(r, "language", str),
+    ...maybe(r, "automatic", (r) => r() < 0.5),
+  }));
 const byCode: { readonly [codeParam: string]: (r: Rng) => Json } = {
   "proxy_unusable.why": (r) => one(r, ["socks4", "kind", "unreadable"]),
   "better_signed_in.what": (r) => one(r, signedInGives),
@@ -341,12 +347,8 @@ const byCode: { readonly [codeParam: string]: (r: Rng) => Json } = {
   "subtitle_left_out.why": (r) => one(r, ["no_words", "unreadable"]),
   "file_relocated.by": (r) => one(r, ["id", "hash", "key", "pick"]),
   "look_in_added.folder": str,
-  "subtitle_tracks_gone.tracks": (r) =>
-    some(r, 3, (r) => ({
-      part: `subtitle:${str(r)}`,
-      ...maybe(r, "language", str),
-      ...maybe(r, "automatic", (r) => r() < 0.5),
-    })),
+  "subtitle_tracks_gone.tracks": subtitleTracks,
+  "subtitle_tracks_missing.tracks": subtitleTracks,
   "sign_in.why": (r) => one(r, SignInWhy.strict.literals),
   "manifest_rejected.why": (r) => one(r, ["signature", "older", "expired"]),
   "update_not_downloaded.why": (r) => one(r, ["fetch_failed", "corrupt", "not_saved"]),
@@ -422,6 +424,10 @@ const byCode: { readonly [codeParam: string]: (r: Rng) => Json } = {
   "started_over.why": (r) => one(r, ["cannot_continue", "file_changed"]),
   "started_over_often.why": (r) => one(r, ["cannot_continue", "file_changed"]),
   "extra_not_made.reason": (r) => {
+    const { cause: _, ...reason } = reasonOf(r, [holds, failures, extraEnds]);
+    return reason as Json;
+  },
+  "subtitle_tracks_missing.reason": (r) => {
     const { cause: _, ...reason } = reasonOf(r, [holds, failures, extraEnds]);
     return reason as Json;
   },

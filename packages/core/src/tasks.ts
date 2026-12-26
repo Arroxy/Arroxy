@@ -4814,6 +4814,9 @@ export const makeTasks = (
     readonly path: string;
     readonly lyrics?: string;
   }
+  // Whether two tags may name one track's language.  A file keeps a language
+  // without its region, so either may be the fuller tag.
+  const sameLanguage = (a: string, b: string) => takesLanguage(a, b) || takesLanguage(b, a);
   // What a rework must do to the result's media file to reach what the
   // task's container, embedding and SponsorBlock choices give now: the
   // steps that feed it (each required), and whether anything changes.
@@ -4824,17 +4827,12 @@ export const makeTasks = (
     const cutDone = rec.cut?.segments !== undefined || rec.cut?.section !== undefined;
     const sb = plan.sponsorBlock;
     const made = r.kind ?? plan.made;
-    // The tracks in a language the file holds none in.  A file keeps a
-    // language without its region, so either may be the fuller tag.
+    // The tracks in a language the file holds none in.
     const lacks =
       made === "audio" || emb?.subtitles !== true
         ? []
         : (plan.subtitles?.tracks ?? []).filter(
-            (x) =>
-              had?.subtitles.some(
-                (h) =>
-                  takesLanguage(h.language, x.language) || takesLanguage(x.language, h.language),
-              ) !== true,
+            (x) => had?.subtitles.some((h) => sameLanguage(h.language, x.language)) !== true,
           );
     // A square cover turned back to as served is the thumbnail again.
     const set = made === "audio" ? plan.container.audio : plan.container.video;
@@ -4860,8 +4858,7 @@ export const makeTasks = (
               .filter((l): l is string => typeof l === "string" && l !== "auto"),
           ];
     const stays = (h: EmbeddedSubtitle) =>
-      h.site !== true ||
-      chosen?.some((l) => takesLanguage(l, h.language) || takesLanguage(h.language, l)) !== false;
+      h.site !== true || chosen?.some((l) => sameLanguage(l, h.language)) !== false;
     // Nor does one go of a language another region of which stays: the
     // file's tags don't tell the two apart.
     const base = (h: EmbeddedSubtitle) => languageKey(h.language).split("-")[0];
@@ -5444,8 +5441,17 @@ export const makeTasks = (
       const have = new Set(mainFiles.flatMap((f) => f.parts));
       const picksOf = (s: PlannedStep | undefined) =>
         s === undefined || !("picks" in s) ? [] : s.picks;
+      // The tracks a subtitles-only task goes without (`leaveOutSubtitles`).
+      const leftOut = new Set(
+        plan.made === "subtitles"
+          ? outs.filter((x) => x.output === "media" && x.state === "not_made").map((x) => x.part)
+          : [],
+      );
       const remaining = picksOf(main)
-        .map((p) => ({ format: p.format, parts: p.parts.filter((x) => !have.has(x)) }))
+        .map((p) => ({
+          format: p.format,
+          parts: p.parts.filter((x) => !have.has(x) && !leftOut.has(x)),
+        }))
         .filter((p) => p.parts.length > 0);
       const needed = new Set(plan.parts ?? []);
       // In the item's own order, as a post's files are numbered when delivered.
@@ -5621,6 +5627,8 @@ export const makeTasks = (
         if (o.output === "media" && mediaDelivered && row === undefined && made === undefined)
           return [];
         const source = o.from[0] === undefined ? undefined : extraOf(o.from[0]);
+        // Its own track came, whatever becomes of the step's others.
+        const came = o.part !== undefined && source?.files.some((f) => f.parts.includes(o.part!));
         const state: "delivered" | "not_made" | "made" | "ready" | "waiting" | "blocked" =
           row?.state === "delivered"
             ? "delivered"
@@ -5632,14 +5640,14 @@ export const makeTasks = (
                   ? mainDone
                     ? "ready"
                     : "waiting"
-                  : source?.state === "not_made"
+                  : source?.state === "not_made" && came !== true
                     ? "blocked"
-                    : (source === undefined || source.state === "done") &&
+                    : (source === undefined || source.state === "done" || came === true) &&
                         (!outputMakers[outputKeyOf(o)].afterMedia || mediaMade) &&
                         (outputMakers[outputKeyOf(o)].afterDelivery !== true || mediaDelivered)
                       ? "ready"
                       : "waiting";
-        return [{ o, state, made }];
+        return [{ o, state, made, came: came === true }];
       });
       return {
         a,
@@ -6631,6 +6639,8 @@ export const makeTasks = (
     // Why a transcript among them has none, for its result to record, or
     // `none` to record nothing (`captionsMissing`).
     missing: TranscriptMissing | "none",
+    // The subtitle tracks among them have a notice of their own.
+    tracksTold = false,
   ) =>
     Effect.gen(function* () {
       const at = yield* now;
@@ -6648,6 +6658,7 @@ export const makeTasks = (
           }
           if (!transcriptFileAsked(w)) continue;
         }
+        if (tracksTold && x.o.output === "subtitles") continue;
         yield* notice(t.id, t.epoch, "extra_not_made", {
           output: x.o.output,
           ...(x.o.part === undefined ? {} : { part: x.o.part }),
@@ -6671,23 +6682,86 @@ export const makeTasks = (
       : "none";
   const siteFetchEnds: ReadonlySet<string> = new Set(["engine_error", "no_answer", "kept_failing"]);
   // An extra's step that ended without its file, or that the task stops
-  // waiting for: its outputs not made, its own record kept for the epoch.
+  // waiting for: its outputs not made, but for a track of its that came, its
+  // own record kept for the epoch.
   const extraEnded = (t: TaskRow, step: StepKey, reason: Obj) =>
     Effect.gen(function* () {
       yield* setStepEnd(t.id, t.epoch, step, "not_made", { reason });
       const w = yield* workOf(t as TaskFacts);
       if (w === undefined) return;
-      yield* notMadeOutputs(
-        t,
-        w,
-        w.outputs.filter(
-          (x) =>
-            x.o.from.includes(step as never) && x.state !== "delivered" && x.state !== "not_made",
-        ),
-        reason,
-        captionsMissing(step, reason),
+      const which = w.outputs.filter(
+        (x) =>
+          x.o.from.includes(step as never) &&
+          !x.came &&
+          x.state !== "delivered" &&
+          x.state !== "not_made",
       );
+      // Several tracks of one fetch, or those missing beside others that came,
+      // are told of together.
+      const e = w.extraOf(step);
+      const tracks = which.filter((x) => x.o.output === "subtitles");
+      const missing =
+        e !== undefined && (tracks.length > 1 || (tracks.length > 0 && e.files.length > 0))
+          ? missingTracks(w, e.left)
+          : [];
+      const told = missing.length > 0;
+      yield* notMadeOutputs(t, w, which, reason, captionsMissing(step, reason), told);
+      if (told)
+        yield* noticeOnce(t.id, t.epoch, "subtitle_tracks_missing", missingNotice(missing, reason));
     });
+  // The subtitle tracks of `picks` that the task's files go without: each one
+  // where every track is a file of its own, and else those the media has no
+  // other track of the very same language of.
+  const missingTracks = (w: Work, picks: ReadonlyArray<FetchPick>) => {
+    const tracks = w.plan.subtitles?.tracks ?? [];
+    const left = new Set(picks.flatMap((p) => p.parts));
+    const missing = tracks.filter((tr) => left.has(tr.part));
+    if (w.plan.made === "subtitles" || (w.plan.subtitles?.files === true && w.rework === undefined))
+      return missing;
+    const came = new Set(
+      tracks.filter((tr) => !left.has(tr.part)).map((tr) => languageKey(tr.language)),
+    );
+    return missing.filter((tr) => !came.has(languageKey(tr.language)));
+  };
+  // The notice that names `tracks`, all of them in one.
+  const missingNotice = (
+    tracks: ReadonlyArray<{
+      readonly part: string;
+      readonly language: string;
+      readonly automatic: boolean;
+    }>,
+    reason: Obj,
+  ): Obj => ({
+    tracks: tracks.map((tr) => ({
+      part: tr.part,
+      language: tr.language,
+      ...(tr.automatic ? { automatic: true } : {}),
+    })),
+    reason,
+  });
+  // A subtitles-only task whose site doesn't send some of its tracks goes on
+  // with those that came, a notice naming the others.  Whether it does: with
+  // none here, how their fetch ended is the task's own.
+  const leaveOutSubtitles = (t: TaskFacts, reason: Obj) =>
+    Effect.gen(function* () {
+      const w = yield* workOf(t);
+      if (
+        w?.plan.made !== "subtitles" ||
+        !w.files.some((f) => f.step === "subtitles" && f.complete === 1) ||
+        captionsMissing("subtitles", reason) === "none"
+      )
+        return false;
+      const missing = missingTracks(w, w.remaining);
+      if (missing.length === 0) return false;
+      const at = yield* now;
+      for (const tr of missing) {
+        yield* sql`
+          INSERT OR REPLACE INTO tasks_outputs (task, epoch, output, part, required, state, result, at)
+          VALUES (${t.id}, ${t.epoch}, 'media', ${tr.part}, 1, 'not_made', NULL, ${at})`;
+      }
+      yield* noticeOnce(t.id, t.epoch, "subtitle_tracks_missing", missingNotice(missing, reason));
+      return true;
+    }).pipe(sql.withTransaction);
   const reasonOf = (h: { readonly code: string; readonly params: Obj }): Obj =>
     Object.keys(h.params).length === 0 ? { code: h.code } : { code: h.code, params: h.params };
   // Why an extra held on `h` wasn't made, once nothing waits for it any more:
@@ -6700,6 +6774,19 @@ export const makeTasks = (
       params: { site, tool, times, others: false, ...(said === undefined ? {} : { said }) } as Obj,
     };
   };
+
+  // Why the pass goes without extra `step`: how it ended, or for a pending one
+  // the hold `nextSteps` let the pass go on by.  A pass's offer holds the
+  // task's lock and the Dispatcher offers one step at a time, so nothing
+  // readied, withdrew or offered the extra's step since.
+  const whyWithout = (t: TaskFacts, step: "subtitles" | "thumbnail") =>
+    Effect.map(stepEnds(t.id, t.epoch), (ends) => {
+      const hold = dispatcher().lastHold(stepRef(t, step));
+      return (
+        parse<{ reason?: Obj }>(ends.get(step)?.data ?? null)?.reason ??
+        (hold === undefined ? undefined : endOfHold(hold))
+      );
+    });
 
   // What `advance` settles before working out the steps: an extra's output
   // whose step ended without its file is not made; once the task has
@@ -7382,31 +7469,46 @@ export const makeTasks = (
             kind: r.kind,
           } satisfies ReworkOf);
     });
-  // Whether a rework of `t`, or a Retry of it that found its file had, ends
-  // with the file still lacking subtitles it is to have, which its notice
-  // says and Embed now adds: not where the pass took them, which says itself
-  // what it went without (`made`), nor, unless the rework was about them, for
-  // a language an earlier pass left out and said so, or once the person
-  // dismissed the notice.
+  // The notice of a rework of `t`, or of a Retry of it that found its file had,
+  // that ends with the file still lacking subtitles it is to have, which Embed
+  // now adds: none where the pass took them, which says itself what it went
+  // without (`made`), nor, unless the rework was about them, for a language an
+  // earlier pass left out for what it holds and said so, or once the person
+  // dismissed the notice.  Where the last one named every track it still
+  // lacks, it names them again.
   const stillLacksSubtitles = (t: TaskFacts, made: boolean) =>
     Effect.gen(function* () {
       const a = yield* addRow(t.add_key);
       const offer = parse<Offer>(t.offer);
       const target: ReworkOf | undefined = parse<ReworkOf>(t.rework) ?? (yield* foundHad(t));
-      if (a === undefined || offer === undefined || target === undefined) return false;
+      if (a === undefined || offer === undefined || target === undefined) return undefined;
       const needs = reworkNeeds(yield* planOf(t, a, offer), offer, target);
-      if (needs.lacks.length === 0) return false;
-      if (made && needs.steps.some((s) => s.step === "subtitles")) return false;
-      if (target.subtitles === true) return true;
-      const said = yield* sql<{ code: string; language: string | null; dismissed: number | null }>`
-        SELECT code, params ->> '$.language' AS language, dismissed FROM tasks_notices
-        WHERE task = ${t.id}
-          AND code IN ('subtitles_not_embedded', 'subtitle_left_out', 'track_dropped')
+      if (needs.lacks.length === 0) return undefined;
+      if (made && needs.steps.some((s) => s.step === "subtitles")) return undefined;
+      const said = yield* sql<{ code: string; params: string; dismissed: number | null }>`
+        SELECT code, params, dismissed FROM tasks_notices
+        WHERE task = ${t.id} AND code IN ('subtitles_not_embedded', 'subtitle_tracks_missing',
+          'subtitle_left_out', 'track_dropped')
         ORDER BY at DESC, epoch DESC`;
-      if (said.find((n) => n.code === "subtitles_not_embedded")?.dismissed != null) return false;
-      return needs.lacks.some((l) => !said.some((n) => n.language === l));
+      const isLacking = (n: { readonly code: string }) =>
+        n.code === "subtitles_not_embedded" || n.code === "subtitle_tracks_missing";
+      const last = said.find(isLacking);
+      const about = target.subtitles === true;
+      if (last?.dismissed != null && !about) return undefined;
+      const settled = new Set(
+        said.filter((n) => !isLacking(n)).map((n) => parse<Obj>(n.params)?.["language"]),
+      );
+      const lacks = about ? needs.lacks : needs.lacks.filter((l) => !settled.has(l));
+      if (lacks.length === 0) return undefined;
+      const params = parse<Obj>(last?.params ?? null) ?? {};
+      const named = (
+        (params["tracks"] ?? []) as ReadonlyArray<{ readonly language: string }>
+      ).filter((tr) => lacks.includes(tr.language));
+      return last !== undefined && lacks.every((l) => named.some((tr) => tr.language === l))
+        ? { code: last.code, params: { ...params, tracks: named } }
+        : { code: "subtitles_not_embedded", params: {} };
       // A plan that can't be made may be what ends the task: it ends all the same.
-    }).pipe(Effect.catchCause(() => Effect.succeed(false)));
+    }).pipe(Effect.catchCause(() => Effect.succeed(undefined)));
 
   // Ends the task as `ending` says, but a task whose want is cancelled ends
   // cancelled however its last step ended, as one cancelled while its files
@@ -7453,10 +7555,10 @@ export const makeTasks = (
             ? "cancelled"
             : ending;
       const failure = state === "failed" ? failed : undefined;
-      const lacksSubtitles =
-        before !== undefined &&
-        (rework || (before.rework === null && state === "done")) &&
-        (yield* stillLacksSubtitles(before, rework && ending === "done"));
+      const lacks =
+        before !== undefined && (rework || (before.rework === null && state === "done"))
+          ? yield* stillLacksSubtitles(before, rework && ending === "done")
+          : undefined;
       // Its work folder goes as `workPathOf` says, a failed task's carrying
       // what its fetch wrote and with it what those files fix.  Ended, it
       // makes nothing any more for another task to wait on.  A done task
@@ -7484,7 +7586,7 @@ export const makeTasks = (
               FROM tasks_outputs WHERE task = ${id} AND epoch = (
                 SELECT max(epoch) FROM tasks_outputs WHERE task = ${id} AND epoch < ${before.epoch})`;
           }
-          if (lacksSubtitles) yield* noticeOnce(id, before.epoch, "subtitles_not_embedded", {});
+          if (lacks !== undefined) yield* noticeOnce(id, before!.epoch, lacks.code, lacks.params);
           // An older core's Download the rest stamp (lists.ts, `ListData.restAt`).
           yield* sql`
             UPDATE tasks_budgets SET rest_at = NULL
@@ -9443,7 +9545,8 @@ export const makeTasks = (
 
   // A fetch's end: the main output's, or an extra's subtitle tracks or
   // thumbnail.  An extra's failure, or a removal at its site, is the
-  // extra's alone: a notice, never the task's failure.
+  // extra's alone: a notice, never the task's failure.  Each file it got whole
+  // stays however it ended, and its next run fetches the others alone.
   const onFetchEnd = (step: StepRef) =>
     landing(step, (e: OwnEnded<ReadonlyArray<Fetched>>) =>
       Effect.gen(function* () {
@@ -9469,6 +9572,40 @@ export const makeTasks = (
             code: "drive_failed",
             params: { path: yield* driveOf(wf), output: e.lost! },
           });
+        }
+        const keepFiles = (files: ReadonlyArray<Fetched>) =>
+          Effect.forEach(
+            files,
+            (f) => sql`
+              INSERT INTO tasks_files (task, epoch, step, path, parts, format, starts, complete)
+              VALUES (${t.id}, ${t.epoch}, ${step.kind}, ${inWork(t.id, f.path)}, ${JSON.stringify(f.parts)}, ${f.format},
+                ${f.starts ?? null}, 1)
+              ON CONFLICT (task, epoch, step, path) DO UPDATE SET parts = excluded.parts,
+                format = excluded.format, starts = excluded.starts, complete = 1`,
+            { discard: true },
+          );
+        // Its drive may have lost one since, which no error of the site's says.
+        if (e.got !== undefined)
+          yield* keepFiles(
+            yield* Effect.filter(e.got, (f) =>
+              files.stat(f.path).pipe(
+                Effect.map((s) => s !== undefined),
+                Effect.orElseSucceed(() => false),
+              ),
+            ),
+          );
+        // What its site keeps from it no more than an extra's would is waited for.
+        const why =
+          e._tag === "hold"
+            ? e.hold.lasting === true
+              ? endOfHold(e.hold)
+              : undefined
+            : e._tag === "failed"
+              ? reasonOf(e.failure)
+              : undefined;
+        if (isMain && why !== undefined && (yield* leaveOutSubtitles(t, why))) {
+          yield* hub.publish({ type: "task", key: t.id });
+          return yield* advanceU(t.id);
         }
         if (e._tag === "hold") {
           if (isMain) yield* settleEmpty(step);
@@ -9517,13 +9654,7 @@ export const makeTasks = (
           return yield* advanceU(t.id, step);
         }
         yield* newBytes(step, linkStateOf(t).fresh !== undefined);
-        for (const f of e.value)
-          yield* sql`
-            INSERT INTO tasks_files (task, epoch, step, path, parts, format, starts, complete)
-            VALUES (${t.id}, ${t.epoch}, ${step.kind}, ${inWork(t.id, f.path)}, ${JSON.stringify(f.parts)}, ${f.format},
-              ${f.starts ?? null}, 1)
-            ON CONFLICT (task, epoch, step, path) DO UPDATE SET parts = excluded.parts,
-              format = excluded.format, starts = excluded.starts, complete = 1`;
+        yield* keepFiles(e.value);
         yield* hub.publish({ type: "task", key: t.id });
         yield* advanceU(t.id);
       }).pipe(failOnDefect(step.task), Effect.asVoid),
@@ -12043,23 +12174,35 @@ export const makeTasks = (
           if (e.step.step === "segments" || e.step.step === "lyrics") continue;
           const without = setStepEnd(t.id, t.epoch, `without:${e.step.step}`, "without");
           if (e.step.step === "subtitles") {
-            // Together: once recorded, it is told of no more.
+            // Together: once recorded, it is told of no more.  A lone track needs
+            // no name; one that only a transcript was to be made from, or whose
+            // language the file has another track of, isn't missed.
+            const missing = missingTracks(w, e.left);
+            const others =
+              missing.length > 1 ||
+              e.files.length > 0 ||
+              (w.rework?.record.embedded?.subtitles.length ?? 0) > 0;
+            const why = yield* whyWithout(t, "subtitles");
             yield* sql.withTransaction(
-              Effect.andThen(without, noticeOnce(t.id, t.epoch, "subtitles_not_embedded", {})),
+              Effect.andThen(
+                without,
+                missing.length === 0
+                  ? Effect.void
+                  : others && why !== undefined
+                    ? noticeOnce(
+                        t.id,
+                        t.epoch,
+                        "subtitle_tracks_missing",
+                        missingNotice(missing, why),
+                      )
+                    : noticeOnce(t.id, t.epoch, "subtitles_not_embedded", {}),
+              ),
             );
             continue;
           }
           yield* without;
           if (!w.outputs.some((x) => x.o.output === "thumbnail")) {
-            // A cover not made has its step's end; a pending one still has
-            // the hold `nextSteps` let the pass go on: this offer holds the
-            // task's lock and the Dispatcher offers one step at a time, so
-            // nothing readied, withdrew or offered the cover's step since.
-            const hold = dispatcher().lastHold(stepRef(t, "thumbnail"));
-            const ended = parse<{ reason?: Obj }>(
-              (yield* stepEnds(t.id, t.epoch)).get("thumbnail")?.data ?? null,
-            )?.reason;
-            const reason = ended ?? (hold === undefined ? undefined : endOfHold(hold));
+            const reason = yield* whyWithout(t, "thumbnail");
             if (reason === undefined)
               return yield* Effect.die(
                 `task ${t.id}: the pass goes without a cover that has no recorded reason`,
@@ -20361,11 +20504,34 @@ export const makeTasks = (
     message: actionMessage("keep_unconverted"),
     call: taskCall(t, { choices: { "convert.missing": false }, retry: true }),
   });
-  const takeLanguages = (t: TaskRow, languages: ReadonlyArray<string>) => ({
+  // Asks for subtitles in `languages`, or for the very `tracks` in them.
+  const takeLanguages = (
+    t: TaskRow,
+    languages: ReadonlyArray<string>,
+    tracks?: ReadonlyArray<string>,
+  ) => ({
     code: "take_languages",
     params: { languages },
     message: english(actionEntry("take_languages"), { languages: languages.join(", ") }),
-    call: taskCall(t, { choices: { "subtitles.languages": languages }, retry: true }),
+    call: taskCall(t, {
+      choices:
+        tracks === undefined
+          ? { "subtitles.languages": languages }
+          : { "subtitles.tracks": tracks },
+      retry: true,
+    }),
+  });
+  // Makes the extra `output`, which the choice `key` turns on.
+  const makeExtra = (t: TaskRow, plan: Plan, output: string, key: string) => ({
+    code: "make_extra",
+    params: { output },
+    message: english(actionEntry("make_extra"), { output }),
+    call: taskCall(
+      t,
+      plan.choices[key]?.value === true
+        ? { retry: true }
+        : { choices: { [key]: true }, retry: true },
+    ),
   });
   // A picked subtitle track gone from the offer: Pick again asks the exact
   // tracks anew, from what the item serves now; Use their languages instead
@@ -20656,6 +20822,32 @@ export const makeTasks = (
         return [reworkAction(t)];
       case "subtitle_tracks_gone":
         return goneTrackFixes(params, t, plan, ended);
+      case "subtitle_tracks_missing": {
+        const tracks = (params["tracks"] ?? []) as ReadonlyArray<{
+          readonly part: string;
+          readonly language: string;
+        }>;
+        const parts = tracks.map((tr) => tr.part);
+        // A subtitles-only download asks for those very tracks, whatever picked
+        // them: their languages alone would ask for others it has.
+        if (plan.made === "subtitles")
+          return ended
+            ? [takeLanguages(t, [...new Set(tracks.map((tr) => tr.language))], parts)]
+            : [];
+        // Embed now adds only a language the file has no track in (`reworkNeeds`).
+        const planned = plan.subtitles?.embed === true ? plan.subtitles.tracks : [];
+        const came = planned.filter((tr) => !parts.includes(tr.part));
+        const adds = planned.some(
+          (tr) =>
+            parts.includes(tr.part) && !came.some((c) => sameLanguage(c.language, tr.language)),
+        );
+        return [
+          ...(adds ? [reworkAction(t, { "embed.subtitles": true })] : []),
+          ...(plan.subtitles?.files === true
+            ? [makeExtra(t, plan, "subtitles", "extras.subtitles")]
+            : []),
+        ];
+      }
       case "subtitles_not_embedded":
         return [reworkAction(t, { "embed.subtitles": true })];
       // The delivered file made H.264 with the task's Convert on.
@@ -20704,15 +20896,7 @@ export const makeTasks = (
         // A cover the pass went without is made again by rework.
         if (output === "thumbnail" && plan.choices[key]?.value !== true)
           return plan.choices["embed.cover"]?.value === true ? [reworkAction(t)] : [];
-        const on = plan.choices[key]?.value === true;
-        return [
-          {
-            code: "make_extra",
-            params: { output },
-            message: english(actionEntry("make_extra"), { output }),
-            call: taskCall(t, on ? { retry: true } : { choices: { [key]: true }, retry: true }),
-          },
-        ];
+        return [makeExtra(t, plan, output, key)];
       }
       default:
         return [];

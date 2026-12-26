@@ -789,6 +789,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
 - **A task's main output is required; extras are optional.**
   An extra waits like any step, but one whose step fails ends as a notice whose action makes it again; how one held for what Tasks doesn't wait out ends is Tasks' (`tasks.ts`, "The holds an extra waits out").
   One that failed the same way four times in a row, over some three minutes, holds nothing back any more once the download's own files are here: the media is made and delivered without it, with that notice.
+  A subtitle track that came is made and delivered whatever becomes of the others, which one notice names together (`subtitle_tracks_missing`); a subtitles-only task goes on without some so too, once another came.
   An extra fetched over the network gets a step of its own, which starts from the offer's data like any fetch, and Media never folds a transcript into another output's pass.
   SponsorBlock's segments come in a step of their own; a video with none yet, or whose step is still held after a bounded wait, is delivered at once, uncut, with a notice whose action is Cut again.
   A song's lyrics do too, and a song whose look-up found none, or waited two minutes for an answer, is delivered without them and without a notice: its result says how the look-up ended, and an action on it asks lrclib.net once more.

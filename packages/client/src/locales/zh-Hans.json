@@ -112,7 +112,6 @@
     "container_forced": "已采用 {container} 格式生成，以便嵌入{kind, select, text {文本字幕} styled {带样式的字幕} bitmap {图像字幕} other {{kind} 字幕}}",
     "taken_as_served": "该项目没有{kind, select, as_served {媒体} video {视频} audio {音频} picture {画面} images {图片} documents {文档} files {文件} subtitles {字幕} transcript {音频} other {{kind}}}部分，因此 Arroxy 下载了它现有的内容",
     "wrong_kind": "该列表自身的项目没有{kind, select, as_served {媒体} video {视频} audio {音频} picture {画面} images {图片} documents {文档} files {文件} subtitles {字幕} transcript {音频} other {{kind}}}部分",
-    "extra_not_made": "{output, select, media {未能生成下载文件} subtitles {未能生成字幕} thumbnail {未能生成缩略图} description {未能生成简介} metadata {未能生成信息文件} transcript {未能生成转写文稿} lyrics {未添加歌词} list_files {未能生成列表本身的文件} playlist {未能生成播放列表文件} other {{output}}}",
     "name_taken": "已保存为 {name}：原名称已被占用",
     "program_renamed": "已保存为 {name}：你的电脑会运行此文件夹中的程序。如果你信任该文件，请从文件名中去掉 .download",
     "output_missing": "{output, select, media {未找到下载的文件，已重新生成} subtitles {未找到字幕，已重新生成} thumbnail {未找到缩略图，已重新生成} description {未找到简介，已重新生成} metadata {未找到信息文件，已重新生成} transcript {未找到转写文稿，已重新生成} lyrics {未找到歌词，已重新生成} list_files {未找到列表自身的文件，已重新生成} playlist {未找到播放列表文件，已重新生成} other {{output}}}",

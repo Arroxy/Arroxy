@@ -112,7 +112,6 @@
     "container_forced": "{kind, select, text {テキスト字幕} styled {書式付き字幕} bitmap {画像ベースの字幕} other {{kind} 字幕}}を埋め込むため、{container} フォーマットで作成しました",
     "taken_as_served": "このアイテムには{kind, select, as_served {メディア} video {動画} audio {音声} picture {映像} images {画像} documents {ドキュメント} files {ファイル} subtitles {字幕} transcript {音声} other {{kind}}}のパートがないため、Arroxy はあるものをそのまま取得しました",
     "wrong_kind": "リスト自体のアイテムには{kind, select, as_served {メディア} video {動画} audio {音声} picture {映像} images {画像} documents {ドキュメント} files {ファイル} subtitles {字幕} transcript {音声} other {{kind}}}のパートがありません",
-    "extra_not_made": "{output, select, media {ダウンロードは作成されませんでした} subtitles {字幕は作成されませんでした} thumbnail {サムネイルは作成されませんでした} description {説明は作成されませんでした} metadata {情報ファイルは作成されませんでした} transcript {文字起こしは作成されませんでした} lyrics {歌詞は追加されませんでした} list_files {リスト自体のファイルは作成されませんでした} playlist {再生リストファイルは作成されませんでした} other {{output}}}",
     "name_taken": "同じ名前が既にあるため、{name}として保存しました",
     "program_renamed": "{name}として保存しました。お使いのコンピューターでは、このフォルダー内のプログラムが実行されます。ファイルを信頼できる場合は、名前から .download を取り除いてください",
     "output_missing": "{output, select, media {ダウンロードしたファイルが見つからなかったため、再作成しました} subtitles {字幕が見つからなかったため、再作成しました} thumbnail {サムネイルが見つからなかったため、再作成しました} description {説明が見つからなかったため、再作成しました} metadata {情報ファイルが見つからなかったため、再作成しました} transcript {文字起こしが見つからなかったため、再作成しました} lyrics {歌詞ファイルが見つからなかったため、再作成しました} list_files {リスト自体のファイルが見つからなかったため、再作成しました} playlist {再生リストファイルが見つからなかったため、再作成しました} other {{output}}}",

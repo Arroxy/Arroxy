@@ -521,6 +521,55 @@ it.live("fetches the whole clip, and refuses a part of a file with no index", ()
   }).pipe(Effect.scoped, Effect.provide(Layer.merge(NodeFileSystem.layer, spawner))),
 );
 
+// Bug: a track the site refused had yt-dlp look the item up again by itself and
+// ask for every track its page has, and the picked ones after it were lost.
+it.live(
+  "a subtitle track the site no longer has costs no other, and the site is asked for each picked track once and for nothing else",
+  () =>
+    Effect.gen(function* () {
+      const site = yield* Effect.acquireRelease(
+        Effect.promise(() => fixture.start([fixture.subtitled()], { media: mediaDir })),
+        (s) => Effect.promise(() => s.close()),
+      );
+      const inst = yield* ytdlp.open({
+        identity: { _tag: "anonymous" },
+        route: { _tag: "proxy", url: site.proxy },
+      });
+      const link = fixture.mediaLink("clip.mp4");
+      const probed = yield* inst.probe({ link, run: runOf(), report: quiet });
+      if (probed._tag !== "probed") throw new Error(`probed ${probed._tag}`);
+      const at = (path: string) => [{ ext: "vtt", url: new URL(path, link).href }];
+      const { en, de } = {
+        en: "/item/subtitled/subtitle/en.vtt",
+        de: "/item/subtitled/subtitle/en-asr.vtt",
+      };
+      const gone = "/item/subtitled/subtitle/gone.vtt";
+      const data = {
+        ...(probed.probed.data as object),
+        subtitles: { en: at(en), fr: at(gone), de: at(de) },
+      };
+      const before = site.requests.length;
+      const ended = yield* Effect.flip(
+        inst.fetch({
+          data,
+          picks: ["en", "fr", "de"].map((l) => ({
+            format: `sub:${l}:vtt`,
+            parts: [`subtitle:${l}`],
+          })),
+          folder: tempFolder("subtitles"),
+          run: runOf(),
+          ending: Effect.never,
+          report: quiet,
+        }),
+      );
+      expect(ended).toMatchObject({
+        code: "subtitle_url_refused",
+        fetched: [{ parts: ["subtitle:en"] }, { parts: ["subtitle:de"] }],
+      });
+      expect(site.requests.slice(before)).toEqual([en, gone, de].map((p) => `GET ${p}`));
+    }).pipe(Effect.scoped, Effect.provide(Layer.merge(NodeFileSystem.layer, spawner))),
+);
+
 // Every request through the deny proxy, as the step's route would send it.
 const viaProxy = Effect.gen(function* () {
   return yield* HttpClient.HttpClient;

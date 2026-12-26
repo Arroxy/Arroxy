@@ -2875,6 +2875,8 @@ export type OwnEnded<A> = (SiteEnded<A> | OwnEnd) & {
   // in a row, or nothing more is tried.  Never for what its drive or folder
   // met, or a request that got no answer, which say nothing of the format.
   readonly stuck?: string;
+  // Of a fetch that didn't finish, the files it got whole all the same.
+  readonly got?: ReadonlyArray<Fetched>;
 };
 type OwnEnd =
   | { readonly _tag: "stopped" }
@@ -11529,11 +11531,13 @@ export const makeSites = Effect.fn(function* (deps: {
             Effect.suspend(() => {
               if (had !== undefined && isOwnEnd(told)) progress.set(stepId(step), had);
               const stuck = stuckOn(told);
+              const got = met !== undefined && "fetched" in met ? met.fetched : undefined;
               return onEnd_(
                 wakesOnRefusal({
                   ...told,
                   ...(lost === undefined ? {} : { lost }),
                   ...(stuck === undefined ? {} : { stuck }),
+                  ...(got === undefined || told._tag === "done" ? {} : { got }),
                 }),
               );
             }),

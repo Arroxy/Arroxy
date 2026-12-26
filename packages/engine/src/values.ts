@@ -241,10 +241,13 @@ export interface Gone {
 // preview, the item's own page.  Absent where the tool didn't say, or the
 // link can't be asked for without its page.  `format`: of a fetch of several
 // formats, the one whose download ended so, where the tool takes them in turn.
+// `fetched`: the files a fetch got whole before it ended so; they stay, and the
+// next fetch is asked for the others alone.
 export type DownloaderError =
   | ((EngineError<DownloaderClass> | Gone) & {
       readonly stoppedAt?: string;
       readonly format?: string;
+      readonly fetched?: ReadonlyArray<Fetched>;
     })
   | SpawnError;
 export type ProcessorError = EngineError<ProcessorClass> | SpawnError;

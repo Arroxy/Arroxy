@@ -15313,6 +15313,22 @@ it.effect("waits to embed the subtitles while their site gives no answer, then e
   }),
 );
 
+// The track `format` of a fetch's picks, as it lies in the work folder.
+const cameOf = (c: Call<OwnEnded<ReadonlyArray<Fetched>>>, format: string) =>
+  (c.picks as ReadonlyArray<Pick>)
+    .filter((p) => p.format === format)
+    .map((p): Fetched => {
+      const file = `${c.work}/${format}.part-file`;
+      fs.writeFileSync(file, format);
+      return { ...p, path: file };
+    });
+// The tracks each notice of missing subtitles names.
+const missingIn = (r: Rec): ReadonlyArray<ReadonlyArray<string>> =>
+  (r["notices"] as ReadonlyArray<Rec>).flatMap((n) =>
+    n["code"] === "subtitle_tracks_missing"
+      ? [(n["params"]["tracks"] as ReadonlyArray<Rec>).map((x) => x["part"])]
+      : [],
+  );
 // Sites' hold of a step that failed the same way `times` times in a row.
 const refusedAgain = (times: number, lasting = false): OwnEnded<never> => ({
   _tag: "hold",
@@ -15382,6 +15398,141 @@ it.effect(
       const still = yield* h.until(id, (r) => r["state"]["_tag"] === "done" && r["epoch"] === 2);
       expect(noticeCodes(still)).toContain("subtitles_not_embedded");
       expect(tree(folder)).toEqual(["One [one].mp4"]);
+    }),
+);
+
+// Bug: one language the site refused lost the others too, though they came.
+it.effect(
+  "a video whose site refuses one of its subtitle languages comes with the others, inside it and beside it, asks again for that one alone, and names it, with Embed now, for as long as its file lacks it",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const folder = path.join(h.dir, "out");
+      const { id } = yield* h.add({
+        choices: {
+          folder,
+          "embed.subtitles": true,
+          "extras.subtitles": true,
+          "embed.cover": false,
+          "subtitles.languages": ["en", "de"],
+        },
+      });
+      yield* h.probe(rich());
+      yield* h.fetched(yield* Queue.take(h.fetches));
+      const both = yield* Queue.take(h.fetches);
+      expect(both.picks.flatMap((x) => x.parts)).toEqual(["subtitle:en", "subtitle:de"]);
+      yield* both.end({ ...refusedAgain(2), got: cameOf(both, "en.vtt") });
+      yield* h.until(id, (r) => r["state"]["wait"]?.["hold"]?.["code"] === "failing");
+      yield* h.write(id, { tryAt: true });
+      const one = yield* Queue.take(h.fetches);
+      expect(one.picks.flatMap((x) => x.parts)).toEqual(["subtitle:de"]);
+      yield* one.end(refusedAgain(4, true));
+      const done = yield* h.until(id, (r) => r["state"]["_tag"] === "done");
+      expect(h.passes.at(-1)?.embed?.subtitles?.map((x) => x.language)).toEqual(["en"]);
+      expect(tree(folder)).toEqual(["One [one].en.srt", "One [one].mp4"]);
+      expect(missingIn(done)).toEqual([["subtitle:de"]]);
+      expect(noticeCodes(done)).not.toContain("subtitles_not_embedded");
+      expect(noticeCodes(done)).not.toContain("extra_not_made");
+      expect(actionOfNotice(done, "subtitle_tracks_missing", "make_extra")).toBeDefined();
+      // Making the file again for something else leaves it said, with Embed now.
+      yield* h.write(id, {
+        choices: { "container.video": "mkv" },
+        retry: true,
+        rework: ["media"],
+      });
+      const other = yield* h.until(id, (r) => r["state"]["_tag"] === "done" && r["epoch"] === 2);
+      expect(missingIn(other)).toEqual([["subtitle:de"]]);
+      yield* send(h, actionOfNotice(other, "subtitle_tracks_missing", "rework"));
+      const again = yield* Queue.take(h.fetches);
+      expect(again.picks.flatMap((x) => x.parts)).toContain("subtitle:de");
+      yield* h.fetched(again);
+      const all = yield* h.until(id, (r) => r["state"]["_tag"] === "done" && r["epoch"] === 3);
+      expect(h.passes.at(-1)?.embed?.subtitles?.map((x) => x.language)).toContain("de");
+      expect(missingIn(all)).toEqual([]);
+    }),
+);
+
+// Bug: a second track of a language the file has, refused, was told of as if the
+// video had no subtitles, with an Embed now that had nothing to add.
+it.effect(
+  "a video with a language's subtitles in it says nothing of another track in it the site refused, but names one of another region, with no Embed now, which would add nothing",
+  () =>
+    Effect.gen(function* () {
+      const british = rich({
+        parts: [
+          ...rich().parts,
+          { id: "subtitle:en-GB", kind: "subtitle", language: "en-GB", automatic: false },
+        ],
+        formats: [
+          ...rich().formats,
+          { id: "gb.vtt", carries: ["subtitle:en-GB"], container: "vtt" },
+        ],
+      });
+      for (const [other, named] of [
+        ["subtitle:en-x-auto", []],
+        ["subtitle:en-GB", [["subtitle:en-GB"]]],
+      ] as const) {
+        const h = yield* setup;
+        const { id } = yield* h.add({
+          choices: {
+            folder: path.join(h.dir, "out"),
+            "embed.subtitles": true,
+            "embed.cover": false,
+            "subtitles.tracks": ["subtitle:en", other],
+          },
+        });
+        yield* h.probe(british);
+        yield* h.fetched(yield* Queue.take(h.fetches));
+        const both = yield* Queue.take(h.fetches);
+        expect(both.picks).toHaveLength(2);
+        yield* both.end({ ...refusedAgain(4, true), got: cameOf(both, "en.vtt") });
+        const done = yield* h.until(id, (r) => r["state"]["_tag"] === "done");
+        expect(h.passes.at(-1)?.embed?.subtitles?.map((x) => x.language)).toEqual(["en"]);
+        expect(missingIn(done)).toEqual(named);
+        expect(actionOfNotice(done, "subtitle_tracks_missing", "rework")).toBeUndefined();
+        expect(noticeCodes(done)).not.toContain("subtitles_not_embedded");
+      }
+    }),
+);
+
+// Bug: one refused track kept a subtitles-only download trying until it failed,
+// though the others had come.
+it.effect(
+  "a subtitles-only download whose site refuses some of its tracks comes with the others, names those and offers them alone, and with none here goes on trying",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const folder = path.join(h.dir, "out");
+      const { id } = yield* h.add({
+        choices: {
+          folder,
+          kind: "subtitles",
+          "subtitles.tracks": ["subtitle:en", "subtitle:en-x-auto", "subtitle:de"],
+        },
+      });
+      yield* h.probe(rich());
+      yield* (yield* Queue.take(h.fetches)).end(refusedAgain(4, true));
+      yield* h.until(id, (r) => r["state"]["wait"]?.["hold"]?.["code"] === "failing");
+      yield* h.write(id, { tryAt: true });
+      const f = yield* Queue.take(h.fetches);
+      expect(f.picks).toHaveLength(3);
+      yield* f.end({ ...refusedAgain(5, true), got: cameOf(f, "en.vtt") });
+      const done = yield* h.until(id, (r) => r["state"]["_tag"] === "done");
+      expect(tree(folder)).toEqual(["One [one].en.srt"]);
+      const refused = ["subtitle:de", "subtitle:en-x-auto"];
+      expect(missingIn(done).map((parts) => [...parts].sort())).toEqual([refused]);
+      // What it offers fetches those very tracks, beside the other.
+      yield* send(h, actionOfNotice(done, "subtitle_tracks_missing", "take_languages"));
+      yield* h.probe(rich());
+      const rest = yield* Queue.take(h.fetches);
+      expect(rest.picks.flatMap((x) => x.parts).sort()).toEqual(refused);
+      yield* h.fetched(rest);
+      yield* h.until(id, (r) => r["state"]["_tag"] === "done" && r["epoch"] === 2);
+      expect(tree(folder)).toEqual([
+        "One [one].de.srt",
+        "One [one].en-x-auto.srt",
+        "One [one].en.srt",
+      ]);
     }),
 );
 
@@ -15628,16 +15779,21 @@ it.effect(
       yield* h.write(id, { choices: { "subtitles.languages": ["de"] }, ...rework });
       yield* refused;
       const as = yield* remade(19, []);
-      const embedNowAsks = (r: Rec) =>
-        actionOfNotice(r, "subtitles_not_embedded", "rework")["call"]["batch"][0]["patch"][
-          "choices"
-        ];
+      // Named where the file has others.
+      const embedNow_ = (r: Rec) =>
+        actionOfNotice(
+          r,
+          missingIn(r).length > 0 ? "subtitle_tracks_missing" : "subtitles_not_embedded",
+          "rework",
+        );
+      const embedNowAsks = (r: Rec) => embedNow_(r)["call"]["batch"][0]["patch"]["choices"];
       expect(h.passes).toHaveLength(passes);
       expect(embedNowAsks(as.done)).toEqual({
         "embed.subtitles": true,
         "subtitles.languages": ["de"],
       });
-      yield* send(h, actionOfNotice(as.done, "subtitles_not_embedded", "rework"));
+      expect(missingIn(as.done)).toEqual([["subtitle:de"]]);
+      yield* send(h, embedNow_(as.done));
       const swapped = yield* remade(20, ["subtitle:de"]);
       expect(swapped.embed?.subtitles?.map((x) => x.language)).toEqual(["de"]);
       expect(swapped.embed?.without).toEqual(["en"]);

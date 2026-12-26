@@ -224,6 +224,12 @@ const startsOver = { _tag: "start_over" } as const;
 const cooldown = { _tag: "cooldown", on: "site" } as const;
 const blocked = { ...cooldown, blocked: true } as const;
 
+// A subtitle track's own link refused, which its other tracks' may not be.
+const SUBTITLE_REFUSED = "subtitle_url_refused";
+// A site that refused this many tracks in a row refuses the rest too: those
+// count as refused with them, though nothing asked for them in this run.
+const SUBTITLES_REFUSED = 5;
+
 // Read top to bottom; the first row matching any ERROR line wins, so a
 // specific message sits above the general one it also matches ("Sign in
 // to confirm your age" is an age gate, not a bot check; a 429 while
@@ -800,7 +806,7 @@ export const errorTable: ReadonlyArray<ErrorRule> = [
   // A subtitle URL that expired with the rest of the info.
   {
     match: /Unable to download video subtitles[^:]*: HTTP Error (?:403|404|410)/i,
-    code: "subtitle_url_refused",
+    code: SUBTITLE_REFUSED,
     outcome: reprobe,
   },
   {
@@ -4539,10 +4545,17 @@ const LYRICS = "subtitle:lyrics";
 
 // The picked subtitle tracks, in one run.  The info it loads holds only
 // them, each under its part's tag (`en-x-auto`), so yt-dlp names each
-// `subtitle.<tag>.<ext>`, which is `<part>.<ext>`.  A track is whole
-// whatever the range.  YouTube limits subtitles apart from the rest
-// (sites.ts, "What an attempt's error becomes outside Sites"), so its rate
-// limit there holds only them.
+// `subtitle.<tag>.<ext>`, which is `<part>.<ext>`, and takes them in that
+// order.  A track is whole whatever the range.  YouTube limits subtitles apart
+// from the rest (sites.ts, "What an attempt's error becomes outside Sites"),
+// so its rate limit there holds only them.
+//
+// yt-dlp stops at the first track it can't get.  Where the site refused that
+// one's own link, the others may still come, so another run asks for them; any
+// other error, a rate limit above all, asks for no more.  Two things yt-dlp
+// would do by itself are kept from it, since it then asks for every track the
+// page has: look the item up again from `webpage_url` when a loaded info
+// fails, and go on past the error without printing it (`--abort-on-error`).
 const fetchSubtitles = (c: Call, picks: ReadonlyArray<Pick>) =>
   Effect.gen(function* () {
     // Only a track the offer offers: never a machine translation.
@@ -4563,59 +4576,92 @@ const fetchSubtitles = (c: Call, picks: ReadonlyArray<Pick>) =>
       if (!chosen.has(track.part)) chosen.set(track.part, { format: p.format, entry: track.entry });
     }
     const tagOf = (part: string) => part.slice("subtitle:".length);
-    const info: Obj = {
-      ...c.data,
-      subtitles: Object.fromEntries([...chosen].map(([part, s]) => [tagOf(part), [s.entry]])),
-      automatic_captions: {},
-    };
-    // The words' run may go beside the subtitles' own, in the same folder.
-    const infoFile = yield* writeInfo(c, info, chosen.has(LYRICS) ? "lyrics" : "subtitles");
-    const spacing = yield* c.run.spacing.get;
-    const args = [
-      ...fetchArgs(c, infoFile, spacing),
-      "--skip-download",
-      "--ignore-no-formats-error",
-      "--write-subs",
-      "--sub-langs",
-      "all",
-      "-o",
-      `${c.folder.replace(/%/g, "%%")}/subtitle.%(ext)s`,
-    ];
-    const ran = yield* runYtdlp(
-      c.spawner,
-      commandOf(c.tools, args, c.folder),
-      () => Effect.void,
-      c.run,
-    );
-    if (ran.exit !== 0) {
-      const error = classify(ran.stderr);
+    const tracks = [...chosen].map(([part, s]) => ({
+      tag: tagOf(part),
+      entry: s.entry,
+      file: {
+        format: s.format,
+        parts: part === LYRICS ? [] : [part],
+        path: `${c.folder}/subtitle.${tagOf(part)}.${str(s.entry, "ext")}`,
+      } satisfies Fetched,
+    }));
+    const { webpage_url: _, ...item } = c.data;
+    const runFor = (these: typeof tracks) =>
+      Effect.gen(function* () {
+        const info: Obj = {
+          ...item,
+          subtitles: Object.fromEntries(these.map((t) => [t.tag, [t.entry]])),
+          automatic_captions: {},
+        };
+        // The words' run may go beside the subtitles' own, in the same folder.
+        const infoFile = yield* writeInfo(c, info, chosen.has(LYRICS) ? "lyrics" : "subtitles");
+        const spacing = yield* c.run.spacing.get;
+        const args = [
+          ...fetchArgs(c, infoFile, spacing),
+          "--skip-download",
+          "--ignore-no-formats-error",
+          "--abort-on-error",
+          // `--sleep-requests` is for its pages alone, never a subtitle.  It
+          // waits before the first too, which only a lone track needn't.
+          ...(tracks.length > 1 && spacing !== undefined
+            ? ["--sleep-subtitles", String(spacing / 1000)]
+            : []),
+          "--write-subs",
+          "--sub-langs",
+          "all",
+          "-o",
+          `${c.folder.replace(/%/g, "%%")}/subtitle.%(ext)s`,
+        ];
+        return yield* runYtdlp(
+          c.spawner,
+          commandOf(c.tools, args, c.folder),
+          () => Effect.void,
+          c.run,
+        );
+      });
+    const isHere = (t: (typeof tracks)[number]) =>
+      c.fs.exists(t.file.path).pipe(Effect.orElseSucceed(() => false));
+    const missingOf = (these: typeof tracks) =>
+      Effect.filter(these, (t) => Effect.map(isHere(t), (is) => !is));
+    // One a power cut left half written would pass for one that came.
+    for (const t of tracks) yield* c.fs.remove(t.file.path, { force: true }).pipe(Effect.ignore);
+    let asked = tracks;
+    let refused: DownloaderError | undefined;
+    let inARow = 0;
+    let ran: Effect.Success<ReturnType<typeof runFor>>;
+    let error: DownloaderError | undefined;
+    for (;;) {
+      ran = yield* runFor(asked);
+      error = ran.exit === 0 ? undefined : classify(ran.stderr);
+      if (error?._tag !== "engine_error" || error.code !== SUBTITLE_REFUSED) break;
+      refused ??= error;
+      const missing = yield* missingOf(asked);
+      inARow = missing.length < asked.length ? 1 : inARow + 1;
+      asked = missing.slice(1);
+      if (asked.length === 0 || inARow === SUBTITLES_REFUSED) break;
+    }
+    error ??= refused;
+    const here = yield* Effect.filter(tracks, isHere);
+    const fetched = here.map((t) => t.file);
+    if (here.length === tracks.length) return fetched;
+    const came = fetched.length === 0 ? {} : { fetched };
+    if (error !== undefined)
       return yield* Effect.fail(
         error._tag === "engine_error" &&
           error.class._tag === "cooldown" &&
           error.class.on === "site" &&
           error.class.blocked !== true &&
           str(c.data, "extractor_key") === "Youtube"
-          ? { ...error, class: { ...error.class, on: { request: "subtitles" } } }
-          : error,
+          ? { ...error, ...came, class: { ...error.class, on: { request: "subtitles" as const } } }
+          : { ...error, ...came },
       );
-    }
-    const fetched: Array<Fetched> = [];
-    for (const [part, s] of chosen) {
-      const path = `${c.folder}/subtitle.${tagOf(part)}.${str(s.entry, "ext")}`;
-      if (!(yield* c.fs.exists(path).pipe(Effect.orElseSucceed(() => false))))
-        return yield* Effect.fail(
-          engineError("files_missing", notReadable, {
-            params: { formats: [s.format] },
-            raw: ran.stderr.slice(-5).join("\n"),
-          }),
-        );
-      fetched.push({
-        format: s.format,
-        parts: part === LYRICS ? [] : [part],
-        path,
-      });
-    }
-    return fetched;
+    return yield* Effect.fail({
+      ...engineError("files_missing", notReadable, {
+        params: { formats: tracks.filter((t) => !here.includes(t)).map((t) => t.file.format) },
+        raw: ran.stderr.slice(-5).join("\n"),
+      }),
+      ...came,
+    });
   });
 
 // The picked thumbnail, in a run of its own.  The info it loads lists it

@@ -1630,6 +1630,7 @@ const fetchWith = (
   picks: ReadonlyArray<Pick | ThumbnailPick>,
   opts: {
     readonly connections?: number;
+    readonly spacing?: number;
     readonly range?: Range;
     readonly route?: Route;
     readonly info?: object;
@@ -1649,6 +1650,7 @@ const fetchWith = (
     scratch: temp("ytdlp-scratch"),
     ...(opts.http === undefined ? {} : { http: opts.http }),
     ...(opts.cookies === undefined ? {} : { cookies: { file: opts.cookies } }),
+    ...(opts.spacing === undefined ? {} : { spacing: fixed<number | undefined>(opts.spacing) }),
     tools: { ...base.tools, "yt-dlp": opts.ytdlp ?? ytdlpRef, ffmpeg: opts.ffmpeg ?? ffmpegRef },
   };
   return Effect.gen(function* () {
@@ -3739,6 +3741,71 @@ describe("fetch of a range, subtitles and a thumbnail", () => {
           code: "subtitle_url_refused",
           class: { _tag: "reprobe" },
         });
+      }),
+  );
+
+  // Bug: yt-dlp stops at the first track it can't get, so one the site refused
+  // lost those before it and those after.  Its words are 2026.12.12's, whose own
+  // stop `fetch.tools.test.ts` checks.
+  it.effect(
+    "a subtitle track whose link the site refuses costs no other: the rest are asked for again, at the site's spacing, and each that came stays, until a rate limit, which asks for no more",
+    () =>
+      Effect.gen(function* () {
+        const folder = yield* tempFolder;
+        const track = (tag: string) => [
+          { ext: "vtt", url: `https://media.example.org/${tag}.vtt` },
+        ];
+        const info = {
+          ...youtubeVideo,
+          automatic_captions: {},
+          subtitles: { de: track("de"), en: track("en"), fr: track("fr") },
+        };
+        const picks = ["de", "en", "fr"].map((l) => ({
+          format: `sub:${l}:vtt`,
+          parts: [`subtitle:${l}`],
+        }));
+        const fileOf = (l: string) => `${folder}/subtitle.${l}.vtt`;
+        const failed = (status: string) => ({
+          writes: [fileOf("de")],
+          stderr: [`ERROR: Unable to download video subtitles for 'en': HTTP Error ${status}`],
+          exit: 1,
+        });
+        const refused = yield* fetchWith(
+          folder,
+          [failed("403: Forbidden"), { writes: [fileOf("fr")] }],
+          picks,
+          { info, spacing: 1500 },
+        );
+        expect(errorOf(refused.result)).toMatchObject({
+          code: "subtitle_url_refused",
+          class: { _tag: "reprobe" },
+          fetched: [
+            { parts: ["subtitle:de"], path: fileOf("de") },
+            { parts: ["subtitle:fr"], path: fileOf("fr") },
+          ],
+        });
+        expect(refused.commands).toHaveLength(2);
+        for (const { args } of refused.commands)
+          expect(args[args.indexOf("--sleep-subtitles") + 1]).toBe("1.5");
+        const asked = JSON.parse(
+          yield* Effect.promise(() => fsp.readFile(`${folder}/info.subtitles.json`, "utf8")),
+        );
+        expect(Object.keys(asked.subtitles)).toEqual(["fr"]);
+        // Its limit is what the call ends with, though it refused one before.
+        const limit = {
+          stderr: ["ERROR: Unable to download video subtitles for 'fr': HTTP Error 429: Too Many"],
+          exit: 1,
+        };
+        const limited = yield* fetchWith(folder, [failed("403: Forbidden"), limit], picks, {
+          info,
+        });
+        expect(limited.commands).toHaveLength(2);
+        expect(errorOf(limited.result)).toMatchObject({
+          code: "rate_limited",
+          fetched: [{ parts: ["subtitle:de"] }],
+        });
+        const atOnce = yield* fetchWith(folder, failed("429: Too Many Requests"), picks, { info });
+        expect(atOnce.commands).toHaveLength(1);
       }),
   );
 

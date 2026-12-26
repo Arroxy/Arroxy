@@ -387,8 +387,8 @@
       "note": "Notice that the list's own item (its cover or description file, for example) has no part of the requested kind. {kind} selects what it lacks (sound for a video with no sound): media, video, sound, picture, image, document, subtitle."
     },
     "extra_not_made": {
-      "text": "{output, select, media {The download wasn't made} subtitles {The subtitles weren't made} thumbnail {The thumbnail wasn't made} description {The description wasn't made} metadata {The info file wasn't made} transcript {The transcript wasn't made} lyrics {No lyrics added} list_files {The list's own files weren't made} playlist {The playlist file wasn't made} other {{output}}}",
-      "note": "Notice that one requested output could not be produced for the task. {output} selects which: download, subtitles, thumbnail, description, info file, transcript, list's files, playlist file."
+      "text": "{output, select, media {The download wasn't made} subtitles {{language, select, undefined {The subtitles weren't made} other {The {language} subtitles weren't made}}} thumbnail {The thumbnail wasn't made} description {The description wasn't made} metadata {The info file wasn't made} transcript {The transcript wasn't made} lyrics {No lyrics added} list_files {The list's own files weren't made} playlist {The playlist file wasn't made} other {{output}}}",
+      "note": "Notice that one requested output could not be produced for the task. {output} selects which: download, subtitles, thumbnail, description, info file, transcript, list's files, playlist file. For subtitles, {language} is the language's name, and 'undefined' the words for when it isn't known."
     },
     "name_taken": {
       "text": "Delivered as {name}: the name was taken",
@@ -453,6 +453,10 @@
     "subtitles_not_embedded": {
       "text": "Subtitles weren't embedded",
       "note": "Notice that subtitles could not be embedded inside the video file."
+    },
+    "subtitle_tracks_missing": {
+      "text": "These subtitles are missing: {tracks}",
+      "note": "Notice that a download was made without some of the subtitles asked for. {tracks} is one subtitle track's name or a list of several, each a language and who made it, such as 'German by people'; the reason is shown under it. A button beside it tries again."
     },
     "track_dropped": {
       "text": "A {kind, select, text {text} styled {styled} bitmap {bitmap} other {{kind}}} subtitle track was left out: {container} can't hold it",

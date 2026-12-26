@@ -112,7 +112,6 @@
     "container_forced": "已製作為 {container} 格式，以嵌入{kind, select, text {文字字幕} styled {含樣式的字幕} bitmap {圖像式字幕} other {{kind} 字幕}}",
     "taken_as_served": "此項目沒有{kind, select, as_served {媒體} video {影片} audio {音訊} picture {畫面} images {圖片} documents {文件} files {檔案} subtitles {字幕} transcript {音訊} other {{kind}}}部分，因此 Arroxy 照原樣取得",
     "wrong_kind": "清單本身的項目沒有{kind, select, as_served {媒體} video {影片} audio {音訊} picture {畫面} images {圖片} documents {文件} files {檔案} subtitles {字幕} transcript {音訊} other {{kind}}}部分",
-    "extra_not_made": "{output, select, media {未產生下載內容} subtitles {未產生字幕} thumbnail {未產生縮圖} description {未產生說明} metadata {未產生資訊檔} transcript {未產生轉錄稿} lyrics {未加入歌詞} list_files {未產生清單本身的檔案} playlist {未產生播放清單檔案} other {{output}}}",
     "name_taken": "已另存為 {name}：原名稱已被使用",
     "program_renamed": "已另存為 {name}：您的電腦會執行此資料夾中的程式。如果您信任該檔案，請從檔名中移除 .download",
     "output_missing": "{output, select, media {找不到下載內容，已重新產生} subtitles {找不到字幕，已重新產生} thumbnail {找不到縮圖，已重新產生} description {找不到說明，已重新產生} metadata {找不到資訊檔，已重新產生} transcript {找不到轉錄稿，已重新產生} lyrics {找不到歌詞，已重新產生} list_files {找不到清單本身的檔案，已重新產生} playlist {找不到播放清單檔案，已重新產生} other {{output}}}",
