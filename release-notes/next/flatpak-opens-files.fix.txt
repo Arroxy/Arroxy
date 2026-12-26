@@ -1,0 +1,1 @@
+In the Flatpak, Open now opens a download in your player, viewer or reader. Before, it only showed its folder.
