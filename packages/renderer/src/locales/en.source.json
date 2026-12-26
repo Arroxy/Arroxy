@@ -1381,6 +1381,14 @@
       "text": "{count, plural, one {Getting subtitles for # download} other {Getting subtitles for # downloads}}",
       "note": "Line on top of Downloads, with a spinner and a Stop button, while Arroxy gets the subtitles of finished downloads from their sites, as files or as a transcript to read. A press opens the list of which. {count} is how many are still to come. Plural by count."
     },
+    "gettingTextDone": {
+      "text": "Getting subtitles: {done} of {total} done",
+      "note": "Line on top of Downloads, with a spinner and a Stop button, while Arroxy gets subtitles for several finished downloads the person asked for together. {done} is how many have ended, {total} how many there are."
+    },
+    "gettingTextPaused": {
+      "text": "Paused with your downloads",
+      "note": "Small line under the one that says subtitles are being got for several finished downloads, while the person has paused all downloads: it goes on once they resume them."
+    },
     "gettingTextMore": {
       "text": "{count, plural, one {and # more} other {and # more}}",
       "note": "Last line of the opened list of finished downloads whose subtitles are being got, when it shows only the first ones. {count} is how many it leaves out."
@@ -3343,6 +3351,10 @@
     "retrying": {
       "text": "{count, plural, one {Retrying # download} other {Retrying # downloads}}",
       "note": "Brief pop-up after a fix or Retry started again several downloads that had failed or were held, such as after picking another folder for every download a full drive stopped. {count} is how many downloads it started again. Plural by count."
+    },
+    "gettingSubtitles": {
+      "text": "{count, plural, one {Getting subtitles for # video} other {Getting subtitles for # videos}}",
+      "note": "Brief pop-up once the person asked for the subtitles of several finished downloads: Arroxy has begun to get them, and a line on top of Downloads says how it goes. {count} is how many of the selected downloads are videos. Plural by count."
     },
     "folderChanged": {
       "text": "{count, plural, one {# download will be saved to {folder}} other {# downloads will be saved to {folder}}}",
@@ -10821,6 +10833,14 @@
     }
   },
   "getSubtitles": {
+    "reach": {
+      "text": "{count, plural, one {# video} other {# videos}}",
+      "note": "Under the title of the side pane Get subtitles: how many of the selected downloads are videos it gets subtitles for. {count} is that number. Plural by count."
+    },
+    "noteSeveral": {
+      "text": "Only subtitles are downloaded, not the videos again.",
+      "note": "Line at the foot of the side pane Get subtitles, for several finished videos, beside its main button."
+    },
     "note": {
       "text": "Only subtitles are downloaded, not the video again.",
       "note": "Line at the foot of the side pane Get subtitles, for a finished video, beside its main button."

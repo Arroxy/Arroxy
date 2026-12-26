@@ -143,7 +143,7 @@ export const useNotesPane = () => useContext(NotesPaneCtx);
  * An action that asks in the side pane (screens/actions) beside any screen:
  * one on a downloaded file, with the result it acts on, both as the row's
  * menu read them, the pane following the result from there; or, with no
- * result, Limit speed… on several downloads.
+ * result, Limit speed… or Get subtitles on several downloads.
  */
 export type ActionShown = { readonly action: Action; readonly result?: Result };
 /** What tells one shown action from another, so a new one opens fresh. */

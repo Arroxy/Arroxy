@@ -1956,13 +1956,13 @@ const setup = Effect.gen(function* () {
     );
   };
 
-  // The same for a result's record.
+  // The same for a result's record, or the queue's.
   const untilResult = (ref: Obj, pred: (r: Rec) => boolean) =>
     Effect.gen(function* () {
       const changes = (yield* hub.since(hub.current()))!;
       const got = yield* Stream.concat(
         Stream.make(undefined),
-        changes.pipe(Stream.filter((e) => "change" in e && e.change.type === "result")),
+        changes.pipe(Stream.filter((e) => "change" in e && e.change.type === ref["_tag"])),
       ).pipe(
         Stream.mapEffect(() => call("get", { ref })),
         Stream.filter((r) => pred(r)),
@@ -27383,6 +27383,155 @@ it.effect(
       expect(fs.readFileSync(path.join(folder, "One [one].mp4")).equals(video)).toBe(true);
       expect((yield* h.record(task!.id))["choices"]).toEqual(own);
       expect(yield* h.sql`SELECT id FROM tasks_tasks WHERE of_result IS NOT NULL`).toEqual([]);
+    }),
+);
+
+it.effect(
+  "Get subtitles for several downloads is one work over the finished videos among them: the queue's pause holds it and a stop ends it all; the queue says how many are done, then how many lack some, and Try again asks for those alone, with what was asked for, until it is dismissed",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const folder = path.join(h.dir, "out");
+      const made = (name: string, choices: Rec = {}) =>
+        Effect.gen(function* () {
+          const link = `https://fake.test/${name}`;
+          const { id } = yield* h.add({
+            inputs: [{ _tag: "link", url: link }],
+            choices: { folder, "embed.cover": false, ...choices },
+          });
+          yield* h.probe({ ...inTwo, link, catalog: { title: name } }, "fake.test", name);
+          yield* h.fetched(yield* Queue.take(h.fetches));
+          yield* h.until(id, (r) => r["state"]["_tag"] === "done");
+          return id;
+        });
+      const ids = [yield* made("a"), yield* made("b"), yield* made("c")];
+      ids.push(yield* made("sound", { kind: "audio" }));
+      const queue = h.call("get", { ref: { _tag: "queue" } });
+      const want = (want: string) =>
+        h.call("edit", { batch: [{ ref: { _tag: "queue" }, patch: { want } }] });
+      const press = (languages: ReadonlyArray<string>, of = ids) =>
+        Effect.gen(function* () {
+          const set = yield* h.call("find", { of: { _tag: "task", where: { ids: of } } });
+          const offered = (set["actions"] as ReadonlyArray<Rec>).find(
+            (a) => a["code"] === "get_subtitles",
+          )!;
+          const videos = of.filter((id) => id !== ids[3]).length;
+          expect(offered["reach"]["count"]).toBe(videos);
+          const call = structuredClone(offered["call"]);
+          call["batch"][0]["patch"]["subtitles"]["get"] = { "subtitles.languages": languages };
+          const { _tag, ...edit } = call;
+          const r = yield* h.call("edit", edit);
+          expect(r["results"][0]).toMatchObject({
+            outcome: "changed",
+            reach: { tasks: { count: videos } },
+          });
+        });
+      const asks = Effect.gen(function* () {
+        const c = yield* Queue.take(h.probes);
+        return { c, name: new URL(c.link).pathname.slice(1) };
+      });
+      const answers = (german: ReadonlyArray<string>) =>
+        Effect.gen(function* () {
+          const { c, name } = yield* asks;
+          const has = german.includes(name);
+          const offer = { ...(has ? inTwo : captioned()), link: c.link, catalog: { title: name } };
+          yield* h.probed(c, offer, "fake.test", name);
+          if (has) yield* fetchedCaptions(yield* Queue.take(h.fetches));
+          return name;
+        });
+
+      yield* want("paused");
+      yield* press(["de"]);
+      expect((yield* queue)["gettingText"]).toMatchObject({ count: 3, paused: true });
+      expect(yield* Queue.size(h.probes)).toBe(0);
+      yield* want("go");
+      yield* asks;
+      yield* h.call("edit", {
+        batch: [{ ref: { _tag: "queue" }, patch: { gettingText: "stop" } }],
+      });
+      expect(yield* queue).not.toHaveProperty("gettingText");
+      expect((yield* queue)["notices"]).toEqual([]);
+      while ((yield* Queue.size(h.probes)) > 0) yield* Queue.take(h.probes);
+
+      yield* press(["de"]);
+      const first = yield* answers(["a", "c"]);
+      const going = yield* h.untilResult(
+        { _tag: "queue" },
+        (q) => q["gettingText"]?.["together"]?.["done"] === 1,
+      );
+      expect(going["gettingText"]).toMatchObject({ count: 2, together: { asked: 3, done: 1 } });
+      expect(new Set([first, yield* answers(["a", "c"]), yield* answers(["a", "c"])])).toEqual(
+        new Set(["a", "b", "c"]),
+      );
+      const ended = yield* h.untilResult({ _tag: "queue" }, (q) => q["gettingText"] === undefined);
+      expect(tree(folder).filter((f) => f.endsWith(".srt"))).toEqual([
+        "a [a].de.srt",
+        "c [c].de.srt",
+      ]);
+      const [notice] = ended["notices"];
+      expect(notice).toMatchObject({
+        code: "subtitles_incomplete",
+        params: { count: 1, asked: 3 },
+      });
+      const left = yield* h.call("find", {
+        of: { _tag: "result", where: { textMissing: true } },
+      });
+      expect(left["records"]).toMatchObject([
+        { transcriptChecked: { reason: "no_language", languages: ["de"] } },
+      ]);
+
+      const send = (code: string) =>
+        h.call("edit", {
+          batch: notice["actions"].find((a: Rec) => a["code"] === code)["call"]["batch"],
+        });
+      yield* send("text_again");
+      expect(yield* answers([])).toBe("b");
+      yield* h.untilResult({ _tag: "queue" }, (q) => q["notices"].length === 1);
+      yield* send("text_again");
+      expect(yield* answers(["b"])).toBe("b");
+      const whole = yield* h.untilResult({ _tag: "queue" }, (q) => q["gettingText"] === undefined);
+      expect(whole["notices"]).toEqual([]);
+      expect(tree(folder)).toContain("b [b].de.srt");
+
+      // A second press joins the first; each video is asked for again with its own languages.
+      const both = h.untilResult(
+        { _tag: "queue" },
+        (q) => q["notices"][0]?.["params"]["count"] === 2,
+      );
+      yield* press(["fr"], [ids[0]!]);
+      yield* press(["nl"], [ids[1]!]);
+      yield* answers([]);
+      yield* answers([]);
+      yield* both;
+      yield* send("text_again");
+      yield* answers([]);
+      yield* answers([]);
+      yield* both;
+      const lacks = yield* h.call("find", {
+        of: { _tag: "result", where: { textMissing: true } },
+      });
+      expect(
+        (lacks["records"] as ReadonlyArray<Rec>)
+          .map((r) => r["transcriptChecked"]["languages"][0])
+          .sort(),
+      ).toEqual(["fr", "nl"]);
+
+      // One video's own work, stopped, leaves what the batch came to.
+      const one = (lacks["records"] as ReadonlyArray<Rec>)[0]!["ref"] as Rec;
+      yield* getSubtitles(h, one, { "subtitles.languages": ["it"] });
+      yield* asks;
+      yield* h.call("edit", {
+        batch: [{ ref: { _tag: "queue" }, patch: { gettingText: "stop" } }],
+      });
+      expect((yield* queue)["notices"]).toHaveLength(1);
+      const gone = yield* Effect.forkChild(
+        h.untilResult({ _tag: "queue" }, (q) => q["notices"].length === 0),
+      );
+      yield* Effect.yieldNow;
+      yield* send("dismiss");
+      yield* Fiber.join(gone);
+      expect(yield* h.sql`SELECT id FROM tasks_tasks WHERE of_result IS NOT NULL`).toEqual([]);
+      expect(yield* h.sql`SELECT key FROM tasks_adds`).toHaveLength(4);
     }),
 );
 

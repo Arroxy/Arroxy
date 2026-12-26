@@ -18,6 +18,7 @@ import { beneathFrom, type Draft, type Key } from "@/view/choices";
 import { actionDraft, actionNow } from "@/view/fileActions";
 import { windowName } from "@/view/language";
 import { useGo } from "@/view/nav";
+import { pasteMixed } from "@/view/paste";
 import { usePlanWait } from "@/view/plan";
 import { slotOf } from "@/view/slots";
 
@@ -46,17 +47,7 @@ export function GetSubtitles({
   const go = useGo();
   const reveal = useReveal();
   const label = useActionText();
-  const layerName = useLayerName();
-  const [draft, setDraft] = useState<Draft>({});
-  const keys = (slotOf(action, "choices")?.keys ?? []) as ReadonlyArray<Key>;
-  const asked = Object.fromEntries(
-    Object.entries(draft).filter(([k]) => (keys as ReadonlyArray<string>).includes(k)),
-  );
-  const { fills, plan } = actionDraft(action, asked);
-  // The answer before stands in while the next is on its way: an open list of languages stays
-  // open from one tick to the next.
-  const answer = usePlanWait(plan as never, undefined, true);
-  const beneath = beneathFrom(answer, answer.plan?.planned[0]?.choices, "add", layerName);
+  const { fills, ready, editor } = useAsk(action);
   // What the result had at the press; `ended` once what was asked is over.
   const [before, setBefore] = useState<Result>();
   const [ended, setEnded] = useState(false);
@@ -97,7 +88,7 @@ export function GetSubtitles({
       actions={
         <Button
           size="sm"
-          disabled={why !== undefined || going !== undefined || beneath._tag === "waiting"}
+          disabled={why !== undefined || going !== undefined || !ready}
           onClick={() => void send()}
         >
           {label(action)}
@@ -133,20 +124,91 @@ export function GetSubtitles({
             onRead={() => result.task && go("queue", { task: result.task.id, tab: "transcript" })}
           />
         ) : null}
-        <ChoiceEditor
-          values={draft}
-          onChange={setDraft}
-          beneath={beneath}
-          lead={keys}
-          acts={new Set(keys)}
-          groups={[]}
-          perInput
-          oneItem
-          search={false}
-        />
+        {editor}
       </div>
     </Pane>
   );
+}
+
+/** The same for several downloads, whose finished videos all go on as one: Downloads' line says how it goes, so the pane closes once they are asked for. */
+export function GetSubtitlesOfSeveral({
+  action,
+  onClose,
+}: {
+  action: Action;
+  onClose: () => void;
+}) {
+  const x = useText();
+  const act = useAct();
+  const store = useStoreNow();
+  const label = useActionText();
+  const count = action.reach?.count ?? 1;
+  const { fills, ready, editor } = useAsk(action, count);
+  const [sending, setSending] = useState(false);
+  const send = async () => {
+    setSending(true);
+    const sent = await act(action, fills).finally(() => setSending(false));
+    if (sent === undefined) return;
+    // They may all have come before the line in Downloads shows.
+    if (sent.results?.[0]?.outcome === "changed")
+      store().toast({ key: "toast.gettingSubtitles", values: { count } });
+    onClose();
+  };
+  return (
+    <Pane
+      title={label(action)}
+      context={<span className="truncate">{x.t("getSubtitles.reach", { count })}</span>}
+      closeLabel={x.t("actionPane.close")}
+      onClose={onClose}
+      note={x.t("getSubtitles.noteSeveral")}
+      actions={
+        <Button size="sm" disabled={!ready || sending} onClick={() => void send()}>
+          {label(action)}
+        </Button>
+      }
+    >
+      <div className="p-3 text-sm">{editor}</div>
+    </Pane>
+  );
+}
+
+// The choices to ask with, over what the downloads' profiles say, and what
+// they fill in the action.
+function useAsk(action: Action, downloads = 1) {
+  const layerName = useLayerName();
+  const [draft, setDraft] = useState<Draft>({});
+  const keys = (slotOf(action, "choices")?.keys ?? []) as ReadonlyArray<Key>;
+  const asked = Object.fromEntries(
+    Object.entries(draft).filter(([k]) => (keys as ReadonlyArray<string>).includes(k)),
+  );
+  const { fills, plan } = actionDraft(action, asked);
+  // The answer before stands in while the next is on its way: an open list of languages stays
+  // open from one tick to the next.
+  const answer = usePlanWait(plan as never, undefined, true);
+  // Several downloads may have been made with different profiles.
+  const planned = answer.plan?.planned ?? [];
+  const beneath = beneathFrom(
+    answer,
+    planned[0]?.choices,
+    "add",
+    layerName,
+    planned.length > 1 ? pasteMixed(planned) : undefined,
+  );
+  const editor = (
+    <ChoiceEditor
+      values={draft}
+      onChange={setDraft}
+      beneath={beneath}
+      lead={keys}
+      acts={new Set(keys)}
+      groups={[]}
+      perInput
+      oneItem
+      search={false}
+      downloads={downloads}
+    />
+  );
+  return { fills, ready: beneath._tag !== "waiting", editor };
 }
 
 /** What came of the last press: the files it put beside the video, the texts it kept, and what is missing with why. Nothing where someone stopped it. */

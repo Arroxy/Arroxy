@@ -210,6 +210,7 @@
     "old_data_came": "From your earlier Arroxy",
     "feedback_sent": "Thank you. Your report number is {report}",
     "feedback_sent_without_images": "Report sent without {count} of its screenshots: the feedback service didn't store them",
+    "subtitles_incomplete": "{count} of {asked, plural, one {# video} other {# videos}} didn't get all their subtitles",
     "update_available": "Arroxy {version} is available; you have {current}",
     "update_not_downloaded": "Arroxy {version} didn't download: {why, select, fetch_failed {it couldn't be fetched} corrupt {the file didn't match the release} not_saved {it couldn't be saved on this computer} other {{why}}}",
     "own_tool": "Arroxy won't update or test your own {tool}. Keeping it up to date and safe is up to you: an old one can break downloads.",
@@ -435,6 +436,7 @@
     "get_transcript": "Get the transcript",
     "get_subtitles": "Get subtitles",
     "stop_text": "Stop getting subtitles and transcripts",
+    "text_again": "Try again",
     "save_transcript": "Save the transcript as a file",
     "pick_result_file": "Point at the file",
     "use_this_file": "Use {path}",
@@ -2297,7 +2299,10 @@
       "saved": "saved {path}",
       "kept": "kept their text; read it: {command}",
       "noLanguage": "the site has none in {languages}",
-      "had": "it has these subtitles already"
+      "had": "it has these subtitles already",
+      "paused": "your downloads are paused, and so is this; go on: arroxy queue resume-downloads",
+      "stopped": "nothing came: getting them was stopped",
+      "severalDownloads": "several at once are named by their downloads, as arroxy task list shows them, not by their results"
     },
     "transcript": {
       "notDone": "{download} has no finished file yet, so nothing it says can be read",

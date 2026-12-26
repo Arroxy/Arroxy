@@ -897,6 +897,10 @@ A few rules describe features designed but not built yet, such as subscriptions,
   It asks the site for the subtitles alone, keeps their text as any download does, and puts files of them beside the result's.
   Where nothing is picked it does as the profile of its download and your defaults say, read at the press; where those have subtitles off, they come as files.
   The download's own choices stay as they were, and its result alone records what it has now.
+  Asked for a set of downloads, however few, it is an add with a task for each finished video among them, one add for all that share a profile and a library type, so that beside a paste it takes a turn or a few, not one for each video.
+  The queue's pause holds it, a site's limits make it wait instead of ending it, and its Stop ends it all: unlike one video's, it may take hours, and the queue tells of it all that time.
+  A press while one goes on joins it.
+  Once it ends, the queue's notice `subtitles_incomplete` says how many videos lack some, until it is dismissed or another begins; their results (`textMissing`) say why, and Try again asks for those alone, each with the choices given at its press.
   Why: a done download that went back to work would read as downloaded again and stand in no finished list meanwhile, and off says what a download brings along, never that someone who asks for subtitles wants none.
 - Arroxy never touches a result's file after delivering it unless the user asks (`library.ts`, "Arroxy never touches a result's file").
 - **Library stores each recorded file's last check, which records read, and checks refresh it, never a timer** (`library.ts`, `check`):
@@ -976,7 +980,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Inside, a task of the item's link makes it, asking the site for the captions in the language spoken alone and nothing of a profile or the defaults (`tasks.ts`, `getTranscript`; `kindUses.ts`, `textOnly`).
   The result it works for is noted on it (`of_result`), and it is no download: no list, count, section, figure, sign-in notice, Reset or act on a set takes it, and neither the queue's pause nor its start time holds it, while a site's limits do, as any request's.
   What only a person can lift, or what may take hours, such as a sign-in or a site's limit for the day, ends it instead, with that as why, since no list would show it waiting; asking again is one press.
-  It takes slots and a site's limits as downloads do, so the queue's record says it as one figure, never as rows: `gettingText`, how many go on, since when, and what the first in line waits for while none runs.
+  It takes slots and a site's limits as downloads do, so the queue's record says it as one figure, never as rows: `gettingText`, how many go on, how many were asked for together and are done, since when, and what the first in line waits for while none runs.
   Its `of` finds their results, one `stop_text` ends them all, and a stop names them among what it interrupts.
   Its work folder is in Arroxy's data folder, so the video's own folder may be read-only, or its drive away.
   One goes on at a time for a result, so a second call joins it.

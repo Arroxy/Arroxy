@@ -2145,6 +2145,14 @@ export const notices = {
     reason: Schema.optionalKey(EarlierReason),
     said: Schema.optionalKey(SiteText),
   }),
+  // The core's record, once Get subtitles for several has ended, until it is
+  // dismissed, or another begins: how many of those it was `asked` for have
+  // not all their subtitles, which each one's `transcriptChecked` says why of.
+  subtitles_incomplete: c(
+    "site",
+    "{count} of {asked, plural, one {# video} other {# videos}} didn't get all their subtitles",
+    { count: Schema.Int, asked: Schema.Int },
+  ), // actions text_again, dismiss
   // The core's record: Arroxy `version`, newer than the `current` one that
   // runs, is offered, until a client dismisses it; its actions are the
   // update's (the queue's `update`, `cancel_update`, `restart_to_update`, or
@@ -2503,6 +2511,9 @@ export const actions = {
   get_subtitles: a("Get subtitles"),
   // Ends either: a result's own, or on the queue's record all that go on.
   stop_text: a("Stop getting subtitles and transcripts"),
+  // On `subtitles_incomplete`: asks once more for those it counts, with the
+  // choices they were asked for with.
+  text_again: a("Try again"),
   // The edit that writes a kept transcript beside the result's file, in the
   // format its slot takes, text with times as written.
   save_transcript: a("Save the transcript as a file"),
@@ -3022,8 +3033,9 @@ export const actionOn = {
   open_with: ["task", "result", "listed"],
   find_it: ["result", "task"],
   get_transcript: ["result"],
-  get_subtitles: ["result"],
+  get_subtitles: ["result", "task"], // of a set of downloads
   stop_text: ["queue", "result"],
+  text_again: ["queue_notice"],
   save_transcript: ["result"],
   pick_result_file: ["result"],
   use_this_file: ["result"],

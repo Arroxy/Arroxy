@@ -1293,7 +1293,7 @@ const slowHolds: ReadonlySet<string> = new Set([...restingHolds, "turned_away"])
 // Those and the start time the caller, or another, gave the add.
 const settlingHolds: ReadonlySet<string> = new Set([...slowHolds, "starts_at"]);
 // Those, and a site's limits that last hours or more: what ends work no list
-// shows waiting (`endsHeld`).
+// shows waiting (`endsIfHeld`).
 const endingHolds: ReadonlySet<string> = new Set([...settlingHolds, "quota", "allowance"]);
 // The holds Arroxy lifts by itself that may last for days with nothing to
 // do meanwhile: a task on one doesn't keep the queue from done for now.
@@ -2301,6 +2301,10 @@ const stateOf = (t: LightFacts): TaskState => t.state;
 // is once until subscriptions.
 const askingLane: Lane = "question";
 
+// The choices Get subtitles was given for several (below, "A result's own
+// task"), where the add is one of those; undefined for any other.
+const batchOf = (a: Pick<AddRow, "facts">) =>
+  (JSON.parse(a.facts) as { readonly batch?: Obj }).batch;
 // What pauses a task, or its step in `lane` (verbs.ts, "One pause rule").
 // A task that becomes paused stops its running step, keeping its
 // work folder, or has its waiting step withdrawn from the Dispatcher, and is
@@ -2326,8 +2330,8 @@ const pausedOf = (
   lane: Lane = "turn",
   rest?: number,
 ) =>
-  // A pause is over downloads.
-  t.ended !== null || typeof t.of_result === "string"
+  // A pause is over downloads, and over what was asked for of several at once.
+  t.ended !== null || (typeof t.of_result === "string" && batchOf(a) === undefined)
     ? undefined
     : pausedBy(
         { want: t.want, at: t.want_at, ...(rest === undefined ? {} : { rest }) },
@@ -3128,14 +3132,19 @@ export const makeTasks = (
       const given = [...cs].filter((c) => c.type !== "task" || !readying.has(c.key));
       const adds = new Set(given.filter((c) => c.type === "add").map((c) => c.key));
       const lookedUp = new Set<string>(); // the quiet tasks another task's change is one of
+      let works = false; // a result's own task is among them
       for (const c of given) {
-        all.push(c);
-        if (c.type !== "task" || c.progress === true) continue;
+        if (c.type !== "task" || c.progress === true) {
+          all.push(c);
+          continue;
+        }
         counted.push(c.key);
+        // No client sees a result's own task: its result and the queue tell of it.
         const result = workingFor.get(c.key);
-        if (result !== undefined)
-          all.push({ type: "result", key: result }, { type: "queue", key: "" });
+        all.push(result === undefined ? c : { type: "result", key: result });
+        if (result !== undefined) works = true;
       }
+      if (works && !given.some((c) => c.type === "queue")) all.push({ type: "queue", key: "" });
       // Progress alone, the most frequent change, asks nothing.
       const none = new Map<string, never>();
       const itemsOf = counted.length === 0 ? none : yield* itemsOfTasks(counted);
@@ -8017,12 +8026,20 @@ export const makeTasks = (
               t.of_result,
               { _tag: "missing", reason: "failed", failure },
               at,
+              batched.get(id),
             );
           // Nor does one end done with its result told nothing.
           else if (t?.of_result != null && state === "done") {
             const ended = yield* textEnded(t, ownWork);
             if (ended === "all") yield* library.forgetTextCheck(t.of_result);
-            else if (ended !== undefined) yield* library.recordTranscript(t.of_result, ended, at);
+            else if (ended !== undefined)
+              yield* library.recordTranscript(
+                t.of_result,
+                ended,
+                at,
+                // One that lacked nothing is none of those left without.
+                ended._tag === "missing" && ended.reason === "had" ? undefined : batched.get(id),
+              );
           }
           return { wf, t, abandoned };
         }),
@@ -15671,6 +15688,8 @@ export const makeTasks = (
           [
             `total:${total}`,
             `rework:${toRemake}`,
+            // Those Get subtitles may reach.
+            `done:${rows.filter((r) => r.t.end_state === "done").length}`,
             ...verbs.map((v) => {
               const of = v.code === "remove" ? removed : rows;
               const left = leftOutBy(of, v).length;
@@ -15857,6 +15876,21 @@ export const makeTasks = (
           }),
       );
     });
+  // Of these tasks, the finished videos Get subtitles reaches.
+  const videosMadeIn = (rows: ReadonlyArray<{ readonly t: LightFacts }>) =>
+    Effect.suspend(() => videosOf(rows.flatMap(({ t }) => (t.end_state === "done" ? [t.id] : []))));
+  // As a write reaches them; why it can't, where the download is gone or the
+  // set's read is no longer kept.
+  const videosReached = (ref: TaskRef) =>
+    Effect.gen(function* () {
+      if ("id" in ref)
+        return (yield* taskRow(ref.id)) === undefined
+          ? ("not_found" as const)
+          : yield* videosOf([ref.id]);
+      const { reach } = ref.where;
+      if (reach !== undefined && reachOf(reach) === undefined) return "expired" as const;
+      return yield* videosMadeIn((yield* rowsReached(ref.where)).rows);
+    });
   const setActions = (w: TaskWhere, pins?: Set<string>) =>
     Effect.gen(function* () {
       const { total, rows, removed } = yield* rowsReached(w);
@@ -15954,7 +15988,37 @@ export const makeTasks = (
           ...deletesMarkOver(call, asking.length),
         });
       }
-      return { total, actions: [...(yield* setFixes(w, rows, keep)), ...remake, ...out] };
+      const made = yield* videosMadeIn(rows);
+      const subtitles: Array<Obj> = [];
+      if (made.length > 0) {
+        const revisions = new Map(rows.map((r) => [r.t.id, r.t.revision]));
+        const ref = {
+          _tag: "task",
+          where: {
+            reach: keep({
+              verb: "fix",
+              keys: new Map(made.map((v) => [v.of, revisions.get(v.of) ?? 0])),
+            }),
+          },
+        };
+        subtitles.push({
+          code: "get_subtitles",
+          message: actionMessage("get_subtitles"),
+          reach: { count: made.length, of: ref },
+          call: { _tag: "edit", batch: [{ ref, patch: { subtitles: { get: {} } } }] },
+          slots: [
+            {
+              at: ["batch", 0, "patch", "subtitles", "get"],
+              need: "choices",
+              keys: subtitleAsks,
+            },
+          ],
+        });
+      }
+      return {
+        total,
+        actions: [...(yield* setFixes(w, rows, keep)), ...remake, ...out, ...subtitles],
+      };
     });
   // The list's own speed limit, which a download under it without a nearer
   // one follows: its record offers it once ended too, beside `actionsUnder`,
@@ -17196,28 +17260,51 @@ export const makeTasks = (
   // result, had by definition (`addsTo`), and Get subtitles, which puts files
   // of them beside it too, in the languages asked.  It is no download, so no list,
   // count, section or figure has it: every read of a set leaves it out
-  // (`of_result IS NULL`, `downloadsAdd`), and no pause holds it.  Its result
+  // (`of_result IS NULL`, `downloadsAdd`), and no pause holds one video's.  Its result
   // alone tells of it, and how it ended is written there (`recordTranscript`)
   // before it goes, with its add.  One goes on at a time for a result.
+  // Get subtitles for a set of downloads (a batch) is an add with a task for
+  // each, one add for all that were made alike: in the queue's order it is a
+  // paste or a few, so what is added after it needn't wait for it all, and the
+  // queue's pause holds it, as it does a paste.  The queue tells how many
+  // ended, and at the end how many lack some (`tasks_text_batch`).
   // Why a task: it has the site's limits, the waits, the stop and the going on
   // after a restart that any request to a site needs.
   const workingFor = new Map<string, string>(); // each going on, to its result
-  const goingFor = (result: string) => {
-    for (const [task, r] of workingFor) if (r === result) return task;
-    return undefined;
+  const workOn = new Map<string, string>(); // the other way
+  const batched = new Map<string, string>(); // those of a batch, by the choices given, as JSON
+  const goingFor = (result: string) => workOn.get(result);
+  const begins = (task: string, result: string, given?: Obj) => {
+    workingFor.set(task, result);
+    workOn.set(result, task);
+    if (given !== undefined) batched.set(task, JSON.stringify(given));
+  };
+  const goesNoMore = (task: string) => {
+    const result = workingFor.get(task);
+    workingFor.delete(task);
+    batched.delete(task);
+    if (result !== undefined && workOn.get(result) === task) workOn.delete(result);
   };
   const oneAtATime = Semaphore.makeUnsafe(1);
-  // What Get subtitles comes to for a result with `given`, the person's
-  // choices (planner.ts, `planToAsk`): under the profile its download used,
-  // or the device's where no download of it is left.
-  const subtitlesAsked = (result: string, given: Obj, session: Session) =>
+  // What Get subtitles comes to with `given`, the person's choices
+  // (planner.ts, `planToAsk`), for results `made` alike: under the profile
+  // their downloads used, or the device's where no download is left.
+  interface MadeAlike {
+    readonly profile: string | undefined;
+    readonly type: string | undefined;
+  }
+  const madeBy = (result: string) =>
     Effect.gen(function* () {
       const [made] = yield* sql<{ task: string | null; library_type: string }>`
         SELECT task, library_type FROM library_results WHERE id = ${result}`;
       const t = made?.task == null ? undefined : yield* taskRow(made.task);
       const a = t === undefined ? undefined : yield* addRow(t.add_key);
+      const profile = t === undefined || a === undefined ? undefined : profileOf(t, a);
+      return { profile, type: made?.library_type } satisfies MadeAlike;
+    });
+  const subtitlesAsked = ({ profile: own, type }: MadeAlike, given: Obj, session: Session) =>
+    Effect.gen(function* () {
       const pin = yield* settings.currentPin;
-      const own = t === undefined || a === undefined ? undefined : profileOf(t, a);
       const profile =
         own !== undefined && (yield* settings.used(own, pin)) !== undefined
           ? own
@@ -17229,7 +17316,7 @@ export const makeTasks = (
         off: offParts,
         language: (yield* settings.languageOf(session.device)) ?? env.locale,
         // Its own library type's defaults count, as they did for its download.
-        ...(made === undefined ? {} : { picked: made.library_type }),
+        ...(type === undefined ? {} : { picked: type }),
       };
       const plan = planToAsk(
         {
@@ -17261,6 +17348,7 @@ export const makeTasks = (
     oneAtATime.withPermits(1)(
       Effect.gen(function* () {
         if (goingFor(result) !== undefined) return "going" as const;
+        yield* lookAtHeld;
         const src = yield* library.recordOf(result);
         const item = yield* library.itemOfResult(result);
         const link = item === undefined ? undefined : (yield* library.known(item))?.link;
@@ -17286,8 +17374,7 @@ export const makeTasks = (
                 ${result})`;
           }),
         );
-        workingFor.set(id, result);
-        yield* forkFree(endsHeld(id, result));
+        begins(id, result);
         yield* hub.publish({ type: "task", key: id });
         yield* advance(id);
         return "started" as const;
@@ -17295,9 +17382,188 @@ export const makeTasks = (
     );
   const getTranscript = (result: string, session: Session) => getText(result, textOnly, session);
   const getSubtitles = (result: string, given: Obj, session: Session) =>
-    Effect.flatMap(subtitlesAsked(result, given, session), (x) =>
-      getText(result, subtitlesOf(x.plan), session),
+    Effect.flatMap(madeBy(result), (made) =>
+      Effect.flatMap(subtitlesAsked(made, given, session), (x) =>
+        getText(result, subtitlesOf(x.plan), session),
+      ),
     );
+
+  // The finished videos these downloads' records show that Get subtitles
+  // reaches: as each one's record offers it, whatever became of its file.
+  // `of`: the download that shows it, a Change file's too; `task`: the one it
+  // was first made by.
+  const videosOf = (tasks: ReadonlyArray<string>) =>
+    Effect.gen(function* () {
+      if (tasks.length === 0) return [];
+      const made = yield* resultsMade(tasks);
+      // Nearly every download made one; only of several is the newest looked for.
+      const newest = yield* newestMade(
+        [...made].flatMap(([of, results]) => (results.length > 1 ? [of] : [])),
+      );
+      const shown = [...made].map(([of, results]) => ({
+        of,
+        id: newest.get(of)?.result ?? results[0]!,
+      }));
+      return yield* sql<{
+        id: string;
+        of: string;
+        task: string | null;
+        type: string;
+        site: string;
+        item: string;
+      }>`
+        SELECT r.id, j.value ->> 'of' AS of, r.task, r.library_type AS type,
+          r.item_site AS site, r.item_id AS item
+        FROM json_each(${JSON.stringify(shown)}) j
+        CROSS JOIN library_results r ON r.id = j.value ->> 'id'
+        WHERE r.kind = 'video' AND r.deleted IS NULL
+          AND (r.made_from IS NULL OR json_extract(r.record, '$.holds') IS NOT NULL)`;
+    });
+  type Video = Omit<Effect.Success<ReturnType<typeof videosOf>>[number], "of">;
+  // The videos by how they were made: what is asked for comes out the same
+  // over each group.
+  const alike = (videos: ReadonlyArray<Video>) =>
+    Effect.gen(function* () {
+      const made = new Map(
+        (yield* readLight(`${withLight} WHERE t.id IN (SELECT value FROM json_each(?))`, [
+          JSON.stringify(videos.flatMap((v) => v.task ?? [])),
+        ])).map((t) => [t.id, t]),
+      );
+      const groups = new Map<string, MadeAlike & { readonly videos: Array<Video> }>();
+      for (const v of videos) {
+        const t = v.task === null ? undefined : made.get(v.task);
+        const a = t === undefined ? undefined : yield* addRow(t.add_key);
+        const profile = t === undefined || a === undefined ? undefined : profileOf(t, a);
+        const key = JSON.stringify([profile, v.type]);
+        const group = groups.get(key) ?? { profile, type: v.type, videos: [] };
+        group.videos.push(v);
+        groups.set(key, group);
+      }
+      return [...groups.values()];
+    });
+  // Get subtitles for several, answering how many began: those already going
+  // on, or of a link no longer known, are left alone.  Another batch still
+  // going on takes these in; one that ended is forgotten for this.  They are
+  // all stored before the first goes on.
+  const getSubtitlesOf = (
+    wanted: ReadonlyArray<{ readonly videos: ReadonlyArray<Video>; readonly given: Obj }>,
+    session: Session,
+  ) =>
+    oneAtATime.withPermits(1)(
+      Effect.gen(function* () {
+        yield* lookAtHeld;
+        const at = yield* stamp;
+        const language = (yield* settings.languageOf(session.device)) ?? env.locale;
+        const added: Array<{
+          readonly id: string;
+          readonly result: string;
+          readonly given: Obj;
+        }> = [];
+        const seen = new Set<string>();
+        const asks = (yield* Effect.forEach(wanted, ({ videos, given }) =>
+          Effect.gen(function* () {
+            const fresh = videos.filter((v) => goingFor(v.id) === undefined && !seen.has(v.id));
+            for (const v of fresh) seen.add(v.id);
+            return yield* Effect.forEach(yield* alike(fresh), (g) =>
+              Effect.map(subtitlesAsked(g, given, session), (x) => ({
+                ...x,
+                given,
+                videos: g.videos,
+              })),
+            );
+          }),
+        )).flat();
+        yield* sql.withTransaction(
+          Effect.gen(function* () {
+            for (const { profile, pin, plan, given, videos } of asks) {
+              const links = new Map(
+                (yield* sql<{ id: string; link: string }>`
+                  SELECT j.value ->> 'id' AS id, i.link FROM json_each(${JSON.stringify(videos)}) j
+                  JOIN library_items i
+                    ON i.site = j.value ->> 'site' AND i.id = j.value ->> 'item'`).map((r) => [
+                  r.id,
+                  r.link,
+                ]),
+              );
+              const there = videos.filter((v) => links.has(v.id));
+              if (there.length === 0) continue;
+              const key = randomId("a");
+              // Its inputs aren't all named: nothing reads them, and each
+              // read of one of its tasks would carry the whole list.
+              yield* sql`
+                INSERT INTO tasks_adds (key, inputs, profile, language, choices, choices_at, facts,
+                  device, client, added)
+                VALUES (${key}, ${JSON.stringify([{ _tag: "result", id: there[0]!.id }])},
+                  ${profile}, ${language},
+                  ${JSON.stringify({ ...subtitlesOf(plan), kind: "video", libraryType: "general" })},
+                  ${at}, ${JSON.stringify({ ofResult: 1, batch: given })}, ${session.device},
+                  ${session.client}, ${at})`;
+              const since = yield* now;
+              const rows = there.map((v, n) => ({
+                id: randomId("t"),
+                input: { _tag: "link", url: links.get(v.id)! },
+                turn: turnOrderOf(n),
+                site: v.site,
+                item: v.item,
+                result: v.id,
+              }));
+              yield* sql`
+                INSERT INTO tasks_tasks (id, add_key, input, input_index, added, pin, library_type,
+                  turn_order, item_site, item_id, of_result)
+                SELECT j.value ->> 'id', ${key}, j.value -> 'input', 0, ${since}, ${pin}, 'general',
+                  j.value ->> 'turn', j.value ->> 'site', j.value ->> 'item', j.value ->> 'result'
+                FROM json_each(${JSON.stringify(rows)}) j`;
+              added.push(...rows.map(({ id, result }) => ({ id, result, given })));
+            }
+            if (added.length === 0) return;
+            if (batched.size === 0) yield* dropBatch;
+            yield* sql`
+              INSERT INTO tasks_text_batch (one, asked, at) VALUES (1, ${added.length}, ${at})
+              ON CONFLICT (one) DO UPDATE SET asked = asked + excluded.asked`;
+          }),
+        );
+        for (const x of added) begins(x.id, x.result, x.given);
+        yield* hub.publishAll([
+          ...added.map((x) => ({ type: "result" as const, key: x.result })),
+          { type: "queue", key: "" },
+        ]);
+        yield* forkFree(resumeEach(added));
+        return added.length;
+      }),
+    );
+  // The batch's outcome, once none of it goes on: how many of those asked for
+  // lack some of their subtitles; undefined with none, or none that lacks any.
+  const batchEnded = Effect.gen(function* () {
+    if (batched.size > 0) return undefined;
+    const [last] = yield* sql<{ asked: number; at: number }>`
+      SELECT asked, at FROM tasks_text_batch`;
+    if (last === undefined) return undefined;
+    const count = yield* library.textMissingCount;
+    return count === 0 ? undefined : { ...last, count };
+  });
+  const dropBatch = Effect.andThen(library.forgetTextMissing, sql`DELETE FROM tasks_text_batch`);
+  const forgetBatch = Effect.andThen(
+    sql.withTransaction(dropBatch),
+    hub.publish({ type: "queue", key: "" }),
+  );
+  // Asks again for those the last batch left without, each with the choices it
+  // was asked for with, answering how many began.
+  const againForMissing = (session: Session) =>
+    Effect.gen(function* () {
+      if ((yield* batchEnded) === undefined) return 0;
+      const videos = yield* sql<Video & { readonly asked: string }>`
+        SELECT r.id, r.task, r.library_type AS type, r.item_site AS site, r.item_id AS item,
+          j.value ->> 'asked' AS asked
+        FROM json_each(${JSON.stringify(yield* library.textMissing)}) j
+        CROSS JOIN library_results r ON r.id = j.value ->> 'result'`;
+      return yield* getSubtitlesOf(
+        [...Map.groupBy(videos, (v) => v.asked)].map(([asked, of]) => ({
+          videos: of,
+          given: JSON.parse(asked) as Obj,
+        })),
+        session,
+      );
+    });
   // What one that ended done tells its result: why it didn't bring all it was
   // asked for, `all` where it did, or nothing where its text's own step told it.
   const textEnded = (
@@ -17352,45 +17618,58 @@ export const makeTasks = (
     });
   // One that comes to wait on a person, or for what may take hours or weeks
   // (`endingHolds`), ends there, with the hold as why: nobody would see it
-  // wait, since no list shows it, and asking again is one press.  A sign-in
-  // the person's browser is still being read for may come by itself.
-  const endsHeld = (id: string, result: string) => {
-    // Whether it has ended, by itself or here.
-    const over = locked(id)(
+  // wait, since no list shows it, and asking again is one press.  One of a
+  // batch, which the queue tells of, waits out a site's limits, as its other
+  // downloads do.  A sign-in the person's browser is still being read for may
+  // come by itself.
+  const endsIfHeld = (id: string) =>
+    locked(id)(
       Effect.gen(function* () {
-        const r = yield* env.snapshot(taskRecord(id, false));
-        if (r === undefined || "ended" in r.state) return true;
+        const result = workingFor.get(id);
+        const r = result === undefined ? undefined : yield* env.snapshot(taskRecord(id, false));
+        if (result === undefined || r === undefined || "ended" in r.state) return;
+        // The queue's pause waits on the person too, who sees it there.
+        if (batched.has(id) && (yield* queueRow).want === "paused") return;
         const wait = "wait" in r.state ? r.state.wait : undefined;
-        if (wait === undefined || !(waitsOnPerson(r) || (yield* wouldEnd(id)))) return false;
+        if (wait === undefined) return;
+        const lasts = batched.has(id) ? settles(id) : wouldEnd(id);
+        if (!(waitsOnPerson(r) || (yield* lasts))) return;
         const hold = "hold" in wait ? wait.hold : undefined;
         const site = (hold?.params as { readonly site?: string } | undefined)?.site;
         if (hold?.code === "sign_in" && site !== undefined && (yield* signIns.reading(site)))
-          return false;
+          return;
         const failure =
           hold === undefined ? {} : { failure: { code: hold.code, params: hold.params ?? {} } };
         yield* library.recordTranscript(
           result,
           { _tag: "missing", reason: "failed", ...failure },
           yield* now,
+          batched.get(id),
         );
         yield* setWant(id, "cancelled", stampedBy(yield* stamp, { device: "", client: "core" }));
-        return true;
       }),
     );
-    return Effect.gen(function* () {
-      const changes = (yield* hub.since(hub.current())) ?? Stream.empty;
-      yield* Stream.concat(
-        Stream.make(undefined),
-        changes.pipe(
-          Stream.filter((e) => isBehind(e) || (e.change.type === "task" && e.change.key === id)),
-        ),
-      ).pipe(
-        Stream.mapEffect(() => over),
-        Stream.filter((x) => x),
-        Stream.runHead,
-      );
-    }).pipe(Effect.scoped);
-  };
+  // Looks at each as it changes, from the first that begins for as long as the
+  // core runs: at them all as it starts, or where the log ran past it.
+  const lookAtHeld = (() => {
+    let looking = false;
+    return Effect.suspend(() => {
+      if (looking) return Effect.void;
+      looking = true;
+      return Effect.asVoid(forkFree(Effect.forever(endHeld)));
+    });
+  })();
+  const endHeld = Effect.gen(function* () {
+    const changes = (yield* hub.since(hub.current())) ?? Stream.empty;
+    const look = (ids: ReadonlyArray<string>) =>
+      Effect.forEach(ids, (id) => orLogged(endsIfHeld(id)), { discard: true });
+    yield* look([...workingFor.keys()]);
+    yield* Stream.runForEach(changes, (e) => {
+      if (isBehind(e)) return look([...workingFor.keys()]);
+      const id = e.change.type === "result" ? workOn.get(e.change.key) : undefined;
+      return id === undefined ? Effect.void : look([id]);
+    });
+  }).pipe(Effect.scoped);
   // False when none goes on.
   const stopTranscript = (result: string, session: Session) =>
     Effect.gen(function* () {
@@ -17425,25 +17704,35 @@ export const makeTasks = (
             }),
       };
     });
-  // Whether none goes on for a result, waited for at most `timeout` ms.
+  // Waited for at most `timeout` ms: whether none goes on for a result, or the
+  // queue's pause holds it, which only the person ends (`held`).
   const transcriptSettled = (result: string, timeout?: number) =>
     Effect.gen(function* () {
+      const settled = Effect.gen(function* () {
+        const task = goingFor(result);
+        if (task === undefined) return { settled: true, held: false };
+        return batched.has(task) && (yield* queueRow).want === "paused"
+          ? { settled: true, held: true }
+          : { settled: false, held: false };
+      });
       // Subscribed before the look, so no end between them is missed.
       const changes = (yield* hub.since(hub.current())) ?? Stream.empty;
-      if (goingFor(result) === undefined) return true;
-      const ended = changes.pipe(
-        Stream.filter(() => goingFor(result) === undefined),
+      const ended = Stream.concat(Stream.make(undefined), changes).pipe(
+        Stream.mapEffect(() => settled),
+        Stream.filter((x) => x.settled),
         Stream.runHead,
       );
-      return timeout === undefined
-        ? yield* Effect.as(ended, true)
-        : Option.isSome(yield* Effect.timeoutOption(ended, `${timeout} millis`));
+      const got =
+        timeout === undefined
+          ? yield* ended
+          : Option.flatten(yield* Effect.timeoutOption(ended, `${timeout} millis`));
+      return Option.getOrElse(got, () => ({ settled: false, held: false }));
     }).pipe(Effect.scoped);
   // One that ended, under its lock: its rows go, and its result is told.
   const resultWorkGone = (t: Pick<TaskRow, "id" | "add_key" | "of_result">) =>
     Effect.gen(function* () {
       // First, so a press as soon as the record says it ended starts anew.
-      workingFor.delete(t.id);
+      goesNoMore(t.id);
       yield* removeNow(t.id);
       yield* addGoesWithLast(t as TaskRow);
       if (t.of_result !== null)
@@ -17457,20 +17746,23 @@ export const makeTasks = (
   // before the first is brought in line, as `writeWants` does: else each that
   // stops frees its slot for the next in line, which asks its site for nothing.
   const allGoing = Effect.gen(function* () {
-    const ids = [...workingFor.keys()];
-    if (ids.length === 0) return undefined;
-    const [first] = yield* sql<{ id: string; added: number }>`
-      SELECT id, added FROM tasks_tasks WHERE id IN (SELECT value FROM json_each(${JSON.stringify(ids)}))
-      ORDER BY added, rowid LIMIT 1`;
+    // In the order they began.
+    const [first] = workingFor;
     if (first === undefined) return undefined;
-    const busy = new Set([...sites().runningTasks(), ...media().runningTasks()]);
-    const wait = ids.some((id) => busy.has(id))
-      ? undefined
-      : (yield* transcriptGoing(workingFor.get(first.id)!))?.wait;
+    const going = yield* transcriptGoing(first[1]);
+    if (going === undefined) return undefined;
+    const busy = [...sites().runningTasks(), ...media().runningTasks()];
+    const wait = busy.some((id) => workingFor.has(id)) ? undefined : going.wait;
+    const asked =
+      batched.size === 0
+        ? undefined
+        : (yield* sql<{ asked: number }>`SELECT asked FROM tasks_text_batch`)[0]?.asked;
+    const paused = workingFor.size === batched.size && (yield* queueRow).want === "paused";
     return {
-      count: ids.length,
-      since: rfc3339(first.added as Micros),
-      ...(wait === undefined ? {} : { wait }),
+      count: workingFor.size,
+      ...(asked === undefined ? {} : { together: { asked, done: asked - batched.size } }),
+      since: going.since,
+      ...(paused ? { paused: true as const } : wait === undefined ? {} : { wait }),
       of: { _tag: "result", where: { gettingText: true } },
     };
   });
@@ -17478,9 +17770,13 @@ export const makeTasks = (
     Effect.gen(function* () {
       const by = stampedBy(yield* stamp, session);
       const stored = yield* sql.withTransaction(
-        Effect.forEach([...workingFor.keys()], (id) =>
-          Effect.map(storeWant(id, "cancelled", by), (was) => ({ id, was })),
-        ),
+        Effect.gen(function* () {
+          // Nobody waits to hear what a stopped batch left.
+          if (batched.size > 0) yield* dropBatch;
+          return yield* Effect.forEach([...workingFor.keys()], (id) =>
+            Effect.map(storeWant(id, "cancelled", by), (was) => ({ id, was })),
+          );
+        }),
       );
       const there = stored.filter((x) => x.was !== undefined);
       for (const x of there) yield* locked(x.id)(wantStored(x.id, "cancelled", x.was));
@@ -17489,13 +17785,14 @@ export const makeTasks = (
   // At a start: those a stop or a crash left go on, but one that had ended,
   // or whose result was removed.
   const resumeResultWork = Effect.gen(function* () {
+    yield* lookAtHeld;
     for (const t of yield* sql<Pick<TaskRow, "id" | "add_key" | "of_result" | "ended">>`
       SELECT id, add_key, of_result, ended FROM tasks_tasks WHERE of_result IS NOT NULL`) {
       const there = yield* sql`
         SELECT 1 FROM library_results WHERE id = ${t.of_result} AND deleted IS NULL`;
       if (t.ended === null && there.length > 0) {
-        workingFor.set(t.id, t.of_result!);
-        yield* forkFree(endsHeld(t.id, t.of_result!));
+        const a = yield* addRow(t.add_key);
+        begins(t.id, t.of_result!, a && batchOf(a));
       } else yield* locked(t.id)(resultWorkGone(t));
     }
   });
@@ -23392,16 +23689,18 @@ export const makeTasks = (
   // size; a task that made none is absent.
   const newestMade = (tasks: ReadonlyArray<string>) =>
     Effect.gen(function* () {
+      type Newest = ReadonlyMap<string, { readonly result: string; readonly size: number | null }>;
+      const out = new Map<string, { readonly result: string; readonly size: number | null }>();
+      if (tasks.length === 0) return out as Newest;
       const made = yield* resultsMade(tasks);
       const sizes = yield* library.sizesOf([...made.values()].flat());
-      const out = new Map<string, { readonly result: string; readonly size: number | null }>();
       // `sizesOf` gives them newest first.
       const newest = new Map([...sizes.keys()].map((id, i) => [id, i]));
       for (const [task, results] of made) {
         const first = results.toSorted((a, b) => newest.get(a)! - newest.get(b)!)[0]!;
         out.set(task, { result: first, size: sizes.get(first) ?? null });
       }
-      return out as ReadonlyMap<string, { readonly result: string; readonly size: number | null }>;
+      return out as Newest;
     });
   // The size each finished task's record gives its result (`result.size`); one with none is absent.
   const sizesMade = (tasks: ReadonlyArray<Pick<TaskFacts, "id" | "state">>) =>
@@ -27292,26 +27591,34 @@ export const makeTasks = (
         };
       }
 
+      const asksFor = (made: MadeAlike, choices: Obj | null | undefined, checked: Checked) =>
+        Effect.flatMap(subtitlesAsked(made, choices ?? {}, session), (asked) =>
+          plannedOf({
+            offer: "sample",
+            profile: asked.profile,
+            pin: asked.pin,
+            plan: asked.plan,
+            checked,
+            needsProbe: true,
+            actions: [],
+            at,
+            unknownNames: true,
+          }),
+        );
       for (const item of of.items) {
         const ref = item.ref;
         const choices = item.patch["choices"] as Obj | null | undefined;
+        // Of several, one for each way their downloads were made.
+        if (ref["_tag"] === "task" && item.patch["subtitles"] !== undefined) {
+          const videos = yield* videosReached(ref as TaskRef);
+          for (const made of typeof videos === "string" ? [] : yield* alike(videos))
+            planned.push(yield* asksFor(made, choices, item.checked));
+          continue;
+        }
         // What Get subtitles would ask, over a sample: the site is asked only
         // once it is pressed.
         if (ref["_tag"] === "result") {
-          const asked = yield* subtitlesAsked(String(ref["id"]), choices ?? {}, session);
-          planned.push(
-            yield* plannedOf({
-              offer: "sample",
-              profile: asked.profile,
-              pin: asked.pin,
-              plan: asked.plan,
-              checked: item.checked,
-              needsProbe: true,
-              actions: [],
-              at,
-              unknownNames: true,
-            }),
-          );
+          planned.push(yield* asksFor(yield* madeBy(String(ref["id"])), choices, item.checked));
           continue;
         }
         if (ref["_tag"] === "task" || ref["_tag"] === "add") {
@@ -29286,6 +29593,22 @@ export const makeTasks = (
     transcript: {
       get: getTranscript,
       getSubtitles,
+      // Of one download as of its video alone; of a set as a batch, however
+      // few it holds.  Answers how many began, or why the ref reaches none.
+      getSubtitlesOf: (ref: TaskRef, given: Obj, session: Session, dryRun: boolean) =>
+        Effect.gen(function* () {
+          const videos = yield* videosReached(ref);
+          if (typeof videos === "string") return videos;
+          if (dryRun) return videos.filter((v) => goingFor(v.id) === undefined).length;
+          if (!("id" in ref)) return yield* getSubtitlesOf([{ videos, given }], session);
+          let began = 0;
+          for (const v of videos)
+            if ((yield* getSubtitles(v.id, given, session)) === "started") began++;
+          return began;
+        }),
+      ended: batchEnded,
+      again: againForMissing,
+      forgetEnded: forgetBatch,
       stop: stopTranscript,
       going: transcriptGoing,
       settled: transcriptSettled,

@@ -117,7 +117,8 @@ export const startTimeAction = (t: Task): Action | undefined => {
 };
 
 /** Whether `a` asks for its value before it is sent, beside the list it was pressed in. */
-export const opensPane = (a: Action) => a.code === "limit_speed";
+export const opensPane = (a: Action) =>
+  a.code === "limit_speed" || (a.code === "get_subtitles" && a.reach !== undefined);
 
 /**
  * Whether `a` asks for its value first, there or in the system's folder picker: it stands in a
@@ -442,7 +443,8 @@ export function useAct(task?: string) {
     if (opensPane(a) && fills.length === 0) {
       const one = oneOf(a);
       const asks = s.taskHeld((t) => t.ref.id === one && questionOf(t) !== undefined) !== undefined;
-      if (one === undefined || asks) return void actionPane.show({ action: a });
+      if (one === undefined || asks || a.code !== "limit_speed")
+        return void actionPane.show({ action: a });
       return void go("queue", { task: one, row: "speedLimit" });
     }
     // An add's start time is a row of each download that waits for it.

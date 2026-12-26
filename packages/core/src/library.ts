@@ -8481,6 +8481,9 @@ export const makeLibrary = (
         w.gettingText === undefined
           ? []
           : [sql`r.id IN (SELECT value FROM json_each(${json(gettingText())}))`],
+        w.textMissing === undefined
+          ? []
+          : [sql`r.id IN (SELECT result FROM library_transcript_checks WHERE batch IS NOT NULL)`],
         w.site === undefined
           ? []
           : [sql`r.item_site IN (SELECT value FROM json_each(${json([...siteKeys(w.site)])}))`],
@@ -10529,7 +10532,8 @@ export const makeLibrary = (
               WHERE id = ${id} AND deleted IS NULL AND revision = ${v.revision}
               RETURNING revision`;
             if (rows[0] === undefined) return undefined;
-            yield* transcripts.forget(id);
+            // The queue counts those a batch left without some.
+            if (yield* transcripts.forget(id)) yield* changed({ type: "queue", key: "" });
             yield* changed({ type: "result", key: id });
             const [item] = yield* sql<ItemKey>`SELECT item_site AS site, item_id AS id
               FROM library_results WHERE id = ${id}`;
@@ -10560,13 +10564,13 @@ export const makeLibrary = (
     // came to, a change to the result's record, where its current one says
     // a search's words, and reading it as passages.  A result removed has
     // none, and a transcript made for it after is dropped; false then.
-    recordTranscript: (result: string, outcome: Outcome, at: Micros) =>
+    recordTranscript: (result: string, outcome: Outcome, at: Micros, batch?: string) =>
       sql.withTransaction(
         Effect.gen(function* () {
           const live = yield* sql`
             SELECT id FROM library_results WHERE id = ${result} AND deleted IS NULL`;
           if (live.length === 0) return false;
-          yield* transcripts.record(result, outcome, at);
+          yield* transcripts.record(result, outcome, at, batch);
           yield* sql`UPDATE library_results SET revision = revision + 1 WHERE id = ${result}`;
           yield* changed({ type: "result", key: result });
           return true;
@@ -10606,6 +10610,23 @@ export const makeLibrary = (
           yield* changed({ type: "result", key: result });
         }),
       ),
+    // The results a batch left without some of their subtitles (contract
+    // `ResultWhere.textMissing`): how many, them with the choices each was
+    // asked for with, and letting go of them all, which leaves each result
+    // saying why.
+    textMissingCount: Effect.map(
+      sql<{ n: number }>`
+        SELECT count(*) AS n FROM library_transcript_checks c
+        JOIN library_results r ON r.id = c.result AND r.deleted IS NULL
+        WHERE c.batch IS NOT NULL`,
+      (rows) => rows[0]!.n,
+    ),
+    textMissing: sql<{ result: string; asked: string }>`
+      SELECT c.result, c.batch AS asked FROM library_transcript_checks c
+      JOIN library_results r ON r.id = c.result AND r.deleted IS NULL
+      WHERE c.batch IS NOT NULL`,
+    forgetTextMissing: sql`
+      UPDATE library_transcript_checks SET batch = NULL WHERE batch IS NOT NULL`,
     // Whether the result keeps a transcript of each of these tracks, which a
     // task that finds it had needn't fetch the captions for again.
     hasTranscripts: transcripts.has,

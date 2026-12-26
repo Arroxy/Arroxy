@@ -54,7 +54,7 @@ import { UpgradeImport } from "@/screens/upgrade/UpgradeImport";
 import { GoBack } from "@/screens/upgrade/GoBack";
 import { WhatsNew } from "@/screens/upgrade/WhatsNew";
 import { ActionPane } from "@/screens/actions/ActionPane";
-import { GetSubtitles } from "@/screens/actions/GetSubtitles";
+import { GetSubtitles, GetSubtitlesOfSeveral } from "@/screens/actions/GetSubtitles";
 import { SpeedPane } from "@/screens/actions/SpeedPane";
 import { SidebarAsk } from "@/screens/feedback/AskCard";
 import { StartupScreen } from "@/screens/startup/StartupScreen";
@@ -714,6 +714,12 @@ function Frame({
               key={shownKey(actionShown)}
               action={actionShown.action}
               result={actionShown.result}
+              onClose={() => setActionShown(undefined)}
+            />
+          ) : actionShown?.action.code === "get_subtitles" ? (
+            <GetSubtitlesOfSeveral
+              key={shownKey(actionShown)}
+              action={actionShown.action}
               onClose={() => setActionShown(undefined)}
             />
           ) : actionShown?.result ? (

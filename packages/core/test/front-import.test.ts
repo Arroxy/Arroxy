@@ -97,8 +97,12 @@ const harness = (state: {
       tasks: {
         recheckVersions: Effect.andThen(state.recheck ?? Effect.void, told("tasks")),
         dues: () => [],
-        // No transcript is being got.
-        transcript: { all: Effect.succeed(undefined), stop: () => Effect.succeed(false) },
+        // No subtitles are being got, and none were.
+        transcript: {
+          all: Effect.succeed(undefined),
+          ended: Effect.succeed(undefined),
+          stop: () => Effect.succeed(false),
+        },
         // An empty queue.
         queueView: Effect.succeed({
           want: "go",

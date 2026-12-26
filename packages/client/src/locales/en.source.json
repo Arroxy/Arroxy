@@ -774,6 +774,10 @@
       "text": "Report sent without {count} of its screenshots: the feedback service didn't store them",
       "note": "Notice that a feedback report was sent but some screenshots were not stored. {count} is the number of screenshots missing."
     },
+    "subtitles_incomplete": {
+      "text": "{count} of {asked, plural, one {# video} other {# videos}} didn't get all their subtitles",
+      "note": "Line on top of Downloads once subtitles for several finished videos were asked for together and the work has ended, with the buttons Try again and Dismiss; it opens to which videos and why. {asked} is how many videos were asked for, {count} how many of them lack some subtitles, such as a language their site doesn't have. Plural by asked."
+    },
     "update_available": {
       "text": "Arroxy {version} is available; you have {current}",
       "note": "Notice that a newer Arroxy release exists. {version} is the new version number; {current} is the installed one."
@@ -1625,6 +1629,10 @@
     "stop_text": {
       "text": "Stop getting subtitles and transcripts",
       "note": "Button on a downloaded file whose subtitles or transcript are being got, and on the line on top of Downloads that says how many are: stops that one, or all of them. The downloaded files stay as they are."
+    },
+    "text_again": {
+      "text": "Try again",
+      "note": "Button on the line on top of Downloads that says how many videos didn't get all the subtitles asked for: asks their sites once more, for those videos alone."
     },
     "save_transcript": {
       "text": "Save the transcript as a file",
@@ -7823,6 +7831,18 @@
       "had": {
         "text": "it has these subtitles already",
         "note": "Output of arroxy subtitles when nothing was missing, so nothing was downloaded."
+      },
+      "paused": {
+        "text": "your downloads are paused, and so is this; go on: arroxy queue resume-downloads",
+        "note": "Output of arroxy subtitles for several downloads while the person has paused all downloads: their subtitles are asked for, and come once the downloads are resumed. Keep the command arroxy queue resume-downloads as it is."
+      },
+      "stopped": {
+        "text": "nothing came: getting them was stopped",
+        "note": "Output of arroxy subtitles when someone stopped getting the subtitles, here or in the app, before any came."
+      },
+      "severalDownloads": {
+        "text": "several at once are named by their downloads, as arroxy task list shows them, not by their results",
+        "note": "Error of arroxy subtitles when it is given several names and one is a result's id (it starts with r_) instead of a download's. Keep the command arroxy task list as it is."
       }
     },
     "transcript": {

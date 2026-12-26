@@ -277,15 +277,18 @@ export const makeTranscripts = (sql: SqlClient.SqlClient) => {
     // transcript replaces the one from the same source in the same
     // language and clears why there was none; no transcript records why and
     // when, in place of what was said before and beside any it has.
-    record: (result: string, outcome: Outcome, at: Micros) =>
+    // `batch`: the choices, where it was asked for with several (tasks.ts, "A
+    // result's own task").
+    record: (result: string, outcome: Outcome, at: Micros, batch?: string) =>
       sql.withTransaction(
         Effect.gen(function* () {
           if (outcome._tag === "missing") {
             yield* sql`INSERT OR REPLACE INTO library_transcript_checks
-              (result, reason, at, failure, languages)
+              (result, reason, at, failure, languages, batch)
               VALUES (${result}, ${outcome.reason}, ${at},
                 ${outcome.failure === undefined ? null : JSON.stringify(outcome.failure)},
-                ${outcome.languages === undefined ? null : JSON.stringify(outcome.languages)})`;
+                ${outcome.languages === undefined ? null : JSON.stringify(outcome.languages)},
+                ${batch ?? null})`;
             return;
           }
           yield* sql`DELETE FROM library_transcripts WHERE result = ${result}
@@ -321,10 +324,13 @@ export const makeTranscripts = (sql: SqlClient.SqlClient) => {
       ),
 
     // Forgets a result's transcripts and why it had none, as removing it does.
+    // Answers whether a batch had left it without some.
     forget: (result: string) =>
       Effect.gen(function* () {
         yield* sql`DELETE FROM library_transcripts WHERE result = ${result}`;
-        yield* sql`DELETE FROM library_transcript_checks WHERE result = ${result}`;
+        const checks = yield* sql<{ batch: string | null }>`
+          DELETE FROM library_transcript_checks WHERE result = ${result} RETURNING batch`;
+        return checks.some((c) => c.batch !== null);
       }),
 
     // What a result has: its transcripts, current first, and why it has

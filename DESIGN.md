@@ -635,6 +635,7 @@ Why: among thousands a person loses the row they were reading, and the pointer c
 
 **Work that is no download is one line on top.**
 While transcripts are got for finished downloads, one line over the list says how many and what they wait for, with Stop; it opens to which they are, and goes by itself once none does.
+Where several were asked for together it counts how many are done, and once they have ended stays only when some lack a part of what was asked for: it says how many, opens to which and why, and has Try again and Dismiss.
 One alone shows only after three seconds, as most take less and a line that flashes by pushes the list down and up.
 Why: they hold a slot and use up a site's limit, so with nothing shown a waiting download has no visible reason to wait.
 Ruled out: a row each, which two hundred at once would bury the downloads under and each of which would then have to be cleared away.

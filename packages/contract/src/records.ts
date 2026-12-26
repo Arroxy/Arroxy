@@ -1131,7 +1131,19 @@ export const QueueRecord = record("queue", OwnText, QueueOne, {
   // the downloads: else nothing says where a slot went.  `stop_text` ends them
   // all.  Named for the text, not for transcripts, as other text got for
   // finished downloads counts here too.  Absent while none goes on.
-  gettingText: opt(struct({ count: Schema.Int, since: Instant, wait: opt(Wait), of: ResultMany })),
+  // `together`: of those asked for at once, how many there were and how many
+  // have ended.  `paused`: the queue's pause holds all that is left of them,
+  // and nothing else goes on.
+  gettingText: opt(
+    struct({
+      count: Schema.Int,
+      together: opt(struct({ asked: Schema.Int, done: Schema.Int })),
+      since: Instant,
+      wait: opt(Wait),
+      paused: opt(Yes),
+      of: ResultMany,
+    }),
+  ),
   // The features used on the core's computer, which the page that lists what
   // Arroxy can do ticks: told to a person's own client alone, and sent nowhere.
   usedFeatures: opt(arr(Feature)),

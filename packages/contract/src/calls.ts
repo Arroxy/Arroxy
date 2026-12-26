@@ -648,7 +648,8 @@ export const WaitPayload = struct({
 // `ref`: a mistyped id must not read as a wait that ended.
 //
 // Waiting on a result waits for `transcriptGetting` to go, at once where none
-// goes on.  It has no groups, and never waits on a person: what only one can
+// goes on, or where the queue's pause holds it, which `onPerson` counts.  It
+// has no groups, and waits on a person for nothing else: what only one can
 // lift ends the getting, and the result's record says so (`transcriptChecked`).
 //
 // `made`, once settled: what the downloads that are done brought, for whoever

@@ -522,6 +522,10 @@ const makesNoDownload: ReadonlySet<string> = new Set([
   "save_transcript",
   "remove",
 ]);
+// An action a set of downloads offers and no download's own record does, so the
+// ones named by their ids are a set too.
+const ofSetAlone = (t: { readonly type: string }, a: { readonly code: string }) =>
+  t.type === "task" && a.code === "get_subtitles";
 const aboutSubtitles = /^(subtitles\.(languages|sources|format|place)|extras\.subtitle.*)$/;
 const ownSubcommands = (t: TypeInfo): ReadonlySet<string> =>
   new Set([
@@ -2218,7 +2222,7 @@ const commandsFor = (view: SchemaView, t: TypeInfo) => {
       (a.onNotice === true ? fromNotices : commands).push(
         actionCommand(
           t,
-          t.type === "result" ? view.choices : [],
+          t.type === "result" || ofSetAlone(t, a) ? view.choices : [],
           n,
           a,
           noun,
@@ -2420,7 +2424,10 @@ const actionCommand = (
           else where[k] = overFlags(where[k], v);
         }
         const given = i["ref"] as Option.Option<string> | ReadonlyArray<string>;
-        const words = Option.isOption(given) ? Option.toArray(given) : given;
+        const typed = Option.isOption(given) ? Option.toArray(given) : given;
+        const asSet = ofSetAlone(t, a) && typed.length > 0;
+        if (asSet) where["ids"] = typed;
+        const words = asSet ? [] : typed;
         const word = words[0];
         const json = Option.getOrUndefined(i["refJson"] as Option.Option<string>);
         const from = Option.getOrUndefined(i["from"] as Option.Option<string>);
@@ -3041,9 +3048,15 @@ const recordText = (
     // The transcripts being got, which are no downloads, and what they wait for.
     const text = r["gettingText"] as Obj | undefined;
     if (text !== undefined) {
+      const together = text["together"] as Obj | undefined;
       lines.push(
-        `  getting subtitles or transcripts: ${String(text["count"])}  ${list(text["of"] as Obj)}`,
+        `  getting subtitles or transcripts: ${String(text["count"])}${
+          together === undefined
+            ? ""
+            : `, ${String(together["done"])} of ${String(together["asked"])} asked for together done`
+        }  ${list(text["of"] as Obj)}`,
       );
+      if (text["paused"] === true) lines.push("    paused with the downloads");
       const wait = text["wait"] as Obj | undefined;
       const hold = wait?.["hold"] as Coded | undefined;
       if (wait !== undefined)
@@ -3100,6 +3113,8 @@ const recordText = (
   for (const notice of notices)
     if (toolOf(notice) === undefined) {
       lines.push(...noticeLines(w, notice).map((l) => `  ${l}`));
+      if (notice["code"] === "subtitles_incomplete")
+        lines.push("    which, by result: arroxy result list --text-missing true");
       if (updateNotices.has(String(notice["code"])) && update !== undefined)
         lines.push(...updateLines(update, "update_how", w, false, portable).map((l) => `    ${l}`));
       // What the upgrade from old Arroxy brought over, under its notice.

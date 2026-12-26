@@ -58,6 +58,7 @@ import {
 } from "@/view/downloads";
 import { sections, troubleFixes, troubleStatus } from "@/view/task";
 import { placePath } from "@/view/value";
+import { isTextEnded } from "./GettingText";
 import { isUpdateNotice } from "@/view/update";
 
 // Whether a task is in the trouble a count of the queue's `troubles` keys:
@@ -347,7 +348,8 @@ export function useDownloads({
   const notices = [
     ...(s.device?.notices ?? []).filter((n) => n.code === "device_profile_removed"),
     ...s.queue.notices.filter(
-      (n) => !isUpdateNotice(n) && n.code !== "tip" && (!isAsk(n) || asks === "line"),
+      (n) =>
+        !isUpdateNotice(n) && n.code !== "tip" && !isTextEnded(n) && (!isAsk(n) || asks === "line"),
     ),
   ];
   const told = notices.filter(

@@ -473,6 +473,13 @@ export const TaskW = writable(
     // opens the file, for the same kinds alone, and `asked_on_screen` says so.
     // No client names an app, so none can pick a program for a file a site wrote.
     open: OpenHow,
+    // Get subtitles for a finished download's video, as `ResultW`'s
+    // `subtitles` does for its result: what a set's read offers over the
+    // finished videos it holds.  Several go on as one work, which the
+    // queue's pause holds, whose outcome the queue's notice
+    // `subtitles_incomplete` tells; what isn't a finished video is
+    // left alone.  Beside another intent, or in an atomic call, it is refused.
+    subtitles: struct({ get: PlainLayer }),
     // Stop seeding, End recording: stamped on the task's current epoch, so a
     // Retry (Seed again) seeds afresh; the limit and end stay as set.
     stop: enumOf("Stop", {
@@ -527,7 +534,10 @@ export const TaskW = writable(
 
 // A result's writable side: no spec, since what it holds is what Arroxy
 // delivered and relocated, only intents.
-const GettingTextAct = enumOf("GettingTextAct", { stop: "Stop getting them all" });
+const GettingTextAct = enumOf("GettingTextAct", {
+  stop: "Stop getting all of it",
+  again: "Ask again for those that didn't get all their subtitles",
+});
 
 export const ResultW = writable(
   {},
@@ -679,7 +689,10 @@ export const QueueW = writable(
     // and null once none does: the queue isn't done for now meanwhile.  It
     // goes with the app's session.
     playing: nullOr(Yes),
-    // Ends the getting of every finished download's text (action `stop_text`).
+    // `stop` ends the getting of every finished download's text (action
+    // `stop_text`).  `again` asks once more, with the choices given then, for
+    // the videos the last Get subtitles for several left without some
+    // (notice `subtitles_incomplete`); `unchanged` where it left none.
     gettingText: GettingTextAct,
     retryTool: OwnText,
     // Tests a graphics card's encoder again (action `test_encoder`).
@@ -1564,6 +1577,7 @@ export const EditDraft = tagged("edit", {
       item(DefaultsGlobal, draft(DefaultsW)),
       item(DefaultsTyped, draft(TypeDefaultsW)),
       item(ResultOne, vstruct({ subtitles: struct({ get: OwnJsonObject }) })),
+      item(TaskMany, vstruct({ subtitles: struct({ get: OwnJsonObject }) })),
     ]),
   ),
 });

@@ -122,10 +122,14 @@ export const areaParts: { readonly [S in Area]: Parts } = {
       result: ["transcripts", "transcriptChecked", "transcriptGetting"],
       queue: ["gettingText"],
     },
-    where: { result: ["gettingText"] },
-    patch: { result: ["transcript", "subtitles"], queue: ["gettingText"] },
+    where: { result: ["gettingText", "textMissing"] },
+    patch: {
+      result: ["transcript", "subtitles"],
+      task: ["subtitles"],
+      queue: ["gettingText"],
+    },
     builtIns: ["transcript"],
-    actions: ["get_transcript", "get_subtitles", "save_transcript", "stop_text"],
+    actions: ["get_transcript", "get_subtitles", "save_transcript", "stop_text", "text_again"],
     codes: [
       "transcript",
       "no_captions",
@@ -133,6 +137,7 @@ export const areaParts: { readonly [S in Area]: Parts } = {
       "no_speech",
       "subtitle_too_large",
       "getting_text",
+      "subtitles_incomplete",
     ],
     enums: {
       SubtitlesWhere: ["transcripts"],

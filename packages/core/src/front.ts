@@ -1273,6 +1273,34 @@ export const makeFront = (deps: {
     const picked = deps.picked?.() ?? [];
     return picked.length === 0 ? {} : { picked };
   };
+  // What the last Get subtitles for several left without some of theirs.
+  const incompleteId = "subtitles_incomplete";
+  const incompleteView = (last: {
+    readonly asked: number;
+    readonly at: number;
+    readonly count: number;
+  }) => {
+    const params = { count: last.count, asked: last.asked };
+    return {
+      id: incompleteId,
+      code: "subtitles_incomplete",
+      params,
+      message: english(notices.subtitles_incomplete, params),
+      cause: notices.subtitles_incomplete.cause,
+      at: rfc3339(last.at as Micros),
+      actions: [
+        {
+          code: "text_again",
+          message: actions.text_again.message,
+          call: {
+            _tag: "edit",
+            batch: [{ ref: { _tag: "queue" }, patch: { gettingText: "again" } }],
+          },
+        },
+        { code: "dismiss", message: actions.dismiss.message, call: dismissCall(incompleteId) },
+      ],
+    };
+  };
   // The one Stop of all the text being got (`gettingText`).
   const stopText = {
     code: "stop_text",
@@ -1304,9 +1332,10 @@ export const makeFront = (deps: {
         reset?.notices ?? Effect.succeed([]),
         Effect.map(now, whenDone.view),
         tasks.transcript.all,
+        tasks.transcript.ended,
       ]),
       (read) => {
-        const [q, told, , , , ofReset] = read;
+        const [q, told, , , , ofReset, , , textEnded] = read;
         const reader = audienceOf(session);
         const tips = deps.tips;
         // What the tip gives way to is known once the downloads are counted.
@@ -1316,7 +1345,10 @@ export const makeFront = (deps: {
               ? Effect.succeed([])
               : tips.due(reader, {
                   needPerson: q.needsPerson.count,
-                  notices: [...ofReset, ...told].map((n) => n.code),
+                  notices: [
+                    ...[...ofReset, ...told].map((n) => n.code),
+                    ...(textEnded === undefined ? [] : [incompleteId]),
+                  ],
                   downloads: q.sections.some((g) => g.count > 0),
                 }),
             tips?.used(reader) ?? Effect.succeed(undefined),
@@ -1326,7 +1358,8 @@ export const makeFront = (deps: {
       },
     ).pipe(
       Effect.map(({ read, tip, used }) => {
-        const [q, core, found, numbers, own, ofReset, { sleepAt, ...sleep }, text] = read;
+        const [q, core, found, numbers, own, ofReset, { sleepAt, ...sleep }, text, textEnded] =
+          read;
         const told: ReadonlyArray<HostNotice> = [...core, ...tip];
         const enc = deps.encoders === undefined ? undefined : encoderView(numbers, q.revision);
         const need = needsYou(q, told);
@@ -1369,6 +1402,7 @@ export const makeFront = (deps: {
                 );
                 return install.length === 0 ? v : { ...v, actions: [...v.actions, ...install] };
               }),
+            ...(textEnded === undefined ? [] : [incompleteView(textEnded)]),
             ...((u, st) =>
               u !== undefined && st?.phase === "offered" && st.failed !== undefined
                 ? [
@@ -2714,13 +2748,10 @@ export const makeFront = (deps: {
         for (const [n, item] of (of["batch"] as ReadonlyArray<Obj>).entries()) {
           const ref = item["ref"] as Obj;
           const patch = (item["patch"] as Obj | undefined) ?? {};
-          // Get subtitles' choices are the draft's of a result.
-          const at =
-            ref["_tag"] === "result" ? (["subtitles", "get"] as const) : (["choices"] as const);
-          const given =
-            ref["_tag"] === "result"
-              ? (patch["subtitles"] as { readonly get: Obj }).get
-              : (patch["choices"] as Obj | null | undefined);
+          // Get subtitles' choices are the draft's of a result, or of downloads.
+          const get = (patch["subtitles"] as { readonly get: Obj } | undefined)?.get;
+          const at = get === undefined ? (["choices"] as const) : (["subtitles", "get"] as const);
+          const given = get ?? (patch["choices"] as Obj | null | undefined);
           const def =
             ref["_tag"] === "profile"
               ? ProfileLayerPatch
@@ -2802,6 +2833,7 @@ export const makeFront = (deps: {
     // The queue's Sleep when done, and what only the app sends about it.
     | { readonly _tag: "whenDone"; readonly on: boolean; readonly item: Item }
     | { readonly _tag: "stopText"; readonly item: Item }
+    | { readonly _tag: "textAgain"; readonly item: Item }
     | { readonly _tag: "sleep"; readonly item: Item }
     | { readonly _tag: "playing"; readonly plays: boolean; readonly item: Item }
     | { readonly _tag: "encoder"; readonly encoder: string; readonly item: Item }
@@ -2835,6 +2867,13 @@ export const makeFront = (deps: {
         readonly _tag: "locate";
         readonly id: string;
         readonly file: string | undefined;
+        readonly item: Item;
+      }
+    // Get subtitles for the videos of downloads.
+    | {
+        readonly _tag: "subtitlesOf";
+        readonly ref: TaskRef;
+        readonly get: Obj;
         readonly item: Item;
       }
     // Get the transcript or subtitles of a result, their Stop, or a save of
@@ -3797,6 +3836,32 @@ export const makeFront = (deps: {
                 }
           ) as Planned;
         }
+        // Get subtitles is one too, and changes nothing of the download.
+        const get = (patch["subtitles"] as { readonly get: Obj } | undefined)?.get;
+        if (get !== undefined) {
+          const others = Object.keys(patch).filter((k) => k !== "subtitles");
+          return (
+            others.length === 0
+              ? {
+                  _tag: "subtitlesOf",
+                  ref,
+                  get,
+                  item,
+                  skips: Object.keys(get)
+                    .filter((k) => !subtitleAsks.includes(k))
+                    .map((k) =>
+                      skipEntry("not_settable", {}, ["patch", "subtitles", "get", k], 1, item.ref),
+                    ),
+                }
+              : {
+                  _tag: "skip",
+                  item,
+                  skips: Object.keys(patch).map((k) =>
+                    skipEntry("not_settable", {}, ["patch", k], 1, item.ref),
+                  ),
+                }
+          ) as Planned;
+        }
         const skips = beside([
           "choices",
           "versions",
@@ -3872,8 +3937,12 @@ export const makeFront = (deps: {
           item,
           skips: beside(["playing"]),
         } as Planned;
-      if (tag === "queue" && patch["gettingText"] === "stop")
-        return { _tag: "stopText", item, skips: beside(["gettingText"]) } as Planned;
+      if (tag === "queue" && patch["gettingText"] !== undefined)
+        return {
+          _tag: patch["gettingText"] === "again" ? "textAgain" : "stopText",
+          item,
+          skips: beside(["gettingText"]),
+        } as Planned;
       if (tag === "queue" && "whenDone" in patch)
         return {
           _tag: "whenDone",
@@ -4618,7 +4687,7 @@ export const makeFront = (deps: {
         );
         // Nor a transcript, got from its site or written to a drive.
         const texts = batch.flatMap((item, n) =>
-          ["result", "queue"].includes(String(item.ref["_tag"]))
+          ["result", "queue", "task"].includes(String(item.ref["_tag"]))
             ? ["transcript", "subtitles", "gettingText"]
                 .filter((k) => (item.patch as Obj | undefined)?.[k] !== undefined)
                 .map((k) => ({
@@ -5112,7 +5181,11 @@ export const makeFront = (deps: {
           }
           if (x._tag === "dismiss") {
             const mine = (yield* reset?.dismiss(x.ids, dryRun) ?? Effect.succeed(false)) === true;
-            const gone = (yield* deps.dismiss(x.ids, dryRun, audienceOf(session))) || mine;
+            const batch = x.ids.includes(incompleteId)
+              ? (yield* tasks.transcript.ended) !== undefined
+              : false;
+            if (batch && !dryRun) yield* tasks.transcript.forgetEnded;
+            const gone = (yield* deps.dismiss(x.ids, dryRun, audienceOf(session))) || mine || batch;
             results.push({
               ref: x.item.ref,
               outcome: gone ? "changed" : "unchanged",
@@ -5385,6 +5458,28 @@ export const makeFront = (deps: {
               after.push({ n: results.length, run });
               results.push({});
             } else results.push(yield* run);
+            continue;
+          }
+          if (x._tag === "subtitlesOf" || x._tag === "textAgain") {
+            const got =
+              x._tag === "textAgain"
+                ? dryRun
+                  ? ((yield* tasks.transcript.ended)?.count ?? 0)
+                  : yield* tasks.transcript.again(session)
+                : yield* tasks.transcript.getSubtitlesOf(x.ref, x.get, session, dryRun);
+            const began = typeof got === "string" ? 0 : got;
+            results.push({
+              ref: x.item.ref,
+              outcome: typeof got === "string" ? "refused" : began > 0 ? "changed" : "unchanged",
+              changed: began > 0 ? [[x._tag === "textAgain" ? "gettingText" : "subtitles"]] : [],
+              skipped:
+                typeof got === "string" ? [skipEntry(got, {}, undefined, 1, x.item.ref)] : [],
+              reach:
+                x._tag === "textAgain"
+                  ? noReach
+                  : { ...noReach, tasks: { count: began, of: x.item.ref } },
+              notices: [],
+            });
             continue;
           }
           if (x._tag === "transcript") {
@@ -6010,11 +6105,8 @@ export const makeFront = (deps: {
             message: refusals.invalid.message,
             problems: [{ path: ["ref"], ...said("not_found") }],
           });
-        return {
-          settled: yield* tasks.transcript.settled(id, timeout),
-          groups: [],
-          onPerson: { count: 0, of: ref, tasks: [] },
-        };
+        const { settled, held } = yield* tasks.transcript.settled(id, timeout);
+        return { settled, groups: [], onPerson: { count: held ? 1 : 0, of: ref, tasks: [] } };
       }
       const set = ref["where"] !== undefined;
       // A set of adds waits on the tasks of the adds its `where` names when

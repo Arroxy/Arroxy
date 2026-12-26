@@ -377,6 +377,8 @@
     "pausedBanner": "Downloads are paused. Nothing starts until you resume them.",
     "pausedBannerStay": "{count, plural, one {# is paused separately and stays paused.} other {# are paused separately and stay paused.}}",
     "gettingText": "{count, plural, one {Getting subtitles for # download} other {Getting subtitles for # downloads}}",
+    "gettingTextDone": "Getting subtitles: {done} of {total} done",
+    "gettingTextPaused": "Paused with your downloads",
     "gettingTextMore": "{count, plural, one {and # more} other {and # more}}",
     "profileRemoved": "Your profile {profile} was removed, so yours is now {now}",
     "profileHidden": "Your profile {profile} was hidden, so yours is now {now}",
@@ -928,6 +930,7 @@
     "answered": "Choice saved",
     "entriesAdded": "{count, plural, one {Added # item} other {Added # items}}",
     "retrying": "{count, plural, one {Retrying # download} other {Retrying # downloads}}",
+    "gettingSubtitles": "{count, plural, one {Getting subtitles for # video} other {Getting subtitles for # videos}}",
     "folderChanged": "{count, plural, one {# download will be saved to {folder}} other {# downloads will be saved to {folder}}}",
     "listFolderChanged": "This list now saves to {folder}. Downloads that started or got a folder of their own keep theirs.",
     "stayed": "{count, plural, one {# download changed meanwhile, so it stays in the list} other {# downloads changed meanwhile, so they stay in the list}}",
@@ -3100,6 +3103,8 @@
     "offerDoneUsual": "Everything else now gets {profile} in place of {was}. Links with a line of their own get that line's profile."
   },
   "getSubtitles": {
+    "reach": "{count, plural, one {# video} other {# videos}}",
+    "noteSeveral": "Only subtitles are downloaded, not the videos again.",
     "note": "Only subtitles are downloaded, not the video again.",
     "getting": "Getting the subtitles",
     "saved": "Saved {name}",
