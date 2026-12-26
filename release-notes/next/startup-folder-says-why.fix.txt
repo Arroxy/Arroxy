@@ -1,0 +1,1 @@
+When a download can't go to a folder your computer opens files in by itself, such as Windows' Startup folder, Arroxy now says that this is why.

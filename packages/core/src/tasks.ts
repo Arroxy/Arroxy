@@ -14954,6 +14954,7 @@ export const makeTasks = (
     "pick_folder",
     "folder_not_shared",
     "folder_never_shared",
+    "folder_starts_things",
     "drive_failed",
     "file_too_big",
     "path_too_long",
@@ -21005,6 +21006,7 @@ export const makeTasks = (
     pick_folder: folderPick,
     folder_not_shared: folderPick,
     folder_never_shared: folderPick,
+    folder_starts_things: folderPick,
     drive_failed: folderPick,
     file_too_big: folderPick,
     no_downloader_on_route: none,
@@ -24797,8 +24799,9 @@ export const makeTasks = (
       );
       // A folder this machine can't use, or one its names can't fit, needs another.
       const usable =
-        !["invalid", "never_seen", "not_shared", "too_big"].includes(folder.state.code) &&
-        names.fits;
+        !["invalid", "never_seen", "not_shared", "too_big", "starts_things"].includes(
+          folder.state.code,
+        ) && names.fits;
       return {
         ...(o.input === undefined ? {} : { input: o.input }),
         ...(o.task === undefined ? {} : { task: { _tag: "task", id: o.task } }),

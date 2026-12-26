@@ -2564,7 +2564,7 @@ it.effect(
         under("Documents/WindowsPowerShell"),
         ...(process.platform === "win32" ? [] : ["/etc/cron.d"]),
       ]) {
-        const refused = { _tag: "failed", path: folder };
+        const refused = { _tag: "failed", path: folder, state: "starts_things" };
         expect(yield* host.folderState(folder, 0), folder).toMatchObject(refused);
         expect(yield* host.ensureFolder(folder, 0), folder).toMatchObject(refused);
       }

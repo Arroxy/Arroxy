@@ -13107,6 +13107,36 @@ it.effect("plans a draft per choice: invalid, not built, and an unknown key refu
   }),
 );
 
+// Bug: the plan called it a path this computer can't hold.
+it.effect(
+  "a folder the computer starts things from is said to be one, by the plan before a download and by the download that fails there, with Pick a folder",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const folder = path.join(h.dir, "Library", "LaunchAgents");
+      const planned = yield* h.call("plan", {
+        of: {
+          _tag: "add",
+          inputs: [{ _tag: "link", url: "https://fake.test/one" }],
+          choices: { folder },
+        },
+      });
+      expect(planned["planned"][0]["folder"]["state"]).toMatchObject({
+        code: "starts_things",
+        message: "Your computer opens files here by itself",
+      });
+      const { id } = yield* h.add({ choices: { folder } });
+      yield* h.probe(rich());
+      const failed = yield* h.until(id, (r) => r["state"]["_tag"] === "failed");
+      expect(failed["state"]["failure"]).toMatchObject({
+        code: "folder_starts_things",
+        params: { path: folder },
+        actions: [expect.objectContaining({ code: "pick_folder" })],
+      });
+      expect(fs.existsSync(folder)).toBe(false);
+    }),
+);
+
 // Bug: a folder written `~/Music` showed its raw text as the planned folder's path.
 it.effect(
   "a plan's folder, its path and its state read a `~` folder under the core user's home",

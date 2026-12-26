@@ -668,6 +668,13 @@ export const failures = {
     "Arroxy's Flatpak can't reach this folder, and Flatpak can't share it. Pick another",
     { path: OwnText },
   ),
+  // One the computer starts things from by itself, as at sign-in, or one
+  // inside it: a site names what Arroxy saves, so nothing is saved there.
+  folder_starts_things: fl(
+    "folder",
+    "Your computer opens files in this folder by itself, so Arroxy saves nothing there. Pick another folder",
+    { path: PathText },
+  ),
   // The download's file couldn't be written there: its drive went on
   // reporting errors for some minutes (`drive_error`), or lost the finished
   // file again and again, or the system refused the file, as on a read-only
@@ -3479,6 +3486,7 @@ export const folderStates = {
   never_seen: c("folder", "On a volume this core has never seen mounted"),
   invalid: c("folder", "A path this machine's OS can't hold"),
   not_shared: c("folder", "Arroxy's Flatpak can't reach it"),
+  starts_things: c("folder", "Your computer opens files here by itself"),
   too_big: c("folder", "The file is too big for its drive"),
 };
 

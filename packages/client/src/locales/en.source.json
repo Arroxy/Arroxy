@@ -1000,6 +1000,10 @@
       "text": "Arroxy's Flatpak can't reach this folder, and Flatpak can't share it. Pick another",
       "note": "Why a download failed, on Linux: Arroxy was installed as a Flatpak, which may use only the folders shared with it. This one can't be shared: it is the Flatpak's own, such as /tmp, or its name holds a character Flatpak's settings can't. So the person has to pick another folder."
     },
+    "folder_starts_things": {
+      "text": "Your computer opens files in this folder by itself, so Arroxy saves nothing there. Pick another folder",
+      "note": "Why a download failed: the folder picked is one the operating system runs or opens files from without being asked, such as Windows' Startup folder or a Mac's LaunchAgents. A downloaded file there would start by itself, so Arroxy never saves in one."
+    },
     "drive_failed": {
       "text": "Arroxy couldn't save to {path}. Check the drive and retry, or pick another folder.",
       "note": "Why a download failed: the drive that holds the folder went on giving errors for some minutes, or the system refused the file there, as on a read-only drive. The person checks the drive and presses Retry, or picks another folder. {path} is the folder, such as /Volumes/Media/Downloads."
@@ -2925,6 +2929,10 @@
     "not_shared": {
       "text": "Arroxy's Flatpak can't reach it",
       "note": "Status of a download folder ('it'), on Linux: Arroxy was installed as a Flatpak, which may use only the folders shared with it, and not this one."
+    },
+    "starts_things": {
+      "text": "Your computer opens files here by itself",
+      "note": "Status of a download folder in the plan of a download: it is one the operating system runs or opens files from without being asked, such as Windows' Startup folder, so Arroxy saves nothing there and asks for another."
     },
     "too_big": {
       "text": "The file is too big for its drive",

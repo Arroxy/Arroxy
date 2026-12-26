@@ -288,7 +288,9 @@ export type FolderState =
       // `not_shared`: the Flatpak's sandbox doesn't share it
       // (`HostOptions.sandboxed`), and how to, where a person can.
       // `too_big`: its drive takes no file as large as the one asked for.
-      readonly state: "never_seen" | "invalid" | "not_shared" | "too_big";
+      // `starts_things`: the computer starts things from it
+      // (start-places.ts); a folder for anything but downloads is never this.
+      readonly state: "never_seen" | "invalid" | "not_shared" | "too_big" | "starts_things";
       readonly share?: FolderShare;
     };
 
@@ -302,11 +304,13 @@ export const folderFailure = (
 ) =>
   state === "too_big"
     ? { code: "file_too_big" as const, params: { path: folder } }
-    : state !== "not_shared"
-      ? { code: "pick_folder" as const, params: { path: folder } }
-      : share === undefined
-        ? { code: "folder_never_shared" as const, params: { path: folder } }
-        : { code: "folder_not_shared" as const, params: { path: folder, ...share } };
+    : state === "starts_things"
+      ? { code: "folder_starts_things" as const, params: { path: folder } }
+      : state !== "not_shared"
+        ? { code: "pick_folder" as const, params: { path: folder } }
+        : share === undefined
+          ? { code: "folder_never_shared" as const, params: { path: folder } }
+          : { code: "folder_not_shared" as const, params: { path: folder, ...share } };
 
 // FAT32 and older FAT, as Linux's and macOS's mount tables name them, and the
 // largest file they hold.  Windows' table names no filesystem, and the Flatpak's
@@ -2302,7 +2306,7 @@ export const makeHost = (
   // is none this machine can use for them.
   const downloadLook = (folder: string, at: Micros, need: number, largest: number) =>
     Effect.flatMap(startsIn(folder), (starts) =>
-      starts ? Effect.succeed(failed(folder)) : look(folder, at, need, largest),
+      starts ? Effect.succeed(failed(folder, "starts_things")) : look(folder, at, need, largest),
     );
 
   // Fails as the OS refuses a file in `root`.  Windows tells it no other way:
@@ -3954,7 +3958,7 @@ const noSpawner = Layer.succeed(Spawner, {
 
 const failed = (
   folder: string,
-  state: "never_seen" | "invalid" | "too_big" = "invalid",
+  state: "never_seen" | "invalid" | "too_big" | "starts_things" = "invalid",
 ): FolderState => ({
   _tag: "failed",
   path: folder,
