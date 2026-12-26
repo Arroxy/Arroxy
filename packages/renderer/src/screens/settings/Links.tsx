@@ -117,11 +117,7 @@ function LineRow({
       el.querySelector<HTMLElement>("[role=combobox]")?.focus({ preventScroll: true });
     }
     el.classList.add("bg-primary/10");
-    const t = setTimeout(() => el.classList.remove("bg-primary/10"), 2500);
-    return () => {
-      clearTimeout(t);
-      el.classList.remove("bg-primary/10");
-    };
+    return () => el.classList.remove("bg-primary/10");
   }, [marked, first]);
   const found = useFound(line.name, {
     hint,
@@ -207,7 +203,7 @@ const Note = ({ children }: { children: ReactNode }) => (
   <p className="px-1 text-xs text-muted-foreground">{children}</p>
 );
 
-/** `lines`: those a link here marks; `from`: the profile whose page led here. */
+/** `lines`: those a link here marks, while it does; `from`: the profile whose page led here. */
 export function LinksPage({
   lines = [],
   from,

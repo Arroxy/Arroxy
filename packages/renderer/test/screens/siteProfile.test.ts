@@ -34,7 +34,7 @@ const picker = (page: Page) =>
 const toast = (page: Page, text: string) =>
   page.getByRole("listitem").filter({ hasText: text }).getByRole("button", { name: "Undo" });
 
-test("a profile picked for a link is that download's alone until Use Audio only for gives it to the site's links, which its Undo takes back to the pick; the site's next link then gets it and says why, a pick over it has a way back, and Change opens the list at that line, where Remove takes it away and its Undo brings it back", async () => {
+test("a profile picked for a link is that download's alone until Use Audio only for gives it to the site's links, which its Undo takes back to the pick; the site's next link then gets it and says why, a pick over it has a way back, and Change opens the list at that line, which a word then typed in Settings' search leaves as it is, and where Remove takes it away and its Undo brings it back", async () => {
   const { page, a11y } = await journey(browser, "fresh");
   const shows = (what: string) =>
     expect(picker(page)).toHaveAccessibleName(`Profile: ${what}. Switch profile`);
@@ -72,6 +72,12 @@ test("a profile picked for a link is that download's alone until Use Audio only 
   const line = page.getByRole("combobox", { name: "Profile for Fixture site" });
   await expect(line).toHaveText(/^Audio only\W?$/);
   await a11y("Profiles for links, with a site's line");
+  // The page is drawn anew at the letters its title fits; the line it opened at has had its focus.
+  const find = page.getByRole("searchbox", { name: /^Find a setting/ });
+  await find.pressSequentially("folder");
+  await expect(find).toHaveValue("folder");
+  await find.fill("");
+  await expect(line).toHaveText(/^Audio only\W?$/);
   await page.getByRole("button", { name: "Remove the line for Fixture site" }).click();
   await expect(line).toHaveCount(0);
   // Focus stays on the page, on what is left of its list.

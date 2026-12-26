@@ -202,8 +202,17 @@ export function SettingsScreen({
   const [find, setFind] = useState("");
   // In less room, whether the page covers the list; while finding, the found rows do.
   const [opened, setOpened] = useState(open !== undefined);
+  // The lines a link here marks, the first of which takes the focus: once, then forgotten, or a
+  // row drawn anew, as by a search, would take it from what the person types in.
+  const [marked, setMarked] = useState(lines);
+  useEffect(() => {
+    if (marked === undefined) return;
+    const t = setTimeout(() => setMarked(undefined), 2500);
+    return () => clearTimeout(t);
+  }, [marked]);
   const pick = (k: Page) => {
     setFind("");
+    setMarked(undefined);
     setAt(k);
     setOpened(true);
     setLed(undefined);
@@ -327,6 +336,7 @@ export function SettingsScreen({
                 value={find}
                 onChange={(e) => {
                   setFind(e.target.value);
+                  setMarked(undefined);
                   setJump(undefined);
                 }}
                 onKeyDown={(e) => {
@@ -439,7 +449,7 @@ export function SettingsScreen({
                     <SectionPart key={k} k={k} titled={q !== ""}>
                       <PageOf
                         k={k}
-                        lines={lines}
+                        lines={marked}
                         from={from}
                         go={(to) => {
                           pick(to);
