@@ -131,8 +131,9 @@ export type WriteReport = Read<typeof ReportDef>;
 /**
  * What this window plays of a watch look-up, as the core's `play` answers it,
  * each path made a URL this window reads: a DASH manifest, else the one file
- * that plays whole; its length (ms); and its captions, WebVTT, each labelled
- * by the core, which tells the video's own from automatic ones.
+ * that plays whole; its length (ms); the picture size that names each of its
+ * pictures, by its own height; and its captions, WebVTT, each labelled by the
+ * core, which tells the video's own from automatic ones.
  */
 export type Playback = {
   readonly manifest?: string;
@@ -140,6 +141,7 @@ export type Playback = {
   readonly duration: number;
   /** A live stream: no length, and a manifest that moves as it goes on. */
   readonly live?: true;
+  readonly pictures?: ReadonlyArray<{ readonly height: number; readonly pictureSize: number }>;
   readonly captions: ReadonlyArray<{
     readonly language: string;
     readonly label: string;

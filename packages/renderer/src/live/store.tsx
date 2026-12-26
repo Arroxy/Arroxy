@@ -661,6 +661,7 @@ const storeFrom = ({ core: l, own }: Held, s: LiveState): Store => {
         ...(paths.media === undefined ? {} : { media: url(paths.media) }),
         duration: paths.duration,
         ...(paths.live === true ? { live: true as const } : {}),
+        ...(paths.pictures === undefined ? {} : { pictures: paths.pictures }),
         captions: paths.captions.map((c) => ({
           language: c.language,
           label: c.label,

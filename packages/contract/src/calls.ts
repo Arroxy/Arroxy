@@ -242,12 +242,14 @@ export const Skip = annotate(
 // play whole, for a plain video element.  `live`: the item is a live
 // stream, whose manifest moves as it goes on: it has no length, so
 // `duration` is 0, and a player seeks only within the stretch its manifest
-// holds now.
+// holds now.  `pictures`: what to call each picture of the manifest, found
+// there by its own height: its picture size (GLOSSARY.md).
 export const PlaybackPaths = struct({
   manifest: opt(OwnText),
   media: opt(OwnText),
   duration: Offset, // the item's length; 0 for a live stream
   live: opt(Yes),
+  pictures: opt(arr(struct({ height: Schema.Int, pictureSize: Schema.Int }))),
   captions: arr(struct({ language: SiteText, label: SiteText, path: OwnText })),
 });
 
