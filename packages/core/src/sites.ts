@@ -1360,13 +1360,18 @@ const tiktokNames = (u: URL): Named => {
 const X_TABS = [
   "media",
   "tweets",
+  "posts",
   "timeline",
   "with_replies",
+  "reposts",
   "highlights",
+  "articles",
   "likes",
   "photo",
   "header_photo",
   "followers",
+  "verified_followers",
+  "followers_you_follow",
   "following",
   "info",
 ];
@@ -1379,6 +1384,14 @@ const X_OWN = [
   "i/history/likes",
   "i/communities",
 ];
+// Another name for one of those tabs or pages, which gallery-dl 1.32.23 reads
+// as the same list.
+const X_SAME: { readonly [name: string]: string } = {
+  all: "tweets",
+  replies: "with_replies",
+  "i/timeline": "notifications",
+  "i/history/bookmarks": "i/history",
+};
 // The links that name a post by its id alone, as yt-dlp 2026.11.23 reads
 // them (TwitterIE, TwitterCardIE): `/statuses/<id>`, the player's
 // `/i/videos/<id>`, `/i/videos/tweet/<id>` and `/i/cards/tfw/v1/<id>`.
@@ -1396,7 +1409,10 @@ const xNames = (u: URL): Named => {
   // post (`/i/status/<id>` too); its quotes are a list of their own.
   if (b === "status" && c !== undefined && /^\d+$/.test(c))
     return d === "quotes" ? gallery(`quotes/${c}`) : { item: c };
-  if (X_OWN.includes(segments(u).join("/"))) return mine(segments(u).join("/"));
+  const page = segments(u).join("/");
+  const own = X_SAME[page] ?? page;
+  // A folder of the account's bookmarks too, by its id.
+  if (X_OWN.includes(own) || /^i\/history\/bookmarks\/\d+$/.test(own)) return mine(own);
   // A user by the site's own id for the account.
   if (a === "i" && b === "user" && c !== undefined && /^\d+$/.test(c) && d === undefined)
     return ofAccountId(c, asIs);
@@ -1417,7 +1433,13 @@ const xNames = (u: URL): Named => {
     return {};
   const user = a.toLowerCase();
   if (b === undefined) return ofAccount(user, asIs);
-  return X_TABS.includes(b) && c === undefined ? ofAccount(user, (id) => `${id}/${b}`) : {};
+  const tab = X_SAME[b] ?? b;
+  // The Media tab's photos or videos alone, each a list of its own too, where
+  // gallery-dl reads the filter: first in the query, else it walks the tab.
+  const only = tab === "media" ? /^\?filter=(photo|video)/.exec(u.search) : null;
+  return X_TABS.includes(tab) && c === undefined
+    ? ofAccount(user, (id) => `${id}/${tab}${only === null ? "" : `/${only[1]}`}`)
+    : {};
 };
 // A subreddit's sorts and search, and a user's listings (saved, upvoted,
 // comments…), each a list.

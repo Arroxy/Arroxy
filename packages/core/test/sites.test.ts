@@ -6344,6 +6344,12 @@ const galleryLists = [
 const accountPages = [
   ["https://x.com/Jo", "44196397", { site: "x", id: "44196397" }],
   ["https://x.com/Jo/media", "44196397", { site: "x", id: "44196397/media" }],
+  ["https://x.com/Jo/media?filter=video", "44196397", { site: "x", id: "44196397/media/video" }],
+  // A filter gallery-dl doesn't read, so it walks the whole tab.
+  ["https://x.com/Jo/media?lang=en&filter=video", "44196397", { site: "x", id: "44196397/media" }],
+  // Two names X has for one tab: the older one's list is the newer one's too.
+  ["https://x.com/Jo/all", "44196397", { site: "x", id: "44196397/tweets" }],
+  ["https://x.com/Jo/replies", "44196397", { site: "x", id: "44196397/with_replies" }],
   ["https://x.com/Jo/likes", "44196397", { site: "x", id: "44196397/likes" }],
   ["https://www.instagram.com/Jo.Photos/", "1234567", { site: "instagram", id: "1234567" }],
   ["https://www.instagram.com/Jo/posts/", "1234567", { site: "instagram", id: "1234567/posts" }],
@@ -7069,7 +7075,7 @@ it("every listing gallery-dl walks on a gallery site is taken by the site and ke
   const elsewhere = ["twitter/image"];
   // Share links, which name what they share only once their probe follows
   // them.
-  const shares = ["pixiv/me", "reddit/redirect"];
+  const shares = ["instagram/share", "pixiv/me", "reddit/redirect"];
   // A Bluesky post its link names by its author's handle, keyed only once
   // its probe answers, by its author's DID (see docs/adr/0010-items-keyed-by-site-id.md).
   const byHandle = ["bluesky/post"];

@@ -51,13 +51,20 @@ const env = Object.fromEntries(
     String(v).replaceAll("${dir}", dir),
   ]),
 );
-const bin = path.join(dir, build["files"]["gallery-dl"]);
+// Run as a module, isolated, as the engine runs it (`commandOf` in
+// gallerydl.ts).
+const python = build["files"]["python"] as string | undefined;
+const bin = path.join(dir, python ?? build["files"]["gallery-dl"]);
 const args = ["--ignore-config", "--list-extractors", ...CATEGORIES];
-const ran = spawnSync(bin, args, {
-  encoding: "utf8",
-  env: { ...process.env, ...env },
-  maxBuffer: 64 * 1024 * 1024,
-});
+const ran = spawnSync(
+  bin,
+  python === undefined ? args : ["-I", "-B", "-m", "gallery_dl", ...args],
+  {
+    encoding: "utf8",
+    env: { ...process.env, ...env },
+    maxBuffer: 64 * 1024 * 1024,
+  },
+);
 const lines = (t: string) => t.split(/\r?\n/).filter((l) => l !== "");
 const captured = {
   tool: "gallery-dl",
