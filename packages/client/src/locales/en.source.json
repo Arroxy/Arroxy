@@ -6390,8 +6390,8 @@
       "note": "Label of a setting for the network port number that torrent peers use to connect in."
     },
     "cookies_fileHint": {
-      "text": "Exported from a browser, for the sites set to it.",
-      "note": "Explanation under the cookies file setting: a file exported from a browser, used for the sites set to use it."
+      "text": "Exported from a browser. Used for sites set to it, and after Explore for sites on “Whichever works”.",
+      "note": "Explanation under the cookies file setting: a file exported from a browser. A site uses it where its sign-in source is set to this file, and also, once Explore has no working sign-in, where its source is “Whichever works”: name that option as it is translated."
     },
     "browserHint": {
       "text": "A browser profile that isn't your everyday one, for the sites you set to it.",
