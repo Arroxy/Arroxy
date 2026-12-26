@@ -571,12 +571,13 @@ const setup = Effect.gen(function* () {
   // `next`: the next fetch holds; `byKind`: every fetch of an extra's kind
   // holds while it is set, as a cooldown on subtitles does.
   const fetchHolds: { next?: Hold; look?: Hold; byKind?: { [kind: string]: Hold } } = {};
-  // `next`: the next probe holds as it is offered.
+  // `next`: the next probe holds as it is offered; `each`: every one does.
   // `room`: the next probe waits in line until this key wakes, and `inLine`
   // is told once it does.
   // `slow`: the next look-up's answer waits for it.
   const probeHolds: {
     next?: Hold;
+    each?: Hold;
     room?: string;
     inLine?: Deferred.Deferred<void>;
     slow?: Effect.Effect<void>;
@@ -626,6 +627,7 @@ const setup = Effect.gen(function* () {
           delete probeHolds.next;
           return { _tag: "hold", hold } as const;
         }
+        if (probeHolds.each !== undefined) return { _tag: "hold", hold: probeHolds.each } as const;
         running.add(stepId(step));
         if (extra > 0) past.add(stepId(step));
         yield* Queue.offer(probes, {
@@ -4069,6 +4071,59 @@ it.effect(
       const again = [yield* Queue.take(h.fetches), yield* Queue.take(h.fetches)];
       expect(again.map((f) => f.step.task).sort()).toEqual([...ids].sort());
       expect(yield* Queue.size(h.fetches)).toBe(0);
+    }),
+);
+const noSlot: Hold = {
+  code: "slot",
+  params: { resource: "probe" },
+  since: 0,
+  keys: ["never"],
+  startNow: true,
+  tryNow: false,
+};
+// Bug: each row was told as the press was stored, then again as its wait for a
+// slot went, and the set's actions counted after nearly each, so the last of a
+// thousand said it was paused long after the press.
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each(["the chosen ones", "all"] as const)(
+  "a Pause of %s with many downloads waiting tells a watch of each of those once, paused and no longer waiting for a slot",
+  (which) =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      h.probeHolds.each = noSlot;
+      const added = yield* h.call("add", {
+        inputs: Array.from({ length: 100 }, (_, i) => ({
+          _tag: "link",
+          url: `https://fake.test/n${i}`,
+        })),
+      });
+      const ids: ReadonlyArray<string> = added["tasks"].map((t: Rec) => t["ref"]["id"]);
+      const waits = (r: Rec) => r["state"]["wait"]?.["hold"]?.["code"] === "slot";
+      for (const id of ids) yield* h.until(id, waits);
+      const all = { _tag: "task", where: { ids } };
+      const next = yield* h.watch({ of: all });
+      yield* eventsUntil(next, (e) => e["_tag"] === "live");
+      const counted = h.setCounts.n;
+      yield* h.call("edit", {
+        batch: [{ ref: which === "all" ? theQueue : all, patch: { want: "paused" } }],
+      });
+      const told: Array<Rec> = [];
+      while (ids.length > new Set(told.map((r) => r["ref"]["id"])).size) {
+        const e = yield* next;
+        if (e["_tag"] === "record") told.push(e["record"]);
+      }
+      // What else is told of them comes before this one's own next change.
+      const last = ids.at(-1)!;
+      yield* h.write(last, { want: "go" });
+      const more = yield* eventsUntil(
+        next,
+        (e) => e["_tag"] === "record" && e["record"]["ref"]["id"] === last,
+      );
+      expect(more.slice(0, -1).filter((e) => e["_tag"] === "record")).toEqual([]);
+      expect(told).toHaveLength(ids.length);
+      expect(new Set(told.map((r) => r["state"]["wait"]["_tag"]))).toEqual(new Set(["paused"]));
+      expect(told.flatMap((r) => r["steps"].flatMap((s: Rec) => s["hold"] ?? []))).toEqual([]);
+      expect(h.setCounts.n - counted).toBeLessThan(30);
     }),
 );
 it.effect(

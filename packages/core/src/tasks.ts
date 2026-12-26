@@ -2576,6 +2576,8 @@ export const makeTasks = (
   // New tasks being readied (`readiedTogether`): a change of one waits
   // for their batch, which logs it.
   const readying = new Set<string>();
+  // Tasks a Pause takes out of line before it tells of them (`outOfLine`).
+  const leaving = new Set<string>();
   const tell = (k: string, told: ReadonlySet<string>): Effect.Effect<void> =>
     Effect.gen(function* () {
       const waiters = waiting.get(k);
@@ -13772,7 +13774,7 @@ export const makeTasks = (
             before.get(id)?.want === "now" && want === "go" ? yield* taskRow(id) : undefined;
           if (t !== undefined && t.want === "go") yield* sendBack(t);
           yield* advanceU(id);
-          if (!readying.has(id)) yield* tellOthers(id);
+          if (!readying.has(id)) yield* orLogged(tellOthers(id));
         });
       yield* bringInLine(
         want,
@@ -13787,6 +13789,38 @@ export const makeTasks = (
       );
       return outcomes;
     }).pipe((write) => hub.changing({ type: "task" }, write));
+  // A telling that fails is logged, and the work goes on: a client reads
+  // the row again at its next change, but a download this never came to
+  // would run on under its pause, or wait until a restart.
+  const orLogged = (e: Effect.Effect<void, unknown>) =>
+    Effect.catchCause(e, (c) =>
+      Cause.hasInterruptsOnly(c)
+        ? Effect.void
+        : Effect.logError("a press's downloads couldn't be told of", c),
+    );
+  // Takes every step of `tasks` that a pause holds now out of line, as
+  // `advance` does of each in its turn, telling no one: the caller tells of
+  // the pause next.  Why: each was told twice, for the press and as its hold
+  // went, which took a client twice as long to read.
+  const outOfLine = (tasks: ReadonlyArray<LightFacts>) =>
+    Effect.gen(function* () {
+      const d = dispatcher();
+      const q = yield* queueRow;
+      const adds = yield* addsOf(tasks.map((t) => t.add_key));
+      for (const t of tasks) {
+        const a = adds.get(t.add_key);
+        if (a === undefined) continue;
+        leaving.add(t.id);
+        yield* Effect.forEach(
+          d.readyOf(t.id).filter((step) => {
+            const rest = step.kind === "probe" ? (t.rest_at ?? undefined) : undefined;
+            return pausedOf(t, a, q, d.laneOf(step), rest) !== undefined;
+          }),
+          takeBack,
+          { discard: true },
+        ).pipe(Effect.ensuring(Effect.sync(() => leaving.delete(t.id))));
+      }
+    });
   // By task, the newest `bringInLine` that has yet to come to it, and whether
   // it lets it go on.
   const inLineBy = new Map<string, { readonly goes: boolean }>();
@@ -13795,10 +13829,10 @@ export const makeTasks = (
   // run go first and beside each other, before `tell` tells anyone of the
   // write, whose watches then read thousands of rows: how long a paused one
   // still runs is how long its tool takes to stop, however many wait and
-  // whoever watches.  The others follow, then `last`.  One written again
-  // meanwhile is brought in line with its newest want, whichever fiber comes
-  // to it last, and one that waits is left to the newest fiber alone, whose
-  // write tells of it too.
+  // whoever watches.  The others follow, a Pause's out of line already before
+  // `tell` (`outOfLine`), then `last`.  One written again meanwhile is brought
+  // in line with its newest want, whichever fiber comes to it last, and one
+  // that waits is left to the newest fiber alone, whose write tells of it too.
   // `each` tells of those just brought in line, the waiting ones a group at a
   // time.  Why: every watch wakes at each telling, whatever it watches, so
   // with a thousand waiting, told one by one, and an earlier press's still
@@ -13827,15 +13861,6 @@ export const makeTasks = (
       isListTask(t) || stepKeys.some((k) => runningStep(stepRef(t, k)));
     const running = tasks.filter(runs);
     const rest = tasks.filter((t) => !runs(t));
-    // A telling that fails is logged, and the work goes on: a client reads
-    // the row again at its next change, but a download this never came to
-    // would run on under its pause, or wait until a restart.
-    const goesOn = (e: Effect.Effect<void, unknown>) =>
-      Effect.catchCause(e, (c) =>
-        Cause.hasInterruptsOnly(c)
-          ? Effect.void
-          : Effect.logError("a press's downloads couldn't be told of", c),
-      );
     return Effect.gen(function* () {
       const told = Latch.makeUnsafe(false);
       const marked = Latch.makeUnsafe(false);
@@ -13844,7 +13869,7 @@ export const makeTasks = (
           yield* marked.open;
           yield* Effect.forEach(
             running,
-            (t) => goesOn(one(t).pipe(Effect.andThen(cameTo(t)), Effect.andThen(each([t.id])))),
+            (t) => orLogged(one(t).pipe(Effect.andThen(cameTo(t)), Effect.andThen(each([t.id])))),
             {
               concurrency: "unbounded",
               discard: true,
@@ -13860,9 +13885,9 @@ export const makeTasks = (
                 if (yield* cameTo(t)) came.push(t.id);
               }
             const ids = came.filter((id) => !inLineBy.has(id));
-            if (ids.length > 0) yield* goesOn(each(ids));
+            if (ids.length > 0) yield* orLogged(each(ids));
           }
-          yield* goesOn(last);
+          yield* orLogged(last);
         }),
       );
       // Every task is changing until the last is told, since a watch resumed
@@ -13877,7 +13902,8 @@ export const makeTasks = (
         for (const t of tasks) if (inLineBy.get(t.id) === mine) inLineBy.delete(t.id);
       });
       yield* marked.await;
-      yield* Effect.ensuring(tell, told.open);
+      const quietly = want === "paused" ? orLogged(toldOnce(outOfLine(rest))) : Effect.void;
+      yield* Effect.ensuring(Effect.andThen(quietly, tell), told.open);
     });
   };
 
@@ -23722,7 +23748,9 @@ export const makeTasks = (
             Effect.suspend(() => {
               const on = heldOn(dispatcher().lastHold(step));
               if (on !== undefined) waiting.set(on, (waiting.get(on) ?? new Set()).add(step.task));
-              return hub.publish({ type: "task", key: step.task });
+              return leaving.has(step.task)
+                ? Effect.void
+                : hub.publish({ type: "task", key: step.task });
             }),
           ),
         );
