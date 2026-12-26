@@ -403,7 +403,7 @@ const byCode: { readonly [codeParam: string]: (r: Rng) => Json } = {
   "frame_rate_converted.height": (r) => int(r, 1, 4320),
   "frame_rate_converted.why": (r) => one(r, ["site", "download"]),
   "frame_rate_converted.motion": (r) => one(r, ["even", "uneven"]),
-  "sound_tracks_left_out.why": (r) => one(r, ["choice", "type", "both"]),
+  "sound_tracks_left_out.why": (r) => one(r, ["choice", "type", "both", "empty"]),
   "started_over.why": (r) => one(r, ["cannot_continue", "file_changed"]),
   "started_over_often.why": (r) => one(r, ["cannot_continue", "file_changed"]),
   "extra_not_made.reason": (r) => {

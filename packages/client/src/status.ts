@@ -58,6 +58,7 @@ export const rowNoticeOf = (t: Pick<Task, "state" | "notices" | "summary">) =>
     ? t.notices.find(
         (n) =>
           rowNotices.has(n.code) ||
+          (n.code === "sound_tracks_left_out" && n.params?.why === "empty") ||
           (n.code === "extra_not_made" &&
             (makesTranscript(t) ||
               (n.params?.output === "lyrics" &&

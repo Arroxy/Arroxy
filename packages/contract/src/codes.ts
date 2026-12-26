@@ -1523,10 +1523,11 @@ export const notices = {
   // A file came with more sound tracks than its site told of, as a direct
   // link's may, and not all were taken: `count` were left out, `languages`
   // names some of theirs, `named` says whether that is all of them.  `why`:
-  // the sound tracks choice, a file type that holds one (`container`), or both.
+  // the sound tracks choice, a file type that holds one (`container`), or both;
+  // or those the site told of came `empty`.
   sound_tracks_left_out: c(
     "choice",
-    "{count, plural, one {# sound track of this file was left out} other {# sound tracks of this file were left out}}{named, select, all {: {languages}} some {, among them {languages}} none {} other {}}. {why, select, type {{container} holds one: to keep them, pick a type that holds several, such as M4A} choice {To keep them, set Sound tracks to All of them and download it again} both {To keep them, set Sound tracks to All of them, pick a type that holds several, such as M4A, as {container} holds one, and download it again} other {}}",
+    "{count, plural, one {# sound track of this file was left out} other {# sound tracks of this file were left out}}{named, select, all {: {languages}} some {, among them {languages}} none {} other {}}. {why, select, type {{container} holds one: to keep them, pick a type that holds several, such as M4A} choice {To keep them, set Sound tracks to All of them and download it again} both {To keep them, set Sound tracks to All of them, pick a type that holds several, such as M4A, as {container} holds one, and download it again} empty {The site sent {count, plural, one {it} other {them}} empty} other {}}",
     {
       count: Tallied,
       languages: Schema.Array(SiteText),
@@ -1539,6 +1540,7 @@ export const notices = {
         choice: "By the Sound tracks choice",
         type: "The file type holds one sound track",
         both: "Both the choice and the file type",
+        empty: "The files the site sent for them hold no sound",
       }).strict,
       container: Schema.optionalKey(OwnText),
     },

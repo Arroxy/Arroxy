@@ -120,7 +120,7 @@ import {
   stepId,
   taskOfStepId,
 } from "./model.ts";
-import { type Convert, rateCodec, type SoundTracks, tracks } from "./planner.ts";
+import { type Convert, lackedOf, rateCodec, type SoundTracks, tracks } from "./planner.ts";
 import { endsAt } from "./progress.ts";
 import { overCap } from "./ranking.ts";
 import { type Micros, now, utcDay } from "./time.ts";
@@ -175,10 +175,11 @@ export interface PassInput {
   readonly own?: SongTags | "unrecorded";
   // The order of the parts in the output: the picture, then each sound track.
   readonly parts: ReadonlyArray<string>;
-  // A part its one file lacks is left out, with the notice `taken_as_served`,
-  // and the output made of the rest, as the kind the rest is; only where the
-  // rest is every picture and sound the file holds.  Absent, or where it
-  // isn't, the pass ends `lacks`.
+  // A part its files lack is left out, with a notice, and the output made of
+  // the rest, as the kind the rest is; only where the rest is every picture and
+  // sound the files hold.  Absent, or where it isn't, the pass ends `lacks`;
+  // but a finished file (`own`) is made again without a sound track it was to
+  // have and lacks, as long as another is here and none it holds is dropped.
   readonly leavesOut?: true;
   // A cover the tool can't read is left out, with the notice
   // `extra_not_made`.  Absent, as for a finished file that has a cover, it
@@ -317,7 +318,7 @@ export type MediaNotice =
         readonly count: number;
         readonly languages: ReadonlyArray<string>;
         readonly named: "all" | "some" | "none";
-        readonly why: "choice" | "type" | "both";
+        readonly why: "choice" | "type" | "both" | "empty";
         readonly container?: string;
       };
     }
@@ -1067,6 +1068,18 @@ const shiftOf = (i: Inspected | undefined): number | undefined => {
 
 // The most languages a notice names.
 const NAMED = 5;
+// How a notice names sound tracks left out, by the language of each.
+const namedOf = (left: ReadonlyArray<string | undefined>) => {
+  const all = [...new Set(left.flatMap((l) => l ?? []))];
+  const languages = all.slice(0, NAMED);
+  const named =
+    languages.length === 0
+      ? ("none" as const)
+      : all.length === languages.length && !left.includes(undefined)
+        ? ("all" as const)
+        : ("some" as const);
+  return { count: left.length, languages, named };
+};
 
 // The sound streams a pass takes of `held`, all its file holds, the planned
 // ones first, by the choice of sound tracks (`PassInput.soundTracks`), and
@@ -1100,14 +1113,6 @@ const soundsOf = (
       ).take
     : chosen.take;
   const left = parts.filter((p) => !take.some((x) => x.id === p.id));
-  const all = [...new Set(left.flatMap((p) => p.language ?? []))];
-  const languages = all.slice(0, NAMED);
-  const named =
-    languages.length === 0
-      ? "none"
-      : all.length === languages.length && left.every((p) => p.language !== undefined)
-        ? "all"
-        : "some";
   return {
     take: take.map((p) => streamOf(p.id)),
     notices: [
@@ -1120,9 +1125,7 @@ const soundsOf = (
             {
               code: "sound_tracks_left_out",
               params: {
-                count: left.length,
-                languages,
-                named,
+                ...namedOf(left.map((p) => p.language)),
                 ...(!holdsOneSound(type)
                   ? { why: "choice" as const }
                   : {
@@ -1182,28 +1185,36 @@ export const decide = (
     match(() => true);
     return found;
   });
-  let lacking = false;
   for (const part of input.parts) {
     const file = input.files.findIndex((f) => f.parts.includes(part));
     const stream = streamsIn[file]?.get(part);
-    if (stream === undefined) lacking = true;
-    else takes.push({ file, stream, part });
+    if (stream !== undefined) takes.push({ file, stream, part });
   }
-  // A clip with no sound asked for its sound alone holds nothing asked for:
-  // the task can then offer what it does hold.
-  const held = inspected.length === 1 ? inspected[0]!.streams : [];
+  const held = inspected
+    .flatMap((i) => i.streams)
+    .filter((s) => s.kind === "picture" || s.kind === "sound");
+  const left = input.parts.filter((p) => !takes.some((t) => t.part === p));
+  const lacking = left.length > 0;
+  const sound = (s: { readonly kind: string }) => s.kind === "sound";
+  const heard = takes.filter((t) => sound(t.stream)).length;
   const leaves =
     lacking &&
-    input.leavesOut === true &&
-    takes.length > 0 &&
-    held.filter((s) => s.kind === "picture" || s.kind === "sound").length === takes.length;
+    ((input.leavesOut === true && takes.length > 0 && held.length === takes.length) ||
+      (input.own !== undefined &&
+        heard > 0 &&
+        heard === held.filter(sound).length &&
+        !left.includes("picture")));
   if (lacking && !leaves)
     return {
       _tag: "lacks",
       has:
         takes.length > 0
           ? takes.map((t) => t.part)
-          : (["picture", "sound"] as const).filter((kind) => held.some((s) => s.kind === kind)),
+          : // A clip with no sound asked for its sound alone holds nothing
+            // asked for: the task can then offer what it does hold.
+            (["picture", "sound"] as const).filter(
+              (kind) => inspected.length === 1 && held.some((s) => s.kind === kind),
+            ),
     };
 
   const embed = input.embed ?? {};
@@ -1272,7 +1283,7 @@ export const decide = (
     const type = typeOf(planned[0]!.stream);
     if (holdsOneSound(type)) return { _tag: "holds_one", container: type };
   }
-  const heard =
+  const chosen =
     tracksAsked === undefined || unlisted.length === 0
       ? undefined
       : soundsOf(
@@ -1287,12 +1298,12 @@ export const decide = (
           "replaces" in tracksAsked ? undefined : tracksAsked.language,
           typeOf,
         );
-  if (heard !== undefined)
+  if (chosen !== undefined)
     takes.splice(
       0,
       takes.length,
       ...takes.filter((t) => t.part === "picture"),
-      ...heard.take.map(
+      ...chosen.take.map(
         (stream) =>
           planned.find((t) => t.stream.index === stream.index) ?? {
             file: heardIn!,
@@ -1326,8 +1337,28 @@ export const decide = (
   );
   const container = c.container;
   const notices: Array<MediaNotice> = [
-    ...(leaves ? [{ code: "taken_as_served", params: { kind: input.made } } as const] : []),
-    ...(heard?.notices ?? []),
+    // A finished file made again lacks no more than it did.
+    ...(!leaves || input.own !== undefined
+      ? []
+      : heard > 0 && !left.includes("picture")
+        ? [
+            {
+              code: "sound_tracks_left_out",
+              params: { ...namedOf(left.map((p) => input.languages[p])), why: "empty" },
+            } as const,
+          ]
+        : [
+            {
+              code: "taken_as_served",
+              params: {
+                kind: lackedOf(
+                  input.made,
+                  takes.map((t) => t.part),
+                ),
+              },
+            } as const,
+          ]),
+    ...(chosen?.notices ?? []),
     ...(conversion?.notices ?? []),
   ];
   if (c.forced !== undefined) notices.push({ code: "container_forced", params: c.forced });

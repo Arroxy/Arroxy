@@ -1061,9 +1061,49 @@ it("a clip that lacks the sound its site offered is cut and tagged with its pict
     { streams: [{ kind: "picture" }], keep: [{ from: 10_000, to: 20_000 }] },
   ]);
   expect(cut.make.tags).toMatchObject({ title: "Clip" });
-  expect(cut.notices).toContainEqual({ code: "taken_as_served", params: { kind: "video" } });
+  expect(cut.notices).toContainEqual({ code: "taken_as_served", params: { kind: "audio" } });
   // A second sound track, which no part names.
   expect(decide(asked, holding("sound", "sound"))._tag).toBe("lacks");
+});
+
+// Bug: the first file alone was delivered, untouched, so a film came silent
+// though one of its sound tracks was here.
+it("a film whose files are its picture and its sound tracks is made without one that came empty, saying which, and is made again later without it; its picture alone says it has no sound; a file's stream is never dropped for it", () => {
+  const parts = ["picture", "sound:en", "sound:fr"];
+  const asked = input({
+    files: parts.map((part) => ({ path: `/w/${part}`, parts: [part] })),
+    parts,
+    languages: { "sound:en": "en", "sound:fr": "fr" },
+    leavesOut: true,
+  });
+  const holding = (...files: ReadonlyArray<ReadonlyArray<"picture" | "sound">>) =>
+    files.map((kinds) => ({ streams: kinds.map((kind, index) => ({ index, kind })) }));
+  const film = made(decide(asked, holding(["picture"], [], ["sound"])));
+  expect(film.make.inputs).toMatchObject([
+    { path: "/w/picture", streams: [{ kind: "picture" }] },
+    { path: "/w/sound:fr", streams: [{ kind: "sound" }] },
+  ]);
+  expect(film.notices).toEqual([
+    {
+      code: "sound_tracks_left_out",
+      params: { count: 1, languages: ["en"], named: "all", why: "empty" },
+    },
+  ]);
+  const { leavesOut: _, ...rest } = asked;
+  const again = { ...rest, files: [{ path: "/w/film.mkv", parts }], own: "unrecorded" as const };
+  const later = decide(
+    { ...again, section: { from: 1_000, cut: "exact" } },
+    holding(["picture", "sound"]),
+  );
+  expect(made(later).make.inputs[0]?.streams).toMatchObject([
+    { kind: "picture" },
+    { kind: "sound" },
+  ]);
+  expect(decide(again, holding(["picture"]))._tag).toBe("lacks");
+
+  const silent = made(decide(asked, holding(["picture"], [], [])));
+  expect(silent.notices).toEqual([{ code: "taken_as_served", params: { kind: "audio" } }]);
+  expect(decide(asked, holding(["picture", "sound"], [], ["sound"]))._tag).toBe("lacks");
 });
 
 // Bug: a direct link's offer names one sound track, since its site tells of no
