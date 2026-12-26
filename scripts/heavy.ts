@@ -42,6 +42,12 @@
 //   slot, and passes none that goes first.  While one job waits at the front, at
 //   most `SHORT_IN_A_ROW` short ones pass it, so it is never starved.  A small job
 //   passes no one.
+// - A timing run needs every slot, so a job that holds one for long, such as a
+//   virtual machine's, would keep the whole line idle behind it.  While a job that
+//   started before a timing run could stands in its way for over `LONG_MS`, the
+//   jobs behind the timing run go past it.  Once that job ends none does, and the
+//   timing run starts when those that run have ended.  A job that went past it
+//   lets no other past, so there is an end to it.
 // - A short job that still runs after 60 seconds is stopped, with every process it
 //   started and still has, and `run` exits with `STOPPED` and says that the line stopped it, so
 //   no one reads it as the job's own failure.
@@ -96,6 +102,9 @@ const REPEAT_MS = 60_000;
 
 /** How many short jobs in a row may pass the one that waits at the front. */
 const SHORT_IN_A_ROW = 3;
+
+/** How long a job runs before those behind a timing run that waits for its slot go past that run. */
+const LONG_MS = 5 * 60_000;
 /** When a short job that still runs is stopped, and how long its processes then have to end. */
 const SHORT_LIMIT_MS = 60_000;
 const SHORT_GRACE_MS = 5_000;
@@ -181,6 +190,8 @@ interface Ticket {
   /** A short job, whether or not it goes first now. */
   readonly short: boolean;
   readonly timing: boolean;
+  /** A timing run that counts every job that runs, as `aheadOf` does: only such a one can be gone past. */
+  readonly countsAll: boolean;
   readonly seq: number;
   readonly takerPid: number;
   readonly takerStart: number;
@@ -250,6 +261,7 @@ const readTickets = (w: World, folder: string): Ticket[] => {
       first: about.first ?? false,
       short: about.short ?? false,
       timing: about.timing ?? false,
+      countsAll: about.countsAll ?? false,
       seq: Number(m[1]),
       takerPid: Number(m[2]),
       takerStart: Number(m[3]),
@@ -326,6 +338,38 @@ const marked = (w: World): ReadonlySet<string> => {
   }
 };
 
+/** When the job at `place` started; undefined when it doesn't run. */
+const startOf = (w: World, place: string): number | undefined => {
+  try {
+    const mark = join(w.dir, RUNNING, place);
+    // A mark of a checkout that wrote no time in it has the file's own.
+    const said = fs.readFileSync(mark, "utf8");
+    return said === "" ? fs.statSync(mark).mtimeMs : Number(said);
+  } catch {
+    return undefined;
+  }
+};
+
+/**
+ * The jobs whose turn comes, in the order they start: `all` but the timing runs
+ * that can't start for a long job, which the others go past.  A long job is one
+ * that a timing run found running, never one that went past it.
+ */
+const takingTurns = (w: World, all: ReadonlyArray<Ticket>): Ticket[] => {
+  const runs = all.flatMap((t) => {
+    const start = startOf(w, t.place);
+    return start === undefined ? [] : [{ t, start }];
+  });
+  const stuck = (t: Ticket) =>
+    t.countsAll &&
+    !runs.some((r) => r.t.name === t.name) &&
+    runs.some(
+      (r) =>
+        w.now() - r.start > LONG_MS && (t.first ? r.start < t.since : r.t.first || older(r.t, t)),
+    );
+  return inLine(all).filter((t) => !stuck(t));
+};
+
 /**
  * The tickets `mine` waits behind: each that comes before it in line, and each
  * older one that runs, which a job that goes first would otherwise pass.  A
@@ -334,13 +378,17 @@ const marked = (w: World): ReadonlySet<string> => {
  * may find room `mine` hasn't, and a row of such jobs would keep `mine` waiting
  * for ever.  Unless a younger job that goes first has passed `mine` since: it
  * took the room those had left, so every job that runs counts then.  And for a
- * short one always: a younger job may have started while it stood back.
+ * short one and a timing run always: a younger job may have started while it
+ * stood back.
  */
 const aheadOf = (w: World, mine: Ticket, all: ReadonlyArray<Ticket>): Ticket[] => {
   const runs = marked(w);
-  const line = inLine(all);
+  const turns = takingTurns(w, all);
+  // A timing run that is stuck itself keeps its place.
+  const line = turns.some((t) => t.name === mine.name) ? turns : inLine(all);
   const at = line.findIndex((t) => t.name === mine.name);
-  const passed = mine.short || line.slice(0, Math.max(at, 0)).some((t) => older(mine, t));
+  const passed =
+    mine.short || mine.timing || line.slice(0, Math.max(at, 0)).some((t) => older(mine, t));
   // Not `mine` itself, which has its mark once it is about to start.
   return line.filter(
     (t, i) => i < at || (i > at && (passed || older(t, mine)) && runs.has(t.place)),
@@ -353,7 +401,7 @@ const halvesOf = (tickets: ReadonlyArray<Ticket>): number =>
 /** The job at the front of those `mine`, a short one, would pass; none where it passes no one. */
 const frontOf = (w: World, mine: Ticket, all: ReadonlyArray<Ticket>): Ticket | undefined => {
   const runs = marked(w);
-  return all
+  return takingTurns(w, all)
     .filter((t) => !t.short && !t.first && !runs.has(t.place) && older(t, mine))
     .toSorted((a, b) => (older(a, b) ? -1 : 1))[0];
 };
@@ -364,7 +412,7 @@ const passings = (w: World, front: Ticket): string[] =>
 /** Whether `mine`, a short job, may go before the jobs that wait now. */
 const mayPass = (w: World, mine: Ticket, all: ReadonlyArray<Ticket>): boolean => {
   const runs = marked(w);
-  if (all.some((t) => t.first && !t.short && !runs.has(t.place))) return false;
+  if (takingTurns(w, all).some((t) => t.first && !t.short && !runs.has(t.place))) return false;
   const front = frontOf(w, mine, all);
   return front === undefined || passings(w, front).some((f) => !fs.existsSync(f));
 };
@@ -471,7 +519,7 @@ export const take = async (w: World, label: string, ask: Ask = {}): Promise<Slot
   const write = ({ name, since }: Ticket, first: boolean) =>
     writeWhole(
       join(tickets, name),
-      JSON.stringify({ label, cwd: w.cwd, since, halves, first, short, timing }),
+      JSON.stringify({ label, cwd: w.cwd, since, halves, first, short, timing, countsAll: timing }),
     );
   let mine: Ticket;
   try {
@@ -489,6 +537,7 @@ export const take = async (w: World, label: string, ask: Ask = {}): Promise<Slot
       first,
       short,
       timing,
+      countsAll: timing,
       seq,
       takerPid: w.pid,
       takerStart: start,
@@ -558,7 +607,7 @@ export const take = async (w: World, label: string, ask: Ask = {}): Promise<Slot
         const passing = front === undefined ? undefined : countPassing(w, front);
         // Others passed it meanwhile, as many as may.
         if (front !== undefined && passing === undefined) continue;
-        fs.writeFileSync(mark, "");
+        fs.writeFileSync(mark, String(w.now()));
         // Read again now that the mark is there: a job that goes first and came
         // in between either sees it, or is seen here.
         const still = halvesOf(aheadOf(w, mine, readTickets(w, "tickets"))) + halves <= slots * 2;

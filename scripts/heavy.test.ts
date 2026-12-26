@@ -60,6 +60,9 @@ const mac = (env: NodeJS.ProcessEnv = {}) => {
   return { ...m, m, proc };
 };
 
+/** For a process whose waiting leaves the clock where the test put it. */
+const stands: Partial<World> = { sleep: () => new Promise((r) => setImmediate(r)) };
+
 /** Whether `p` settles while every waiter reads its state a few dozen times more. */
 const settled = async (p: Promise<unknown>): Promise<boolean> => {
   let done = false;
@@ -154,9 +157,9 @@ describe("the heavy-work limit", () => {
 
   test("a timing run runs alone: it waits for a small job that runs, and a small one behind it waits for its end", async () => {
     const { proc } = mac({ ARROXY_HEAVY_SLOTS: "2" });
-    const small = await take(proc(461).w, "typecheck", { small: true });
-    const timing = take(proc(462).w, "5,000 rows", { timing: true });
-    const behind = take(proc(463).w, "typecheck", { small: true });
+    const small = await take(proc(461, stands).w, "typecheck", { small: true });
+    const timing = take(proc(462, stands).w, "5,000 rows", { timing: true });
+    const behind = take(proc(463, stands).w, "typecheck", { small: true });
     expect(await settled(timing)).toBe(false);
     small?.release();
     const alone = await timing;
@@ -164,6 +167,31 @@ describe("the heavy-work limit", () => {
     alone?.release();
     expect(await behind).toBeDefined();
   });
+
+  test.each([{ first: false }, { first: true }])(
+    "a timing run stuck behind a job that runs for long lets the others past until that job ends, and then comes before them (it asked to go first: $first)",
+    async ({ first }) => {
+      const { proc, m } = mac({ ARROXY_HEAVY_SLOTS: "2" });
+      const long = await take(proc(511, stands).w, "virtual machine");
+      m.clock += 1_000;
+      const timing = take(proc(512, stands).w, "5,000 rows", { timing: true, first });
+      const one = take(proc(513, stands).w, "vitest");
+      expect(await settled(one)).toBe(false);
+      m.clock += 10 * 60_000;
+      const past = await one;
+      expect(await settled(timing)).toBe(false);
+      // However long that one runs, only the machine lets others past.
+      const next = take(proc(514, stands).w, "vitest");
+      m.clock += 10 * 60_000;
+      long?.release();
+      expect(await settled(Promise.race([timing, next]))).toBe(false);
+      past?.release();
+      const alone = await timing;
+      expect(await settled(next)).toBe(false);
+      alone?.release();
+      expect(await next).toBeDefined();
+    },
+  );
 
   test("three short jobs pass one that waits, and a fourth only once that has started", async () => {
     const { proc } = mac({ ARROXY_HEAVY_SLOTS: "1" });
