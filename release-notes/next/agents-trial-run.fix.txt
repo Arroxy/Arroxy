@@ -1,0 +1,1 @@
+If an AI agent asks for a trial run of a change or a deletion but words it wrong, Arroxy now says so instead of doing it for real.
