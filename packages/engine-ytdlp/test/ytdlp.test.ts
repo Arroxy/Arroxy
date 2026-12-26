@@ -2927,8 +2927,8 @@ describe("fetch", () => {
         const notes = `${folder}/sizes.json`;
         const noted = nodeFs.readFileSync(notes, "utf8");
         nodeFs.writeFileSync(notes, JSON.stringify({ "0": { size: 1_000_000, mixed: true } }));
-        expect(yield* asked(ownFile)).toBe("cannot");
-        expect(yield* asked(ownFile, same, false)).toBe("another");
+        expect(yield* asked(ownFile)).toBe("mixed");
+        expect(yield* asked(ownFile, same, false)).toBe("mixed");
         nodeFs.writeFileSync(notes, noted);
         let met = false;
         yield* fetchWith(folder, { started: () => (met = nodeFs.existsSync(part)) }, picks, {

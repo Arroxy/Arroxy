@@ -8267,7 +8267,7 @@ export const makeTasks = (
     });
   // Why its file can't go on, by what its downloader says of what is here.
   const whyNot = (s: LinkState, is: Exclude<LookedAgain["continues"], "yes">) =>
-    is === "another"
+    is === "another" || is === "mixed"
       ? "file_changed"
       : is === "unnoted" && s.fromLoss === true
         ? "drive_lost"
@@ -8496,9 +8496,11 @@ export const makeTasks = (
             continues !== "yes" &&
             (givenLink(s) !== undefined || hasWaited(s)) &&
             (s.fresh === undefined || differs) &&
-            // No link can go on from what its drive left, so one known to lead
-            // to the same file is taken.
-            (whyNot(s, continues) !== "drive_lost" || differs || size === undefined || size !== was)
+            // No link can go on from a mix, or from what its drive left, so one
+            // to the same file is taken: for what a drive left, one known to be.
+            (differs ||
+              (continues !== "mixed" &&
+                (whyNot(s, continues) !== "drive_lost" || size === undefined || size !== was)))
           )
             yield* refuseLink(
               t,
@@ -8511,7 +8513,12 @@ export const makeTasks = (
             const next =
               continues === "yes" || s.fresh !== undefined
                 ? goesOn(s)
-                : yield* notGoingOn(t, s, whyNot(s, continues));
+                : // Of a mix the site needs no second word.
+                  yield* notGoingOn(
+                    t,
+                    continues === "mixed" ? { ...s, odd: true } : s,
+                    whyNot(s, continues),
+                  );
             if (next === undefined) return;
             yield* writeLinkState(t, next);
             // Going on, it stays the file it was, under its name, its link the

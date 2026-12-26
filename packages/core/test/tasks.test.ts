@@ -8131,6 +8131,29 @@ it.effect(
     }),
 );
 
+// Bug: each new link was refused, with "That link's site can't continue a
+// download", though no link could go on from such a part.
+it.effect(
+  "a new link to the same file is taken by a stopped download whose part is of two versions, which starts over from it and says that the file had changed",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const f = yield* partOfAFile(h);
+      yield* f.stop;
+      const link = "https://fake.test/two";
+      yield* h.write(f.id, { newLink: link });
+      yield* f.looked(yield* Queue.take(h.looks), { ...f.offer("os.iso", 10), link }, "mixed");
+      const over = yield* Queue.take(h.fetches);
+      expect(over.more?.own?.fresh).toBe(true);
+      yield* over.more!.own!.came(true);
+      const said = yield* h.record(f.id);
+      expect(said["summary"]["link"]).toBe(link);
+      expect(said["notices"]).toMatchObject([
+        { code: "started_over", params: { why: "file_changed" } },
+      ]);
+    }),
+);
+
 // Bug: such a download asked its own link again, whose site couldn't continue
 // it, and started over by itself.
 // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each

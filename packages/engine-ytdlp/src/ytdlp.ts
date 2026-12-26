@@ -3025,7 +3025,7 @@ const goesOn = (
     });
   return Effect.gen(function* () {
     // A mix tells nothing of a new link, which may well be the same file's.
-    if (mixed.has(id)) return asking === "new" ? "cannot" : "another";
+    if (mixed.has(id)) return "mixed";
     if (spent.has(id) && asking !== "new" && !saidNo) return "yes";
     const from = askedOf(c.run, format);
     const kept = yield* keptAs(c.fs, file);

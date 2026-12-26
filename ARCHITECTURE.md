@@ -640,6 +640,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   It does so at once, then after 5 and after 30 minutes (`OVER_WAITS`), and then fails with `started_over_often`, whose Retry is the person's.
   Where its drive lost what a finished fetch wrote and the downloader's notes went with it, the site isn't the cause: the file starts over without the site being asked twice, from a new link to the same file too, with the notice `started_over_drive`.
   Such losses are counted as any download's are ("When a drive is gone, full or silent").
+  A part known to hold two versions of the file is as useless to any link: a new one to the same file is taken, as is its own asked again, and the file starts over from it.
   Why: bytes are the one thing here that can't be asked for again cheaply, so nothing is given up on one answer; and a site that breaks off every time must not send the same gigabytes for ever.
   Ruled out: a failure, whose Retry would ask the same dead link; keeping the old bytes beside the new ones, which needs the room twice.
 - **An error's class stays inside the module that runs its engine.**
