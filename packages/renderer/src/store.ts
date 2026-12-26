@@ -295,11 +295,13 @@ export type Need = "folder" | "file";
 /**
  * A coded line the core gave, by its catalog kind and what it is about, such
  * as a link; a problem carries what its field takes, and a skip the record it
- * is about (`of`) and the one it says isn't there (`missing`).
+ * is about (`of`) and the one it says isn't there (`missing`).  `names`: the
+ * downloads it is about, by their titles, as the window says them.
  */
 export type Line = Problem & {
   readonly kind: CodeKind;
   readonly about?: string;
+  readonly names?: string;
   readonly of?: { readonly [field: string]: unknown };
   readonly missing?: { readonly [field: string]: unknown };
 };

@@ -189,7 +189,11 @@ export const ExploreToast = Schema.Struct({
   id: Schema.Finite,
   text: Schema.String,
   lines: Schema.Array(
-    Schema.Struct({ text: Schema.String, about: Schema.optionalKey(Schema.String) }),
+    Schema.Struct({
+      text: Schema.String,
+      names: Schema.optionalKey(Schema.String),
+      about: Schema.optionalKey(Schema.String),
+    }),
   ),
   buttons: Schema.Array(Schema.Struct({ id: Schema.String, label: Schema.String })),
   until: Schema.Finite,

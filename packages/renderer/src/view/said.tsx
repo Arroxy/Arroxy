@@ -15,7 +15,11 @@ export function SaidLines({ lines }: { lines: NonNullable<Toast["lines"]> }) {
   const { homeShort } = useText().name;
   return (
     <ToastLines
-      lines={lines.map((l) => ({ text: line(l), about: l.about && homeShort(l.about) }))}
+      lines={lines.map((l) => ({
+        text: line(l),
+        names: l.names,
+        about: l.about && homeShort(l.about),
+      }))}
     />
   );
 }

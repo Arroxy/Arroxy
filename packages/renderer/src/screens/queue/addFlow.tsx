@@ -94,6 +94,8 @@ type BarOp =
   | { readonly hide: PasteShows }
   | { readonly choose: { readonly ids: ReadonlyArray<string>; readonly at: string } }
   | { readonly focus: "box" | "unlessMoved" };
+type TaskSet = { readonly ids?: ReadonlyArray<string> };
+
 /** The size question shown: each add it asked about with the size the person saw, and the how many it was asked under. */
 export type SizeQuestion = {
   readonly code: Code;
@@ -1370,28 +1372,38 @@ export function AddFlowProvider({
           show: goHere,
         });
       }
-      // What the core left out: each add's refusal, and the skips of each it answered.
+      // The paste's downloads those tasks are, by title: three, then how many more.
+      const namesOf = (ids: ReadonlyArray<string>) => {
+        const on = rows.filter((t) => ids.includes(t.ref.id));
+        const names = x.lists({ type: "unit" }).format(on.slice(0, 3).map(titleOf));
+        return on.length > 3
+          ? x.t("queue.reachMore", { names, count: on.length - 3 })
+          : names || undefined;
+      };
+      // What the core left out: each add's refusal, and the skips of each it answered, one line
+      // for each reason with the downloads it is about.
       const refusals = sent.flatMap((r) => (r.status === "rejected" ? [unsavedBy(r.reason)] : []));
-      const skips = reports.flatMap((r) =>
-        (r?.results ?? []).flatMap((q) =>
-          q.skipped.flatMap((k) => {
-            if (isSizeAsk(k) || k.code === "in_downloads") return [];
-            // Which download it is about, by the row its task has.
-            const row = rows.find((t) => k.of._tag === "task" && t.ref.id === k.of.id);
-            return [
-              {
-                kind: "skip" as const,
-                code: k.code,
-                params: k.params,
-                message: k.message ?? k.code,
-                of: k.of,
-                ...(k.missing ? { missing: k.missing } : {}),
-                ...(row ? { about: titleOf(row) } : {}),
-              },
-            ];
-          }),
-        ),
-      );
+      const left = reports
+        .flatMap((r) => (r?.results ?? []).flatMap((q) => q.skipped))
+        .filter((k) => !isSizeAsk(k) && k.code !== "in_downloads");
+      const byReason = Map.groupBy(left, (k) => JSON.stringify([k.code, k.params, k.missing]));
+      const skips = [...byReason.values()].map((ks) => {
+        const [k] = ks as [(typeof ks)[number]];
+        // For a task's skip, the core names the set it left out.
+        const ids = ks.flatMap(
+          ({ of }) => (of as { readonly where?: TaskSet | null }).where?.ids ?? [],
+        );
+        const names = namesOf(ids);
+        return {
+          kind: "skip" as const,
+          code: k.code,
+          params: k.params,
+          message: k.message ?? k.code,
+          of: k.of,
+          ...(k.missing ? { missing: k.missing } : {}),
+          ...(names === undefined ? {} : { names }),
+        };
+      });
       // An add that started a download, as the core reports it, if only in part, leaves the
       // paste; one that started nothing, such as one whose look-up failed or whose link is in
       // Downloads, stays, its skips said.

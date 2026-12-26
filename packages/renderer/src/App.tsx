@@ -1256,6 +1256,7 @@ function LayerToasts({
       text: toastText(x, t, line),
       lines: (t.lines ?? []).map((l) => ({
         text: line(l),
+        ...(l.names === undefined ? {} : { names: l.names }),
         ...(l.about === undefined ? {} : { about: x.name.homeShort(l.about) }),
       })),
       buttons: b.map(({ id, label }) => ({ id, label })),
