@@ -133,7 +133,7 @@ interface Call<E> {
     // A file's own fetch: whether it begins again, and what its first new bytes run.
     readonly own?: {
       readonly fresh: boolean;
-      readonly came: (begunAgain: boolean) => Effect.Effect<void>;
+      readonly came: (begunAgain: boolean, bySite?: "another" | "cannot") => Effect.Effect<void>;
     };
   };
   readonly speedLimit?: OwnLimit;
@@ -8272,6 +8272,24 @@ it.effect(
       yield* f.looked(yield* Queue.take(h.looks), f.offer("os.iso", 10), "yes");
       expect((yield* Queue.take(h.fetches)).work).toBe(f.first.work);
     }),
+);
+
+// Bug: a site that let the check go on and then sent the whole file took what
+// was downloaded back to nothing without a word.
+it.effect("a file its site begins again unasked says so, and why, as its new bytes come", () =>
+  Effect.gen(function* () {
+    const h = yield* setup;
+    const f = yield* partOfAFile(h);
+    const said = Effect.map(h.record(f.id), (r) =>
+      (r["notices"] as ReadonlyArray<Rec>).map((n) => [n["code"], n["params"]]),
+    );
+    yield* f.first.more!.own!.came(false);
+    expect(yield* said).toEqual([]);
+    yield* f.first.more!.own!.came(true, "cannot");
+    expect(yield* said).toEqual([["started_over", { why: "cannot_continue" }]]);
+    yield* f.first.more!.own!.came(true, "another");
+    expect(yield* said).toEqual([["started_over", { why: "file_changed" }]]);
+  }),
 );
 
 // Bug: a stick pulled out and put back as its file finished had the site named

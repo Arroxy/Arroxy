@@ -8230,21 +8230,25 @@ export const makeTasks = (
       SET link_state = ${Object.keys(s).length === 0 ? null : JSON.stringify(s)}
       WHERE id = ${t.id} AND epoch = ${t.epoch}`;
   // New bytes of a file came: it goes on, or, begun again, has started over,
-  // which is said only now, its old bytes gone.
-  const newBytes = (step: StepRef, begunAgain: boolean) =>
+  // which is said only now, its old bytes gone.  `bySite`: its site had it
+  // begun again unasked, for this.
+  const newBytes = (step: StepRef, begunAgain: boolean, bySite?: "another" | "cannot") =>
     Effect.gen(function* () {
       const t = yield* current(step);
-      if (t === undefined || t.link_state === null) return;
+      if (t === undefined) return;
       const s = linkStateOf(t);
       const next = bytesCame(s);
-      if (Object.keys(next).length === Object.keys(s).length) return;
-      yield* writeLinkState(t, next);
-      if (s.fresh !== undefined && s.fresh !== "asked" && begunAgain) {
+      const why = bySite === undefined ? s.fresh : whyNot(s, bySite);
+      const says = begunAgain && why !== undefined && why !== "asked" ? why : undefined;
+      const same = Object.keys(next).length === Object.keys(s).length;
+      if (same && says === undefined) return;
+      if (!same) yield* writeLinkState(t, next);
+      if (says !== undefined) {
         yield* dismiss(t.id, t.epoch, "started_over", {});
         yield* dismiss(t.id, t.epoch, "started_over_drive", {});
-        yield* s.fresh === "drive_lost"
+        yield* says === "drive_lost"
           ? notice(t.id, t.epoch, "started_over_drive", {})
-          : notice(t.id, t.epoch, "started_over", { why: s.fresh });
+          : notice(t.id, t.epoch, "started_over", { why: says });
       }
       yield* hub.publish({ type: "task", key: t.id });
     });
@@ -10492,8 +10496,8 @@ export const makeTasks = (
                   own: {
                     kept: holdsFiles(t.id).pipe(Effect.orElseSucceed(() => true)),
                     fresh: linkStateOf(t).fresh !== undefined,
-                    came: (begunAgain: boolean) =>
-                      locked(t.id)(newBytes(step, begunAgain)).pipe(Effect.orDie),
+                    came: (begunAgain, bySite) =>
+                      locked(t.id)(newBytes(step, begunAgain, bySite)).pipe(Effect.orDie),
                   },
                 }
               : {}),

@@ -591,6 +591,75 @@ it.live.each(["paused and resumed", "cut off, which yt-dlp goes on from by itsel
     }).pipe(Effect.scoped, Effect.provide(Layer.merge(NodeFileSystem.layer, spawner))),
 );
 
+// Bug: where a site serves yt-dlp and refuses Arroxy's check, the rest of a
+// new version of the same size was joined to what was kept of the old one.
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.live.each's Effect.gen
+it.live.each([
+  ["that changed meanwhile, its size the same, comes whole, begun again once", "same size"],
+  ["that changed meanwhile, and is longer now, comes whole, begun again once", "longer"],
+  ["that didn't change goes on from what is kept", undefined],
+] as const)("at a site that refuses Arroxy's check, a stopped file %s", ([, changes]) =>
+  Effect.gen(function* () {
+    const file = "/media/clip.mp4";
+    const old = new Uint8Array(fs.readFileSync(path.join(mediaDir, "clip.mp4")));
+    const next = Uint8Array.from([
+      ...old.map((b) => b ^ 0xff),
+      ...(changes === "longer" ? old : []),
+    ]);
+    const dated = (bytes: Uint8Array, day: number) =>
+      site.misbehave(file, {
+        _tag: "change",
+        bytes,
+        date: `Thu, 0${day} Jan 2026 00:00:00 GMT`,
+      });
+    yield* Effect.addFinalizer(() => Effect.sync(() => site.behave(file)));
+    dated(old, 1);
+    const inst = yield* ytdlp.open({
+      identity: { _tag: "anonymous" },
+      route: { _tag: "proxy", url: site.proxy },
+    });
+    // `runOf`'s own requests are all refused; yt-dlp's go to the site.
+    const run = runOf();
+    const probed = yield* inst.probe({ link: fixture.mediaLink("clip.mp4"), run, report: quiet });
+    if (probed._tag !== "probed") throw new Error(`probed ${probed._tag}`);
+    const { offer, data } = probed.probed;
+    const folder = tempFolder("unchecked");
+    const begun = yield* Deferred.make<void>();
+    const again: Array<string> = [];
+    const fetch = Effect.scoped(
+      inst.fetch({
+        data,
+        picks: offer.formats.map((f) => ({ format: f.id, parts: f.carries })),
+        folder,
+        run,
+        ending: Effect.never,
+        report: {
+          ...quiet,
+          beganAgain: (why) => Effect.sync(() => void again.push(why)),
+          progress: (p) =>
+            (p.done ?? 0) > 65_536 ? Deferred.succeed(begun, undefined) : Effect.void,
+        },
+      }),
+    );
+    site.misbehave(file, { _tag: "stall", at: old.length >> 1 });
+    const first = yield* Effect.forkChild(fetch);
+    yield* Effect.promise(() => site.reached(file));
+    yield* Deferred.await(begun);
+    yield* Fiber.interrupt(first);
+    if (changes !== undefined) dated(next, 2);
+    // Refused once, the check waits for a look-up; refused again, yt-dlp goes on alone.
+    expect((yield* Effect.exit(fetch))._tag).toBe("Failure");
+    const before = site.requests.length;
+    const fetched = yield* fetch;
+    const got = new Uint8Array(fs.readFileSync(fetched[0]!.path));
+    expect(Buffer.compare(got, changes === undefined ? old : next)).toBe(0);
+    expect(again).toEqual(changes === undefined ? [] : ["another"]);
+    expect(site.requests.slice(before)).toEqual([
+      expect.stringMatching(/^GET \/media\/clip\.mp4 bytes=[1-9]\d*-$/),
+    ]);
+  }).pipe(Effect.scoped, Effect.provide(Layer.merge(NodeFileSystem.layer, spawner))),
+);
+
 // Bug: asked again after a dropped connection, a link that had expired into a
 // web page had the page written over what was there.
 it.live("a link that expires into a web page while it is downloaded keeps what came", () =>

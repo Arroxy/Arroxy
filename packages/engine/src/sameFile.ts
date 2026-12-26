@@ -138,14 +138,16 @@ const withoutSecrets = (a: Asked) =>
 // The bytes `from` to `to`, both included, and what the site says of the
 // file.  A site that answers with the whole file is hung up on.  `starting`:
 // asked for a file's first bytes, which such a site's answer has too, and of
-// which there may be fewer.
+// which there may be fewer.  `onward`: asked for all that follows as well,
+// which is hung up on too.
 const ask = (
   a: Asked,
   from: number,
   to: number,
-  starting = false,
+  how?: "starting" | "onward",
 ): Effect.Effect<Served, NotServed | NoAnswer> =>
   Effect.gen(function* () {
+    const starting = how === "starting";
     const http = HttpClient.withScope(a.http);
     // Each hop is a request of its own, so the client gives it the sign-in of
     // its own host, and the format's cookie stays with the host it was for.
@@ -156,7 +158,7 @@ const ask = (
             HttpClientRequest.setHeaders({
               ...(originOf(url) === originOf(a.url) ? a.headers : withoutSecrets(a)),
               "accept-encoding": "identity",
-              range: `bytes=${from}-${to}`,
+              range: `bytes=${from}-${how === "onward" ? "" : to}`,
             }),
           ),
         )
@@ -272,7 +274,7 @@ export interface Looked {
 const START = 4096;
 /** Looks at a file before its download, by its first few bytes. */
 export const look = (a: Asked): Effect.Effect<Looked, NotServed | NoAnswer> =>
-  Effect.map(ask(a, 0, START - 1, true), (served) => {
+  Effect.map(ask(a, 0, START - 1, "starting"), (served) => {
     const { seen, name, type, start } = served;
     return {
       start: start ?? new Uint8Array(),
@@ -336,16 +338,26 @@ const stretches = <E>(
 /**
  * Whether the link serves the rest of the file whose start is `kept`, more
  * than 0 bytes of it.  `then` is what the site said as it was begun, absent
- * where nobody noted it.  Fails `NotServed` for a web page where the file was.
+ * where nobody noted it.  `asTool`: asked as a tool asks for the rest, to the
+ * file's end, and hung up on, since a site may serve a small range and answer
+ * the tool's with the whole file.  Only where that would cost what is kept: a
+ * site may count such a request as a download, or allow one at a time.  Fails
+ * `NotServed` for a web page where the file was.
  */
 export const continues = <E>(
   a: Asked,
   kept: Kept<E>,
   then?: Seen,
+  asTool = false,
 ): Effect.Effect<Compared, E | NotServed | NoAnswer> =>
   Effect.gen(function* () {
     const from = Math.max(0, kept.size - STRETCH);
-    const { seen, bytes, start, packed } = yield* ask(a, from, kept.size - 1);
+    const { seen, bytes, start, packed } = yield* ask(
+      a,
+      from,
+      kept.size - 1,
+      asTool ? "onward" : undefined,
+    );
     const answer = (is: Continues): Compared => ({ is, seen });
     if (seen.page === true && then?.page !== true) {
       // The file all the same, only called a page, where its bytes are there.

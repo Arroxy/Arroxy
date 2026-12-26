@@ -1391,8 +1391,9 @@ export type Misbehavior =
   // the file's other links still lead to it.
   | { readonly _tag: "expire"; readonly query: string; readonly page?: true }
   // Every request gets these bytes instead, under their own validator: the
-  // file changed at its site.  An item's info gives their size.
-  | { readonly _tag: "change"; readonly bytes: Uint8Array };
+  // file changed at its site.  An item's info gives their size.  `date`: said
+  // of them in `Last-Modified`, which an `If-Range` may then name too.
+  | { readonly _tag: "change"; readonly bytes: Uint8Array; readonly date?: string };
 
 export interface Site {
   readonly proxy: string; // the deny proxy's URL, for the proxy setting
@@ -1709,6 +1710,7 @@ export const start = async (items: ReadonlyArray<Item>, folders: Options = {}): 
   // By a path with its query, `/media/a.iso?key=1`: whether it answers with a page.
   const expired = new Map<string, boolean>();
   const changed = new Map<string, Uint8Array>();
+  const dates = new Map<string, string>();
   const bodyOf = (p: string, own: Body) => {
     const bytes = changed.get(p);
     return bytes === undefined ? own : inMemory(own.type, bytes);
@@ -1727,8 +1729,11 @@ export const start = async (items: ReadonlyArray<Item>, folders: Options = {}): 
     const body = bodyOf(p, file);
     const range = req.headers.range;
     const ifRange = req.headers["if-range"];
+    const date = dates.get(p);
     const ranged =
-      range !== undefined && !ignoring.has(p) && (ifRange === undefined || ifRange === body.etag);
+      range !== undefined &&
+      !ignoring.has(p) &&
+      (ifRange === undefined || ifRange === body.etag || ifRange === date);
     const asked = ranged ? /^bytes=(\d+)-(\d*)$/.exec(range) : null;
     const from = ranged ? Number(asked?.[1] ?? NaN) : 0;
     // An end the range names, inclusive; none means the file's end.
@@ -1749,6 +1754,7 @@ export const start = async (items: ReadonlyArray<Item>, folders: Options = {}): 
       "content-type": body.type,
       "content-length": String(to - from),
       etag: body.etag,
+      ...(date === undefined ? {} : { "last-modified": date }),
       ...(ignoring.has(p) ? {} : { "accept-ranges": "bytes" }),
       ...(ranged ? { "content-range": `bytes ${from}-${to - 1}/${body.size}` } : {}),
     });
@@ -2442,8 +2448,11 @@ export const start = async (items: ReadonlyArray<Item>, folders: Options = {}): 
       if (how._tag === "ignore_range") ignoring.add(p);
       else if (how._tag === "redirect") redirected.set(p, how.to);
       else if (how._tag === "expire") expired.set(`${p}${how.query}`, how.page === true);
-      else if (how._tag === "change") changed.set(p, how.bytes);
-      else shots.set(p, { _tag: how._tag, at: how.at, reached: () => reachOf(p).resolve() });
+      else if (how._tag === "change") {
+        changed.set(p, how.bytes);
+        if (how.date === undefined) dates.delete(p);
+        else dates.set(p, how.date);
+      } else shots.set(p, { _tag: how._tag, at: how.at, reached: () => reachOf(p).resolve() });
     },
     reached: (p) => reachOf(p).promise,
     behave: (p) => {
@@ -2451,6 +2460,7 @@ export const start = async (items: ReadonlyArray<Item>, folders: Options = {}): 
       redirected.delete(p);
       for (const link of expired.keys()) if (link.split("?")[0] === p) expired.delete(link);
       changed.delete(p);
+      dates.delete(p);
       shots.delete(p);
     },
     unstall: (p) => {

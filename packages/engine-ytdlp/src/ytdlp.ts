@@ -17,10 +17,19 @@
 // changed at its site starts over, and so does one the site can't continue
 // or gives nothing to tell by, and a `.part` left before its size was noted,
 // by a run stopped before its first progress line: it is deleted first, and
-// one its drive won't give up keeps the fetch waiting.  Nothing shows a version
-// that came within one run, in a drop yt-dlp went on from, where the site
-// serves yt-dlp and never the adapter or gives neither a word nor a size, or
-// where it came before the adapter's request was answered.
+// one its drive won't give up keeps the fetch waiting.  Where the site serves
+// yt-dlp and never the adapter, yt-dlp goes on under a condition the site itself
+// holds it to (`If-Range`), by the version tag the site gave the adapter before,
+// or by the date it gave yt-dlp's look-up of a link straight to the file.
+//
+// What passes for one version and may be two, since nothing shows it: a file
+// that changed, keeping its size,
+// - while it was stopped, at a site that refuses the adapter and gives no such
+//   tag or date, doesn't heed the condition, or had the file begun again for one
+//   already;
+// - within one run, in a drop yt-dlp went on from, where the site refuses the
+//   adapter or gives neither a word nor a size;
+// - before the adapter's request was answered.
 //
 // Facts this module depends on, checked against yt-dlp 2026.12.12:
 // - `-J` prints the info as one JSON line on stdout, with `_version` set;
@@ -30,7 +39,10 @@
 //   frozen Windows build ignores PYTHONUTF8 and PYTHONIOENCODING (Windows
 //   11 x64, console OEM 437, 2026-12-09).
 // - A whole file's download resumes from its `.part` with a bare `Range`,
-//   no `If-Range`, and appends whatever the site serves from there; while
+//   and `If-Range` only where a format's `http_headers` hold one, and appends
+//   whatever the site serves from there; answered with the whole file (200),
+//   it writes that over what is there.  The generic extractor's `timestamp` is
+//   the link's `Last-Modified`, and it shows no `ETag`.  While
 //   it transfers (`downloading`), it reports `total_bytes` as the whole
 //   size the site gave this request.  A fixup, such as for a DASH `.m4a`,
 //   then rewrites the file, so its size on disk differs.
@@ -2781,6 +2793,9 @@ const notesIn = (fs: FileSystem.FileSystem, folder: string) =>
     const sizes: Record<string, number> = {};
     // What the site answered the adapter's own request, of each file it did.
     const seen: Record<string, Seen> = {};
+    // What yt-dlp's look-up said of a file's date as it was begun (`dateOf`),
+    // and the address that said it, as `Seen`'s.
+    const dates: Record<string, { readonly at: string; readonly date: string }> = {};
     // The files whose last check didn't get through (`goesOn`).
     const tried = new Set<string>();
     // The files known to be of two versions, until they are gone: no
@@ -2794,8 +2809,9 @@ const notesIn = (fs: FileSystem.FileSystem, folder: string) =>
     // there, by the file (`linksOf`).
     const differs = new Map<string, Set<string>>();
     // The files that their site's word alone called another version, and those
-    // begun again for that: once for each download, since a site whose servers
-    // each give their own word would start it over at every pause.
+    // begun again for that, by the site itself too: once for each download,
+    // since a site whose servers each give their own word would start it over at
+    // every pause.
     const doubted = new Set<string>();
     const unsure = new Set<string>();
     const read = yield* Effect.result(fs.readFileString(sizesFile));
@@ -2824,6 +2840,9 @@ const notesIn = (fs: FileSystem.FileSystem, folder: string) =>
       if (Array.isArray(no)) differs.set(id, new Set(no.filter((l) => typeof l === "string")));
       if (o["doubted"] === true) doubted.add(id);
       if (o["unsure"] === true) unsure.add(id);
+      const looked = isObj(o["looked"]) ? o["looked"] : {};
+      const [from, date] = [str(looked, "at"), str(looked, "date")];
+      if (from !== undefined && date !== undefined) dates[id] = { at: from, date };
       const at = str(o, "at");
       if (at !== undefined)
         seen[id] = compact<Seen>({
@@ -2837,6 +2856,7 @@ const notesIn = (fs: FileSystem.FileSystem, folder: string) =>
     const forget = (id: string) => {
       delete sizes[id];
       delete seen[id];
+      delete dates[id];
       tried.delete(id);
       mixed.delete(id);
       spent.delete(id);
@@ -2870,6 +2890,7 @@ const notesIn = (fs: FileSystem.FileSystem, folder: string) =>
               ...((differs.get(id)?.size ?? 0) > 0 ? { differs: [...differs.get(id)!] } : {}),
               ...(doubted.has(id) ? { doubted: true } : {}),
               ...(unsure.has(id) ? { unsure: true } : {}),
+              ...(dates[id] === undefined ? {} : { looked: dates[id] }),
             },
           ]),
         ),
@@ -2891,6 +2912,7 @@ const notesIn = (fs: FileSystem.FileSystem, folder: string) =>
     return {
       sizes,
       seen,
+      dates,
       tried,
       mixed,
       spent,
@@ -2968,8 +2990,9 @@ const linksOf = (data: Obj, format: Obj) =>
 // lets nothing through.  The second time in a row the site serves yt-dlp alone,
 // or lets nobody ask much, so the file goes on unchecked from then on (`spent`),
 // as does one whose link serves a single request, which the check used up.
-// Then only its size tells of a change, which yt-dlp reports, and the check at
-// its end, where that gets through.  A web page in the place of a file its link
+// Then its size tells of a change, which yt-dlp reports, the site where it holds
+// yt-dlp to a condition (`conditionOf`), and the check at its end, where that
+// gets through.  A web page in the place of a file its link
 // leads straight to is never gone on past.  `asking`: `again`, that look-up of
 // the link it came from, just answered, so the file goes on unchecked at once;
 // `new`, a link that may lead to another file, which is never gone on from
@@ -3018,6 +3041,7 @@ const goesOn = (
       from,
       kept,
       (unsure.has(id) ? undefined : seen[id]) ?? compact<Seen>({ at: "", size }),
+      asking === "new",
     );
     tried.delete(id);
     const no = differs.get(id) ?? new Set();
@@ -3066,6 +3090,52 @@ const goesOn = (
 
 // Whether the link led straight to a file's bytes, with no page of a site's.
 const straight = (info: Obj) => info["direct"] === true;
+
+// The date its site gave a file the link leads straight to, as yt-dlp's look-up
+// read it, in the words of a header; none where it is the time of the answer, as
+// a script that forbids caching sends, by this computer's clock.
+const dateOf = (info: Obj): string | undefined => {
+  const date = num(info, "timestamp");
+  if (!straight(info) || str(info, "extractor_key") !== "Generic") return undefined;
+  if (date === undefined || date <= 0) return undefined;
+  const asked = num(info, "epoch");
+  return asked !== undefined && asked - date < 60 ? undefined : new Date(date * 1000).toUTCString();
+};
+
+// What the site is told of the version kept as yt-dlp asks for the rest
+// unchecked, so that it sends the whole file where that is another now: its
+// strong tag, else its date, else the look-up's, each only to the address that
+// gave it, since a mirror has its own for the same file.  None once the file was begun again for its site's word.
+const conditionOf = (
+  { seen, dates, unsure }: Notes,
+  id: string,
+  format: Obj,
+): string | undefined => {
+  if (unsure.has(id)) return undefined;
+  const at = addressOf(format);
+  const said = seen[id]?.at === at ? seen[id] : undefined;
+  const looked = dates[id]?.at === at ? dates[id] : undefined;
+  return (said?.tag?.startsWith('"') === true ? said.tag : said?.date) ?? looked?.date;
+};
+// A format's address as `Seen` has it, without its query.
+const addressOf = (format: Obj) => str(format, "url")?.replace(/[?#].*$/s, "");
+// The info with those conditions in the requests of its formats, by their ids.
+const withConditions = (info: Obj, conditions: ReadonlyMap<string, string>): Obj =>
+  conditions.size === 0
+    ? info
+    : {
+        ...info,
+        formats: objs(info, "formats").map((f) => {
+          const condition = conditions.get(str(f, "format_id") ?? "");
+          if (condition === undefined) return f;
+          // yt-dlp sends a format's own headers in place of the info's.
+          const headers = f["http_headers"] ?? info["http_headers"];
+          return {
+            ...f,
+            http_headers: { ...(isObj(headers) ? headers : {}), "If-Range": condition },
+          };
+        }),
+      };
 
 // Whether what came begins as a page does.  yt-dlp takes a link's bytes for a
 // file only where they don't, so of a link straight to a file it is no file,
@@ -3203,8 +3273,10 @@ const fetchFormats = (call: Call, picks: ReadonlyArray<Pick>, fresh: boolean) =>
       // writes an answer that isn't the rest, as the page a link expired into,
       // over what is there (yt-dlp 2026.12.12, `downloader/http.py`).  A link
       // straight to a file often expires so: each drop ends its run, and what
-      // is there is compared before the next (`goesOn`).
-      ...(straight(c.data) ? ["--retries", "0"] : []),
+      // is there is compared before the next (`goesOn`).  So it does where a
+      // condition holds, which each of yt-dlp's own tries would send again, for
+      // the version before.
+      ...(once ? ["--retries", "0"] : []),
       // `-O` makes yt-dlp quiet, and it starts FFmpeg with `-loglevel quiet`;
       // FFmpeg's arguments given after win, so its reason for stopping,
       // such as a certificate it can't verify, reaches stderr.
@@ -3242,7 +3314,7 @@ const fetchFormats = (call: Call, picks: ReadonlyArray<Pick>, fresh: boolean) =>
     // Without them a good part would read as one that can't be gone on from.
     if (notes.unread !== undefined && !fresh)
       return yield* Effect.fail(engineError("write", backoff, { raw: notes.unread }));
-    const { sizes, seen, mixed, doubted, unsure, forget } = notes;
+    const { sizes, seen, dates, mixed, spent, doubted, unsure, forget } = notes;
     const looks = yield* FiberSet.make<void>();
     const asked = (id: string) => askedOf(c.run, formatIn(c.data, id));
     // A person's own file is never begun again unsaid: the fetch fails with
@@ -3279,6 +3351,8 @@ const fetchFormats = (call: Call, picks: ReadonlyArray<Pick>, fresh: boolean) =>
     // The lengths gone on from.  What the site says of such a file later is no
     // word of the version it was begun as.
     const had = new Map<string, number>();
+    // What the site is held to for those that go on unchecked.
+    const conditions = new Map<string, string>();
     const left = yield* names;
     for (const id of whole) {
       const format = formatIn(c.data, id);
@@ -3301,6 +3375,8 @@ const fetchFormats = (call: Call, picks: ReadonlyArray<Pick>, fresh: boolean) =>
         is = yield* goesOn({ fs: c.fs, run, data: c.data }, notes, id, format, at(part));
         if (is === "yes") {
           had.set(id, size);
+          const condition = spent.has(id) ? conditionOf(notes, id, format) : undefined;
+          if (condition !== undefined && size > 0) conditions.set(id, condition);
           continue;
         }
       }
@@ -3316,12 +3392,13 @@ const fetchFormats = (call: Call, picks: ReadonlyArray<Pick>, fresh: boolean) =>
       yield* drop(id);
     }
     yield* notes.keep;
+    const once = straight(c.data) || conditions.size > 0;
 
     // A file transferred as another size than its download started at, or
     // whose site says at its end that it is another version, was stitched
     // from two: one more run fetches it whole; a person's own stays, known as
     // mixed, until the core begins it again.
-    const infoFile = yield* writeInfo(c, c.data);
+    const infoFile = yield* writeInfo(c, withConditions(c.data, conditions));
     // Of a link straight to a file, those a run of this fetch brings from their
     // first byte: over a single connection, so of a single version, whatever
     // the site has by their end.
@@ -3374,11 +3451,23 @@ const fetchFormats = (call: Call, picks: ReadonlyArray<Pick>, fresh: boolean) =>
         // The site served it from its start after all: another one is begun,
         // or a web page in its place.  Its noted size stays, which tells them
         // apart from the file.
+        let again: Effect.Effect<void> = Effect.void;
         if ((num(p, "downloaded_bytes") ?? Infinity) < (had.get(id) ?? 0)) {
           lost = true;
           delete seen[id];
+          delete dates[id];
           looking.delete(id);
           had.delete(id);
+          const changed = conditions.delete(id);
+          // Another version's by the site's own word, so its size is the one noted.
+          if (changed) {
+            unsure.add(id);
+            sizes[id] = num(p, "total_bytes") ?? NO_LENGTH;
+          }
+          again = Effect.andThen(
+            notes.keep,
+            c.report.beganAgain?.(changed ? "another" : "cannot") ?? Effect.void,
+          );
         }
         if (straight(c.data) && !had.has(id)) single.add(id);
         // A run that sends no length can't be checked, and a length first
@@ -3388,10 +3477,14 @@ const fetchFormats = (call: Call, picks: ReadonlyArray<Pick>, fresh: boolean) =>
         const first = noted === undefined || (noted === NO_LENGTH && total !== NO_LENGTH);
         const other = !first && total !== NO_LENGTH && total !== noted && !mixed.has(id);
         if (first) sizes[id] = total;
+        const date = noted === undefined && !had.has(id) ? dateOf(c.data) : undefined;
+        const from = addressOf(formatIn(c.data, id));
+        if (date !== undefined && from !== undefined) dates[id] = { at: from, date };
         if (other) mixed.add(id);
         const note = first || other;
         came.add(id);
         return (note ? notes.keep : notes.keepOwed).pipe(
+          Effect.andThen(again),
           Effect.andThen(progress(p, id)),
           Effect.andThen(looking.has(id) ? Effect.void : FiberSet.run(looks, look(id, total))),
           Effect.asVoid,
@@ -3425,7 +3518,7 @@ const fetchFormats = (call: Call, picks: ReadonlyArray<Pick>, fresh: boolean) =>
         // Whatever else went wrong goes first, as a write that failed beside it.
         const refused = error._tag === "engine_error" && error.code === "media_url_refused";
         if (refused && at !== undefined && answered.has(at) && !came.has(at)) {
-          notes.spent.add(at);
+          spent.add(at);
           yield* notes.keep;
         }
         // A drop of a run that got further, which yt-dlp was given no retry for:
@@ -3433,7 +3526,7 @@ const fetchFormats = (call: Call, picks: ReadonlyArray<Pick>, fresh: boolean) =>
         // were lost, as at a site that can't continue a file, each try is the
         // whole file again, so the waits between them grow.
         if (
-          straight(c.data) &&
+          once &&
           at !== undefined &&
           came.has(at) &&
           error._tag === "engine_error" &&
@@ -3464,6 +3557,14 @@ const fetchFormats = (call: Call, picks: ReadonlyArray<Pick>, fresh: boolean) =>
           }
       const stitched: Array<string> = [];
       for (const id of ids) {
+        // One that went on unchecked is held to every size it was ever said to have.
+        const got = spent.has(id) && had.has(id) ? wrote.get(id) : undefined;
+        const lengths = [sizes[id], measure(formatIn(c.data, id), "filesize")];
+        if (
+          got !== undefined &&
+          lengths.some((n) => n !== undefined && n !== NO_LENGTH && n !== got)
+        )
+          mixed.add(id);
         const from = asked(id);
         const then = seen[id];
         const is = mixed.has(id)

@@ -9887,6 +9887,7 @@ it.effect(
       const found = yield* h.finish(yield* h.call, { ok: fileAt("https://example.org/os.iso") });
       const data = (found.e as unknown as { value: Probed }).value.fetchData;
       let came = 0;
+      let told: ReadonlyArray<unknown> = [];
       yield* TestClock.adjust("10 minutes");
       const fetch = (task: string, kept: boolean) =>
         h.sites.fetch(
@@ -9902,7 +9903,11 @@ it.effect(
             own: {
               kept: Effect.succeed(kept),
               fresh: false,
-              came: () => Effect.sync(() => void came++),
+              came: (...said) =>
+                Effect.sync(() => {
+                  came++;
+                  told = said;
+                }),
             },
           },
         );
@@ -9917,7 +9922,12 @@ it.effect(
       expect(came).toBe(0);
       yield* c.report.progress({ unit: "bytes", done: 4, total: 10 });
       yield* c.report.progress({ unit: "bytes", done: 5, total: 10 });
+      expect([came, told]).toEqual([1, [false, undefined]]);
+      // Its site began it again unasked, which is told with the bytes that follow.
+      yield* c.report.beganAgain!("cannot");
       expect(came).toBe(1);
+      yield* c.report.progress({ unit: "bytes", done: 1, total: 10 });
+      expect([came, told]).toEqual([2, [true, "cannot"]]);
       expect((yield* h.finish(c, { error })).e).toEqual({ _tag: "stopped" });
       yield* TestClock.adjust("10 minutes");
       yield* fetch("before", true);

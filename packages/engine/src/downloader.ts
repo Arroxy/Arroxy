@@ -48,6 +48,12 @@ export interface DownloaderReport extends Report {
   // this call is fetching, so one stopped now may begin again.  Absent where
   // nobody asks.
   readonly mayBeginAgain?: Effect.Effect<void>;
+  // On a fetch: the site answered the tool's own request for the rest of a
+  // file with the whole of it, so what was kept is gone and the file is begun
+  // again, unasked: `another`, since it changed there, or `cannot`, as
+  // `Continues`.  Said before the first of its new bytes are.  Absent where
+  // nobody asks.
+  readonly beganAgain?: (why: "another" | "cannot") => Effect.Effect<void>;
 }
 export interface ProbeReport extends DownloaderReport {
   // A probe given a walk on a link that is a list reports it here: `list`

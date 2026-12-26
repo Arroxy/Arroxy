@@ -10986,11 +10986,15 @@ export const makeSites = Effect.fn(function* (deps: {
         // link that leads to no file any more ends it `stopped` with nothing
         // deleted, and one that can go on by now does.
         // `came` runs as the fetch's first new bytes come, told whether the
-        // file was begun again.
+        // file was begun again, and, where its site had it so unasked
+        // (`DownloaderReport.beganAgain`), why.
         readonly own?: {
           readonly kept: Effect.Effect<boolean>;
           readonly fresh: boolean;
-          readonly came: (begunAgain: boolean) => Effect.Effect<void>;
+          readonly came: (
+            begunAgain: boolean,
+            bySite?: "another" | "cannot",
+          ) => Effect.Effect<void>;
         };
         readonly speedLimit?: OwnLimit;
       } = {},
@@ -11025,18 +11029,25 @@ export const makeSites = Effect.fn(function* (deps: {
       // Whether bytes of the file came with this fetch.
       let came = false;
       let begunAgain = false;
+      let bySite: "another" | "cannot" | undefined;
       const first = (r: ProbeReport): ProbeReport =>
         own === undefined
           ? r
           : {
               ...r,
+              beganAgain: (why) =>
+                Effect.sync(() => {
+                  came = false;
+                  begunAgain = true;
+                  bySite = why;
+                }),
               progress: (p) =>
                 came || (p.done ?? 0) === 0
                   ? r.progress(p)
                   : Effect.andThen(
                       Effect.suspend(() => {
                         came = true;
-                        return own.came(begunAgain);
+                        return own.came(begunAgain, bySite);
                       }),
                       r.progress(p),
                     ),

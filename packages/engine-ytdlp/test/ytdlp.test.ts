@@ -117,17 +117,18 @@ const ffmpegRef: ToolRef = {
 
 const fixed = <A>(a: A) => ({ get: Effect.succeed(a), changes: Stream.empty });
 // A site that answers each of the adapter's own requests, by the range and
-// the address asked, and how many it had before.
+// the address asked, to infinity where all the rest was, and how many it had
+// before.
 const siteAnswering = (
   answer: (from: number, to: number, url: string, before: number) => Response,
 ) => {
   let asked = 0;
   return HttpClient.make((request) =>
     Effect.sync(() => {
-      const [, from, to] = /^bytes=(\d+)-(\d+)$/.exec(request.headers["range"] ?? "")!;
+      const [, from, to] = /^bytes=(\d+)-(\d*)$/.exec(request.headers["range"] ?? "")!;
       return HttpClientResponse.fromWeb(
         request,
-        answer(Number(from), Number(to), request.url, asked++),
+        answer(Number(from), to === "" ? Infinity : Number(to), request.url, asked++),
       );
     }),
   );
@@ -1849,11 +1850,13 @@ describe("fetch", () => {
   const kept = whole.subarray(0, 400_000);
   const says =
     (headers: { readonly [h: string]: string }, size = "1000000", changedTo = 0) =>
-    (from: number, to: number) =>
-      new Response(
+    (from: number, upTo: number) => {
+      const to = Math.min(upTo, whole.length - 1);
+      return new Response(
         whole.slice(from, to + 1).map((b, i) => (from + i < changedTo ? b ^ 1 : b)),
         { status: 206, headers: { "content-range": `bytes ${from}-${to}/${size}`, ...headers } },
       );
+    };
   const status = (code: number) => () => new Response(null, { status: code });
   const page = (code: number) => () =>
     new Response("<!doctype html><title>Sign in</title>", {
@@ -2602,6 +2605,43 @@ describe("fetch", () => {
       }),
   );
 
+  // A mirror dates and tags the same file its own way: told another's, it would
+  // send the whole file over the part that is here.
+  // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.effect.each's Effect.gen
+  it.effect.each([
+    ["its tag", { at: link, tag: '"a"', date: day(2) }, '"a"'],
+    ["its date, where its tag is a weak one", { at: link, tag: 'W/"a"', date: day(2) }, day(2)],
+    ["the date yt-dlp's look-up had, where it gave Arroxy none", {}, day(1)],
+  ] as const)(
+    "where its site refuses Arroxy's check, a stopped file goes on only as the version the site knew by %s, said to no other address",
+    ([, said, condition]) =>
+      Effect.gen(function* () {
+        for (const [url, sent] of [
+          [`${link}?key=2`, condition],
+          ["https://mirror.example.org/harbor.iso", undefined],
+        ] as const) {
+          const folder = yield* tempFolder;
+          held(folder);
+          const looked = { at: link, date: day(1) };
+          nodeFs.writeFileSync(
+            `${folder}/sizes.json`,
+            JSON.stringify({ "0": { size: 1_000_000, spent: true, looked, ...said } }),
+          );
+          const { commands } = yield* fetchWith(folder, {}, [{ format: "0", parts: ["file:1"] }], {
+            info: { ...ownFile, formats: [{ ...ownFile.formats[0]!, url }] },
+          });
+          expect(commands).toHaveLength(1);
+          const told = JSON.parse(
+            nodeFs.readFileSync(`${folder}/info.json`, "utf8"),
+          ) as typeof ownFile;
+          expect(told.formats[0]).toMatchObject({ url });
+          expect((told.formats[0] as { http_headers?: object }).http_headers).toEqual(
+            sent === undefined ? undefined : { "If-Range": sent },
+          );
+        }
+      }),
+  );
+
   // Bug: a site that said that the file had changed, and then refused the check
   // or was busy, had the new file's end joined to the old one's beginning.
   // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.effect.each's Effect.gen
@@ -2833,6 +2873,18 @@ describe("fetch", () => {
         expect(yield* Effect.flip(asked(ownFile, siteAnswering(status(503))))).toMatchObject({
           class: { _tag: "backoff" },
         });
+        // Bug: one whose site serves a part, but the whole file to who asks for
+        // all the rest, as yt-dlp does, was taken, and lost what was here.
+        const late = siteAnswering((from, to) =>
+          to === Infinity ? status(200)() : says({ etag: '"a"' })(from, to),
+        );
+        const url = "https://mirror.example.org/harbor.iso";
+        const mirror = {
+          ...ownFile,
+          original_url: url,
+          formats: [{ ...ownFile.formats[0]!, url }],
+        };
+        expect(yield* asked(mirror, late)).toBe("cannot");
         // Bug: the download's own link, which still worked, was said to have
         // stopped working where its site serves the tool alone.
         const before = nodeFs.readFileSync(`${folder}/sizes.json`, "utf8");

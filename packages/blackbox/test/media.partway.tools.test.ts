@@ -360,8 +360,9 @@ describe("a file whose link breaks off partway", () => {
         const from = site.requests
           .filter((r) => r.startsWith(`GET ${at}?key=2`))
           .flatMap((r) => / bytes=(\d+)-$/.exec(r)?.[1] ?? []);
-        expect(from).toHaveLength(1);
-        expect(Number(from[0])).toBeGreaterThan(0);
+        // Arroxy's own look at the new link, hung up on, then yt-dlp's download.
+        expect(from).toHaveLength(2);
+        expect(Math.min(...from.map(Number))).toBeGreaterThan(PART);
       }),
   );
 });

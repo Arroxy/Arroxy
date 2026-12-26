@@ -959,9 +959,12 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Before it goes on from what a stopped fetch left of a whole file, it compares that with what the link serves now, and once more when the file is whole, since a tool goes on by itself after a dropped connection (`sameFile.ts`).
   What differs, or can't be continued at its site, is deleted and starts over; one its drive won't give up makes the fetch wait, never go on.
   A comparison that doesn't get through, as at a refusal, a sign-in page or a network that lets nothing through, says nothing of the file and deletes nothing: the link is looked up again, and where the site refuses a second time in a row, the file goes on unchecked, since such a site may serve the tool alone.
-  A change that keeps the size can't be seen there, nor where the site gives neither a version tag nor a date and the compared stretches are the same.
+  Then the site is asked to judge: yt-dlp's own request for the rest carries the version tag or date the file was begun with (`If-Range`), which a changed file answers whole, so the file begins again and the download says so.
+  A change that keeps the size can't be seen where such a site gives neither or ignores the condition, nor where a site that answers the comparison gives neither and the compared stretches are the same.
+  gallery-dl takes no such condition for one file, so there only the size tells.
   For a person's own link to a file, the fetch fails `start_over` first, deleting nothing, so the core can say why; told to begin again (`fresh`), it deletes what is there and starts.
   `Instance.continues` answers the same question of a new link without fetching, and never takes one unchecked, since it may lead to another file.
+  It asks as the tool will, for all the rest, and hangs up, since a site may serve a small range and answer the tool's with the whole file; a download's own link is asked so only before it starts over, else for a small range, since a site may allow one download at a time, or count each.
   Such a link's name, size and whether its site can continue it come from one request for its first few kilobytes, made in the downloader's look-up and only where the link gave bytes of no media type.
   Why: a file's length says nothing of what is in it, and a mix of two versions passes for finished until someone opens it.
   Ruled out: keeping the old file beside the new one until that has bytes, since a crash or a drive that won't delete one leaves two to tell apart; comparing in the core, which would have to know how each tool asks; looking at every link before any downloader reads it, a request too many wherever a good reader exists.
