@@ -1119,6 +1119,14 @@ export const runDaemon = (
       become({ code: "ready", front, device });
       yield* activity.tell({ of: "start", version: APP_VERSION });
       yield* log("ready");
+      // Still the start, which a stop interrupts before it drains.
+      yield* tasks.resumeLookUps.pipe(
+        Effect.catchCause((c) =>
+          Cause.hasInterruptsOnly(c)
+            ? Effect.failCause(c)
+            : log("resume_failed", { cause: String(c) }),
+        ),
+      );
     });
     // A failed start stays up to say why (ARCHITECTURE.md, Daemon, "Startup
     // state"), by the bootFailures code of what failed (`failureOf`).

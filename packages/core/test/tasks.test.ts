@@ -1682,7 +1682,8 @@ const setup = Effect.gen(function* () {
   yield* Effect.forkScoped(real.runChecks);
   // A start after a crash: what ran before is left as the crash left it,
   // and new Tasks resume from the database, as the daemon's start does.
-  const restart = Effect.gen(function* () {
+  // `restartServing`: as it serves its first clients, a paste's look-ups yet to resume.
+  const restartServing = Effect.gen(function* () {
     // The crash takes Media's running passes with it.
     passesRunning.clear();
     yield* real.drain;
@@ -1691,6 +1692,10 @@ const setup = Effect.gen(function* () {
     yield* tasks.resumeAll;
     yield* front.resumeReset;
   });
+  const restart = Effect.andThen(
+    restartServing,
+    Effect.suspend(() => tasks.resumeLookUps),
+  );
   // A core that turns `off` off, as a release's does, from its next start.
   const turnOff = (off: ReadonlyArray<Area>) =>
     Effect.andThen(
@@ -2025,6 +2030,7 @@ const setup = Effect.gen(function* () {
     interruptingLocks,
     heldLocks,
     lockScope,
+    restartServing,
     landed,
     hub,
     gates,
@@ -6350,6 +6356,31 @@ it.effect(
       yield* TestClock.adjust("1 second");
       yield* gone(h, q.ids[1]!);
       expect(yield* presence(h, q.ids)).toEqual(["absent", "absent"]);
+    }),
+);
+
+// A start serves clients before it goes on with a paste's look-ups, which may be thousands.
+it.effect(
+  "a paste's Download pressed as a core has just started, before its look-ups go on, downloads every link once, the one not looked up yet after its look-up",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const p = yield* paste(h.call, "https://fake.test/one", "https://fake.test/two");
+      const [one, two] = p.ids as [string, string];
+      yield* probeEach(h, [one]);
+      yield* h.until(one, asking);
+      // The crash takes the look-up under way with it.
+      h.running.clear();
+      yield* Queue.clear(h.probes);
+      yield* h.restartServing;
+      yield* send(h, (yield* addAction(h, p.key, "accept"))!);
+      yield* h.tasks.resumeLookUps;
+      yield* h.fetched(yield* Queue.take(h.fetches));
+      yield* h.until(one, (r) => r["state"]["_tag"] === "done");
+      yield* probeEach(h, [two]);
+      yield* h.fetched(yield* Queue.take(h.fetches));
+      yield* h.until(two, (r) => r["state"]["_tag"] === "done");
+      expect([yield* Queue.size(h.probes), yield* Queue.size(h.fetches)]).toEqual([0, 0]);
     }),
 );
 

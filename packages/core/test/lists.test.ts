@@ -616,6 +616,7 @@ const setup = Effect.gen(function* () {
     yield* Effect.forEach([...leases.keys()], release, { discard: true });
     yield* start;
     yield* tasks.resumeAll;
+    yield* tasks.resumeLookUps;
   });
   const device = yield* settings.thisDevice;
   const session = { device, client: "cli" };

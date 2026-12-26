@@ -6488,6 +6488,30 @@ export const makeTasks = (
       }
     });
   const advance = (id: string) => locked(id)(advanceU(id));
+  // The look-ups waiting in a paste that this start has yet to go on with.
+  let lookUpsLeft: ReadonlyArray<{ readonly id: string }> = [];
+  // For a start: the tasks not ended that wait quietly in a paste, or the others.
+  const toResume = (quiet: boolean) =>
+    sql.unsafe<{ id: string }>(
+      `SELECT t.id FROM tasks_tasks t
+        WHERE t.ended IS NULL AND ${quiet ? "" : "NOT "}(${quietWhere}) ORDER BY t.added`,
+    );
+  // Each on its own: one that can't be resumed fails, where its user
+  // sees it, and every task after it still goes on.  A drain's interrupt
+  // ends this loop before any handler here runs, failing none.  A task's
+  // own interrupt is that task's alone: it stays unended for the next
+  // start, not failed, and the rest go on.
+  const resumeEach = (rows: ReadonlyArray<{ readonly id: string }>) =>
+    Effect.forEach(
+      rows,
+      ({ id }) =>
+        advance(id).pipe(
+          Effect.catchCause((c) =>
+            Cause.hasInterruptsOnly(c) ? Effect.void : locked(id)(failOrWait(id, c)),
+          ),
+        ),
+      { discard: true },
+    );
 
   // A list task's steps are its walk's (lists.ts): what it carried over or a
   // budget left room for is screened first, then its probe steps are readied,
@@ -21664,9 +21688,10 @@ export const makeTasks = (
   // Sleep when done (whenDone.ts), read from memory alone.  A step running
   // counts whatever its task's record says, such as a file still being moved
   // for a paused download, and so does a task a Resume has yet to bring in
-  // line, since one of thousands readies their steps over half a minute.  A
-  // step held on another task goes on when that one does, so one behind a
-  // paused download waits on a person.
+  // line, since one of thousands readies their steps over half a minute.  The
+  // look-ups a start has yet to go on with (`resumeLookUps`) count as one, as
+  // most may have nothing left to do.  A step held on another task goes on
+  // when that one does, so one behind a paused download waits on a person.
   const dues = (): ReadonlyArray<Due> => {
     const d = dispatcher();
     const running = new Set([
@@ -21700,7 +21725,8 @@ export const makeTasks = (
         ? "never"
         : (h.until ?? "now");
     };
-    return [...new Set([...running, ...d.readyTasks()])].map(dueOf);
+    const all = [...new Set([...running, ...d.readyTasks()])].map(dueOf);
+    return lookUpsLeft.length > 0 ? [...all, "now"] : all;
   };
 
   // `queueView`'s record from what it read.  It keeps its turn: giving way
@@ -25543,7 +25569,7 @@ export const makeTasks = (
     // crash cut short is finished first,
     // landing on its task; then every work folder no task owns goes, but one
     // on a drive still offline; then every unended task's next step is
-    // readied once.
+    // readied once, but for a paste's look-ups (`resumeLookUps`).
     resumeAll: Effect.gen(function* () {
       if (env.queueWant !== undefined)
         yield* env.queueWant((yield* queueRow).want === "paused" ? "paused" : "go");
@@ -25567,9 +25593,8 @@ export const makeTasks = (
         );
       yield* sweepUnowned;
       yield* endStaleWatches;
-      const rows = yield* sql<{
-        id: string;
-      }>`SELECT id FROM tasks_tasks WHERE ended IS NULL ORDER BY added`;
+      const rows = yield* toResume(false);
+      lookUpsLeft = yield* toResume(true);
       // Pastes set aside go once their time passes, now if it has.
       for (const s of yield* sql<{ key: string; shelved_until: number }>`
         SELECT key, shelved_until FROM tasks_adds WHERE shelved_until IS NOT NULL`)
@@ -25587,18 +25612,21 @@ export const makeTasks = (
         );
         yield* dropAddIfDone(r.key);
       }
-      // Each on its own: one that can't be resumed fails, where its user
-      // sees it, and every task after it still goes on.  A drain's interrupt
-      // ends this loop before any handler here runs, failing none.  A task's
-      // own interrupt is that task's alone: it stays unended for the next
-      // start, not failed, and the rest go on.
-      for (const r of rows)
-        yield* advance(r.id).pipe(
-          Effect.catchCause((c) =>
-            Cause.hasInterruptsOnly(c) ? Effect.void : locked(r.id)(failOrWait(r.id, c)),
-          ),
-        );
+      yield* resumeEach(rows);
     }),
+    // Then the look-ups waiting in a paste (`quietLookUp`), once clients are
+    // served: a paste may hold thousands, a few milliseconds each, and no
+    // download waits on them.  Until its turn one stands as it was stored,
+    // with no step readied, and every write to it, its Download and Clear
+    // among them, goes on with it as at any other time.
+    resumeLookUps: Effect.suspend(() =>
+      Effect.ensuring(
+        resumeEach(lookUpsLeft),
+        Effect.sync(() => {
+          lookUpsLeft = [];
+        }),
+      ),
+    ),
   };
   addLate = service.add;
   return service;
