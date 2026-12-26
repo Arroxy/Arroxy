@@ -312,7 +312,7 @@ export function ProfileSwitcher({
                 : x.t("switcher.label", { profile: name })}
             </span>
             <Icon className="size-4 shrink-0 text-primary" aria-hidden />
-            <OneLine className="shrink-0 font-medium" aria-hidden>
+            <OneLine className="min-w-0 font-medium" aria-hidden>
               {name}
             </OneLine>
             {own.chip && !own.chip.quiet ? (
@@ -453,5 +453,6 @@ export function ProfileSwitcher({
   );
   // A caller's own trigger sits straight in its button group, which squares the
   // inner corners of its children and of nothing deeper.
-  return trigger ? popover : <div className="flex min-w-0 items-center">{popover}</div>;
+  // Never wider than its place, so a long name is cut before its arrow.
+  return trigger ? popover : <div className="flex max-w-full min-w-0 items-center">{popover}</div>;
 }
