@@ -1,5 +1,6 @@
 // The window: the sidebar's screens and its Coming group, the screen shown, and the toasts.
 // Theme, zoom and direction follow the device's preferences and language.
+import { pathInBrief } from "@/components/coded";
 import { CrashGuard } from "@/components/crash-guard";
 import {
   lazy,
@@ -1068,15 +1069,21 @@ const toastText = (
   x: ReturnType<typeof useText>,
   t: Toast,
   line: ReturnType<typeof useLineText>,
+  /** With a long path whole, for the message's hint; else as `pathInBrief` says it. */
+  whole = false,
 ): string => {
-  if (t.heading) return line(t.heading);
-  const path = t.values?.["path"];
-  return String(
-    x.t(t.key, {
-      ...t.values,
-      ...(typeof path === "string" ? { path: x.name.homeShort(path) } : {}),
-    }),
-  );
+  const inWords = (params: unknown) => {
+    const path = (params as { readonly path?: unknown } | undefined)?.path;
+    if (typeof path !== "string") return {};
+    const short = x.name.homeShort(path);
+    const brief = pathInBrief(short);
+    return { path: whole && brief !== short ? path : brief };
+  };
+  if (t.heading) {
+    const { params } = t.heading;
+    return line(params ? { ...t.heading, params: { ...params, ...inWords(params) } } : t.heading);
+  }
+  return String(x.t(t.key, { ...t.values, ...inWords(t.values) }));
 };
 
 /**
@@ -1121,7 +1128,8 @@ function Toasts({ over }: { over: boolean }) {
       const gone = () => {
         if (onWindow.current.delete(t.id)) now.current.dismiss(t.id);
       };
-      showToast(toastText(x, t, line), {
+      const [words, whole] = [toastText(x, t, line), toastText(x, t, line, true)];
+      showToast(words === whole ? words : <span title={whole}>{words}</span>, {
         id: t.id,
         description: t.lines?.length ? <SaidLines lines={t.lines} /> : undefined,
         duration: Math.max(1000, endOf(t) - Date.now()),

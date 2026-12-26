@@ -716,6 +716,7 @@ Why: a title bar over a row that names the same screen spent two rows on one, an
 
 **A toast shows at the bottom of the main area's start**, beside the sidebar, over the list, and it rises above a footer at the main area's foot, such as a page's or the Profiles list's.
 Why: a pane's footer and a settings row put their action at the end, so a toast in the window's end corner covered Apply, Retry, More and Install until it went.
+A path in it longer than about two lines gives up the folders between its drive and the last ones, since it lies over the list's last rows and takes their clicks; the download's details show the path whole, and so does the toast's hint.
 
 **Settings take T3 Code's settings layout**, a layout people already know:
 the pages, each with its icon, under a few headings down a column with Settings' search at its top and its key shown;

@@ -1,0 +1,1 @@
+A message about a file in a very deep folder keeps its path to about two lines, so it covers less of the list.

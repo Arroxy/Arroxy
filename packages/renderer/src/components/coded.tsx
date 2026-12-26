@@ -153,6 +153,35 @@ export const pathCut = (path: string) => {
   return { folders: path.slice(0, at), name: path.slice(at) };
 };
 
+// What says which drive, share or home a path is on, which a shorter path never drops.
+const driveOf = (path: string) =>
+  /^(?:\\\\[^\\]+\\[^\\]+\\|[a-z]:\\|~[\\/]|\/(?:Volumes|mnt)\/[^/]+\/|\/(?:run\/)?media\/[^/]+\/[^/]+\/|\/)/i.exec(
+    path,
+  )?.[0] ?? "";
+/**
+ * A path as a message says it, about two lines at most: where it is longer, its
+ * drive, "…", as many of its last folders as fit and its name, the middle of a
+ * very long name left out too.
+ */
+export const pathInBrief = (path: string, most = 88) => {
+  if (path.length <= most) return path;
+  const drive = driveOf(path);
+  const { folders, name } = pathCut(path.slice(drive.length));
+  // The name's own room, "…" and a separator left for the folders before it.
+  const letters = [...name];
+  const room = most - drive.length - (folders ? 2 : 0);
+  const last =
+    letters.length > room
+      ? `${letters.slice(0, room - 13).join("")}…${letters.slice(-12).join("")}`
+      : name;
+  let near = "";
+  for (const folder of (folders.match(/[^\\/]*[\\/]/g) ?? []).toReversed()) {
+    if (folder.length + near.length + last.length > room) break;
+    near = folder + near;
+  }
+  return drive + (near === folders ? "" : `…${folders.at(-1)}`) + near + last;
+};
+
 /** One path, as `CodedText` shows it; `copy: false` where the screen offers no copy of it. */
 export function PathText({ path, copy: copyable = true }: { path: string; copy?: boolean }) {
   const x = useText();
