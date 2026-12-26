@@ -3935,6 +3935,64 @@ it.effect.each([
     }),
 );
 
+// Bug: a check compared the file at a result's path only with results recorded
+// at that path, so a film moved there from another drive was taken for the
+// deleted one's, and went to the trash with it.
+const movedOnto = (s: Effect.Success<typeof setup>, film: string) =>
+  Effect.gen(function* () {
+    yield* s.library.begin(s.making("t1", { item: two }), 1);
+    const old = yield* s.deliver("t1", "One", big("older"));
+    yield* s.library.begin(s.making("t2", { folder: path.join(s.dir, "own") }), 1);
+    const newer = yield* s.deliver("t2", "One", film);
+    // Downloaded a while before the other.
+    yield* s.db.sql`UPDATE library_files SET mtime = mtime - 60000 WHERE result = ${old.result}`;
+    const at = old.files[0]!.path;
+    fs.rmSync(at);
+    moveTo(newer.files[0]!.path, at);
+    return { old: old.result, newer: newer.result, at };
+  });
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each([
+  [" by its contents", big("one"), "touched"],
+  [" by its time when both hold the same film", big("older"), undefined],
+  [" by its time and a pick when its contents were never read", big("one"), "unread"],
+] as const)(
+  "a film moved from another drive to the name of a deleted download's film stays when the deleted one's is removed, and is found for its own%s",
+  ([, film, then]) =>
+    Effect.gen(function* () {
+      const s = yield* setup;
+      const { old, newer, at } = yield* movedOnto(s, film);
+      const unread = then === "unread";
+      if (then === "touched") fs.utimesSync(at, 1, 1);
+      if (unread) yield* s.db.sql`UPDATE library_files SET hash = '' WHERE result = ${newer}`;
+      yield* s.library.check([old, newer]);
+      expect(yield* s.library.locate(old, undefined, false)).toMatchObject({
+        files: [{ _tag: "not_located" }],
+      });
+      expect(yield* s.library.locate(newer, unread ? at : undefined, false)).toMatchObject({
+        files: [{ _tag: "relocated", to: at }],
+      });
+      expect(yield* removed(s, old)).toBe("removed");
+      expect(contentOf(at)).toBe(film);
+    }),
+);
+
+it.effect(
+  "a changed file at a download's place that may be another download's and can't be read just then stays when the download is removed",
+  () =>
+    Effect.gen(function* () {
+      const s = yield* setup;
+      const { old, at } = yield* movedOnto(s, big("one"));
+      fs.utimesSync(at, 1, 1);
+      const real = fileOps.hash;
+      yield* Effect.addFinalizer(() => Effect.sync(() => void (fileOps.hash = real)));
+      fileOps.hash = (f) =>
+        Promise.reject(Object.assign(new Error(`EBUSY: open '${f}'`), { code: "EBUSY" }));
+      expect(yield* removed(s, old)).toBe("refused");
+      expect(contentOf(at)).toBe(big("one"));
+    }),
+);
+
 it.effect("removing the newer of two results at one path sends its file to the trash", () =>
   Effect.gen(function* () {
     const s = yield* setup;

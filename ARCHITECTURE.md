@@ -840,6 +840,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   A list's `.m3u`, written anew after each of the list's videos, asks each folder once what it holds and checks only the files whose record says otherwise (`playlistLooks`): a look at every file would take a list of thousands most of a minute while others download.
   A file at its recorded path is seen whatever its size; whether it changed is rework's and Remove's rule.
   A path two results record, as once a file deleted outside Arroxy left its name to a later download, is one result's alone (`ownerAt`): the one's whose size and time the file there has, else whose contents, else the one's whose file Arroxy put there last; the others' read not found and are searched for elsewhere.
+  A changed file at a result's path, with the size and time or the contents another result has on record at any other place, is that one's, as after a move from another drive (`recordedElsewhere`); one that may have the first's own contents, as of a video downloaded twice, is told by the time alone, once its own place is empty, and a hard link to a file still at its own place stays the first's.
   Two spellings a drive takes for one, as in another case, are one path only when Arroxy puts a file there.
   Else removing the older result would trash the newer one's file, and an item would count as had on another item's.
   Offline is read live from Host's mount table.

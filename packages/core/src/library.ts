@@ -3816,6 +3816,54 @@ export const makeLibrary = (
     displaced.clear();
   });
 
+  // The other results whose file `st`, now at `file` and not as `f` was
+  // recorded, is, wherever they record theirs, as after a move from another
+  // drive to the name a deleted file left: those of its size and time, else
+  // of its contents.  One that may have `f`'s own contents, as of a video
+  // downloaded twice or, of `f`'s size, one whose hash nobody read, is told
+  // by the time alone, and only once its own place is seen to be empty.  A
+  // hard link to a file still at its own place is `f`'s.  `unread` when the
+  // contents can't be read, which it does only where another result records
+  // the size.  None for a small file, since many share contents (`MIN_MATCH`).
+  const recordedElsewhere = (
+    f: Pick<Missing, "result" | "volume" | "hash" | "size" | "mtime">,
+    file: string,
+    st: Pick<FileStat, "id" | "size" | "mtime">,
+  ) =>
+    Effect.gen(function* () {
+      const { id, size, mtime } = st;
+      const mayBeOwn = neverRead(f) && f.size === size;
+      // Recorded while its drive was away, it has no time yet to tell by.
+      if (size < MIN_MATCH || (mayBeOwn && f.mtime === 0)) return [];
+      type Other = Pick<Missing, "result" | "volume" | "path" | "hash" | "mtime">;
+      const alike = yield* sql<Other>`
+        SELECT f.result, f.volume, f.path, f.hash, f.mtime FROM library_files f
+        JOIN library_results r ON r.id = f.result
+        WHERE f.size = ${size} AND f.result <> ${f.result} AND r.deleted IS NULL`;
+      const differs = (o: Other) =>
+        f.size !== size || (!neverRead(o) && !neverRead(f) && o.hash !== f.hash);
+      const owns = (o: Other) =>
+        Effect.gen(function* () {
+          const mount = yield* host.mountOf(o.volume);
+          const its =
+            mount === undefined
+              ? undefined
+              : yield* Effect.result(disk.stat(path.join(mount, o.path)));
+          if (its === undefined || its._tag === "Failure") return differs(o);
+          if (its.success === undefined) return true;
+          return differs(o) && !(o.volume === f.volume && its.success.id === id);
+        });
+      const owners: Array<string> = [];
+      for (const o of alike) if (o.mtime === mtime && (yield* owns(o))) owners.push(o.result);
+      const others = alike.filter((o) => !neverRead(o) && o.hash !== f.hash);
+      if (owners.length > 0 || others.length === 0 || mayBeOwn) return owners;
+      const ino = inoOf(id);
+      const hash = yield* hasher().hashOf({ volume: f.volume, ino, at: file, size, mtime });
+      if (hash === undefined) return "unread" as const;
+      for (const o of others) if (o.hash === hash && (yield* owns(o))) owners.push(o.result);
+      return owners;
+    });
+
   // A LIKE pattern that matches each spelling of `within` a case-blind drive
   // takes for it (`clashKey`), and some other paths.  LIKE folds ASCII
   // letters only, so a run of other characters, with the letter its first
@@ -3835,12 +3883,13 @@ export const makeLibrary = (
   // recorded, or not those `id` did; or the file isn't as `id` recorded it,
   // but has the size and time another result recorded, or the ID, edited
   // since or not, and that result's own place holds it no more, as after
-  // files were renumbered.  One that lost the place (`lostPlace`) has only a
+  // files were renumbered, or is another's by its time or contents
+  // (`recordedElsewhere`).  One that lost the place (`lostPlace`) has only a
   // file of the size and time it recorded, so it keeps no edited file of
-  // `id`'s.  Size and time tell alone, since a check writes
-  // the ID of whatever file took a result's name.  `unread`: one another
-  // may own that can't be read now.  `together`: the results being removed
-  // with it, whose files are no reason to leave one.  For a file as `id`
+  // `id`'s.  At one place size and time tell alone, since a check writes the
+  // ID of whatever file took a result's name.  `unread`: one another may own that
+  // can't be read now.  `together`: the results being removed with it, whose
+  // files are no reason to leave one.  For a file as `id`
   // recorded it, nearly every one, it asks by the indexes alone:
   // a list's removal asks this for each of thousands of results.
   const othersFiles = (id: string, together: ReadonlySet<string>) =>
@@ -3942,6 +3991,10 @@ export const makeLibrary = (
         const others = yield* near(f, mount, st);
         for (const o of others.filter(samePlace(f, mount)))
           if ((!lostPlace(o) || asRecorded(o)) && (yield* here(o.path))) out.set(file, "others");
+        if (out.has(file)) continue;
+        const elsewhere = yield* recordedElsewhere(f, file, st);
+        if (elsewhere === "unread") out.set(file, "unread");
+        else if (elsewhere.some((o) => !together.has(o))) out.set(file, "others");
         if (out.has(file)) continue;
         const alike = others.filter(
           (o) => asRecorded(o) || (o.file_id !== null && inoOf(o.file_id) === inoOf(st.id)),
@@ -4071,10 +4124,11 @@ export const makeLibrary = (
   // seen whatever its size, with its identity on its volume, `seen` kept to
   // within `SEEN_EVERY`; one missing marked not found since now unless it
   // already was; and a `result` change for each result a file of which went
-  // missing or came back.  A file that is another result's (`ownerAt`) is not
-  // found for this one, which loses the place.  A file it can't read, as on a share that doesn't
-  // answer, keeps what was stored.  A file an older core recorded by a way
-  // round is first recorded at its right place (`putRight`).  A result with
+  // missing or came back.  A file that is another result's (`ownerAt`,
+  // `recordedElsewhere`) is not found for this one, which loses the place.  A
+  // file it can't read, as on a share that doesn't answer, keeps what was
+  // stored.  A file an older core recorded by a way round is first recorded
+  // at its right place (`putRight`).  A result with
   // a file newly missing is searched for by Library's search fiber
   // (`queueSearch`).  `dry` stores nothing and hands nothing on.  Answers the
   // files it found newly missing, as `result\0path`.
@@ -4097,6 +4151,9 @@ export const makeLibrary = (
       // Those whose files lie at another's place, checked next, so each reads
       // missing and is searched for.
       const movers = new Set<string>();
+      // Those of them that may read missing already, which no check hands to a
+      // search: searched for once the place is free for them.
+      const owners = new Set<string>();
       // An old download recorded while its drive was away has no time yet: the
       // first check that finds it stores its file's, and no later one, by when
       // another's file may have its name.
@@ -4191,7 +4248,16 @@ export const makeLibrary = (
                   )
                 : f;
             if (owner === "unread") continue;
-            if (owner !== f) {
+            const elsewhere =
+              owner === f
+                ? yield* recordedElsewhere({ ...f, result }, path.join(mount, f.path), st.success)
+                : [];
+            if (elsewhere === "unread") continue;
+            for (const o of elsewhere) {
+              movers.add(o);
+              owners.add(o);
+            }
+            if (owner !== f || elsewhere.length > 0) {
               if (lost) continue;
               if (f.not_found === null) gone.add(`${result}\0${f.path}`);
               loses(result, f, as);
@@ -4230,7 +4296,7 @@ export const makeLibrary = (
           return missing;
         }),
       );
-      queueSearch(missing);
+      queueSearch(new Set([...missing, ...owners]));
       return gone;
     });
   // When each result was last checked while the core runs, and the checks
@@ -5201,8 +5267,18 @@ export const makeLibrary = (
           .bySize(m.size)
           .filter(free)
           .toSorted((a, b) => apart(from, a.at) - apart(from, b.at) || (a.at < b.at ? -1 : 1));
+        // Another copy's that was moved, by its time; a database that can't
+        // say leaves it alone.
+        const anothers = (c: Spotted) =>
+          Effect.orElseSucceed(
+            Effect.map(
+              recordedElsewhere({ ...m, volume: c.volume }, c.at, c),
+              (o) => o === "unread" || o.length > 0,
+            ),
+            () => true,
+          );
         for (const c of near)
-          if ((yield* hashOf(c)) === m.hash)
+          if ((yield* hashOf(c)) === m.hash && (c.mtime === m.mtime || !(yield* anothers(c))))
             return { m, to: c, by: "hash", changed: false } as const;
         return undefined;
       }),
