@@ -16283,7 +16283,7 @@ it.effect(
 // container, bitrate or loudness, so once an MP3 was made of a video, Opus of
 // it ended as a duplicate and made nothing.
 it.effect(
-  "a copy of a finished file is a duplicate only of one the same choices made from that file, whichever layer gives them",
+  "a copy of a finished file is a duplicate only of one the same choices made from that file",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -16310,12 +16310,25 @@ it.effect(
       expect(yield* comes({ ...mp3, folder: path.join(h.dir, "elsewhere") })).toBe("had");
       // Another file of the same video has none yet.
       expect([yield* comes(mp3, other), yield* comes(mp3, other)]).toEqual(["made", "had"]);
+    }),
+);
+
+it.effect(
+  "a copy of a finished file is a duplicate of one the same choices made, whichever layer gives them, and whatever choice changes nothing in it",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const { comes } = copying(h, yield* finished(h, path.join(h.dir, "out")));
       // Given by the defaults, a value is the same as one the add sets.
-      yield* h.defaults({ "container.audio": "mp3", audioBitrate: "320" });
+      const mp3 = { "container.audio": "mp3", audioBitrate: "320" };
+      expect(yield* comes(mp3)).toBe("made");
+      yield* h.defaults(mp3);
       expect(yield* comes({})).toBe("had");
       // Nor is a choice that changes nothing in the file: a bitrate for AAC
       // copied into M4A, a cover no copy gets, and Automatic, which is M4A here.
-      yield* h.defaults({ "container.audio": null, "embed.cover": false });
+      yield* h.defaults({ "container.audio": null, audioBitrate: null });
+      expect(yield* comes({ "container.audio": "m4a" })).toBe("made");
+      yield* h.defaults({ audioBitrate: "320", "embed.cover": false });
       expect(yield* comes({ "container.audio": "m4a" })).toBe("had");
       expect(yield* comes({})).toBe("had");
     }),
@@ -16486,10 +16499,10 @@ it.effect(
 );
 
 it.effect(
-  "a copy changed since it was made counts as the file it is now, never as the copy it was",
+  "a copy remade in place in another type counts as the file it is now, never as the copy it was",
   () =>
     Effect.gen(function* () {
-      const { h, doneOf, sent, twice } = yield* copied;
+      const { h, doneOf, sent, comes, twice } = yield* copied;
       // Remade in place in another type, its streams as they were.
       const first = yield* sent(even);
       const remake = yield* h.call("add", {
@@ -16497,7 +16510,16 @@ it.effect(
         choices: { "container.video": "mkv" },
       });
       yield* doneOf(remake["tasks"][0]["ref"]["id"] as string);
+      expect(yield* comes({ ...even, "container.video": "mkv" })).toBe("had");
       expect(yield* twice(even)).toEqual(["made", "had"]);
+    }),
+);
+
+it.effect(
+  "a copy remade with its sound encoded again counts neither as what it was nor as the same copy of the video itself",
+  () =>
+    Effect.gen(function* () {
+      const { h, doneOf, sent, twice } = yield* copied;
       // Remade with its sound encoded again: neither what it was nor the
       // Opus the video itself gives.
       const at320 = (choices: Rec) => ({ ...choices, audioBitrate: "320" });

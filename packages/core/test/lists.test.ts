@@ -1700,19 +1700,20 @@ it.effect(
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
+      yield* h.loadLimit(10);
       const { id, key } = yield* h.add(linkOf("A"), {
         inputs: [linkOf("A"), linkOf("B")].map((url) => ({ _tag: "link", url })),
       });
       const [b] = yield* h.entryTasks(key, id);
       const s = header("S");
-      // A lists S to its stop at row 100 and ends; B then walks S too, and
+      // A lists S to its stop at row 10 and ends; B then walks S too, and
       // is listing it when the add is paused.
       const ca = yield* h.probeOf(id);
       yield* walk(ca, "A", header("A"), [[listRow("S", 1)]]);
       yield* ca.end(listed("A", header("A")));
       const [sa] = yield* h.library.entriesOf({ site: SITE, id: "A" }, { isList: true });
       const la = yield* h.probeOf(id, sa!.id);
-      yield* walk(la, "S", s, [items(1, 120)]);
+      yield* walk(la, "S", s, [items(1, 12)]);
       yield* la.end(listed("S", s));
       yield* h.until(id, (x) => x["state"]["_tag"] === "done");
       const cb = yield* h.probeOf(b!.id);
@@ -1720,7 +1721,7 @@ it.effect(
       yield* cb.end(listed("B", header("B")));
       const [sb] = yield* h.library.entriesOf({ site: SITE, id: "B" }, { isList: true });
       const lb = yield* h.probeOf(b!.id, sb!.id);
-      yield* walk(lb, "S", s, [items(1, 10)]);
+      yield* walk(lb, "S", s, [items(1, 4)]);
       yield* h.tasks().writeAdd(key, { want: "paused" }, undefined, h.session, false);
       yield* h.until(b!.id, () => h.stopped.includes(stepId(lb.step)));
       const bStarts = () =>
@@ -1742,7 +1743,7 @@ it.effect(
       yield* walk(again, "A", header("A"), [[listRow("S", 1)]]);
       yield* again.end(listed("A", header("A")));
       const sa2 = yield* h.probeOf(id, sa!.id, 2);
-      yield* walk(sa2, "S", s, [items(1, 120)], true);
+      yield* walk(sa2, "S", s, [items(1, 12)], true);
       yield* sa2.end(listed("S", s));
       yield* h.until(id, (x) => x["state"]["_tag"] === "done");
       expect(yield* walk(listing, "S", s, [items(1, 20)])).toEqual(["more"]);
