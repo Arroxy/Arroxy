@@ -200,14 +200,9 @@ function LinkRow({
   const ticked = !t.unticked;
   const turn = t.actions.find((a) => a.code === (ticked ? "untick" : "tick"));
   return (
-    <li
+    <div
       data-key={t.ref.id}
-      aria-current={on || undefined}
-      className={cn(
-        "flex flex-col text-sm",
-        on &&
-          "bg-primary/15 ring-1 ring-primary/40 ring-inset first:rounded-t-[9px] last:rounded-b-[9px]",
-      )}
+      className={cn("text-sm", on && "bg-primary/15 ring-1 ring-primary/40 ring-inset")}
     >
       {/* Its controls go on a line of their own under the title where both don't fit, as on a
           phone, so the title and its status keep the row's width; there they wrap, at its end. */}
@@ -328,7 +323,7 @@ function LinkRow({
           ) : null}
         </span>
       </div>
-    </li>
+    </div>
   );
 }
 

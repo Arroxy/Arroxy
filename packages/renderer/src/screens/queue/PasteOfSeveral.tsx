@@ -24,6 +24,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Pane } from "@/components/pane";
+import { RowsInSight } from "@/components/rows-in-sight";
 import { type Action, type Add, type Plan, type PlanPayload, type Task, useStore } from "@/store";
 import { useText } from "@/i18n";
 import { useAct } from "@/view/action";
@@ -238,13 +239,20 @@ export function PastePane({
     undefined,
     true,
   );
+  const whys = new Map(
+    (why?.inputs ?? []).flatMap((i) =>
+      i.input._tag === "link" ? [[i.input.url, i] as const] : [],
+    ),
+  );
   const reasonOf = (r: NotAdded) => {
     if (r.repeat)
       return r.repeat.of ? x.t("add.repeat", { n: r.repeat.of }) : x.t("pastePane.repeatEarlier");
-    const ip = why?.inputs?.find((i) => i.input._tag === "link" && i.input.url === r.link);
+    const ip = whys.get(r.link);
     return ip?.ignored ? x.code("ignored", ip.ignored) : x.t("add.notTaken");
   };
-  const lists = new Map(figures?.lists.map((l) => [l.task, l]));
+  const lists = new Map<string, Figures["lists"][number]>(figures?.lists.map((l) => [l.task, l]));
+  const byId = new Map<string, Task>(rows.map((t) => [t.ref.id, t]));
+  const left = new Map(notAdded.map((r) => [String(r.n), r]));
   const total = figures ? totalText(x, figures) : undefined;
   const biggest = figures?.biggest
     ? rows.find((t) => t.ref.id === figures.biggest!.task)
@@ -454,25 +462,29 @@ export function PastePane({
           </div>
         )}
         {shownRows.length ? (
-          <ul
-            aria-label={x.t("add.pasteLabel")}
-            data-ground="box"
-            className="flex flex-col divide-y rounded-lg border bg-background"
-          >
-            {shownRows.map((t) => (
-              <PasteRow
-                key={t.ref.id}
-                t={t}
-                n={(t.inputIndex ?? 0) + 1}
-                on={t.ref.id === shown}
-                takes={doorText(x, lists.get(t.ref.id))}
-                profiles={perRow ? profiles : undefined}
-                verdict={verdicts.get(t.ref.id)}
-                kind={kinds.get(t.ref.id)}
-                does={does}
-              />
-            ))}
-          </ul>
+          <div data-ground="box" className="rounded-lg bg-background">
+            <RowsInSight
+              label={x.t("add.pasteLabel")}
+              keys={shownRows.map((t) => t.ref.id)}
+              current={shown}
+              row={(id) => {
+                const t = byId.get(id)!;
+                return (
+                  <PasteRow
+                    key={id}
+                    t={t}
+                    n={(t.inputIndex ?? 0) + 1}
+                    on={id === shown}
+                    takes={doorText(x, lists.get(id))}
+                    profiles={perRow ? profiles : undefined}
+                    verdict={verdicts.get(id)}
+                    kind={kinds.get(id)}
+                    does={does}
+                  />
+                );
+              }}
+            />
+          </div>
         ) : null}
         {notAdded.length ? (
           <section aria-label={x.t("pastePane.notAdded", { count: notAdded.length })}>
@@ -495,19 +507,24 @@ export function PastePane({
                 {x.t("pastePane.copy")}
               </Button>
             </div>
-            <ul className="flex flex-col divide-y rounded-lg border bg-muted/30 text-muted-foreground">
-              {notAdded.map((r) => (
-                <li key={r.n} className="flex items-start gap-3 px-3 py-1.5 text-xs">
-                  <span className="w-5 shrink-0 text-end tabular-nums">{x.number(r.n)}</span>
-                  <span className="min-w-0 flex-1">
-                    <bdi dir="ltr" className="block truncate font-mono">
-                      {r.link}
-                    </bdi>
-                    <span className="block">{reasonOf(r)}</span>
-                  </span>
-                </li>
-              ))}
-            </ul>
+            <RowsInSight
+              className="bg-muted/30 text-muted-foreground"
+              keys={notAdded.map((r) => String(r.n))}
+              row={(n) => {
+                const r = left.get(n)!;
+                return (
+                  <div key={n} className="flex items-start gap-3 px-3 py-1.5 text-xs">
+                    <span className="w-5 shrink-0 text-end tabular-nums">{x.number(r.n)}</span>
+                    <span className="min-w-0 flex-1">
+                      <bdi dir="ltr" className="block truncate font-mono">
+                        {r.link}
+                      </bdi>
+                      <span className="block">{reasonOf(r)}</span>
+                    </span>
+                  </div>
+                );
+              }}
+            />
           </section>
         ) : null}
       </div>

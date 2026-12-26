@@ -120,7 +120,7 @@ test("Download of a paste with a link unticked starts the rest and removes that 
 
 // The core plans every link of the paste for each, so plans that pile up run it out of memory.
 // Bug: the pane made each row anew at each message, so every look-up that ended drew them all.
-test("while the links of a long paste arrive and are looked up, the window has one plan of them on its way at a time; and a change to one of its links draws that row of the pane again and no other", async () => {
+test("while the links of a long paste arrive and are looked up, the window has one plan of them on its way at a time; and a change to one of its links draws that row of the pane again and no other; and of 188 links not added, the pane holds only the rows near its view, each saying its place among all", async () => {
   const { page } = await journey(browser, "fresh");
   const core = await routeCore(page);
   // The bar's plans of the paste, left unanswered; the look-up's own first question is a light one.
@@ -148,7 +148,7 @@ test("while the links of a long paste arrive and are looked up, the window has o
   await expect(rows).toHaveCount(12);
   await expect(pane.getByRole("button", { name: "Download 3", disabled: false })).toBeVisible();
   const row = rows.filter({ hasText: "Fixture q002" });
-  const key = (await row.getAttribute("data-key"))!;
+  const key = (await row.locator("[data-key]").getAttribute("data-key"))!;
   // The count sees the pane's rows: this one was drawn as the pane opened.
   expect(Object.keys(await count.drawn())).toContain(key);
   await count.forget();
@@ -157,4 +157,26 @@ test("while the links of a long paste arrive and are looked up, the window has o
   await expect(pane.getByRole("button", { name: "Download 2", disabled: false })).toBeVisible();
   await expect(row.getByRole("checkbox")).not.toBeChecked();
   expect(Object.keys(await count.drawn())).toEqual([key]);
+
+  // A paste of its own, of links the core refuses at once, so a list this long takes no look-ups.
+  const refused = Array.from({ length: 188 }, (_, i) => `${magnet.slice(0, -3)}${100 + i}`);
+  await page.getByRole("button", { name: "Clear the pasted links" }).click();
+  await expect(pane).toHaveCount(0);
+  await pasteLinks(
+    page,
+    ["http://fixture.test/item/q001", "http://fixture.test/item/q002", ...refused].join("\n"),
+  );
+  const left = pane.getByRole("region", { name: "Not added · 188" }).getByRole("listitem");
+  await left.first().evaluate((el) => {
+    let box = el.parentElement!;
+    while (getComputedStyle(box).overflowY !== "auto") box = box.parentElement!;
+    box.scrollTop = box.scrollHeight;
+  });
+  await expect(left.filter({ hasText: refused.at(-1)! })).toBeInViewport();
+  // Each row starts with its link's number in the paste, the first of these being its third.
+  const places = await left.evaluateAll((all) =>
+    all.map((li) => [parseInt(li.textContent) - 2 === Number(li.ariaPosInSet), li.ariaSetSize]),
+  );
+  expect(places.length).toBeLessThan(80);
+  expect(places.every(([its, of]) => its && of === "188")).toBe(true);
 });
