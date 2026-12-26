@@ -60,9 +60,8 @@
 //
 // An asset's `into` is the folder of the build it unpacks into, so one
 // build can be put together from several upstream parts, as gallery-dl's
-// is: python-build-standalone's runtime, with gallery-dl's wheel and its
-// dependencies' unpacked into its site-packages, where an installer would
-// put them (wheels are zips).  A
+// is: a Python runtime, with gallery-dl's wheel and its dependencies'
+// unpacked where that runtime looks for modules (wheels are zips).  A
 // pin's `drop` takes out of what `keep` kept what the tool never runs,
 // such as the runtime's Tk and pip.
 //

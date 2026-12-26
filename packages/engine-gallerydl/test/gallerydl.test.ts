@@ -733,8 +733,7 @@ it.effect(
     }),
 );
 
-// Arroxy's build for an Intel Mac and Linux on arm64 is
-// python-build-standalone's Python with gallery-dl in its site-packages,
+// Arroxy's build is a Python runtime with gallery-dl among its modules,
 // listed with the one file `python`.  Python reads its own options up to
 // `-m <module>` and hands the module everything after it.
 it.effect(

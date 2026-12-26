@@ -1132,8 +1132,8 @@ const toolOf = (run: Run): Effect.Effect<ToolRef, DownloaderError> => {
 };
 
 // The command that runs gallery-dl with `args` in `cwd`.  A build whose
-// file is `python` (the list's: python-build-standalone's runtime with
-// gallery-dl and its packages in its site-packages) runs it as a module,
+// file is `python` (the list's: a Python runtime with gallery-dl and
+// its packages where it looks for modules) runs it as a module,
 // isolated (`-I`: no PYTHON* variables, user site or working folder on its
 // path, so no file in the folder, such as a download, can stand in for a
 // module) and compiling it into the engine's cache rather than the tool's

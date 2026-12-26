@@ -191,9 +191,9 @@
     }
   },
   "gallery-dl": {
-    "version": "1.32.23-2",
+    "version": "1.32.23-3",
     "licence": "GPL-2.0-only",
-    "note": "gallery-dl's newest stable, the wheel its author publishes, one file for every platform, fetched from PyPI: its SHA-256 is in the SHA256SUMS of the release on Codeberg, which the author's key 3E09 F590 8333 DD83 DBDC E737 5680 CA38 9D36 5A88 signs. Arroxy packs it itself, running nothing it fetches, into python-build-standalone's CPython 3.14.11 (its 20261215 install_only_stripped runtime; each SHA-256 is GitHub's asset digest), with the packages it needs: requests and its dependencies, PySocks for a SOCKS proxy route, and Brotli, since a site may answer in it, as in zstd, which CPython 3.14 reads itself. The engine runs it as `python -m gallery_dl`. The build adds the add-on that holds a download to its share of the speed limit (packages/engine/share).",
+    "note": "gallery-dl's newest stable, the wheel its author publishes, one file for every platform, fetched from PyPI: its SHA-256 is in the SHA256SUMS of the release on Codeberg, which the author's key 3E09 F590 8333 DD83 DBDC E737 5680 CA38 9D36 5A88 signs. Arroxy packs it itself, running nothing it fetches, into python-build-standalone's CPython 3.14.11 (its 20261215 install_only_stripped runtime; each SHA-256 is GitHub's asset digest), with the packages it needs: requests and its dependencies, PySocks for a SOCKS proxy route, and Brotli, since a site may answer in it, as in zstd, which CPython 3.14 reads itself. On Windows the Python is python.org's embeddable package instead, 3.14.11 too, its SHA-256 python.org's own: every program and library in it is signed, while python-build-standalone's carry no signature and Windows' Smart App Control refuses unsigned programs it doesn't know. Its `python314._pth` puts its own folder on the path, so the packages lie beside python.exe, and Brotli stays out, whose library is unsigned; its LICENSE.txt lacks the notices of expat, libmpdec and mimalloc, which CPython's Doc/license.rst holds, and of HACL*, which heads its own source file. A new Python there, or a package with a library of its own, must be signed; nothing here checks that. The engine runs it as `python -m gallery_dl`. The build adds the add-on that holds a download to its share of the speed limit (packages/engine/share).",
     "platforms": {
       "darwin-arm64": {
         "assets": [
@@ -344,70 +344,48 @@
       "win32-x64": {
         "assets": [
           {
-            "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.14.11%2B20261215-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
-            "sha256": "2f672c11688b2da2978d8cdad544ae6b8260e015a913f0890b57855da0d7a69d"
+            "url": "https://www.python.org/ftp/python/3.14.11/python-3.14.11-embed-amd64.zip",
+            "sha256": "52b9775fe08eb7344068fb2ea161482cd78fdccbbe921603271cd60aaaec5964"
           },
           {
             "url": "https://files.pythonhosted.org/packages/c4/df/eff64daee42cf54a4227942410e36123fd9f1facca3b9b21dbc3508fafd5/gallery_dl-1.32.23-py3-none-any.whl",
-            "sha256": "f21e8e5f821e631f5c0e4a38fb33603ce5c00a7cb7ff16866327296133eeac8c",
-            "into": "python/Lib/site-packages"
+            "sha256": "f21e8e5f821e631f5c0e4a38fb33603ce5c00a7cb7ff16866327296133eeac8c"
           },
           {
             "url": "https://files.pythonhosted.org/packages/a0/f4/c67b0b3f1b9245e8d266f0f112c500d50e5b4e83cb6f3b71b6528104182a/requests-2.34.2-py3-none-any.whl",
-            "sha256": "2a0d60c172f83ac6ab31e4554906c0f3b3588d37b5cb939b1c061f4907e278e0",
-            "into": "python/Lib/site-packages"
+            "sha256": "2a0d60c172f83ac6ab31e4554906c0f3b3588d37b5cb939b1c061f4907e278e0"
           },
           {
             "url": "https://files.pythonhosted.org/packages/92/9d/c4e665119135114480843e7ab388fa94d8480650450e6f8e26b70d323a4c/urllib3-2.8.0-py3-none-any.whl",
-            "sha256": "0cf3cae568d36aa9576b28dfb35f11328f1cb974ca7647d9475ebb86c75ac6e3",
-            "into": "python/Lib/site-packages"
+            "sha256": "0cf3cae568d36aa9576b28dfb35f11328f1cb974ca7647d9475ebb86c75ac6e3"
           },
           {
             "url": "https://files.pythonhosted.org/packages/58/a2/bb081bab032533a855d44de1d56f8e8426114ff1ba5d1f07a438a0a654f8/idna-3.20-py3-none-any.whl",
-            "sha256": "ab7ae7122974553370f0bdb919e1a960b2cd1bc1ef0276416d896db81c14582c",
-            "into": "python/Lib/site-packages"
+            "sha256": "ab7ae7122974553370f0bdb919e1a960b2cd1bc1ef0276416d896db81c14582c"
           },
           {
             "url": "https://files.pythonhosted.org/packages/fc/ad/d07d7862a62ffa6d79d68074d14823243dd235a77c45262acbf6adeb28bf/charset_normalizer-3.5.2-py3-none-any.whl",
-            "sha256": "b6b751274acb69d77b3323d6b7dbaa3c7fdfc1eb829b7eb61d262f32e1af9685",
-            "into": "python/Lib/site-packages"
+            "sha256": "b6b751274acb69d77b3323d6b7dbaa3c7fdfc1eb829b7eb61d262f32e1af9685"
           },
           {
             "url": "https://files.pythonhosted.org/packages/32/d1/a3652fe2c19134d0d15922177821d863cbd7e842d53a21bbe7e8e3a1b5ac/certifi-2026.10.23-py3-none-any.whl",
-            "sha256": "e9b54de76e530bb6cf0ccd036787103acb58fd42ba930ea8bf948ddbaa2f61d1",
-            "into": "python/Lib/site-packages"
+            "sha256": "e9b54de76e530bb6cf0ccd036787103acb58fd42ba930ea8bf948ddbaa2f61d1"
           },
           {
             "url": "https://files.pythonhosted.org/packages/8d/59/b4572118e098ac8e46e399a1dd0f2d85403ce8bbaad9ec79373ed6badaf9/PySocks-1.7.1-py3-none-any.whl",
-            "sha256": "2725bd0a9925919b9b51739eea5f9e2bae91e83288108a9ad338b2e3a4435ee5",
-            "into": "python/Lib/site-packages"
+            "sha256": "2725bd0a9925919b9b51739eea5f9e2bae91e83288108a9ad338b2e3a4435ee5"
           },
           {
-            "url": "https://files.pythonhosted.org/packages/24/5e/80cd38322263da5e92ea4935423f1d3cfa2509201673dce77b772c47b997/brotli-1.2.1-cp314-cp314-win_amd64.whl",
-            "sha256": "972a2e19dbaab47d0aa77c1d07f71c930bdc53538f2b33decc905e92a4be5cbd",
-            "into": "python/Lib/site-packages"
-          },
-          {
-            "git": "https://github.com/astral-sh/python-build-standalone.git",
-            "commit": "e71e6429170678ded6b7c5033cb9a71254df6260",
-            "paths": ["LICENSE*"],
-            "into": "licenses/python-build-standalone"
+            "git": "https://github.com/python/cpython.git",
+            "commit": "28de0e370c679378fe11ef1de8aecc6df1329e99",
+            "paths": ["Doc/license.rst", "Modules/_hacl/Hacl_Hash_SHA2.c"],
+            "into": "licenses/cpython"
           }
         ],
-        "keep": ["python/python.exe", "python/*.dll", "python/DLLs", "python/Lib", "licenses"],
-        "drop": [
-          "python/Lib/idlelib",
-          "python/Lib/tkinter",
-          "python/Lib/turtledemo",
-          "python/Lib/turtle.py",
-          "python/Lib/ensurepip",
-          "python/DLLs/_tkinter.*",
-          "python/DLLs/tcl*",
-          "python/Lib/site-packages/pip",
-          "python/Lib/site-packages/pip-*.dist-info"
-        ],
+        "keep": ["."],
+        "drop": ["pythonw.exe", "python.cat"],
         "files": {
-          "python": "python/python.exe",
+          "python": "python.exe",
           "share": "share/arroxy_share.py"
         },
         "add": {

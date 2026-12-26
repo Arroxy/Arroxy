@@ -1770,8 +1770,8 @@
     ]
   },
   "gallery-dl": {
-    "version": "1.32.23-2",
-    "note": "gallery-dl's own source archive of the release, whose SHA-256 its author signs beside the wheel's (its GitHub mirror's tag of that name is another tree), and what Arroxy's build of it is put together from beside that: python-build-standalone's runtime, built from CPython's release tarball by its repository at the 20261215 tag, and PyPI's wheels of requests (Apache-2.0), urllib3 (MIT), idna (BSD-3-Clause), charset-normalizer (MIT), certifi (MPL-2.0, its source here), PySocks (BSD-3-Clause) and Brotli (MIT).",
+    "version": "1.32.23-3",
+    "note": "gallery-dl's own source archive of the release, whose SHA-256 its author signs beside the wheel's (its GitHub mirror's tag of that name is another tree), and what Arroxy's build of it is put together from beside that: python-build-standalone's runtime, built from CPython's release tarball by its repository at the 20261215 tag (on Windows python.org's own embeddable package of the same CPython, whose libraries' licences ask for no source), and PyPI's wheels of requests (Apache-2.0), urllib3 (MIT), idna (BSD-3-Clause), charset-normalizer (MIT), certifi (MPL-2.0, its source here), PySocks (BSD-3-Clause) and, but on Windows, Brotli (MIT).",
     "items": [
       {
         "url": "https://files.pythonhosted.org/packages/71/9e/85db2196ceed4a07b0fbcb5dcf9226375bee59b2b0a24399d50fc4aeaa26/gallery_dl-1.32.23.tar.gz",
@@ -1787,12 +1787,13 @@
         "url": "https://www.python.org/ftp/python/3.14.11/Python-3.14.11.tar.xz",
         "sha256": "700b6544c39dab58dcde2d9358e77a3408995aa1bf9fa6eb51105432fe4e6335",
         "path": "Python-3.14.11.tar.xz",
-        "note": "CPython 3.14.11 (PSF-2.0), python.org's release tarball at the SHA-256 python-build-standalone pins, which it builds the runtime from."
+        "note": "CPython 3.14.11 (PSF-2.0), python.org's release tarball at the SHA-256 python-build-standalone pins, which it builds the runtime from; the Windows package is python.org's build of the same release."
       },
       {
         "git": "https://github.com/astral-sh/python-build-standalone.git",
         "commit": "e71e6429170678ded6b7c5033cb9a71254df6260",
         "path": "python-build-standalone",
+        "platforms": ["darwin-arm64", "darwin-x64", "linux-x64", "linux-arm64"],
         "note": "python-build-standalone (MPL-2.0) at its 20261215 tag: the recipe and patches the runtime is built with, and in pythonbuild/downloads.json the pinned source of every library it links in."
       }
     ]

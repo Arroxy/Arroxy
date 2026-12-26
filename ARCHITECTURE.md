@@ -2041,7 +2041,7 @@ Everyone means the window, on a line at the top of Downloads, under All, unless 
   Release 1 must install over old Arroxy: its updater reads this repo's releases and follows their channels by version, and an Electron build packaged with electron-builder is what it installs as is.
   Release 1's macOS build is signed with a Developer ID Application certificate and notarized, which replaces the ad hoc signature, so Gatekeeper opens it after its one question for an app downloaded from the internet, and its disk image can update itself; old Arroxy's builds stay as they are.
   Windows stays unsigned.
-- **gallery-dl is one of the core's two downloaders, on in every package,** set up from the manifest like any tool: upstream's newest stable, as the one wheel its author signs the checksum of, packed with a pinned Python for each platform (`scripts/tools/pins.json`).
+- **gallery-dl is one of the core's two downloaders, on in every package,** set up from the manifest like any tool: upstream's newest stable, as the one wheel its author signs the checksum of, packed with a pinned Python for each platform (`scripts/tools/pins.json`), on Windows python.org's own, whose programs are signed, since Smart App Control refuses unsigned ones it doesn't know.
   Why: a second downloader beside yt-dlp keeps the engine interface and the core honest about more than one downloader; and a new version changes one signed file, the same on every platform.
   Ruled out: upstream's standalone builds, which leave out an Intel Mac and Linux on arm64, are signed only for Windows and Linux, unpack themselves at every start, and bundle libraries whose sources would have to be found anew for each.
 - **Chromium's sandbox is dropped only where a probe finds it blocked:**
