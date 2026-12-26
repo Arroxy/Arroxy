@@ -21266,13 +21266,19 @@ export const makeTasks = (
     });
 
   // `full`: as `get` shows it, with the add's completeness, worked out now.
-  const addRecord = (key: string, full = false) =>
+  // `fields`: those asked for, each a field or a part of one by a dotted path.
+  // What none of them needs is left out where it is costly: its actions and
+  // its figures as a paste read every link's plan, seconds for thousands.
+  const addRecord = (key: string, full = false, fields?: ReadonlyArray<string>) =>
     Effect.gen(function* () {
       const a = yield* addRow(key);
       if (a === undefined) return undefined;
+      const asks = (field: string) =>
+        fields?.some((f) => f === field || f.startsWith(`${field}.`)) ?? true;
       const ts = yield* tasksOfAdd(key);
       // Its Download's size and a paste's figures read it: most of what the record costs.
-      const covered = a.removing === 1 ? [] : yield* coverableOf(a);
+      const covered =
+        a.removing === 1 || !(asks("actions") || asks("paste")) ? [] : yield* coverableOf(a);
       const choices = parse<Obj>(a.choices);
       const lt = oneInput(a) ? (yield* listTasksOf(key))[0] : undefined;
       const completeness = full ? yield* entries.ofAdd(key) : undefined;
@@ -21289,13 +21295,15 @@ export const makeTasks = (
         revision: String(a.revision),
         message: `${ts.length} task${ts.length === 1 ? "" : "s"}`,
         notices: [],
-        actions: [
-          ...addActions(a, ts),
-          ...startTimeActions(a, ts),
-          ...(yield* acceptActions(a, ts, covered)),
-          ...(yield* clearActions(a)),
-          ...(yield* restoreActions(a)),
-        ],
+        actions: !asks("actions")
+          ? []
+          : [
+              ...addActions(a, ts),
+              ...startTimeActions(a, ts),
+              ...(yield* acceptActions(a, ts, covered)),
+              ...(yield* clearActions(a)),
+              ...(yield* restoreActions(a)),
+            ],
         spec: {
           inputs: parse<Array<Obj>>(a.inputs),
           profile: a.profile,
@@ -21319,9 +21327,11 @@ export const makeTasks = (
         ...(lt === undefined ? {} : { list: lt.list, listTask: { _tag: "task", id: lt.t.id } }),
         ...(completeness === undefined ? {} : { completeness }),
         ...nonEmptyActions("profileActions", backs),
-        ...(yield* Effect.map(pasteFigures(a, ts, covered), (paste) =>
-          paste === undefined ? {} : { paste },
-        )),
+        ...(!asks("paste")
+          ? {}
+          : yield* Effect.map(pasteFigures(a, ts, covered), (paste) =>
+              paste === undefined ? {} : { paste },
+            )),
       };
     });
 

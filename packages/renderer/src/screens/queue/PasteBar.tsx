@@ -581,7 +581,7 @@ export function PasteBar({
           <SeveralLinksPane
             draft={several}
             setDraft={setSeveral}
-            waiting={paste.reduce((n, a) => n + a.spec.inputs.length, 0)}
+            waiting={paste.reduce((n, a) => n + a.spec.inputs.length, flow.comingLinks)}
             looking={looking}
             caret={flow.caret}
             onCaret={flow.caretTaken}

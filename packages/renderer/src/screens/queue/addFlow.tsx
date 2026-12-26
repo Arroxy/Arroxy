@@ -31,12 +31,16 @@ import {
   type Action,
   type Add,
   AddGone,
+  type EditItem,
   type Fill,
   type PlanPayload,
   type Task,
   type Toast,
   usePaste,
+  usePasteComing,
+  usePasteRead,
   useStore,
+  type WriteReport,
 } from "@/store";
 import { linksOf, marksCopy, pasteActions, pasteIsOne, usePasteOptions } from "@/view/paste";
 import { usePasteTasks } from "@/view/pasteTasks";
@@ -184,8 +188,13 @@ export type AddFlow = {
   readonly cardLink: string | undefined;
   /** The links of a look-up of several on its way, or whose paste is still to show: what the bar plans meanwhile. */
   readonly awaitedLinks: ReadonlyArray<string> | undefined;
-  /** How many links a look-up of several is reading, the box's or Several links', until it ends or its paste shows. */
+  /**
+   * How many links a look-up of several is reading, the box's or Several links', until it ends or
+   * its paste shows; else how many the paste holds that a window found as it opened, until that shows.
+   */
   readonly beingRead: number | undefined;
+  /** How many links the paste holds that a window found as it opened, until it shows; 0 for none. */
+  readonly comingLinks: number;
   /** A look-up is on its way. */
   readonly looking: boolean;
   /** Download, Add without starting or Choose first's switch is on its way. */
@@ -340,6 +349,8 @@ export function useAddFlowPane(
 /** The paste's Undo after it was set aside: the core's `restore_paste`. */
 export const undoOf = (actions: ReadonlyArray<Action>) =>
   actions.find((a) => a.code === "restore_paste");
+/** What the bar does before it sends a toast's Undo, and once the core has done it. */
+type Around = { readonly first?: () => void; readonly done?: () => void };
 /** Until when the Undo is offered. */
 export const untilOf = (a: Action): { readonly until?: string } => {
   const until = (a.params as { readonly until?: string } | undefined)?.until;
@@ -438,6 +449,22 @@ export function AddFlowProvider({
   const pasteNow = useRef(paste);
   pasteNow.current = paste;
   const { rows, known, reading } = usePasteTasks(paste);
+  // The paste this window found as it opened while the core still works it out: the bar says that
+  // it is read, and Clear takes it. A look-up of this window takes its place, and shows no sooner
+  // than it would: `replacedBy`, its add and how many links it has; of one, the box is the card.
+  const found = usePasteComing();
+  const opening = !usePasteRead();
+  const [replacedBy, setReplacedBy] = useState<{ add?: string | undefined; links: number }>();
+  const newer = replacedBy?.add && replacedBy.links > 1 ? [[replacedBy.add, replacedBy.links]] : [];
+  const coming = (opening ? (replacedBy ? (newer as [string, number][]) : [...found]) : []).filter(
+    ([key]) => !leaving.has(key),
+  );
+  // The paste found is back in the place of the add `key`.
+  const foundIsBack = (key: string) => setReplacedBy((now) => (now?.add === key ? undefined : now));
+  const comingLinks = coming.reduce((n, [, links]) => n + links, 0);
+  // The paste found, while it is still worked out, for what reads it after an await.
+  const foundNow = useRef<ReadonlyMap<string, number> | undefined>(undefined);
+  foundNow.current = opening ? found : undefined;
   const options = usePasteOptions(paste, s, held);
   // The options now, for what reads them after an await.
   const optionsNow = useRef(options);
@@ -460,7 +487,7 @@ export function AddFlowProvider({
   // aside; and that count for the paste a look-up from this window is replacing, until the new
   // paste shows.
   const linksNow = useRef(0);
-  linksNow.current = linksOf(paste);
+  linksNow.current = linksOf(paste) + comingLinks;
   const replacing = useRef<{ count: number; before: ReadonlySet<string> } | undefined>(undefined);
   // The paste the last one set aside, until it is back or a new look-up: see `openPaste`.
   const swapBack = useRef<{ keys: ReadonlySet<string>; open: boolean } | undefined>(undefined);
@@ -482,20 +509,40 @@ export function AddFlowProvider({
     const was = replacing.current;
     if (was === undefined) return;
     if (!paste.length) return void (replacing.current = undefined);
-    if (!undoNow) return;
+    if (undoNow) tellReplaced(was, new Set(fresh.map((a) => a.ref.key)), undoNow);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- as the new paste shows and offers Undo
+  }, [pasteKeys, undoNow?.code]);
+  const tellReplaced = (
+    was: { count: number; before: ReadonlySet<string> },
+    keys: ReadonlySet<string>,
+    undo: Action,
+    around?: Around,
+  ) => {
     replacing.current = undefined;
     swapBack.current = { keys: was.before, open: false };
     replacedToast.current = {
-      keys: new Set(fresh.map((a) => a.ref.key)),
+      keys,
       withdraw: s.toast({
         key: "pastePane.replaced",
         values: { count: was.count },
-        actions: [undoNow],
-        ...untilOf(undoNow),
+        ...withUndo(undo, around),
       }),
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- as the new paste shows and offers Undo
-  }, [pasteKeys, undoNow?.code]);
+  };
+  /** A toast's Undo, for as long as the core takes it. */
+  const withUndo = (undo: Action, around?: Around) => ({
+    ...(around === undefined
+      ? { actions: [undo] }
+      : {
+          undo: () => {
+            around.first?.();
+            void unsaved(s.send(undo)).then((no) =>
+              no === undefined ? around.done?.() : s.toast(unsavedToast(no)),
+            );
+          },
+        }),
+    ...untilOf(undo),
+  });
   // The paste of one link stands in the box: one made elsewhere, or before a
   // reload, fills an empty box; once it is gone, the box that stood for it empties.
   const one = pasteIsOne(paste) ? paste[0] : undefined;
@@ -711,9 +758,8 @@ export function AddFlowProvider({
       // Set before sending: the watch may show the new paste before the add's answer comes. Each
       // send lets go only of what it set, which a newer one may have replaced.
       const opening = links.length > 1 ? { at: opened, over } : undefined;
-      const rep = paste.length
-        ? { count: by.had, before: new Set(paste.map((p) => p.ref.key)) }
-        : undefined;
+      const before = [...paste.map((p): string => p.ref.key), ...coming.map(([key]) => key)];
+      const rep = before.length ? { count: by.had, before: new Set(before) } : undefined;
       openPaste.current = opening;
       replacing.current = rep;
       swapBack.current = undefined;
@@ -728,7 +774,12 @@ export function AddFlowProvider({
           })
         : undefined;
       const added = sent?.added ?? [];
-      if (!added.length) forget();
+      if (added.length) {
+        setReplacedBy({ add: sent?.add, links: links.length });
+        // The core keeps only the last paste set aside: an earlier one's Undo is over.
+        if (!sent?.add || !replacedToast.current?.keys.has(sent.add))
+          replacedToast.current?.withdraw();
+      } else forget();
       // A link of one's own ticked in Several links stays ticked, to download again.
       const again =
         links.length > 1
@@ -873,11 +924,15 @@ export function AddFlowProvider({
             const now = optionsNow.current;
             const shows = pasteNow.current.some((a) => a.ref.key === made);
             by = { options: now, profile: shows ? now.named : undefined, ...from };
-            if (back !== undefined && !on.cleared && (await putBack(made, back))) prior = undefined;
+            if (back !== undefined && !on.cleared && (await putBack(made, back))) {
+              prior = undefined;
+              foundIsBack(made);
+            }
           } else by = { options: optionsNow.current, ...from };
           all = [...all, ...more];
           continue;
         }
+        if (made !== undefined && foundNow.current) void offerFound(made);
         setSaid(sent.said);
         if (sent.out === "added" || inBox !== undefined) {
           if (asked !== undefined) return sent.out === "added";
@@ -1111,9 +1166,22 @@ export function AddFlowProvider({
    * long. The adds whose Clear the core refuses, as one changed since the window read it, are
    * told in one toast and stay the paste the box may stand for.
    */
-  const clearPaste = async (of: ReadonlyArray<Add> = paste) => {
-    const clear = pasteActions(of, "clear");
-    for (const a of clear) gone.current.add(a.add.ref.key);
+  const clearPaste = (of: ReadonlyArray<Add> = paste) =>
+    clearAdds(
+      pasteActions(of, "clear").map(({ add, action }) => ({
+        key: add.ref.key,
+        links: linksOf([add]),
+        send: () => s.send(action),
+      })),
+    );
+  type Clearing = {
+    readonly key: string;
+    readonly links: number;
+    readonly send: () => Promise<WriteReport | undefined>;
+  };
+  // `first`: what an Undo of it does first, for adds hidden before they showed.
+  const clearAdds = async (clear: ReadonlyArray<Clearing>, first?: () => void) => {
+    for (const a of clear) gone.current.add(a.key);
     const refused: Unsaved[] = [];
     const sent = await Promise.all(
       // Each report is read as `useAct` reads one. The provider holds the whole window, so it
@@ -1122,14 +1190,15 @@ export function AddFlowProvider({
         let no: Unsaved | undefined;
         let report: Awaited<ReturnType<typeof s.send>> | undefined;
         try {
-          report = await s.send(a.action);
+          report = await a.send();
           no = unsavedIn(report);
         } catch (e) {
           no = unsavedBy(e);
         }
-        if (no === undefined) return { add: a.add, report };
+        if (no === undefined) return { links: a.links, report };
         refused.push(no);
-        gone.current.delete(a.add.ref.key);
+        gone.current.delete(a.key);
+        setLeaving((was) => (was.has(a.key) ? new Set([...was].filter((k) => k !== a.key)) : was));
         return undefined;
       }),
     );
@@ -1144,14 +1213,76 @@ export function AddFlowProvider({
       ),
     );
     if (!undo) return;
-    const adds = cleared.map((x) => x.add);
-    const count = of === paste && refused.length === 0 ? linksNow.current : linksOf(adds);
+    const count = cleared.reduce((n, x) => n + x.links, 0);
     s.toast({
       key: "pastePane.cleared",
       values: { count },
-      actions: [undo],
-      ...untilOf(undo),
+      ...withUndo(undo, first && { first }),
     });
+  };
+  /** The Clear of the add `key` of `links` whose record, which would offer it, hasn't come. */
+  const clearingOf = (key: string, links: number): Clearing => ({
+    key,
+    links,
+    send: async () => {
+      const r = await s.edit([{ ref: { _tag: "add", key }, patch: { clear: true } } as EditItem]);
+      // Gone already, as once another window took it: as cleared.
+      return r.results.every((k) => k.skipped.some((c) => c.code === "not_found")) ? undefined : r;
+    },
+  });
+  const hide = (keys: ReadonlyArray<string>) => setLeaving((was) => new Set([...was, ...keys]));
+  const unhide = (keys: ReadonlyArray<string>) => {
+    for (const key of keys) gone.current.delete(key);
+    setLeaving((was) => new Set([...was].filter((k) => !keys.includes(k))));
+  };
+  /** Clears the `pastes` this window found, still worked out. */
+  const clearFound = (pastes: ReadonlyArray<readonly [string, number]>) => {
+    const keys = pastes.map(([key]) => key);
+    hide(keys);
+    return clearAdds(
+      pastes.map(([key, links]) => clearingOf(key, links)),
+      () => unhide(keys),
+    );
+  };
+  /**
+   * Clears the add `key` of a look-up made while the paste this window found is still worked out,
+   * as `clearShown` does, but at once: it shows only after that paste would, and the core puts a
+   * changed paste back only for a while. `ofPaste`: the Clear was of the paste, so the one put
+   * back is cleared in turn, its toast offering the Undo. So is one back already, as by another
+   * window's Undo, which this add can't put back; the Clear of one gone for good says nothing.
+   */
+  const clearUnread = async (key: string, ofPaste: boolean) => {
+    const was = [...(foundNow.current ?? [])];
+    gone.current.add(key);
+    hide([key, ...(ofPaste ? was.map(([k]) => k) : [])]);
+    const back = await undoIn(key);
+    const old = back && restoredBy(back);
+    if (back !== undefined && old !== undefined && (await putBack(key, back))) {
+      foundIsBack(key);
+      if (!ofPaste) return unhide([old]);
+      return clearFound([[old, was.find(([k]) => k === old)?.[1] ?? 1]]);
+    }
+    await clearAdds([clearingOf(key, 1)]);
+    if (ofPaste) await clearFound(was);
+  };
+  /**
+   * Offers the Undo of the changed paste this window found, which the add `key` set aside, without
+   * waiting for that add to show, by when the core may take the Undo no more.
+   */
+  const offerFound = async (key: string) => {
+    const was = replacing.current;
+    const undo = was && (await undoIn(key));
+    if (!undo || replacing.current !== was || gone.current.has(key)) return;
+    const done = () => {
+      foundIsBack(key);
+      const old = restoredBy(undo);
+      if (old !== undefined) unhide([old]);
+      // The box stood for the add, which the Undo cleared.
+      if (boxPasteNow.current?.of !== key) return;
+      if (textNow.current === boxPasteNow.current.text) setText("");
+      setBoxPaste(undefined);
+    };
+    tellReplaced(was, new Set([key]), undo, { done });
   };
   /** The Undo the core offers on the add `key` for a changed paste it set aside, as it stands now. */
   const undoIn = (key: string) =>
@@ -1179,6 +1310,7 @@ export function AddFlowProvider({
   // Clears the add `key` once it shows in the paste, which it may have already, and keeps it out
   // of the box meanwhile.
   const clearWhenShown = (key: string, ofPaste = false) => {
+    if (foundNow.current) return void clearUnread(key, ofPaste);
     gone.current.add(key);
     clearOnShow.current.set(key, ofPaste);
     setLeaving((was) => new Set([...was, key]));
@@ -1256,6 +1388,10 @@ export function AddFlowProvider({
     const showed = clearsPaste ? pasteActions(paste, "clear").map((a) => a.add.ref.key) : [];
     if (clearsPaste) void clearPaste();
     else if (boxPaste?.add === "" && boxPaste.of !== undefined) clearWhenShown(boxPaste.of);
+    if (clearsPaste && coming.length > 0) {
+      if (replacedBy === undefined) void clearFound(coming);
+      else for (const [key] of coming) void clearUnread(key, true);
+    }
     const on = boxLookUp.current ?? (clearsPaste ? onWay.current : undefined);
     if (on) {
       setRead(undefined);
@@ -1737,7 +1873,8 @@ export function AddFlowProvider({
     copied,
     cardLink,
     awaitedLinks: awaitedPaste?.links,
-    beingRead: readShows ? undefined : read?.count,
+    beingRead: (readShows ? undefined : read?.count) ?? (comingLinks > 0 ? comingLinks : undefined),
+    comingLinks,
     looking,
     busy,
     sending,

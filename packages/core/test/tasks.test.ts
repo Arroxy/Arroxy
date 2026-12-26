@@ -4293,14 +4293,14 @@ it.effect(
 // After a start with a paste of thousands left waiting, everyone who asked about
 // the queue waited half a minute, the window that opens among them.
 it.effect(
-  "the queue, and which downloads need a person, are answered without a read for each link of a paste still waiting",
+  "the queue, which downloads need a person, and a paste's links alone are answered without a read for each link of a paste still waiting",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
       const links = Array.from({ length: 40 }, (_, i) => `https://fake.test/w${i}`);
       yield* paste(h.call, ...links);
       let reads = 0;
-      const [queue, asking] = yield* Effect.acquireUseRelease(
+      const [queue, asking, pasted] = yield* Effect.acquireUseRelease(
         Effect.sync(() => {
           const all = StatementSync.prototype.all;
           StatementSync.prototype.all = function (this: StatementSync, ...args) {
@@ -4313,12 +4313,18 @@ it.effect(
           Effect.all([
             h.call("get", { ref: theQueue }),
             h.call("find", { of: { _tag: "task", where: { needsPerson: true } } }),
+            h.call("find", {
+              of: { _tag: "add", where: { offersDownload: true } },
+              fields: ["spec.inputs"],
+            }),
           ]),
         (all) => Effect.sync(() => void (StatementSync.prototype.all = all)),
       );
       const sections: ReadonlyArray<Rec> = queue["sections"];
       expect(sections.filter((s) => s["count"] > 0)).toEqual([]);
       expect(asking["records"]).toEqual([]);
+      const [add]: ReadonlyArray<Rec> = pasted["projected"];
+      expect(add?.["fields"]["spec.inputs"]).toHaveLength(links.length);
       expect(reads).toBeLessThan(links.length);
     }),
 );

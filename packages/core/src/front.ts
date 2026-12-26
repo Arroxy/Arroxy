@@ -4885,7 +4885,7 @@ export const makeFront = (deps: {
       }
       if (of["_tag"] === "add" && where !== undefined)
         return yield* pageOf(yield* tasks.addPlaces(yield* addSetOf(where, ["of"])), (k) =>
-          tasks.addRecord(k),
+          tasks.addRecord(k, false, fields),
         );
       if (of["_tag"] === "task" || of["_tag"] === "add") {
         const r = yield* recordOf(of as TaskOrAdd, false, session);

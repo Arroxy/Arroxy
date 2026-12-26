@@ -1379,6 +1379,46 @@ export function useResultNow(id: string | undefined): Result | null | undefined 
     : (([...set.records.values()][0] as unknown as Result | undefined) ?? null);
 }
 
+/**
+ * The adds of the paste a window finds as it opens, by key, and how many
+ * links each holds, until `usePaste` has them: the core works out a paste of
+ * thousands for seconds, and gives its links at once. None where none waits.
+ */
+export function usePasteComing(): ReadonlyMap<string, number> {
+  const c = useContext(Ctx);
+  if (!c) throw new Error("usePasteComing outside StoreProvider");
+  const l = c.core;
+  const read = usePasteRead();
+  const device = useSyncExternalStore(l.subscribe, () => l.get().device);
+  const [found, setFound] = useState<ReadonlyMap<string, number>>(noLinks);
+  useEffect(() => {
+    if (device === undefined || read) return;
+    let stale = false;
+    const of = { _tag: "add", where: { device: [device], offersDownload: true } };
+    l.call("find", { of, fields: ["spec.inputs"], page: { limit: PAGE } }).then(
+      (r) => {
+        const { projected = [] } = r as {
+          readonly projected?: ReadonlyArray<{
+            readonly ref: { readonly key: string };
+            readonly fields: { readonly [f: string]: ReadonlyArray<unknown> | undefined };
+          }>;
+        };
+        const links = projected.map(
+          (a) => [a.ref.key, a.fields["spec.inputs"]?.length ?? 0] as const,
+        );
+        if (!stale) setFound(new Map(links));
+      },
+      // Without it the paste shows once `usePaste` has it.
+      () => {},
+    );
+    return () => {
+      stale = true;
+    };
+  }, [l, device, read]);
+  return read ? noLinks : found;
+}
+const noLinks: ReadonlyMap<string, number> = new Map();
+
 /** Whether the core has answered the watch `usePaste` follows, so that no paste there means none. */
 export function usePasteRead(): boolean {
   const c = useContext(Ctx);
