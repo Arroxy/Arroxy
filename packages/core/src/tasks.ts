@@ -17437,7 +17437,6 @@ export const makeTasks = (
           return {
             outcomes: new Map([["", { _tag: "skipped", code: "expired" } as Outcome]]),
             notBuilt,
-            misfit: false,
           };
         verb = verbOf(reach.verb);
         members = [...reach.keys].map(([id, revision]) => ({ id, revision }));
@@ -17457,7 +17456,7 @@ export const makeTasks = (
         }));
 
       // A reach's call writes its own verb, and only that.
-      if (verb !== undefined && !fits(verb, p)) return { outcomes, notBuilt, misfit: true };
+      if (verb !== undefined && !fits(verb, p)) return { outcomes, notBuilt };
 
       if (!dry && Object.keys(p).length === 1 && (p.want === "go" || p.want === "paused")) {
         const [only, ...more] = members;
@@ -17474,7 +17473,6 @@ export const makeTasks = (
               byItself,
             ),
             notBuilt,
-            misfit: false,
           };
       }
 
@@ -18276,7 +18274,7 @@ export const makeTasks = (
           for (const m of members) outcomes.set(m.id, yield* one(m));
         }),
       );
-      return { outcomes, notBuilt, misfit: false };
+      return { outcomes, notBuilt };
     });
 
   const fits = (v: Verb, p: TaskPatch): boolean => {
@@ -18300,6 +18298,16 @@ export const makeTasks = (
       case "speedLimit":
         return p.speedLimit !== undefined;
     }
+  };
+
+  // Whether a call on a set's reach writes anything but the verb the reach was
+  // offered for, which the front refuses before the batch writes anything; it
+  // reads none of the tasks, however many they are.
+  const misfits = (ref: TaskRef, p: TaskPatch): boolean => {
+    if ("id" in ref || ref.where.reach === undefined) return false;
+    const reach = reachOf(ref.where.reach);
+    const verb = reach === undefined ? undefined : verbOf(reach.verb);
+    return verb !== undefined && !fits(verb, p);
   };
 
   const noticeOf = (code: string, params: Obj, at: Micros, acts: ReadonlyArray<Obj> = []) => {
@@ -25749,6 +25757,7 @@ export const makeTasks = (
     outsideCounts,
     summarize,
     writeItem,
+    misfits,
     writeGroupWant,
     writeAdd,
     removeAdd,

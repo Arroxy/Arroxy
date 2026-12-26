@@ -4046,13 +4046,7 @@ export const makeFront = (deps: {
       for (const [n, item] of batch.entries()) planned.push(yield* planItem(item, n, removing));
 
       for (const [n, x] of planned.entries())
-        if (
-          x._tag === "task" &&
-          "where" in x.ref &&
-          x.ref.where.reach !== undefined &&
-          (yield* tasks.writeItem(x.ref, x.patch, undefined, session, true)).misfit
-        )
-          return yield* refuse(misfit(n));
+        if (x._tag === "task" && tasks.misfits(x.ref, x.patch)) return yield* refuse(misfit(n));
 
       // From the check to the last write: an atomic call holds every task
       // it reaches, so no engine change lands between them.
