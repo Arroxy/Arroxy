@@ -4,7 +4,7 @@
 // `server_unconfirmed`, until the person's yes stands in `serverOk`.  That
 // yes is the person's, never the agent's: the adapter takes none the agent
 // wrote.  Where the host shows forms it asks them itself; elsewhere the
-// refusal names the command the person runs.
+// refusal says what the person can do.
 
 import { domainToASCII } from "node:url";
 import { CallFailed } from "./core.ts";
@@ -13,12 +13,19 @@ import { Ask, type Host } from "./wait.ts";
 
 type Obj = { readonly [k: string]: unknown };
 
+// Whether an edit sets a setting whose value is a file: cookies, or a tool of one's own.
+const setsFile = (payload: Obj): boolean =>
+  Array.isArray(payload["batch"]) &&
+  (payload["batch"] as ReadonlyArray<{ readonly ref?: Obj } | null>).some(
+    (i) => i?.ref?.["_tag"] === "setting" && /^(cookies_file$|tools\.)/.test(String(i.ref["key"])),
+  );
+
 // What the call would do there, in the words that open the question.
 const asked = (payload: Obj): string => {
   const said = JSON.stringify(payload);
   return said.includes('"library.look_in"')
     ? "Look for moved files on"
-    : said.includes('"locate":') || said.includes('"_tag":"file"')
+    : said.includes('"locate":') || said.includes('"_tag":"file"') || setsFile(payload)
       ? "Take a file from"
       : "of" in payload
         ? "Look at"

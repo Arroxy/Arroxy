@@ -1320,6 +1320,18 @@ describe("a server the person never used in Arroxy", () => {
       { edit: { batch: [{ ref, patch: { value: [choices.folder] } }] } },
       "Look for moved files on",
     ],
+    ...["cookies_file", "tools.yt-dlp"].map(
+      (key) =>
+        [
+          "write",
+          {
+            edit: {
+              batch: [{ ref: { _tag: "setting", key }, patch: { value: "\\\\nas\\media\\a" } }],
+            },
+          },
+          "Take a file from",
+        ] as const,
+    ),
   ] as const;
 
   it("is named to the person in a form, never on a yes the agent wrote, and their yes sends the call with that server allowed; a no, or a form closed, sends nothing", async () => {

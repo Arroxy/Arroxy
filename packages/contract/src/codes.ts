@@ -3341,7 +3341,7 @@ export const refusals = {
     "The drive with Arroxy's data is full, so this couldn't be saved. Free up some room, then try again.",
   ),
   server_unconfirmed: e(
-    "It uses a server this Arroxy has never used, which only the person may allow: they can run its command",
+    "It uses a server this Arroxy has never used, which only the person may allow: they can run its command. Where it has none, the call is too long for one: they can save a download on that server from Arroxy's window, and then you can send the call again",
   ),
 };
 

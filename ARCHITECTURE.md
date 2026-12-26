@@ -1640,7 +1640,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Why: whoever runs a proxy sees where Arroxy goes, going around the person's own shows sites their address, and a site's text can talk an agent into a write.
 - **An agent uses a server by its own address (`\\server\share`) only where the person uses it already, or on their yes:** a core on Windows refuses its plan, add or edit whole as `server_unconfirmed` before anything looks there (`front.ts`, `serversAsked`).
   The yes, `serverOk`, names the server it is for: the adapter asks, and takes none from an agent, as for the route (`packages/mcp/src/servers.ts`).
-  Where the host shows no form, the refusal names the command that sends the same call.
+  Where the host shows no form, the refusal names the command that sends the same call, or none for a call too long for a terminal, whose server the person allows by saving a download there from the window.
   In use is a server any profile or your defaults named a folder on, that Arroxy ever reached a folder on, or that a drive is mapped to now; a mapped drive's letter never asks.
   The server is the host, not the share, by the name given: another name or number of the same computer is another server, since a look-up of it would be a look.
   Every folder and file of a call is found by its type, `Path` or `Folder` (`packages/contract/src/places.ts`), so a field added later with either is covered.

@@ -49,7 +49,7 @@ import {
   type ResetPart,
   skips,
 } from "@arroxy/contract/codes";
-import { commandLine } from "@arroxy/os/commandLine";
+import { commandLine, jsonWord } from "@arroxy/os/commandLine";
 import { english, putIn, said } from "./english.ts";
 import { decodeRequest, decodeStrict } from "@arroxy/contract/decode";
 import {
@@ -6048,6 +6048,10 @@ export const makeFront = (deps: {
     return turns[p["light"] === true ? "light" : "whole"].withPermits(1)(work);
   };
 
+  // The longest command worth giving a person, a little under the 8,191
+  // characters Command Prompt takes.
+  const LONGEST_COMMAND = 8_000;
+
   // An AI agent's call over MCP that names, by its address, a server the
   // person hasn't used in Arroxy is refused before anything looks there,
   // but for those `ok` names as allowed by them: a look alone signs this
@@ -6062,11 +6066,12 @@ export const makeFront = (deps: {
       const used = yield* deps.serversUsed;
       const servers = [...named].filter((s) => !used.has(s));
       if (servers.length === 0) return undefined;
+      const command = commandLine(["arroxy", "call", method, jsonWord(p)]);
       return {
         _tag: "server_unconfirmed",
         message: refusals.server_unconfirmed.message,
         servers,
-        command: commandLine(["arroxy", "call", method, JSON.stringify(p)]),
+        ...(command.length > LONGEST_COMMAND ? {} : { command }),
       } satisfies Refusal;
     });
 

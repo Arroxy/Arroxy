@@ -201,11 +201,11 @@ export const Refusal = annotate(
     // An AI agent's call names servers, by their own address, that this
     // Arroxy has never used: nothing was looked at, and only the person's yes
     // lets it through (`serverOk`).  `command`: the same call, for the person
-    // to run.
+    // to run; none for a call longer than a command line takes.
     tagged("server_unconfirmed", {
       message: OwnText,
       servers: arr(OwnText),
-      command: OwnText,
+      command: opt(OwnText),
     }),
   ]),
   { identifier: "Refusal" },

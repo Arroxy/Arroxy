@@ -3942,7 +3942,7 @@ it.effect(
 
 // What a look at a server gives away, the person's sign-in, is gone with the look.
 it.effect(
-  "an AI agent's call that names a server the person never used in Arroxy is refused whole, with the command that sends it, unless they allowed that very server; one their defaults name, a mapped drive and a person's own call go through",
+  "an AI agent's call that names a server the person never used in Arroxy is refused whole, with the command that sends it, unless they allowed that very server, or with none where the call is too long for a command line; one their defaults name, a mapped drive and a call from the window, the phone or the command line go through",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -3955,12 +3955,21 @@ it.effect(
       const refused = yield* Effect.flip(asAgent("plan", { of }));
       expect(refused).toMatchObject(asked);
       expect(refused["command"]).toContain("arroxy call plan ");
+      const many = Array.from({ length: 200 }, (_, n) => ({
+        _tag: "link",
+        url: `https://fake.test/a-link-of-an-everyday-length/${n}`,
+      }));
+      const long = yield* Effect.flip(asAgent("add", { inputs: many, choices }));
+      expect(long).toMatchObject(asked);
+      expect(long).not.toHaveProperty("command");
       expect(yield* Effect.flip(asAgent("add", { inputs, choices }))).toMatchObject(asked);
       expect(yield* Effect.flip(asAgent("edit", defaults))).toMatchObject(asked);
       expect(yield* Effect.flip(asAgent("plan", { of, serverOk: ["other"] }))).toMatchObject(asked);
       yield* asAgent("plan", { of, serverOk: ["nas"] });
       yield* asAgent("plan", { of: { ...of, choices: { folder: "Z:\\media" } } });
       yield* h.callAs("cli", "plan", { of }, h.device);
+      yield* h.callAs("renderer", "plan", { of }, h.device);
+      yield* h.callFromPhone("plan", { of });
       yield* h.call("edit", defaults);
       yield* asAgent("add", { inputs, choices: { folder: "\\\\nas\\other share" } });
     }),
