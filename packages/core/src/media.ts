@@ -2077,6 +2077,9 @@ export const makeMedia = Effect.fn(function* (
   const containers = new Map<string, Container>();
   // The codec a pass converts its picture to, by its key, kept as `ops` is.
   const codecs = new Map<string, Encode["codec"]>();
+  // The passes converting their picture a second time, held to the
+  // download's rate, by key: until the pass ends, however it does.
+  const secondRuns = new Set<string>();
   // The encoder converting a pass's picture, by its key: the one that ran
   // last, kept as `ops` is.
   const encoders = new Map<string, { readonly on: "cpu" | "gpu"; readonly name: string }>();
@@ -2868,10 +2871,14 @@ export const makeMedia = Effect.fn(function* (
         let using = fellBack.has(id) ? [] : (cards() ?? []);
         const work = Effect.gen(function* () {
           // Added first, so they run last: a pass that fails or is stopped
-          // leaves no temp file, and counts as converting no more until then.
+          // leaves no temp file, and counts as converting no more until then,
+          // nor as in its second run.
           yield* Scope.addFinalizer(
             yield* Effect.scope,
-            Effect.sync(() => void converted.delete(id)),
+            Effect.sync(() => {
+              converted.delete(id);
+              secondRuns.delete(id);
+            }),
           );
           const temps: Array<string> = [];
           yield* removeAtEnd(temps);
@@ -3210,7 +3217,14 @@ export const makeMedia = Effect.fn(function* (
             madeRate !== undefined &&
             madeRate > d.holdTo
           ) {
-            const capped = yield* make({ ...used, maxRate: d.holdTo }, again).pipe(
+            // Told before it begins, so the first run's progress never stands
+            // for this one's.
+            secondRuns.add(id);
+            progress.delete(id);
+            const capped = yield* Effect.andThen(
+              onProgress(step),
+              make({ ...used, maxRate: d.holdTo }, again),
+            ).pipe(
               Effect.map((m): typeof first | undefined => m),
               Effect.catchIf(
                 (e) => e._tag === "engine_error",
@@ -3707,6 +3721,8 @@ export const makeMedia = Effect.fn(function* (
     containerOf: (step: StepRef) => containers.get(keyOf(step)),
     // The codec it converts its picture to, which a cap alone leaves to it.
     codecOf: (step: StepRef) => codecs.get(keyOf(step)),
+    // Whether it converts the picture a second time now, for a smaller file.
+    secondRunOf: (step: StepRef) => secondRuns.has(keyOf(step)),
     // What converts a running pass's picture: the processor or the
     // graphics card, and the encoder's name for people.
     encoderOf: (step: StepRef) => encoders.get(keyOf(step)),

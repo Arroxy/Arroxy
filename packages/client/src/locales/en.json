@@ -1820,6 +1820,8 @@
       "other": "Working on the files"
     },
     "convertingTo": "Converting the picture to {to}",
+    "convertingAgain": "Converting again for a smaller file",
+    "secondRun": "second run, for a smaller file",
     "passing": "{what} · {percent}",
     "passingLeft": "{what} · {percent} · about {left} left",
     "timeLeft": "about {left} left",

@@ -24,7 +24,7 @@ import {
   triesSameAccount,
   troubleFixes,
 } from "@arroxy/client/status";
-import { type Coded, profileFromText } from "@arroxy/client/text";
+import { codeKey, type Coded, profileFromText } from "@arroxy/client/text";
 import { FindPage } from "@arroxy/contract/calls";
 import { placeNames, recordedStates } from "@arroxy/contract/base";
 import { skips } from "@arroxy/contract/codes";
@@ -3267,6 +3267,9 @@ const passText = (step: Obj, w: Wording) => {
       : "";
   return [
     `${what}: ${w.value("StepState", String(step["state"]))}`,
+    ...(step["secondRun"] === true
+      ? [`, ${wordsFor()(codeKey("status", "secondRun"), { defaultValue: "" })}`]
+      : []),
     ...(encoder === undefined
       ? []
       : [`, on ${w.value("EncoderPlace", String(encoder["on"]))} (${String(encoder["name"])})`]),

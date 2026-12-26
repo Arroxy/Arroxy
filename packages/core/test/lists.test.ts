@@ -515,6 +515,7 @@ const setup = Effect.gen(function* () {
     forget: () => {},
     containerOf: () => undefined,
     codecOf: () => undefined,
+    secondRunOf: () => false,
   };
   const homes = homesOf("linux", path.join(dir, "home"));
   // Old Arroxy's folder, there once a test makes it, and a folder of its

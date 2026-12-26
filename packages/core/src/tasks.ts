@@ -21238,6 +21238,7 @@ export const makeTasks = (
             : {
                 to: makes,
                 ...(plan.made === "video" && into !== undefined ? { into } : {}),
+                ...(media().secondRunOf(ref) ? { secondRun: true as const } : {}),
               };
         const state =
           status === "done"

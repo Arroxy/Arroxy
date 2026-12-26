@@ -441,9 +441,11 @@ export const statusOf = (t: Task, where: "row" | "pane" = "row"): Status => {
   if (run?.kind === "pass") {
     const op = run.op && passOps.has(run.op) ? run.op : "other";
     const what =
-      where === "pane" && op === "convert_picture" && run.to
-        ? { what: "status.convertingTo", to: run.to }
-        : { what: `status.pass.${op}` };
+      op === "convert_picture" && run.secondRun
+        ? { what: "status.convertingAgain" }
+        : where === "pane" && op === "convert_picture" && run.to
+          ? { what: "status.convertingTo", to: run.to }
+          : { what: `status.pass.${op}` };
     const r = run.progress;
     if (!r?.total) return { tone: "running", key: what.what, values: what };
     const ratio = Math.min(1, (r.done ?? 0) / r.total);

@@ -297,6 +297,25 @@ describe("a task's status line", () => {
       key: "status.pass.convert_picture",
     },
     {
+      what: "the picture's second conversion, for a smaller file",
+      t: () =>
+        task(
+          { _tag: "active" },
+          [
+            {
+              id: "s1",
+              kind: "pass",
+              op: "convert_picture",
+              state: "running",
+              outputs: [],
+              secondRun: true,
+            },
+          ],
+          true,
+        ),
+      key: "status.convertingAgain",
+    },
+    {
       what: "a made file whose folder's drive gives no answer",
       t: () =>
         task(

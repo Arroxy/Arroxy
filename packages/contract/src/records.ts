@@ -380,6 +380,10 @@ export const Step = struct({
   // for a video, the file format it puts the picture and the sound into.
   to: opt(ConvertTarget),
   into: opt(PassFile),
+  // While a pass converts the picture a second time, for a smaller file, as
+  // the first came out above the download's picture rate: its progress starts
+  // again from nothing.
+  secondRun: opt(Yes),
   // The attempt running or last ended: whether it went out signed in, on
   // which route, with which engine and the engine's own strategy, and
   // whether the site proof it asked for went with it (absent: it asked for

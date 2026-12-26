@@ -1264,6 +1264,7 @@ const setup = Effect.gen(function* () {
     forget: () => {},
     containerOf: (step: StepRef) => passContainers.get(stepId(step)),
     codecOf: () => undefined,
+    secondRunOf: () => false,
   };
 
   // Folders on a drive that is unplugged: each reads offline, as does

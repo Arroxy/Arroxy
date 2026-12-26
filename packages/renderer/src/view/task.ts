@@ -208,7 +208,10 @@ export const fetchParts = (
  */
 export const stepLine = (
   x: Words,
-  s: Pick<Task["steps"][number], "kind" | "state" | "progress" | "encoder" | "converted">,
+  s: Pick<
+    Task["steps"][number],
+    "kind" | "state" | "progress" | "encoder" | "converted" | "secondRun"
+  >,
   failure?: { readonly code: string; readonly params?: unknown },
 ): ReadonlyArray<string> => {
   const p = s.progress;
@@ -232,6 +235,7 @@ export const stepLine = (
           }),
         ]
       : []),
+    ...(running && s.secondRun ? [x.t("code.status.secondRun")] : []),
     ...(c?.sdr ? [x.t("details.madeSdr")] : []),
     ...(where === undefined
       ? took === undefined

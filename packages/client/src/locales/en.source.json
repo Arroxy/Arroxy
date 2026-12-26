@@ -6083,6 +6083,14 @@
       "text": "Converting the picture to {to}",
       "note": "Status line while a video's picture is re-encoded. {to} is the video codec it is converted to, such as H.264 or AV1."
     },
+    "convertingAgain": {
+      "text": "Converting again for a smaller file",
+      "note": "Status line while a video's picture is converted a second time by itself, because the first try made a larger file than wanted; the progress starts again from 0%. It stands where Converting the picture stood, so keep it short."
+    },
+    "secondRun": {
+      "text": "second run, for a smaller file",
+      "note": "Fragment in the line of a conversion step, after its percentage or state: the picture is being converted a second time by itself, because the first try made a larger file than wanted. It follows another phrase, so it starts with a small letter."
+    },
     "passing": {
       "text": "{what} · {percent}",
       "note": "Status line joining what a download is doing with its progress. {what} is one of the processing phrases (merging, cutting...), or 'Downloading' or 'Paused' for a post's images; {percent} is a percentage such as '45%'."
