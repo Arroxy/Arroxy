@@ -1984,7 +1984,8 @@ const filledSound = (info: Obj): ((f: Obj) => Obj) => {
 };
 
 // What YouTube says a sound format's track is, from the content tags on
-// its link: `original`, `dubbed`, or `dubbed-auto` for an AI dub.  A direct
+// its link: `original`, `dubbed`, `dubbed-auto` for an AI dub, or
+// `descriptive` for one with the picture described.  A direct
 // copy's link has them in its query (`xtags=acont%3Ddubbed-auto%3Alang%3Dde-DE`),
 // a streamed copy's among the `;`-joined params of a path segment
 // (`sgoap/…%3Bxtags%3Dacont%3Ddubbed-auto:lang%3Dde-DE`).  yt-dlp 2026.11.23
@@ -2225,7 +2226,14 @@ export const offerOf = (info: Obj, link: string, route: Route): Offer => {
       vr ||= /\b(?:equi|mesh)/i.test(note);
     }
     if (hasSound) {
-      const language = languageTag(str(f, "language"));
+      const content = contentOf(f);
+      const said = languageTag(str(f, "language"));
+      // yt-dlp names a described track's language `<code>-desc` by its
+      // English name, and a streamed copy's by its spoken language alone, or
+      // as the original (yt-dlp issue 16414).  Its link's tag says it too, so
+      // it is never merged into the spoken track.
+      const describes = content === "descriptive" || said.endsWith("-desc");
+      const language = describes && !said.endsWith("-desc") ? `${said}-desc` : said;
       const sound = partId("sound", { language });
       const preference = num(f, "language_preference") ?? 0;
       const seen: SoundTrack = sounds.get(sound) ?? {
@@ -2237,14 +2245,15 @@ export const offerOf = (info: Obj, link: string, route: Route): Offer => {
       };
       // A track's labels from any of its formats: YouTube tags an AI dub on
       // its copies' links (`contentOf`), older yt-dlp noted it only on the
-      // streamed copies, and yt-dlp names a described track's language
-      // `<code>-desc`.
+      // streamed copies.
       sounds.set(sound, {
         language,
-        original: seen.original || preference >= ORIGINAL_PREFERENCE || /\boriginal\b/i.test(note),
+        original:
+          !describes &&
+          (seen.original || preference >= ORIGINAL_PREFERENCE || /\boriginal\b/i.test(note)),
         isDefault: seen.isDefault || preference === DEFAULT_PREFERENCE || /\(default\)/i.test(note),
-        aiDubbed: seen.aiDubbed || /dubbed-auto/i.test(note) || contentOf(f) === "dubbed-auto",
-        audioDescription: seen.audioDescription || language.endsWith("-desc"),
+        aiDubbed: seen.aiDubbed || /dubbed-auto/i.test(note) || content === "dubbed-auto",
+        audioDescription: describes,
       });
       carries.push(sound);
     }
@@ -2286,7 +2295,9 @@ export const offerOf = (info: Obj, link: string, route: Route): Offer => {
         kind: "sound",
         // yt-dlp tags a described track `<language>-desc`: its id keeps the
         // tag, its language is the spoken one.
-        language: s.language === "und" ? undefined : languageNow(s.language.replace(/-desc$/, "")),
+        language: /^und(-desc)?$/.test(s.language)
+          ? undefined
+          : languageNow(s.language.replace(/-desc$/, "")),
         original: flag(s.original),
         siteDefault: flag(s.isDefault && !s.original),
         aiDubbed: flag(s.aiDubbed),

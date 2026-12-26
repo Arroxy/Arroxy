@@ -969,8 +969,9 @@ describe("probe", () => {
   // `language`), for the watermark on its TikTok extractor, and for the AI
   // dub on yt-dlp 2026.10.10's -J of an auto-dubbed YouTube video
   // (2026-10-20).  A person's dub carries `acont=dubbed` where an AI dub's
-  // link carries `acont=dubbed-auto` (captured/youtube-ai-dubs.json), as
-  // other YouTube clients read it.
+  // link carries `acont=dubbed-auto` (captured/youtube-ai-dubs.json), and a
+  // described track's `acont=descriptive`, as other YouTube clients read it;
+  // yt-dlp calls such a streamed copy the original (its issue 16414).
   it.effect(
     "labels premium, damaged, watermarked, spatial, AI-dubbed, described and 360° formats as the site notes them, demoting the flawed",
     () =>
@@ -1010,6 +1011,15 @@ describe("probe", () => {
               language: "fr-FR",
               url: "https://rr1---sn-ab.googlevideo.com/videoplayback?xtags=acont%3Ddubbed%3Alang%3Dfr-FR",
             }),
+            sound("140-2", { format_note: "Japanese original (default), medium", language: "ja" }),
+            row("96-1", {
+              format_note: "(original)",
+              acodec: "mp4a.40.2",
+              language: "ja",
+              language_preference: 10,
+              protocol: "m3u8_native",
+              url: "https://manifest.googlevideo.com/api/manifest/hls_playlist/itag/96/sgoap/gir%3Dyes%3Bitag%3D140%3Bxtags%3Dacont%3Ddescriptive:lang%3Dja/playlist/index.m3u8",
+            }),
           ],
         });
         const byId = new Map(offer.formats.map((f) => [f.id, f]));
@@ -1031,6 +1041,12 @@ describe("probe", () => {
           language: "en",
           audioDescription: true,
         });
+        const described = offer.parts.find((p) => p.id === "sound:ja-desc");
+        expect(described).toMatchObject({ language: "ja", audioDescription: true });
+        expect(described).not.toHaveProperty("original");
+        const spoken = offer.parts.find((p) => p.id === "sound:ja");
+        expect(spoken).toMatchObject({ original: true });
+        expect(spoken).not.toHaveProperty("audioDescription");
         expect(offer.parts.find((p) => p.id === "sound:en")).not.toHaveProperty("aiDubbed");
         // A person's dub is no AI dub.
         expect(offer.parts.find((p) => p.id === "sound:fr-fr")).not.toHaveProperty("aiDubbed");
