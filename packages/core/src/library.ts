@@ -257,6 +257,8 @@ const remadeFrom = (
   } satisfies MadeFrom);
 };
 
+// Whose own file is asked for, of which item, and what it must hold.
+type OwnAsk = Pick<Making, "task" | "kind" | "parts"> & { readonly item: ItemKey };
 export interface Making {
   readonly task: string;
   readonly epoch: number; // the task's attempt
@@ -3356,6 +3358,18 @@ export const makeLibrary = (
         return { had: found.find((f) => f.state === top), found };
       });
 
+    // The file a task's own epochs of `own` made that holds what it asks for
+    // now, with its state, present or offline; none, so it makes one.
+    const ownOf = (m: OwnAsk, own: (epoch: number | null) => boolean) =>
+      Effect.gen(function* () {
+        for (const r of yield* resultsOf(m.item.site, m.item.id, m.kind, true))
+          if (r.task === m.task && own(r.epoch) && coversParts(r.parts, m.parts)) {
+            const state = yield* stateOf(r);
+            if (state === "present" || state === "offline") return { r, state };
+          }
+        return undefined;
+      });
+
     // Fits a rendered name under `folder`, on the volume it would be on.
     const fitUnder = (name: ReadonlyArray<Segment>, folder: string, work?: string, split?: true) =>
       Effect.map(looks.volumeOf(folder), (v) =>
@@ -3417,11 +3431,12 @@ export const makeLibrary = (
       fileState,
       stateOf,
       hadOf,
+      ownOf,
       fitUnder,
       placeOf,
     };
   };
-  const { fileState, stateOf, hadOf, fitUnder, placeOf } = onDrives(host);
+  const { fileState, stateOf, hadOf, ownOf, fitUnder, placeOf } = onDrives(host);
 
   // **A place two results record is one result's alone** (`ownerAt`;
   // ARCHITECTURE.md, Library, "Library stores each recorded file's last
@@ -7138,21 +7153,17 @@ export const makeLibrary = (
       // holds no making record of this epoch, in an earlier one, since a
       // restart makes only what is missing.
       const ownFrom = Math.min(m.ownFrom ?? 1, m.epoch);
-      for (const r of yield* resultsOf(m.item.site, m.item.id, m.kind, true))
-        if (
-          r.task === m.task &&
-          (r.epoch === m.epoch || (!begun && (r.epoch ?? 0) >= ownFrom)) &&
-          coversParts(r.parts, m.parts)
-        ) {
-          const state = yield* j.stateOf(r);
-          if (state === "present" || state === "offline")
-            return answer({
-              _tag: "had",
-              result: r.id,
-              own: true,
-              present: state === "present",
-            });
-        }
+      const own = yield* j.ownOf(
+        m,
+        (epoch) => epoch === m.epoch || (!begun && (epoch ?? 0) >= ownFrom),
+      );
+      if (own !== undefined)
+        return answer({
+          _tag: "had",
+          result: own.r.id,
+          own: true,
+          present: own.state === "present",
+        });
       // An add to a result had it, in whatever state its files are, and
       // never again once it is removed.
       if (m.addsTo !== undefined) {
@@ -7331,6 +7342,20 @@ export const makeLibrary = (
     };
   };
 
+  // Checks the files of the item's results of the kind asked for (`check`),
+  // under each kind they may be recorded as.
+  const checkOf = (m: Pick<Making, "kind"> & { readonly item: ItemKey }, dry = false) =>
+    Effect.gen(function* () {
+      const results = yield* sql<{ id: string }>`
+        SELECT id FROM library_results
+        WHERE item_site = ${m.item.site} AND item_id = ${m.item.id}
+          AND kind IN ${sql.in(kindsAs(m.kind))} AND deleted IS NULL`;
+      return yield* check(
+        results.map((r) => r.id),
+        dry,
+      );
+    });
+
   // `begin`'s two passes.  The first decides outside any transaction,
   // looking live and recording each answer, so a slow drive never holds
   // SQLite's write lock (and with it every write in the core).  The second
@@ -7350,12 +7375,7 @@ export const makeLibrary = (
   const beginIn = (m: Making, at: Micros): Effect.Effect<Begun, unknown> =>
     Effect.gen(function* () {
       // An act checks the files it judges first, outside the transaction.
-      yield* check(
-        (yield* sql<{ id: string }>`
-          SELECT id FROM library_results
-          WHERE item_site = ${m.item.site} AND item_id = ${m.item.id}
-            AND kind IN ${sql.in(kindsAs(m.kind))} AND deleted IS NULL`).map((r) => r.id),
-      );
+      yield* checkOf(m);
       const seen = new Map<string, unknown>();
       yield* decide(m, at, memoed(host, seen, "record"));
       return yield* sql.withTransaction(
@@ -8181,6 +8201,27 @@ export const makeLibrary = (
     // Tells the hub, once committed, that something an entry's record
     // reads beside its row changed, as a decision about it.
     entryChanged,
+
+    // Whether `begin` would answer `had` for the next epoch of a task, its own
+    // file or another's, so that it makes no media: it looks for the files
+    // first, as `begin` does; `dry` stores nothing.
+    wouldHave: (
+      m: Pick<Making, "task" | "kind" | "parts" | "duplicates" | "codec" | "partCopy"> & {
+        readonly item: ItemKey;
+        readonly ownFrom: number;
+      },
+      dry: boolean,
+    ): Effect.Effect<boolean, unknown> =>
+      Effect.gen(function* () {
+        const gone = yield* checkOf(m, dry);
+        const there = (r: Found) => !r.media.some((f) => gone.has(`${r.id}\0${f.path}`));
+        const own = yield* ownOf(m, (epoch) => (epoch ?? 0) >= m.ownFrom);
+        if (own !== undefined && there(own.r)) return true;
+        const duplicates = m.duplicates ?? SHIPPED_DUPLICATES;
+        if (duplicates === "again" || m.partCopy === true) return false;
+        const { had } = yield* hadOf(m.item, m.kind, m.parts, duplicates, m.codec);
+        return had !== undefined && (duplicates === "skip_ever_had" || there(had.r));
+      }),
 
     // The gate before each step that makes the main output (ARCHITECTURE.md,
     // Library, "`begin` is Library's one gate"), idempotent.  `had` when

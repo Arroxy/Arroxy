@@ -53,7 +53,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   What fixes a choice after that, by the task's state, and how a list's task is judged by the tasks under it, are Tasks' (`tasks.ts`, "Whether an edit to `key` changes it").
   The site filters (position, date, length and views) are never read by the downloader's listing, only handed to it: their first reader is the screen, so an edit of one always applies, whether made before a link's first rows or after an answer, and a list listed under other ones is listed again from its top (`lists.ts`, "A list's rows and cursor belong to the site filters").
   An edit on a list's task reports each task under it that can't take a changed choice now, with that task's reason.
-  An edit reports each change it didn't make with its code.
+  An edit reports each change it didn't make with its code, those of a Retry that finds the file had included, since it makes no file again, and offers what does: Start over or Download again.
   Why: no edit claims a change Arroxy won't make, and every client shows the same reason.
 - **The folder is fixed at `begin` and recorded with the work folder, whose files also fix the fetch's choices.**
   A restart keeps both while those files carry, using a file only when the new plan picks its format and never deleting one before what replaces it is whole, except after a short output, whose files may be broken; and a folder edit's report says the change wasn't made for them, with Start over, which starts over in the edited folder.

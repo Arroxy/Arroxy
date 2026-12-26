@@ -15985,6 +15985,53 @@ const mp3 = { "container.audio": "mp3" };
 const opus = { "container.audio": "opus" };
 const even = { kind: "video", loudness: "adjust" };
 
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each([
+  { what: "its file there", gone: false },
+  { what: "its file gone", gone: true },
+])(
+  "a changed trim sent with a Retry of a finished download, $what: the answer says it wasn't made, with Download again, only when the old file stays",
+  ({ gone }) =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const folder = path.join(h.dir, "out");
+      const trim = (from: number) => ({ "section.range": { from, to: 9_000 } });
+      const { id } = yield* h.add({ choices: { folder, "embed.cover": false, ...trim(1_000) } });
+      const lookedUp = h.probe(rich({ duration: 60_000 }), "fixture");
+      yield* lookedUp;
+      yield* h.fetched(yield* Queue.take(h.fetches));
+      yield* h.until(id, (r) => r["state"]["_tag"] === "done");
+      const files = (yield* h.sql<{
+        path: string;
+      }>`SELECT path FROM library_files WHERE output = 'media'`).map((f) => f.path);
+      expect(files).toHaveLength(1);
+      if (gone) fs.rmSync(path.join("/", files[0]!));
+      const patch = { choices: trim(2_000), retry: true } as const;
+      const said = (r: Rec) => [
+        (r["notices"] ?? []).map((n: Rec) => [n["code"], n["params"]["choice"]]),
+        (r["actions"] ?? []).map((a: Rec) => a["code"]),
+      ];
+      const kept = [["change_not_made", "section.range"]];
+      const dry = yield* h.call("edit", {
+        batch: [{ ref: { _tag: "task", id }, patch }],
+        dryRun: true,
+      });
+      expect(said(dry["results"][0])).toEqual([gone ? [] : kept, []]);
+      const r = yield* h.write(id, patch);
+      expect(said(r)).toEqual(gone ? [[], []] : [kept, ["download_again"]]);
+      yield* lookedUp;
+      if (!gone) {
+        yield* h.until(id, (x) => x["state"]["_tag"] === "done" && x["epoch"] === 2);
+        const { _tag, ...again } = r["actions"]![0]!["call"] as { _tag: "edit" } & Rec;
+        yield* h.call(_tag, again);
+        yield* lookedUp;
+      }
+      // It is cut as asked: by the Retry, or by the Download again it offered.
+      const fetch = yield* Queue.take(h.fetches);
+      expect(fetch.more?.range).toMatchObject({ from: 2_000, to: 9_000 });
+    }),
+);
+
 it.effect(
   "a copy whose type is picked while it is being made counts as the file it is, never as the copy asked for",
   () =>

@@ -1448,6 +1448,7 @@ type Outcome =
       readonly playback?: PlaybackPaths;
       // Back on a list's task: the entries under it that keep their values.
       readonly readersNotMade?: ReadonlyArray<readonly [string, ReadonlyArray<NotMade>]>;
+      readonly anew?: true; // Download again makes what `notMade` names
       readonly startedFixed?: boolean; // use current: a choice it moved is fixed here
       readonly kept?: boolean; // use current: its old names kept, the new ones too long
       // A done task's change that rework makes, offered, not run: the choices
@@ -1949,6 +1950,17 @@ const reworked = (key: string) =>
   key.startsWith("embed.") ||
   key === "cover.shape" ||
   key.startsWith("sponsorBlock.");
+
+// The choices a file that is had was made by, which only making it anew
+// changes: what `begin`, the fetch, its pass and the delivery first read.
+const byMedia: ReadonlySet<Reader | undefined> = new Set([
+  "begin",
+  "fetch",
+  "segments",
+  "pass",
+  "deliver",
+]);
+const madeByMedia = (key: string) => key !== "duplicates" && byMedia.has(readerOf(key));
 
 // Whether an edit to `key` changes it on the task now, and how
 // (ARCHITECTURE.md, Tasks, "Whether a choice can still change"): before
@@ -16316,6 +16328,48 @@ export const makeTasks = (
     return begun.length - empty;
   });
 
+  // Whether a Retry of the ended task `t`, its choices as `own` leaves them,
+  // would find its media had (Library, `begin`) and so make none, whatever
+  // quality, bitrate or trim it asks for.  Never of a list, which has no
+  // media, a remake in place or one that only adds to a result; an action's
+  // copy is had by its own file alone, since its source is no copy of it.
+  const retryHas = (t: TaskFacts, a: AddRow, own: OwnLayers | undefined, dry: boolean) =>
+    Effect.gen(function* () {
+      const { item_site: site, item_id: id } = t;
+      if (isListTask(t) || remakes(t) || addsToOf(t) !== undefined) return false;
+      if (site === null || id === null) return false;
+      // What its last look-up that found it said, an earlier attempt's included.
+      const [kept] = yield* sql<{ offer: string }>`
+        SELECT offer FROM tasks_offers WHERE task = ${t.id} AND list = 0`;
+      const offer = parse<Offer>(kept?.offer ?? null);
+      if (offer === undefined) return false;
+      // As its next epoch reads them, which no started step fixes.
+      const next = {
+        ...t,
+        pin: Math.max(t.pin, yield* settings.currentPin),
+        started_values: null,
+      };
+      const layers = yield* layersOf(next, a, own === undefined ? {} : { own });
+      const plan = resolve(layers, offer, knownOf(next, a));
+      const duplicates =
+        resultOf(t) !== undefined
+          ? "again"
+          : (plan.choices["duplicates"]?.value as Duplicates | undefined);
+      return yield* library.wouldHave(
+        {
+          task: t.id,
+          ownFrom: t.own_from,
+          item: { site, id },
+          kind: kindOf(plan),
+          parts: plan.parts ?? [],
+          ...(duplicates === undefined ? {} : { duplicates }),
+          ...(plan.section === undefined ? {} : { partCopy: true }),
+          ...(plan.convert?.to === undefined ? {} : { codec: plan.convert.to }),
+        },
+        dry,
+      );
+    });
+
   // The choices an edit changed that a task can't take now: fixed by a
   // started step, by its downloaded part, or by what it delivered.
   const notMadeOf = (state: TaskState, keys: ReadonlyArray<string>, ctx: Ctx) =>
@@ -17599,6 +17653,8 @@ export const makeTasks = (
           const toStore: Array<Effect.Effect<unknown, unknown>> = [];
           const toFollow: Array<Effect.Effect<unknown, unknown>> = [];
           let answered: OwnLayers | undefined;
+          let drafted: OwnLayers | undefined;
+          let moved: ReadonlyArray<string> = [];
           if (p.choices !== undefined && next("choices") === "apply") {
             const c = yield* writeTaskChoices(
               t,
@@ -17607,6 +17663,8 @@ export const makeTasks = (
               dry || answers,
               !answering,
             );
+            drafted = c.own;
+            moved = c.moved;
             if (answers) {
               answered = c.own;
               toStore.push(c.store);
@@ -17905,23 +17963,29 @@ export const makeTasks = (
               // list send, is the person's ask to list it, as Download the
               // rest is (`rest_at`): stamped first, so the restart readies its
               // walk through its add's pause.
-              if (!dry && (yield* walksAgain(t, a, p.choices?.["itemOrList"]))) {
+              const walks = yield* walksAgain(t, a, p.choices?.["itemOrList"]);
+              if (!dry && walks) {
                 yield* sql`UPDATE tasks_tasks SET rest_at = ${yield* stamp} WHERE id = ${m.id}`;
               }
-              if (
-                dry ||
-                (yield* restart(
-                  m.id,
-                  session,
-                  false,
-                  p.choices?.["duplicates"] === "again",
-                  pressed,
-                ))
-              ) {
+              const again = p.choices?.["duplicates"] === "again";
+              const asked = moved.filter((k) => madeByMedia(k) && !(rework && reworked(k)));
+              // One that walks a list leaves its item's file, and one that
+              // carries a part has that to give up first (Start over).
+              const has =
+                !again &&
+                !walks &&
+                asked.length > 0 &&
+                !notMade.some((n) => n.why === "downloaded_part") &&
+                (yield* retryHas((yield* taskRow(m.id)) ?? t, a, drafted, dry));
+              if (dry || (yield* restart(m.id, session, false, again, pressed))) {
                 paths.push(["retry"]);
                 // The restart makes what the edit changed, but what carried
-                // files fix (Download again is this with `duplicates: again`).
-                notMade = notMade.filter((n) => n.why === "downloaded_part");
+                // files fix, and what made a file it finds had (Download
+                // again is this with `duplicates: again`).
+                notMade = [
+                  ...notMade.filter((n) => n.why === "downloaded_part"),
+                  ...(has ? asked.map((key) => ({ key, why: "delivered" as const })) : []),
+                ];
               } else overtaken = "retry";
             }
           }
@@ -18016,6 +18080,17 @@ export const makeTasks = (
             ...(layer === undefined ? {} : { layer }),
             notMade,
             ...(readersNotMade.length === 0 ? {} : { readersNotMade }),
+            // Only of one that ended, since no other can start again, and that
+            // makes a file.  Not of a remake in place, whose Download again
+            // deletes the old file: its own record offers it so marked.
+            ...(!dry &&
+            isEnded(stateOf(t)) &&
+            !isListTask(t) &&
+            !remakes(t) &&
+            addsToOf(t) === undefined &&
+            notMade.some((n) => n.why === "delivered" && madeByMedia(n.key))
+              ? { anew: true as const }
+              : {}),
             startedFixed,
             kept,
             ...(rework
@@ -18142,6 +18217,15 @@ export const makeTasks = (
       call,
     };
   };
+  // Download again on done tasks, under the choices each has by now.
+  const downloadAgainAction = (ids: ReadonlyArray<string>) => ({
+    code: "download_again",
+    message: actionMessage("download_again"),
+    call: {
+      _tag: "edit",
+      batch: [{ ref: idsRef(ids), patch: { choices: { duplicates: "again" }, retry: true } }],
+    },
+  });
   // The choices not made, by choice and why: fixed by a started step or a
   // downloaded part (skipped `started`, Start over offered for the part),
   // or delivered (a notice that the change wasn't made for the media).
@@ -18207,12 +18291,12 @@ export const makeTasks = (
     const own: Array<Obj> = [];
     const reworks: Array<string> = [];
     const reworkSays: Obj = {}; // one edit's, so the same of each
-    const refused: Array<string> = [];
+    const anew: Array<string> = [];
     let playback: PlaybackPaths | undefined;
     let skippedWhole = 0;
     const partCodes: Array<{ readonly code: string }> = [];
     for (const [id, o] of w.outcomes) {
-      if (o._tag === "skipped" && o.code === "rework_refused" && id !== "") refused.push(id);
+      if (o._tag === "skipped" && o.code === "rework_refused" && id !== "") anew.push(id);
       if (o._tag !== "skipped" && o.rework !== undefined) {
         reworks.push(id);
         Object.assign(reworkSays, o.rework);
@@ -18242,6 +18326,7 @@ export const makeTasks = (
       layer ??= o.layer;
       if ((o.notMade ?? []).length > 0) notMade.push([id, o.notMade!]);
       notMade.push(...(o.readersNotMade ?? []));
+      if (o.anew === true) anew.push(id);
       if (o.startedFixed === true) fixedMoved.push(id);
       if (o.kept === true) kept.add(id);
       for (const x of o.partSkips ?? []) {
@@ -18313,23 +18398,7 @@ export const makeTasks = (
                 };
               })(),
             ]),
-        ...(refused.length === 0
-          ? []
-          : [
-              {
-                code: "download_again",
-                message: actionMessage("download_again"),
-                call: {
-                  _tag: "edit",
-                  batch: [
-                    {
-                      ref: idsRef(refused),
-                      patch: { choices: { duplicates: "again" }, retry: true },
-                    },
-                  ],
-                },
-              },
-            ]),
+        ...(anew.length === 0 ? [] : [downloadAgainAction(anew)]),
       ],
     };
   };
