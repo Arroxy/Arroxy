@@ -2011,3 +2011,4 @@ Everyone means the window, on a line at the top of Downloads, under All, unless 
 - Asking the person, as Chrome does: the question would only teach them to press Allow.
   Reopens if Electron lets an app use Chromium's check.
 - Looking up every name before its request goes, over https too: Chromium shares no such look-up with the request, so nearly every request would cost two, and the answer would still be what to check.
+  Only a request that does more than read is held for one there, once for each site it goes to.

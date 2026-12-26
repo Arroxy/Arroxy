@@ -37,11 +37,12 @@ const home = (over: { readonly direct?: boolean } = {}) => {
     },
     2_000,
   );
-  const from = (initiatorOrigin: string | undefined, url: string, resourceType = "xhr") => ({
-    url,
-    resourceType,
-    initiatorOrigin,
-  });
+  const from = (
+    initiatorOrigin: string | undefined,
+    url: string,
+    resourceType = "xhr",
+    method = "GET",
+  ) => ({ url, method, resourceType, initiatorOrigin });
   // Whether the window gets the page `url`, sent there by the person or by
   // `initiatorOrigin`, when `ip` answers for it.
   const opens = async (url: string, ip: string, initiatorOrigin?: string) => {
@@ -79,6 +80,7 @@ it("a site's request for this computer or a device beside it, however its addres
     "wss://store.test/",
     "wss://both.site.test/",
     "http://[2001:db8:1:2::7]/",
+    "http://[64:ff9b::192.168.1.1]/",
     "http://198.18.0.1/",
   ])
     expect([url, await refused(url)]).toEqual([url, true]);
@@ -160,7 +162,7 @@ it("with a VPN app that makes up an address for every name, a site's page gets i
   }
 });
 
-it("a name that doesn't resolve holds a request two seconds at most, and a request over https isn't held for a look-up at all; a socket, whose answer tells no address, is then refused", async () => {
+it("a name that doesn't resolve holds a request two seconds at most, and a request over https isn't held for a look-up at all; a socket, whose answer tells no address, and an http request that writes are then refused", async () => {
   const { guard, asked, from } = home();
   const said: Record<string, boolean> = {};
   for (const url of ["http://gone.test/", "wss://gone.test/"])
@@ -171,8 +173,11 @@ it("a name that doesn't resolve holds a request two seconds at most, and a reque
   expect(said).toEqual({});
   await vi.advanceTimersByTimeAsync(1);
   expect(said).toEqual({ "http://gone.test/": false, "wss://gone.test/": true });
+  const writes = guard.refusesRequest(from("http://site.test", "http://gone.test/", "xhr", "POST"));
+  await vi.advanceTimersByTimeAsync(2_000);
+  expect(await writes).toBe(true);
   expect(await guard.refusesRequest(from("https://site.test", "https://gone.test/"))).toBe(false);
-  expect(asked).toEqual(["gone.test", "gone.test"]);
+  expect(asked).toEqual(["gone.test"]);
 });
 
 // A proxy on this computer, as a VPN app's: every answer comes from it.
@@ -220,4 +225,22 @@ it("a name only a home or a company network answers for is refused to a site's p
     false,
   );
   expect(asked).toEqual([]);
+});
+
+it("a site's request over https that does more than read isn't sent to a name that leads to a local address; one to a public name goes, and no name is looked up for it once it has answered", async () => {
+  const { guard, asked, from } = home();
+  const posts = (url: string) =>
+    guard.refusesRequest(from("https://site.test", url, "xhr", "POST"));
+  expect(await posts("https://router.test/reboot")).toBe(true);
+  expect(await Promise.all([posts("https://cdn.test/a"), posts("https://cdn.test/b")])).toEqual([
+    false,
+    false,
+  ]);
+  expect(asked).toEqual(["router.test", "cdn.test"]);
+  await guard.refusesAnswer({
+    ...from("https://site.test", "https://cdn.test/a"),
+    ip: "2001:db8::9",
+  });
+  expect(await posts("https://cdn.test/c")).toBe(false);
+  expect(asked).toEqual(["router.test", "cdn.test"]);
 });

@@ -6,8 +6,11 @@
 // The address that answers decides, since a name's look-up here isn't shared
 // with the request:
 // - before a request goes (`refusesRequest`): an address written as a number,
-//   `localhost`, a name only a home or a company network answers for, and for
-//   plain http and sockets a name that leads to a local address;
+//   `localhost`, a name only a home or a company network answers for, and a
+//   name that leads to a local address where the request could do something
+//   before its answer is seen: over plain http, over a socket, and over https
+//   when it does more than read.  A name server slower than `waitMs` lets the
+//   https one through;
 // - at its answer (`refusesAnswer`): a local address, whatever its name.
 //   **An origin keeps the side, local or public, that first answered for it
 //   until the app ends;** an answer from the other is refused, the window's
@@ -41,6 +44,7 @@ export interface Network {
 /** What Electron tells of a request, as the guard needs it. */
 export interface GuardedRequest {
   readonly url: string;
+  readonly method: string;
   readonly resourceType: string;
   /** The origin of the page or worker that asks: `null` for one with no origin of its own, none for Arroxy's own requests. */
   readonly initiatorOrigin?: string | undefined;
@@ -80,8 +84,11 @@ for (const [net, bits] of [
   ["169.254.0.0", 16],
   ["172.16.0.0", 12],
   ["192.168.0.0", 16],
-] as const)
+] as const) {
   local.addSubnet(net, bits, "ipv4");
+  // The same, as a network that translates IPv6 to IPv4 writes them (RFC 6052).
+  local.addSubnet(`64:ff9b::${net}`, 96 + bits, "ipv6");
+}
 for (const [net, bits] of [
   ["::", 127],
   ["fc00::", 7],
@@ -110,6 +117,21 @@ const homeOnly = (host: string): boolean =>
   /^[^.:]+\.?$|\.(local|lan|home\.arpa|internal|localdomain|home|corp|intranet|private)\.?$/.test(
     host,
   );
+
+// `ask`, whose calls for a key share the one still under way for it; one that
+// ended is asked again.
+const sharing = <T>(ask: (key: string) => Promise<T>) => {
+  const underway = new Map<string, Promise<T>>();
+  return (key: string): Promise<T> => {
+    const mine =
+      underway.get(key) ??
+      (async () => ask(key))().finally(() => {
+        underway.delete(key);
+      });
+    underway.set(key, mine);
+    return mine;
+  };
+};
 
 const within = (list: BlockList, ip: string): boolean =>
   list.check(ip, isIP(ip) === 6 ? "ipv6" : "ipv4");
@@ -171,31 +193,44 @@ const sidesAround = (own: Network["own"]) => {
 
 /**
  * A guard for one session.  A request waits at most `waitMs` for a name's
- * look-up, since a name that doesn't resolve can take the system 14 seconds:
- * then it goes on, as its answer is still checked, but a socket, whose isn't,
- * is refused.
+ * look-up, since a name that doesn't resolve can take the system 14 seconds.
+ * With none in time it goes on, as its answer is still checked, but a socket,
+ * whose isn't, and an http request that does more than read are refused.
  */
 export const localGuard = (network: Network, waitMs: number): LocalGuard => {
   // The side of each origin with a name, from its first answer in this run.
   const sides = new Map<string, Side>();
   const { sideOf, written } = sidesAround(network.own);
 
-  const direct = (url: string) => network.direct(url).catch(() => true);
+  // A page asks for many files at once, each of which needs its route.  A
+  // proxy script is told only the origin of an https address, but the whole of
+  // an http one.
+  const route = sharing(network.direct);
+  const direct = ({ protocol, origin, href }: URL) =>
+    route(/^(https|wss):$/.test(protocol) ? `${origin}/` : href).catch(() => true);
+  const addresses = sharing(network.addresses);
 
-  const targetIsLocal = async (url: string): Promise<boolean> => {
-    const { hostname, protocol } = new URL(url);
-    const says = written(hostname);
+  const targetIsLocal = async (r: GuardedRequest): Promise<boolean> => {
+    const url = new URL(r.url);
+    const says = written(url.hostname);
     if (says !== undefined) return says === "local";
-    // Over https the answer is what is checked: a look-up here would be a
-    // second one for nearly every request of every site.  Behind a proxy it
-    // would tell the name to this computer's name server.
-    if (protocol === "https:" || !(await direct(url))) return false;
+    const known = sides.get(url.origin);
+    // Over https only a server with the name's certificate answers, so the
+    // side it had stands, and a request that only reads is checked at its
+    // answer: a look-up here would be a second one for nearly every request of
+    // every site.
+    const reads = r.method === "GET" || r.method === "HEAD";
+    if (url.protocol === "https:" && (known === "public" || (known === undefined && reads)))
+      return false;
+    // Behind a proxy a look-up would tell the name to this computer's name server.
+    if (!(await direct(url))) return false;
+    if (known === "local") return true;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const late = new Promise<undefined>((done) => (timer = setTimeout(done, waitMs, undefined)));
-    const found = await Promise.race([network.addresses(hostname).catch(() => []), late]);
+    const found = await Promise.race([addresses(url.hostname).catch(() => undefined), late]);
     clearTimeout(timer);
     return found === undefined
-      ? protocol !== "http:"
+      ? url.protocol.startsWith("ws") || (url.protocol === "http:" && !reads)
       : found.some((address) => sideOf(address) === "local");
   };
 
@@ -224,10 +259,11 @@ export const localGuard = (network: Network, waitMs: number): LocalGuard => {
 
   return {
     refusesRequest: async (r) =>
-      /^(http|ws)s?:/.test(r.url) && siteAsks(r) && (asksHome(r) || (await targetIsLocal(r.url))),
+      /^(http|ws)s?:/.test(r.url) && siteAsks(r) && (asksHome(r) || (await targetIsLocal(r))),
     refusesAnswer: async (r) => {
       if (r.ip === undefined || r.ip === "") return false;
-      const { hostname, origin } = new URL(r.url);
+      const url = new URL(r.url);
+      const { hostname, origin } = url;
       // What says its own side was checked before the request went.
       if (written(hostname) !== undefined) return false;
       const side = sideOf(r.ip);
@@ -236,7 +272,7 @@ export const localGuard = (network: Network, waitMs: number): LocalGuard => {
         return false;
       }
       // Behind a proxy the address is the proxy's, often this computer's own.
-      if (!(await direct(r.url))) return false;
+      if (!(await direct(url))) return false;
       if ((sides.get(origin) ?? side) !== side || siteAsks(r)) return true;
       sides.set(origin, side);
       return false;
