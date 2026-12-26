@@ -513,12 +513,15 @@ export const actsOnEveryItem = (key: string) =>
   key === "duplicates" ||
   isNamesKey(key);
 // Whether there is a list's folder to name, so `names.list` asks: the item is
-// a list or an entry of one, or, before its look-up, its link may name one.
-const inList = (offer: Offer | undefined, known: Known) =>
+// a list or an entry of one, or, before its look-up, its link may name one and
+// isn't set to its item.
+const inList = (offer: Offer | undefined, known: Known, itemOrList: unknown) =>
   known.list === true ||
   (known.origin?.length ?? 0) > 0 ||
   (offer === undefined
-    ? known.names !== "item" || known.guessed === true
+    ? known.names === "both"
+      ? itemOrList !== "item"
+      : known.names !== "item" || known.guessed === true
     : offer.list !== undefined);
 
 // One value a prompt offers.  `detail`: what a client shows beside it, such
@@ -3204,7 +3207,7 @@ const resolveAll = (all: Layers, offer: Offer | undefined, known: Known): Plan =
   if (offer === undefined) {
     for (const key of keys) {
       if (key === "itemOrList" && !both) continue;
-      if (key === "names.list" && !inList(offer, known)) continue;
+      if (key === "names.list" && !inList(offer, known, choices["itemOrList"]?.value)) continue;
       const by = isBuilt(key) ? askedBy(key, false) : undefined;
       if (by === undefined) continue;
       mark(key, by);
@@ -3283,7 +3286,7 @@ const resolveAll = (all: Layers, offer: Offer | undefined, known: Known): Plan =
         continue;
       }
       if (!isBuilt(key) || key === "itemOrList") continue;
-      if (key === "names.list" && !inList(offer, known)) continue;
+      if (key === "names.list" && !inList(offer, known, choices["itemOrList"]?.value)) continue;
       if (known.beside !== undefined && servedPicks.has(key)) continue;
       // A file has one kind, so Interactive has nothing to ask of it.
       const covered = !notInteractive(key) && !(key === "kind" && file !== undefined);
