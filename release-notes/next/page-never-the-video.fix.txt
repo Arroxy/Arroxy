@@ -1,0 +1,1 @@
+When a video's link stops working partway and the site sends a web page instead, Arroxy now gets a new link and goes on. Before, the download failed.

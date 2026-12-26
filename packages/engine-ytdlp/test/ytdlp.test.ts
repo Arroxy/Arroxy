@@ -2494,6 +2494,38 @@ describe("fetch", () => {
       }),
   );
 
+  // Bug: a video's link that expired partway gave its page twice in a row, and
+  // yt-dlp, which wrote it over what had come, took it for the whole video.
+  it.effect("pages that come in place of a site's video and its sound are never kept as them", () =>
+    Effect.gen(function* () {
+      const folder = yield* tempFolder;
+      const url = "https://files.example.org/harbor";
+      const formats = [
+        { format_id: "v", ext: "mp4", url, protocol: "https", vcodec: "avc1", acodec: "none" },
+        { format_id: "a", ext: "m4a", url, protocol: "https", vcodec: "none", acodec: "mp4a" },
+      ];
+      const files = formats.map((f) => `${folder}/${f.format_id}.${f.ext}`);
+      const expired = new TextEncoder().encode("<!doctype html><title>Expired</title>");
+      const { result } = yield* fetchWith(
+        folder,
+        {
+          stdout: formats.map((f, i) => `ARXFILE "${f.format_id}" ${JSON.stringify(files[i])}`),
+          contents: files.map((f) => [f, expired]),
+        },
+        [
+          { format: "v", parts: ["picture"] },
+          { format: "a", parts: ["sound:en"] },
+        ],
+        { http: siteAnswering(page(200)), info: { extractor_key: "Example", formats } },
+      );
+      expect(errorOf(result)).toMatchObject({
+        code: "media_url_refused",
+        class: { _tag: "reprobe" },
+      });
+      expect(files.filter((f) => nodeFs.existsSync(f))).toEqual([]);
+    }),
+  );
+
   // A drop ends the run of such a link, and a file of gigabytes meets many.
   // Bug: at a site that can't continue a file, each began it again a second later.
   // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.effect.each's Effect.gen

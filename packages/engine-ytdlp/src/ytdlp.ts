@@ -3137,10 +3137,13 @@ const withConditions = (info: Obj, conditions: ReadonlyMap<string, string>): Obj
         }),
       };
 
-// Whether what came begins as a page does.  yt-dlp takes a link's bytes for a
-// file only where they don't, so of a link straight to a file it is no file,
-// but what the site says of a link that stopped working since.  A file that was
-// known to begin so (`fileNotPage`) is one still, unless a web page came.
+// Whether a format has a picture or a sound, as far as yt-dlp says.
+const hasTracks = (f: Obj) => str(f, "vcodec") !== "none" || str(f, "acodec") !== "none";
+
+// Whether what came begins as a page does.  No picture or sound does, and yt-dlp
+// takes a link's bytes for a file only where they don't, so of either it is no
+// file, but what the site says of a link that stopped working since.  A file that
+// was known to begin so (`fileNotPage`) is one still, unless a web page came.
 const cameAsPage = (fs: FileSystem.FileSystem, file: string, info: Obj) =>
   keptAs(fs, file).pipe(
     Effect.flatMap((f) => f.read(0, Math.min(f.size, FIRST))),
@@ -3548,13 +3551,18 @@ const fetchFormats = (call: Call, picks: ReadonlyArray<Pick>, fresh: boolean) =>
             raw: ran.stderr.slice(-5).join("\n"),
           }),
         );
-      if (straight(c.data))
-        for (const id of ids)
-          if (yield* cameAsPage(c.fs, files.get(id)!, c.data)) {
-            yield* drop(id);
-            yield* notes.keep;
-            return yield* Effect.fail(engineError("media_url_refused", reprobe));
-          }
+      const pages: Array<string> = [];
+      for (const id of ids)
+        if (
+          (straight(c.data) || hasTracks(formatIn(c.data, id))) &&
+          (yield* cameAsPage(c.fs, files.get(id)!, c.data))
+        )
+          pages.push(id);
+      if (pages.length > 0) {
+        for (const id of pages) yield* drop(id);
+        yield* notes.keep;
+        return yield* Effect.fail(engineError("media_url_refused", reprobe));
+      }
       const stitched: Array<string> = [];
       for (const id of ids) {
         // One that went on unchecked is held to every size it was ever said to have.
