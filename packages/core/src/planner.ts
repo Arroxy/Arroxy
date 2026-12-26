@@ -25,7 +25,13 @@
 // no OS reads: the home folders, the add's language and what the site
 // rules say come in `known`.
 
-import { areaParts, nothingOff, offChoice, type OffParts } from "@arroxy/contract/areas";
+import {
+  areaParts,
+  choicesNotBuilt,
+  nothingOff,
+  offChoice,
+  type OffParts,
+} from "@arroxy/contract/areas";
 import { choiceFields, choiceOptions, profileHolds, takesNone } from "@arroxy/contract/choices";
 import type { In } from "@arroxy/contract/codec";
 import {
@@ -351,72 +357,9 @@ export const readerOf = (key: string): Reader | undefined =>
 // every other known key or value resolves `not_built` with no value, an
 // edit skips it, and the front refuses it in an add.  Some files of an
 // item, `.cbz`, PDF and EPUB and the rest come with later slices.
-export const builtChoices: ReadonlySet<string> = new Set<ChoiceKey>([
-  "libraryType",
-  "kind",
-  "folder",
-  "duplicates",
-  ...nameLevels.map((l) => `names.${l}` as const),
-  "fileName",
-  "quality.height",
-  "quality.frameRate",
-  "quality.hdr",
-  "quality.codec",
-  "convert.missing",
-  "convert.quality",
-  "convert.speed",
-  "quality.sound",
-  "quality.channels",
-  "quality.aiUpscaled",
-  "quality.formats",
-  "container.video",
-  "container.audio",
-  "container.images",
-  "container.documents",
-  "soundTracks",
-  "audioBitrate",
-  "embed.subtitles",
-  "embed.showSubtitles",
-  "embed.chapters",
-  "embed.tags",
-  "embed.cover",
-  "cover.shape",
-  "loudness",
-  "split.chapters",
-  "split.keepWhole",
-  "extras.subtitles",
-  "extras.thumbnail",
-  "extras.description",
-  "extras.nfo",
-  "extras.lyrics",
-  "extras.transcript",
-  "transcript.keep",
-  "extras.playlist",
-  "extras.listFiles",
-  "subtitles.languages",
-  "subtitles.sources",
-  "subtitles.format",
-  "subtitles.place",
-  "subtitles.tracks",
-  "sponsorBlock.mode",
-  "sponsorBlock.categories",
-  "section.range",
-  "cut",
-  "itemOrList",
-  "entries",
-  "howMany",
-  "order",
-  "filter.title",
-  "filter.duration",
-  "filter.date",
-  "filter.views",
-  "filter.live",
-  "filter.position",
-  "filter.tab",
-  "filter.media",
-  "filter.size",
-  "filter.language",
-]);
+export const builtChoices: ReadonlySet<string> = new Set(
+  Object.keys(firstReaders).filter((k) => !choicesNotBuilt.some((x) => x === k)),
+);
 const notBuiltValues: { readonly [key: string]: ReadonlyArray<unknown> } =
   areaParts.file_packing.values;
 // `ask` and `accepted` are values of every choice this core acts on.

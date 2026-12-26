@@ -3179,12 +3179,16 @@
         "note": "Help text under the option that splits a download into one file per chapter. Each chapter is copied as it is, so nothing is re-encoded."
       },
       "cover.shape": {
-        "text": "Players show a music or podcast cover square; a video thumbnail is wide, so it would show with bars.",
-        "note": "Help text under the option for the shape of a cover picture put into a file. Square suits music and podcast players; a wide video thumbnail shows with bars there."
+        "text": "Players show a music or podcast cover square; a video thumbnail is wide, so it would show with bars. For sound files, with Cover in the file on.",
+        "note": "Help text under the option for the shape of a cover picture put into a file. Square suits music and podcast players; a wide video thumbnail shows with bars there. The last sentence says when the option does something: only in sound files, and only while the option “Cover in the file” is on; use that option's translated name."
+      },
+      "audioBitrate": {
+        "text": "For sound Arroxy converts, but not to FLAC or WAV. More than the site's own makes a larger file, not a better one.",
+        "note": "Help text under the option Bitrate when converting, a number such as 192 kbit/s. FLAC and WAV are file types without a bitrate to set. “More than the site's own” means a higher bitrate than the sound has at its site."
       },
       "embed.showSubtitles": {
-        "text": "Most players then show the first subtitle language by themselves. When off, you turn subtitles on in the player.",
-        "note": "Help text under the option “Play with subtitles on”, about the subtitles saved inside the video file. “The player” is the program the person watches the video in."
+        "text": "Most players then show the first subtitle language by themselves. When off, you turn subtitles on in the player, though some show a subtitle file beside the video all the same.",
+        "note": "Help text under the option “Play with subtitles on”, about the subtitles saved inside the video file. “The player” is the program the person watches the video in; “some” are some players, which open a separate subtitle file in the same folder without being asked."
       },
       "extras.lyrics": {
         "text": "Looks each song up at lrclib.net, a free lyrics site. It gets the song's title, artist and length, and your IP address. None for podcasts, or for songs you trim or split into chapters.",
@@ -5590,8 +5594,8 @@
       "note": "Explanatory line under the keep-downloading switch. The app then lives as an icon in the menu bar (Mac) or notification area (Windows, Linux); the person quits it from that icon."
     },
     "hotkeyHint": {
-      "text": "Downloads the copied link from any app, with the profile for new downloads.",
-      "note": "Explanatory line under the shortcut option. It says the shortcut downloads the copied link using the profile chosen for new downloads."
+      "text": "Downloads the copied link from any app, with the profile that link gets.",
+      "note": "Explanatory line under the shortcut option. The shortcut downloads the copied link with the profile Arroxy picks for that link, such as Music for a song, as “Profiles for links” sets it."
     },
     "loginHintNoShortcut": {
       "text": "Arroxy waits in the menu bar or notification area.",
@@ -5830,6 +5834,10 @@
     "profileFolder": {
       "text": "{profile} saves to its own folder: {folder}",
       "note": "Note that a profile saves files to its own folder instead of the shared one. {profile} is the profile's name; {folder} is a folder path."
+    },
+    "typeFolders": {
+      "text": "Until you pick a folder, library types such as Music and Shows save to folders of their own.",
+      "note": "Line under the Folder setting while the person has picked none. The folder shown is for ordinary downloads; downloads of the library types Music, Shows and others go to other folders. Use the translated names of those types."
     },
     "speed": {
       "text": "Speed",

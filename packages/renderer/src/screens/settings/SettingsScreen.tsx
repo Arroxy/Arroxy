@@ -883,6 +883,9 @@ function Downloads({ go }: { go: (k: Page) => void }) {
             })}
           </p>
         ) : null}
+        {!finding && s.defaults.spec.choices?.["folder"] === undefined ? (
+          <p className="px-1 text-xs text-muted-foreground">{x.t("settings.typeFolders")}</p>
+        ) : null}
       </div>
       <Group title={x.t("settings.otherFiles")}>
         <FileFolderRow />
@@ -994,6 +997,7 @@ function Converting() {
   const x = useText();
   const rows = s.queue.encoders ?? [];
   const cards = rows.filter((r) => r.on === "gpu");
+  const encoder = s.settings.find((r) => r.ref.key === "encoder");
   const found = cards.length
     ? cards
         .map((r) =>
@@ -1017,7 +1021,8 @@ function Converting() {
           }
         />
         <SettingRow k="slots.cpu" />
-        <SettingRow k="slots.gpu" />
+        {/* The processor alone converts. */}
+        {encoder && settingValue(encoder) === "cpu" ? null : <SettingRow k="slots.gpu" />}
       </Group>
       {rows.length ? <EncoderWords rows={rows} scale="quality" /> : null}
       {rows.some((r) => r.speed) ? (

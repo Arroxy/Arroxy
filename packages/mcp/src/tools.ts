@@ -16,7 +16,7 @@ import { decodeStrict, forward } from "@arroxy/contract/decode";
 import { catalog } from "@arroxy/contract/codes";
 import { served } from "@arroxy/contract/served";
 import { FindQuery, isPartKey } from "@arroxy/contract/calls";
-import { offInRelease } from "@arroxy/contract/areas";
+import { choicesNotBuilt, offInRelease } from "@arroxy/contract/areas";
 import type { CallToolResult, ToolAnnotations } from "@modelcontextprotocol/server";
 import { Result } from "effect";
 import { CallFailed, type Core } from "./core.ts";
@@ -82,8 +82,13 @@ const object = (v: unknown, what: string): Obj => {
 let schemaView: SchemaView | undefined;
 // The served schema this adapter ships with, read once: `describe` answers
 // with no core, from the contract version this adapter was built with, as
-// the release's core serves it, without the areas it turns off.
-const schema = (): SchemaView => (schemaView ??= readSchema(served(offInRelease) as never));
+// the release's core serves it, without the areas it turns off and the choices
+// none acts on yet.
+const schema = (): SchemaView =>
+  (schemaView ??= readSchema({
+    ...served(offInRelease),
+    notBuilt: { choices: choicesNotBuilt },
+  } as never));
 
 /**
  * The add the server's instructions and describe's jobs show an agent,

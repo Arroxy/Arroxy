@@ -2548,8 +2548,8 @@
     },
     "hint": {
       "settings": {
-        "text": "Back to Arroxy's own, with the built-in profiles. Your folders, proxy, usage reports choice and “Open Arroxy when you log in” stay. Can't be undone.",
-        "note": "Line under the Settings and defaults checkbox in the question that resets the app: settings and built-in profiles return to what the app ships with, and what is kept. Open Arroxy when you log in is a setting's name."
+        "text": "Back to Arroxy's own, with the built-in profiles. Your folders, proxy, “Always one profile”, usage reports choice and “Open Arroxy when you log in” stay. Can't be undone.",
+        "note": "Line under the Settings and defaults checkbox in the question that resets the app: settings and built-in profiles return to what the app ships with, and what is kept. Always one profile and Open Arroxy when you log in are settings' names: use their translations."
       },
       "profiles": {
         "text": "The ones you made. You can restore each one later.",

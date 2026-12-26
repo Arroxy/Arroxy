@@ -685,7 +685,7 @@
       "downloads": "Downloads list ({count, number})"
     },
     "hint": {
-      "settings": "Back to Arroxy's own, with the built-in profiles. Your folders, proxy, usage reports choice and “Open Arroxy when you log in” stay. Can't be undone.",
+      "settings": "Back to Arroxy's own, with the built-in profiles. Your folders, proxy, “Always one profile”, usage reports choice and “Open Arroxy when you log in” stay. Can't be undone.",
       "profiles": "The ones you made. You can restore each one later.",
       "sign_ins": "{sites, plural, =0 {Your sign-in settings and site keys go.} other {Arroxy signs out of each and forgets it.{settings, plural, =0 {} other { Your sign-in settings and site keys go too.}}}} Can't be undone.",
       "downloads": "Every row goes.{running, plural, =0 {} one { # running download stops.} other { # running downloads stop.}}{unfinished, plural, =0 {} one { # unfinished file is deleted.} other { # unfinished files are deleted.}} Can't be undone.",

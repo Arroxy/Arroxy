@@ -270,7 +270,7 @@ describe("write and delete", () => {
 });
 
 describe("the reads", () => {
-  it("describe no type a release's core turns off, as the core it ships with serves none, nor any word of transcripts, as the server's instructions have none", async () => {
+  it("describe no type a release's core turns off, as the core it ships with serves none, nor any word of transcripts, as the server's instructions have none, nor a choice every add would refuse", async () => {
     const index = (await run("describe", {}, recording().core)).result.structuredContent;
     const types = (index.types as ReadonlyArray<{ type: string }>).map((t) => t.type);
     expect(types).toContain("task");
@@ -284,6 +284,11 @@ describe("the reads", () => {
     for (const type of [...types, "choices"])
       told.push((await run("describe", { type }, recording().core)).result.structuredContent);
     expect(JSON.stringify(told)).not.toMatch(/transcript/i);
+    const choices = (told.at(-1) as { choices: ReadonlyArray<{ key: string }> }).choices.map(
+      (c) => c.key,
+    );
+    expect(choices).toContain("howMany");
+    for (const unbuilt of ["files", "liveEnd", "seedLimit"]) expect(choices).not.toContain(unbuilt);
   });
 
   it("describe a section alone, a type's actions, filters or fields, as all that section holds, as the type's whole view shows it", async () => {

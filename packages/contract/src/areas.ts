@@ -118,6 +118,16 @@ export const areaParts: { readonly [S in Area]: Parts } = {
   },
 };
 
+/**
+ * The choices the contract knows and no core acts on yet: each one refuses them
+ * (`not_built`), and no client lists them.  Whoever builds one takes it out.
+ */
+export const choicesNotBuilt: ReadonlyArray<keyof typeof choiceMessages> = [
+  "files",
+  "liveEnd",
+  "seedLimit",
+];
+
 /** The areas a release build's core turns off: every one. */
 export const offInRelease: ReadonlyArray<Area> = [
   "library",
