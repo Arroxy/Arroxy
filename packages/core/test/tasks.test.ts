@@ -16662,6 +16662,95 @@ it.effect(
     }),
 );
 
+// The playlist's trash takes what only the playlist brought (ARCHITECTURE.md, Library).
+it.effect(
+  "Embed now on a playlist's video, pressed again after a Cancel too, leaves it the playlist's alone, whatever the playlist asks for by now; a choice or profile set on the video itself that its file wasn't made with makes it the person's own, set with the remake, before it, or too late for the first file",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const folder = path.join(h.dir, "out");
+      const header: ListHeader = {
+        link: "https://fake.test/PL",
+        kind: "playlist",
+        newestFirst: false,
+      };
+      yield* h.settingsWrite([
+        { ref: { _tag: "profile" }, patch: { new: true, name: "Of mine", choices: {} } } as never,
+      ]);
+      const found = yield* h.call("find", { of: { _tag: "profile", where: { text: "Of mine" } } });
+      const mine = found["records"][0]["ref"];
+      const { id: list } = yield* h.add({
+        link: header.link,
+        choices: { folder, "embed.subtitles": true, "embed.cover": false },
+      });
+      h.fetchHolds.byKind = { subtitles: cooldown() };
+      const c = yield* Queue.take(h.probes);
+      yield* c.walk!.list({ site: "fixture", id: "PL" }, header);
+      yield* c.walk!.entries(
+        ["late", "changed", "cut", "profiled", "just"].map((id, i) => ({
+          leadsTo: { site: "fixture", id },
+          isList: false,
+          position: i + 1,
+          link: `https://fake.test/${id}`,
+        })),
+        "c1",
+        [],
+        0,
+      );
+      yield* probedAs(
+        c,
+        "PL",
+        video([], { link: header.link, parts: [], outputs: [], list: header }),
+        "fixture",
+      );
+      const made = new Map<string, Rec>();
+      for (let i = 0; i < 5; i++) {
+        const p = yield* Queue.take(h.probes);
+        yield* probedAs(p, p.link.split("/").at(-1)!, rich(), "fixture");
+        const fetch = yield* Queue.take(h.fetches);
+        if (p.link.endsWith("/just"))
+          yield* h.write(p.step.task, { choices: { "container.video": "mkv" } });
+        yield* h.fetched(fetch);
+        const done = yield* h.until(p.step.task, (r) => r["state"]["_tag"] === "done");
+        made.set(p.link.split("/").at(-1)!, done);
+      }
+      // What the playlist asks of its next downloads, a file already made aside.
+      yield* h.write(list, { choices: { "quality.height": 720 } });
+      const late = made.get("late")!["ref"]["id"];
+      const embedNow = Effect.flatMap(h.record(late), (r) =>
+        send(h, actionOfNotice(r, "subtitles_not_embedded", "rework")),
+      );
+      yield* embedNow;
+      yield* h.write(late, { want: "cancelled" });
+      yield* embedNow;
+      yield* h.write(made.get("changed")!["ref"]["id"], {
+        choices: { "embed.tags": false },
+        retry: true,
+        rework: ["media"],
+      });
+      // As the window does: the choice is saved, then Rework is pressed.
+      const cut = made.get("cut")!["ref"]["id"];
+      yield* h.write(cut, { choices: { "sponsorBlock.mode": "mark" } });
+      yield* h.write(cut, { retry: true, rework: ["media"] });
+      // The profile's version the video was added at keeps the tags.
+      yield* h.settingsWrite([{ ref: mine, patch: { choices: { "embed.tags": false } } } as never]);
+      const profiled = made.get("profiled")!["ref"]["id"];
+      yield* h.write(profiled, { profile: mine["key"] });
+      yield* h.write(profiled, { retry: true, rework: ["media"] });
+      const epochs = Effect.forEach([...made.values()], (r) => h.record(r["ref"]["id"]));
+      expect((yield* epochs).map((r) => r["epoch"])).toEqual([3, 2, 2, 2, 1]);
+      expect(yield* h.sql`SELECT id, came FROM library_items WHERE id <> 'PL' ORDER BY id`).toEqual(
+        [
+          { id: "changed", came: "acted_on" },
+          { id: "cut", came: "acted_on" },
+          { id: "just", came: "acted_on" },
+          { id: "late", came: null },
+          { id: "profiled", came: "acted_on" },
+        ],
+      );
+    }),
+);
+
 it.effect(
   "delivers uncut while SponsorBlock has no segments, and Cut again, named in the core's English as remaking the download, cuts it as the cut choice says",
   () =>
@@ -16995,6 +17084,11 @@ it.effect(
         });
       const ended = (task: string) => h.until(task, (r) => r["state"]["_tag"] === "done");
 
+      // As a playlist's song: a look-up leaves it the playlist's alone, and
+      // what changes how its file was made doesn't (ARCHITECTURE.md, Library).
+      yield* h.sql`UPDATE library_items SET came = NULL, came_at = NULL WHERE id = 'one'`;
+      const came = h.sql`SELECT came FROM library_items WHERE id = 'one'`;
+
       const got = yield* click("get_lyrics");
       const asked = yield* Queue.take(h.lyricsCalls);
       yield* asked.end({ _tag: "done", value: { state: "timed", text: timedWords } });
@@ -17011,7 +17105,9 @@ it.effect(
       expect((yield* record)["lyrics"]).toMatchObject({ state: "timed" });
       expect(tree(folder)).toEqual(["A Song [one].lrc", "A Song [one].m4a"]);
 
+      expect(yield* came).toEqual([{ came: null }]);
       yield* ended(yield* click("remove_lyrics"));
+      expect(yield* came).toEqual([{ came: "acted_on" }]);
       expect(h.passes.at(-1)?.lyrics).toBe("left_out");
       expect(tree(folder)).toEqual(["A Song [one].m4a"]);
       expect((yield* record)["lyrics"]).toBeUndefined();
@@ -21516,11 +21612,11 @@ it.effect(
 
 // ---- The queue's one progress figure.
 
-const probedAs = (c: Call<SiteEnded<Probed>>, id: string, offer: Offer) =>
+const probedAs = (c: Call<SiteEnded<Probed>>, id: string, offer: Offer, site = "fake") =>
   c.end({
     _tag: "done",
     value: {
-      item: { site: "fake", id },
+      item: { site, id },
       offer,
       fetchData: {
         downloader: "fake",
@@ -26667,6 +26763,8 @@ it.effect(
           ],
         };
       });
+      // As a playlist's: a transcript leaves it the playlist's alone.
+      yield* h.sql`UPDATE library_items SET came = NULL, came_at = NULL WHERE id = 'one'`;
       const before = yield* lists;
       const passes = h.passes.length;
 
@@ -26700,6 +26798,9 @@ it.effect(
       expect(yield* queue).not.toHaveProperty("gettingText");
       expect(h.passes.length).toBe(passes);
       expect(yield* lists).toEqual(before);
+      expect(yield* h.sql`SELECT came FROM library_items WHERE id = 'one'`).toEqual([
+        { came: null },
+      ]);
       // Nothing of it stays.
       expect(yield* h.sql`SELECT id FROM tasks_tasks WHERE of_result IS NOT NULL`).toEqual([]);
       expect(yield* h.sql`SELECT key FROM tasks_adds`).toHaveLength(1);

@@ -41,14 +41,19 @@ const older = () => {
         to,
         recorded,
       ),
-    add: (key: string, more: { client?: string; facts?: object; repeats?: object } = {}) =>
+    add: (
+      key: string,
+      more: { client?: string; facts?: object; repeats?: object; choices?: object } = {},
+    ) =>
       run(
-        `INSERT INTO tasks_adds (key, inputs, profile, client, added, facts, repeats)
-          VALUES (?, '[]', 'p', ?, 10, ?, ?)`,
+        `INSERT INTO tasks_adds (key, inputs, profile, client, added, facts, repeats, choices,
+          choices_at) VALUES (?, '[]', 'p', ?, 10, ?, ?, ?, ?)`,
         key,
         more.client ?? "desktop",
         JSON.stringify(more.facts ?? {}),
         JSON.stringify(more.repeats ?? []),
+        more.choices === undefined ? null : JSON.stringify(more.choices),
+        more.choices === undefined ? null : 10,
       ),
     task: (id: string, add: string, to: string | null, input = "link", index: number | null = 0) =>
       run(
@@ -109,7 +114,8 @@ const older = () => {
 
 it("what an older core recorded is unknown unless the person's own add of it is still there", () => {
   const db = older();
-  for (const id of ["added", "cut", "twice", "pasted", "old", "again", "gone"]) db.item(id);
+  for (const id of ["added", "cut", "twice", "pasted", "old", "again", "gone", "sung", "read"])
+    db.item(id);
   db.list("L");
   db.entry("L", "again", 1);
   db.add("a1");
@@ -127,6 +133,11 @@ it("what an older core recorded is unknown unless the person's own add of it is 
   db.task("t6", "a6", "old");
   db.add("a7", { facts: { entry: "L:again" } });
   db.task("t7", "a7", "again");
+  db.add("a8", { choices: { "extras.lyrics": true } });
+  db.task("t8", "a8", "sung", "result");
+  // The transcript of a playlist's video, still being got.
+  db.add("a9", { facts: { ofResult: 1 } });
+  db.task("t9", "a9", "read");
   expect(db.migrated().came).toEqual({
     added: "added",
     cut: "acted_on",
@@ -135,6 +146,8 @@ it("what an older core recorded is unknown unless the person's own add of it is 
     old: "unknown",
     again: "unknown",
     gone: "unknown",
+    sung: "unknown",
+    read: "unknown",
     L: "unknown",
   });
 });

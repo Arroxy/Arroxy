@@ -217,11 +217,14 @@ import {
 import {
   alsoOf,
   didOf,
+  kindActs,
+  madeKinds,
   offAlsoOf,
   outcomeOf,
   packagesOnly,
   rewritesSound,
   textOnly,
+  timed,
 } from "./kindUses.ts";
 import {
   hasWords,
@@ -349,6 +352,7 @@ import {
   joinLayers,
   turnedOff,
   same,
+  sets,
   convertCodecOf,
   convertsPicture,
   copyFileOf,
@@ -2628,6 +2632,11 @@ const resultOf = (t: { readonly input: string }): string | undefined => {
 // The result a task only adds a transcript to (`resultWork`).
 const addsToOf = (t: { readonly of_result: string | null }): string | undefined =>
   t.of_result ?? undefined;
+// Whether task `t` is an action that makes no other file of its result's and
+// changes no choice that one was made with: it looks lyrics up, or adds a
+// transcript (shown.ts, `Own`).
+const finishesOnly = (t: { readonly of_result: string | null; readonly rework: string | null }) =>
+  addsToOf(t) !== undefined || parse<{ looksUp?: true }>(t.rework)?.looksUp === true;
 const isDuplicate = (code: unknown) => (duplicateNotices as ReadonlyArray<unknown>).includes(code);
 // Whether a task's rework is an action's remake of its result: a task of its
 // own, ending as any, not a done task's rework epoch.  `remakesWhere` asks
@@ -4913,6 +4922,9 @@ export const makeTasks = (
     readonly kind?: string;
     // An action's remake, which the add fixed (`actionSort`).
     readonly action?: true;
+    // That remake only looks a song's lyrics up, which changes no choice the
+    // file was made with (shown.ts, `Own`).
+    readonly looksUp?: true;
     // Whether the edit that sent it was about subtitles; absent in a target
     // stored before it was kept.
     readonly subtitles?: boolean;
@@ -5447,8 +5459,12 @@ export const makeTasks = (
       parts: src.parts,
       record: src.record,
     }).steps.some((x) => x.step === "segments");
-    return remake.changes || segments || remake.lyrics !== undefined
-      ? ({ outcome: "in_place" } as const)
+    const changes = remake.changes || segments;
+    return changes || remake.lyrics !== undefined
+      ? ({
+          outcome: "in_place",
+          ...(!changes && remake.lyrics === "look_up" ? { looksUp: true as const } : {}),
+        } as const)
       : ({ outcome: "nothing" } as const);
   };
 
@@ -7633,6 +7649,8 @@ export const makeTasks = (
   // Task `t` is left out for `task`.
   const ownTaskLeftOut = (t: TaskRow, a: AddRow, task: string) =>
     Effect.gen(function* () {
+      // What only adds to a result says nothing of its thing (`Making.by`).
+      if (addsToOf(t) !== undefined) return;
       if (askedFor(t, a, yield* now).own !== undefined) yield* ownLeftOut(task);
     });
 
@@ -11102,7 +11120,9 @@ export const makeTasks = (
           ...(w.plan.convert?.to === undefined ? {} : { codec: w.plan.convert.to }),
           ...(yield* listsOfPlan(t.id, w.plan)),
           ...(step.kind === "deliver" ? { delivers: true } : {}),
-          by: { ...askedFor(t, w.a, at), ...(entry === undefined ? {} : { entry }) },
+          ...(addsTo === undefined
+            ? { by: { ...askedFor(t, w.a, at), ...(entry === undefined ? {} : { entry }) } }
+            : {}),
         },
         at,
       );
@@ -16964,9 +16984,6 @@ export const makeTasks = (
       yield* hub.publish({ type: "task", key: id });
       const t = yield* taskRow(id);
       if (t !== undefined) yield* hub.publish({ type: "add", key: t.add_key });
-      // An action on its file, so the item is the person's own.
-      if (t?.item_site != null && t.item_id != null)
-        yield* library.own({ site: t.item_site, id: t.item_id }, "acted_on", at);
       // Going again, it is one more download its lists wait on.
       yield* listsAbove(id);
       yield* advanceU(id);
@@ -17900,6 +17917,74 @@ export const makeTasks = (
         readers: under?.keeps ?? [],
         store,
       };
+    });
+
+  // Whether `t` has made its file, but for its delivery: its pass has begun.
+  const hasFile = (t: TaskFacts) =>
+    stateOf(t) === "done" || t.rework !== null || "pass" in startedSteps(t);
+  // An edit of task `t` itself, whose row was read before it, leaves it as
+  // `to`: where its choices `keys`, or for a profile any a remake reads, ask
+  // more of the file it made than it was made with, its thing is the person's
+  // own (shown.ts, `Own`).  A value its list or profile gives by now is no
+  // more than theirs.  Judged here, not at the remake, which can't tell what
+  // the person set on it since from what its list asks, or from what an
+  // earlier remake that never ended had left to do.
+  const ownIfRemade = (
+    t: TaskFacts,
+    a: AddRow,
+    to: {
+      readonly task?: TaskFacts;
+      readonly own?: OwnLayers;
+      readonly layer?: keyof OwnLayers; // the one the edit wrote
+    },
+    keys?: ReadonlyArray<string>,
+  ) =>
+    Effect.gen(function* () {
+      const reads = (k: string) => reworked(k) || aboutSubtitles(k);
+      const offer = parse<Offer>(t.offer);
+      if (
+        isListTask(t) ||
+        t.item_site === null ||
+        t.item_id === null ||
+        offer === undefined ||
+        keys?.some(reads) === false
+      )
+        return;
+      const item = { site: t.item_site, id: t.item_id };
+      if (yield* library.isOwn(item)) return;
+      // A choice that acts on no file of its kind, such as tags on a document,
+      // asks nothing more of it: said before anything is planned, since an
+      // edit names thousands.
+      const kind = (yield* kindsMade([t])).get(t.id);
+      const output = madeKinds.find((k) => k === kind);
+      if (
+        output !== undefined &&
+        (keys === undefined
+          ? !timed(output) && output !== "subtitles"
+          : !keys.some((k) => reads(k) && kindActs(k, output)))
+      )
+        return;
+      const own = Effect.flatMap(now, (at) => library.own(item, "acted_on", at));
+      // What a step recorded says how the file was made, with no layers read.
+      const made = startedLayer(t);
+      const set = to.layer && to.own?.[to.layer].values;
+      const known = (k: string) => made !== undefined && k in made && sets(set?.[k]);
+      const edits = keys?.filter(reads);
+      if (edits?.every(known) === true)
+        return edits.some((k) => !same(made?.[k], set?.[k])) ? yield* own : undefined;
+      const was = resolve(yield* layersOf(t, a), offer, knownOf(t, a)).choices;
+      const {
+        started: _started,
+        startedSources: _sources,
+        ...layers
+      } = yield* layersOf(to.task ?? t, a, to.own === undefined ? {} : { own: to.own });
+      const asked = resolve(layers, offer, knownOf(t, a)).choices;
+      if (
+        (keys ?? Object.keys({ ...was, ...asked })).some(
+          (k) => reads(k) && !same(was[k]?.value, asked[k]?.value),
+        )
+      )
+        yield* own;
     });
 
   // ---- Names after `begin` (ARCHITECTURE.md, Library, "Library owns every
@@ -19309,7 +19394,14 @@ export const makeTasks = (
             if (answers) {
               answered = c.own;
               toStore.push(c.store);
-            }
+            } else if (!dry)
+              // One too late for the file it is making waits for a remake.
+              yield* ownIfRemade(
+                t,
+                a,
+                { own: c.own, layer: c.layer },
+                hasFile(t) ? c.keys : c.notMade.map((n) => n.key),
+              );
             // A list's answer sets what its walk asked, which it reads at
             // once: no filter edited, nothing left for a Retry.
             if (isListTask(t) && !answering && c.keys.some(refilters(t)))
@@ -19381,6 +19473,11 @@ export const makeTasks = (
               const reached = yield* followersOf(t);
               // Which profile a task reads moves its pin forward, as its add's does.
               const current = yield* settings.currentPin;
+              const pin = Math.max(t.pin, current);
+              if (hasFile(t))
+                yield* ownIfRemade(t, a, {
+                  task: { ...t, profile: p.profile, profile_own: 1, pin },
+                });
               const store = sql`UPDATE tasks_tasks SET profile = ${p.profile}, profile_own = 1,
                 profile_site = 0, profile_line = NULL, pin = max(pin, ${current}),
                 revision = revision + 1
@@ -28464,6 +28561,7 @@ export const makeTasks = (
               ...(sorted.src.codec === undefined ? {} : { codec: sorted.src.codec }),
               ...(sorted.src.soundCodec === undefined ? {} : { soundCodec: sorted.src.soundCodec }),
               action: true,
+              ...(sorted.looksUp === true ? { looksUp: true } : {}),
               kind: sorted.src.kind,
             });
         }
@@ -28588,7 +28686,8 @@ export const makeTasks = (
                     yield* sql`UPDATE tasks_tasks SET item_site = ${item.site}, item_id = ${item.id},
                       rework = ${remakes.has(id) ? JSON.stringify(remakes.get(id)) : null}
                       WHERE id = ${id}`;
-                    yield* library.own(item, "acted_on", at);
+                    if (!finishesOnly((yield* taskRow(id))!))
+                      yield* library.own(item, "acted_on", at);
                   }
                   return { id, i };
                 }),

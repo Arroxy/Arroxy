@@ -345,7 +345,8 @@ export interface Making {
   // (shown.ts): `own`, the person asked for the thing itself, at `at`;
   // `entry`, a list's add kept that entry, or the person added it from
   // there, so its list holds what it makes.  Neither for a download brought
-  // from old Arroxy, whose own say nobody recorded.
+  // from old Arroxy, whose own say nobody recorded.  Absent for one that only
+  // adds to a result (`addsTo`), which leaves how its thing came as it is.
   readonly by?: { readonly at: Micros; readonly own?: Own; readonly entry?: string };
   // The step `begin` gates is the delivery, which names the result's files.
   readonly delivers?: boolean;
@@ -8951,6 +8952,7 @@ export const makeLibrary = (
     // How things came, what each list holds, and where each item shows
     // (shown.ts).  `settleShown` is for the daemon's start, before anything
     // records a result.
+    isOwn: shown.isOwn,
     // `own` with a `link` records the item first when no probe gave it yet.
     own: (item: ItemKey, why: Own, at: Micros, link?: string): Effect.Effect<void, unknown> =>
       sql.withTransaction(

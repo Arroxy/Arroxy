@@ -67,7 +67,15 @@ interface HoldRow {
   readonly id: string;
 }
 
-/** What makes a thing the person's own: they added it, acted on its file, or downloaded it again. */
+/**
+ * What makes a thing the person's own: they added it, acted on its file, or
+ * downloaded it again.  Acting on a file counts when it makes another file, or
+ * when a choice or profile set on that finished thing itself asks for its file
+ * to be made otherwise.  What does neither, such as Embed now for subtitles
+ * that came late, a transcript or a look-up of a song's lyrics, says nothing
+ * about keeping the thing, so doing it to a whole playlist leaves the
+ * playlist's trash whole.
+ */
 export type Own = "added" | "acted_on" | "again";
 
 /** `ItemRecord.library`, its times not yet written as text. */
@@ -355,6 +363,13 @@ export const makeShown = (
 
   return {
     view,
+    /** Whether the person got `item` itself, as `own` records it. */
+    isOwn: (item: ItemKey): Effect.Effect<boolean, unknown> =>
+      Effect.map(
+        sql`SELECT 1 FROM library_items WHERE site = ${item.site} AND id = ${item.id}
+          AND came IS NOT NULL AND came <> 'unknown'`,
+        (rows) => rows.length > 0,
+      ),
     /**
      * The person got `item` itself, asked for at `at`: it is theirs from
      * now on, whatever lists hold it, and a mark set before they asked is

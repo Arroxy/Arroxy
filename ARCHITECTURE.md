@@ -950,6 +950,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Only a list's newest file, count and chip wait until somebody reads them, marked `due` meanwhile, since each count reads all that a list holds: so neither a download nor a removal costs more in a list of thousands, and a core that shows no Library counts one only as it starts.
   Why: worked out on each read they would cost a walk over every list, and folded in a client, two clients would disagree.
 - **Library records how each thing came: the person's own (they added it, acted on its file or downloaded it again), only through a list, or unknown.**
+  An action on a file makes its thing the person's own when it makes another file, or when a choice or profile set on that finished thing itself asks for its file to be made otherwise (`tasks.ts`, `ownIfRemade`); one that does neither only finishes what was asked before, or follows its playlist, so doing it to a whole playlist doesn't keep each video from the playlist's trash.
   Each download says who it is for as it passes `begin` (`Making.by`), and Tasks says it for a link left out, or giving way, because another task already makes its item.
   What was recorded before this was kept, or came from an earlier Arroxy, is unknown, and unknown never reads as "only through a list".
   Why: a list's trash may take only what the list alone brought, and nothing else tells that apart once tasks and adds are removed.

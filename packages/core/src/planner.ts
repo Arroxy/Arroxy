@@ -549,7 +549,9 @@ export const pickType = (offer: Offer | undefined, known: Some<Known, "siteType"
 
 // ---- The merge.
 
-const sets = (v: unknown) => v !== undefined && v !== "ask" && v !== "inherit" && v !== "accepted";
+/** Whether `v`, as a layer holds it, is a value rather than a word for an ask or for what another layer says. */
+export const sets = (v: unknown) =>
+  v !== undefined && v !== "ask" && v !== "inherit" && v !== "accepted";
 /**
  * The add's, the lists' and the task's own `layers` put together as one, over
  * `picked`, for a new add to carry: each choice as the last layer that sets

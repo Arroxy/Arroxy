@@ -9,12 +9,16 @@
 
 // The adds a person made for their links themselves, `a`: none brought from
 // an earlier Arroxy (client "core"), nor Add it again of a list's entry, nor
-// a removal under way.
+// one that only gets a result's transcript, nor a removal under way.
 const ownAdd = `a.client <> 'core' AND json_extract(a.facts, '$.entry') IS NULL
-  AND a.removing IS NULL`;
+  AND json_extract(a.facts, '$.ofResult') IS NULL AND a.removing IS NULL`;
 // A pasted link's task, `t`, counts once its Download covered it or it began.
 const asked = `(json_extract(a.facts, '$.lookUp') IS NOT 1
   OR t.covered IS NOT NULL OR t.started IS NOT NULL OR t.end_state = 'done')`;
+// Task `t` of add `a` only looked up a song's lyrics, which says nothing of
+// whose the song is (shown.ts, `Own`).
+const looksUp = `(json_extract(t.input, '$._tag') = 'result'
+  AND json_extract(a.choices, '$."extras.lyrics"') IS 1)`;
 const topTask = `NOT EXISTS (SELECT 1 FROM tasks_decisions d WHERE d.task = t.id)`;
 
 export const standing: ReadonlyArray<string> = [
@@ -91,7 +95,7 @@ export const standing: ReadonlyArray<string> = [
       SELECT t.item_site AS site, t.item_id AS id, a.added AS at,
         CASE json_extract(t.input, '$._tag') WHEN 'result' THEN 'acted_on' ELSE 'added' END AS came
       FROM tasks_tasks t JOIN tasks_adds a ON a.key = t.add_key
-      WHERE t.item_site IS NOT NULL AND ${topTask} AND ${ownAdd} AND ${asked}
+      WHERE t.item_site IS NOT NULL AND ${topTask} AND ${ownAdd} AND ${asked} AND NOT ${looksUp}
       UNION ALL
       SELECT w.list_site, w.list_id, a.added, 'added'
       FROM tasks_walked w JOIN tasks_tasks t ON t.id = w.task JOIN tasks_adds a ON a.key = t.add_key
