@@ -5252,9 +5252,12 @@ export const makeLibrary = (
     // Its file ID on its volume, confirmed by the same size and time, else
     // by its hash.  Another hash is a retag in place, then a move, only for
     // a file of its extension made no later than Arroxy last saw this one
-    // at its place, a file never seen there included: the OS gives a deleted file's ID to the next file made,
-    // so a later one, or one whose drive keeps no time it was made, is
-    // only a candidate, and one with contents on record is the file they are on record for.
+    // at its place, a file never seen there included: the OS gives a deleted
+    // file's ID to the next file made, so a later one, or one whose drive keeps
+    // no time it was made, is only a candidate, and one with contents on record
+    // is the file they are on record for.  On a network share any such file is
+    // only a candidate: the server gives such IDs out again, and a file moved
+    // there keeps the time it was made.
     (m, free, { hashOf }) =>
       Effect.gen(function* () {
         if (m.file_id === null) return undefined;
@@ -5271,8 +5274,12 @@ export const makeLibrary = (
           return inTime === false ? { candidate: c.at } : { candidate: c.at, unread: c };
         // A database that can't say leaves it alone.
         if (yield* Effect.orElseSucceed(onRecord(h), () => true)) return undefined;
+        // By its volume, as its path may lead there through a link.
+        const mount = yield* host.mountOf(c.volume);
         return inTime === true &&
-          path.extname(c.at).toLowerCase() === path.extname(m.path).toLowerCase()
+          path.extname(c.at).toLowerCase() === path.extname(m.path).toLowerCase() &&
+          mount !== undefined &&
+          !(yield* host.onShare(mount))
           ? ({ m, to: c, by: "id", changed: true } as const)
           : { candidate: c.at };
       }),

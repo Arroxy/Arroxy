@@ -37,6 +37,7 @@ import { openFresh } from "./fresh.ts";
 const usbVolumes = (usb: string) => {
   const state = {
     mounted: true,
+    share: false,
     // Host wouldn't know the volume again (`Host.forgotten`).
     forgotten: false,
     at: usb,
@@ -137,6 +138,7 @@ const usbVolumes = (usb: string) => {
           r._tag === "Failure" ? ("offline" as const) : r.success ? "present" : "absent",
         );
       }),
+    onShare: (p: string) => Effect.sync(() => state.share && on(p)),
     lowerNameLimit: (_key: string, bytes: number) =>
       Effect.sync(() => void (state.limit = Math.min(state.limit ?? 255, bytes))),
   };
@@ -3140,6 +3142,27 @@ it.effect("Find it doesn't wait for a look under way, which goes on once it has 
     yield* TestClock.adjust("1 hour");
     yield* until(one.result, (r) => r["state"] === "present");
   }),
+);
+
+// A film of the person's own, moved to a share whose server gave it the number of
+// a download's deleted file, would go to the trash with that download.
+it.effect(
+  "a file with other contents that has a missing download's file ID on a network share is offered for it, never taken, also where a link leads to the share",
+  () =>
+    Effect.gen(function* () {
+      const s = yield* setup;
+      s.usb.state.share = true;
+      const { from, to } = linkedFolder(s);
+      s.lookIn.folders = [from];
+      yield* s.library.begin(s.making("t1", { folder: path.join(s.folder, "Old") }), 1);
+      const d = yield* s.deliver("t1", "One", big("one"));
+      yield* s.db.sql`UPDATE library_files SET seen = ${(Date.now() + 1000) * 1000}`;
+      fs.appendFileSync(d.files[0]!.path, " another film");
+      moveTo(d.files[0]!.path, path.join(to, "Mine.mp4"));
+      expect(yield* s.library.locate(d.result, undefined, false)).toMatchObject({
+        files: [{ _tag: "not_located", candidates: [path.join(from, "Mine.mp4")] }],
+      });
+    }),
 );
 
 // A drive that keeps no time a file was made can't tell a retag from a
