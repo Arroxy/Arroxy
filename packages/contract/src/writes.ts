@@ -555,7 +555,8 @@ export const AddW = writable(
     },
     choices: layer(Layer, LayerPatch),
     // The speed limit its tasks follow unless they, or a list's task above
-    // them, have one (TaskW's `speedLimit`).
+    // them, have one (TaskW's `speedLimit`).  A paste's goes, as its start
+    // time does, once its last download is removed.
     speedLimit: unsettable(ByteRate, addSpeedLimit),
     schedule: unsettable(
       Schedule,

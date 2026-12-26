@@ -15005,6 +15005,7 @@ export const makeTasks = (
       // The add a removal of it is under way for goes with its last task,
       // before either's watchers hear of it.
       yield* dropAddIfDone(t.add_key);
+      if (t.quiet !== 1) yield* startFresh(t.add_key);
       yield* hub.publish({ type: "task", key: id });
       yield* tellLists(up);
       // With no list left above them, what ended under it has rows of its own,
@@ -15130,6 +15131,49 @@ export const makeTasks = (
         return;
       yield* sql`DELETE FROM tasks_adds WHERE key = ${key}`;
       yield* hub.publish({ type: "add", key });
+    });
+  // A paste's start time and speed limit are its downloads', so they go with the
+  // last of those: a link still looked up in it is downloaded later under none
+  // of what the person set for others.  Another look-up's stay, set for each of
+  // its links.  On its own, once the removal is over, under the locks a Download
+  // of the paste takes: one pressed meanwhile keeps the time and limit it set.
+  const startFresh = (key: string) =>
+    Effect.gen(function* () {
+      const own = sql<{ start_at: number | null; speed_limit: number | null }>`
+        SELECT start_at, speed_limit FROM tasks_adds WHERE key = ${key}`;
+      const [set] = yield* own;
+      if (set === undefined || (set.start_at === null && set.speed_limit === null)) return;
+      if (!(yield* isPaste(key))) return;
+      const none = Effect.map(
+        sql.unsafe(
+          `SELECT 1 FROM tasks_tasks t WHERE t.add_key = ? AND NOT (${quietWhere}) LIMIT 1`,
+          [key],
+        ),
+        (r) => r.length === 0,
+      );
+      if (!(yield* none)) return;
+      const clear = Effect.gen(function* () {
+        const [still] = yield* own;
+        if (still?.start_at !== set.start_at || still.speed_limit !== set.speed_limit) return;
+        const a = (yield* none) ? yield* addRow(key) : undefined;
+        if (a === undefined) return;
+        if (a.speed_limit !== null) yield* writeSpeedLimit(a, undefined, null);
+        if (a.start_at === null) return;
+        yield* sql`UPDATE tasks_adds SET start_at = NULL, revision = revision + 1
+          WHERE key = ${key}`;
+        yield* hub.publish({ type: "add", key });
+      });
+      yield* forkFree(
+        Effect.flatMap(idsOfAdd(key), (ids) =>
+          lockingAll(
+            ids.map((t) => t.id),
+            clear,
+          ),
+        ).pipe(
+          // Not a task's failure: the paste keeps them, as before.
+          Effect.catchCause((cause) => Effect.logError("a paste kept its start time", cause)),
+        ),
+      );
     });
   // A task's removal that takes its add along once no task of the add is
   // left: what a question's Discard before any answer beyond item or list

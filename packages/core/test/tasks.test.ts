@@ -22928,6 +22928,51 @@ it.effect(
     }),
 );
 
+// Bug: a link downloaded from the paste after a Reset waited for the start time,
+// and kept to the limit, that a removed download had been given.
+it.effect(
+  "a paste kept for its other links forgets the start time and speed limit of its downloads once a Reset of downloads takes the last of those, not while one is left",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const p = yield* paste(h.call, ...["a", "b", "c"].map((x) => `https://fake.test/${x}`));
+      yield* probeEach(h, p.ids);
+      const edit = (patch: Rec) =>
+        h.call("edit", { batch: [{ ref: { _tag: "add", key: p.key }, patch }] });
+      const at = "1970-01-01T05:00:00.000000Z";
+      const set = { schedule: { _tag: "once", at }, speedLimit: 100_000 };
+      const spec = Effect.map(
+        h.call("get", { ref: { _tag: "add", key: p.key } }),
+        (r) => r["spec"] as Rec,
+      );
+      yield* edit(set);
+      const [a, b, c] = p.ids as [string, string, string];
+      // Two of its links, each downloaded from its own row.
+      for (const id of [a, b]) {
+        const { question } = (yield* h.until(id, asking))["state"];
+        const answer = (question["actions"] as ReadonlyArray<Rec>).find(
+          (x) => x["code"] === "accept",
+        )!;
+        yield* h.call("edit", { batch: answer["call"]["batch"] });
+        yield* h.until(id, (x) => x["state"]["wait"]?.["hold"]?.["code"] === "starts_at");
+      }
+      yield* h.call("remove", { batch: [{ ref: { _tag: "task", id: a } }] });
+      expect(yield* spec).toMatchObject(set);
+      const changes = (yield* h.hub.since(h.hub.current()))!;
+      const reset = yield* resetYes(h, "downloads", yield* resetShown(h));
+      expect(reset["outcome"]).toBe("changed");
+      // Cleared once the Reset is over, and told as a change of the add.
+      const cleared = (r: Rec) => r["schedule"] === undefined && r["speedLimit"] === undefined;
+      yield* Stream.concat(Stream.make(undefined), changes).pipe(
+        Stream.mapEffect(() => spec),
+        Stream.filter(cleared),
+        Stream.runHead,
+      );
+      yield* edit({ accept: {} });
+      expect((yield* Queue.take(h.fetches)).step.task).toBe(c);
+    }),
+);
+
 it.effect(
   "a download follows its own speed limit, else its add's, which goes with its fetch, a Retry's own included; an add of one input and its task keep one between them",
   () =>
