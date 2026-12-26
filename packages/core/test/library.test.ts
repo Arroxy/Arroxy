@@ -2846,8 +2846,12 @@ it.effect.each([
       expect(yield* lib.locate(two!.result, undefined, false)).toMatchObject({ files: [] });
       expect((yield* lib.resultRecord(one!.result)) as Rec).toMatchObject({ state: "not_found" });
       silent = false;
-      fs.rmSync(two!.at);
-      yield* lib.mainFile(two!.result);
+      // An error of the drive's own is asked about again by itself, where a
+      // drive that gave no answer waits for the next thing to tell of one.
+      if (how === "gives no answer") {
+        fs.rmSync(two!.at);
+        yield* lib.mainFile(two!.result);
+      }
       yield* TestClock.adjust("1 hour");
       expect(pathOf(yield* until(one!.result, (r) => r["state"] === "present"))).toBe(mine);
     }),

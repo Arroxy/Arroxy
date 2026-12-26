@@ -5613,7 +5613,7 @@ export const makeLibrary = (
           for (const { result } of byId) {
             if (owed.has(result)) continue;
             owed.set(result, { since: 0, searched: undefined });
-            asksLeft = 3;
+            asksLeft = errorsLeft = 3;
           }
           for (const m of missing) if (owed.has(m.result)) byId.add(m);
           yield* searchAndWrite(missing, "none", byId);
@@ -5622,7 +5622,7 @@ export const makeLibrary = (
         for (const m of rows) owed.set(m.result, { since: asked, searched: undefined });
         const missing = rows.filter((m) => m.at !== undefined);
         if (missing.length === 0) return;
-        asksLeft = 3;
+        asksLeft = errorsLeft = 3;
         const own = new Set(missing.map((m) => m.volume));
         const looked = (yield* foldersDue(missing)).length === 0;
         yield* takeNamed(own, missing);
@@ -5645,6 +5645,12 @@ export const makeLibrary = (
   // answers, or tells of another change, until another file goes missing: a
   // share that answers slowly isn't asked over and over.
   let asksLeft = 0;
+  // The same by itself, after 10 seconds, a minute and 6 minutes, where a look
+  // met an error that may pass or failed as a whole: Host tells of no drive
+  // that answered with one, and it was awake just now.
+  let errorsLeft = 0;
+  // When that look is due, where one is.
+  let retryAt: Micros | undefined;
   // After a search of `missing` with every matcher, `s`.
   const searchedAll = (
     missing: ReadonlyArray<Missing>,
@@ -5718,12 +5724,14 @@ export const makeLibrary = (
       }
       return out;
     });
-  // Looks for the files owed one (`readNames`), and answers undefined; or how
-  // long to wait first, in µs, while the last look's rest lasts.  A file
-  // stays owed while its drive isn't mounted, and where a file or a folder
-  // that may be it gave no answer: it is looked for again as Host says a
-  // drive answers (`asksLeft`), or with the next file to go missing,
-  // never by a timer, which would wake the drive.
+  // Looks for the files owed one (`readNames`), and answers `unread` where one
+  // stays owed after an error that may pass and every drive answered, else
+  // undefined; or how long to wait first, in µs, while the last look's rest
+  // lasts.  A file stays owed while its drive isn't mounted, and where a file
+  // or a folder that may be it gave no answer: it is looked for again as Host
+  // says a drive answers (`asksLeft`), or with the next file to go missing,
+  // never by a timer, which would wake the drive, but for a few times after
+  // `unread` (`errorsLeft`).
   const lookForOwed = searchLock.withPermits(1)(
     Effect.gen(function* () {
       const rows = (yield* rowsOf([...owed.keys()])).filter(isMedia);
@@ -5745,8 +5753,12 @@ export const makeLibrary = (
       }
       const byId = yield* besideSilence(missing, silent);
       const left = missing.filter((m) => owed.get(m.result)?.searched !== index.version());
+      let answered = silent.size === 0 && silentFolders.length === 0;
+      let failed = unreadAt.size > 0;
       if (left.length > 0) {
         const s = yield* searchAndWrite(left, "none", byId);
+        answered &&= !s.away && s.offline.length === 0;
+        failed ||= s.unread;
         searchedAll(
           left.filter((m) => !byId.has(m)),
           s,
@@ -5755,7 +5767,9 @@ export const makeLibrary = (
       for (const m of missing)
         if (silent.size === 0 && !byId.has(m) && owed.get(m.result)?.searched !== undefined)
           owed.delete(m.result);
-      return undefined;
+      return answered && failed && missing.some((m) => owed.has(m.result))
+        ? ("unread" as const)
+        : undefined;
     }),
   );
   // What the search fiber is handed (`runSearches`): results to search
@@ -5836,6 +5850,17 @@ export const makeLibrary = (
   const runSearches = (q: Queue.Queue<SearchAsk>) =>
     Effect.gen(function* () {
       resting = false;
+      retryAt = undefined;
+      // Asks for the look owed after `wait`, unless `isDue` says it no longer is.
+      const askOwedIn = (wait: Micros, isDue: () => boolean) =>
+        Effect.forkChild(
+          Effect.andThen(
+            Effect.sleep(Duration.micros(BigInt(wait))),
+            Effect.sync(() => {
+              if (isDue()) askSearch({ _tag: "owed" });
+            }),
+          ),
+        );
       for (;;) {
         const asks = yield* Queue.takeAll(q);
         const asked = yield* now;
@@ -5850,8 +5875,9 @@ export const makeLibrary = (
               forgetNames(undefined, volumes);
             }),
           );
-        // How long until the next look, where one is owed (`lookForOwed`).
-        let rest: number | undefined;
+        // What the look for those owed one answered (`lookForOwed`); a pass
+        // that fails as a whole leaves it `unread`.
+        let looked: number | "unread" | undefined = "unread";
         yield* Effect.ignoreCause(
           Effect.gen(function* () {
             const lists = [
@@ -5910,25 +5936,33 @@ export const makeLibrary = (
             if (results.length > 0) yield* searchFor(results, undefined, asked);
             if (every) yield* searchFor(undefined);
             if (!every && added.length > 0) yield* searchFor(undefined, added);
-            if (
-              owed.size > 0 &&
-              (every || results.length > 0 || asks.some((a) => a._tag === "owed"))
-            )
-              rest = yield* lookForOwed;
+            looked =
+              owed.size > 0 && (every || results.length > 0 || asks.some((a) => a._tag === "owed"))
+                ? yield* lookForOwed
+                : undefined;
           }).pipe(givingWay),
           { log: true },
         );
-        if (rest === undefined || resting) continue;
-        resting = true;
-        yield* Effect.forkChild(
-          Effect.andThen(
-            Effect.sleep(Duration.micros(BigInt(rest))),
-            Effect.sync(() => {
-              resting = false;
-              askSearch({ _tag: "owed" });
-            }),
-          ),
-        );
+        if (typeof looked === "number" && !resting) {
+          resting = true;
+          yield* askOwedIn(looked, () => {
+            resting = false;
+            return true;
+          });
+        }
+        if (looked !== "unread" || owed.size === 0 || errorsLeft === 0) continue;
+        // A wait of its own, which holds up no look a file gone missing
+        // meanwhile is owed; one due sooner takes its place.
+        const from = yield* now;
+        const at = Math.max(from + REST_AT_LEAST * 6 ** (3 - errorsLeft), restUntil);
+        if (retryAt !== undefined && retryAt <= at) continue;
+        errorsLeft--;
+        retryAt = at;
+        yield* askOwedIn(at - from, () => {
+          const due = retryAt === at;
+          if (due) retryAt = undefined;
+          return due;
+        });
       }
     });
 
