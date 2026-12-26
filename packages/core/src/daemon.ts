@@ -103,12 +103,15 @@ import type { Dispatcher } from "./dispatcher.ts";
 
 // One JSON line per lifecycle event, for whatever runs the daemon, and
 // nothing else on stdout: its log lines go elsewhere (`logged`).  Each names
-// the daemon's process, since every start on a folder adds to one log.  A
+// the daemon's process, since every start on a folder adds to one log, and its
+// time, so a log shows where a slow start or stop spent it.  A
 // reader that went away never takes the daemon with it.
 process.stdout.on("error", () => {});
 const log = (event: string, fields: object = {}) =>
-  Effect.sync(() =>
-    process.stdout.write(`${JSON.stringify({ event, ...fields, pid: process.pid })}\n`),
+  Effect.map(now, (at) =>
+    process.stdout.write(
+      `${JSON.stringify({ event, ...fields, at: rfc3339(at), pid: process.pid })}\n`,
+    ),
   );
 
 // How many such connections the daemon holds at once; one more is closed.
