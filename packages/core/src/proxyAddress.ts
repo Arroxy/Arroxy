@@ -47,6 +47,9 @@ const schemes: Record<
   socks: { scheme: "socks5", tools: "socks5h" },
 };
 
+// The longest name DNS holds: a longer one leads nowhere.
+const LONGEST_HOST = 253;
+
 const decoded = (s: string) => {
   try {
     return decodeURIComponent(s);
@@ -61,7 +64,7 @@ const decoded = (s: string) => {
  * `https`, `socks5`, `socks5h` and `socks` are taken, in any case, with
  * spaces around it ignored.  Unusable: SOCKS4, another scheme, or text
  * that isn't a proxy's address, as a URL parser reads it (no host, a host
- * no URL holds, port 0, a path, a query): what undici would refuse to go
+ * no URL holds or longer than any name, port 0, a path, a query): what undici would refuse to go
  * out on.
  */
 export const readProxyAddress = (typed: string): ProxyAddress => {
@@ -83,6 +86,7 @@ export const readProxyAddress = (typed: string): ProxyAddress => {
     asHttp === null ||
     asAgent === null ||
     asHttp.hostname === "" ||
+    asHttp.hostname.replace(/\.$/, "").length > LONGEST_HOST ||
     asAgent.port === "0" ||
     asHttp.pathname !== "/" ||
     asHttp.search !== "" ||
@@ -116,6 +120,19 @@ export const readProxyAddress = (typed: string): ProxyAddress => {
 const ACCOUNT = /^(\s*[a-z][a-z0-9+.-]*:\/\/)?.*@/is;
 /** An address as written, less any account in it, whose password may itself hold an `@`. */
 export const withoutAccount = (address: string): string => address.replace(ACCOUNT, "$1");
-/** An address for a command the person is shown: any account in it is theirs to fill in. */
-export const accountToFill = (address: string): string =>
-  address.replace(ACCOUNT, "$1<user>:<password>@");
+/**
+ * An address as a question or a command names it to a person: its scheme as
+ * its tools take it, its host and its port, all as Arroxy reads them and not
+ * as typed, so a name in look-alike letters shows as what it is.  An account
+ * in it is left out, or, with `account`, named by that text.  One Arroxy
+ * can't use is shown as written, less its account.
+ */
+export const addressShown = (address: string, account = ""): string => {
+  const read = readProxyAddress(address);
+  if (read._tag === "unusable") return withoutAccount(address);
+  const host = read.host.includes(":") ? `[${read.host}]` : read.host;
+  // A password alone is no `read.account`, but has its place in a command.
+  const who = account !== "" && address.includes("@") ? `${account}@` : "";
+  const scheme = read.tools.slice(0, read.tools.indexOf("://"));
+  return `${scheme}://${who}${host}:${read.port}`;
+};

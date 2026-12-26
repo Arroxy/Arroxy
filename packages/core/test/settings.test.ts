@@ -307,6 +307,17 @@ it.effect(
           { _tag: "proxy", url: "http://proxy.test:3128" },
           "set route --value-url ['\"]http://<user>:<password>@proxy.test:3128['\"]$",
         ],
+        [
+          { _tag: "proxy", url: "socks5://:p@ss@proxy.test" },
+          { _tag: "proxy", url: "socks5h://proxy.test:1080" },
+          "set route --value-url ['\"]socks5h://<user>:<password>@proxy.test:1080['\"]$",
+        ],
+        // Named as what it leads to, not in the look-alike letters it is typed in.
+        [
+          { _tag: "proxy", url: "http://pr\u043exy.test/" },
+          { _tag: "proxy", url: "http://xn--prxy-65d.test:80" },
+          "set route --value-url ['\"]?http://xn--prxy-65d.test:80['\"]?$",
+        ],
         [{ _tag: "direct" }, { _tag: "direct" }, "set route --value direct$"],
         [{ _tag: "system" }, { _tag: "system" }, "set route --value system$"],
         [null, { _tag: "system" }, "unset route$"],
@@ -1170,6 +1181,8 @@ it.effect(
         ["socks5://127.0.0.1:0", "unreadable", "not an address"],
         // Hosts no URL holds, which the core's HTTP client would throw on.
         ["192.168.1.300:8080", "unreadable", "not an address"],
+        // A name longer than any can be.
+        [`http://${"a".repeat(250)}.test:80`, "unreadable", "not an address"],
         ["http://a\\b:pw@10.0.0.2:8080", "unreadable", "not an address"],
       ] as const)
         expect(yield* route(url)).toEqual({

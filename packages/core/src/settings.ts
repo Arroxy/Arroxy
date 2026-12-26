@@ -47,7 +47,7 @@ import {
 } from "@arroxy/contract/codes";
 import type { AppMenuUnsupported, LoginUnsupported } from "@arroxy/os/installKind";
 import { english, said } from "./english.ts";
-import { readProxyAddress, withoutAccount, accountToFill } from "./proxyAddress.ts";
+import { addressShown, readProxyAddress, withoutAccount } from "./proxyAddress.ts";
 import {
   type CoreQuestion,
   coreQuestions,
@@ -424,9 +424,9 @@ export const computerRoute = (proxy: ComputerProxy, host?: string): Route =>
     : proxy._tag !== "proxy" || (host !== undefined && bypasses(host, proxy.bypass))
       ? { _tag: "direct" }
       : { _tag: "proxy", url: proxy.url, computer: true };
-/** A route as a question or a refusal names it: any account in its address left out. */
+/** A route as a question or a refusal names it: its address as Arroxy reads it, without an account. */
 export const routeShown = (r: RouteSetting) =>
-  r._tag === "proxy" ? { _tag: "proxy" as const, url: withoutAccount(r.url) } : { _tag: r._tag };
+  r._tag === "proxy" ? { _tag: "proxy" as const, url: addressShown(r.url) } : { _tag: r._tag };
 // This computer's proxy as the route's record shows it to every client:
 // the bypass list and any account in its address stay the core's.  Unread,
 // it shows nothing.
@@ -3982,7 +3982,7 @@ export type Settings = ReturnType<typeof makeSettings>;
 const commanded = (value: unknown): unknown => {
   const route = value as { readonly _tag?: unknown; readonly url?: unknown } | null;
   return route?._tag === "proxy" && typeof route.url === "string"
-    ? { ...route, url: accountToFill(route.url) }
+    ? { ...route, url: addressShown(route.url, "<user>:<password>") }
     : value;
 };
 // A setting's value as `arroxy setting set <key>` takes it: a word by
