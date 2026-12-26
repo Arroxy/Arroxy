@@ -1251,6 +1251,12 @@ export const notices = {
     browserShare,
   ), // actions sign_in, dismiss (the record beside it offers the cookies.txt file)
   duplicate: c("library", "Already had: ended as a duplicate", kind), // action download_again
+  // The same of an action's copy, which may be one of the file its own source
+  // was copied from.  `file`: the copy there already.
+  copy_had: c("library", "Already had as {file}: ended as a duplicate", {
+    ...kind,
+    file: SitePathText,
+  }), // action download_again
   // `entry`: the nested list it stopped, absent for the task's own list.
   // `entryWord`: what the list's site calls its entries, which a client labels.
   // In a paste's Download report: how many downloads it started, entries
@@ -2008,6 +2014,10 @@ export const endingNotices = [
   "started_over_drive",
   "mark_not_kept",
 ] as const satisfies ReadonlyArray<keyof typeof notices>;
+/** The notices of a task that ended as a duplicate; a filter by one finds none of the other. */
+export const duplicateNotices = ["duplicate", "copy_had"] as const satisfies ReadonlyArray<
+  keyof typeof notices
+>;
 /** The same of a list's own task: why it made nothing, or which entries it left out. */
 export const listEndingNotices = [
   "nothing_kept",

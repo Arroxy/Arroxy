@@ -320,6 +320,7 @@ const byCode: { readonly [codeParam: string]: (r: Rng) => Json } = {
   "better_signed_in.what": (r) => one(r, signedInGives),
   "not_split_on_keyframes.value": str,
   "disk_full.downloads": (r) => r() < 0.5,
+  "copy_had.file": str,
   "container_forced.kind": (r) => one(r, subtitleKinds),
   "track_dropped.kind": (r) => one(r, subtitleKinds),
   "kept_first.of": (r) => int(r, 0, 1000),

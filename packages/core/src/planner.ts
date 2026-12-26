@@ -57,6 +57,7 @@ import {
 } from "@arroxy/engine/values";
 import { kindActs, madeKinds, moving, partKindsOf, timed } from "./kindUses.ts";
 import {
+  audioContainers,
   autoAudio,
   containerFor,
   encodesSound,
@@ -4416,7 +4417,7 @@ export const copyFileOf = (plan: Plan, offer: Offer): CopyFile | undefined => {
     (plan.picks ?? [])
       .filter((p) => p.parts.some((x) => x.startsWith(kind)))
       .map((p) => offer.formats.find((f) => f.id === p.format));
-  const picture = taken("picture")[0]?.videoCodec;
+  const picture = taken("picture")[0];
   const encoded = taken("sound").some(
     (f) => f?.audioCodec === undefined || encodesSound(container, f.audioCodec, plan.soundCodec),
   );
@@ -4432,12 +4433,43 @@ export const copyFileOf = (plan: Plan, offer: Offer): CopyFile | undefined => {
   return {
     container,
     ...(plan.convert !== undefined &&
-    (picture === undefined || convertsPicture(plan.choices, plan.made, { codec: picture }))
+    (picture?.videoCodec === undefined ||
+      convertsPicture(plan.choices, plan.made, {
+        codec: picture.videoCodec,
+        frameRate: picture.frameRate,
+      }))
       ? { convert: plan.convert }
       : {}),
     ...(encoded && codec !== "flac" && codec !== "pcm" ? { bitrate } : {}),
     loudness,
     tags: plan.embed?.tags === true,
+  };
+};
+/**
+ * What `next`, a copy of the copy `first`, comes to as a copy of `first`'s own
+ * source: what `first` changed stays changed where `next` doesn't change it
+ * anew, a frame rate brought down and a sound evened out for good.
+ */
+export const copyThrough = (first: CopyFile, next: CopyFile): CopyFile => {
+  const { convert: _, bitrate: __, ...rest } = next;
+  const sound = (audioContainers as ReadonlyArray<string>).includes(next.container);
+  const converts = sound ? [] : [first.convert, next.convert].filter((c) => c !== undefined);
+  const rates = converts.flatMap((c) => c.frameRate ?? []);
+  const bitrate = next.bitrate ?? first.bitrate;
+  const { picture, ...source } = first.source ?? {};
+  return {
+    ...rest,
+    ...(converts.length === 0
+      ? {}
+      : {
+          convert: {
+            ...(Object.assign({}, ...converts) as Convert),
+            ...(rates.length === 0 ? {} : { frameRate: Math.min(...rates) }),
+          },
+        }),
+    ...(bitrate === undefined ? {} : { bitrate }),
+    loudness: first.loudness === "adjust" ? "adjust" : next.loudness,
+    source: sound || picture === undefined ? source : { ...source, picture },
   };
 };
 

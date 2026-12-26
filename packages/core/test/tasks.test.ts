@@ -15062,7 +15062,7 @@ const copying = (h: Effect.Success<typeof setup>, source: string) => {
   const ended = (task: string) =>
     Effect.map(
       h.until(task, (r) => r["state"]["_tag"] === "done"),
-      (r) => (noticeCodes(r).includes("duplicate") ? "had" : "made"),
+      (r) => (noticeCodes(r).some((c) => c === "duplicate" || c === "copy_had") ? "had" : "made"),
     );
   const comes = (choices: Rec, id = source) => Effect.flatMap(sent(choices, id), ended);
   return { sent, ended, comes };
@@ -15491,6 +15491,119 @@ it.effect(
       expect([yield* round(even, "aac"), yield* round(mp3, "mp3")]).toEqual([0, 0]);
       const all = (yield* files).length;
       expect(yield* round({ ...even, duplicates: "again" }, "aac")).toBe(all);
+    }),
+);
+
+// Bug: each took the other's newest copies as files with no copy of their
+// own, and made more of every file at every round.
+it.effect(
+  "two actions sent in turn over every finished file, again and again, make each file its copies once, a file SponsorBlock cut too",
+  () =>
+    Effect.gen(function* () {
+      for (const [one, other, cut] of [
+        [
+          { kind: "audio", "container.audio": "mp3", loudness: "adjust" },
+          { kind: "audio", "container.audio": "opus", loudness: "adjust" },
+        ],
+        [
+          { "container.video": "mkv", loudness: "adjust" },
+          { "container.video": "mp4", loudness: "adjust" },
+          true,
+        ],
+        [{ "quality.codec": "h265", "convert.missing": true }, { loudness: "adjust" }],
+      ] as ReadonlyArray<readonly [Rec, Rec, true?]>) {
+        const h = yield* setup;
+        h.passArrived.next = { videoCodec: "h264", audioCodec: "aac" };
+        const source = yield* finished(h, path.join(h.dir, "out"), false, { duplicates: "again" });
+        if (cut)
+          yield* h.sql`UPDATE library_results SET record = json_set(record, '$.cut', json(${JSON.stringify(
+            { segments: [{ start: 1, end: 2, category: "sponsor" }] },
+          )}))`;
+        const { ended } = copying(h, source);
+        const files = Effect.map(h.call("find", { of: { _tag: "result", where: {} } }), (f) =>
+          (f["records"] as ReadonlyArray<Rec>).map((r) => r["ref"]["id"] as string),
+        );
+        const over = (choices: Rec) =>
+          Effect.gen(function* () {
+            const audio = choices["kind"] === "audio";
+            for (const id of yield* files) {
+              const [of] = yield* h.sql<{ codec: string }>`
+                SELECT json_extract(arrived, '$.videoCodec') AS codec FROM library_files
+                WHERE result = ${id} AND output = 'media'`;
+              h.passArrived.next = {
+                ...(audio
+                  ? {}
+                  : { videoCodec: choices["quality.codec"] === "h265" ? "hevc" : of!.codec }),
+                audioCodec: audio ? choices["container.audio"] : "aac",
+              };
+              const added = yield* h.call("add", { inputs: [{ _tag: "result", id }], choices });
+              for (const t of added["tasks"]) yield* ended(t["ref"]["id"] as string);
+            }
+            return (yield* files).length;
+          });
+        yield* over(one);
+        const all = yield* over(other);
+        expect([yield* over(one), yield* over(other), yield* over(one)]).toEqual([all, all, all]);
+      }
+    }),
+);
+
+it.effect(
+  "an action on a copy has the same copy made of the file it came from, but not where a step between cut, evened, converted or worsened what the other holds, nor has the file a copy made of its copy",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      h.passArrived.next = { videoCodec: "av1", audioCodec: "aac" };
+      const source = yield* finished(h, path.join(h.dir, "out"));
+      const { sent, ended, comes } = copying(h, source);
+      const resultOf = (choices: Rec) =>
+        Effect.gen(function* () {
+          const task = yield* sent(choices);
+          expect(yield* ended(task)).toBe("made");
+          return (yield* h.record(task))["result"]["ref"]["id"] as string;
+        });
+      const video = { kind: "video" };
+      const even = { loudness: "adjust" };
+      expect(yield* comes({ ...video, ...even })).toBe("made");
+      const part = yield* resultOf({ ...video, "section.range": { from: 0, to: 30_000 } });
+      h.passArrived.next = { videoCodec: "h264", audioCodec: "aac" };
+      const h264 = yield* resultOf({
+        ...video,
+        "quality.codec": "h264",
+        "convert.missing": true,
+      });
+      // The evened copy there is holds AV1.
+      expect(yield* comes({ ...video, ...even }, h264)).toBe("made");
+      const mp3 = { "container.audio": "mp3" };
+      h.passArrived.next = { audioCodec: "mp3" };
+      const made = yield* h.call("get", { ref: { _tag: "result", id: yield* resultOf(mp3) } });
+      const again = yield* sent(mp3, h264);
+      expect(yield* ended(again)).toBe("had");
+      // It names the copy of the AV1 video, which is no copy of the H.264 one.
+      expect((yield* h.record(again))["notices"]).toMatchObject([
+        {
+          code: "copy_had",
+          params: { file: made["files"][0]["path"] },
+          actions: [{ code: "download_again" }],
+        },
+      ]);
+      expect(yield* comes(mp3, part)).toBe("made");
+      // WebM's sound is encoded, so evened, not only tagged as MP4's.
+      h.passArrived.next = { videoCodec: "av1", audioCodec: "opus" };
+      const evened = yield* resultOf({ ...video, "container.video": "webm", ...even });
+      h.passArrived.next = { audioCodec: "mp3" };
+      expect(yield* comes(mp3, evened)).toBe("made");
+      // An MP3 as loud, but through one more step.
+      expect(yield* comes({ ...mp3, ...even })).toBe("made");
+      expect(yield* comes({ ...mp3, ...even }, h264)).toBe("had");
+      // Through an MP3 of 128 kbit/s, the same sound is a poorer one.
+      const poor = yield* resultOf({ ...mp3, audioBitrate: "128" });
+      h.passArrived.next = { audioCodec: "pcm" };
+      const lossless = yield* resultOf({ "container.audio": "wav" });
+      const opus = { "container.audio": "opus", audioBitrate: "256", ...even };
+      h.passArrived.next = { audioCodec: "opus" };
+      expect(yield* comes(opus, poor)).toBe("made");
+      expect(yield* comes(opus, lossless)).toBe("made");
     }),
 );
 

@@ -78,7 +78,7 @@ import { audioContainers, videoContainers } from "./containers.ts";
 import { resultActs, timed } from "./kindUses.ts";
 import { hasWords, type LyricsRecord } from "./lyrics.ts";
 import { decodeText } from "./media-subtitles.ts";
-import { type CopyFile, type Made, same } from "./planner.ts";
+import { type CopyFile, copyThrough, type Made, same } from "./planner.ts";
 import { pictureSize } from "./ranking.ts";
 
 // What Library needs of Host: the folder `begin` makes, and the volume
@@ -208,7 +208,7 @@ export interface MadeFrom {
   readonly set: Readonly<Record<string, unknown>>;
   readonly made?: CopyFile;
   // A remake in place encoded a stream of the copy again or cut it, so it is
-  // no action's copy any more (`sameCopy`).
+  // no action's copy any more (`sameCopyAs`).
   readonly altered?: true;
 }
 // What a copy records of its source once it is remade in place into what
@@ -3252,7 +3252,7 @@ export const makeLibrary = (
     // found and deleted too; the best such result first.  Never one for
     // "again".  `begin` and completeness both ask it.  A link's one file is
     // had whichever of `alsoKept`'s kinds it was recorded as.  `counts`:
-    // which results count at all, for an action's copy (`sameCopy`), which
+    // which results count at all, for an action's copy (`sameCopyAs`), which
     // compares what converted it, so a copy whose codec wasn't read counts;
     // a copy of one region's sound is never one that holds another's too.
     const hadOf = (
@@ -6431,20 +6431,78 @@ export const makeLibrary = (
       return { list, day: e.date_day, counted: e.date_count !== null, walk };
     });
 
-  // Whether an action's task `m` would only make `o` again, a result or a
-  // making record: the same copy (`CopyFile`) of the same results.  Nothing
-  // but an action's copy is one.
-  const sameCopy = (
-    m: Making & { readonly from: MadeFrom },
-    o: { readonly from?: MadeFrom; readonly container?: string },
-  ): Effect.Effect<boolean, unknown> =>
-    Effect.gen(function* () {
-      const mine = m.from.made;
-      if (o.from === undefined || o.from.altered === true || mine === undefined) return false;
-      if (!sameParts(o.from.results, m.from.results)) return false;
-      const theirs = o.from.made ?? (yield* m.madeBefore?.(o.from.set, o.container) ?? Effect.void);
-      return theirs !== undefined && same(theirs, mine);
-    });
+  // What a copy comes to over every step since the file its chain of copies
+  // starts from (`of`): one no action copied, or that was cut, so it lacks what
+  // the file before it held, or that is no action's copy any more, or one of
+  // 1.1.0 or older.  `least` and `smaller`: the poorest its sound and its
+  // picture were encoded on the way.
+  interface Descent {
+    readonly of: ReadonlyArray<string>;
+    readonly copy: CopyFile;
+    readonly steps: number;
+    readonly least: number;
+    readonly smaller: boolean;
+  }
+  // Whether an action's task `m` would only make the file of `o` again, a
+  // result or a making record: a copy that starts from the same file and comes
+  // to the same (`copyThrough`), in no more steps and through nothing poorer.
+  // Nothing but an action's copy is one.  For one `m`, asked of each `o` in
+  // turn: what each source comes to is worked out once, since an item may have
+  // a thousand copies.
+  const sameCopyAs = (m: Making & { readonly from: MadeFrom }) => {
+    const known = new Map<string, Descent | undefined>();
+    const descentOf = (id: string): Effect.Effect<Descent | undefined, unknown> =>
+      Effect.gen(function* () {
+        if (known.has(id)) return known.get(id);
+        // A record that led back to itself would end here.
+        known.set(id, undefined);
+        const row = (yield* sql<{ made_from: string | null }>`
+          SELECT made_from FROM library_results WHERE id = ${id} AND part_copy = 0`)[0];
+        const from = row?.made_from == null ? undefined : (JSON.parse(row.made_from) as MadeFrom);
+        if (from?.made === undefined || from.altered === true) return undefined;
+        const d = yield* through(from.results, from.made);
+        known.set(id, d);
+        return d;
+      });
+    const through = (results: ReadonlyArray<string>, made: CopyFile) =>
+      Effect.gen(function* () {
+        const { section, segments } = made.source ?? {};
+        const cut =
+          section !== undefined || ((segments as ReadonlyArray<unknown>) ?? []).length > 0;
+        const before = cut || results.length !== 1 ? undefined : yield* descentOf(results[0]!);
+        return {
+          of: before?.of ?? results,
+          copy: before === undefined ? made : copyThrough(before.copy, made),
+          steps: (before?.steps ?? 0) + 1,
+          least: Math.min(before?.least ?? Infinity, made.bitrate ?? Infinity),
+          smaller: before?.smaller === true || made.convert?.quality === "smaller",
+        } satisfies Descent;
+      });
+    let mine: Descent | undefined;
+    return (o: {
+      readonly from?: MadeFrom;
+      readonly container?: string;
+    }): Effect.Effect<boolean, unknown> =>
+      Effect.gen(function* () {
+        if (o.from === undefined || o.from.altered === true || m.from.made === undefined)
+          return false;
+        const made =
+          o.from.made ??
+          (sameParts(o.from.results, m.from.results)
+            ? yield* m.madeBefore?.(o.from.set, o.container) ?? Effect.void
+            : undefined);
+        if (made === undefined) return false;
+        mine ??= yield* through(m.from.results, m.from.made);
+        const theirs = yield* through(o.from.results, made);
+        return (
+          sameParts(theirs.of, mine.of) &&
+          theirs.steps <= mine.steps &&
+          theirs.least >= mine.least &&
+          (!theirs.smaller || mine.smaller) &&
+          same(theirs.copy, mine.copy)
+        );
+      });
+  };
 
   // What `begin` decides, and the writes it makes once it is `started`,
   // kept apart: deciding reads the database and the drives and writes
@@ -6469,11 +6527,7 @@ export const makeLibrary = (
         made_from: string | null;
       }>`SELECT folder, kind, library_type, epoch, part_copy, made_from FROM library_making WHERE task = ${m.task}`;
       const { from } = m;
-      const counts =
-        from === undefined
-          ? undefined
-          : (o: { readonly from?: MadeFrom; readonly container?: string }) =>
-              sameCopy({ ...m, from }, o);
+      const counts = from === undefined ? undefined : sameCopyAs({ ...m, from });
       // Kept as this epoch recorded it while the copy stays the same, and at
       // the delivery, whose file is made: an edit too late to change the file,
       // or its source's remake since, stays off the record.
@@ -7560,7 +7614,7 @@ export const makeLibrary = (
     // (`holdsParts`) is in a state the choice skips, looking for its files first, and a
     // hold naming the other task while that task's making record could make
     // this task had (of the kind, holding its parts, never a part copy's).  An
-    // action's task (`from`) has, and waits on, only its own copy (`sameCopy`).
+    // action's task (`from`) has, and waits on, only its own copy (`sameCopyAs`).
     // Otherwise it checks the name fits, makes the folder through Host's
     // `ensureFolder`, which checks its room, and records what is being made:
     // the task's own record takes the kind, parts, library type and epoch its

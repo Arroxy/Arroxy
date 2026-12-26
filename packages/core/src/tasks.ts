@@ -81,6 +81,7 @@ import {
   ignored as ignoredCodes,
   needs,
   notices,
+  duplicateNotices,
   endingNotices,
   listEndingNotices,
   reasons,
@@ -2405,6 +2406,7 @@ const inputShown = (t: { readonly input: string }): Obj | undefined => {
   const { addsTo: _, ...shown } = parse<Obj>(t.input) ?? {};
   return shown;
 };
+const isDuplicate = (code: unknown) => (duplicateNotices as ReadonlyArray<unknown>).includes(code);
 // Whether a task's rework is an action's remake of its result: a task of its
 // own, ending as any, not a done task's rework epoch.  `remakesWhere` asks
 // the same in SQL.
@@ -6949,7 +6951,7 @@ export const makeTasks = (
           // a duplicate made nothing, so it isn't one.
           if (state === "done" && !rework && t !== undefined && !isListTask(t)) {
             const [dup] = yield* sql`SELECT 1 FROM tasks_notices
-              WHERE task = ${id} AND epoch = ${t.epoch} AND code = 'duplicate' LIMIT 1`;
+              WHERE task = ${id} AND epoch = ${t.epoch} AND code IN (${DUPLICATE}) LIMIT 1`;
             if (dup === undefined) {
               const counted = yield* sql`UPDATE tasks_tasks SET counted = 1
                 WHERE id = ${id} AND counted = 0 RETURNING id`;
@@ -10021,8 +10023,17 @@ export const makeTasks = (
                 });
             }
             // One that adds to its result had it on purpose: no duplicate.
-            if (!begun.own && addsTo === undefined)
-              yield* notice(t.id, t.epoch, "duplicate", { kind });
+            // An action's copy may be one of a file its own source was copied
+            // from, so it names the file, while that is there.
+            if (!begun.own && addsTo === undefined) {
+              const there =
+                w.source === undefined || !begun.present
+                  ? undefined
+                  : (yield* library.filesOf(begun.result)).find((f) => f.output === "media");
+              yield* there === undefined
+                ? notice(t.id, t.epoch, "duplicate", { kind })
+                : notice(t.id, t.epoch, "copy_had", { kind, file: there.path });
+            }
             if (unmade !== undefined) yield* notMadeOutputs(t, w, lacking, unmade, "none");
             else {
               if (left.length > 0) yield* notMadeOutputs(t, w, left, { code: "had" }, "none");
@@ -18628,6 +18639,7 @@ export const makeTasks = (
             ]
           : [];
       case "duplicate":
+      case "copy_had":
         return [verbAction("download_again", t)];
       case "rework_not_made":
         return (params["reason"] as Obj | undefined)?.["code"] === "rework_refused"
@@ -19994,7 +20006,7 @@ export const makeTasks = (
         const s = r.state;
         if (s._tag === "queued" || s._tag === "active") return { _tag: s._tag };
         if (s._tag !== "done") return s;
-        const duplicate = (r.notices as ReadonlyArray<Obj>).find((n) => n["code"] === "duplicate");
+        const duplicate = (r.notices as ReadonlyArray<Obj>).find((n) => isDuplicate(n["code"]));
         return duplicate === undefined ? s : { ...s, duplicate };
       }),
     duplicates: (ids) => endedDuplicates(ids),
@@ -21363,12 +21375,13 @@ export const makeTasks = (
   // A quiet look-up (`quietWhere`) is no download until its Download, so
   // the queue's figures leave it out: its paste row shows it.
   const isDownload = (t: LightFacts) => t.quiet !== 1;
+  const DUPLICATE = sql.literal(duplicateNotices.map((c) => `'${c}'`).join(", "));
   // Which of these tasks ended as a duplicate, fetching nothing.
   const endedDuplicates = (ids: ReadonlyArray<string>) =>
     Effect.map(
       sql<{ task: string }>`SELECT n.task FROM tasks_notices n
         JOIN tasks_tasks t ON t.id = n.task AND t.epoch = n.epoch
-        WHERE n.code = 'duplicate' AND t.ended IS NOT NULL
+        WHERE n.code IN (${DUPLICATE}) AND t.ended IS NOT NULL
           AND n.task IN (SELECT value FROM json_each(${JSON.stringify(ids)}))`,
       (r): ReadonlySet<string> => new Set(r.map((x) => x.task)),
     );
@@ -21798,7 +21811,7 @@ export const makeTasks = (
   ) =>
     Effect.gen(function* () {
       // Every notice read below, in one query, as a wait may hold thousands.
-      const codes = ["duplicate", ...endingNotices, ...listEndingNotices];
+      const codes = [...duplicateNotices, ...endingNotices, ...listEndingNotices];
       const told = yield* sql<{
         task: string;
         epoch: number;
@@ -21815,7 +21828,7 @@ export const makeTasks = (
       // Those that ended as a duplicate (`endedDuplicates`), by their epoch.
       const had = new Map(
         told.flatMap((n) =>
-          n.code === "duplicate" && counted.has(n.task) ? [[n.task, n.epoch] as const] : [],
+          isDuplicate(n.code) && counted.has(n.task) ? [[n.task, n.epoch] as const] : [],
         ),
       );
       const results = yield* newestMade(ended.filter((id) => !had.has(id)));

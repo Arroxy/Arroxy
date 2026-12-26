@@ -314,6 +314,10 @@
       "text": "Already had: ended as a duplicate",
       "note": "Short note on a task that ended because the same file already existed from an earlier download, so nothing new was downloaded."
     },
+    "copy_had": {
+      "text": "Already had as {file}: ended as a duplicate",
+      "note": "Short note on an action on a finished file, such as Extract audio, that ended because the same copy already existed, so nothing new was made. {file} is that copy's path."
+    },
     "paste_downloading": {
       "text": "{known, select, true {Downloading {count, number}} other {Downloading}}{leftOut, plural, =0 {} one { · # link left out} other { · # links left out}}",
       "note": "Status after pasting links. {known} is true when the number of items is known; {count} is the number of items being downloaded; {leftOut} is the number of pasted links skipped."
