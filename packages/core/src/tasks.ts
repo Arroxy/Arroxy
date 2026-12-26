@@ -9768,7 +9768,7 @@ export const makeTasks = (
           }),
       };
     });
-  const gate = (t: TaskFacts, w: Work, need: number, delivers: boolean) =>
+  const gate = (t: TaskFacts, w: Work, step: StepRef, need: number) =>
     Effect.gen(function* () {
       const wf = yield* workFolderOf(t.id);
       const libraryType = wf?.library_type ?? w.plan.libraryType.value;
@@ -9809,7 +9809,7 @@ export const makeTasks = (
           // A cap alone makes nothing not had: a file above it stays had.
           ...(w.plan.convert?.to === undefined ? {} : { codec: w.plan.convert.to }),
           ...(yield* listsOfPlan(t.id, w.plan)),
-          ...(delivers ? { delivers } : {}),
+          ...(step.kind === "deliver" ? { delivers: true } : {}),
         },
         yield* now,
       );
@@ -9980,6 +9980,9 @@ export const makeTasks = (
         // The media is delivered now, though a question may keep the task
         // from ending, which would have told a watch.
         yield* hub.publish({ type: "task", key: t.id });
+        // This step may still have an extra to deliver: withdrawn, it is
+        // readied again below for that one.
+        yield* dispatcher().withdraw(step);
         yield* advanceU(t.id);
         return { _tag: "ended" } as const;
       }
@@ -10329,7 +10332,7 @@ export const makeTasks = (
                 : step.kind === "split" && w.pass !== undefined
                   ? yield* passRoom([w.pass])
                   : 0;
-        return yield* gate(t, w, Math.max(need, more), step.kind === "deliver");
+        return yield* gate(t, w, step, Math.max(need, more));
       }
       const wf = yield* workFolderOf(t.id);
       if (wf !== undefined) return yield* workFolderGate(wf, more);

@@ -1,0 +1,1 @@
+Retry of an image that is in Downloads by now no longer leaves its download in the queue until the next start: its description is made beside the image you have.
