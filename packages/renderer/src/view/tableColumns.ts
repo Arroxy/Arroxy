@@ -46,28 +46,36 @@ export const WIDE_ROOM = 102;
 const CHANNEL_ROOM = 54;
 /** The room the name takes before the other columns grow, in px at the usual text size. */
 const nameRoom = 360;
+/** What the row's edges, its button and its ⋯ take beside the columns, in px. */
+const EDGES = 100;
 /** The status's start where it says a running download's speed and time left too, in px at the usual text size. */
 const STATUS_WITH_BOTH = 232;
 /**
  * How wide a column starts in `width` rem of room, in px at the usual text
  * size: the status wider while neither the speed nor the time left has a
- * column of its own, but not in a window without room for the channel, whose
- * names need it more.
+ * column of its own, but not in a window without room for the channel, nor
+ * where the columns that show, at their starting widths, would leave the
+ * names less than their own start, since the names need it more.
  */
 export const startOf = (
   id: ColumnId,
   visible: Readonly<Record<ColumnId, boolean>>,
   width: number,
-): number =>
-  id === "status" && width >= CHANNEL_ROOM && !visible.speed && !visible.left
-    ? STATUS_WITH_BOTH
-    : columnSizes[id].size;
+): number => {
+  const { size } = columnSizes[id];
+  if (id !== "status" || width < CHANNEL_ROOM || visible.speed || visible.left) return size;
+  const names = columnIds.reduce(
+    (left, c) =>
+      c === "name" || c === "status" || !visible[c] ? left : left - columnSizes[c].size,
+    width * 16 - EDGES - STATUS_WITH_BOTH,
+  );
+  return names < columnSizes.name.size ? size : STATUS_WITH_BOTH;
+};
 /** How many times their starting widths the columns get in `width` rem, never less nor much more. */
 export const shareOf = (visible: Readonly<Record<ColumnId, boolean>>, width: number) => {
   const others = columnIds.filter((id) => id !== "name" && visible[id]);
   const start = others.reduce((n, id) => n + startOf(id, visible, width), nameRoom);
-  // Beside the row's edges, its button and its ⋯.
-  return Math.min(1.6, Math.max(1, (width * 16 - 100) / start));
+  return Math.min(1.6, Math.max(1, (width * 16 - EDGES) / start));
 };
 
 const usual: ReadonlySet<ColumnId> = new Set(["name", "status", "size", "channel", "ended"]);
