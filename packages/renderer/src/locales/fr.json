@@ -612,7 +612,6 @@
     },
     "once": {
       "title": "Modifications ponctuelles",
-      "scope": "· ce téléchargement uniquement",
       "back": "{name} : {back}",
       "reset": "Tout réinitialiser",
       "all": "Toutes les options…"

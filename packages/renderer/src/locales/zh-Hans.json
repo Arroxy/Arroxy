@@ -612,7 +612,6 @@
     },
     "once": {
       "title": "一次性更改",
-      "scope": "· 仅限本次下载",
       "back": "{name}：{back}",
       "reset": "全部重置",
       "all": "所有选项…"

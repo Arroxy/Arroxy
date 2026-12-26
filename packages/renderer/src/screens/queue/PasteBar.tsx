@@ -148,7 +148,7 @@ export function PasteBar({
   flowNow.current = work;
   // Nothing in the panel moves, goes or turns off while a button of it is pressed: what comes
   // meanwhile shows once the press is over.
-  const [pressing, press] = usePressing();
+  const [pressing, press, moving] = usePressing();
   const flow = useDrawn(work, pressing);
   const { text, paste, rows, options, links, cardLink, looking, busy, said } = flow;
   const clear = pasteActions(paste, "clear");
@@ -309,13 +309,17 @@ export function PasteBar({
         ? rows.map((t) => t.input)
         : linksIn(cardLink ?? "").map((url) => ({ _tag: "link" as const, url }));
   // Before any link, only while something shows what the options give: a change of them, the
-  // picker, or every choice in the side pane.
+  // picker, or every choice in the side pane. With links there is a plan anyway, so opening the
+  // picker or Just this once draws neither the bar nor its links again; it is remembered, for
+  // links that go while it is open.
   const [picker, setPicker] = useState(false);
+  const pickerOpen = useRef(false);
   const planned =
     shownLinks.length > 0 ||
     Object.keys(options.values).length > 0 ||
     named !== undefined ||
     picker ||
+    pickerOpen.current ||
     side.shows === "choices";
   const answered = usePlanWait(
     planned
@@ -404,6 +408,11 @@ export function PasteBar({
     : of === "list"
       ? "list"
       : reach;
+  // Each link is one item, as its look-up said, or before it the link itself: a choice about a
+  // list's entries then does nothing, and has no row.
+  const oneItem = links.length
+    ? plans.length > 0 && plans.every((p) => p.input?.names === "item")
+    : rows.length > 0 && rows.every((t) => t.choicesReach === "task");
   // Where the files go, each folder once: a link's from what its task resolved once the look-up
   // has told its library type, which the plan of the bare link can't know; else its plan's. The
   // plans stand in the rows' places but for links typed or awaited, of which some may have no row.
@@ -533,10 +542,12 @@ export function PasteBar({
           <QuickSettings
             card
             saving={options.saving}
+            pressing={moving}
             values={options.values as Draft}
             onChange={options.change}
             // A looked-up link's task knows its library type, which the plan of the bare link can't.
             resolved={!links.length && rows[0] ? resolvedNow(rows[0]) : lined?.choices}
+            planned={lined?.choices}
             varied={pasteVaried(plans, (q) => {
               const t = taskOf.get(q);
               return t && resolvedNow(t);
@@ -544,9 +555,13 @@ export function PasteBar({
             folders={folders}
             saves={saves}
             downloads={covers}
+            oneItem={oneItem}
             profile={siteProfile}
             onAllChoices={() => side.show("choices")}
-            onPicker={setPicker}
+            onPicker={(open) => {
+              pickerOpen.current = open;
+              setPicker(open && !linked);
+            }}
           />
         }
         profileWhy={
@@ -572,6 +587,7 @@ export function PasteBar({
                 : undefined
             }
             covers={covers}
+            oneItem={oneItem}
             onClose={() => side.hide("choices")}
           />
         </InPane>
@@ -719,6 +735,8 @@ export function TilesRow({
             : two
               ? "@2xl/paste:w-64"
               : "@lg/paste:w-60 @2xl/paste:w-64",
+          // Wide enough for the picker and Just this once side by side.
+          tiles !== null && "@3xl/paste:w-84",
         )}
       >
         {profile}
@@ -1686,6 +1704,7 @@ function PasteChoices({
   rows,
   one,
   covers,
+  oneItem,
   onClose,
 }: {
   answer: PlanWait;
@@ -1700,6 +1719,8 @@ function PasteChoices({
    * list the core hasn't counted yet reaches every entry it will start.
    */
   covers: Covers;
+  /** The paste is one item, not a list (`EditorInput`). */
+  oneItem: boolean;
   onClose: () => void;
 }) {
   const s = useStore();
@@ -1773,6 +1794,7 @@ function PasteChoices({
         )}
         <ChoiceEditor
           downloads={covers}
+          oneItem={oneItem}
           values={options.values as Draft}
           onChange={options.change}
           beneath={beneath}

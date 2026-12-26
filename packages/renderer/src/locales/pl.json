@@ -612,7 +612,6 @@
     },
     "once": {
       "title": "Zmiany jednorazowe",
-      "scope": "· tylko to pobieranie",
       "back": "{name}: {back}",
       "reset": "Cofnij wszystkie",
       "all": "Wszystkie opcje…"

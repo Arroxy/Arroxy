@@ -106,9 +106,20 @@ export const savedChoices = (q: Question): Drafted =>
  * `inactive` under the preselection, so a choice the answer makes act loses
  * it. One the answer leaves no use for goes where its value is Arroxy's own
  * (`arroxys`), as a plan leaves it out; a value someone set stays theirs, and
- * the subtitles stay to say they are off, as in a plan.
+ * the subtitles stay to say they are off, as in a plan. The same task gives
+ * the same object, so a paste of thousands reads each once.
  */
 export const resolvedNow = (t: Task): Task["resolved"] => {
+  const known = readNow.get(t);
+  if (known !== undefined) return known;
+  const now = readResolved(t);
+  readNow.set(t, now);
+  return now;
+};
+
+const readNow = new WeakMap<Task, Task["resolved"]>();
+
+const readResolved = (t: Task): Task["resolved"] => {
   const q = questionOf(t);
   if (q === undefined) return t.resolved;
   const picks = savedChoices(q);

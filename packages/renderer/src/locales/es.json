@@ -612,7 +612,6 @@
     },
     "once": {
       "title": "Cambios puntuales",
-      "scope": "· solo esta descarga",
       "back": "{name}: {back}",
       "reset": "Restablecer todo",
       "all": "Todas las opciones…"

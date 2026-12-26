@@ -5,9 +5,9 @@
 // its icon and name; hovering it says what picking it changes. The grid's
 // footer edits the one in use. The bar's button also says where the profile
 // came from (`own.chip`), wearing the site's mark when it is the site's.
-// The paste bar's settings line shows it as a plain button, the profile
-// alone, and its popover holds the paste's one-time changes beside a list
-// of the profiles (`once`).
+// Beside Just this once (`JustThisOnce`), on the add bar, on Watch and in
+// Explore, it is a plain button, the profile alone, over a list of the
+// profiles in their groups (`grouped`).
 import { Check, ChevronDown, Pencil, Plus, Settings2 } from "lucide-react";
 import {
   Archive,
@@ -127,7 +127,7 @@ function ChangedDot({ label }: { label: string }) {
 
 export function ProfileSwitcher({
   own,
-  once,
+  grouped = false,
   onOpenChange,
   trigger,
   foot,
@@ -141,12 +141,8 @@ export function ProfileSwitcher({
   foot?: ReactNode;
   /** Hears the popover open and close. */
   onOpenChange?: ((open: boolean) => void) | undefined;
-  /**
-   * The one-time changes the popover shows beside the profiles, the
-   * settings line's, given a way to close the popover: its button is then
-   * the profile alone, with no folder.
-   */
-  once?: ((close: () => void) => ReactNode) | undefined;
+  /** The popover lists the profiles by group, in columns, and its button is the profile alone. */
+  grouped?: boolean | undefined;
   /** The profile, a key, and what a pick does. */
   own: {
     readonly value: string;
@@ -191,9 +187,9 @@ export function ProfileSwitcher({
   const name = profileName(x.t, p);
   const changed = x.t("switcher.modified");
   const card = (on: boolean) =>
-    once
+    grouped
       ? cn(
-          "h-auto min-h-9 w-full justify-start gap-2.5 px-2 py-1 font-normal whitespace-normal",
+          "h-auto min-h-9 w-full justify-start gap-2.5 px-2 py-1 text-start font-normal whitespace-normal",
           on && "bg-primary/10 hover:bg-primary/15",
         )
       : cn(
@@ -213,8 +209,8 @@ export function ProfileSwitcher({
           <TooltipTrigger
             render={
               <Button
-                size={once ? "default" : "block"}
-                variant={once ? "ghost" : "outline"}
+                size={grouped ? "default" : "block"}
+                variant={grouped ? "ghost" : "outline"}
                 aria-pressed={on}
                 onClick={() => choose(q.ref.key)}
                 className={card(on)}
@@ -280,7 +276,7 @@ export function ProfileSwitcher({
       <PopoverTrigger
         render={
           trigger ??
-          (once ? (
+          (grouped ? (
             <Button
               data-names
               variant="ghost"
@@ -328,7 +324,7 @@ export function ProfileSwitcher({
                 <bdi dir="auto">{own.chip.text}</bdi>
               </span>
             ) : null}
-            {once ? null : <span className="flex-1" />}
+            {grouped ? null : <span className="flex-1" />}
             <ChevronDown className="size-4 shrink-0 text-muted-foreground" aria-hidden />
           </>
         )}
@@ -340,10 +336,7 @@ export function ProfileSwitcher({
         initialFocus={grid}
         align="start"
         capped
-        className={cn(
-          "@container/pick gap-0 overflow-hidden p-0",
-          once ? "w-[min(42rem,calc(100vw-2rem))]" : "w-[min(40rem,calc(100vw-2rem))]",
-        )}
+        className="@container/pick w-[min(40rem,calc(100vw-2rem))] gap-0 overflow-hidden p-0"
       >
         {/* Only the body scrolls, so the footer below covers no card. */}
         <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3">
@@ -367,38 +360,29 @@ export function ProfileSwitcher({
               </Button>
             </PopoverDescription>
           </PopoverHeader>
-          {/* With the one-time changes, the profiles are a column beside them where the popover is wide, and above them where it isn't. */}
-          <div className={cn("flex flex-col gap-3", once && "@xl/pick:flex-row")}>
-            {once ? (
-              <div className="flex flex-col gap-2.5 @xl/pick:w-64 @xl/pick:shrink-0 @xl/pick:border-e @xl/pick:pe-3">
-                {groups.map((g) => (
-                  <section
-                    key={g.key}
-                    aria-label={g.group ? groupName(x.t, g.group) : undefined}
-                    className="flex flex-col gap-0.5"
-                  >
-                    {g.group ? (
-                      <p aria-hidden className="px-2 text-xs font-medium text-muted-foreground">
-                        {groupName(x.t, g.group)}
-                      </p>
-                    ) : null}
-                    <ul className="grid grid-cols-2 gap-0.5 @xl/pick:grid-cols-1">
-                      {g.profiles.map((q) => item(q, g.group))}
-                    </ul>
-                  </section>
-                ))}
-              </div>
-            ) : (
-              <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,calc(11.5rem*var(--words))),1fr))] gap-2">
-                {shown.map((q) => item(q))}
-              </ul>
-            )}
-            {once ? (
-              <div className="flex min-w-0 flex-1 flex-col border-t pt-3 @xl/pick:border-t-0 @xl/pick:pt-0">
-                {once(() => setOpen(false))}
-              </div>
-            ) : null}
-          </div>
+          {grouped ? (
+            // Three columns, two where it is narrow, each read down, a group kept whole.
+            <div className="columns-2 gap-x-2 @lg/pick:columns-3">
+              {groups.map((g) => (
+                <section
+                  key={g.key}
+                  aria-label={g.group ? groupName(x.t, g.group) : undefined}
+                  className="mb-2.5 flex break-inside-avoid flex-col gap-0.5"
+                >
+                  {g.group ? (
+                    <p aria-hidden className="px-2 text-xs font-medium text-muted-foreground">
+                      {groupName(x.t, g.group)}
+                    </p>
+                  ) : null}
+                  <ul className="grid gap-0.5">{g.profiles.map((q) => item(q, g.group))}</ul>
+                </section>
+              ))}
+            </div>
+          ) : (
+            <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,calc(11.5rem*var(--words))),1fr))] gap-2">
+              {shown.map((q) => item(q))}
+            </ul>
+          )}
         </div>
         {/* Stays in sight below the body, which scrolls in a short window. */}
         <div className="flex shrink-0 flex-wrap gap-2 border-t bg-popover p-3">

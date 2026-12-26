@@ -35,6 +35,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Hinted } from "@/components/hint";
+import { usePressing } from "@/components/pressing";
 import { Shortcut } from "@/components/shortcut";
 import { keysOf, useArea, useCommand } from "@/commands/dispatch";
 import { useTaskOffer } from "@/view/detail";
@@ -407,6 +408,7 @@ function WatchDownload({ t, add, address }: { t: Task; add: Add; address: string
   const forget = useForget();
   const edit = useEdit();
   const showDownload = useContext(ShowDownload);
+  const [, press, pressing] = usePressing();
   const [busy, setBusy] = useState(false);
   // Why the core refused the last Download, said under it until the next.
   const [refused, setRefused] = useState<Unsaved>();
@@ -496,6 +498,7 @@ function WatchDownload({ t, add, address }: { t: Task; add: Add; address: string
   return (
     <section
       {...area}
+      {...press}
       tabIndex={-1}
       aria-label={x.t("explore.watch.download")}
       className="@container/paste flex flex-col rounded-[10px] border"
@@ -544,12 +547,15 @@ function WatchDownload({ t, add, address }: { t: Task; add: Add; address: string
       {pasteActions(paste, "accept").length ? (
         <QuickSettings
           saving={options.saving}
+          pressing={pressing}
           values={options.values as never}
           onChange={options.change}
           resolved={resolvedNow(t)}
+          planned={plans[0]?.choices}
           folders={1}
           saves={pasteOffers(plans).plan?.actions ?? []}
           downloads={1}
+          oneItem={t.choicesReach === "task"}
           profile={{
             line,
             onPick: options.profile,

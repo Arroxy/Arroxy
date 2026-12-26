@@ -612,7 +612,6 @@
     },
     "once": {
       "title": "Einmalige Änderungen",
-      "scope": "· nur dieser Download",
       "back": "{name}: {back}",
       "reset": "Alle zurücksetzen",
       "all": "Alle Optionen…"

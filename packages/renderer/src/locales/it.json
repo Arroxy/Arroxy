@@ -612,7 +612,6 @@
     },
     "once": {
       "title": "Modifiche una tantum",
-      "scope": "· solo questo download",
       "back": "{name}: {back}",
       "reset": "Ripristina tutto",
       "all": "Tutte le opzioni…"

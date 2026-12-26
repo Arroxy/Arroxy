@@ -612,7 +612,6 @@
     },
     "once": {
       "title": "Tek seferlik değişiklikler",
-      "scope": "· yalnızca bu indirme",
       "back": "{name}: {back}",
       "reset": "Tümünü sıfırla",
       "all": "Tüm seçenekler…"

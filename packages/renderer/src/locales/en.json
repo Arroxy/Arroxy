@@ -639,8 +639,9 @@
       "itsLine": "its line"
     },
     "once": {
-      "title": "One-time changes",
-      "scope": "· this download only",
+      "title": "Just this once",
+      "scope": "{of, select, each {Each profile stays as it is.} other {The profile stays as it is.}}",
+      "pin": "Pin a choice in All choices… to have it here too.",
       "back": "{name}: {back}",
       "reset": "Reset all",
       "all": "All choices…"

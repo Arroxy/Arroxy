@@ -372,7 +372,18 @@ export async function openDetails(page: Page, row = page.locator("[role=row][dat
 /** The paste bar's settings line: its profile, the values the paste changes and Save. */
 export const settingsLine = (page: Page) => page.getByRole("group", { name: "Download settings" });
 
-/** Opens the settings line's picker, with the paste's one-time changes beside the profiles. */
+/** Opens Just this once, beside the settings line's picker: the pinned choices, to change for the paste alone. */
+export async function openJustThisOnce(page: Page) {
+  // Its name ends with how many choices are changed, once any is.
+  await settingsLine(page)
+    .getByRole("button", { name: /^Just this once/ })
+    .click();
+  const once = page.getByRole("dialog", { name: "Just this once", exact: true });
+  await expect(once).toBeVisible();
+  return once;
+}
+
+/** Opens the settings line's picker, the list of profiles. */
 export async function openPicker(page: Page) {
   await settingsLine(page)
     .getByRole("button", { name: /^Profile: .*Switch profile$/ })
@@ -385,9 +396,9 @@ export async function openPicker(page: Page) {
   return picker;
 }
 
-/** Opens every choice of the paste, or of the next look-up, in the side pane: the picker's All choices…. */
+/** Opens every choice of the paste, or of the next look-up, in the side pane: Just this once's All choices…. */
 export async function allChoices(page: Page) {
-  await (await openPicker(page)).getByRole("button", { name: "All choices…" }).click();
+  await (await openJustThisOnce(page)).getByRole("button", { name: "All choices…" }).click();
 }
 
 /**

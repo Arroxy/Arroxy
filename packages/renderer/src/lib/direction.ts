@@ -59,7 +59,8 @@ export const copiesUnmarked = (page: Document) =>
     e.clipboardData?.setData("text/plain", plain);
   });
 
-const typedIn = "input:not([type=checkbox], [type=radio]), textarea, [contenteditable]";
+/** The fields text is typed in, as a selector. */
+export const typedIn = "input:not([type=checkbox], [type=radio]), textarea, [contenteditable]";
 
 /** The parts there are on one line of `lang`'s, `between` them. */
 export const joined = (

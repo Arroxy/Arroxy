@@ -798,7 +798,8 @@ So has the row of a transcript made for a finished download, with the scroll ico
 Why: a file has no picture to wait for, and the icon says what it is before its name is read.
 
 **The add bar's tiles are the one place a button grows.**
-Under the paste box, the buttons that start a download (Download; or This video and The playlist; or One video and A playlist) are 48 px tiles with an 8 px radius, sharing the bar's width with the profile card, which is as tall: its picker and its Remember box are 24 px each.
+Under the paste box, the buttons that start a download (Download; or This video and The playlist; or One video and A playlist) are 48 px tiles with an 8 px radius, sharing the bar's width with the profile card, which is as tall: its picker and Just this once are 24 px each, side by side where they fit, else one under the other.
+Where the pointer is a finger each is 36 px, and the card grows with them.
 Choose first… and Several links are 32 px outlined tiles with a chevron, sharing the row beneath them whatever the box holds, so no link moves them.
 A tile holds its icon, its title and, when it has a menu, its ▾.
 A line at the bar's foot, under every button of it, says what pressing Download does only where neither the tiles nor the card do, never only in a hint:
@@ -806,6 +807,14 @@ which part of a list it takes, that it makes another copy of what you have, or l
 For one plain video, or a list taken whole, there is none.
 Every other button keeps the 32 px and the full rounding of Layout and Shapes.
 Why: adding a link is the app's one everyday job and the bar its front door, so its first press gets the biggest target, in the shape old Arroxy's users know; two tiles of one size side by side read as two ways to take the link, a video or its list, not an action and an extra; and a tile keeps its place and size while late facts change only its label (No button waits).
+
+**The profile comes first, and Just this once stands beside it**, on the add bar, on Watch and, as its icon alone, on Explore's toolbar.
+The profile's picker lists the profiles and nothing else, by group, in three columns, or two where it is narrow, each read down, so all of them show at once.
+Just this once opens the pinned choices, the very rows the choices editor leads with, for these downloads alone, and after them any other choice these downloads change: a changed one is blue with its way back, and Reset all, Save and All choices… stay in sight under them.
+What it changes shows beside it as links, each with its way back, so nothing changed is hidden behind the button, whose words turn blue too.
+Until the person changes a pin, a line in it says how a choice comes to be there.
+Why: a profile is for every day and a one-time change for now and then, so each has a place of its own; and which few choices matter differs from person to person, which their pins already say.
+Ruled out: both in the profile's picker, where the changes took more room than the profiles; and an icon alone on the add bar, which looks like Choose first…'s and says nothing until pointed at.
 
 **The add bar takes no more height than it needs**, since the downloads under it are what people came to watch: 8 px between its rows and around it, and a row's empty end is used before a new row is added.
 Its box holds one link, a long one wrapped to three lines at most.

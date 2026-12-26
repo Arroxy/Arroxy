@@ -3,6 +3,7 @@
 // button that something arriving meanwhile moves, replaces or turns off
 // misses it, with nothing said.
 import { type PointerEvent, useEffect, useRef, useState } from "react";
+import { typedIn } from "@/lib/direction";
 
 /** What takes a press for itself. */
 const BUTTON = "button, a, label, [role=checkbox], [role^=menuitem], [role=option]";
@@ -13,10 +14,12 @@ const CLICK_WITHIN_MS = 500;
 /**
  * Whether a button in the element given the props is being pressed: from the pointer going down
  * on it until its click has been handled. A menu the element opens counts as in it, a side pane
- * (`Pane`) doesn't.
+ * (`Pane`) doesn't. The last value is whether what the element shows can move from under the press:
+ * not under one in a menu or popover it opened, unless the press leaves a field typed in, whose
+ * value is written as it does and can move the popover with its button.
  */
 export function usePressing() {
-  const [pressing, setPressing] = useState(false);
+  const [pressing, setPressing] = useState<false | "moves" | "stays">(false);
   const press = useRef<AbortController>(undefined);
   useEffect(() => () => press.current?.abort(), []);
   const onPointerDownCapture = (e: PointerEvent) => {
@@ -51,9 +54,10 @@ export function usePressing() {
       (m) => void (!up && m.pointerId === e.pointerId && m.buttons === 0 && end()),
       until,
     );
-    setPressing(true);
+    const moves = e.currentTarget.contains(at) || document.activeElement?.matches(typedIn);
+    setPressing(moves ? "moves" : "stays");
   };
-  return [pressing, { onPointerDownCapture }] as const;
+  return [pressing !== false, { onPointerDownCapture }, pressing === "moves"] as const;
 }
 
 /** `now`, or while `pressing` what it was as the press began. */

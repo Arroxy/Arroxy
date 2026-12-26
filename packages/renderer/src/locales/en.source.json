@@ -2316,12 +2316,16 @@
     },
     "once": {
       "title": {
-        "text": "One-time changes",
-        "note": "Heading of a panel listing setting changes that apply to this download only, not saved as defaults."
+        "text": "Just this once",
+        "note": "Button beside the download profile's name, and the heading of the panel it opens: a few settings to change for the pasted links only, while the profile (a named preset of options) keeps its own. It stands on a narrow button: at most 26 characters, and best 14 or fewer, which leaves it on one line with the profile's name."
       },
       "scope": {
-        "text": "· this download only",
-        "note": "Small note after the one-time-changes heading: these changes apply only to this download. Starts with a middle dot separator."
+        "text": "{of, select, each {Each profile stays as it is.} other {The profile stays as it is.}}",
+        "note": "Line under the heading Just this once: what is changed there isn't saved to the download profile (a named preset of options). {of} picks between one profile for every link (other) and one for each link (each)."
+      },
+      "pin": {
+        "text": "Pin a choice in All choices… to have it here too.",
+        "note": "Line at the end of the panel Just this once, until the user pins a choice: a pin button beside a setting, in the pane that the button All choices… (add.once.all) opens, adds that setting to this panel. Use the same words as add.once.all."
       },
       "back": {
         "text": "{name}: {back}",

@@ -3,8 +3,8 @@
 // Download adds the page with the profile its link gets (its site's, else
 // the one for new downloads), its icon the profile's; the split button's
 // chevron opens the profile picker, whose pick is for the next download
-// only, as the add bar's is, with its one-time changes beside the
-// profiles: both go once it is added or the page changes; Choose…, the wand beside it, asks
+// only, as the add bar's is, and beside it stands Just this once: both go
+// once it is added or the page changes; Choose…, the wand beside it, asks
 // everything first.
 // What goes in the address bar is a link, else words for the search engine.
 // Home opens a menu of pages to start from: Following, the search engine's home, the
@@ -82,7 +82,7 @@ import { linesNow } from "@/view/links";
 import { activeProfileOf, profileName } from "@/view/profile";
 import { type Draft } from "@/view/choices";
 import { ProfileSwitcher, profileIcon } from "@/screens/profiles/ProfileSwitcher";
-import { OneTimeChanges } from "@/screens/queue/QuickSettings";
+import { JustThisOnce } from "@/screens/queue/QuickSettings";
 import { coversValues } from "@/screens/queue/SiteProfile";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { type ViewChoice, canBack, canForward, keepView, placeOf, storedView } from "@/view/arroxy";
@@ -790,7 +790,7 @@ export function ExploreScreen({ downloads }: { downloads: OpenDownload }) {
   // Pressed once, a Download adds once; the buttons rest while it does.
   const [adding, setAdding] = useState(false);
   const busy = useRef(false);
-  // The next download's one-time changes, made in the profile picker: they go once it is added,
+  // The next download's one-time changes, made in Just this once: they go once it is added,
   // or the page changes.
   const [once, setOnce] = useState<Draft>({});
   const [picked, setPicked] = useState<string>();
@@ -1022,6 +1022,11 @@ export function ExploreScreen({ downloads }: { downloads: OpenDownload }) {
   const hint = named ? x.t("explore.downloadHint", named) : x.t("explore.downloadPageHint");
   const menuName = named ? x.t("switcher.label", named) : x.t("switcher.labelNone");
   const ProfileIcon = profile ? profileIcon(profile) : Download;
+  // The profiles and Just this once show what the page's own Download would do.
+  const heardPicker = (open: boolean) => {
+    pickerOpen.current = open;
+    if (open) setOwnDownload(true);
+  };
   // The download carries one-time changes: a dot on its button says so.
   const changed = Object.keys(once).length ? (
     <span
@@ -1212,10 +1217,7 @@ export function ExploreScreen({ downloads }: { downloads: OpenDownload }) {
             )}
             {watched ? null : (
               <ProfileSwitcher
-                onOpenChange={(open) => {
-                  pickerOpen.current = open;
-                  if (open) setOwnDownload(true);
-                }}
+                onOpenChange={heardPicker}
                 own={{
                   value: profile?.ref.key ?? "",
                   onPick: setPicked,
@@ -1232,16 +1234,7 @@ export function ExploreScreen({ downloads }: { downloads: OpenDownload }) {
                     className="border-s! border-primary-foreground/20"
                   />
                 }
-                once={() => (
-                  <OneTimeChanges
-                    values={once}
-                    onChange={setOnce}
-                    resolved={planned?.choices}
-                    saves={planned?.actions ?? []}
-                    downloads={list && !item ? "list" : 1}
-                    profile={profile?.ref.key}
-                  />
-                )}
+                grouped
                 foot={
                   <Button
                     size="sm"
@@ -1256,6 +1249,19 @@ export function ExploreScreen({ downloads }: { downloads: OpenDownload }) {
               />
             )}
           </ButtonGroup>
+          {watched ? null : (
+            <JustThisOnce
+              icon
+              values={once}
+              onChange={setOnce}
+              resolved={planned?.choices}
+              saves={planned?.actions ?? []}
+              downloads={list && !item ? "list" : 1}
+              oneItem={page?.names === "item"}
+              profile={profile?.ref.key}
+              onOpenChange={heardPicker}
+            />
+          )}
           {/* Choose… beside Download, not in its menu. */}
           <Hinted
             hint={x.t("explore.chooseHint")}

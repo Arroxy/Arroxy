@@ -89,7 +89,7 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
   <p>
   <picture>
     <source media="(prefers-color-scheme: light)" srcset="docs/readme/profiles-light.webp">
-    <img src="docs/readme/profiles-dark.webp" alt="The add bar's profile picker: the video profiles, some for TVs, and one-time changes for this download only">
+    <img src="docs/readme/profiles-dark.webp" alt="The add bar's profile picker: the profiles in columns, for video, for TVs and for sound, subtitles or images alone">
   </picture>
   </p>
 

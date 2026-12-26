@@ -529,10 +529,16 @@ export const profileGives = (key: string, choices: object | undefined): unknown 
   return v === "off" ? [] : v;
 };
 
-// Whether a link has no use for the choice, whatever is picked, as a song for subtitles.
-const unused = (key: string, choices: object | undefined) =>
-  (choices as { readonly [k: string]: Row | undefined } | undefined)?.[key]?.inactive?.code ===
-  "not_for_kind";
+// Whether a link has no use for the choice: whatever is picked, as a song for subtitles; or while
+// it has Arroxy's own value alone, as on a site SponsorBlock doesn't cover. Subtitles that are off
+// are a value like any other.
+const unused = (key: string, choices: object | undefined) => {
+  const row = (choices as { readonly [k: string]: Row | undefined } | undefined)?.[key];
+  return (
+    row?.inactive?.code === "not_for_kind" ||
+    (row?.inactive !== undefined && row.subtitles === undefined && givenOf(row) === undefined)
+  );
+};
 
 /**
  * Whether the profiles of the paste's links give a choice different values
@@ -546,12 +552,19 @@ export const pasteVaried = (
   plans: ReadonlyArray<Planned>,
   resolved: (plan: Planned) => object | undefined,
 ): ((key: string) => boolean) => {
-  // Read at the first question, which few draws of a bar with thousands of links ask.
+  // Thousands of links are read at the first question, those with the same choices as one, and each
+  // choice is judged once: a bar with nothing changed asks none, while Just this once asks several
+  // times of every row it draws.
   let links: ReadonlyArray<object | undefined> | undefined;
+  const told = new Map<string, boolean>();
   return (key) => {
-    links ??= pastePlans(plans).map((q) => resolved(q) ?? q.choices);
+    const known = told.get(key);
+    if (known !== undefined) return known;
+    links ??= [...new Set(pastePlans(plans).map((q) => resolved(q) ?? q.choices))];
     const first = profileGives(key, links[0]);
-    return links.some((c) => !unused(key, c) && !same(first, profileGives(key, c)));
+    const varies = links.some((c) => !unused(key, c) && !same(first, profileGives(key, c)));
+    told.set(key, varies);
+    return varies;
   };
 };
 

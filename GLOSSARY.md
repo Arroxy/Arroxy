@@ -340,7 +340,10 @@ A named group the profiles are sorted in, such as Video or For TVs, the same on 
 The version a task reads its profile's and the user's defaults' layers at. What a person pins is a choice (pinned choice).
 
 **pinned choice**:
-A choice that leads every choice editor, on every client; in Settings the pinned ones have a page of their own. An editor starts with a few, the starting pins, which follow what the download makes; the user pins others and unpins any, and only what they changed is kept, as the setting `pinned_choices`.
+A choice that leads every choice editor, on every client, and that Just this once offers; in Settings the pinned ones have a page of their own. An editor starts with a few, the starting pins, which follow what the download makes; the user pins others and unpins any, and only what they changed is kept, as the setting `pinned_choices`.
+
+**Just this once**:
+The button beside the profile on the add bar, on Watch and in Explore, and what it opens: the pinned choices, and any other already changed, to change for the links at hand alone, while the profile stays as it is. What is changed there is a one-time change.
 
 **kind**:
 The choice of what a task's main output is and the parts it is made from: video, audio only, picture only (video without sound), images, documents, files, subtitles, a transcript, or everything, which is `as_served` (every media part the item has).

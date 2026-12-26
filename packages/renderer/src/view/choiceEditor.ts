@@ -86,7 +86,7 @@ export type EditorInput = {
   /**
    * The download is one item, so a choice about a list's entries has a row only
    * where someone set one, which says it does nothing here; one that judges an
-   * item's parts too has one there or where the search finds it.
+   * item's parts too has one there, where it is pinned, or where the search finds it.
    */
   readonly oneItem?: boolean | undefined;
   /** Choices that can't change any more, or that another part of the pane holds: no row, found nowhere. */
@@ -266,13 +266,33 @@ const rows = new Map(choiceGroups.flatMap((g) => g.rows.map((r) => [r.key, r] as
 export const rowOf = (choice: string): Key =>
   choice === "subtitles.tracks" ? subtitles : (choice as Key);
 
-/** The rows an editor holds, and all each says. */
-export const editorOf = (x: Text, input: EditorInput): Editor => {
+/** What decides which choices have a row: the part of an editor's input that `rowRules` reads. */
+type RowInput = Pick<
+  EditorInput,
+  | "values"
+  | "off"
+  | "below"
+  | "here"
+  | "perInput"
+  | "oneItem"
+  | "skip"
+  | "led"
+  | "applied"
+  | "asked"
+  | "unasked"
+  | "inactive"
+> & { readonly pins?: { readonly pins: Pins } | undefined };
+
+/**
+ * Which choices have a row where a layer is edited, and why one that has does
+ * nothing now: one rule for every place that shows them, so a pinned choice
+ * never stands in one and is missing in another.
+ */
+const rowRules = (x: Text, input: RowInput) => {
   const { values, below, here = "download", asked, unasked, skip } = input;
   const pending = input.applied && layerPatch(input.applied, values);
   const waits = (k: Key) => pending !== undefined && k in pending;
   const inactiveOf = (k: Key) => (input.inactive ? input.inactive[k] : below[k]?.inactive);
-  const label = (k: Key) => x.t(codeKey("value", `ChoiceKey.${k}`), { defaultValue: k });
 
   // What lies beneath a row: for the subtitles, what every choice about them comes to there.
   const beneath = (k: Key): Below | undefined => {
@@ -300,12 +320,6 @@ export const editorOf = (x: Text, input: EditorInput): Editor => {
     below["kind"]?.mixed && own("kind") === undefined ? undefined : (valueOf("kind") ?? "video");
 
   const pinned = pinnedFor(kind, input.pins?.pins);
-  const pinOf = (k: Key): Line["pin"] => {
-    const { pins } = input;
-    if (pins === undefined || input.lead !== undefined) return undefined;
-    const on = pinned.includes(k);
-    return { on, turn: () => pins.pin({ choice: k, on: !on, kind }) };
-  };
   // Whether a layer beneath sets it, rather than Arroxy.
   const someones = (k: Key) => {
     const b = below[k];
@@ -363,10 +377,81 @@ export const editorOf = (x: Text, input: EditorInput): Editor => {
     if (input.led !== undefined && rowOf(input.led) === k) return true;
     if (keeps(k)) return false;
     if (setHere(k) || waits(k)) return true;
-    if (idle(k) !== undefined || aboutLists(k) || (input.oneItem && ofParts.has(k)))
+    if (
+      idle(k) !== undefined ||
+      aboutLists(k) ||
+      (input.oneItem && ofParts.has(k) && !pinned.includes(k))
+    )
       return someones(k) && shownFor(d, valueOf);
     if (picksNothing(k)) return false;
     return shownWherePlanned(k) ? below[k] !== undefined : shownFor(d, valueOf);
+  };
+  const inactiveText = (k: Key) => {
+    const why = idle(k);
+    return why ? x.code("inactive", why) : aboutLists(k) ? x.t("choices.listsOnly") : undefined;
+  };
+  return {
+    waits,
+    beneath,
+    own,
+    gaveWay,
+    ownNow,
+    kind,
+    pinned,
+    idle,
+    keeps,
+    aboutLists,
+    picksNothing,
+    canShow,
+    shows,
+    inactiveText,
+  };
+};
+
+/**
+ * The pinned choices as an editor of the same layer leads with them, then
+ * those of `also` that aren't among them and have a row there at all; each
+ * with why it does nothing now, if it does.
+ */
+export const pinnedRows = (
+  x: Text,
+  input: RowInput,
+  also: ReadonlyArray<Key> = [],
+): ReadonlyArray<{ readonly def: ChoiceRow; readonly inactiveText: string | undefined }> => {
+  const { pinned, canShow, shows, inactiveText } = rowRules(x, input);
+  return [...new Set([...pinned, ...also])].flatMap((k) => {
+    const def = rows.get(k);
+    return def !== undefined && (also.includes(k) ? canShow(def) : shows(def))
+      ? [{ def, inactiveText: inactiveText(k) }]
+      : [];
+  });
+};
+
+/** The rows an editor holds, and all each says. */
+export const editorOf = (x: Text, input: EditorInput): Editor => {
+  const { values, below, here = "download", asked, unasked } = input;
+  const label = (k: Key) => x.t(codeKey("value", `ChoiceKey.${k}`), { defaultValue: k });
+  const {
+    waits,
+    beneath,
+    own,
+    gaveWay,
+    ownNow,
+    kind,
+    pinned,
+    idle,
+    keeps,
+    aboutLists,
+    picksNothing,
+    canShow,
+    shows,
+    inactiveText,
+  } = rowRules(x, input);
+  const pinOf = (k: Key): Line["pin"] => {
+    const { pins } = input;
+    if (pins === undefined || input.lead !== undefined) return undefined;
+    const on = pinned.includes(k);
+    return { on, turn: () => pins.pin({ choice: k, on: !on, kind }) };
   };
 
   const write = (patch: Readonly<Record<string, unknown>>) =>
@@ -419,11 +504,7 @@ export const editorOf = (x: Text, input: EditorInput): Editor => {
       label: label(d.key),
       hint: x.t(`choices.rowHint.${d.key}`, { defaultValue: "" }) || undefined,
       inactive: inactive?.code ?? (aboutLists(d.key) ? ("not_a_list" as const) : undefined),
-      inactiveText: inactive
-        ? x.code("inactive", inactive)
-        : aboutLists(d.key)
-          ? x.t("choices.listsOnly")
-          : undefined,
+      inactiveText: inactiveText(d.key),
       note: input.notes?.[d.key],
       invalid: below[d.key]?.invalid,
       foundAs: undefined,

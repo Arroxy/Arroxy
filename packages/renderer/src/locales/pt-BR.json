@@ -612,7 +612,6 @@
     },
     "once": {
       "title": "Alterações pontuais",
-      "scope": "· só este download",
       "back": "{name}: {back}",
       "reset": "Redefinir tudo",
       "all": "Todas as opções…"

@@ -7,7 +7,7 @@ import { connect } from "@arroxy/client/node/connect";
 import { afterAll, beforeAll, test } from "vitest";
 import {
   journey,
-  openPicker,
+  openJustThisOnce,
   pasteRow,
   routeCore,
   settingsLine,
@@ -96,15 +96,15 @@ test("a pasted list's pane keeps only the list's own, its profile and choices th
   const taskAt = (revision: string) =>
     core.holdRecord((r: any) => r._tag === "task" && r.revision === revision);
   const [first, second] = [taskAt("1"), taskAt("2")];
-  const picker = await openPicker(page);
-  await picker.getByRole("button", { name: /^Highest quality(?!:)/ }).click();
-  await picker.getByRole("radio", { name: "720p", exact: true }).click();
+  const once = await openJustThisOnce(page);
+  await once.getByRole("button", { name: /^Highest quality(?!:)/ }).click();
+  await once.getByRole("radio", { name: "720p", exact: true }).click();
   await expect.poll(() => first.asked).toBeGreaterThan(0);
-  await picker
+  await once
     .locator("button[aria-expanded]")
     .filter({ hasText: /^Subtitles/ })
     .click();
-  await picker.getByRole("checkbox", { name: "German", exact: true }).click();
+  await once.getByRole("checkbox", { name: "German", exact: true }).click();
   await page.keyboard.press("Escape");
   await expect(
     settingsLine(page).getByRole("button", {
