@@ -2805,24 +2805,29 @@ it.effect.each([
   { why: "user_agent", off: false, fixes: ["sign_in"] },
   { why: "expired", off: false, fixes: ["sign_in", ...elsewhere] },
   { why: "sign_in", off: true, fixes: ["turn_on_sign_in"] },
-] as const)("a task waiting for a sign-in, $why, Off $off, offers $fixes", ({ why, off, fixes }) =>
-  Effect.gen(function* () {
-    const h = yield* setup;
-    if (off)
-      yield* h.call("edit", {
-        batch: [{ ref: { _tag: "signin", site: "example.org" }, patch: { mode: "off" } }],
+] as const)(
+  "a task waiting for a sign-in, $why, Off $off, offers $fixes, the first named first",
+  ({ why, off, fixes }) =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      if (off)
+        yield* h.call("edit", {
+          batch: [{ ref: { _tag: "signin", site: "example.org" }, patch: { mode: "off" } }],
+        });
+      const { id } = yield* h.add();
+      yield* heldAt(h, id, {
+        code: "sign_in",
+        params: { site: "example.org", why, tried: [] },
+        since: 0,
+        keys: ["never"],
+        startNow: false,
+        // Where the account was refused, Try now asks once more with it.
+        tryNow: why === "refused",
       });
-    const { id } = yield* h.add();
-    yield* heldAt(h, id, {
-      code: "sign_in",
-      params: { site: "example.org", why, tried: [] },
-      since: 0,
-      keys: ["never"],
-      startNow: false,
-      tryNow: false,
-    });
-    expect(codesOf((yield* h.record(id))["state"]["wait"]["hold"] as Rec)).toEqual(fixes);
-  }),
+      const held = (yield* h.record(id))["state"]["wait"]["hold"] as Rec;
+      expect(codesOf(held)).toEqual(fixes);
+      expect(held["firstFix"]).toBe(fixes[0]);
+    }),
 );
 
 // A shared key's spent allowance offers the user's own key only where the
@@ -2830,7 +2835,7 @@ it.effect.each([
 // that ran out is already theirs: gallery-dl says an allowance is spent at
 // any site whose answer names a reset time.
 it.effect(
-  "a spent allowance offers Use your own key only for a site whose key the user can set, and only while the shared key is the one in use",
+  "a spent allowance offers Use your own key, named first, only for a site whose key the user can set, and only while the shared key is the one in use, and else names no fix",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -2847,13 +2852,17 @@ it.effect(
             tryNow: false,
           });
           const held = (yield* h.record(id))["state"]["wait"]["hold"] as Rec;
-          return (held["actions"] as ReadonlyArray<Rec>).map((a) => [a["code"], a["params"]]);
+          return [
+            held["firstFix"],
+            ...(held["actions"] as ReadonlyArray<Rec>).map((a) => [a["code"], a["params"]]),
+          ];
         });
       expect(yield* fixesOf({ site: "tumblr", own: false })).toEqual([
+        "use_own_key",
         ["use_own_key", { site: "tumblr" }],
       ]);
-      expect(yield* fixesOf({ site: "tumblr", own: true })).toEqual([]);
-      expect(yield* fixesOf({ site: "instagram", own: false })).toEqual([]);
+      expect(yield* fixesOf({ site: "tumblr", own: true })).toEqual([undefined]);
+      expect(yield* fixesOf({ site: "instagram", own: false })).toEqual([undefined]);
     }),
 );
 
@@ -2861,7 +2870,7 @@ it.effect(
 // a plain 403, read as refusing the network, whose help sent a person who was
 // signed in there to their VPN.
 it.effect(
-  "a look-up blocked at a site the person is signed in to offers to always use that sign-in until it is, on a row of many too, and none without a sign-in, at a site that doubts requests, or where its next try goes signed out anyway",
+  "a look-up blocked at a site names no fix to try first, since a try too soon makes it wait longer, and at one the person is signed in to offers to always use that sign-in until it is, on a row of many too, and none without a sign-in, at a site that doubts requests, or where its next try goes signed out anyway",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -2897,6 +2906,7 @@ it.effect(
         true,
       );
       expect(codesOf(yield* holdOf(held))).toEqual(["always_sign_in", "show_setting"]);
+      expect((yield* holdOf(held))["firstFix"]).toBeUndefined();
       const { actions } = yield* h.tasks.setActions({
         ids: [held],
         trouble: [{ of: "hold", code: "blocked", about: site }],
@@ -9100,6 +9110,36 @@ it.effect(
       yield* h.write(f.id, { startOver: true });
       yield* h.probe(f.offer("os.iso", 10));
       expect(path.dirname((yield* Queue.take(h.fetches)).work)).toBe(B);
+    }),
+);
+
+it.effect(
+  "a wait Arroxy ends by itself names Try now first, and none where a site asked to slow down, which a try too soon makes longer",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const first = (code: "no_answer" | "tool_retry" | "cooldown") =>
+        Effect.gen(function* () {
+          const { id } = yield* h.add();
+          yield* heldAt(h, id, heldBy(code, true));
+          return ((yield* h.record(id))["state"]["wait"]["hold"] as Rec)["firstFix"];
+        });
+      expect(yield* first("no_answer")).toBe("try_now");
+      expect(yield* first("tool_retry")).toBe("try_now");
+      expect(yield* first("cooldown")).toBeUndefined();
+    }),
+);
+
+it.effect(
+  "a half-downloaded file whose drive is away names no fix to try first, since another folder would start it over",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const f = yield* partOfAFile(h);
+      yield* f.first.end({ _tag: "hold", hold: folderOffline("/w", 0) });
+      const hold = f.hold(yield* f.heldOn("folder_offline"));
+      expect(hold["actions"]).toMatchObject([{ code: "pick_folder", deletes: true }]);
+      expect(hold["firstFix"]).toBeUndefined();
     }),
 );
 

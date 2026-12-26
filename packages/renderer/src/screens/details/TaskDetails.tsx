@@ -77,10 +77,10 @@ import {
   stepText,
   titleOf,
   waitOf,
-  triesFirst,
+  firstFixOf,
 } from "@/view/task";
 import { remakeOf, takesAway } from "@/view/remake";
-import { siteWaitOf } from "@/view/siteWait";
+import { forItsSite, momentary, siteWaitOf } from "@/view/siteWait";
 import { SiteWaitCard } from "./SiteWaitCard";
 import { SongLyrics } from "./SongLyrics";
 import { LinkStoppedCard, useNewLink, webPage } from "./LinkStoppedCard";
@@ -305,7 +305,7 @@ export function TaskDetails({
   const listName = useListName(list || from.reading ? undefined : origin?.list);
   const link = siteLinkOf(t);
   // The footer's actions lead with what the pane is about: a failure's fixes,
-  // or what gets past a hold (its own actions, then Try now); then the
+  // or what gets past a hold (what the core names first, its own actions, Try now); then the
   // record's others in the core's order, and last, after a gap, what ends or
   // deletes it. Each code once.
   const w = waitOf(t);
@@ -319,9 +319,13 @@ export function TaskDetails({
   const siteWait = siteWaitOf(t);
   // A list that goes on past its own task's wait has no card for one that asks nothing.
   const goesPast = counted && st.coded === undefined;
+  // A look-up that waits has its card whatever the wait: the pane has nothing else to say yet.
+  const waitsToAsk = q?.pending === true && held !== undefined && !momentary(held);
   const hold =
     siteWait?.hold ??
-    (held && (asking || (!goesPast && x.holdHelp(held) !== undefined)) ? held : undefined);
+    (held && (asking || waitsToAsk || (!goesPast && x.holdHelp(held) !== undefined))
+      ? held
+      : undefined);
   // The card has a field for the new link the hold asks for, not a button to it.
   const refusedLink = refusedLinkOf(t);
   const holdActions = (hold?.actions ?? []).filter(
@@ -360,8 +364,9 @@ export function TaskDetails({
   const past = own.find((a) => a.code === "resume_add" || a.code === "resume_downloads");
   const lead = [
     ...(t.state._tag === "failed" ? t.state.failure.actions : []),
-    ...(held && !hold ? held.actions : []),
-    ...own.filter((a) => a.code === "try_now"),
+    ...(held && !hold ? [firstFixOf(t) ?? [], held.actions].flat() : []).filter((a) => !a.deletes),
+    // Where the core names no fix to press first, a try too soon may make the wait longer.
+    ...own.filter((a) => a.code === "try_now" && (!held || !!hold || firstFixOf(t) !== undefined)),
     // A download its add or the queue pauses: the way past that pause leads, as the row's button
     // does, since its own Pause would change nothing the person sees.
     ...(past ? [past, ...own.filter((a) => a.code === "start_now")] : []),
@@ -388,8 +393,17 @@ export function TaskDetails({
       ? undefined
       : holdActions.find((a) => a.code === "sign_in" || a.code === "turn_on_sign_in");
   const siteFixes = siteWait ? holdActions.filter((a) => a.code === "reset_tool") : [];
-  const [fix, ...otherFixes] = siteWait ? [] : holdActions;
-  const inCard = [fix, ...otherFixes, tryLeads, ...siteFixes, signInToo, tryOwn];
+  const first = siteWait || !hold ? undefined : firstFixOf(t);
+  const leads = refusedLink !== undefined && first?.code === "new_link" ? undefined : first;
+  const [fix, ...otherFixes] = siteWait
+    ? []
+    : [...(leads ? [leads] : []), ...holdActions.filter((a) => a.code !== leads?.code)];
+  // Try now only hurries the wait, so what may end it shows beside it, as a site's wait shows a sign-in.
+  const beside = fix?.code === "try_now" ? otherFixes.shift() : undefined;
+  // One the core names no first fix for has Try now last, outlined: it may make the wait longer.
+  const tryToo =
+    siteWait || !hold || first || tryOwn ? undefined : own.find((a) => a.code === "try_now");
+  const inCard = [fix, beside, tryToo, ...otherFixes, tryLeads, ...siteFixes, signInToo, tryOwn];
   const retryOwn = failureCard ? own.find((a) => a.code === "retry") : undefined;
   // Beside the failure where it may be Arroxy's own; where the fix is the
   // person's, such as a folder or a sign-in, it stays in the menu.
@@ -458,7 +472,9 @@ export function TaskDetails({
             onClick={() => act(main)}
             disabled={isHeld(main)}
             describedBy={describedByHeld(main)}
-            quiet={!!main.deletes || fix !== undefined || siteWait !== undefined}
+            quiet={
+              !!main.deletes || fix !== undefined || tryToo !== undefined || siteWait !== undefined
+            }
             moreLabel={x.t("pane.more")}
             more={[
               ...more(rest),
@@ -552,7 +568,7 @@ export function TaskDetails({
   const isList =
     !oneOfList &&
     (entries !== undefined || t.summary?.list !== undefined || t.choicesReach === "entries");
-  const looking = q?.pending === true && isList;
+  const looking = q?.pending === true && isList && hold === undefined;
   const total = t.summary?.list?.total ?? entries?.total;
   const word = entries?.list.entryWord ?? t.summary?.list?.entryWord ?? "items";
   const heading = looking
@@ -715,16 +731,29 @@ export function TaskDetails({
               <LinkStoppedCard stopped={refusedLink} first field={newLinkField} focus={newLink} />
             ) : null}
             {triedList}
-            {fix ? (
+            {fix || tryToo ? (
               <div className="flex flex-wrap items-center gap-2">
-                <SplitButton
-                  label={named(fix)}
-                  onClick={() => act(fix)}
-                  disabled={isHeld(fix)}
-                  describedBy={describedByHeld(fix)}
-                  moreLabel={x.t("pane.more")}
-                  more={more(otherFixes)}
-                />
+                {fix ? (
+                  <SplitButton
+                    label={named(fix)}
+                    onClick={() => act(fix)}
+                    disabled={isHeld(fix)}
+                    describedBy={describedByHeld(fix)}
+                    quiet={!!fix.deletes}
+                    moreLabel={x.t("pane.more")}
+                    more={more(otherFixes)}
+                  />
+                ) : null}
+                {tryToo ? (
+                  <Button variant="outline" onClick={() => act(tryToo)}>
+                    {label(tryToo)}
+                  </Button>
+                ) : null}
+                {beside ? (
+                  <Button variant="outline" onClick={() => act(beside)}>
+                    {label(beside)}
+                  </Button>
+                ) : null}
                 {tryOwn ? (
                   <Button variant="outline" onClick={() => act(tryOwn)}>
                     {x.t(
@@ -819,6 +848,7 @@ export function TaskDetails({
         key={at}
         q={q}
         keep={t.ref.id}
+        waits={hold !== undefined}
         revision={t.revision}
         // An answer that lands once another row is picked, or once its question has gone, leaves
         // the pane open.
@@ -1680,7 +1710,7 @@ function Steps({ t }: { t: Task }) {
               })}
             </p>
           ) : null}
-          {triesFirst(s.hold)
+          {forItsSite(s.hold)
             ? x.tried(s.hold).map((line, i) => (
                 <p key={i} className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
                   <bdi>{line}</bdi>

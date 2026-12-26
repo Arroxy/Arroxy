@@ -23,8 +23,9 @@ import { StatusBar, Thumb, ToneIcon, useStatusText } from "@/components/task-bit
 import { type Action, type Plan, type Task, useHeldNow } from "@/store";
 import { TaskTitle } from "@/components/coded";
 import { useText } from "@/i18n";
-import { hasTitle, questionOf, statusOf, titleOf, triesFirst, waitOf } from "@/view/task";
+import { firstFixOf, hasTitle, questionOf, statusOf, titleOf } from "@/view/task";
 import { sameRow } from "@/view/sameRow";
+import { stuckOf } from "@/view/siteWait";
 import { useActionText } from "@/view/action";
 import { listKindOf } from "@/screens/details/paneName";
 import { cn } from "@/lib/utils";
@@ -327,8 +328,8 @@ function LinkRow({
   );
 }
 
-// A row's own controls before its door: Sign in or Try now of a link held for one, its profile
-// where each has its own, and Just this video of a video in a list.
+// A row's own controls before its door: the way past a held link's wait, its profile where each
+// has its own, and Just this video of a video in a list.
 function RowControls({
   t,
   title,
@@ -342,25 +343,19 @@ function RowControls({
 }) {
   const x = useText();
   const actionText = useActionText();
-  // A look-up held for a sign-in: the hold's own fix, as the details offer it; once signed
-  // in, the hold lifts and the look-up goes on by itself.
-  const w = waitOf(t);
-  const signIn =
-    w?._tag === "held" && !triesFirst(w.hold)
-      ? w.hold.actions.find((a) => a.code === "sign_in")
-      : undefined;
-  // A look-up held on a wait Try now passes: the task's own Try now.
-  const tryNow = signIn ? undefined : t.actions.find((a) => a.code === "try_now");
+  // The way past a held look-up's wait, past which the look-up goes on by itself; with none to
+  // press first, See why, which opens its details.
+  const fixIt = firstFixOf(t);
   const inList = t.summary?.named !== undefined;
   return (
     <>
-      {signIn ? (
-        <Button size="xs" variant="outline" onClick={() => does.run(signIn, "hold")}>
-          {actionText(signIn)}
+      {fixIt ? (
+        <Button size="xs" variant="outline" onClick={() => does.run(fixIt, "hold")}>
+          {actionText(fixIt)}
         </Button>
-      ) : tryNow ? (
-        <Button size="xs" variant="outline" onClick={() => does.run(tryNow)}>
-          {actionText(tryNow)}
+      ) : stuckOf(t)?.trying === false ? (
+        <Button size="xs" variant="outline" onClick={() => does.choose(t.ref.id)}>
+          {x.t("queue.seeWhy")}
         </Button>
       ) : null}
       {profiles ? (

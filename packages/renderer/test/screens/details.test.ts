@@ -91,13 +91,24 @@ test("Apply returns to Change with the new value under the old one, waiting on R
   await expect(change).toBeFocused();
 });
 
-test("a download held for a sign-in says in its details what to do and what follows, with the hold's Sign in beside those words and its own Pause, Start now and Cancel in the footer", async () => {
-  const { page } = await journey(browser, "sign-in-wall");
-  const details = await openDetails(page);
+// Bug: its row said Choose, with nothing to choose, and its details "Looking it up…"
+// under the wait; a person added one video eight times and never signed in.
+test("a pasted link held for a sign-in offers Sign in and See why on its row, its menu leading with Sign in too, and See why opens details that say what to do and what follows, with Sign in beside those words, and never that it is being looked up", async () => {
+  const { page } = await journey(browser, "fresh");
+  await pasteLinks(page, "http://fixture.test/item/members");
+  await page.getByRole("button", { name: "Download", exact: true, disabled: false }).click();
+  const row = page.locator("[role=row][data-key]").filter({ hasText: "Waiting for a sign-in" });
+  await expect(row.getByRole("button")).toHaveText(["Sign in", "See why", ""]);
+  // Its menu leads with the same way past.
+  await row.click({ button: "right" });
+  await expect(page.getByRole("menuitem").first()).toHaveText("Sign in");
+  await page.keyboard.press("Escape");
+  await row.getByRole("button", { name: "See why" }).click();
+  const details = page.getByRole("complementary", { name: "Download details" });
   await expect(details).toContainText(
     /Sign in to Fixture site, and the download goes on by itself/,
   );
-  await expect(details).toContainText("the download goes on by itself");
+  await expect(details).not.toContainText("Looking");
   // What each downloader answered stays open under the reason; the site's own word
   // needs no Try without a sign-in.
   await expect(details).toContainText("What Arroxy tried");
@@ -109,7 +120,8 @@ test("a download held for a sign-in says in its details what to do and what foll
   await expect(foot.getByRole("button", { name: "Sign in" })).toHaveCount(0);
   await expect(foot.getByRole("button").first()).toHaveText("Pause");
   await foot.getByRole("button", { name: "More actions" }).click();
-  await expect(page.getByRole("menuitem")).toHaveText(["Start now", "Cancel"]);
+  // Limit speed… is here while the question is open: its row is in the Choices, not shown yet.
+  await expect(page.getByRole("menuitem")).toHaveText(["Start now", "Limit speed…", "Cancel"]);
 });
 
 /** The edits the window sends the core from now on, after the reload that routes them. */

@@ -2733,6 +2733,14 @@ const recordText = (
           ]),
         })}`,
       );
+    // What the core names first, unless the line above is its command.
+    const first = ownKey
+      ? undefined
+      : acts.find((p) => p.action["code"] === heldHold?.["firstFix"]);
+    if (first !== undefined)
+      lines.push(
+        `  ${say("tree.firstFix", { fix: actionLine(noun, r["ref"] as Obj, n, w, first, acts) })}`,
+      );
     const trying =
       heldHold?.["code"] === "sign_in" &&
       (heldHold["passes"] as Obj | undefined)?.["tryNow"] === true

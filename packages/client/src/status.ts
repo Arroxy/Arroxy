@@ -33,6 +33,7 @@ export type Task = Omit<WholeTask, "resolved"> &
     /** What a list's copy has in place of `resolved`: read both with `rowChoice`. */
     readonly rowChoices?: RowChoices;
   };
+type Action = WholeTask["actions"][number];
 /** What `t`, a list's copy or a whole one, resolved for a choice a row shows; undefined, or without a value, where it has none. */
 export const rowChoice = <K extends RowChoiceKey>(t: Task, key: K): RowChoices[K] | undefined =>
   (t.resolved?.[key] as RowChoices[K]) ?? t.rowChoices?.[key];
@@ -604,11 +605,16 @@ export const untilApart = (s: Status): { readonly status: Status; readonly until
 };
 
 /**
- * Whether a hold's own fixes come after Try now, the smaller choice: a wait
- * a newer downloader or another network lifts, where a sign-in only may.
+ * The way past `t`'s wait that the core names first (contract
+ * `Hold.firstFix`), among the hold's own actions and the task's; none for a
+ * wait nothing a person does ends sooner, and for any task that isn't held.
  */
-export const triesFirst = (hold: { readonly code: string } | undefined): boolean =>
-  hold?.code === "page_unread" || hold?.code === "turned_away";
+export const firstFixOf = (t: Task): Action | undefined => {
+  const w = waitOf(t);
+  if (w?._tag !== "held" || w.hold.firstFix === undefined) return undefined;
+  const { firstFix, actions } = w.hold;
+  return [...actions, ...t.actions].find((a) => a.code === firstFix);
+};
 
 /**
  * Whether Try now passes a wait for a sign-in by asking the same once more, with
@@ -637,8 +643,8 @@ export const triesSameAccount = (hold: {
  * then the ways to try the same again, which lift it only once its cause
  * has gone: of a failed one, its first own action that deletes nothing
  * (Retry, or Check again for one removed at its site), and Try now,
- * which leads where `triesFirst` says so, or the reason they share (`why`) is
- * that their links were refused.
+ * which leads where the core names it first (`firstFixOf`), or the reason they
+ * share (`why`) is that their links were refused.
  * What a row standing for the trouble leads with, in this order, whatever
  * order the set lists them in; the set's other actions, such as Pause,
  * are any selection's.
@@ -651,9 +657,11 @@ export const troubleFixes = <A extends { readonly code: string }>(
   const w = waitOf(one);
   const failed = one.state._tag === "failed";
   const leads = [
-    ...((w?._tag === "held" && triesFirst(w.hold)) || linksRefused(why)
+    ...(linksRefused(why)
       ? [{ code: "try_now" }]
-      : []),
+      : w?._tag === "held" && w.hold.firstFix !== undefined
+        ? [{ code: w.hold.firstFix }]
+        : []),
     ...(one.state._tag === "failed" ? one.state.failure.actions : []),
     ...(w?._tag === "held" ? w.hold.actions : []),
     ...(failed ? one.actions.filter((a) => !a.deletes).slice(0, 1) : []),

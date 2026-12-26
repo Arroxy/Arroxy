@@ -703,7 +703,20 @@ export const questionText = (
   const id = String((task["ref"] as Obj)["id"]);
   const q = stateOf(task).fields["question"] as Obj | undefined;
   if (q === undefined) return say("follow.asksNothing", { id });
-  if (q["pending"] === true) return say("follow.lookingUp", { id });
+  if (q["pending"] === true) {
+    const wait = stateOf(task).fields["wait"] as TaskWait | undefined;
+    if (
+      wait === undefined ||
+      (wait.hold === undefined ? wait._tag !== "paused" : wait.hold.code === "looking_up")
+    )
+      return say("follow.lookingUp", { id });
+    const help = w.waitHelp(wait);
+    return [
+      say("follow.waitsToAsk", { id, why: w.wait(wait) }),
+      ...(help === undefined ? [] : [`  ${help}`]),
+      `  ${say("follow.seeNeeds", { command: commandLine(["arroxy", "task", "show", id]) })}`,
+    ].join("\n");
+  }
   const lines = [say("follow.asks", { id })];
   const prompts = (q["prompts"] as ReadonlyArray<Obj>) ?? [];
   for (const p of prompts) {

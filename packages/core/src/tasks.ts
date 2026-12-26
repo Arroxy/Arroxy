@@ -21044,28 +21044,48 @@ export const makeTasks = (
     ],
   };
 
+  // What a hold's view names first (contract `Hold.firstFix`).  A wait Arroxy
+  // ends by itself is only hurried, so Try now leads where it passes the hold,
+  // before a route or a sign-in that may not be the cause; a wait for a person,
+  // or a spent allowance, ends by its own fix.  One Arroxy ends, as when a
+  // drive is back, never leads with a fix that deletes what is downloaded.
+  // A site that asked to slow down, or refused this network, gets none: a try
+  // it turns away starts the wait again, longer, so no client presses it.
+  const firstFixOf = (h: Hold, fixes: ReadonlyArray<Obj>) => {
+    if (h.code === "starts_at" || h.code === "cooldown" || h.code === "blocked") return undefined;
+    const waits = holdViewOf(h).movedBy !== "person";
+    if (h.tryNow && waits) return "try_now";
+    const own = fixes[0];
+    if (own !== undefined) return waits && own["deletes"] === true ? undefined : own["code"];
+    return h.tryNow ? "try_now" : undefined;
+  };
   const holdView = (h: Hold, t: TaskRow, c: HoldCtx) => {
     const task = heldOn(h);
     const on = task === undefined ? undefined : c.moving(task);
+    // Try now is the task's own action (`passes.tryNow` says it passes this
+    // hold), so no hold lists it: a hold's own fixes stand beside it, as a
+    // guessed sign-in's or the route a download that got no answer may
+    // need, and a hold on another task Try now passes lists none of that
+    // task's moves.
+    const fixes =
+      on !== undefined ? (h.tryNow ? [] : on.actions) : holdFixes[h.code](h.params, t, c);
+    const first = on === undefined ? firstFixOf(h, fixes) : undefined;
     return {
       ...holdViewOf(h),
       ...(on === undefined ? {} : { movedBy: on.movedBy }),
       passes: { startNow: h.startNow, tryNow: h.tryNow },
       ...((p) => (p === undefined ? {} : { progress: p }))(env.holdProgress?.(h)),
-      // Try now is the task's own action (`passes.tryNow` says it passes this
-      // hold), so no hold lists it: a hold's own fixes stand beside it, as a
-      // guessed sign-in's or the route a download that got no answer may
-      // need, and a hold on another task Try now passes lists none of that
-      // task's moves.
-      actions: on !== undefined ? (h.tryNow ? [] : on.actions) : holdFixes[h.code](h.params, t, c),
+      ...(first === undefined ? {} : { firstFix: first }),
+      actions: fixes,
     };
   };
 
   // Another folder would throw away the file a running step's drive is writing.
-  const againView = (h: Hold, t: TaskRow, c: HoldCtx) => ({
-    ...holdView(h, t, c),
-    ...(h.code === "drive_writing" ? { actions: [] } : {}),
-  });
+  const againView = (h: Hold, t: TaskRow, c: HoldCtx) => {
+    if (h.code !== "drive_writing") return holdView(h, t, c);
+    const { firstFix: _, ...view } = holdView(h, t, c);
+    return { ...view, actions: [] };
+  };
 
   const editableView = (e: Editable) => ({
     ...e,

@@ -1,0 +1,1 @@
+A link that waits, such as one its site wants a sign-in for, says what to do on its row: Sign in or Try now, and See why.

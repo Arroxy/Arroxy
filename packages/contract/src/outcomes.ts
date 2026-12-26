@@ -285,6 +285,14 @@ export const Hold = annotate(
       tryNow: Schema.Boolean, // Try now passes it
     }),
     progress: opt(Progress), // a tool or model being set up
+    // The way past it every client offers first: the code of one of `actions`,
+    // or `try_now`, the task's own, which no hold lists.  Absent where nothing
+    // a person does ends it sooner without deleting what is downloaded, where a
+    // try made too soon makes the wait longer (Try now, still the task's, is
+    // then the person's to choose), where nothing is wrong, as with a start time, and where another task holds it,
+    // whose own hold says it there.  One that `deletes` is for a wait only a
+    // person ends, and a client offers it beside what it deletes.
+    firstFix: opt(ActionCode),
     actions: arr(Action),
   }),
   { identifier: "Hold" },

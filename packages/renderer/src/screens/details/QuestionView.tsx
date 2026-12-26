@@ -103,7 +103,7 @@ import {
   savedChoices,
   suggestedOf,
 } from "@/view/question";
-import { holdAsks, type questionOf, statusOf, waitOf } from "@/view/task";
+import { type questionOf, statusOf, waitOf } from "@/view/task";
 import { ToneIcon, useStatusText } from "@/components/task-bits";
 import { Label } from "@/components/ui/label";
 import {
@@ -224,6 +224,7 @@ export function QuestionView({
   q,
   keep,
   revision,
+  waits,
   onDone,
   onSending,
   onBack = onDone,
@@ -238,6 +239,8 @@ export function QuestionView({
   keep: string;
   /** The task's revision that `q` was read at. */
   revision: string;
+  /** Whether its look-up waits on something the frame says, so nothing is being looked up now. */
+  waits: boolean;
   onDone: () => void;
   /** An answer that ends the question goes out, and later lands or is refused. */
   onSending: (on: boolean) => void;
@@ -842,11 +845,8 @@ export function QuestionView({
   };
   if (q.pending)
     return frame(
-      // A look-up held for the person, such as a sign-in, isn't running: the hold's own card above
-      // says what it waits for. One paused says so, as its row does. Arroxy's own holds keep the
-      // spinner, as it is still working on it.
-      own !== undefined && holdAsks(own) ? null : own !== undefined &&
-        waitOf(own)?._tag === "paused" ? (
+      // One paused says so, as its row does.
+      waits ? null : own !== undefined && waitOf(own)?._tag === "paused" ? (
         <p
           role="status"
           className="flex items-center gap-2 border-t p-3 text-sm [:empty+&]:border-t-0"

@@ -488,11 +488,16 @@ export const holdHelpText = (
   return withSaid(t, t(holdHelpKey(hold), { ...worded, defaultValue: "" }) || undefined, worded);
 };
 /** A hold as the core sends it, with the fixes it offers. */
-type Held = Coded & { readonly actions?: ReadonlyArray<{ readonly code: string }> };
+type Held = Coded & {
+  readonly actions?: ReadonlyArray<{ readonly code: string; readonly deletes?: true | undefined }>;
+};
 // A sign-in wait's help depends on why the sign-in is asked; a core that
 // sent no reason gets the one for a cause it doesn't know.  A spent
 // allowance's says a key of the user's own lifts it where the core offers one.
 const holdHelpKey = (hold: Held): string => {
+  // Another folder for a file partly downloaded starts it over, which its button doesn't say.
+  if (hold.actions?.some((a) => a.code === "pick_folder" && a.deletes === true) === true)
+    return "code.hold_help.folder_starts_over";
   const why = (hold.params as { readonly why?: unknown } | undefined)?.why;
   if (hold.code === "allowance")
     return `code.hold_help.allowance.${

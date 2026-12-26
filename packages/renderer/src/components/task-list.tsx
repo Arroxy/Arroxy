@@ -24,6 +24,7 @@ import { noticeWhy } from "@arroxy/client/text";
 import { isPlace } from "@arroxy/contract/base";
 import { ChevronDown, FileX, MoreHorizontal, X, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { WaitButtons } from "@/components/wait-buttons";
 import { WorkingButton } from "@/components/working-button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -78,7 +79,14 @@ import {
   useStoreNow,
 } from "@/store";
 import { useText } from "@/i18n";
-import { actionKey, asksValue, useActionText, useListActions, useOpenFile } from "@/view/action";
+import {
+  actionKey,
+  asksValue,
+  useAct,
+  useActionText,
+  useListActions,
+  useOpenFile,
+} from "@/view/action";
 import { placeActions, type Placing, shownActions } from "@/view/bar";
 import { heldWhy, isHeld } from "@/view/held";
 import { takesAway } from "@/view/remake";
@@ -102,6 +110,7 @@ import {
   extraNameText,
   fetchParts,
   filesGone,
+  firstFixOf,
   hasTitle,
   listRowStatusOf,
   listStatusOf,
@@ -138,6 +147,7 @@ import { qualityOf, sizeOf } from "@/view/doneSort";
 import { rowsWithin } from "@/view/downloads";
 import { movedUnder, type Seen } from "@/view/place";
 import { alike, sameRow } from "@/view/sameRow";
+import { stuckOf } from "@/view/siteWait";
 import { bareWords, valueText } from "@/view/value";
 import {
   allAmong,
@@ -1805,9 +1815,9 @@ function EntriesChevron({ open, onToggle }: { open: boolean; onToggle: () => voi
  * stands for and when the soonest tries again, and the actions on its set:
  * as buttons, what the details lead with for one of them (`troubleFixes`:
  * the fix that lifts the trouble first, then Retry or Try now), the rest
- * under ⋯; its chevron shows its rows. The fixes stay outlined, as every
- * row's buttons are: a filled one on each row would make many primaries in
- * one list (DESIGN.md, Components). `whole`: the selection is just its
+ * under ⋯; its chevron shows its rows. The fixes stay outlined, several to a
+ * row, where a download that can't start has one, filled (DESIGN.md,
+ * Components). `whole`: the selection is just its
  * rows, which keeps its buttons, since a selection's bar offers no
  * trouble's fix.
  */
@@ -2032,6 +2042,14 @@ function TaskRow({
   const { done: here = 0 } = stopped ? keptOf(t) : {};
   const holds = stopped && here > 0 ? keptLine(keptOf(t)) : undefined;
   const kept = holds && statusText(holds, "relative");
+  // What keeps it from starting, whose fix its row offers.
+  const stuck = stuckOf(t);
+  const first = stuck && firstFixOf(t);
+  // Its menu leads with it too, unless it is among the download's own actions there.
+  const fix =
+    first === undefined || first.deletes || t.actions.some((a) => a.code === first.code)
+      ? undefined
+      : first;
   const menu = past
     ? [
         past,
@@ -2092,31 +2110,44 @@ function TaskRow({
   const muted = (!hasTitle(t) || cancelled) && "font-normal text-muted-foreground";
   // What the person has to do next, which leads the row.
   const takes = stopped?.takes;
-  const asks = questionOf(t)
-    ? x.t("queue.choose")
-    : t.state._tag === "failed"
-      ? x.t("queue.seeWhy")
-      : takes && label(takes);
+  const q = questionOf(t);
+  const asks = stuck
+    ? undefined
+    : // Until its look-up has ended there is nothing to choose.
+      q && !q.pending
+      ? x.t("queue.choose")
+      : t.state._tag === "failed"
+        ? x.t("queue.seeWhy")
+        : takes && label(takes);
   // The whole of it, for a cell or a narrow row that shows less.
   const waits =
     takes && [statusText(s), kept && x.t("done.also", { what: kept })].filter(Boolean).join(" ");
-  const main =
-    p.bulk || asks === undefined ? null : (
-      <Button
-        size="xs"
-        variant="outline"
-        tabIndex={-1}
-        className="shrink-0"
-        title={waits}
-        onClick={() => {
-          onOpen(t.ref.id);
-          // Its details open at the field for the link.
-          if (takes) run(takes);
-        }}
-      >
-        {asks}
-      </Button>
-    );
+  const main = p.bulk ? null : stuck ? (
+    <WaitButtons
+      t={t}
+      wait={stuck}
+      // A trouble's row has the fix for all under it, and of a list's entries held at once
+      // Arroxy lets one try at a time.
+      whyOnly={("folded" in p.row && p.row.folded === true) || (nested === true && !t.needsPerson)}
+      table={columns !== undefined}
+      onOpen={() => onOpen(t.ref.id)}
+    />
+  ) : asks === undefined ? null : (
+    <Button
+      size="xs"
+      variant="outline"
+      tabIndex={-1}
+      className="shrink-0"
+      title={waits}
+      onClick={() => {
+        onOpen(t.ref.id);
+        // Its details open at the field for the link.
+        if (takes) run(takes);
+      }}
+    >
+      {asks}
+    </Button>
+  );
   const end = p.bulk ? null : (
     <RowMenu
       rowKey={p.row.key}
@@ -2129,10 +2160,11 @@ function TaskRow({
       keys={rowKeys}
       result={result?.ref.id}
       files={t}
+      fix={fix}
     />
   );
   const quickButton =
-    p.bulk || asks ? null : primary && Icon && shownIn ? (
+    p.bulk || asks || stuck ? null : primary && Icon && shownIn ? (
       <Hinted
         hint={x.t("action.revealIn", { folder: shownIn })}
         keys={keysOf("row.reveal")}
@@ -2187,7 +2219,7 @@ function TaskRow({
     }
     if (cancelled) return x.t("table.is.cancelled");
     // Its button and the hand say what it waits for.
-    if (questionOf(t)) return null;
+    if (q && !q.pending) return null;
     // A stopped link's why comes first, then how much is kept where there is room.
     if (takes)
       return (
@@ -2362,7 +2394,7 @@ function TaskRow({
         <StatusBar s={s} className="mt-1 pe-8" />
       </span>
       {/* While several are selected, the selection's bar holds the actions. */}
-      {p.bulk || asks ? main : quickButton}
+      {main ?? quickButton}
       {end}
     </RowFrame>
   );
@@ -2679,6 +2711,18 @@ function MenuName({ children }: { children: string }) {
   );
 }
 
+/** A wait's fix in a row's menu, done as the row's own button does it, for its download. */
+function FixItem({ t, fix }: { t: Task; fix: Action }) {
+  const text = useActionText();
+  const act = useAct(t.ref.id);
+  return (
+    <DropdownMenuItem disabled={isHeld(fix)} onClick={() => void act(fix, [], "hold")}>
+      <ActionIcon code={fix.code} />
+      {text(fix)}
+    </DropdownMenuItem>
+  );
+}
+
 /**
  * A row's ⋯ menu, which a right click on the row opens too: what it is for, its actions; for
  * a finished download, the actions on its file, the copies first, then,
@@ -2697,6 +2741,7 @@ function RowMenu({
   keys,
   result,
   files,
+  fix,
 }: {
   rowKey: string;
   /** What it acts on, its first line: a download's or a list's name, or how many downloads. */
@@ -2716,6 +2761,8 @@ function RowMenu({
   result?: string | undefined;
   /** The download, or the finished list, whose files Move to trash takes. */
   files?: Task | undefined;
+  /** The way past its one download's wait, first in the menu. */
+  fix?: Action | undefined;
 }) {
   const x = useText();
   const now = useStoreNow();
@@ -2818,6 +2865,7 @@ function RowMenu({
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-52" {...place(at)}>
         <MenuName>{name}</MenuName>
+        {fix && tasks[0] ? <FixItem t={tasks[0]} fix={fix} /> : null}
         {actions
           // Its details say why a file can't be made again; its ways on are here.
           .filter((a) => a.refused === undefined)

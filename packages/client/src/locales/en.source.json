@@ -3576,6 +3576,38 @@
       "text": "{proof, select, true {{site} may refuse VPNs, proxies, data centres or some countries, and requests it can't verify as coming from a real viewer. Arroxy tries again by itself; if it keeps refusing, try another network, or turn your VPN off or change its location.} other {{site} may refuse VPNs, proxies, data centres or some countries. Try another network, or turn your VPN off or change its location; Arroxy tries again by itself.}}",
       "note": "Help sentence under a download whose status says the website refused this network ('other') or refused Arroxy's requests ('true': a site such as YouTube that also checks each request for its own proof that it comes from a real viewer, and refuses both the same way). Arroxy can't be sure why the site refused it, so the first sentence stays conditional ('may'). 'data centres' are the server farms many VPNs and cloud computers use. A Settings button sits beside it in the app, where a proxy can be set. {site} is the website's name."
     },
+    "cooldown": {
+      "text": "Arroxy waits and goes on by itself. Trying again too soon makes the wait longer.",
+      "note": "Help sentences under a download whose status says '{site} asked Arroxy to slow down', often with a time it waits until. A Try now button may sit beside it: a try the website turns away starts the wait again, longer."
+    },
+    "folder_starts_over": {
+      "text": "Another folder starts this download over from the beginning.",
+      "note": "Help sentence under a partly downloaded file that waits because its folder is full, or its drive is away or still busy. A button beside it picks another folder, which deletes what is downloaded and downloads the file again there."
+    },
+    "quota": {
+      "text": "{site} limits how much you can look up or download in a given time. Arroxy goes on by itself once it allows more.",
+      "note": "Help sentences under a download whose status says the website's allowance is used up until a time, such as a daily limit. Nothing but waiting helps. {site} is the website's name."
+    },
+    "not_yet": {
+      "text": "It isn't out yet. Arroxy downloads it by itself once it is.",
+      "note": "Help sentences under a download of something not released yet, such as a scheduled premiere, whose status says when it comes out."
+    },
+    "not_yet_untimed": {
+      "text": "Arroxy checks again by itself and downloads it once it's out.",
+      "note": "Help sentence under a download of something not released yet, for which the website gave no release time."
+    },
+    "route_down": {
+      "text": "Your proxy isn't answering. Arroxy goes on by itself once it does, or once you set another in Arroxy's settings.",
+      "note": "Help sentences under a download whose status says its route is down: the proxy set in Arroxy's settings takes no connection."
+    },
+    "system_proxy_down": {
+      "text": "Arroxy goes on by itself once the proxy answers, or once this computer's proxy settings change.",
+      "note": "Help sentence under a download whose status says this computer's proxy isn't answering, often one a VPN app turned on."
+    },
+    "live_processing": {
+      "text": "The stream has ended, and the site can take hours to make the recording. Arroxy checks again by itself and downloads it once it's there.",
+      "note": "Help sentences under a download of a live stream that has ended, whose recording the website hasn't made available yet. A Try now button sits beside it."
+    },
     "no_answer": {
       "text": "If you're online, a VPN or proxy may be needed to reach {site}: turn on its system proxy or TUN mode, or set a proxy in Arroxy's settings.",
       "note": "Help sentence under a download whose status says the website gives no answer. Arroxy can't tell being offline from a network that blocks the site (as in some countries), so the hint stays conditional and never says anything is blocked. 'its system proxy or TUN mode' are the two ways a VPN app can carry other apps' traffic; keep 'TUN' as is. {site} is the website's name. A Settings button sits beside it in the app."
@@ -6788,6 +6820,10 @@
         "text": "A key never goes on the command line, where shell history and process lists keep it: pipe it in, or type it at the prompt: {command}",
         "note": "Usage error on the command line when a secret key for a website was typed as part of the command. {command} is the command that reads the key from standard input or a prompt instead, such as arroxy setting set site_key.tumblr --stdin."
       },
+      "firstFix": {
+        "text": "first: {fix}",
+        "note": "Line under a waiting download on the command line, before the other commands it offers: the one to try first. {fix} is that command, left in English, and what it does, already in the user's language."
+      },
       "ownKey": {
         "text": "or use a key of your own: {command}",
         "note": "Line under a download waiting for a shared key's allowance on the command line: the command that sets the person's own key, which is then piped in. {command} is a command to copy."
@@ -8043,6 +8079,10 @@
       "asksNothing": {
         "text": "task {id} asks nothing",
         "note": "Line printed when the user asks for a download's question and it has none. {id} is the task's number."
+      },
+      "waitsToAsk": {
+        "text": "task {id} can't ask yet: {why}",
+        "note": "Line printed when a download's question is not ready because looking its link up waits on something, such as a sign-in. {id} is the task's number, and {why} is what it waits for, already in the user's language."
       },
       "lookingUp": {
         "text": "task {id}: looking it up before it can ask",

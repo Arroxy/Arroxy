@@ -460,6 +460,7 @@ it("a row for several downloads whose links a site refused says so and leads wit
           code: "sign_in",
           message: "",
           params: { site: "example.com", why: "link_refused" },
+          firstFix: "new_link",
           actions: [{ code: "new_link" }, { code: "sign_in" }],
         },
       },

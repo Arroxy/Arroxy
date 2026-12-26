@@ -7,7 +7,7 @@ import { expect, it } from "vitest";
 import { acting, type Mood, stillOf } from "../src/components/wait-picture/script.ts";
 import { formatWait } from "../src/lib/format.ts";
 import type { Task } from "../src/store.ts";
-import { filledOf, firstLetter, moodOf, siteWaitOf } from "../src/view/siteWait.ts";
+import { filledOf, firstLetter, moodOf, siteWaitOf, stuckOf } from "../src/view/siteWait.ts";
 
 const at = "2026-12-22T12:00:00.000Z";
 const later = "2026-12-22T18:00:00.000Z";
@@ -170,6 +170,44 @@ it("a list whose entry tries again is in no such wait while another entry goes o
   expect(siteWaitOf(task(active, again, [{ state: "running" }]))).toBeUndefined();
   const held = task(active, undefined, [{ state: "waiting", again, hold: cooling }]);
   expect(siteWaitOf({ ...held, steps: held.steps.slice(1) } as Task)).toBeUndefined();
+});
+
+it.each([
+  [
+    "a site that asked to slow down",
+    held(plainHold("cooldown", { site: "youtube" })),
+    undefined,
+    true,
+  ],
+  ["a try to get past such a wait", { _tag: "active" }, turnedAway({ last: at }), true],
+  ["the site's spacing, however long", held(spaced(55 * 60)), undefined, false],
+  [
+    "the start time its person set",
+    held(plainHold("starts_at", { at: later }, "want")),
+    undefined,
+    false,
+  ],
+])(
+  "a link kept from being looked up by %s says so on its row only where something is wrong",
+  (_what, state, again, offers) => {
+    expect(stuckOf(task(state, again)) !== undefined).toBe(offers);
+  },
+);
+
+it("a download whose link was looked up offers a way past only a wait its person ends", () => {
+  const cooling = held(plainHold("cooldown", { site: "youtube" }));
+  const past = (state: object, needsPerson: boolean) => {
+    const t = task(state);
+    const steps = t.steps.map((s) => ({ ...s, kind: "fetch" }));
+    return stuckOf({ ...t, needsPerson, steps } as Task)?.hold.code;
+  };
+  expect(past(cooling, false)).toBeUndefined();
+  expect(
+    past(
+      held({ ...plainHold("account_check", { site: "youtube" }, "sign_in"), movedBy: "person" }),
+      true,
+    ),
+  ).toBe("account_check");
 });
 
 it("a download that waits for its person's answer shows the question, not a try", () => {

@@ -957,7 +957,18 @@ He is the brand's character in a mood: a pose fits the words it stands beside, w
   The door bears the site's mark where Arroxy has it, else the first letter of its name, never an icon asked of the site, which has just turned Arroxy away.
   Around him a ring fills until the next try, blue since that try is Arroxy's own next move, with the time left on it, so the card needs no line for it; with no next try the ring is empty and says nothing.
   Under it come the wait's title, one sentence, Try now and Sign in: a wait that asks for nothing takes few words.
-  The queue's row stays as every row is.
+
+**A download that can't start says why and what to do on its row.**
+While a wait keeps its link from being looked up, or waits for the person, the row has two buttons at its end: the wait's own fix, filled (Sign in, Try now), and See why, outlined, which opens the details.
+The core names the fix, so a row, the details, the add bar's card and the command line lead with the same one; a wait with none has See why alone.
+Where a site asked Arroxy to slow down or refused this network, a try too soon makes the wait longer, so no button is filled: See why comes first and Try now stands beside it, outlined.
+Choose shows only once there is something to choose.
+These rows are the one place a list has filled buttons: the fix is what the person came for, and rows that wait for the same thing fold into one, whose buttons stay outlined and whose downloads show See why alone, as do a list's entries that Arroxy goes on with by itself.
+A fix that would delete what is downloaded is never on the row nor in its menu, only in the details, outlined, beside a sentence that says it.
+In a narrow window and in the table only the first of the two shows, so the status keeps its room: a click on the row opens the details, and a long fix is cut before the status is.
+The add bar's card and a paste's links have room for one button too: the fix, or See why.
+The details show the wait and its fix in a card and never a spinner beside it, which would say that Arroxy is still looking the link up.
+Why: a pasted age-restricted video's row said Choose, which named neither what was wrong nor the way out, so people added it again and again without signing in.
 
 **A dialog is the last resort**: only for something that must stop everything else or destroys data.
 Everything else keeps the rule: inline, a popover or a panel comes first.

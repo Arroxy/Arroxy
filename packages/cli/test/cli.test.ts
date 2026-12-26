@@ -1413,8 +1413,10 @@ it("prints what the core names by code in the client catalog's words, a site or 
   expect(
     (await run(["task", "show", "7"], () => notPassed, [], undefined, view)).printed,
   ).not.toContain("try without a sign-in");
+  // A wait over in moments has nothing to explain.
+  const backoff = { ...cooldown, code: "backoff", message: "Trying again shortly" };
   expect(
-    (await run(["task", "show", "7"], () => held(cooldown), [], undefined, view)).printed,
+    (await run(["task", "show", "7"], () => held(backoff), [], undefined, view)).printed,
   ).not.toContain("to do:");
   // An add that ends with tasks on a person (exit 3) says what each waits
   // for, a held one in its hold's words, naming each by its title and never
@@ -10670,6 +10672,37 @@ it("answer on a question still being looked up gives up once --timeout passes, e
     [{ _tag: "record", record: lookedUp }, { _tag: "record", record: downloading }, staysOpen],
   );
   expect(askedNothing.code).toBe(1);
+});
+
+it("a question whose look-up waits says what it waits for and the command that shows the fix, not that it is being looked up", async () => {
+  // Hand-written, as the core shows a look-up held for a sign-in (contract records.ts, `pending`).
+  const hold = {
+    code: "sign_in",
+    message: "Waiting for a sign-in to example.org",
+    params: { site: "example.org", why: "sign_in", tried: [] },
+    movedBy: "person",
+    firstFix: "sign_in",
+    actions: [{ code: "sign_in", message: "Sign in" }],
+  };
+  const held = {
+    ref: { _tag: "task", id: "7" },
+    message: "A talk",
+    revision: "3",
+    actions: [],
+    state: {
+      _tag: "queued",
+      question: { pending: true, actions: [] },
+      wait: { _tag: "held", step: "probe", message: hold.message, hold },
+    },
+  };
+  const { printed } = await run(
+    ["answer", "7", "--yes", "--timeout", "10s"],
+    (m) => (m === "get" ? held : { ...settled, settled: false }),
+    [{ _tag: "record", record: held }, staysOpen],
+  );
+  expect(printed).toContain("task 7 can't ask yet: Waiting for a sign-in to example.org");
+  expect(printed).toContain("arroxy task show 7");
+  expect(printed).not.toContain("looking it up");
 });
 
 it("--timeout of a length it can't read is a usage error naming the forms, and nothing is sent", async () => {

@@ -24,15 +24,8 @@ import { useWaited } from "@/view/plan";
 import { profileNameOf } from "@/view/profile";
 import type { Prompt } from "@/view/question";
 import { keptLine, keptOf } from "@arroxy/client/status";
-import {
-  hasTitle,
-  inListText,
-  questionOf,
-  statusOf,
-  titleOf,
-  waitOf,
-  triesFirst,
-} from "@/view/task";
+import { firstFixOf, hasTitle, inListText, questionOf, statusOf, titleOf } from "@/view/task";
+import { stuckOf } from "@/view/siteWait";
 import { linkStoppedOf } from "@/view/linkStopped";
 import { lookedUpKind, looksUp, type Verdict, VerdictNote } from "./PasteRow";
 
@@ -109,14 +102,10 @@ export function AddCard({
   // The core gives a list's own count to its summary, which How many reads too.
   const total = listed?.total;
   const missing = missingOf(t);
-  const w = t ? waitOf(t) : undefined;
-  const signIn =
-    w?._tag === "held" && !triesFirst(w.hold)
-      ? w.hold.actions.find((a) => a.code === "sign_in")
-      : undefined;
-  // A look-up held on a wait Try now passes, as a recording the site is still
-  // making: the task's own Try now, since a look-up has no row in Downloads.
-  const tryNow = signIn ? undefined : t?.actions.find((a) => a.code === "try_now");
+  // The way past a held look-up's wait, here since a look-up has no row in Downloads; with none
+  // to press first, See why, which opens its details.
+  const fixIt = t && firstFixOf(t);
+  const waits = fixIt === undefined && t !== undefined && stuckOf(t)?.trying === false;
   const embedded = t?.summary?.embeddedFrom;
   // A list's own facts, as the pasted row says them.
   const listFacts =
@@ -172,23 +161,23 @@ export function AddCard({
         >
           {quietWords ?? statusText(st)}
         </bdi>
-        {signIn ? (
+        {fixIt ? (
           <Button
             size="xs"
             variant="outline"
             className="ms-auto shrink-0"
-            onClick={() => void act(signIn as Action, [], "hold")}
+            onClick={() => void act(fixIt as Action, [], "hold")}
           >
-            {actionText(signIn as Action)}
+            {actionText(fixIt as Action)}
           </Button>
-        ) : tryNow ? (
+        ) : waits ? (
           <Button
             size="xs"
             variant="outline"
             className="ms-auto shrink-0"
-            onClick={() => void act(tryNow as Action)}
+            onClick={() => show(t.ref.id)}
           >
-            {actionText(tryNow as Action)}
+            {x.t("queue.seeWhy")}
           </Button>
         ) : null}
       </>

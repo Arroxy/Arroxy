@@ -425,6 +425,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   whether only a person can lift it, with the actions that lift it when only a person can, and, on a hold waiting on another task (another task's result, or the walk of an entry's list), that task's own actions that move it, which Tasks gives each hold and failure by its code;
   whether _now_ and Try now pass it (the task's own Try now acts on it;
   the hold never lists it again);
+  which of these ways past it every client offers first (`firstFix`), Try now for a wait Arroxy ends by itself, the fix for one a person ends or a spent allowance, and none for a cooldown or a block, which a try too soon makes longer (`tasks.ts`, `firstFixOf`);
   and progress.
   Host holds for a slot, a tool being set up or its download getting no answer, a route down, a site's host gone quiet on its route, or a folder offline or without room, a hold its `folderState`, `ensureTool` or route calls return whole and Library, Sites and Media pass up unchanged.
   Library holds for another task whose result would make this one had, for the task's own earlier attempt epoch's delivery, which it finishes by itself, and for the day a delivery's name waits on (`library.ts`, "The day a delivery's name waits on").

@@ -19,6 +19,7 @@ import {
 export type Words = Omit<StatusWords, "t"> & { readonly t: TFunction };
 export {
   bytesText,
+  firstFixOf,
   listRowStatusOf,
   listStatusOf,
   questionOf,
@@ -26,7 +27,6 @@ export {
   type Status,
   statusOf,
   statusText,
-  triesFirst,
   troubleFixes,
   troubleStatus,
   type Tone,

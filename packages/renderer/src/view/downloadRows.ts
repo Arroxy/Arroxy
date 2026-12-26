@@ -87,6 +87,8 @@ export type DownloadRow = RowKey &
         /** The list it came from, where its row names it. */
         readonly from?: Task;
         readonly nested?: boolean;
+        /** Under its trouble's row, which has the fixes for all of them. */
+        readonly folded?: boolean;
         readonly listTask?: undefined;
         readonly section?: undefined;
         readonly trouble?: undefined;
@@ -256,6 +258,7 @@ export function rowsOf(
           ids: [k.ref.id],
           task: k,
           nested: true,
+          folded: true,
           ...listNamed([k]),
         });
   }
