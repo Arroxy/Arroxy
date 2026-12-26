@@ -22,7 +22,8 @@ import * as path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { crc32, deflateRawSync, inflateRawSync } from "node:zlib";
 
-// One request's share of the zip, as `actions/upload-artifact` sends it.
+// One request's share of the zip, as `actions/upload-artifact` sends it, and
+// of a download from GitHub.
 const CHUNK = 8 * 1024 * 1024;
 // One request's wait, so a server that stalls fails the step
 // rather than holding the job to its own limit.
@@ -134,7 +135,7 @@ const send = async (env: Env, url: string, init: RequestInit = {}) => {
       const res = await fetch(url, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) });
       const body = Buffer.from(await res.arrayBuffer());
       if (left === 0 || !(res.status === 429 || res.status >= 500))
-        return { ok: res.ok, status: res.status, body };
+        return { ok: res.ok, status: res.status, body, range: res.headers.get("content-range") };
     } catch (e) {
       if (left === 0) throw e;
     }
@@ -237,17 +238,45 @@ const uploaderOf = async (call: ReturnType<typeof session>, name: string) => {
   return { workflow_run_backend_id, workflow_job_run_backend_id };
 };
 
-/** The zip an earlier job of this run uploaded as its artifact `name`. */
+/**
+ * The zip an earlier job of this run uploaded as its artifact `name`.  From
+ * GitHub it comes piece by piece, each with a request's wait and tries of its
+ * own: every tool's build is near 2 GB, which a slow machine can't fetch within
+ * one request's wait.  A signed address lasts some minutes, so a piece refused
+ * at one is asked for at a new one.
+ */
 export const download = async (name: string, env: Env = process.env) => {
   const call = session(env);
   const from = onGitHub(env) ? await uploaderOf(call, name) : {};
-  const signed = await call("GetSignedArtifactURL", { ...from, name });
-  const url = signed.signedUrl ?? signed.signed_url;
-  if (typeof url !== "string") throw new Error(`this run has no artifact ${name}`);
-  const res = await send(env, url);
-  if (!res.ok)
-    throw new Error(`DownloadArtifact: the server answered ${res.status} ${res.body.toString()}`);
-  return res.body;
+  const address = async () => {
+    const signed = await call("GetSignedArtifactURL", { ...from, name });
+    const url = signed.signedUrl ?? signed.signed_url;
+    if (typeof url !== "string") throw new Error(`this run has no artifact ${name}`);
+    return url;
+  };
+  const refused = (res: { readonly status: number; readonly body: Buffer }) =>
+    new Error(`DownloadArtifact: the server answered ${res.status} ${res.body.toString()}`);
+  let url = await address();
+  if (!onGitHub(env)) {
+    const res = await send(env, url);
+    if (!res.ok) throw refused(res);
+    return res.body;
+  }
+  let whole: Buffer | undefined;
+  let at = 0;
+  do {
+    const piece = { headers: { Range: `bytes=${at}-${at + CHUNK - 1}` } };
+    let res = await send(env, url, piece);
+    if (res.status === 403) res = await send(env, (url = await address()), piece);
+    if (!res.ok) throw refused(res);
+    const [, start, size] = /^bytes (\d+)-\d+\/(\d+)$/.exec(res.range ?? "") ?? [];
+    if (res.status !== 206 || Number(start) !== at || res.body.length === 0)
+      throw new Error(`DownloadArtifact: asked from byte ${at}, the server sent ${res.range}`);
+    whole ??= Buffer.allocUnsafe(Number(size));
+    res.body.copy(whole, at);
+    at += res.body.length;
+  } while (at < whole.length);
+  return whole;
 };
 
 if (import.meta.main) {

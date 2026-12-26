@@ -100,6 +100,20 @@ test("on GitHub, a file goes up as an Azure blob's blocks and comes back to anot
   expect(waits).toEqual([1000, 1000, 1000]);
 });
 
+test("on GitHub, a file comes whole over a connection too slow to carry it in one try, past addresses that run out", async () => {
+  const data = randomBytes(20 * 1024 * 1024);
+  const slow = 9 * 1024 * 1024;
+  const server = await forgejo(GITHUB_RUN, { github: true, slow });
+  const env = {
+    GITHUB_SERVER_URL: "https://github.com",
+    ACTIONS_RESULTS_URL: server.url,
+    ACTIONS_RUNTIME_TOKEN: GITHUB_TOKEN,
+  };
+  await upload("built", zip([{ name: "file", data }]), 1, env);
+  const [got] = unzip(await download("built", env));
+  expect(got?.data.equals(data)).toBe(true);
+});
+
 test("a runtime token that names no run fails the job naming its scopes, never their values", async () => {
   const [head, , sig] = GITHUB_TOKEN.split(".");
   const claims = { scp: "Actions.Example Actions.Results:ce7f54c7" };
