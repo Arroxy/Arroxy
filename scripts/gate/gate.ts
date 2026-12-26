@@ -1466,6 +1466,30 @@ const DEFENDER_FLAGS = 3;
 /** The Windows machines' feed server, a script beside this file, put on the machine by name. */
 const FEED_SERVER = "feed-server.ps1";
 const FEED_SERVER_FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), FEED_SERVER);
+/** What copies the installed app on a Windows machine, a script beside this file, put on the machine by name. */
+const COPY_APP = "copy-app.ps1";
+const COPY_APP_FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), COPY_APP);
+
+/**
+ * The binary the journey that has `app` take an update runs on, and the words
+ * that name `app` to it: a copy's on Windows, where the update's installer
+ * ends every program that runs from the folder it installs into, else `app`'s.
+ */
+const besideUpdate = (
+  m: Machine,
+  app: string,
+): { readonly on: string; readonly words: ReadonlyArray<string> } => {
+  if (m.shell !== "powershell") return { on: app, words: [] };
+  m.put([COPY_APP_FILE]);
+  const on = m
+    .run(inWork(COPY_APP), [app, inWork("copied-app")])
+    .trim()
+    .split("\n")
+    .at(-1)
+    ?.trim();
+  if (on === undefined || on === "") throw new Error("the app's copy printed no path");
+  return { on, words: ["--app", app] };
+};
 /** The one manager command step 3 follows: the Flatpak's update of an app by its id. */
 /** What the Flatpak's update script exits with when its app names no repository to update from. */
 const FLATPAK_NO_ORIGIN = 3;
@@ -2958,8 +2982,13 @@ export const commands: globalThis.Record<
       );
       // A journey's report, or why it made none: it exits 1 for a failed
       // report but also when it never ran.
-      const journey = (words: ReadonlyArray<string>, from: string, report: string): unknown => {
-        const { code, output } = m.attempt(inWork(script("node")), [app, inWork(from), ...words]);
+      const journey = (
+        words: ReadonlyArray<string>,
+        from: string,
+        report: string,
+        on = app,
+      ): unknown => {
+        const { code, output } = m.attempt(inWork(script("node")), [on, inWork(from), ...words]);
         const said = tail(output) === "" ? "" : `: ${tail(output)}`;
         if (code !== 0 && code !== 1) throw new Error(`the journey exited ${code}${said}`);
         try {
@@ -3068,10 +3097,19 @@ export const commands: globalThis.Record<
           ];
         if (ran.code !== 0) throw new Error(`update.sh exited ${ran.code}: ${tail(ran.output)}`);
       } else if (route === "from_app") {
+        const beside = besideUpdate(m, app);
         const taken = journey(
-          ["--take-update", "--report", inWork("take.json"), "--app-log", inWork("app.log")],
+          [
+            "--take-update",
+            ...beside.words,
+            "--report",
+            inWork("take.json"),
+            "--app-log",
+            inWork("app.log"),
+          ],
           candidateJourney,
           inWork("take.json"),
+          beside.on,
         ) as TakeReport;
         fs.writeFileSync(`${saved}.take.json`, JSON.stringify(taken));
         slow = tookUpdate(taken);
@@ -3276,9 +3314,9 @@ export const commands: globalThis.Record<
         .at(-1)
         ?.trim();
       if (app === undefined || app === "") throw new Error("the install printed no app path");
-      const journey = (words: ReadonlyArray<string>, report: string): unknown => {
+      const journey = (words: ReadonlyArray<string>, report: string, on = app): unknown => {
         const { code, output } = m.attempt(inWork(script("node")), [
-          app,
+          on,
           inWork(candidateJourney),
           ...words,
         ]);
@@ -3327,9 +3365,11 @@ export const commands: globalThis.Record<
         stage = "update";
         // The package it installed is replaced by the candidate's, which is what the feed names.
         m.put([path.join(candidateFolder, file), ...feedFiles]);
+        const beside = besideUpdate(m, app);
         const taken = journey(
           [
             "--take-update",
+            ...beside.words,
             "--update-of",
             "old",
             "--feed",
@@ -3340,6 +3380,7 @@ export const commands: globalThis.Record<
             inWork("app.log"),
           ],
           inWork("take.json"),
+          beside.on,
         ) as TakeReport;
         fs.writeFileSync(`${saved}.take.json`, JSON.stringify(taken));
         slow = tookUpdate(taken);

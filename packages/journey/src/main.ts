@@ -11,9 +11,11 @@
 //   ELECTRON_RUN_AS_NODE=1 <app binary> journey.mjs --serve-feed <folder> --port <n>
 //     (`serveFeed.ts`: serves a folder of the bundle's own as an update feed on loopback,
 //     writes `feed.ready` beside the bundle once it listens, and runs until stdin ends)
-//   ELECTRON_RUN_AS_NODE=1 <app binary> journey.mjs --take-update [--update-of new|old --feed <folder, from the bundle's own>] [--data <folder>] [--report <file>]
+//   ELECTRON_RUN_AS_NODE=1 <app binary> journey.mjs --take-update [--app <program>] [--update-of new|old --feed <folder, from the bundle's own>] [--data <folder>] [--report <file>]
 //     (`take.ts`: opens the app with its window and calls its Install, then waits for the
-//     app to quit and a core to hold the folder again; a report of its own steps)
+//     app to quit and a core to hold the folder again; a report of its own steps.  `--app`
+//     names the installed app when this runs on another copy's binary, as on Windows, where
+//     the update's installer ends every program that runs from the folder it installs into)
 //
 // It prints one JSON object, the report (`journey.ts`), or writes it to
 // the file `--report` names, for a binary whose stdout reaches no one (the
@@ -94,6 +96,7 @@ let values: {
   "expect-command"?: string;
   emulated?: boolean;
   "take-update"?: boolean;
+  app?: string;
   "serve-feed"?: string;
   port?: string;
   "update-of"?: string;
@@ -119,6 +122,7 @@ try {
       "expect-command": { type: "string" },
       emulated: { type: "boolean" },
       "take-update": { type: "boolean" },
+      app: { type: "string" },
       "serve-feed": { type: "string" },
       port: { type: "string" },
       "update-of": { type: "string" },
@@ -171,9 +175,9 @@ const data = values.data ?? defaultDataFolder(checkout);
 
 if (
   values["take-update"] !== true &&
-  (values["update-of"] !== undefined || values.feed !== undefined)
+  (values["update-of"] !== undefined || values.feed !== undefined || values.app !== undefined)
 )
-  usage("--update-of and --feed go with --take-update");
+  usage("--app, --update-of and --feed go with --take-update");
 if (values["update-of"] !== "old" && values.feed !== undefined)
   usage("--feed goes with --update-of old");
 if (values["serve-feed"] !== undefined) {
@@ -190,7 +194,8 @@ if (values["serve-feed"] !== undefined) {
   await new Promise<never>(() => {});
 } else if (values["take-update"] === true) {
   const app =
-    appExecutable ?? usage("--take-update runs on the installed app's binary in Node mode");
+    (values.app === undefined ? appExecutable : path.resolve(values.app)) ??
+    usage("--take-update without --app runs on the installed app's binary in Node mode");
   const of = values["update-of"] ?? "new";
   if (of !== "new" && of !== "old") usage(`--update-of takes new or old, not ${of}`);
   if (of === "old" && values.feed === undefined)
