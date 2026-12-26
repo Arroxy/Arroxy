@@ -7,6 +7,7 @@
 //
 // `--hidden` starts in the tray, as a client that opens the app asks.
 
+import { mkdir } from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -42,7 +43,7 @@ import { checkout, defaultDataFolder, isUserDataFolder } from "@arroxy/os/dataFo
 import { withDevTools } from "@arroxy/os/devTools";
 import { appMenuUnsupported, thisInstall } from "@arroxy/os/installKind";
 import { appImageFile } from "@arroxy/os/appImage";
-import { lockHeld } from "@arroxy/os/lock";
+import { inTurn, lockHeld } from "@arroxy/os/lock";
 import { runsTranslated } from "@arroxy/os/translated";
 import { APP_ID, PRODUCT_NAME } from "./identity.ts";
 import { appFolder, serveCommand } from "./command.ts";
@@ -627,11 +628,19 @@ const answerInstallTool = () =>
 // Takes Electron's single-instance lock.  An older app whose daemon was
 // just stopped, by this app or another client, ends on its own a moment
 // later, so the lock gets that long once this app started a daemon, or
-// after a start that failed midway.
+// after a start that failed midway.  Each start asks in its turn: on macOS and
+// Linux the lock is a file, which an app that didn't quit leaves behind, as at
+// a restart, and a start clears away one that no app seems to answer for.  Two
+// at the same moment could each clear the other's, and both hold it.  Electron
+// waits up to 20 s for an app that holds the lock but doesn't answer, so the
+// next in turn waits longer.
 const singleInstance = async (patient: boolean) => {
+  const profile = app.getPath("userData");
+  await mkdir(profile, { recursive: true, mode: 0o700 }).catch(() => {});
   for (let tries = patient ? 50 : 1; tries > 0; tries--) {
     // A retry tells the app holding the lock it is no new launch to show.
-    if (app.requestSingleInstanceLock(tries === (patient ? 50 : 1) ? {} : { retry: true }))
+    const more = tries === (patient ? 50 : 1) ? {} : { retry: true };
+    if (inTurn(path.join(profile, "start.lock"), 30_000, () => app.requestSingleInstanceLock(more)))
       return true;
     if (tries > 1) await new Promise((r) => setTimeout(r, 200));
   }
