@@ -2064,10 +2064,6 @@
       "text": "Same as link {n}",
       "note": "Note on a pasted link that duplicates an earlier one in the same paste. {n} is the number of that earlier link in the list."
     },
-    "alsoAs": {
-      "text": "Also pasted as {link}",
-      "note": "Note under a pasted link saying the same item was also pasted in another form. {link} is that other web address, shown as is."
-    },
     "notTaken": {
       "text": "Arroxy can't download this link",
       "note": "Note on a pasted link that the app cannot download, with no more specific reason known."
@@ -2229,14 +2225,6 @@
     "pasteLabel": {
       "text": "Pasted links",
       "note": "Accessible name (not shown) of the list of pasted links."
-    },
-    "removeLink": {
-      "text": "Remove {link}",
-      "note": "Accessible name of a small button that removes one pasted link from the paste. {link} is the web address."
-    },
-    "removeHint": {
-      "text": "Remove {link}: {status}",
-      "note": "Tooltip of the remove button of a pasted link. {link} is the web address; {status} is a short note about that link, such as that it is a repeat."
     },
     "differs": {
       "text": "Differs for {links}: {value}.",

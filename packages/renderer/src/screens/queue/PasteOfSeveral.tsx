@@ -4,7 +4,7 @@
 // the paste's totals over its Download. Every count is the core's
 // (`AddRecord.paste`); a tick is the link's Tick or Untick, which the core
 // keeps, so a reload or a second window shows the same.
-import { type ReactNode, type Ref, useState } from "react";
+import { type ReactNode, type Ref, useRef, useState } from "react";
 import { ChevronDown, Copy, ListVideo, Search, SquarePen, WandSparkles } from "lucide-react";
 import { Spinner } from "@/components/ui/spinner";
 import { Input } from "@/components/ui/input";
@@ -15,16 +15,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { activeProfileOf, profileName, profileNameOf } from "@/view/profile";
 import { ProfileCounts } from "@/screens/details/ProfileCounts";
-import { useActionText } from "@/view/action";
 import { Hinted } from "@/components/hint";
 import { keysOf } from "@/commands/dispatch";
 import { cn } from "@/lib/utils";
@@ -37,12 +29,11 @@ import { useText } from "@/i18n";
 import { useAct } from "@/view/action";
 import { type Unsaved, unsavedBy, unsavedIn, unsavedToasts } from "@/view/refused";
 import { usePlan } from "@/view/plan";
-import { questionOf, titleOf, waitOf, triesFirst } from "@/view/task";
-import { listKindOf } from "@/screens/details/paneName";
+import { questionOf, titleOf } from "@/view/task";
 import { type Figures, linksOf, type NotAdded } from "@/view/paste";
 import { reachOf } from "@/view/several";
 import { profilePicked } from "@/view/siteProfile";
-import { isListRow, PasteRow, type Verdict } from "./PasteRow";
+import { isListRow, PasteRow, type RowDoes, type Verdict } from "./PasteRow";
 
 // A choice of a segmented control that shrinks with its pane, its words wrapping.
 const narrowItem = "h-auto min-h-7 min-w-0 shrink py-1 text-center whitespace-normal";
@@ -138,7 +129,6 @@ export function PastePane({
   const x = useText();
   const act = useAct();
   const s = useStore();
-  const actionText = useActionText();
   // Showing only the links not added holds for the paste it was chosen on; a new paste shows all.
   const pasteKey = paste.map((a) => a.ref.key).join(" ");
   const [chosen, setChosen] = useState<{
@@ -193,9 +183,9 @@ export function PastePane({
   const anyOn = shownRows.some((t) => !t.unticked);
   const anyOff = shownRows.some((t) => t.unticked);
   // The tick over the rows leaves those you have as they are, as a playlist's Tick all does.
-  const reach = reachOf(shownRows, (t) => had.has(t.ref.id));
-  const allOn = reach.length > 0 && reach.every((t) => !t.unticked);
-  const hiddenTicked = find ? ticked.filter((t) => !titled.includes(t)).length : 0;
+  const reach = new Set(reachOf(shownRows, (t) => had.has(t.ref.id)));
+  const allOn = reach.size > 0 && [...reach].every((t) => !t.unticked);
+  const hiddenTicked = ticked.length - titled.filter((t) => !t.unticked).length;
   const narrowed = find !== "" && shownRows.length > 0;
   const tickAllText = narrowed
     ? x.t("pastePane.tickShown", { count: shownRows.length })
@@ -218,99 +208,26 @@ export function PastePane({
       for (const t of unsavedToasts(refused, "download")) s.toast(t);
     });
   };
-  const turnAll = () => tickOnly(allOn ? () => false : (t) => reach.includes(t) || !t.unticked);
+  const turnAll = () => tickOnly(allOn ? () => false : (t) => reach.has(t) || !t.unticked);
   const turnAllText = allOn
     ? untickAllText
-    : reach.length < shownRows.length && !narrowed
+    : reach.size < shownRows.length && !narrowed
       ? x.t("pastePane.allButHad")
       : narrowed
-        ? x.t("pastePane.tickShown", { count: reach.length })
+        ? x.t("pastePane.tickShown", { count: reach.size })
         : tickAllText;
   const sites = [...new Set(rows.flatMap((t) => (t.item?.site ? [t.item.site] : [])))];
   const profiles = s.profiles.map((p) => ({ value: p.ref.key, label: profileName(x.t, p) }));
-  // A row's own controls: its profile, a link's Sign in or Try now, a video in a list's Just this video.
-  const extraOf = (t: Task) => {
-    // A look-up held for a sign-in: the hold's own fix, as the details offer it; once signed
-    // in, the hold lifts and the look-up goes on by itself.
-    const w = waitOf(t);
-    const signIn =
-      w?._tag === "held" && !triesFirst(w.hold)
-        ? w.hold.actions.find((a) => a.code === "sign_in")
-        : undefined;
-    // A look-up held on a wait Try now passes: the task's own Try now.
-    const tryNow = signIn ? undefined : t.actions.find((a) => a.code === "try_now");
-    const inList = t.summary?.named !== undefined;
-    const title = titleOf(t);
-    return (
-      <>
-        {signIn ? (
-          <Button size="xs" variant="outline" onClick={() => void act(signIn, [], "hold")}>
-            {actionText(signIn)}
-          </Button>
-        ) : tryNow ? (
-          <Button size="xs" variant="outline" onClick={() => void act(tryNow)}>
-            {actionText(tryNow)}
-          </Button>
-        ) : null}
-        {perRow ? (
-          <Select
-            value={t.readsProfile}
-            onValueChange={(v) =>
-              v !== null &&
-              v !== t.readsProfile &&
-              void edit([{ ref: t.ref, patch: { profile: v }, revision: t.revision } as never])
-            }
-            items={profiles}
-          >
-            <SelectTrigger
-              size="sm"
-              className="w-32 text-xs"
-              aria-label={x.t("pastePane.rowProfile", { title })}
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {profiles.map((p) => (
-                <SelectItem key={p.value} value={p.value}>
-                  <bdi>{p.label}</bdi>
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        ) : null}
-        {inList ? (
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              render={
-                <Button
-                  size="icon-xs"
-                  variant="ghost"
-                  aria-label={x.t("pastePane.rowMore", { title })}
-                />
-              }
-            >
-              <ChevronDown aria-hidden />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem
-                onClick={() =>
-                  void edit([
-                    {
-                      ref: t.ref,
-                      patch: { choices: { itemOrList: "item" } },
-                      revision: t.revision,
-                    } as never,
-                  ])
-                }
-              >
-                {x.t("pastePane.justThisVideo")}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        ) : null}
-      </>
-    );
-  };
+  // What a row does, the same functions at every draw, each acting on the pane as it is then.
+  const now = useRef({ act, edit, onChoose, show });
+  now.current = { act, edit, onChoose, show };
+  const [does] = useState<RowDoes>(() => ({
+    choose: (task) => now.current.onChoose(task),
+    show: (task) => now.current.show(task),
+    run: (a, at) => void now.current.act(a, [], at),
+    edit: (t, patch) =>
+      void now.current.edit([{ ref: t.ref, patch, revision: t.revision } as never]),
+  }));
   // Why each link not added was left out, as the core plans it, for those that don't repeat a row.
   const unrepeated = notAdded.filter((r) => r.repeat === undefined);
   const why = usePlan(
@@ -327,7 +244,7 @@ export function PastePane({
     const ip = why?.inputs?.find((i) => i.input._tag === "link" && i.input.url === r.link);
     return ip?.ignored ? x.code("ignored", ip.ignored) : x.t("add.notTaken");
   };
-  const listOf = (t: Task) => figures?.lists.find((l) => l.task === t.ref.id);
+  const lists = new Map(figures?.lists.map((l) => [l.task, l]));
   const total = figures ? totalText(x, figures) : undefined;
   const biggest = figures?.biggest
     ? rows.find((t) => t.ref.id === figures.biggest!.task)
@@ -511,7 +428,7 @@ export function PastePane({
                 ticked: figures?.ticked ?? ticked.length,
                 count: all,
                 // A playlist whose picks the person saved in its chooser.
-                picked: rows.filter((t) => listOf(t) !== undefined && questionOf(t)?.savedAnswer)
+                picked: rows.filter((t) => lists.has(t.ref.id) && questionOf(t)?.savedAnswer)
                   .length,
               })}
               {hiddenTicked ? ` · ${x.t("pastePane.hiddenByFind", { count: hiddenTicked })}` : null}
@@ -542,45 +459,19 @@ export function PastePane({
             data-ground="box"
             className="flex flex-col divide-y rounded-lg border bg-background"
           >
-            {shownRows.map((t) => {
-              const on = !t.unticked;
-              const door = doorText(x, listOf(t));
-              return (
-                <PasteRow
-                  key={t.ref.id}
-                  t={t}
-                  n={(t.inputIndex ?? 0) + 1}
-                  tick={{
-                    on,
-                    turn: (() => {
-                      const a = turnOf(t, on ? "untick" : "tick");
-                      return a ? () => void act(a) : undefined;
-                    })(),
-                  }}
-                  {...(door
-                    ? {
-                        door: {
-                          label: door,
-                          name: x.t("pastePane.doorName", {
-                            kind: listKindOf(t),
-                            title: titleOf(t),
-                            figure: door,
-                          }),
-                          open: () => onChoose(t.ref.id),
-                        },
-                      }
-                    : {})}
-                  extra={extraOf(t)}
-                  repeats={[]}
-                  on={t.ref.id === shown}
-                  remove={undefined}
-                  choose={() => onChoose(t.ref.id)}
-                  kind={kinds.get(t.ref.id)}
-                  verdict={verdicts.get(t.ref.id)}
-                  show={show}
-                />
-              );
-            })}
+            {shownRows.map((t) => (
+              <PasteRow
+                key={t.ref.id}
+                t={t}
+                n={(t.inputIndex ?? 0) + 1}
+                on={t.ref.id === shown}
+                takes={doorText(x, lists.get(t.ref.id))}
+                profiles={perRow ? profiles : undefined}
+                verdict={verdicts.get(t.ref.id)}
+                kind={kinds.get(t.ref.id)}
+                does={does}
+              />
+            ))}
           </ul>
         ) : null}
         {notAdded.length ? (

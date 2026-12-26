@@ -7,6 +7,7 @@ import { Effect } from "effect";
 import { afterAll, beforeAll, test } from "vitest";
 import { connect } from "@arroxy/client/node/connect";
 import { journey, pasteRow, routeCore, pasteLinks } from "./journey.ts";
+import { countRedraws } from "./redraws.ts";
 import { expect, launch } from "./window.ts";
 
 let browser: Browser;
@@ -118,7 +119,8 @@ test("Download of a paste with a link unticked starts the rest and removes that 
 });
 
 // The core plans every link of the paste for each, so plans that pile up run it out of memory.
-test("while the links of a long paste arrive and are looked up, the window has one plan of them on its way at a time", async () => {
+// Bug: the pane made each row anew at each message, so every look-up that ended drew them all.
+test("while the links of a long paste arrive and are looked up, the window has one plan of them on its way at a time; and a change to one of its links draws that row of the pane again and no other", async () => {
   const { page } = await journey(browser, "fresh");
   const core = await routeCore(page);
   // The bar's plans of the paste, left unanswered; the look-up's own first question is a light one.
@@ -137,4 +139,22 @@ test("while the links of a long paste arrive and are looked up, the window has o
   // Answered, it is asked again for what the bar shows by now.
   plans.release();
   await expect(page.getByRole("button", { name: "Download 3", disabled: false })).toBeVisible();
+
+  const count = await countRedraws(page);
+  await page.getByRole("button", { name: "Choose…" }).click();
+  const pane = page.getByRole("complementary", { name: "Your paste" });
+  const rows = pane.getByRole("list", { name: "Pasted links" }).getByRole("listitem");
+  // After the reload the rows may come in pieces, each drawn as it comes.
+  await expect(rows).toHaveCount(12);
+  await expect(pane.getByRole("button", { name: "Download 3", disabled: false })).toBeVisible();
+  const row = rows.filter({ hasText: "Fixture q002" });
+  const key = (await row.getAttribute("data-key"))!;
+  // The count sees the pane's rows: this one was drawn as the pane opened.
+  expect(Object.keys(await count.drawn())).toContain(key);
+  await count.forget();
+  await row.getByRole("checkbox").click();
+  // The paste's figures and the row's own change may come one after the other.
+  await expect(pane.getByRole("button", { name: "Download 2", disabled: false })).toBeVisible();
+  await expect(row.getByRole("checkbox")).not.toBeChecked();
+  expect(Object.keys(await count.drawn())).toEqual([key]);
 });

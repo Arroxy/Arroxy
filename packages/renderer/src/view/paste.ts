@@ -101,27 +101,6 @@ export const pasteLinkOf = (paste: ReadonlyArray<Add>, t: Task): number | undefi
   return several && pasteRows(paste, [t]).length > 0 ? (t.inputIndex ?? 0) + 1 : undefined;
 };
 
-/**
- * The links of the paste that lead to the same download as one of its
- * rows, as each add's `repeats` records them, by the id of the row whose
- * task makes that download, in the order they were pasted: a link repeated
- * in one paste. A repeat has no task of its own, so it shows only beside
- * its row and goes with it.
- */
-export const pasteRepeats = (
-  paste: ReadonlyArray<Add>,
-  rows: ReadonlyArray<Task>,
-): ReadonlyMap<string, ReadonlyArray<string>> => {
-  const by = new Map<string, Array<string>>();
-  for (const a of paste)
-    for (const r of a.repeats.toSorted((p, q) => p.input - q.input)) {
-      const link = a.spec.inputs[r.input] as Task["input"] | undefined;
-      const row = rows.find((t) => t.ref.id === r.task);
-      if (row && link) by.set(row.ref.id, [...(by.get(row.ref.id) ?? []), inputText(link)]);
-    }
-  return by;
-};
-
 /** Each add's action under `code`, as its record offers it now, with the add it writes. */
 export const pasteActions = (
   paste: ReadonlyArray<Add>,
@@ -509,13 +488,15 @@ export const pasteFolders = (
   const seen = new Map<string, Saved>();
   for (const q of pastePlans(plans)) {
     const v = resolved(q);
-    const one: Saved | undefined =
+    const full = typeof v === "string" ? words.full(v) : q.folder?.path;
+    // Thousands of links share a few folders, and wording one takes long.
+    if (full === undefined || seen.has(full)) continue;
+    seen.set(
+      full,
       typeof v === "string"
-        ? { short: words.short(v), full: words.full(v), path: v !== "ask" && !isPlace(v) }
-        : q.folder
-          ? { short: q.folder.path, full: q.folder.path, path: true }
-          : undefined;
-    if (one && !seen.has(one.full)) seen.set(one.full, one);
+        ? { short: words.short(v), full, path: v !== "ask" && !isPlace(v) }
+        : { short: full, full, path: true },
+    );
   }
   return [...seen.values()];
 };
