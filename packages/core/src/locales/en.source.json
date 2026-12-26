@@ -102,7 +102,7 @@
         "note": "A highlight in Arroxy 1.2.0's release notes, shown in What's new as one bullet under its heading: one or two plain sentences."
       },
       "reset-arroxy": {
-        "text": "Reset Arroxy, in Settings › About, clears what you tick: your settings, your own profiles, your sign-ins or the downloads list. Downloaded files stay, and Arroxy still knows which ones you have.",
+        "text": "Reset Arroxy, in Settings › About and privacy, clears what you tick: your settings, your own profiles, your sign-ins or the downloads list. Downloaded files stay, and Arroxy still knows which ones you have.",
         "note": "A thing worth knowing in Arroxy 1.2.0's release notes, shown in What's new as one bullet under its heading: one or two plain sentences. “Reset Arroxy” is the button's name and its four parts are the boxes in its question: use the app's own words for them. A reader must never think that downloaded files go. Its last sentence is also the second sentence of the client's `reset.about`, the text in Reset Arroxy's question: say it the same way in both."
       },
       "sign-in-once": {
@@ -148,7 +148,7 @@
         "note": "The lead-in of a highlight in Arroxy 1.0.0's release notes, shown in medium weight before its sentences in What's new: a short phrase."
       },
       "site-profile": {
-        "text": "Tick Remember beside the profile, and the site keeps it.",
+        "text": "Pick a profile as you add a link, and Arroxy can use it for that site's links from then on.",
         "note": "A highlight in Arroxy 1.0.0's release notes, shown in What's new as one bullet under its heading: one or two plain sentences."
       },
       "sites_lead": {

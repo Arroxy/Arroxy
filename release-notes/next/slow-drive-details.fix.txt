@@ -1,1 +1,0 @@
-A download's details no longer wait for a slow drive while it downloads.

@@ -1,1 +1,0 @@
-Retry finishes a download from the files it already has when its video has since been removed or turned private.

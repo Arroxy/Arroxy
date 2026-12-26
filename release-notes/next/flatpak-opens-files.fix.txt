@@ -1,1 +1,1 @@
-In the Flatpak, Open now opens a download in your player, viewer or reader. Before, it only showed its folder.
+In the Flatpak, Open now opens a download in your player, viewer or reader. A folder you picked in the desktop's dialog shows by its own path on newer desktops, such as Ubuntu 25.10 and Debian 13.

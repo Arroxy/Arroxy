@@ -1,1 +1,0 @@
-When the drive with Arroxy's own data is full, Arroxy says so. Downloads go on by themselves once there is room.

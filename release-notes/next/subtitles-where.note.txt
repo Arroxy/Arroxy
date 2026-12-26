@@ -1,1 +1,1 @@
-Where subtitles go is one choice now: as separate files, inside the video, or both. It takes the place of two switches, and what you had set stays.
+Where subtitles go is one choice now: as separate files, inside the video, or both. It takes the place of two switches, and what you had set stays. Under it, Play with subtitles on decides whether players start the video with them.

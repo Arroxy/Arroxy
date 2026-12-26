@@ -1,1 +1,0 @@
-Where a drive drops out each time a download finishes, Arroxy no longer downloads the file again without end. After the fifth time it stops and offers Retry.

@@ -1,1 +1,0 @@
-When you paste several links, the ones you already have start unticked, as in a playlist. Tick one to download it again.

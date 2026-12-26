@@ -1,1 +1,0 @@
-In the Flatpak, a drive pulled out and put back during a download is noticed in a picked folder too, so its cut file is never called finished.

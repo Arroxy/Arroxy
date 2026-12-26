@@ -1,1 +1,0 @@
-A download paused while a slow drive still saves its file no longer downloads that file again.

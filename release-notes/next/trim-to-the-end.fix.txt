@@ -1,1 +1,0 @@
-Trimming up to a video's end, or close to it, no longer loses the last few seconds.

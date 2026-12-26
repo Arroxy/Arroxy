@@ -1,1 +1,0 @@
-A file deleted in a folder that is a link to another drive now shows as missing at once.

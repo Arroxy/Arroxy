@@ -1,1 +1,0 @@
-The ✕ in the add panel also clears a long paste while its links are still being read.

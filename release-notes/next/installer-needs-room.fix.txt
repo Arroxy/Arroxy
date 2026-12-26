@@ -1,1 +1,0 @@
-With too little free space, Arroxy's Windows installer and its updates say how much they need, instead of asking you to close Arroxy, and the Arroxy you have stays as it was.

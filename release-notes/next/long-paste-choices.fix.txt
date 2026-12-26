@@ -1,1 +1,0 @@
-Changing the quality, or any other choice, of a paste of thousands of links no longer makes Arroxy crash.

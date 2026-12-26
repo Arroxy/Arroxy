@@ -1,1 +1,0 @@
-On a Mac, closing Arroxy's window while it fills the screen no longer leaves a black screen.

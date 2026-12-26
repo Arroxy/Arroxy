@@ -1,1 +1,0 @@
-On the portable Windows app, adding several copied links with the shortcut or the tray now shows a notification.

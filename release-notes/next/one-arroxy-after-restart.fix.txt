@@ -1,1 +1,0 @@
-Two Arroxys no longer run side by side, each with its own icon in the menu bar or tray, when two programs open it at the same moment after a restart.

@@ -1,1 +1,0 @@
-When you try a stopped link again and its site refuses it only minutes later, Arroxy now notifies you again.

@@ -1,1 +1,0 @@
-Removing a download whose folder can't be opened no longer records its file as deleted: the file stays, and Arroxy says so.

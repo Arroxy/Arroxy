@@ -1,1 +1,0 @@
-Limit speed on thousands of picked downloads no longer takes many seconds.

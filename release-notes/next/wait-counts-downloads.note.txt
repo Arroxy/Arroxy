@@ -1,1 +1,1 @@
-For scripts: arroxy task wait and arroxy add on a playlist count its downloads alone, no longer the playlist itself, so a playlist of 2 says 2 done.
+For scripts and agents: a wait for downloads now says how many came, where their files are and what came out less than you asked for. On a playlist, arroxy task wait and arroxy add count its downloads alone, no longer the playlist itself.
