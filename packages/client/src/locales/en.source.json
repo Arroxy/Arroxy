@@ -4126,6 +4126,10 @@
           "text": "Subtitles inside the video file",
           "note": "Name of a yes/no setting: put subtitles inside the video file so they travel with it. Row label in download or profile settings."
         },
+        "showSubtitles": {
+          "text": "Play with subtitles on",
+          "note": "Name of a yes/no setting, under “Subtitles inside the video file”: whether most video players show the first subtitle language by themselves when the video is played. Row label in download or profile settings."
+        },
         "chapters": {
           "text": "Chapters in the file",
           "note": "Name of a yes/no setting: store the video's chapter markers inside the saved file. Row label in download or profile settings."
@@ -4421,6 +4425,10 @@
         "subtitles": {
           "text": "captions embed",
           "note": "Never shown: words people type in the search to find the option “Subtitles inside the video file” (puts subtitles into the video file, where the player turns them on or off) when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep codes such as mp3, h265 or fps."
+        },
+        "showSubtitles": {
+          "text": "default track captions automatically show",
+          "note": "Never shown: words people type in the search to find the option “Play with subtitles on” (most players then show the first subtitles inside the video file by themselves) when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep codes such as mp3, h265 or fps."
         },
         "cover": {
           "text": "artwork thumbnail picture album art",

@@ -109,6 +109,7 @@ export const kindActs = (
       return takes.includes("document");
     case "extras.subtitles":
     case "embed.subtitles":
+    case "embed.showSubtitles":
       return moving(made);
     case "embed.chapters":
     case "embed.tags":
@@ -330,7 +331,13 @@ export const resultActs = (r: {
       code: "embed",
       outcome: "in_place",
       set: keep,
-      keys: ["embed.subtitles", "embed.chapters", "embed.tags", "embed.cover"],
+      keys: [
+        "embed.subtitles",
+        "embed.showSubtitles",
+        "embed.chapters",
+        "embed.tags",
+        "embed.cover",
+      ],
     });
   if (r.sponsorBlock === true && r.kind === "video")
     acts.push({

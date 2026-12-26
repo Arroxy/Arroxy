@@ -157,6 +157,7 @@ export const choiceFields = {
   soundTracks: SoundTracks,
   audioBitrate: AudioBitrate,
   "embed.subtitles": Schema.Boolean,
+  "embed.showSubtitles": Schema.Boolean,
   "embed.chapters": Schema.Boolean,
   "embed.tags": Schema.Boolean,
   "embed.cover": Schema.Boolean,

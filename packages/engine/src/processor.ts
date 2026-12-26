@@ -201,7 +201,7 @@ export interface Make {
       // A text subtitle stream written in this format; absent, copied.
       readonly codec?: "timed_text" | "vtt" | "srt";
       // The subtitles a player shows as the output starts; those without it
-      // it only lists, but for an MP4 where none has it: that shows its first.
+      // it only lists.
       readonly plays?: true;
     }>;
   }>;

@@ -749,6 +749,7 @@ describe("Media with the real FFmpeg", () => {
           { language: "de", automatic: false, site: true },
           { language: "bs", automatic: false, site: true },
         ],
+        showsSubtitles: true,
         chapters: true,
         tags: true,
         cover: true,
@@ -2484,7 +2485,7 @@ describe("Media with the real FFmpeg", () => {
     ["webm", "vp9.webm", "sound.webm"],
     ["mp4", "picture.mp4", "sound.m4a"],
   ] as const)(
-    "a %s's first subtitles show as the video starts, one track or several, and the others wait to be picked",
+    "a %s's first subtitles show as the video starts, one track or several, and the others wait to be picked, as all do where none is to show",
     ([video, picture, sound]) =>
       Effect.gen(function* () {
         const files = [
@@ -2509,6 +2510,26 @@ describe("Media with the real FFmpeg", () => {
           embed: { subtitles: [de] },
         });
         expect(shown(added.path).map(([, on]) => on)).toEqual([true, false]);
+        // Told to show none: also an MP4, whose first FFmpeg marks whatever it is told.
+        const none = yield* pass({
+          files,
+          container: { video },
+          embed: { subtitles: [en, de], shows: { none: true } },
+        });
+        expect(shown(none.path).map(([, on]) => on)).toEqual([false, false]);
+        expect(decodeErrors(none.path)).toBe("");
+        const remade = (shows?: { readonly anew: true }) =>
+          pass({
+            own: "unrecorded",
+            files: [{ path: none.path, parts: ["picture", "sound:en"] }],
+            container: { video },
+            embed: { subtitles: [], tags: { catalog }, ...(shows === undefined ? {} : { shows }) },
+          });
+        expect(shown((yield* remade()).path).map(([, on]) => on)).toEqual([false, false]);
+        expect(shown((yield* remade({ anew: true })).path).map(([, on]) => on)).toEqual([
+          true,
+          false,
+        ]);
       }),
   );
 

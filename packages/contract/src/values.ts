@@ -1174,6 +1174,8 @@ export const choiceMessages = {
   audioBitrate: "The bitrate a sound conversion makes",
   "embed.subtitles":
     "Embed subtitles in the media file; set alone, no subtitle files are made beside it",
+  "embed.showSubtitles":
+    "Mark the first embedded subtitle track as default, so that most players show it by themselves; when off, no track is marked",
   "embed.chapters": "Embed the site's chapters in the media file",
   "embed.tags": "Embed tags in the media file",
   "embed.cover": "Embed the cover in the media file",

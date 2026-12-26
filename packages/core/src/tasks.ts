@@ -1952,6 +1952,9 @@ const checkedOnOpening: ReadonlySet<string | undefined> = new Set(["app", "disk_
 
 // The choices a finished file's subtitles follow, whose edit fetches those it lacks.
 const aboutSubtitles = (key: string) => key === "embed.subtitles" || key.startsWith("subtitles.");
+// The choices a remake follows only where its edit is about them, so the edit
+// a client sends says them again.
+const followedIfSaid = (key: string) => aboutSubtitles(key) || key === "embed.showSubtitles";
 // Whether a remake takes a finished file's subtitles out: Embed subtitles is
 // off, or the edit that asks for it set their languages to none (`none`).  A
 // plan's `embed.subtitles` is false too where the site offers no track to put
@@ -4765,6 +4768,9 @@ export const makeTasks = (
     readonly subtitles?: boolean;
     // That edit set the subtitle languages to none.
     readonly noSubtitles?: boolean;
+    // That edit chose whether a player shows the subtitles by itself.  Any
+    // other remake that changes no track leaves that as the file has it.
+    readonly showsSubtitles?: true;
     // The subtitle languages and tracks as that edit left them; absent for
     // one that chose neither.
     readonly choseSubtitles?: ChosenSubtitles;
@@ -4841,10 +4847,16 @@ export const makeTasks = (
     const dropped =
       without.length > 0 ||
       (takesSubtitlesOut(plan, r.noSubtitles) && (had?.subtitles.length ?? 0) > 0);
+    const reshows =
+      r.showsSubtitles === true &&
+      emb !== undefined &&
+      staying.size > 0 &&
+      had?.showsSubtitles !== (emb.hidesSubtitles !== true);
     const toggles =
       emb !== undefined &&
-      ((emb.chapters && rec.cut?.marked === undefined && chaptersHeld(offer, rec).length > 0) !==
-        (had?.chapters === true) ||
+      (reshows ||
+        (emb.chapters && rec.cut?.marked === undefined && chaptersHeld(offer, rec).length > 0) !==
+          (had?.chapters === true) ||
         emb.tags !== (had?.tags === true) ||
         (emb.cover && had?.cover === true && (emb.square === true) !== (had.square === true)) ||
         (!emb.cover && had?.cover === true) ||
@@ -4905,6 +4917,8 @@ export const makeTasks = (
     readonly repackable: boolean;
     // Carried or written by the pass, as the file has them now.
     readonly subtitles: boolean;
+    // Whether a player shows them by itself, where the action says.
+    readonly showsSubtitles?: boolean;
     readonly chapters: boolean;
     readonly tags: boolean;
     readonly cover: boolean;
@@ -4933,6 +4947,7 @@ export const makeTasks = (
     const container = set !== undefined && set !== "auto" && set !== rec.container;
     const hadSubtitles = (had?.subtitles.length ?? 0) > 0;
     const subtitles = hadSubtitles && flag("embed.subtitles") !== false;
+    const shows = subtitles ? flag("embed.showSubtitles") : undefined;
     const tags = flag("embed.tags") ?? had?.tags === true;
     const hadCover = had?.cover === true;
     const cover = hadCover && flag("embed.cover") !== false;
@@ -4964,6 +4979,7 @@ export const makeTasks = (
       container ||
       tags !== (had?.tags === true) ||
       subtitles !== hadSubtitles ||
+      (shows !== undefined && shows !== had?.showsSubtitles) ||
       cover !== hadCover ||
       square !== (had?.square === true) ||
       chapters !== hadChapters ||
@@ -4995,6 +5011,7 @@ export const makeTasks = (
       ...(notBuilt === undefined ? {} : { notBuilt }),
       repackable,
       subtitles,
+      ...(shows === undefined ? {} : { showsSubtitles: shows }),
       chapters,
       tags,
       cover,
@@ -10131,6 +10148,7 @@ export const makeTasks = (
       ...(cut.marked === undefined ? {} : { marked: cut.marked }),
       cut: split.cut,
       ...(subtitles === undefined || subtitles.length === 0 ? {} : { subtitles }),
+      ...(w.plan.embed?.hidesSubtitles === true ? { hidesSubtitles: true as const } : {}),
       ...(split.tracks
         ? {
             tracks: {
@@ -10173,6 +10191,10 @@ export const makeTasks = (
       return f === undefined
         ? []
         : [{ path: f.path, language: tr.language, automatic: tr.automatic }];
+    });
+    const shows = (first: boolean, anew: boolean) => ({
+      ...(first ? {} : { none: true as const }),
+      ...(anew ? { anew: true as const } : {}),
     });
     const thumb = w.extraOf("thumbnail")?.files[0]?.path;
     const seg = w.extraOf("segments");
@@ -10277,6 +10299,7 @@ export const makeTasks = (
         ? {
             embed: {
               ...(rm.subtitles ? { subtitles: [] } : {}),
+              ...(rm.showsSubtitles === undefined ? {} : { shows: shows(rm.showsSubtitles, true) }),
               // The file's own chapters, which Media carries only through no
               // cut: SponsorBlock's gets them from the record, the item's,
               // to move by what it cuts.  A cut whose segments all lie past
@@ -10316,6 +10339,7 @@ export const makeTasks = (
                   !takesSubtitlesOut(w.plan, w.rework?.noSubtitles))
                   ? { subtitles: emb.subtitles ? tracks : [] }
                   : {}),
+                shows: shows(emb.hidesSubtitles !== true, w.rework?.showsSubtitles === true),
                 ...((w.needs?.without.length ?? 0) === 0 ? {} : { without: w.needs!.without }),
                 ...(held === undefined ? {} : { held }),
                 ...(chapters === undefined ? {} : { chapters }),
@@ -12474,15 +12498,35 @@ export const makeTasks = (
       // Subtitles chosen earlier, which this remake wasn't asked for, may still
       // have to be put in or taken out: the record keeps those the file was
       // made with, or none from an older core that never said.
+      // So does whether they show by themselves, where the pass left that as
+      // the file had it.
+      const marked =
+        r.showsSubtitles === true ||
+        (w.needs?.without.length ?? 0) > 0 ||
+        now_.embedded?.subtitles.some((x) => x.site === true) === true;
+      const asBefore = (k: string) =>
+        (r.choseSubtitles === undefined && picksSubtitles(k)) ||
+        (!marked && k === "embed.showSubtitles");
       const madeNow =
-        made?.made === undefined || r.choseSubtitles !== undefined
+        made?.made === undefined
           ? made
           : {
               ...made,
               made: Object.fromEntries([
-                ...Object.entries(made.made).filter(([k]) => !picksSubtitles(k)),
-                ...Object.entries(r.record.made ?? {}).filter(([k]) => picksSubtitles(k)),
+                ...Object.entries(made.made).filter(([k]) => !asBefore(k)),
+                ...Object.entries(r.record.made ?? {}).filter(([k]) => asBefore(k)),
               ]),
+              // Of the two, only the latter is offered once more when it is taken
+              // back (`remakeAsked`): kept for the others, a remake that changes
+              // nothing of them would be offered without end.
+              ...(marked
+                ? {}
+                : {
+                    madeOwn: [
+                      ...(made.madeOwn ?? []).filter((k) => k !== "embed.showSubtitles"),
+                      ...(r.record.madeOwn ?? []).filter((k) => k === "embed.showSubtitles"),
+                    ],
+                  }),
             };
       const record = withShape(
         {
@@ -14809,7 +14853,7 @@ export const makeTasks = (
           t.media_delivered === 1 &&
           choseAt(t, chosen.get(t.add_key)) >= (t.ended ?? 0) &&
           own.some(reworked) &&
-          !own.some(aboutSubtitles) &&
+          !own.some(followedIfSaid) &&
           !remakes(t)
         )
           out.push({ id, revision, says: {} });
@@ -17232,6 +17276,10 @@ export const makeTasks = (
         noSubtitles: picks
           ? same(p.choices?.["subtitles.languages"], []) && p.choices?.["subtitles.tracks"] == null
           : unmade?.noSubtitles === true && p.choices?.["embed.subtitles"] !== true,
+        ...("embed.showSubtitles" in (p.choices ?? {}) ||
+        (last?.showsSubtitles === true && last.hash !== undefined && last.hash === hash)
+          ? { showsSubtitles: true as const }
+          : {}),
         ...(picks || unmade !== undefined ? { choseSubtitles: chose } : {}),
         ...(hash === undefined ? {} : { hash }),
       };
@@ -17297,15 +17345,19 @@ export const makeTasks = (
         (k) => (reworked(k) || picksSubtitles(k)) && differs(k),
       );
       if (asked.length === 0) return undefined;
-      const says = Object.fromEntries(
-        Object.entries(own.layer.values ?? {}).filter(
+      const says = Object.fromEntries([
+        ...Object.entries(own.layer.values ?? {}).filter(
           ([k, v]) =>
-            aboutSubtitles(k) &&
+            followedIfSaid(k) &&
             asked.includes(k) &&
             own.layer.saved?.[k] === undefined &&
             decides(k, v),
         ),
-      );
+        // Taken back, it is said as unset.
+        ...asked
+          .filter((k) => k === "embed.showSubtitles" && !(k in (own.layer.values ?? {})))
+          .map((k) => [k, null]),
+      ]);
       const v = yield* reworkCheck(
         { rework: ["media"], ...(Object.keys(says).length === 0 ? {} : { choices: says }) },
         t,
@@ -18811,7 +18863,7 @@ export const makeTasks = (
             ...(rework
               ? {
                   rework: Object.fromEntries(
-                    Object.entries(p.choices ?? {}).filter(([k]) => aboutSubtitles(k)),
+                    Object.entries(p.choices ?? {}).filter(([k]) => followedIfSaid(k)),
                   ),
                 }
               : {}),

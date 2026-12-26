@@ -861,6 +861,9 @@ const setup = Effect.gen(function* () {
     next?: ReadonlyArray<{ from: number; to?: number }>;
     section?: ReadonlyArray<{ from: number; to?: number }>;
   } = {};
+  // Whether the file a pass makes shows its subtitles by themselves; once set,
+  // it also keeps those a finished file has.
+  const passShows: { next?: boolean } = {};
   // What the next pass reports its file arrived as, read from the file.
   const passArrived: {
     next?: {
@@ -925,7 +928,8 @@ const setup = Effect.gen(function* () {
         out,
         `made from ${input.files.map((f) => path.basename(f.path))}` +
           `${(embed?.subtitles ?? []).map((x) => ` +${x.language}`).join("")}` +
-          `${sb?.mode === "cut" ? ` -${sb.segments.length}` : ""}`,
+          `${sb?.mode === "cut" ? ` -${sb.segments.length}` : ""}` +
+          `${passShows.next === undefined ? "" : passShows.next ? " shown" : " hidden"}`,
       );
       return end({
         _tag: "done",
@@ -943,11 +947,17 @@ const setup = Effect.gen(function* () {
                   ...passArrived.next,
                 } as Arrived),
           embedded: {
-            subtitles: (embed?.subtitles ?? []).map((x) => ({
-              language: x.language,
-              automatic: x.automatic,
-              site: true as const,
-            })),
+            subtitles: [
+              ...(embed?.subtitles ?? []).map((x) => ({
+                language: x.language,
+                automatic: x.automatic,
+                site: true as const,
+              })),
+              ...(passShows.next !== undefined && embed?.subtitles?.length === 0
+                ? [{ language: "en", automatic: false }]
+                : []),
+            ],
+            ...(passShows.next === undefined ? {} : { showsSubtitles: passShows.next }),
             chapters:
               embed?.chapters === "own" ||
               sb?.mode === "mark" ||
@@ -2101,6 +2111,7 @@ const setup = Effect.gen(function* () {
     passUnchanged,
     passKept,
     passArrived,
+    passShows,
     passNotTagged,
     passConverted,
     converting,
@@ -13480,6 +13491,58 @@ it.effect(
     }),
 );
 
+it.effect(
+  "a finished video starts with or without its subtitles as it did, until its choice asks for the other, which is offered until it is made",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const inside = { "embed.subtitles": true, "embed.showSubtitles": false };
+      const { id } = yield* h.add({ choices: { ...inside, "subtitles.languages": ["en"] } });
+      yield* h.probe(rich());
+      const f = yield* takeFetches(h, ["fetch", "subtitles", "thumbnail"]);
+      h.passShows.next = false;
+      for (const step of Object.values(f)) yield* h.fetched(step);
+      yield* h.until(id, (r) => r["state"]["_tag"] === "done");
+      expect(h.passes.at(-1)?.embed?.shows).toEqual({ none: true });
+      const rework = { retry: true, rework: ["media"] } as const;
+      const unasked = yield* h.write(id, rework);
+      expect(unasked.skipped).toEqual([
+        { code: "rework_refused", ids: [id], params: { why: "nothing" } },
+      ]);
+      const offered = Effect.map(h.record(id), (r) =>
+        (r["actions"] as ReadonlyArray<Rec>).find((a) => a["code"] === "rework"),
+      );
+      const remade = (epoch: number) =>
+        Effect.map(
+          h.until(id, (r) => r["state"]["_tag"] === "done" && r["epoch"] === epoch),
+          () => h.passes.at(-1)?.embed,
+        );
+      // Asked, then remade for its container alone: still offered after.
+      yield* h.write(id, { choices: { "embed.showSubtitles": true } });
+      yield* h.write(id, { choices: { "container.video": "mkv" }, ...rework });
+      expect((yield* remade(2))?.shows).toEqual({});
+      h.passShows.next = true;
+      yield* send(h, (yield* offered)!);
+      expect(yield* remade(3)).toMatchObject({ subtitles: [], shows: { anew: true } });
+      expect(yield* offered).toBeUndefined();
+      // Off again, then taken back: each is offered as the change it is.
+      h.passShows.next = false;
+      const saved = yield* h.write(id, { choices: { "embed.showSubtitles": false } });
+      yield* send(
+        h,
+        saved.actions!.find((a) => a["code"] === "rework")!,
+      );
+      expect((yield* remade(4))?.shows).toEqual({ none: true, anew: true });
+      yield* h.write(id, { choices: { "embed.showSubtitles": null } });
+      yield* h.write(id, { choices: { "container.video": "mp4" }, ...rework });
+      expect((yield* remade(5))?.shows).toEqual({});
+      h.passShows.next = true;
+      yield* send(h, (yield* offered)!);
+      expect((yield* remade(6))?.shows).toEqual({ anew: true });
+      expect(yield* offered).toBeUndefined();
+    }),
+);
+
 // A finished audio file's cover is cropped square by a rework, whose record
 // keeps the shape the cover has, so another such rework is nothing to do.
 it.effect("reworks a finished audio file's cover to square once, and no more", () =>
@@ -15138,6 +15201,7 @@ it.effect(
       yield* h.write(id, { choices: { "container.video": "mkv" }, ...rework });
       const other = yield* remade(2, []);
       expect(other.embed?.subtitles).toEqual([]);
+      expect(other.embed?.shows).toEqual({});
       // Embed now is still there to press.
       const embedNow = actionOfNotice(other.done, "subtitles_not_embedded", "rework");
       delete h.fetchHolds.byKind;

@@ -332,6 +332,7 @@ export const firstReaders = {
   "sponsorBlock.mode": "segments",
   "sponsorBlock.categories": "segments",
   "embed.subtitles": "pass",
+  "embed.showSubtitles": "pass",
   "embed.chapters": "pass",
   "embed.tags": "pass",
   "embed.cover": "pass",
@@ -375,6 +376,7 @@ export const builtChoices: ReadonlySet<string> = new Set<ChoiceKey>([
   "soundTracks",
   "audioBitrate",
   "embed.subtitles",
+  "embed.showSubtitles",
   "embed.chapters",
   "embed.tags",
   "embed.cover",
@@ -1257,6 +1259,8 @@ export interface Subtitles {
 // or unset, which Media reads; a concrete one stays and embedding adapts.
 export interface Embed {
   readonly subtitles: boolean;
+  // No track is marked for a player to show by itself (`embed.showSubtitles` off).
+  readonly hidesSubtitles?: true;
   readonly chapters: boolean;
   readonly tags: boolean;
   readonly cover: boolean;
@@ -2323,6 +2327,8 @@ export const actsOn = (key: string, made: Made, on: Acts): boolean => {
       return !on.noLanguages;
     case "embed.subtitles":
       return on.subtitles && !on.noLanguages;
+    case "embed.showSubtitles":
+      return on.subtitles && !on.noLanguages && on.embedSubtitles;
     // Every cut follows it: a section's, SponsorBlock's segments' and the
     // split into chapters.
     case "cut":
@@ -2372,6 +2378,12 @@ const inactiveWhy = (key: string, made: Made, on: Acts): InactiveWhy => {
       return { code: "no_subtitle_languages" };
     case "embed.subtitles":
       return { code: on.subtitles ? "no_subtitle_languages" : "no_subtitles" };
+    case "embed.showSubtitles":
+      return !on.subtitles
+        ? { code: "no_subtitles" }
+        : on.noLanguages
+          ? { code: "no_subtitle_languages" }
+          : { code: "needs_choice", params: { choice: "embed.subtitles" } };
     case "cut":
       return { code: "no_cut" };
     default:
@@ -2528,7 +2540,10 @@ const switches: {
       k.startsWith("sponsorBlock.") ||
       k.startsWith("split."),
   },
-  "embed.subtitles": { sets: (v) => ({ embedSubtitles: v === true }), affects: subtitleKeys },
+  "embed.subtitles": {
+    sets: (v) => ({ embedSubtitles: v === true }),
+    affects: (k) => subtitleKeys(k) || k === "embed.showSubtitles",
+  },
   "extras.subtitles": { sets: (v) => ({ subtitleFiles: v === true }), affects: subtitleKeys },
   "subtitles.tracks": {
     sets: (v) => ({ exactTracks: v !== null }),
@@ -4214,6 +4229,12 @@ const resolveAll = (all: Layers, offer: Offer | undefined, known: Known): Plan =
   const embed: Embed | undefined = timed(output)
     ? {
         subtitles: subtitles?.embed === true,
+        // Read also where it doesn't act, as with no languages chosen for what
+        // comes next: a finished file still holds its tracks.
+        ...((choices["embed.showSubtitles"] ?? inactive["embed.showSubtitles"]?.choice)?.value ===
+        false
+          ? { hidesSubtitles: true as const }
+          : {}),
         chapters: on("embed.chapters") && (kept.chapters?.length ?? 0) > 0,
         tags: on("embed.tags"),
         cover: coverOn,

@@ -216,9 +216,7 @@ export interface PassInput {
   // What is embedded, each on when present.  Subtitles embed only into a
   // video or a picture, and each that goes in replaces the input's own track
   // in its language; a cover with no path is the input's own.  Off, the
-  // input's own tracks, cover, chapters and tags are left out.  A player shows
-  // the first track as the video starts; a finished file whose tracks this
-  // pass doesn't change keeps the one it had, or none.
+  // input's own tracks, cover, chapters and tags are left out.
   readonly embed?: {
     readonly subtitles?: ReadonlyArray<SubtitleFile>;
     // The languages of the input's own tracks that are left out all the same,
@@ -227,6 +225,10 @@ export interface PassInput {
     // The stretches of the item an input cut before holds, which `subtitles`
     // are cut to where the pass cuts nothing itself; absent for one never cut.
     readonly held?: ReadonlyArray<Kept>;
+    // Which track a player shows by itself as the video starts: the first in
+    // the file, or with `none` no track.  A finished file whose tracks this
+    // pass doesn't change keeps the one it had, or none, unless `anew`.
+    readonly shows?: { readonly none?: true; readonly anew?: true };
     // The site's, or `own`: the input's own, which a pass that cuts nothing
     // (a rework) carries over as they are.  The input is taken to hold
     // chapters, as its result's record says: a pass doesn't read them.
@@ -363,6 +365,9 @@ export interface EmbeddedSubtitle {
 // What a pass embedded and cut, for Library to record.
 export interface Embedded {
   readonly subtitles: ReadonlyArray<EmbeddedSubtitle>;
+  // Where it holds subtitles, whether a player shows some by itself as the
+  // video starts; absent in a record from before it was kept.
+  readonly showsSubtitles?: boolean;
   readonly chapters: boolean; // the site's, SponsorBlock's marks, or both, or the input's own
   readonly tags: boolean;
   readonly cover: boolean;
@@ -423,6 +428,7 @@ export interface SplitInput {
   readonly cut: "keyframes" | "exact";
   // The tracks the pass embedded from files, written again for each file.
   readonly subtitles?: ReadonlyArray<SubtitleFile>;
+  readonly hidesSubtitles?: true; // no track of them is shown by itself
   readonly tracks?: { readonly album?: string; readonly artist?: string };
   readonly loudness?: true; // even loudness's tags, each file measured on its own
 }
@@ -1661,9 +1667,12 @@ export const decide = (
   // Which track a player shows by itself, in the order the file holds them:
   // the inputs' own, then those written into it.
   const newlyChosen =
-    input.own === undefined || subInputs.length > 0 || (embed.without?.length ?? 0) > 0;
+    input.own === undefined ||
+    embed.shows?.anew === true ||
+    subInputs.length > 0 ||
+    (embed.without?.length ?? 0) > 0;
   const playsAt = (n: number, had: boolean) =>
-    (newlyChosen ? n === 0 : had) ? { plays: true as const } : {};
+    (newlyChosen ? n === 0 && embed.shows?.none !== true : had) ? { plays: true as const } : {};
   const ownPlays = (o: (typeof ownTaken)[number]) =>
     playsAt(ownTaken.indexOf(o), o.stream.plays === true);
 
@@ -1705,6 +1714,13 @@ export const decide = (
   const ownChapters = embed.chapters === "own" && holdsChapters(container) && kept === undefined;
   const embedded: Embedded = {
     subtitles: embeddedSubs,
+    ...(embeddedSubs.length === 0
+      ? {}
+      : {
+          showsSubtitles: newlyChosen
+            ? embed.shows?.none !== true
+            : ownTaken.some((o) => o.stream.plays === true),
+        }),
     chapters: chapters.length > 0 || ownChapters,
     tags: tags !== undefined,
     cover: coverPath !== undefined,
@@ -3607,7 +3623,7 @@ export const makeMedia = Effect.fn(function* (
               // A player shows each file's first, as it does the whole file's.
               Effect.map((x) =>
                 x.flat().map((sub, n) =>
-                  n > 0
+                  n > 0 || input.hidesSubtitles === true
                     ? sub
                     : {
                         ...sub,

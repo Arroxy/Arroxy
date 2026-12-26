@@ -1,0 +1,1 @@
+Play with subtitles on: a new choice beside Subtitles inside the video file. Turn it off and players start the video without them.

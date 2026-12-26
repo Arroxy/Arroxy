@@ -105,6 +105,7 @@ const general: Obj = {
   soundTracks: { _tag: "auto" },
   audioBitrate: "192",
   "embed.subtitles": false,
+  "embed.showSubtitles": true,
   "embed.chapters": true,
   "embed.tags": true,
   "embed.cover": true,

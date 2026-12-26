@@ -59,6 +59,7 @@ export const SAID: { readonly [choice: string]: (value: any) => boolean } = {
   soundTracks: (v) => v?._tag !== "selected" || v.languages.every(isLanguage),
   audioBitrate: always,
   "embed.subtitles": always,
+  "embed.showSubtitles": always,
   "embed.chapters": always,
   "embed.tags": always,
   "embed.cover": always,

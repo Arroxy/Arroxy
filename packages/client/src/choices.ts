@@ -36,6 +36,7 @@ export const choiceGroups: ReadonlyArray<ChoiceGroup> = (
       [
         "subtitles.languages",
         "embed.subtitles",
+        "embed.showSubtitles",
         "extras.subtitles",
         "subtitles.sources",
         "subtitles.format",

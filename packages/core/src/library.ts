@@ -407,6 +407,9 @@ export interface ResultRecord {
       readonly automatic: boolean;
       readonly site?: true;
     }>;
+    // Whether a player shows some of them by itself as the video starts; a
+    // record from before that was kept says nothing.
+    readonly showsSubtitles?: boolean;
     readonly chapters: boolean;
     readonly tags: boolean;
     readonly cover: boolean;
@@ -10745,6 +10748,7 @@ const StoredRecord = Schema.Struct({
           site: optional(Schema.Literal(true)),
         }),
       ),
+      showsSubtitles: optional(Bool),
       chapters: Bool,
       tags: Bool,
       cover: Bool,

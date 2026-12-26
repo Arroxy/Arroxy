@@ -3194,6 +3194,10 @@
         "text": "Players show a music or podcast cover square; a video thumbnail is wide, so it would show with bars.",
         "note": "Help text under the option for the shape of a cover picture put into a file. Square suits music and podcast players; a wide video thumbnail shows with bars there."
       },
+      "embed.showSubtitles": {
+        "text": "Most players then show the first subtitle language by themselves. When off, you turn subtitles on in the player.",
+        "note": "Help text under the option “Play with subtitles on”, about the subtitles saved inside the video file. “The player” is the program the person watches the video in."
+      },
       "extras.lyrics": {
         "text": "Looks each song up at lrclib.net, a free lyrics site. It gets the song's title, artist and length, and your IP address.",
         "note": "Help text under the switch Lyrics, which saves a song's words with the song. “It” is the website lrclib.net (a name: keep it as is): the text says what that site learns, so nobody turns it on without knowing."

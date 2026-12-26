@@ -1181,6 +1181,7 @@
       },
       "embed": {
         "subtitles": "Subtitles inside the video file",
+        "showSubtitles": "Play with subtitles on",
         "chapters": "Chapters in the file",
         "tags": "Tags in the file",
         "cover": "Cover in the file"
@@ -1276,6 +1277,7 @@
       },
       "embed": {
         "subtitles": "captions embed",
+        "showSubtitles": "default track captions automatically show",
         "cover": "artwork thumbnail picture album art",
         "tags": "metadata artist album",
         "chapters": "sections timestamps"

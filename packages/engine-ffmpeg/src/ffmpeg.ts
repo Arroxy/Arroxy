@@ -32,7 +32,14 @@ import type {
 import { LOUDNESS_TARGET, replayGain } from "@arroxy/engine/processor";
 import { ARTISTS_TAG, artistsWay, namesOf, packArtists, splitArtists } from "./artists-tag.ts";
 import { asLyricsFrame, isLyricsKey, LYRICS_LANGUAGE, lyricsKey } from "./lyrics-tag.ts";
-import { boxAt, freeformEdit, type FreeformTag, freeformTags, type TopBox } from "./mp4-tags.ts";
+import {
+  boxAt,
+  freeformEdit,
+  type FreeformTag,
+  freeformTags,
+  hidingEdits,
+  type TopBox,
+} from "./mp4-tags.ts";
 import {
   Spawner,
   type AudioCodec,
@@ -2908,6 +2915,9 @@ const makeFile = (
     );
     if (exit !== 0) return yield* Effect.fail(classify(stderr, m, args));
     heard(stderr, args);
+    const subtitles = m.inputs.flatMap((i) => i.streams.filter((x) => x.kind === "subtitle"));
+    if (c === "mp4" && subtitles.length > 0 && !subtitles.some((x) => x.plays === true))
+      yield* hideSubtitles(fsys, m.output);
     const depth: MakeDone = {
       ...(early.size === 0 ? {} : { endedEarly: [...early] }),
       ...((prepared.picture?._tag === "encode" || prepared.picture?._tag === "joined") &&
@@ -2986,6 +2996,26 @@ const mp4Of = (fsys: FileSystem.FileSystem, file: string) =>
     if (at === undefined) return undefined;
     return { top, moov: yield* readAt(at.offset, at.size), readAt };
   });
+
+// Marks no subtitle track of the MP4 `file` FFmpeg just made as shown by
+// itself, which FFmpeg can't be told (`hidingEdits`).  A few bytes in
+// place, so a long video isn't copied for it.  One it can't read or write
+// stays as made: its first track then shows.
+const hideSubtitles = (fsys: FileSystem.FileSystem, file: string) =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const mp4 = yield* mp4Of(fsys, file);
+      const start = mp4?.top.find((b) => b.type === "moov")?.offset;
+      const edits = mp4 && hidingEdits(mp4.moov);
+      if (start === undefined || edits === undefined || edits.length === 0) return;
+      const out = yield* fsys.open(file, { flag: "r+" });
+      for (const { at, byte } of edits) {
+        yield* out.seek(BigInt(start + at), "start");
+        yield* out.writeAll(Uint8Array.of(byte));
+      }
+      yield* out.sync;
+    }),
+  ).pipe(Effect.catch((e) => Effect.logWarning("a video's subtitles still show by themselves", e)));
 
 // Sets `tags` as freeform items in the MP4 `file` FFmpeg made.  The edit
 // goes into a copy beside it, which replaces it only once the copy is the
