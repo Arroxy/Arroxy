@@ -2621,7 +2621,7 @@
       "note": "Warning in the go-back guide: the earlier version shows an update banner at each start. Close it and don't press the Install button, or this newer version returns."
     },
     "remove_this": {
-      "text": "Once your earlier Arroxy runs, move out anything you saved in {folder} yourself. Then you can delete it: this Arroxy kept its own settings there",
+      "text": "Once your earlier Arroxy runs, move out anything you saved in {folder} yourself. Then you can delete the folder: this Arroxy kept its own settings in it",
       "note": "Final step in the go-back guide: once the earlier version works, the person may delete the newer version's settings folder, but first moves any files of their own out of it, which deleting it would lose; the warning must come before the deletion. {folder} is a folder path."
     }
   },
@@ -8305,7 +8305,7 @@
         "note": "Which profile a link gets, listed by `arroxy links`. Heading of the lines for music and podcasts."
       },
       "rest": {
-        "text": "Every other link",
+        "text": "All other links",
         "note": "Which profile a link gets, listed by `arroxy links`. Heading of the last line, for every link no line above fits."
       },
       "only": {

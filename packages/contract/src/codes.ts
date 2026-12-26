@@ -1223,7 +1223,7 @@ export const goBack = {
     "Your earlier Arroxy offers the new version each time it starts: close its banner and don't press Install, which brings this one back",
   ),
   remove_this: e(
-    "Once your earlier Arroxy runs, move out anything you saved in {folder} yourself. Then you can delete it: this Arroxy kept its own settings there",
+    "Once your earlier Arroxy runs, move out anything you saved in {folder} yourself. Then you can delete the folder: this Arroxy kept its own settings in it",
     folder,
   ),
 };

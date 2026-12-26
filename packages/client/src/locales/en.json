@@ -707,7 +707,7 @@
     "flatpak_mask": "Then run {command}, or flatpak update brings this one back",
     "download": "Download your earlier Arroxy for this computer from {link}",
     "banner": "Your earlier Arroxy offers the new version each time it starts: close its banner and don't press Install, which brings this one back",
-    "remove_this": "Once your earlier Arroxy runs, move out anything you saved in {folder} yourself. Then you can delete it: this Arroxy kept its own settings there"
+    "remove_this": "Once your earlier Arroxy runs, move out anything you saved in {folder} yourself. Then you can delete the folder: this Arroxy kept its own settings in it"
   },
   "reason": {
     "layer": "from {layer}",
@@ -2424,7 +2424,7 @@
       "oneProfile": "Every link gets one profile; the other lines are kept",
       "sites": "Sites",
       "kinds": "Kinds of link",
-      "rest": "Every other link",
+      "rest": "All other links",
       "only": "If that profile finds nothing to take",
       "value": "{state, select, off {{profile}, off} asks {Off: Arroxy asks you instead of using {profile}} other {{profile}}}",
       "how": "To change a line: {set}, or {off}",

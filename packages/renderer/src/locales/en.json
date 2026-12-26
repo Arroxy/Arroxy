@@ -1026,7 +1026,7 @@
       "cannotContinue": "That link's site can't continue a download",
       "orStartOver": "Nothing was changed. Paste a link from another site, or start over with that link: the part already downloaded is deleted, and the whole file is downloaded again.",
       "changed": "The file at this link has changed",
-      "orStartOverChanged": "Paste a link to the same file, or start over: the part already downloaded is deleted, and the new file is downloaded whole.",
+      "orStartOverChanged": "Paste a link to the earlier file, or start over: the part already downloaded is deleted, and the new file is downloaded whole.",
       "separately": "Download it separately",
       "from": "From {page}"
     },
@@ -2699,7 +2699,7 @@
     "sites": "Sites",
     "noSites": "None yet. Give a site its own profile here, or as you download from it.",
     "kinds": "Kinds of link",
-    "rest": "Every other link",
+    "rest": "All other links",
     "restHint": "Every link without a line above, added on this device",
     "restHintUsual": "Every link without a line above, added on this device. You mostly pick {profile}.",
     "only": "If that profile finds nothing to take",
@@ -2736,6 +2736,6 @@
     "offerSee": "See the list",
     "offerNo": "No thanks",
     "offerDone": "Arroxy picks the profile by the link now.",
-    "offerDoneUsual": "Everything else now gets {profile} in place of {was}. For links with a line of their own, Arroxy picks the profile by itself."
+    "offerDoneUsual": "Everything else now gets {profile} in place of {was}. Links with a line of their own get that line's profile."
   }
 }

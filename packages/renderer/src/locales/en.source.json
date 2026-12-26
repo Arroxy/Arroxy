@@ -3649,8 +3649,8 @@
         "note": "Heading of a warning after the person tried an unfinished download's own link again: it works, but its site has another version of the file there now."
       },
       "orStartOverChanged": {
-        "text": "Paste a link to the same file, or start over: the part already downloaded is deleted, and the new file is downloaded whole.",
-        "note": "Under that heading, above the button Start over. 'The same file' is the old one, of which a part is downloaded already."
+        "text": "Paste a link to the earlier file, or start over: the part already downloaded is deleted, and the new file is downloaded whole.",
+        "note": "Under that heading, above the button Start over. 'The earlier file' is the one this link had before, of which a part is downloaded already."
       },
       "separately": {
         "text": "Download it separately",
@@ -9504,7 +9504,7 @@
       "note": "Settings' page Profiles for links: a list of which profile (saved set of download settings) a link gets. Heading of the lines for music and podcasts."
     },
     "rest": {
-      "text": "Every other link",
+      "text": "All other links",
       "note": "Settings' page Profiles for links: a list of which profile (saved set of download settings) a link gets. Heading over the last line, Everything else: the links that no line above it fits."
     },
     "restHint": {
@@ -9652,7 +9652,7 @@
       "note": "Message after Try it on that notice."
     },
     "offerDoneUsual": {
-      "text": "Everything else now gets {profile} in place of {was}. For links with a line of their own, Arroxy picks the profile by itself.",
+      "text": "Everything else now gets {profile} in place of {was}. Links with a line of their own get that line's profile.",
       "note": "Message after Try it on that notice, for a person whose usual profile changed with it. {profile} is the new one and {was} the one before. 'Everything else' is the line of that name in the list Profiles for links; 'a line of their own' is any other line there, such as Music."
     }
   }
