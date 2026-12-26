@@ -17,6 +17,10 @@
 //            the served one again: renewed, or with a version taken back, kept
 //            out or let in again; or takes a tool's files down
 //
+// And one for `.github/workflows/tools-intel.yml`, which tests what is out:
+//
+//   served   the list served now, in place of a build's, and the newest release
+//
 // The list served now is the one record of what is published.  The version
 // `pins.json` pins is what the repository's own tests run on; every publish
 // takes the newest of that one, the served one and upstream's, never one
@@ -30,8 +34,9 @@
 // What a run is asked for is `WHAT`: `newest` (one of `UPDATED` alone, everything
 // else as the served list has it), `everything` (each tool as the pins have it, with
 // main's order of downloaders, refused sites and consent places), `withdraw`,
-// `block`, `restore` or `takedown`; `look` turns `newest` into `renew` when it
-// takes the list's renewal.
+// `block`, `restore`, `takedown` or `served` (what is out is tested, and
+// nothing changes); `look` turns `newest` into `renew` when it takes the list's
+// renewal.
 
 import { execFileSync, spawn } from "node:child_process";
 import * as crypto from "node:crypto";
@@ -686,13 +691,25 @@ const commands: Readonly<Record<string, (args: Record<string, string>) => Promis
     });
     output({ base: String(carried.list.sequence), sha256: made });
   },
+  served: async ({ folder = "" }) => {
+    const { list, bytes } = await fetchCarried(readShipped());
+    const release = testedReleases(await publishedReleases()).at(-1);
+    if (release === undefined) throw new Error("no release is published to test with");
+    const { tools } = forCore(list, release);
+    const gets = Object.entries(tools).map(([tool, t]) => [tool, t.versions[0]!.version]);
+    fs.mkdirSync(folder, { recursive: true });
+    fs.writeFileSync(path.join(folder, LIST), bytes);
+    console.error(`Arroxy ${release} gets ${named(Object.fromEntries(gets))}`);
+    output({ release, sha256: sha256(bytes) });
+  },
   cache: async ({ folder, out, release }) =>
     cache(
       path.resolve(folder ?? ""),
       path.resolve(out ?? ""),
       release ?? "",
       `${process.platform}-${process.arch}` as Platform,
-      buildsAsked(),
+      // Of what is out already, the tests alone say whether it runs.
+      need("WHAT") === "served" ? {} : buildsAsked(),
     ),
   unpack: async ({ folder = "", out = "" }) => {
     const builds = await unpackWindows(builtList(folder), folder, path.resolve(out));

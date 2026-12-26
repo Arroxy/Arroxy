@@ -191,9 +191,10 @@ jobs:
   # more (scripts/ci-spare-macs.sh).  GitHub's Intel Mac isn't asked for: it is
   # so slow that the releases' own tests run past their time limits on it, which
   # would refuse a good version.  An update brings an Intel Mac the same yt-dlp,
-  # or the same Python code of gallery-dl's; a new Python pinned for gallery-dl
-  # is tried on both chips before it reaches main.  A run of every tool may bring
-  # an Intel Mac a program of its own, which this doesn't test.
+  # or the same Python code of gallery-dl's; what went out is tried there once a
+  # day, which only tells (tools-intel.yml), and a new Python pinned for
+  # gallery-dl on both chips before it reaches main.  A run of every tool may
+  # bring an Intel Mac a program of its own, which this doesn't test.
   mac:
     needs: [look, build]
     strategy:
