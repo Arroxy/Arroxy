@@ -10,7 +10,7 @@ import {
   openJustThisOnce,
   pasteRow,
   routeCore,
-  settingsLine,
+  addBar,
   tabTo,
   pasteLinks,
 } from "./journey.ts";
@@ -74,7 +74,7 @@ test("a pasted link that names a video and its list shows the video on its card,
   ).toBeVisible();
 });
 
-test("a pasted list's pane keeps only the list's own, its profile and choices the settings line's: a quality and a subtitle language picked there reach the videos its Download starts, which waits until the window has the list's task as that change left it", async () => {
+test("a pasted list's pane keeps only the list's own, its profile and choices the add bar's: a quality and a subtitle language picked there reach the videos its Download starts, which waits until the window has the list's task as that change left it", async () => {
   const { page, scenario } = await journey(browser, "fresh", { everything: true });
   const core = await routeCore(page);
   await pasteLinks(page, "http://fixture.test/list/playlist");
@@ -82,15 +82,15 @@ test("a pasted list's pane keeps only the list's own, its profile and choices th
   await page.getByRole("button", { name: "Choose first…" }).click();
   const details = page.getByRole("complementary", { name: /^Choose from the / });
   await expect(details.getByRole("grid", { name: "Which videos?" })).toBeVisible();
-  // One for all is the line's profile: the pane has no profile, quality or folder of its own.
+  // One for all is the bar's profile: the pane has no profile, quality or folder of its own.
   await expect(details.getByRole("button", { name: "One for all of them" })).toBeVisible();
   await expect(details.getByRole("button", { name: "A different profile for some" })).toBeVisible();
   await expect(details.getByRole("button", { name: /^Profile: / })).toHaveCount(0);
   await expect(details.getByRole("button", { name: "These downloads' choices" })).toHaveCount(0);
   await expect(details.getByRole("combobox", { name: "Highest quality" })).toHaveCount(0);
-  // The line stays, and its change reaches every video the pane's Download starts. The change
+  // The bar stays, and its change reaches every video the pane's Download starts. The change
   // moves the list's task on, and until the window has the task as the last change left it, the
-  // pane's Download waits, even once the line's own writes have landed: it would answer the
+  // pane's Download waits, even once the bar's own writes have landed: it would answer the
   // task the core has moved past, and be refused. Here the window has it as the first change
   // left it only once the second is written.
   const taskAt = (revision: string) =>
@@ -106,15 +106,11 @@ test("a pasted list's pane keeps only the list's own, its profile and choices th
     .click();
   await once.getByRole("checkbox", { name: "German", exact: true }).click();
   await page.keyboard.press("Escape");
-  await expect(
-    settingsLine(page).getByRole("button", {
-      name: "Highest quality: Up to 720p, changed for this download",
-    }),
-  ).toBeVisible();
-  await expect(
-    settingsLine(page).getByRole("button", { name: /^Subtitles: .*German/ }),
-  ).toBeVisible();
-  await expect(settingsLine(page)).toHaveAttribute("aria-busy", "false");
+  // The button says both, by name even where its width shows only the first.
+  const changed = addBar(page).getByRole("button", { name: /^Just this once/ });
+  await expect(changed).toHaveAccessibleName(/^Just this once: Up to 720p and Subtitles: .*German/);
+  await expect(changed).toContainText("Up to 720p");
+  await expect(changed).toHaveAttribute("aria-busy", "false");
   const download = details.getByRole("button", { name: "Download 5 videos" });
   await expect.poll(() => second.asked).toBeGreaterThan(0);
   first.release();

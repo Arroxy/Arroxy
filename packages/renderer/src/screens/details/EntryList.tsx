@@ -273,7 +273,7 @@ export function EntryList({
   screened,
 }: {
   p: EntriesPrompt;
-  /** The list was pasted: One for all's profile is the paste bar's, on its settings line, not the pane's. */
+  /** The list was pasted: One for all's profile is the add bar's, not the pane's. */
   onBar?: boolean | undefined;
   /** The core's judgment of the answer as picked: each entry it judges otherwise than its record says, by a profile given or a choice changed, and which entries the preselection then keeps. */
   screened: Screened | undefined;

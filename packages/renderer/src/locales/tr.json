@@ -617,7 +617,6 @@
     "line": {
       "label": "İndirme ayarları",
       "height": "En fazla {n}p",
-      "subtitles": "Altyazı: {languages}",
       "noSubtitles": "Altyazı yok",
       "other": "{name}: {value}",
       "changed": "{name}: {value}, bu indirme için değiştirildi",

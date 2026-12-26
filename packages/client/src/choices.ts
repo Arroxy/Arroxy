@@ -1,5 +1,5 @@
 // The choices as every client's editor lists them: in which group, in what
-// order, and which four a paste's settings line offers. A choice's name is
+// order, and which four a paste shows first (`quickSettings`). A choice's name is
 // `value.ChoiceKey.<key>` in this package's catalog, so a group's rows, the
 // quick settings and the CLI's prompts all call it the same.
 // How a client edits each row (a menu, buttons, typed text) is the client's.
@@ -110,8 +110,8 @@ export const choiceGroups: ReadonlyArray<ChoiceGroup> = (
 ).map(([id, keys]) => ({ id, keys }));
 
 /**
- * The four choices a paste's settings line offers, in its order, each with
- * what its editor row offers.
+ * The four choices shown first among those a paste changes, in this order,
+ * each with what its editor row offers.
  */
 export const quickSettings: ReadonlyArray<Key> = [
   "kind",

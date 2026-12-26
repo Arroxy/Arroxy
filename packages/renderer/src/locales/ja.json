@@ -617,7 +617,6 @@
     "line": {
       "label": "ダウンロード設定",
       "height": "最大 {n}p",
-      "subtitles": "字幕：{languages}",
       "noSubtitles": "字幕なし",
       "other": "{name}：{value}",
       "changed": "{name}：{value}（このダウンロードのみ変更）",

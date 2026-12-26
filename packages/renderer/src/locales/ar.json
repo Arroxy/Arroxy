@@ -617,7 +617,6 @@
     "line": {
       "label": "إعدادات التنزيل",
       "height": "حتى {n}p",
-      "subtitles": "الترجمة: {languages}",
       "noSubtitles": "بدون ترجمة",
       "other": "{name}: {value}",
       "changed": "{name}: {value}، وقد غُيّر لهذا التنزيل فقط",

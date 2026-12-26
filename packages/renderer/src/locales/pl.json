@@ -617,7 +617,6 @@
     "line": {
       "label": "Ustawienia pobierania",
       "height": "Do {n}p",
-      "subtitles": "Napisy: {languages}",
       "noSubtitles": "Bez napisów",
       "other": "{name}: {value}",
       "changed": "{name}: {value}, zmienione dla tego pobierania",

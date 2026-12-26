@@ -27,6 +27,7 @@ import {
 } from "@/components/ui/popover";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useText } from "@/i18n";
+import { ProfileTile } from "@/screens/queue/AddTiles";
 import { cn } from "@/lib/utils";
 import { type Profile, useStore } from "@/store";
 import { useLinks, useShowLinks } from "@/view/links";
@@ -373,7 +374,10 @@ export function PerSitePicker({
   onSite,
   onPick,
   onOpenChange,
+  tile = false,
 }: {
+  /** Its button is the add bar's profile tile. */
+  tile?: boolean | undefined;
   line: Extract<ProfileLine, { kind: "perSite" }>;
   downloads: Covers;
   onSite: (site: PasteSite, profile: string | null) => void;
@@ -386,18 +390,24 @@ export function PerSitePicker({
   const shown = shownProfilesOf(s.profiles);
   return (
     <Popover onOpenChange={onOpenChange}>
-      <PopoverTrigger
-        render={
-          <Button
-            variant="ghost"
-            className="h-8 min-w-0 shrink justify-start gap-2 rounded-full border border-site/50 bg-site/5 px-2 text-start aria-expanded:bg-muted"
-          />
-        }
-      >
-        <Layers aria-hidden className="size-4 shrink-0 text-site" />
-        <span className="font-medium">{x.t("add.site.perSite")}</span>
-        <ChevronDown aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-      </PopoverTrigger>
+      {tile ? (
+        <PopoverTrigger
+          render={<ProfileTile icon={Layers} value={x.t("add.site.perSite")} site />}
+        />
+      ) : (
+        <PopoverTrigger
+          render={
+            <Button
+              variant="ghost"
+              className="h-8 min-w-0 shrink justify-start gap-2 rounded-full border border-site/50 bg-site/5 px-2 text-start aria-expanded:bg-muted"
+            />
+          }
+        >
+          <Layers aria-hidden className="size-4 shrink-0 text-site" />
+          <span className="font-medium">{x.t("add.site.perSite")}</span>
+          <ChevronDown aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+        </PopoverTrigger>
+      )}
       <PopoverContent align="start" className="w-[min(36rem,calc(100vw-2rem))] gap-3 p-3">
         <PopoverHeader>
           <PopoverTitle>{x.t("add.site.perSiteTitle")}</PopoverTitle>

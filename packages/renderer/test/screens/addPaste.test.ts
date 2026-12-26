@@ -3,15 +3,7 @@
 // Shows: profiles, queue.
 import type { Browser, Page } from "playwright";
 import { afterAll, beforeAll, test } from "vitest";
-import {
-  journey,
-  linkBox,
-  pasteLinks,
-  pasteRow,
-  routeCore,
-  settingsLine,
-  tabTo,
-} from "./journey.ts";
+import { journey, linkBox, pasteLinks, pasteRow, routeCore, addBar, tabTo } from "./journey.ts";
 import { expect, launch, SOON_MS } from "./window.ts";
 
 let browser: Browser;
@@ -62,7 +54,7 @@ test("Paste, reached and pressed by keys alone, looks the copied links up into t
   await expect(pasteRow(page, "q003")).toContainText("Looked up, ready to download");
   // A paste with focus on a button is the bar's too.
   await page.evaluate(() => navigator.clipboard.writeText("http://fixture.test/item/q004"));
-  await settingsLine(page)
+  await addBar(page)
     .getByRole("button", { name: /^Profile: / })
     .focus();
   await page.keyboard.press("ControlOrMeta+V");

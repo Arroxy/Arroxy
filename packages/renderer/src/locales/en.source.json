@@ -2249,15 +2249,11 @@
     "line": {
       "label": {
         "text": "Download settings",
-        "note": "Accessible name of the one-line summary of download settings (quality, subtitles, folder) shown by the paste box."
+        "note": "Accessible name of the one-line summary of download settings (quality, subtitles, folder) shown under the video on the Watch screen."
       },
       "height": {
         "text": "Up to {n}p",
         "note": "Chip in the settings summary: maximum video height. {n} is a number of pixels such as 1080; 'p' is the usual unit mark."
-      },
-      "subtitles": {
-        "text": "Subtitles: {languages}",
-        "note": "Chip in the settings summary listing chosen subtitles. {languages} is a list of language names."
       },
       "noSubtitles": {
         "text": "No subtitles",

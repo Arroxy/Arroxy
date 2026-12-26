@@ -494,7 +494,7 @@ The whole sentence ("Replaces Built in: 1080p", "Built into 1080p video") and wh
 Each layer colour reaches 4.5:1 as text on the page in both themes, so the same token colours the source words and the 1 px stripe at a row's start.
 
 **A site's profile is violet.**
-Where the profile shown is a site's, the add bar's picker, its chip naming the site, the Per link button and the profile the Sites screen names for a site wear `site`, a violet ring and words.
+Where the profile shown is a site's, the add bar's profile tile, Watch's picker with its chip naming the site, the Per link button and the profile the Sites screen names for a site wear `site`, a violet ring and words.
 Violet is the hue of your changes to a profile: both are a profile you chose to keep, while the primary blue marks this download and the actions, and a pick for this download only stays grey.
 It is a token of its own holding `layer-profile`'s values, so the two can part without a search through every violet.
 The words always come with it: the chip names the site, and so does the line under the add bar.
@@ -810,20 +810,26 @@ So has the row of a transcript made for a finished download, with the scroll ico
 Why: a file has no picture to wait for, and the icon says what it is before its name is read.
 
 **The add bar's tiles are the one place a button grows.**
-Under the paste box, the buttons that start a download (Download; or This video and The playlist; or One video and A playlist) are 48 px tiles with an 8 px radius, sharing the bar's width with the profile card, which is as tall: its picker and Just this once are 24 px each, side by side where they fit, else one under the other.
-Where the pointer is a finger each is 36 px, and the card grows with them.
-Choose first… and Several links are 32 px outlined tiles with a chevron, sharing the row beneath them whatever the box holds, so no link moves them.
+Under the paste box, the buttons that start a download (Download; or This video and The playlist; or One video and A playlist) are 48 px tiles with an 8 px radius, sharing the bar's width with the profile's tile, which is as tall and opens its picker from anywhere on it.
+It shows "Profile" in small words over the profile's name, inside a field's border, so it reads as what the download is made with, never as one more way to download.
+Choose first…, Several links and Just this once are 32 px outlined tiles with a chevron, sharing the row beneath them whatever the box holds, so no link moves them; where the profile's tile stands beside Download, Just this once is under it and as wide; for a finger it is 36 px.
+In a narrow bar the three give up their chevrons together, and in a narrower one their icons, so their words stay whole.
 A tile holds its icon, its title and, when it has a menu, its ▾.
-A line at the bar's foot, under every button of it, says what pressing Download does only where neither the tiles nor the card do, never only in a hint:
+A line at the bar's foot, under every button of it, says what pressing Download does only where the tiles don't, never only in a hint:
 which part of a list it takes, that it makes another copy of what you have, or left out what is already in Downloads, that the link lacks what the profile makes, that a link may be a list, or where a link's own file lands and that the picked profile isn't used for it.
 For one plain video, or a list taken whole, there is none.
 Every other button keeps the 32 px and the full rounding of Layout and Shapes.
 Why: adding a link is the app's one everyday job and the bar its front door, so its first press gets the biggest target, in the shape old Arroxy's users know; two tiles of one size side by side read as two ways to take the link, a video or its list, not an action and an extra; and a tile keeps its place and size while late facts change only its label (No button waits).
+The profile is picked for most links and decides what Download makes, so it is the one other thing as tall.
+Ruled out: the profile and Just this once in one box beside Download, 24 px each, where the button used daily was no bigger than the one used now and then, and most of the box took no press.
 
-**The profile comes first, and Just this once stands beside it**, on the add bar, on Watch and, as its icon alone, on Explore's toolbar.
+**The profile comes first, and Just this once stands by it**, under it on the add bar, beside it on Watch and, as its icon alone, on Explore's toolbar.
 The profile's picker lists the profiles and nothing else, by group, in three columns, or two where it is narrow, each read down, so all of them show at once.
 Just this once opens the pinned choices, the very rows the choices editor leads with, for these downloads alone, and after them any other choice these downloads change: a changed one is blue with its way back, and Reset all, Save and All choices… stay in sight under them.
-What it changes shows beside it as links, each with its way back, so nothing changed is hidden behind the button, whose words turn blue too.
+What it changes shows without opening it, each value saying which choice it is, so nothing changed is hidden, and the button turns blue.
+On Watch the values stand beside it as links, each with its way back.
+On the add bar they take the place of the button's words, as many as fit whole and "+N" for the rest, with every one in its hint: a line of links made the bar grow with each change, which moved the open panel and left a hole under Download.
+With one choice changed it opens on that choice's values, so changing it again takes no more presses than a link did.
 Until the person changes a pin, a line in it says how a choice comes to be there.
 Why: a profile is for every day and a one-time change for now and then, so each has a place of its own; and which few choices matter differs from person to person, which their pins already say.
 Ruled out: both in the profile's picker, where the changes took more room than the profiles; and an icon alone on the add bar, which looks like Choose first…'s and says nothing until pointed at.

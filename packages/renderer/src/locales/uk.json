@@ -617,7 +617,6 @@
     "line": {
       "label": "Налаштування завантаження",
       "height": "До {n}p",
-      "subtitles": "Субтитри: {languages}",
       "noSubtitles": "Без субтитрів",
       "other": "{name}: {value}",
       "changed": "{name}: {value}, змінено для цього завантаження",

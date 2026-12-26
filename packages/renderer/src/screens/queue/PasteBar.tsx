@@ -14,8 +14,9 @@
 // will do, never which tiles there are or where. The tiles send the add's
 // own actions (`accept`, `download_item`, `answer_paused`…), a list's How
 // many through the add's Download's own slot, so the look-up's task is
-// what starts. Beside them, the profile card picks the profile for this
-// paste (`QuickSettings`). Choose first… (Enter) opens the paste's question
+// what starts. Beside them, the profile's tile picks the profile for this
+// paste, and under it Just this once changes single choices
+// (`QuickSettings.tsx`). Choose first… (Enter) opens the paste's question
 // in the side pane, the app's chooser; Several links opens its composer.
 // The box never holds a second link: several, however they came, are the side
 // pane's, and links the clipboard watch found wait as one row under the box
@@ -61,7 +62,12 @@ import { useMakeDefault } from "@/view/makeDefault";
 import { usePastePane } from "@/screens/queue/pastePane";
 import { SeveralLinksPane } from "@/screens/queue/SeveralLinks";
 import { readFiles, withFiles } from "@/view/several";
-import { QuickSettings, withoutChanges } from "@/screens/queue/QuickSettings";
+import {
+  JustThisOnce,
+  ProfilePicker,
+  useShownProfile,
+  withoutChanges,
+} from "@/screens/queue/QuickSettings";
 import { type Covers, ProfileWhy, useKeepFor, usePickFor } from "@/screens/queue/SiteProfile";
 import { linesNow } from "@/view/links";
 import { useForget } from "@/screens/signins/SiteProfiles";
@@ -149,7 +155,7 @@ export function PasteBar({
   flowNow.current = work;
   // Nothing in the panel moves, goes or turns off while a button of it is pressed: what comes
   // meanwhile shows once the press is over.
-  const [pressing, press, moving] = usePressing();
+  const [pressing, press] = usePressing();
   const flow = useDrawn(work, pressing);
   const { text, paste, rows, options, links, cardLink, looking, busy, said } = flow;
   const clear = pasteActions(paste, "clear");
@@ -371,6 +377,11 @@ export function PasteBar({
       void edit(own.map((t) => ({ ref: t.ref, patch: { inheritProfile: true } }) as never));
     if (named !== undefined) options.back();
   };
+  const lineProfile = useShownProfile(line);
+  const heardPicker = (open: boolean) => {
+    pickerOpen.current = open;
+    setPicker(open && !linked);
+  };
   const siteProfile = {
     line,
     // One pasted page whose media is embedded from another site, while the
@@ -399,7 +410,7 @@ export function PasteBar({
   // What the choices reach: the downloads one Download starts, else one; a list's uncounted.
   const reach = Math.max(starts ?? (rows.length || links.length), 1);
   const of = starts === undefined && rows.some(isListRow) ? "list" : "downloads";
-  // What the profile card and All choices… reach: the links typed, while
+  // What the profile's tile and All choices… reach: the links typed, while
   // they are what the plan is of, else the paste's downloads; a list's link
   // uncounted.
   const covers: Covers = links.length
@@ -541,11 +552,13 @@ export function PasteBar({
         onEdit={flow.editPaste}
         shown={shown}
         choicesOf={choicesOf}
-        profileCard={
-          <QuickSettings
-            card
+        profileTile={
+          <ProfilePicker tile profile={siteProfile} downloads={covers} onOpenChange={heardPicker} />
+        }
+        justThisOnce={
+          <JustThisOnce
+            look="tile"
             saving={options.saving}
-            pressing={moving}
             values={options.values as Draft}
             onChange={options.change}
             // A looked-up link's task knows its library type, which the plan of the bare link can't.
@@ -559,12 +572,10 @@ export function PasteBar({
             saves={saves}
             downloads={covers}
             oneItem={oneItem}
-            profile={siteProfile}
+            each={line.kind === "perSite"}
+            profile={lineProfile}
             onAllChoices={() => side.show("choices")}
-            onPicker={(open) => {
-              pickerOpen.current = open;
-              setPicker(open && !linked);
-            }}
+            onOpenChange={heardPicker}
           />
         }
         profileWhy={
@@ -708,11 +719,14 @@ export function PasteButton({ disabled, onClick }: { disabled?: boolean; onClick
   );
 }
 
+/** How wide the profile's tile is beside a download tile, and Just this once under it. */
+const beside = "@lg/paste:w-54 @2xl/paste:w-64 @3xl/paste:w-80";
+
 /**
- * The download tiles and the profile card beside them: side by side where
- * the bar has room, the profile card under the tiles where it hasn't, and
+ * The download tiles and the profile's tile beside them: side by side where
+ * the bar has room, the profile's under the others where it hasn't, and
  * every tile in a column where even two don't fit. With no tiles (`null`),
- * the card alone, full width. The card keeps its place in the tree with
+ * the profile's alone, full width. It keeps its place in the tree with
  * tiles or without, so a popover opened from it stays open as the tiles
  * come or go, as when a look-up ends.
  */
@@ -723,7 +737,7 @@ export function TilesRow({
   tiles: ReactElement | ReadonlyArray<ReactElement> | null;
   profile: ReactNode;
 }) {
-  // Two tiles need more of the bar than one before the card fits beside them.
+  // Two tiles need more of the bar than one before the profile's fits beside them.
   const two = Array.isArray(tiles);
   return (
     <div className={cn("flex flex-col gap-2", two ? "@2xl/paste:flex-row" : "@lg/paste:flex-row")}>
@@ -732,14 +746,8 @@ export function TilesRow({
       )}
       <div
         className={cn(
-          "@container/profile flex shrink-0 flex-col",
-          tiles === null
-            ? "@lg/paste:flex-1"
-            : two
-              ? "@2xl/paste:w-64"
-              : "@lg/paste:w-60 @2xl/paste:w-64",
-          // Wide enough for the picker and Just this once side by side.
-          tiles !== null && "@3xl/paste:w-84",
+          "flex shrink-0 flex-col",
+          tiles === null ? "@lg/paste:flex-1" : two ? "@2xl/paste:w-64 @3xl/paste:w-80" : beside,
         )}
       >
         {profile}
@@ -761,9 +769,19 @@ function DoesLine({ children }: { children: ReactNode }) {
   );
 }
 
-/** The bar's last row: the row tiles, which share its width whatever the box holds. */
-export function AddFoot({ children }: { children: ReactNode }) {
-  return <div className="grid min-w-0 gap-2 @sm/paste:grid-cols-2">{children}</div>;
+/**
+ * The bar's last row: the row tiles, which share its width whatever the box
+ * holds, the first two evenly, so none moves as a link gives one a menu; and
+ * at its end Just this once (`once`), under the profile's tile and as wide
+ * where that stands beside a download tile.
+ */
+export function AddFoot({ children, once }: { children: ReactNode; once: ReactNode }) {
+  return (
+    <div className="flex min-w-0 flex-col gap-2 @lg/paste:flex-row">
+      <div className="grid min-w-0 flex-1 gap-2 @[20rem]/paste:grid-cols-2">{children}</div>
+      <div className={cn("flex shrink-0 flex-col", beside)}>{once}</div>
+    </div>
+  );
 }
 
 // What the panel draws of the add work; the rest are its verbs, which act on what is there now.
@@ -837,7 +855,8 @@ function Panel({
   onEdit,
   shown,
   choicesOf,
-  profileCard,
+  profileTile,
+  justThisOnce,
   profileWhy,
 }: {
   /** The window's add work, as the panel draws it (`useDrawn`). */
@@ -858,8 +877,10 @@ function Panel({
   shown: string | undefined;
   /** What a link of the paste resolved, once read (`usePasteChoices`). */
   choicesOf: ReturnType<typeof usePasteChoices>;
-  /** The profile card beside the tiles. */
-  profileCard: ReactNode;
+  /** The profile's tile, beside the download tiles. */
+  profileTile: ReactNode;
+  /** Just this once, in the last row under the profile's tile. */
+  justThisOnce: ReactNode;
   /** Why the links get the profile it shows, under both. */
   profileWhy: ReactNode;
 }) {
@@ -1385,11 +1406,11 @@ function Panel({
         <TilesRow
           // A paste of several waiting with nothing in the box: its row's Download is the one.
           tiles={kind === "none" && several ? null : tiles}
-          profile={profileCard}
+          profile={profileTile}
         />
       )}
       {profileWhy}
-      <AddFoot>
+      <AddFoot once={justThisOnce}>
         {kind === "both" ? (
           <ChooseWhich
             open={which}
@@ -1722,7 +1743,7 @@ function PasteChoices({
   /** The paste's one link, whose title the pane names. */
   one: Task | undefined;
   /**
-   * The downloads the choices reach, as the profile card counts them; a
+   * The downloads the choices reach, as the profile's tile counts them; a
    * list the core hasn't counted yet reaches every entry it will start.
    */
   covers: Covers;

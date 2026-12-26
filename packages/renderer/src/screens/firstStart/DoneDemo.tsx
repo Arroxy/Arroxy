@@ -31,7 +31,7 @@ import { ClipboardList, SlidersHorizontal } from "lucide-react";
 import { AddFoot, AddFrame, LinkField, PasteButton, TilesRow } from "@/screens/queue/PasteBar";
 import { AddCard } from "@/screens/queue/AddCard";
 import { DownloadTile, RowTile } from "@/screens/queue/AddTiles";
-import { QuickSettings } from "@/screens/queue/QuickSettings";
+import { JustThisOnce, ProfilePicker } from "@/screens/queue/QuickSettings";
 import { DownloadsBar } from "@/screens/queue/DownloadsBar";
 import { ScreensNav, SettingsEntry } from "@/screens/nav/ScreensNav";
 import { type Action, type Task, useStore } from "@/store";
@@ -279,28 +279,27 @@ export function DoneDemo() {
                         />
                       }
                       profile={
-                        <QuickSettings
-                          card
-                          saving={false}
-                          values={{}}
-                          onChange={none}
-                          resolved={undefined}
-                          folders={1}
-                          saves={[]}
+                        <ProfilePicker
+                          tile
+                          profile={{ line: profileLine([]), onPick: none, onSite: none }}
                           downloads={1}
-                          profile={{
-                            line: profileLine([]),
-                            onPick: none,
-                            onBack: none,
-                            onKeep: none,
-                            onSite: none,
-                          }}
-                          onAllChoices={none}
-                          onPicker={none}
+                          onOpenChange={none}
                         />
                       }
                     />
-                    <AddFoot>
+                    <AddFoot
+                      once={
+                        <JustThisOnce
+                          look="tile"
+                          values={{}}
+                          onChange={none}
+                          resolved={undefined}
+                          saves={[]}
+                          downloads={1}
+                          onAllChoices={none}
+                        />
+                      }
+                    >
                       <RowTile
                         icon={SlidersHorizontal}
                         title={x.t("add.bar.chooseFirst")}

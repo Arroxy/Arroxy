@@ -1,9 +1,10 @@
 // The add bar's tiles (DESIGN.md, Components, "The add bar's tiles are the
 // one place a button grows"): a download tile, 48 px with an 8 px radius,
 // filled for the main one and outlined beside it, with its ▾ when it has a
-// menu; a row tile, 32 px and outlined with a chevron, for Choose first…
-// and Several links; and what a list's ▾ holds, How many and Add without
-// starting. Each is drawn from what its caller says; none decides what it
+// menu; the profile's tile, as tall, which opens its picker; a row tile,
+// 32 px and outlined with a chevron, for Choose first…, Several links and,
+// in its look (`rowTile`), Just this once; and what a list's ▾ holds, How
+// many and Add without starting. Each is drawn from what its caller says; none decides what it
 // sends.
 import { type ReactNode, type Ref, useState } from "react";
 import { ChevronDown, ChevronRight, Download, ListPlus, type LucideIcon } from "lucide-react";
@@ -17,6 +18,7 @@ import {
   PopoverTitle,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { OneLine } from "@/components/coded";
 import { Hinted } from "@/components/hint";
 import { Shortcut } from "@/components/shortcut";
 import { keysOf } from "@/commands/dispatch";
@@ -122,6 +124,59 @@ export function DownloadTile({
   );
 }
 
+/**
+ * The profile's tile beside the download tiles: "Profile" over `value`, what
+ * is picked, inside a field's border, as it picks one of several; violet for
+ * a site's own (`site`). It opens a popover, whose trigger's props it takes.
+ */
+export function ProfileTile({
+  icon: Icon,
+  value,
+  site,
+  label,
+  ...trigger
+}: {
+  icon: LucideIcon;
+  value: string;
+  site: boolean;
+  /** Its whole name, holding `value`, where its words don't say all of it. */
+  label?: string | undefined;
+} & Omit<React.ComponentProps<typeof Button>, "value">) {
+  const x = useText();
+  const name = x.t("pastePane.profile");
+  return (
+    <Button
+      {...trigger}
+      data-names
+      variant="outline"
+      className={cn(
+        "h-12 min-h-[calc(2lh+0.5rem)] w-full min-w-0 justify-start gap-2.5 rounded-md px-3 text-start",
+        site ? "border-site bg-site/5" : "border-field",
+      )}
+    >
+      {/* The button's name; the shown parts are its picture. */}
+      <span className="sr-only">{label ?? x.t("add.line.other", { name, value })}</span>
+      <Icon aria-hidden className={site ? "text-site" : "text-primary"} />
+      <span aria-hidden className="flex min-w-0 flex-1 flex-col leading-tight">
+        <span className="truncate text-xs font-normal text-muted-foreground">{name}</span>
+        <OneLine>{value}</OneLine>
+      </span>
+      <ChevronDown aria-hidden className="text-muted-foreground" />
+    </Button>
+  );
+}
+
+/**
+ * How a row tile looks. In a narrow bar the row's tiles give up their arrows
+ * together, and in a narrower one their icons, so their words stay whole.
+ */
+export const rowTile = {
+  button:
+    "h-8 w-full min-w-0 justify-start gap-2.5 rounded-md px-3 text-start @max-3xl/paste:gap-2 @max-3xl/paste:px-2.5 @max-xl/paste:px-2",
+  icon: "@max-xl/paste:hidden",
+  arrow: "opacity-70 @max-3xl/paste:hidden",
+};
+
 /** A row tile under the download tiles: 32 px, outlined, ending in a chevron, as it opens something. */
 export function RowTile({
   icon: Icon,
@@ -170,16 +225,13 @@ export function RowTile({
           disabled={disabled}
           aria-pressed={pressed}
           onClick={onClick}
-          className={cn(
-            "h-8 min-w-0 flex-none justify-start gap-2.5 rounded-md px-3 text-start @sm/paste:flex-1",
-            pressed && "bg-muted",
-          )}
+          className={cn(rowTile.button, pressed && "bg-muted")}
         />
       }
     >
-      <Icon aria-hidden />
+      <Icon aria-hidden className={rowTile.icon} />
       <span className="min-w-0 flex-1 truncate">{title}</span>
-      <Chevron aria-hidden className={cn("opacity-70", chevron === "end" && "rtl:-scale-x-100")} />
+      <Chevron aria-hidden className={cn(rowTile.arrow, chevron === "end" && "rtl:-scale-x-100")} />
     </Hinted>
   );
 }

@@ -617,7 +617,6 @@
     "line": {
       "label": "Paramètres de téléchargement",
       "height": "Jusqu'à {n}p",
-      "subtitles": "Sous-titres : {languages}",
       "noSubtitles": "Aucun sous-titre",
       "other": "{name} : {value}",
       "changed": "{name} : {value}, modifié pour ce téléchargement",

@@ -369,13 +369,13 @@ export async function openDetails(page: Page, row = page.locator("[role=row][dat
   return details;
 }
 
-/** The paste bar's settings line: its profile, the values the paste changes and Save. */
-export const settingsLine = (page: Page) => page.getByRole("group", { name: "Download settings" });
+/** The add bar: the link box, its tiles, the profile and Just this once. */
+export const addBar = (page: Page) => page.locator("[data-add-bar]");
 
-/** Opens Just this once, beside the settings line's picker: the pinned choices, to change for the paste alone. */
+/** Opens the add bar's Just this once: the pinned choices, to change for the paste alone. */
 export async function openJustThisOnce(page: Page) {
-  // Its name ends with how many choices are changed, once any is.
-  await settingsLine(page)
+  // Its name ends with what is changed, once anything is.
+  await addBar(page)
     .getByRole("button", { name: /^Just this once/ })
     .click();
   const once = page.getByRole("dialog", { name: "Just this once", exact: true });
@@ -383,9 +383,9 @@ export async function openJustThisOnce(page: Page) {
   return once;
 }
 
-/** Opens the settings line's picker, the list of profiles. */
+/** Opens the add bar's picker, the list of profiles. */
 export async function openPicker(page: Page) {
-  await settingsLine(page)
+  await addBar(page)
     .getByRole("button", { name: /^Profile: .*Switch profile$/ })
     .click();
   // A pick there is for the paste's downloads only.

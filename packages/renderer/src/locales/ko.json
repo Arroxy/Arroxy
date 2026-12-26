@@ -617,7 +617,6 @@
     "line": {
       "label": "다운로드 설정",
       "height": "최대 {n}p",
-      "subtitles": "자막: {languages}",
       "noSubtitles": "자막 없음",
       "other": "{name}: {value}",
       "changed": "{name}: {value}, 이 다운로드에서만 변경됨",

@@ -1269,7 +1269,7 @@ export function ExploreScreen({ downloads }: { downloads: OpenDownload }) {
           </ButtonGroup>
           {watched ? null : (
             <JustThisOnce
-              icon
+              look="icon"
               values={once}
               onChange={setOnce}
               resolved={planned?.choices}

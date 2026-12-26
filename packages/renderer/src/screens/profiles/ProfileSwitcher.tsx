@@ -5,9 +5,9 @@
 // its icon and name; hovering it says what picking it changes. The grid's
 // footer edits the one in use. The bar's button also says where the profile
 // came from (`own.chip`), wearing the site's mark when it is the site's.
-// Beside Just this once (`JustThisOnce`), on the add bar, on Watch and in
-// Explore, it is a plain button, the profile alone, over a list of the
-// profiles in their groups (`grouped`).
+// Where Just this once (`JustThisOnce`) stands too, on the add bar, on Watch
+// and in Explore, the profiles are listed by group (`grouped`); on the add
+// bar its button is a tile beside the download tiles (`tile`).
 import { Check, ChevronDown, Pencil, Plus, Settings2 } from "lucide-react";
 import {
   Archive,
@@ -46,6 +46,7 @@ import { useGo } from "@/view/nav";
 import { activeProfileOf, profileName, shownProfilesOf } from "@/view/profile";
 import { groupName, profilesByGroup } from "@/view/profileGroups";
 import { unmarked } from "@/lib/direction";
+import { ProfileTile } from "@/screens/queue/AddTiles";
 import { insideSwitch, isWhere, whereOf, whereRow, whereSwitches } from "@/view/subtitlesWhere";
 import { choiceName, choiceNames } from "@/view/value";
 
@@ -148,6 +149,7 @@ function ChangedDot({ label }: { label: string }) {
 export function ProfileSwitcher({
   own,
   grouped = false,
+  tile = false,
   onOpenChange,
   trigger,
   foot,
@@ -163,6 +165,11 @@ export function ProfileSwitcher({
   onOpenChange?: ((open: boolean) => void) | undefined;
   /** The popover lists the profiles by group, in columns, and its button is the profile alone. */
   grouped?: boolean | undefined;
+  /**
+   * Its button is the add bar's profile tile, which names where the profile
+   * came from (`own.chip`) only to screen readers, as the line under it says it.
+   */
+  tile?: boolean | undefined;
   /** The profile, a key, and what a pick does. */
   own: {
     readonly value: string;
@@ -170,13 +177,9 @@ export function ProfileSwitcher({
     /** How many downloads the pick covers, when counted; the popover says so. */
     readonly downloads?: number | undefined;
     /**
-     * Where the profile came from, after its name on the button. `quiet`:
-     * named only to screen readers, where something beside the button says it,
-     * as the line under the add bar does.
+     * Where the profile came from, after its name on the button.
      */
-    readonly chip?:
-      | { readonly text: string; readonly site: boolean; readonly quiet?: boolean }
-      | undefined;
+    readonly chip?: { readonly text: string; readonly site: boolean } | undefined;
     /** The popover's title and what a pick reaches, in place of the counted ones. */
     readonly title?: string | undefined;
     readonly scope?: ReactNode;
@@ -206,6 +209,10 @@ export function ProfileSwitcher({
   const Icon = profileIcon(p);
   const name = profileName(x.t, p);
   const changed = x.t("switcher.modified");
+  // One sentence a translator can order, holding the name the button shows (WCAG 2.5.3).
+  const label = own.chip
+    ? x.t("switcher.labelFrom", { profile: name, from: own.chip.text })
+    : x.t("switcher.label", { profile: name });
   const card = (on: boolean) =>
     grouped
       ? cn(
@@ -296,15 +303,15 @@ export function ProfileSwitcher({
       <PopoverTrigger
         render={
           trigger ??
-          (grouped ? (
+          (tile ? (
+            <ProfileTile icon={Icon} value={name} site={own.chip?.site === true} label={label} />
+          ) : grouped ? (
             <Button
               data-names
               variant="ghost"
               className={cn(
                 "h-8 min-w-0 shrink justify-start gap-2 px-2 text-start aria-expanded:bg-muted",
-                own.chip?.site === true &&
-                  !own.chip.quiet &&
-                  "rounded-full border border-site/50 bg-site/5",
+                own.chip?.site === true && "rounded-full border border-site/50 bg-site/5",
               )}
             />
           ) : (
@@ -316,22 +323,17 @@ export function ProfileSwitcher({
           ))
         }
       >
-        {trigger ? (
+        {tile ? undefined : trigger ? (
           <ChevronDown aria-hidden />
         ) : (
           <>
-            {/* One sentence a translator can order, holding the name
-              the button shows (WCAG 2.5.3); the shown parts are its picture. */}
-            <span className="sr-only">
-              {own.chip
-                ? x.t("switcher.labelFrom", { profile: name, from: own.chip.text })
-                : x.t("switcher.label", { profile: name })}
-            </span>
+            {/* The button's name; the shown parts are its picture. */}
+            <span className="sr-only">{label}</span>
             <Icon className="size-4 shrink-0 text-primary" aria-hidden />
             <OneLine className="min-w-0 font-medium" aria-hidden>
               {name}
             </OneLine>
-            {own.chip && !own.chip.quiet ? (
+            {own.chip ? (
               <span
                 aria-hidden
                 className={cn(

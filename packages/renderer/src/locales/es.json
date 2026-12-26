@@ -617,7 +617,6 @@
     "line": {
       "label": "Configuración de descarga",
       "height": "Hasta {n}p",
-      "subtitles": "Subtítulos: {languages}",
       "noSubtitles": "Sin subtítulos",
       "other": "{name}: {value}",
       "changed": "{name}: {value}, cambiado para esta descarga",

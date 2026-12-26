@@ -279,7 +279,7 @@ export function QuestionView({
   const holds =
     quiet && inPaste !== undefined && (paste.length > 1 || inPaste.spec.inputs.length > 1);
   // A pasted list's pane keeps only the list's own: its profile and choices for all its
-  // downloads are the paste bar's, on its settings line.
+  // downloads are the add bar's.
   const pastedList = quiet && own?.choicesReach === "entries";
   const save = holds ? q.actions.find((a) => a.code === "save_answer") : undefined;
   const kept = `answer.${keep}.${q.opened}`;

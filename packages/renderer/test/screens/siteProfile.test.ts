@@ -13,7 +13,7 @@ import {
   pasteLinks,
   pasteRow,
   routeCore,
-  settingsLine,
+  addBar,
 } from "./journey.ts";
 import { expect, launch } from "./window.ts";
 
@@ -29,7 +29,7 @@ async function paste(page: Page, link: string, title: string) {
   await expect(pasteRow(page, title)).toBeVisible();
 }
 const picker = (page: Page) =>
-  settingsLine(page).getByRole("button", { name: /^Profile: .*Switch profile$/ });
+  addBar(page).getByRole("button", { name: /^Profile: .*Switch profile$/ });
 /** The Undo of the toast that says `text`. */
 const toast = (page: Page, text: string) =>
   page.getByRole("listitem").filter({ hasText: text }).getByRole("button", { name: "Undo" });

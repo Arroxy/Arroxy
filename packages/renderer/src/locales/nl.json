@@ -617,7 +617,6 @@
     "line": {
       "label": "Downloadinstellingen",
       "height": "Tot {n}p",
-      "subtitles": "Ondertiteling: {languages}",
       "noSubtitles": "Geen ondertiteling",
       "other": "{name}: {value}",
       "changed": "{name}: {value}, gewijzigd voor deze download",

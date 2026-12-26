@@ -617,7 +617,6 @@
     "line": {
       "label": "Настройки загрузки",
       "height": "До {n}p",
-      "subtitles": "Субтитры: {languages}",
       "noSubtitles": "Без субтитров",
       "other": "{name}: {value}",
       "changed": "{name}: {value}, изменено для этой загрузки",
