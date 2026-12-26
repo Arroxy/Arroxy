@@ -2301,6 +2301,47 @@ describe("a walk", () => {
     }),
   );
 
+  // Hand-written from gallery-dl's twitter.py and bluesky.py: X's
+  // `TwitterHashtagExtractor` prints only a link to X's search for the tag,
+  // whose posts are a `search`'s, and `BlueskyHashtagExtractor` prints the
+  // posts itself.
+  it.effect("lists a hashtag's posts under its own link, named by its tag and never a search", () =>
+    Effect.gen(function* () {
+      const posts = (category: string, subcategory: string, ids = [3, 2]) =>
+        tweets(ids).map((m) => [
+          ...m.slice(0, -1),
+          { ...(m.at(-1) as object), category, subcategory },
+        ]);
+      const x = "https://x.com/hashtag/Cats";
+      const search = "https://x.com/search?q=%23Cats";
+      const onX = (l: string) =>
+        l === x
+          ? [[6, search, { category: "twitter", subcategory: "hashtag" }]]
+          : posts("twitter", "search");
+      const w = yield* walked(x, onX);
+      expect(w.batches.flat().map((r) => r.link)).toEqual([
+        "https://x.com/i/status/3",
+        "https://x.com/i/status/2",
+      ]);
+      const of = { kind: "gallery", newestFirst: true, title: "Cats" };
+      expect(w.headers).toMatchObject([{ link: x, ...of }]);
+      // One that goes on reads the search at once, and is still the hashtag's.
+      expect(w.cursors.at(-1)).toMatchObject({ listing: search });
+      const on = yield* walked(x, onX, undefined, {
+        listing: search,
+        position: 1,
+        at: { posts: 1, links: 0, rows: 1 },
+      });
+      expect(on.calls.map((c) => c.at(-1))).toEqual([search]);
+      expect(on.headers).toMatchObject([{ link: x, ...of }]);
+
+      const sky = "https://bsky.app/hashtag/Cats";
+      // One post is still a list of it.
+      const b = yield* walked(sky, posts("bluesky", "hashtag", [3]));
+      expect(b.headers).toMatchObject([{ link: sky, ...of }]);
+    }),
+  );
+
   // A list a term picks is named by it, whatever the link adds: a sort, a
   // page of the tag, an encoded name; one that names none keeps the old title.
   it.effect("names a list of a tag, a search or a subreddit by what its link names", () =>
@@ -2315,6 +2356,7 @@ describe("a walk", () => {
         ["https://www.pixiv.net/en/tags/%E9%A2%A8%E6%99%AF/artworks", "pixiv", "tag", "風景"],
         ["https://www.deviantart.com/search?q=cats", "deviantart", "search", "cats"],
         ["https://staff.tumblr.com/tagged/new%20features", "tumblr", "tag", "new features"],
+        ["https://mastodon.social/tags/r", "mastodon", "hashtag", "r"],
       ] as const) {
         const w = yield* walked(link, one(category, subcategory));
         expect(w.headers[0]?.title).toBe(title);

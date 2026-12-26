@@ -2217,6 +2217,7 @@ const LIST_SUBCATEGORIES = new Set([
   "favorite",
   "likes",
   "tag",
+  "hashtag",
   "search",
   "folder",
   "collection",
@@ -2260,10 +2261,11 @@ const isListing = (k: Obj) => {
 };
 // The listings of many accounts' posts that a term picks, not one account's
 // page: the list is named by that term, which its link holds.
-const BY_TERM = new Set(["tag", "search", "subreddit"]);
+const BY_TERM = new Set(["tag", "hashtag", "search", "subreddit"]);
 // What a link names such a list by: a query (`?q=`, `?tags=`), else the segment
 // after the path's last marker (`/tag/landscape`, `/BLOG/tagged/TAG`,
-// `/en/tags/TAG/artworks`, `/r/aww/top/`).  `undefined` when it names none.
+// `/en/tags/TAG/artworks`, `/hashtag/cats`, `/r/aww/top/`).  `undefined` when
+// it names none.
 const termOf = (link: string): string | undefined => {
   try {
     const u = new URL(link);
@@ -2272,7 +2274,11 @@ const termOf = (link: string): string | undefined => {
       if (q !== null && q.trim() !== "") return q;
     }
     const parts = u.pathname.split("/").filter((x) => x !== "");
-    const at = parts.findLastIndex((x) => ["tag", "tagged", "tags", "search", "r"].includes(x));
+    // One with a segment after it, since a tag can be named as a marker is.
+    const at = parts.findLastIndex(
+      (x, i) =>
+        i < parts.length - 1 && ["tag", "tagged", "tags", "hashtag", "search", "r"].includes(x),
+    );
     const term = at < 0 ? undefined : parts[at + 1];
     return term === undefined ? undefined : decodeURIComponent(term);
   } catch {
@@ -2312,6 +2318,17 @@ const redditRanking = (k: Obj, link: string) => {
 const rankedList = (k: Obj, link: string) =>
   (str(k, "category") === "deviantart" && str(k, "subcategory") === "tag") ||
   redditRanking(k, link);
+// Whether a run's first message only hops to the listing its link stands
+// for: a profile's (PROFILE_LISTINGS), or an X hashtag's, which gallery-dl
+// reads by X's search for the tag.
+const isHop = (m: Message) => {
+  const site = str(m.kwdict, "category") ?? "";
+  const sub = str(m.kwdict, "subcategory");
+  return (
+    m.type === 6 &&
+    ((sub === "user" && PROFILE_LISTINGS.has(site)) || (site === "twitter" && sub === "hashtag"))
+  );
+};
 // How many rows a walk's batch holds before the core is asked whether to
 // go on.
 const BATCH = 20;
@@ -2353,10 +2370,11 @@ const cursorOf = (j: Json | undefined): Cursor | undefined => {
 // `post` where it is one (`shapeOf`), and each link handed on, as a manga's
 // chapters, an entry its own probe reads.  One post that is a `post` lists
 // its videos and the links it hands on, and its offer holds its images.
-// A profile's run only hops to its listing (PROFILE_LISTINGS), which is
-// walked in a second run, under the profile's own link.
+// A profile's or an X hashtag's run only hops to its listing (`isHop`), which
+// is walked in a second run, under the link's own name and kind: a hashtag
+// is no search, though X's search lists it.
 // Positions count from the list's top.  `cursor` says where the last row is
-// (`Cursor`) and, for a profile, the listing hopped to, which a continued
+// (`Cursor`) and, after a hop, the listing hopped to, which a continued
 // walk runs from there.
 // The listing stops as soon as the walk has enough.
 const probeList = (
@@ -2376,7 +2394,7 @@ const probeList = (
     // gallery-dl reads the posts before `from` again to pass them.
     const requests = requestCount(report);
     requests.reach(given);
-    // The listing a profile hopped to, once its run showed it.
+    // The listing hopped to, once a run showed it.
     let listing = isObj(cursor) ? str(cursor, "listing") : undefined;
     // Each with where a walk goes on after it.
     const rows: Array<{ readonly entry: Entry; at: Place }> = [];
@@ -2391,9 +2409,11 @@ const probeList = (
     const header = (k: Obj, account: string | undefined): ListHeader => {
       return {
         link,
-        kind: SEARCH_LISTINGS.has(`${str(k, "category")}:${str(k, "subcategory")}`)
-          ? "search"
-          : "gallery",
+        kind:
+          listing === undefined &&
+          SEARCH_LISTINGS.has(`${str(k, "category")}:${str(k, "subcategory")}`)
+            ? "search"
+            : "gallery",
         // A profile lists its newest posts first; a manga its chapters in
         // order, a tag or a search as the site ranks them.
         newestFirst: str(k, "category") !== "mangadex" && !rankedList(k, link),
@@ -2507,11 +2527,7 @@ const probeList = (
       Effect.gen(function* () {
         if (held !== undefined) {
           if (!first(held, m)) return;
-          if (
-            m.type === 6 &&
-            str(m.kwdict, "subcategory") === "user" &&
-            PROFILE_LISTINGS.has(str(m.kwdict, "category") ?? "")
-          ) {
+          if (isHop(m)) {
             listing = m.url!;
             held = undefined;
             return;
