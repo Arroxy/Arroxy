@@ -10,7 +10,8 @@ import { onTestFinished } from "vitest";
 import { Deferred, Duration, Effect, Fiber, Logger, Scheduler } from "effect";
 import type { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
-import { keepLastCopies, migrations, ON_CREATE_LIMIT, openDatabase } from "../src/db.ts";
+import { migrations, ON_CREATE_LIMIT, openDatabase } from "../src/db.ts";
+import { fileOps } from "../src/files.ts";
 import { linkProfiles } from "../src/migrations/link-profiles.ts";
 import { offersWords, wordsOfOffers } from "../src/migrations/offers-words.ts";
 
@@ -67,27 +68,38 @@ const read = (dir: string, query: string, file = "arroxy.db") => {
 
 // A migration's copy is the way back from its mistakes, and copies of
 // older schemas grow the data folder: the last three are kept.
-it.effect("keeps the database copies from the last three migrations, newest by schema", () =>
-  Effect.gen(function* () {
-    const dir = yield* folder;
-    const backups = path.join(dir, "backups");
-    fs.mkdirSync(backups);
-    for (const name of [
-      "arroxy-schema-2.db",
-      "arroxy-schema-9.db",
-      "arroxy-schema-10.db",
-      "arroxy-schema-11.db",
-      "notes.txt",
-    ])
-      fs.writeFileSync(path.join(backups, name), "");
-    yield* keepLastCopies(backups);
-    expect(fs.readdirSync(backups).toSorted()).toEqual([
-      "arroxy-schema-10.db",
-      "arroxy-schema-11.db",
-      "arroxy-schema-9.db",
-      "notes.txt",
-    ]);
-  }),
+// Bug: the older ones went before the upgrade, so one that failed cost a copy.
+it.effect(
+  "an upgrade that fails, but for want of room, costs no database copy, and one that is done keeps its own, with no journal of an earlier one beside it, and the two newest others",
+  () =>
+    Effect.gen(function* () {
+      const dir = yield* folder;
+      // Fails part way: a table the first migration makes is already there.
+      older(dir, "CREATE TABLE tasks_queue (x)");
+      const backups = path.join(dir, "backups");
+      const copy = (n: number) => `arroxy-schema-${n}.db`;
+      fs.mkdirSync(backups);
+      for (const name of [2, 9, 10, 11].map(copy).concat("notes.txt"))
+        fs.writeFileSync(path.join(backups, name), "");
+      const upgrade = logging([], Effect.scoped(openDatabase(dir, 1, () => Effect.void)));
+      // As a copy cut short leaves it.
+      fs.writeFileSync(path.join(backups, `${copy(0)}-journal`), "");
+      expect((yield* upgrade)._tag).toBe("failed");
+      const all = [0, 10, 11, 2, 9].map(copy).concat("notes.txt");
+      expect(fs.readdirSync(backups).toSorted()).toEqual(all);
+      // The next start can't finish its copy: the one there stays, whole.
+      const { rename } = fileOps;
+      const kept = fs.readFileSync(path.join(backups, copy(0)));
+      fileOps.rename = () => Promise.reject(Object.assign(new Error("EIO"), { code: "EIO" }));
+      const cut = yield* Effect.exit(upgrade).pipe(
+        Effect.ensuring(Effect.sync(() => (fileOps.rename = rename))),
+      );
+      expect(cut._tag).toBe("Failure");
+      expect(fs.readFileSync(path.join(backups, copy(0)))).toEqual(kept);
+      older(dir, "DROP TABLE tasks_queue");
+      expect((yield* upgrade)._tag).toBe("open");
+      expect(fs.readdirSync(backups).toSorted()).toEqual([0, 10, 11].map(copy).concat("notes.txt"));
+    }),
 );
 
 it.effect(

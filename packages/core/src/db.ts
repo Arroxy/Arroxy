@@ -148,17 +148,17 @@ export const putOnDrive = <A, E, R>(sql: SqlClient.SqlClient, write: Effect.Effe
       ),
   ).pipe(drivePuts.withPermits(1));
 
-/**
- * Keeps the database copies in `backups` from the last three migrations,
- * newest by the schema version each holds, and removes the older ones;
- * any other file there stays.
- */
-export const keepLastCopies = (backups: string) =>
+// Removes from `backups` the database copies older than those of the last
+// three migrations, newest by the schema version each holds, `made` the one of
+// the migration just done, whatever its version; any other file there stays.
+// Only once a migration has committed, since one that fails must cost no copy;
+// what it can't remove waits for the next.
+const keepLastCopies = (backups: string, made: string) =>
   Effect.gen(function* () {
-    const copies = (yield* files.readdir(backups))
-      .filter((f) => /^arroxy-schema-\d+\.db$/.test(f))
+    const others = (yield* files.readdir(backups))
+      .filter((f) => /^arroxy-schema-\d+\.db$/.test(f) && f !== made)
       .toSorted((a, b) => Number(/\d+/.exec(b)?.[0]) - Number(/\d+/.exec(a)?.[0]));
-    for (const f of copies.slice(KEEP_BACKUPS)) yield* files.remove(path.join(backups, f));
+    for (const f of others.slice(KEEP_BACKUPS - 1)) yield* files.remove(path.join(backups, f));
   });
 
 export type BootFailure =
@@ -605,18 +605,28 @@ export const openDatabase = (
     if (schema < SCHEMA) {
       const backups = path.join(dataFolder, "backups");
       yield* files.mkdir(backups, 0o700);
-      const backup = path.join(backups, `arroxy-schema-${schema}.db`);
-      yield* files.remove(backup);
+      const name = `arroxy-schema-${schema}.db`;
+      const backup = path.join(backups, name);
+      // Whole before it takes the place of one an upgrade that failed left.
+      const copying = `${backup}.part`;
+      for (const f of [copying, `${copying}-journal`]) yield* files.remove(f);
       // Said before the copy, which can take as long as the rest.
       yield* onMigrating(schema, SCHEMA);
-      const copied = yield* Effect.exit(sql.backup(backup));
+      const copied = yield* Effect.exit(
+        Effect.gen(function* () {
+          yield* sql.backup(copying);
+          // Of a copy cut short there: SQLite would take it for the new one's
+          // own, and roll that back to nothing.
+          yield* files.remove(`${backup}-journal`);
+          yield* files.rename(copying, backup);
+        }),
+      );
       if (Exit.isFailure(copied)) {
-        const failure = yield* noRoom(copied.cause, file, sql, backup);
+        const failure = yield* noRoom(copied.cause, file, sql, copying);
         if (failure === undefined) return yield* Effect.failCause(copied.cause);
         yield* Effect.logError("no_room", Cause.pretty(copied.cause));
         return { _tag: "failed", failure };
       }
-      yield* keepLastCopies(backups);
       yield* sql.unsafe("PRAGMA wal_autocheckpoint = 0");
       // The failure's own cause is the one record of which step stopped the
       // update and why: the boot failure carries only the version and the copy.
@@ -636,6 +646,9 @@ export const openDatabase = (
       if (failure !== undefined) return { _tag: "failed", failure };
       yield* writeBack(file);
       yield* sql.unsafe("PRAGMA wal_autocheckpoint = 1000");
+      yield* keepLastCopies(backups, name).pipe(
+        Effect.catch((e) => Effect.logWarning("older database copies not removed", e)),
+      );
     }
     const reading = SqliteClient.make({ filename: file, readonly: true, busyTimeout: 0 }).pipe(
       Effect.provide(Reactivity.layer),
