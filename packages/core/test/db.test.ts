@@ -5,7 +5,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { expect, it } from "@effect/vitest";
+import { describe, expect, it } from "@effect/vitest";
 import { Deferred, Duration, Effect, Fiber, Logger, Scheduler } from "effect";
 import type { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
@@ -128,6 +128,82 @@ it.effect(
       ]);
     }),
 );
+
+// Bug: one such text stopped the upgrade at every start.  From the databases
+// saved from two releases, the older with its offers still on the downloads' rows.
+describe.each(["1.0.0", "1.2.2"])("the database saved from %s", (version) => {
+  it.effect(
+    "upgrades past texts of a download and its add that a drive damaged, taking each as never set and pausing what may then go another way, names their rows in the log, keeps the damaged texts in its copy and changes no other download; where it fails for another cause too, nothing is changed",
+    () =>
+      Effect.gen(function* () {
+        const dir = yield* folder;
+        fs.copyFileSync(
+          path.join(import.meta.dirname, `captured/databases/${version}.db`),
+          path.join(dir, "arroxy.db"),
+        );
+        const { user_version } = read(dir, "PRAGMA user_version")[0] as { user_version: number };
+        const tasks =
+          "SELECT id, add_key, input, choices, failure_code, want FROM tasks_tasks ORDER BY id";
+        const adds =
+          "SELECT key, inputs, choices, facts, repeats, want FROM tasks_adds ORDER BY key";
+        const rows = (query: string) => read(dir, query) as Array<Record<string, string | null>>;
+        const [tasksWere, addsWere] = [rows(tasks), rows(adds)];
+        const failed = tasksWere.find((t) => t["failure_code"] !== null)!;
+        const linkLost = tasksWere.find((t) => t["id"] !== failed["id"])!;
+        const offer =
+          version === "1.0.0" ? "offer = 'x', fetch_data = 'x'," : "unused_offer = 'x',";
+        older(
+          dir,
+          `PRAGMA ignore_check_constraints = ON;
+        UPDATE tasks_tasks SET input = '{"_tag' WHERE id = '${linkLost["id"]}';
+        UPDATE tasks_tasks SET ${offer} input = 'x', choices = 'x', choices_at = 1, saved = 'x',
+          rework = 'x', started_values = 'x', failure_params = 'x', covered = 'x'
+          WHERE id = '${failed["id"]}';
+        UPDATE tasks_adds SET inputs = 'x', choices = 'x', choices_at = 1, saved = 'x', facts = 'x',
+          repeats = 'x' WHERE key = '${failed["add_key"]}';
+        CREATE TABLE picked_folders (x)`,
+        );
+        const damaged = [rows(tasks), rows(adds)];
+        const logs: Array<string> = [];
+        const upgrade = logging(logs, Effect.scoped(openDatabase(dir, 1, () => Effect.void)));
+        // A table the last migration makes is already there.
+        expect((yield* upgrade)._tag).toBe("failed");
+        expect(logs.join("\n")).toMatch(/migration_failed.*picked_folders/s);
+        expect([rows(tasks), rows(adds)]).toEqual(damaged);
+        expect(read(dir, "PRAGMA user_version")).toEqual([{ user_version }]);
+        older(dir, "DROP TABLE picked_folders");
+        const opened = yield* upgrade;
+        expect(opened._tag).toBe("open");
+        expect(rows(tasks)).toEqual(
+          tasksWere.map((t) =>
+            t === failed
+              ? {
+                  ...t,
+                  input: '{"_tag":"link","url":""}',
+                  choices: "{}",
+                  failure_code: "engine_error",
+                  want: "paused",
+                }
+              : t,
+          ),
+        );
+        expect(rows(adds)).toEqual(
+          addsWere.map((a) =>
+            a["key"] === failed["add_key"]
+              ? { ...a, inputs: "[]", choices: "{}", facts: "{}", repeats: "[]", want: "paused" }
+              : a,
+          ),
+        );
+        const copy = (query: string) =>
+          read(dir, query, `backups/arroxy-schema-${user_version}.db`);
+        expect([copy(tasks), copy(adds)]).toEqual(damaged);
+        const told = logs.filter((l) => l.startsWith("damaged_texts_replaced"));
+        expect(told).toHaveLength(1);
+        for (const named of [failed["id"], failed["add_key"], `${linkLost["id"]}: input`])
+          expect(told[0]).toContain(named);
+      }),
+  );
+});
 
 // Bug: a full disk read as "Updating the database failed", which no room freed
 // seemed to help.  The refusal is hand-written as a full tmpfs gave it for the

@@ -76,6 +76,7 @@ import { startTimes } from "./migrations/start-times.ts";
 import { unkeyed } from "./migrations/unkeyed.ts";
 import { waitingLinks } from "./migrations/waiting-links.ts";
 import { words } from "./migrations/words.ts";
+import { replaceDamagedTexts } from "./damaged-texts.ts";
 import { randomId } from "./ids.ts";
 import { STARTING_PROFILE } from "./shipped.ts";
 import type { Micros } from "./time.ts";
@@ -449,6 +450,35 @@ const migrate = (sql: SqlClient.SqlClient, last: Effect.Effect<void, unknown> = 
     }),
   );
 
+// What SQLite answers for a text that is no JSON, and for other faults of a
+// statement; a full, held or failing drive has codes of its own.
+const SQLITE_ERROR = 1;
+// `migrate`, tried once more where a text a drive damaged can have stopped it
+// and one is found: as if that text had never been set, and with its row named
+// in the log.  The replacing is part of the second try's transaction, so where
+// that fails too the database stays as it was; the copy made before keeps the
+// text.
+const migrateDamaged = (sql: SqlClient.SqlClient, last: Effect.Effect<void, unknown>) =>
+  migrate(sql, last).pipe(
+    Effect.catchCause((cause) => {
+      if (sqliteCode(Cause.squash(cause)) !== SQLITE_ERROR) return Effect.failCause(cause);
+      return sql
+        .withTransaction(
+          Effect.gen(function* () {
+            const replaced = yield* replaceDamagedTexts(sql);
+            if (replaced.length === 0) return yield* Effect.failCause(cause);
+            yield* migrate(sql, last);
+            return replaced;
+          }),
+        )
+        .pipe(
+          Effect.flatMap((replaced) =>
+            Effect.logWarning("damaged_texts_replaced", replaced.join("\n")),
+          ),
+        );
+    }),
+  );
+
 const sizeOf = (file: string) =>
   Effect.map(
     Effect.orElseSucceed(files.stat(file), () => undefined),
@@ -634,7 +664,7 @@ export const openDatabase = (
       yield* sql.unsafe("PRAGMA wal_autocheckpoint = 0");
       // The failure's own cause is the one record of which step stopped the
       // update and why: the boot failure carries only the version and the copy.
-      const failure = yield* migrate(sql, roomToWriteBack(sql, file)).pipe(
+      const failure = yield* migrateDamaged(sql, roomToWriteBack(sql, file)).pipe(
         Effect.as(undefined),
         Effect.catchCause((cause) =>
           Effect.andThen(
