@@ -116,6 +116,7 @@ import {
 import type { Dispatcher, Lane, Offered, Reply } from "./dispatcher.ts";
 import { type Files, isFull, isOffline, orOffline } from "./files.ts";
 import {
+  driveWriting,
   folderFailure,
   type FolderState,
   folderOffline,
@@ -370,6 +371,7 @@ import {
   resourceOf,
   siteName,
   siteKeysOf,
+  savedKey,
   siteKeyOfWord,
 } from "./sites.ts";
 import type { PlayRefusal, PlayTask, PlaybackPaths, Playing } from "./playing.ts";
@@ -10166,6 +10168,15 @@ export const makeTasks = (
         folder = made.work;
       }
       yield* recordStarted(t.id, "begin", w.plan);
+      // Stopped while its drive still took what it had, it waits for that here,
+      // where it holds no slot and no turn at its site.
+      if (step.kind === "fetch" && (yield* sites().savingIn(folder))) {
+        const hold = driveWriting(path.dirname(folder), yield* now);
+        return {
+          _tag: "hold",
+          hold: { ...hold, keys: [...hold.keys, savedKey(folder)] },
+        } as const;
+      }
       return { _tag: "go", work: folder } as const;
     });
 

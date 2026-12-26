@@ -169,7 +169,7 @@ import {
   type SignInState,
 } from "./signins.ts";
 import { codeOf, dataFolderFiles as files, refusedByOs } from "./files.ts";
-import { fetchInto } from "./partials.ts";
+import { fetchInto, isSettling, settleAll } from "./partials.ts";
 import {
   dispatcherFor,
   type QuietHold,
@@ -2771,6 +2771,8 @@ const UNWRITTEN_WAIT: Micros = 60_000_000;
 // Event keys Sites' holds wake on.  A cooldown and a backoff are bound to
 // their route, so they also wake on the route setting changing.
 const pacingKey = (site: string) => `pacing:${site}`;
+/** Wakes what waits for a drive to take what a fetch left in this work folder (`savingIn`). */
+export const savedKey = (folder: string) => `saved:${path.basename(folder)}`;
 // Named beside it by a signed-in step's hold; Sites never wakes it.  The queue
 // skips a step for another's hold on the same keys, and an account's wait says
 // nothing of a signed-out step's.
@@ -11190,8 +11192,11 @@ export const makeSites = Effect.fn(function* (deps: {
                 runnerOf(
                   downloader,
                   "fetch",
-                  (inst, run, r, _route, _identity, _credential, offSite) =>
-                    Effect.ensuring(drive.over)(
+                  (inst, run, r, _route, _identity, _credential, offSite) => {
+                    let through = false;
+                    return Effect.ensuring(
+                      Effect.sync(() => (through = true)).pipe(Effect.andThen(drive.over)),
+                    )(
                       ownEnds(
                         fetchInto(
                           {
@@ -11212,8 +11217,14 @@ export const makeSites = Effect.fn(function* (deps: {
                             },
                             atSite: failedAtSite,
                             fetched: Effect.andThen(offSite, drive.begin),
+                            waiting: (wait) =>
+                              drive.begin.pipe(Effect.andThen(wait), Effect.ensuring(drive.over)),
+                            settled: onKey(savedKey(folder)),
                             wrote: (files) => files,
-                            cutBack: (bytes) => Effect.sync(() => cutBack.set(stepId(step), bytes)),
+                            cutBack: (bytes) =>
+                              Effect.sync(() => {
+                                if (!through) cutBack.set(stepId(step), bytes);
+                              }),
                           },
                           beganAgain((fresh) =>
                             Effect.scoped(
@@ -11238,7 +11249,8 @@ export const makeSites = Effect.fn(function* (deps: {
                           ),
                         ),
                       ),
-                    ),
+                    );
+                  },
                 ),
                 more.request ?? "fetch",
                 ended,
@@ -11583,8 +11595,15 @@ export const makeSites = Effect.fn(function* (deps: {
     // drain, after which each resumes from what it wrote at the next start.
     drain: Effect.suspend(() => {
       draining = true;
-      return FiberMap.clear(fibers);
+      // What a download stopped before left has as long as a running one's.
+      return Effect.all([FiberMap.clear(fibers), settleAll], {
+        concurrency: "unbounded",
+        discard: true,
+      });
     }),
+    // Whether the drive still takes what a stopped fetch left in this work
+    // folder: its next fetch has nothing else to do, and `savedKey` wakes it.
+    savingIn: (folder: string) => isSettling({ files: host.files, folder, name: "fetch" }),
     // The own speed limit of these tasks' downloads may be another now: each
     // that runs is fetched on at its new rate as soon as its turn at the site
     // comes, or from its next start (`limitedLater`).  Never waits.

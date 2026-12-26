@@ -772,6 +772,7 @@ const setup = Effect.gen(function* () {
         if (stopGate.value !== undefined) yield* Deferred.await(stopGate.value);
       }),
     progressOf: (step: StepRef) => progress.get(stepId(step)),
+    savingIn: () => Effect.succeed(false),
     // As Sites does, the size a fetch's progress last gave, kept once it ends.
     sizeOf: (step: StepRef) => {
       const p = progress.get(stepId(step));

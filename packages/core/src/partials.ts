@@ -105,7 +105,8 @@ const WATCH = "500 millis";
 // one, and one seen before it was joined proves the note.
 const LOOKS = [25, 40, 60, 100, 150, 250, 400, 600, 900];
 // How long the last note of a stopped fetch may take, since a pause waits
-// for it: past that, the one before it stands.
+// for it: past that, the one before it stands until the drive has the rest
+// (`settling`).
 const LAST = "5 seconds";
 // The room, in bytes, under which a write may have failed: more than yt-dlp
 // writes at once (4 MB at most) and holds back between writes.
@@ -149,6 +150,11 @@ export interface Folder {
   // Run once the fetch ended well, before the wait for its drive to take the
   // last of it, which can be minutes on a slow one.
   readonly fetched: Effect.Effect<void>;
+  // Runs a wait for the drive to take what the last fetch here left
+  // (`isSettling`), which can be minutes too.
+  readonly waiting: (wait: Effect.Effect<void>) => Effect.Effect<void>;
+  // Run once its drive took what an ended fetch left, or lost it.
+  readonly settled: Effect.Effect<void>;
 }
 /** A finished file, and how many bytes its tool says it holds, where it counts them. */
 export interface Wrote {
@@ -367,6 +373,42 @@ const mark = (o: Folder, run: Run) =>
       yield* dataFolderFiles.sync(file);
     }).pipe(Effect.ignore, Effect.uninterruptible);
   });
+// The ended fetches whose files their drive still takes, by where (`placeOf`).
+// It takes them though the fetch is stopped, and the next fetch there waits for
+// it: else a pause on a slow drive would cost a finished file whole, which only
+// its flush vouches for, as a quit or a crash then mostly does, and two fetches
+// would write one note.
+const settling = new Map<string, Fiber.Fiber<void>>();
+type Place = Pick<Folder, "files" | "folder" | "name">;
+// By the folder's real path, since one behind a link is reached by two, and not
+// by the task as the marks are: a download begun again on another drive waits
+// for nothing.
+const placeOf = (o: Place) =>
+  Effect.map(
+    Effect.orElseSucceed(o.files.realpath(o.folder), () => path.resolve(o.folder)),
+    (at) => path.join(at, o.name),
+  );
+/**
+ * Whether a drive still takes what a fetch of this name left in the folder.
+ * The next one there would only wait for that, so it is best not begun.
+ */
+export const isSettling = (o: Place) =>
+  settling.size === 0
+    ? Effect.succeed(false)
+    : Effect.map(placeOf(o), (at) => {
+        const fiber = settling.get(at);
+        return fiber !== undefined && fiber.pollUnsafe() === undefined;
+      });
+/** Gives every file a drive still takes as long as a stopped fetch gives its last note. */
+export const settleAll = Effect.suspend(() =>
+  Effect.timeoutOption(
+    Effect.forEach([...settling.values()], (f) => Fiber.await(f), {
+      concurrency: "unbounded",
+      discard: true,
+    }),
+    LAST,
+  ),
+);
 const unmark = (o: Folder) =>
   Effect.suspend(() =>
     marked.delete(markOf(o))
@@ -609,6 +651,9 @@ export const fetchInto = <A, E, R>(
 ) =>
   Effect.uninterruptibleMask((restore) =>
     Effect.gen(function* () {
+      const place = yield* restore(placeOf(o));
+      const before = settling.get(place);
+      if (before !== undefined) yield* restore(o.waiting(Effect.asVoid(Fiber.await(before))));
       let note: Note = {};
       const run: Run = {
         watch: false,
@@ -700,56 +745,71 @@ export const fetchInto = <A, E, R>(
           Effect.tapError((e) => (mayBeGone(e) ? mark(o, run) : Effect.void)),
           Effect.ignore,
         );
-      const ended = Effect.gen(function* () {
-        if (run.flushing !== undefined) yield* Fiber.await(run.flushing);
-        if (run.lost === undefined) yield* save("ended");
-      });
-      // A finished fetch's files are recorded as whole next, so it waits
-      // for their flush, however long a slow drive takes, unless it is stopped.
+      const failed = Effect.andThen(mark(o, run), last(save("failed")));
+      // Once `first` is made: flushes what the fetch left and notes it, however
+      // long a slow drive takes, in a fiber no stop ends.  `gone`: what an error
+      // of its drive makes of it.
+      const settle = (
+        first: Effect.Effect<void, unknown>,
+        gone: (e: unknown) => Effect.Effect<void>,
+      ) =>
+        Effect.gen(function* () {
+          const fiber = yield* Effect.forkDetach(
+            Effect.gen(function* () {
+              yield* first;
+              if (run.flushing !== undefined) yield* Fiber.await(run.flushing);
+              if (run.lost === undefined) yield* save("ended");
+            }).pipe(
+              Effect.retry({ while: o.files.askAgain(o.folder) }),
+              Effect.catch(gone),
+              Effect.andThen(Effect.suspend(() => (run.lost === undefined ? Effect.void : failed))),
+              Effect.ensuring(
+                Effect.suspend(() => {
+                  settling.delete(place);
+                  return o.settled;
+                }),
+              ),
+            ),
+          );
+          settling.set(place, fiber);
+          return fiber;
+        });
       if (Exit.isSuccess(exit)) {
         yield* o.fetched;
-        const settled = Effect.gen(function* () {
-          for (const f of o.wrote?.(exit.value) ?? [])
-            if (f.bytes !== undefined && ((yield* o.files.stat(f.path))?.size ?? 0) < f.bytes) {
-              // A save may have noted it as whole.
-              run.whole.delete(path.basename(f.path));
-              run.lost ??= { error: new Error("a file is shorter than its tool wrote it") };
-            }
-          yield* ended;
-        });
-        yield* restore(
-          settled.pipe(
-            Effect.retry({ while: o.files.askAgain(o.folder) }),
-            // Gone with the last of it: what its drive has isn't known.
-            Effect.catch((e) =>
-              Effect.sync(() => {
-                if (isOffline(e)) run.lost ??= { error: e };
-              }),
-            ),
-          ),
-        );
-      } else if (written && run.lost === undefined)
-        // First the lengths of the last save: the flush of the rest may take
-        // longer than there is, and no write failed.
-        yield* last(
-          Effect.andThen(
-            Effect.suspend(() => {
-              const flushed: { [file: string]: Noted } = { ...note };
-              for (const [file, lengths] of run.flushed) {
-                const size = lengths.at(-1);
-                if (size !== undefined) flushed[file] = { size };
+        const settled = yield* settle(
+          Effect.gen(function* () {
+            for (const f of o.wrote?.(exit.value) ?? [])
+              if (f.bytes !== undefined && ((yield* o.files.stat(f.path))?.size ?? 0) < f.bytes) {
+                // A save may have noted it as whole.
+                run.whole.delete(path.basename(f.path));
+                run.lost ??= { error: new Error("a file is shorter than its tool wrote it") };
               }
-              return writeNote(o, flushed, "flushed", run);
+          }),
+          // Gone with the last of it: what its drive has isn't known.
+          (e) =>
+            Effect.sync(() => {
+              if (isOffline(e)) run.lost ??= { error: e };
             }),
-            ended,
-          ),
         );
-      if (!written || run.lost !== undefined) {
-        yield* mark(o, run);
-        yield* last(save("failed"));
-      }
-      if (Exit.isSuccess(exit) && run.lost !== undefined)
-        return yield* Effect.fail(o.unsafe(run.lost.error, true));
+        // Its files are recorded as whole next, so it waits for all of that.
+        yield* restore(Fiber.join(settled));
+        if (run.lost !== undefined) return yield* Effect.fail(o.unsafe(run.lost.error, true));
+      } else if (written && run.lost === undefined) {
+        // First the lengths of the last save: the flush of the rest may take
+        // longer than Arroxy runs, and no write failed.
+        const settled = yield* settle(
+          Effect.suspend(() => {
+            const flushed: { [file: string]: Noted } = { ...note };
+            for (const [file, lengths] of run.flushed) {
+              const size = lengths.at(-1);
+              if (size !== undefined) flushed[file] = { size };
+            }
+            return writeNote(o, flushed, "flushed", run);
+          }),
+          (e) => (mayBeGone(e) ? mark(o, run) : Effect.void),
+        );
+        yield* last(Effect.asVoid(Fiber.await(settled)));
+      } else yield* failed;
       return yield* exit;
     }),
   );

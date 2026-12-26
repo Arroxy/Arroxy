@@ -56,6 +56,8 @@ const setup = (connections = 1, cut: Array<number> = [], data: { direct?: true }
         atSite: (e) => e === "refused",
         cutBack: (bytes) => Effect.sync(() => cut.push(bytes)),
         fetched: Effect.void,
+        waiting: (wait) => wait,
+        settled: Effect.void,
       },
       body,
     );
@@ -68,6 +70,12 @@ const setup = (connections = 1, cut: Array<number> = [], data: { direct?: true }
     fs.renameSync(folder, to);
     folder = to;
     return fetch(Effect.void, dataFolderFiles, ["140"]);
+  });
+  // Its folder reached by another path from now on, through a link.
+  const throughLink = Effect.sync(() => {
+    const link = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "link-")), path.basename(folder));
+    fs.symlinkSync(folder, link, "junction");
+    folder = link;
   });
   // A fetch that writes what `files` says, then runs until it is stopped or
   // `until` ends it.
@@ -129,6 +137,7 @@ const setup = (connections = 1, cut: Array<number> = [], data: { direct?: true }
     next,
     nextOn,
     backElsewhere,
+    throughLink,
     restart,
     cutMarks,
     unanswered,
@@ -583,12 +592,67 @@ describe("what a stopped fetch left", () => {
               yield* TestClock.adjust("5 seconds");
             }
             yield* Fiber.join(pausing);
+            // Else the next fetch would wait for that flush.
+            if (slow) yield* t.restart;
             return yield* t.next;
           });
         expect(yield* pausedOn("gone")).toEqual({ "sizes.json": "3" });
         expect(yield* pausedOn("gone", "unable", [])).toEqual({});
         expect(yield* pausedOn("gone", "flushed")).toMatchObject({ "137.mp4.part": "onetw" });
         expect(yield* pausedOn("slow")).toMatchObject({ "137.mp4.part": "one" });
+      }),
+  );
+
+  // Bug: the pause gave up the flush of a finished file, which nothing vouched
+  // for then, so the next fetch deleted it and fetched it all again.
+  // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.effect.each's Effect.gen
+  it.effect.each([
+    ["it is all there is", { "137.mp4": "whole" }, false],
+    ["the sound is still fetched", { "137.mp4": "whole", "140.m4a.part": "so" }, false],
+    ["its folder is reached through a link then", { "137.mp4": "whole" }, true],
+  ] as const)(
+    "a finished file paused while its slow drive still takes it is not fetched again: Resume waits for it, when %s",
+    ([, files, linked]) =>
+      Effect.gen(function* () {
+        const t = setup();
+        const taken = yield* Deferred.make<void>();
+        const flushing = yield* Deferred.make<void>();
+        const slow: Files = {
+          ...dataFolderFiles,
+          sync: (file) =>
+            file.endsWith("137.mp4")
+              ? Deferred.succeed(flushing, undefined).pipe(
+                  Effect.andThen(Deferred.await(taken)),
+                  Effect.andThen(dataFolderFiles.sync(file)),
+                )
+              : dataFolderFiles.sync(file),
+        };
+        const rest = "140.m4a.part" in files ? Effect.never : Effect.void;
+        const fetching = yield* t.running(files, slow, rest);
+        yield* TestClock.adjust("4 seconds");
+        yield* Deferred.await(flushing);
+        // The pause asks the folder for its room before it begins its wait.
+        yield* Effect.raceFirst(
+          Fiber.interrupt(fetching),
+          Effect.forever(TestClock.adjust("5 seconds")),
+        );
+        if (linked) yield* t.throughLink;
+        let begun = false;
+        const placed = yield* Deferred.make<void>();
+        const looks: Files = {
+          ...slow,
+          realpath: (at) => Effect.tap(slow.realpath(at), Deferred.succeed(placed, undefined)),
+          read: (file) => {
+            begun = true;
+            return Effect.andThen(Deferred.succeed(placed, undefined), slow.read(file));
+          },
+        };
+        const next = yield* Effect.forkChild(t.nextOn(looks));
+        yield* Deferred.await(placed);
+        for (let i = 0; i < 20; i++) yield* Effect.yieldNow;
+        expect(begun).toBe(false);
+        yield* Deferred.succeed(taken, undefined);
+        expect(yield* Fiber.join(next)).toEqual(files);
       }),
   );
 
