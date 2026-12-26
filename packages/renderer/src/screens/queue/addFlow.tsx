@@ -18,6 +18,7 @@ import {
   type RefObject,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -127,9 +128,18 @@ type Made = { readonly box: string; readonly add: string };
 /**
  * A look-up on its way, from its links' first add to the last of those that joined it: `since`,
  * the links pasted meanwhile; `cleared`, by Clear, which lets the box go at once, so another may
- * start beside it; `paste`, that Clear was of the paste too, which the look-up may have set aside.
+ * start beside it; `paste`, that Clear was of the paste too, which the look-up may have set aside;
+ * `before`, the adds of the paste as its newest add was asked for; `went`, those that Clear cleared
+ * itself, whose toast may bring one back; `giveBack`, for Several links' look-up, puts its links back in the composer's draft.
  */
-type LookUp = { since: ReadonlyArray<string>; cleared: boolean; paste?: boolean };
+type LookUp = {
+  since: ReadonlyArray<string>;
+  cleared: boolean;
+  paste?: boolean;
+  before: ReadonlySet<string>;
+  went?: ReadonlySet<string>;
+  giveBack?: () => void;
+};
 
 /**
  * The add bar's work, one for the window (`AddFlowProvider`): what the bar shows, and the verbs
@@ -260,9 +270,9 @@ export type AddFlow = {
   readonly clearsPaste: boolean;
   /**
    * Empties the box, and drops a press waiting for its look-up; the paste too (`clearsPaste`),
-   * set aside where the user changed it, the toast offering its Undo. A look-up of the box on its
-   * way leaves the box empty, and the paste it makes, or one the box would stand for once it
-   * shows, is cleared as it shows.
+   * set aside where the user changed it, the toast offering its Undo. A look-up on its way, the
+   * box's or, with the paste, Several links' too, leaves the box empty, and the paste it makes,
+   * or one the box would stand for once it shows, is cleared as it shows.
    */
   readonly clear: () => void;
   /** Several links' draft. */
@@ -399,12 +409,35 @@ export function AddFlowProvider({
   // The link the clipboard watch put in the box, and the box's text around it: still only offered
   // while the box holds that text and nothing looked it up (`watched`).
   const filled = useRef<{ before: string; after: string; link: string } | undefined>(undefined);
-  const paste = usePaste();
+  // Look-ups Clear marked whose add hasn't answered: until it does, which tells the add to clear,
+  // an empty box takes no paste, which may be theirs.
+  const unanswered = useRef(new Set<LookUp>());
+  // How many, so the box takes the paste that showed meanwhile once the last has answered.
+  const [unansweredCount, setUnansweredCount] = useState(0);
+  const countUnanswered = () => setUnansweredCount(unanswered.current.size);
+  // The adds a cleared look-up made, until each is gone: the core may take most of a minute to clear
+  // thousands of links, and what the person cleared doesn't show meanwhile, nor does an add that may
+  // be an unanswered one's.
+  const [leaving, setLeaving] = useState<ReadonlySet<string>>(() => new Set());
+  const held = usePaste();
+  const heldNow = useRef(held);
+  heldNow.current = held;
+  const paste = useMemo(
+    () =>
+      leaving.size || unansweredCount
+        ? held.filter(
+            ({ ref: { key } }) =>
+              !leaving.has(key) &&
+              [...unanswered.current].every((on) => on.before.has(key) || on.went?.has(key)),
+          )
+        : held,
+    [held, leaving, unansweredCount],
+  );
   // The paste now, for what reads it after an await.
   const pasteNow = useRef(paste);
   pasteNow.current = paste;
   const { rows, known, reading } = usePasteTasks(paste);
-  const options = usePasteOptions(paste, s);
+  const options = usePasteOptions(paste, s, held);
   // The options now, for what reads them after an await.
   const optionsNow = useRef(options);
   optionsNow.current = options;
@@ -462,12 +495,6 @@ export function AddFlowProvider({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- as the new paste shows and offers Undo
   }, [pasteKeys, undoNow?.code]);
-  // Look-ups Clear marked whose add hasn't answered: until it does, which tells the add to clear,
-  // an empty box takes no paste, which may be theirs.
-  const unanswered = useRef(new Set<object>());
-  // How many, so the box takes the paste that showed meanwhile once the last has answered.
-  const [unansweredCount, setUnansweredCount] = useState(0);
-  const countUnanswered = () => setUnansweredCount(unanswered.current.size);
   // The paste of one link stands in the box: one made elsewhere, or before a
   // reload, fills an empty box; once it is gone, the box that stood for it empties.
   const one = pasteIsOne(paste) ? paste[0] : undefined;
@@ -568,7 +595,8 @@ export function AddFlowProvider({
   useEffect(() => {
     if (readShows) setRead(undefined);
   }, [readShows]);
-  // `onWay` while it is the box's, which Clear ends; Several links' own runs on.
+  // `onWay` while it is the box's, which Clear ends whatever the box holds; Several links' own,
+  // only a Clear of the paste.
   const boxLookUp = useRef<LookUp | undefined>(undefined);
   // Adds Clear took the box from before they showed: cleared as they show, and whether that
   // Clear was of the paste too.
@@ -741,7 +769,29 @@ export function AddFlowProvider({
       asked,
     }: { left?: string; words?: string; over?: boolean; asked?: SeveralDraft } = {},
   ): Promise<boolean> => {
-    const on: LookUp = { since: [], cleared: false };
+    // Several links' links, `joined` those pasted since, before anything put there meanwhile.
+    const draftBack = (asked: SeveralDraft, joined: string) => {
+      const now = severalNow.current;
+      setSeveral(
+        withFiles(
+          {
+            ...asked,
+            text: [asked.text, joined, now.text]
+              .map((t) => t.trim())
+              .filter(Boolean)
+              .join("\n"),
+            turned: { ...asked.turned, ...now.turned },
+          },
+          now.files,
+        ),
+      );
+    };
+    const on: LookUp = {
+      since: [],
+      cleared: false,
+      before: new Set(),
+      ...(asked === undefined ? {} : { giveBack: () => draftBack(asked, "") }),
+    };
     onWay.current = on;
     if (asked === undefined) boxLookUp.current = on;
     setLooking(true);
@@ -751,29 +801,13 @@ export function AddFlowProvider({
     const undoPrior = (ofPaste = false) => {
       if (prior === undefined) return;
       prior.forget?.();
-      clearWhenShown(prior.add, ofPaste);
+      if (!on.went?.has(prior.add)) clearWhenShown(prior.add, ofPaste);
     };
     const toSeveral = (text: string, op: BarOp) => {
       undoPrior();
       setAwaitedPaste(undefined);
       if (asked === undefined) intoSeveral(text);
-      else {
-        const joined = text.slice(words.length);
-        const now = severalNow.current;
-        setSeveral(
-          withFiles(
-            {
-              ...asked,
-              text: [asked.text, joined, now.text]
-                .map((t) => t.trim())
-                .filter(Boolean)
-                .join("\n"),
-              turned: { ...asked.turned, ...now.turned },
-            },
-            now.files,
-          ),
-        );
-      }
+      else draftBack(asked, text.slice(words.length));
       pane(op);
     };
     const rounds = async (): Promise<boolean> => {
@@ -796,7 +830,8 @@ export function AddFlowProvider({
         setSaid(undefined);
         ended.current = undefined;
         setAwaitedPaste(asked === undefined && one === undefined ? { links: all } : undefined);
-        const before = new Set<string>(pasteNow.current.map((a) => a.ref.key));
+        const before = new Set<string>(heldNow.current.map((a) => a.ref.key));
+        on.before = before;
         setRead(one === undefined ? { on, count: all.length, before } : undefined);
         setLookingAt(inBox);
         if (asked === undefined) setBox(inBox ?? left);
@@ -813,7 +848,7 @@ export function AddFlowProvider({
           // (`clearShown`).
           sent.forget?.();
           undoPrior(on.paste);
-          if (made !== undefined) clearWhenShown(made, on.paste);
+          if (made !== undefined && !on.went?.has(made)) clearWhenShown(made, on.paste);
           return false;
         }
         const more = on.since.filter((l) => !all.includes(l));
@@ -1136,7 +1171,8 @@ export function AddFlowProvider({
   const clearWhenShown = (key: string, ofPaste = false) => {
     gone.current.add(key);
     clearOnShow.current.set(key, ofPaste);
-    clearShown(pasteNow.current);
+    setLeaving((was) => new Set([...was, key]));
+    clearShown(heldNow.current);
   };
   // One that set aside a paste the person changed puts that paste back instead, by its Undo,
   // which clears it too (ARCHITECTURE.md, Adds and subscriptions): as if it had never been sent,
@@ -1149,8 +1185,16 @@ export function AddFlowProvider({
       const key = a.add.ref.key;
       const ofPaste = clearOnShow.current.get(key) === true;
       clearOnShow.current.delete(key);
-      // Refused, as for an add already set aside, it is gone all the same: nothing to say.
-      const clearIt = () => void s.send(a.action).catch(() => {});
+      // Refused, as for an add already set aside, it is gone all the same: nothing to say. One that
+      // is not, as with no word from the core, shows again, and a toast says why.
+      const clearIt = () =>
+        void unsaved(s.send(a.action)).then((no) => {
+          if (no === undefined || !heldNow.current.some((h) => h.ref.key === key)) return;
+          gone.current.delete(key);
+          setLeaving((was) => new Set([...was].filter((k) => k !== key)));
+          setKept((n) => n + 1);
+          for (const t of unsavedToasts([no], "paste")) s.toast(t);
+        });
       // Its actions as the core has them now: the record that showed may predate the paste it
       // set aside.
       void s.getAdd(key).then(
@@ -1179,27 +1223,37 @@ export function AddFlowProvider({
   // An add this window took or cleared is forgotten once it has shown and left the paste.
   const shownGone = useRef(new Set<string>());
   useEffect(() => {
-    if (clearOnShow.current.size) clearShown(paste);
-    const back = paste.filter((a) => clearWhenBack.current.delete(a.ref.key));
+    if (clearOnShow.current.size) clearShown(held);
+    const back = held.filter((a) => clearWhenBack.current.delete(a.ref.key));
     if (back.length) void clearPaste(back);
-    const now = new Set<string>(paste.map((a) => a.ref.key));
+    const now = new Set<string>(held.map((a) => a.ref.key));
+    const left: string[] = [];
     for (const k of gone.current)
       if (now.has(k)) shownGone.current.add(k);
       else if (shownGone.current.delete(k)) {
         gone.current.delete(k);
         clearOnShow.current.delete(k);
+        left.push(k);
       }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- as the paste changes
-  }, [pasteKeys]);
+    if (left.length)
+      setLeaving((was) =>
+        left.some((k) => was.has(k)) ? new Set([...was].filter((k) => !left.includes(k))) : was,
+      );
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- as the core's paste changes
+  }, [held.map((a) => a.ref.key).join()]);
   const clearsPaste = mine || !typed;
   const clear = () => {
+    const showed = clearsPaste ? pasteActions(paste, "clear").map((a) => a.add.ref.key) : [];
     if (clearsPaste) void clearPaste();
     else if (boxPaste?.add === "" && boxPaste.of !== undefined) clearWhenShown(boxPaste.of);
-    if (boxLookUp.current) {
+    const on = boxLookUp.current ?? (clearsPaste ? onWay.current : undefined);
+    if (on) {
       setRead(undefined);
-      boxLookUp.current.cleared = true;
-      boxLookUp.current.paste = clearsPaste;
-      unanswered.current.add(boxLookUp.current);
+      on.cleared = true;
+      on.paste = clearsPaste;
+      on.went = new Set(showed);
+      on.giveBack?.();
+      unanswered.current.add(on);
       countUnanswered();
       letGo();
     }

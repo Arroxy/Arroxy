@@ -11,6 +11,7 @@
 // doesn't ask edit the download at once, as everywhere. In the side pane,
 // the answer's buttons sit in the pane's pinned footer.
 import { useAway } from "@/view/away";
+import { useAddFlow } from "@/screens/queue/addFlow";
 import { usePastePane } from "@/screens/queue/pastePane";
 import { codeKey } from "@arroxy/client/text";
 import { isPlace } from "@arroxy/contract/base";
@@ -33,7 +34,7 @@ import { partIn } from "@/view/part";
 import { VerdictNote } from "@/screens/queue/PasteRow";
 import { Input } from "@/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { type Action, type Task, usePaste, useStore } from "@/store";
+import { type Action, type Task, useStore } from "@/store";
 import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
 import type { Asked } from "@/view/choiceEditor";
@@ -220,7 +221,7 @@ export function QuestionView({
   const { stands, away } = useAway({ task: keep });
   // A link of a paste of several, chosen in the paste's pane: its picks are saved as they are
   // made and wait for the paste's Download, which sends them; it has no Download of its own.
-  const paste = usePaste();
+  const { paste } = useAddFlow();
   const inPaste = paste.find((a) => a.ref.key === own?.add);
   const holds =
     quiet && inPaste !== undefined && (paste.length > 1 || inPaste.spec.inputs.length > 1);

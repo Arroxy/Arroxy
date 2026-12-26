@@ -26,8 +26,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Bar, StatusBar, ToneIcon, useListLine } from "@/components/task-bits";
 import type { Task } from "@/store";
 import { linksOf, pasteLinkOf } from "@/view/paste";
+import { useAddFlow } from "@/screens/queue/addFlow";
 import { usePastePane } from "@/screens/queue/pastePane";
-import { type Action, useListName, useNamedTasks, usePaste, useResultNow, useStore } from "@/store";
+import { type Action, useListName, useNamedTasks, useResultNow, useStore } from "@/store";
 import { useTaskDetail } from "@/view/detail";
 import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
@@ -187,7 +188,7 @@ export function TaskDetails({
 }) {
   const t = useTaskDetail(watched);
   const x = useText();
-  const paste = usePaste();
+  const { paste } = useAddFlow();
   const label = useActionText();
   // A list's own line, as its row in Downloads says it, with its downloads
   // that haven't ended or need the user.

@@ -244,10 +244,13 @@ const standing = (last: Sent | undefined, showing: string | undefined): Sent | u
  * waits for that and says whether every change got there. Where one didn't,
  * a toast has said so and the Download isn't to go. `lost` counts those, for
  * a press that waits for more than the options.
+ *
+ * `inCore`: the adds the core holds, where `paste` leaves out one being cleared.
  */
 export function usePasteOptions(
   paste: ReadonlyArray<Add>,
   s: Pick<Store, "getAdd" | "connection">,
+  inCore: ReadonlyArray<Add> = paste,
 ) {
   const first = paste[0];
   // The paste and the draft now, for what reads them after an await.
@@ -328,8 +331,8 @@ export function usePasteOptions(
     return () => {
       current = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `s` changes each render; only the add, the paste's events and the connection matter
-  }, [awaited, paste, ready]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `s` changes each render; only the add, which adds there are and the connection matter
+  }, [awaited, inCore.map((a) => a.ref.key).join(), ready]);
   // Whether the paste's adds hold what the bar shows: not while it shows the options for links
   // still being looked up, or the paste may be theirs.
   const held = own

@@ -152,6 +152,9 @@ export function PasteBar({
   const flow = useDrawn(work, pressing);
   const { text, paste, rows, options, links, cardLink, looking, busy, said } = flow;
   const clear = pasteActions(paste, "clear");
+  // Links read for long can be cleared too; not at once, as the button takes Paste's place, where a
+  // second click may still land.
+  const readLong = useWaited(flow.beingRead !== undefined, 1000);
   const ref = useRef<HTMLTextAreaElement>(null);
   const act = useAct();
   const actionText = useActionText();
@@ -442,7 +445,7 @@ export function PasteBar({
         />
       }
       trailing={
-        typed || clear.length ? (
+        typed || clear.length || readLong ? (
           <Hinted
             hint={x.t(flow.clearsPaste ? "add.clearPaste" : "add.clearBox")}
             render={
@@ -654,14 +657,26 @@ export function LinkField({
   );
 }
 
-/** The bar's Paste button, which reads the clipboard. */
+/**
+ * The bar's Paste button, which reads the clipboard. It takes ✕'s place, so the second click of
+ * a double-click there pastes nothing.
+ */
 export function PasteButton({ disabled, onClick }: { disabled?: boolean; onClick: () => void }) {
   const x = useText();
   return (
     <Hinted
       hint={x.t("add.pasteHint")}
       keys="Mod+V"
-      render={<Button size="sm" variant="ghost" disabled={disabled} onClick={onClick} />}
+      render={
+        <Button
+          size="sm"
+          variant="ghost"
+          disabled={disabled}
+          onClick={(e) => {
+            if (e.detail < 2) onClick();
+          }}
+        />
+      }
     >
       <ClipboardPaste aria-hidden />
       <span className="@max-md/paste:sr-only">{x.t("add.paste")}</span>
@@ -1380,6 +1395,7 @@ function Panel({
           paste={paste}
           rows={rows}
           reading={reading}
+          known={flow.known}
           plans={links.length ? [] : plans}
           shown={shown}
           busy={busy}
@@ -1412,6 +1428,7 @@ function SeveralPaste({
   paste,
   rows,
   reading,
+  known,
   plans,
   shown,
   busy,
@@ -1429,6 +1446,7 @@ function SeveralPaste({
   paste: ReadonlyArray<Add>;
   rows: ReadonlyArray<Task>;
   reading: boolean;
+  known: boolean;
   /** The plans of the paste's links, each by its row's place; none while the box holds links of its own. */
   plans: ReadonlyArray<Planned>;
   shown: string | undefined;
@@ -1549,6 +1567,7 @@ function SeveralPaste({
             paste={paste}
             rows={rows}
             reading={reading}
+            known={known}
             figures={figures}
             notAdded={notAdded}
             kinds={new Map(rows.map((t, i) => [t.ref.id, plans[i]?.input?.list?.kind]))}

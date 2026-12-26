@@ -11,13 +11,13 @@ import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { CameOverNotice } from "@/screens/upgrade/CameOver";
 import type { Imported } from "@/screens/upgrade/oldData";
-import { usePaste, useStore } from "@/store";
+import { useStore } from "@/store";
 import { useActionText } from "@/view/action";
 import { pasteIsOne } from "@/view/paste";
-import { usePasteTasks } from "@/view/pasteTasks";
 import { questionOf } from "@/view/task";
 import { DownloadsList, useDownloadsList } from "./DownloadsList";
 import { LinksOffer } from "./LinksOffer";
+import { useAddFlow } from "./addFlow";
 import { PasteBar } from "./PasteBar";
 
 export function QueueScreen({
@@ -31,10 +31,10 @@ export function QueueScreen({
   const s = useStore();
   const x = useText();
   const label = useActionText();
-  const paste = usePaste();
+  // The paste as the bar shows it, without one just cleared.
+  const { paste, reading } = useAddFlow();
   // A paste of one link holds its buttons on its row, which is not there while the link is read.
-  const pasted = usePasteTasks(paste);
-  const buttonsComing = pasteIsOne(paste) && pasted.reading;
+  const buttonsComing = pasteIsOne(paste) && reading;
   const shows = useDownloadsList({ selected, onSelect });
   const { list, told } = shows;
   // The paused queue's way back, which the banner holds, and what the going

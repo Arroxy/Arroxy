@@ -92,6 +92,7 @@ export function PastePane({
   paste,
   rows,
   reading,
+  known,
   figures,
   notAdded,
   kinds,
@@ -110,6 +111,8 @@ export function PastePane({
   rows: ReadonlyArray<Task>;
   /** The rows are still on their way: the pane says the links are being read. */
   reading: boolean;
+  /** `rows` are all of them; until then, more may be on their way. */
+  known: boolean;
   figures: Figures | undefined;
   notAdded: ReadonlyArray<NotAdded>;
   /** What each row's link names before its look-up says, by its task's id. */
@@ -368,7 +371,10 @@ export function PastePane({
     />
   ) : undefined;
   const added = paste[0]?.added.at;
-  const lookedUp = rows.length - (figures?.lookingUp ?? 0);
+  // The core's figures cover every row, so they are never set against only those that have come.
+  const all = known ? rows.length : Math.max(rows.length, linksOf(paste) - notAdded.length);
+  // Rows and figures come by watches of their own, so one may be a moment ahead.
+  const lookedUp = Math.max(0, all - (figures?.lookingUp ?? 0));
   return (
     <Pane
       title={x.t("pastePane.title", { count: figures?.links ?? rows.length + notAdded.length })}
@@ -377,7 +383,7 @@ export function PastePane({
           ? x.t("pastePane.context", {
               time: x.timeOfDay(added),
               done: lookedUp,
-              count: rows.length,
+              count: all,
             })
           : undefined
       }
@@ -503,7 +509,7 @@ export function PastePane({
             <span className="text-xs text-muted-foreground" aria-live="polite">
               {x.t("pastePane.ticked", {
                 ticked: figures?.ticked ?? ticked.length,
-                count: rows.length,
+                count: all,
                 // A playlist whose picks the person saved in its chooser.
                 picked: rows.filter((t) => listOf(t) !== undefined && questionOf(t)?.savedAnswer)
                   .length,
