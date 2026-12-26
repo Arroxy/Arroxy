@@ -1942,8 +1942,8 @@ const setup = Effect.gen(function* () {
   // The session of a paired device's client.
   const phone = { device: "d_phone", client: "phone" };
   // The front, as the client of that kind calls it.
-  const callAs = (client: string, method: string, payload: unknown) =>
-    front.call(method, payload, { device: "d_as", client } as never) as Effect.Effect<Rec, Rec>;
+  const callAs = (client: string, method: string, payload: unknown, from = "d_as") =>
+    front.call(method, payload, { device: from, client } as never) as Effect.Effect<Rec, Rec>;
   // The front, as a paired device's client calls it.
   const callFromPhone = (method: string, payload: unknown) =>
     front.call(method, payload, phone) as Effect.Effect<Rec, Rec>;
@@ -3876,7 +3876,7 @@ it.effect(
 // Only the core's own computer gives Arroxy something private
 // on it, a program to run, its browser's logins or a cookies file.
 it.effect(
-  "a paired device can't set the browser, a cookies file or a site's sign-in to the browser, and is told the arroxy command to run on the core's computer; writing back what it read, unsetting and turning off are anyone's",
+  "a paired device can't set the browser, a cookies file or a site's sign-in to the browser, nor can an AI agent on the core's own computer set the sign-in, and each is told the arroxy command to run on the core's computer; writing back what it read, unsetting and turning off are anyone's",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -3892,17 +3892,21 @@ it.effect(
       const fromComputer = (ref: Rec, patch: Rec) =>
         Effect.map(h.call("edit", { batch: [{ ref, patch }] }), result);
 
-      expect(yield* fromPhone(signin, { mode: "browser" })).toMatchObject({
-        outcome: "refused",
-        skipped: [
-          {
-            code: "this_device_only",
-            path: ["patch", "mode"],
-            message:
-              "Set only on the computer Arroxy runs on: there, run arroxy signin set youtube --mode browser",
-          },
-        ],
-      });
+      const fromAgent = (ref: Rec, patch: Rec) =>
+        Effect.map(h.callAs("mcp", "edit", { batch: [{ ref, patch }] }, h.device), result);
+
+      for (const from of [fromPhone, fromAgent])
+        expect(yield* from(signin, { mode: "browser" })).toMatchObject({
+          outcome: "refused",
+          skipped: [
+            {
+              code: "this_device_only",
+              path: ["patch", "mode"],
+              message:
+                "Set only on the computer Arroxy runs on: there, run arroxy signin set youtube --mode browser",
+            },
+          ],
+        });
       // Each part of the value by its own flag, which needs no
       // quoting a terminal could get wrong.
       expect(

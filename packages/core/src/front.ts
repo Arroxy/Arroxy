@@ -3694,7 +3694,7 @@ export const makeFront = (deps: {
   const signInWrite = (
     x: { readonly site: string; readonly item: Item },
     dryRun: boolean,
-    fromOwnComputer: boolean,
+    byPersonHere: boolean,
   ) =>
     deps.signIns.write(
       x.site,
@@ -3702,7 +3702,7 @@ export const makeFront = (deps: {
       x.item.revision,
       dryRun,
       signInSkip(x.item),
-      fromOwnComputer,
+      byPersonHere,
     );
   // A result's removal, by its id or for every result its `where` names:
   // checked under `writes`, as every write is, against the revision the
@@ -4071,6 +4071,8 @@ export const makeFront = (deps: {
       const run = Effect.gen(function* () {
         const at = yield* now;
         const own = session.device === (yield* settings.thisDevice);
+        // Neither a paired device's nor an AI agent's.
+        const byPersonHere = own && session.client !== "mcp";
         const s = yield* settingsItems(planned, session);
         const opts = (dry: boolean, atom: boolean) => ({
           dryRun: dry,
@@ -4170,7 +4172,7 @@ export const makeFront = (deps: {
                 changed.push({ ref: x.item.ref, revision: r.revision });
             }
             if (x._tag === "signin") {
-              const r = yield* signInWrite(x, true, own);
+              const r = yield* signInWrite(x, true, byPersonHere);
               if (r.skipped.some((sk) => sk["code"] === "changed_since"))
                 changed.push({ ref: x.item.ref, revision: r.revision });
             }
@@ -4559,7 +4561,11 @@ export const makeFront = (deps: {
               .flatMap((r) => r["skipped"] as ReadonlyArray<Obj>)[0];
             if (fileRefused !== undefined && x.item.patch?.["mode"] === "file") {
               const { mode: _mode, ...rest } = x.item.patch;
-              const r = yield* signInWrite({ ...x, item: { ...x.item, patch: rest } }, dryRun, own);
+              const r = yield* signInWrite(
+                { ...x, item: { ...x.item, patch: rest } },
+                dryRun,
+                byPersonHere,
+              );
               results.push({
                 ...r,
                 outcome: r.outcome === "unchanged" ? "refused" : r.outcome,
@@ -4577,7 +4583,7 @@ export const makeFront = (deps: {
               });
               continue;
             }
-            results.push({ ...(yield* signInWrite(x, dryRun, own)), reach: noReach });
+            results.push({ ...(yield* signInWrite(x, dryRun, byPersonHere)), reach: noReach });
             continue;
           }
           if (x._tag === "signinPush") {

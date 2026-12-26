@@ -59,6 +59,7 @@ import {
   ChoiceKey,
   EntryWord,
   HotkeyRefusal,
+  Route,
   RouteAddressRefusal,
   Kind,
   LibraryType,
@@ -3073,6 +3074,15 @@ export const skips = {
       links: Schema.Array(Schema.Struct({ task: OwnText, title: SiteText, link: SiteText })),
     },
   ),
+  // The setting `route` changed by an AI agent over MCP without the person's
+  // yes (writes.ts, `routeOk`): what it would be where it says so, for a client
+  // to put to the person, and the `arroxy` command that sets it, for the
+  // person to run where nothing can ask them.  Neither holds an account in a
+  // proxy's address: the command leaves its place for the person to fill in.
+  route_unconfirmed: e(
+    "It would change how Arroxy connects to every site, which only the person may choose: they can run {command}",
+    { to: Schema.optionalKey(Route.strict), command: OwnText },
+  ),
   // An edit or an answer setting a value the item can't take: a part that
   // runs past the item's end (its length in ms), once the offer says it, or
   // sound tracks naming no language for a kind with sound.
@@ -3128,8 +3138,9 @@ export const skips = {
   // What only the computer the core runs on may set, never a paired
   // device: a tool's own file, which runs with the user's rights,
   // and the Browser source, the `browser` setting or a site's sign-in
-  // mode set to it.  An AI agent over MCP never sets a tool's own file
-  // either, nor a cookies file by a server's address: the person does.
+  // mode set to it.  An AI agent over MCP never sets a tool's own file or
+  // the Browser source either, nor a cookies file by a server's address: the
+  // person does.
   // `command`: the `arroxy` command that sets it there, quoted for that
   // computer's terminal.
   this_device_only: e("Set only on the computer Arroxy runs on: there, run {command}", {

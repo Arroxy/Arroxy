@@ -1498,9 +1498,9 @@ export const makeSignIns = Effect.fn(function* (deps: {
     revision: string | undefined,
     dryRun: boolean,
     skip: SkipOf,
-    // From a session of the core's own computer, rather than a paired
-    // device.
-    fromOwnComputer: boolean,
+    // From the core's own computer and a client a person uses there: neither
+    // a paired device nor an AI agent over MCP.
+    byPersonHere: boolean,
   ) =>
     // A changed record is logged after the look below; until then it reads
     // as changing.
@@ -1535,10 +1535,10 @@ export const makeSignIns = Effect.fn(function* (deps: {
             dismissed !== unreadableId(failing);
           if (hides) changed.push(["dismiss"]);
           let mode = patch["mode"] === undefined ? undefined : (patch["mode"] as string | null);
-          // Only a session of the core's own computer points a site at the
+          // Only a person at the core's own computer points a site at the
           // browser; turning it off is anyone's (ARCHITECTURE.md, Sign-ins,
-          // "Only a session of the core's own computer").
-          if (mode === "browser" && row?.mode !== "browser" && !fromOwnComputer) {
+          // "Only a person at the core's own computer").
+          if (mode === "browser" && row?.mode !== "browser" && !byPersonHere) {
             skipped.push(
               skip(["patch", "mode"], "this_device_only", {
                 command: commandLine(["arroxy", "signin", "set", site, "--mode", "browser"]),

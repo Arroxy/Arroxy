@@ -47,7 +47,7 @@ import {
 } from "@arroxy/contract/codes";
 import type { AppMenuUnsupported, LoginUnsupported } from "@arroxy/os/installKind";
 import { english, said } from "./english.ts";
-import { readProxyAddress } from "./proxyAddress.ts";
+import { readProxyAddress, withoutAccount, accountToFill } from "./proxyAddress.ts";
 import {
   type CoreQuestion,
   coreQuestions,
@@ -255,20 +255,36 @@ export const notBuiltSettings: ReadonlySet<string> = new Set(["incoming_port", "
 // (`tools.<tool>`) is the other.
 const thisDeviceOnly: ReadonlySet<string> = new Set(["browser", "cookies_file"]);
 
-// Whether only the person can give setting `key` this value, by the command a
-// refusal names: a session on another device never sets a tool's own file, the
-// browser's logins or a cookies file.  An AI agent's over MCP, on any device,
-// never sets a tool's own file, which runs with the person's rights, nor a
-// cookies file by a server's own address (`\\server\share`), which would be
-// asked for it: what a site wrote can talk an agent into a write.  An agent
-// with a shell has the person's rights already, so the CLI isn't limited.
-const personSets = (key: string, value: unknown, who: Who, own: string) => {
+// The code `who`'s `patch` of setting `key` is refused with, where only the
+// person may make it; none where `who` may.  Each names the command the
+// person runs.  A session on another device never sets a tool's own file, the browser's
+// logins or a cookies file.  An AI agent's over MCP, on any device, never sets
+// a tool's own file, which runs with the person's rights, the browser's logins,
+// nor a cookies file by a server's own address (`\\server\share`), which would
+// be asked for it; and it changes the route, either way, only with the person's
+// yes, `routeOk`: whoever runs a proxy sees where Arroxy goes, and going around
+// theirs shows sites their own address (see
+// docs/adr/0011-every-request-on-the-users-route.md).  What a site wrote can
+// talk an agent into a write.  An agent with a shell has the person's rights
+// already, so the CLI isn't limited.
+// Asked before anything is looked at or sent for the value.
+const personSets = (
+  key: string,
+  patch: Obj,
+  who: Who,
+  own: string,
+): "this_device_only" | "route_unconfirmed" | undefined => {
+  const agent = who.client === "mcp";
+  // Any key of its patch but `dismiss`, which hides a notice, may change it.
+  if (key === "route")
+    return agent && patch["routeOk"] !== true && Object.keys(patch).some((k) => k !== "dismiss")
+      ? "route_unconfirmed"
+      : undefined;
+  const value = patch["value"];
   const tool = key.startsWith("tools.");
-  if (value === null || !(tool || thisDeviceOnly.has(key))) return false;
-  return (
-    who.device !== own ||
-    (who.client === "mcp" && (tool || (key === "cookies_file" && /^[\\/]{2}/.test(String(value)))))
-  );
+  if (value === null || value === undefined || !(tool || thisDeviceOnly.has(key))) return undefined;
+  const agents = tool || key === "browser" || /^[\\/]{2}/.test(String(value));
+  return who.device !== own || (agent && agents) ? "this_device_only" : undefined;
 };
 // What Reset Arroxy does with each setting: puts it back with `settings` or
 // with `sign_ins`, or keeps it, as what another place or an answer given once
@@ -408,6 +424,9 @@ export const computerRoute = (proxy: ComputerProxy, host?: string): Route =>
     : proxy._tag !== "proxy" || (host !== undefined && bypasses(host, proxy.bypass))
       ? { _tag: "direct" }
       : { _tag: "proxy", url: proxy.url, computer: true };
+/** A route as a question or a refusal names it: any account in its address left out. */
+export const routeShown = (r: RouteSetting) =>
+  r._tag === "proxy" ? { _tag: "proxy" as const, url: withoutAccount(r.url) } : { _tag: r._tag };
 // This computer's proxy as the route's record shows it to every client:
 // the bypass list and any account in its address stay the core's.  Unread,
 // it shows nothing.
@@ -415,7 +434,7 @@ const computerShown = (p: ComputerProxy) =>
   p._tag === "unread"
     ? undefined
     : p._tag === "proxy"
-      ? { _tag: "proxy" as const, url: p.url.replace(/^([a-z][a-z0-9+.-]*:\/\/)?[^@/]*@/i, "$1") }
+      ? { _tag: "proxy" as const, url: withoutAccount(p.url) }
       : { _tag: p._tag === "none" ? ("direct" as const) : p._tag };
 // A link's host, none where it isn't a link.
 const hostOf = (link: string) => {
@@ -2012,14 +2031,22 @@ export const makeSettings = (
       // Unsetting one is anyone's.  An own tool is set only to a file that
       // runs, its cost told before it takes effect, in a dry run's report too.
       const tool = key.startsWith("tools.") ? (key.slice(6) as OwnToolName) : undefined;
-      if (personSets(key, value, o.who, yield* thisDevice))
+      const left = personSets(key, p, o.who, yield* thisDevice);
+      if (left !== undefined)
         return refused(
           ref,
           skipOf(
-            "this_device_only",
+            left,
             ref,
             {
-              command: commandLine(["arroxy", "setting", "set", key, ...valueFlags(value)]),
+              ...(left === "route_unconfirmed"
+                ? { to: routeShown((value ?? shippedSettings["route"]) as RouteSetting) }
+                : {}),
+              command: commandLine(
+                value === null
+                  ? ["arroxy", "setting", "unset", key]
+                  : ["arroxy", "setting", "set", key, ...valueFlags(commanded(value))],
+              ),
             },
             ["patch", "value"],
           ),
@@ -3606,7 +3633,8 @@ export const makeSettings = (
           const value = item.patch["value"];
           // One that is refused is never looked at: on Windows a look at a
           // server's address signs in to it.
-          if (typeof key === "string" && personSets(key, value, o.who, own)) continue;
+          if (typeof key === "string" && personSets(key, item.patch, o.who, own) !== undefined)
+            continue;
           if (
             item.ref["_tag"] === "setting" &&
             typeof key === "string" &&
@@ -3950,6 +3978,13 @@ export const makeSettings = (
 };
 export type Settings = ReturnType<typeof makeSettings>;
 
+// `value` as a command that sets it names it: no proxy's password in it.
+const commanded = (value: unknown): unknown => {
+  const route = value as { readonly _tag?: unknown; readonly url?: unknown } | null;
+  return route?._tag === "proxy" && typeof route.url === "string"
+    ? { ...route, url: accountToFill(route.url) }
+    : value;
+};
 // A setting's value as `arroxy setting set <key>` takes it: a word by
 // `--value`, an object of words by a flag per part (`--value-name`), and
 // anything else as JSON.  The part flags mirror the CLI's (`flagged` in
@@ -3957,10 +3992,13 @@ export type Settings = ReturnType<typeof makeSettings>;
 // the contract describes, as `browser`'s are.
 const valueFlags = (value: unknown): ReadonlyArray<string> => {
   if (typeof value === "string") return ["--value", value];
-  const parts =
+  const all =
     typeof value === "object" && value !== null && !Array.isArray(value)
       ? Object.entries(value)
       : [];
+  // One of several forms: its name where it holds nothing more, else what it holds.
+  const parts = all.length === 1 ? all : all.filter(([k]) => k !== "_tag");
+  if (parts.length === 1 && parts[0]![0] === "_tag") return ["--value", String(parts[0]![1])];
   return parts.length > 0 && parts.every(([, v]) => typeof v === "string")
     ? parts.flatMap(([k, v]) => [`--value-${k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`, v])
     : ["--set", `value=${jsonWord(value)}`];

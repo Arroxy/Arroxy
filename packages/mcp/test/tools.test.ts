@@ -1227,6 +1227,83 @@ describe("a report that would carry links", () => {
   });
 });
 
+describe("a change of how Arroxy connects", () => {
+  // Hand-written, modeled on the core's write of the route setting (settings.ts, `personSets`).
+  const ref = { _tag: "setting", key: "route" };
+  const proxy = { value: { _tag: "proxy", url: "http://me:secret@proxy.test:3128" } };
+  const change = (patch: object) => ({ edit: { batch: [{ ref, patch }] } });
+  const core = () =>
+    recording(({ payload }) => ({
+      results: [
+        payload.batch[0].patch.routeOk === true
+          ? { ref, outcome: "changed", skipped: [] }
+          : {
+              ref,
+              outcome: "refused",
+              revision: "3",
+              skipped: [
+                {
+                  code: "route_unconfirmed",
+                  params: {
+                    to: { _tag: "proxy", url: "http://proxy.test:3128" },
+                    command: "arroxy setting set route --value-url x",
+                  },
+                },
+              ],
+            },
+      ],
+    }));
+
+  it("asks the person in a form that names the proxy and no password, whatever yes the agent wrote, and on their yes makes the very change they were shown; on their no, or a form closed, none", async () => {
+    const args = change({ ...proxy, routeOk: true });
+    const answered = async (r: Response, then = args) => {
+      const { core: c, sent } = core();
+      const ask = await asks(args, c, forms, "write");
+      expect(patchOf(sent)).toEqual(proxy);
+      expect(ask.form.message).toContain("through the proxy http://proxy.test:3128, signed in");
+      expect(ask.form.message).not.toContain("secret");
+      const before = sent.length;
+      const done = await run("write", then, c, response(ask.state, r));
+      const { revision } = edits(sent).at(-1)!.payload.batch[0];
+      return { done, last: sent.length > before ? patchOf(sent) : undefined, revision };
+    };
+    const yes: Response = { action: "accept", content: { route: "change" } };
+    expect((await answered(yes)).last).toEqual({ ...proxy, routeOk: true });
+    // With the setting's revision they were asked at, by which the core skips a stale one.
+    expect((await answered(yes)).revision).toBe("3");
+    // A call that names another proxy by then still makes the change they saw.
+    const other = change({ value: { _tag: "proxy", url: "http://other.test:1" } });
+    expect((await answered(yes, other as typeof args)).last).toEqual({ ...proxy, routeOk: true });
+    for (const no of [
+      { action: "accept", content: { route: "keep" } },
+      { action: "decline" },
+      { action: "cancel" },
+    ] as const) {
+      const { done, last } = await answered(no);
+      expect(last).toBeUndefined();
+      expect(done.result.structuredContent).toEqual({ asked: { outcome: "not_sent" } });
+    }
+  });
+
+  it("leaves it to the person's own command where the host shows no form, whatever yes the agent wrote", async () => {
+    const { core: c, sent } = core();
+    const r = await run("write", change({ ...proxy, routeOk: true }), c);
+    expect(patchOf(sent)).toEqual(proxy);
+    expect(r.result.structuredContent).toMatchObject({
+      results: [{ skipped: [{ params: { command: "arroxy setting set route --value-url x" } }] }],
+    });
+  });
+
+  it("refuses it beside another write, which the form's answer would send twice", async () => {
+    const { core: c, sent } = core();
+    const { batch } = change(proxy).edit;
+    const other = { ref: { _tag: "setting", key: "gentle" }, patch: { value: true } };
+    const r = await run("write", { edit: { batch: [other, ...batch] } }, c, forms);
+    expect(r.result.isError).toBe(true);
+    expect(sent).toEqual([]);
+  });
+});
+
 describe("a removal of files their drive's trash won't take", () => {
   // Hand-written, modeled on the core's removal of two results (front.ts,
   // `resultRemoval`): the first went to the trash, the second's drive has none.

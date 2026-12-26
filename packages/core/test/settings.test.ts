@@ -220,7 +220,7 @@ it.effect(
 // A program runs with the person's rights, and on Windows a look at a server's
 // address signs in to it; an agent may be talked into a write by a site's text.
 it.effect(
-  "an AI agent over MCP can't set which program Arroxy runs, nor a cookies file by a server's address: neither is looked at, and it is told the command the person runs; it may set a cookies file of this computer and unset both, and the person's own clients set any",
+  "an AI agent over MCP can't set which program Arroxy runs, the browser's sign-ins, nor a cookies file by a server's address: none is looked at, and it is told the command the person runs; it may set a cookies file of this computer and unset each, and the person's own clients set any",
   () =>
     Effect.gen(function* () {
       const looked: Array<string> = [];
@@ -238,7 +238,7 @@ it.effect(
           ownToolCheck: (_tool, file) => Effect.sync(() => void looked.push(file)),
         },
       );
-      const as = (client: string, key: string, value: string | null, dryRun = false) =>
+      const as = (client: string, key: string, value: unknown, dryRun = false) =>
         Effect.map(
           settings.write([{ ref: { _tag: "setting", key }, patch: { value } as never }], {
             dryRun,
@@ -252,15 +252,20 @@ it.effect(
         ["tools.yt-dlp", "/opt/yt-dlp"],
         ["tools.ffmpeg", "\\\\nas\\files\\ffmpeg.exe"],
         ...shares.map((share) => ["cookies_file", share] as const),
+        ["browser", "firefox"],
       ] as const)
         for (const dryRun of [true, false])
-          expect(yield* as("mcp", key, value, dryRun)).toMatchObject({
+          expect(
+            yield* as("mcp", key, key === "browser" ? { name: value } : value, dryRun),
+          ).toMatchObject({
             outcome: "refused",
             skipped: [
               {
                 code: "this_device_only",
                 path: ["patch", "value"],
-                params: { command: expect.stringMatching(`^arroxy setting set ${key} --value `) },
+                params: {
+                  command: expect.stringMatching(`^arroxy setting set ${key} --value(-name)? `),
+                },
               },
             ],
           });
@@ -272,6 +277,59 @@ it.effect(
       expect((yield* setting("tools.yt-dlp"))["spec"]).toEqual({ value: "/opt/yt-dlp" });
       expect((yield* as("mcp", "tools.yt-dlp", null)).outcome).toBe("changed");
       expect((yield* as("mcp", "cookies_file", null)).outcome).toBe("changed");
+      expect((yield* as("cli", "browser", { name: "firefox" })).outcome).toBe("changed");
+      expect((yield* as("mcp", "browser", null)).outcome).toBe("changed");
+    }),
+);
+
+// Whoever runs a proxy sees where Arroxy goes, and going around the person's
+// own shows sites their address (docs/adr/0011-every-request-on-the-users-route.md).
+it.effect(
+  "an AI agent over MCP changes how Arroxy connects, whichever way, only with the person's yes: without it nothing changes, and it is told what it would be, no password in it, and the command the person runs; the person's own clients need no yes",
+  () =>
+    Effect.gen(function* () {
+      const { settings, setting, device } = yield* setup;
+      const as = (client: string, patch: Record<string, unknown>, dryRun = false) =>
+        Effect.map(
+          settings.write([{ ref: { _tag: "setting", key: "route" }, patch }], {
+            dryRun,
+            who: { device, client },
+            at: 2_000_000,
+          }),
+          (w) => (w as Extract<Written, { _tag: "done" }>).results[0]!,
+        );
+      const theirs = { _tag: "proxy", url: "http://127.0.0.1:8080" };
+      const proxy = { _tag: "proxy", url: "http://me:p@ss@proxy.test:3128" };
+      expect((yield* as("cli", { value: theirs })).outcome).toBe("changed");
+      for (const [value, to, command] of [
+        [
+          proxy,
+          { _tag: "proxy", url: "http://proxy.test:3128" },
+          "set route --value-url ['\"]http://<user>:<password>@proxy.test:3128['\"]$",
+        ],
+        [{ _tag: "direct" }, { _tag: "direct" }, "set route --value direct$"],
+        [{ _tag: "system" }, { _tag: "system" }, "set route --value system$"],
+        [null, { _tag: "system" }, "unset route$"],
+      ] as const)
+        for (const dryRun of [true, false])
+          expect(yield* as("mcp", { value }, dryRun)).toMatchObject({
+            outcome: "refused",
+            skipped: [
+              {
+                code: "route_unconfirmed",
+                path: ["patch", "value"],
+                params: {
+                  to,
+                  command: expect.stringMatching(`^arroxy setting ${command}`),
+                },
+              },
+            ],
+          });
+      expect((yield* setting("route"))["spec"]).toEqual({ value: theirs });
+
+      expect((yield* as("mcp", { value: theirs })).outcome).toBe("unchanged");
+      expect((yield* as("mcp", { value: proxy, routeOk: true })).outcome).toBe("changed");
+      expect((yield* as("renderer", { value: { _tag: "direct" } })).outcome).toBe("changed");
     }),
 );
 

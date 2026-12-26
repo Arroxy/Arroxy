@@ -29,6 +29,14 @@ import { answeredForGood, forGoodForm, noOwnForGood } from "./forGood.ts";
 import { resets, resetWith } from "./reset.ts";
 import { shortened } from "./shortened.ts";
 import { answeredLinks, linksAmongOthers, linksForm, linksSkip, noOwnYes } from "./links.ts";
+import {
+  answeredRoute,
+  askedRoute,
+  noOwnRouteYes,
+  routeAmongOthers,
+  routeForm,
+  routeSkip,
+} from "./route.ts";
 import { Ask, type Host, waitRun } from "./wait.ts";
 
 export { Ask, type Host, RESULT_LIMIT, WAIT_LIMIT_MS };
@@ -565,14 +573,23 @@ const writes =
     // Which links a report carries is the person's to say (links.ts).
     if (forms === true && linksAmongOthers(given))
       throw new Bad("send a report with links in a call of its own");
-    const own = forms === true ? noOwnForGood(noOwnYes(given)) : given;
+    if (forms === true && routeAmongOthers(given))
+      throw new Bad("change how Arroxy connects in a call of its own");
+    const own = noOwnRouteYes(forms === true ? noOwnForGood(noOwnYes(given)) : given);
     if (round !== undefined) {
       const finished = await answeredForGood(round.state, round.response, (p) =>
         answer(core, "remove", p, signal),
       );
       if (finished !== undefined) return finished;
     }
-    const payload = round === undefined ? own : answeredLinks(own, round.state, round.response);
+    const payload =
+      round === undefined
+        ? own
+        : (askedRoute(round.state) ? answeredRoute : answeredLinks)(
+            own,
+            round.state,
+            round.response,
+          );
     if (payload === undefined) return { asked: { outcome: "not_sent" } };
     // The core refuses a whole call, naming each ref, when any part of it
     // deletes something that can't come back: an additive tool can't destroy.
@@ -591,6 +608,10 @@ const writes =
       return forms === true
         ? new Ask(...forGoodForm(forGood, report, await namesOf(core)))
         : { ...report, askPerson: { forGood: forGood.files.length } };
+    // Where nothing can ask them, the skip names the command they run.
+    const route = routeSkip(report);
+    if (route !== undefined && forms === true && payload["dryRun"] !== true)
+      return new Ask(...routeForm(route, payload));
     // Past 1,000 downloads, or an unknown number, the yes is the person's,
     // never the agent's: the size to put to them, as data.
     const links = linksSkip(report);

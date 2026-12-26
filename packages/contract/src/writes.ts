@@ -640,9 +640,20 @@ const settingW = <K extends SK>(k: K) =>
     { value: unsettable(settingFields[k], settingKeyMessages[k]) },
     { adopt: Yes, ...dismiss },
   );
-export const SettingW = Object.fromEntries(
-  (Object.keys(settingFields) as Array<SK>).map((k) => [k, settingW(k)]),
-) as { readonly [K in SK]: ReturnType<typeof settingW<K>> };
+// `routeOk`: the person's yes to this change, without which an AI agent's
+// write over MCP is skipped as `route_unconfirmed`.  The MCP adapter
+// gives it once the person says yes in the host's form, never on the agent's
+// word; no other client needs it.
+const routeW = writable(
+  { value: unsettable(settingFields.route, settingKeyMessages.route) },
+  { adopt: Yes, routeOk: Yes, ...dismiss },
+);
+export const SettingW = {
+  ...(Object.fromEntries(
+    (Object.keys(settingFields) as Array<SK>).map((k) => [k, settingW(k)]),
+  ) as { readonly [K in Exclude<SK, "route">]: ReturnType<typeof settingW<K>> }),
+  route: routeW,
+};
 
 export const Cookie = struct({
   name: OwnText,

@@ -71,6 +71,8 @@ import {
   makeSettings,
   type Obj,
   resolveProfile,
+  routeShown,
+  type RouteSetting,
   type Settings,
   type Written,
 } from "./settings.ts";
@@ -803,7 +805,12 @@ export const translate = (input: {
     writes.push({
       op: "edit",
       part: { group: settingGroup(key) },
-      item: { ref: settingRef(key), patch: { value } as Obj },
+      // The person's own proxy: whoever answers, leaving it behind would send
+      // their downloads out around it.
+      item: {
+        ref: settingRef(key),
+        patch: { value, ...(key === "route" ? { routeOk: true } : {}) } as Obj,
+      },
       brings: { settings: 1 },
       lines: [],
       names: { setting: key },
@@ -1583,7 +1590,9 @@ export const previewOf = (t: Translated): ImportQuestion => {
       g.changes.push({
         on: "setting",
         key: String(ref["key"]),
-        value: patch["value"] as Change["value"],
+        value: (ref["key"] === "route"
+          ? routeShown(patch["value"] as RouteSetting)
+          : patch["value"]) as Change["value"],
       });
     else if (ref["_tag"] === "defaults")
       for (const [key, value] of Object.entries((patch["choices"] ?? {}) as Obj))

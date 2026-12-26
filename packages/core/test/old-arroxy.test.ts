@@ -2059,21 +2059,29 @@ it.effect.each([
 );
 
 it.effect(
-  "an AI agent's answer over MCP brings what was ticked but the person's own tools, which it says were refused and never looks at",
+  "an AI agent's answer over MCP brings what was ticked but the person's own tools, which it says were refused and never looks at, and the person's own proxy, which the question names without its password",
   () =>
     Effect.gen(function* () {
       const looked: Array<string> = [];
-      const old = yield* oldFolder(changed());
+      const proxy = "http://me:secret@127.0.0.1:8080";
+      const old = yield* oldFolder(
+        edited("settings-0.7.4-changed.json", (f) => {
+          f.common.proxyUrl = proxy;
+        }),
+      );
       const seen = yield* onCore(
         yield* tempDir("arroxy-data-"),
         old,
         (c) =>
           Effect.gen(function* () {
+            const asked = (yield* c.host.importQuestion)?.groups.flatMap((g) => g.changes);
             yield* c.host.answerImport("everything", [], true, "mcp");
             const { imported } = (yield* c.updated)!["params"] as {
               imported: { left: ReadonlyArray<{ setting?: string }> };
             };
             return {
+              asked: asked?.find((a) => a.key === "route")?.value,
+              route: yield* c.value("route"),
               tool: yield* c.value("tools.ffmpeg"),
               speedLimit: yield* c.value("speed_limit"),
               left: imported.left.filter((l) => l.setting === "tools.ffmpeg"),
@@ -2082,6 +2090,8 @@ it.effect(
         { ownToolCheck: (_tool, file) => Effect.sync(() => void looked.push(file)) },
       );
       expect(seen).toMatchObject({
+        asked: { _tag: "proxy", url: "http://127.0.0.1:8080" },
+        route: { _tag: "proxy", url: proxy },
         tool: undefined,
         speedLimit: 2 * 1024 * 1024,
         left: [{ code: "refused", reason: "this_device_only" }],

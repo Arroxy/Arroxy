@@ -112,3 +112,10 @@ export const readProxyAddress = (typed: string): ProxyAddress => {
     ...(username === "" ? {} : { account: { username, password } }),
   };
 };
+
+const ACCOUNT = /^(\s*[a-z][a-z0-9+.-]*:\/\/)?.*@/is;
+/** An address as written, less any account in it, whose password may itself hold an `@`. */
+export const withoutAccount = (address: string): string => address.replace(ACCOUNT, "$1");
+/** An address for a command the person is shown: any account in it is theirs to fill in. */
+export const accountToFill = (address: string): string =>
+  address.replace(ACCOUNT, "$1<user>:<password>@");
