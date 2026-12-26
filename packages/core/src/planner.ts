@@ -3783,8 +3783,18 @@ const resolveAll = (all: Layers, offer: Offer | undefined, known: Known): Plan =
     return exactTracks === undefined
       ? { ...planR, subtitlesMissing: { offered: subs?.offered ?? [] } }
       : { ...planR, tracksGone: { tracks: (subs?.gone ?? exactTracks).map(goneOf) } };
-  if (subs !== undefined && subs.missing.length > 0)
-    notices.push({ code: "subtitles_missing", params: { languages: subs.missing } });
+  // With no subtitles listed at all embedding doesn't act, which `inactive`
+  // says; languages named for this very download are told of as well, but not
+  // a profile's or the defaults', or every video without any would be.
+  const askedHere =
+    inactive["embed.subtitles"]?.why.code === "no_subtitles" && ownGives("subtitles.languages")
+      ? asked
+      : undefined;
+  const missing =
+    subs?.missing ??
+    (askedHere === undefined || askedHere === "auto" ? [] : subsIn(askedHere).missing);
+  if (missing.length > 0)
+    notices.push({ code: "subtitles_missing", params: { languages: missing } });
   // With no subtitles listed at all none are embedded, so every track picked
   // for it is gone.
   const gone = subs?.gone ?? exactTracks ?? [];

@@ -1403,6 +1403,20 @@ describe("subtitles", () => {
   });
 });
 
+// Bug: with the subtitles only in the file, a video without any came without a word.
+it("a language named for a download to embed is told of as missing where its item lists no subtitles, a profile's isn't", () => {
+  const english = { "embed.subtitles": true, "subtitles.languages": ["en"] };
+  const missing = [{ code: "subtitles_missing", params: { languages: ["en"] } }];
+  const told = (l: Layers) => resolve(l, dash, known()).notices ?? [];
+  expect(told(layers({ add: english }))).toEqual(missing);
+  // Embedding itself may be the defaults': the language is what was named.
+  const { "embed.subtitles": embed, ...language } = english;
+  expect(told(layers({ task: language, defaults: { "embed.subtitles": embed } }))).toEqual(missing);
+  expect(told(layers({ defaults: english }))).toEqual([]);
+  expect(told(layers({ profile: { values: english, builtIn: new Set() } }))).toEqual([]);
+  expect(told(layers({ add: { ...english, "subtitles.languages": "auto" } }))).toEqual([]);
+});
+
 describe("subtitles only with its languages on Automatic", () => {
   // `subtitled` has English and automatic German subtitles.
   const heard = (...sounds: ReadonlyArray<Partial<Part>>): Offer => ({
