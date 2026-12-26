@@ -10529,6 +10529,57 @@ it.effect(
     }),
 );
 
+// Bug: a height set for a video, then its sound alone or a format by hand, then
+// Back: the height did nothing just then, so it was neither listed nor unset,
+// and the video came in it.
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.effect.each's Effect.gen
+it.effect.each([
+  ["sound alone", { kind: "audio" }, ["kind", "quality.height"]],
+  [
+    "a format picked by hand",
+    {
+      "quality.formats": [
+        { format: "v1080", parts: ["picture"] },
+        { format: "s", parts: ["sound"] },
+      ],
+    },
+    ["quality.height"],
+  ],
+] as const)(
+  "Back to ‹profile› takes back a height that %s kept from acting, so it never acts again",
+  ([, over, listed]) =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const { id } = yield* h.add({ profile: "builtin.720p", choices: { "quality.height": 480 } });
+      const picture = (height: number, size: number) => ({
+        id: `v${height}`,
+        carries: ["picture"],
+        height,
+        videoCodec: "vp9" as const,
+        size,
+      });
+      yield* h.probe(
+        video([
+          picture(1080, 30),
+          picture(720, 20),
+          { id: "s", carries: ["sound"], audioCodec: "opus", size: 10 },
+        ]),
+      );
+      yield* h.until(id, (r) => r["offer"] !== undefined);
+      yield* h.write(id, { choices: over });
+      const { profileActions } = yield* h.call("get", { ref: { _tag: "task", id } });
+      const back = (profileActions as ReadonlyArray<Rec>).find(
+        (a) => a["code"] === "back_to_profile",
+      )!;
+      const said = (back["changes"] as ReadonlyArray<Rec>).map((c) => c["choice"]);
+      expect(said).toEqual(expect.arrayContaining([...listed]));
+      yield* send(h, back);
+      const { resolved } = yield* h.record(id);
+      expect(resolved["kind"]).toMatchObject({ value: "video" });
+      expect(resolved["quality.height"]).toMatchObject({ value: 720 });
+    }),
+);
+
 it.effect(
   "Back to ‹profile› unsets the task's own rows it reviewed and kept, and is refused as changed since only when one of them changed, never for a new row or a pause; an add of one link has none of its own; under a profile that sets nothing, it is Back to that profile",
   () =>

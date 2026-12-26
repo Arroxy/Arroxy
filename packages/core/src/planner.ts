@@ -4820,6 +4820,10 @@ export interface Change {
   readonly before: { readonly value?: unknown; readonly source: Source };
   readonly after: unknown;
   readonly leftOut?: true;
+  // It doesn't act on what the download makes, or gives way to its exact
+  // formats or tracks: no save takes it, as it would change nothing.  Back
+  // does, or it would act again once what holds it back is gone.
+  readonly idle?: true;
   // The own key and layer that give `after` (`quality.formats` for an
   // attribute of exact formats): what Back to ‹profile› unsets.
   readonly from: string;
@@ -4841,8 +4845,7 @@ export const changes = (
     readonly listTask?: string;
   }
   const given = new Map<string, Given>();
-  // A choice that doesn't act under what the download makes, its own
-  // layers included, is no change: saving it would change nothing.
+  // What the download makes, its own layers included, says what acts.
   const full = resolve({ ...baseline, ...own }, offer, known);
   const levels = [
     { layer: "add" as const, values: own.add },
@@ -4876,9 +4879,12 @@ export const changes = (
   )
     given.set("extras.subtitles", { ...naming, value: true });
   const out: Array<Change> = [];
-  const push = (k: string, g: Given, after: unknown) => {
+  const push = (k: string, g: Given, after: unknown, givesWay = false) => {
     const off = full.inactive?.[k]?.why.code;
-    if (full.inactive?.[g.from] !== undefined || (off !== undefined && off !== "replaced")) return;
+    const idle =
+      givesWay ||
+      full.inactive?.[g.from] !== undefined ||
+      (off !== undefined && off !== "replaced");
     const b = bp.choices[k] ?? bp.inactive?.[k]?.choice;
     out.push({
       choice: k,
@@ -4888,6 +4894,7 @@ export const changes = (
       },
       after,
       ...(leftOutKeys.has(k) ? { leftOut: true as const } : {}),
+      ...(idle ? { idle: true as const } : {}),
       from: g.from,
       layer: g.layer,
       ...(g.listTask === undefined ? {} : { listTask: g.listTask }),
@@ -4900,11 +4907,12 @@ export const changes = (
     ...(tracks === undefined ? {} : { "subtitles.tracks": tracks.value }),
   };
   const derived: Obj = offer === undefined ? {} : strip({ task: exact }, offer);
-  for (const [k, g] of given) {
-    if (downloadOnly(k) || k in derived) continue;
+  const differs = (k: string, g: Given) => {
     const b = bp.choices[k] ?? bp.inactive?.[k]?.choice;
-    if (b === undefined || b.source === "automatic" || !same(g.value, b.value)) push(k, g, g.value);
-  }
+    return b === undefined || b.source === "automatic" || !same(g.value, b.value);
+  };
+  for (const [k, g] of given)
+    if (!downloadOnly(k) && !(k in derived) && differs(k, g)) push(k, g, g.value);
   if (Object.keys(derived).length === 0) return out;
   // What the baseline alone picks on this offer, as the same rules: its
   // formats, and its subtitle tracks when exact ones are given.
@@ -4924,7 +4932,10 @@ export const changes = (
     const b = bp.choices[k];
     const ruleOwn = b !== undefined && b.source !== "automatic" && same(v, b.value);
     const by = k.startsWith("subtitles.") ? tracks : formats;
+    const own = given.get(k);
     if (by !== undefined && !same(v, picked[k]) && !ruleOwn) push(k, { ...by, value: v }, v);
+    else if (own !== undefined && !downloadOnly(k) && differs(k, own))
+      push(k, own, own.value, true);
   }
   return out;
 };

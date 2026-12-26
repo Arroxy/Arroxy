@@ -24908,18 +24908,22 @@ export const makeTasks = (
         ...(pinned.list === undefined ? {} : { list: pinned.list }),
         ...(pinned.task === undefined ? {} : { task: pinned.task }),
       };
-      const stale = changeRows(own, baseline(now), offer, known);
+      const against = (l: Layers) => changeRows(own, l, offer, known);
+      // What a save takes; Back takes the idle ones too.
+      const acting = (rows: ReturnType<typeof changeRows>) => rows.filter((x) => x.idle !== true);
+      const differs = against(baseline(now));
+      const stale = acting(differs);
       // Make this your default: against your defaults alone, as it writes
       // them, leaving out a row whose value they hold already.  A row is
       // handed over unless, with the new value in your defaults and the
       // download's own values for the handed keys gone, the profile or the
       // library type reads another for it.  Its own library type stays,
       // which decides the type's defaults it reads.
-      const toDefaults = changeRows(
-        own,
-        { ...(now.defaults === undefined ? {} : { defaults: now.defaults }), types: now.types },
-        offer,
-        known,
+      const toDefaults = acting(
+        against({
+          ...(now.defaults === undefined ? {} : { defaults: now.defaults }),
+          types: now.types,
+        }),
         // Only a choice a profile and your defaults can hold (`profileHolds`).
       ).filter((x) => profileHolds(x.choice) && !same(now.defaults?.[x.choice], x.after));
       const handed = new Set(
@@ -24971,23 +24975,18 @@ export const makeTasks = (
       );
       // By source key: Back unsets a key whole, so every row it gives is listed
       // while any of them still differs now.
-      const differsNow = new Set(stale.map((x) => x.from));
+      const differsNow = new Set(differs.map((x) => x.from));
       return {
         profile,
         pinned,
-        fresh: changeRows(own, baseline(pinned), offer, known),
+        fresh: acting(against(baseline(pinned))),
         stale,
         defaults,
-        back: changeRows(
-          own,
-          {
-            ...(pinned.profile === undefined ? {} : { profile: pinned.profile }),
-            ...(pinned.defaults === undefined ? {} : { defaults: pinned.defaults }),
-            types: pinned.types,
-          },
-          offer,
-          known,
-        ).filter((x) => differsNow.has(x.from)),
+        back: against({
+          ...(pinned.profile === undefined ? {} : { profile: pinned.profile }),
+          ...(pinned.defaults === undefined ? {} : { defaults: pinned.defaults }),
+          types: pinned.types,
+        }).filter((x) => differsNow.has(x.from)),
       } satisfies Rows;
     });
 
@@ -26351,20 +26350,24 @@ export const makeTasks = (
   // all.  `backPatch`: the choices patch it writes, unsetting each row's
   // source key whose rows are all kept (reviewed, when a review came, and
   // not in `omit`), so a hand-picked format goes only with every
-  // attribute it gives; `stale` when a kept reviewed row changed since.
+  // attribute it gives, and with it the value of its own each of them hid;
+  // `stale` when a kept reviewed row changed since.
   // Written as any edit of those choices, its report says which tasks
   // can't take it now.
   const backRows = (r: Rows, layer: "add" | "task") =>
-    r.back.filter((x) => x.layer === layer).map(({ leftOut: _l, ...x }): ChangeRow => x);
+    r.back.filter((x) => x.layer === layer).map(({ leftOut: _l, idle: _i, ...x }): ChangeRow => x);
   const backPatch = (rows: ReadonlyArray<ChangeRow>, back: BackPatch) => {
     const omit = new Set(back.omit ?? []);
     if (staleRows(rows, back.review, omit, false).length > 0) return "stale" as const;
     const kept = (x: ChangeRow) =>
       !omit.has(x.choice) &&
       (back.review === undefined || back.review.some((v) => v.choice === x.choice));
-    const keys = new Set(rows.map((x) => x.from));
+    const keys = [...new Set(rows.map((x) => x.from))];
     return Object.fromEntries(
-      [...keys].filter((k) => rows.filter((x) => x.from === k).every(kept)).map((k) => [k, null]),
+      keys.flatMap((k) => {
+        const gives = rows.filter((x) => x.from === k);
+        return gives.every(kept) ? [k, ...gives.map((x) => x.choice)].map((u) => [u, null]) : [];
+      }),
     );
   };
   // Back's rows on a layer its readers read at several pins: a row counts
