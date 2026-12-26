@@ -13159,6 +13159,7 @@ export const makeTasks = (
                     w.offer,
                     picked,
                     w.pass.arrived as { width?: number; height?: number; frameRate?: number },
+                    w.plan.convert?.frameRate,
                   );
             if (below !== undefined) yield* notice(t.id, t.epoch, "quality_below", below);
             if (CHANNELS in keptOf(t) && holdsStereo(w.offer, w.inputs))

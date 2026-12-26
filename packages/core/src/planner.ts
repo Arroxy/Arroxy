@@ -5451,11 +5451,13 @@ export const listType = (
 // format that says no width may mean by its height the file's own (a
 // portrait's 1280) or its size (a wide film's "1080p", 804 lines tall), so
 // the file has to be below it by both.  One that doesn't say its height
-// judges nothing.
+// judges nothing.  `cap`: the frame rate Convert brings a faster picture down
+// to (`Convert.frameRate`), whose slower file is then what was asked for.
 export const judge = (
   offer: Offer,
   format: string,
   arrived: { readonly width?: number; readonly height?: number; readonly frameRate?: number },
+  cap?: number,
 ): { readonly picked: string; readonly arrived: string } | undefined => {
   const f = offer.formats.find((x) => x.id === format);
   const picked = f === undefined ? undefined : pictureSize(f);
@@ -5463,12 +5465,11 @@ export const judge = (
   if (f === undefined || picked === undefined || size === undefined) return undefined;
   const got = f.width === undefined ? Math.max(size, arrived.height ?? 0) : size;
   const label = (h: number, r?: number) => `${h}p${r !== undefined && r > 31 ? Math.round(r) : ""}`;
+  const rate = overCap(f.frameRate, cap) ? undefined : f.frameRate;
   const below =
     got < picked ||
-    (f.frameRate !== undefined &&
-      arrived.frameRate !== undefined &&
-      arrived.frameRate + 1 < f.frameRate);
+    (rate !== undefined && arrived.frameRate !== undefined && arrived.frameRate + 1 < rate);
   return below
-    ? { picked: label(picked, f.frameRate), arrived: label(got, arrived.frameRate) }
+    ? { picked: label(picked, rate), arrived: label(got, arrived.frameRate) }
     : undefined;
 };

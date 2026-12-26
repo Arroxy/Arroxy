@@ -15195,6 +15195,36 @@ it.effect(
     }),
 );
 
+// Bug: the film was judged by the site's 60 frames though it was brought down
+// to the 30 a person picked, as another notice said.
+it.effect(
+  "a video brought down to the highest frame rate picked isn't said to have arrived below it, and one that arrives with a smaller picture still is",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const below = (height: number) =>
+        Effect.gen(function* () {
+          const { id } = yield* h.add({
+            choices: { "quality.frameRate": 30, "convert.missing": true, "embed.cover": false },
+          });
+          yield* h.probe(
+            video([
+              { id: "v720", carries: ["picture"], height: 720, frameRate: 60, size: 10 },
+              { id: "a", carries: ["sound"], audioCodec: "opus", size: 10 },
+            ]),
+          );
+          h.passArrived.next = { height, videoCodec: "h264", frameRate: 30 };
+          yield* h.fetched(yield* Queue.take(h.fetches));
+          const done = yield* h.until(id, (r) => r["state"]["_tag"] === "done");
+          return (done["notices"] as ReadonlyArray<Rec>).flatMap((n) =>
+            n["code"] === "quality_below" ? [n["params"]] : [],
+          );
+        });
+      expect(yield* below(720)).toEqual([]);
+      expect(yield* below(480)).toEqual([{ picked: "720p", arrived: "480p" }]);
+    }),
+);
+
 // Video codec and Convert on a done task are remade only where a conversion
 // follows: Convert on toward a codec the delivered picture isn't in.
 it.effect(
