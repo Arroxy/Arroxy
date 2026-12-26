@@ -49,7 +49,7 @@ import {
   type RouteOffers,
 } from "./proxyApps.ts";
 import { linkHostMissing, type Unresolved } from "./hostNames.ts";
-import { type OwnToolCheck, type Route, shippedSettings } from "./settings.ts";
+import { type OwnToolCheck, type Route, shippedSettings, type ToolChoices } from "./settings.ts";
 import { folderAt, type Homes } from "./shipped.ts";
 import { makeAgents } from "./http.ts";
 import { type AskNotice, type Audience, makeAsks } from "./asks.ts";
@@ -3948,6 +3948,13 @@ export const makeHost = (
     // task that failed for want of one offers.
     foundUnset: (): ReadonlyArray<FoundTool> =>
       (found?.found() ?? []).filter((f) => own()[f.tool] === undefined),
+    // What it has of `tool` for a person to choose from (settings.ts, `toolChoices`).
+    toolChoices: (tool: OwnToolName): Effect.Effect<ToolChoices> =>
+      Effect.map(tools?.notices ?? Effect.succeed([]), (told) => ({
+        found: (found?.found() ?? []).filter((f) => f.tool === tool).map((f) => f.path),
+        listed: (tools?.tools() ?? []).some((r) => r.tool === tool),
+        failed: told.some((n) => n.fix?.retryTool === tool),
+      })),
     // The command that installs each tool Arroxy can't set up.
     installs: (): ReadonlyArray<InstallCommand> => found?.installs() ?? [],
 

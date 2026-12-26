@@ -714,6 +714,7 @@ export const runDaemon = (
         routeChanged: Effect.suspend(() => routeChanged),
         ownToolCheck: (tool, file) => host.ownToolProblem(tool, file),
         ownPath: (file) => host.ownPath(file),
+        toolChoices: (tool) => host.toolChoices(tool),
         routeAnswers: (route, origin) => host.routeAnswers(route, origin),
         // `~/…` as the File source reads it (below).
         statFile: (file) =>

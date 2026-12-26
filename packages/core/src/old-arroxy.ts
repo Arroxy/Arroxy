@@ -1248,7 +1248,12 @@ const refusal = (w: Written): Pick<Left, "reason" | "path" | "command"> | undefi
         ...(typeof params["path"] === "string" ? { path: params["path"] } : {}),
       }
     : {
-        reason: String(skip?.["code"] ?? "refused"),
+        // What is left says why in its reason and command alone, which a tool's
+        // own file an agent brings shares with whatever else is the person's.
+        reason:
+          skip?.["code"] === "person_sets_tool"
+            ? "this_device_only"
+            : String(skip?.["code"] ?? "refused"),
         ...(typeof params?.["command"] === "string" ? { command: params["command"] } : {}),
       };
 };

@@ -30,7 +30,7 @@ const setupOn = (
   computer: { proxy: ComputerProxy } = { proxy: { _tag: "none" } },
   follow?: Pick<
     Parameters<typeof makeSettings>[2] & object,
-    "computerProxy" | "routeChanged" | "routeAnswers" | "statFile" | "ownToolCheck"
+    "computerProxy" | "routeChanged" | "routeAnswers" | "statFile" | "ownToolCheck" | "toolChoices"
   >,
 ) =>
   Effect.gen(function* () {
@@ -236,6 +236,13 @@ it.effect(
               return Effect.succeed({ dir: false, file: true, size: 1, mtime: 1 } as never);
             }),
           ownToolCheck: (_tool, file) => Effect.sync(() => void looked.push(file)),
+          // Arroxy's own FFmpeg couldn't be set up, and gallery-dl has no build here.
+          toolChoices: (tool) =>
+            Effect.succeed({
+              found: [`/found/${tool}`],
+              listed: tool !== "gallery-dl",
+              failed: tool === "ffmpeg",
+            }),
         },
       );
       const as = (client: string, key: string, value: unknown, dryRun = false) =>
@@ -261,7 +268,7 @@ it.effect(
             outcome: "refused",
             skipped: [
               {
-                code: "this_device_only",
+                code: key.startsWith("tools.") ? "person_sets_tool" : "this_device_only",
                 path: ["patch", "value"],
                 params: {
                   command: expect.stringMatching(`^arroxy setting set ${key} --value(-name)? `),
@@ -269,12 +276,28 @@ it.effect(
               },
             ],
           });
+      // What it may still do comes first, then the person's button, then the command.
+      const refusal = (tool: string, file: string) =>
+        Effect.map(as("mcp", `tools.${tool}`, file), (r) => r.skipped![0]!["message"]);
+      const settingsOf = (tool: string) =>
+        `Only the person can choose their own ${tool}: ask them to open Settings, Updates and tools in Arroxy, on the computer it runs on, and press`;
+      expect(yield* refusal("ffmpeg", "/found/ffmpeg")).toBe(
+        `First try “Set up FFmpeg again”. ${settingsOf("FFmpeg")} “Use your FFmpeg at /found/ffmpeg”, or to run arroxy setting set tools.ffmpeg --value /found/ffmpeg`,
+      );
+      // Nothing it could do helps a tool that works, or one with no build here.
+      for (const tool of ["yt-dlp", "gallery-dl"])
+        expect(yield* refusal(tool, "/other")).toBe(
+          `${settingsOf(tool)} “Use a file of your own…”, or to run arroxy setting set tools.${tool} --value /other`,
+        );
       expect(looked).toEqual([]);
 
       expect((yield* as("mcp", "cookies_file", "/srv/cookies.txt")).outcome).toBe("changed");
       expect((yield* as("cli", "cookies_file", shares[0]!)).outcome).toBe("changed");
       expect((yield* as("cli", "tools.yt-dlp", "/opt/yt-dlp")).outcome).toBe("changed");
       expect((yield* setting("tools.yt-dlp"))["spec"]).toEqual({ value: "/opt/yt-dlp" });
+      expect(yield* refusal("yt-dlp", "/other")).toContain(
+        `If the person's own yt-dlp is what fails, first try “Use Arroxy's own yt-dlp”. ${settingsOf("yt-dlp")}`,
+      );
       expect((yield* as("mcp", "tools.yt-dlp", null)).outcome).toBe("changed");
       expect((yield* as("mcp", "cookies_file", null)).outcome).toBe("changed");
       expect((yield* as("cli", "browser", { name: "firefox" })).outcome).toBe("changed");

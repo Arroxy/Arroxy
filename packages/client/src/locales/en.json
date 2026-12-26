@@ -613,6 +613,7 @@
     "not_sleeping": "Not put to sleep: {why, select, off {Sleep when done is off} not_done {downloads aren't done} too_soon {its countdown hasn't ended} too_late {its countdown ended a while ago} other {{why}}}",
     "app_only": "Only the Arroxy app on the computer Arroxy runs on can send this",
     "this_device_only": "Set only on the computer Arroxy runs on: there, run {command}",
+    "person_sets_tool": "{first, select, reset {If the person's own {tool} is what fails, first try “Use Arroxy's own {tool}”. } again {First try “Set up {tool} again”. } none {} other {}}Only the person can choose their own {tool}: ask them to open Settings, Updates and tools in Arroxy, on the computer it runs on, and press {offered, select, true {“Use your {tool} at {path}”} other {“Use a file of your own…”}}, or to run {command}",
     "no_file_at": "Arroxy can't read cookies from {path}: {why, select, missing {nothing is there} not_a_file {it isn't a file} other {{why}}}",
     "not_a_tool_file": "{path} isn't a file Arroxy can run: {why, select, missing {nothing is there} not_a_file {it isn't a file} not_executable {it can't be run} relative {it isn't a full path} no_ffprobe {no ffprobe is beside it} other {{why}}}",
     "part_past_end": "The part runs past the end",

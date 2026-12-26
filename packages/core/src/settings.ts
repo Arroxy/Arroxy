@@ -257,27 +257,32 @@ export const notBuiltSettings: ReadonlySet<string> = new Set(["incoming_port", "
 const thisDeviceOnly: ReadonlySet<string> = new Set(["browser", "cookies_file"]);
 
 // The code `who`'s `patch` of setting `key` is refused with, where only the
-// person may make it; none where `who` may.  Each names the command the
-// person runs.  A session on another device never sets a tool's own file, the browser's
-// logins or a cookies file.  An AI agent's over MCP, on any device, never sets
-// a tool's own file, which runs with the person's rights, the browser's logins,
-// nor a cookies file by a server's own address (`\\server\share`), which would
-// be asked for it; and it changes the route, either way, only with the person's
-// yes, `routeOk`: whoever runs a proxy sees where Arroxy goes, and going around
-// theirs shows sites their own address (see
-// docs/adr/0011-every-request-on-the-users-route.md).  Nor does it let usage
-// reports go out without the person's yes, `reportsOk`, which the law asks of
-// them; a plain no, which only sends less, needs none, and any other write may,
-// as unsetting the answer does where reports go out by default.  What a site
-// wrote can talk an agent into a write.  An agent with a shell has the person's rights
-// already, so the CLI isn't limited.
+// person may make it; none where `who` may.  Each names the command the person
+// runs.  A session on another device never sets a tool's own file, the
+// browser's logins or a cookies file.  An AI agent's over MCP, on any device,
+// never sets a tool's own file, even one the core offers, which runs with the
+// person's rights, the browser's logins, nor a cookies file by a server's own
+// address (`\\server\share`), which would be asked for it; and it changes the
+// route, either way, only with the person's yes, `routeOk`: whoever runs a
+// proxy sees where Arroxy goes, and going around theirs shows sites their own
+// address (see docs/adr/0011-every-request-on-the-users-route.md).  Nor does it
+// let usage reports go out without the person's yes, `reportsOk`, which the law
+// asks of them; a plain no, which only sends less, needs none, and any other
+// write may, as unsetting the answer does where reports go out by default.
+// What a site wrote can talk an agent into a write.  An agent with a shell has
+// the person's rights already, so the CLI isn't limited.
 // Asked before anything is looked at or sent for the value.
 const personSets = (
   key: string,
   patch: Obj,
   who: Who,
   own: string,
-): "this_device_only" | "route_unconfirmed" | "reports_unconfirmed" | undefined => {
+):
+  | "this_device_only"
+  | "person_sets_tool"
+  | "route_unconfirmed"
+  | "reports_unconfirmed"
+  | undefined => {
   const agent = who.client === "mcp";
   // Any key of its patch but `dismiss`, which hides a notice, may change it.
   const changes = Object.keys(patch).some((k) => k !== "dismiss");
@@ -290,7 +295,8 @@ const personSets = (
   const value = patch["value"];
   const tool = key.startsWith("tools.");
   if (value === null || value === undefined || !(tool || thisDeviceOnly.has(key))) return undefined;
-  const agents = tool || key === "browser" || /^[\\/]{2}/.test(String(value));
+  if (tool && agent) return "person_sets_tool";
+  const agents = key === "browser" || /^[\\/]{2}/.test(String(value));
   return who.device !== own || (agent && agents) ? "this_device_only" : undefined;
 };
 // Where the route `use_proxy` changed is kept, beside the settings: no setting
@@ -654,6 +660,23 @@ export const resetToolAction = (tool: string) => ({
   params: { tool },
   message: english(actions.reset_tool, { tool }),
   call: editCall([{ ref: settingRef(`tools.${tool}`), patch: { value: null } }]),
+});
+/** What the core has of a tool as it last looked. */
+export interface ToolChoices {
+  /** The files of it that the core offers to make the person's own. */
+  readonly found: ReadonlyArray<string>;
+  /** Whether Arroxy lists a build of it for this computer. */
+  readonly listed: boolean;
+  /** Whether setting up that build has failed, and is offered again. */
+  readonly failed: boolean;
+}
+// What an agent refused a tool's own file is told: what it may do instead, and
+// the button the person has for that file.
+const personsTool = (tool: OwnToolName, path: string, own: boolean, has: ToolChoices) => ({
+  tool,
+  path,
+  offered: has.found.includes(path),
+  first: own && has.listed ? "reset" : !own && has.failed ? "again" : "none",
 });
 // The answer to the usage reports question, on the notice that
 // asks it or says reports are on: the setting set to a value, which is the
@@ -1061,6 +1084,7 @@ export const makeSettings = (
     firstStartFacts,
     firstStartDone,
     usageReportsOnByDefault,
+    toolChoices = () => Effect.succeed({ found: [], listed: false, failed: false }),
     siteKeyChanged,
     sites = { of: (word) => ({ site: word, hosts: [] }), hostsOf: () => [] },
     computerProxy: followComputer = () => Effect.succeed({ _tag: "none" }),
@@ -1127,6 +1151,7 @@ export const makeSettings = (
     // Host knows (consent.ts); none, as in tests of settings alone,
     // ships it unset.
     readonly usageReportsOnByDefault?: () => boolean;
+    readonly toolChoices?: (tool: OwnToolName) => Effect.Effect<ToolChoices>;
     // The OS of the core's own device, the app beside it that registers its
     // shortcut. Another device's OS is unknown to the core, which
     // checks its shortcut by the rules every OS shares.
@@ -2073,7 +2098,14 @@ export const makeSettings = (
                       on: (now.value ?? usageReportsOnByDefault?.()) === true,
                       after: (value ?? usageReportsOnByDefault?.()) === true,
                     }
-                  : {}),
+                  : left === "person_sets_tool" && tool !== undefined
+                    ? personsTool(
+                        tool,
+                        String(value),
+                        typeof now.value === "string",
+                        yield* toolChoices(tool),
+                      )
+                    : {}),
               command: commandLine(
                 // The person's own yes takes the core's word for the earlier
                 // route: its address stays here.

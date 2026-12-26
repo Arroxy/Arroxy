@@ -2285,6 +2285,10 @@
       "text": "Set only on the computer Arroxy runs on: there, run {command}",
       "note": "Reason a setting cannot be changed from this device: it applies only on the computer running Arroxy, where the shown command must be run. {command} is a command line."
     },
+    "person_sets_tool": {
+      "text": "{first, select, reset {If the person's own {tool} is what fails, first try “Use Arroxy's own {tool}”. } again {First try “Set up {tool} again”. } none {} other {}}Only the person can choose their own {tool}: ask them to open Settings, Updates and tools in Arroxy, on the computer it runs on, and press {offered, select, true {“Use your {tool} at {path}”} other {“Use a file of your own…”}}, or to run {command}",
+      "note": "Told to an AI agent that tried to choose which copy of a helper program Arroxy runs, which only the person may do. The first part names a button the agent may use itself; the texts in quotation marks are buttons, and Settings and Updates and tools are screens: use the same words as those have. {tool} is the program's name, such as yt-dlp; {path} is a file on disk; {command} is a shell command, kept as written."
+    },
     "no_file_at": {
       "text": "Arroxy can't read cookies from {path}: {why, select, missing {nothing is there} not_a_file {it isn't a file} other {{why}}}",
       "note": "Why a cookies.txt file wasn't saved as the file Arroxy reads sign-ins from. {path} is the path the person gave, kept as typed; {why} says what is wrong with it: nothing is at that path, or something is there that isn't a file (a folder, a device or a pipe)."

@@ -370,6 +370,14 @@ export const StartOverWhy = enumOf("StartOverWhy", {
   file_changed: "The file changed at its site",
 });
 
+// What an agent may do about a tool whose own file only the person sets
+// (`person_sets_tool`).
+export const ToolFirst = enumOf("ToolFirst", {
+  reset: "Use Arroxy's own",
+  again: "Set up again",
+  none: "Nothing",
+});
+
 // Arroxy waits, each moved by Arroxy or a person; one that names a `task`
 // it waits on is moved by whoever moves that task.  Each code's fixes are
 // decided in Tasks (core, tasks.ts, `holdFixes`), and whether an entry's
@@ -3224,14 +3232,30 @@ export const skips = {
   // What only the computer the core runs on may set, never a paired
   // device: a tool's own file, which runs with the user's rights,
   // and the Browser source, the `browser` setting or a site's sign-in
-  // mode set to it.  An AI agent over MCP never sets a tool's own file or
-  // the Browser source either, nor a cookies file by a server's address: the
-  // person does.
+  // mode set to it.  An AI agent over MCP never sets the Browser source either,
+  // nor a cookies file by a server's address: the person does.
   // `command`: the `arroxy` command that sets it there, quoted for that
   // computer's terminal.
   this_device_only: e("Set only on the computer Arroxy runs on: there, run {command}", {
     command: OwnText,
   }),
+  // A tool's own file set by an AI agent over MCP, whichever file: it runs with
+  // the person's rights, so only they may.  `first`: `reset` while the person's
+  // own file is set, `again` where setting up Arroxy's own has failed, and
+  // `none` where neither would help, as for a tool Arroxy has no build of for
+  // this computer.  `offered`: the core offers the
+  // file at `path` (`use_found_tool`), so the window has a button for it.
+  // `command`: the `arroxy` command that sets it, for the person.
+  person_sets_tool: e(
+    "{first, select, reset {If the person's own {tool} is what fails, first try “Use Arroxy's own {tool}”. } again {First try “Set up {tool} again”. } none {} other {}}Only the person can choose their own {tool}: ask them to open Settings, Updates and tools in Arroxy, on the computer it runs on, and press {offered, select, true {“Use your {tool} at {path}”} other {“Use a file of your own…”}}, or to run {command}",
+    {
+      tool: OwnText,
+      path: PathText,
+      offered: Schema.Boolean,
+      first: ToolFirst.strict,
+      command: OwnText,
+    },
+  ),
   // Find it on a result's file that it didn't relocate: `not_found`, no
   // file in the folders Arroxy looks in matched it, and `candidates` are
   // those only its name matched, which Arroxy never relocates on its own;
