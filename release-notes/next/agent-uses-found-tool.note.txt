@@ -1,0 +1,1 @@
+An AI agent can now switch Arroxy to a copy of yt-dlp, gallery-dl or FFmpeg found on your computer, once you say yes to that copy.

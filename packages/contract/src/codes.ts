@@ -3257,12 +3257,14 @@ export const skips = {
   this_device_only: e("Set only on the computer Arroxy runs on: there, run {command}", {
     command: OwnText,
   }),
-  // A tool's own file set by an AI agent over MCP, whichever file: it runs with
-  // the person's rights, so only they may.  `first`: `reset` while the person's
+  // A tool's own file set by an AI agent over MCP without the person's yes, or
+  // one the core doesn't offer: it runs with the person's rights, so only they may.  `first`: `reset` while the person's
   // own file is set, `again` where setting up Arroxy's own has failed, and
   // `none` where neither would help, as for a tool Arroxy has no build of for
   // this computer.  `offered`: the core offers the
   // file at `path` (`use_found_tool`), so the window has a button for it.
+  // `onYes`: that file is set once the person says yes to it (writes.ts,
+  // `foundOk`), for a client that can ask them.
   // `command`: the `arroxy` command that sets it, for the person.
   person_sets_tool: e(
     "{first, select, reset {If the person's own {tool} is what fails, first try “Use Arroxy's own {tool}”. } again {First try “Set up {tool} again”. } none {} other {}}Only the person can choose their own {tool}: ask them to open Settings, Updates and tools in Arroxy, on the computer it runs on, and press {offered, select, true {“Use your {tool} at {path}”} other {“Use a file of your own…”}}, or to run {command}",
@@ -3270,6 +3272,7 @@ export const skips = {
       tool: OwnText,
       path: PathText,
       offered: Schema.Boolean,
+      onYes: Schema.optionalKey(Schema.Boolean),
       first: ToolFirst.strict,
       command: OwnText,
     },

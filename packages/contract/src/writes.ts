@@ -667,10 +667,26 @@ const reportsW = writable(
   { value: unsettable(settingFields.usage_reports, settingKeyMessages.usage_reports) },
   { adopt: Yes, reportsOk: Yes, ...dismiss },
 );
+// `foundOk`: the same for a write that sets a tool's own file, which the core
+// takes only for a copy it found and offers, skipped as `person_sets_tool`
+// without it.
+const toolW = <K extends ToolKey>(k: K) =>
+  writable(
+    { value: unsettable(settingFields[k], settingKeyMessages[k]) },
+    { adopt: Yes, foundOk: Yes, ...dismiss },
+  );
+type ToolKey = Extract<SK, `tools.${string}`>;
 export const SettingW = {
   ...(Object.fromEntries(
     (Object.keys(settingFields) as Array<SK>).map((k) => [k, settingW(k)]),
-  ) as { readonly [K in Exclude<SK, "route" | "usage_reports">]: ReturnType<typeof settingW<K>> }),
+  ) as {
+    readonly [K in Exclude<SK, "route" | "usage_reports" | ToolKey>]: ReturnType<
+      typeof settingW<K>
+    >;
+  }),
+  "tools.yt-dlp": toolW("tools.yt-dlp"),
+  "tools.gallery-dl": toolW("tools.gallery-dl"),
+  "tools.ffmpeg": toolW("tools.ffmpeg"),
   route: routeW,
   usage_reports: reportsW,
 };

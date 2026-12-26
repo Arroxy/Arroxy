@@ -513,6 +513,13 @@ export interface HostMachine {
     readonly size: number;
     readonly id: string;
   }) => Effect.Effect<boolean, unknown>;
+  // Whether Arroxy saved what may be a program in a folder or under it
+  // (Library's `mayHaveMadeProgramIn`); with none, as in a test of Host alone,
+  // no agent's call sets a find.
+  readonly madeProgramIn?: (folder: {
+    readonly volume: string;
+    readonly within: string;
+  }) => Effect.Effect<boolean, unknown>;
   // Where the user's own tools are looked for (found-tools.ts): the
   // daemon's environment, OS and home folder by default.
   // Off (`false`) for a test's daemon, so what it finds never depends on
@@ -2769,6 +2776,21 @@ export const makeHost = (
           onReplaced: (tool) => onKey(toolKey(tool)),
         });
   const finding: Effect.Effect<void> = found?.watch ?? Effect.void;
+  // Whether the find at `file` may become the user's own by a yes they give an
+  // AI agent's call: still offered (`standing`), and Arroxy never saved what may
+  // be a program beside it, nor beside the file its link leads to, which such a
+  // tool may load.  The user's own choice, in the window, asks none of it.
+  const toolStands = (tool: OwnToolName, file: string): Effect.Effect<boolean> =>
+    Effect.gen(function* () {
+      const at = yield* found?.standing(tool, file) ?? Effect.succeed(undefined);
+      if (at === undefined) return false;
+      for (const dir of new Set([file, ...at].map((f) => path.dirname(f)))) {
+        const { key: volume, within } = yield* volumeOf(dir);
+        if (yield* machine?.madeProgramIn?.({ volume, within }) ?? Effect.succeed(true))
+          return false;
+      }
+      return true;
+    }).pipe(Effect.orElseSucceed(() => false));
   // A step's tool, from the user's own file: held `folder_offline` while
   // its drive doesn't answer or isn't mounted, naming the tool, whose fix
   // is Arroxy's own rather than another folder; failed `own_tool_missing`
@@ -4040,10 +4062,10 @@ export const makeHost = (
     // What it has of `tool` for a person to choose from (settings.ts, `toolChoices`).
     toolChoices: (tool: OwnToolName): Effect.Effect<ToolChoices> =>
       Effect.map(tools?.notices ?? Effect.succeed([]), (told) => ({
-        found: (found?.found() ?? []).filter((f) => f.tool === tool).map((f) => f.path),
         listed: (tools?.tools() ?? []).some((r) => r.tool === tool),
         failed: told.some((n) => n.fix?.retryTool === tool),
       })),
+    toolStands,
     // The command that installs each tool Arroxy can't set up.
     installs: (): ReadonlyArray<InstallCommand> => found?.installs() ?? [],
 

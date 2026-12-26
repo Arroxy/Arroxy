@@ -259,10 +259,11 @@ const thisDeviceOnly: ReadonlySet<string> = new Set(["browser", "cookies_file"])
 // The code `who`'s `patch` of setting `key` is refused with, where only the
 // person may make it; none where `who` may.  Each names the command the person
 // runs.  A session on another device never sets a tool's own file, the
-// browser's logins or a cookies file.  An AI agent's over MCP, on any device,
-// never sets a tool's own file, even one the core offers, which runs with the
-// person's rights, the browser's logins, nor a cookies file by a server's own
-// address (`\\server\share`), which would be asked for it; and it changes the
+// browser's logins or a cookies file.  An AI agent's over MCP sets a tool's own
+// file, which runs with the person's rights, only on that computer, only to a
+// find the core still offers (`stands`), and only with the person's yes,
+// `foundOk`.  On any device it never sets the browser's logins, nor a cookies
+// file by a server's own address (`\\server\share`), which would be asked for it; and it changes the
 // route, either way, only with the person's yes, `routeOk`: whoever runs a
 // proxy sees where Arroxy goes, and going around theirs shows sites their own
 // address (see docs/adr/0011-every-request-on-the-users-route.md).  Nor does it
@@ -271,12 +272,13 @@ const thisDeviceOnly: ReadonlySet<string> = new Set(["browser", "cookies_file"])
 // write may, as unsetting the answer does where reports go out by default.
 // What a site wrote can talk an agent into a write.  An agent with a shell has
 // the person's rights already, so the CLI isn't limited.
-// Asked before anything is looked at or sent for the value.
+// Asked before anything is looked at or sent for the value, but for `stands`.
 const personSets = (
   key: string,
   patch: Obj,
   who: Who,
   own: string,
+  stands: boolean,
 ):
   | "this_device_only"
   | "person_sets_tool"
@@ -295,7 +297,10 @@ const personSets = (
   const value = patch["value"];
   const tool = key.startsWith("tools.");
   if (value === null || value === undefined || !(tool || thisDeviceOnly.has(key))) return undefined;
-  if (tool && agent) return "person_sets_tool";
+  if (tool && agent)
+    return stands && who.device === own && patch["foundOk"] === true
+      ? undefined
+      : "person_sets_tool";
   const agents = key === "browser" || /^[\\/]{2}/.test(String(value));
   return who.device !== own || (agent && agents) ? "this_device_only" : undefined;
 };
@@ -663,19 +668,32 @@ export const resetToolAction = (tool: string) => ({
 });
 /** What the core has of a tool as it last looked. */
 export interface ToolChoices {
-  /** The files of it that the core offers to make the person's own. */
-  readonly found: ReadonlyArray<string>;
   /** Whether Arroxy lists a build of it for this computer. */
   readonly listed: boolean;
   /** Whether setting up that build has failed, and is offered again. */
   readonly failed: boolean;
 }
+// What a write looked at before its transaction, each file by its setting's key
+// and its path.
+interface LookedAt {
+  readonly fileProblems: ReadonlyMap<string, string | undefined>;
+  readonly standing: ReadonlySet<string>;
+}
 // What an agent refused a tool's own file is told: what it may do instead, and
-// the button the person has for that file.
-const personsTool = (tool: OwnToolName, path: string, own: boolean, has: ToolChoices) => ({
+// the button the person has for that file; `stands` and `here`: whether the core
+// offers it still, and the agent is on the core's own computer, where the
+// person's yes sets it too.
+const personsTool = (
+  tool: OwnToolName,
+  path: string,
+  own: boolean,
+  has: ToolChoices,
+  { stands, here }: { readonly stands: boolean; readonly here: boolean },
+) => ({
   tool,
   path,
-  offered: has.found.includes(path),
+  offered: stands,
+  ...(stands && here ? { onYes: true } : {}),
   first: own && has.listed ? "reset" : !own && has.failed ? "again" : "none",
 });
 // The answer to the usage reports question, on the notice that
@@ -1084,7 +1102,8 @@ export const makeSettings = (
     firstStartFacts,
     firstStartDone,
     usageReportsOnByDefault,
-    toolChoices = () => Effect.succeed({ found: [], listed: false, failed: false }),
+    toolChoices = () => Effect.succeed({ listed: false, failed: false }),
+    toolStands = () => Effect.succeed(false),
     siteKeyChanged,
     sites = { of: (word) => ({ site: word, hosts: [] }), hostsOf: () => [] },
     computerProxy: followComputer = () => Effect.succeed({ _tag: "none" }),
@@ -1152,6 +1171,10 @@ export const makeSettings = (
     // ships it unset.
     readonly usageReportsOnByDefault?: () => boolean;
     readonly toolChoices?: (tool: OwnToolName) => Effect.Effect<ToolChoices>;
+    // Whether a file is a find the core offers, looked at anew, that a yes the
+    // person gives an agent's call may set (Host's `toolStands`); any other
+    // path it doesn't look at.
+    readonly toolStands?: (tool: OwnToolName, file: string) => Effect.Effect<boolean>;
     // The OS of the core's own device, the app beside it that registers its
     // shortcut. Another device's OS is unknown to the core, which
     // checks its shortcut by the rules every OS shares.
@@ -2047,12 +2070,13 @@ export const makeSettings = (
     });
 
   // `fileProblems`: each own tool file and cookies file the batch names, looked at before
-  // its transaction opened, since a drive may take seconds to answer.
+  // its transaction opened, since a drive may take seconds to answer; `standing`:
+  // the finds among them that an agent names and `toolStands` lets it.
   const writeSetting = (
     item: Item,
     o: WriteOptions,
     changes: Array<Change>,
-    fileProblems: ReadonlyMap<string, string | undefined>,
+    { fileProblems, standing }: LookedAt,
   ) =>
     Effect.gen(function* () {
       const key = item.ref["key"] as string;
@@ -2083,7 +2107,9 @@ export const makeSettings = (
       // Unsetting one is anyone's.  An own tool is set only to a file that
       // runs, its cost told before it takes effect, in a dry run's report too.
       const tool = key.startsWith("tools.") ? (key.slice(6) as OwnToolName) : undefined;
-      const left = personSets(key, p, o.who, yield* thisDevice);
+      const device = yield* thisDevice;
+      const stands = standing.has(`${key}\0${value}`);
+      const left = personSets(key, p, o.who, device, stands);
       if (left !== undefined)
         return refused(
           ref,
@@ -2104,6 +2130,7 @@ export const makeSettings = (
                         String(value),
                         typeof now.value === "string",
                         yield* toolChoices(tool),
+                        { stands, here: o.who.device === device },
                       )
                     : {}),
               command: commandLine(
@@ -2777,12 +2804,7 @@ export const makeSettings = (
   };
 
   const notBuiltRef = (ref: Obj) => refused(ref, skipOf("not_built", ref, {}, ["ref"]));
-  const writeOne = (
-    item: Item,
-    o: WriteOptions,
-    changes: Array<Change>,
-    fileProblems: ReadonlyMap<string, string | undefined>,
-  ) => {
+  const writeOne = (item: Item, o: WriteOptions, changes: Array<Change>, looked: LookedAt) => {
     if ("where" in item.ref) return Effect.succeed(notBuiltRef(item.ref));
     switch (item.ref["_tag"]) {
       case "profile":
@@ -2792,7 +2814,7 @@ export const makeSettings = (
       case "defaults":
         return writeDefaults(item, o, changes);
       case "setting":
-        return writeSetting(item, o, changes, fileProblems);
+        return writeSetting(item, o, changes, looked);
       case "device":
         return writeDevice(item, o, changes);
       case "site":
@@ -3786,7 +3808,7 @@ export const makeSettings = (
           const link = patch["ifAnswers"];
           if (ref["_tag"] !== "setting" || ref["key"] !== "route") continue;
           if (value == null || typeof link !== "string" || !URL.canParse(link)) continue;
-          if (personSets("route", patch, who, own) !== undefined) continue;
+          if (personSets("route", patch, who, own, false) !== undefined) continue;
           const now = String((yield* read("route")).revision);
           if (revision !== undefined && revision !== now) continue;
           const { origin, protocol } = new URL(link);
@@ -3808,12 +3830,26 @@ export const makeSettings = (
         );
         if (problems.length > 0) return { _tag: "invalid", problems } as const;
         const fileProblems = new Map<string, string | undefined>();
+        const standing = new Set<string>();
         for (const item of items) {
           const key = item.ref["key"];
           const value = item.patch["value"];
+          if (
+            o.who.client === "mcp" &&
+            item.ref["_tag"] === "setting" &&
+            typeof key === "string" &&
+            key.startsWith("tools.") &&
+            typeof value === "string" &&
+            (yield* toolStands(key.slice(6) as OwnToolName, value))
+          )
+            standing.add(`${key}\0${value}`);
+          const stands = standing.has(`${String(key)}\0${String(value)}`);
           // One that is refused is never looked at: on Windows a look at a
           // server's address signs in to it.
-          if (typeof key === "string" && personSets(key, item.patch, o.who, own) !== undefined)
+          if (
+            typeof key === "string" &&
+            personSets(key, item.patch, o.who, own, stands) !== undefined
+          )
             continue;
           if (
             item.ref["_tag"] === "setting" &&
@@ -3841,7 +3877,11 @@ export const makeSettings = (
               ),
             );
         }
-        return yield* runBatch(items, (i, w, c) => writeOne(i, w, c, fileProblems), o);
+        return yield* runBatch(
+          items,
+          (i, w, c) => writeOne(i, w, c, { fileProblems, standing }),
+          o,
+        );
       });
     },
     /**

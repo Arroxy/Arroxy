@@ -341,3 +341,42 @@ it.effect(
       expect(host.found().map((f) => f.path)).toEqual(win ? [ffmpeg] : [marked, ffmpeg]);
     }).pipe(Effect.scoped),
 );
+
+it.effect(
+  "a copy found on the computer may be set by a yes a person gives an agent only while it is offered and still wasn't downloaded, and with no program Arroxy saved beside it or beside the file its link leads to",
+  () =>
+    Effect.gen(function* () {
+      const dir = yield* tmp;
+      const [bin, real] = [path.join(dir, "bin"), path.join(dir, "real")];
+      fs.mkdirSync(real);
+      const file = path.join(bin, exe("yt-dlp"));
+      fs.writeFileSync(path.join(real, exe("yt-dlp")), "yt-dlp", { mode: 0o755 });
+      // A link to a file needs a privilege on Windows, one to its folder none.
+      if (win) fs.symlinkSync(real, bin, "junction");
+      else {
+        fs.mkdirSync(bin);
+        fs.symlinkSync(path.join(real, "yt-dlp"), file);
+      }
+      let made = false;
+      let saved: string | undefined;
+      const { host, changes } = yield* searching(dir, bin, {
+        made: () => Effect.sync(() => made),
+        madeProgramIn: (at: { readonly within: string }) =>
+          Effect.sync(() => saved !== undefined && at.within.endsWith(saved)),
+      });
+      const stands = (at = file) => host.toolStands("yt-dlp", at);
+      expect(yield* stands()).toBe(false);
+      yield* Effect.forkScoped(host.watch);
+      while (host.found().length === 0) yield* Queue.take(changes);
+      expect(yield* stands()).toBe(true);
+      expect(yield* stands(path.join(real, exe("yt-dlp")))).toBe(false);
+      for (const folder of ["bin", "real"]) {
+        saved = folder;
+        // Windows' own path of a folder reached by a junction is either.
+        if (!win || folder === "bin") expect(yield* stands(), folder).toBe(false);
+      }
+      saved = undefined;
+      made = true;
+      expect(yield* stands()).toBe(false);
+    }).pipe(Effect.scoped),
+);

@@ -22,6 +22,7 @@ import {
   type ResultWhere,
   type WorkFile,
   madeByArroxy,
+  mayHaveMadeProgramIn,
   makeLibrary,
 } from "../src/library.ts";
 import { titleOnly } from "../src/names.ts";
@@ -1027,7 +1028,7 @@ it.effect(
 );
 
 it.effect(
-  "in a folder with a tool of the user's own, only a file whose last ending is harmless keeps its name, any other gets .download after it, and each is known as Arroxy's, renamed too",
+  "in a folder with a tool of the user's own, only a file whose last ending is harmless keeps its name, any other gets .download after it, and each is known as Arroxy's, renamed too, as is a folder Arroxy saved what may be a program in",
   () =>
     Effect.gen(function* () {
       const { library, host, folder, making, work, usb, db } = yield* setup;
@@ -1076,6 +1077,23 @@ it.effect(
       const users = path.join(folder, "gallery-dl");
       fs.writeFileSync(users, "the user's own");
       expect(yield* made(users)).toBe(false);
+      // As one saved before its folder had a tool in it kept its name.
+      const programIn = (dir: string) =>
+        Effect.gen(function* () {
+          const v = yield* usb.volumes.volumeOf(dir);
+          return yield* mayHaveMadeProgramIn(db.sql, { volume: v.key, within: v.within });
+        });
+      expect(yield* programIn(folder)).toBe(false);
+      yield* db.sql`UPDATE library_files
+        SET path = ${path.join("tools", "bin", "helper.exe")} WHERE path LIKE '%.exe.download'`;
+      for (const [dir, has] of [
+        [folder, true],
+        [path.join(folder, "tools"), true],
+        [path.join(folder, "tools", "bin"), true],
+        [path.join(folder, "tools", "b"), false],
+        [path.join(folder, "films"), false],
+      ] as const)
+        expect(yield* programIn(dir), dir).toBe(has);
     }),
 );
 

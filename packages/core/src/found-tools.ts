@@ -189,6 +189,16 @@ export const makeFoundTools = (deps: FoundToolsDeps) => {
       return v;
     });
 
+  // Whether any file of a find was downloaded; none where that can't be told.
+  const fetched = (ref: ToolRef) =>
+    Effect.gen(function* () {
+      for (const f of Object.values(ref.files)) {
+        const is = yield* Effect.orElseSucceed(deps.downloaded(yield* realOf(f)), () => undefined);
+        if (is !== false) return is;
+      }
+      return false;
+    });
+
   // One look at every folder; the offers and versions it finds replace the
   // last look's, and a change is told.
   const look = Effect.gen(function* () {
@@ -236,13 +246,8 @@ export const makeFoundTools = (deps: FoundToolsDeps) => {
         const before = origin.get(r.ref.version) ?? 0;
         let next: number | "downloaded" | undefined = before;
         if (before !== "downloaded" && before < 2) {
-          next = before + 1;
-          for (const f of Object.values(r.ref.files)) {
-            const is = yield* Effect.orElseSucceed(deps.downloaded(yield* realOf(f)), () => null);
-            if (is === false) continue;
-            next = is === true ? "downloaded" : undefined;
-            break;
-          }
+          const is = yield* fetched(r.ref);
+          next = is === false ? before + 1 : is === true ? "downloaded" : undefined;
         }
         if (next !== undefined) nextOrigin.set(r.ref.version, next);
         if (next === undefined || next === "downloaded") continue;
@@ -313,6 +318,11 @@ export const makeFoundTools = (deps: FoundToolsDeps) => {
     ),
   );
 
+  const found = (): ReadonlyArray<FoundTool> => {
+    const set = deps.own();
+    return offers.filter((f) => f.path !== set[f.tool]);
+  };
+
   return {
     look,
     /** Looks now, then every 5 s, for as long as it runs; a look that
@@ -329,10 +339,22 @@ export const makeFoundTools = (deps: FoundToolsDeps) => {
       wake?.();
     }),
     /** Each tool's found files, the one its setting names left out. */
-    found: (): ReadonlyArray<FoundTool> => {
-      const set = deps.own();
-      return offers.filter((f) => f.path !== set[f.tool]);
-    },
+    found,
+    /**
+     * Where the files of the find at `file` really are, while it is one of
+     * `found` that still runs and, asked anew, wasn't downloaded; none for any
+     * other path, which isn't looked at.
+     */
+    standing: (tool: OwnToolName, file: string): Effect.Effect<ReadonlyArray<string> | undefined> =>
+      Effect.gen(function* () {
+        if (!found().some((f) => f.tool === tool && f.path === file)) return undefined;
+        const r = yield* Effect.orElseSucceed(
+          lookOwn(files, tool, file, platform),
+          () => undefined,
+        );
+        if (r?._tag !== "ready" || (yield* fetched(r.ref)) !== false) return undefined;
+        return yield* Effect.forEach(Object.values(r.ref.files), realOf);
+      }),
     /**
      * The command that installs each tool neither found nor set while
      * Arroxy's own can't be set up or run: a fix, never an offer on a

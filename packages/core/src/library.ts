@@ -2029,6 +2029,28 @@ export const madeByArroxy = (
     (r) => r.length > 0,
   );
 
+/**
+ * Whether Library recorded a file that may be a program (`isHarmless`) in or
+ * under the folder `within` on `volume`, still there or not.  Reads the
+ * database alone, as `madeByArroxy` does.
+ */
+export const mayHaveMadeProgramIn = (
+  sql: SqlClient.SqlClient,
+  { volume, within }: { readonly volume: string; readonly within: string },
+): Effect.Effect<boolean, unknown> => {
+  // Any case and either form of its accents, as some disks open a name.
+  const fold = (at: string) => at.normalize("NFC").toLowerCase();
+  const under = within === "" ? "" : fold(`${within}${path.sep}`);
+  return Effect.map(
+    sql<{ path: string }>`SELECT path FROM library_files WHERE volume = ${volume}`,
+    (rows) =>
+      rows.some((r) => {
+        const ending = path.extname(r.path).slice(1);
+        return endingAmongTools(ending) !== ending && fold(r.path).startsWith(under);
+      }),
+  );
+};
+
 // `onKey` emits an event key, which wakes the steps held on it; Library calls
 // it once the change it tells of commits.
 // `platform`: the OS whose whole-path limit names fit, the core's own.

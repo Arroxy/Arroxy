@@ -1,12 +1,14 @@
 // The settings an agent changes only with the person's yes: how Arroxy
-// connects (`route`), and whether usage reports go out (`usage_reports`).
+// connects (`route`), whether usage reports go out (`usage_reports`), and which
+// yt-dlp, gallery-dl or FFmpeg of the person's own it runs (`tools.<tool>`),
+// for which the core takes that yes only for a copy it found and offers.
 // The core skips an agent's change of one without that yes, under a code and
 // a patch key of the setting's own (settings.ts, `personSets`), and the yes is
 // the person's, never the agent's: the adapter drops one the agent wrote,
 // always.  Where the host shows forms it asks them itself; elsewhere the skip
 // names the command the person runs.
 
-import { usageReportsSend } from "@arroxy/contract/values";
+import { ownToolWords, usageReportsSend } from "@arroxy/contract/values";
 import type { Ask, Response } from "./wait.ts";
 import { unwrap } from "./untrusted.ts";
 
@@ -19,8 +21,10 @@ interface PersonSetting {
   /** The patch key that is the person's yes, and the code of the skip without it. */
   readonly yes: string;
   readonly skip: string;
-  /** The value an agent sets without that yes, if there is one. */
-  readonly free?: unknown;
+  /** Whether a change needs that yes, where some need none. */
+  readonly needs?: (patch: Obj) => boolean;
+  /** Whether that yes would make the change skipped, where it may not. */
+  readonly takes?: (params: Obj) => boolean;
   /** What a call of its own is for. */
   readonly doing: string;
   /** The form's question, of the change `patch` makes and what the skip says of it. */
@@ -51,7 +55,25 @@ const askedReports = (patch: Obj, params: Obj): string => {
   return `An AI agent asks to ${asks} ${usageReportsSend}.`;
 };
 
+// The copy is named as the core offers it, never as the agent wrote it.
+const tool: PersonSetting = {
+  yes: "foundOk",
+  skip: "person_sets_tool",
+  needs: (patch) => typeof patch["value"] === "string",
+  takes: (params) => params["onYes"] === true,
+  doing: "choose the person's own tool",
+  asks: (_patch, params) => {
+    const name = ownToolWords[params["tool"] as keyof typeof ownToolWords];
+    return `An AI agent asks Arroxy to use the copy of ${name} at “${String(params["path"])}”, found on this computer, in place of the one it uses now. ${name} is one of the programs Arroxy works with, and it runs with your rights: say yes only if you, or a package manager such as Homebrew or WinGet, put that copy there. Arroxy won't update or test it. You can go back to Arroxy's own in Settings, Updates and tools.`;
+  },
+  title: "The copy to use",
+  answers: () => ["Use this copy", "Don't use it"],
+};
+
 const settings: { readonly [key: string]: PersonSetting } = {
+  "tools.yt-dlp": tool,
+  "tools.gallery-dl": tool,
+  "tools.ffmpeg": tool,
   route: {
     yes: "routeOk",
     skip: "route_unconfirmed",
@@ -67,7 +89,7 @@ const settings: { readonly [key: string]: PersonSetting } = {
   usage_reports: {
     yes: "reportsOk",
     skip: "reports_unconfirmed",
-    free: false,
+    needs: (patch) => patch["value"] !== false,
     doing: "allow usage reports",
     asks: askedReports,
     title: "Usage reports",
@@ -78,6 +100,7 @@ const settings: { readonly [key: string]: PersonSetting } = {
   },
 };
 
+// The setting an item of a batch, or of its report, is about, if it is one of these.
 const keyOf = (item: Obj | undefined): string | undefined => {
   const ref = item?.["ref"] as Obj | undefined;
   const key = ref?.["_tag"] === "setting" ? ref["key"] : undefined;
@@ -114,8 +137,8 @@ export const settingAmongOthers = (payload: Obj): string | undefined => {
   if (batch.length < 2) return undefined;
   for (const item of batch) {
     const s = settings[keyOf(item) ?? ""];
-    const value = (item["patch"] as Obj | undefined)?.["value"];
-    if (s !== undefined && (s.free === undefined || value !== s.free)) return s.doing;
+    const patch = (item["patch"] as Obj | undefined) ?? {};
+    if (s !== undefined && (s.needs === undefined || s.needs(patch))) return s.doing;
   }
   return undefined;
 };
@@ -127,18 +150,26 @@ interface Skipped {
 }
 
 /**
- * The change of such a setting the core skipped: which, what the skip says of
- * it, and the setting's revision then; none for any other report.
+ * The change of such a setting the core skipped for want of that yes: which,
+ * what the skip says of it, and the setting's revision then; none for any other
+ * report.
  */
 export const settingSkip = (report: Obj): Skipped | undefined => {
-  for (const r of (report["results"] as ReadonlyArray<Obj> | undefined) ?? [])
+  for (const r of (report["results"] as ReadonlyArray<Obj> | undefined) ?? []) {
+    const key = keyOf(r);
+    if (key === undefined) continue;
+    const { skip, takes } = settings[key]!;
     for (const s of (r["skipped"] as ReadonlyArray<Obj> | undefined) ?? []) {
-      const key = Object.keys(settings).find((k) => settings[k]!.skip === s["code"]);
-      if (key !== undefined)
-        return { key, params: unwrap(s["params"] ?? {}) as Obj, revision: r["revision"] };
+      const params = unwrap(s["params"] ?? {}) as Obj;
+      if (s["code"] === skip && (takes === undefined || takes(params)))
+        return { key, params, revision: r["revision"] };
     }
+  }
   return undefined;
 };
+
+// A setting's field in the form: its key, with no dot a host may read as a path.
+const fieldOf = (key: string) => key.replace(/\W/g, "_");
 
 /**
  * The form that puts the change `payload` makes to the person, and what comes
@@ -158,7 +189,7 @@ export const settingForm = (
       requestedSchema: {
         type: "object",
         properties: {
-          [key]: {
+          [fieldOf(key)]: {
             type: "string",
             title,
             oneOf: [
@@ -167,7 +198,7 @@ export const settingForm = (
             ],
           },
         },
-        required: [key],
+        required: [fieldOf(key)],
       },
     },
     { setting: key, patch, revision },
@@ -192,7 +223,7 @@ export const answeredSetting = (payload: Obj, state: unknown, r: Response): Obj 
     readonly patch: Obj;
     readonly revision?: unknown;
   };
-  if (r.action !== "accept" || r.content?.[setting] !== "change") return undefined;
+  if (r.action !== "accept" || r.content?.[fieldOf(setting)] !== "change") return undefined;
   const change = {
     ref: { _tag: "setting", key: setting },
     ...(revision === undefined ? {} : { revision }),

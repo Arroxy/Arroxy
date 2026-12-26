@@ -62,7 +62,7 @@ import { goBackSteps } from "./go-back.ts";
 import { serversOf } from "./servers.ts";
 import { ownFolders } from "./start-places.ts";
 import type { NotesData } from "./release-notes.ts";
-import { madeByArroxy, makeLibrary } from "./library.ts";
+import { madeByArroxy, makeLibrary, mayHaveMadeProgramIn } from "./library.ts";
 import { inRuns, lengthOf, LONGEST } from "./messages.ts";
 import { isLoopbackHost, listenLoopback, type Loopback } from "./loopback.ts";
 import { makePlayback } from "./playback.ts";
@@ -715,6 +715,7 @@ export const runDaemon = (
         ownToolCheck: (tool, file) => host.ownToolProblem(tool, file),
         ownPath: (file) => host.ownPath(file),
         toolChoices: (tool) => host.toolChoices(tool),
+        toolStands: (tool, file) => host.toolStands(tool, file),
         routeAnswers: (route, origin) => host.routeAnswers(route, origin),
         // `~/…` as the File source reads it (below).
         statFile: (file) =>
@@ -784,6 +785,7 @@ export const runDaemon = (
             dispatcher === undefined ? Effect.void : tasks.foundChanged,
           ),
           made: (file) => madeByArroxy(sql, file),
+          madeProgramIn: (folder) => mayHaveMadeProgramIn(sql, folder),
           // Before Sites exists, there is nothing running to stop.
           onRefused: Effect.suspend(() =>
             sites === undefined ? Effect.void : sites.refusalsChanged,

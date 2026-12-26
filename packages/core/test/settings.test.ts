@@ -30,7 +30,13 @@ const setupOn = (
   computer: { proxy: ComputerProxy } = { proxy: { _tag: "none" } },
   follow?: Pick<
     Parameters<typeof makeSettings>[2] & object,
-    "computerProxy" | "routeChanged" | "routeAnswers" | "statFile" | "ownToolCheck" | "toolChoices"
+    | "computerProxy"
+    | "routeChanged"
+    | "routeAnswers"
+    | "statFile"
+    | "ownToolCheck"
+    | "toolChoices"
+    | "toolStands"
   >,
 ) =>
   Effect.gen(function* () {
@@ -238,11 +244,8 @@ it.effect(
           ownToolCheck: (_tool, file) => Effect.sync(() => void looked.push(file)),
           // Arroxy's own FFmpeg couldn't be set up, and gallery-dl has no build here.
           toolChoices: (tool) =>
-            Effect.succeed({
-              found: [`/found/${tool}`],
-              listed: tool !== "gallery-dl",
-              failed: tool === "ffmpeg",
-            }),
+            Effect.succeed({ listed: tool !== "gallery-dl", failed: tool === "ffmpeg" }),
+          toolStands: (tool, file) => Effect.succeed(file === `/found/${tool}`),
         },
       );
       const as = (client: string, key: string, value: unknown, dryRun = false) =>
@@ -302,6 +305,57 @@ it.effect(
       expect((yield* as("mcp", "cookies_file", null)).outcome).toBe("changed");
       expect((yield* as("cli", "browser", { name: "firefox" })).outcome).toBe("changed");
       expect((yield* as("mcp", "browser", null)).outcome).toBe("changed");
+    }),
+);
+
+it.effect(
+  "an AI agent over MCP switches to a copy of a tool the core found only on the core's own computer and with the person's yes, which any other file, or one no longer offered, doesn't take; without it nothing changes and its refusal says that a yes would do",
+  () =>
+    Effect.gen(function* () {
+      const [found, other] = ["/opt/homebrew/bin/yt-dlp", "/Users/me/Downloads/yt-dlp"];
+      let stands = true;
+      const { settings, setting, device } = yield* setupOn(
+        "other",
+        undefined,
+        undefined,
+        undefined,
+        {
+          ownToolCheck: () => Effect.succeed(undefined),
+          toolStands: (tool, file) =>
+            Effect.sync(() => stands && tool === "yt-dlp" && file === found),
+        },
+      );
+      const as = (patch: object, on = device, dryRun = false) =>
+        Effect.map(
+          settings.write(
+            [{ ref: { _tag: "setting", key: "tools.yt-dlp" }, patch: patch as never }],
+            { dryRun, who: { device: on, client: "mcp" }, at: 2_000_000 },
+          ),
+          (w) => (w as Extract<Written, { _tag: "done" }>).results[0]!,
+        );
+      const refusal = (r: Effect.Success<ReturnType<typeof as>>) => ({
+        outcome: r.outcome,
+        code: r.skipped?.[0]?.["code"],
+        onYes: (r.skipped?.[0]?.["params"] as { readonly onYes?: boolean } | undefined)?.onYes,
+      });
+      const refused = { outcome: "refused", code: "person_sets_tool", onYes: undefined };
+      for (const dryRun of [true, false])
+        expect(refusal(yield* as({ value: found }, device, dryRun))).toEqual({
+          ...refused,
+          onYes: true,
+        });
+      expect(refusal(yield* as({ value: other, foundOk: true }))).toEqual(refused);
+      expect(refusal(yield* as({ value: found, foundOk: true }, "a paired phone"))).toEqual(
+        refused,
+      );
+      // It was changed or downloaded over between the form and the yes.
+      stands = false;
+      expect(refusal(yield* as({ value: found, foundOk: true }))).toEqual(refused);
+      expect((yield* setting("tools.yt-dlp"))["spec"]).toEqual({});
+
+      stands = true;
+      expect((yield* as({ value: found, foundOk: true })).outcome).toBe("changed");
+      expect((yield* setting("tools.yt-dlp"))["spec"]).toEqual({ value: found });
     }),
 );
 

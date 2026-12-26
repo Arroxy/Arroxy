@@ -1454,6 +1454,77 @@ describe("a change of how Arroxy connects", () => {
   });
 });
 
+describe("a tool of the person's own", () => {
+  // Hand-written, modeled on the core's write of a tool's setting (settings.ts, `personsTool`).
+  const ref = { _tag: "setting", key: "tools.yt-dlp" };
+  const file = "/opt/homebrew/bin/yt-dlp";
+  const args = { edit: { batch: [{ ref, patch: { value: file, foundOk: true } }] } };
+  const command = `arroxy setting set tools.yt-dlp --value ${file}`;
+  const core = (onYes: object = { onYes: true }) =>
+    recording(({ payload }) => ({
+      results: [
+        payload.batch[0].patch.foundOk === true
+          ? { ref, outcome: "changed", skipped: [] }
+          : {
+              ref,
+              outcome: "refused",
+              revision: "4",
+              skipped: [
+                {
+                  code: "person_sets_tool",
+                  params: { tool: "yt-dlp", path: file, offered: true, ...onYes, command },
+                },
+              ],
+            },
+      ],
+    }));
+
+  it("that the core found is switched to only on the person's yes to a form that says where the copy is, whatever yes the agent wrote", async () => {
+    const { core: c, sent } = core();
+    const ask = await asks(args, c, forms, "write");
+    expect(patchOf(sent)).toEqual({ value: file });
+    expect(ask.form.message).toContain(`the copy of yt-dlp at “${file}”`);
+    const [field] = Object.keys(ask.form.requestedSchema["properties"] as object) as [string];
+    for (const no of [
+      { action: "accept", content: { [field]: "keep" } },
+      { action: "decline" },
+      { action: "cancel" },
+    ] as const) {
+      const left = await run("write", args, c, response(ask.state, no));
+      expect(left.result.structuredContent).toEqual({ asked: { outcome: "not_sent" } });
+    }
+    expect(sent).toHaveLength(1);
+    // A call that names another file by then still sets the one they saw, as it was then.
+    const other = { edit: { batch: [{ ref, patch: { value: "/tmp/yt-dlp" } }] } };
+    await run("write", other, c, accept(ask.state, { [field]: "change" }));
+    expect(sent.at(-1)!.payload.batch).toEqual([
+      { ref, revision: "4", patch: { value: file, foundOk: true } },
+    ]);
+  });
+
+  it("is refused, asking nobody and sending nothing, beside another write, which the form's answer would send twice", async () => {
+    const { core: c, sent } = core();
+    const other = { ref: { _tag: "setting", key: "gentle" }, patch: { value: "gentle" } };
+    const r = await run("write", { edit: { batch: [other, ...args.edit.batch] } }, c, forms);
+    expect(r.result.isError).toBe(true);
+    expect(JSON.stringify(r.result)).toContain("in a call of its own");
+    expect(sent).toEqual([]);
+  });
+
+  it("is refused, asking nobody, where the core doesn't offer that file or the host shows no form", async () => {
+    for (const [c, host] of [
+      [core({}), forms],
+      [core(), undefined],
+    ] as const) {
+      const r = await run("write", args, c.core, host);
+      expect(edits(c.sent).map((s) => s.payload.batch[0].patch)).toEqual([{ value: file }]);
+      expect(r.result.structuredContent).toMatchObject({
+        results: [{ skipped: [{ code: "person_sets_tool", params: { command } }] }],
+      });
+    }
+  });
+});
+
 describe("an agent's yes to usage reports", () => {
   // Hand-written, modeled on the core's write of the usage reports setting (settings.ts, `personSets`).
   const ref = { _tag: "setting", key: "usage_reports" };
