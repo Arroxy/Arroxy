@@ -746,10 +746,18 @@ export function TaskGrid({
   // The row holding the Tab stop stays drawn wherever the list scrolls.
   const [focusAt, setFocusAt] = useState<string>();
   const onFocusRow = useCallback((k: string | undefined) => setFocusAt(k), []);
+  const kind = table ? "table" : "cards";
+  // How tall a row not drawn yet is taken to be: as most of those drawn are, which the text size
+  // decides (below).
+  const rowHeight = useRef({ cards: 48, table: 32 });
   const v = useVirtualizer({
     count: items.length,
     getScrollElement: () => list.grid.current,
-    estimateSize: (i) => (heads.has(i) ? 28 : table ? 32 : 52),
+    estimateSize: (i) => (heads.has(i) ? 28 : rowHeight.current[kind]),
+    // Never rounded, as its own measuring is: with larger text a row has parts of a pixel, and the
+    // rows drawn would take another room than their places say.
+    measureElement: (el, entry) =>
+      entry?.borderBoxSize[0]?.blockSize ?? el.getBoundingClientRect().height,
     // The table's headings stay over the rows.
     scrollPaddingStart: table ? headsHeight : 0,
     getItemKey: (i) => items[i]!,
@@ -771,9 +779,31 @@ export function TaskGrid({
   // A pane opened beside the list turns the table into cards, whose rows are taller, and closed
   // turns them back: they are measured again, and the row the person was at stays in view, the
   // one with focus, else the first that showed.
-  const kind = table ? "table" : "cards";
   const scrolled = v.scrollOffset ?? 0;
   const top = v.getVirtualItems().find((it) => !heads.has(it.index) && it.end > scrolled)?.key;
+  // Every row drawn is measured anew.  The places are read in between: a height is kept only
+  // where it differs from the one its row's place has, which `measure` leaves as it was.
+  const measureAgain = (el: HTMLElement) => {
+    v.measure();
+    v.getTotalSize();
+    for (const row of el.querySelectorAll<HTMLElement>("[data-index]")) v.measureElement(row);
+  };
+  // Takes the rows not drawn to be as tall as most of those drawn are, and says whether that is
+  // another height than before.
+  const guessAgain = (el: HTMLElement) => {
+    const sizes = v
+      .getVirtualItems()
+      .filter((it) => !heads.has(it.index))
+      .map((it) => it.size)
+      .sort((a, b) => a - b);
+    const usual = sizes[sizes.length >> 1];
+    // None, or no height, as while the list is hidden.
+    if (!usual || Math.abs(usual - rowHeight.current[kind]) < 0.01) return false;
+    if (sizes.filter((h) => Math.abs(h - usual) < 0.01).length * 2 <= sizes.length) return false;
+    rowHeight.current[kind] = usual;
+    measureAgain(el);
+    return true;
+  };
   const was = useRef({ kind, order });
   useLayoutEffect(() => {
     const el = list.grid.current;
@@ -782,8 +812,9 @@ export function TaskGrid({
     if (!el) return;
     if (last.order !== order) return v.scrollToOffset(0);
     if (last.kind === kind) return;
-    v.measure();
-    for (const row of el.querySelectorAll<HTMLElement>("[data-index]")) v.measureElement(row);
+    measureAgain(el);
+    // Before it scrolls: a guess changed after it would leave the row where the old one put it.
+    guessAgain(el);
     if (scrolled === 0 && !el.contains(document.activeElement)) return;
     const focusedRow = document.activeElement && el.contains(document.activeElement);
     const at = items.indexOf(
@@ -792,6 +823,20 @@ export function TaskGrid({
     if (at >= 0) v.scrollToIndex(at, { align: focusedRow ? "center" : "start" });
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- runs as the view or the order changes; the rest is read as it is then
   }, [kind, order]);
+  // A wrong guess changes the list's height with each row drawn, and a browser drops the moves of
+  // a pulled scroll bar during which it changed: pulled to its end, the bar left a list of
+  // thousands halfway.  So a wrong guess is put right as soon as rows are drawn, and the first row
+  // in view stays where it is.
+  useLayoutEffect(() => {
+    const el = list.grid.current;
+    if (!el) return;
+    const at = el.scrollTop;
+    const first = v.getVirtualItems().find((it) => !heads.has(it.index) && it.end > at);
+    if (!guessAgain(el) || !first || at === 0) return;
+    v.getTotalSize();
+    const now = v.measurementsCache[first.index]?.start;
+    if (now !== undefined) v.scrollToOffset(now + at - first.start);
+  });
   const drawn = new Map(v.getVirtualItems().map((it) => [it.index, it]));
   let next = 0;
   // The headings are the table's first row.
