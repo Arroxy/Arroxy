@@ -7300,16 +7300,36 @@ export const makeTasks = (
       if (item !== undefined) yield* library.markGone(item, link, at);
     });
 
-  // Whether a rework of `t` ends with the file still lacking subtitles it is
-  // to have, which its notice says and Embed now adds: not where the pass
-  // took them, which says itself what it went without (`made`), nor, unless
-  // the rework was about them, for a language an earlier pass left out and
-  // said so, or once the person dismissed the notice.
+  // The finished file a Retry that ends found had, made by an earlier run, as
+  // a rework's target; none where this run made it, nor where its record
+  // doesn't say what it holds, as an earlier Arroxy's file's doesn't.
+  const foundHad = (t: TaskFacts) =>
+    Effect.gen(function* () {
+      if (t.epoch === 1 || isListTask(t) || sourceOf(t) !== undefined) return undefined;
+      if ((yield* stepEnds(t.id, t.epoch)).has("pass")) return undefined;
+      const result = yield* ownResult(t);
+      const r = result === undefined ? undefined : yield* library.recordOf(result);
+      return r?.record.embedded === undefined
+        ? undefined
+        : ({
+            outputs: ["media"],
+            result: result!,
+            parts: r.parts,
+            record: r.record,
+            kind: r.kind,
+          } satisfies ReworkOf);
+    });
+  // Whether a rework of `t`, or a Retry of it that found its file had, ends
+  // with the file still lacking subtitles it is to have, which its notice
+  // says and Embed now adds: not where the pass took them, which says itself
+  // what it went without (`made`), nor, unless the rework was about them, for
+  // a language an earlier pass left out and said so, or once the person
+  // dismissed the notice.
   const stillLacksSubtitles = (t: TaskFacts, made: boolean) =>
     Effect.gen(function* () {
       const a = yield* addRow(t.add_key);
       const offer = parse<Offer>(t.offer);
-      const target = parse<ReworkOf>(t.rework);
+      const target: ReworkOf | undefined = parse<ReworkOf>(t.rework) ?? (yield* foundHad(t));
       if (a === undefined || offer === undefined || target === undefined) return false;
       const needs = reworkNeeds(yield* planOf(t, a, offer), offer, target);
       if (needs.lacks.length === 0) return false;
@@ -7370,7 +7390,10 @@ export const makeTasks = (
             ? "cancelled"
             : ending;
       const failure = state === "failed" ? failed : undefined;
-      const lacksSubtitles = rework && (yield* stillLacksSubtitles(before, ending === "done"));
+      const lacksSubtitles =
+        before !== undefined &&
+        (rework || (before.rework === null && state === "done")) &&
+        (yield* stillLacksSubtitles(before, rework && ending === "done"));
       // Its work folder goes as `workPathOf` says, a failed task's carrying
       // what its fetch wrote and with it what those files fix.  Ended, it
       // makes nothing any more for another task to wait on.  A done task
@@ -7392,13 +7415,13 @@ export const makeTasks = (
                 output: "media",
                 reason: reasonOf(failed),
               });
-            if (lacksSubtitles) yield* noticeOnce(id, before.epoch, "subtitles_not_embedded", {});
             yield* sql`
               INSERT OR IGNORE INTO tasks_outputs (task, epoch, output, part, required, state, result, at)
               SELECT task, ${before.epoch}, output, part, required, state, result, at
               FROM tasks_outputs WHERE task = ${id} AND epoch = (
                 SELECT max(epoch) FROM tasks_outputs WHERE task = ${id} AND epoch < ${before.epoch})`;
           }
+          if (lacksSubtitles) yield* noticeOnce(id, before.epoch, "subtitles_not_embedded", {});
           // An older core's Download the rest stamp (lists.ts, `ListData.restAt`).
           yield* sql`
             UPDATE tasks_budgets SET rest_at = NULL

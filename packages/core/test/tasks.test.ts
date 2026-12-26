@@ -15043,6 +15043,62 @@ it.effect("lets the video through a subtitle cooldown, and Embed now remakes it 
   }),
 );
 
+// Bug: with the subtitles only in the file, Pick again and Use their languages
+// found the tracks and ended done, the file as it was and nothing said.
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each(["pick_tracks_again", "use_track_languages"])(
+  "tracks picked that were gone and are found again by %s are offered to the finished file by Embed now, which puts them in",
+  (button) =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const folder = path.join(h.dir, "out");
+      const picked = ["subtitle:de", "subtitle:ja-x-auto"];
+      const { id } = yield* h.add({
+        choices: {
+          folder,
+          "embed.cover": false,
+          "embed.subtitles": true,
+          "subtitles.tracks": picked,
+        },
+      });
+      yield* h.probe(rich());
+      for (const c of Object.values(yield* takeFetches(h, ["fetch", "subtitles"])))
+        yield* h.fetched(c);
+      const done = yield* h.until(id, (r) => r["state"]["_tag"] === "done");
+      yield* send(h, actionOfNotice(done, "subtitle_tracks_gone", button));
+      // The site lists the Japanese ones now.
+      const o = rich();
+      const auto = "subtitle:en-x-auto";
+      const ja = "subtitle:ja-x-auto";
+      yield* h.probe({
+        ...o,
+        parts: [...o.parts, { ...o.parts.find((p) => p.id === auto)!, id: ja, language: "ja" }],
+        formats: [
+          ...o.formats,
+          ...o.formats
+            .filter((f) => f.carries.includes(auto))
+            .map((f) => ({ ...f, id: `${f.id}-ja`, carries: [ja] })),
+        ],
+      } as Offer);
+      if (button === "pick_tracks_again") {
+        const asks = yield* h.until(id, (r) => r["state"]["question"]?.["answer"] !== undefined);
+        const { patch } = asks["state"]["question"]["answer"]["call"]["batch"][0];
+        yield* h.write(id, {
+          ...patch,
+          choices: { ...patch["choices"], "subtitles.tracks": picked },
+        });
+      }
+      const found = yield* h.until(id, (r) => r["state"]["_tag"] === "done" && r["epoch"] === 2);
+      yield* send(h, actionOfNotice(found, "subtitles_not_embedded", "rework"));
+      const { subtitles } = yield* takeFetches(h, ["subtitles"]);
+      expect(subtitles!.picks.flatMap((x) => x.parts)).toEqual([ja]);
+      yield* h.fetched(subtitles!);
+      const embedded = yield* h.until(id, (r) => r["state"]["_tag"] === "done" && r["epoch"] === 3);
+      expect(noticeCodes(embedded)).not.toContain("subtitles_not_embedded");
+      expect(fs.readFileSync(path.join(folder, "One [one].mp4"), "utf8")).toContain("+ja");
+    }),
+);
+
 // Bugs: a new container waited out the cooldown of subtitles it didn't ask
 // for; with any track in the file, a language it lacked was nothing to do;
 // subtitles added to a file that was cut kept the whole video's times; and
