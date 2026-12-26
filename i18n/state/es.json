@@ -30475,6 +30475,16 @@
       },
       "review": "ok",
       "back": "If you paste a thousand links or more and leave them waiting, Arroxy no longer closes within a few minutes."
+    },
+    "notes.v1_2_2.own-tools-only": {
+      "hash": "2dc3aec38bfc26bb",
+      "meaning": "3f77b29d50df4981",
+      "terms": {
+        "tool": "herramienta",
+        "computer": "equipo"
+      },
+      "review": "ok",
+      "back": "When Arroxy looks for tools on your computer, it only runs the ones you chose."
     }
   },
   "models": {

@@ -32145,6 +32145,16 @@
       },
       "review": "ok",
       "back": "After you paste a thousand or more links and leave them sitting, Arroxy no longer stops working a few minutes later."
+    },
+    "notes.v1_2_2.own-tools-only": {
+      "hash": "2dc3aec38bfc26bb",
+      "meaning": "3f77b29d50df4981",
+      "terms": {
+        "tool": "工具",
+        "computer": "電腦"
+      },
+      "review": "ok",
+      "back": "When looking for tools on your computer, Arroxy will only start the tools you chose yourself."
     }
   },
   "models": {

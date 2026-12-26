@@ -96,6 +96,7 @@
       "safer-explore": "Keşfet, kasım ve aralık aylarının güvenlik düzeltmelerini içeren daha yeni bir tarayıcı motoruyla çalışıyor. Bir sitenin açtığı pencere her zaman o sitenin adresini gösterir; bir sayfa kendiliğinden indirme başlatmak isterse Arroxy önce size sorar."
     },
     "v1_2_2": {
+      "own-tools-only": "Arroxy, bilgisayarınızda araç ararken yalnızca sizin seçtiğiniz araçları çalıştırır.",
       "agents-trial-run": "Bir yapay zeka ajanı bir değişikliğin veya silme işleminin denemesini ister ama isteği yanlış ifade ederse Arroxy artık işlemi gerçekten yapmak yerine bunu ajana bildirir.",
       "one-plan-at-a-time": "Bin veya daha fazla bağlantı yapıştırıp beklemeye bıraktığınızda Arroxy artık birkaç dakika sonra kendiliğinden kapanmıyor."
     }

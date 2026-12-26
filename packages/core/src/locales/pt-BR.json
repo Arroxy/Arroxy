@@ -96,6 +96,7 @@
       "safer-explore": "Explorar usa um mecanismo de navegador mais recente, com correções de segurança de novembro e dezembro. Uma janela aberta por um site sempre mostra o endereço desse site, e, se uma página iniciar um download por conta própria, o Arroxy pergunta a você primeiro."
     },
     "v1_2_2": {
+      "own-tools-only": "Quando o Arroxy procura ferramentas no seu computador, ele inicia só as que você mesmo escolheu.",
       "agents-trial-run": "Se um agente de IA pede um teste de uma alteração ou exclusão, mas formula mal o pedido, o Arroxy agora avisa em vez de executá-la de verdade.",
       "one-plan-at-a-time": "Quando você cola mil links ou mais e os deixa esperando, o Arroxy não para mais de funcionar depois de alguns minutos."
     }

@@ -31224,6 +31224,16 @@
       },
       "review": "ok",
       "back": "If you paste a thousand or more links and leave them for the time being, Arroxy no longer quits by itself after a few minutes."
+    },
+    "notes.v1_2_2.own-tools-only": {
+      "hash": "2dc3aec38bfc26bb",
+      "meaning": "3f77b29d50df4981",
+      "terms": {
+        "tool": "Tool",
+        "computer": "Computer"
+      },
+      "review": "ok",
+      "back": "When Arroxy searches for tools on your computer, it starts only those that you yourself have selected."
     }
   },
   "models": {

@@ -32130,6 +32130,16 @@
       },
       "review": "ok",
       "back": "Pasting a thousand or more links and leaving them for later no longer causes Arroxy to stop working after a few minutes."
+    },
+    "notes.v1_2_2.own-tools-only": {
+      "hash": "2dc3aec38bfc26bb",
+      "meaning": "3f77b29d50df4981",
+      "terms": {
+        "tool": "narzędzie",
+        "computer": "komputer"
+      },
+      "review": "ok",
+      "back": "When Arroxy looks for tools on your computer, it runs only those chosen by you."
     }
   },
   "models": {
