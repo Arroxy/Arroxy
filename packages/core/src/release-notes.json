@@ -1,5 +1,18 @@
 [
   {
+    "version": "1.2.2",
+    "notes": [
+      {
+        "slug": "agents-trial-run",
+        "kind": "fix"
+      },
+      {
+        "slug": "one-plan-at-a-time",
+        "kind": "fix"
+      }
+    ]
+  },
+  {
     "version": "1.2.1",
     "notes": [
       {
