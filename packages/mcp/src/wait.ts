@@ -18,6 +18,7 @@ import type { Core } from "./core.ts";
 import {
   askAgain,
   type Form,
+  type FormFill,
   needsEntries,
   type Picks,
   readForm,
@@ -142,7 +143,7 @@ interface State {
   readonly stage: "prompts" | "size";
   readonly form: Form; // this round's, read back and asked again from it
   readonly asked: ReadonlyArray<number>;
-  readonly fills: ReadonlyArray<Fill>;
+  readonly fills: ReadonlyArray<FormFill>;
   readonly picks: Picks;
 }
 
@@ -344,12 +345,15 @@ const answered = async (core: Core, host: Host, s: State, r: Response): Promise<
         () => ({
           next: {
             tool: "write",
-            // The call as the agent reads it, its site text wrapped; `write` takes the wrapping off.
+            // The call as the agent reads it, its site text wrapped, as in the fills; `write` takes the wrapping off.
             arguments: {
               call: (
                 questionOf(wrap(record, answerOf("get")) as Obj)?.["answer"] as Obj | undefined
               )?.["call"],
-              fill: fills,
+              fill: fills.map(({ at, value, offered }) => ({
+                at,
+                value: offered === true ? { untrusted: value } : value,
+              })),
             },
           },
         }),

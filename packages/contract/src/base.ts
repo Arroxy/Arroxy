@@ -31,15 +31,18 @@ export const EntryId = OwnText.pipe(Schema.brand("EntryId"));
 export const DeviceId = OwnText.pipe(Schema.brand("DeviceId"));
 export const NoticeId = OwnText.pipe(Schema.brand("NoticeId"));
 export const StepId = OwnText.pipe(Schema.brand("StepId"));
-export const PartId = OwnText.pipe(Schema.brand("PartId"));
-export const FormatId = OwnText.pipe(Schema.brand("FormatId"));
+// Named from the site's own names for its tracks and formats, so a site's
+// text: a playlist can call one anything.
+export const PartId = SiteText.pipe(Schema.brand("PartId"));
+export const FormatId = SiteText.pipe(Schema.brand("FormatId"));
 // A site key: a known site's name, one label with no dot, or the host
 // without `www.` for the generic site, a host of one label written with
 // its trailing dot (`nas.`) so it never spells a known site's.  `fixture`,
 // `local` and `bittorrent` are Arroxy's own.
 export const SiteKey = OwnText.pipe(Schema.brand("SiteKey"));
-// The site's own id for what it serves (a post, not a media file).
-export const ItemId = OwnText.pipe(Schema.brand("ItemId"));
+// The site's own id for what it serves (a post, not a media file), a site's
+// text: a feed's entry can have any words for one.
+export const ItemId = SiteText.pipe(Schema.brand("ItemId"));
 export const ItemKey = Schema.Struct({ site: SiteKey, id: ItemId }).annotate({
   identifier: "ItemKey",
 });

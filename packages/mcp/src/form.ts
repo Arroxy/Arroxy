@@ -384,6 +384,12 @@ export const roundOf = (
 };
 
 /**
+ * A slot's fill from a form.  `offered`: its value is one the question
+ * offered, so a site's text, where any other is what the person typed.
+ */
+export type FormFill = Fill & { readonly offered?: true };
+
+/**
  * The form's accepted `content` read back: a fill for each field the person
  * set, the picks of the choices it set, and `sizeOk`, the person's answer
  * to the size, when the form asked it.  `bad` names the fields whose text
@@ -394,12 +400,12 @@ export const readForm = (
   fields: ReadonlyArray<Field>,
   content: Obj,
 ): {
-  readonly fills: ReadonlyArray<Fill>;
+  readonly fills: ReadonlyArray<FormFill>;
   readonly picks: Picks;
   readonly sizeOk?: boolean;
   readonly bad: ReadonlyArray<string>;
 } => {
-  const fills: Array<Fill> = [];
+  const fills: Array<FormFill> = [];
   const picks: Array<readonly [string, unknown]> = [];
   const bad: Array<string> = [];
   let sizeOk: boolean | undefined;
@@ -484,7 +490,7 @@ export const readForm = (
             f.preselected.map((x) => JSON.stringify(x)).sort(),
           )
         : same(value, f.preselected);
-    if (!kept) fills.push({ at: f.at, value });
+    if (!kept) fills.push({ at: f.at, value, offered: true });
   }
   return { fills, picks, ...(sizeOk === undefined ? {} : { sizeOk }), bad };
 };

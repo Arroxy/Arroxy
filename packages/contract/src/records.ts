@@ -1176,7 +1176,7 @@ export const ItemRecord = record("item", SiteText, ItemOne, {
       // The list's own folder, where its own files and its entries go, one
       // per library type and folder choice it was placed under, oldest
       // first: as Library keeps it, its names rendered once and kept.
-      folders: arr(struct({ libraryType: LibraryType, folder: Path })),
+      folders: arr(struct({ libraryType: LibraryType, folder: SitePath })),
     }),
   ),
 });

@@ -186,6 +186,14 @@ it("breaks when a method goes or its stream flag changes, and on any change to a
   ]);
 });
 
+it("lets a text become a site's, and breaks when a site's is no longer marked so", () => {
+  const site = { ...str, "x-site-text": true };
+  expect(sends(obj({ id: str }), obj({ id: site }))).toEqual([]);
+  expect(sends(obj({ id: site }), obj({ id: str }))).toEqual([
+    "methods.get.answer.id: x-site-text changed",
+  ]);
+});
+
 it("names a break inside the served contract by the definitions it sits in", () => {
   const before = contractJsonSchema();
   const after = structuredClone(before) as {

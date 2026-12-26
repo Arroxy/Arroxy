@@ -21,7 +21,7 @@ import {
   annotate,
   arr,
   enumOf,
-  OwnJson,
+  SiteJson,
   lit,
   oneOf,
   opaque,
@@ -138,8 +138,9 @@ export const Slot = annotate(
 export const ChoiceChange = annotate(
   struct({
     choice: ChoiceKey,
-    before: struct({ value: opt(OwnJson), source: ChoiceSource }),
-    after: OwnJson,
+    // A value may name a site's tracks, formats or languages, so it is its text.
+    before: struct({ value: opt(SiteJson), source: ChoiceSource }),
+    after: SiteJson,
     leftOut: opt(Yes),
     stays: opt(
       enumOf("ChangeStays", {

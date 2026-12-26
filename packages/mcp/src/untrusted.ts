@@ -1,7 +1,7 @@
 // A site's text reaches an agent marked as data (ARCHITECTURE.md, Agents):
 // every value the served schema marks `x-site-text` is sent as
 // `{"untrusted": …}` in place of the bare value, and Arroxy's own words
-// (codes, the catalog's messages, actions, refs) stay bare, so an agent can
+// (codes, the catalog's messages, an action's name) stay bare, so an agent can
 // tell the two apart where it reads them.  The marks are the core's
 // knowledge, read from the schema this adapter ships with; the adapter
 // keeps no list of fields.  A coded message made from site text is

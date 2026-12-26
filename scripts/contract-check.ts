@@ -26,7 +26,8 @@
 //   one sent.
 // - either way, a method removed or its `stream` flag changed, and any
 //   other keyword the walk doesn't read, such as `not` or `minLength`, that
-//   changed at all.
+//   changed at all; but text may become a site's (`x-site-text`), which only
+//   asks more care of a client, never stop being one's.
 
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -211,7 +212,12 @@ export const breaks = (before: Json, after: Json): ReadonlyArray<string> => {
     const broke = (what: string) => out.push(`${here}: ${what}`);
 
     for (const k of new Set([...Object.keys(b), ...Object.keys(a)]))
-      if (!notes.has(k) && !read.has(k) && JSON.stringify(b[k]) !== JSON.stringify(a[k]))
+      if (
+        !notes.has(k) &&
+        !read.has(k) &&
+        !(k === "x-site-text" && b[k] === undefined) &&
+        JSON.stringify(b[k]) !== JSON.stringify(a[k])
+      )
         broke(`${k} changed`);
 
     const bt = typesOf(b);

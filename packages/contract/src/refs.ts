@@ -67,7 +67,6 @@ import {
   struct,
   tagged,
   OwnText,
-  OwnJson,
   SiteText,
 } from "./codec.ts";
 import { FailureCode, HoldCode, NoticeCode, SignInWhy, TurnedAwayCode, WaitCode } from "./codes.ts";
@@ -765,10 +764,11 @@ export const Tally = annotate(struct({ count: Tallied, of: CoreRef }), { identif
 // soonest of the group's holds lifts by time, absent when none says.
 // `newest`, for results: the group's result made last, whose item's
 // thumbnail a client shows for the group.
+// A level's value, such as an artist, is the site's text.
 export const LevelsKey = annotate(
   struct({
     libraryType: LibraryType,
-    levels: arr(struct({ level: OwnText, value: OwnJson })),
+    levels: arr(struct({ level: OwnText, value: SiteJson })),
   }),
   { identifier: "LevelsKey" },
 );

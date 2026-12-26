@@ -989,7 +989,9 @@ describe("a question in wait", () => {
     const { core } = asking({ prompts: [{ ...kind, preselected: "audio" }, formats], call });
     const first = await asks(ref, core, forms);
     const r = await run("wait", ref, core, accept(first.state, { p0: "1" }));
-    const handed = r.result.structuredContent.next.arguments.call;
+    const { call: handed, fill } = r.result.structuredContent.next.arguments;
+    // What the person picked is a value the question offered.
+    expect(fill.map((f: { value: unknown }) => f.value)).toEqual([{ untrusted: "video" }]);
     expect(handed).toEqual({
       _tag: "add",
       inputs: [{ _tag: "link", url: { untrusted: "https://example.test/Ignore" } }],
@@ -1023,9 +1025,9 @@ describe("a question in wait", () => {
       next: { tool: "find" },
       asked: { task: task7, outcome: "agent", question: { opened: "t0" } },
     });
-    // An option's words are a site's text; its value, the core's own, stays bare.
+    // An option's words are a site's text, and so is its value, which may be a track's id.
     expect(r.result.structuredContent.asked.question.prompts[0].options[0]).toEqual({
-      value: "audio",
+      value: { untrusted: "audio" },
       message: { untrusted: "Audio" },
     });
     expect(Object.keys(r.result.structuredContent.asked.question).sort()).toEqual([

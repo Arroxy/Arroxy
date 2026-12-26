@@ -55,7 +55,7 @@ import {
   enumOf,
   type Field,
   type Fields,
-  OwnJson,
+  SiteJson,
   OwnJsonObject,
   literal,
   reqDescribed,
@@ -1088,8 +1088,8 @@ export const SavedLayer = OwnText.check(
 // later Update.
 export const Reviewed = struct({
   choice: ChoiceKey,
-  before: opt(OwnJson),
-  after: OwnJson,
+  before: opt(SiteJson), // may name a site's tracks, as `ChoiceChange`'s do
+  after: SiteJson,
   saved: opt(struct({ layer: SavedLayer, version: Pin })),
 });
 const item = <R extends Field, P extends Field>(ref: R, patch: P) =>

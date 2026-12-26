@@ -211,10 +211,10 @@ describe("the form's answer", () => {
     // Video and English alone are the preselection: their slots keep what the core wrote.
     expect(readForm(form.fields, { p0: "1", p1: ["0"] }).fills).toEqual([]);
     expect(read.fills).toEqual([
-      { at: at("choices", "kind"), value: "audio" },
-      { at: at("choices", "subtitles.tracks"), value: ["en", "fr"] },
+      { at: at("choices", "kind"), value: "audio", offered: true },
+      { at: at("choices", "subtitles.tracks"), value: ["en", "fr"], offered: true },
       { at: at("choices", "section.range"), value: { from: 90_000 } },
-      { at: at("pick", "missing"), value: "music" },
+      { at: at("pick", "missing"), value: "music", offered: true },
     ]);
     expect(read.picks).toEqual([
       ["kind", "audio"],

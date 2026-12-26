@@ -404,7 +404,7 @@ export const DocumentsContainer = enumOf("DocumentsContainer", {
 export const SoundTracks = oneOf([
   vtagged("auto", {}), // the add's language when served, the original otherwise
   vtagged("single", {}), // the original track
-  vtagged("selected", { languages: arr(OwnText) }),
+  vtagged("selected", { languages: arr(SiteText) }),
   vtagged("all", {}),
 ]);
 // What a sound conversion makes, in kbit/s.
