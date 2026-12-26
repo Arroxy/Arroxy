@@ -895,6 +895,17 @@ The page is a native view, drawn over everything of the window's, so whatever op
 A menu may; a hint may not, since the pointer passes over the toolbar all the time while a video plays.
 So there the pointer gets the computer's own hint (`title`), and the keyboard gets the usual one beside its button, over the toolbar, on one line that is cut where the toolbar ends.
 
+**The Downloads panel stands beside Explore's page**, under the toolbar, so the address keeps its width and the button that shows and hides it stays where it was pressed.
+It holds the filters and the list alone, since the address bar is Explore's way to add, and what a row opens shows in it, with Back, so the site stays in sight.
+It is hidden until the first download is added there, which brings it out, and from then on it stays as the person left it; hidden, its button counts the downloads that run and those that need them.
+While its list is in sight no toast says "Added": the new row does.
+Its hints and menus stay inside it, and the target of its line lies on its side, since the page takes the pointer over itself.
+In less room it narrows, then the sidebar folds to its icons, then the list covers the page, which goes on playing unseen; the one asked for last shows.
+Over the site, which the person can ask for in Settings, the site keeps its width and its layout, and what doesn't fit isn't seen: its end under a panel on the right, and past the window's edge with the panel on the left, where the site starts beside it.
+Then a strip of the site is enough to stay in sight. Arroxy's own view of a site is never cut: the panel stands beside it.
+Beside is Arroxy's own choice, since nothing of the site is out of reach then.
+Why: adding from a site meant going to another screen to see what became of it.
+
 **A tooltip is dark in both themes**: the foreground colour as its fill in the light theme, the popover colour with a thin border in the dark one, and the arrow matches.
 
 **The mascot** stands beside words that say the same, never in their place, so he has no name for a screen reader.

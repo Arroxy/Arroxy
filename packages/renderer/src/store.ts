@@ -204,6 +204,10 @@ export type Prefs = {
   readonly hotkeyOn: boolean;
   readonly hotkey: Hotkey | undefined;
   readonly searchEngine: string;
+  /** Which side of Explore's page its Downloads stand on. */
+  readonly downloadsSide: "right" | "left";
+  /** Whether they stand beside that page or over it. */
+  readonly downloadsPosition: "beside" | "over";
   /** The preferences the user set, which null puts back to what Arroxy ships. */
   readonly userSet: ReadonlySet<Pref>;
 };
@@ -279,6 +283,8 @@ export type Explore = {
   readonly toasts: (t: ExploreToasts) => Promise<void>;
   /** Hears what became of each toast `toasts` showed; answers a function that stops it. */
   readonly onToast: (f: (e: ExploreToastEvent) => void) => () => void;
+  /** Hears each add the person began on the page itself (`ExploreBridge`'s `onAdd`). */
+  readonly onAdd: (f: (call: unknown) => void) => () => void;
 };
 export type { Bounds, ExplorePlace, ExploreProblem, ExploreState, ExploreVerb };
 /** What a person picks on the core's computer: a folder or a file. */
@@ -396,7 +402,8 @@ export type Store = {
    * would have said when something was skipped, noticed or refused, for it
    * to show; `shows`, the skips an add's caller says itself, such as
    * `in_downloads` under its Download, which its toast leaves out; `from`,
-   * an add made on the Explore screen. An add
+   * an add made on the Explore screen, and whether Downloads stood open there; `listed`, a list in sight shows what an add made, so its
+   * toast says only what else there is to say. An add
    * settles with no write results or notices, `added`, the tasks it made,
    * and `add`, the add, none when it added nothing, and `skipped`, the
    * links it left out, each with the core's reason; `unknown` when no answer
@@ -410,7 +417,8 @@ export type Store = {
       readonly dryRun?: boolean;
       readonly quiet?: boolean;
       readonly shows?: ReadonlyArray<string>;
-      readonly from?: "explore";
+      readonly from?: "explore" | "explore_downloads";
+      readonly listed?: boolean;
     },
   ) => Promise<
     | (WriteReport & {

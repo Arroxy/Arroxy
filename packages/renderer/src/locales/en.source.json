@@ -1341,6 +1341,10 @@
         "text": "Paste a link above to download it.",
         "note": "Empty-state message on the downloads screen: the list is empty and a link pasted into the field above will start a download."
       },
+      "explore": {
+        "text": "Open a video on the page and press Download, or right-click its link.",
+        "note": "Empty-state message in the Downloads panel beside Explore's page: nothing is downloading yet, and this is how to add from the site shown there."
+      },
       "pasted": {
         "text": "Press Download to start what you pasted.",
         "note": "Empty-state message when the person pasted links that are ready but not yet started: Download is the button above the list that starts them."
@@ -5926,6 +5930,36 @@
       "text": "Runs on Electron {electron}, Chromium {chrome} and Node {node}",
       "note": "Technical line in About listing the framework versions the app is built on. {electron}, {chrome} and {node} are version numbers; the three product names stay."
     },
+    "downloadsPanel": {
+      "title": {
+        "text": "Downloads panel",
+        "note": "Title of a group of options on the Settings page Explore: the list of downloads that stands beside the page of the built-in browser."
+      },
+      "side": {
+        "text": "Side",
+        "note": "Label of an option in the group Downloads panel: whether the panel stands to the right or to the left of the page."
+      },
+      "right": {
+        "text": "Right",
+        "note": "Value of the option Side: the panel stands to the right of the page."
+      },
+      "left": {
+        "text": "Left",
+        "note": "Value of the option Side: the panel stands to the left of the page."
+      },
+      "position": {
+        "text": "Position",
+        "note": "Label of an option in the group Downloads panel: whether the panel takes room from the site or lies over a part of it."
+      },
+      "beside": {
+        "text": "Beside the site",
+        "note": "Value of the option Position: the site gets narrower to make room for the panel, so all of it stays in sight."
+      },
+      "over": {
+        "text": "Over the site",
+        "note": "Value of the option Position: the site keeps its full width and the panel hides a part of it."
+      }
+    },
     "engine": {
       "duckduckgo": {
         "text": "DuckDuckGo",
@@ -6221,6 +6255,14 @@
       "searchEngine": {
         "text": "search web",
         "note": "Never shown: words people type in Settings' search to find the choice of the search engine Explore uses when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+      },
+      "downloadsSide": {
+        "text": "queue list sidebar beside dock position",
+        "note": "Never shown: words people type in Settings' search to find the choice of the side the list of downloads stands on in Explore when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
+      },
+      "downloadsPosition": {
+        "text": "overlay cover float squeeze width layout",
+        "note": "Never shown: words people type in Settings' search to find the choice of whether the list of downloads stands beside the site or over it in Explore when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep names and codes such as vpn, gpu or nvidia."
       },
       "profile": {
         "text": "template",
@@ -6720,6 +6762,32 @@
     }
   },
   "explore": {
+    "downloads": {
+      "show": {
+        "text": "Show Downloads",
+        "note": "Tooltip and accessible label of a button in the built-in browser's toolbar: it opens the list of downloads in a panel beside the page. Downloads is the name of the app's screen with that list."
+      },
+      "showWith": {
+        "text": "Show Downloads: {what}",
+        "note": "The same button's tooltip while something goes on. {what} is one or both of the next two texts, such as '3 downloading, 1 needs you'."
+      },
+      "running": {
+        "text": "{count, plural, one {# downloading} other {# downloading}}",
+        "note": "Part of the tooltip 'Show Downloads: …': how many downloads are running."
+      },
+      "needYou": {
+        "text": "{count, plural, one {# needs you} other {# need you}}",
+        "note": "Part of the tooltip 'Show Downloads: …': how many downloads wait for the person to do something."
+      },
+      "hide": {
+        "text": "Hide Downloads",
+        "note": "Tooltip and accessible label of the same button while the panel with the list of downloads shows."
+      },
+      "resize": {
+        "text": "Resize the Downloads panel",
+        "note": "Accessible label of the draggable divider between the browser's page and the list of downloads beside it."
+      }
+    },
     "desktopOnly": {
       "text": "Explore, the browser for signing in and finding things to download, is part of the desktop app.",
       "note": "Notice shown outside the desktop app: Explore is the app's built-in browser, for signing in to sites and finding videos to download, and exists only in the desktop app."

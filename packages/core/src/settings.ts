@@ -885,6 +885,8 @@ interface DeviceRow {
   readonly notifications: number | null;
   readonly search_engine: string | null;
   readonly one_profile: number | null;
+  readonly downloads_side: string | null;
+  readonly downloads_position: string | null;
   readonly removed_profile: string | null;
   readonly removed_at: number | null;
   readonly welcome: "open" | "done" | null;
@@ -926,6 +928,8 @@ const devicePrefs = [
   ["notifications", "notifications", "bool", "restore"],
   ["searchEngine", "search_engine", "text", "restore"],
   ["oneProfile", "one_profile", "bool", "keep"],
+  ["downloadsSide", "downloads_side", "text", "restore"],
+  ["downloadsPosition", "downloads_position", "text", "restore"],
 ] as const;
 /** The preferences a device's Restore puts back to what Arroxy ships. */
 export type DevicePref = Extract<
@@ -978,6 +982,8 @@ export const shippedDevice = {
   zoom: 100,
   notifications: true,
   searchEngine: "duckduckgo",
+  downloadsSide: "right",
+  downloadsPosition: "beside",
 } as const;
 
 const parse = (s: string): Obj => {

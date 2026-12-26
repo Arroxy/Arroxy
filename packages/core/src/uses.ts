@@ -74,6 +74,8 @@ const things = [
   "explore",
   // Explore was opened, a download added from it or not.
   "explore_open",
+  // An add from Explore while Downloads stood open beside its page, as the person left it.
+  "explore_downloads",
   "sign_in",
   "choose_first",
   // A line of the profiles for links was set, or its offer taken.
@@ -201,6 +203,8 @@ const deviceNames = {
   hotkeyOn: "hotkey",
   hotkey: "hotkey",
   searchEngine: "search_engine",
+  downloadsSide: "downloads_side",
+  downloadsPosition: "downloads_position",
 } as const satisfies { readonly [K in DevicePref]: string };
 
 /** One thing's name, and a short fingerprint of the value it stands at, which tells a later value from it and is too short to tell the value by. */
@@ -272,8 +276,18 @@ const objOf = (v: unknown): Obj => (typeof v === "object" && v !== null ? (v as 
 const listOf = (v: unknown): ReadonlyArray<Obj> => (Array.isArray(v) ? v.map(objOf) : []);
 const DID = new Set(["changed", "created", "sent", "adopted", "removed", "hidden"]);
 
-/** Where an add came from, as its client says (`AddFacts.from`), that is a mark. */
-const froms: ReadonlySet<string> = new Set(["hotkey", "tray", "clipboard", "explore"]);
+/**
+ * Where an add came from, as its client says (`AddFacts.from`), and the marks
+ * it is.  A video downloaded on the Watch screen was added by its look-up, so
+ * it is `explore` alone, whatever stood beside it.
+ */
+const froms: ReadonlyMap<string, ReadonlyArray<Thing>> = new Map([
+  ["hotkey", ["hotkey"]],
+  ["tray", ["tray"]],
+  ["clipboard", ["clipboard"]],
+  ["explore", ["explore"]],
+  ["explore_downloads", ["explore", "explore_downloads"]],
+]);
 
 // Choose first: a pick saved on a link of a paste (`savedAnswer`, which only
 // its question takes), or an answer given on the download itself, which
@@ -356,7 +370,7 @@ export const usesOf = (c: Call): ReadonlyArray<string> => {
   const window = c.client === "renderer" ? ["window"] : [];
   if (c.method === "add") {
     const from = String(facts["from"] ?? "");
-    const via = froms.has(from) ? [from] : [];
+    const via = froms.get(from) ?? [];
     return [...window, ...via].length === 0 ? [] : ["used", ...window, ...via, ...features];
   }
   // Looking is no use of a way in, so it comes alone.

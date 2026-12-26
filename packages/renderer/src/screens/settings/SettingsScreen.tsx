@@ -670,38 +670,106 @@ function ExploreSettings() {
   const x = useText();
   const engine = x.pref("searchEngine");
   const reset = usePrefReset("searchEngine");
+  const sideReset = usePrefReset("downloadsSide");
+  const positionReset = usePrefReset("downloadsPosition");
   if (!s.explore)
     return <p className="text-sm text-muted-foreground">{x.t("settings.desktopOnlyExplore")}</p>;
+  const sides = {
+    right: x.t("settings.downloadsPanel.right"),
+    left: x.t("settings.downloadsPanel.left"),
+  };
+  const positions = {
+    beside: x.t("settings.downloadsPanel.beside"),
+    over: x.t("settings.downloadsPanel.over"),
+  };
   return (
-    <Group title={x.t("nav.explore")}>
-      <Row
-        label={engine}
-        reset={reset}
-        values={Object.keys(engines).map((e) => x.t(`settings.engine.${e}`))}
-        also={x.t("settings.also.searchEngine")}
-      >
-        <Select
-          value={s.prefs.searchEngine}
-          onValueChange={(v) => s.setPrefs({ searchEngine: v as string })}
-          items={Object.keys(engines).map((e) => ({
-            value: e,
-            label: x.t(`settings.engine.${e}`),
-          }))}
+    <>
+      <Group title={x.t("nav.explore")}>
+        <Row
+          label={engine}
+          reset={reset}
+          values={Object.keys(engines).map((e) => x.t(`settings.engine.${e}`))}
+          also={x.t("settings.also.searchEngine")}
         >
-          <SelectTrigger size="sm" className="min-w-44" aria-label={engine}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {Object.keys(engines).map((e) => (
-              <SelectItem key={e} value={e}>
-                {x.t(`settings.engine.${e}`)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </Row>
-      <SettingRow k="related_videos" />
-    </Group>
+          <Select
+            value={s.prefs.searchEngine}
+            onValueChange={(v) => s.setPrefs({ searchEngine: v as string })}
+            items={Object.keys(engines).map((e) => ({
+              value: e,
+              label: x.t(`settings.engine.${e}`),
+            }))}
+          >
+            <SelectTrigger size="sm" className="min-w-44" aria-label={engine}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {Object.keys(engines).map((e) => (
+                <SelectItem key={e} value={e}>
+                  {x.t(`settings.engine.${e}`)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </Row>
+        <SettingRow k="related_videos" />
+      </Group>
+      <Group title={x.t("settings.downloadsPanel.title")}>
+        <Row
+          label={x.t("settings.downloadsPanel.side")}
+          reset={sideReset}
+          values={Object.values(sides)}
+          also={x.t("settings.also.downloadsSide")}
+        >
+          <Select
+            value={s.prefs.downloadsSide}
+            onValueChange={(v) => s.setPrefs({ downloadsSide: v as "right" | "left" })}
+            items={Object.entries(sides).map(([value, label]) => ({ value, label }))}
+          >
+            <SelectTrigger
+              size="sm"
+              className="min-w-44"
+              aria-label={x.t("settings.downloadsPanel.side")}
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {Object.entries(sides).map(([value, label]) => (
+                <SelectItem key={value} value={value}>
+                  {label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </Row>
+        <Row
+          label={x.t("settings.downloadsPanel.position")}
+          reset={positionReset}
+          values={Object.values(positions)}
+          also={x.t("settings.also.downloadsPosition")}
+        >
+          <Select
+            value={s.prefs.downloadsPosition}
+            onValueChange={(v) => s.setPrefs({ downloadsPosition: v as "beside" | "over" })}
+            items={Object.entries(positions).map(([value, label]) => ({ value, label }))}
+          >
+            <SelectTrigger
+              size="sm"
+              className="min-w-44"
+              aria-label={x.t("settings.downloadsPanel.position")}
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {Object.entries(positions).map(([value, label]) => (
+                <SelectItem key={value} value={value}>
+                  {label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </Row>
+      </Group>
+    </>
   );
 }
 

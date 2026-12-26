@@ -1475,6 +1475,8 @@
       "zoom": "Zoom",
       "language": "Language",
       "searchEngine": "Search engine",
+      "downloadsSide": "Side of the Downloads panel",
+      "downloadsPosition": "Position of the Downloads panel",
       "notifications": "Tell me when Arroxy needs me",
       "clipboardWatch": "Fill in links I copy",
       "hotkeyOn": "Download shortcut",

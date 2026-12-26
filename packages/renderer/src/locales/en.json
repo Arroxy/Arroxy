@@ -368,6 +368,7 @@
     },
     "empty": {
       "all": "Paste a link above to download it.",
+      "explore": "Open a video on the page and press Download, or right-click its link.",
       "pasted": "Press Download to start what you pasted.",
       "find": "No download matches.",
       "needsYou": "No download needs you.",
@@ -1670,6 +1671,15 @@
     "aboutOpen": "Open",
     "aboutVersion": "Arroxy {version}",
     "runsOn": "Runs on Electron {electron}, Chromium {chrome} and Node {node}",
+    "downloadsPanel": {
+      "title": "Downloads panel",
+      "side": "Side",
+      "right": "Right",
+      "left": "Left",
+      "position": "Position",
+      "beside": "Beside the site",
+      "over": "Over the site"
+    },
     "engine": {
       "duckduckgo": "DuckDuckGo",
       "google": "Google",
@@ -1751,6 +1761,8 @@
       "cli": "terminal console shell powershell path",
       "asks": "confirm confirmation ask warning",
       "searchEngine": "search web",
+      "downloadsSide": "queue list sidebar beside dock position",
+      "downloadsPosition": "overlay cover float squeeze width layout",
       "profile": "template",
       "fileFolder": "path directory location save where",
       "version": "update upgrade release changelog",
@@ -1894,6 +1906,14 @@
     "ownSource": "sign-in from {source}"
   },
   "explore": {
+    "downloads": {
+      "show": "Show Downloads",
+      "showWith": "Show Downloads: {what}",
+      "running": "{count, plural, one {# downloading} other {# downloading}}",
+      "needYou": "{count, plural, one {# needs you} other {# need you}}",
+      "hide": "Hide Downloads",
+      "resize": "Resize the Downloads panel"
+    },
     "desktopOnly": "Explore, the browser for signing in and finding things to download, is part of the desktop app.",
     "back": "Back",
     "forward": "Forward",

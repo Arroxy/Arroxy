@@ -86,7 +86,7 @@ import { AddGone } from "./addGone";
 import { bridge } from "./bridge";
 import { liveExplore } from "./explore";
 import { playBase, reachOf } from "./reach";
-import { sendAdd } from "../view/added";
+import { onlyAdded, sendAdd } from "../view/added";
 import { finishedUnder } from "../view/downloads";
 import { skipsOf, unsaved, unsavedToast } from "../view/refused";
 import { heldPrefs } from "./heldPrefs";
@@ -167,6 +167,8 @@ const devicePrefs = [
   "closeToTray",
   "hotkeyOn",
   "hotkey",
+  "downloadsSide",
+  "downloadsPosition",
 ] as const satisfies ReadonlyArray<Pref>;
 
 const prefsOf = (d: Device | undefined, engine: string | null): Prefs => {
@@ -184,6 +186,8 @@ const prefsOf = (d: Device | undefined, engine: string | null): Prefs => {
     clipboardWatch: boolean;
     notifications: boolean;
     closeToTray: boolean;
+    downloadsSide: string;
+    downloadsPosition: string;
     hotkeyOn: boolean;
     hotkey: NonNullable<Prefs["hotkey"]>;
     zoom: number;
@@ -208,6 +212,10 @@ const prefsOf = (d: Device | undefined, engine: string | null): Prefs => {
     hotkeyOn: spec.hotkeyOn ?? d?.shipped.hotkeyOn ?? false,
     hotkey: spec.hotkey ?? d?.shipped.hotkey,
     searchEngine: engine ?? shippedEngine,
+    // A side or a position a newer core has is the one Arroxy ships.
+    downloadsSide: (spec.downloadsSide ?? d?.shipped.downloadsSide) === "left" ? "left" : "right",
+    downloadsPosition:
+      (spec.downloadsPosition ?? d?.shipped.downloadsPosition) === "over" ? "over" : "beside",
     userSet: new Set<Pref>([
       ...devicePrefs.filter((k) => spec[k] !== undefined),
       ...(engine === null ? [] : (["searchEngine"] as const)),
@@ -498,7 +506,8 @@ const storeFrom = ({ core: l, own }: Held, s: LiveState): Store => {
       if (method === "add") {
         const quiet = o?.quiet ?? false;
         const { ids, add, skipped, said, unknown } = await adding(payload, quiet, o?.shows);
-        if (said && !quiet) setToasts((ts) => [...ts, { id: nextToast++, ...said }]);
+        if (said && !quiet && !(o?.listed && onlyAdded(said)))
+          setToasts((ts) => [...ts, { id: nextToast++, ...said }]);
         return {
           dryRun: false,
           results: [],

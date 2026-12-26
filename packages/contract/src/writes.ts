@@ -298,6 +298,7 @@ export const AddFacts = vstruct({
       tray: "The tray's menu",
       clipboard: "A link the clipboard watch offered",
       explore: "The built-in browser",
+      explore_downloads: "The built-in browser, with Downloads open beside its page",
     }),
   ),
   // Add it again: the entry it came from, whose list's folder and library
@@ -784,6 +785,11 @@ const SearchEngine = enumOf("SearchEngine", {
   bing: "Bing",
   youtube: "YouTube",
 });
+const DownloadsSide = enumOf("DownloadsSide", { right: "On the right", left: "On the left" });
+const DownloadsPosition = enumOf("DownloadsPosition", {
+  beside: "Beside the site, which narrows",
+  over: "Over the site, which keeps its width",
+});
 const Zoom = Schema.Int.check(
   Schema.isBetween({ minimum: 50, maximum: 300 }, takesNote("zoom_percent", { min: 50, max: 300 })),
 );
@@ -801,6 +807,8 @@ export const DeviceShipped = struct({
   zoom: opt(Zoom),
   notifications: opt(Schema.Boolean),
   searchEngine: opt(SearchEngine),
+  downloadsSide: opt(DownloadsSide),
+  downloadsPosition: opt(DownloadsPosition),
 });
 
 // A device's own preferences; settings are only the core's.  Unset, each
@@ -843,6 +851,11 @@ export const DeviceW = writable(
     oneProfile: unsettable(
       Schema.Boolean,
       "Every link gets its profile, but where that takes nothing of what the link holds",
+    ),
+    downloadsSide: unsettable(DownloadsSide, "The side of Explore's page its Downloads stand on"),
+    downloadsPosition: unsettable(
+      DownloadsPosition,
+      "Whether its Downloads stand beside Explore's page or over it",
     ),
   },
   {

@@ -127,3 +127,7 @@ export const addToast = (
     ...more,
   };
 };
+
+/** Whether an add's toast says only that it added something, which a list in sight shows by itself. */
+export const onlyAdded = (t: Omit<Toast, "id">) =>
+  (t.key === "toast.added" || t.key === "toast.addedPaused") && !t.lines && !t.actions;

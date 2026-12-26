@@ -7,7 +7,15 @@
 // which the screen looks the video up again. The look-up starts as soon as
 // the core recognizes the address, and the screen stays through a read of
 // the page that fails, which a bar above it says.
-import { Fragment, type RefObject, useCallback, useEffect, useRef, useState } from "react";
+import {
+  useContext,
+  Fragment,
+  type RefObject,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import {
   ChevronDown,
   CircleAlert,
@@ -61,8 +69,7 @@ import { type Unsaved, unsavedBy, unsavedIn, unsavedToast } from "@/view/refused
 import { SaidLines, UnsavedLine } from "@/view/said";
 import { againFills, inDownloadsOf } from "@/view/again";
 import { VerdictNote } from "@/screens/queue/PasteRow";
-import { useGo } from "@/view/nav";
-import { showEverything } from "@/view/picked";
+import { madeBeside, ShowDownload, showsMade } from "@/view/downloadsPanel";
 import { linesNow } from "@/view/links";
 import { type LineId, type PasteSite, profileLine } from "@/view/siteProfile";
 import { statusOf, waitOf } from "@/view/task";
@@ -387,7 +394,7 @@ function WatchDownload({ t, add, address }: { t: Task; add: Add; address: string
   const pickAgain = usePickFor(t.ref.id, options.profile);
   const forget = useForget();
   const edit = useEdit();
-  const go = useGo();
+  const showDownload = useContext(ShowDownload);
   const [busy, setBusy] = useState(false);
   // Why the core refused the last Download, said under it until the next.
   const [refused, setRefused] = useState<Unsaved>();
@@ -410,18 +417,21 @@ function WatchDownload({ t, add, address }: { t: Task; add: Add; address: string
       const sends = pasteActions([addNow.current], code);
       if (!sends.length) return;
       for (const { action } of sends) {
-        const report = await s.send(action, again ? againFills(action) : []);
+        const report = await s.send(action, again ? againFills(action) : [], {
+          listed: showsMade(),
+        });
         const of = inDownloadsOf(report)[0];
         if (of !== undefined) return setRepeat({ code, of });
         // A Download the core refused, such as a live stream's, says why under it and goes no further.
         const no = unsavedIn(report);
         if (no !== undefined) return setRefused(no);
       }
-      showEverything();
-      s.toast({
-        key: code.endsWith("_paused") ? "toast.addedPaused" : "add.downloading",
-        values: { count: 1 },
-      });
+      if (!showsMade())
+        s.toast({
+          key: code.endsWith("_paused") ? "toast.addedPaused" : "add.downloading",
+          values: { count: 1 },
+        });
+      madeBeside();
     } catch (e) {
       s.toast(unsavedToast(unsavedBy(e)));
     } finally {
@@ -501,7 +511,7 @@ function WatchDownload({ t, add, address }: { t: Task; add: Add; address: string
         <p className="border-t p-2 text-xs text-muted-foreground" role="status">
           <VerdictNote
             v={{ _tag: "in_downloads", task: repeat.of }}
-            show={(task) => go("queue", { task })}
+            show={showDownload}
             again={() => {
               refocus.current = true;
               void run(repeat.code, true);

@@ -158,7 +158,7 @@ export const explore = (opts: {
     if (placed === undefined) return undefined;
     const zoom = pageZoom / 100;
     return {
-      width: Math.round(placed.width / zoom),
+      width: Math.round((whole ?? placed.width) / zoom),
       height: Math.round(placed.height / zoom),
     };
   };
@@ -258,6 +258,8 @@ export const explore = (opts: {
   let placed: Bounds | undefined;
   // The address on its way that the person asked for, until its page opens or it ends in none.
   let asked: string | undefined;
+  // How wide the page is laid out, where that is wider than `placed` (`ExplorePlace`).
+  let whole: number | undefined;
   let signingIn:
     | {
         readonly site: string;
@@ -495,8 +497,16 @@ export const explore = (opts: {
     { label: say("explore.copyImageAddress"), click: () => clipboard.writeText(image) },
   ];
   // The sign-in just made reaches the core before the add.
-  const addAfterPush = (call: unknown) =>
-    void within(5_000, pushes.now()).then(() => opts.add(call));
+  // One begun on the page beside the window's own controls is the window's to
+  // send, whose Downloads then shows it; any other is told in a notification.
+  // `window`: pressed in Explore's toolbar, whether or not its page shows now.
+  const addAfterPush = (call: unknown, from: WebContents | "window" | undefined) =>
+    void within(5_000, pushes.now()).then(() =>
+      from === "window" ||
+      (placed !== undefined && from !== undefined && from === view?.webContents)
+        ? tellRenderer(opts.window(), "arroxy:explore-add", call)
+        : opts.add(call),
+    );
   ses.on("will-download", (e, item, from) => {
     const url = item.getURL();
     // The address asked for, before any redirect led to `url`.
@@ -505,7 +515,7 @@ export const explore = (opts: {
     if (d._tag === "save") return;
     e.preventDefault();
     if (from !== undefined && pressed.get(from)?.takes(asked, item.hasUserGesture()))
-      return addAfterPush(d.call);
+      return addAfterPush(d.call, from);
     // Who asks: a window opened empty has the site of the page that opened it,
     // though not its address.  One no longer known counts as one site with others.
     const by =
@@ -583,10 +593,10 @@ export const explore = (opts: {
             // group of its own and marks the first of any with none marked.
             type: "checkbox",
             checked: e.current,
-            click: () => addAfterPush(e.call),
+            click: () => addAfterPush(e.call, wc),
           };
         case "add":
-          return { label: e.label, click: () => addAfterPush(e.call) };
+          return { label: e.label, click: () => addAfterPush(e.call, wc) };
       }
     };
     const groups = inGroups([...profileGroups.values()], [...profiles.values()])
@@ -707,6 +717,37 @@ export const explore = (opts: {
       keep({ url });
   };
 
+  // Lays the page out as wide as `whole`, however narrow its view, by the mode
+  // Electron has for trying a page at another size.  Its desktop form, given
+  // the size alone, changes nothing else a site can ask of its browser.  It
+  // holds for one document's frame, so each new page is told `afresh`, before
+  // it first paints.  Electron ends the whole app when the page has no frame to
+  // tell, before its first document and once its process has gone.
+  let framed = false;
+  let laidOut = "";
+  const layOut = (afresh = false) => {
+    const wc = view?.webContents;
+    if (!framed || wc === undefined || wc.isDestroyed() || wc.isCrashed()) return;
+    const size =
+      whole === undefined || placed === undefined || fullscreen
+        ? undefined
+        : { width: Math.round(whole), height: Math.round(placed.height) };
+    const to = size === undefined ? "" : `${size.width}x${size.height}`;
+    // Not on each step of the line's drag, which moves the view's edge alone.
+    if (to === laidOut && !(afresh && size !== undefined)) return;
+    laidOut = to;
+    if (size === undefined) return wc.disableDeviceEmulation();
+    // Its types ask for a place too, which would be the one a site reads as its window's.
+    wc.enableDeviceEmulation({
+      screenPosition: "desktop",
+      viewSize: size,
+    } as Electron.Parameters);
+  };
+  const unframed = () => {
+    framed = false;
+    laidOut = "";
+  };
+
   // Whether the page gets the keyboard once it opens: one the user asked for
   // does, for its search box or its keys, unless they press something in the
   // window first, such as the address.  A page that goes on by itself, as a
@@ -724,6 +765,7 @@ export const explore = (opts: {
       },
     });
     const wc = v.webContents;
+    unframed();
     guard(wc);
     layer.watch(wc);
     wc.on("did-start-navigation", (d) => {
@@ -758,6 +800,8 @@ export const explore = (opts: {
       wc.setZoomFactor(pageZoom / 100);
       // The page before it may have stopped as this one was on its way.
       pageProblem = undefined;
+      framed = true;
+      layOut(true);
       keepShown();
       giveKeys();
       tell();
@@ -771,6 +815,7 @@ export const explore = (opts: {
       tell();
     });
     wc.on("render-process-gone", (_e, d) => {
+      unframed();
       if (d.reason === "clean-exit") return;
       console.error(`Explore's page stopped: ${d.reason}`);
       pageProblem = { code: "crashed", fix: "reload" };
@@ -784,6 +829,7 @@ export const explore = (opts: {
     };
     wc.on("enter-html-full-screen", () => {
       fullscreen = true;
+      layOut();
       fill();
       opts.window()?.on("resize", fill);
     });
@@ -794,6 +840,8 @@ export const explore = (opts: {
     wc.on("leave-html-full-screen", () => {
       leaveFullscreen();
       if (placed !== undefined) v.setBounds(rounded(placed));
+      // A page that crashed leaves full screen first, its frame gone and nothing saying so yet.
+      setTimeout(layOut, 0);
     });
     // A page closed in full screen leaves the window there, which on Windows
     // and Linux has no way out of its own.
@@ -998,9 +1046,12 @@ export const explore = (opts: {
       }
       // The renderer measures in its CSS pixels, which the window's zoom
       // scales into the content's.
-      placed = scaled(p.bounds, w.webContents.getZoomFactor());
+      const zoom = w.webContents.getZoomFactor();
+      placed = scaled(p.bounds, zoom);
+      whole = p.whole === undefined ? undefined : p.whole * zoom;
       keepShown();
       if (!fullscreen) v.setBounds(rounded(placed));
+      layOut();
       v.setVisible(true);
       v.webContents.setAudioMuted(false);
       layer.over(true);
@@ -1044,7 +1095,7 @@ export const explore = (opts: {
         case "answerDownload": {
           const ask = asks.find((a) => a.id === verb.id);
           asks = asks.filter((a) => a !== ask);
-          if (ask !== undefined && verb.take) addAfterPush(ask.call);
+          if (ask !== undefined && verb.take) addAfterPush(ask.call, "window");
           tell();
           return;
         }

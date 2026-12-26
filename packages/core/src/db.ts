@@ -51,6 +51,7 @@ import { askMarks } from "./migrations/ask-marks.ts";
 import { betterTold } from "./migrations/better-told.ts";
 import { colours } from "./migrations/colours.ts";
 import { failing } from "./migrations/failing.ts";
+import { downloadsSide } from "./migrations/downloads-side.ts";
 import { fewOfMany } from "./migrations/few-of-many.ts";
 import { first } from "./migrations/first.ts";
 import { reset } from "./migrations/front-reset.ts";
@@ -110,6 +111,7 @@ export const migrations: ReadonlyArray<ReadonlyArray<string>> = [
   linkItems,
   startScans,
   waitingLinks,
+  downloadsSide,
 ];
 export const SCHEMA = migrations.length;
 const KEEP_BACKUPS = 3;

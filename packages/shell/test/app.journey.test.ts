@@ -796,6 +796,56 @@ it("the address of Explore is the one the person asked for while the page before
   expect(await url()).toBe(`${site}/slow?link`);
 });
 
+// With Downloads over the site.  Electron ends the whole app when it is told how
+// to lay out a page that has no frame: before its first document, or crashed.
+it("a site laid out wider than its part of the window is as wide from its first page to the next, its window where it is, and after its page crashed in full screen Arroxy goes on and Reload opens it as wide again", async () => {
+  const { scenario, app, page } = await open("held-step");
+  const site = await siteOf(scenario, { "/": html("one"), "/next": html("two") });
+  const said = (url: string) => () =>
+    app.evaluate(
+      ({ webContents }, at) =>
+        webContents
+          .getAllWebContents()
+          .find((w) => w.getURL() === at)
+          ?.executeJavaScript("[innerWidth, screenX, screenY]"),
+      url,
+    );
+  const [x, y] = await app.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows()[0]!.getPosition(),
+  );
+  const show = (height: number, whole?: number) =>
+    explore(page, "place", {
+      _tag: "show",
+      bounds: { ...bounds, height },
+      home: `${site}/`,
+      ...(whole === undefined ? {} : { whole }),
+    });
+  await show(300, 900);
+  await expect.poll(said(`${site}/`), slow).toEqual([900, x, y]);
+  // Another site to Chromium, so its page has a process of its own.
+  const other = `${site.replace("127.0.0.1", "localhost")}/next`;
+  await explore(page, "do", { _tag: "go", url: other });
+  await expect.poll(said(other), slow).toEqual([900, x, y]);
+  // In full screen, which a crash ends before Electron says the page is gone.
+  await app.evaluate(async ({ webContents }, at) => {
+    const w = webContents.getAllWebContents().find((q) => q.getURL() === at)!;
+    const full = new Promise<void>((ok) => w.once("enter-html-full-screen", () => ok()));
+    await w.executeJavaScript("document.documentElement.requestFullscreen()", true);
+    await full;
+    w.forcefullyCrashRenderer();
+  }, other);
+  await expect
+    .poll(() => explore(page, "state"), slow)
+    .toMatchObject({ problem: { code: "crashed" } });
+  await show(280, 900);
+  await show(280);
+  await show(300, 900);
+  await explore(page, "do", { _tag: "reload" });
+  await expect.poll(said(other), slow).toEqual([900, x, y]);
+  await show(300);
+  await expect.poll(said(other), slow).toEqual([400, x, y]);
+});
+
 // Modeled on "Sign in with …": the site opens its window a moment after the
 // click, and the window answers the page that opened it.
 it("a site's sign-in window opens in Explore after a click alone, one opened empty and sent to its page later too, answers its page, and is a window of Arroxy's own with the site in its title", async () => {

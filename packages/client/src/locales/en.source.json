@@ -5059,6 +5059,14 @@
         "text": "Search engine",
         "note": "Label of the option that picks which search engine the app's search uses when the person looks for videos."
       },
+      "downloadsSide": {
+        "text": "Side of the Downloads panel",
+        "note": "Name of the option that says on which side of the built-in browser's page, right or left, the list of downloads stands. Shown in a list of settings to put back, and in a button's hint."
+      },
+      "downloadsPosition": {
+        "text": "Position of the Downloads panel",
+        "note": "Name of the option that says whether the list of downloads stands beside the site shown in the built-in browser or over it. Shown in a list of settings to put back, and in a button's hint."
+      },
       "notifications": {
         "text": "Tell me when Arroxy needs me",
         "note": "Label of an on/off switch: show system notifications when the app needs the person's attention."

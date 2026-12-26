@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
+import { PopupRoom } from "@/components/portal-container";
 import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
 
@@ -57,7 +58,8 @@ function DialogContent({
         )}
         {...props}
       >
-        {children}
+        {/* It stands in the window's middle, not in the panel that opened it. */}
+        <PopupRoom.Provider value={null}>{children}</PopupRoom.Provider>
         {showCloseButton && (
           <DialogPrimitive.Close
             data-slot="dialog-close"

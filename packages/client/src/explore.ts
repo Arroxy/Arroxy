@@ -142,14 +142,20 @@ export type Bounds = typeof Bounds.Type;
 /**
  * Where Explore's page is.
  * - `show`: over `bounds`, playing. The first time, the page opens where
- *   it was asked to go, else where it last was, else at `home`.
+ *   it was asked to go, else where it last was, else at `home`. `whole`:
+ *   the page is laid out this wide, and what of it goes past `bounds` isn't
+ *   seen, as while Downloads stands over it.
  * - `cover`: something the window draws is over the page, which a native
  *   page would hide: the page hides, its sound playing on, while the
  *   window shows `shot`'s picture of it in its place.
  * - `leave`: the Explore screen isn't shown: the page hides and is muted.
  */
 export const ExplorePlace = Schema.Union([
-  Schema.TaggedStruct("show", { bounds: Bounds, home: Schema.String }),
+  Schema.TaggedStruct("show", {
+    bounds: Bounds,
+    home: Schema.String,
+    whole: Schema.optionalKey(Schema.Finite),
+  }),
   Schema.TaggedStruct("cover", {}),
   Schema.TaggedStruct("leave", {}),
 ]);
@@ -249,4 +255,11 @@ export type ExploreBridge = {
   readonly toasts: (t: ExploreToasts) => Promise<void>;
   /** Calls `f` with what becomes of each toast `toasts` showed; answers a function that stops it. */
   readonly onToast: (f: (e: ExploreToastEvent) => void) => () => void;
+  /**
+   * Calls `f` with each `add` call the person began on the page itself while it
+   * shows in the window, such as its link's own menu, for the window to send
+   * and show; answers a function that stops it.  One begun elsewhere, as in a
+   * site's own window, the shell sends and tells in a notification.
+   */
+  readonly onAdd: (f: (call: unknown) => void) => () => void;
 };

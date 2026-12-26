@@ -75,7 +75,6 @@ import {
 } from "@/store";
 import { useAct } from "@/view/action";
 import { useGo } from "@/view/nav";
-import { showEverything } from "@/view/picked";
 import { linesNow } from "@/view/links";
 import { activeProfileOf, profileName } from "@/view/profile";
 import { type Draft } from "@/view/choices";
@@ -93,6 +92,8 @@ import { type WatchDownload, useWatchDownload } from "./watchDownload";
 import { againFills, inDownloadsOf } from "@/view/again";
 import { VerdictNote } from "@/screens/queue/PasteRow";
 import { Bar, looks } from "./ProblemBar";
+import { type OpenDownload, PageAndDownloads, PanelButton } from "./DownloadsPanel";
+import { addBeside, ShowDownload } from "@/view/downloadsPanel";
 
 // What the banner says over a page an action opened, by what it is for.
 const signInLines = {
@@ -214,6 +215,9 @@ const spareSeen = () => {
 // own element). A native page is drawn above them all; the window's toasts
 // show over it in the shell's layer meanwhile (ToastPlace).
 const overlays = "[data-base-ui-portal] > *";
+// Where those portals are: straight in the page's body, or inside the one of the popup that
+// opened them. A player in full screen holds its own, over no native page.
+const portals = ":scope > [data-base-ui-portal]";
 // How long what covers the page waits for its picture, in ms: longer than most
 // captures take, shorter than a person takes for a press that did nothing.
 const PICTURE_WAIT = 300;
@@ -226,7 +230,9 @@ const meets = (a: DOMRect, b: DOMRect) =>
  * is over the area, the page hides with its sound playing on, and the area
  * shows the picture this answers in its place, so nothing blinks; a picture
  * that is late, fails or can't be taken never keeps the page over what was
- * opened. Not `active`, as while the Arroxy view shows, the page is placed nowhere.
+ * opened. So it does while `area` says it is covered (`data-covered`), as by Downloads in a narrow
+ * window. While `area` says Downloads stands over the site (`data-over`), the page is laid out as
+ * wide as the room they share. Not `active`, as while the Arroxy view shows, the page is placed nowhere.
  * It tells `ToastPlace` whether the page shows.
  */
 function usePage(
@@ -283,6 +289,8 @@ function usePage(
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
         const box = el.getBoundingClientRect();
+        for (const p of document.body.querySelectorAll(portals))
+          drawn.observe(p, { childList: true, subtree: true });
         const popups = [...document.querySelectorAll(overlays)];
         for (const o of popups)
           if (!watched.has(o)) {
@@ -290,7 +298,9 @@ function usePage(
             sized.observe(o);
             drawn.observe(o, { attributeFilter: ["style"] });
           }
-        const over = popups.some((o) => meets(o.getBoundingClientRect(), box));
+        const over =
+          el.dataset["covered"] !== undefined ||
+          popups.some((o) => meets(o.getBoundingClientRect(), box));
         if (over) {
           if (!covered) void cover();
           covered = true;
@@ -300,20 +310,25 @@ function usePage(
         const n = ++covers;
         const { x, y, width, height } = box;
         // The picture stays until the page is back over it.
-        void send({ _tag: "show", bounds: { x, y, width, height }, home: homeNow.current }).then(
-          () => {
-            if (gone || n !== covers) return;
-            setShot(undefined);
-            shows(true);
-          },
-        );
+        const room =
+          el.dataset["over"] === undefined ? null : el.closest<HTMLElement>("[data-page-room]");
+        const whole = room === null ? {} : { whole: room.getBoundingClientRect().width };
+        const bounds = { x, y, width, height };
+        void send({ _tag: "show", bounds, home: homeNow.current, ...whole }).then(() => {
+          if (gone || n !== covers) return;
+          setShot(undefined);
+          shows(true);
+        });
       });
     };
     const sized = new ResizeObserver(update);
     sized.observe(el);
     const drawn = new MutationObserver(update);
     update();
-    drawn.observe(document.body, { childList: true, subtree: true });
+    // Only popups coming and going: the window's own lists change many times a second, and what
+    // moves the area changes its size.
+    drawn.observe(document.body, { childList: true });
+    drawn.observe(el, { attributeFilter: ["data-covered", "data-over"] });
     // A language written the other way mirrors the window: the area moves and
     // keeps its size.
     drawn.observe(document.documentElement, { attributeFilter: ["dir"] });
@@ -493,6 +508,7 @@ const noExplore: Explore = {
   cookies: async () => [],
   toasts: async () => {},
   onToast: () => () => {},
+  onAdd: () => () => {},
 };
 const blankState: ExploreState = {
   url: "",
@@ -536,14 +552,14 @@ function ViewSwitch({
         render={<ToggleGroupItem value="arroxy" aria-label={x.t("explore.view.arroxy")} />}
       >
         <AppMark className="size-4" />
-        <span className="@max-[38rem]/bar:hidden">{x.t("explore.view.arroxy")}</span>
+        <span className="@max-[41rem]/bar:hidden">{x.t("explore.view.arroxy")}</span>
       </Hinted>
       <Hinted
         hint={x.t("explore.view.originalHint")}
         render={<ToggleGroupItem value="original" aria-label={x.t("explore.view.original")} />}
       >
         <Globe aria-hidden />
-        <span className="@max-[38rem]/bar:hidden">{x.t("explore.view.original")}</span>
+        <span className="@max-[41rem]/bar:hidden">{x.t("explore.view.original")}</span>
       </Hinted>
     </ToggleGroup>
   );
@@ -559,7 +575,7 @@ function ViewSwitch({
   );
 }
 
-export function ExploreScreen() {
+export function ExploreScreen({ downloads }: { downloads: OpenDownload }) {
   const s = useStore();
   const x = useText();
   const go = useGo();
@@ -610,7 +626,12 @@ export function ExploreScreen() {
       if (!(el instanceof HTMLElement)) return false;
       if (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName))
         return false;
-      if (el.closest("[role=dialog], [role=alertdialog], [role=menu], [data-pane]")) return false;
+      if (
+        el.closest(
+          "[role=dialog], [role=alertdialog], [role=menu], [data-pane], [data-downloads-panel]",
+        )
+      )
+        return false;
       return root.current?.contains(el) === true;
     };
     const key = (ev: KeyboardEvent) => {
@@ -814,11 +835,12 @@ export function ExploreScreen() {
       if (isResults(latest) && a !== ask) return;
       const now = standsIn && !anew ? latest?.actions.find((b) => b.code === code) : a;
       if (now === undefined) return;
-      const r = await s.send(now, anew ? againFills(now) : [], {
-        shows: ["in_downloads"],
-        from: "explore",
-      });
-      if ((r?.added?.length ?? 0) > 0) showEverything();
+      const r = await addBeside((told) =>
+        s.send(now, anew ? againFills(now) : [], { shows: ["in_downloads"], ...told }),
+      );
+      const made = r?.added?.[0];
+      // Choose… asks in the panel at once, unless the person left Explore meanwhile.
+      if (made !== undefined && a === ask && shows.current !== undefined) openDownload(made);
       // The toolbar and its changes are another page's by now, or gone: a toast says instead that
       // the link is already in Downloads, which `shows` kept out of the add's own.
       if (shows.current !== address) {
@@ -903,6 +925,9 @@ export function ExploreScreen() {
       void explore.do({ _tag: "go", url: place.address });
     if (v === "arroxy" && nativeViewable) arroxyView.visit({ address: e.url });
   };
+  // The panel's side is the screen's own, whatever way the language reads.
+  const panelAtStart = (s.prefs.downloadsSide === "left") === (x.dir === "ltr");
+  const openDownload = (id: string) => downloads.onSelect(id, [id]);
   const lookUp = results ? ask : (list ?? plain ?? item);
   const named = profile && { profile: profileName(x.t, profile) };
   const hint = named ? x.t("explore.downloadHint", named) : x.t("explore.downloadPageHint");
@@ -931,6 +956,7 @@ export function ExploreScreen() {
           role="toolbar"
         >
           <SidebarToggle />
+          {panelAtStart ? <PanelButton closeOther={downloads.closeOther} /> : null}
           <HomeMenu
             engine={s.prefs.searchEngine}
             go={(url) => void navigate(url)}
@@ -970,7 +996,9 @@ export function ExploreScreen() {
             <RefreshCw className={!arroxy && e.loading ? "animate-spin" : ""} aria-hidden />
           </IconButton>
           <form
-            className="relative mx-1 min-w-[min(22rem,calc(100%-0.5rem))] flex-1"
+            // At least so wide, and all of it still fits one row in a window as it first opens, also
+            // beside the window's own buttons on Windows and Linux.
+            className="relative mx-1 min-w-[min(12rem,calc(100%-0.5rem))] flex-1"
             // An address reads left to right in every language, its lock beside its start.
             dir="ltr"
             onSubmit={(ev) => {
@@ -1025,7 +1053,7 @@ export function ExploreScreen() {
                   }
                 >
                   <Download aria-hidden />
-                  <span className="@max-[38rem]/bar:sr-only">{x.action(again ?? item)}</span>
+                  <span className="@max-[41rem]/bar:sr-only">{x.action(again ?? item)}</span>
                 </Hinted>
                 <Hinted
                   hint={
@@ -1036,7 +1064,7 @@ export function ExploreScreen() {
                   render={<Button size="sm" disabled={adding} onClick={onPress(() => add(list))} />}
                 >
                   <ListVideo aria-hidden />
-                  <span className="@max-[38rem]/bar:sr-only">{x.action(list)}</span>
+                  <span className="@max-[41rem]/bar:sr-only">{x.action(list)}</span>
                   {changed}
                 </Hinted>
               </>
@@ -1068,9 +1096,9 @@ export function ExploreScreen() {
                 }
               >
                 {watched ? (
-                  <Download className="@max-[48rem]/bar:hidden" aria-hidden />
+                  <Download className="@max-[53rem]/bar:hidden" aria-hidden />
                 ) : (
-                  <ProfileIcon className="@max-[48rem]/bar:hidden" aria-hidden />
+                  <ProfileIcon className="@max-[53rem]/bar:hidden" aria-hidden />
                 )}
                 {shownAgain ? x.action(shownAgain) : x.t("explore.download")}
                 {watched ? null : changed}
@@ -1138,6 +1166,7 @@ export function ExploreScreen() {
           >
             <Wand2 aria-hidden />
           </Hinted>
+          {panelAtStart ? null : <PanelButton closeOther={downloads.closeOther} />}
         </div>
       </OverPage.Provider>
       <div data-ground="panel">
@@ -1149,7 +1178,7 @@ export function ExploreScreen() {
           <p className="border-b px-3 py-2 text-sm text-muted-foreground" role="status">
             <VerdictNote
               v={{ _tag: "in_downloads", task: repeat.of }}
-              show={(task) => go("queue", { task })}
+              show={openDownload}
               again={() => {
                 refocus.current = true;
                 void add(repeat.action, true);
@@ -1248,35 +1277,45 @@ export function ExploreScreen() {
           </div>
         ) : null}
       </div>
-      {/* The shell lays Explore's page over this area; covered, its picture shows here. */}
-      <div
-        ref={area}
-        data-ground="panel"
-        className="relative grid flex-1 place-items-center bg-muted/40 text-sm text-muted-foreground"
-      >
-        {arroxy ? (
-          <ArroxyView
-            does={{
-              address,
-              following: place !== undefined && "following" in place,
-              showFollowing: () => arroxyView.visit({ following: true }),
-              reloads,
-              open: (url) => arroxyView.visit({ address: url }),
-              watch: (url) => void watch(url),
-              original: toOriginal,
-              lookUp: lookUp === undefined ? undefined : () => void add(lookUp),
-              recognized: kindOf,
-            }}
-          />
-        ) : shot ? (
-          <img src={shot} alt="" className="absolute inset-0 size-full" draggable={false} />
-        ) : (
-          <div className="flex flex-col items-center gap-2">
-            <Globe className="size-8" aria-hidden />
-            {x.t("explore.pageHere")}
+      <PageAndDownloads
+        downloads={downloads}
+        site={!arroxy}
+        page={(covered, over) => (
+          // The shell lays Explore's page over this area; covered, its picture shows here.
+          <div
+            ref={area}
+            data-covered={covered || undefined}
+            data-over={over || undefined}
+            data-ground="panel"
+            className="relative grid flex-1 place-items-center bg-muted/40 text-sm text-muted-foreground"
+          >
+            {arroxy ? (
+              <ShowDownload.Provider value={openDownload}>
+                <ArroxyView
+                  does={{
+                    address,
+                    following: place !== undefined && "following" in place,
+                    showFollowing: () => arroxyView.visit({ following: true }),
+                    reloads,
+                    open: (url) => arroxyView.visit({ address: url }),
+                    watch: (url) => void watch(url),
+                    original: toOriginal,
+                    lookUp: lookUp === undefined ? undefined : () => void add(lookUp),
+                    recognized: kindOf,
+                  }}
+                />
+              </ShowDownload.Provider>
+            ) : shot ? (
+              <img src={shot} alt="" className="absolute inset-0 size-full" draggable={false} />
+            ) : (
+              <div className="flex flex-col items-center gap-2">
+                <Globe className="size-8" aria-hidden />
+                {x.t("explore.pageHere")}
+              </div>
+            )}
           </div>
         )}
-      </div>
+      />
     </div>
   );
 }

@@ -14,6 +14,7 @@ import { ToneIcon } from "@/components/task-bits";
 import { type PageRow, useStore } from "@/store";
 import { useText } from "@/i18n";
 import { downloadCodes, opensHere } from "@/view/arroxy";
+import { addBeside } from "@/view/downloadsPanel";
 
 /** What a row's menu and title do with its link. */
 export type RowDoes = {
@@ -98,7 +99,7 @@ function useDownload(added: (tasks: ReadonlyArray<string>) => void) {
       const offered = plan.planned[0]?.input?.actions ?? [];
       const a = downloadCodes.flatMap((c) => offered.filter((o) => o.code === c))[0];
       if (a === undefined) return void s.toast({ key: "explore.view.notDownloadable" });
-      const sent = await s.send(a);
+      const sent = await addBeside((told) => s.send(a, [], told));
       added(sent?.added ?? []);
     } catch {
       s.toast({ key: "toast.addUnknown" });

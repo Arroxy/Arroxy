@@ -45,6 +45,9 @@ The desktop app's native part (Electron): windows, tray, hotkey, clipboard watch
 **Explore**:
 The shell's built-in browser, where a user browses sites and signs in to them.
 
+**Downloads panel**:
+The list of Downloads beside Explore's page, in the same window: the same filters and rows, with a download's details inside it. It stands on the right, or on the left where the device's preference says so; beside the site, which narrows for it, or over it, by another.
+
 **Watch screen**:
 Explore's own page of one video: what its site page says of it, Arroxy's player of its watch look-up, and that look-up's Download.
 
