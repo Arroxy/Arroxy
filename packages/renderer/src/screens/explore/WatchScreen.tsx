@@ -153,16 +153,25 @@ function useWatchLookUp(link: string, ready: boolean, session: number) {
   }, [link, round, ready]);
   const mine = got?.round === round ? got : undefined;
   const task = s.tasks.find((t) => t.ref.id === mine?.task);
-  // A task once shown that is gone: nothing covered it, so it is looked up again.
-  const seen = useRef<string>(undefined);
-  if (task) seen.current = task.ref.id;
-  const gone =
-    ready && mine?.task !== undefined && seen.current === mine.task && task === undefined;
+  // A task once shown that is gone: nothing covered it, so it is looked up again. One a Download
+  // takes may be missing from the window for a moment (live/store.tsx, `tasksOf`), so it stands as
+  // last seen, its video playing on, until the core says it is gone.
+  const seen = useRef<Task>(undefined);
+  if (task) seen.current = task;
+  const last = seen.current?.ref.id === mine?.task ? seen.current : undefined;
+  const gone = ready && last !== undefined && task === undefined;
   useEffect(() => {
-    if (gone) setTries((n) => n + 1);
+    const id = seen.current?.ref.id;
+    if (!gone || id === undefined) return;
+    let live = true;
+    s.getTask(id).catch(() => live && setTries((n) => n + 1));
+    return () => {
+      live = false;
+    };
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- `s` changes with every record; asked once as it goes
   }, [gone]);
   return {
-    task,
+    task: task ?? last,
     said: mine?.said,
     failed: mine?.failed === true,
     retry: () => setTries((n) => n + 1),

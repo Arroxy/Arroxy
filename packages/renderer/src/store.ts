@@ -364,6 +364,8 @@ export type Toast = {
 
 export type Store = {
   readonly tasks: ReadonlyArray<Task>;
+  /** Links of a paste still waiting are still to come into `tasks`, as after a start with thousands; every download is there. */
+  readonly tasksComing?: true;
   readonly queue: Queue;
   readonly profiles: ReadonlyArray<Profile>;
   /** The groups the profiles sort into, in no order: `order` gives it. */
@@ -559,6 +561,7 @@ export {
   useCountsOnce,
   useRead,
   usePaste,
+  usePasteRead,
   usePopular,
   useOff,
   useOffParts,

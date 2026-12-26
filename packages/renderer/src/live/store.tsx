@@ -94,7 +94,7 @@ import { lastShown } from "../view/theme";
 
 // The watches every window keeps: each record type a screen reads, all of it.
 const base = {
-  tasks: { _tag: "task", where: {} },
+  tasks: { _tag: "task", where: { quietLookUp: false } },
   queue: { _tag: "queue" },
   // Removed profiles too: Profiles shows them on request and restores them.
   profiles: { _tag: "profile", where: { state: ["active", "removed"] } },
@@ -110,6 +110,10 @@ const base = {
   // None where the core has no feedback address.
   votes: { _tag: "vote" },
 } as const;
+
+// The other tasks, those that wait quietly, such as the links of a paste: on their own, as the
+// core may take a minute to read a paste of thousands, which no window waits for.
+const quiet = { _tag: "task", where: { quietLookUp: true } } as const;
 
 const records = <T,>(s: LiveState, name: keyof typeof base) =>
   [...(s.sets[name]?.records.values() ?? [])] as unknown as ReadonlyArray<T>;
@@ -263,6 +267,7 @@ const core = () => {
   if (opened) return opened;
   const l = live(reachOf());
   for (const [name, of] of Object.entries(base)) l.follow(name, of);
+  l.follow("quiet", quiet, "filling");
   return (opened = l);
 };
 const pictures = thumbnails((ref) => core().call("get", { ref }));
@@ -379,9 +384,25 @@ const deviceOf = (s: LiveState) =>
   records<Device>(s, "devices").find((d) => (d.ref as { id?: string }).id === s.device);
 const none: ReadonlyArray<string> = [];
 
+// Whether some of the quiet tasks are still to come.
+const tasksComing = (s: LiveState) =>
+  s.sets["quiet"] === undefined || s.sets["quiet"].filling === true;
+// One that a Download takes moves from one watch to the other, whose newer copy counts while both
+// hold it; for a moment neither may.
+const tasksOf = (s: LiveState): ReadonlyArray<Task> => {
+  const own = s.sets["tasks"]?.records;
+  return [
+    ...records<Task>(s, "tasks"),
+    ...([...(s.sets["quiet"]?.records ?? [])] as unknown as ReadonlyArray<[string, Task]>).flatMap(
+      ([k, t]) => (own?.has(k) ? [] : [t]),
+    ),
+  ];
+};
+
 // The window's connection: ready only once every base watch has its first
-// snapshot, so no screen shows a record missing; failed when the core
-// refuses one, as a window without it can't work.
+// snapshot, so no screen shows a record missing, but for the quiet tasks
+// (`Store.tasksComing`); failed when the core refuses one, as a window
+// without it can't work.
 const connectionOf = (s: LiveState): Connection => {
   if (s.connection._tag !== "ready") return s.connection;
   const sets = Object.keys(base).map((n) => s.sets[n]);
@@ -460,11 +481,15 @@ const storeFrom = ({ core: l, own }: Held, s: LiveState): Store => {
       new Set(shows),
     );
   };
-  const tasks = [...records<Task>(s, "tasks")].sort((a, b) =>
-    String(b.added.at).localeCompare(String(a.added.at)),
+  // Those of one add, in the order of its links.
+  const tasks = [...tasksOf(s)].sort(
+    (a, b) =>
+      String(b.added.at).localeCompare(String(a.added.at)) ||
+      (a.inputIndex ?? 0) - (b.inputIndex ?? 0),
   );
   return {
     tasks,
+    ...(tasksComing(s) ? { tasksComing: true as const } : {}),
     queue: ([...(s.sets["queue"]?.records.values() ?? [])][0] as Queue | undefined) ?? noQueue,
     profiles: records<Profile>(s, "profiles"),
     profileGroups: records<ProfileGroup>(s, "profileGroups"),
@@ -1351,6 +1376,17 @@ export function useResultNow(id: string | undefined): Result | null | undefined 
   return set === undefined || set.refused !== undefined
     ? undefined
     : (([...set.records.values()][0] as unknown as Result | undefined) ?? null);
+}
+
+/** Whether the core has answered the watch `usePaste` follows, so that no paste there means none. */
+export function usePasteRead(): boolean {
+  const c = useContext(Ctx);
+  if (!c) throw new Error("usePasteRead outside StoreProvider");
+  const l = c.core;
+  return useSyncExternalStore(l.subscribe, () => {
+    const { device, sets } = l.get();
+    return sets[`paste ${device}`] !== undefined;
+  });
 }
 
 /**

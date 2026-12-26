@@ -568,17 +568,22 @@ export function AddFlowProvider({
   // The one link a look-up on its way is about, whose card waits under the box.
   const [lookingAt, setLookingAt] = useState<string>();
   // The links of the box's last look-up of several, which the bar plans from its start until
-  // their paste shows, whose add its answer names: they are never in the box. Every look-up this
-  // window starts, one that adds none, and Clear, forget them.
+  // their paste shows whole, whose add its answer names: they are never in the box. Every look-up this
+  // window starts, one that adds none, Clear, and the paste's going before that, as a Download
+  // takes it, forget them.
   const [awaitedPaste, setAwaitedPaste] = useState<{
     readonly add?: string;
     readonly links: ReadonlyArray<string>;
   }>();
-  const awaitedShows =
-    awaitedPaste?.add !== undefined && rows.some((t) => t.add === awaitedPaste.add);
+  const awaitedAdd = awaitedPaste?.add;
+  const awaitedHere = awaitedAdd !== undefined && paste.some((a) => a.ref.key === awaitedAdd);
+  const awaitedShows = awaitedHere && known && rows.some((t) => t.add === awaitedAdd);
+  const awaitedSeen = useRef<string>(undefined);
   useEffect(() => {
-    if (awaitedShows) setAwaitedPaste(undefined);
-  }, [awaitedShows]);
+    if (awaitedHere) awaitedSeen.current = awaitedAdd;
+    const went = !awaitedHere && awaitedAdd !== undefined && awaitedSeen.current === awaitedAdd;
+    if (awaitedShows || went) setAwaitedPaste(undefined);
+  }, [awaitedAdd, awaitedHere, awaitedShows]);
   // How many links the look-up `on`, the box's or Several links', is reading, while it is several:
   // until its paste shows, which may be before the core answers, or the look-up ends. `before`:
   // the paste as the look-up began, so an add neither in it nor given up is the look-up's, once
@@ -882,7 +887,9 @@ export function AddFlowProvider({
           // The add the box stands for is the paste's once it shows: until then, none.
           if (inBox !== undefined && made !== undefined)
             setBoxPaste({ text: inBox, add: "", of: made });
-          if (inBox === undefined && made !== undefined) setAwaitedPaste({ add: made, links: all });
+          // None to await once a Download took it before this answer.
+          if (inBox === undefined && made !== undefined)
+            setAwaitedPaste(gone.current.has(made) ? undefined : { add: made, links: all });
           return sent.out === "added";
         }
         // The person's own Look up opens its draft again unless a pane is open.

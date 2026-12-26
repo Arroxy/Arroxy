@@ -628,6 +628,12 @@ export const pasteFigures = (paste: ReadonlyArray<Add>): Figures | undefined => 
 export const linksOf = (paste: ReadonlyArray<Add>): number =>
   pasteFigures(paste)?.links ?? paste.reduce((n, a) => n + a.spec.inputs.length, 0);
 
+/** How many of the paste's links its adds took, each a row until it is removed; undefined until the core has sent its figures. */
+export const linksTaken = (paste: ReadonlyArray<Add>): number | undefined => {
+  const f = paste.every((a) => a.paste !== undefined) ? pasteFigures(paste) : undefined;
+  return f && f.links - f.notAdded;
+};
+
 /** A pasted link the add left out: its number, its link, and the row it repeats, if it does. */
 export type NotAdded = {
   readonly n: number;

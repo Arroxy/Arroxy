@@ -304,7 +304,8 @@ export function PasteBar({
     ? links.map((url) => ({ _tag: "link" as const, url }))
     : flow.awaitedLinks
       ? flow.awaitedLinks.map((url) => ({ _tag: "link" as const, url }))
-      : rows.length
+      : // Planned once all its rows have come: the core plans the whole paste each time.
+        rows.length && flow.known
         ? rows.map((t) => t.input)
         : linksIn(cardLink ?? "").map((url) => ({ _tag: "link" as const, url }));
   // Before any link, only while something shows what the options give: a change of them, the
@@ -336,12 +337,14 @@ export function PasteBar({
       linesNow(s),
       s.profiles.map((q) => q.revision),
       s.defaults.revision,
-      rows.map((t) => t.ref.id),
+      flow.known ? rows.map((t) => t.ref.id) : [],
       // And when a task joins Downloads or ends, which may change what a
       // link's verdict says.
-      s.tasks.flatMap((t) =>
-        t.state._tag === "queued" || t.state._tag === "active" ? [t.ref.id] : [],
-      ),
+      flow.known
+        ? s.tasks.flatMap((t) =>
+            t.state._tag === "queued" || t.state._tag === "active" ? [t.ref.id] : [],
+          )
+        : [],
     ]),
     true,
   );
@@ -402,9 +405,11 @@ export function PasteBar({
       ? "list"
       : reach;
   // Where the files go, each folder once: a link's from what its task resolved once the look-up
-  // has told its library type, which the plan of the bare link can't know; else its plan's.
+  // has told its library type, which the plan of the bare link can't know; else its plan's. The
+  // plans stand in the rows' places but for links typed or awaited, of which some may have no row.
   const valueText = useValueText();
-  const taskOf = new Map(links.length ? [] : plans.map((q, i) => [q, rows[i]] as const));
+  const placed = !links.length && !flow.awaitedLinks;
+  const taskOf = new Map(placed ? plans.map((q, i) => [q, rows[i]] as const) : []);
   const folders = pasteFolders(plans, (q) => taskOf.get(q)?.resolved["folder"]?.value, {
     short: (v) => valueText.bare("folder", v as never),
     full: (v) => v,
@@ -1396,7 +1401,7 @@ function Panel({
           rows={rows}
           reading={reading}
           known={flow.known}
-          plans={links.length ? [] : plans}
+          plans={links.length || flow.awaitedLinks ? [] : plans}
           shown={shown}
           busy={busy}
           sending={flow.sending !== undefined}
@@ -1447,7 +1452,7 @@ function SeveralPaste({
   rows: ReadonlyArray<Task>;
   reading: boolean;
   known: boolean;
-  /** The plans of the paste's links, each by its row's place; none while the box holds links of its own. */
+  /** The plans of the paste's links, each by its row's place; none while the box holds links of its own or this paste is awaited. */
   plans: ReadonlyArray<Planned>;
   shown: string | undefined;
   busy: boolean;

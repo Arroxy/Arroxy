@@ -4236,6 +4236,38 @@ it.effect(
       expect(reads).toBeLessThan(ids.length);
     }),
 );
+// After a start with a paste of thousands left waiting, everyone who asked about
+// the queue waited half a minute, the window that opens among them.
+it.effect(
+  "the queue, and which downloads need a person, are answered without a read for each link of a paste still waiting",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const links = Array.from({ length: 40 }, (_, i) => `https://fake.test/w${i}`);
+      yield* paste(h.call, ...links);
+      let reads = 0;
+      const [queue, asking] = yield* Effect.acquireUseRelease(
+        Effect.sync(() => {
+          const all = StatementSync.prototype.all;
+          StatementSync.prototype.all = function (this: StatementSync, ...args) {
+            reads++;
+            return all.apply(this, args as Parameters<typeof all>);
+          };
+          return all;
+        }),
+        () =>
+          Effect.all([
+            h.call("get", { ref: theQueue }),
+            h.call("find", { of: { _tag: "task", where: { needsPerson: true } } }),
+          ]),
+        (all) => Effect.sync(() => void (StatementSync.prototype.all = all)),
+      );
+      const sections: ReadonlyArray<Rec> = queue["sections"];
+      expect(sections.filter((s) => s["count"] > 0)).toEqual([]);
+      expect(asking["records"]).toEqual([]);
+      expect(reads).toBeLessThan(links.length);
+    }),
+);
 it.effect(
   "a watch or a find that names no fields hears which downloads changed, or which there are, and the set's actions, no record read for it; a watch that names a field hears that field",
   () =>

@@ -13309,6 +13309,9 @@ export const makeTasks = (
       }));
       if (w.quietLookUp !== undefined)
         where.push(w.quietLookUp ? `(${quietWhere})` : `NOT (${quietWhere})`);
+      // A waiting look-up is in no section and never needs a person: left out here, since telling
+      // it from its record would read thousands of them.
+      if (w.section !== undefined || w.needsPerson === true) where.push(`NOT (${quietWhere})`);
       between("t.added", w.added);
       // The shown end is never before the stored one (`shownEndsOf`), so
       // the stored one rules out what it can here, and the rows read below.
@@ -21724,7 +21727,7 @@ export const makeTasks = (
         }
       >();
       const idle = new Set<string>();
-      for (const t of rows) {
+      for (const t of rows.filter(isDownload)) {
         const { section: s, troubled: tr } = yield* standingOf(t, pauses, found);
         if (s === undefined) continue;
         sections.set(s, sections.get(s)! + 1);
@@ -21817,13 +21820,14 @@ export const makeTasks = (
     // plan, some milliseconds each, and give way to others as any work does.
     // The rest, quick however many tasks there are, keeps its turn
     // (`queueCounts`).
-    for (const t of everCounted ? rows : rows.toReversed()) {
+    // A waiting look-up stands in no section and in no figure, whatever its record says.
+    for (const t of (everCounted ? rows : rows.toReversed()).filter(isDownload)) {
       if (t.ended === null || stateOf(t) === "failed") {
         if (!everCounted && placed(t.id, t.epoch) === undefined)
           yield* Effect.replicateEffect(Effect.yieldNow, COUNT_TURNS, { discard: true });
         yield* placeOfFacts(t, found);
       }
-      if (t.ended === null && isDownload(t)) yield* weigh(t, found);
+      if (t.ended === null) yield* weigh(t, found);
     }
     everCounted = true;
     return yield* queueCounts(q, rows, pauses, found);

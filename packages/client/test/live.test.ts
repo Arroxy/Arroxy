@@ -217,6 +217,28 @@ it("a long list's first entries show while the rest come, told apart from the wh
   expect(whole?.coming).toBeUndefined();
 });
 
+// Bug: a window opened only once the core had read every link of a paste of
+// thousands left waiting, minutes after a start.
+it("a filling set shows with its first record and says more are coming, until its snapshot is in", async () => {
+  const a = fakeSession();
+  const l = start([{ _tag: "session", session: a.session }]);
+  const walk = { task: "t1", epoch: 1 };
+  l.follow("rows", { _tag: "listed", where: { walk } }, "filling");
+  await ready(l);
+  const record = (i: number) => ({
+    _tag: "record",
+    view: 1,
+    cursor: "s:0",
+    record: listed(walk, i),
+  });
+  await a.push({ _tag: "reset", cursor: "s:0" }, record(0));
+  expect(l.get().sets["rows"]).toMatchObject({ filling: true });
+  expect(l.get().sets["rows"]?.records.size).toBe(1);
+  await a.push(record(1), record(2), { _tag: "live", cursor: "s:1" });
+  expect(l.get().sets["rows"]?.filling).toBeUndefined();
+  expect(l.get().sets["rows"]?.records.size).toBe(3);
+});
+
 it("a set two screens follow stays until both let go, and following it again with the same ref shares its watch", async () => {
   const a = fakeSession();
   const l = start([{ _tag: "session", session: a.session }]);

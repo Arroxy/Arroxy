@@ -414,6 +414,11 @@ const QUEUE_PROGRESS_EVERY = 1_000_000;
 // batch was long itself.  All that changes during a rest is one batch.
 const restAfter = (took: number) => (took < 50_000 ? 0 : Math.min(4 * took, 2_000_000));
 const REST_KEPT = 500_000;
+// How many tasks a set holds before its count waits for the answers to
+// clients' writes (`answered`), and the turns it gives up for the last one to
+// go out once its write is done.
+const COUNT_WAITS = 500;
+const ANSWER_TURNS = 8;
 // The most tasks one write puts ahead of what its watchers still have to
 // read (`wrote`): more than a person picks one by one.
 const AHEAD = 64;
@@ -5663,6 +5668,7 @@ export const makeFront = (deps: {
               Effect.map(now, (to) => void (worked += to - from)),
             ),
           );
+        const rest = (us: number) => Effect.sleep(Duration.micros(BigInt(us)));
         // Comes after a batch, never before one, so a change after a quiet
         // moment is sent at once.  The log keeps what comes meanwhile, and a
         // stop ends the rest.
@@ -5674,7 +5680,6 @@ export const makeFront = (deps: {
             unrested = pause === 0 ? took : 0;
             batchEnded = at;
             if (pause === 0) return Effect.void;
-            const rest = (us: number) => Effect.sleep(Duration.micros(BigInt(us)));
             // Once a client's write is done, so that one look tells it, or a
             // while after a long one began, to tell what it did so far.
             const written = Effect.andThen(
@@ -5715,6 +5720,24 @@ export const makeFront = (deps: {
         let counted: ReadonlySet<string> = new Set();
         const actionsOf = where === undefined ? undefined : yield* tasks.liveActions;
         const outsideOf = where === undefined ? undefined : tasks.outsideCounts(where);
+        // Before a set is counted again: counting thousands takes tens of
+        // milliseconds, all in one turn, so clients' writes under way are
+        // answered first, but for a long one, which holds it `REST_KEPT`.
+        const noneWriting: Effect.Effect<void> = Effect.suspend(() =>
+          pressed.running === 0
+            ? Effect.void
+            : Effect.andThen(Deferred.await(pressed.next), noneWriting),
+        );
+        const answered = Effect.suspend(() =>
+          lastCounts === undefined || counted.size < COUNT_WAITS
+            ? Effect.void
+            : Effect.andThen(
+                pressed.running === 0
+                  ? Effect.void
+                  : Effect.raceAll([noneWriting, rest(REST_KEPT), Deferred.await(stopped)]),
+                Effect.replicateEffect(Effect.yieldNow, ANSWER_TURNS, { discard: true }),
+              ),
+        );
         const actionsEvent = (seq: number, outsideOnly = false) =>
           actionsOf === undefined
             ? Stream.empty
@@ -5746,7 +5769,7 @@ export const makeFront = (deps: {
                   return Stream.fromEffect(
                     encode(WatchEvent, { _tag: "actions", cursor: cursor(seq), ...a }),
                   );
-                }).pipe(working),
+                }).pipe(working, (counting) => Effect.andThen(answered, counting)),
               );
         // Sends `ms`, each at its event's cursor.  The tasks clients write
         // meanwhile (`wrote`) go before what is left, at the last cursor sent:
