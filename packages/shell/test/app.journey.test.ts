@@ -635,6 +635,61 @@ it("what answers from this computer under a name of its own is kept from a frame
   expect(await said).toEqual({ page: { player: "read" }, frame: { player: "refused" } });
 });
 
+// The kept copy came through a proxy, as on another network, and asks for
+// nothing itself.  The player answers "not changed" to whoever has a copy, as a
+// small server does that compares dates, which Electron tells no hook of.
+it("a page kept under a name that leads to this computer now is not shown as this computer's: its own page is", async () => {
+  const { app, page } = await open("held-step", {
+    env: {
+      JOURNEY_SWITCHES: JSON.stringify({ "host-resolver-rules": "MAP player.test 127.0.0.1" }),
+    },
+  });
+  const serves = (title: string) =>
+    http.createServer((req, res) =>
+      req.headers["if-modified-since"] === undefined
+        ? res
+            .writeHead(200, {
+              "content-type": "text/html",
+              "cache-control": "no-cache",
+              "last-modified": "Fri, 01 Jan 2038 00:00:00 GMT",
+            })
+            .end(`<!doctype html><title>${title}</title>`)
+        : res.writeHead(304).end(),
+    );
+  const [player, proxy, other] = [serves("the player"), serves("kept"), serves("other")];
+  closing(player, proxy, other);
+  const named = `http://player.test:${await listening(player)}/`;
+  const elsewhere = `http://localhost:${await listening(other)}/`;
+  const route = (proxyRules: string) =>
+    app.evaluate(
+      ({ session }, rules) =>
+        session.fromPartition("persist:explore").setProxy({ proxyRules: rules }),
+      proxyRules,
+    );
+  const shows = async (title: string) => {
+    await expect
+      .poll(
+        () =>
+          app.evaluate(({ webContents }) =>
+            webContents.getAllWebContents().map((w) => w.getTitle()),
+          ),
+        slow,
+      )
+      .toContain(title);
+  };
+  // The scenario's own route is in place once Explore shows its first page.
+  await explore(page, "place", { _tag: "show", bounds, home: elsewhere });
+  await shows("other");
+  await route(`127.0.0.1:${await listening(proxy)}`);
+  await explore(page, "do", { _tag: "go", url: named });
+  await shows("kept");
+  await explore(page, "do", { _tag: "go", url: elsewhere });
+  await shows("other");
+  await route("direct://");
+  await explore(page, "do", { _tag: "go", url: named });
+  await shows("the player");
+});
+
 // A site of one's own in Explore: `answers` by path, else a 404.  Explore goes
 // out on the core's route, here straight to this computer.
 const siteOf = async (scenario: OpenScenario, answers: Record<string, http.RequestListener>) => {

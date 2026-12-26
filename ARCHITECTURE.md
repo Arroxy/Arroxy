@@ -2012,3 +2012,4 @@ Everyone means the window, on a line at the top of Downloads, under All, unless 
   Reopens if Electron lets an app use Chromium's check.
 - Looking up every name before its request goes, over https too: Chromium shares no such look-up with the request, so nearly every request would cost two, and the answer would still be what to check.
   Only a request that does more than read is held for one there, once for each site it goes to.
+- Clearing Explore's whole cache when a name turns out to lead to a local address: only what was kept of that name can speak for it, and Electron drops one origin's files alone.

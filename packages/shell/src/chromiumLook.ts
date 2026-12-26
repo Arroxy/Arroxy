@@ -38,7 +38,7 @@ import { networkInterfaces } from "node:os";
 import { fileURLToPath } from "node:url";
 import { workersSpeak } from "./workerLanguage.ts";
 import { type AskedFrame, frameAnswers } from "./frameAnswers.ts";
-import { loadedAhead, localGuard } from "./localGuard.ts";
+import { isPage, loadedAhead, localGuard } from "./localGuard.ts";
 import {
   type Connection,
   type Container,
@@ -145,6 +145,8 @@ export interface Surroundings {
     readonly was: unknown;
     readonly changed: (now: Record<string, ReadonlyArray<string>>) => void;
   };
+  /** The session's windows, a popup's included. */
+  readonly pages: () => ReadonlyArray<WebContents>;
   /** A web contents of the session that shows no page, to ask `navigator` of. */
   readonly probe: () => WebContents;
 }
@@ -162,6 +164,8 @@ export interface Look {
   readonly watch: (page: WebContents) => void;
   /** Drops what sites asked for: all, or the ones of `hosts` and their subdomains. */
   readonly forgetHints: (hosts?: ReadonlyArray<string>) => void;
+  /** Forgets which names led to a local address and which to a public one. */
+  readonly forgetSides: () => void;
 }
 
 // What the probe's `navigator` says once: the user agent's values and the
@@ -209,6 +213,22 @@ export const chromiumLook = (app: App): ((ses: Session, around: Surroundings) =>
     ses.setUserAgent(userAgent, acceptLanguage);
     const hints = clientHints(around.kept);
     let ads: Ads | undefined;
+    // The origins of the pages and frames on their way in each window until it
+    // rests: by its frame from a navigation's start or redirect to its request,
+    // which the guard then holds, and by that request from its answer on, since
+    // a page may be shown much later, when its process is busy.  One a service
+    // worker answers makes no request.  A window that never rests keeps them all,
+    // which only refuses more.
+    const coming = new Map<number, Map<string, string>>();
+    const comes = (page: WebContents | undefined, by: string, url: string) => {
+      const origin = URL.parse(url)?.origin;
+      if (page === undefined || page.isDestroyed() || origin === undefined) return;
+      const here = coming.get(page.id) ?? new Map<string, string>();
+      coming.set(page.id, here.set(by, origin));
+    };
+    const byFrame = (frame: WebFrameMain | null | undefined) => `frame ${frame?.frameTreeNodeId}`;
+    const byRequest = (d: { readonly id: number }) => `request ${d.id}`;
+    const alive = () => around.pages().filter((wc) => !wc.isDestroyed() && !wc.isCrashed());
     const guard = localGuard(
       {
         addresses: async (host) =>
@@ -218,6 +238,25 @@ export const chromiumLook = (app: App): ((ses: Session, around: Surroundings) =>
           Object.values(networkInterfaces()).flatMap((all) =>
             (all ?? []).map(({ address }) => address),
           ),
+        // A shared worker may outlive its page (`extendedLifetime`); any window
+        // lists them all.
+        open: (origin) =>
+          [...coming.values()].some((here) => [...here.values()].includes(origin)) ||
+          alive().some(
+            (wc, i) =>
+              wc.mainFrame.framesInSubtree.some((f) => f.origin === origin) ||
+              (i === 0 &&
+                wc.getAllSharedWorkers().some((w) => URL.parse(w.url)?.origin === origin)),
+          ),
+        loading: (besides) => alive().some((wc) => wc.id !== besides && wc.isLoading()),
+        drop: (origin) =>
+          ses.clearData({
+            origins: [origin],
+            dataTypes: ["cache", "serviceWorkers"],
+            avoidClosingConnections: true,
+            // This origin's in another site's page too, and no other's in its own.
+            originMatchingMode: "origin-in-all-contexts",
+          }),
       },
       localNameWaitMs,
     );
@@ -432,6 +471,11 @@ export const chromiumLook = (app: App): ((ses: Session, around: Surroundings) =>
       answer({ cancel: true });
     };
     ses.webRequest.onBeforeRequest((d, answer) => {
+      if (isPage(d) && d.webContentsId !== undefined) {
+        const here = coming.get(d.webContentsId);
+        here?.delete(byFrame(d.frame));
+        here?.delete(byRequest(d));
+      }
       guard
         .refusesRequest(d)
         .then((refused) => {
@@ -443,7 +487,15 @@ export const chromiumLook = (app: App): ((ses: Session, around: Surroundings) =>
     });
 
     ses.webRequest.onHeadersReceived((d, answer) => {
+      // Answered with a redirect to the same address, which Electron follows as
+      // a new request.
+      const askAgain = () =>
+        answer({
+          statusLine: "HTTP/1.1 307 Internal Redirect",
+          responseHeaders: { Location: [d.url] },
+        });
       const received = () => {
+        if (isPage(d)) comes(d.webContents, byRequest(d), d.url);
         const { again } = hints.heard({
           id: d.id,
           url: d.url,
@@ -453,30 +505,38 @@ export const chromiumLook = (app: App): ((ses: Session, around: Surroundings) =>
         });
         const pass = () => (ads !== undefined ? ads.onHeadersReceived(d, answer) : answer({}));
         if (!again) return pass();
-        // A response that lacked what its page needs is answered with a
-        // redirect to the same address, which Electron follows as a new request
-        // that now carries the hints; the page never sees the first response,
-        // but its navigation timing counts the redirect, which Chromium's own
-        // repeat doesn't.
-        return ask().then((n) =>
-          n === undefined
-            ? pass()
-            : answer({
-                statusLine: "HTTP/1.1 307 Internal Redirect",
-                responseHeaders: { Location: [d.url] },
-              }),
-        );
+        // A response that lacked what its page needs is asked for again, now
+        // with the hints; the page never sees the first response, but its
+        // navigation timing counts the redirect, which Chromium's own repeat
+        // doesn't.
+        return ask().then((n) => (n === undefined ? pass() : askAgain()));
       };
       guard
-        .refusesAnswer(d)
-        .then((refused) => (refused ? answer({ cancel: true }) : received()))
+        .checkAnswer(d)
+        .then((verdict) =>
+          verdict === "refused"
+            ? answer({ cancel: true })
+            : verdict === "again"
+              ? askAgain()
+              : received(),
+        )
         .catch(unchecked(answer));
     });
 
     return {
       ready: ses.extensions.loadExtension(extension).then(() => {}),
-      watch: (page) => workersSpeak(page.debugger, { userAgent, acceptLanguage: bareLanguage }),
+      watch: (page) => {
+        const { id } = page;
+        page.on("did-start-navigation", (d) => {
+          if (!d.isSameDocument) comes(page, byFrame(d.frame), d.url);
+        });
+        page.on("did-redirect-navigation", (d) => comes(page, byFrame(d.frame), d.url));
+        page.on("did-stop-loading", () => coming.delete(id));
+        page.once("destroyed", () => coming.delete(id));
+        workersSpeak(page.debugger, { userAgent, acceptLanguage: bareLanguage });
+      },
       forgetHints: hints.forget,
+      forgetSides: guard.forget,
       ads: (blocker) => {
         ads = blocker;
       },

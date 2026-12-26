@@ -206,6 +206,7 @@ export const explore = (opts: {
       })(),
       changed: keepHints,
     },
+    pages: () => [...pages],
     probe: () => {
       // Held while it works: a view nothing holds is collected, and its page
       // with it.
@@ -1001,6 +1002,7 @@ export const explore = (opts: {
     await ses.clearStorageData();
     await ses.clearData();
     look.forgetHints();
+    look.forgetSides();
     await ses.clearAuthCache();
     await ses.cookies.flushStore();
     await within(5_000, pushes.now());
