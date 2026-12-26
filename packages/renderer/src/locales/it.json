@@ -937,7 +937,6 @@
     "keptHide": "Nascondi",
     "appliesTo": "Si applica quando il download è di tipo {kinds}",
     "alsoMore": "+{count} in più",
-    "asks": "{by, select, profile {Chiesto dal tuo profilo} defaults {Chiesto dalle tue opzioni predefinite} other {Chiesto per questo download}}",
     "pinned": "Fissate",
     "pinsBack": "Torna alle opzioni fissate iniziali",
     "pin": {

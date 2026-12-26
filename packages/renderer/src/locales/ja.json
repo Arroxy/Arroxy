@@ -937,7 +937,6 @@
     "keptHide": "非表示",
     "appliesTo": "ダウンロードが {kinds} のときに適用されます",
     "alsoMore": "ほか {count} 件",
-    "asks": "{by, select, profile {プロファイルによる質問} defaults {既定値による質問} other {このダウンロードの質問}}",
     "pinned": "ピン留め",
     "pinsBack": "最初のピン留めに戻す",
     "pin": {

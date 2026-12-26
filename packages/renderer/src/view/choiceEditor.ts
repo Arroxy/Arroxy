@@ -203,15 +203,24 @@ export type Line = {
   readonly set: (v: unknown) => void;
 };
 
+type Asker = "profile" | "defaults" | "other";
+const askerOf = (layer: string | undefined): Asker =>
+  layer === "defaults" || layer === "type_defaults"
+    ? "defaults"
+    : layer === "profile"
+      ? "profile"
+      : "other";
+
 /** The whole editor. */
 export type Editor = {
   /**
    * The choices a question asks for their own sake, which stand above all
-   * else, and who asks; empty where it asks everything, as one the person
-   * opened to choose for themselves does.
+   * else, and who asks: `both` is a profile and the defaults, each at least
+   * one; empty where it asks everything, as one the person opened to choose
+   * for themselves does.
    */
   readonly asks: ReadonlyArray<Line>;
-  readonly asker: "profile" | "defaults" | "other";
+  readonly asker: Asker | "both";
   /** The pinned choices, or those the place leads with. */
   readonly lead: ReadonlyArray<Line>;
   /** Every other choice (with `pinnedStay`, every one), by section, in the editor's order. */
@@ -643,8 +652,7 @@ export const editorOf = (x: Text, input: EditorInput): Editor => {
       ? [line(d)]
       : [];
   });
-  const askers = new Set(asks.map((l) => below[l.key]?.askedBy));
-  const asker = askers.size === 1 ? [...askers][0] : undefined;
+  const askers = new Set(asks.map((l) => askerOf(below[l.key]?.askedBy)));
   const leads = new Set([...onTop, ...lead.map((l) => l.key)]);
   const groups: NonNullable<EditorInput["groups"]> =
     input.groups ?? choiceGroups.map((g) => ({ ...g, name: x.t(`choices.group.${g.id}`) }));
@@ -699,11 +707,11 @@ export const editorOf = (x: Text, input: EditorInput): Editor => {
   return {
     asks,
     asker:
-      asker === "defaults" || asker === "type_defaults"
-        ? "defaults"
-        : asker === "profile"
-          ? "profile"
-          : "other",
+      askers.size === 0 || askers.has("other")
+        ? "other"
+        : askers.size === 2
+          ? "both"
+          : [...askers][0]!,
     lead,
     sections,
     kept: [...rows.values()]

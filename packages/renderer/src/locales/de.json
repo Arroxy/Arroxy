@@ -937,7 +937,6 @@
     "keptHide": "Ausblenden",
     "appliesTo": "Gilt für Downloads dieser Art: {kinds}",
     "alsoMore": "+{count} weitere",
-    "asks": "{by, select, profile {Frage aus Ihrem Profil} defaults {Frage aus Ihren Standardwerten} other {Frage zu diesem Download}}",
     "pinned": "Angepinnt",
     "pinsBack": "Ursprüngliche Pins wiederherstellen",
     "pin": {

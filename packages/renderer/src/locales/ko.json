@@ -937,7 +937,6 @@
     "keptHide": "숨기기",
     "appliesTo": "다운로드가 {kinds}일 때 적용",
     "alsoMore": "+{count}개 더",
-    "asks": "{by, select, profile {프로필에서 묻는 옵션} defaults {내 기본값에서 묻는 옵션} other {이 다운로드에서 묻는 옵션}}",
     "pinned": "고정됨",
     "pinsBack": "기본 고정 옵션으로 되돌리기",
     "pin": {

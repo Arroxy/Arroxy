@@ -937,7 +937,6 @@
     "keptHide": "Gizle",
     "appliesTo": "İndirme {kinds} olduğunda etkili olur",
     "alsoMore": "ve {count} tane daha",
-    "asks": "{by, select, profile {Profiliniz soruyor} defaults {Varsayılanlarınız soruyor} other {Bu indirme için soruluyor}}",
     "pinned": "Sabitlenenler",
     "pinsBack": "Başlangıçta sabitlenenlere dön",
     "pin": {

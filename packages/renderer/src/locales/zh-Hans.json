@@ -937,7 +937,6 @@
     "keptHide": "隐藏",
     "appliesTo": "下载类型为 {kinds} 时生效",
     "alsoMore": "另有 {count} 项",
-    "asks": "{by, select, profile {你的预设提问} defaults {你的默认设置提问} other {此下载的提问}}",
     "pinned": "已置顶",
     "pinsBack": "恢复初始置顶选项",
     "pin": {

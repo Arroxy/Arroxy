@@ -937,7 +937,6 @@
     "keptHide": "Ocultar",
     "appliesTo": "Vale para downloads do tipo {kinds}",
     "alsoMore": "mais {count}",
-    "asks": "{by, select, profile {Seu perfil pergunta} defaults {Seus padrões perguntam} other {Pergunta deste download}}",
     "pinned": "Fixadas",
     "pinsBack": "Voltar às opções fixadas originais",
     "pin": {

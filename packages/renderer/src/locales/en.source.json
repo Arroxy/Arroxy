@@ -3452,8 +3452,8 @@
       "note": "On a closed section of options, after the first few names of the options set or asked inside it: how many more there are. {count} is that number."
     },
     "asks": {
-      "text": "{by, select, profile {Your profile asks} defaults {Your defaults ask} other {Asked for this download}}",
-      "note": "Heading over the one or few options a download asks the person about before it starts, because their profile, or their default options, are set to ask every time. by: profile, defaults, or other (asked on this one download). Short; amber."
+      "text": "{by, select, profile {Your profile asks} defaults {Your defaults ask} both {Your profile and defaults ask} other {Asked for this download}}",
+      "note": "Heading over the one or few options a download asks the person about before it starts, because their profile, or their default options, are set to ask every time. by: profile, defaults, both (the profile asks some of them and the default options ask others), or other (asked on this one download). Short; amber."
     },
     "pinned": {
       "text": "Pinned",

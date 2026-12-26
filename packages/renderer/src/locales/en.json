@@ -967,7 +967,7 @@
     "keptHide": "Hide",
     "appliesTo": "Acts when a download is {kinds}",
     "alsoMore": "+{count} more",
-    "asks": "{by, select, profile {Your profile asks} defaults {Your defaults ask} other {Asked for this download}}",
+    "asks": "{by, select, profile {Your profile asks} defaults {Your defaults ask} both {Your profile and defaults ask} other {Asked for this download}}",
     "pinned": "Pinned",
     "pinsBack": "Back to the starting pins",
     "pin": {

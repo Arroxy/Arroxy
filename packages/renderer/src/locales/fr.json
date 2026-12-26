@@ -937,7 +937,6 @@
     "keptHide": "Masquer",
     "appliesTo": "S'applique quand un téléchargement est de type {kinds}",
     "alsoMore": "{count} de plus",
-    "asks": "{by, select, profile {Demandé par votre profil} defaults {Demandé par vos valeurs par défaut} other {Demandé pour ce téléchargement}}",
     "pinned": "Épinglées",
     "pinsBack": "Revenir aux options épinglées d'origine",
     "pin": {

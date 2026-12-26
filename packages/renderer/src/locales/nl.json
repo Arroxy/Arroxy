@@ -937,7 +937,6 @@
     "keptHide": "Verbergen",
     "appliesTo": "Werkt bij downloads van het type {kinds}",
     "alsoMore": "en nog {count}",
-    "asks": "{by, select, profile {Je profiel vraagt dit} defaults {Je standaardinstellingen vragen dit} other {Gevraagd voor deze download}}",
     "pinned": "Vastgezet",
     "pinsBack": "Terug naar de oorspronkelijke vastgezette keuzes",
     "pin": {

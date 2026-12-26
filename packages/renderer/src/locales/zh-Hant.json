@@ -937,7 +937,6 @@
     "keptHide": "隱藏",
     "appliesTo": "下載類型為{kinds}時生效",
     "alsoMore": "另有 {count} 項",
-    "asks": "{by, select, profile {您的預設集提問} defaults {您的預設值提問} other {此下載的提問}}",
     "pinned": "已釘選",
     "pinsBack": "恢復初始釘選的選項",
     "pin": {
