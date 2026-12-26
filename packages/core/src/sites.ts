@@ -11322,7 +11322,8 @@ export const makeSites = Effect.fn(function* (deps: {
           ),
           "probe",
           end,
-          { extra, tryAt, who, link },
+          // The folder it reads: trouble there is the drive's, never the site's.
+          { extra, tryAt, who, link, folder: what.folder },
         );
         // As a look-up's own (`probe`): no other waits for an answer that may
         // never come.
