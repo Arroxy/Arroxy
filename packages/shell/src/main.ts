@@ -156,6 +156,8 @@ const dataFolder = path.resolve(flag("--data") ?? defaultDataFolder(checkout));
 const start = startDaemon({
   runtime: process.execPath,
   translated: runsTranslated(),
+  // A login's own start, never the Restart a person asked for since.
+  unattended: async () => restarting === undefined && (await startsHidden),
   entry: entryOf("core", "@arroxy/core/main"),
   // Run from a checkout, the daemon's Automatic folders stay beside its
   // data folder, as the dev daemon's do (scripts/dev.ts).  Whether this is

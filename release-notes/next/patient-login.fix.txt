@@ -1,0 +1,1 @@
+On a computer that is slow to log in, Arroxy started at login no longer says that it couldn't start: it gives itself a minute.

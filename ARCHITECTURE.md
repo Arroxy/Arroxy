@@ -1253,7 +1253,9 @@ A few rules describe features designed but not built yet, such as subscriptions,
   The same holds once a daemon the app had a session with, or whose endpoint the app's connect found dead, ended without draining, or no longer answers while its data folder can't be read to tell how it went: the app says it stopped unexpectedly and offers Restart.
   A start of the app's own that says nothing for a handshake's time and never takes the lock is ended, since no Force stop could find it.
   An app the OS translates from another processor's code, as Rosetta does an x64 app on an Apple Silicon Mac, gives that start a minute, since a translated start, its first above all, can be slower than a handshake's time.
-  The same minute (`startSeconds`, `handshake.ts`) is how long a translated client waits for a daemon's hello, session or silence on a session, and how long a translated daemon lets a connection take to finish its handshake.
+  So does an app that started hidden, as at a login: everything starts at once then, a core can take longer than a handshake's time to say its first word, and an error would come up before a person who asked for nothing.
+  One a person opened keeps the handshake's time, as does their Restart, since until the start settles the app shows no window and no tray icon.
+  A translated app's minute (`startSeconds`, `handshake.ts`) is also how long a translated client waits for a daemon's hello, session or silence on a session, and how long a translated daemon lets a connection take to finish its handshake.
   The rule is owned there, and each process reads whether it is translated from the OS (`runsTranslated`), so a client and its daemon agree.
   The window asks the shell (`ShellBridge.translated`), since a page can't ask the OS; a phone's web app keeps the handshake's time, since a phone pairs long after a first start.
   It reads Rosetta on a Mac and the emulation of an x64 app on Windows on Arm (the machine's architecture in the registry, since the process sees only its own).

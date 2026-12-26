@@ -288,8 +288,9 @@ export const DAEMON_EXIT = { lockHeld: 3, bootFailed: 4 } as const;
 export const HANDSHAKE_SECONDS = 10;
 
 /**
- * How long a start may take to answer, in seconds, the one rule for every
- * wait on a daemon that is starting: a handshake's time, or a minute for a
+ * How long a start may take to answer, in seconds, the rule for each wait on
+ * a daemon that is starting, but that the app gives a silent start nobody
+ * waits in front of the longer one (packages/shell/src/daemon.ts, `silence`): a handshake's time, or a minute for a
  * program the OS translates from another processor's code, as Rosetta does
  * an x64 app on an Apple Silicon Mac, whose first start can take longer than
  * a handshake does (ARCHITECTURE.md, Daemon, "Startup state").  The shell's
