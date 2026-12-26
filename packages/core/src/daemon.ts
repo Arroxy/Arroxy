@@ -1040,6 +1040,7 @@ export const runDaemon = (
         ),
         signInSourceChanged: Effect.suspend(() => tasks.signInModeChanged(undefined)),
         lookInChanged: library.lookInChanged,
+        lookPicked: host.lookPicked,
         thumbnail: (item) => Effect.suspend(() => sites!.thumbnail(item)),
         page: (address, token, only, limit) =>
           Effect.suspend(() => sites!.page(address, token, only, limit)),

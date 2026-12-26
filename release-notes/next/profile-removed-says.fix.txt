@@ -1,0 +1,1 @@
+When an agent or the command line removes the profile you download with, Downloads now says which one you have instead, with a button that brings yours back.

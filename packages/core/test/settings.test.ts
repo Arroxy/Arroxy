@@ -78,11 +78,11 @@ const setupOn = (
           ...(copied === undefined ? {} : { copied: copied as never }),
         },
       ]);
-    const remove = (key: string, revision?: string) =>
+    const remove = (key: string, revision?: string, client = "renderer") =>
       Effect.map(
         settings.remove(
           [{ ref: { _tag: "profile", key }, ...(revision === undefined ? {} : { revision }) }],
-          opts(),
+          { ...opts(), who: { device, client } },
         ),
         (w) => done(w)[0]!,
       );
@@ -782,54 +782,68 @@ it.effect(
 // The removal's report counts the devices; each device's own record says
 // so too, by the profile's name, until it is dismissed or the device picks
 // a profile again, and offers the profile back while it is removed.
-it.effect("a device whose active profile was removed shows it until dismissed or replaced", () =>
-  Effect.gen(function* () {
-    const { settings, device, profile, remove, setActive, run } = yield* setup;
-    yield* profile("mine", { new: true, name: "Mine" });
-    yield* profile("other", { new: true, name: "Other" });
-    const notices = Effect.map(settings.deviceRecord(device, device), (d) => {
-      expect(Result.isSuccess(decodeStrict(AnyRecord, d))).toBe(true);
-      // Each action is one the contract allows on a device's record.
-      expect(strayActions(d)).toEqual([]);
-      return d!.notices as ReadonlyArray<{
-        code: string;
-        params: object;
-        actions: ReadonlyArray<{ code: string }>;
-      }>;
-    });
-    const action = (n: { actions: ReadonlyArray<{ code: string }> }, code: string) =>
-      n.actions.find((a) => a.code === code);
-    yield* setActive("mine");
-    expect(yield* notices).toEqual([]);
-    yield* remove("mine");
-    const told = yield* notices;
-    // Named by key, which every client words in its language.
-    expect(told).toMatchObject([
-      {
-        code: "device_profile_removed",
-        params: { profile: "mine" },
-        message: expect.stringContaining("Mine"),
-      },
-    ]);
-    expect(told[0]!.actions.map((a) => a.code)).toEqual(["dismiss", "restore_profile"]);
-    expect(yield* run(action(told[0]!, "dismiss"))).toMatchObject([{ outcome: "changed" }]);
-    expect(yield* notices).toEqual([]);
+it.effect(
+  "a device whose active profile was removed shows it until dismissed, replaced or brought back, unless its own window removed it",
+  () =>
+    Effect.gen(function* () {
+      const { settings, device, profile, remove: removeBy, setActive, run } = yield* setup;
+      const remove = (key: string) => removeBy(key, undefined, "mcp");
+      yield* profile("mine", { new: true, name: "Mine" });
+      yield* profile("other", { new: true, name: "Other" });
+      const notices = Effect.map(settings.deviceRecord(device, device), (d) => {
+        expect(Result.isSuccess(decodeStrict(AnyRecord, d))).toBe(true);
+        // Each action is one the contract allows on a device's record.
+        expect(strayActions(d)).toEqual([]);
+        return d!.notices as ReadonlyArray<{
+          code: string;
+          params: object;
+          actions: ReadonlyArray<{ code: string }>;
+        }>;
+      });
+      const action = (n: { actions: ReadonlyArray<{ code: string }> }, code: string) =>
+        n.actions.find((a) => a.code === code);
+      yield* setActive("mine");
+      expect(yield* notices).toEqual([]);
+      yield* remove("mine");
+      const told = yield* notices;
+      // Named by key, which every client words in its language.
+      expect(told).toMatchObject([
+        {
+          code: "device_profile_removed",
+          params: { profile: "mine" },
+          message: expect.stringContaining("Mine"),
+        },
+      ]);
+      expect(told[0]!.actions.map((a) => a.code)).toEqual(["dismiss", "restore_profile"]);
+      expect(yield* run(action(told[0]!, "dismiss"))).toMatchObject([{ outcome: "changed" }]);
+      expect(yield* notices).toEqual([]);
 
-    // Restore brings the profile back as this device's own.
-    yield* setActive("other");
-    yield* remove("other");
-    const again = yield* notices;
-    expect(again.map((n) => n.code)).toEqual(["device_profile_removed"]);
-    yield* run(action(again[0]!, "restore_profile"));
-    expect(yield* settings.activeProfile(device)).toBe("other");
-    expect(yield* notices).toEqual([]);
+      // Restore brings the profile back as this device's own.
+      yield* setActive("other");
+      yield* remove("other");
+      const again = yield* notices;
+      expect(again.map((n) => n.code)).toEqual(["device_profile_removed"]);
+      yield* run(action(again[0]!, "restore_profile"));
+      expect(yield* settings.activeProfile(device)).toBe("other");
+      expect(yield* notices).toEqual([]);
 
-    // Picking another profile ends it too.
-    yield* remove("other");
-    yield* profile("third", { new: true, name: "Third" });
-    yield* setActive("third");
-    expect(yield* notices).toEqual([]);
-  }),
+      // Picking another profile ends it too.
+      yield* remove("other");
+      yield* profile("third", { new: true, name: "Third" });
+      yield* setActive("third");
+      expect(yield* notices).toEqual([]);
+
+      // So does bringing it back, which leaves the device where it is.
+      yield* remove("third");
+      yield* profile("third", { restore: true });
+      expect(yield* notices).toEqual([]);
+      expect(yield* settings.activeProfile(device)).not.toBe("third");
+
+      // The window's own press is told by its report.
+      yield* setActive("third");
+      yield* removeBy("third");
+      expect(yield* notices).toEqual([]);
+    }),
 );
 
 it.effect("a removed profile still reads for its tasks, and can't be made active", () =>

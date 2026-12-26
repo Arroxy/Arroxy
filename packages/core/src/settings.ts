@@ -33,6 +33,7 @@
 
 import { skipAbout } from "./skip-about.ts";
 import { deletesMark } from "./deletes.ts";
+import { isPersonsClient } from "./asks.ts";
 import { nothingOff, offChoice, type OffParts } from "@arroxy/contract/areas";
 import { BUILT_IN_PREFIX } from "@arroxy/contract/base";
 import { Problem as ProblemDef } from "@arroxy/contract/calls";
@@ -1737,6 +1738,11 @@ export const makeSettings = (
         }
         changes.push({ type: "profile", key });
         if (choicesChanged || restoring) changes.push(...everyDefaults);
+        if (restoring)
+          for (const d of yield* sql<{ id: string }>`
+            UPDATE settings_devices SET removed_profile = NULL, removed_at = NULL
+            WHERE removed_profile = ${key} RETURNING id`)
+            changes.push({ type: "device", key: d.id });
         for (const [x, ord] of respaced) {
           yield* profileRow(x, { ord });
           changes.push({ type: "profile", key: x.key });
@@ -2154,7 +2160,8 @@ export const makeSettings = (
   // "Removing a profile hides it from pickers") keeps its key taken and
   // moves each device whose profile it was to another in the same write,
   // with a notice on the report, counting them, and on each device's
-  // record (`removedNotices`); its Undo restores the profile and sets each
+  // record (`removedNotices`), until the profile is back, but on the one
+  // whose window removed it; its Undo restores the profile and sets each
   // of those devices again at the revision the removal wrote, so a device
   // changed since is skipped.  A later Restore sets none.  Each line that
   // gave it, a site's or a kind of link's, is switched off in the same write
@@ -2186,6 +2193,8 @@ export const makeSettings = (
         (yield* profileNow(STARTING_PROFILE))!;
       // The last profile shown stays, and is 1080p video when it is that one.
       if (successor.key === key) return refused(ref, skipOf("last_profile", ref), now.revision);
+      // The report tells whoever pressed Remove in a window of that device.
+      const sawIt = (id: string) => id === o.who.device && isPersonsClient(o.who.client);
       if (!o.dryRun) {
         if (successor.removed !== undefined) {
           changes.push({ type: "profile", key: successor.key });
@@ -2194,7 +2203,7 @@ export const makeSettings = (
         yield* profileRow(now, { removed: o.at, revision });
         for (const d of devices) {
           yield* sql`UPDATE settings_devices SET active_profile = ${successor.key},
-            removed_profile = ${key}, removed_at = ${o.at},
+            removed_profile = ${sawIt(d.id) ? null : key}, removed_at = ${sawIt(d.id) ? null : o.at},
             revision = revision + 1 WHERE id = ${d.id}`;
           yield* stampActive(d.id, o);
           changes.push({ type: "device", key: d.id });

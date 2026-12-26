@@ -350,6 +350,8 @@
     "speed": "{speed}/s",
     "pausedBanner": "Downloads are paused. Nothing starts until you resume them.",
     "pausedBannerStay": "{count, plural, one {# is paused separately and stays paused.} other {# are paused separately and stay paused.}}",
+    "profileRemoved": "Your profile {profile} was removed, so yours is now {now}",
+    "profileHidden": "Your profile {profile} was hidden, so yours is now {now}",
     "find": "Find",
     "findLabel": "Find a download",
     "show": "Show",

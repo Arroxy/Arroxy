@@ -1,6 +1,7 @@
 // Downloads: the paste bar on top, what Arroxy has to tell, then every
 // download (`DownloadsList`).  Every button is an action the core sent, on a
 // task or on a set of them; one marked `confirm` asks first.
+import { BUILT_IN_PREFIX } from "@arroxy/contract/base";
 import { Pause } from "lucide-react";
 import { CrashGuard } from "@/components/crash-guard";
 import { NoticeLine } from "@/components/notice";
@@ -106,7 +107,31 @@ export function QueueScreen({
                   className={row}
                 />
               );
-            return <NoticeLine key={n.id} n={n} run={list.run} className={row} />;
+            // The device it is about is this one, which its own words can't know.
+            const gone =
+              n.code === "device_profile_removed"
+                ? (n.params as { readonly profile: string; readonly now: string })
+                : undefined;
+            return (
+              <NoticeLine
+                key={n.id}
+                n={n}
+                run={list.run}
+                className={row}
+                words={
+                  gone &&
+                  x.t(
+                    gone.profile.startsWith(BUILT_IN_PREFIX)
+                      ? "queue.profileHidden"
+                      : "queue.profileRemoved",
+                    {
+                      profile: x.name.profile(gone.profile),
+                      now: x.name.profile(gone.now),
+                    },
+                  )
+                }
+              />
+            );
           })}
         </div>
         <DownloadsList of={shows} actions={ofAll} pasted={paste.length} quiet={buttonsComing} />

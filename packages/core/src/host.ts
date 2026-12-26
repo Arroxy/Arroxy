@@ -1682,6 +1682,14 @@ export const makeHost = (
       if (machine?.onChange !== undefined) yield* machine.onChange;
       return true;
     });
+  // A look was picked on a device: news of Aurora that the pick made untrue is
+  // over, and doesn't come back with a later one.
+  const lookPicked = Effect.gen(function* () {
+    const look = Option.getOrUndefined((yield* toldNow).upgrade)?.look;
+    if (options.oldLook === undefined || (look !== "given" && look !== "offered")) return;
+    if (tellsLook(look, (yield* options.oldLook.device).wears)) return;
+    yield* changeUpgrade((stored) => Effect.succeed({ ...stored, look: "told" as const }));
+  });
   // Whether What's new still tells of the upgrade from old Arroxy.
   const newsUp = Effect.map(toldNow, (t) => t.version === PREDECESSOR && t.version !== version);
   // Open while old downloads may wait to be brought over (`oldData` below).
@@ -3328,21 +3336,14 @@ export const makeHost = (
         });
         if (left && group === "downloads") leftBehindNow.openUnsafe();
       }),
+    lookPicked,
     // Gives a person who came over before this Arroxy had Aurora their old
     // look back, once, as old-look.ts decides.
     bringOldLook: Effect.gen(function* () {
       const { oldLook } = options;
       const u = Option.getOrUndefined((yield* toldNow).upgrade);
       if (oldLook === undefined || u === undefined || asking(u)) return;
-      if (u.look !== undefined) {
-        // News that another pick made untrue is over, and doesn't come back with a later one.
-        if (
-          ["given", "offered"].includes(u.look) &&
-          !tellsLook(u.look, (yield* oldLook.device).wears)
-        )
-          yield* changeUpgrade((stored) => Effect.succeed({ ...stored, look: "told" as const }));
-        return;
-      }
+      if (u.look !== undefined) return yield* lookPicked;
       // An import that found old Arroxy's settings gone names everything unticked, which wasn't the person's choice.
       const leftOut =
         u.report?.failed === undefined &&

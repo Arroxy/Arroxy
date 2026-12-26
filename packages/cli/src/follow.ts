@@ -3,6 +3,7 @@
 // add's report.
 
 import * as fs from "node:fs";
+import * as os from "node:os";
 import * as path from "node:path";
 import { Effect, Exit as EffectExit, Fiber, Option, Stream } from "effect";
 import { ConnectError, type Refused } from "@arroxy/client/session";
@@ -1523,15 +1524,31 @@ const aboutReports: ReadonlySet<string> = new Set([
   "usage_reports_uses_unanswered",
   "usage_reports_on",
 ] satisfies ReadonlyArray<keyof typeof notices>);
+// Whether `what` wasn't yet said today to this user, kept by an empty file in
+// the temporary folder.  A folder that takes none never silences it.
+const firstToday = (what: string) => {
+  const d = new Date();
+  const day = `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+  const file = path.join(os.tmpdir(), `arroxy-told-${what}-${process.getuid?.() ?? "me"}-${day}`);
+  try {
+    // `wx` fails where the file is there, and never writes through a link.
+    fs.closeSync(fs.openSync(file, "wx"));
+    return true;
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code !== "EEXIST";
+  }
+};
 // Says that such a notice stands, with the command that shows it, to someone
-// at a terminal: who only ever adds links never sees the queue's record.  A
+// at a terminal: who only ever adds links never sees the queue's record.  Once a
+// day, so it doesn't nag.  A
 // script or an agent isn't told, since the answer is a person's.  A core slow
 // to say, or one that answers something else, never holds or fails the add.
 const tellReports = Effect.gen(function* () {
   if ((yield* Json) || !(yield* canAsk)) return;
   const queue = (yield* (yield* Core).call("get", { ref: { _tag: "queue" } })) as Obj;
   const notices = (queue["notices"] as ReadonlyArray<Obj> | undefined) ?? [];
-  if (notices.some((n) => aboutReports.has(String(n["code"]))))
+  if (!notices.some((n) => aboutReports.has(String(n["code"])))) return;
+  if (yield* Effect.sync(() => firstToday("reports")))
     yield* stderr(
       say("follow.reportsNotice", { command: commandLine(["arroxy", "queue", "show"]) }),
     );
@@ -1605,8 +1622,8 @@ export const reportAdded = (
       ].join("\n"),
     );
     yield* sayStopped(report.skipped, o.noWait);
-    yield* tellReports;
     const add = report.add as Obj | undefined;
+    if (add !== undefined) yield* tellReports;
     if (o.noWait || add === undefined) {
       const code = addFailed(report.outcome) ? exitCodes.failed : exitCodes.done;
       // Nothing added because no input was one Arroxy takes, as text that

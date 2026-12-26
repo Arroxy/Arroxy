@@ -224,11 +224,13 @@ export function useDownloads({
   // that need a person show with Needs you, all of them with everything. The
   // asks for feedback and a star show here only where the sidebar's card
   // doesn't (collapsed), and never while the feedback form is open. The
-  // update's are the bar's over every screen.
+  // update's are the bar's over every screen.  Before them, that this
+  // device's profile was removed, which its own record tells.
   const asks = useAskPlace();
-  const notices = s.queue.notices.filter(
-    (n) => !isUpdateNotice(n) && (!isAsk(n) || asks === "line"),
-  );
+  const notices = [
+    ...(s.device?.notices ?? []).filter((n) => n.code === "device_profile_removed"),
+    ...s.queue.notices.filter((n) => !isUpdateNotice(n) && (!isAsk(n) || asks === "line")),
+  ];
   const told = notices.filter(
     (n) => isAsk(n) || picked.chip === "all" || (picked.chip === "needsYou" && n.needsPerson),
   );

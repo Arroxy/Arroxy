@@ -1061,6 +1061,11 @@ it.effect("with old Arroxy's folder gone, Aurora is offered and nothing changes"
       Effect.gen(function* () {
         expect(yield* themesOf(c)).toEqual([undefined, undefined]);
         expect(yield* lookNotice(c)).toBe("aurora_offered");
+        // Picking another look answers it, also once Arroxy's own is back.
+        yield* pickHere(c, { darkTheme: "ocean" });
+        yield* c.host.lookPicked;
+        yield* pickHere(c, { darkTheme: null });
+        expect(yield* lookNotice(c)).toBeUndefined();
       }),
     );
   }),

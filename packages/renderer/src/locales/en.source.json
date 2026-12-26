@@ -1284,6 +1284,14 @@
       "text": "{count, plural, one {# is paused separately and stays paused.} other {# are paused separately and stay paused.}}",
       "note": "Second sentence of the banner shown while all downloads are paused, beside the Resume downloads button: that button will not continue the downloads the person paused one by one or added paused. {count} is how many of those there are. Plural by count."
     },
+    "profileRemoved": {
+      "text": "Your profile {profile} was removed, so yours is now {now}",
+      "note": "Line at the top of Downloads, with the buttons Restore and Dismiss: the profile (saved settings set) this person used was deleted by another app or from another device, so Arroxy picked them another. {profile} is the removed profile's name; {now} is the name of the one they use now."
+    },
+    "profileHidden": {
+      "text": "Your profile {profile} was hidden, so yours is now {now}",
+      "note": "The same line as profileRemoved for a profile that comes with Arroxy, which is hidden rather than deleted; its buttons are Show again and Dismiss."
+    },
     "find": {
       "text": "Find",
       "note": "Button that opens the search box above the download list."

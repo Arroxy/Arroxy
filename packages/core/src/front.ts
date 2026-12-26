@@ -152,7 +152,7 @@ import type { InstallCommand } from "./install-commands.ts";
 import { type Audience, isPersonsClient } from "./asks.ts";
 import type { HostNotice, ImportOutcome, ImportQuestion, ImportTicked, SetupLine } from "./host.ts";
 import { SIGN_INS } from "./old-data.ts";
-import { wearAurora, wearOwn } from "./old-look.ts";
+import { lookKeys, wearAurora, wearOwn } from "./old-look.ts";
 import { lengthOf, LONGEST_RECORD, MESSAGE_ROOM } from "./messages.ts";
 import { placeOfToken, tokenOf } from "./page-token.ts";
 import type { GoBackStep } from "./go-back.ts";
@@ -578,6 +578,8 @@ export const makeFront = (deps: {
   readonly settingsChanged: Effect.Effect<void>;
   // The setting `library.look_in` changed (Library's `lookInChanged`).
   readonly lookInChanged?: Effect.Effect<void>;
+  // A device's look was picked (Host's `lookPicked`).
+  readonly lookPicked?: Effect.Effect<void>;
   // The `browser` or `cookies_file` setting moved where a sign-in comes from.
   readonly signInSourceChanged: Effect.Effect<void>;
   // An item's thumbnail, from Sites' cache or fetched on the route (see docs/adr/0011-every-request-on-the-users-route.md).
@@ -4213,6 +4215,13 @@ export const makeFront = (deps: {
                       (r) => r.ref["_tag"] === "setting" && r.ref["key"] === "library.look_in",
                     )
                       ? (deps.lookInChanged ?? Effect.void)
+                      : Effect.void,
+                    moved.some(
+                      (r) =>
+                        r.ref["_tag"] === "device" &&
+                        r.changed.some(([k]) => lookKeys.includes(String(k))),
+                    )
+                      ? (deps.lookPicked ?? Effect.void)
                       : Effect.void,
                     moved.some(
                       (r) =>
