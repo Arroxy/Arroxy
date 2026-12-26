@@ -198,10 +198,19 @@ export function FirstStart({
       className="flex h-full flex-col bg-background"
       data-testid="first-start"
     >
-      <div className="flex min-h-0 flex-1 flex-col items-center overflow-auto px-6 pt-12 pb-6 [@media(max-height:700px)]:pt-4">
+      <div
+        className={cn(
+          "flex min-h-0 flex-1 flex-col items-center overflow-auto px-6 pt-12 pb-6 [@media(max-height:700px)]:pt-4",
+          // Done says most: closer together, it shows in the window the app opens with.
+          done && "[@media(max-height:850px)]:pt-3 [@media(max-height:850px)]:pb-2",
+        )}
+      >
         <div
           // Done's column is as wide as its demonstration needs for the add bar's buttons to carry their words.
-          className={cn("flex w-full flex-col gap-5", done ? "max-w-[37rem]" : "max-w-lg")}
+          className={cn(
+            "flex w-full flex-col gap-5",
+            done ? "max-w-[37rem] [@media(max-height:850px)]:gap-2" : "max-w-lg",
+          )}
         >
           <Heading step={key} asks={welcome.asks} id={titleId} />
           {done ? null : <LanguageLine />}
@@ -335,7 +344,9 @@ function Heading({
       <h1 id={id} tabIndex={-1} className="text-lg font-semibold outline-none">
         {title}
       </h1>
-      {lead === "" ? null : <p className="max-w-md text-sm text-muted-foreground">{lead}</p>}
+      {lead === "" ? null : (
+        <p className={cn("text-sm text-muted-foreground", step !== "done" && "max-w-md")}>{lead}</p>
+      )}
     </div>
   );
 }
@@ -785,7 +796,7 @@ function Done({ upgraded, command }: { upgraded: boolean; command: boolean }) {
   const keys =
     s.prefs.hotkeyOn && s.prefs.hotkey !== undefined ? ofHotkey(s.prefs.hotkey) : undefined;
   return (
-    <div className="flex flex-col items-center gap-4">
+    <div className="flex flex-col items-center gap-4 [@media(max-height:850px)]:gap-3">
       <DoneDemo />
       {s.shell !== undefined ? <OtherWays shell={s.shell} keys={keys} command={command} /> : null}
       {upgraded && imported !== undefined && toldShort(x, imported).sentences.length > 0 ? (

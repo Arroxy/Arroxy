@@ -972,7 +972,7 @@ So three things play by themselves, each because a still picture says it worse:
 - First start's demonstration of the everyday job shows how a link becomes a download, in a 10 s loop of opacity, transform, size, colour and filter.
 - The mascot in a download's wait for its site (Components, The mascot) shows that Arroxy hasn't given up, over a wait that can last for hours: he naps, waits at the door or ticks a box, and acts out each new try.
 - The mascot waves once, for 2.5 s, where Arroxy meets the person: as first start opens, on its welcome or on the question of what comes over from an earlier Arroxy, and on the empty Downloads the first time it shows after Arroxy opens.
-  Everywhere else he stands still, since people read, choose or work beside him; so does the empty Downloads inside first start's demonstration, which would wave in every loop.
+  Everywhere else he stands still, since people read, choose or work beside him.
 
 All three play only while they can be seen, and under the system's reduced motion stand still in a pose that says the same.
 What can stay open for hours also rests: the mascot in a wait plays for about half a minute, then once every half minute, since motion costs processor time for as long as it lasts.

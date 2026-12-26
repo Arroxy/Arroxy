@@ -243,9 +243,9 @@ function useClearing(p: Picked): string {
  * still to come.  `needed`: a line of Arroxy's own above needs the person, such
  * as a broken tool, so nothing here cheers or says that nothing does.  `waves`:
  * the mascot greets with a wave where the whole list is empty; not beside
- * Explore's page, nor in first start's demonstration of it.
+ * Explore's page.
  */
-export function NoDownloads({
+function NoDownloads({
   picked,
   refused,
   pasted,
