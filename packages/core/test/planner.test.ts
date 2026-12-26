@@ -1414,10 +1414,11 @@ it("a language named for a download to embed is told of as missing where its ite
   expect(told(layers({ task: language, defaults: { "embed.subtitles": embed } }))).toEqual(missing);
   expect(told(layers({ defaults: english }))).toEqual([]);
   expect(told(layers({ profile: { values: english, builtIn: new Set() } }))).toEqual([]);
-  expect(told(layers({ add: { ...english, "subtitles.languages": "auto" } }))).toEqual([]);
+  for (const left of ["auto", "spoken"])
+    expect(told(layers({ add: { ...english, "subtitles.languages": left } }))).toEqual([]);
 });
 
-describe("subtitles only with its languages on Automatic", () => {
+describe("subtitles on Automatic", () => {
   // `subtitled` has English and automatic German subtitles.
   const heard = (...sounds: ReadonlyArray<Partial<Part>>): Offer => ({
     ...subtitled,
@@ -1495,14 +1496,33 @@ describe("subtitles only with its languages on Automatic", () => {
     expect(took(spoken, "fr")).toEqual(["en", "en-US"]);
   });
 
-  it("leaves a named language strict, and a video's own subtitles in the computer's language alone", () => {
+  // A video's own subtitles are picked as those downloaded alone are.
+  const beside = (o: Offer, language: string, languages: unknown) => {
+    const video = {
+      ...o,
+      parts: [...o.parts, ...subtitled.parts.filter((p) => p.kind === "picture")],
+    };
+    const p = resolve(
+      layers({
+        add: { kind: "video", "extras.subtitles": true, "subtitles.languages": languages },
+      }),
+      video,
+      known({ language }),
+    );
+    return [p.subtitles?.tracks.map((t) => t.language), p.notices?.map((n) => n.params)];
+  };
+  it.each([
+    ["the computer's language beside a video that has it", "de", "auto", ["de"], []],
+    ["the spoken one beside a video that doesn't", "fr", "auto", ["en", "en-US"], []],
+    ["the spoken one though the video has the computer's", "de", "spoken", ["en", "en-US"], []],
+    ["a language named and no other", "de", ["fr"], undefined, [{ languages: ["fr"] }]],
+  ] as const)("takes %s", (_, language, languages, tracks, missing) => {
+    expect(beside(heard(enUsSound), language, languages)).toEqual([tracks, missing]);
+  });
+
+  it("leaves out a video's subtitles, naming the computer's language, where nothing says which is spoken", () => {
+    expect(beside(heard({}), "ja", "auto")).toEqual([undefined, [{ languages: ["ja"] }]]);
     expect(took(heard(enUsSound), "fr", { "subtitles.languages": ["fr"] })).toEqual(failed);
-    const beside = { kind: "video", "extras.subtitles": true, "subtitles.languages": "auto" };
-    const p = resolve(layers({ add: beside }), subtitled, known({ language: "ja" }));
-    expect([p.subtitles, p.notices]).toEqual([
-      undefined,
-      [{ code: "subtitles_missing", params: { languages: ["ja"] } }],
-    ]);
   });
 });
 

@@ -439,7 +439,13 @@ const sound: Part = { id: "sound", kind: "sound", original: true };
 // A sample video holds a subtitle track, so the choices that act only on an
 // item with one (`embed.subtitles`) act on the sample a profile's or your
 // defaults' plan reads.
-const subtitle: Part = { id: "subtitle:en", kind: "subtitle", language: "en" };
+// The one a sample is spoken in, so subtitles in the spoken language plan too.
+const subtitle: Part = {
+  id: "subtitle:en",
+  kind: "subtitle",
+  language: "en",
+  inSpokenLanguage: true,
+};
 const video: ReadonlyArray<Format> = [
   { id: "video", carries: ["picture"], height: 1080, frameRate: 30, videoCodec: "h264" },
   { id: "sound", carries: ["sound"], audioCodec: "aac", audioBitrate: 128_000 },

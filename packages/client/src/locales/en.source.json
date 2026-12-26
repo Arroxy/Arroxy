@@ -5463,8 +5463,12 @@
     "subtitles": {
       "languages": {
         "auto": {
-          "text": "The download's language",
-          "note": "Option for which subtitle languages to get: the same language as the downloaded video's audio, chosen automatically."
+          "text": "Your language, else the spoken one",
+          "note": "Option for which subtitle languages to get: subtitles in the person's own language, or, when the video has none, in the language it is spoken in."
+        },
+        "spoken": {
+          "text": "The language it's spoken in",
+          "note": "Option for which subtitle languages to get: always the language spoken in the video, whatever the person's own language is."
         }
       },
       "sources": {

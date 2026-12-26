@@ -94,8 +94,8 @@ A few rules describe features designed but not built yet, such as subscriptions,
 - **Kind is what the main output is and the parts it is made from; extras are the optional outputs:** subtitles, thumbnail, description, NFO, transcript and, for a list, its own files (see Library types) and a playlist.
   Every field is a choice of its own, under a dotted key such as `quality.height`, `embed.cover` or `extras.nfo`, as each entry filter is, so a layer that sets one leaves the rest to the layers below.
   As served, the shipped kind, takes every media part, never subtitle tracks.
-  Subtitle languages left Automatic are the add's language; under Subtitles only, when the item has none in it, they are the language it is spoken in.
-  A language a layer names stays the only one, and subtitles beside or inside a video that has none in the add's language are left out with a notice; those inside alone, where the site lists none at all, only with a language named for that download, or every video of a profile that embeds English would carry one.
+  Subtitle languages left Automatic are the add's language, else, when the item has none in it, the one it is spoken in, as sound tracks are; `spoken` is always that one.
+  A language a layer names stays the only one, and where a video has none of these, or nothing says what it is spoken in, its subtitles are left out, with a notice naming the first it wanted; where the site lists none at all and they were for inside the video alone, only with a language named for that download, or every video of a profile that embeds English would carry one.
   Every choice is one line of the contract's table (`choices.ts`, `choiceFields`).
   Why: a profile that sets a height cap leaves the user's codec preference alone, and `.info.json`, which only niche tools read, would tie Arroxy to yt-dlp's layout.
   Someone who asks for only the subtitles and names no language wants the ones there are, not a failure on every video that isn't in their computer's language.

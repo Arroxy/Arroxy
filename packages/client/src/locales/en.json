@@ -1596,7 +1596,8 @@
     },
     "subtitles": {
       "languages": {
-        "auto": "The download's language"
+        "auto": "Your language, else the spoken one",
+        "spoken": "The language it's spoken in"
       },
       "sources": {
         "uploaded_first": "People, else automatic",

@@ -307,7 +307,7 @@ export function ChoicePanel({
   );
 }
 
-/** Off, the download's language or Ask, over the languages to pick instead. */
+/** Off, the languages Arroxy finds by itself or Ask, over the languages to pick instead. */
 function SubtitlesModes({ line }: { line: FieldLine }) {
   const x = useText();
   const code = (v: unknown) => (v === "off" ? "[]" : JSON.stringify(v));
@@ -318,8 +318,7 @@ function SubtitlesModes({ line }: { line: FieldLine }) {
         onValueChange={(v) => v[0] !== undefined && line.set(JSON.parse(v[0]))}
         size="sm"
         variant="outline"
-        spacing={0}
-        className="flex-wrap"
+        orientation="vertical"
         aria-label={line.label}
       >
         {line.options

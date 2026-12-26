@@ -3629,7 +3629,7 @@
     },
     "pickLanguages": {
       "text": "Or tick languages:",
-      "note": "Line above a list of languages with boxes, under the buttons Off and The download's language, in the Subtitles option."
+      "note": "Line above a list of languages with boxes, under the buttons Off, Your language, else the spoken one and The language it's spoken in, in the Subtitles option."
     },
     "panelHint": {
       "filter": {

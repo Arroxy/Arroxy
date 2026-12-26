@@ -158,7 +158,8 @@ export const optionMessages = {
   soundAuto: "The add's language when served, else the original",
   soundSingle: "The original track",
   soundAll: "Every track",
-  addLanguage: "The add's language",
+  subtitlesAuto: "The add's language when served, else the one spoken",
+  subtitlesSpoken: "The language spoken",
   subtitleTrack: "{language}",
   subtitleTrackAutomatic: "{language}, made automatically",
 } as const;
@@ -418,8 +419,9 @@ export const AudioBitrate = enumOf("AudioBitrate", {
 // Subtitle tracks, as files (`extras.subtitles`), embedded (`embed.subtitles`)
 // or as the main output (`kind: subtitles`); `SubtitlesWhere` is what the two
 // switches come to together.  A base code takes its regional
-// variants; machine-translated tracks are never taken.  Under `kind:
-// subtitles`, `auto` takes the language spoken when the add's has none.
+// variants; machine-translated tracks are never taken.  `auto` takes the
+// add's language, else the one spoken, as `soundTracks` does; `spoken` always
+// the one spoken.  Where nothing says which is spoken, neither takes a guess.
 // A layer that sets it, or `subtitles.tracks`, turns subtitles on, as files,
 // where no switch (`extras.subtitles`, `embed.subtitles`) is on already;
 // but not where that layer or one above it sets a switch, which then holds
@@ -427,7 +429,8 @@ export const AudioBitrate = enumOf("AudioBitrate", {
 // An empty list takes none.
 export const SubtitleLanguages = anyOf([
   arr(OwnText),
-  lit("AddLanguage", "auto", optionMessages.addLanguage),
+  lit("SubtitlesAuto", "auto", optionMessages.subtitlesAuto),
+  lit("SubtitlesSpoken", "spoken", optionMessages.subtitlesSpoken),
 ]);
 // Applied per language.
 export const SubtitleSources = enumOf("SubtitleSources", {
@@ -1207,7 +1210,7 @@ export const choiceMessages = {
   "subtitles.tracks":
     "Exactly these subtitle tracks of one item, in place of the languages and sources; turns subtitles on as subtitles.languages does",
   "subtitles.languages":
-    "Which subtitle languages, or auto: the add's language; setting it saves them as files unless the same layer or one above sets extras.subtitles or embed.subtitles; an empty list means none",
+    "Which subtitle languages; auto: the add's language, else the one spoken; spoken: always the one spoken; setting it saves them as files unless the same layer or one above sets extras.subtitles or embed.subtitles; an empty list means none",
   "subtitles.sources": "Which subtitle sources, per language",
   "subtitles.format": "The subtitle files' format",
   "subtitles.place": "Where subtitle files go",

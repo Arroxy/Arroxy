@@ -1499,30 +1499,37 @@ const servedAs = (h: Held): Made | undefined =>
 const primary = (lang: string | undefined) => (lang ?? "").toLowerCase().split("-")[0] ?? "";
 // What two tags of one language share, whatever its region or spelling.
 const spoken = (lang: string | undefined) => primary(lang === undefined ? "" : languageKey(lang));
+/** What `subtitles.languages` may say (contract, `SubtitleLanguages`). */
+export type LanguagesAsked = ReadonlyArray<string> | "auto" | "spoken" | undefined;
 /**
- * The languages `subtitles.languages` asks for: Automatic is the device's own
- * language (none when it is unknown), else the list as given.  For a task
- * that is for its subtitles, Automatic goes on to the language the item is
- * spoken in (`spokenLanguage`) when that takes no track.
+ * The languages `asked` takes subtitles in, one list after another until one
+ * takes a track: the list as given; `spoken`, the one the item is spoken in
+ * (`heard`); `auto`, the add's `language`, then the one spoken.  One nobody
+ * knows is left out, and with none known the one list is empty.
  */
 export const subtitleLanguages = (
-  asked: ReadonlyArray<string> | "auto" | undefined,
+  asked: LanguagesAsked,
   language: string | undefined,
-): ReadonlyArray<string> => {
-  const mine = primary(language);
-  return asked === "auto" ? (mine === "" ? [] : [mine]) : (asked ?? []);
+  heard: string | undefined,
+): ReadonlyArray<ReadonlyArray<string>> => {
+  if (asked !== "auto" && asked !== "spoken") return [asked ?? []];
+  const known = (asked === "auto" ? [language, heard] : [heard]).map(primary).filter(Boolean);
+  return known.length === 0 ? [[]] : known.map((l) => [l]);
 };
 
-// The language an item is spoken in, without its region: the one its
+// The language an item is spoken in, without its region: the one the
+// downloader marks subtitles as spoken in, else the one its
 // original sound track has, or all but AI dubs share when the site marks
 // none original; where those say none, the one its automatic
 // subtitles share, since a site makes those from the speech.  Undefined
-// when neither says, or they differ.
+// when none says, or they differ.
 const spokenLanguage = (o: Offer): string | undefined => {
   const only = (ps: ReadonlyArray<Part>) => {
     const all = new Set(ps.flatMap((p) => (p.language === undefined ? [] : [spoken(p.language)])));
     return all.size === 1 ? [...all][0] : undefined;
   };
+  const marked = only(o.parts.filter((p) => p.kind === "subtitle" && p.inSpokenLanguage === true));
+  if (marked !== undefined) return marked;
   const sounds = o.parts.filter((p) => p.kind === "sound");
   const originals = sounds.filter((p) => p.original === true);
   const heard = originals.length > 0 ? originals : sounds.filter((p) => p.aiDubbed !== true);
@@ -2904,7 +2911,8 @@ const optionsOf = (
       ];
     case "subtitles.languages":
       return [
-        { value: "auto", message: optionMessages.addLanguage },
+        { value: "auto", message: optionMessages.subtitlesAuto },
+        { value: "spoken", message: optionMessages.subtitlesSpoken },
         ...languages("subtitle").map((l) => ({ value: [l], message: l })),
       ];
     // Each track the item serves, machine translations aside, as one track
@@ -3745,7 +3753,7 @@ const resolveAll = (all: Layers, offer: Offer | undefined, known: Known): Plan =
   const transcriptChecked = transcript?._tag === "none" ? transcript.reason : undefined;
 
   // The extras, each where the item has what it needs.
-  const asked = value<ReadonlyArray<string> | "auto" | undefined>("subtitles.languages");
+  const asked = value<LanguagesAsked>("subtitles.languages");
   const subtitleFiles = output === "subtitles" || on("extras.subtitles");
   const subsIn = (languages: ReadonlyArray<string>) =>
     subtitleTracks(
@@ -3755,17 +3763,14 @@ const resolveAll = (all: Layers, offer: Offer | undefined, known: Known): Plan =
       value<string | undefined>("subtitles.format") ?? "srt",
       exactTracks,
     );
-  const asAsked =
+  // A language a layer names stays the only one; Automatic goes on to the one
+  // spoken, and what is said of a track or a missing one is of the first.
+  const tries =
     subtitleFiles || on("embed.subtitles")
-      ? subsIn(subtitleLanguages(asked, known.language))
-      : undefined;
-  // A task for the subtitles whose Automatic takes none takes those in the
-  // language spoken; a language a layer names stays the only one.
-  const speech =
-    output === "subtitles" && asked === "auto" && asAsked?.tracks.length === 0
-      ? spokenLanguage(kept)
-      : undefined;
-  const subs = speech === undefined ? asAsked : subsIn([speech]);
+      ? subtitleLanguages(asked, known.language, spokenLanguage(kept)).map(subsIn)
+      : [];
+  const subs = tries.find((s) => s.tracks.length > 0) ?? tries[0];
+  const fellBack = asked === "auto" && subs !== tries[0];
   const tracksTaken = subs?.tracks ?? [];
   const subtitles: Subtitles | undefined =
     tracksTaken.length === 0
@@ -3792,7 +3797,7 @@ const resolveAll = (all: Layers, offer: Offer | undefined, known: Known): Plan =
       : undefined;
   const missing =
     subs?.missing ??
-    (askedHere === undefined || askedHere === "auto" ? [] : subsIn(askedHere).missing);
+    (askedHere === undefined || typeof askedHere === "string" ? [] : subsIn(askedHere).missing);
   if (missing.length > 0)
     notices.push({ code: "subtitles_missing", params: { languages: missing } });
   // With no subtitles listed at all none are embedded, so every track picked
@@ -3825,7 +3830,7 @@ const resolveAll = (all: Layers, offer: Offer | undefined, known: Known): Plan =
           by: "ranked",
           // Taken for being spoken, a track isn't in the language asked.
           reasons: (subs?.why.get(t.part) ?? []).map((r) =>
-            speech !== undefined && r.code === "subtitle_language"
+            fellBack && r.code === "subtitle_language"
               ? { ...r, verdict: "not_offered" as const }
               : r,
           ),

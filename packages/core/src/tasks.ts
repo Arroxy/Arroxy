@@ -323,6 +323,7 @@ import {
   type Source,
   sampleItem,
   sampleOffer,
+  type LanguagesAsked,
   subtitleLanguages,
   subtitlesWrite,
   walkKeys,
@@ -4865,7 +4866,7 @@ export const makeTasks = (
             ...(plan.subtitles?.tracks ?? []).map((x) => x.language),
             ...[plan.choices["subtitles.languages"]?.value]
               .flat()
-              .filter((l): l is string => typeof l === "string" && l !== "auto"),
+              .filter((l): l is string => typeof l === "string" && l !== "auto" && l !== "spoken"),
           ];
     const stays = (h: EmbeddedSubtitle) =>
       h.site !== true || chosen?.some((l) => sameLanguage(l, h.language)) !== false;
@@ -24873,9 +24874,7 @@ export const makeTasks = (
     const asked = blind.choices["subtitles.languages"]?.value;
     const offer = sampleOffer(
       type,
-      asked === "auto" || Array.isArray(asked)
-        ? subtitleLanguages(asked as ReadonlyArray<string> | "auto", known.language)
-        : undefined,
+      subtitleLanguages(asked as LanguagesAsked, known.language, undefined)[0],
     );
     const plan = resolve(layers, offer, {
       ...known,

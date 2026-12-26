@@ -76,7 +76,8 @@ export const SAID: { readonly [choice: string]: (value: any) => boolean } = {
   "transcript.keep": always,
   "extras.listFiles": always,
   "extras.playlist": always,
-  "subtitles.languages": (v) => v === "auto" || (Array.isArray(v) && v.every(isLanguage)),
+  "subtitles.languages": (v) =>
+    v === "auto" || v === "spoken" || (Array.isArray(v) && v.every(isLanguage)),
   "subtitles.sources": always,
   "subtitles.format": always,
   "subtitles.place": always,
