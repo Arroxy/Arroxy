@@ -747,6 +747,8 @@ export const explore = (opts: {
     wc.on("did-navigate", () => {
       // Chromium keeps zoom per host: each host Explore reaches gets its zoom.
       wc.setZoomFactor(pageZoom / 100);
+      // The page before it may have stopped as this one was on its way.
+      pageProblem = undefined;
       keepShown();
       giveKeys();
       tell();
