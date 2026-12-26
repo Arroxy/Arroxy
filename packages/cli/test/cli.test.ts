@@ -19,14 +19,15 @@ import { readSchema } from "@arroxy/client/schema";
 import { CONTRACT_VERSION } from "@arroxy/contract/calls";
 import { HANDSHAKE_SECONDS } from "@arroxy/contract/handshake";
 import { served } from "@arroxy/contract/served";
-import { offInRelease } from "@arroxy/contract/areas";
+import { nothingOff, offInRelease } from "@arroxy/contract/areas";
 import { resolve } from "@arroxy/core/planner";
 import { commandLine, jsonWord, shellWord } from "@arroxy/os/commandLine";
 import { hostPrompt } from "@arroxy/os/hostCommand";
 import { Core } from "../src/fixed.ts";
 import { fakeCore } from "./fakeCore.ts";
-import { exitCode, online, program } from "../src/main.ts";
+import { commandsOf, exitCode, online, program } from "../src/main.ts";
 import { doneAsking } from "../src/out.ts";
+import { language } from "../src/say.ts";
 import { shownInTerminal } from "../src/report.ts";
 import { plainWording, wordingOf } from "../src/words.ts";
 
@@ -102,6 +103,27 @@ const newer = (...codes: ReadonlyArray<unknown>) => {
   );
   return readSchema(record as never);
 };
+// With no further entries, made once: nothing changes a view, and the
+// served schema takes far longer to make than most of these tests to run.
+let plainNewer: ReturnType<typeof newer> | undefined;
+const newerOnce = () => (plainNewer ??= newer());
+// The contract as it is, served once, and the view read of it: a test that
+// changes either serves its own.
+let wholeContract: ReturnType<typeof served> | undefined;
+const servedOnce = () => (wholeContract ??= served());
+let wholeView: ReturnType<typeof readSchema> | undefined;
+const viewOnce = () => (wholeView ??= readSchema(servedOnce()));
+
+// A view's commands, built once for all the runs against it, as they are the
+// most a run makes.  They are worded as they are built, so a test in another
+// language gets its own.
+const built = new WeakMap<ReturnType<typeof readSchema>, ReturnType<typeof commandsOf>>();
+const commandsFor = (view: ReturnType<typeof readSchema>) => {
+  if (language() !== "en") return commandsOf(view);
+  const root = built.get(view) ?? commandsOf(view);
+  built.set(view, root);
+  return root;
+};
 
 // Runs `arroxy <args>` against a core answering `answer(method, payload)`,
 // which refuses the call where the answer is a `Refused`, and fails it
@@ -120,7 +142,7 @@ const run = async (
   answer: (method: string, payload: Obj) => unknown,
   events: ReadonlyArray<unknown> | ((payload: Obj) => ReadonlyArray<unknown>) = [],
   typed?: Array<readonly [prompt: string | RegExp, line: string]>,
-  view = newer(),
+  view = newerOnce(),
 ) => {
   const calls: Array<{ readonly method: string; readonly payload: Obj }> = [];
   const printed: Array<string> = [];
@@ -145,7 +167,7 @@ const run = async (
   vi.spyOn(process.stdout, "write").mockImplementation(print);
   vi.spyOn(process.stderr, "write").mockImplementation(print);
   const exit = await Effect.runPromiseExit(
-    online(view, args).pipe(
+    online(view, args, commandsFor(view)).pipe(
       Effect.provideService(Core, {
         hello: {} as never,
         device: "d",
@@ -175,6 +197,12 @@ const run = async (
       Effect.ensuring(keyboard === undefined ? Effect.void : doneAsking),
     ),
   );
+  // What a run that forks, such as a wait, leaves for the event loop's next
+  // turn holds the run's commands, and nothing else here would ever turn it:
+  // gigabytes over this file.  A run that has ended does nothing more in it.
+  const atEnd = [calls.length, printed.length];
+  await new Promise((r) => setImmediate(r));
+  expect([calls.length, printed.length], "a run went on after its end").toEqual(atEnd);
   return {
     code: exitCode(exit as EffectExit.Exit<unknown, unknown>),
     calls,
@@ -427,6 +455,42 @@ it("queue show and task list --count-by trouble say each trouble as one of its d
   expect(logged.join("\n")).toContain(
     "Retry every download that failed, except those removed at their site",
   );
+});
+
+it("task pause pauses each task it is given, going on past one that is gone and ending as failed, and refuses names beside --ref", async () => {
+  const task = (id: string) => {
+    const ref = { _tag: "task", id };
+    return {
+      _tag: "task",
+      ref,
+      revision: "1",
+      message: id,
+      notices: [],
+      steps: [],
+      state: { _tag: "queued" },
+      actions: [
+        {
+          code: "pause",
+          message: "Pause",
+          call: { _tag: "edit", batch: [{ ref, patch: { want: "paused" } }] },
+        },
+      ],
+    };
+  };
+  const answer = (method: string, p: Obj) => {
+    if (method === "edit") return { dryRun: false, notices: [], results: [] };
+    const id = String((p["ref"] as Obj)["id"]);
+    return id === "t_gone"
+      ? { _tag: "absent", ref: p["ref"], reason: { code: "removed" } }
+      : task(id);
+  };
+  const { calls, code } = await run(["task", "pause", "t_a", "t_gone", "t_b"], answer);
+  expect(calls.filter((c) => c.method === "edit").map((c) => c.payload["batch"])).toEqual(
+    ["t_a", "t_b"].map((id) => [{ ref: { _tag: "task", id }, patch: { want: "paused" } }]),
+  );
+  expect(code).toBe(1);
+  const both = ["task", "pause", "--ref", '{"_tag":"task","id":"t_a"}', "t_b", "t_c"];
+  expect((await run(both, answer)).calls).toEqual([]);
 });
 
 it("a set its --trouble or --site matches none of says so, then ends with the command that lists the troubles or sites the downloads have now, whether listed or acted on", async () => {
@@ -1059,11 +1123,11 @@ it("sends a speed limit typed as 5M as 5000000 bytes per second, by its command 
 });
 
 // Kyiv is at +02:00 in December.
-it("add --start-at sends a day and time on this computer as the add's start time, ends as done while its download waits for it, saying when it starts, and refuses what is no time, adding nothing", async () => {
+it("add --start-at sends a day and time on this computer as the add's start time, ends as done while its download waits for it, saying when it starts, and refuses what is no time or already past, adding nothing", async () => {
   const zone = process.env["TZ"];
   process.env["TZ"] = "Europe/Kyiv";
   try {
-    const at = "2026-12-08T00:00:00.000Z";
+    const at = "2099-12-08T00:00:00.000Z";
     const ref = { _tag: "task", id: "t_a" };
     const of = { _tag: "task", where: { ids: ["t_a"] } };
     const wait = {
@@ -1073,7 +1137,7 @@ it("add --start-at sends a day and time on this computer as the add's start time
     };
     const args = ["add", "https://x.test/a", "--start-at"];
     // Hand-written, modeled on AddReport and WaitAnswer (calls.ts).
-    const added = await run([...args, "2026-12-08 02:00"], (m) =>
+    const added = await run([...args, "2099-12-08 02:00"], (m) =>
       m === "add"
         ? {
             outcome: "created",
@@ -1093,9 +1157,11 @@ it("add --start-at sends a day and time on this computer as the add's start time
     expect(added.calls[0]!.payload["schedule"]).toEqual({ _tag: "once", at });
     expect(added.code).toBe(0);
     expect(added.printed).toMatch(/Starts at .*2:00/);
-    const wrong = await run([...args, "tomorrow"], () => ({}));
-    expect(wrong.code).toBe(2);
-    expect(wrong.calls).toEqual([]);
+    for (const typed of ["tomorrow", "2026-12-08 02:00"]) {
+      const wrong = await run([...args, typed], () => ({}));
+      expect(wrong.code, typed).toBe(2);
+      expect(wrong.calls, typed).toEqual([]);
+    }
   } finally {
     if (zone === undefined) delete process.env["TZ"];
     else process.env["TZ"] = zone;
@@ -3041,7 +3107,7 @@ it("signin list asks the core for the sites you set, and --every for each site A
     method: "find",
     payload: { of: { _tag: "signin", where: { every: true } } },
   });
-  const help = await helpOf(["signin", "list", "--help"], newer());
+  const help = await helpOf(["signin", "list", "--help"], newerOnce());
   expect(help.printed).toMatch(/--every\b.*Every site Arroxy knows a sign-in for/);
 });
 
@@ -3089,11 +3155,13 @@ it("signin list with nothing set says so in Sites' words and ends with the comma
           _tag: "records",
           records: [
             signIn("youtube", "expired", {}, { source: "explore" }),
+            signIn("x", "signed_in", {}, { source: "explore", changed: "2026-01-02T03:04:05Z" }),
+            // Cookies that may be a visit's alone.
             signIn(
               "vimeo",
               "signed_in",
               {},
-              { source: "explore", changed: "2026-01-02T03:04:05Z" },
+              { source: "explore", changed: "2026-01-02T03:04:05Z", maybeVisit: true },
             ),
             signIn("instagram", "none", { use: "always", mode: "file" }),
             signIn("zdf", "none", {}),
@@ -3102,7 +3170,8 @@ it("signin list with nothing set says so in Sites' words and ends with the comma
         };
   const listed = (await run(["signin", "list"], answer)).printed;
   expect(listed).toMatch(/^youtube +\S+ signed Arroxy out\. Sign in again\.$/m);
-  expect(listed).toMatch(/^vimeo +.*: Signed in .+, from Explore$/m);
+  expect(listed).toMatch(/^x +.*: Signed in .+, from Explore$/m);
+  expect(listed).toMatch(/^vimeo +.*: Cookies from Explore$/m);
   expect(listed).toMatch(
     /^instagram +.*: Not signed in · sign-in from cookies\.txt file · for every download$/m,
   );
@@ -3311,6 +3380,12 @@ it("diagnostics show prints the versions, the machine, the tools, the core's not
         times: 2,
       },
     ],
+    log: Array.from({ length: 52 }, (_, i) => ({
+      at: "2026-11-12T10:00:06.000000Z",
+      of: "hold",
+      ...(i === 0 ? { problem: true } : {}),
+      message: `No answer from site ${i}`,
+    })),
   };
   const r = await run(["diagnostics", "show"], () => record);
   expect(r.code).toBe(0);
@@ -3331,6 +3406,9 @@ it("diagnostics show prints the versions, the machine, the tools, the core's not
     "  crash: renderer done, times 2, last 2026-11-12T10:00:05.000000Z: Cannot read properties of undefined (reading <text>)",
     "    at dayOf (/assets/index-x.js:2:7)",
     "    at DoneScreen (/assets/index-x.js:9:9)",
+    "  log: 2026-11-12T10:00:06.000000Z problem: No answer from site 0",
+    "  log: 2026-11-12T10:00:06.000000Z No answer from site 49",
+    "  log: 2 older lines: arroxy diagnostics show --json",
   ])
     expect(r.printed).toContain(line);
 });
@@ -3713,6 +3791,12 @@ describe("add --from a file of links", () => {
       "see it with arroxy task show t_named, or add it again with --again",
     );
     expect(r.printed).toContain("Skipped 1 link Arroxy can't download");
+    // The same list as Windows PowerShell's `>` saves it, in UTF-16.
+    const utf16 = path.join(dir, "utf16.txt");
+    fs.writeFileSync(utf16, `\uFEFF${fs.readFileSync(file, "utf8")}`, "utf16le");
+    expect(
+      sent(await run(["add", "https://x.test/named", "--from", utf16, "--no-wait"], handler)),
+    ).toEqual(sent(r));
     // Notes, with words on their own lines, send their links alone.
     const notes = path.join(dir, "notes.md");
     fs.writeFileSync(
@@ -3986,7 +4070,7 @@ describe("feedback send", () => {
 
   it("says before it sends which sites the diagnostics name, and nothing of them without the diagnostics", async () => {
     const named = { ...record, sites: { named: ["youtube", "moewalls.com"], others: true } };
-    const line = "Your last downloads: youtube, moewalls.com, another site";
+    const line = "Sites the diagnostics name: youtube, moewalls.com, another site";
     const answer = (m: string) => (m === "get" ? named : sentReport);
     expect((await run(["feedback", "send", "hi"], answer)).printed).toContain(line);
     expect((await run(["feedback", "show"], answer)).printed).toContain(line);
@@ -6343,7 +6427,7 @@ it("task limit-speed sends --speed-limit at its slot, 2M as bytes per second and
 
 // Hand-written, modeled on PlanAnswer (plan.ts) with its Look up, and on a
 // look-up's task (records.ts) waiting on its list question.
-it("plan --look-up sends the plan's Look up, waits for it, and prints what each link holds: its title, and a list's kind, tab and size, its plan saying nothing is known only once looked up; with nothing to look up it says so and fails; the help's example of seeing what a link holds looks it up", async () => {
+it("plan --look-up sends the plan's Look up, waits for it, and prints what each link holds: its title, and a list's kind, tab and size, its plan saying nothing is known only once looked up, and for a link to a file no plan but where the file goes; with nothing to look up it says so and fails; the help's example of seeing what a link holds looks it up", async () => {
   const url = "https://x.test/@channel/shorts";
   const lookUpCall = { _tag: "add", inputs: [{ _tag: "link", url }], facts: { lookUp: true } };
   const plan = (actions: ReadonlyArray<object>) => ({
@@ -6390,23 +6474,25 @@ it("plan --look-up sends the plan's Look up, waits for it, and prints what each 
       },
     ),
   };
+  const added = {
+    outcome: "created",
+    add: { _tag: "add", key: "k" },
+    tasks: [{ ref: task7.ref, input: 0, state: { _tag: "queued" } }],
+    skipped: [],
+    notices: [],
+  };
+  const waited = {
+    settled: true,
+    groups: [],
+    onPerson: { count: 1, of: { _tag: "task", where: {} }, tasks: [] },
+  };
   const r = await run(["plan", "--look-up", url], (m) =>
     m === "plan"
       ? plan([{ code: "look_up", message: "Look up", call: lookUpCall }])
       : m === "add"
-        ? {
-            outcome: "created",
-            add: { _tag: "add", key: "k" },
-            tasks: [{ ref: task7.ref, input: 0, state: { _tag: "queued" } }],
-            skipped: [],
-            notices: [],
-          }
+        ? added
         : m === "wait"
-          ? {
-              settled: true,
-              groups: [],
-              onPerson: { count: 1, of: { _tag: "task", where: {} }, tasks: [] },
-            }
+          ? waited
           : looked,
   );
   expect(r.code).toBe(0);
@@ -6425,14 +6511,166 @@ it("plan --look-up sends the plan's Look up, waits for it, and prints what each 
     `the whole list, if it is one: arroxy add --how-many all ${shellWord(url)}`,
   );
 
+  // The plan of a link to a file, made before the look-up, would name a video's.
+  const zip = "https://x.test/setup-9.zip";
+  const plannedOf = (input: object, path?: string) => ({
+    ...plan([]).planned[0],
+    ...(path === undefined ? {} : { names: [{ output: "media", segments: [], path }] }),
+    input: { input, taken: true, actions: [] },
+  });
+  const filed = (m: string) =>
+    m === "plan"
+      ? {
+          planned: [plannedOf({ _tag: "link", url: zip })],
+          actions: [{ code: "look_up", message: "Look up", call: lookUpCall }],
+        }
+      : m === "add"
+        ? added
+        : m === "wait"
+          ? waited
+          : {
+              ...asks(
+                { ...task7, name: "setup-9.zip", message: "setup-9.zip: Looked up" },
+                {
+                  prompts: [],
+                  plan: {
+                    planned: [plannedOf({ _tag: "link", url: zip }, "/d/setup-9.zip")],
+                    actions: [],
+                  },
+                },
+              ),
+              summary: { title: "setup-9.zip", sort: "archive", size: 3_100_000 },
+            };
+  const file = await run(["plan", "--look-up", zip], filed);
+  expect(file.printed).not.toContain("<title>");
+  expect(file.printed).toMatch(/^setup-9\.zip[^]*download: \/d\/setup-9\.zip\n$/);
+  // A look-up that fails still leaves the plan.
+  const cut = await run(["plan", "--look-up", zip], (m) =>
+    m === "add" ? new ConnectError({ code: "none_running", message: "none running" }) : filed(m),
+  );
+  expect(cut.code).not.toBe(0);
+  expect(cut.printed).toContain("<title>");
+
   const none = await run(["plan", "--look-up", url], () => plan([]));
   expect(none.code).toBe(1);
   expect(none.printed).toContain("can't look up any of these links");
   expect(none.calls.map((c) => c.method)).toEqual(["plan"]);
 
-  const help = (await helpOf(["--help"], readSchema(served()))).printed.split("\n");
+  const help = (await helpOf(["--help"], viewOnce())).printed.split("\n");
   const said = help.findIndex((l) => l.includes("# See what it holds, without downloading"));
   expect(help[said + 1]?.trim()).toBe("arroxy plan --look-up <link>");
+});
+
+// A download of a file whose link stopped working, `task`'s record and its
+// wait's answer, after the link `refused` changed nothing.  Hand-written,
+// modeled on the core's records of one (tasks.test.ts, a stopped link).
+const stoppedFile = (refused: { readonly why: string; readonly size?: number }) => {
+  const ref = { _tag: "task", id: "t_1" };
+  const edit = (patch: object) => ({ _tag: "edit", batch: [{ ref, patch, revision: "1" }] });
+  const startOver = {
+    code: "start_over",
+    message: "Start over",
+    deletes: true,
+    call: edit({ startOver: true }),
+  };
+  const state = {
+    _tag: "active",
+    wait: {
+      _tag: "held",
+      message: "This link stopped working",
+      step: "t_1.1.probe",
+      output: "main",
+      hold: {
+        code: "link_stopped",
+        params: { site: "x.test", kept: 4_000_000, size: 10_000_000, refused },
+        message: "This link stopped working",
+        cause: "site",
+        movedBy: "person",
+        since: "2026-12-26T00:00:00.000Z",
+        passes: { startNow: false, tryNow: true },
+        actions: refused.why === "cannot_continue" ? [startOver] : [],
+      },
+    },
+  };
+  const of = { _tag: "task", where: { ids: ["t_1"] } };
+  return {
+    record: {
+      _tag: "task",
+      ref,
+      revision: "1",
+      message: "os.iso: This link stopped working",
+      name: "os.iso",
+      steps: [
+        {
+          id: "t_1.1.probe",
+          kind: "probe",
+          state: "waiting",
+          outputs: [],
+          resource: "probe",
+          hold: state.wait.hold,
+        },
+      ],
+      notices: [],
+      actions: [],
+      state,
+      summary: { sort: "disk_image", title: "os.iso", size: 10_000_000 },
+    },
+    wait: {
+      settled: true,
+      groups: [{ key: { state: "active", hold: "link_stopped" }, count: 1, of }],
+      onPerson: {
+        count: 1,
+        of,
+        tasks: [{ ref, title: "os.iso", message: "os.iso: This link stopped working", state }],
+      },
+    },
+  };
+};
+
+// Bug: an add of a stopped download's own file from another link said only
+// that the download goes on, though the link was then refused.
+it("a download whose link stopped working says why the link tried last didn't take it on, once an add gave it that link, in task wait and in task show, and names Start over only where the core offers it", async () => {
+  const added = async (refused: Parameters<typeof stoppedFile>[0]) => {
+    const { record, wait } = stoppedFile(refused);
+    const copy = { _tag: "task", id: "t_1" };
+    const skipped = [
+      {
+        code: "in_downloads",
+        message: "Already in Downloads",
+        count: 1,
+        of: copy,
+        copy,
+        path: ["inputs", 0],
+        actions: [],
+      },
+    ];
+    const add = await run(["add", "https://x.test/os.iso?key=2"], (m) =>
+      m === "add" ? { outcome: "refused", tasks: [], skipped, notices: [] } : record,
+    );
+    const waited = await run(["task", "wait", "t_1"], () => wait);
+    const shown = await run(["task", "show", "t_1"], () => record);
+    return [add.printed, waited.printed, shown.printed];
+  };
+  for (const printed of await added({ why: "cannot_continue" })) {
+    expect(printed).toContain("is from a site that can't continue a download");
+    expect(printed).toContain("arroxy task start-over t_1");
+  }
+  for (const printed of await added({ why: "another_file", size: 12_000_000 })) {
+    expect(printed).toContain("leads to another file: it is 12 MB, yours is 10 MB");
+    expect(printed).not.toContain("start-over");
+  }
+  for (const printed of await added({ why: "not_working" })) {
+    expect(printed).toContain("The link tried last didn't work");
+    expect(printed).not.toContain("start-over");
+  }
+});
+
+it("task show says under Start over what it deletes, and that it downloads the whole file from the link tried last", async () => {
+  const { record } = stoppedFile({ why: "cannot_continue" });
+  const shown = await run(["task", "show", "t_1"], () => record);
+  expect(shown.printed).toMatch(
+    /arroxy task start-over t_1.*\n\s+deletes the 4 MB kept and downloads the whole file from the link tried last\n/,
+  );
 });
 
 it("plan of a link that doesn't say whether it is one video or a list says so first, with the add that takes just one and the one that takes the whole list, and a gallery's in a gallery's words, each add the plan's own with its profile and choices; a link that says what it is gets no such line", async () => {
@@ -6494,6 +6732,10 @@ it("plan of a link that doesn't say whether it is one video or a list says so fi
       "audio",
       "--how-many",
       "5",
+      "--section.range-from",
+      "1:30",
+      "--section.range-to",
+      "2:00.5",
       "--set",
       'names.item="<title>"',
       "--set",
@@ -6502,7 +6744,7 @@ it("plan of a link that doesn't say whether it is one video or a list says so fi
     () => ({ planned: [planned("https://x.test/page/7", "unsaid")] }),
   );
   expect(own.printed).toContain(
-    `  just one video, the list's first if it is one: ${commandLine(["arroxy", "add", "--profile", "music", "--kind", "audio", "--names.item", "<title>", "--set", `names.list=${jsonWord({ a: 1 })}`, "--how-many", "1", "https://x.test/page/7"])}\n`,
+    `  just one video, the list's first if it is one: ${commandLine(["arroxy", "add", "--profile", "music", "--kind", "audio", "--section.range-from", "1:30", "--section.range-to", "2:00.5", "--names.item", "<title>", "--set", `names.list=${jsonWord({ a: 1 })}`, "--how-many", "1", "https://x.test/page/7"])}\n`,
   );
 });
 
@@ -6682,7 +6924,7 @@ it("task list --count-by sends the set's counts query, prints each count with it
 // alone (calls.ts, `rowsFind`: no fields, groups, sort, export or watch).
 it("a list offers --sort and --count-by only where its find takes them: a site page's rows and a video's comments neither, a question's listed entries a sort, the downloads both, with the keys they count by", async () => {
   const flags = async (noun: string) => {
-    const help = await helpOf([noun, "list", "--help"], newer());
+    const help = await helpOf([noun, "list", "--help"], newerOnce());
     expect(help.code).toBe(0);
     return help.printed;
   };
@@ -6711,7 +6953,7 @@ it("a list offers --sort and --count-by only where its find takes them: a site p
 // the core refuses for a site page's rows and a video's comments (refs.ts,
 // OneRef; calls.ts, WatchPayload).
 it("a noun has show only where the core gets its records by ref and watch only where it watches them: a site page's rows and a video's comments are listed alone, search suggestions shown alone", async () => {
-  const verbs = async (noun: string, view = newer()) => {
+  const verbs = async (noun: string, view = newerOnce()) => {
     const help = await helpOf([noun, "--help"], view);
     expect(help.code).toBe(0);
     return (help.printed.split("SUBCOMMANDS")[1] ?? "")
@@ -6869,7 +7111,7 @@ it("a site page's rows list each by its link, its title and the channel, length 
 
 // Bug: a passage's ref printed as `r1/5000`, its start in milliseconds,
 // read back as the passage at 5000 seconds.
-it("a passage's ref as passage list prints it reads back to the same passage, while --at or a word beside --result takes a time as a person types it", async () => {
+it("a passage's ref as passage show prints it reads back to the same passage, while --at or a word beside --result takes a time as a person types it", async () => {
   // Hand-written, modeled on records.ts, PassageRecord.
   const ref = { _tag: "passage", result: "r1", at: 5000 };
   const passage = {
@@ -6884,18 +7126,14 @@ it("a passage's ref as passage list prints it reads back to the same passage, wh
     end: 9000,
     text: "Hello there",
   };
-  const listed = await run(["passage", "list", "--result", "r1"], () => ({
-    _tag: "records",
-    records: [passage],
-  }));
-  expect(listed.code).toBe(0);
-  const word = listed.printed.split("\n")[0]!.split("  ")[0]!;
+  const first = await run(["passage", "show", "--result", "r1", "--at", "0:05"], () => passage);
+  const word = /^passage (\S+):$/m.exec(first.printed)![1]!;
   const shown = await run(["passage", "show", word], () => passage);
   expect(shown.code).toBe(0);
   expect(shown.calls).toEqual([{ method: "get", payload: { ref } }]);
   // A time a person types is a time, by flag or as the word beside one.
+  expect(first.calls).toEqual([{ method: "get", payload: { ref } }]);
   for (const args of [
-    ["--result", "r1", "--at", "0:05"],
     ["--result", "r1", "--at", "5"],
     ["--result", "r1", "5"],
   ]) {
@@ -7003,7 +7241,7 @@ it("a record named by more than one field takes a flag for each beside its word:
   expect(bare.code).toBe(2);
   expect(bare.calls).toEqual([]);
   expect(bare.printed).toMatch(/--site/);
-  const help = await helpOf(["search-suggestions", "show", "--help"], newer());
+  const help = await helpOf(["search-suggestions", "show", "--help"], newerOnce());
   expect(help.printed).toContain("arroxy search-suggestions show veritasium --site youtube");
   const address = "https://www.youtube.com/@veritasium";
   const page = await run(["site-page", "show", address], () => ({
@@ -7921,6 +8159,27 @@ it("takes a line typed in a terminal at a prompt of options by an option's value
   ).toEqual([{ choices: { "quality.height": 720 } }]);
 });
 
+// Bug: `answer` sent a folder as typed, or as a number, where `add` sends
+// `videos`, and the core refused it.
+it("a folder answers a question by the same words add takes, by its flag or typed in a terminal", async () => {
+  // Hand-written, modeled on planner.ts' prompt for a folder, which lists no options.
+  const question = choicesAsked([{ _tag: "choice", message: "Folder", choice: "folder" }]);
+  for (const [text, folder] of [
+    ["Videos", "videos"],
+    ["2024", "2024"],
+  ] as const) {
+    const r = await run(["answer", "7", "--folder", text, "--no-wait"], (m) =>
+      m === "get" ? question : changed,
+    );
+    expect(r.calls.find((c) => c.method === "edit")?.payload["batch"]).toMatchObject([
+      { patch: { choices: { folder } } },
+    ]);
+    expect(await answeredInTerminal(question, [["Folder: ", text]])).toEqual([
+      { choices: { folder } },
+    ]);
+  }
+});
+
 it("refuses an --instead its question doesn't offer by naming options whose keys read as numbers by name and key, as it bullets them", async () => {
   // Hand-written: a missing prompt's profile keys may read as numbers.
   const keys = asks(task7, {
@@ -8450,6 +8709,7 @@ const dubbedQuestion = () => {
   const planned = resolve({ types: {}, add: { "quality.formats": "ask" } }, offer, {
     homes: { ...homes, desktop: "/d" },
     home: "/d",
+    off: nothingOff,
   });
   const p = planned.prompts!.find((x) => x.key === "quality.formats")!;
   const asked = choicesAsked([
@@ -8649,7 +8909,7 @@ it("daemon stop and force-stop with no core running say none runs, and exit 0", 
 });
 
 it("each example in the help is a command whose flags and values the core's commands take", async () => {
-  const view = readSchema(served());
+  const view = viewOnce();
   // Each command's help is read once, however many examples run it.
   const read = new Map<string, Awaited<ReturnType<typeof helpOf>>>();
   const help = async (path: ReadonlyArray<string>) => {
@@ -8693,7 +8953,7 @@ it("each example in the help is a command whose flags and values the core's comm
 // still reads some characters: `$`, a backtick, `!` or `\` in bash or zsh, `$`
 // or a backtick in PowerShell, `%` in Command Prompt.
 it("each example in the help runs as pasted in zsh, bash and Command Prompt: a link with ? or & in it is in double quotes", async () => {
-  const view = readSchema(served());
+  const view = viewOnce();
   const examples = async (path: ReadonlyArray<string>) => {
     const r = await helpOf([...path, "--help"], view);
     expect(r.code).toBe(0);
@@ -8717,7 +8977,7 @@ it("each example in the help runs as pasted in zsh, bash and Command Prompt: a l
 });
 
 it("the help offers only flags that act and commands that exist: no library --wizard or --log-level, task's verbs as its commands, and a list's actions as a list's", async () => {
-  const view = readSchema(served());
+  const view = viewOnce();
   const top = await helpOf(["--help"], view);
   expect(top.code).toBe(0);
   expect(top.printed).not.toMatch(/--wizard|--log-level/);
@@ -8749,7 +9009,7 @@ it("the help offers only flags that act and commands that exist: no library --wi
 // Help has no record, so an action's message there fills no `{path}` or
 // `{output}`, and a flag the schema gives no words to says nothing.
 it("no command's help labels an action with a record's unfilled path, output, container, manager, kind, languages or label, or with words that say nothing without the record, such as a bare Tick, Dismiss, Not now, Test again or Undo, and each list or watch flag says what it takes", async () => {
-  const view = readSchema(served());
+  const view = viewOnce();
   const top = (await helpOf(["--help"], view)).printed;
   const nouns = (top.split("SUBCOMMANDS")[1] ?? "")
     .split("EXAMPLES")[0]!
@@ -8792,7 +9052,7 @@ it("no command's help labels an action with a record's unfilled path, output, co
 // `actionOn`'s `queue_notice`), so a newcomer reading the queue's help
 // tells the queue's own commands from a notice's.
 it("queue's help lists what only its notices offer apart from its own commands, under where to find those notices, and an action both offer once, among its own", async () => {
-  const view = readSchema(served());
+  const view = viewOnce();
   const help = (await helpOf(["queue", "--help"], view)).printed;
   const [own, notices] = (help.split("SUBCOMMANDS")[1] ?? "").split(
     "\nFrom the queue's notices (arroxy queue show lists those it has):\n",
@@ -8824,27 +9084,41 @@ it("queue's help lists what only its notices offer apart from its own commands, 
 // contract decides them (served.ts, which leaves out each setting and
 // action of an off area too).
 it("on a core that turns the release's areas off, the CLI has no command for what they own, which it has on a core with them on", async () => {
-  const commands = async (off: typeof offInRelease) => {
-    const schema = served(off);
-    const core = await fakeCore({ answer: () => schema });
-    const r = await runMain(["--help"], core.dir);
+  const on = viewOnce();
+  const released = readSchema(served(offInRelease));
+  const help = async (view: typeof on, ...of: ReadonlyArray<string>) => {
+    const r = await helpOf([...of, "--help"], view);
     expect(r.code).toBe(0);
-    return (r.printed.split("SUBCOMMANDS")[1] ?? "")
+    return r.printed;
+  };
+  const commands = async (view: typeof on) =>
+    ((await help(view)).split("SUBCOMMANDS")[1] ?? "")
       .split("EXAMPLES")[0]!
       .split("\n")
       .map((l) => l.trim().split(" ")[0]);
-  };
   const owned = ["passage", "site-page", "site-page-row", "site-comment", "search-suggestions"];
-  expect(await commands([])).toEqual(expect.arrayContaining(owned));
-  const off = await commands(offInRelease);
+  expect(await commands(on)).toEqual(expect.arrayContaining(owned));
+  const off = await commands(released);
   for (const name of owned) expect(off).not.toContain(name);
+  // A whole run asks the core that runs for its commands.
+  const core = await fakeCore({ answer: () => served(offInRelease) });
+  const whole = await runMain(["--help"], core.dir);
+  expect(whole.printed).toMatch(/\n\s+task\s/);
+  expect(whole.printed).not.toMatch(/\n\s+passage\s/);
+  // Nor a flag, a value or a verb of transcripts, or an example of one.
+  for (const of of [[], ["add"], ["result"], ["task"], ["defaults", "set"]]) {
+    expect(await help(released, ...of), of.join(" ")).not.toMatch(/transcript|drop-extra/i);
+  }
+  expect(await help(on, "add")).toMatch(/--transcript/);
+  expect(await help(on, "result")).toMatch(/make-transcript/);
+  expect(await help(on, "task")).toMatch(/drop-extra/);
 });
 
 // Gentle (a level, or `custom` with a factor) and the route
 // (`direct`, or `proxy` with a URL) took only `--set value=<JSON>`; and
 // `setting set tools.yt-dlp <path>` refused the path typed after the key.
 it("a setting whose value is a word or a tagged value takes the word, or the tagged value's fields alone: Gentle's level or factor, the route direct, through a proxy or like this computer; and the value typed after the key as --value takes it, but not both", async () => {
-  const core = await fakeCore({ answer: () => served() });
+  const core = await fakeCore({ answer: () => servedOnce() });
   const flags = async (key: string) => {
     const r = await runMain(["setting", "set", key, "--help"], core.dir);
     expect(r.code).toBe(0);
@@ -9018,7 +9292,7 @@ it("setting show and setting list say a setting's value line in the terminal's l
 it("setting show and setting list print under a setting the line Settings shows under it, the one that says nothing is sent while usage reports wait for an answer, and none where this computer can't apply the setting", async () => {
   // Settings' line under the usage reports switch (the window's catalog).
   const sends =
-    "Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site and whether you were signed in, and how setting up its tools went. It also sends how you use it, by name only: the features and buttons you used (command line and agent apps too), the settings you changed, and whether its requests, such as for a star on GitHub or for feedback, came up and got a yes. Our server also counts your country. The reports never hold your links, files, sign-ins or a setting's value.";
+    "Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site, why some failed and whether you were signed in, and how setting up its tools went. It also sends how you use it, by name only: the features and buttons you used (command line and agent apps too), whether you downloaded videos, sound, pictures or other files, the settings you changed, and whether its requests, such as for a star on GitHub or for feedback, came up and got a yes. Our server also counts your country. The reports never hold your links, files, sign-ins or a setting's value.";
   const show = async (record: Obj) =>
     (await run(["setting", "show", "usage_reports"], () => record)).printed;
   expect(await show(unsetSetting("usage_reports", true))).toContain(
@@ -9413,12 +9687,12 @@ it.each([["add"], ["plan"]])(
             {
               path: command === "add" ? ["inputs", index] : ["of", "inputs", index],
               code: "file_not_built",
-              message: "a file on disk as an input",
+              message: "a file on your computer as an input",
             },
           ],
         },
       });
-    const words = "Arroxy can't take a file from disk yet; give it a link";
+    const words = "Arroxy can't take a file from your computer yet; give it a link";
     // This very file exists, so it is typed as a file input, which the core refuses.
     const alone = await run([command, import.meta.filename], refusedAt(0));
     expect(alone.code).toBe(1);
@@ -9447,7 +9721,7 @@ it.each([["add"], ["plan"]])(
               {
                 path: command === "add" ? ["inputs", 0] : ["of", "inputs", 0],
                 code: "file_not_built",
-                message: "a file on disk as an input",
+                message: "a file on your computer as an input",
               },
               { path: ["start"], code: "not_built", message: "subscriptions" },
             ],
@@ -9554,7 +9828,7 @@ it.each([
 ] as const)(
   "a mistyped command or flag prints its error on the first line, then only the command that shows the rest, and exits 2: %j",
   async (args, printed) => {
-    const core = await fakeCore({ answer: () => served() });
+    const core = await fakeCore({ answer: () => servedOnce() });
     const r = await runMain(args, core.dir);
     expect(r.code).toBe(2);
     expect(r.printed.split("\n").filter((l) => l !== "")).toEqual(printed);
@@ -9563,7 +9837,7 @@ it.each([
 );
 
 it("with --json, a mistyped command's error is in English whatever language the terminal asks for", async () => {
-  const core = await fakeCore({ answer: () => served() });
+  const core = await fakeCore({ answer: () => servedOnce() });
   vi.stubEnv("LC_ALL", "es_ES.UTF-8");
   const r = await runMain(["xyzzy", "--json"], core.dir);
   expect(JSON.parse(r.standard)).toEqual({
@@ -9572,6 +9846,143 @@ it("with --json, a mistyped command's error is in English whatever language the 
   });
   const text = await runMain(["xyzzy"], core.dir);
   expect(text.printed).toContain('no tiene el comando "xyzzy"');
+});
+
+// Hand-written, modeled on PassageRecord and ResultRecord (records.ts).
+const passage = (
+  at: number,
+  text: string,
+  matches?: ReadonlyArray<{ from: number; to: number }>,
+  result = "r_1",
+) => ({
+  _tag: "passage",
+  ref: { _tag: "passage", result, at },
+  revision: "0",
+  message: "",
+  notices: [],
+  actions: [],
+  result: { _tag: "result", id: result },
+  at,
+  end: at + 4000,
+  text,
+  ...(matches === undefined ? {} : { matches }),
+});
+
+it("lists a transcript's paragraphs each led by its time, a search's matches between asterisks, those that touch as one, under each result when a list spans several, and shows one paragraph from the ref the core names, its start a number", async () => {
+  const listed = await run(["passage", "list", "--result", "r_1"], () => ({
+    _tag: "records",
+    records: [
+      passage(1000, "Welcome to the workshop."),
+      passage(60_000, "Measure twice, cut once.", [{ from: 0, to: 7 }]),
+      passage(3_723_000, "Thanks for watching."),
+    ],
+  }));
+  expect(listed.printed.trim().split("\n")).toEqual([
+    "0:01  Welcome to the workshop.",
+    "1:00  *Measure* twice, cut once.",
+    "1:02:03  Thanks for watching.",
+  ]);
+  const two = await run(["passage", "list", "--result", "r_1", "--result", "r_2"], () => ({
+    _tag: "records",
+    records: [
+      passage(2000, "Twice-measured", [
+        { from: 0, to: 5 },
+        { from: 5, to: 14 },
+      ]),
+      passage(1000, "Hello again.", undefined, "r_2"),
+    ],
+  }));
+  expect(two.printed.trim().split("\n")).toEqual([
+    "r_1",
+    "  0:02  *Twice-measured*",
+    "r_2",
+    "  0:01  Hello again.",
+  ]);
+  const shown = await run(["passage", "show", "r_1/60000"], () =>
+    passage(60_000, "Measure twice, cut once."),
+  );
+  expect(shown.calls[0]).toEqual({
+    method: "get",
+    payload: { ref: { _tag: "passage", result: "r_1", at: 60000 } },
+  });
+  expect(shown.printed.trim().split("\n")).toEqual([
+    "passage r_1/60000:",
+    "  1:00 to 1:04",
+    "  Measure twice, cut once.",
+  ]);
+});
+
+const resultWith = (more: Record<string, unknown>) => ({
+  _tag: "result",
+  ref: { _tag: "result", id: "r_1" },
+  revision: "0",
+  message: "Fixture subtitled",
+  notices: [],
+  actions: [],
+  state: "present",
+  transcripts: [],
+  ...more,
+});
+
+it("lists a result a search found with its hits under it, those past the first few counted, and shows which transcripts a result has or why it has none", async () => {
+  const found = await run(["result", "list", "--text", "measure"], () => ({
+    _tag: "records",
+    records: [
+      resultWith({
+        hits: {
+          count: 5,
+          top: [
+            {
+              at: 60_000,
+              end: 64_000,
+              text: "Measure twice, cut once.",
+              matches: [{ from: 0, to: 7 }],
+            },
+            { at: 125_000, end: 129_000, text: "Measure again.", matches: [{ from: 0, to: 7 }] },
+          ],
+        },
+      }),
+    ],
+  }));
+  expect(found.printed.trim().split("\n")).toEqual([
+    "r_1  Fixture subtitled",
+    "  1:00  *Measure* twice, cut once.",
+    "  2:05  *Measure* again.",
+    "  +3 more: arroxy passage list --result r_1 --text measure",
+  ]);
+  const has = await run(["result", "show", "r_1"], () =>
+    resultWith({
+      transcripts: [
+        {
+          source: "uploaded",
+          language: "en",
+          inSpokenLanguage: true,
+          made: "2025-12-07T12:00:00Z",
+          current: true,
+          duration: 110000,
+        },
+        {
+          source: "automatic",
+          inSpokenLanguage: false,
+          made: "2025-12-06T12:00:00Z",
+          current: false,
+          duration: 110000,
+        },
+      ],
+    }),
+  );
+  expect(has.printed).toContain(
+    "  transcript: the uploader's captions, English, made Dec 7, 2025\n",
+  );
+  expect(has.printed).toContain(
+    "  transcript: the site's automatic captions, made Dec 6, 2025 (not the one searched)\n",
+  );
+  const none = await run(["result", "show", "r_1"], () =>
+    resultWith({ transcriptChecked: { reason: "no_captions", at: "2025-12-07T12:00:00Z" } }),
+  );
+  expect(none.printed).toContain(
+    "  no transcript: the site has no captions for this item (checked Dec 7, 2025)\n",
+  );
 });
 
 it("help with no core answering shows daemon, says most commands are missing and why no core answered, from the app that a command such as task list starts one hidden, or with no desktop to open the app in that a command can't, and exits 0", async () => {
@@ -9678,7 +10089,7 @@ it("a core that can't be used says why in the catalog's words and what to do, ne
 });
 
 it("a command run with no app, finding a daemon that holds the folder but hasn't listened yet, says it waits for the core, once and not in JSON, and then uses it", async () => {
-  const ready = await fakeCore({ answer: () => served() });
+  const ready = await fakeCore({ answer: () => servedOnce() });
   const waiting = "Waiting for Arroxy's core to start";
   const run = async (args: ReadonlyArray<string>) => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-cli-"));
@@ -9746,7 +10157,7 @@ it("a core whose start failed is shown by its reason, with what the message does
   expect(hint).toContain(`dev.ts start --data ${shellWord(core.dir)}`);
 });
 
-it("task wait on a task the core has none of says so as task show does, and exits 1, its refusal kept whole in JSON", async () => {
+it("task wait on a task or a request the core has none of says so as its show does, and exits 1, its refusal kept whole in JSON", async () => {
   // Hand-written, as the core refuses a wait on a ref it has no record of (contract calls.ts, WaitAnswer).
   const refusal = {
     _tag: "invalid",
@@ -9756,6 +10167,16 @@ it("task wait on a task the core has none of says so as task show does, and exit
   const answer = (m: string) => (m === "wait" ? new Refused({ refusal }) : {});
   const text = await run(["task", "wait", "t_nope"], answer, [staysOpen]);
   expect([text.code, text.printed]).toEqual([1, "No task t_nope\nSee them: arroxy task list\n"]);
+  // Waited for as the request itself, which counts a download its link went on
+  // with: a filter of its tasks is empty then, which reads as done.
+  const request = await run(["task", "wait", "--request", "k"], answer, [staysOpen]);
+  expect(request.calls.find((c) => c.method === "wait")?.payload).toMatchObject({
+    ref: { _tag: "add", key: "k" },
+  });
+  expect([request.code, request.printed]).toEqual([
+    1,
+    "No request k\nSee them: arroxy request list\n",
+  ]);
   const json = await run(["--json", "task", "wait", "t_nope"], answer, [staysOpen]);
   expect(json.code).toBe(1);
   expect(JSON.parse(json.printed)).toEqual({ type: "refusal", value: refusal });
@@ -9821,7 +10242,7 @@ it("a command whose core ended its watch before it closed the session says Arrox
   // As the CLI runs, against a core whose watch ends, as a stopping core's
   // does: from the app, which a command opens hidden, it says so rather than
   // sending its reader to the window.
-  const core = await fakeCore({ answer: () => served() });
+  const core = await fakeCore({ answer: () => servedOnce() });
   const open: Start = () =>
     Effect.fail(new ConnectError({ code: "none_running", message: "none running" }));
   for (const [start, hint, desktop = true] of [
@@ -9863,79 +10284,102 @@ const settled = {
   onPerson: { count: 0, of: { _tag: "task", where: {} }, tasks: [] },
 };
 
-it("an add that settles with a list task whose notice offers a fix says it, with the command show writes", async () => {
+it("an add, or a wait on a task or a set, that settles with a list task whose notice offers a fix says it, with the command show writes", async () => {
   // Hand-written, modeled on the add test above and `kept_first`'s offer of the rest (codes.ts): a notice that is no why-nothing-was-made one, offering a fix.
-  const tasks = { _tag: "task", where: { add: ["k"] } };
+  // The groups count the list's download alone, never the done list's own task (calls.ts, WaitAnswer).
+  const tasks = { _tag: "task", where: { ids: ["t_1"] } };
   const fix = { _tag: "add", inputs: [{ _tag: "link", url: "https://x.test/c" }] };
-  const r = await run(["add", "https://x.test/c"], (m) =>
-    m === "add"
-      ? {
-          outcome: "created",
-          add: { _tag: "add", key: "k" },
-          tasks: [{ ref: task7.ref, input: 0, state: { _tag: "active" } }],
-          skipped: [],
-          notices: [],
-        }
-      : m === "wait"
+  const list = {
+    ref: task7.ref,
+    // A list whose site gave an empty title: the core names it by its link.
+    title: "https://x.test/c",
+    notices: [
+      {
+        code: "kept_first",
+        params: { count: 3 },
+        message: "Kept 3",
+        id: "n1",
+        cause: "choice",
+        at: "2026-12-22T00:00:00Z",
+        actions: [{ code: "polish", message: "Polish it", call: fix }],
+      },
+    ],
+  };
+  for (const args of [
+    ["add", "https://x.test/c"],
+    ["task", "wait", "7"],
+    ["task", "wait", "--site", "youtube"],
+  ]) {
+    const r = await run(args, (m) =>
+      m === "add"
         ? {
-            settled: true,
-            groups: [{ key: { state: "done" }, count: 1, of: tasks }],
-            onPerson: { count: 0, of: tasks, tasks: [] },
+            outcome: "created",
+            add: { _tag: "add", key: "k" },
+            tasks: [{ ref: task7.ref, input: 0, state: { _tag: "active" } }],
+            skipped: [],
+            notices: [],
           }
-        : m === "find"
+        : m === "wait"
           ? {
-              records: [
-                {
-                  _tag: "task",
-                  ref: task7.ref,
-                  summary: { link: "https://x.test/c", title: "A channel" },
-                  notices: [
-                    {
-                      code: "kept_first",
-                      params: { count: 3 },
-                      message: "Kept 3",
-                      id: "n1",
-                      actions: [{ code: "polish", message: "Polish it", call: fix }],
-                    },
-                  ],
-                },
-              ],
+              settled: true,
+              groups: [{ key: { state: "done" }, count: 1, of: tasks }],
+              onPerson: { count: 0, of: tasks, tasks: [] },
+              made: { ...madeNothing, each: [], lists: [list] },
             }
           : {},
-  );
-  expect(r.printed).toContain(
-    ['task 7 "A channel": Kept 3', "  Polish it: arroxy task polish 7 --from notice:n1", ""].join(
-      "\n",
-    ),
-  );
-  expect(r.printed).not.toContain("arroxy call");
-  expect(r.code).toBe(0);
+    );
+    expect(r.printed).toContain(
+      [
+        'task 7 "https://x.test/c": Kept 3',
+        "  Polish it: arroxy task polish 7 --from notice:n1",
+        "",
+      ].join("\n"),
+    );
+    expect(r.printed).not.toContain("arroxy call");
+    expect(r.code).toBe(0);
+  }
 });
 
+// What a settled wait brought (contract calls.ts, WaitAnswer's `made`), of nothing.
+const madeNothing = { count: 0, had: 0, size: 0, folders: 0, lists: [] };
+
 it("a wait that ends says of a finished file that it started over, and of any download which sound tracks its file type left out", async () => {
-  // Hand-written, modeled on FindAnswer's `projected` (calls.ts) and the two notices (codes.ts).
+  // Hand-written, modeled on WaitAnswer (calls.ts) and the two notices (codes.ts).
   const of = { _tag: "task", where: { ids: ["t_a", "t_b"] } };
-  const ended = (id: string, summary: Obj, code: string, params: Obj) => ({
+  const ended = (id: string, title: string, code: string, params: Obj) => ({
     ref: { _tag: "task", id },
-    fields: { summary, notices: [{ code, params, message: "", id: "n1", actions: [] }] },
+    title,
+    files: [],
+    notices: [
+      {
+        code,
+        params,
+        message: "",
+        id: "n1",
+        cause: "site",
+        at: "2026-12-22T00:00:00Z",
+        actions: [],
+      },
+    ],
   });
-  const r = await run(["task", "wait", "t_a"], (m, p) =>
+  const r = await run(["task", "wait", "t_a"], (m) =>
     m === "wait"
-      ? { ...settled, groups: [{ key: { state: "done" }, count: 2, of }] }
-      : m === "find" && p["fields"] !== undefined
-        ? {
-            _tag: "projected",
-            projected: [
-              ended("t_a", { title: "a.zip", sort: "archive" }, "started_over", {
-                why: "file_changed",
-              }),
-              ended("t_b", { title: "A film" }, "one_sound_track", {
+      ? {
+          ...settled,
+          groups: [{ key: { state: "done" }, count: 2, of }],
+          made: {
+            ...madeNothing,
+            count: 2,
+            each: [
+              ended("t_a", "a.zip", "started_over", { why: "file_changed" }),
+              ended("t_b", "A film", "one_sound_track", {
                 container: "mp3",
                 languages: ["de", "fr"],
               }),
             ],
-          }
-        : { _tag: "records", records: [] },
+          },
+        }
+      : {},
   );
   expect(r.printed).toContain('task t_a "a.zip": Started over: the file changed at its site');
   expect(r.printed).toContain(
@@ -9943,28 +10387,32 @@ it("a wait that ends says of a finished file that it started over, and of any do
   );
 });
 
-it("an add says how it went in a person's words, and once its downloads end, each by its title with where its files are, one already had saying so, and how many in all with the command that lists them; a wait on a filtered set says how many, and --json looks up no files", async () => {
-  // Hand-written, modeled on AddReport and WaitAnswer (calls.ts), the core's
-  // wait groups naming their tasks by id (tasks.ts), and a done task's record
-  // (records.ts, `name`, `outputs`; a duplicate's notice, codes.ts).
-  const tasks = { _tag: "task", where: { ids: ["t_a", "t_b"] } };
-  const done = (
-    id: string,
-    name: string,
-    files: ReadonlyArray<string>,
-    notices: Array<Obj> = [],
-  ) => ({
-    _tag: "task",
+it("an add says how it went in a person's words, and once its downloads end, each by its title with how good it is and where its files are, one already had saying so and one deleted since saying that; many by their folder, how many lack the same and the command that lists those, none where only their ids do; it asks the core for nothing more", async () => {
+  // Hand-written, modeled on AddReport and WaitAnswer (calls.ts).
+  const tasks = { _tag: "task", where: { ids: ["t_a", "t_b", "t_c"] } };
+  const done = (id: string, title: string, more: Obj) => ({
     ref: { _tag: "task", id },
-    name,
-    notices,
-    outputs: [
-      { output: "subtitles", required: false, state: "delivered", files: [`${files[0]}.en.srt`] },
-      { output: "media", required: true, state: "delivered", files },
-    ],
+    title,
+    files: [],
+    notices: [],
+    ...more,
   });
-  const finds: Array<Obj> = [];
-  const answer = (m: string, p: Obj) =>
+  const result = (state: string, height: number) => ({
+    ref: { _tag: "result", id: "r1" },
+    state,
+    size: 38_174_174,
+    media: { size: 38_174_174, height },
+  });
+  const each = [
+    done("t_a", "Caminandes 3: Llamigos", {
+      files: ["/films/Caminandes 3.mp4", "/films/Caminandes 3.jpg", "/films/Caminandes 3.srt"],
+      moreFiles: 1,
+      result: result("present", 720),
+    }),
+    done("t_b", "Me at the zoo", { had: true, files: ["/films/Me at the zoo.mp4"] }),
+    done("t_c", "A film", { result: result("deleted", 1080) }),
+  ];
+  const answer = (made: Obj) => (m: string) =>
     m === "add"
       ? {
           outcome: "created",
@@ -9979,63 +10427,73 @@ it("an add says how it went in a person's words, and once its downloads end, eac
       : m === "wait"
         ? {
             settled: true,
-            groups: [{ key: { state: "done" }, count: 12, of: tasks }],
+            groups: [{ key: { state: "done" }, count: 3, of: tasks }],
             onPerson: { count: 0, of: tasks, tasks: [] },
+            made: { ...madeNothing, ...made },
           }
-        : m === "find" && ((p["of"] as Obj)["where"] as Obj)["listTask"] === false
-          ? (finds.push(p),
-            {
-              _tag: "records",
-              total: 12,
-              records: [
-                done("t_a", "Caminandes 3: Llamigos", [
-                  "/films/Caminandes 3.mp4",
-                  "/films/Caminandes 3.jpg",
-                  "/films/Caminandes 3.info.json",
-                ]),
-                done(
-                  "t_b",
-                  "Me at the zoo",
-                  ["/films/Me at the zoo.mp4"],
-                  [{ code: "duplicate", message: "Already had: ended as a duplicate", id: "n1" }],
-                ),
-              ],
-            })
-          : { _tag: "records", records: [] };
-  const r = await run(["add", "https://x.test/a", "https://x.test/b"], answer);
+        : {};
+  const r = await run(["add", "https://x.test/a", "https://x.test/b"], answer({ each }));
   expect(r.code).toBe(0);
   expect(r.printed).toContain("Added 2 downloads\n  task t_a\n  task t_b\n");
   expect(r.printed).toContain(
     [
-      "12 done",
+      "3 done",
       "  Caminandes 3: Llamigos",
+      "    720p, 38 MB",
       "    /films/Caminandes 3.mp4",
       "    /films/Caminandes 3.jpg",
-      "    /films/Caminandes 3.info.json",
+      "    /films/Caminandes 3.srt",
       "    and 1 more file",
       "  Me at the zoo: already had, so nothing was downloaded again",
       "    /films/Me at the zoo.mp4",
-      "    /films/Me at the zoo.mp4.en.srt",
-      "  12 done in all: arroxy task list --request k --state done --list-task false",
+      "  A film",
+      "    1080p, 38 MB",
+      "    Removed in Arroxy, its record kept",
     ].join("\n"),
   );
-  // Only the wait's own done downloads, a few, not a list's own task.
-  expect(finds).toEqual([
-    { of: { _tag: "task", where: { ids: ["t_a", "t_b"], listTask: false } }, page: { limit: 10 } },
-  ]);
-  // One task's wait lists them under it; a set named by filters, which no
-  // command here retypes, says how many alone.
-  expect((await run(["task", "wait", "t_l"], answer)).printed).toContain(
-    "  12 done in all: arroxy task list --under t_l --state done --list-task false",
+  expect(r.calls.filter((c) => c.method === "find")).toEqual([]);
+  const lots = (of: Obj) => ({
+    count: 2_988,
+    had: 100,
+    size: 38_174_174,
+    folder: "/films",
+    folders: 2,
+    notices: {
+      count: 41,
+      of,
+      most: [
+        {
+          code: "quality_below",
+          params: { picked: "1080p", arrived: "720p" },
+          message: "Arrived at 720p, below the 1080p picked",
+          count: 41,
+        },
+      ],
+    },
+  });
+  const many = answer(
+    lots({ _tag: "task", where: { add: ["k"], state: ["done"], notice: ["quality_below"] } }),
   );
-  const set = await run(["task", "wait", "--site", "youtube"], answer);
-  expect(set.printed).toContain("\n  12 done in all\n");
-  expect(set.printed).not.toContain("undefined");
-  // --json prints the wait's answer as it came, so it looks up no files.
-  finds.length = 0;
-  const json = await run(["--json", "add", "https://x.test/a"], answer);
-  expect(json.printed).not.toContain("Caminandes");
-  expect(finds).toEqual([]);
+  const said = [
+    "  38 MB in 2 folders in /films",
+    "  100 of them you already had, so they weren't downloaded again",
+    "  41 of them: Arrived at 720p, below the 1080p picked",
+  ].join("\n");
+  expect((await run(["add", "https://x.test/a"], many)).printed).toContain(
+    `${said}\n  See them: arroxy task list --request k --state done --list-task false --notice quality_below`,
+  );
+  expect((await run(["task", "wait", "t_l"], many)).printed).toContain(
+    `${said}\n  See them: arroxy task list --under t_l --state done --list-task false --notice quality_below`,
+  );
+  // Known by their ids alone, as where a link went on with another add's
+  // download, no filter of the add's lists them, so no command does.
+  const byIds = await run(["add", "https://x.test/a"], answer(lots(tasks)));
+  expect(byIds.printed).toContain(said);
+  expect(byIds.printed).not.toContain("See them");
+  // A set named by filters, which no command here retypes, names none.
+  const set = await run(["task", "wait", "--site", "youtube"], many);
+  expect(set.printed).toContain(said);
+  expect(set.printed).not.toContain("See them");
   // Nothing added says so, rather than a code and a count of none.
   const none = await run(["add", "notalink"], () => ({
     outcome: "refused",
@@ -10121,7 +10579,7 @@ it("--timeout of a length it can't read is a usage error naming the forms, and n
   // As the CLI runs, against a core: the error first, then where to see the rest.
   const waits: Array<unknown> = [];
   const core = await fakeCore({
-    answer: (m, payload) => (m === "wait" && waits.push(payload), served()),
+    answer: (m, payload) => (m === "wait" && waits.push(payload), servedOnce()),
   });
   const asRun = await runMain(["task", "wait", "7", "--timeout", "soon"], core.dir);
   expect(asRun.code).toBe(2);

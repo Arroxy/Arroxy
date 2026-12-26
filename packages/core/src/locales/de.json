@@ -94,11 +94,6 @@
       "commands-paste-anywhere": "Unter Windows funktionieren Befehle, die Arroxy Ihnen zum Kopieren anzeigt, jetzt auch in der Eingabeaufforderung.",
       "safer-explore_lead": "„Erkunden“ ist sicherer.",
       "safer-explore": "„Erkunden“ nutzt eine neuere Browser-Engine mit Sicherheitskorrekturen aus November und Dezember. Ein Fenster, das von einer Website geöffnet wird, zeigt immer die Adresse dieser Website, und wenn eine Seite von sich aus einen Download starten will, fragt Arroxy Sie vorher."
-    },
-    "v1_2_2": {
-      "own-tools-only": "Wenn Arroxy auf Ihrem Computer nach Tools sucht, startet es nur die, die Sie selbst ausgewählt haben.",
-      "agents-trial-run": "Wenn ein KI-Agent einen Probelauf für eine Änderung oder eine Löschung anfordert, die Anfrage aber falsch formuliert, weist Arroxy ihn jetzt darauf hin, statt die Aktion wirklich auszuführen.",
-      "one-plan-at-a-time": "Wenn Sie tausend oder mehr Links einfügen und erst einmal liegen lassen, beendet sich Arroxy nicht mehr nach ein paar Minuten von selbst."
     }
   }
 }

@@ -32115,36 +32115,7 @@
       },
       "review": "ok",
       "back": "Explore runs on a newer browser engine, with security fixes from November and December. A window opened by a site always shows that site's address, and when a page starts a download by itself, Arroxy first asks for your consent."
-    },
-    "notes.v1_2_2.agents-trial-run": {
-      "hash": "d89986509e18a96f",
-      "meaning": "f1cb6c5e41c399bf",
-      "review": "ok",
-      "back": "If an AI agent asks for a trial run of a change or a deletion but words the request badly, Arroxy will now inform it of this instead of actually carrying out the operation."
-    },
-    "notes.v1_2_2.one-plan-at-a-time": {
-      "hash": "c212121cafb39a89",
-      "meaning": "56ad7cfa2e1f960f",
-      "terms": {
-        "link": "link"
-      },
-      "review": "ok",
-      "back": "Pasting a thousand or more links and leaving them for later no longer causes Arroxy to stop working after a few minutes."
-    },
-    "notes.v1_2_2.own-tools-only": {
-      "hash": "2dc3aec38bfc26bb",
-      "meaning": "3f77b29d50df4981",
-      "terms": {
-        "tool": "narzędzie",
-        "computer": "komputer"
-      },
-      "review": "ok",
-      "back": "When Arroxy looks for tools on your computer, it runs only those chosen by you."
     }
-  },
-  "models": {
-    "review": "codex",
-    "translate": "default"
   },
   "glossary": {
     "download": "pobieranie",

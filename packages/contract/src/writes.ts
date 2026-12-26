@@ -63,6 +63,7 @@ import {
   oneOf,
   opt,
   optDescribed,
+  pair,
   struct,
   tagged,
   vstruct,
@@ -297,6 +298,7 @@ export const AddFacts = vstruct({
       tray: "The tray's menu",
       clipboard: "A link the clipboard watch offered",
       explore: "The built-in browser",
+      explore_downloads: "The built-in browser, with Downloads open beside its page",
     }),
   ),
   // Add it again: the entry it came from, whose list's folder and library
@@ -444,11 +446,15 @@ export const TaskW = writable(
     // downloading now (its action's code is `new_link`).  The write answers at
     // once and the link is looked up next: the download goes on from what it
     // has, or is left as it was and holds `link_stopped`, whose `refused`
-    // says why.  Skipped as `ignored_input` for what is no link Arroxy
-    // downloads, as `ended` on a download that is done, and as `not_settable`
+    // says why.  Where no look-up found the file yet, since its site refused
+    // the link (`link_refused`, `link_refused_signed_in`), the new one takes the
+    // old one's place, until one leads to the file.  Skipped as `ignored_input`
+    // for what is no link Arroxy downloads, and there for one that names a list
+    // too, as `ended` on a download that is done, and as `not_settable`
     // on any other or beside a Retry.
     newLink: SiteText,
-    // Open: a done task's main file in its app, on the computer the core runs
+    // Open: a done task's main file, or the transcript of one that only made
+    // that, in its app, on the computer the core runs
     // on alone: the daemon starts the computer's own opener for a kind an app
     // only shows or plays, else reveals the file in its folder (ARCHITECTURE.md,
     // Subprocesses and files, "Open starts the computer's own opener on a
@@ -473,8 +479,9 @@ export const TaskW = writable(
     // revision and changes none.  Beside another intent, `not_settable`.
     savedAnswer: struct({ choices: opt(PlainLayerPatch), pick: opt(Pick) }),
     // A quiet look-up's tick in its paste: false leaves it out of its add's
-    // Download, which removes it as Clear does.  On any other task,
-    // `not_settable`.
+    // Download, which removes it as Clear does.  In a paste of several, a
+    // link you have or have in Downloads starts unticked; true downloads it
+    // again.  On any other task, `not_settable`.
     ticked: Schema.Boolean,
     // Download the rest, on a list's task: lifts one list's budget and
     // walks it on past the entries its add decided, within the current walk
@@ -548,7 +555,8 @@ export const AddW = writable(
     },
     choices: layer(Layer, LayerPatch),
     // The speed limit its tasks follow unless they, or a list's task above
-    // them, have one (TaskW's `speedLimit`).
+    // them, have one (TaskW's `speedLimit`).  A paste's goes, as its start
+    // time does, once its last download is removed.
     speedLimit: unsettable(ByteRate, addSpeedLimit),
     schedule: unsettable(
       Schedule,
@@ -562,6 +570,11 @@ export const AddW = writable(
     versions: UseCurrent,
     back: Back,
     accept: AddAccept,
+    // Takes back the profile it was given: each link gets what its line
+    // gives, as an add that names none, and follows it while the paste waits
+    // for its Download.  Refused as `not_settable` once any of it is past
+    // that, and beside `profile`, `remember` or `accept` as `conflict`.
+    inheritProfile: Yes,
     // Remember for its sites: the add's profile, the one this patch names
     // or else the one it has, becomes the profile of each site its links
     // are at, in this same write, so the add and its sites never disagree
@@ -569,10 +582,10 @@ export const AddW = writable(
     remember: Yes,
     // On a paste: removes its links still looked up, its started
     // downloads kept, the add going with its last task; a paste the person
-    // changed (a link unticked, an answer saved) is set aside instead, and
-    // the report offers its Undo (`restore_paste`) until a time the core
-    // sets (ARCHITECTURE.md, Adds and subscriptions, "A paste is one
-    // look-up add").  Beside another intent, `conflict`.
+    // changed (a link unticked, one they have ticked, an answer saved) is
+    // set aside instead, and the report offers its Undo (`restore_paste`)
+    // until a time the core sets (ARCHITECTURE.md, Adds and subscriptions,
+    // "A paste is one look-up add").  Beside another intent, `conflict`.
     clear: Yes,
     // Undo, on a paste set aside: brings it back as it was, and removes the
     // links of the device's paste waiting now, as Clear would.  Once its
@@ -747,7 +760,8 @@ export const hotkeyRefusal = (
 export const Hotkey = annotate(
   checked(
     struct({
-      key: HotkeyKey,
+      // A client reads a key a newer core takes as it came.
+      key: pair(HotkeyKey, OwnText),
       modifiers: arr(
         enumOf("HotkeyModifier", {
           primary: "Cmd on macOS, Ctrl elsewhere",
@@ -775,6 +789,11 @@ const SearchEngine = enumOf("SearchEngine", {
   bing: "Bing",
   youtube: "YouTube",
 });
+const DownloadsSide = enumOf("DownloadsSide", { right: "On the right", left: "On the left" });
+const DownloadsPosition = enumOf("DownloadsPosition", {
+  beside: "Beside the site, which narrows",
+  over: "Over the site, which keeps its width",
+});
 const Zoom = Schema.Int.check(
   Schema.isBetween({ minimum: 50, maximum: 300 }, takesNote("zoom_percent", { min: 50, max: 300 })),
 );
@@ -792,6 +811,8 @@ export const DeviceShipped = struct({
   zoom: opt(Zoom),
   notifications: opt(Schema.Boolean),
   searchEngine: opt(SearchEngine),
+  downloadsSide: opt(DownloadsSide),
+  downloadsPosition: opt(DownloadsPosition),
 });
 
 // A device's own preferences; settings are only the core's.  Unset, each
@@ -830,19 +851,41 @@ export const DeviceW = writable(
     zoom: unsettable(Zoom, "The window's zoom, in percent"),
     notifications: unsettable(Schema.Boolean, "Notify when downloads need a person"),
     searchEngine: unsettable(SearchEngine, "Explore's search engine"),
+    // Its profile for every link, each line of the sites' and kinds' asleep.
+    oneProfile: unsettable(
+      Schema.Boolean,
+      "Every link gets its profile, but where that takes nothing of what the link holds",
+    ),
+    downloadsSide: unsettable(DownloadsSide, "The side of Explore's page its Downloads stand on"),
+    downloadsPosition: unsettable(
+      DownloadsPosition,
+      "Whether its Downloads stand beside Explore's page or over it",
+    ),
   },
-  { ...dismiss },
+  {
+    ...dismiss,
+    // What the core can't see and usage reports name, as `AddFacts.from` is
+    // for an add: it changes nothing, so its report says `unchanged`.
+    opened: optDescribed(
+      enumOf("DeviceOpened", { explore: "Explore, the desktop app's browser" }),
+      "What its person just opened, for usage reports, if they are on; nothing keeps it",
+    ),
+  },
 );
 
 // A site's own settings, apart from its sign-in, so signing out never
 // forgets them and forgetting them never signs out.  `profile`: the profile
 // its links get when an add names none, above the device's own profile;
-// `null` forgets it.  A removed profile is refused per ref; removing a
-// profile forgets it on every site that named it (settings.ts, "Removing a
-// profile").
+// `null` forgets it.  `off`: its links go by the next line, and it keeps its
+// profile, a removed one too.  A removed profile is refused per ref while it
+// is on; removing a profile switches it off on every site that named it
+// (settings.ts, "Removing a profile").
 export const SiteW = writable(
   {
     profile: unsettable(ProfileKey, "The profile its links get when an add names none"),
+    // The profile is kept but its links go by the next line.  Off by itself
+    // once its profile is removed; set again with a profile, it is on.
+    off: unsettable(Yes, "Keep its profile, but don't use it"),
   },
   {},
 );
@@ -851,8 +894,8 @@ export const SiteW = writable(
 
 // The add's spec, as AddW declares it, plus what only `add` takes.  Each
 // input becomes a task at once; a subscription's `start` defaults to this
-// call's time; `profile` absent gives each link its site's profile, else
-// the session device's active one.
+// call's time; `profile` absent gives each link what its line gives
+// (`ProfileFrom`).
 const { profile: _profile, ...addSpec } = AddW.specFields;
 export const addPayload = {
   key: optDescribed(
@@ -860,7 +903,10 @@ export const addPayload = {
     "Your own key for this add: the same key again never adds twice; absent, the core makes one",
   ),
   ...addSpec,
-  profile: opt(ProfileKey),
+  profile: optDescribed(
+    ProfileKey,
+    "Name one only when the person picked it: it holds for every link here; absent, each link gets its site's, its kind's or else the device's",
+  ),
   want: optDescribed(GroupWant, "Whether its downloads run or wait paused; absent: run"), // the add's own
   // Written on each task it creates: Download now in one call.
   taskWant: optDescribed(Now, "now: each download it makes starts at once, beside the queue"),
@@ -1275,8 +1321,8 @@ export const EditItem = annotate(
 // download runs, ended or what holds it, never its place in line; one over
 // a set (`where`), an add or the queue answers once its wants are stored,
 // never waiting on thousands of offers: a download it pauses starts nothing
-// more, and one that runs stops within moments, which its record's `steps`
-// show.
+// more, and one that runs, or was just starting, stops within moments, which
+// its record's `steps` show.
 export const editPayload = {
   batch: reqDescribed(
     arr(EditItem),

@@ -94,11 +94,6 @@
       "commands-paste-anywhere": "En Windows, los comandos que Arroxy te muestra para copiar también funcionan ahora en el Símbolo del sistema.",
       "safer-explore_lead": "Explorar ahora es más seguro.",
       "safer-explore": "Explorar usa un motor de navegador más reciente, con correcciones de seguridad de noviembre y diciembre. Una ventana abierta por un sitio siempre muestra la dirección de ese sitio, y si una página intenta iniciar una descarga por su cuenta, Arroxy te pregunta antes."
-    },
-    "v1_2_2": {
-      "own-tools-only": "Cuando Arroxy busca herramientas en tu equipo, solo ejecuta las que tú elegiste.",
-      "agents-trial-run": "Si un agente de IA pide simular un cambio o una eliminación, pero formula mal la solicitud, Arroxy ahora se lo indica en lugar de realizar la operación de verdad.",
-      "one-plan-at-a-time": "Si pegas mil enlaces o más y los dejas en espera, Arroxy ya no se cierra a los pocos minutos."
     }
   }
 }

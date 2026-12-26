@@ -44,15 +44,17 @@ export type Labels = Readonly<
       readonly label: string;
       readonly everyday: boolean;
       readonly named?: boolean;
-      /** The English setting names (`settingNames`), which name no screen though they hold its name. */
+      /** The English setting names and Settings' page names (`settingNames`), which name no screen though they hold its name. */
       readonly settings?: ReadonlyArray<string>;
     }
   >
 >;
 
 /**
- * The app's setting names in English: the client catalog's strings under
- * `setting.` that are a name, not a hint or a sentence ("Downloads at once").
+ * The names in English of the app's settings and of Settings' own pages, from
+ * every package's strings: those under `setting.` that are a name, not a hint
+ * or a sentence ("Downloads at once"), and those under `settings.section.`
+ * ("Profiles for links").
  */
 export const settingNames = (
   english: ReadonlyArray<{ readonly path: string; readonly text: string }>,
@@ -60,7 +62,7 @@ export const settingNames = (
   english
     .filter(
       (e) =>
-        e.path.startsWith("setting.") &&
+        /^(setting|settings\.section)\./.test(e.path) &&
         !e.path.endsWith("Hint") &&
         !/[.!?{]/.test(e.text) &&
         e.text.includes(" "),

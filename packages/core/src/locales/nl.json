@@ -94,11 +94,6 @@
       "commands-paste-anywhere": "In Windows werken opdrachten die Arroxy je laat zien om te kopiëren nu ook in Opdrachtprompt.",
       "safer-explore_lead": "Verkennen is veiliger.",
       "safer-explore": "Verkennen draait op een nieuwere browserengine, met beveiligingspatches uit november en december. Een venster dat door een site wordt geopend, toont altijd het adres van die site, en als een pagina uit zichzelf een download wil starten, vraagt Arroxy het je eerst."
-    },
-    "v1_2_2": {
-      "own-tools-only": "Als Arroxy op je computer naar hulpprogramma's zoekt, start het alleen de hulpprogramma's die je zelf hebt gekozen.",
-      "agents-trial-run": "Als een AI-agent om een proefrun van een wijziging of verwijdering vraagt maar het verzoek verkeerd formuleert, meldt Arroxy dat nu in plaats van de actie echt uit te voeren.",
-      "one-plan-at-a-time": "Als je duizend of meer links plakt en ze laat staan, sluit Arroxy zichzelf na een paar minuten niet meer af."
     }
   }
 }

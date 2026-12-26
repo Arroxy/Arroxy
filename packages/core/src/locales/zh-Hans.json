@@ -94,11 +94,6 @@
       "commands-paste-anywhere": "在 Windows 上，Arroxy 显示出来供你复制的命令现在也能在命令提示符中使用。",
       "safer-explore_lead": "更安全的“探索”。",
       "safer-explore": "“探索”采用了更新的浏览器引擎，包含 11 月和 12 月的安全修复。网站打开的窗口始终会显示该网站的地址；如果页面试图自行开始下载，Arroxy 会先询问你。"
-    },
-    "v1_2_2": {
-      "own-tools-only": "在你的电脑上查找工具时，Arroxy 只会启动你自己选择的工具。",
-      "agents-trial-run": "如果 AI 智能体想试运行一项更改或删除，但请求写得不对，Arroxy 现在会指出问题，而不会真的执行。",
-      "one-plan-at-a-time": "粘贴一千个或更多链接后放着不动，几分钟后 Arroxy 也不会再自行停止运行。"
     }
   }
 }

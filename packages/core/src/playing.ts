@@ -11,7 +11,7 @@ import type { DownloaderError, Fetched, Offer, Pick } from "@arroxy/engine/value
 import { Deferred, Effect } from "effect";
 import { dataFolderFiles as files } from "./files.ts";
 import type { StepRef } from "./model.ts";
-import { playPicks } from "./play-picks.ts";
+import { type Named, playPicks } from "./play-picks.ts";
 import type { Playback } from "./playback.ts";
 import type { FetchData, OwnEnded, SiteEnded, Started } from "./sites.ts";
 import type { Micros } from "./time.ts";
@@ -22,6 +22,7 @@ export interface PlaybackPaths {
   readonly media?: string;
   readonly duration: number; // ms; 0 for a live stream
   readonly live?: true; // a live stream, its manifest moving as it goes on
+  readonly pictures?: ReadonlyArray<Named>;
   readonly captions: ReadonlyArray<{
     readonly language: string;
     readonly label: string;
@@ -379,7 +380,7 @@ export const makePlaying = (deps: PlayingDeps) => {
         _tag: "opened",
         paths: {
           ...(chosen._tag === "ladder" || chosen._tag === "listed"
-            ? { manifest: opened.paths.manifest }
+            ? { manifest: opened.paths.manifest, pictures: chosen.pictures }
             : { media: `/play/${run.id}/media/0` }),
           duration: Math.round(duration * 1000),
           ...(t.offer.live === "live" ? { live: true as const } : {}),

@@ -150,7 +150,7 @@ function standInMain() {
     canBack: false,
     canForward: false,
     loading: false,
-    adBlock: true,
+    adBlock: "on",
     pageZoom: 100,
   };
   // The renderer's listeners on a channel the main process sends on.
@@ -199,7 +199,7 @@ function standInMain() {
       env,
       prompt: `Add Arroxy's MCP server to your MCP settings.\n${JSON.stringify(entry, null, 2)}`,
       onPath: c._tag === "installed" || c._tag === "by_package",
-      apps: ["claude", "cursor", "vscode", "lmstudio", "kiro"],
+      apps: ["claude", "cursor", "vscode", "vscodium", "lmstudio", "kiro"],
     };
   };
   let updateRefused: string | undefined;
@@ -249,7 +249,7 @@ function standInMain() {
               : v._tag === "reload"
                 ? { problem: undefined }
                 : v._tag === "adBlock"
-                  ? { adBlock: v.on }
+                  ? { adBlock: v.on ? "on" : "off" }
                   : v._tag === "pageZoom"
                     ? { pageZoom: v.pageZoom }
                     : {},
@@ -291,6 +291,7 @@ function standInMain() {
       revealed.push(file);
       return "missing";
     },
+    "arroxy:show-logs": async () => void revealed.push("logs"),
     "arroxy:pick": async (need: string, title: string, at?: string) => {
       picks.push({ need, title, ...(at === undefined ? {} : { at }) });
       return picked;

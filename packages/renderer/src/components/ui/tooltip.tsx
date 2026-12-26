@@ -3,7 +3,7 @@
 import { createContext, useContext, useState } from "react";
 import { Tooltip as TooltipPrimitive } from "@base-ui/react/tooltip";
 import { cn } from "@/lib/utils";
-import { usePortalContainer } from "@/components/portal-container";
+import { usePopupRoom, usePortalContainer } from "@/components/portal-container";
 
 function TooltipProvider({ delay = 0, ...props }: TooltipPrimitive.Provider.Props) {
   return <TooltipPrimitive.Provider data-slot="tooltip-provider" delay={delay} {...props} />;
@@ -68,10 +68,12 @@ function TooltipContent({
 }: TooltipPrimitive.Popup.Props &
   Pick<TooltipPrimitive.Positioner.Props, "align" | "alignOffset" | "side" | "sideOffset">) {
   const container = usePortalContainer();
+  const room = usePopupRoom();
   const overPage = useContext(OverPage);
   return (
     <TooltipPrimitive.Portal container={container}>
       <TooltipPrimitive.Positioner
+        {...room}
         align={align}
         alignOffset={alignOffset}
         side={side ?? (overPage ? "inline-end" : "top")}

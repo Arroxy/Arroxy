@@ -1,0 +1,1 @@
+Retry of a video that was downloaded but couldn't be put in its folder now delivers that video, as long as your choices still ask for it. Before, when the site listed fewer qualities at that moment, Arroxy deleted it and downloaded a smaller one.

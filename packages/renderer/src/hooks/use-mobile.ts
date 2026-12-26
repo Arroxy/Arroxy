@@ -17,3 +17,15 @@ export function useIsMobile() {
 
   return !!isMobile;
 }
+
+/** Whether the window is narrower than `rem`, which larger words and a larger zoom come to sooner. */
+export const useNarrower = (rem: number) =>
+  React.useSyncExternalStore(
+    (heard) => {
+      window.addEventListener("resize", heard);
+      return () => window.removeEventListener("resize", heard);
+    },
+    () =>
+      window.innerWidth <
+      rem * (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16),
+  );

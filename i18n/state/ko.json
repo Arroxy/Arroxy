@@ -30001,36 +30001,7 @@
       },
       "review": "ok",
       "back": "Explore runs on a newer browser engine that includes the November and December security fixes. A window a site opens always shows that site's address. When a page tries to start a download by itself, Arroxy asks the user first."
-    },
-    "notes.v1_2_2.agents-trial-run": {
-      "hash": "d89986509e18a96f",
-      "meaning": "f1cb6c5e41c399bf",
-      "review": "ok",
-      "back": "If an AI agent requests a trial run of a change or a deletion in the wrong form, Arroxy now tells it what is wrong without actually running it."
-    },
-    "notes.v1_2_2.one-plan-at-a-time": {
-      "hash": "c212121cafb39a89",
-      "meaning": "56ad7cfa2e1f960f",
-      "terms": {
-        "link": "링크"
-      },
-      "review": "ok",
-      "back": "Even if you paste a thousand or more links and leave them as they are, Arroxy no longer shuts down by itself after a few minutes."
-    },
-    "notes.v1_2_2.own-tools-only": {
-      "hash": "2dc3aec38bfc26bb",
-      "meaning": "3f77b29d50df4981",
-      "terms": {
-        "tool": "도구",
-        "computer": "컴퓨터"
-      },
-      "review": "ok",
-      "back": "When Arroxy looks for tools on the computer, it runs only the tools you selected yourself."
     }
-  },
-  "models": {
-    "review": "codex",
-    "translate": "default"
   },
   "glossary": {
     "download": "다운로드",

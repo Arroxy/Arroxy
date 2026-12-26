@@ -19,13 +19,42 @@
 #   scripts/sbx-test.sh packages/blackbox/test/media.tools.test.ts -t 'pauses a DASH'
 #   scripts/sbx-test.sh -- pnpm check       any command, after --
 #
+# On a Mac a run waits for a slot of the heavy-work limit (heavy.ts), as tests
+# do there: the sandbox shares its CPUs and memory, and can't see who waits.
+# A run of one test file, which has one worker, takes half a slot, unless it
+# opens the window or tests a package.
+#
 # Run it from the worktree; paths are from its root.  ARROXY_SBX names the sandbox (default
 # `arroxy`); it needs ~/dev-tools/dev.pem, a key that signs only this cache.
 set -eu
 sbx=${ARROXY_SBX:-arroxy}
+here=$(cd "$(dirname "$0")" && pwd)
 wt=$(git rev-parse --show-toplevel)
 name=$(basename "$wt")-$(printf %s "$wt" | shasum | cut -c1-8)
 cd "$wt"
+
+# Held by this shell, which becomes `sbx` at the end, so the slot is free once
+# `sbx` ends.  Killing it leaves what it started running in the sandbox, with no
+# slot.  Taken before the copy, so the run tests the files as they are when it
+# starts.
+files=0 last= name_next=
+for a in "$@"; do
+  if [ -n "$name_next" ]; then name_next=; continue; fi
+  case "$a" in
+    -t) name_next=1 ;;
+    -*) ;;
+    *) files=$((files + 1)) last=$a ;;
+  esac
+done
+small=
+if [ "$files" = 1 ] && [ -f "$last" ]; then
+  case "$last" in
+    */test/screens/* | *.journey.test.ts | *.package.test.ts) ;;
+    *.test.ts) small=--small ;;
+  esac
+fi
+what=$(printf %s "$*" | head -1 | cut -c1-80)
+node "$here/heavy.ts" take --pid $$ --label "sandbox: $what" $small </dev/null >/dev/null
 
 # Prints a line for each copy no run used for `idle` minutes: its name, which
 # has no slash, then its worktree's path.  What an interrupted delete left

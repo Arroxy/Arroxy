@@ -43,21 +43,35 @@ import {
 import { Reactivity } from "effect/reactivity";
 import { SqlClient, type SqlError, Statement } from "effect/sql";
 import type { Connection } from "effect/sql/SqlConnection";
-import { isBusy, isFull } from "@arroxy/os/lock";
+import { isBusy, isFull, sqliteCode } from "@arroxy/os/lock";
+import { accountAnswers } from "./migrations/account-answers.ts";
 import { accountTries } from "./migrations/account-tries.ts";
 import { appearance } from "./migrations/appearance.ts";
 import { askMarks } from "./migrations/ask-marks.ts";
 import { betterTold } from "./migrations/better-told.ts";
 import { colours } from "./migrations/colours.ts";
+import { failing } from "./migrations/failing.ts";
+import { downloadsSide } from "./migrations/downloads-side.ts";
+import { feedbackSent } from "./migrations/feedback-sent.ts";
+import { fewOfMany } from "./migrations/few-of-many.ts";
 import { first } from "./migrations/first.ts";
 import { reset } from "./migrations/front-reset.ts";
+import { driveErrors } from "./migrations/drive-errors.ts";
 import { glass } from "./migrations/glass.ts";
+import { linkItems } from "./migrations/link-items.ts";
+import { linkProfiles } from "./migrations/link-profiles.ts";
 import { links } from "./migrations/links.ts";
+import { lookUps } from "./migrations/look-ups.ts";
 import { offers } from "./migrations/offers.ts";
+import { oldFiles } from "./migrations/old-files.ts";
+import { removedShown } from "./migrations/removed-shown.ts";
+import { reportsWords } from "./migrations/reports-words.ts";
 import { second } from "./migrations/second.ts";
 import { speedLimits } from "./migrations/speed-limits.ts";
+import { startScans } from "./migrations/start-scans.ts";
 import { startTimes } from "./migrations/start-times.ts";
 import { unkeyed } from "./migrations/unkeyed.ts";
+import { waitingLinks } from "./migrations/waiting-links.ts";
 import { words } from "./migrations/words.ts";
 import { randomId } from "./ids.ts";
 import { STARTING_PROFILE } from "./shipped.ts";
@@ -88,6 +102,20 @@ export const migrations: ReadonlyArray<ReadonlyArray<string>> = [
   speedLimits,
   startTimes,
   askMarks,
+  accountAnswers,
+  driveErrors,
+  oldFiles,
+  reportsWords,
+  failing,
+  lookUps,
+  linkProfiles,
+  fewOfMany,
+  linkItems,
+  startScans,
+  waitingLinks,
+  downloadsSide,
+  feedbackSent,
+  removedShown,
 ];
 export const SCHEMA = migrations.length;
 const KEEP_BACKUPS = 3;
@@ -212,6 +240,12 @@ const makeWait = (heldChanged: Effect.Effect<void>): Wait => {
   };
 };
 
+// Whether a write failed for its drive rather than for what it wrote: SQLite
+// answered that the database can't be written now, that the drive gave an
+// error, that it is full, or that the file can't be opened.
+export const refusesWrites = (cause: Cause.Cause<unknown>) =>
+  [8, 10, 13, 14].includes(sqliteCode(Cause.squash(cause)) ?? 0);
+
 // The database a module gets: the writer's client with its statements
 // waiting out a busy database, and its backup.
 export type Database = SqlClient.SqlClient & Pick<SqliteClient.SqliteClient, "backup">;
@@ -238,9 +272,25 @@ const BEGIN = "BEGIN IMMEDIATE /* begun by the lease */";
 const waiting = (
   inner: SqliteClient.SqliteClient,
   wait: Wait,
+  // Runs after each statement the drive had no room for.
+  refused: Effect.Effect<void>,
 ): Effect.Effect<Database, SqlError.SqlError, Scope.Scope> =>
   Effect.gen(function* () {
-    const raw = (yield* inner.reserve) as Leased;
+    const reserved = (yield* inner.reserve) as Leased;
+    const telling =
+      <Args extends ReadonlyArray<unknown>>(
+        run: (...args: Args) => Effect.Effect<any, SqlError.SqlError>,
+      ) =>
+      (...args: Args) =>
+        Effect.tapError(run(...args), (e) => (isFull(e) ? refused : Effect.void));
+    const raw: Leased = {
+      ...reserved,
+      execute: telling(reserved.execute),
+      executeRaw: telling(reserved.executeRaw),
+      executeValues: telling(reserved.executeValues),
+      executeValuesUnprepared: telling(reserved.executeValuesUnprepared),
+      executeUnprepared: telling(reserved.executeUnprepared),
+    };
     // Set from just before a lease's `BEGIN` until the machinery's, which
     // that one answers, so a lease interrupted after its `BEGIN` ran rolls
     // back.  One transaction runs at a time.  The machinery's `BEGIN` must
@@ -487,6 +537,9 @@ export const openDatabase = (
     // Called when another program starts or stops holding the database past
     // `HELD_AFTER`; it must not touch the database.
     readonly heldChanged?: Effect.Effect<void>;
+    // Called after each write the drive had no room for, while the database is
+    // updated too; it must not touch the database.
+    readonly refusedFull?: Effect.Effect<void>;
     // Runs in each snapshot read between its start and the statement that
     // fixes its view, for a test to stop a read there.
     readonly beforeFix?: Effect.Effect<void>;
@@ -520,7 +573,7 @@ export const openDatabase = (
       return { _tag: "failed", failure: { code: "database_newer", params: { schema } } };
     const inner = yield* openWhenFree(file);
     const wait = makeWait(options.heldChanged ?? Effect.void);
-    const sql = yield* waiting(inner, wait);
+    const sql = yield* waiting(inner, wait, options.refusedFull ?? Effect.void);
     if (schema < SCHEMA) {
       const backups = path.join(dataFolder, "backups");
       yield* files.mkdir(backups, 0o700);

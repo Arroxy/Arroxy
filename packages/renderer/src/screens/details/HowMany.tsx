@@ -50,7 +50,7 @@ export function HowMany({
   const x = useText();
   const headId = useId();
   const hintId = useId();
-  const listed = useListed(p.listed.of);
+  const { listed } = useListed(p.listed.of);
   const lists = (listed ?? []).filter((e) => e.isList).length;
   // Until the person picks, both follow what the core composed, which may
   // change while the details are open.

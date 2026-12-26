@@ -18,6 +18,8 @@ const rowed: ReadonlySet<Pref> = new Set<Pref>([
   "zoom",
   "language",
   "searchEngine",
+  "downloadsSide",
+  "downloadsPosition",
   "closeToTray",
   "notifications",
   "clipboardWatch",

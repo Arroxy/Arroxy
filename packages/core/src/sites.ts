@@ -41,6 +41,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 
 import { failures, type SiteReason } from "@arroxy/contract/codes";
+import { APP_VERSION } from "@arroxy/contract/handshake";
 import { NodeFileSystem, NodeHttpClient } from "@effect/platform-node";
 import {
   Cause,
@@ -49,7 +50,7 @@ import {
   Duration,
   Effect,
   Exit,
-  type Fiber,
+  Fiber,
   FiberMap,
   type FileSystem,
   Latch,
@@ -61,7 +62,7 @@ import {
   Semaphore,
   Stream,
 } from "effect";
-import { HttpClient } from "effect/http";
+import { HttpClient, type HttpClientResponse } from "effect/http";
 import type { SqlClient } from "effect/sql";
 import type {
   Continues,
@@ -137,15 +138,11 @@ import {
 import { type OrderFor, readOrders, type Shape } from "./orders.ts";
 import { makeMinters, MINTER_TOOLS, type Minters, type MinterTools } from "./minter.ts";
 import type { ItemKey, ListedRow } from "./library.ts";
+import { ChosenAt } from "./dispatcher.ts";
 import { makeFeed } from "./feed.ts";
-import {
-  type AccountTurn,
-  type AccountWait,
-  hashesOf,
-  makeAccountTries,
-  sameSignIn,
-} from "./account-tries.ts";
-import { makeTries, untried, updated, type Versions } from "./site-tries.ts";
+import { type AccountWait, makeAccountTries } from "./account-tries.ts";
+import { makeTries, type Pace, untried, updated, type Versions } from "./site-tries.ts";
+import { type GiveUpAfter, makeGivingUp, waitAfter } from "./giving-up.ts";
 import { isOwnVersion, LOOK_KEY, toolKey } from "./tools.ts";
 import {
   type Ended,
@@ -157,6 +154,7 @@ import {
   stepId,
   taskOfStepId,
 } from "./model.ts";
+import { asksOf, type Lyrics, lyricsAddress, lyricsIn, type Song } from "./lyrics.ts";
 import { type Gentle, type Route, shippedSettings } from "./settings.ts";
 import {
   type BrowserRead,
@@ -170,7 +168,7 @@ import {
   requestsAs,
   type SignInState,
 } from "./signins.ts";
-import { dataFolderFiles as files, refusedByOs } from "./files.ts";
+import { codeOf, dataFolderFiles as files, refusedByOs } from "./files.ts";
 import { fetchInto } from "./partials.ts";
 import {
   dispatcherFor,
@@ -263,12 +261,18 @@ interface SiteRule {
   readonly home?: false | string;
   readonly names: (u: URL) => Named;
   readonly types?: { readonly [host: string]: string };
+  // Hosts whose links' profile is a line of its own, apart from the site's
+  // (link-profiles.ts), each by its name for people and its key, the host's.
+  // Everything else about them, such as sign-in and pacing, is the site's.
+  readonly profileHosts?: { readonly [host: string]: string };
   readonly pacing?: Pacing;
   readonly named?: (id: string) => string;
   // Whether an item's id, or the link that gives it, opens what its owner
   // shares with some people alone, so no report carries it.
   readonly privateId?: (id: string, u: URL) => boolean;
   readonly sponsorBlock?: string;
+  // The base of the API asked for its songs' lyrics; absent, lrclib.net's.
+  readonly lyrics?: string;
   // What the site calls what its lists hold, where it has one word for them
   // (`entryWordOf`); absent, a list's own kind says, else "items".
   readonly entries?: EntryWord;
@@ -636,8 +640,9 @@ const vimeoNames = (u: URL): Named => {
 // `sets/`, since users', sets' and tracks' ids are separate sequences that
 // would otherwise meet.  A track's related lists and every other page
 // yt-dlp lists, as a station or a search, by its path (`orPath`).  A short
-// link (`on.soundcloud.com`) is no host of the rule: its probe follows it
-// to what it shares, keyed by the link its offer reports.
+// link (`on.soundcloud.com`), which Share gives for a track, a set and a
+// user alike, by its path too: its probe follows it to what it shares,
+// keyed by the link its offer reports.
 const SOUNDCLOUD_TABS = ["tracks", "albums", "sets", "reposts", "likes", "spotlight", "comments"];
 const SOUNDCLOUD_PAGES = ["discover", "stations", "search", "you", "upload", "charts", "pages"];
 // What follows a track's slug that names a list of its own, never a
@@ -647,6 +652,8 @@ const soundcloudNames = (u: URL): Named => {
   const p = segments(u);
   const [a = "", b, c, d] = p;
   const id = (s: string | undefined) => (s !== undefined && /^\d+$/.test(s) ? s : undefined);
+  if (u.hostname === "on.soundcloud.com")
+    return { item: `${u.hostname}${u.pathname}`, guessed: true };
   if (u.hostname === "api.soundcloud.com" || u.hostname === "api-v2.soundcloud.com") {
     if (a === "tracks" && id(b) && c === undefined) return { item: b! };
     if (a === "playlists" && id(b) && c === undefined)
@@ -1121,6 +1128,10 @@ const commonSites: ReadonlyArray<SiteRule> = [
   hostOnly("zdf", "ZDF", ["zdf.de"], zdfNames, { entries: "videos" }),
   hostOnly("bbc", "BBC", ["bbc.co.uk", "bbc.com"], bbcNames, { subdomains: true }),
   hostOnly("archive", "Internet Archive", ["archive.org"], archiveNames),
+  // Its key is its host, as it was before it had a rule.
+  hostOnly("podcasts.apple.com", "Apple Podcasts", ["podcasts.apple.com"], () => ({}), {
+    types: { "podcasts.apple.com": "podcasts" },
+  }),
   hostOnly("kick", "Kick", ["kick.com"], kickNames, channels("kick.com")),
   hostOnly("douyin", "Douyin", ["douyin.com"], douyinNames, { entries: "videos" }),
   // Sites both gallery-dl and yt-dlp read (the real-tool check, "a host both
@@ -1724,6 +1735,10 @@ const gallerySites: ReadonlyArray<SiteRule> = [
 ];
 
 const SPONSORBLOCK = "sponsorblock";
+const LRCLIB = "lrclib";
+const LRCLIB_API = "https://lrclib.net/api";
+// What Arroxy says it is to lrclib.net, which asks every client to.
+const LRCLIB_AGENT = `Arroxy/${APP_VERSION} (https://arroxy.com)`;
 /**
  * The user agent a site-proof minter's requests go out as, which its page
  * reports too: a current desktop Chrome's, as YouTube's web player runs on.
@@ -1781,6 +1796,8 @@ const fixtureRule = (f: (typeof fixtureSites)[number]): SiteRule => ({
   },
   // Its own SponsorBlock, so the gate covers segments offline.
   sponsorBlock: `http://${f.host}/sponsorblock`,
+  // And its own lrclib.net, whose songs are made up.
+  lyrics: `http://${f.host}/lrclib`,
   thumbnails: { requests: 8, spacing: [0, 0], page: `http://${f.host}/home`, http: true },
 });
 // Every rule this build has (`siteRules`).
@@ -1794,6 +1811,7 @@ const everyRule: ReadonlyArray<SiteRule> = [
     start: ["t", "start"],
     entries: "videos",
     types: { "music.youtube.com": "music" },
+    profileHosts: { "music.youtube.com": "YouTube Music" },
     // Old Arroxy's Off: 1–3 s before each download starts.  Signed in, well
     // under the ~2000 videos an hour yt-dlp's wiki says gets an account
     // limited, spaced as its own advice for accounts (5–10 s).
@@ -1844,12 +1862,19 @@ const everyRule: ReadonlyArray<SiteRule> = [
   {
     site: "soundcloud",
     name: "SoundCloud",
-    hosts: ["soundcloud.com", "m.soundcloud.com", "api.soundcloud.com", "api-v2.soundcloud.com"],
+    hosts: [
+      "soundcloud.com",
+      "m.soundcloud.com",
+      "on.soundcloud.com",
+      "api.soundcloud.com",
+      "api-v2.soundcloud.com",
+    ],
     names: orPath((u) => u, soundcloudNames),
     entries: "tracks",
     types: {
       "soundcloud.com": "music",
       "m.soundcloud.com": "music",
+      "on.soundcloud.com": "music",
       "api.soundcloud.com": "music",
       "api-v2.soundcloud.com": "music",
     },
@@ -1878,6 +1903,18 @@ const everyRule: ReadonlyArray<SiteRule> = [
     home: false,
     names: () => ({}),
     pacing: { requests: 2, spacing: [200, 500], connections: 1 },
+    signIn: false,
+  },
+  {
+    // lrclib.net, asked for songs of every site.  Its client library keeps to
+    // some 90 requests a minute, one at a time; a look-up may take two
+    // (`LYRICS_GAP`), and one that takes longer to answer goes slower still.
+    site: LRCLIB,
+    name: "lrclib.net",
+    hosts: ["lrclib.net"],
+    home: false,
+    names: () => ({}),
+    pacing: { requests: 1, spacing: [1400, 1600], connections: 1 },
     signIn: false,
   },
 ];
@@ -1909,6 +1946,9 @@ export type Recognized =
       };
       readonly taken: boolean; // a downloader takes it
       readonly libraryType?: string; // the type the site rules give its links
+      // The site whose line gives its profile: `site`, or a host of it with
+      // a line of its own (`SiteRule.profileHosts`).
+      readonly profileSite: string;
       readonly start?: number; // ms where the link starts playing (`linkStart`)
       // No known site claims it, the generic site's for its host, nor does its
       // ending say it is a file.
@@ -2041,6 +2081,8 @@ const readerOf = (o: { readonly fixture: boolean }) => {
   const siteProofOf = (site: string) => ruleOf(site)?.siteProof;
   // The base of the SponsorBlock API that covers a site's items.
   const sponsorBlockOf = (site: string) => ruleOf(site)?.sponsorBlock;
+  // The base of the API that knows the lyrics of a site's songs.
+  const lyricsOf = (site: string): string => ruleOf(site)?.lyrics ?? LRCLIB_API;
   // An item's id as its names show it (`{id}`): what the site rule says, or
   // for one keyed by its link's path, at any site, that path's last segment.
   // Only the rendered field; the item is still known by its whole id.
@@ -2229,6 +2271,7 @@ const readerOf = (o: { readonly fixture: boolean }) => {
       _tag: "link",
       cleaned: kept ? `${u.href}#t=${fragment}` : u.href,
       site,
+      profileSite: rule?.profileHosts?.[host] === undefined ? site : host,
       names,
       ...(named.item === undefined || named.itemByName === true
         ? {}
@@ -2308,11 +2351,18 @@ const readerOf = (o: { readonly fixture: boolean }) => {
     .map((r) => r.site);
   return {
     signInSites,
-    names: rules.map((r): SiteName => ({
-      site: r.site,
-      name: r.name,
-      ...(r.home === false ? {} : { home: homeOf(r.site) }),
-    })),
+    names: rules.flatMap((r): ReadonlyArray<SiteName> => [
+      {
+        site: r.site,
+        name: r.name,
+        ...(r.home === false ? {} : { home: homeOf(r.site) }),
+      },
+      ...Object.entries(r.profileHosts ?? {}).map(([host, name]) => ({
+        site: host,
+        name,
+        home: `https://${host}/`,
+      })),
+    ]),
     popular: popularSites.map((p): Required<SiteName> => {
       const site = siteOfHost(p.host);
       return { site, name: ruleOf(site)?.name ?? p.name, home: homeOf(site) };
@@ -2334,6 +2384,7 @@ const readerOf = (o: { readonly fixture: boolean }) => {
     refusedAt,
     sponsorBlockCovers,
     sponsorBlockOf,
+    lyricsOf,
     pacingOf,
     thumbnailRuleOf,
     accountOf,
@@ -2433,6 +2484,9 @@ export interface SiteRules {
   // (`orders.ts`); nothing for a link Sites can't read.
   readonly shapeOf: (link: string) => Shape | undefined;
   readonly listKeyOf: (link: string, byName?: boolean, account?: string) => ItemKey | undefined;
+  // The item an offer's link names, by its `siteId` too where the site lets
+  // the link's name for it change.
+  readonly itemKeyOf: (link: string, siteId?: string) => ItemKey | undefined;
   readonly hostsOf: (site: string) => ReadonlyArray<string>;
   // Whether a site key is one a rule names, not a host no rule knows.
   readonly ruled: (site: string) => boolean;
@@ -2479,11 +2533,30 @@ export const siteOfWord = (
   word: string,
 ): { readonly site: string; readonly hosts: ReadonlyArray<string> } | undefined => {
   const w = word.trim();
-  const named = () => rules.names.find((n) => n.name.toLowerCase() === w.toLowerCase())?.site;
+  const named = () =>
+    rules.names.find((n) => rules.ruled(n.site) && n.name.toLowerCase() === w.toLowerCase())?.site;
   const site = /^[a-z][a-z0-9+.-]*:\/\//i.test(w)
     ? ((r) => (r._tag === "link" ? r.site : undefined))(rules.recognize(w))
     : (rules.keyOf(w) ?? named());
   return site === undefined ? undefined : { site, hosts: rules.hostsOf(site) };
+};
+// The site a person's word names where it is the profile of its links that is
+// meant: as `siteOfWord`, but for a host with a line of its own
+// (`SiteRule.profileHosts`), which its host, a link at it or its name names.
+export const profileSiteOfWord = (
+  rules: SiteRules,
+  word: string,
+): { readonly site: string; readonly hosts: ReadonlyArray<string> } | undefined => {
+  const w = word.trim();
+  const own = rules.names.find(
+    (n) =>
+      !rules.ruled(n.site) &&
+      [n.site, n.name.toLowerCase()].includes(w.toLowerCase().replace(/^www\./, "")),
+  )?.site;
+  const r =
+    own === undefined && /^[a-z][a-z0-9+.-]*:\/\//i.test(w) ? rules.recognize(w) : undefined;
+  const site = own ?? (r?._tag === "link" ? r.profileSite : undefined);
+  return site === undefined ? siteOfWord(rules, word) : { site, hosts: rules.hostsOf(site) };
 };
 // The key of the site a filter's word names (`siteOfWord`); a word that
 // names none may be a generic site's host of one label, as messages name it
@@ -2507,6 +2580,7 @@ export const siteRules = (o: { readonly fixture: boolean }): SiteRules => {
     linkForReport: r.linkForReport,
     shapeOf: r.shapeOf,
     listKeyOf: r.listKeyOf,
+    itemKeyOf: r.itemKeyOf,
     hostsOf: r.hostsOf,
     ruled: r.ruled,
     entryWordOf: r.entryWordOf,
@@ -2616,9 +2690,29 @@ export interface Segments {
 }
 
 const VERSION = "4"; // of the fetch data's envelope
-const BACKOFFS = [5, 30, 120, 600].map((s) => s * 1_000_000);
 // How long a segments step waits out an outage before it ends with none.
 const SEGMENTS_WAIT = 15 * 60 * 1_000_000;
+// The same of a lyrics step a song's download waits on: a song without its
+// words is still the song, and a click asks for them later.
+const LYRICS_WAIT = 2 * 60 * 1_000_000;
+// Holds of a step given up on after such a wait (`upTo`): those that last past
+// it, and those that say nothing of whether it would be answered.
+const HELD_LONG: ReadonlySet<Hold["code"]> = new Set([
+  "quota",
+  "allowance",
+  "sign_in",
+  "account_check",
+]);
+const HELD_HERE: ReadonlySet<Hold["code"]> = new Set([
+  "slot",
+  "pacing",
+  "tool_setup",
+  "folder_offline",
+  "folder_full",
+]);
+// How late a step given up on may be offered after its wait for that wait to
+// count: later, it was paused or the computer slept, so it starts another.
+const OFFERED_LATE = 60 * 1_000_000;
 const COOLDOWN = 15 * 60 * 1_000_000; // when a site says slow down but not for how long
 // How many different links to files a site refuses in a row before it is taken
 // to refuse this network, not each link.
@@ -2640,6 +2734,10 @@ const ACCOUNT_CHECK = 60 * 60 * 1_000_000; // until a held account is tried agai
 // them, as when its task is paused or its end came while no daemon ran: a
 // step quiet that long starts its ladder over.
 const FORGET = 24 * 60 * 60 * 1_000_000;
+// The same for failures that count (`Failing.counted`): longer than a
+// computer is off over a weekend, so a download that keeps failing gives up
+// there too.
+const FORGET_FAILING = 7 * FORGET;
 // What fresh offers may hold at once, in characters of their JSON: a
 // YouTube video's yt-dlp data is a few hundred kB, a post's a few.  Past it
 // the oldest go, and their items are probed again.
@@ -2673,6 +2771,10 @@ const UNWRITTEN_WAIT: Micros = 60_000_000;
 // Event keys Sites' holds wake on.  A cooldown and a backoff are bound to
 // their route, so they also wake on the route setting changing.
 const pacingKey = (site: string) => `pacing:${site}`;
+// Named beside it by a signed-in step's hold; Sites never wakes it.  The queue
+// skips a step for another's hold on the same keys, and an account's wait says
+// nothing of a signed-out step's.
+const accountPacingKey = (site: string) => `pacing-account:${site}`;
 // Every hold a probe or fetch answers wakes on it too, so a step held at a
 // site a newer manifest refuses is offered again and meets its refusal.
 const REFUSALS_KEY = "refusals";
@@ -2691,10 +2793,14 @@ export type SiteEnded<A> = Ended<A> | { readonly _tag: "reprobe" };
  * of the file are here: the link leads to it no more (`stopped`), or the fetch
  * may not go on from what is here (`start_over`).
  */
-export type OwnEnded<A> = SiteEnded<A> | OwnEnd;
+export type OwnEnded<A> = (SiteEnded<A> | OwnEnd) & {
+  // The fetch had finished, and its drive lost what it wrote.
+  // How the system or Arroxy told of it.
+  readonly lost?: string;
+};
 type OwnEnd =
   | { readonly _tag: "stopped" }
-  | { readonly _tag: "start_over"; readonly why: "another" | "cannot" };
+  | { readonly _tag: "start_over"; readonly why: Exclude<Continues, "yes"> };
 /** What looking a link up again says: its file now, and whether it continues. */
 export type LookedAgain = Probed & { readonly continues: Continues };
 
@@ -2731,6 +2837,7 @@ export interface SitesSettings {
   readonly routeTo: (link: string) => Effect.Effect<Route, unknown>;
   readonly gentle: Effect.Effect<Gentle, unknown>; // what the user set, else what it ships as
   readonly connections: Effect.Effect<number | undefined, unknown>; // unset: each tool's own
+  readonly giveUpAfter: Effect.Effect<GiveUpAfter, unknown>; // what the user set, else what it ships as
   // The user's own key for a site (`site_key.<site>`), never served or logged;
   // unset, the downloader's shared one.
   readonly siteKey: (site: string) => Effect.Effect<string | undefined, unknown>;
@@ -2738,15 +2845,25 @@ export interface SitesSettings {
 
 // The kind of request a step makes, which a cooldown may narrow to: a
 // probe, the media's fetch, subtitles (an extra's, or a subtitles-only
-// task's download), a thumbnail, SponsorBlock's segments or a page read.
-export type Request = "probe" | "fetch" | "subtitles" | "thumbnail" | "segments" | "page";
-// The slot a step's request takes: a probe, SponsorBlock's segments and an
+// task's download), a thumbnail, SponsorBlock's segments, a song's lyrics or
+// a page read.
+export type Request =
+  | "probe"
+  | "fetch"
+  | "subtitles"
+  | "thumbnail"
+  | "segments"
+  | "lyrics"
+  | "page";
+// The slot a step's request takes: a probe, a service's answer and an
 // extra (a thumbnail or subtitles beside the task's main output) take a
 // look-up's slot and no share of the speed limit; the main output's fetch,
 // a subtitles-only task's subtitles included, and a page read take a
 // download's (ARCHITECTURE.md, Waits, "Each resource has slots of its own").
 export const resourceOf = (request: Request, role: "main" | "extra"): Resource =>
-  request === "probe" || request === "segments" || role === "extra" ? "probe" : "network";
+  request === "probe" || request === "segments" || request === "lyrics" || role === "extra"
+    ? "probe"
+    : "network";
 // What one attempt goes out as, which the gate's state is keyed by.
 interface Attempt {
   readonly site: string;
@@ -2768,8 +2885,7 @@ interface Runner<A> {
     identity: Identity,
     // Sites' own requests in this attempt go as this browser.
     browser: Browser,
-    // Signed in, which sign-in: its cookies' hash (`Credential.hash`).
-    account: string | undefined,
+    credential: Credential | undefined, // signed in, with which sign-in
     // Run once it is through with the site for good, though it goes on: gives
     // back what it holds of the site's and the network's.
     offSite: Effect.Effect<void>,
@@ -2782,12 +2898,17 @@ const unsafe = (e: unknown): DownloaderError => ({
   _tag: "engine_error",
   ...(refusedByOs(e)
     ? { code: "write_refused", class: { _tag: "final" }, raw: String(e) }
-    : { code: "write", class: { _tag: "backoff" } }),
+    : {
+        code: "write",
+        class: { _tag: "backoff" },
+        raw: e instanceof Error ? String(e) : codeOf(e),
+      }),
 });
 // Whether an error is the drive's, the core's own or as the adapters name
 // it, which says nothing of the site.
 const ofDrive = (e: DownloaderError): boolean =>
-  e._tag === "engine_error" && ["no_space", "write", "write_refused"].includes(e.code);
+  e._tag === "engine_error" &&
+  ["no_space", "write", "write_refused", "file_too_big"].includes(e.code);
 // Whether a fetch failed at its site or the network, as a refusal, a limit
 // or a cut connection, never at writing: an error the adapter didn't know
 // may be the drive's.
@@ -2809,7 +2930,10 @@ const ownEndOf = (e: DownloaderError, looking: boolean): OwnEnd | undefined => {
   if (e._tag !== "engine_error" || e.code === "site_refused") return undefined;
   switch (e.class._tag) {
     case "start_over":
-      return { _tag: "start_over", why: e.code === "another_file" ? "another" : "cannot" };
+      return {
+        _tag: "start_over",
+        why: e.code === "another_file" ? "another" : e.code === "not_noted" ? "unnoted" : "cannot",
+      };
     case "reprobe":
       return { _tag: "stopped" };
     // A bare 403, which of a link that worked is far more often its end than
@@ -2848,7 +2972,7 @@ const runnerOf = <A>(
     r: ProbeReport,
     route: Route,
     identity: Identity,
-    account: string | undefined,
+    credential: Credential | undefined,
     offSite: Effect.Effect<void>,
   ) => Effect.Effect<A, DownloaderError, Scope.Scope>,
 ): Runner<A> => ({
@@ -2856,9 +2980,9 @@ const runnerOf = <A>(
   tools: d.tools[call],
   siteProofs: d.siteProofs === true,
   routes: d.routes,
-  attempt: (run, r, route, identity, _browser, account, offSite) =>
+  attempt: (run, r, route, identity, _browser, credential, offSite) =>
     Effect.flatMap(d.open({ identity, route: toolsRoute(route) }), (inst) =>
-      attempt(inst, run, r, route, identity, account, offSite),
+      attempt(inst, run, r, route, identity, credential, offSite),
     ),
 });
 
@@ -3300,9 +3424,41 @@ const HOUR = 60 * 60 * 1_000_000;
 // starts anonymous again.
 const KEEP_IDENTITY = 30 * 24 * HOUR;
 
+// What a service Arroxy asks about an item answers one request: its JSON, or
+// undefined for a 404, which says it has none.  A 429 is the service's own
+// limit, on every request to it.
+const serviceAnswer = <E, R>(
+  asked: Effect.Effect<HttpClientResponse.HttpClientResponse, E, R>,
+): Effect.Effect<unknown, DownloaderError, R> =>
+  Effect.gen(function* () {
+    const res = yield* asked.pipe(
+      Effect.mapError((e) => coded("connection", { _tag: "backoff", noAnswer: true }, String(e))),
+    );
+    if (res.status === 404) return undefined;
+    if (res.status === 429) {
+      const after = Number(res.headers["retry-after"]);
+      return yield* Effect.fail(
+        coded("rate_limited", {
+          _tag: "cooldown",
+          on: "site",
+          // At most a day: a longer wait is a server's mistake, and one long
+          // enough is no time the core can store.
+          ...(after >= 0 ? { after: Math.min(after, 86_400) * 1000 } : {}),
+        }),
+      );
+    }
+    if (res.status >= 500) return yield* Effect.fail(coded("unavailable", { _tag: "backoff" }));
+    if (res.status !== 200)
+      return yield* Effect.fail(
+        coded("http_status", { _tag: "downloader", why: "unreadable" }, String(res.status)),
+      );
+    // A body that isn't JSON was an answer all the same.
+    return yield* res.json.pipe(
+      Effect.mapError((e) => coded("connection", { _tag: "backoff" }, String(e))),
+    );
+  });
 // SponsorBlock's API (https://wiki.sponsor.ajay.app/w/API_Docs): the skip
-// segments of the categories asked; 404 means none yet, 429 the API's
-// limit, which is SponsorBlock's site-wide.
+// segments of the categories asked.
 const anyRoute: ReadonlyArray<RouteKind> = ["direct", "http_proxy", "socks_proxy"];
 const sponsorBlock = (
   base: string,
@@ -3316,37 +3472,38 @@ const sponsorBlock = (
   routes: anyRoute,
   attempt: (run) =>
     Effect.gen(function* () {
-      const fail = (cls: DownloaderError) => Effect.fail(cls);
       const url = `${base}/skipSegments?videoID=${encodeURIComponent(id)}&categories=${encodeURIComponent(JSON.stringify(categories))}`;
-      const broke = (e: unknown) =>
-        coded("connection", { _tag: "backoff", noAnswer: true }, String(e));
-      const res = yield* run.http.get(url).pipe(Effect.mapError(broke));
-      if (res.status === 404) return { segments: [], none: "none_yet" } satisfies Segments;
-      if (res.status === 429) {
-        const after = Number(res.headers["retry-after"]);
-        return yield* fail(
-          coded("rate_limited", {
-            _tag: "cooldown",
-            on: "site",
-            // At most a day: a longer wait is a server's mistake, and one long
-            // enough is no time the core can store.
-            ...(after >= 0 ? { after: Math.min(after, 86_400) * 1000 } : {}),
-          }),
-        );
-      }
-      if (res.status >= 500) return yield* fail(coded("unavailable", { _tag: "backoff" }));
-      if (res.status !== 200)
-        return yield* fail(
-          coded("http_status", { _tag: "downloader", why: "unreadable" }, String(res.status)),
-        );
-      // A body that isn't JSON was an answer all the same.
-      const body = yield* res.json.pipe(
-        Effect.mapError((e) => coded("connection", { _tag: "backoff" }, String(e))),
-      );
+      const body = yield* serviceAnswer(run.http.get(url));
+      if (body === undefined) return { segments: [], none: "none_yet" } satisfies Segments;
       const segments = segmentsOf(body, categories, duration);
       return segments.length === 0
         ? ({ segments, none: "none_yet" } satisfies Segments)
         : ({ segments } satisfies Segments);
+    }),
+});
+// lrclib.net's API (https://lrclib.net/docs): the record of one song, by its
+// title, artist and length; 404 means it has none.  It asks that a client say
+// what it is, and searching is never used.
+const LYRICS_GAP = "700 millis"; // between the two requests a look-up may take
+const lrclib = (base: string, song: Effect.Effect<Song | undefined>): Runner<Lyrics> => ({
+  engine: LRCLIB,
+  tools: [],
+  siteProofs: false,
+  routes: anyRoute,
+  attempt: (run) =>
+    Effect.gen(function* () {
+      const of = yield* song;
+      const asks = of === undefined ? [] : asksOf(of);
+      if (asks.length === 0) return { state: "unasked" } satisfies Lyrics;
+      for (const [i, ask] of asks.entries()) {
+        if (i > 0) yield* Effect.sleep(LYRICS_GAP);
+        const found = yield* serviceAnswer(
+          run.http.get(lyricsAddress(base, ask), { headers: { "user-agent": LRCLIB_AGENT } }),
+        );
+        const lyrics = found === undefined ? undefined : lyricsIn(found, ask);
+        if (lyrics !== undefined) return lyrics;
+      }
+      return { state: "none" } satisfies Lyrics;
     }),
 });
 type DownloaderClassOf = Extract<DownloaderError, { readonly _tag: "engine_error" }>["class"];
@@ -3392,8 +3549,9 @@ const namedOf = (x: DownloaderError, site: string, signedIn: boolean): Failed | 
 // (`refused`), the account that can't see the item, one not old enough or
 // not a member, or a source that doesn't know its browser.
 // `refusedSignIn`: the account the site refused the item
-// (`signInAccount`), kept with a switch either way, so it never asks
-// again; only another account lifts it.
+// (`signInAccount`), kept with a switch either way, so the item never goes
+// out with it again by itself: another account lifts the wait, and a Try now
+// passes it (`triesRefused`).
 export interface SignInWhy {
   readonly why:
     | HeldWall
@@ -3408,6 +3566,12 @@ export interface SignInWhy {
     | "user_agent";
   readonly tried: ReadonlyArray<Tried>;
   readonly refusedSignIn?: string;
+  // When it last refused the item, on the stamp clock: a Try now since then
+  // is a new one.  None in a row an older core kept, whose own time stands in.
+  readonly refusedAt?: Micros;
+  // A Try now passed that refusal: the item goes out with the account until
+  // the site answers, which keeps a refusal anew.
+  readonly passed?: true;
   // The switch was a better file's upgrade of an item that already has its
   // signed-out offer, which stands when the sign-in can't give it
   // (`upgradeOf`), as after a restart or once the sign-in is gone.
@@ -3419,18 +3583,19 @@ export interface SignInWhy {
   readonly orGone?: true;
   readonly orFails?: Failed;
   // The site refused the item signed out with no more than a status, at
-  // `since` on the stamp clock, on `route`: the account is tried in its turn
-  // (`accountTurn`), and where it may not be, the item is signed out again.
-  // It stays through any wait after, so no later try uses an account the
-  // site has refused another download since.
-  // `file`: it refused a link to one file alone, which says nothing of its
-  // other links, so where the account may not be tried this one waits, not the
-  // site.  `refused`: the account was refused this very link (`hashesOf`).
+  // `since` on the stamp clock, on `route`: each look-up with the account asks
+  // `accountTurn` first, and where it may not be used, the item is signed out
+  // again.  It stays through any wait after.
+  // `file`: it refused a link to one file, which says little of its other
+  // links, so where the account may not be tried this one waits, not the
+  // site.  `third`: the one that made as many different files in a row as hold
+  // the site (`judged`), which it does once the account is refused too, unless
+  // the site has answered since.
   readonly bare?: {
     readonly since: Micros;
     readonly route: string;
     readonly file?: true;
-    readonly refused?: ReadonlyArray<string>;
+    readonly third?: true;
   };
   // The item waits, or waited, as `Waiting` says: `held` until its next try
   // starts or a sign-in lifts it; `tools`, the versions tried for it, on
@@ -3449,6 +3614,9 @@ export interface SignInWhy {
     // The account the site turned the connection away with
     // (`signInAccount`): another one is new to it.
     readonly account?: string;
+    // Where the paces of those that wait as it does (`triesKey`) stand, on
+    // each of them, so any one left tells the next start.
+    readonly pace?: Pace & { readonly key: string };
   };
 }
 const endWithoutSignIn = (w: { readonly orGone?: true; readonly orFails?: Failed } | undefined) =>
@@ -3485,6 +3653,8 @@ const ROUNDS = 3;
 const UNREAD_PACES = [1, 3, 6, 12, 24].map((h) => h * 3_600 * 1_000_000);
 // The same for a site that turned the connection away.
 const AWAY_PACES = [30, 60, 120, 240, 360].map((m) => m * 60 * 1_000_000);
+// A wait that is over, without its group's paces.
+const unpaced = ({ pace: _pace, ...wait }: NonNullable<SignInWhy["wait"]>) => wait;
 // The why a `sites_identities` row kept, if a core wrote one.
 const keptWhy = (kept: string | null | undefined): SignInWhy | undefined => {
   if (kept === null || kept === undefined) return undefined;
@@ -3531,10 +3701,37 @@ type TrialEnd = "slow_down" | "blocked" | "no_answer" | "server_error";
 type Settled = "through" | "turned" | "stopped";
 // What a sign-in hold says it waits for: what the switch kept, that the
 // sign-in expired, or that the user chose signed-in downloads.
-export type HeldWhy = SignInWhy["why"] | "expired";
+// The last two are worked out as the hold is made, never kept (`saidOfLink`).
+export type HeldWhy = SignInWhy["why"] | "expired" | "link_refused" | "link_refused_signed_in";
+// The same wait as said of a link a person gave (`given`): one to a file its
+// site refused with no more than a status has expired more often than the site
+// wants an account for it, or another than the one there (`account`).
+const saidOfLink = <W extends { readonly why: HeldWhy; readonly bare?: SignInWhy["bare"] }>(
+  why: W,
+  given: boolean,
+  account = false,
+): Omit<W, "why"> & { readonly why: HeldWhy } =>
+  given && why.bare?.file === true && (why.why === "unknown" || why.why === "refused")
+    ? { ...why, why: account ? "link_refused_signed_in" : "link_refused" }
+    : why;
 // The waits Try now passes, by trying the item without a sign-in: the cause
 // is Arroxy's inference, or the user's own choice.
-const triable: ReadonlySet<HeldWhy> = new Set(["unknown", "connection", "chosen"]);
+const triable: ReadonlySet<HeldWhy> = new Set(["unknown", "link_refused", "connection", "chosen"]);
+// The waits for another account that Try now passes by asking once more with
+// the one the site refused: the person may have joined, or confirmed their
+// age, since, which nothing tells Arroxy.
+const accountRefusals: ReadonlySet<HeldWhy> = new Set([
+  "refused",
+  "no_access",
+  "account_age",
+  "account_members",
+]);
+// What such a wait says once that account is gone.
+const withNoAccount: { readonly [why in HeldWhy]?: HeldWhy } = {
+  no_access: "private",
+  account_age: "age",
+  account_members: "members",
+};
 // The failures that say what was tried before them; `site_answered` does too,
 // made with its turns (`understood`).
 const triedCodes: ReadonlySet<string> = new Set([
@@ -4105,28 +4302,52 @@ class CoreFault {
 }
 
 // A step's own retries since it last got an answer: its backoffs in a row,
-// which pick its next wait from `BACKOFFS`, the fresh probes it asked for,
+// which pick its next wait (`waitAfter`), the fresh probes it asked for,
 // never more than one past its backoffs, and the backoff it last met, which holds it
 // until `until` on `route` alone (its key): on another route the step
-// goes, its ladder starting over there.
+// goes, its ladder starting over there.  `drive`: the errors of its drive's
+// own in a row, whose waits climb apart, 0 where that backoff is the site's;
+// `driveFolder`: the folder it met them in, since another may be on another
+// drive.  `failing`: how those since its last other end went.
 interface Retries {
   readonly backoffs: number;
   readonly reprobes: number;
+  readonly drive: number;
+  readonly driveFolder?: string;
   readonly backoff?: Span & { readonly route: string };
+  readonly failing?: Failing;
 }
-const noRetries: Retries = { backoffs: 0, reprobes: 0 };
+const noRetries: Retries = { backoffs: 0, reprobes: 0, drive: 0 };
+// The most an attempt got: its bytes, or what it counts.
+interface Most {
+  readonly unit: Progress["unit"];
+  readonly done: number;
+}
 // A step's attempts in a row that `engine` ended with the same error, one
 // that may pass and isn't a missing answer: how many, and its words for the
-// latest.
+// latest.  `counted`: those of them after which it may give up (giving-up.ts).
 interface Failing {
   readonly engine: string;
   readonly code: string;
   readonly times: number;
+  readonly counted: number;
   readonly said?: string;
+  // The most any of its attempts got (`report`), across a restart too.
+  readonly most?: Most;
 }
+// The errors of a downloader that count toward giving up: those that may
+// pass, or a run stopped at a ceiling.  Never a site that gives no answer or
+// asks to slow down, which says how long, nor a refusal or the drive's own.
+const wearsOut = (e: DownloaderError, noAnswer: boolean) =>
+  e._tag === "engine_error" &&
+  !noAnswer &&
+  !ofDrive(e) &&
+  (e.class._tag === "backoff"
+    ? e.class.after === undefined
+    : e.class._tag === "downloader" && (e.class.why === "too_many" || e.class.why === "too_slow"));
 // `quiet`: the step's requests in a row that got no answer (`silent`); from
 // the second the backoff holds as `no_answer`.
-// `same`: its attempts in a row that ended the same way (`failing`); from
+// `same`: its attempts in a row that ended the same way (`Failing`); from
 // the second the backoff holds as `failing`, which says so and why.
 // `tried`: the turn of the Try now that didn't get through, which started it.
 const backoffHold = (
@@ -4154,6 +4375,21 @@ const backoffHold = (
     ...rest,
   };
 };
+
+// The waits after a step's errors in a row of the drive it saves to; past the
+// last, it fails.
+const DRIVE_WAITS = [5, 30, 120, 600].map((s) => s * 1_000_000);
+// A step waiting to try again after an error of its drive's own.  `work`: its
+// work folder.
+const driveHold = (work: string, b: Span, a: Attempt): Hold => ({
+  code: "drive_error",
+  params: { path: path.dirname(work) },
+  since: b.since,
+  until: b.until,
+  keys: [ROUTE_KEY],
+  startNow: false,
+  tryNow: a.identity === "anonymous",
+});
 
 // A step waiting on its quiet host (routes.ts, host liveness): `no_answer`
 // until the host's next check, which Try now brings forward, or while
@@ -4399,6 +4635,10 @@ export const makeSites = Effect.fn(function* (deps: {
     params: { readonly [k: string]: Json },
   ) => Effect.Effect<void>;
   readonly onKey: (key: string) => Effect.Effect<void>;
+  // The ready steps held on a key, those readied first ahead, and the offer
+  // of one of them again, whatever holds the others (Dispatcher).
+  readonly heldOn: (key: string) => ReadonlyArray<StepRef>;
+  readonly reoffer: (step: StepRef) => Effect.Effect<void>;
   readonly dataFolder: string;
   readonly sql: SqlClient.SqlClient;
   readonly stamp: Effect.Effect<Micros, unknown>;
@@ -4435,6 +4675,7 @@ export const makeSites = Effect.fn(function* (deps: {
     takesSignIn,
     siteProofOf,
     sponsorBlockOf,
+    lyricsOf,
     hostsOf,
     ruled,
   } = reader;
@@ -4506,6 +4747,10 @@ export const makeSites = Effect.fn(function* (deps: {
     const read = readLink(link);
     return host.refuses("_tag" in read ? link : read.u.href);
   };
+  // Whether the manifest refuses each lyrics API, kept until it changes
+  // (`refusalsChanged`): every song's record asks, and a list of them many
+  // times at once.
+  const lyricsRefusals = new Map<string, boolean>();
   const scope = yield* Effect.scope;
   // Each attempt's fiber, by step, and the fibers that have begun
   // reporting their step's end.  A step runs while its fiber is in
@@ -4563,7 +4808,7 @@ export const makeSites = Effect.fn(function* (deps: {
   // in, until the step ends (a step run again, as a fetch after its file
   // came corrupt, starts from nothing) or its task does: progress is the
   // site answering only past it.
-  const reached = new Map<string, { readonly unit: Progress["unit"]; readonly done: number }>();
+  const reached = new Map<string, Most>();
   // Each fetch's size as its downloader last gave it, by step, marked an
   // estimate while it is the downloader's own and not the site's: kept past
   // the attempt, so the step's pass and delivery weigh by it, until its task
@@ -4695,7 +4940,7 @@ export const makeSites = Effect.fn(function* (deps: {
     string,
     { readonly link: string; readonly refusedNow: Deferred.Deferred<never, DownloaderError> }
   >();
-  // When each segments step first met an outage, which bounds its wait.
+  // When each step given up on in time (`upTo`) first met an outage.
   const outages = new Map<string, Micros>();
   let draining = false;
   // Where each attempt's scratch folder, `<engine>-*`, goes: only Sites
@@ -4733,10 +4978,10 @@ export const makeSites = Effect.fn(function* (deps: {
     // than if they were written now, their backoff `rebased`, so they
     // still go; every hold itself is rebased as it is read.
     yield* sql`UPDATE sites_retries
-      SET expires = max(${at}, coalesce(until - max(0, since - ${at}), ${at})) + ${FORGET}
-      WHERE expires > max(${at}, coalesce(until - max(0, since - ${at}), ${at})) + ${FORGET}`.pipe(
-      Effect.orDie,
-    );
+      SET expires = max(${at}, coalesce(until - max(0, since - ${at}), ${at}))
+        + iif(failing IS NULL, ${FORGET}, ${FORGET_FAILING})
+      WHERE expires > max(${at}, coalesce(until - max(0, since - ${at}), ${at}))
+        + iif(failing IS NULL, ${FORGET}, ${FORGET_FAILING})`.pipe(Effect.orDie);
     yield* sql`DELETE FROM sites_cooldowns WHERE until <= ${at}`.pipe(Effect.orDie);
     yield* sql`DELETE FROM sites_retries WHERE expires <= ${at}`.pipe(Effect.orDie);
     // One a download still waits on stays until that download ends.
@@ -4893,7 +5138,14 @@ export const makeSites = Effect.fn(function* (deps: {
   // A playback's steps keep retries of their own: a play or a caption fetch
   // that backs off or finds its data stale says nothing of the task's real
   // fetch or subtitles.
-  const retryRowOf = (step: StepRef) => (step.playing === true ? `${step.kind}:play` : step.kind);
+  // A list's look-up of one entry keeps its own, so one that fails neither
+  // holds its siblings nor counts for them.
+  const retryRowOf = (step: StepRef) =>
+    step.playing === true
+      ? `${step.kind}:play`
+      : step.on === undefined
+        ? step.kind
+        : `${step.kind}.${step.on}`;
   const retriesOf = (step: StepRef, at: Micros) =>
     Effect.gen(function* () {
       const rows = yield* sql<{
@@ -4901,12 +5153,15 @@ export const makeSites = Effect.fn(function* (deps: {
         readonly step: string;
         readonly backoffs: number;
         readonly reprobes: number;
+        readonly drive: number;
+        readonly drive_folder: string | null;
         readonly since: number | null;
         readonly until: number | null;
         readonly stamp: number | null;
         readonly route: string | null;
         readonly expires: number;
-      }>`SELECT epoch, step, backoffs, reprobes, since, until, stamp, route, expires
+        readonly failing: string | null;
+      }>`SELECT epoch, step, backoffs, reprobes, drive, drive_folder, since, until, stamp, route, expires, failing
         FROM sites_retries WHERE task = ${step.task}`.pipe(Effect.orDie);
       if (rows.some((r) => r.epoch < step.epoch))
         yield* sql`DELETE FROM sites_retries WHERE task = ${step.task} AND epoch < ${step.epoch}`.pipe(
@@ -4924,9 +5179,12 @@ export const makeSites = Effect.fn(function* (deps: {
       const retries: Retries = {
         backoffs: r.backoffs,
         reprobes: r.reprobes,
+        drive: r.drive,
+        ...(r.drive_folder === null ? {} : { driveFolder: r.drive_folder }),
         ...(r.since === null || r.until === null || r.stamp === null || r.route === null
           ? {}
           : { backoff: { since: r.since, until: r.until, stamp: r.stamp, route: r.route } }),
+        ...(r.failing === null ? {} : { failing: JSON.parse(r.failing) as Failing }),
       };
       if (retries.backoff === undefined || retries.backoff.since <= at) return retries;
       const moved: Retries = { ...retries, backoff: rebased(retries.backoff, at) };
@@ -4942,13 +5200,16 @@ export const makeSites = Effect.fn(function* (deps: {
       Effect.andThen(
         sql`DELETE FROM sites_retries WHERE expires <= ${at}`,
         sql`INSERT INTO sites_retries
-        (task, epoch, step, backoffs, reprobes, since, until, stamp, route, expires)
-        VALUES (${step.task}, ${step.epoch}, ${retryRowOf(step)}, ${r.backoffs}, ${r.reprobes},
+        (task, epoch, step, backoffs, reprobes, drive, drive_folder, since, until, stamp, route,
+          expires, failing)
+        VALUES (${step.task}, ${step.epoch}, ${retryRowOf(step)}, ${r.backoffs}, ${r.reprobes}, ${r.drive}, ${r.driveFolder ?? null},
           ${r.backoff?.since ?? null}, ${r.backoff?.until ?? null}, ${r.backoff?.stamp ?? null},
-          ${r.backoff?.route ?? null}, ${Math.max(at, r.backoff?.until ?? at) + FORGET})
+          ${r.backoff?.route ?? null}, ${Math.max(at, r.backoff?.until ?? at) + (r.failing === undefined ? FORGET : FORGET_FAILING)},
+          ${r.failing === undefined ? null : JSON.stringify(r.failing)})
         ON CONFLICT (task, epoch, step) DO UPDATE SET backoffs = excluded.backoffs,
-          reprobes = excluded.reprobes, since = excluded.since, until = excluded.until,
-          stamp = excluded.stamp, route = excluded.route, expires = excluded.expires`,
+          reprobes = excluded.reprobes, drive = excluded.drive, drive_folder = excluded.drive_folder, since = excluded.since, until = excluded.until,
+          stamp = excluded.stamp, route = excluded.route, expires = excluded.expires,
+          failing = excluded.failing`,
       ),
     );
   // A step's end that leaves nothing to retry, done, failed or gone,
@@ -4964,7 +5225,6 @@ export const makeSites = Effect.fn(function* (deps: {
                 followed.delete(stepId(step));
                 accountChecks.delete(stepId(step));
                 silent.delete(stepId(step));
-                failing.delete(stepId(step));
                 failedTries.delete(stepId(step));
                 reached.delete(stepId(step));
                 backToSignedOut.delete(stepId(step));
@@ -5074,7 +5334,15 @@ export const makeSites = Effect.fn(function* (deps: {
   // (ARCHITECTURE.md, Waits, "Start now jumps the queue").
   // The cap's hold says `cap`: it has no time, lifting when one of the
   // site's requests ends, which can take as long as a download.
-  const pacing = (site: string, at: Micros, pastCap: boolean, factor: number): Hold | undefined => {
+  // `chosenAt`: when the queue chose the step, or now (`ChosenAt`): a turn
+  // that came up since isn't its own.
+  const pacing = (
+    site: string,
+    at: Micros,
+    pastCap: boolean,
+    factor: number,
+    chosenAt = at,
+  ): Hold | undefined => {
     const p = paced.get(site);
     if (p === undefined) return undefined;
     const base = { code: "pacing" as const, since: at, keys: [pacingKey(site)] };
@@ -5084,10 +5352,44 @@ export const makeSites = Effect.fn(function* (deps: {
     // A start the clock has since gone back past counts as made now.
     if (p.last > at) p.last = at;
     const next = Math.ceil(p.last + p.gap * factor);
-    return next > at
+    return next > chosenAt
       ? { ...base, params: { site, cap: false }, until: next, startNow: false, tryNow: false }
       : undefined;
   };
+
+  // When each site's pacing is woken next, on the monotonic clock.
+  const turnDue = new Map<string, { readonly due: Micros; wake?: Fiber.Fiber<void> }>();
+  // Wakes every step the site's pacing holds once `hold`'s time comes, whichever
+  // step got it.  One the cap holds has no time of its own, and a pass of the
+  // queue skips it for one that got a time, which may be paused or removed
+  // before that comes: only an end of the site's requests would wake it.  One
+  // wake waits for each site, the soonest: the steps offered then bring the next.
+  const wakeInTurn = (site: string, hold: Hold) =>
+    // Whole, so no time stays kept with nothing to wake it.
+    Effect.uninterruptible(
+      Effect.gen(function* () {
+        if (hold.code !== "pacing" || hold.until === undefined) return;
+        const wait = Math.max(0, Math.ceil(hold.until - (yield* now)));
+        const due = Number((yield* Clock.monotonicTimeNanos) / 1000n) + wait;
+        const next = turnDue.get(site);
+        // The two clocks are read a moment apart, so one time never reads as the
+        // same twice.
+        if (next !== undefined && next.due <= due + 100_000) return;
+        const own: { readonly due: Micros; wake?: Fiber.Fiber<void> } = { due };
+        turnDue.set(site, own);
+        if (next?.wake !== undefined) yield* Fiber.interrupt(next.wake);
+        own.wake = yield* Effect.forkDetach(
+          Effect.andThen(
+            Effect.sleep(Duration.micros(BigInt(wait))),
+            Effect.suspend(() => {
+              if (turnDue.get(site) !== own) return Effect.void;
+              turnDue.delete(site);
+              return onKey(pacingKey(site));
+            }),
+          ),
+        );
+      }),
+    );
 
   // Each site's account's last signed-in start, with the gap drawn for its
   // next; after a restart, the last start its table kept and the account's
@@ -5116,7 +5418,7 @@ export const makeSites = Effect.fn(function* (deps: {
   // (`factorOf`), which a look-up's own probe doesn't take.
   // Neither Start now nor Try now passes them (ARCHITECTURE.md, Waits,
   // "Start now jumps the queue but never risks an account").
-  const accountPacing = (site: string, at: Micros, factor: number) =>
+  const accountPacing = (site: string, at: Micros, factor: number, chosenAt = at) =>
     Effect.gen(function* () {
       const base = {
         code: "pacing",
@@ -5128,7 +5430,7 @@ export const makeSites = Effect.fn(function* (deps: {
       if (p !== undefined) {
         if (p.last > at) p.last = at;
         const next = Math.ceil(p.last + p.gap * factor);
-        if (next > at)
+        if (next > chosenAt)
           return {
             ...base,
             until: next,
@@ -5139,7 +5441,7 @@ export const makeSites = Effect.fn(function* (deps: {
       const kept = yield* sql<{
         readonly at: number;
       }>`SELECT at FROM sites_account_starts
-        WHERE site = ${site} AND at > ${at - HOUR} ORDER BY at`.pipe(Effect.orDie);
+        WHERE site = ${site} AND at > ${chosenAt - HOUR} ORDER BY at`.pipe(Effect.orDie);
       const past = kept.filter((s) => s.at <= at);
       let starts = past;
       if (past.length === kept.length) accountAhead.delete(site);
@@ -5212,14 +5514,16 @@ export const makeSites = Effect.fn(function* (deps: {
       }>`SELECT identity, why FROM sites_identities
         WHERE task = ${step.task} AND epoch = ${step.epoch} AND item = ${key}`.pipe(Effect.orDie);
       const row = rows[0]?.identity;
-      // The account a bare refusal sent it on with is gone: signed out again.
+      // The account a bare refusal sent it on with is gone: signed out again,
+      // but a link to a file waits for one, once refused so.
+      const bare = row === "signed_in" ? keptWhy(rows[0]?.why)?.bare : undefined;
       if (
-        row === "signed_in" &&
-        keptWhy(rows[0]?.why)?.bare !== undefined &&
-        (yield* withoutSignInNow(site))
-      ) {
+        bare !== undefined &&
+        (yield* withoutSignInNow(site)) &&
+        (bare.file !== true ||
+          (yield* accountTries.openedSince({ task: step.task, item: key }, bare.since)))
+      )
         return yield* signedOutAgain(step, site, key);
-      }
       // An upgrade for a better file whose sign-in is gone while the step
       // waited goes back to the offer made without it, never to a wait for a
       // sign-in the user was never asked for.
@@ -5361,9 +5665,13 @@ export const makeSites = Effect.fn(function* (deps: {
   // The why an item's row kept for the task's steps.
   const whyOf = (step: StepRef, key: string) =>
     Effect.map(
-      sql<{ readonly why: string | null }>`SELECT why FROM sites_identities
+      sql<{ readonly why: string | null; readonly at: Micros }>`SELECT why, at
+        FROM sites_identities
         WHERE task = ${step.task} AND epoch = ${step.epoch} AND item = ${key}`.pipe(Effect.orDie),
-      (rows) => keptWhy(rows[0]?.why),
+      (rows) => {
+        const why = keptWhy(rows[0]?.why);
+        return why?.refusedSignIn === undefined ? why : { refusedAt: rows[0]!.at, ...why };
+      },
     );
   // What a step's hold for a sign-in says it waits for: the reason kept with
   // the switch, else, for an item that never switched, that the user chose
@@ -5373,8 +5681,11 @@ export const makeSites = Effect.fn(function* (deps: {
       readonly why: HeldWhy;
       readonly tried: ReadonlyArray<Tried>;
       readonly refusedSignIn?: string;
+      readonly refusedAt?: Micros;
+      readonly passed?: true;
       readonly orGone?: true;
       readonly orFails?: Failed;
+      readonly bare?: SignInWhy["bare"];
     }> {
       if (st._tag === "expired") return { why: "expired", tried: [] };
       const kept = yield* whyOf(step, who?.key ?? "");
@@ -5395,13 +5706,23 @@ export const makeSites = Effect.fn(function* (deps: {
   // because the user chose a better file (`sign_in_use`): if the signed-in
   // attempt fails, the signed-out offer stands.
   const betterKept = new Map<string, Probed>();
+  // Whether the site's sign-in is the account it refused the item.
+  const refusedThis = (
+    st: SignInState,
+    why: { readonly refusedSignIn?: string; readonly passed?: true },
+  ) =>
+    st._tag === "signed_in" &&
+    why.passed !== true &&
+    why.refusedSignIn !== undefined &&
+    why.refusedSignIn === signInAccount(st.credential);
   // Waiting for a sign-in to the site: only a person lifts it, by signing
   // in, which "site signed in" says; one only the browser could bring is
   // asked for again when Sign-ins says.
   // `why`: what the sign-in is for, with the turns before it, as the hold
-  // says it to every client; `tryNow`: a hold whose cause Arroxy only inferred
-  // (`unknown`, `connection`) or the user chose is one Try now passes, by
-  // trying the item without the sign-in.
+  // says it to every client; `tryNow`: with no sign-in there, a hold whose
+  // cause Arroxy only inferred (`unknown`, `connection`) or the user chose is
+  // one Try now passes, by trying the item without the sign-in; with the
+  // account the site refused there, by asking once more with it.
   const signInHold = (
     site: string,
     at: Micros,
@@ -5409,19 +5730,47 @@ export const makeSites = Effect.fn(function* (deps: {
     why: {
       readonly why: HeldWhy;
       readonly tried: ReadonlyArray<Tried>;
+      readonly refusedSignIn?: string;
+      readonly passed?: true;
       readonly orGone?: true;
       readonly orFails?: Failed;
+      readonly bare?: SignInWhy["bare"];
     },
     probing = false,
   ): Hold => ({
     code: "sign_in",
-    params: { site, why: why.why, tried: wireTried(why.tried) },
+    params: {
+      site,
+      // With no account there, what it waits for is any that may see it.
+      why: st._tag === "signed_in" ? why.why : (withNoAccount[why.why] ?? why.why),
+      tried: wireTried(why.tried),
+    },
     since: at,
     ...(st._tag !== "signed_in" && st.askAgainAt !== undefined ? { until: st.askAgainAt } : {}),
-    keys: [signInKey(site), ...(endWithoutSignIn(why) === undefined ? [] : [saidKey(site)])],
+    keys: [
+      signInKey(site),
+      ...(endWithoutSignIn(why) === undefined ? [] : [saidKey(site)]),
+      // What tells it from a wait the sign-in there would lift, which it says
+      // nothing of (`spends`).
+      ...(refusedThis(st, why) ? [`refused:${site}:${why.refusedSignIn}`] : []),
+    ],
     startNow: false,
-    tryNow: probing && triable.has(why.why),
+    tryNow: refusedThis(st, why) ? accountRefusals.has(why.why) : probing && triable.has(why.why),
+    ...(refusedThis(st, why) ? { spends: true } : {}),
   });
+  // Try now on an item that waits for another account than the one the site
+  // refused, which is there still: the refusal is passed, so the item goes
+  // out with that account from its ladder's top, as with a new one, and what
+  // the site answers decides anew.
+  const triesRefused = (step: StepRef, site: string, who: Who, tryAt: Micros | undefined) =>
+    Effect.gen(function* () {
+      if (tryAt === undefined || who.identity !== "signed_in") return;
+      const kept = yield* whyOf(step, who.key);
+      if (kept === undefined || !accountRefusals.has(kept.why)) return;
+      if (!refusedThis(yield* signIns.credential(site), kept) || tryAt <= kept.refusedAt!) return;
+      yield* keepWho(step, who.key, "signed_in", yield* now, { ...kept, passed: true });
+      trailEnded(stepId(step));
+    });
   // The main tool of a downloader by its id.
   const toolOf = (engine: string): ToolName | undefined => {
     const d = engines.find((x) => x.id === engine);
@@ -5439,6 +5788,22 @@ export const makeSites = Effect.fn(function* (deps: {
   // Which of a site's downloads tries again first, by what they wait for and
   // who reads them: each set of downloaders has versions of its own.
   const tries = { page_unread: makeTries(UNREAD_PACES), turned_away: makeTries(AWAY_PACES) };
+  // Each group's paces go on where its newest try left them, as long as one
+  // of it still waits or was trying.
+  {
+    const rows = yield* sql<{ readonly why: string }>`SELECT why FROM sites_identities
+      WHERE json_extract(why, '$.wait.pace.key') IS NOT NULL`.pipe(Effect.orDie);
+    const waits = rows.flatMap(({ why }) => {
+      const kept = keptWhy(why);
+      const waiting = kept === undefined ? undefined : waitingOf(kept);
+      const pace = kept?.wait?.pace;
+      return waiting === undefined || pace === undefined
+        ? []
+        : [{ waiting, pace, stamp: kept?.wait?.stamp ?? 0 }];
+    });
+    for (const { waiting, pace } of waits.toSorted((a, b) => a.stamp - b.stamp))
+      tries[waiting].resume(pace.key, pace);
+  }
   // One group of waiting downloads: with `account`, those the site turned
   // away signed in with it, whose failures say nothing of another's.
   const triesKey = (
@@ -5455,12 +5820,38 @@ export const makeSites = Effect.fn(function* (deps: {
   // `hold`: the one the try is to get past.
   type Trying = { readonly waiting: Waiting; readonly key: string };
   const trying = new Map<string, Trying & { readonly hold: Hold }>();
+  // What each step whose fetch is over waits for its folder's drive for, by step.
+  const driveWaits = new Map<string, Hold>();
   // Tells the others `id`'s attempt ended, and how.
   const tryEnded = (id: string, t: Trying, how: "through" | "same" | "other") =>
     Effect.gen(function* () {
       trying.delete(id);
-      if (tries[t.waiting].ended(t.key, id, how, yield* now, yield* stamped)) yield* onKey(t.key);
+      const mine = tries[t.waiting].ended(t.key, id, how, yield* now, yield* stamped);
+      if (!mine) return;
+      // Through, the others go now, so a restart holds none to the gap.
+      if (how === "through")
+        yield* noted(sql`UPDATE sites_identities SET why = json_remove(why, '$.wait.pace')
+          WHERE json_extract(why, '$.wait.pace.key') = ${t.key}`);
+      yield* onKey(t.key);
     });
+  // Ended, a task keeps no group's paces, so none waits by them once the last
+  // of the group is gone.
+  const dropPaces = (task: string) =>
+    Effect.gen(function* () {
+      const kept = yield* sql<{ readonly key: string }>`
+        SELECT DISTINCT json_extract(why, '$.wait.pace.key') AS key FROM sites_identities
+        WHERE task = ${task} AND json_extract(why, '$.wait.pace.key') IS NOT NULL`;
+      if (kept.length === 0) return;
+      yield* sql`UPDATE sites_identities SET why = json_remove(why, '$.wait.pace')
+        WHERE task = ${task} AND json_extract(why, '$.wait.pace.key') IS NOT NULL`;
+      for (const { key } of kept) {
+        const others = yield* sql`SELECT 1 FROM sites_identities
+          WHERE json_extract(why, '$.wait.pace.key') = ${key} LIMIT 1`;
+        if (others.length > 0) continue;
+        tries.page_unread.forget(key);
+        tries.turned_away.forget(key);
+      }
+    }).pipe(Effect.orDie);
   // Step `id` waits on neither any more, `but` the one it waits on now.
   const triesLeft = (id: string, but?: Waiting) => {
     if (but !== "page_unread") tries.page_unread.left((x) => x === id);
@@ -5542,7 +5933,7 @@ export const makeSites = Effect.fn(function* (deps: {
         if (kept.wait !== undefined)
           yield* keepWho(step, who.key, row.identity, row.at, {
             ...kept,
-            wait: { ...kept.wait, held: false },
+            wait: { ...unpaced(kept.wait), held: false },
           });
         triesLeft(id);
         return undefined;
@@ -5638,7 +6029,7 @@ export const makeSites = Effect.fn(function* (deps: {
       if (kept?.wait === undefined) return;
       const over: SignInWhy = {
         ...kept,
-        wait: { ...kept.wait, held: false, tools: {}, rounds: 0 },
+        wait: { ...unpaced(kept.wait), held: false, tools: {}, rounds: 0 },
       };
       yield* noted(sql`DELETE FROM sites_identities WHERE task = ${step.task} AND item = ${key}
         AND identity = 'anonymous' AND ${kept.refusedSignIn === undefined ? 1 : 0} = 1`);
@@ -5719,6 +6110,12 @@ export const makeSites = Effect.fn(function* (deps: {
         tryNow: true,
       } as Hold;
     });
+  // Whether the site has another sign-in now than `used`.
+  const anotherThan = (site: string, used: Credential) =>
+    Effect.map(
+      signIns.credential(site),
+      (st) => st._tag === "signed_in" && signInAccount(st.credential) !== signInAccount(used),
+    );
   // Waiting while another download tries the site's sign-in: it follows if
   // that gets through.
   const accountWait = (site: string, at: Micros, w: AccountWait): Hold => ({
@@ -5732,32 +6129,41 @@ export const makeSites = Effect.fn(function* (deps: {
   });
   // Waiting for the person, for a link to a file refused alone where the
   // account may not be tried: a sign-in, or Try now, which gives the account
-  // one fresh try there.  One it wasn't refused for itself goes on, too, once
-  // the site lets any look-up through.
-  const fileWait = (site: string, route: string, at: Micros, why: SignInWhy): Hold => {
-    const hold = signInHold(site, at, { _tag: "none" }, why);
+  // fresh tries there.  One it wasn't refused for itself (`told`) goes on, too,
+  // once it may be tried there again.  `given`: a person gave the link, not a
+  // list; `account`: the site has one, refused or not to be tried now.
+  const fileWait = (
+    site: string,
+    route: string,
+    at: Micros,
+    st: SignInState,
+    why: Parameters<typeof signInHold>[3],
+    told: boolean,
+    given: boolean,
+    account = false,
+  ): Hold => {
+    const hold = signInHold(site, at, st, saidOfLink(why, given, account));
     return {
       ...hold,
-      keys: [
-        ...hold.keys,
-        ...(why.bare?.refused === undefined ? [accountTries.keyOf({ site, route })] : []),
-      ],
+      keys: [...hold.keys, ...(told ? [] : [accountTries.keyOf({ site, route })])],
       tryNow: true,
     };
   };
   // Whether an item a bare refusal sent on to the account goes out with it
-  // now: as `who`, or signed out again where the account may not be tried, or
-  // the hold it waits on while another download tries it.  Any other item goes
-  // out as it was to.  `given`: the site's sign-in as just read, else read now.
-  // `tryAt`: when a person last had the item try now, which counts for a link
-  // to a file alone: a page's block offers to always use the sign-in.
+  // now: as `who`, or signed out again where the account may not be used, or
+  // the hold it waits on, for another download's try or for the person.  Any
+  // other item goes out as it was to.  `tryAt`: when a person last had the
+  // item try now, which counts for a link to a file (`file`; one of a person's
+  // own that stopped working too): a page's block offers to always use the
+  // sign-in.  `given`: as `fileWait`'s.
   const accountTurn = (
     step: StepRef,
     site: string,
     route: string,
     who: Who,
-    given?: SignInState,
-    tryAt?: Micros,
+    tryAt: Micros | undefined,
+    given: boolean,
+    file?: true,
   ) =>
     Effect.gen(function* (): Effect.fn.Return<
       { readonly _tag: "go"; readonly who: Who } | { readonly _tag: "hold"; readonly hold: Hold }
@@ -5767,39 +6173,60 @@ export const makeSites = Effect.fn(function* (deps: {
       const why = yield* whyOf(step, who.key);
       const bare = why?.bare;
       if (why === undefined || bare === undefined) return go;
-      const st = given ?? (yield* signIns.credential(site));
-      const pressed =
-        bare.file === true && tryAt !== undefined && tryAt > bare.since ? { pressed: tryAt } : {};
-      // Refused this very link, the account goes out for it by a press alone.
-      const its =
-        bare.refused !== undefined &&
-        pressed.pressed === undefined &&
-        st._tag === "signed_in" &&
-        sameSignIn(bare.refused, st.credential);
-      const turn: AccountTurn =
-        !its && st._tag === "signed_in" && bare.route === route
-          ? yield* accountTries.turn(
-              { site, route },
-              { step: stepId(step), account: st.credential, since: bare.since, ...pressed },
-            )
-          : { _tag: "refused" };
-      if (turn._tag === "refused" && bare.file === true && st._tag === "signed_in") {
-        if (bare.route === route)
-          return { _tag: "hold", hold: fileWait(site, route, yield* now, why) } as const;
+      const again = Effect.map(
+        signedOutAgain(step, site, who.key),
+        (as) => ({ _tag: "go", who: as }) as const,
+      );
+      const st = yield* signIns.credential(site);
+      if (st._tag !== "signed_in") {
+        // Its start waits for the read of the browser, or ends as that says.
+        if (st.pending === true || endWithoutSignIn(why) !== undefined) return go;
+        if (bare.file !== true || (tryAt !== undefined && tryAt > bare.since)) return yield* again;
+        const held = yield* signInHeld(step, who, st);
+        return {
+          _tag: "hold",
+          hold: fileWait(site, route, yield* now, st, held, true, given),
+        } as const;
       }
+      // What it waits for is another account, as its start says.
+      if (why.refusedSignIn === signInAccount(st.credential)) return go;
+      if (bare.route !== route) return yield* again;
+      const isFile = bare.file === true || file === true;
+      const turn = yield* accountTries.turn({ site, route }, st.credential, {
+        task: step.task,
+        item: who.key,
+        step: stepId(step),
+        since: bare.since,
+        page: !isFile,
+        ...(isFile ? { pressed: tryAt } : {}),
+      });
       switch (turn._tag) {
         case "go":
           return go;
-        case "refused":
-          return { _tag: "go", who: yield* signedOutAgain(step, site, who.key) } as const;
+        case "no":
+          return bare.file === true
+            ? ({
+                _tag: "hold",
+                hold: fileWait(
+                  site,
+                  route,
+                  yield* now,
+                  { _tag: "none" },
+                  why,
+                  turn.told,
+                  given,
+                  true,
+                ),
+              } as const)
+            : yield* again;
         case "wait":
           return { _tag: "hold", hold: accountWait(site, yield* now, turn) } as const;
       }
     });
   // Waiting for the person to confirm at the site that the signed-in
   // account is theirs: confirming there changes the site's sign-in, which
-  // lifts it, as does an hour passing; never Try now, which passes nothing
-  // on a signed-in step.  Any change of the sign-in lifts it,
+  // lifts it, as does an hour passing; never Try now, since a try before the
+  // person confirmed would only spend the account.  Any change of the sign-in lifts it,
   // so a step may meet the check once more before the person confirms.
   // `wait`: an hour, or for a sign-in the browser gives, which tells no one
   // it changed, the browser's 5 minutes doubling each time the step meets
@@ -6007,7 +6434,8 @@ export const makeSites = Effect.fn(function* (deps: {
   // start over (`Retries`).  An attempt that gets no further than an
   // earlier one, as one that fetches the same files again and meets the
   // same error, is no answer, so its ladder climbs.  The most is kept
-  // while the core runs: after a restart a step's first progress answers.
+  // while the core runs, and with the count of a step that keeps failing:
+  // after a restart another step's first progress answers.
   const report = (step: StepRef, answered: Effect.Effect<void>): ProbeReport => {
     // The bytes, or what it counts, this attempt last had.
     let last: number | undefined;
@@ -6108,10 +6536,13 @@ export const makeSites = Effect.fn(function* (deps: {
       readonly watching?: boolean;
       // `e` is what the site made of a link to a file alone (`judged`).
       readonly fileAlone?: true;
+      readonly tryAt?: Micros | undefined; // the task's Try now stamp
       // The user's own key the run used, if it had one: an allowance a run
       // answers on a key that is no longer the setting's is no allowance of
       // the key now in use.
       readonly usedKey?: string;
+      // The work folder the step writes to.
+      readonly folder?: string;
       // The origin of the link the step asked for, whose host liveness its
       // answer or silence tells (routes.ts), and whose host a name that
       // didn't resolve is checked against.
@@ -6119,6 +6550,10 @@ export const makeSites = Effect.fn(function* (deps: {
       // Try now let the step past its own backoff or a cooldown, a trial,
       // and no bytes have come yet.
       readonly trying?: () => boolean;
+      // Where the step's failures count toward giving up (`wearsAt`).
+      readonly wears?: string;
+      // The version of the downloader's tool that ran.
+      readonly version?: string;
     },
   ): Effect.Effect<SiteEnded<never> | Again | Elsewhere> =>
     Effect.andThen(
@@ -6161,35 +6596,47 @@ export const makeSites = Effect.fn(function* (deps: {
     // bytes have come, or it holds a cooldown's trial, bytes or not.
     const tryingNow = () =>
       signed.trying?.() === true || [...limits.values()].some((l) => l.trial === id);
-    // What Arroxy expects to lift is a hold, never a failure: past the
-    // last step of the ladder it keeps trying at the longest wait.  From
-    // its second request in a row that got no answer, the step holds
+    // What Arroxy expects to lift is a hold, never a failure, until the same
+    // error says otherwise (giving-up.ts): past the last step of the ladder
+    // it keeps trying at the longest wait.  From its second request in a row
+    // that got no answer, the step holds
     // `no_answer`, which says a VPN or proxy may be needed.
     // `fromSite`: the site's own error or silence brought it, which a trial's turn names.
     const backoff = (after?: number, noAnswer?: true, fromSite?: true) =>
       Effect.gen(function* (): Effect.fn.Return<SiteEnded<never>> {
         const n = retries.backoffs;
-        const wait = waitAsked(after) ?? BACKOFFS[Math.min(n, BACKOFFS.length - 1)]!;
         const quiet = noAnswer === true ? (silent.get(id) ?? 0) + 1 : 0;
         if (quiet === 0) silent.delete(id);
         else silent.set(id, quiet);
-        const last = failing.get(id);
+        const last = retries.failing;
+        const most = reached.get(id);
         const said = saidOf(e._tag === "engine_error" ? e.said : undefined);
         // Where the last downloader had no reader for the link, its error isn't
         // what the attempt met.
         const unread =
           e._tag === "engine_error" && e.class._tag === "downloader" && e.class.why === "no_reader";
+        // A try the user pressed for counts for nothing: pressing often ends
+        // no download sooner.
+        const pressed = tryingNow();
+        const counts = signed.wears !== undefined && !pressed && wearsOut(e, noAnswer === true);
+        const again =
+          e._tag === "engine_error" && last?.engine === engine && last.code === e.code
+            ? last
+            : undefined;
         const same: Failing | undefined =
           e._tag !== "engine_error" || noAnswer === true || unread
             ? undefined
             : {
                 engine,
                 code: e.code,
-                times: last?.engine === engine && last.code === e.code ? last.times + 1 : 1,
+                times: (again?.times ?? 0) + 1,
+                counted: (again?.counted ?? 0) + (counts ? 1 : 0),
                 ...(said === undefined ? {} : { said }),
+                ...(most === undefined ? {} : { most }),
               };
-        if (same === undefined) failing.delete(id);
-        else failing.set(id, same);
+        const { failing: _, ...others } = retries;
+        const kept: Retries = same === undefined ? others : { ...others, failing: same };
+        const wait = waitAsked(after) ?? waitAfter(n + 1, same?.counted ?? 0);
         // Once its host is quiet, the step waits on it with every other
         // step bound there, never on a backoff of its own (routes.ts, host
         // liveness).
@@ -6223,7 +6670,7 @@ export const makeSites = Effect.fn(function* (deps: {
         // on where it was once the host answers.
         if (onHost !== undefined) {
           if (tried !== undefined) failedTries.set(id, { tried, since: onHost.since });
-          const { backoff: _, ...rest } = retries;
+          const { backoff: _, ...rest } = kept;
           // The site answered a check just before, so what is silent may be
           // the server its links name, as one of YouTube's media servers:
           // new links may name another.
@@ -6236,12 +6683,62 @@ export const makeSites = Effect.fn(function* (deps: {
           } satisfies SiteEnded<never>;
         }
         const span = { since: at, until: at + wait, stamp: yield* stamped, route: a.route };
+        if (signed.wears !== undefined && pressed) givingUp.spent(signed.wears, span.stamp);
+        if (signed.wears !== undefined && counts) {
+          const over = givingUp.failed(
+            signed.wears,
+            failerOf(step),
+            {
+              tries: same?.counted ?? 0,
+              before: again === undefined ? undefined : retries.backoff?.stamp,
+              at,
+              stamp: span.stamp,
+            },
+            yield* settings.giveUpAfter.pipe(Effect.orDie),
+          );
+          if (over !== undefined) {
+            const { version } = signed;
+            return {
+              _tag: "failed",
+              failure: {
+                code: "kept_failing",
+                params: {
+                  site,
+                  tool: engine,
+                  times: same?.times ?? 1,
+                  others: over === "own",
+                  ...(said === undefined ? {} : { said }),
+                  ...(version === undefined ? {} : { version }),
+                },
+              },
+            } satisfies SiteEnded<never>;
+          }
+        }
         if (tried !== undefined) failedTries.set(id, { tried, since: span.since });
-        yield* keepRetries(step, { ...retries, backoffs: n + 1, backoff: span }, at);
+        yield* keepRetries(step, { ...kept, backoffs: n + 1, drive: 0, backoff: span }, at);
         return {
           _tag: "hold",
           hold: backoffHold(site, span, a, quiet, same, tried),
         } satisfies SiteEnded<never>;
+      });
+    // An error of the drive `work` is on: tried again after each wait of the
+    // ladder, counted apart from the site's, then a failure, since a person
+    // must see to the drive.  A Try now's own try climbs no step.
+    const driveWait = (work: string) =>
+      Effect.gen(function* (): Effect.fn.Return<SiteEnded<never>> {
+        silent.delete(id);
+        failedTries.delete(id);
+        const met = Math.max(0, retries.drive - (tryingNow() ? 1 : 0));
+        const wait = DRIVE_WAITS[met];
+        if (wait === undefined) return failedWith(e);
+        const span = { since: at, until: at + wait, stamp: yield* stamped, route: a.route };
+        const { failing: _, ...others } = retries;
+        yield* keepRetries(
+          step,
+          { ...others, drive: met + 1, driveFolder: path.dirname(work), backoff: span },
+          at,
+        );
+        return { _tag: "hold", hold: driveHold(work, span, a) } satisfies SiteEnded<never>;
       });
     // When an allowance the downloader said resets, a quarter hour on where it
     // gave no time.
@@ -6273,102 +6770,123 @@ export const makeSites = Effect.fn(function* (deps: {
         hold: holdOf(x, a),
       }));
     };
-    // The wait of a link to a file the site refused alone (`fileWait`), after
-    // `tried`; `refused`: with this account too.
-    const waitsAsFile = (who: Who, tried: ReadonlyArray<Tried>, refused?: Credential) =>
+    // The wait of a link to a file the site refused (`fileWait`), after
+    // `tried`; `told`: the account that was refused it too, or whether this
+    // one was.
+    const waitsAsFile = (who: Who, tried: ReadonlyArray<Tried>, told: boolean | Credential) =>
       Effect.gen(function* (): Effect.fn.Return<SiteEnded<never>> {
         const w: SignInWhy = {
           why: "refused",
           tried,
-          bare: {
-            since: yield* stamped,
-            route: a.route,
-            file: true,
-            ...(refused === undefined ? {} : { refused: hashesOf(refused.cookies) }),
-          },
+          bare: { since: yield* stamped, route: a.route, file: true },
         };
         yield* keepWho(step, who.key, "signed_in", at, w);
         trailEnded(id);
-        return { _tag: "hold", hold: fileWait(site, a.route, at, w) };
+        const hold = fileWait(
+          site,
+          a.route,
+          at,
+          { _tag: "none" },
+          w,
+          told !== false,
+          givenLink(step, signed.fromList),
+          true,
+        );
+        // One signed in to while the other was out told no one: it is due now.
+        const late = typeof told === "object" && (yield* anotherThan(site, told));
+        return { _tag: "hold", hold: late ? { ...hold, until: at } : hold };
       });
-    // The site's block, for this attempt's try of the account a bare refusal
-    // led to, which got no further: `l`, naming both tries, in force before
-    // the downloads that waited wake.  The item is signed out from its next
-    // try on, from its ladder's top.  The refusal is kept before the item's
-    // own row changes, so nothing cut short between the two lets the account
-    // out again.  Undefined where this attempt tried no account so.
+    // The end of this attempt's try of the account a bare refusal led to,
+    // which got no further.  A page's: the site's block `l`, naming both
+    // tries, in force before the downloads that waited wake; the item is
+    // signed out from its next try on, from its ladder's top.  A file's: its
+    // own wait, and the block only from the `third` in a row.  The refusal is
+    // kept before the item's own row changes, so nothing cut short between
+    // the two lets the account out again.  Undefined where this attempt tried
+    // no account so.
     const accountRefused = (l: LimitOn, length: Micros) =>
       Effect.gen(function* (): Effect.fn.Return<SiteEnded<never> | undefined> {
         const { who, credential } = signed;
         if (who?.identity !== "signed_in" || credential === undefined) return undefined;
         const kept = yield* whyOf(step, who.key);
         if (kept?.bare === undefined) return undefined;
+        const { file, third } = kept.bare;
         const mine = (trails.get(id)?.turns ?? []).filter((t) => t.identity === "signed_in");
-        const place = { site, route: a.route };
         const turns = [...kept.tried, ...mine];
-        if (kept.bare.file === true) {
-          yield* accountTries.refused(place, credential, wireTried(turns), Effect.void);
-          return yield* waitsAsFile(who, turns, credential);
-        }
         const block = yield* accountTries.refused(
-          place,
+          { site, route: a.route },
           credential,
-          wireTried(turns),
-          limit(l, id, at, length),
+          {
+            task: step.task,
+            item: who.key,
+            step: id,
+            ...(file === true ? {} : { page: wireTried(turns) }),
+          },
+          file === true && !(third === true && isThird(a)) ? Effect.void : limit(l, id, at, length),
         );
-        yield* signedOutAgain(step, site, who.key);
+        const waits = file === true ? yield* waitsAsFile(who, turns, credential) : undefined;
+        if (block === undefined) return waits;
+        if (file !== true) yield* signedOutAgain(step, site, who.key);
         return { _tag: "hold", hold: holdOf(block, { ...a, identity: "anonymous" }) };
       }).pipe(Effect.uninterruptible);
     // On to the account `st` in its turn, after the signed-out `tried`, or the
-    // wait for that turn; undefined where neither could be written.
+    // wait for that turn, or, for a link to a file refused alone, for the
+    // person; undefined where any other may not use it, or where neither could
+    // be written.
     const takesTurn = (
       who: Who,
       tried: ReadonlyArray<Tried>,
       st: Extract<SignInState, { readonly _tag: "signed_in" }>,
-      file?: true,
+      as: { readonly file?: true; readonly third?: true },
     ) =>
       Effect.gen(function* (): Effect.fn.Return<SiteEnded<never> | Again | undefined> {
+        const bare = { since: yield* stamped, route: a.route, ...as };
+        const turn = yield* accountTries.turn({ site, route: a.route }, st.credential, {
+          task: step.task,
+          item: who.key,
+          step: id,
+          since: bare.since,
+          page: as.file !== true,
+          ...(as.file === true ? { pressed: signed.tryAt } : {}),
+        });
+        const alone = as.file === true && as.third !== true;
+        if (turn._tag === "no")
+          return alone ? yield* waitsAsFile(who, tried, turn.told) : undefined;
+        const account: Attempt = { ...a, identity: "signed_in" };
+        const l = [...limits.values()].find((x) => x.until > at && covers(x, account));
+        if (l !== undefined) {
+          yield* accountTries.left((s) => s === id);
+          return alone ? { _tag: "hold", hold: holdOf(l, a) } : undefined;
+        }
         const t = trying.get(id);
         if (t !== undefined) yield* tryEnded(id, t, "other");
         triesLeft(id);
-        const next = yield* Effect.andThen(
-          keepWho(step, who.key, "signed_in", at, {
-            why: "unknown",
-            tried: [...tried],
-            bare: {
-              since: yield* stamped,
-              route: a.route,
-              ...(file === undefined ? {} : { file }),
-            },
-          }),
-          accountTurn(
-            step,
-            site,
-            a.route,
-            { key: who.key, identity: "signed_in", switched: true },
-            st,
-          ),
-        ).pipe(
-          // Where the database takes no write, as on a full disk, the refusal
-          // is the block, and any row half written asks for its turn again.
-          Effect.catchDefect((e) => {
-            trailEnded(id);
-            return Effect.as(
+        yield* keepWho(step, who.key, "signed_in", at, { why: "unknown", tried: [...tried], bare });
+        return turn._tag === "wait"
+          ? { _tag: "hold", hold: accountWait(site, at, turn) }
+          : { _tag: "again", who: { key: who.key, identity: "signed_in", switched: true } };
+      }).pipe(
+        // Where the database takes no write, as on a full disk, the refusal
+        // is the block.
+        Effect.catchDefect((e) => {
+          trailEnded(id);
+          return Effect.as(
+            Effect.andThen(
+              accountTries.left((s) => s === id),
               Effect.logWarning("a sign-in's try couldn't be written", e),
-              undefined,
-            );
-          }),
-          Effect.uninterruptible,
-        );
-        if (next === undefined) return undefined;
-        return next._tag === "hold" ? next : { _tag: "again", who: next.who };
-      });
+            ),
+            undefined,
+          );
+        }),
+        Effect.uninterruptible,
+      );
     // A look-up that `l`, a site's refusal with no more than a status, met at
     // a site with no rule: on to the site's sign-in, or the wait for another
     // download's try of it, once.  Undefined where the refusal is only the
     // block (ARCHITECTURE.md, Failures, "A bare refusal tries the sign-in
     // once").
-    const bareRefusal = (l: LimitOn, length: Micros) =>
+    // `third`: `judged`'s, a link to a file that would hold the site.
+    const bareRefusal = (l: LimitOn, length: Micros, third: boolean) =>
       Effect.gen(function* (): Effect.fn.Return<SiteEnded<never> | Again | undefined> {
         const { who } = signed;
         if (
@@ -6391,13 +6909,23 @@ export const makeSites = Effect.fn(function* (deps: {
         if (who.switched || kept?.why === "chosen") return undefined;
         const st = yield* signIns.credential(site);
         if (st._tag !== "signed_in") return undefined;
-        if (!accountTries.mayTry({ site, route: a.route }, st.credential)) return undefined;
-        const account: Attempt = { ...a, identity: "signed_in" };
-        if ([...limits.values()].some((x) => x.until > at && covers(x, account))) return undefined;
-        return yield* takesTurn(who, turned(id, turn), st);
+        return yield* takesTurn(
+          who,
+          turned(id, turn),
+          st,
+          third ? { file: true, third: true } : {},
+        );
       });
     // `signedIn`: whether an account tried in this step, which a site
     // reason records.
+    // A drive's error, told by the folder it is about.
+    const driveFailure = (x: DownloaderError): Failed | undefined =>
+      x._tag !== "engine_error" || !ofDrive(x) || signed.folder === undefined
+        ? undefined
+        : {
+            code: x.code === "file_too_big" ? "file_too_big" : "drive_failed",
+            params: { path: path.dirname(signed.folder), output: x.raw ?? x.code },
+          };
     const failedWith = (
       x: DownloaderError,
       signedIn = a.identity === "signed_in",
@@ -6408,6 +6936,7 @@ export const makeSites = Effect.fn(function* (deps: {
     const failedOther = (x: DownloaderError, signedIn: boolean): SiteEnded<never> => ({
       _tag: "failed",
       failure: refusedTool(x) ??
+        driveFailure(x) ??
         namedOf(x, site, signedIn) ?? {
           code: "engine_error",
           params: {
@@ -6497,6 +7026,7 @@ export const makeSites = Effect.fn(function* (deps: {
             const bare = (yield* whyOf(step, who.key))?.bare;
             yield* keepWho(step, who.key, "signed_in", at, {
               ...w,
+              ...(w.refusedSignIn === undefined ? {} : { refusedAt: yield* stamped }),
               ...(bare === undefined ? {} : { bare }),
             });
             // A fetch goes out as its data's probe did, so one that went out
@@ -6594,7 +7124,12 @@ export const makeSites = Effect.fn(function* (deps: {
                 : "unknown",
             tried: [],
           };
-          yield* switchWho(step, who, at, { ...switchedFor, ...refusedNow });
+          const bare = (yield* whyOf(step, who.key))?.bare;
+          yield* switchWho(step, who, at, {
+            ...(bare === undefined ? {} : { bare }),
+            ...switchedFor,
+            ...refusedNow,
+          });
           if (a.request !== "probe") return { _tag: "reprobe" };
           return {
             _tag: "again",
@@ -6691,8 +7226,24 @@ export const makeSites = Effect.fn(function* (deps: {
               ...(account === undefined ? {} : { account }),
             };
           });
+        // What a link to a file refused alone keeps with its wait for a sign-in
+        // where the site has none that works, one that is Off included: that it
+        // asks for its turn once one comes.
+        const lateBare = Effect.gen(function* (): Effect.fn.Return<{
+          readonly bare?: NonNullable<SignInWhy["bare"]>;
+        }> {
+          if (
+            trails.get(id)?.fileRefused !== true ||
+            ruled(site) ||
+            signed.watching === true ||
+            (yield* signIns.credential(site))._tag === "signed_in"
+          )
+            return {};
+          return { bare: { since: yield* stamped, route: a.route, file: true } };
+        });
         const waits = (waiting: Waiting, as: Identity["_tag"]) =>
           Effect.gen(function* (): Effect.fn.Return<SiteEnded<never>> {
+            const asksLater = as === "signed_in" ? yield* lateBare : {};
             const mineNow = {
               waiting,
               key: triesKey(waiting, site, a.route, readers, account),
@@ -6702,21 +7253,34 @@ export const makeSites = Effect.fn(function* (deps: {
             if (before !== undefined && before.key !== mineNow.key)
               yield* tryEnded(id, before, "other");
             triesLeft(id, waiting);
+            const stood = tries[waiting].pace(mineNow.key);
             yield* tryEnded(id, mineNow, "same");
+            const stands = tries[waiting].pace(mineNow.key);
+            const pace = stands === undefined ? undefined : { ...stands, key: mineNow.key };
+            // Only a timed try moves them, so this is written seldom.
+            if (pace !== undefined && stood !== undefined && stood.at !== pace.at)
+              yield* noted(sql`UPDATE sites_identities
+                SET why = json_set(why, '$.wait.pace', json(${JSON.stringify(pace)}))
+                WHERE json_extract(why, '$.wait.pace.key') = ${pace.key}`);
             const wait = yield* waitOf(waiting, true);
             if (wait.rounds >= ROUNDS) return notRead(site);
-            const { refusedSignIn, bare } = (yield* whyOf(step, who.key)) ?? {};
+            const { refusedSignIn, passed, bare } = (yield* whyOf(step, who.key)) ?? {};
             yield* keepWho(step, who.key, as, at, {
               ...why,
-              ...(refusedSignIn === undefined ? {} : { refusedSignIn }),
-              ...(bare === undefined ? {} : { bare }),
-              wait,
+              // One passed says nothing of this wait, which the same account's
+              // next try may end.
+              ...(refusedSignIn === undefined || passed === true ? {} : { refusedSignIn }),
+              ...(bare === undefined ? asksLater : { bare }),
+              wait: {
+                ...wait,
+                ...(pace === undefined ? {} : { pace }),
+              },
             });
             // The fix may be out already.
             if (waiting === "page_unread") yield* host.lookForNewerTools;
             // A version set up while this ladder ran told no one: it is due now.
             const late = untried(wait.tools, yield* versionsNow(readers));
-            const until = late ? at : tries[waiting].nextAt(mineNow.key);
+            const until = late ? at : pace?.at;
             const lifts = as === "signed_in" && a.identity === "anonymous";
             return {
               _tag: "hold",
@@ -6838,14 +7402,8 @@ export const makeSites = Effect.fn(function* (deps: {
             // account in its turn, as a page's refusal does (`bareRefusal`).
             if (trails.get(id)?.fileRefused === true && !ruled(site) && signed.watching !== true) {
               const st = yield* signIns.credential(site);
-              if (st._tag === "signed_in") {
-                if (!accountTries.mayTry({ site, route: a.route }, st.credential))
-                  return yield* waitsAsFile(who, turns);
-                const account: Attempt = { ...a, identity: "signed_in" };
-                const l = [...limits.values()].find((x) => x.until > at && covers(x, account));
-                if (l !== undefined) return { _tag: "hold", hold: holdOf(l, a) };
-                return (yield* takesTurn(who, turns, st, true)) ?? (yield* backoff());
-              }
+              if (st._tag === "signed_in")
+                return (yield* takesTurn(who, turns, st, { file: true })) ?? (yield* backoff());
             }
             // With a sign-in there already, the item goes out with it.
             if (
@@ -6857,6 +7415,7 @@ export const makeSites = Effect.fn(function* (deps: {
             return yield* otherwise(client, {
               why: end.why,
               tried: turns,
+              ...(yield* lateBare),
               ...(without === undefined || (yield* signIns.credential(site))._tag === "signed_in"
                 ? {}
                 : without._tag === "gone"
@@ -6884,6 +7443,7 @@ export const makeSites = Effect.fn(function* (deps: {
               return yield* otherwise(client, {
                 why: whyOfAnswers(mine.map((t) => t.answer)),
                 tried: turns,
+                ...(yield* lateBare),
               });
             return named === undefined
               ? notRead(site)
@@ -6990,6 +7550,7 @@ export const makeSites = Effect.fn(function* (deps: {
       // answer.
       case "backoff": {
         const { after, noAnswer, unresolved } = e.class;
+        if (ofDrive(e) && signed.folder !== undefined) return driveWait(signed.folder);
         if (unresolved === undefined)
           return backoffOnRoute(after, noAnswer, ofDrive(e) ? undefined : true);
         return Effect.flatMap(
@@ -7007,7 +7568,8 @@ export const makeSites = Effect.fn(function* (deps: {
       case "cooldown": {
         // The site of the host that gave it, which may not be the step's.
         const on = e.class.on;
-        failing.delete(id);
+        const { failing: ended_, ...rest } = retries;
+        const unlike = ended_ === undefined ? Effect.void : keepRetries(step, rest, at);
         const l: LimitOn = {
           site: e.class.host === undefined ? site : siteOfHost(e.class.host),
           route: a.route,
@@ -7016,8 +7578,12 @@ export const makeSites = Effect.fn(function* (deps: {
           ...(e.class.blocked === true ? { blocked: true as const } : {}),
         };
         const length = waitAsked(e.class.after) ?? COOLDOWN;
+        const oneFile = e.class.oneFile === true;
         return Effect.flatMap(
-          l.blocked === true ? bareRefusal(l, length) : Effect.succeed(undefined),
+          Effect.andThen(
+            unlike,
+            l.blocked === true ? bareRefusal(l, length, oneFile) : Effect.succeed(undefined),
+          ),
           (next) => (next === undefined ? limited(l, length) : Effect.succeed(next)),
         );
       }
@@ -7107,15 +7673,19 @@ export const makeSites = Effect.fn(function* (deps: {
     left: number,
     otherwise: () => Effect.Effect<SiteEnded<never> | X>,
   ): Effect.Effect<SiteEnded<never> | X> =>
-    Effect.flatMap(host.folderState(folder, at, left), (state) => {
-      if (state._tag === "hold") return Effect.succeed({ _tag: "hold", hold: state.hold } as const);
-      if (state._tag === "failed")
-        return Effect.succeed({
-          _tag: "failed",
-          failure: folderFailure(state),
-        } as const);
-      return otherwise();
-    });
+    Effect.flatMap(
+      host.folderState(folder, at, left),
+      (state): Effect.Effect<SiteEnded<never> | X> => {
+        if (state._tag === "hold")
+          return Effect.succeed({ _tag: "hold", hold: state.hold } as const);
+        if (state._tag === "failed")
+          return Effect.succeed({
+            _tag: "failed",
+            failure: folderFailure(state),
+          } as const);
+        return otherwise();
+      },
+    );
 
   // Passes the gate, leases its slot and starts the attempt, or answers the
   // hold.  `extra`: how many past the network's slots it may run, for Start
@@ -7233,6 +7803,7 @@ export const makeSites = Effect.fn(function* (deps: {
           return { _tag: "ended" } as const;
         }
         const at = yield* now;
+        const chosenAt = inFiber ? at : Math.min(at, (yield* ChosenAt).at ?? at);
         const route =
           opts.picked === undefined
             ? yield* settings.routeTo(opts.link).pipe(Effect.orDie)
@@ -7273,17 +7844,23 @@ export const makeSites = Effect.fn(function* (deps: {
             if (!signInStamps.has(id)) signInStamps.set(id, yield* stamped);
             return {
               _tag: "hold",
-              hold: signInHold(site, at, st, held, request === "probe"),
+              hold: signInHold(
+                site,
+                at,
+                st,
+                saidOfLink(held, givenLink(step, opts.fromList)),
+                request === "probe",
+              ),
             } as const;
           }
           // The account the site already refused this item waits for
-          // another, so it never asks again, a rotation of its cookies
-          // included; a wait for a sign-in that knows its browser, for one
-          // with its user agent.
+          // another, a rotation of its cookies included, or for Try now; a
+          // wait for a sign-in that knows its browser, for one with its user
+          // agent.
+          if (who !== undefined) yield* triesRefused(step, site, who, tryAt);
           const kept = yield* signInHeld(step, who, st);
           if (
-            (kept.refusedSignIn !== undefined &&
-              kept.refusedSignIn === signInAccount(st.credential)) ||
+            refusedThis(st, kept) ||
             (kept.why === "user_agent" && st.credential.userAgent === undefined)
           )
             return { _tag: "hold", hold: signInHold(site, at, st, kept) } as const;
@@ -7312,47 +7889,118 @@ export const makeSites = Effect.fn(function* (deps: {
           // Its own object: the row stays until bytes come, which drop it.
           retries = { ...noRetries };
           silent.delete(stepId(step));
-          failing.delete(stepId(step));
           failedTries.delete(stepId(step));
         }
+        // Its files go to another folder since, which may be on a good drive.
+        if (
+          retries.drive > 0 &&
+          folder !== undefined &&
+          retries.driveFolder !== path.dirname(folder)
+        )
+          retries = { ...noRetries };
+        const most = retries.failing?.most;
+        if (most !== undefined && !reached.has(stepId(step))) reached.set(stepId(step), most);
         const b = retries.backoff;
         if (b !== undefined && b.until > at && !triesPast(a, tryAt, b))
           return {
             _tag: "hold",
-            hold: backoffHold(
-              site,
-              b,
-              a,
-              silent.get(stepId(step)) ?? 0,
-              failing.get(stepId(step)),
-              triedOn(stepId(step), b),
-            ),
+            hold:
+              retries.drive > 0 && folder !== undefined
+                ? driveHold(folder, b, a)
+                : backoffHold(
+                    site,
+                    b,
+                    a,
+                    silent.get(stepId(step)) ?? 0,
+                    retries.failing,
+                    triedOn(stepId(step), b),
+                  ),
           } as const;
         // Try now let it past its backoff, a cooldown's gate or its quiet
         // host below: a trial, until bytes come, or past a cooldown until
         // its attempt ends (`tryingNow`).
         let trying = b !== undefined && b.until > at;
+        // Where nothing at the site gets through, those that haven't tried
+        // are let in one by one, but a look-up a person waits on goes.  What
+        // they watch isn't counted, nor what a service is asked of an item,
+        // which has a limit of its own (`fromService`).
+        const wears =
+          opts.watching === true ||
+          opts.noSlot === true ||
+          request === "segments" ||
+          request === "lyrics"
+            ? undefined
+            : wearsAt(a, folder);
+        const failer = failerOf(step);
+        const let_ =
+          wears === undefined ||
+          opts.lookUp === true ||
+          givingUp.mayTry(wears, failer, a.identity === "anonymous" ? tryAt : undefined, at);
+        if (let_ === "by_press") trying = true;
+        if (wears !== undefined && !let_) {
+          yield* letIn(wears);
+          return {
+            _tag: "hold",
+            hold: {
+              code: "site_failing",
+              params: { site },
+              since: at,
+              keys: [wears, ROUTE_KEY],
+              startNow: false,
+              tryNow: a.identity === "anonymous",
+              spends: true,
+            },
+          } as const;
+        }
         const routeDown = yield* host.routeGate(route, at);
         if (routeDown !== undefined) return { _tag: "hold", hold: routeDown } as const;
         const origin = originOf(opts.link);
         // Its first bytes or any word from the site: the host answers, which
         // wakes every step waiting on it at once, not when this one ends.
+        // The others at the site go on once it does.
+        let flowing = false;
+        const flows = Effect.suspend(() => {
+          if (flowing || wears === undefined) return Effect.void;
+          flowing = true;
+          return givingUp.flows(wears, failer) ? onKey(wears) : Effect.void;
+        });
+        const finished = Effect.gen(function* () {
+          if (wears !== undefined && givingUp.finished(wears, failer, yield* stamped))
+            yield* onKey(wears);
+        });
         const answered = Effect.suspend(() => {
           trying = false;
           refusedFiles.delete(refusedFilesKey(a));
           accountChecks.delete(stepId(step));
           silent.delete(stepId(step));
-          failing.delete(stepId(step));
-          const heard =
+          const heard = Effect.andThen(
+            flows,
             origin === undefined
               ? Effect.void
-              : host.hostEnded(id, { _tag: "answered", route, origin });
+              : host.hostEnded(id, { _tag: "answered", route, origin }),
+          );
           if (retries === noRetries) return heard;
           retries = noRetries;
           return Effect.andThen(heard, forgetRetries(step));
         });
         yield* rebaseLimits(at);
-        const held = (hold: Hold) => Effect.as(release(id), { _tag: "hold", hold } as const);
+        const held = (hold: Hold) =>
+          Effect.as(Effect.andThen(release(id), wakeInTurn(site, hold)), {
+            _tag: "hold",
+            hold:
+              hold.code !== "pacing"
+                ? hold
+                : {
+                    ...hold,
+                    ...(credential === undefined
+                      ? {}
+                      : { keys: [...hold.keys, accountPacingKey(site)] }),
+                    // A look-up's own probe may go sooner than the others.
+                    ...(hold.until === undefined || opts.lookUp === true
+                      ? {}
+                      : { wakes: true as const }),
+                  },
+          } as const);
         const gate = gateOf(a, id, at, tryAt);
         if (gate._tag === "hold") return yield* held(gate.hold);
         if ([...limits.values()].some((l) => l.trial === id)) trying = true;
@@ -7366,6 +8014,8 @@ export const makeSites = Effect.fn(function* (deps: {
           yield* ended(tools);
           return { _tag: "ended" } as const;
         }
+        const main = toolOf(runner.engine);
+        const version = main === undefined ? undefined : tools.tools[main]?.version;
         // The site proof's minter: a step whose identity it serves holds
         // while it is set up, and goes on without proofs when it can't be,
         // each ask then answered none.
@@ -7395,8 +8045,10 @@ export const makeSites = Effect.fn(function* (deps: {
         const paces =
           opts.noSlot === true
             ? undefined
-            : (pacing(site, at, extra > 0 || pastAsWaitedOn, factor) ??
-              (credential === undefined ? undefined : yield* accountPacing(site, at, factor)));
+            : (pacing(site, at, extra > 0 || pastAsWaitedOn, factor, chosenAt) ??
+              (credential === undefined
+                ? undefined
+                : yield* accountPacing(site, at, factor, chosenAt)));
         if (paces !== undefined) return yield* held(paces);
         const resource = resourceOf(request, opts.role ?? "main");
         const lease =
@@ -7406,26 +8058,36 @@ export const makeSites = Effect.fn(function* (deps: {
         if ("code" in lease) return yield* held(lease);
         // Its host last, once nothing else holds it: a step a quiet host
         // lets out as its trial goes out at once, so no other hold passes
-        // the trial, and its check, from step to step.
-        const hostQuiet =
+        // the trial from step to step.
+        // Play is a person's press, as Try now is.
+        let playedAt: Micros | undefined;
+        const gateHost =
           origin === undefined
-            ? undefined
-            : yield* host.hostGate(
-                route,
-                origin,
-                at,
+            ? Effect.succeed(undefined)
+            : Effect.gen(function* () {
                 // A start whose stamp the database refuses, as on a full
                 // disk, isn't made: its site would be asked for what can't
                 // be kept.  It gives back its slot, and Tasks starts it
                 // again once the database takes a write.
-                yield* Effect.onError(Effect.orDie(written), () => lease.release),
-                id,
-                a.identity === "anonymous" ? tryAt : undefined,
-              );
-        if (hostQuiet === "tried") trying = true;
+                const stampNow = yield* Effect.onError(Effect.orDie(written), () => lease.release);
+                if (step.playing === true) playedAt ??= stampNow;
+                const tried = a.identity === "anonymous" ? (tryAt ?? playedAt) : playedAt;
+                return yield* host.hostGate(route, origin, at, stampNow, id, tried);
+              });
+        let hostQuiet = yield* gateHost;
+        // A playback's step isn't offered again, so it waits for the check:
+        // for its own too, where one begun before Play was pressed failed.
+        if (step.playing === true && origin !== undefined)
+          for (let n = 0; n < 2 && typeof hostQuiet === "object"; n++) {
+            yield* host.checkEnd(route, origin);
+            hostQuiet = yield* gateHost;
+          }
+        if (hostQuiet === "tried") trying ||= playedAt === undefined;
         else if (hostQuiet !== undefined) {
           yield* lease.release;
-          return yield* held(quietHostHold(site, hostQuiet, a, triedOn(stepId(step), hostQuiet)));
+          // A Try now that waits for its answer isn't the last one's.
+          const last = hostQuiet.trying ? undefined : triedOn(stepId(step), hostQuiet);
+          return yield* held(quietHostHold(site, hostQuiet, a, last));
         }
         // Ended with its refusal when a newer manifest refuses its link
         // (`refusalsChanged`), from here on.
@@ -7549,12 +8211,27 @@ export const makeSites = Effect.fn(function* (deps: {
         const cleanup = Effect.suspend(() => {
           if (refusable.get(id)?.refusedNow === refusedNow) refusable.delete(id);
           cutBack.delete(id);
+          if (wears !== undefined) givingUp.stops(wears, failer);
           return leave;
         });
         const sent = accountTries.asked();
         // The site gave all it was asked for: what a trial held goes on.  Said
         // once, since a site may fall silent while the attempt waits for its drive.
         let told = false;
+        const readThrough = Effect.gen(function* () {
+          if (credential === undefined) return yield* accountTries.readSignedOut(a, sent);
+          // What an account opens is kept where it says something: of a link
+          // that asked for it, or at a site that refused it others.
+          if (
+            who !== undefined &&
+            (accountTries.wasRefused(a) || (yield* whyOf(step, who.key))?.bare !== undefined)
+          )
+            yield* accountTries.opened(a, credential, {
+              task: step.task,
+              item: who.key,
+              step: id,
+            });
+        });
         const answeredAll = (end: Settled) =>
           Effect.suspend(() => {
             if (told) return Effect.void;
@@ -7562,11 +8239,11 @@ export const makeSites = Effect.fn(function* (deps: {
             if (end === "through") refusedFiles.delete(refusedFilesKey(a));
             return Effect.andThen(
               Effect.andThen(
-                settle(id, end),
+                end === "through" ? Effect.andThen(finished, settle(id, end)) : settle(id, end),
                 // Never a fetch: a file's own server often takes what the
                 // site refuses.
-                end === "through" && request === "probe"
-                  ? accountTries.through(a, id, sent)
+                end === "through" && request === "probe" && !ruled(site)
+                  ? readThrough
                   : Effect.void,
               ),
               origin === undefined
@@ -7689,7 +8366,7 @@ export const makeSites = Effect.fn(function* (deps: {
               route,
               identity,
               makeBrowser(routed, credential),
-              credential?.hash,
+              credential,
               Effect.suspend(() =>
                 goesAgain
                   ? Effect.void
@@ -7829,12 +8506,16 @@ export const makeSites = Effect.fn(function* (deps: {
                             const says = judged(a, link, e);
                             return outcomeOf(step, a, runner.engine, says, at, retries, {
                               ...(says === e ? {} : { fileAlone: true as const }),
+                              tryAt,
                               ...(who === undefined ? {} : { who }),
                               ...(credential === undefined ? {} : { credential }),
                               ...(siteKey === undefined ? {} : { usedKey: siteKey }),
                               route,
+                              ...(folder === undefined ? {} : { folder }),
                               ...(origin === undefined ? {} : { origin }),
                               trying: () => trying,
+                              ...(wears === undefined ? {} : { wears }),
+                              ...(version === undefined ? {} : { version }),
                               ...(opts.fromList === true ? { fromList: true } : {}),
                               ...(opts.role === "extra" || opts.noSlot === true
                                 ? { beside: true }
@@ -7961,6 +8642,9 @@ export const makeSites = Effect.fn(function* (deps: {
     ) as Effect.Effect<F extends true ? Started | InFiber : Started>;
   };
 
+  // The downloader that can read a probe's data, however old.
+  const readerOf = (fetchData: FetchData) =>
+    fetchData.version === VERSION ? engines.find((x) => x.id === fetchData.downloader) : undefined;
   // The downloader that can still fetch from a probe's data from now, or
   // none when the data is stale: made in this envelope's version, by a
   // downloader this core has, by the tool version a fetch would run, on
@@ -7969,8 +8653,8 @@ export const makeSites = Effect.fn(function* (deps: {
   // offers, below).
   const freshFor = (fetchData: FetchData) =>
     Effect.gen(function* () {
-      const d = engines.find((x) => x.id === fetchData.downloader);
-      if (d === undefined || fetchData.version !== VERSION) return undefined;
+      const d = readerOf(fetchData);
+      if (d === undefined) return undefined;
       const route = yield* settings.routeTo(fetchData.asked ?? fetchData.link).pipe(Effect.orDie);
       if (fetchData.route !== routeKey(route)) return undefined;
       if (fetchData.staleAt !== undefined && Date.parse(fetchData.staleAt) * 1000 <= (yield* now))
@@ -8144,13 +8828,52 @@ export const makeSites = Effect.fn(function* (deps: {
   // A step's requests in a row that got no answer, in memory alone: after a
   // restart the step says `no_answer` again from its second such request.
   const silent = new Map<string, number>();
-  // A step's attempts in a row that ended with the same error, in memory
-  // alone too: after a restart its hold is plain until the second.
-  const failing = new Map<string, Failing>();
+  // Which downloads that keep failing give up (giving-up.ts), and where:
+  // `wearsAt` names those that would fail alike, a fetch by the folder it
+  // writes beside others in too.
+  const givingUp = makeGivingUp();
+  const wearsAt = (a: Attempt, folder: string | undefined) =>
+    `failing:${JSON.stringify([a.site, a.route, a.identity, a.request, ...(folder === undefined ? [] : [path.dirname(folder)])])}`;
+  // The step's name there, one for all its epochs: a download started over
+  // three times is no three downloads.
+  const failerOf = (step: StepRef) => stepId({ ...step, epoch: 0 });
+  // Calls one of those held at `key`, where none gets through, each time the
+  // next is let in, and another where that one doesn't try, as one that waits
+  // for a slot, until none is held there.  Each one held asks for it.  Called
+  // by itself, never by a key of its own: a woken key offers one step and
+  // spares the rest the same hold only while they all name the same keys.
+  const lettingIn = new Set<string>();
+  const letIn = (key: string) =>
+    Effect.gen(function* () {
+      if (lettingIn.has(key)) return;
+      lettingIn.add(key);
+      yield* Effect.forkIn(
+        Effect.gen(function* () {
+          for (;;) {
+            // From a second, for the hold that asked to land, to a minute,
+            // since that time moves as one fails, and for the one called to
+            // try.
+            const left = givingUp.nextIn(key, yield* now) || 60_000_000;
+            yield* Effect.sleep(
+              Duration.micros(BigInt(Math.max(1_000_000, Math.min(left, 60_000_000)))),
+            );
+            const held = deps.heldOn(key);
+            if (held.length === 0) break;
+            if (givingUp.nextIn(key, yield* now) !== 0) continue;
+            yield* deps.reoffer(givingUp.turnOf(key, held)!);
+          }
+          lettingIn.delete(key);
+        }),
+        scope,
+      );
+    });
   // The links to files each site refused, by site and route, since an attempt
   // there last got bytes or got through.
   const refusedFiles = new Map<string, Set<string>>();
   const refusedFilesKey = (a: Attempt) => `${a.site}\0${a.route}`;
+  // Whether that many different ones in a row are still refused there.
+  const isThird = (a: Attempt) =>
+    (refusedFiles.get(refusedFilesKey(a))?.size ?? 0) >= FILES_REFUSED;
   // `e`, or, where it refused a link to a file (`oneFile`), that link's own
   // refusal, but for the one that makes `FILES_REFUSED` different ones in a row
   // (ARCHITECTURE.md, Waits, "A refused link to a file counts").
@@ -8221,11 +8944,7 @@ export const makeSites = Effect.fn(function* (deps: {
   const keep = (key: FreshKey, probed: Probed, whole: boolean, listing?: Listing) =>
     Effect.gen(function* () {
       drop(key);
-      const pictured = thumbnailLink(probed.offer.thumbnails);
-      if (pictured !== undefined) {
-        yield* noteThumbnails([[probed.item, pictured]]);
-        yield* forgetPictureless(pictured);
-      }
+      yield* notePicture(probed);
       const size = JSON.stringify(probed.offer).length + JSON.stringify(probed.fetchData).length;
       // An offer that may be missing formats says to try again later,
       // which a kept offer would answer with the same formats missing.  A
@@ -8339,6 +9058,16 @@ export const makeSites = Effect.fn(function* (deps: {
         SELECT at FROM sites_thumbnail_links ORDER BY at DESC LIMIT 1 OFFSET ${THUMBNAIL_ROWS})`;
       }),
     );
+  // The thumbnail link a probe's own offer showed, a list's as an item's.
+  const notePicture = (probed: Probed) => {
+    const pictured = thumbnailLink(probed.offer.thumbnails);
+    return pictured === undefined
+      ? Effect.void
+      : Effect.andThen(
+          noteThumbnails([[probed.item, pictured]]),
+          Effect.suspend(() => forgetPictureless(pictured)),
+        );
+  };
   // The links old Arroxy kept of its downloads' pictures, each as old as its
   // download: any link learned here is newer and stays, and past the cap
   // these go first.  Older releases kept plain http links, which are
@@ -9085,7 +9814,7 @@ export const makeSites = Effect.fn(function* (deps: {
     return start<Probed, F, Probed | LeadsOn>(
       step,
       site,
-      runnerOf(downloader, "probe", (inst, run, r, route, identity, account) =>
+      runnerOf(downloader, "probe", (inst, run, r, route, identity, credential) =>
         Effect.gen(function* () {
           const tool = mainTool(downloader);
           const toolVersion = tool === undefined ? undefined : run.tools[tool]?.version;
@@ -9124,7 +9853,7 @@ export const makeSites = Effect.fn(function* (deps: {
             },
           });
           const kept = (item: ItemKey) =>
-            freshKey(item, downloader.id, identity, routeKey(route), account);
+            freshKey(item, downloader.id, identity, routeKey(route), credential?.hash);
 
           // What stopped the listing that isn't the downloader's: a defect
           // in a handler, or a header whose link names no list.  Either
@@ -9289,11 +10018,11 @@ export const makeSites = Effect.fn(function* (deps: {
                       yield* noteThumbnails(pictured);
                       resume.cursor = cursor;
                       // Its entries may wait for what this list learns of the account.
-                      if (accountTries.tries(stepId(step)))
-                        yield* accountTries.through(
+                      if (credential !== undefined && accountTries.tries(stepId(step)))
+                        yield* accountTries.opened(
                           { site, route: routeKey(on.route) },
-                          stepId(step),
-                          accountTries.asked(),
+                          credential,
+                          { task: step.task, item: who.key, step: stepId(step) },
                         );
                       return yield* guarded(
                         walk.entries(rows, cursor, applied, unrecognized, last === true),
@@ -9312,6 +10041,7 @@ export const makeSites = Effect.fn(function* (deps: {
                   report,
                   ...(ownId === undefined ? {} : { own: ownId }),
                   ...(watching ? { watching: true as const } : {}),
+                  ...(givenLink(step, fromList) ? { given: true as const } : {}),
                   ...(walk === undefined
                     ? {}
                     : {
@@ -9360,6 +10090,7 @@ export const makeSites = Effect.fn(function* (deps: {
           // whole, as a walk's is.
           if (header === undefined)
             yield* keep(kept(key), probed, walk !== undefined || ownId !== undefined);
+          else yield* notePicture(probed);
           return probed;
         }),
       ),
@@ -9384,6 +10115,87 @@ export const makeSites = Effect.fn(function* (deps: {
       },
     );
   };
+
+  // A step that is given up on: what `ask` asks not answering, or this computer
+  // not reaching it, holds the step for up to `wait` from the first time, then
+  // it is asked once more and ends `without`, as it does at once where only a
+  // person or a long time helps (`HELD_LONG`), a turn further off than `wait`
+  // included.  A wait that passed with the step paused, or the computer asleep,
+  // starts over (`OFFERED_LATE`).  Its turn, a tool being set up and its folder
+  // it waits for as any step does (`HELD_HERE`).
+  const upTo = <E extends OwnEnded<unknown>>(
+    step: StepRef,
+    wait: number,
+    without: E,
+    onEnd: (e: E) => Effect.Effect<void>,
+    ask: (onEnd: (e: E) => Effect.Effect<void>) => Effect.Effect<Started>,
+  ): Effect.Effect<Started> =>
+    Effect.gen(function* () {
+      const end = closing(step, onEnd);
+      const id = stepId(step);
+      const over = Effect.andThen(
+        Effect.sync(() => outages.delete(id)),
+        end(without),
+      );
+      const at = yield* now;
+      const first = outages.get(id);
+      if (first !== undefined && at > first + wait + OFFERED_LATE) outages.delete(id);
+      // An outage's hold lifts by the end of the wait at the latest.
+      const outage = (hold: Hold, at: Micros): Hold | undefined => {
+        // A sign-in the browser is to be read for again may be there yet.
+        const read = hold.code === "sign_in" && hold.until !== undefined;
+        if (HELD_LONG.has(hold.code) && !read) return undefined;
+        if (HELD_HERE.has(hold.code))
+          return hold.code === "pacing" && (hold.until ?? 0) > at + wait ? undefined : hold;
+        const since = outages.get(id) ?? at;
+        outages.set(id, since);
+        const until = since + wait;
+        if (at >= until) return undefined;
+        return { ...hold, until: Math.min(hold.until ?? until, until) };
+      };
+      const started = yield* ask((e) =>
+        Effect.gen(function* () {
+          const told: OwnEnded<unknown> = e;
+          if (told._tag !== "hold") {
+            outages.delete(id);
+            return yield* end(e);
+          }
+          const hold = outage(told.hold, yield* now);
+          return yield* hold === undefined ? over : end({ ...e, hold });
+        }),
+      );
+      if (started._tag !== "hold") return started;
+      const hold = outage(started.hold, at);
+      return hold === undefined
+        ? yield* Effect.as(over, { _tag: "ended" } as const)
+        : ({ _tag: "hold", hold } as const);
+    });
+
+  // One request to a service about an item, as a step of its own, in the
+  // service's own pacing and on the route to its address, given up on after
+  // `wait` (`upTo`).
+  const fromService = <A>(
+    step: StepRef,
+    onEnd: (e: SiteEnded<A>) => Effect.Effect<void>,
+    of: {
+      readonly base: string;
+      readonly runner: Runner<A>;
+      readonly request: Request;
+      readonly wait: number;
+      readonly without: A;
+      readonly extra: number;
+      readonly tryAt: Micros | undefined;
+    },
+  ): Effect.Effect<Started> =>
+    upTo<SiteEnded<A>>(step, of.wait, { _tag: "done", value: of.without }, onEnd, (ended) =>
+      // Paced and limited as the site whose host answers: the service's own,
+      // or the fixture site in a dev or test core.
+      start<A>(step, siteOfHost(new URL(of.base).host), of.runner, of.request, ended, {
+        extra: of.extra,
+        tryAt: of.tryAt,
+        link: of.base,
+      }),
+    );
 
   return {
     // Every tool a download may run here: each downloader's probe and
@@ -9531,9 +10343,17 @@ export const makeSites = Effect.fn(function* (deps: {
                 : undefined;
             if (waits !== undefined)
               return { _tag: "hold", hold: accountWait(site, yield* now, waits) } as const;
-            const turn = yield* accountTurn(step, site, routeKey(route), who, undefined, tryAt);
+            const turn = yield* accountTurn(
+              step,
+              site,
+              routeKey(route),
+              who,
+              tryAt,
+              givenLink(step, what.fromList),
+            );
             if (turn._tag === "hold") return turn;
             who = turn.who;
+            yield* triesRefused(step, site, who, tryAt);
             // Try now past a wait for a sign-in Arroxy only guessed at, or the
             // user chose: the item goes out without it, once, its signed-out
             // ladder starting again from its top.
@@ -9691,6 +10511,64 @@ export const makeSites = Effect.fn(function* (deps: {
                   ),
                 );
               });
+            // An item inside the post its link names, as one of its videos,
+            // which the downloader answers alone.
+            const own =
+              within === undefined
+                ? undefined
+                : ownWithin(within, known._tag === "link" ? known.item : undefined);
+            // The ladder: the next downloader's attempt is offered once the
+            // one before had its turn and didn't read the link.
+            // A downloader whose own allowance at the site stands is skipped
+            // without starting its tool, its turn recorded as spent; with none
+            // left the ladder ends held on the allowance.
+            const climb = (
+              list: ReadonlyArray<Downloader>,
+              i: number,
+              as: Who,
+              inFiber_: boolean,
+            ): Effect.Effect<Next<Probed>> =>
+              Effect.gen(function* () {
+                const d = list[i]!;
+                const at = yield* now;
+                yield* rebaseLimits(at);
+                const spent = standingAllowance(site, routeKey(route), d.id, at);
+                if (spent === undefined)
+                  return yield* attempt(
+                    d,
+                    link,
+                    item,
+                    within,
+                    own,
+                    own === undefined ? walk : undefined,
+                    as,
+                    inFiber_,
+                    i + 1 < list.length ? Effect.succeed(climb(list, i + 1, as, true)) : undefined,
+                    restart,
+                  );
+                const turns = turned(id, {
+                  engine: d.id,
+                  identity: as.identity,
+                  answer: "allowance",
+                  until: new Date(spent.until / 1000).toISOString(),
+                });
+                if (i + 1 < list.length) return yield* climb(list, i + 1, as, inFiber_);
+                trailEnded(id);
+                return {
+                  _tag: "hold",
+                  hold: yield* allowanceHold(site, d.id, at, spent.until, turns),
+                } as const;
+              });
+            // The ladder started over at the top of `as`'s order, once the
+            // step switched identity.
+            const restart = (as: Who) =>
+              Effect.sync(() => {
+                const trail = trailOf(id);
+                trail.turns = trail.turns.filter((t) => t.identity !== as.identity);
+                delete trail.named[as.identity];
+                trail.refused = trail.refused.filter((r) => r.identity !== as.identity);
+                return climb(rungsAs(as), 0, as, true);
+              });
             // `from`'s offer handed to `to`, as who the step's switches of the
             // item say now, which a fresh offer of `to`'s answers.
             const handOff = <F extends boolean = false>(
@@ -9737,9 +10615,11 @@ export const makeSites = Effect.fn(function* (deps: {
               (d: Downloader, as: Who) =>
               (value: Probed | LeadsOn): GoesOn<Probed> | { readonly answer: Probed } => {
                 if ("_tag" in value) return leadOn(value.link, as);
-                if (as.identity === "signed_in") betterKept.delete(id);
                 const to = handsOff(value, d.id);
-                if (to === undefined) return upgradeOf(value, as) ?? { answer: value };
+                if (to === undefined) {
+                  if (as.identity === "signed_in") betterKept.delete(id);
+                  return upgradeOf(value, as) ?? { answer: value };
+                }
                 return {
                   prepare: Effect.gen(function* () {
                     handing.set(id, value);
@@ -9869,64 +10749,6 @@ export const makeSites = Effect.fn(function* (deps: {
               yield* end(e);
               return { _tag: "ended" } as const;
             }
-            // An item inside the post its link names, as one of its videos,
-            // which the downloader answers alone.
-            const own =
-              within === undefined
-                ? undefined
-                : ownWithin(within, known._tag === "link" ? known.item : undefined);
-            // The ladder: the next downloader's attempt is offered once the
-            // one before had its turn and didn't read the link.
-            // A downloader whose own allowance at the site stands is skipped
-            // without starting its tool, its turn recorded as spent; with none
-            // left the ladder ends held on the allowance.
-            const climb = (
-              list: ReadonlyArray<Downloader>,
-              i: number,
-              as: Who,
-              inFiber_: boolean,
-            ): Effect.Effect<Next<Probed>> =>
-              Effect.gen(function* () {
-                const d = list[i]!;
-                const at = yield* now;
-                yield* rebaseLimits(at);
-                const spent = standingAllowance(site, routeKey(route), d.id, at);
-                if (spent === undefined)
-                  return yield* attempt(
-                    d,
-                    link,
-                    item,
-                    within,
-                    own,
-                    own === undefined ? walk : undefined,
-                    as,
-                    inFiber_,
-                    i + 1 < list.length ? Effect.succeed(climb(list, i + 1, as, true)) : undefined,
-                    restart,
-                  );
-                const turns = turned(id, {
-                  engine: d.id,
-                  identity: as.identity,
-                  answer: "allowance",
-                  until: new Date(spent.until / 1000).toISOString(),
-                });
-                if (i + 1 < list.length) return yield* climb(list, i + 1, as, inFiber_);
-                trailEnded(id);
-                return {
-                  _tag: "hold",
-                  hold: yield* allowanceHold(site, d.id, at, spent.until, turns),
-                } as const;
-              });
-            // The ladder started over at the top of `as`'s order, once the
-            // step switched identity.
-            const restart = (as: Who) =>
-              Effect.sync(() => {
-                const trail = trailOf(id);
-                trail.turns = trail.turns.filter((t) => t.identity !== as.identity);
-                delete trail.named[as.identity];
-                trail.refused = trail.refused.filter((r) => r.identity !== as.identity);
-                return climb(rungsAs(as), 0, as, true);
-              });
             return yield* climb(rungs, 0, who, inFiber);
           });
         // A share link is followed first, in an attempt of its own on its
@@ -10002,6 +10824,7 @@ export const makeSites = Effect.fn(function* (deps: {
         readonly picks: ReadonlyArray<Pick>;
         readonly folder: string;
         readonly newLink: boolean; // not the one the bytes came from (`Instance.continues`)
+        readonly readSignedIn: boolean; // the account read this link for the download
       },
       onEnd_: (e: OwnEnded<LookedAgain>) => Effect.Effect<void>,
       extra = 0,
@@ -10011,7 +10834,9 @@ export const makeSites = Effect.fn(function* (deps: {
         const { link } = what;
         const downloader = engines.find((d) => d.id === what.downloader);
         const known = recognize(link);
-        let waits: AccountWait | undefined;
+        // What the link waits for where it isn't the link's end: another's try
+        // of the account, or the person.
+        let waits: Hold | undefined;
         const ending = (e: SiteEnded<LookedAgain | OwnEnd>) =>
           closing(step, (e: SiteEnded<LookedAgain | OwnEnd>) =>
             onEnd_(
@@ -10029,9 +10854,17 @@ export const makeSites = Effect.fn(function* (deps: {
           Effect.gen(function* () {
             const w = waits;
             waits = undefined;
-            if (w !== undefined && e._tag === "done" && isOwnEnd(e.value) && known._tag === "link")
-              return yield* ending({ _tag: "hold", hold: accountWait(known.site, yield* now, w) });
-            if (e._tag !== "hold") yield* accountTries.left((s) => s === stepId(step));
+            const over = e._tag === "gone" || (e._tag === "done" && isOwnEnd(e.value));
+            if (w !== undefined && over) return yield* ending({ _tag: "hold", hold: w });
+            if (e._tag !== "hold" || !onTheWay.has(e.hold.code))
+              yield* accountTries.left((s) => s === stepId(step));
+            // Looked at again, it goes out signed out first, as any.
+            const stopped =
+              e._tag === "gone" ||
+              (e._tag === "done" && isOwnEnd(e.value) && e.value._tag === "stopped");
+            if (stopped && known._tag === "link")
+              yield* noted(sql`DELETE FROM sites_identities WHERE task = ${step.task}
+                AND item = ${whoKeyOf(link)} AND json_type(why, '$.bare') = 'object'`);
             return yield* ending(e);
           });
         // One an older core used, or a link no downloader takes.
@@ -10040,7 +10873,18 @@ export const makeSites = Effect.fn(function* (deps: {
           return { _tag: "ended" } as const;
         }
         const { site } = known;
-        const who = yield* whoFor(step, site, whoKeyOf(link));
+        const asked = yield* accountTurn(
+          step,
+          site,
+          routeKey(yield* settings.routeTo(link).pipe(Effect.orDie)),
+          yield* whoFor(step, site, whoKeyOf(link)),
+          tryAt,
+          true,
+          true,
+        );
+        if (asked._tag === "hold") return asked;
+        const { who } = asked;
+        const its = { task: step.task, item: who.key, step: stepId(step) };
         // Whether an account may change the answer a link got as `identity`:
         // one not tried yet, or the one tried, signed out since.
         const accountMayHelp = (identity: Identity) =>
@@ -10052,48 +10896,74 @@ export const makeSites = Effect.fn(function* (deps: {
               ? (yield* stillSignedIn(site, st.credential)) === false
               : !(yield* whoFor(step, site, who.key)).switched;
           });
+        // Whether the step goes on with an account after the site refused the
+        // link on `route` with no more than its status, at a site with no rule:
+        // in its turn alone (`accountTries`), `waits` saying what it waits for
+        // where that isn't now.  A link the account read for the download
+        // before never ends for want of a turn or a sign-in: it waits.
+        const goesOnBare = (used: Credential | undefined, route: string) =>
+          Effect.gen(function* () {
+            const at = yield* now;
+            if (used !== undefined) {
+              // Read as kept: with the sign-in Off since, `whoFor` drops it.
+              if ((yield* whyOf(step, who.key)) === undefined) return false;
+              yield* accountTries.refused({ site, route }, used, its, Effect.void);
+              // One signed in to meanwhile has its turn next.
+              if (yield* anotherThan(site, used))
+                waits = accountWait(site, at, {
+                  _tag: "wait",
+                  key: accountTries.keyOf({ site, route }),
+                  until: at,
+                });
+              return false;
+            }
+            if ((yield* whoFor(step, site, who.key)).switched) return false;
+            const st = yield* signIns.credential(site);
+            const since = yield* stamped;
+            const read = what.readSignedIn || (yield* accountTries.openedSince(its, 0));
+            const asks = (file: boolean) =>
+              keepWho(step, who.key, "signed_in", at, {
+                why: "unknown",
+                tried: [{ engine: downloader.id, identity: "anonymous", answer: "refused" }],
+                bare: { since, route, ...(file ? { file: true as const } : {}) },
+              });
+            const personHas = (as: SignInState, told: boolean, account = false) =>
+              Effect.map(whyOf(step, who.key), (why) => {
+                waits = fileWait(site, route, at, as, why!, told, true, account);
+                return false;
+              });
+            if (st._tag !== "signed_in") {
+              if (!read && st.pending !== true) return false;
+              yield* asks(read);
+              return st.pending === true || (yield* personHas(st, true));
+            }
+            const turn = yield* accountTries.turn({ site, route }, st.credential, {
+              ...its,
+              since,
+              page: false,
+              pressed: tryAt,
+            });
+            if (turn._tag === "no" && !read) return false;
+            yield* asks(turn._tag === "no");
+            if (turn._tag === "go") return true;
+            if (turn._tag === "no") return yield* personHas({ _tag: "none" }, turn.told, true);
+            waits = accountWait(site, at, turn);
+            return false;
+          });
         // The link's end, or, while an account may help, the wall that has
-        // the step go on with one.  `bare`, where the refusal said no more than
-        // its status, on that route: at a site with no rule the account goes
-        // out in its turn alone (`accountTries`), and the step waits while
-        // another has it (`waits`).
+        // the step go on with one.  `bare`: the refusal said no more than its
+        // status, on that route.
+        // `used`: the sign-in it went out with.
         const stopped = (
           identity: Identity,
+          used: Credential | undefined,
           bare?: string,
         ): Effect.Effect<OwnEnd, DownloaderError> =>
           Effect.gen(function* (): Effect.fn.Return<OwnEnd, DownloaderError> {
             const over = { _tag: "stopped" } as const;
-            const goesOn = yield* accountMayHelp(identity);
-            const st = yield* signIns.credential(site);
-            if (bare !== undefined && !ruled(site) && st._tag === "signed_in") {
-              const place = { site, route: bare };
-              const engine = downloader.id;
-              if (goesOn && identity._tag === "anonymous") {
-                const turn = yield* accountTries.turn(place, {
-                  step: stepId(step),
-                  account: st.credential,
-                  since: yield* stamped,
-                  ...(tryAt === undefined ? {} : { pressed: tryAt }),
-                });
-                if (turn._tag === "refused") return over;
-                if (turn._tag === "wait") {
-                  waits = turn;
-                  return over;
-                }
-              } else if (!goesOn && (yield* whoFor(step, site, who.key)).switched) {
-                yield* accountTries.refused(
-                  place,
-                  st.credential,
-                  wireTried([
-                    { engine, identity: "anonymous", answer: "refused" },
-                    { engine, identity: "signed_in", answer: "refused" },
-                  ]),
-                  Effect.void,
-                );
-                // Asked again, it goes out signed out first, as any.
-                yield* noted(dropWho(step, who.key));
-              }
-            }
+            const goesOn = yield* bare !== undefined && !ruled(site)
+              ? goesOnBare(used, bare)
+              : accountMayHelp(identity);
             if (!goesOn) return over;
             return yield* Effect.fail<DownloaderError>({
               _tag: "engine_error",
@@ -10101,10 +10971,10 @@ export const makeSites = Effect.fn(function* (deps: {
               class: { _tag: "wall", reason: "sign_in" },
             });
           });
-        return yield* start<LookedAgain | OwnEnd>(
+        const begun = yield* start<LookedAgain | OwnEnd>(
           step,
           site,
-          runnerOf(downloader, "probe", (inst, run, r, route, identity) =>
+          runnerOf(downloader, "probe", (inst, run, r, route, identity, credential) =>
             Effect.gen(function* () {
               const tool = mainTool(downloader);
               const toolVersion = tool === undefined ? undefined : run.tools[tool]?.version;
@@ -10113,7 +10983,7 @@ export const makeSites = Effect.fn(function* (deps: {
                 return yield* Effect.die("a link's probe was answered unchanged");
               const { offer, data, staleAt } = p.probed;
               if (offer.file === undefined || offer.file.listed === true)
-                return yield* stopped(identity);
+                return yield* stopped(identity, credential);
               const continues =
                 inst.continues === undefined
                   ? "cannot"
@@ -10148,7 +11018,7 @@ export const makeSites = Effect.fn(function* (deps: {
                 return own === undefined
                   ? Effect.fail(e)
                   : own._tag === "stopped"
-                    ? stopped(identity, isBare(e) ? routeKey(route) : undefined)
+                    ? stopped(identity, credential, isBare(e) ? routeKey(route) : undefined)
                     : Effect.succeed(own);
               }),
             ),
@@ -10157,8 +11027,14 @@ export const makeSites = Effect.fn(function* (deps: {
           end,
           { extra, tryAt, who, link },
         );
+        // As a look-up's own (`probe`): no other waits for an answer that may
+        // never come.
+        if (begun._tag === "hold" && !onTheWay.has(begun.hold.code))
+          yield* accountTries.left((s) => s === stepId(step));
+        return begun;
       }).pipe(Effect.map(wakesOnRefusal)),
 
+    // `folder`: the step's work folder, in the one its files go to.
     // `more.request`: an extra's subtitles or thumbnail, a fetch of its own
     // that a cooldown on that kind of request holds apart from the media's;
     // `more.range`: a section, which the downloader takes alone where it can.
@@ -10173,6 +11049,9 @@ export const makeSites = Effect.fn(function* (deps: {
       tryAt?: Micros,
       more: {
         readonly request?: "subtitles" | "thumbnail";
+        // Fetched from the data as it is, however old: for what is worth a
+        // try but no new probe, such as a song's words.
+        readonly stale?: true;
         readonly range?: Range;
         // An extra beside the task's main output, a download's thumbnail or
         // subtitles or a list's own picture, which takes a look-up's slot
@@ -10186,11 +11065,15 @@ export const makeSites = Effect.fn(function* (deps: {
         // link that leads to no file any more ends it `stopped` with nothing
         // deleted, and one that can go on by now does.
         // `came` runs as the fetch's first new bytes come, told whether the
-        // file was begun again.
+        // file was begun again, and, where its site had it so unasked
+        // (`DownloaderReport.beganAgain`), why.
         readonly own?: {
           readonly kept: Effect.Effect<boolean>;
           readonly fresh: boolean;
-          readonly came: (begunAgain: boolean) => Effect.Effect<void>;
+          readonly came: (
+            begunAgain: boolean,
+            bySite?: "another" | "cannot",
+          ) => Effect.Effect<void>;
         };
         readonly speedLimit?: OwnLimit;
       } = {},
@@ -10215,26 +11098,35 @@ export const makeSites = Effect.fn(function* (deps: {
           closing(step, () =>
             Effect.suspend(() => {
               if (had !== undefined && isOwnEnd(told)) progress.set(stepId(step), had);
-              return onEnd_(wakesOnRefusal(told));
+              return onEnd_(wakesOnRefusal(lost === undefined ? told : { ...told, lost }));
             }),
           )(e),
         );
       };
+      // Why a finished fetch's drive lost what it wrote, once it did.
+      let lost: string | undefined;
       // Whether bytes of the file came with this fetch.
       let came = false;
       let begunAgain = false;
+      let bySite: "another" | "cannot" | undefined;
       const first = (r: ProbeReport): ProbeReport =>
         own === undefined
           ? r
           : {
               ...r,
+              beganAgain: (why) =>
+                Effect.sync(() => {
+                  came = false;
+                  begunAgain = true;
+                  bySite = why;
+                }),
               progress: (p) =>
                 came || (p.done ?? 0) === 0
                   ? r.progress(p)
                   : Effect.andThen(
                       Effect.suspend(() => {
                         came = true;
-                        return own.came(begunAgain);
+                        return own.came(begunAgain, bySite);
                       }),
                       r.progress(p),
                     ),
@@ -10282,7 +11174,14 @@ export const makeSites = Effect.fn(function* (deps: {
                 return x === undefined ? Effect.fail(e) : Effect.succeed(x);
               }),
             );
-      return Effect.flatMap(freshFor(fetchData), (downloader) =>
+      // Its files are in the work folder; the one a person knows holds that.
+      const drive = host.driveWait(folder, path.dirname(folder), (hold) => {
+        if (hold === undefined) driveWaits.delete(stepId(step));
+        else driveWaits.set(stepId(step), hold);
+        return onProgress(step);
+      });
+      const from = more.stale === true ? Effect.succeed(readerOf(fetchData)) : freshFor(fetchData);
+      return Effect.flatMap(from, (downloader) =>
         downloader !== undefined
           ? Effect.flatMap(fetchWho(step, site, fetchData), (who) =>
               start<Got | OwnEnd>(
@@ -10291,46 +11190,51 @@ export const makeSites = Effect.fn(function* (deps: {
                 runnerOf(
                   downloader,
                   "fetch",
-                  (inst, run, r, _route, _identity, _account, offSite) =>
-                    ownEnds(
-                      fetchInto(
-                        {
-                          files: host.files,
-                          folder,
-                          // Apart by what is fetched alone, so Start now or a
-                          // later turn finds the same note.
-                          name: step.kind,
-                          marks: path.join(dataFolder, "failed-writes"),
-                          leaves: downloader.leaves({
-                            data: fetchData.data,
-                            picks,
-                            connections: run.connections ?? 1,
-                          }),
-                          unsafe,
-                          atSite: failedAtSite,
-                          fetched: offSite,
-                          wrote: (files) => files,
-                          cutBack: (bytes) => Effect.sync(() => cutBack.set(stepId(step), bytes)),
-                        },
-                        beganAgain((fresh) =>
-                          Effect.scoped(
-                            Effect.gen(function* () {
-                              const now_ =
-                                own?.fresh === true
-                                  ? yield* askedFirst(inst, run, r)
-                                  : { data: fetchData.data, fresh };
-                              begunAgain = now_.fresh;
-                              return yield* inst.fetch({
-                                data: now_.data,
-                                picks,
-                                folder,
-                                ...(more.range === undefined ? {} : { range: more.range }),
-                                ...(now_.fresh ? { fresh: true as const } : {}),
-                                run,
-                                ending: Effect.never,
-                                report: first(r),
-                              });
+                  (inst, run, r, _route, _identity, _credential, offSite) =>
+                    Effect.ensuring(drive.over)(
+                      ownEnds(
+                        fetchInto(
+                          {
+                            files: host.files,
+                            folder,
+                            // Apart by what is fetched alone, so Start now or a
+                            // later turn finds the same note.
+                            name: step.kind,
+                            marks: path.join(dataFolder, "failed-writes"),
+                            leaves: downloader.leaves({
+                              data: fetchData.data,
+                              picks,
+                              connections: run.connections ?? 1,
                             }),
+                            unsafe: (e, finished) => {
+                              lost = finished === true ? String(e) : undefined;
+                              return unsafe(e);
+                            },
+                            atSite: failedAtSite,
+                            fetched: Effect.andThen(offSite, drive.begin),
+                            wrote: (files) => files,
+                            cutBack: (bytes) => Effect.sync(() => cutBack.set(stepId(step), bytes)),
+                          },
+                          beganAgain((fresh) =>
+                            Effect.scoped(
+                              Effect.gen(function* () {
+                                const now_ =
+                                  own?.fresh === true
+                                    ? yield* askedFirst(inst, run, r)
+                                    : { data: fetchData.data, fresh };
+                                begunAgain = now_.fresh;
+                                return yield* inst.fetch({
+                                  data: now_.data,
+                                  picks,
+                                  folder,
+                                  ...(more.range === undefined ? {} : { range: more.range }),
+                                  ...(now_.fresh ? { fresh: true as const } : {}),
+                                  run,
+                                  ending: Effect.never,
+                                  report: first(r),
+                                });
+                              }),
+                            ),
                           ),
                         ),
                       ),
@@ -10405,7 +11309,8 @@ export const makeSites = Effect.fn(function* (deps: {
     // and pacing.  An outage (its cooldown, a backoff) holds the step for
     // up to `SEGMENTS_WAIT` from the first, then the step ends with none,
     // `unreachable`, so the video is delivered uncut.  A site
-    // SponsorBlock doesn't cover ends with none at once.
+    // SponsorBlock doesn't cover ends with none at once.  A manifest that
+    // refuses SponsorBlock's address ends it `site_refused`, nothing sent.
     segments: (
       step: StepRef,
       item: { readonly site: string; readonly id: string; readonly duration?: number },
@@ -10414,67 +11319,83 @@ export const makeSites = Effect.fn(function* (deps: {
       extra = 0,
       tryAt?: Micros,
     ): Effect.Effect<Started> =>
-      Effect.gen(function* () {
-        const end = closing(step, onEnd);
-        const id = stepId(step);
+      Effect.suspend(() => {
         const base = sponsorBlockOf(item.site);
-        const none = (why?: Segments["none"]) =>
-          Effect.andThen(
-            Effect.sync(() => outages.delete(id)),
-            end({
-              _tag: "done",
-              value: { segments: [], ...(why === undefined ? {} : { none: why }) },
-            }),
+        if (base === undefined)
+          return Effect.as(
+            Effect.andThen(
+              Effect.sync(() => outages.delete(stepId(step))),
+              closing(step, onEnd)({ _tag: "done", value: { segments: [] } }),
+            ),
+            { _tag: "ended" } as const,
           );
-        if (base === undefined) return yield* Effect.as(none(), { _tag: "ended" } as const);
-        const at = yield* now;
-        const first = outages.get(id);
-        if (first !== undefined && at >= first + SEGMENTS_WAIT)
-          return yield* Effect.as(none("unreachable"), { _tag: "ended" } as const);
-        // An outage's hold lifts by the end of the wait at the latest.
-        const outage = (hold: Hold, at: Micros): Hold | undefined => {
-          // A quota lasts past the wait: the segments end as none.
-          if (hold.code === "quota") return undefined;
-          if (
-            hold.code !== "cooldown" &&
-            hold.code !== "backoff" &&
-            hold.code !== "no_answer" &&
-            hold.code !== "failing" &&
-            hold.code !== "route_down" &&
-            hold.code !== "proxy_unusable" &&
-            hold.code !== "system_proxy_down"
-          )
-            return hold;
-          const since = outages.get(id) ?? at;
-          outages.set(id, since);
-          const until = since + SEGMENTS_WAIT;
-          if (at >= until) return undefined;
-          return { ...hold, until: Math.min(hold.until ?? until, until) };
-        };
-        // Paced and limited as the site whose host answers: SponsorBlock's
-        // own, or the fixture site in a dev or test core.
-        const started = yield* start<Segments>(
-          step,
-          siteOfHost(new URL(base).host),
-          sponsorBlock(base, item.id, categories, item.duration),
-          "segments",
-          (e) =>
-            Effect.gen(function* () {
-              if (e._tag !== "hold") {
-                outages.delete(id);
-                return yield* end(e);
-              }
-              const hold = outage(e.hold, yield* now);
-              return yield* hold === undefined ? none("unreachable") : end({ _tag: "hold", hold });
-            }),
-          { extra, tryAt, picked: yield* settings.routeTo(base).pipe(Effect.orDie) },
-        );
-        if (started._tag !== "hold") return started;
-        const hold = outage(started.hold, at);
-        return hold === undefined
-          ? yield* Effect.as(none("unreachable"), { _tag: "ended" } as const)
-          : ({ _tag: "hold", hold } as const);
+        return fromService<Segments>(step, onEnd, {
+          base,
+          runner: sponsorBlock(base, item.id, categories, item.duration),
+          request: "segments",
+          wait: SEGMENTS_WAIT,
+          without: { segments: [], none: "unreachable" },
+          extra,
+          tryAt,
+        });
       }),
+
+    // The words of a song of `site`, looked up at lrclib.net, or at the
+    // fixture site for its songs: `song` says what to ask by, read once the
+    // look-up has its turn, and `undefined` from it, or a song nothing can be
+    // asked by, ends `unasked` with nothing sent.  Anonymous, on the route, in
+    // a probe slot, under lrclib.net's own key and pacing.  An outage holds
+    // the step for up to `LYRICS_WAIT` from the first, or `SEGMENTS_WAIT` when
+    // `patient`, as where no download waits on it; then it ends `unreachable`.
+    // A manifest that refuses lrclib.net ends it `site_refused`, nothing sent.
+    lyrics: (
+      step: StepRef,
+      site: string,
+      song: Effect.Effect<Song | undefined>,
+      patient: boolean,
+      onEnd: (e: SiteEnded<Lyrics>) => Effect.Effect<void>,
+      extra = 0,
+      tryAt?: Micros,
+    ): Effect.Effect<Started> =>
+      Effect.suspend(() => {
+        const base = lyricsOf(site);
+        return fromService<Lyrics>(step, onEnd, {
+          base,
+          runner: lrclib(base, song),
+          request: "lyrics",
+          wait: patient ? SEGMENTS_WAIT : LYRICS_WAIT,
+          without: { state: "unreachable" },
+          extra,
+          tryAt,
+        });
+      }),
+    // The words of a song the song's own site serves: `fetch` gets their file
+    // (this object's own) from the look-up's data, however old, given up on as
+    // `lyrics` is, and then ends with none.  So does one its site refuses, never
+    // `reprobe`: looking the whole song up again could fail a download that is
+    // well.
+    lyricsServed: (
+      step: StepRef,
+      onEnd: (e: OwnEnded<ReadonlyArray<Fetched>>) => Effect.Effect<void>,
+      fetch: (
+        onEnd: (e: OwnEnded<ReadonlyArray<Fetched>>) => Effect.Effect<void>,
+      ) => Effect.Effect<Started>,
+    ): Effect.Effect<Started> =>
+      upTo<OwnEnded<ReadonlyArray<Fetched>>>(
+        step,
+        LYRICS_WAIT,
+        { _tag: "done", value: [] },
+        (e) => onEnd(e._tag === "reprobe" ? { _tag: "done", value: [] } : e),
+        fetch,
+      ),
+    // Whether the manifest refuses lrclib.net now, as it is asked for songs of
+    // `site`: no look-up would be sent.
+    lyricsRefused: (site: string): boolean => {
+      const base = lyricsOf(site);
+      const known = lyricsRefusals.get(base) ?? refused(base);
+      lyricsRefusals.set(base, known);
+      return known;
+    },
 
     // Stops a running step; its end is never reported, so its owner decides.
     // A segments step offered again after a stop waits out an outage afresh.
@@ -10532,9 +11453,11 @@ export const makeSites = Effect.fn(function* (deps: {
     // The step's attempt, running or last ended since the daemon started.
     attemptOf: (step: StepRef) => attempts.get(stepId(step)),
     // The hold the step tries again to get past, while it does.
-    againOf: (step: StepRef) => trying.get(stepId(step))?.hold,
-    // Forgets what is kept of the accounts sites refused.
+    // Of one whose fetch is over, the wait for its drive to take the file.
+    againOf: (step: StepRef) => driveWaits.get(stepId(step)) ?? trying.get(stepId(step))?.hold,
+    // Forgets what sites' accounts answered, and what they did for `task`.
     forgetAccounts: accountTries.forget,
+    taskRemoved: accountTries.removed,
     // Whether other downloads wait for how this step's try ends: one that
     // leaves its line stops, so the next has its turn.
     othersWaitOn: (step: StepRef) => trying.has(stepId(step)) || accountTries.tries(stepId(step)),
@@ -10583,6 +11506,12 @@ export const makeSites = Effect.fn(function* (deps: {
         for (const k of new Set(gone.map((x) => x.split("\0")[2]!)))
           yield* onKey(allowanceWakeKey(site, k));
       }),
+    // The version downloader `engine` runs now, where it runs a tool: what a
+    // download it kept failing is tried again by.
+    versionOf: (engine: string) => {
+      const tool = toolOf(engine);
+      return tool === undefined ? Effect.succeed(undefined) : host.versionSetUp(tool);
+    },
     triedOf: (step: StepRef) => wireTried(trails.get(stepId(step))?.turns ?? []),
     // Call when a task ends, done, failed or cancelled, or goes: its steps'
     // saved retries, and what they go on from (an offer handed off, the
@@ -10596,12 +11525,12 @@ export const makeSites = Effect.fn(function* (deps: {
             if (id.startsWith(`${task}.`)) yield* tryEnded(id, t, "other");
           yield* accountTries.left((s) => s.startsWith(`${task}.`));
           for (const t of Object.values(tries)) t.left((id) => id.startsWith(`${task}.`));
+          yield* dropPaces(task);
           for (const map of [
             handing,
             followed,
             accountChecks,
             silent,
-            failing,
             sized,
             versions,
             betterKept,
@@ -10621,12 +11550,16 @@ export const makeSites = Effect.fn(function* (deps: {
     // An entry whose probe, a step of task `from`, ended waiting is now task
     // `to`'s item: what the wait kept goes with it, so it doesn't try again
     // as if it never had, nor ask signed out again a site that refused it so.
-    waitMoves: (from: string, to: string, epoch: number, item: ItemKey) =>
+    // What the site's account answered it goes along, however its probe ended.
+    itemMoves: (from: string, to: string, epoch: number, item: ItemKey) =>
       sql`UPDATE sites_identities SET task = ${to}, epoch = ${epoch}
         WHERE task = ${from} AND item = ${JSON.stringify([item.site, item.id])}
           AND (json_extract(why, '$.wait.held') = 1
             OR json_type(why, '$.bare') = 'object')`.pipe(
         Effect.orDie,
+        Effect.andThen(
+          accountTries.moves({ task: from, item: JSON.stringify([item.site, item.id]) }, to),
+        ),
         // A turn its look-up held as the list's is given up, to be taken again.
         Effect.andThen(accountTries.left((s) => s.startsWith(`${from}.`) && !isRunning(s))),
       ),
@@ -10710,13 +11643,14 @@ export const makeSites = Effect.fn(function* (deps: {
     // attempt whose link it now refuses ends refused, its tool stopped, and
     // every step Sites holds is offered again, to meet its refusal.
     refusalsChanged: Effect.andThen(
-      Effect.suspend(() =>
-        Effect.forEach(
+      Effect.suspend(() => {
+        lyricsRefusals.clear();
+        return Effect.forEach(
           [...refusable.values()].filter((r) => refused(r.link)),
           (r) => Deferred.fail(r.refusedNow, refusal(r.link)),
           { discard: true },
-        ),
-      ),
+        );
+      }),
       onKey(REFUSALS_KEY),
     ),
     // Call when the route setting changes: wakes the steps held by a

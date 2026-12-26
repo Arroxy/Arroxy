@@ -14,7 +14,7 @@
 //                                    image?, segmented?, premium?, flaw?, listedSize? }] (its best
 //                                    first),
 //                                  subtitles: [{ id, language, name?, automatic,
-//                                    translated?, files: [{ ext, size, url }] }],
+//                                    translated?, spoken?, files: [{ ext, size, url }] }],
 //                                  thumbnails: [{ id, ext, width, height, size, url }] }
 //   GET /item/<id>/file            its first format's bytes
 //   GET /item/<id>/file/<format>   a format's bytes; with `?from=<ms>&to=<ms>`
@@ -76,6 +76,15 @@
 //                                  [{ category, actionType, segment: [from, to],
 //                                  UUID, videoDuration, locked, votes, description }],
 //                                  or 404 when it has none
+//
+// And lrclib.net's API (https://lrclib.net/docs), which a site rule points
+// at `http://fixture.test/lrclib`; its words are made up:
+//   GET /lrclib/get?track_name=<title>&artist_name=<artist>&duration=<s>
+//                                  the item's own `lyrics`, for its title,
+//                                  its artist and its length within two
+//                                  seconds, as { id, trackName, artistName,
+//                                  albumName, duration, instrumental,
+//                                  plainLyrics, syncedLyrics }, or 404
 //
 // And a BotGuard for the site proof's minter (botguard.ts): its home page at
 // `/botguard/`, its interpreter, and `POST /api/jnn/v1/GenerateIT`.
@@ -199,6 +208,7 @@ export interface SubtitleTrack {
   readonly name?: string;
   readonly automatic?: boolean; // made by speech recognition
   readonly translated?: boolean; // machine-translated from another track
+  readonly spoken?: boolean; // in the language the item is spoken in, as the site says
   readonly files: ReadonlyArray<{ readonly ext: string; readonly text: string }>;
 }
 
@@ -218,6 +228,14 @@ export interface Segment {
   readonly category: string; // sponsor, selfpromo, intro, outro, …
   readonly segment: readonly [number, number];
   readonly actionType?: string; // `skip` when absent
+}
+
+// What lrclib.net knows of a song: words timed line by line (LRC), plain
+// ones, or that it has none.
+export interface Lyrics {
+  readonly timed?: string;
+  readonly plain?: string;
+  readonly instrumental?: true;
 }
 
 // One encoding the site serves.  Codecs are named as sites name them
@@ -297,6 +315,8 @@ export interface Item {
   readonly live?: true;
   // What SponsorBlock knows of it at the start, under its id.
   readonly segments?: ReadonlyArray<Segment>;
+  // What lrclib.net knows of it, under its artist, title and `duration`.
+  readonly lyrics?: Lyrics;
   // Only a signed-in request sees it (`true`, as an age gate), or only one
   // signed in to one of these accounts (members-only); any other answers
   // 403 `{"error":"sign_in"}`.
@@ -985,7 +1005,8 @@ export const jpeg96 = base64([
 // A video with everything a download can take beside its media: subtitles
 // uploaded in English (VTT and SRT) and German (a styled ASS), YouTube-style
 // automatic English captions (VTT), and a machine translation of those into
-// French, which is never taken; a description; three chapters; two thumbnails, the best a
+// French, which is never taken; both English tracks marked as in the
+// language it is spoken in; a description; three chapters; two thumbnails, the best a
 // WebP; a two-minute duration; and SponsorBlock segments: a sponsor read, a
 // self-promotion and an intro.  Its formats are a 1080p and a 720p
 // H.264 picture and English AAC sound, whose bytes may be fetched by
@@ -1028,6 +1049,7 @@ export const subtitled = (
         id: "en",
         language: "en",
         name: "English",
+        spoken: true,
         files: [
           { ext: "vtt", text: vtt(en) },
           { ext: "srt", text: srt(en) },
@@ -1039,6 +1061,7 @@ export const subtitled = (
         language: "en",
         name: "English (auto-generated)",
         automatic: true,
+        spoken: true,
         files: [{ ext: "vtt", text: vtt(spoken) }],
       },
       {
@@ -1368,8 +1391,9 @@ export type Misbehavior =
   // the file's other links still lead to it.
   | { readonly _tag: "expire"; readonly query: string; readonly page?: true }
   // Every request gets these bytes instead, under their own validator: the
-  // file changed at its site.  An item's info gives their size.
-  | { readonly _tag: "change"; readonly bytes: Uint8Array };
+  // file changed at its site.  An item's info gives their size.  `date`: said
+  // of them in `Last-Modified`, which an `If-Range` may then name too.
+  | { readonly _tag: "change"; readonly bytes: Uint8Array; readonly date?: string };
 
 export interface Site {
   readonly proxy: string; // the deny proxy's URL, for the proxy setting
@@ -1401,6 +1425,9 @@ export interface Site {
   // How SponsorBlock answers: with the segments it knows (the default), as
   // having none for any video (404), or as down (503).
   readonly sponsorBlock: (mode: "answers" | "none" | "down") => void;
+  // How lrclib.net answers: with the songs it knows (the default), as
+  // knowing none (404), or as down (503).
+  readonly lrclib: (mode: "answers" | "none" | "down") => void;
   // The stand-in for the maintainers' feedback intake (`POST /feedback`, a
   // hand-written wire: JSON, the `x-arroxy-upload: feedback-v1` marker, 201
   // once stored, 429 with `Retry-After` when limiting): the bodies it
@@ -1683,6 +1710,7 @@ export const start = async (items: ReadonlyArray<Item>, folders: Options = {}): 
   // By a path with its query, `/media/a.iso?key=1`: whether it answers with a page.
   const expired = new Map<string, boolean>();
   const changed = new Map<string, Uint8Array>();
+  const dates = new Map<string, string>();
   const bodyOf = (p: string, own: Body) => {
     const bytes = changed.get(p);
     return bytes === undefined ? own : inMemory(own.type, bytes);
@@ -1701,8 +1729,11 @@ export const start = async (items: ReadonlyArray<Item>, folders: Options = {}): 
     const body = bodyOf(p, file);
     const range = req.headers.range;
     const ifRange = req.headers["if-range"];
+    const date = dates.get(p);
     const ranged =
-      range !== undefined && !ignoring.has(p) && (ifRange === undefined || ifRange === body.etag);
+      range !== undefined &&
+      !ignoring.has(p) &&
+      (ifRange === undefined || ifRange === body.etag || ifRange === date);
     const asked = ranged ? /^bytes=(\d+)-(\d*)$/.exec(range) : null;
     const from = ranged ? Number(asked?.[1] ?? NaN) : 0;
     // An end the range names, inclusive; none means the file's end.
@@ -1723,6 +1754,7 @@ export const start = async (items: ReadonlyArray<Item>, folders: Options = {}): 
       "content-type": body.type,
       "content-length": String(to - from),
       etag: body.etag,
+      ...(date === undefined ? {} : { "last-modified": date }),
       ...(ignoring.has(p) ? {} : { "accept-ranges": "bytes" }),
       ...(ranged ? { "content-range": `bytes ${from}-${to - 1}/${body.size}` } : {}),
     });
@@ -1809,6 +1841,7 @@ export const start = async (items: ReadonlyArray<Item>, folders: Options = {}): 
   const spents = new Map<string, { readonly until?: string }>();
   const subtitlesLimits = new Map<string, { readonly retryAfter?: number }>();
   let sponsorMode: "answers" | "none" | "down" = "answers";
+  let lrclibMode: "answers" | "none" | "down" = "answers";
   const reports: Array<string> = [];
   const imagesStored: Array<{ report: string; image: number; bytes: string }> = [];
   let intake:
@@ -1828,6 +1861,37 @@ export const start = async (items: ReadonlyArray<Item>, folders: Options = {}): 
     res
       .writeHead(429, { "content-type": "application/json" })
       .end(JSON.stringify({ error: "allowance", ...a }));
+
+  // lrclib.net's get: one song by its title, artist and length.
+  const lyricsOf = (q: URLSearchParams, res: http.ServerResponse) => {
+    const json = (status: number, body: unknown) =>
+      res.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(body));
+    if (lrclibMode === "down") return json(503, { message: "Service Unavailable" });
+    const fold = (x: string | null | undefined) => (x ?? "").trim().toLowerCase();
+    const it = [...byId.values()].find(
+      (i) =>
+        i.lyrics !== undefined &&
+        fold(i.catalog?.songTitle ?? i.title) === fold(q.get("track_name")) &&
+        fold(i.catalog?.artist) === fold(q.get("artist_name")) &&
+        Math.abs((i.duration ?? 0) - Number(q.get("duration"))) <= 2,
+    );
+    if (lrclibMode === "none" || it?.lyrics === undefined)
+      return json(404, {
+        message: "Failed to find specified track",
+        name: "TrackNotFound",
+        statusCode: 404,
+      });
+    return json(200, {
+      id: 1,
+      trackName: it.catalog?.songTitle ?? it.title,
+      artistName: it.catalog?.artist,
+      albumName: it.catalog?.album ?? "",
+      duration: it.duration,
+      instrumental: it.lyrics.instrumental === true,
+      plainLyrics: it.lyrics.plain ?? it.lyrics.timed?.replace(/^\[[^\]]*\] ?/gm, "") ?? null,
+      syncedLyrics: it.lyrics.timed ?? null,
+    });
+  };
 
   // SponsorBlock's skipSegments: the categories as a JSON array or repeated
   // `category`, `sponsor` alone by default, and `skip` segments unless
@@ -2114,6 +2178,10 @@ export const start = async (items: ReadonlyArray<Item>, folders: Options = {}): 
       skipSegments(url.searchParams, res);
       return;
     }
+    if (url.pathname === "/lrclib/get" && req.method === "GET") {
+      lyricsOf(url.searchParams, res);
+      return;
+    }
     const m =
       /^\/item\/([^/]+)(?:\/(file)(?:\/([^/]+))?|\/subtitle\/([^/]+)\.([a-z0-9]+)|\/thumbnail\/([^/]+))?$/.exec(
         url.pathname,
@@ -2192,6 +2260,7 @@ export const start = async (items: ReadonlyArray<Item>, folders: Options = {}): 
           ...(t.name === undefined ? {} : { name: t.name }),
           automatic: t.automatic === true,
           ...(t.translated === true ? { translated: true } : {}),
+          ...(t.spoken === true ? { spoken: true } : {}),
           files: t.files.map((f) => ({
             ext: f.ext,
             size: Buffer.byteLength(f.text),
@@ -2359,6 +2428,9 @@ export const start = async (items: ReadonlyArray<Item>, folders: Options = {}): 
     sponsorBlock: (mode) => {
       sponsorMode = mode;
     },
+    lrclib: (mode) => {
+      lrclibMode = mode;
+    },
     feedback: reports,
     feedbackImages: imagesStored,
     feedbackIntake: (mode, retryAfter) => {
@@ -2376,8 +2448,11 @@ export const start = async (items: ReadonlyArray<Item>, folders: Options = {}): 
       if (how._tag === "ignore_range") ignoring.add(p);
       else if (how._tag === "redirect") redirected.set(p, how.to);
       else if (how._tag === "expire") expired.set(`${p}${how.query}`, how.page === true);
-      else if (how._tag === "change") changed.set(p, how.bytes);
-      else shots.set(p, { _tag: how._tag, at: how.at, reached: () => reachOf(p).resolve() });
+      else if (how._tag === "change") {
+        changed.set(p, how.bytes);
+        if (how.date === undefined) dates.delete(p);
+        else dates.set(p, how.date);
+      } else shots.set(p, { _tag: how._tag, at: how.at, reached: () => reachOf(p).resolve() });
     },
     reached: (p) => reachOf(p).promise,
     behave: (p) => {
@@ -2385,6 +2460,7 @@ export const start = async (items: ReadonlyArray<Item>, folders: Options = {}): 
       redirected.delete(p);
       for (const link of expired.keys()) if (link.split("?")[0] === p) expired.delete(link);
       changed.delete(p);
+      dates.delete(p);
       shots.delete(p);
     },
     unstall: (p) => {

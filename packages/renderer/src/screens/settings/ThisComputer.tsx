@@ -99,6 +99,7 @@ export function ThisComputer({ shell, children }: { shell: Shell; children: Reac
             label={x.pref("closeToTray")}
             hint={x.t("settings.closeToTrayHint")}
             reset={closeReset}
+            also={x.t("settings.also.closeToTray")}
           >
             <Switch
               checked={s.prefs.closeToTray}
@@ -121,6 +122,7 @@ export function ThisComputer({ shell, children }: { shell: Shell; children: Reac
             )
           }
           reset={notifyReset}
+          also={`${x.t("settings.notificationsHint")} ${x.t("settings.also.notifications")}`}
         >
           <Switch
             checked={s.prefs.notifications}
@@ -135,6 +137,7 @@ export function ThisComputer({ shell, children }: { shell: Shell; children: Reac
           label={x.pref("clipboardWatch")}
           hint={x.t("settings.clipboardWatchHint")}
           reset={clipboardReset}
+          also={x.t("settings.also.clipboardWatch")}
         >
           <Switch
             checked={s.prefs.clipboardWatch}
@@ -350,6 +353,7 @@ function HotkeyRow({ shell }: { shell: Shell }) {
   return (
     <Row
       label={x.pref("hotkeyOn")}
+      also={`${x.t("settings.hotkeyHint")} ${x.t("settings.also.hotkeyOn")}`}
       hint={
         // One live region throughout, so the first words of recording are read out too.
         // The hint shown before recording holds the row's height under it, so
@@ -585,7 +589,7 @@ export function CommandRow({ shell }: { shell: Shell }) {
       hint
     );
   return (
-    <Row label={x.t("settings.cli")} hint={hintWithAgents}>
+    <Row label={x.t("settings.cli")} hint={hintWithAgents} also={x.t("settings.also.cli")}>
       {state ? (
         <span ref={buttons} className="flex flex-wrap gap-2">
           {offers(state).map((op) => (

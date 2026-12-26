@@ -1,7 +1,7 @@
 // Host's search for the user's own tools as the daemon runs it: the
-// folders it looks in, and the own row, whose version is one run of the
-// user's own file through the spawner.  It starts real processes: Node itself
-// stands in for each tool, so that version is what the program really prints.
+// folders it looks in, the version run through the spawner, and the own
+// row that shows it.  It starts real processes: Node itself stands in for
+// each tool, so its version is what the program really prints.
 
 import * as fs from "node:fs";
 import * as os from "node:os";
@@ -11,8 +11,8 @@ import { Effect, Fiber, Queue } from "effect";
 import { TestClock } from "effect/testing";
 import { encodeList } from "@arroxy/manifest/manifest";
 import { generateKeys, sign } from "@arroxy/manifest/sign";
-import { openDatabase } from "../src/db.ts";
 import { makeHost } from "../src/host.ts";
+import { openFresh } from "./fresh.ts";
 import { fixedMounts } from "./mounts.ts";
 
 const win = process.platform === "win32";
@@ -34,7 +34,7 @@ const linker = (dir: string) => {
 };
 
 it.effect(
-  "finds a tool in a package manager's folder and one on the PATH, shows the version of the file set as the user's own, tells what waits on that file when it is replaced, and names the command that installs the one it didn't find and has no build of, or, on the notice about it, why there is none",
+  "finds a tool in a package manager's folder and one on the PATH, shows the version each prints and the version of the file set as the user's own, tells what waits on that file when it is replaced, and names the command that installs the one it didn't find and has no build of, or, on the notice about it, why there is none",
   () =>
     Effect.gen(function* () {
       const dir = yield* Effect.acquireRelease(
@@ -62,7 +62,7 @@ it.effect(
         : node(managed, "brew");
 
       fs.mkdirSync(path.join(dir, "data"));
-      const db = yield* openDatabase(path.join(dir, "data"), 1, () => Effect.void);
+      const db = yield* openFresh(path.join(dir, "data"));
       if (db._tag !== "open") return yield* Effect.die(db.failure);
       const keys = generateKeys();
       const list = encodeList({
@@ -121,9 +121,11 @@ it.effect(
       yield* host.setUpAhead(["gallery-dl"]);
       yield* Effect.forkScoped(host.watch);
       while (host.found().length < 2) yield* Queue.take(changes);
-      // Neither ran, so neither has a version.
+      // Node prints its version for `--version`, and nothing on stdout for
+      // FFmpeg's `-version`, which it doesn't know (on macOS a file on the
+      // PATH isn't run at all).
       expect(host.found()).toEqual([
-        { tool: "yt-dlp", path: ytdlp },
+        { tool: "yt-dlp", path: ytdlp, version: process.version },
         { tool: "ffmpeg", path: ffmpeg },
       ]);
       // gallery-dl, found nowhere, gets the command that installs it,
@@ -142,7 +144,6 @@ it.effect(
       );
       expect(yield* galleryDl).toEqual([["no_tool_for_platform", undefined]]);
 
-      // Node prints its version for `--version`.
       yield* host.useSettings({ ownTools: { "yt-dlp": ytdlp } });
       expect(host.found().map((f) => f.tool)).toEqual(["ffmpeg"]);
       while (host.tools().find((t) => t.tool === "yt-dlp")?.version === undefined)
@@ -214,7 +215,7 @@ it.effect(
       }
 
       fs.mkdirSync(path.join(dir, "data"));
-      const db = yield* openDatabase(path.join(dir, "data"), 1, () => Effect.void);
+      const db = yield* openFresh(path.join(dir, "data"));
       if (db._tag !== "open") return yield* Effect.die(db.failure);
       const changes = yield* Queue.unbounded<void>();
       let founds = 0;
@@ -239,7 +240,11 @@ it.effect(
       yield* host.setUpAhead(["yt-dlp", "ffmpeg", "js-runtime"]);
       yield* Effect.forkScoped(host.watch);
       while (host.found().length < 2) yield* Queue.take(changes);
-      expect(host.found()).toContainEqual({ tool: "yt-dlp", path: ytdlp });
+      expect(host.found()).toContainEqual({
+        tool: "yt-dlp",
+        path: ytdlp,
+        version: process.version,
+      });
       expect(host.foundUnset().map((f) => f.path)).toEqual(host.found().map((f) => f.path));
       // The tasks failed for want of it are told.
       expect(founds).toBeGreaterThan(0);

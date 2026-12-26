@@ -24,7 +24,6 @@ import { isAsk, useAskPlace } from "@/view/asks";
 import { compareTasks, type DoneSort, inOrder, pageOrder, runsByDay } from "@/view/doneSort";
 import {
   countOf,
-  dayKey,
   daysOf,
   isOver,
   placedIn,
@@ -186,19 +185,6 @@ export function useDownloads({
   });
 
   // ---- The finished part, by day.
-  const dayName = (at: Date) => {
-    const now = new Date();
-    if (dayKey(at) === dayKey(now)) return x.t("done.today");
-    const yesterday = new Date(now);
-    yesterday.setDate(now.getDate() - 1);
-    if (dayKey(at) === dayKey(yesterday)) return x.t("done.yesterday");
-    return new Intl.DateTimeFormat(x.lang, {
-      weekday: "short",
-      day: "numeric",
-      month: "short",
-      ...(at.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }),
-    }).format(at);
-  };
   const more = read?.more ? { more: read.more } : {};
   // A row names its site only while those shown come from more than one.
   const omitSite =
@@ -223,7 +209,7 @@ export function useDownloads({
         ]
     : days.map((d, i) => ({
         key: `day:${d.key}`,
-        label: dayName(d.at),
+        label: x.dayHeading(d.at),
         tasks: d.tasks,
         finished: true,
         byDay: true,
@@ -238,11 +224,13 @@ export function useDownloads({
   // that need a person show with Needs you, all of them with everything. The
   // asks for feedback and a star show here only where the sidebar's card
   // doesn't (collapsed), and never while the feedback form is open. The
-  // update's are the bar's over every screen.
+  // update's are the bar's over every screen.  Before them, that this
+  // device's profile was removed, which its own record tells.
   const asks = useAskPlace();
-  const notices = s.queue.notices.filter(
-    (n) => !isUpdateNotice(n) && (!isAsk(n) || asks === "line"),
-  );
+  const notices = [
+    ...(s.device?.notices ?? []).filter((n) => n.code === "device_profile_removed"),
+    ...s.queue.notices.filter((n) => !isUpdateNotice(n) && (!isAsk(n) || asks === "line")),
+  ];
   const told = notices.filter(
     (n) => isAsk(n) || picked.chip === "all" || (picked.chip === "needsYou" && n.needsPerson),
   );
@@ -277,6 +265,7 @@ export function useDownloads({
               key: `trouble:${refKey(c.key)}`,
               count: c.count,
               until: c.until,
+              why: c.why,
               tasks: here.filter((t) => inTrouble(t, c.key)),
               actions: followed[i]?.actions ?? [],
             },

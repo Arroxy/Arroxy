@@ -94,11 +94,6 @@
       "commands-paste-anywhere": "On Windows, commands Arroxy shows you to copy now work in Command Prompt too.",
       "safer-explore_lead": "A safer Explore.",
       "safer-explore": "Explore runs on a newer browser engine, with security fixes from November and December. A window a site opens always shows that site's address, and a download a page starts by itself asks you first."
-    },
-    "v1_2_2": {
-      "own-tools-only": "When Arroxy looks for tools on your computer, it starts only the ones you chose yourself.",
-      "agents-trial-run": "If an AI agent asks for a trial run of a change or a deletion but words it wrong, Arroxy now says so instead of doing it for real.",
-      "one-plan-at-a-time": "A paste of a thousand links or more, left waiting, no longer makes Arroxy stop after a few minutes."
     }
   }
 }

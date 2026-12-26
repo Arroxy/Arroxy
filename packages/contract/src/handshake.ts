@@ -90,8 +90,14 @@ export const bootFailures = {
   // An upgrade of the database found too little room on the data folder's
   // drive, and changed nothing; `missing`: about how much more it needs.
   no_room: e(
-    "There isn't enough room on the disk to update Arroxy's database. Free up about {missing}, then try again. Your downloads and settings are as they were",
+    "There isn't enough room on the drive to update Arroxy's database. Free up about {missing}, then try again. Your downloads and settings are as they were",
     { path: OwnText, missing: Bytes },
+  ),
+  // The data folder's drive has no room for what the core writes as it
+  // starts, an update's end included.
+  disk_full: e(
+    "The drive with Arroxy's data is full. Free up some room, then try again. Your downloads and settings are still there",
+    { path: OwnText },
   ),
   network_filesystem: e("The data folder is on a network drive", { path: OwnText }),
   data_folder_unwritable: e("Can't write the data folder", { path: OwnText }),
@@ -295,8 +301,8 @@ export const startSeconds = (translated: boolean): number => (translated ? 60 : 
 
 /**
  * One line the daemon writes to stdout per lifecycle event, for whatever
- * runs it, each naming its process as `pid`: `lock_taken` once it holds
- * its data folder, before it listens,
+ * runs it, each naming its process as `pid` and its time as `at`:
+ * `lock_taken` once it holds its data folder, before it listens,
  * `listening` once clients can reach it, `lock_held` before it
  * exits 3, `failed` with its `BootFailure` as `reason` (before
  * it exits 4, or, after listening, as its state turns failed), `ready`,

@@ -7,7 +7,7 @@
 // writes another app's settings itself.  Last, what the host's permissions
 // can do with the tool that deletes, which no app sets ahead.
 import { useEffect, useState, type ReactNode, type SVGProps } from "react";
-import { ChevronRight, Copy } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import type { AgentApp, AgentHost } from "@arroxy/client/bridge";
 import {
   ClaudeCodeMark,
@@ -23,8 +23,10 @@ import {
   LMStudioMark,
   OpenCodeMark,
   VSCodeMark,
+  VSCodiumMark,
   ZedMark,
 } from "@/components/brand-icons";
+import { CopyButton } from "@/components/copy-button";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Group, Page, Row } from "@/components/page";
@@ -44,6 +46,7 @@ const appNames: Record<AgentApp, string> = {
   claude: "Claude Desktop",
   cursor: "Grok Build",
   vscode: "VS Code",
+  vscodium: "VSCodium",
   lmstudio: "LM Studio",
   kiro: "Kiro",
 };
@@ -52,6 +55,7 @@ const appMarks: Record<AgentApp, (props: SVGProps<SVGSVGElement>) => ReactNode> 
   claude: ClaudeMark,
   cursor: GrokMark,
   vscode: VSCodeMark,
+  vscodium: VSCodiumMark,
   lmstudio: LMStudioMark,
   kiro: KiroMark,
 };
@@ -144,7 +148,10 @@ function McpServer({ shell }: { shell: Shell }) {
             {host.onPath ? <FixedLine /> : null}
             <Collapsible className="basis-full" open={prompt} onOpenChange={setPrompt}>
               <CollapsibleTrigger className={disclosure}>
-                <ChevronRight className={cn(chevron, "rtl:-scale-x-100")} aria-hidden />
+                <ChevronRight
+                  className={cn(chevron, "rtl:-scale-x-100 rtl:group-data-panel-open:-rotate-90")}
+                  aria-hidden
+                />
                 {x.t(prompt ? "agents.hidePrompt" : "agents.showPrompt")}
               </CollapsibleTrigger>
               <CollapsibleContent className="mt-2">
@@ -163,7 +170,10 @@ function McpServer({ shell }: { shell: Shell }) {
               className="group"
               data-open={other ? "" : undefined}
             >
-              <ChevronRight className={cn(chevron, "rtl:-scale-x-100")} aria-hidden />
+              <ChevronRight
+                className={cn(chevron, "rtl:-scale-x-100 rtl:group-data-open:-rotate-90")}
+                aria-hidden
+              />
               {x.t(other ? "agents.hide" : "agents.show")}
             </Button>
           </Row>
@@ -268,31 +278,6 @@ function AddTo({ app, shell }: { app: AgentApp; shell: Shell }) {
     >
       <Mark />
       {name}
-    </Button>
-  );
-}
-
-// `label` names a Copy button for screen readers; a button that says what
-// it copies (`shown`) needs none.
-function CopyButton({ text, label, shown }: { text: string; label?: string; shown?: string }) {
-  const s = useStore();
-  const x = useText();
-  return (
-    <Button
-      size="sm"
-      variant="outline"
-      aria-label={label}
-      onClick={() =>
-        void (
-          navigator.clipboard?.writeText(text) ?? Promise.reject(new Error("No clipboard"))
-        ).then(
-          () => s.toast({ key: "agents.copied" }),
-          () => s.toast({ key: "agents.notCopied" }),
-        )
-      }
-    >
-      <Copy aria-hidden />
-      {shown ?? x.t("agents.copy")}
     </Button>
   );
 }

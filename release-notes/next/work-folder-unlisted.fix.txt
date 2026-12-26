@@ -1,0 +1,1 @@
+A download whose unfinished files' folder can't be opened, as on a damaged drive, no longer hangs or holds up another download of the same file.

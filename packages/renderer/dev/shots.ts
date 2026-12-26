@@ -66,13 +66,15 @@ export const scrolledTo = (e: ElementHandle<HTMLElement | SVGElement>) =>
     let box = el.parentElement;
     while (box && !scrolls(box)) box = box.parentElement;
     if (!box) throw new Error("the shot's heading is in no pane that scrolls");
+    // Where a header with `top: 0` sticks: inside the pane's own padding.
     const edge = box.getBoundingClientRect().top;
+    const inside = edge + parseFloat(getComputedStyle(box).paddingTop);
     // The headers that stick over `el`: those of the parts it is in.
     const over = [...box.querySelectorAll<HTMLElement>("*")]
       .filter((x) => x !== el && !x.contains(el) && x.parentElement!.contains(el))
       .map((x) => ({ x, style: getComputedStyle(x) }))
       .filter(({ style }) => style.position === "sticky" && style.top !== "auto")
-      .map(({ x, style }) => edge + parseFloat(style.top) + x.offsetHeight);
+      .map(({ x, style }) => inside + parseFloat(style.top) + x.offsetHeight);
     const top = Math.max(edge, ...over) + 10;
     for (let still = 0; still < 10;) {
       const before = box.scrollTop;
@@ -283,6 +285,10 @@ export const take = async (
   // Explore's one-time tip seen (its `spareKey`), so it covers none of the page.
   await context.addInitScript(() => localStorage.setItem("arroxy.explore.spareSeen", "1"));
   await context.addInitScript(overlaid);
+  // The window has a Mac's buttons, so its keys are a Mac's too, whatever this computer is.
+  await context.addInitScript(() =>
+    Object.defineProperty(navigator, "platform", { get: () => "MacIntel" }),
+  );
   const taken = new Map<string, Buffer>();
   try {
     const page = await context.newPage();

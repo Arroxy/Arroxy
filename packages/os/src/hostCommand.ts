@@ -155,13 +155,13 @@ export const hostLine = (c: Runs, platform: NodeJS.Platform = process.platform):
  * MCPB bundle it installs (`hostBundle`), the others by a link that opens
  * them (`hostLink`).  Each asks the person before it adds the server.
  */
-export type HostApp = "claude" | "cursor" | "vscode" | "lmstudio" | "kiro";
+export type HostApp = "claude" | "cursor" | "vscode" | "vscodium" | "lmstudio" | "kiro";
 
 /** The hosts offered on `platform`: Claude Desktop has no Linux build. */
 export const hostApps = (platform: NodeJS.Platform): ReadonlyArray<HostApp> =>
   platform === "linux"
-    ? ["cursor", "vscode", "lmstudio", "kiro"]
-    : ["claude", "cursor", "vscode", "lmstudio", "kiro"];
+    ? ["cursor", "vscode", "vscodium", "lmstudio", "kiro"]
+    : ["claude", "cursor", "vscode", "vscodium", "lmstudio", "kiro"];
 
 /**
  * The link that opens `app` at its own prompt to add this server, in that
@@ -169,6 +169,7 @@ export const hostApps = (platform: NodeJS.Platform): ReadonlyArray<HostApp> =>
  * with its name apart (Cursor's docs, "MCP install links"; LM Studio's,
  * "Add to LM Studio"), VS Code's the entry with its name as URL-encoded
  * JSON (VS Code's MCP extension guide, "Create an MCP installation URL"),
+ * VSCodium's the same under its own scheme (its build's `urlProtocol`),
  * and Kiro's is a web link on kiro.dev that opens Kiro, the entry as
  * URL-encoded JSON in `config` (Kiro's docs, "Share MCP servers").
  */
@@ -180,7 +181,8 @@ export const hostLink = (c: Runs, app: Exclude<HostApp, "claude">): string => {
     case "lmstudio":
       return `lmstudio://add_mcp?name=arroxy&config=${base64}`;
     case "vscode":
-      return `vscode:mcp/install?${encodeURIComponent(JSON.stringify({ name: "arroxy", ...server(c) }))}`;
+    case "vscodium":
+      return `${app}:mcp/install?${encodeURIComponent(JSON.stringify({ name: "arroxy", ...server(c) }))}`;
     case "kiro":
       return `https://kiro.dev/launch/mcp/add?name=arroxy&config=${encodeURIComponent(JSON.stringify(server(c)))}`;
   }

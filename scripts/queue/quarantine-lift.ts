@@ -35,6 +35,7 @@ const COMMENT = /^[ \t]*\/\/ quarantine:[^\n]*$/gm;
 // The declaration under a comment: its modifiers (`.skipIf(...)`, `.skip`) and its name.
 const DECLARED =
   /^\s*(?:\/\/[^\n]*\n\s*)*(?:test|it|describe)((?:\.[A-Za-z]+(?:\((?:[^()]|\([^()]*\))*\))?)*)\(\s*(?:(["'`])((?:\\.|(?!\2)[^\\])*)\2)?/;
+const ANY_DECLARED = new RegExp(`(?<![\\w.$])${DECLARED.source.slice(1)}`, "g");
 const PLATFORM = /^(?:process\.platform\s*===\s*["'](win32|darwin|linux)["']|(windows))$/;
 const RUNNERS = { win32: "windows", darwin: "macos", linux: "docker" } as const;
 
@@ -61,10 +62,22 @@ const stillSkipped = (text: string, modifiers: string, name: string): boolean =>
 };
 
 /**
+ * Whether the test `name` was deleted between `before` and `after` rather than
+ * renamed: `after` declares no test under a name `before` has not, so none can
+ * be it.  False when a name in `after` can't be read.
+ */
+const deleted = (name: string, before: string, after: string): boolean => {
+  const names = (text: string) => [...text.matchAll(ANY_DECLARED)].map((d) => d[3]);
+  const old = new Set(names(before));
+  return names(after).every((n) => n !== undefined && n !== name && old.has(n));
+};
+
+/**
  * The quarantines the test file `file` loses between `before` and `after`,
  * its text: each `// quarantine:` comment `before` has and `after` has not
  * (a comment moved keeps its text), with the test and runner the skip under
- * it in `before` names.
+ * it in `before` names.  A test deleted with its comment lifts nothing: it
+ * runs nowhere, and land's guard of removed tests asks why it went.
  */
 export const liftedQuarantines = (
   file: string,
@@ -85,6 +98,7 @@ export const liftedQuarantines = (
     const name = d?.[3];
     // The comment reworded over a test the file still skips lifts nothing.
     if (name !== undefined && d?.[1] !== "" && stillSkipped(after, d?.[1] ?? "", name)) continue;
+    if (name !== undefined && deleted(name, before, after)) continue;
     // A name the new file doesn't hold (renamed, or not a plain string) would
     // match no test, and a round with none passes: the file's every test runs.
     const readable =

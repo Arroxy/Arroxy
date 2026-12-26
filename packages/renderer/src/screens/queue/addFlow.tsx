@@ -18,6 +18,7 @@ import {
   type RefObject,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -37,12 +38,12 @@ import {
   usePaste,
   useStore,
 } from "@/store";
-import { pasteActions, pasteFigures, pasteIsOne, usePasteOptions } from "@/view/paste";
+import { linksOf, marksCopy, pasteActions, pasteIsOne, usePasteOptions } from "@/view/paste";
 import { usePasteTasks } from "@/view/pasteTasks";
 import { isSizeAsk, type Size, sizeSkipped } from "@/view/size";
 import { againFills, inDownloadsOf } from "@/view/again";
 import { showEverything } from "@/view/picked";
-import { startedAny } from "@/view/started";
+import { startedAny, takenForNothing } from "@/view/started";
 import { inputText, titleOf } from "@/view/task";
 import {
   refusedBy,
@@ -53,7 +54,13 @@ import {
   unsavedToast,
   unsavedToasts,
 } from "@/view/refused";
-import { emptyDraft, type SeveralDraft, wantsSeveral, withFiles } from "@/view/several";
+import {
+  emptyDraft,
+  type SeveralDraft,
+  tickedAgain,
+  wantsSeveral,
+  withFiles,
+} from "@/view/several";
 import type { PastePane, PasteShows } from "@/screens/queue/pastePane";
 import { looksUp } from "./PasteRow";
 
@@ -67,10 +74,11 @@ export type Code =
   | "download_one_paused"
   | "download_again"
   | "download_again_paused";
-/** A tile's press: its action, a list's how many with it, or Choose first's way in. */
+/** A tile's press: its action, a list's how many with it, or Choose first's way in, `back` being
+ * to the list a video was pasted in. */
 export type Press =
   | { readonly code: Code; readonly howMany?: number | "all" }
-  | { readonly choose: "one" | "item" | "list" };
+  | { readonly choose: "one" | "item" | "list" | "back" };
 /** What a send came to: Choose first's tasks to open at `at`, or a Download that took the paste. */
 type Pressed =
   | { readonly chose: { readonly ids: ReadonlyArray<string>; readonly at: string } }
@@ -87,6 +95,8 @@ type BarOp =
   | { readonly hide: PasteShows }
   | { readonly choose: { readonly ids: ReadonlyArray<string>; readonly at: string } }
   | { readonly focus: "box" | "unlessMoved" };
+type TaskSet = { readonly ids?: ReadonlyArray<string> };
+
 /** The size question shown: each add it asked about with the size the person saw, and the how many it was asked under. */
 export type SizeQuestion = {
   readonly code: Code;
@@ -118,9 +128,19 @@ type Made = { readonly box: string; readonly add: string };
 /**
  * A look-up on its way, from its links' first add to the last of those that joined it: `since`,
  * the links pasted meanwhile; `cleared`, by Clear, which lets the box go at once, so another may
- * start beside it; `paste`, that Clear was of the paste too, which the look-up may have set aside.
+ * start beside it; `paste`, that Clear was of the paste too, which the look-up may have set aside;
+ * `before`, the adds of the paste as its newest add was asked for; `went`, those that Clear cleared
+ * itself, whose toast may bring one back; `giveBack`, for Several links' look-up, puts its links back in the composer's draft.
  */
-type LookUp = { since: ReadonlyArray<string>; cleared: boolean; paste?: boolean };
+type LookUp = {
+  since: ReadonlyArray<string>;
+  cleared: boolean;
+  paste?: boolean;
+  before: ReadonlySet<string>;
+  went?: ReadonlySet<string>;
+  giveBack?: () => void;
+  readonly stop: AbortController;
+};
 
 /**
  * The add bar's work, one for the window (`AddFlowProvider`): what the bar shows, and the verbs
@@ -164,10 +184,14 @@ export type AddFlow = {
   readonly cardLink: string | undefined;
   /** The links of a look-up of several on its way, or whose paste is still to show: what the bar plans meanwhile. */
   readonly awaitedLinks: ReadonlyArray<string> | undefined;
+  /** How many links a look-up of several is reading, the box's or Several links', until it ends or its paste shows. */
+  readonly beingRead: number | undefined;
   /** A look-up is on its way. */
   readonly looking: boolean;
   /** Download, Add without starting or Choose first's switch is on its way. */
   readonly busy: boolean;
+  /** The Download or Add without starting whose send is on its way. */
+  readonly sending: Code | undefined;
   /** What the last look-up or press left out, and why, until dismissed, the box changes or the next look-up. */
   readonly said: Omit<Toast, "id"> | undefined;
   /** Takes away `said`, but not a newer one. */
@@ -247,9 +271,9 @@ export type AddFlow = {
   readonly clearsPaste: boolean;
   /**
    * Empties the box, and drops a press waiting for its look-up; the paste too (`clearsPaste`),
-   * set aside where the user changed it, the toast offering its Undo. A look-up of the box on its
-   * way leaves the box empty, and the paste it makes, or one the box would stand for once it
-   * shows, is cleared as it shows.
+   * set aside where the user changed it, the toast offering its Undo. A look-up on its way, the
+   * box's or, with the paste, Several links' too, leaves the box empty, and the paste it makes,
+   * or one the box would stand for once it shows, is cleared as it shows.
    */
   readonly clear: () => void;
   /** Several links' draft. */
@@ -386,12 +410,35 @@ export function AddFlowProvider({
   // The link the clipboard watch put in the box, and the box's text around it: still only offered
   // while the box holds that text and nothing looked it up (`watched`).
   const filled = useRef<{ before: string; after: string; link: string } | undefined>(undefined);
-  const paste = usePaste();
+  // Look-ups Clear marked whose add hasn't answered: until it does, which tells the add to clear,
+  // an empty box takes no paste, which may be theirs.
+  const unanswered = useRef(new Set<LookUp>());
+  // How many, so the box takes the paste that showed meanwhile once the last has answered.
+  const [unansweredCount, setUnansweredCount] = useState(0);
+  const countUnanswered = () => setUnansweredCount(unanswered.current.size);
+  // The adds a cleared look-up made, until each is gone: the core may take most of a minute to clear
+  // thousands of links, and what the person cleared doesn't show meanwhile, nor does an add that may
+  // be an unanswered one's.
+  const [leaving, setLeaving] = useState<ReadonlySet<string>>(() => new Set());
+  const held = usePaste();
+  const heldNow = useRef(held);
+  heldNow.current = held;
+  const paste = useMemo(
+    () =>
+      leaving.size || unansweredCount
+        ? held.filter(
+            ({ ref: { key } }) =>
+              !leaving.has(key) &&
+              [...unanswered.current].every((on) => on.before.has(key) || on.went?.has(key)),
+          )
+        : held,
+    [held, leaving, unansweredCount],
+  );
   // The paste now, for what reads it after an await.
   const pasteNow = useRef(paste);
   pasteNow.current = paste;
   const { rows, known, reading } = usePasteTasks(paste);
-  const options = usePasteOptions(paste, s);
+  const options = usePasteOptions(paste, s, held);
   // The options now, for what reads them after an await.
   const optionsNow = useRef(options);
   optionsNow.current = options;
@@ -413,8 +460,7 @@ export function AddFlowProvider({
   // aside; and that count for the paste a look-up from this window is replacing, until the new
   // paste shows.
   const linksNow = useRef(0);
-  linksNow.current =
-    pasteFigures(paste)?.links ?? paste.reduce((n, a) => n + a.spec.inputs.length, 0);
+  linksNow.current = linksOf(paste);
   const replacing = useRef<{ count: number; before: ReadonlySet<string> } | undefined>(undefined);
   // The paste the last one set aside, until it is back or a new look-up: see `openPaste`.
   const swapBack = useRef<{ keys: ReadonlySet<string>; open: boolean } | undefined>(undefined);
@@ -450,12 +496,6 @@ export function AddFlowProvider({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- as the new paste shows and offers Undo
   }, [pasteKeys, undoNow?.code]);
-  // Look-ups Clear marked whose add hasn't answered: until it does, which tells the add to clear,
-  // an empty box takes no paste, which may be theirs.
-  const unanswered = useRef(new Set<object>());
-  // How many, so the box takes the paste that showed meanwhile once the last has answered.
-  const [unansweredCount, setUnansweredCount] = useState(0);
-  const countUnanswered = () => setUnansweredCount(unanswered.current.size);
   // The paste of one link stands in the box: one made elsewhere, or before a
   // reload, fills an empty box; once it is gone, the box that stood for it empties.
   const one = pasteIsOne(paste) ? paste[0] : undefined;
@@ -520,6 +560,7 @@ export function AddFlowProvider({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once the paste shows or goes
   }, [pasteKeys, severalPasted]);
   const [busy, setBusy] = useState(false);
+  const [sending, setSending] = useState<Code>();
   const [said, setSaid] = useState<Omit<Toast, "id">>();
   // The look-up on its way, the box's or Several links', and what it came to: whether the core
   // added any, which a tile pressed meanwhile waits for rather than sending another.
@@ -528,18 +569,40 @@ export function AddFlowProvider({
   // The one link a look-up on its way is about, whose card waits under the box.
   const [lookingAt, setLookingAt] = useState<string>();
   // The links of the box's last look-up of several, which the bar plans from its start until
-  // their paste shows, whose add its answer names: they are never in the box. Every look-up this
-  // window starts, one that adds none, and Clear, forget them.
+  // their paste shows whole, whose add its answer names: they are never in the box. Every look-up this
+  // window starts, one that adds none, Clear, and the paste's going before that, as a Download
+  // takes it, forget them.
   const [awaitedPaste, setAwaitedPaste] = useState<{
     readonly add?: string;
     readonly links: ReadonlyArray<string>;
   }>();
-  const awaitedShows =
-    awaitedPaste?.add !== undefined && rows.some((t) => t.add === awaitedPaste.add);
+  const awaitedAdd = awaitedPaste?.add;
+  const awaitedHere = awaitedAdd !== undefined && paste.some((a) => a.ref.key === awaitedAdd);
+  const awaitedShows = awaitedHere && known && rows.some((t) => t.add === awaitedAdd);
+  const awaitedSeen = useRef<string>(undefined);
   useEffect(() => {
-    if (awaitedShows) setAwaitedPaste(undefined);
-  }, [awaitedShows]);
-  // `onWay` while it is the box's, which Clear ends; Several links' own runs on.
+    if (awaitedHere) awaitedSeen.current = awaitedAdd;
+    const went = !awaitedHere && awaitedAdd !== undefined && awaitedSeen.current === awaitedAdd;
+    if (awaitedShows || went) setAwaitedPaste(undefined);
+  }, [awaitedAdd, awaitedHere, awaitedShows]);
+  // How many links the look-up `on`, the box's or Several links', is reading, while it is several:
+  // until its paste shows, which may be before the core answers, or the look-up ends. `before`:
+  // the paste as the look-up began, so an add neither in it nor given up is the look-up's, once
+  // no look-up Clear marked is unanswered: until then, it may be that one's.
+  const [read, setRead] = useState<{
+    readonly on: LookUp;
+    readonly count: number;
+    readonly before: ReadonlySet<string>;
+  }>();
+  const readShows =
+    read !== undefined &&
+    unansweredCount === 0 &&
+    paste.some((a) => !read.before.has(a.ref.key) && !gone.current.has(a.ref.key));
+  useEffect(() => {
+    if (readShows) setRead(undefined);
+  }, [readShows]);
+  // `onWay` while it is the box's, which Clear ends whatever the box holds; Several links' own,
+  // only a Clear of the paste.
   const boxLookUp = useRef<LookUp | undefined>(undefined);
   // Adds Clear took the box from before they showed: cleared as they show, and whether that
   // Clear was of the paste too.
@@ -607,13 +670,15 @@ export function AddFlowProvider({
     readonly aside: boolean;
     readonly profile?: string | undefined;
     readonly had: number;
+    /** The links the person ticked themselves in Several links. */
+    readonly turned: ReadonlySet<string>;
   };
-  // `live`: whether the look-up still stands, checked before its add goes out; one cleared by
-  // then sends none.
+  // `stop`: aborted once Clear ends the look-up, which stops what the core still works out for it;
+  // one cleared before its add goes out sends none.
   const send = async (
     links: ReadonlyArray<string>,
     ticked: ReadonlySet<string>,
-    live: () => boolean,
+    stop: AbortSignal,
     over: boolean,
     by: Picks,
   ): Promise<Sent> => {
@@ -625,20 +690,23 @@ export function AddFlowProvider({
     const inputs = links.map((url) => ({ _tag: "link" as const, url }));
     await by.options.lookUp(async (choices, own) => {
       const profile = own ?? by.profile;
-      const plan = await s.plan({
-        of: {
-          _tag: "add",
-          inputs,
-          choices,
-          ...(profile === undefined ? {} : { profile: profile as never }),
-        },
-        light: true,
-      } as PlanPayload);
+      const plan = await s.plan(
+        {
+          of: {
+            _tag: "add",
+            inputs,
+            choices,
+            ...(profile === undefined ? {} : { profile: profile as never }),
+          },
+          light: true,
+        } as PlanPayload,
+        stop,
+      );
       if (wantsSeveral(plan.inputs ?? [], ticked)) {
         out = { out: "several" };
         return undefined;
       }
-      if (!live()) return undefined;
+      if (stop.aborted) return undefined;
       const look = plan.actions?.find((a) => a.code === "look_up");
       // Set before sending: the watch may show the new paste before the add's answer comes. Each
       // send lets go only of what it set, which a newer one may have replaced.
@@ -661,6 +729,28 @@ export function AddFlowProvider({
         : undefined;
       const added = sent?.added ?? [];
       if (!added.length) forget();
+      // A link of one's own ticked in Several links stays ticked, to download again.
+      const again =
+        links.length > 1
+          ? tickedAgain(
+              plan.inputs ?? [],
+              by.turned,
+              new Set((sent?.skipped ?? []).map((k) => Number(k.path?.[1]))),
+              added,
+            )
+          : [];
+      if (again.length)
+        void s
+          .edit(
+            again.map((id) => ({ ref: { _tag: "task", id }, patch: { ticked: true } }) as never),
+          )
+          .then(
+            (r) => r.results.flatMap((k) => unsavedIn({ results: [k] }) ?? []),
+            (e: unknown) => [unsavedBy(e)],
+          )
+          .then((no) => {
+            for (const t of unsavedToasts(no, "download")) s.toast(t);
+          });
       out = {
         out: added.length ? "added" : sent?.unknown ? "unanswered" : "none",
         add: sent?.add,
@@ -688,7 +778,30 @@ export function AddFlowProvider({
       asked,
     }: { left?: string; words?: string; over?: boolean; asked?: SeveralDraft } = {},
   ): Promise<boolean> => {
-    const on: LookUp = { since: [], cleared: false };
+    // Several links' links, `joined` those pasted since, before anything put there meanwhile.
+    const draftBack = (asked: SeveralDraft, joined: string) => {
+      const now = severalNow.current;
+      setSeveral(
+        withFiles(
+          {
+            ...asked,
+            text: [asked.text, joined, now.text]
+              .map((t) => t.trim())
+              .filter(Boolean)
+              .join("\n"),
+            turned: { ...asked.turned, ...now.turned },
+          },
+          now.files,
+        ),
+      );
+    };
+    const on: LookUp = {
+      since: [],
+      cleared: false,
+      before: new Set(),
+      stop: new AbortController(),
+      ...(asked === undefined ? {} : { giveBack: () => draftBack(asked, "") }),
+    };
     onWay.current = on;
     if (asked === undefined) boxLookUp.current = on;
     setLooking(true);
@@ -698,50 +811,44 @@ export function AddFlowProvider({
     const undoPrior = (ofPaste = false) => {
       if (prior === undefined) return;
       prior.forget?.();
-      clearWhenShown(prior.add, ofPaste);
+      if (!on.went?.has(prior.add)) clearWhenShown(prior.add, ofPaste);
     };
     const toSeveral = (text: string, op: BarOp) => {
       undoPrior();
       setAwaitedPaste(undefined);
       if (asked === undefined) intoSeveral(text);
-      else {
-        const joined = text.slice(words.length);
-        const now = severalNow.current;
-        setSeveral(
-          withFiles(
-            {
-              ...asked,
-              text: [asked.text, joined, now.text]
-                .map((t) => t.trim())
-                .filter(Boolean)
-                .join("\n"),
-              turned: { ...asked.turned, ...now.turned },
-            },
-            now.files,
-          ),
-        );
-      }
+      else draftBack(asked, text.slice(words.length));
       pane(op);
     };
     const rounds = async (): Promise<boolean> => {
       let all = links;
       let text = words;
-      const from = { had: linksNow.current, aside: asked !== undefined };
+      const from = {
+        had: linksNow.current,
+        aside: asked !== undefined,
+        turned: new Set(links.filter((l) => asked?.turned[l] === true)),
+      };
       let by: Picks = { options, ...from };
       for (;;) {
+        // Cleared while the round before was undone: as one cleared while it is sent, below.
+        if (on.cleared) {
+          undoPrior(on.paste);
+          return false;
+        }
         const one = all.length === 1 ? all[0] : undefined;
         const inBox = asked === undefined ? one : undefined;
         setSaid(undefined);
         ended.current = undefined;
         setAwaitedPaste(asked === undefined && one === undefined ? { links: all } : undefined);
+        const before = new Set<string>(heldNow.current.map((a) => a.ref.key));
+        on.before = before;
+        setRead(one === undefined ? { on, count: all.length, before } : undefined);
         setLookingAt(inBox);
         if (asked === undefined) setBox(inBox ?? left);
-        const sent = await send(all, ticked, () => !on.cleared, over, by).catch(
-          (e: unknown): Sent => {
-            if (!on.cleared) s.toast(unsavedToast(unsavedBy(e)));
-            return { out: refusedBy(e) ? "none" : "unanswered" };
-          },
-        );
+        const sent = await send(all, ticked, on.stop.signal, over, by).catch((e: unknown): Sent => {
+          if (!on.cleared) s.toast(unsavedToast(unsavedBy(e)));
+          return { out: refusedBy(e) ? "none" : "unanswered" };
+        });
         const made = sent.out === "added" ? sent.add : undefined;
         if (on.cleared) {
           // Cleared meanwhile: the box stays as Clear left it, and the paste goes as it shows,
@@ -749,7 +856,7 @@ export function AddFlowProvider({
           // (`clearShown`).
           sent.forget?.();
           undoPrior(on.paste);
-          if (made !== undefined) clearWhenShown(made, on.paste);
+          if (made !== undefined && !on.went?.has(made)) clearWhenShown(made, on.paste);
           return false;
         }
         const more = on.since.filter((l) => !all.includes(l));
@@ -783,7 +890,9 @@ export function AddFlowProvider({
           // The add the box stands for is the paste's once it shows: until then, none.
           if (inBox !== undefined && made !== undefined)
             setBoxPaste({ text: inBox, add: "", of: made });
-          if (inBox === undefined && made !== undefined) setAwaitedPaste({ add: made, links: all });
+          // None to await once a Download took it before this answer.
+          if (inBox === undefined && made !== undefined)
+            setAwaitedPaste(gone.current.has(made) ? undefined : { add: made, links: all });
           return sent.out === "added";
         }
         // The person's own Look up opens its draft again unless a pane is open.
@@ -797,6 +906,7 @@ export function AddFlowProvider({
     const p = rounds().finally(() => {
       if (running.current === p) running.current = undefined;
       if (unanswered.current.delete(on)) countUnanswered();
+      setRead((now) => (now?.on === on ? undefined : now));
       // A cleared look-up let the box go when Clear marked it.
       if (onWay.current !== on) return;
       letGo();
@@ -891,7 +1001,17 @@ export function AddFlowProvider({
     const more = [...new Set(links)].filter((l) => !held.has(l));
     const after = [before.trimEnd(), ...more].filter(Boolean).join("\n");
     edited.current = { before, after };
-    setSeveral((d) => ({ ...d, text: after }));
+    // A link unticked there, or one of their own they ticked, stays as they left it.
+    const turned = Object.fromEntries(
+      rows.flatMap((t) => {
+        // As the draft holds the link: the core cleans a task's.
+        const input = paste.find((a) => a.ref.key === t.add)?.spec.inputs[t.inputIndex ?? 0];
+        return input !== undefined && (t.unticked || marksCopy(t))
+          ? [[inputText(input as Task["input"]), t.unticked !== true] as const]
+          : [];
+      }),
+    );
+    setSeveral((d) => ({ ...d, text: after, turned: { ...d.turned, ...turned } }));
     pane({ open: "several" });
   };
   const openCopied = async (): Promise<boolean> => {
@@ -1025,10 +1145,7 @@ export function AddFlowProvider({
     );
     if (!undo) return;
     const adds = cleared.map((x) => x.add);
-    const count =
-      of === paste && refused.length === 0
-        ? linksNow.current
-        : (pasteFigures(adds)?.links ?? adds.reduce((n, a) => n + a.spec.inputs.length, 0));
+    const count = of === paste && refused.length === 0 ? linksNow.current : linksOf(adds);
     s.toast({
       key: "pastePane.cleared",
       values: { count },
@@ -1064,7 +1181,8 @@ export function AddFlowProvider({
   const clearWhenShown = (key: string, ofPaste = false) => {
     gone.current.add(key);
     clearOnShow.current.set(key, ofPaste);
-    clearShown(pasteNow.current);
+    setLeaving((was) => new Set([...was, key]));
+    clearShown(heldNow.current);
   };
   // One that set aside a paste the person changed puts that paste back instead, by its Undo,
   // which clears it too (ARCHITECTURE.md, Adds and subscriptions): as if it had never been sent,
@@ -1077,8 +1195,16 @@ export function AddFlowProvider({
       const key = a.add.ref.key;
       const ofPaste = clearOnShow.current.get(key) === true;
       clearOnShow.current.delete(key);
-      // Refused, as for an add already set aside, it is gone all the same: nothing to say.
-      const clearIt = () => void s.send(a.action).catch(() => {});
+      // Refused, as for an add already set aside, it is gone all the same: nothing to say. One that
+      // is not, as with no word from the core, shows again, and a toast says why.
+      const clearIt = () =>
+        void unsaved(s.send(a.action)).then((no) => {
+          if (no === undefined || !heldNow.current.some((h) => h.ref.key === key)) return;
+          gone.current.delete(key);
+          setLeaving((was) => new Set([...was].filter((k) => k !== key)));
+          setKept((n) => n + 1);
+          for (const t of unsavedToasts([no], "paste")) s.toast(t);
+        });
       // Its actions as the core has them now: the record that showed may predate the paste it
       // set aside.
       void s.getAdd(key).then(
@@ -1107,26 +1233,38 @@ export function AddFlowProvider({
   // An add this window took or cleared is forgotten once it has shown and left the paste.
   const shownGone = useRef(new Set<string>());
   useEffect(() => {
-    if (clearOnShow.current.size) clearShown(paste);
-    const back = paste.filter((a) => clearWhenBack.current.delete(a.ref.key));
+    if (clearOnShow.current.size) clearShown(held);
+    const back = held.filter((a) => clearWhenBack.current.delete(a.ref.key));
     if (back.length) void clearPaste(back);
-    const now = new Set<string>(paste.map((a) => a.ref.key));
+    const now = new Set<string>(held.map((a) => a.ref.key));
+    const left: string[] = [];
     for (const k of gone.current)
       if (now.has(k)) shownGone.current.add(k);
       else if (shownGone.current.delete(k)) {
         gone.current.delete(k);
         clearOnShow.current.delete(k);
+        left.push(k);
       }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- as the paste changes
-  }, [pasteKeys]);
+    if (left.length)
+      setLeaving((was) =>
+        left.some((k) => was.has(k)) ? new Set([...was].filter((k) => !left.includes(k))) : was,
+      );
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- as the core's paste changes
+  }, [held.map((a) => a.ref.key).join()]);
   const clearsPaste = mine || !typed;
   const clear = () => {
+    const showed = clearsPaste ? pasteActions(paste, "clear").map((a) => a.add.ref.key) : [];
     if (clearsPaste) void clearPaste();
     else if (boxPaste?.add === "" && boxPaste.of !== undefined) clearWhenShown(boxPaste.of);
-    if (boxLookUp.current) {
-      boxLookUp.current.cleared = true;
-      boxLookUp.current.paste = clearsPaste;
-      unanswered.current.add(boxLookUp.current);
+    const on = boxLookUp.current ?? (clearsPaste ? onWay.current : undefined);
+    if (on) {
+      setRead(undefined);
+      on.cleared = true;
+      on.stop.abort();
+      on.paste = clearsPaste;
+      on.went = new Set(showed);
+      on.giveBack?.();
+      unanswered.current.add(on);
       countUnanswered();
       letGo();
     }
@@ -1250,6 +1388,7 @@ export function AddFlowProvider({
       ];
     };
     setBusy(true);
+    setSending(code);
     setRepeat(undefined);
     try {
       const sent = await Promise.allSettled(sends.map((x) => s.send(x.action, fills(x))));
@@ -1298,28 +1437,38 @@ export function AddFlowProvider({
           show: goHere,
         });
       }
-      // What the core left out: each add's refusal, and the skips of each it answered.
+      // The paste's downloads those tasks are, by title: three, then how many more.
+      const namesOf = (ids: ReadonlyArray<string>) => {
+        const on = rows.filter((t) => ids.includes(t.ref.id));
+        const names = x.lists({ type: "unit" }).format(on.slice(0, 3).map(titleOf));
+        return on.length > 3
+          ? x.t("queue.reachMore", { names, count: on.length - 3 })
+          : names || undefined;
+      };
+      // What the core left out: each add's refusal, and the skips of each it answered, one line
+      // for each reason with the downloads it is about.
       const refusals = sent.flatMap((r) => (r.status === "rejected" ? [unsavedBy(r.reason)] : []));
-      const skips = reports.flatMap((r) =>
-        (r?.results ?? []).flatMap((q) =>
-          q.skipped.flatMap((k) => {
-            if (isSizeAsk(k) || k.code === "in_downloads") return [];
-            // Which download it is about, by the row its task has.
-            const row = rows.find((t) => k.of._tag === "task" && t.ref.id === k.of.id);
-            return [
-              {
-                kind: "skip" as const,
-                code: k.code,
-                params: k.params,
-                message: k.message ?? k.code,
-                of: k.of,
-                ...(k.missing ? { missing: k.missing } : {}),
-                ...(row ? { about: titleOf(row) } : {}),
-              },
-            ];
-          }),
-        ),
-      );
+      const left = reports
+        .flatMap((r) => (r?.results ?? []).flatMap((q) => q.skipped))
+        .filter((k) => !isSizeAsk(k) && k.code !== "in_downloads");
+      const byReason = Map.groupBy(left, (k) => JSON.stringify([k.code, k.params, k.missing]));
+      const skips = [...byReason.values()].map((ks) => {
+        const [k] = ks as [(typeof ks)[number]];
+        // For a task's skip, the core names the set it left out.
+        const ids = ks.flatMap(
+          ({ of }) => (of as { readonly where?: TaskSet | null }).where?.ids ?? [],
+        );
+        const names = namesOf(ids);
+        return {
+          kind: "skip" as const,
+          code: k.code,
+          params: k.params,
+          message: k.message ?? k.code,
+          of: k.of,
+          ...(k.missing ? { missing: k.missing } : {}),
+          ...(names === undefined ? {} : { names }),
+        };
+      });
       // An add that started a download, as the core reports it, if only in part, leaves the
       // paste; one that started nothing, such as one whose look-up failed or whose link is in
       // Downloads, stays, its skips said.
@@ -1381,6 +1530,22 @@ export function AddFlowProvider({
         s.toast({ key: "add.continuing" });
         return { ended: true };
       }
+      // Taken just as every look-up failed: Downloads has them as failed, and nothing started.
+      const failed = takenForNothing(reports.filter((_, i) => done.includes(sends[i]!)));
+      if (failed.length > 0) {
+        // The first few say why; Downloads shows each.
+        const why = (
+          await Promise.all(failed.slice(0, 3).map((id) => s.getTask(id).catch(() => undefined)))
+        ).flatMap((t) => (t?.state._tag === "failed" ? [t.state.failure] : []));
+        const lines = [...new Map(why.map((f) => [f.message, f])).values()].map((f) => ({
+          kind: "failure" as const,
+          code: f.code,
+          message: f.message,
+          params: f.params,
+        }));
+        s.toast({ key: "toast.lookUpFailed", values: { count: failed.length }, lines });
+        return { ended: true };
+      }
       s.toast({
         key: starting
           ? startAt !== undefined
@@ -1413,16 +1578,25 @@ export function AddFlowProvider({
       return { ended: true };
     } finally {
       setBusy(false);
+      setSending(undefined);
     }
   };
   // Choose first: a paste of several shows in the side pane; a video looked up as its list is
-  // switched first to the video alone, with nothing started, or kept as the list, each one call
-  // the core composes; then the paste's links that can still ask open, at its one link (`at`).
-  const choose = async (how: "one" | "item" | "list", at = t): Promise<Pressed> => {
+  // switched first to the video alone, with nothing started, or kept as the list, and one taken as
+  // the video is switched back to its list, each one call the core composes; then the paste's links
+  // that can still ask open, at its one link (`at`).
+  const choose = async (how: "one" | "item" | "list" | "back", at = t): Promise<Pressed> => {
     if (severalPasted && !mine) return void pane({ open: "paste" });
     if (!at) return;
     if (!options.settled) return (await saved()) ? latest.current.choose(how, at) : undefined;
-    const sw = how === "item" ? "choose_item" : how === "list" ? "keep_list" : undefined;
+    const sw =
+      how === "item"
+        ? "choose_item"
+        : how === "list"
+          ? "keep_list"
+          : how === "back"
+            ? "choose_list"
+            : undefined;
     const a = sw ? pasteActions(paste, sw)[0]?.action : undefined;
     if (a) {
       setBusy(true);
@@ -1563,8 +1737,10 @@ export function AddFlowProvider({
     copied,
     cardLink,
     awaitedLinks: awaitedPaste?.links,
+    beingRead: readShows ? undefined : read?.count,
     looking,
     busy,
+    sending,
     said,
     dismissSaid: () => setSaid((now) => (now === said ? undefined : now)),
     with: sendWith,

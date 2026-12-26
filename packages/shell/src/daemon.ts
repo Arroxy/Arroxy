@@ -36,10 +36,24 @@ import { spawn } from "@arroxy/os/spawn";
 const silenceOf = (translated: boolean) => `${startSeconds(translated)} seconds` as const;
 // Past this size, a start that may take the data folder moves the log to
 // `daemon.previous.log`, so the log keeps a crash's record and stays small.
-const LOG_LIMIT = 1 << 20;
+// It holds the daemon's lifecycle lines, about 500 bytes a start, and what a
+// crash printed, as the core's own lines have a log of their own
+// (`--own-log`).  So this is about a hundred starts: a larger limit would
+// keep for years what an older Arroxy wrote here, the core's lines included.
+const LOG_LIMIT = 1 << 16;
 
 /** The log the app's daemon writes all its output to, in its data folder. */
 export const daemonLog = (dataFolder: string) => path.join(dataFolder, "daemon.log");
+
+/**
+ * The log of a core that runs but doesn't answer: its own lines
+ * (`--own-log`), this start's or an earlier one's, or `daemonLog` where no
+ * core has written any.
+ */
+export const coreLog = (dataFolder: string) => {
+  const own = path.join(dataFolder, "core.log");
+  return fs.existsSync(own) ? own : daemonLog(dataFolder);
+};
 
 // The log opened for appending, and its size before this start, or
 // undefined when the folder can't hold it, which the daemon then names.
@@ -130,7 +144,7 @@ export const startDaemon = (
       const log = openLog(dataFolder);
       const child = spawn(
         program.runtime,
-        [program.entry, "--data", dataFolder, ...(program.args ?? [])],
+        [program.entry, "--data", dataFolder, "--own-log", ...(program.args ?? [])],
         {
           detached: true,
           stdio: ["ignore", log?.fd ?? "pipe", log?.fd ?? "ignore"],

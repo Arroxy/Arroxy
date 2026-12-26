@@ -57,9 +57,10 @@ import {
   Stream,
 } from "effect";
 import { TestClock } from "effect/testing";
-import { openDatabase } from "../src/db.ts";
+import { ChosenAt, makeDispatcher } from "../src/dispatcher.ts";
 import { shiftedClock } from "../src/clock.ts";
-import { type Host, type HostSettings, makeHost } from "../src/host.ts";
+import type { GiveUpAfter } from "../src/giving-up.ts";
+import { folderOffline, type Host, type HostSettings, makeHost } from "../src/host.ts";
 import { makeStampClock } from "../src/clock.ts";
 import { linkHostMissing, type NameAnswer } from "../src/hostNames.ts";
 import { decodeStrict } from "@arroxy/contract/decode";
@@ -95,6 +96,7 @@ import {
   type WalkRow,
   siteRules,
 } from "../src/sites.ts";
+import { openFresh } from "./fresh.ts";
 import type { CommentsRead, PageFailure, PageRead, Reader } from "@arroxy/pages/reader";
 import { recognize as recognizeYoutube } from "@arroxy/pages-youtube/reader";
 import { fixedMounts } from "./mounts.ts";
@@ -118,6 +120,7 @@ interface Call {
   readonly fresh?: true;
   readonly walk?: Walk;
   readonly own?: string;
+  readonly given?: true;
   readonly report: Report;
   readonly end: Deferred.Deferred<unknown, DownloaderError>;
   readonly closed: Deferred.Deferred<void>;
@@ -151,7 +154,7 @@ const fake = (calls: Queue.Queue<Call>): Downloader => ({
   filtersAtSite: [],
   open: ({ route }) =>
     Effect.succeed<Instance>({
-      probe: ({ link, walk, own, run, report }) =>
+      probe: ({ link, walk, own, given, run, report }) =>
         Effect.gen(function* () {
           const end = yield* Deferred.make<unknown, DownloaderError>();
           const closed = yield* Deferred.make<void>();
@@ -166,6 +169,7 @@ const fake = (calls: Queue.Queue<Call>): Downloader => ({
             closed,
             ...(walk === undefined ? {} : { walk }),
             ...(own === undefined ? {} : { own }),
+            ...(given === undefined ? {} : { given }),
           });
           return (yield* Deferred.await(end)) as Probe;
         }),
@@ -264,7 +268,7 @@ const dataFolder = Effect.gen(function* () {
     // scope has closed Sites, its attempts and the database.
     (d) => Effect.promise(() => fs.promises.rm(d, { recursive: true, force: true, maxRetries: 5 })),
   );
-  const db = yield* openDatabase(dir, 1, () => Effect.void);
+  const db = yield* openFresh(dir);
   if (db._tag !== "open") return yield* Effect.die(db.failure);
   // The core's own stamp clock, which writes: a Try now's `tryAt` is one.
   return { dir, sql: db.sql, stamp: makeStampClock(db.sql) };
@@ -305,9 +309,17 @@ const setupWith = (
       [];
     // `emitted.next`: completes as the next key does.
     const emitted: { next?: { readonly key: string; readonly got: Deferred.Deferred<void> } } = {};
+    const hearing = new Set<(k: string) => void>();
+    // The steps held on a key, and what offers one of them again, as the
+    // Dispatcher does: `goingOn`'s.
+    const line: {
+      heldOn: (key: string) => ReadonlyArray<StepRef>;
+      reoffer: (step: StepRef) => void;
+    } = { heldOn: () => [], reoffer: () => {} };
     const onKey = (k: string) =>
       Effect.suspend(() => {
         keys.push(k);
+        for (const hear of hearing) hear(k);
         return emitted.next?.key === k
           ? Effect.asVoid(Deferred.succeed(emitted.next.got, undefined))
           : Effect.void;
@@ -316,6 +328,7 @@ const setupWith = (
       route: Route;
       // The route to one address, where it isn't `route`.
       routeOf?: (link: string) => Route | undefined;
+      giveUpAfter: GiveUpAfter;
       gentle: Gentle;
       connections?: number;
       siteKeys: Record<string, string>;
@@ -324,8 +337,14 @@ const setupWith = (
       hostAnswers: boolean;
       // How many checks of a host it made.
       hostChecks: number;
+      // The next check of a host waits, begun, until the test lets it go on.
+      hostCheck?: {
+        readonly entered: Deferred.Deferred<void>;
+        readonly go: Deferred.Deferred<void>;
+      };
     } = {
       route: { _tag: "direct" },
+      giveUpAfter: "day",
       gentle: "balanced",
       siteKeys: {},
       hostAnswers: true,
@@ -338,6 +357,7 @@ const setupWith = (
     } = {};
     const settings = {
       routeTo: (link: string) => Effect.sync(() => set.routeOf?.(link) ?? set.route),
+      giveUpAfter: Effect.sync(() => set.giveUpAfter),
       gentle: Effect.suspend(() => {
         const p = pause.next;
         if (p === undefined) return Effect.succeed(set.gentle);
@@ -357,17 +377,31 @@ const setupWith = (
     } = {};
     const base = makeHost(onKey, undefined, {
       mounts: fixedMounts,
-      ...(hostWith?.linkHostMissing === undefined
-        ? {}
-        : { linkHostMissing: hostWith.linkHostMissing }),
+      linkHostMissing: hostWith?.linkHostMissing ?? (() => Effect.succeed(false)),
       hostAnswers: () =>
-        Effect.sync(() => {
+        Effect.suspend(() => {
           set.hostChecks++;
-          return set.hostAnswers;
+          const p = set.hostCheck;
+          delete set.hostCheck;
+          const answer = Effect.sync(() => set.hostAnswers);
+          return p === undefined
+            ? answer
+            : Effect.andThen(
+                Effect.andThen(Deferred.succeed(p.entered, undefined), Deferred.await(p.go)),
+                answer,
+              );
         }),
       ...(host === undefined ? {} : { settings: host }),
     });
+    // Folders whose drive is away.
+    const gone = new Set<string>();
     const folderState: typeof base.folderState = (...args) => {
+      if (gone.has(args[0]))
+        return Effect.succeed({
+          _tag: "hold",
+          state: "offline",
+          hold: folderOffline(args[0], args[1]),
+        });
       const p = asking.next;
       if (p === undefined) return base.folderState(...args);
       delete asking.next;
@@ -480,6 +514,8 @@ const setupWith = (
       onNotice: (step, code, params) =>
         Effect.sync(() => void notices.push({ task: step.task, code, params })),
       onKey,
+      heldOn: (key) => line.heldOn(key),
+      reoffer: (step) => Effect.sync(() => line.reoffer(step)),
       dataFolder: dir,
       sql,
       stamp,
@@ -514,49 +550,79 @@ const setupWith = (
       readonly epoch?: number;
       readonly watching?: true;
       readonly lookUp?: true;
+      readonly fromList?: true;
       // Its step and request when not the media's, and whether it is an
       // extra beside the task's main output.
       readonly request?: "subtitles" | "thumbnail";
       readonly role?: "extra";
+      // The entry a list's look-up is of.
+      readonly on?: string;
       // The download's own speed limit.
       readonly speedLimit?: number | OwnLimit;
     };
-    const probe = (task: string, link: string, x: Options = {}) =>
+    const offerProbe = (task: string, link: string, x: Options = {}) =>
       sites.probe(
-        step(task, "probe", x.epoch),
+        { ...step(task, "probe", x.epoch), ...(x.on === undefined ? {} : { on: x.on }) },
         {
           link,
           ...(x.walk === undefined ? {} : { walk: x.walk }),
           ...(x.item === undefined ? {} : { item: x.item }),
           ...(x.watching === undefined ? {} : { watching: x.watching }),
           ...(x.lookUp === undefined ? {} : { lookUp: x.lookUp }),
+          ...(x.fromList === undefined ? {} : { fromList: x.fromList }),
         },
         onEnd(task),
         x.extra ?? 0,
         x.tryAt,
       );
+    // Offered again when a key of its hold woke while it was offered, as the
+    // Dispatcher does.
+    const again = <A extends { readonly _tag: string }, E, R>(offer: Effect.Effect<A, E, R>) =>
+      Effect.gen(function* () {
+        const before = keys.length;
+        const r = yield* offer;
+        return woke(keys.slice(before), r) ? yield* offer : r;
+      });
+    const probe = (task: string, link: string, x: Options = {}) => again(offerProbe(task, link, x));
+    // Waits until a key of `held`'s hold wakes, from now on.
+    const wakes = (held: { readonly _tag: string; readonly hold?: Hold }) =>
+      Effect.callback<void>((resume) => {
+        const hear = (k: string) => {
+          if (!woke([k], held)) return;
+          hearing.delete(hear);
+          resume(Effect.void);
+        };
+        hearing.add(hear);
+        return Effect.sync(() => void hearing.delete(hear));
+      });
     const fetch = (task: string, site: string, data: FetchData, x: Options = {}) =>
-      sites.fetch(
-        step(task, x.request ?? "fetch"),
-        site,
-        data,
-        [],
-        x.folder ?? dir,
-        onEnd(task),
-        x.extra ?? 0,
-        x.tryAt,
-        {
-          ...(x.request === undefined ? {} : { request: x.request }),
-          ...(x.role === undefined ? {} : { role: x.role }),
-          ...(x.speedLimit === undefined
-            ? {}
-            : {
-                speedLimit:
-                  typeof x.speedLimit === "number"
-                    ? { now: Effect.succeed(x.speedLimit), fromNextStart: false, told: Effect.void }
-                    : x.speedLimit,
-              }),
-        },
+      again(
+        sites.fetch(
+          step(task, x.request ?? "fetch"),
+          site,
+          data,
+          [],
+          x.folder ?? dir,
+          onEnd(task),
+          x.extra ?? 0,
+          x.tryAt,
+          {
+            ...(x.request === undefined ? {} : { request: x.request }),
+            ...(x.role === undefined ? {} : { role: x.role }),
+            ...(x.speedLimit === undefined
+              ? {}
+              : {
+                  speedLimit:
+                    typeof x.speedLimit === "number"
+                      ? {
+                          now: Effect.succeed(x.speedLimit),
+                          fromNextStart: false,
+                          told: Effect.void,
+                        }
+                      : x.speedLimit,
+                }),
+          },
+        ),
       );
     // A playback's step, apart from the task's own fetch; `ready` hears the
     // formats the downloader gives.
@@ -588,9 +654,11 @@ const setupWith = (
     const pauseFolderCheck = Effect.tap(paused, (p) => Effect.sync(() => void (asking.next = p)));
     const pauseLease = Effect.tap(paused, (p) => Effect.sync(() => void (leasing.next = p)));
     return {
+      line,
       get sites() {
         return sites;
       },
+      gone,
       quieted,
       restart,
       sql,
@@ -610,6 +678,8 @@ const setupWith = (
       pauseNext,
       pauseFolderCheck,
       pauseLease,
+      paused,
+      wakes,
       step,
       onEnd,
       signIns,
@@ -864,6 +934,114 @@ it.effect(
     }),
 );
 
+// A host that drops every packet takes the check's whole 5 seconds, and its
+// name servers more: the queue offers one step at a time, so an offer that
+// waited on the check would hold up every other site's downloads.
+it.effect(
+  "a check of a quiet host holds up no offer however long it takes: a step on another site starts, its own steps wait on that one check, and once it passes the step whose Try now brought it goes out first",
+  () =>
+    Effect.gen(function* () {
+      const { probe, call, finish, set, paused, wakes } = yield* setup;
+      const silent = failing({ _tag: "backoff", noAnswer: true });
+      const quiet = { _tag: "hold", hold: { code: "no_answer" } };
+      yield* probe("a", "https://example.org/a");
+      yield* finish(yield* call, { error: silent });
+      yield* TestClock.adjust("3 seconds");
+      yield* probe("a", "https://example.org/a", { tryAt: 3 * S });
+      yield* finish(yield* call, { error: silent });
+      yield* TestClock.adjust("3 seconds");
+      const check = (set.hostCheck = yield* paused);
+      const offer = yield* Effect.forkChild(
+        Effect.timeoutOption(probe("a", "https://example.org/a", { tryAt: 6 * S }), "1 second"),
+      );
+      yield* Deferred.await(check.entered);
+      yield* TestClock.adjust("1 second");
+      const offered = yield* Fiber.join(offer);
+      expect(offered).toMatchObject({ _tag: "Some", value: quiet });
+      const held = Option.getOrThrow(offered) as { readonly _tag: string; readonly hold: Hold };
+      // Its first Try now got no answer, and this one has none yet.
+      expect(held.hold.params).toEqual({ site: "example.org" });
+      expect(yield* probe("c", "https://vimeo.com/76979871")).toEqual({ _tag: "started" });
+      yield* finish(yield* call, { ok: probed("https://vimeo.com/76979871") });
+      // Longer than the wait before the next check.
+      yield* TestClock.adjust("15 seconds");
+      expect(yield* probe("b", "https://example.org/b")).toMatchObject(quiet);
+      expect(set.hostChecks).toBe(1);
+      const woken = yield* Effect.forkChild(wakes(held), { startImmediately: true });
+      yield* Deferred.succeed(check.go, undefined);
+      yield* Fiber.join(woken);
+      expect(yield* probe("b", "https://example.org/b")).toMatchObject(quiet);
+      expect(yield* probe("a", "https://example.org/a", { tryAt: 6 * S })).toEqual({
+        _tag: "started",
+      });
+    }),
+);
+
+// Bug: while one download was let out to try a quiet host, the others waited with
+// no time of their own.  The queue then gave the next check's time to a signed-in
+// one alone; paused before it, that one left the rest waiting until a restart.
+it.effect(
+  "a step that waited behind another's try of a quiet host is woken each time the host may be asked again, though the other never comes back",
+  () =>
+    Effect.gen(function* () {
+      const { probe, call, finish, set, wakes } = yield* setup;
+      const silent = failing({ _tag: "backoff", noAnswer: true });
+      for (let i = 0; i < 2; i++) {
+        yield* TestClock.adjust("5 seconds");
+        yield* probe("a", "https://example.org/a");
+        yield* finish(yield* call, { error: silent });
+      }
+      yield* TestClock.adjust("10 seconds");
+      expect(yield* probe("a", "https://example.org/a")).toEqual({ _tag: "started" });
+      const trial = yield* call;
+      yield* TestClock.adjust("3 seconds");
+      const behind = yield* probe("b", "https://example.org/b");
+      expect((behind as { hold: Hold }).hold.until).toBeUndefined();
+      yield* finish(trial, { error: silent });
+      const woken = (seconds: number) =>
+        Effect.gen(function* () {
+          const heard = yield* Effect.forkChild(Effect.timeoutOption(wakes(behind), "1 minute"), {
+            startImmediately: true,
+          });
+          yield* TestClock.adjust(`${seconds} seconds`);
+          yield* TestClock.adjust("1 minute");
+          return Option.isSome(yield* Fiber.join(heard));
+        });
+      expect(yield* woken(30)).toBe(true);
+      // The check it brings fails, and it is woken for the next as well.
+      set.hostAnswers = false;
+      yield* probe("b", "https://example.org/b");
+      expect(yield* woken(30)).toBe(true);
+    }),
+);
+
+// As after turning a VPN on while the old network's check still runs.
+it.effect(
+  "a Try now pressed while a quiet host's check runs has the host checked again as soon as that one fails",
+  () =>
+    Effect.gen(function* () {
+      const { probe, call, finish, set, paused, wakes } = yield* setup;
+      for (let i = 0; i < 2; i++) {
+        yield* TestClock.adjust("5 seconds");
+        yield* probe("a", "https://example.org/a");
+        yield* finish(yield* call, { error: failing({ _tag: "backoff", noAnswer: true }) });
+      }
+      yield* TestClock.adjust("10 seconds");
+      set.hostAnswers = false;
+      const check = (set.hostCheck = yield* paused);
+      yield* probe("a", "https://example.org/a");
+      yield* Deferred.await(check.entered);
+      yield* TestClock.adjust("1 second");
+      const tryAt = 21 * S;
+      const held = yield* probe("b", "https://example.org/b", { tryAt });
+      const woken = yield* Effect.forkChild(wakes(held), { startImmediately: true });
+      yield* Deferred.succeed(check.go, undefined);
+      yield* Fiber.join(woken);
+      set.hostAnswers = true;
+      expect(yield* probe("b", "https://example.org/b", { tryAt })).toEqual({ _tag: "started" });
+    }),
+);
+
 // A host that takes the check but whose trial still gets no answer, as a
 // network that blocks a site by name: the trial's silence puts the host
 // back to quiet, checked again later each time, so a blocked site costs one
@@ -936,9 +1114,14 @@ it.effect(
         Promise.resolve(
           name === "example.org" ? answer : answer === "no_answer" ? "no_answer" : "found",
         );
-      const { set, probe, call, finish } = yield* setupWith(undefined, undefined, undefined, {
-        linkHostMissing: (unresolved) => linkHostMissing(unresolved, ask),
-      });
+      const { set, probe, call, finish, wakes, paused } = yield* setupWith(
+        undefined,
+        undefined,
+        undefined,
+        {
+          linkHostMissing: (unresolved) => linkHostMissing(unresolved, ask),
+        },
+      );
       const unresolved = failing({
         _tag: "backoff",
         noAnswer: true,
@@ -957,6 +1140,11 @@ it.effect(
       // check still fails on its name.
       answer = "missing";
       yield* TestClock.adjust("10 seconds");
+      const check = (set.hostCheck = yield* paused);
+      const held = yield* probe("a", "https://example.org/a");
+      const woken = yield* Effect.forkChild(wakes(held), { startImmediately: true });
+      yield* Deferred.succeed(check.go, undefined);
+      yield* Fiber.join(woken);
       expect(yield* probe("a", "https://example.org/a")).toEqual({ _tag: "started" });
       expect(yield* finish(yield* call, { error: unresolved })).toMatchObject({
         e: { _tag: "failed", failure: { code: "host_not_found", params: { site: "example.org" } } },
@@ -1110,6 +1298,256 @@ it.effect(
       yield* ends({ _tag: "cooldown", on: "site", after: 60_000 }, "rate_limited", "429");
       expect(yield* ends(passing, "unavailable", "503")).toMatchObject(plain);
     }).pipe(Effect.scoped),
+);
+
+// Downloads at the fixture site, which spaces nothing, each offered when its
+// hold's time comes or one of its keys wakes, as the Dispatcher does, the
+// rest held on the same keys left once one gets that hold again: `works`
+// says whether a try gets through at a time (s).  Answers each one's failure,
+// and when each tried.
+const goingOn = (
+  works: (id: string, at: number) => boolean,
+  adds: ReadonlyArray<readonly [id: string, at: number]>,
+  until: number,
+  x: { readonly after?: GiveUpAfter; readonly restartAt?: number } = {},
+) =>
+  Effect.gen(function* () {
+    const h = yield* setup;
+    h.set.giveUpAfter = x.after ?? "day";
+    const from = yield* Clock.currentTimeMillis;
+    const nowS = Effect.map(Clock.currentTimeMillis, (ms) => (ms - from) / 1000);
+    const waiting = new Map<string, { at?: number; keys: ReadonlyArray<string> }>(
+      adds.map(([id, at]) => [id, { at, keys: [] }]),
+    );
+    h.line.heldOn = (key) =>
+      adds.flatMap(([id]) =>
+        waiting.get(id)?.keys.includes(key) === true
+          ? [{ task: id, epoch: 1, kind: "probe" as const }]
+          : [],
+      );
+    h.line.reoffer = (step) => {
+      waiting.get(step.task)!.at = 0;
+    };
+    const failures = new Map<string, unknown>();
+    const holds = new Map<string, string>();
+    const tries: Array<readonly [id: string, at: number]> = [];
+    let restarted = x.restartAt === undefined;
+    let woken = 0;
+    for (;;) {
+      const at = yield* nowS;
+      if (!restarted && at >= x.restartAt!) {
+        restarted = true;
+        yield* h.restart;
+        for (const w of waiting.values()) w.at ??= at;
+      }
+      const keys = h.keys.slice(woken);
+      woken = h.keys.length;
+      for (const w of waiting.values()) if (w.keys.some((k) => keys.includes(k))) w.at = at;
+      const [next] = [...waiting]
+        .filter(([, w]) => w.at !== undefined)
+        .toSorted((a, b) => a[1].at! - b[1].at!);
+      if (waiting.size === 0 || (next?.[1].at ?? at) > until)
+        return { ...h, failures, holds, tries, waiting };
+      // Only a key wakes any of them, which time may bring.
+      if (next === undefined) {
+        yield* TestClock.adjust("30 seconds");
+        continue;
+      }
+      const [id, w] = next;
+      if (w.at! > at) {
+        // Half a minute at most: a key may wake one before then.
+        yield* TestClock.adjust(Math.min(Math.ceil((w.at! - at) * 1000), 30_000));
+        continue;
+      }
+      const link = `http://fixture.test/item/${id}`;
+      const offered = yield* h.probe(id, link);
+      const e =
+        offered._tag === "started"
+          ? (yield* Effect.gen(function* () {
+              tries.push([id, at]);
+              return yield* h.finish(
+                yield* h.call,
+                works(id, at)
+                  ? { ok: probed(link) }
+                  : {
+                      error: {
+                        _tag: "engine_error",
+                        code: "unknown",
+                        class: { _tag: "backoff" },
+                        said: "broken",
+                      },
+                    },
+              );
+            })).e
+          : offered;
+      waiting.delete(id);
+      if (e._tag === "failed") failures.set(id, (e as { failure: unknown }).failure);
+      if (e._tag !== "hold") continue;
+      const { hold } = e as { readonly hold: Hold };
+      holds.set(id, hold.code);
+      if (hold.spends === true)
+        for (const x of waiting.values())
+          if (x.keys.length > 0 && String(x.keys) === String(hold.keys)) delete x.at;
+      waiting.set(id, {
+        ...(hold.until === undefined ? {} : { at: hold.until / S - from / 1000 }),
+        keys: hold.keys,
+      });
+    }
+  });
+const minutes = (n: number) => n * 60;
+
+// The person's own line or drive, bad for a quarter of an hour, gives every
+// download the tool's general error, but lets none through meanwhile.
+it.effect(
+  "a line that is bad for a quarter of an hour ends no download, whenever it goes bad while downloads come in and get through",
+  () =>
+    Effect.gen(function* () {
+      const adds = Array.from({ length: 40 }, (_, i) => [`t${i}`, minutes(i)] as const);
+      for (const from of [0, 1, 6, 36, 61, 156, 400, 756])
+        for (const long of [13, 15]) {
+          const bad = (at: number) => at >= from && at < from + minutes(long);
+          const { failures, waiting } = yield* goingOn((_, at) => !bad(at), adds, minutes(120));
+          expect([from, long, [...failures]]).toEqual([from, long, []]);
+          expect(waiting.size).toBe(0);
+        }
+    }),
+);
+
+it.effect(
+  "a download that fails the same way five times ends with the tool's words once others at its site got through since the time before, across a restart too, and never where the user keeps trying",
+  () =>
+    Effect.gen(function* () {
+      const adds = [
+        ["bad", 0] as const,
+        ...Array.from({ length: 20 }, (_, k) => [`t${k}`, minutes(k)] as const),
+      ];
+      const works = (id: string) => id !== "bad";
+      const failure = {
+        code: "kept_failing",
+        params: { site: "fixture", tool: "fake", times: 5, others: true, said: "broken" },
+      };
+      const got = yield* goingOn(works, adds, minutes(60), { restartAt: 300 });
+      expect([...got.failures]).toMatchObject([["bad", failure]]);
+      expect(got.tries.filter(([id]) => id === "bad").map(([, at]) => at)).toEqual([
+        0, 5, 35, 155, 755,
+      ]);
+      const kept = yield* goingOn(works, adds, minutes(60 * 24 * 9), { after: "never" });
+      expect([...kept.failures]).toEqual([]);
+      expect(kept.holds.get("bad")).toBe("failing");
+    }),
+);
+
+it.effect(
+  "entries of one list that fail once each, others getting through between them, all try again",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      for (let i = 0; i < 12; i++) {
+        const link = `http://fixture.test/item/e${i}`;
+        yield* TestClock.adjust("1 minute");
+        expect(yield* h.probe("list", link, { on: `e${i}` })).toEqual({ _tag: "started" });
+        const { e } = yield* h.finish(
+          yield* h.call,
+          i % 2 === 0 ? { error: failing({ _tag: "backoff" }) } : { ok: probed(link) },
+        );
+        expect(e).toMatchObject(
+          i % 2 === 0 ? { _tag: "hold", hold: { code: "backoff" } } : { _tag: "done" },
+        );
+      }
+    }),
+);
+
+it.effect(
+  "where nothing at a site gets through, hundreds of downloads are let in one by one, less and less often, and only those that tried for a day end; the first that gets through lets all go",
+  () =>
+    Effect.gen(function* () {
+      const adds = Array.from({ length: 200 }, (_, i) => [`t${i}`, i / 10] as const);
+      const back = minutes(60 * 30);
+      const works = (_: string, at: number) => at >= back;
+      const { failures, tries, waiting } = yield* goingOn(works, adds, back + minutes(70));
+      const ended = [...failures.values()];
+      expect(ended).toEqual(
+        ended.map(() => ({
+          code: "kept_failing",
+          params: { site: "fixture", tool: "fake", times: 30, others: false, said: "broken" },
+        })),
+      );
+      expect(ended.length).toBeGreaterThanOrEqual(3);
+      const down = tries.filter(([, at]) => at < back);
+      // The rest never tried while it was down, and all of them went after.
+      expect(new Set(down.map(([id]) => id)).size).toBeLessThan(80);
+      expect(down.length).toBeLessThan(2000);
+      expect(waiting.size).toBe(0);
+    }),
+);
+
+it.effect(
+  "forty dead downloads ahead of good ones hold those up for minutes, however long they are tried for, one paused in its turn included",
+  () =>
+    Effect.gen(function* () {
+      const dead = Array.from({ length: 40 }, (_, i) => [`d${i}`, 0] as const);
+      const good = Array.from({ length: 30 }, (_, i) => [`g${i}`, 50 + i] as const);
+      const works = (id: string) => id.startsWith("g");
+      const { tries, failures, waiting } = yield* goingOn(works, [...dead, ...good], minutes(60), {
+        after: "never",
+      });
+      expect(tries.filter(([id, at]) => works(id) && at > minutes(25))).toEqual([]);
+      expect([...waiting.keys()].toSorted()).toEqual(dead.map(([id]) => id).toSorted());
+      expect(failures.size).toBe(0);
+      // One paused in its turn leaves the next its own.
+      const h = yield* setup;
+      const probe = (id: string) => h.probe(id, `http://fixture.test/item/${id}`);
+      for (const [id] of dead.slice(0, 3)) {
+        yield* probe(id);
+        yield* h.finish(yield* h.call, { error: failing({ _tag: "backoff" }) });
+      }
+      expect(yield* probe("g0")).toMatchObject({ hold: { code: "site_failing", tryNow: true } });
+      yield* TestClock.adjust("2 minutes");
+      expect(yield* probe("g0")).toEqual({ _tag: "started" });
+      yield* h.sites.stop(h.step("g0", "probe"));
+      expect(yield* probe("g1")).toMatchObject({ hold: { code: "site_failing" } });
+      yield* TestClock.adjust("10 minutes");
+      expect(yield* probe("g1")).toEqual({ _tag: "started" });
+    }),
+);
+
+it.effect(
+  "a file that breaks off at the same place every time ends too, a restart between, and names the version of the downloader that kept failing",
+  () =>
+    Effect.gen(function* () {
+      const calls = yield* Queue.unbounded<Call>();
+      const h = yield* setupWith(
+        undefined,
+        [{ ...fake(calls), id: "yt-dlp", tools: { probe: ["yt-dlp"], fetch: ["yt-dlp"] } }],
+        undefined,
+        {
+          ensureTool: (tool) =>
+            Effect.succeed({
+              _tag: "ready",
+              ref: { tool, version: "7", dir: "/tools", files: {} },
+            }),
+        },
+      );
+      const link = "http://fixture.test/item/f";
+      yield* h.probe("f", link);
+      const { e } = yield* h.finish(yield* Queue.take(calls), { ok: probed(link) });
+      const data = (e as { value: Probed }).value.fetchData;
+      const ends: Array<unknown> = [];
+      for (let i = 0; i < 5; i++) {
+        yield* TestClock.adjust("1 hour");
+        yield* h.fetch("other", "fixture", data);
+        yield* h.finish(yield* Queue.take(calls), { ok: [] });
+        if (i === 2) yield* h.restart;
+        yield* h.fetch("f", "fixture", data);
+        const c = yield* Queue.take(calls);
+        yield* c.report.progress({ unit: "bytes", done: 5, total: 10 });
+        const end = yield* h.finish(c, { error: failing({ _tag: "backoff" }) });
+        ends.push(end.e);
+      }
+      expect(ends.at(-1)).toMatchObject({
+        failure: { code: "kept_failing", params: { tool: "yt-dlp", version: "7", others: true } },
+      });
+    }),
 );
 
 // Bug: a backoff carried no route, so a new route, such as a dead proxy
@@ -1455,6 +1893,10 @@ it.effect(
         yield* h.probe(task, item(task));
         const { e } = yield* h.finish(yield* h.call, { error: failing({ _tag: "backoff" }) });
         if (task === "e") firstWait = waitOf(e);
+        // Another gets through, so none waits for one that does.
+        const other = `${task}-other`;
+        yield* h.probe(other, item(other));
+        yield* h.finish(yield* h.call, { ok: probed(item(other)) });
       }
       expect(yield* kept).toEqual(["a", "b", "c", "d", "e", "g", "x"]);
       yield* TestClock.adjust("5 seconds");
@@ -1478,7 +1920,7 @@ it.effect(
       yield* h.finish(yield* h.call, { ok: probed(item("d")) });
       // Quiet for days: offered again, e's step starts its ladder over, and
       // g's go as another step's are written.
-      yield* TestClock.adjust("2 days");
+      yield* TestClock.adjust("8 days");
       yield* h.probe("e", item("e"));
       const { e } = yield* h.finish(yield* h.call, { error: failing({ _tag: "backoff" }) });
       expect(waitOf(e)).toBe(firstWait);
@@ -1717,7 +2159,7 @@ it.effect("an error met while the folder is full or unusable is the folder's, at
     const g = yield* call;
     yield* g.report.progress({ done: 10, total: 20, unit: "bytes" });
     expect(yield* finish(g, { error: noSpace })).toMatchObject({
-      e: { _tag: "hold", hold: { code: "backoff" } },
+      e: { _tag: "hold", hold: { code: "drive_error", params: { path: path.dirname(dir) } } },
     });
     // A folder this machine can't use, here a file: no downloader starts, and
     // picking a folder fixes it.
@@ -1765,9 +2207,104 @@ it.effect(
       expect(ended).toMatchObject({
         e: {
           _tag: "failed",
-          failure: { code: "engine_error", params: { output: expect.stringContaining(refused) } },
+          failure: { code: "drive_failed", params: { output: expect.stringContaining(refused) } },
         },
       });
+    }),
+);
+
+// Bug: it said it was trying the site again, and tried every 10 minutes for
+// ever.
+it.effect(
+  "a download whose drive goes on reporting errors names its folder, a restart included, tries for some minutes whatever the site made it wait before and however often Try now is pressed, then fails, and a try that gets further starts those minutes over",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      yield* h.probe("a", "https://example.org/a");
+      const ok = yield* h.finish(yield* h.call, { ok: probed("https://example.org/a") });
+      const data = ((ok.e as { value: Probed }).value as Probed).fetchData;
+      const drive: DownloaderError = {
+        _tag: "engine_error",
+        code: "write",
+        class: { _tag: "backoff" },
+        raw: "ERROR: unable to write data: [Errno 5] Input/output error",
+      };
+      const work = path.join(h.dir, "work");
+      fs.mkdirSync(work);
+      let wait = 60;
+      const said = (hold: Hold) => {
+        wait = (hold.until! - hold.since) / S;
+        return [hold.code, (hold.params as { readonly path?: string }).path, wait];
+      };
+      // One try, once the last wait is over or pressed past it.
+      const tries = (error: DownloaderError, more: { done?: number; pressed?: true } = {}) =>
+        Effect.gen(function* () {
+          yield* TestClock.adjust(more.pressed === true ? "1 minute" : `${wait} seconds`);
+          const tryAt =
+            more.pressed === true ? { tryAt: (yield* Clock.currentTimeMillis) * 1000 } : {};
+          expect(yield* h.fetch("f", "example.org", data, { folder: work, ...tryAt })).toEqual({
+            _tag: "started",
+          });
+          const c = yield* h.call;
+          if (more.done !== undefined)
+            yield* c.report.progress({ done: more.done, total: 100, unit: "bytes" });
+          const e = (yield* h.finish(c, { error })).e as Record<string, unknown>;
+          return e["_tag"] === "hold" ? said(e["hold"] as Hold) : e;
+        });
+      for (let i = 0; i < 4; i++) yield* tries(failing({ _tag: "backoff" }));
+      const waits = [5, 30, 120, 600].map((s) => ["drive_error", h.dir, s]);
+      expect([yield* tries(drive), yield* tries(drive)]).toEqual(waits.slice(0, 2));
+      expect(yield* tries(drive, { done: 10 })).toEqual(waits[0]);
+      expect([yield* tries(drive), yield* tries(drive)]).toEqual(waits.slice(1, 3));
+      yield* h.restart;
+      const early = yield* h.fetch("f", "example.org", data, { folder: work });
+      expect(said((early as { readonly hold: Hold }).hold)).toEqual(waits[2]);
+      expect(yield* tries(drive)).toEqual(waits[3]);
+      for (let i = 0; i < 2; i++) expect(yield* tries(drive, { pressed: true })).toEqual(waits[3]);
+      expect(yield* tries(drive)).toEqual({
+        _tag: "failed",
+        failure: { code: "drive_failed", params: { path: h.dir, output: drive.raw } },
+      });
+      // Its files go to another drive's folder since: the error isn't that one's.
+      yield* TestClock.adjust("1 minute");
+      yield* h.fetch("g", "example.org", data, { folder: work });
+      yield* h.finish(yield* h.call, { error: drive });
+      const other = path.join(h.dir, "other", "work");
+      fs.mkdirSync(other, { recursive: true });
+      yield* TestClock.adjust("4 seconds");
+      expect(yield* h.fetch("g", "example.org", data, { folder: other })).toEqual({
+        _tag: "started",
+      });
+    }),
+);
+
+it.effect(
+  "a finished file its drive cut short waits for the drive or, where that is gone since, for its folder, and either end says that it was lost",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      yield* h.probe("a", "https://example.org/a");
+      const ok = yield* h.finish(yield* h.call, { ok: probed("https://example.org/a") });
+      const data = (ok.e as { value: Probed }).value.fetchData;
+      const work = path.join(h.dir, "work");
+      const film = path.join(work, "137.mp4");
+      for (const [code, left] of [
+        ["drive_error", false],
+        ["folder_offline", true],
+      ] as const) {
+        yield* TestClock.adjust("1 minute");
+        fs.mkdirSync(work, { recursive: true });
+        fs.writeFileSync(film, "film");
+        yield* h.fetch("f", "example.org", data, { folder: work });
+        const c = yield* h.call;
+        if (left) h.gone.add(work);
+        const { e } = yield* h.finish(c, { ok: [{ path: film, parts: ["v"], bytes: 5 }] });
+        expect(e).toMatchObject({
+          _tag: "hold",
+          hold: { code },
+          lost: expect.stringContaining("shorter"),
+        });
+      }
     }),
 );
 
@@ -1943,6 +2480,35 @@ it.effect(
       for (const more of ["g", "i", "j", "k", "l", "m", "n"])
         expect(yield* refused(more, more)).toBe("sign_in");
       yield* works("f");
+    }),
+);
+
+// Bug: an expired link to a file only asked for a sign-in, which no expired
+// link gets past.
+it.effect(
+  "a link to a file that its site refuses with only a status waits as a refused link where a person gave it, and for a sign-in where it is a list's",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const error = failing({ _tag: "cooldown", on: "site", blocked: true, oneFile: true });
+      const waits = (task: string, x: { readonly fromList?: true } = {}) =>
+        Effect.gen(function* () {
+          yield* TestClock.adjust("1 minute");
+          expect(yield* h.probe(task, `https://example.org/${task}.iso`, x)).toEqual({
+            _tag: "started",
+          });
+          const { e } = yield* h.finish(yield* h.call, { error });
+          return (e as { readonly hold: Hold }).hold;
+        });
+      expect(yield* waits("a")).toMatchObject({
+        code: "sign_in",
+        params: { site: "example.org", why: "link_refused" },
+        tryNow: true,
+      });
+      expect(yield* waits("b", { fromList: true })).toMatchObject({
+        code: "sign_in",
+        params: { why: "unknown" },
+      });
     }),
 );
 
@@ -2225,6 +2791,151 @@ it.effect(
       });
       expect((capped as { hold: Hold }).hold.until).toBeUndefined();
     }),
+);
+
+// Bug: with thousands of downloads waiting, one was always being offered when
+// the site's turn came up, and took it from a Start now each time.
+it.effect(
+  "a turn that comes up while the queue offers a step isn't that step's, by the site's spacing, the account's or its hour",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      h.set.gentle = "off";
+      const end = (task: string) =>
+        Effect.flatMap(h.call, (c) => h.finish(c, { ok: probed(`https://example.org/${task}`) }));
+      // Chosen a while before the turn comes up, and offered that long after.
+      const late = (task: string, turnIn: number) =>
+        Effect.gen(function* () {
+          yield* TestClock.adjust(turnIn - 500);
+          const chosen = { at: yield* now };
+          yield* TestClock.adjust(1_000);
+          const offered = h.probe(task, `https://example.org/${task}`);
+          expect(yield* Effect.provideService(offered, ChosenAt, chosen)).toMatchObject({
+            _tag: "hold",
+            hold: { code: "pacing", params: { cap: false } },
+          });
+          expect(yield* offered).toEqual({ _tag: "started" });
+          yield* end(task);
+        });
+      yield* h.probe("a", "https://example.org/a");
+      yield* end("a");
+      yield* late("b", 1_000);
+      h.signInSettings.use = "always";
+      yield* h.push("example.org", [
+        { name: "sid", value: "v", domain: ".example.org", path: "/" },
+      ]);
+      yield* TestClock.adjust("1 minute");
+      yield* h.probe("c", "https://example.org/c");
+      yield* end("c");
+      yield* late("d", 3_000);
+      yield* h.sql`INSERT INTO sites_account_starts (site, at)
+        WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 120)
+        SELECT 'example.org', ${yield* now} + i - 120 FROM n`;
+      yield* late("e", 60 * 60_000);
+    }),
+);
+
+// Bug: the queue offers one of the steps a site's cap held once a request ends.
+// Where that one got the spacing's time, or its account's hour, and was then
+// paused, nothing woke the others.
+it.effect(
+  "a step a site's cap held is woken when the site's next request may start, whichever step was to make it",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      h.set.gentle = "off";
+      yield* h.probe("r1", "https://example.org/r1");
+      const r1 = yield* h.call;
+      yield* TestClock.adjust("1 minute");
+      yield* h.probe("r2", "https://example.org/r2");
+      yield* h.call;
+      const capped = yield* h.probe("capped", "https://example.org/capped");
+      expect(capped).toMatchObject({ hold: { params: { cap: true } } });
+      yield* h.finish(r1, { ok: probed("https://example.org/r1") });
+      expect(yield* h.probe("first", "https://example.org/first")).toMatchObject({
+        hold: { params: { cap: false } },
+      });
+      const woken = yield* Effect.forkChild(Effect.timeoutOption(h.wakes(capped), "1 minute"), {
+        startImmediately: true,
+      });
+      yield* TestClock.adjust("1 minute");
+      expect(Option.isSome(yield* Fiber.join(woken))).toBe(true);
+    }),
+);
+
+// Bug: with an account's hour used up, each end of a request offered its
+// signed-in step first, and the signed-out ones the site's cap held were passed
+// over, as if they waited for the account too.
+it.effect("an account's full hour never keeps a signed-out step of its site waiting", () =>
+  Effect.gen(function* () {
+    const h = yield* setup;
+    h.set.gentle = "off";
+    yield* h.push("example.org", [{ name: "sid", value: "v", domain: ".example.org", path: "/" }]);
+    yield* h.sql`INSERT INTO sites_account_starts (site, at)
+      WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 120)
+      SELECT 'example.org', i FROM n`;
+    yield* TestClock.adjust("1 minute");
+    yield* h.probe("r1", "https://example.org/r1");
+    const r1 = yield* h.call;
+    yield* TestClock.adjust("1 minute");
+    yield* h.probe("r2", "https://example.org/r2");
+    yield* h.call;
+    yield* TestClock.adjust("1 minute");
+    const capped = yield* h.probe("capped", "https://example.org/capped");
+    const offers = yield* Queue.unbounded<string>();
+    const queue = yield* makeDispatcher(({ task }) =>
+      Effect.gen(function* () {
+        h.signInSettings.use = task === "in" ? "always" : "needed";
+        const r = yield* h.probe(task, `https://example.org/${task}`);
+        yield* Queue.offer(offers, `${task} ${r._tag}`);
+        return r;
+      }),
+    );
+    yield* queue.ready({ task: "in", kind: "probe", epoch: 1 }, { turn: "a", lane: "turn" });
+    yield* queue.ready({ task: "out", kind: "probe", epoch: 1 }, { turn: "b", lane: "turn" });
+    expect([yield* Queue.take(offers), yield* Queue.take(offers)]).toEqual(["in hold", "out hold"]);
+    yield* h.finish(r1, { ok: probed("https://example.org/r1") });
+    for (const key of (capped as { readonly hold: Hold }).hold.keys) yield* queue.wake(key);
+    expect([yield* Queue.take(offers), yield* Queue.take(offers)]).toEqual([
+      "in hold",
+      "out started",
+    ]);
+  }),
+);
+
+// Bug: each of a site's turns asked it about every download waiting for it,
+// though one could go: seconds of work a turn with thousands.
+it.effect("a site's turn has the queue offer it a few of the downloads that wait, not all", () =>
+  Effect.gen(function* () {
+    const h = yield* setup;
+    h.set.gentle = "off";
+    let offers = 0;
+    const queue = yield* makeDispatcher(({ task }) =>
+      Effect.suspend(() => {
+        offers++;
+        return h.probe(task, `https://example.org/${task}`);
+      }),
+    );
+    for (let i = 0; i < 40; i++)
+      yield* queue.ready(
+        { task: `${i}`, kind: "probe", epoch: 1 },
+        { turn: "a", lane: "turn", order: i },
+      );
+    const went: Array<string> = [];
+    const turn = Effect.gen(function* () {
+      const c = yield* h.call;
+      went.push(c.link);
+      yield* h.finish(c, { ok: probed(c.link) });
+      const before = offers;
+      yield* TestClock.adjust("1 second");
+      for (const key of h.keys.splice(0)) yield* queue.wake(key);
+      yield* queue.caughtUp([], "1 minute");
+      return offers - before;
+    });
+    yield* turn;
+    for (let i = 0; i < 3; i++) expect(yield* turn).toBeLessThan(6);
+    expect(went).toEqual([0, 1, 2, 3].map((i) => `https://example.org/${i}`));
+  }),
 );
 
 // ARCHITECTURE.md, Waits, "Start now jumps the queue": it runs beside the
@@ -3061,6 +3772,44 @@ it.effect(
     }),
 );
 
+// A record of lrclib.net's, as its API gives one (https://lrclib.net/docs);
+// hand-written, its song and words made up.
+const aSong = { title: "A Song", artist: "Someone, Other", first: "Someone", seconds: 200.4 };
+const songRecord = {
+  id: 7,
+  trackName: "A song",
+  artistName: "Someone",
+  albumName: "An Album",
+  duration: 201,
+  instrumental: false,
+  plainLyrics: "A made-up line",
+  syncedLyrics: "[00:01.00] A made-up line",
+};
+it.effect(
+  "a song's lyrics are asked for by its title, artist and length alone, then by its first artist",
+  () =>
+    Effect.gen(function* () {
+      const { sites, set, step, onEnd, end } = yield* setup;
+      const api = yield* proxiedSite;
+      set.route = api.route;
+      api.answers.push({ status: 404 }, { status: 200, body: songRecord });
+      // On the real clock, for the pause between the two requests.
+      yield* TestClock.withLive(
+        sites.lyrics(step("s", "fetch"), "fixture", Effect.succeed(aSong), false, onEnd("s")),
+      );
+      expect((yield* end).e).toEqual({
+        _tag: "done",
+        value: { state: "timed", id: 7, text: "[00:01.00] A made-up line\n" },
+      });
+      expect(
+        api.asked.map((u) => Object.fromEntries(new URL(u, "http://fixture.test").searchParams)),
+      ).toEqual([
+        { track_name: "A Song", artist_name: "Someone, Other", duration: "200" },
+        { track_name: "A Song", artist_name: "Someone", duration: "200" },
+      ]);
+    }),
+);
+
 it.effect("holds an outage for up to 15 minutes, then ends with none", () =>
   Effect.gen(function* () {
     const { sites, set, probe, step, onEnd, end } = yield* setup;
@@ -3103,6 +3852,61 @@ it.effect("holds an outage for up to 15 minutes, then ends with none", () =>
     });
     expect(api.asked).toHaveLength(2);
   }),
+);
+
+it.effect(
+  "a song waits two minutes at most for the words its own site serves, and never for a sign-in there",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      h.set.gentle = "off";
+      h.signInSettings.use = "always";
+      const cookie = { name: "sid", value: "v", domain: ".example.org", path: "/" };
+      yield* h.push("example.org", [cookie]);
+      const link = "https://example.org/song/1";
+      yield* h.probe("p", link);
+      const ok = yield* h.finish(yield* h.call, { ok: probed(link) });
+      const data = (ok.e as { value: Probed }).value.fetchData;
+      expect(data.identity).toBe("signed_in");
+      const words = (task: string) => {
+        const at = h.step(task, "fetch");
+        return h.sites.lyricsServed(at, h.onEnd(task), (ended) =>
+          // Older than its site's links last, as after a long pause.
+          h.sites.fetch(
+            at,
+            "example.org",
+            { ...data, staleAt: new Date(0).toISOString() },
+            [],
+            h.dir,
+            ended,
+            0,
+            undefined,
+            { request: "subtitles", role: "extra", stale: true },
+          ),
+        );
+      };
+      const none = { _tag: "done", value: [] };
+      // Paused after one that failed, its two minutes start over.
+      const fails = failing({ _tag: "backoff" });
+      yield* TestClock.adjust("1 hour");
+      yield* words("paused");
+      expect((yield* h.finish(yield* h.call, { error: fails })).e).toMatchObject({ _tag: "hold" });
+      yield* TestClock.adjust("1 hour");
+      yield* words("paused");
+      expect((yield* h.finish(yield* h.call, { error: fails })).e).toMatchObject({ _tag: "hold" });
+      yield* TestClock.adjust("1 hour");
+      yield* words("s");
+      const limited = failing({ _tag: "cooldown", on: "site", after: 3_600_000 });
+      expect(yield* h.finish(yield* h.call, { error: limited })).toMatchObject({
+        e: { _tag: "hold", hold: { code: "cooldown", until: (180 + 2) * 60 * S } },
+      });
+      yield* TestClock.adjust("2 minutes");
+      expect(yield* words("s")).toEqual({ _tag: "ended" });
+      expect((yield* h.end).e).toEqual(none);
+      yield* h.push("example.org", []);
+      expect(yield* words("w")).toEqual({ _tag: "ended" });
+      expect((yield* h.end).e).toEqual(none);
+    }),
 );
 
 // ---- Fresh offers (sites.ts, "Fresh offers"), against the fixture site through the fixture downloader:
@@ -4015,6 +4819,36 @@ it.effect(
     }),
 );
 
+// Bug: the gaps were kept in memory alone, so each start of Arroxy asked a
+// site that had just turned this network away again at once.
+it.effect(
+  "downloads a site turned away wait out the gap their last try left after a restart too, the one that tried removed since or not, and leave no gap to a later one once none waits",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* toolSetup;
+      const waits = (e: unknown) => (e as { hold: Hold }).hold.until;
+      yield* h.tries("a", h.away);
+      yield* h.tries("b", h.away);
+      yield* TestClock.adjust("30 minutes");
+      const until = waits((yield* h.tries("a", h.away)).e);
+      yield* h.restart;
+      const held = yield* h.offered("b");
+      expect(held).toMatchObject({ _tag: "hold", hold: { code: "turned_away" } });
+      expect(waits(held)).toBe(until);
+      // The one that tried last is gone: the other still knows the gap.
+      yield* h.sites.taskEnded("a");
+      yield* h.restart;
+      expect(waits(yield* h.offered("b"))).toBe(until);
+      // The last one's try ends it: the next one the site turns away begins anew.
+      yield* TestClock.adjust("1 hour");
+      yield* h.tries("b", { error: { _tag: "gone" } });
+      yield* h.sites.taskEnded("b");
+      yield* h.restart;
+      const { hold } = (yield* h.tries("c", h.away)).e as { hold: Hold };
+      expect(hold.until! - hold.since).toBe(30 * 60 * S);
+    }),
+);
+
 // Bug: a download that had waited signed out offered to always use the
 // site's sign-in, which its next try then went without.
 it.effect(
@@ -4171,6 +5005,19 @@ it.effect(
         failure: { code: "site_answered", params: { said: "Members of the channel only" } },
       });
       expect(e).not.toMatchObject({ failure: { params: { signIn: true } } });
+    }),
+);
+
+it.effect(
+  "a downloader may ask a site again why it refused only a link a person gave, not one a list added",
+  () =>
+    Effect.gen(function* () {
+      const { probe, call } = yield* setup;
+      yield* probe("a", "https://example.org/a");
+      expect((yield* call).given).toBe(true);
+      yield* TestClock.adjust("1 minute");
+      yield* probe("b", "https://example.org/b", { fromList: true });
+      expect((yield* call).given).toBe(undefined);
     }),
 );
 
@@ -4751,7 +5598,7 @@ it.effect(
         );
       expect(yield* ask("list", { on: "e1" })).toEqual({ _tag: "started" });
       expect(yield* h.answers(h.unread)).toMatchObject({ e: { _tag: "hold", hold: unreadWait } });
-      yield* h.sites.waitMoves("list", "entry", 1, item);
+      yield* h.sites.itemMoves("list", "entry", 1, item);
       expect(yield* ask("entry")).toMatchObject({ _tag: "hold", hold: unreadWait });
     }),
 );
@@ -5022,6 +5869,8 @@ it.each([
   ["https://www.youtube.com/@fixturewood/podcasts", "podcasts"],
   ["https://www.youtube.com/playlist?list=PLpodcast", undefined],
   ["https://music.youtube.com/playlist?list=PLpodcast", "music"],
+  ["https://podcasts.apple.com/us/podcast/fixture-wood/id1234567890?i=1000123456789", "podcasts"],
+  ["https://on.soundcloud.com/aBcDeFgHiJkLmNoPqR", "music"],
 ] as const)("%s gets the library type %s from its link", (link, type) => {
   const r = rules.recognize(link);
   expect(r._tag === "link" ? r.libraryType : "ignored").toBe(type);
@@ -6848,6 +7697,109 @@ it.effect(
     }),
 );
 
+// Bug: someone who joined the channel, as Arroxy asked, had to add the link
+// again: the account it was refused with was never asked again.
+it.effect(
+  "a download whose account the site refused asks once more with it for each Try now, as after joining, and never by itself, across a restart too",
+  () =>
+    Effect.gen(function* () {
+      const may = ["bob"];
+      const site = yield* fixtureSiteOf([gated("members", may)]);
+      const h = yield* setupWith(undefined, [fixture]);
+      h.set.route = viaProxy(site);
+      yield* h.push("fixture", [site.signIn("alice")]);
+      const link = fixtureSite.link("members");
+      const waits = {
+        _tag: "hold",
+        hold: { code: "sign_in", params: { why: "no_access" }, tryNow: true },
+      };
+      const asked = () => signedPaths(site).filter((x) => x.startsWith("/item/")).length;
+      const probe = (tryAt?: number) =>
+        Effect.andThen(
+          TestClock.adjust("1 minute"),
+          h.probe("a", link, tryAt === undefined ? {} : { tryAt }),
+        );
+      const before = yield* h.stamp;
+      yield* probe(before);
+      expect(yield* h.end).toMatchObject({ e: waits });
+      expect(asked()).toBe(1);
+      // By itself, and by a press older than the refusal, it asks nothing.
+      expect(yield* probe()).toMatchObject(waits);
+      expect(yield* probe(before)).toMatchObject(waits);
+      yield* h.restart;
+      expect(yield* probe(before)).toMatchObject(waits);
+      expect(asked()).toBe(1);
+      // Refused again, the press is spent.
+      const first = yield* h.stamp;
+      expect(yield* probe(first)).toEqual({ _tag: "started" });
+      expect(yield* h.end).toMatchObject({ e: waits });
+      expect(asked()).toBe(2);
+      expect(yield* probe(first)).toMatchObject(waits);
+      yield* h.restart;
+      expect(yield* probe(first)).toMatchObject(waits);
+      // Nor is one pressed before the refusal in a row an older core kept.
+      yield* h.sql`UPDATE sites_identities SET why = json_remove(why, '$.refusedAt')`;
+      expect(yield* probe(first)).toMatchObject(waits);
+      expect(asked()).toBe(2);
+      // The same account has joined since.
+      may.push("alice");
+      yield* probe(yield* h.stamp);
+      expect(yield* h.end).toMatchObject({ e: { _tag: "done" } });
+    }),
+);
+
+// A download at a site with no rule whose account was refused by `wall`, then
+// tried again with it, which the site answers with `answer`.
+const triedAgain = (wall: "members" | "age", answer: DownloaderClass) =>
+  Effect.gen(function* () {
+    const h = yield* setup;
+    const link = "https://example.org/a";
+    const code = wall === "members" ? "members_only" : "age_restricted";
+    const sid = { name: "sid", value: "v", domain: ".example.org", path: "/" };
+    yield* h.push("example.org", [sid], "a browser");
+    for (const signedIn of [false, true]) {
+      yield* TestClock.adjust("1 minute");
+      yield* h.probe("a", link);
+      const c = yield* h.call;
+      expect(c.run.cookies !== undefined).toBe(signedIn);
+      yield* h.finish(c, {
+        error: { _tag: "engine_error", code, class: { _tag: "wall", reason: wall } },
+      });
+    }
+    yield* TestClock.adjust("1 minute");
+    const tryAt = yield* h.stamp;
+    expect(yield* h.probe("a", link, { tryAt })).toEqual({ _tag: "started" });
+    const { e } = yield* h.finish(yield* h.call, { error: failing(answer) });
+    return { ...h, e, offered: h.probe("a", link, { tryAt }) };
+  });
+
+// The refusal such a try passed holds nothing after: turned away as a
+// connection, the download goes on with the account when its time comes.
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each(["members", "age"] as const)(
+  "a download tried again with an account the site refused for its %s goes on with it at its time where the site then turns the connection away",
+  (wall) =>
+    Effect.gen(function* () {
+      const h = yield* triedAgain(wall, { _tag: "downloader", why: "turned_away" });
+      expect(h.e).toMatchObject({ _tag: "hold", hold: { code: "turned_away" } });
+      yield* TestClock.adjust("31 minutes");
+      expect(yield* h.offered).toEqual({ _tag: "started" });
+      expect((yield* h.call).run.cookies).toBeDefined();
+    }),
+);
+
+it.effect(
+  "a download tried again with an account the site refused, and taken for a bot, waits for the person again",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* triedAgain("members", { _tag: "downloader", why: "bot_check" });
+      const waits = { _tag: "hold", hold: { code: "sign_in", tryNow: true } };
+      expect(h.e).toMatchObject(waits);
+      yield* TestClock.adjust("1 minute");
+      expect(yield* h.offered).toMatchObject(waits);
+    }),
+);
+
 // Bug: a site that refused every request, signed in too, read as one that
 // refused the account, and the wait for another never ended by itself.
 const awaySignedIn = Effect.gen(function* () {
@@ -7405,6 +8357,24 @@ it.effect(
         task: "b",
         e: { _tag: "done" },
       });
+    }),
+);
+
+it.effect(
+  "a manifest that refuses SponsorBlock's or lrclib.net's address sends it no request",
+  () =>
+    Effect.gen(function* () {
+      const { sites, set, step, onEnd, end, refusing } = yield* setup;
+      const api = yield* proxiedSite;
+      set.route = api.route;
+      api.answers.push({ status: 200, body: [] });
+      const refused = { _tag: "failed", failure: { code: "site_refused" } };
+      refusing.patterns = ["fixture\\.test/sponsorblock", "fixture\\.test/lrclib"];
+      yield* sites.segments(step("v", "fetch"), video, categories, onEnd("v"));
+      expect(yield* end).toMatchObject({ task: "v", e: refused });
+      yield* sites.lyrics(step("s", "fetch"), "fixture", Effect.succeed(aSong), false, onEnd("s"));
+      expect(yield* end).toMatchObject({ task: "s", e: refused });
+      expect(api.asked).toHaveLength(0);
     }),
 );
 
@@ -8540,6 +9510,32 @@ it.effect("a playback's retries are its own, and go when it is stopped", () =>
   }),
 );
 
+// The queue doesn't offer a playback again, so one held would only fail.
+it.effect(
+  "a playback on a host that had gone quiet plays at the first press once the host answers again",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      h.set.gentle = "off";
+      const y = "https://www.youtube.com/watch?v=aaaaaaaaaaa";
+      yield* h.probe("y", y);
+      const ok = yield* h.finish(yield* h.call, { ok: probed(y) });
+      const data = (ok.e as { value: Probed }).value.fetchData;
+      const z = "https://www.youtube.com/watch?v=bbbbbbbbbbb";
+      for (let i = 0; i < 2; i++) {
+        yield* TestClock.adjust("10 seconds");
+        yield* h.probe("z", z);
+        yield* h.finish(yield* h.call, { error: failing({ _tag: "backoff", noAnswer: true }) });
+      }
+      yield* TestClock.adjust("10 seconds");
+      const check = (h.set.hostCheck = yield* h.paused);
+      const pressed = yield* Effect.forkChild(h.play("p", "youtube", data));
+      yield* Deferred.await(check.entered);
+      yield* Deferred.succeed(check.go, undefined);
+      expect(yield* Fiber.join(pressed)).toEqual({ _tag: "started" });
+    }),
+);
+
 // Often the fix is out and only this app hasn't looked.
 it.effect(
   "a page no downloader could read asks for a look for newer tools as it starts to wait and on Try now, never each time it is offered",
@@ -8847,6 +9843,7 @@ it.effect.each([
           picks: [{ format: "f", parts: ["file:1"] }],
           folder: h.dir,
           newLink: false,
+          readSignedIn: false,
         },
         h.onEnd("a") as never,
       );
@@ -8876,6 +9873,7 @@ it.effect(
           picks: [{ format: "f", parts: ["file:1"] }],
           folder: h.dir,
           newLink: false,
+          readSignedIn: false,
         },
         h.onEnd("b") as never,
         0,
@@ -8908,6 +9906,7 @@ it.effect(
             picks: [{ format: "f", parts: ["file:1"] }],
             folder: h.dir,
             newLink: false,
+            readSignedIn: false,
           },
           h.onEnd(task) as never,
         );
@@ -8994,6 +9993,7 @@ it.effect(
       const found = yield* h.finish(yield* h.call, { ok: fileAt("https://example.org/os.iso") });
       const data = (found.e as unknown as { value: Probed }).value.fetchData;
       let came = 0;
+      let told: ReadonlyArray<unknown> = [];
       yield* TestClock.adjust("10 minutes");
       const fetch = (task: string, kept: boolean) =>
         h.sites.fetch(
@@ -9009,7 +10009,11 @@ it.effect(
             own: {
               kept: Effect.succeed(kept),
               fresh: false,
-              came: () => Effect.sync(() => void came++),
+              came: (...said) =>
+                Effect.sync(() => {
+                  came++;
+                  told = said;
+                }),
             },
           },
         );
@@ -9024,7 +10028,12 @@ it.effect(
       expect(came).toBe(0);
       yield* c.report.progress({ unit: "bytes", done: 4, total: 10 });
       yield* c.report.progress({ unit: "bytes", done: 5, total: 10 });
+      expect([came, told]).toEqual([1, [false, undefined]]);
+      // Its site began it again unasked, which is told with the bytes that follow.
+      yield* c.report.beganAgain!("cannot");
       expect(came).toBe(1);
+      yield* c.report.progress({ unit: "bytes", done: 1, total: 10 });
+      expect([came, told]).toEqual([2, [true, "cannot"]]);
       expect((yield* h.finish(c, { error })).e).toEqual({ _tag: "stopped" });
       yield* TestClock.adjust("10 minutes");
       yield* fetch("before", true);
@@ -9103,114 +10112,242 @@ const blockedBoth = {
   },
 };
 
-// Bug: a link to a file refused alone went on to the account with no turn, once
-// for each link, and past a refusal of that account.
-it.effect(
-  "of the links to files a site with no rule refuses, one uses the account, however many are refused and after the site's block too, which that one doesn't cause; nor does a stopped link of a person's own use it then",
-  () =>
+// Links to files at a site with no rule, each refused with no more than a
+// status, and what the account answers them.
+const fileSetup = Effect.gen(function* () {
+  const h = yield* bareSetup;
+  const error = failing({ _tag: "cooldown", on: "site", blocked: true, oneFile: true });
+  const press = Effect.map(Clock.currentTimeMillis, (ms) => ms * 1000);
+  const offered = (name: string, x: Parameters<typeof h.offered>[1] = {}) =>
+    h.offered(`${name}.mp4`, x);
+  /** Refused signed out, it waits, or goes on with the account at once. */
+  const refusedOut = (name: string, x: Parameters<typeof h.offered>[1] = {}) =>
     Effect.gen(function* () {
-      const h = yield* bareSetup;
-      yield* h.signIn("v");
-      const error = failing({ _tag: "cooldown", on: "site", blocked: true, oneFile: true });
-      const out = (name: string) =>
-        Effect.gen(function* () {
-          const c = yield* h.asks(`${name}.mp4`);
-          expect(h.signedIn(c)).toBe(false);
-          return c;
-        });
-      const alone = { e: { _tag: "hold", hold: { code: "sign_in" } } };
-      const first = yield* out("a");
+      const c = yield* h.asks(`${name}.mp4`, x);
+      expect(h.signedIn(c), `${name} asks signed out`).toBe(false);
       yield* TestClock.adjust("5 seconds");
-      yield* Deferred.fail(first.end, error);
-      const account = yield* h.call;
-      expect(h.signedIn(account)).toBe(true);
-      expect(yield* h.offered("page")).toMatchObject(oneTries);
-      expect(yield* h.finish(account, { error })).toMatchObject(alone);
-      // The site is open to every other download.
-      yield* h.finish(yield* h.asks("page"), { error: failing({ _tag: "backoff" }) });
-      expect(yield* h.finish(yield* out("b"), { error })).toMatchObject(alone);
-      expect(yield* h.finish(yield* out("c"), { error })).toMatchObject({
-        e: { hold: { code: "blocked" } },
-      });
-      yield* TestClock.adjust("15 minutes");
-      expect(yield* h.finish(yield* out("c"), { error })).toMatchObject(alone);
-      yield* TestClock.adjust("1 minute");
-      yield* h.sites.lookAgain(
-        h.step("own", "probe"),
+      yield* Deferred.fail(c.end, error);
+    });
+  /** The next request, which is the account's, and how its look-up ends. */
+  const account = (name: string, answer: "opens" | "refuses") =>
+    Effect.gen(function* () {
+      const c = yield* h.call;
+      expect([c.link, h.signedIn(c)]).toEqual([h.at(`${name}.mp4`), true]);
+      return (yield* h.finish(c, answer === "opens" ? { ok: fileAt(c.link) } : { error })).e;
+    });
+  const ended = Effect.map(Queue.take(h.ended), ({ e }) => e);
+  /** A person's own link, looked at again for a download that holds part of it. */
+  const own = (name: string, x: { readonly read?: boolean; readonly tryAt?: number } = {}) =>
+    Effect.andThen(
+      TestClock.adjust("1 minute"),
+      h.sites.lookAgain(
+        h.step(`${name}.mp4`, "probe"),
         {
-          link: "https://example.org/os.iso?key=1",
-          item: { site: "example.org", id: "os" },
+          link: h.at(`${name}.mp4`),
+          item: { site: "example.org", id: name },
           downloader: "fake",
           picks: [{ format: "f", parts: ["file:1"] }],
           folder: h.dir,
           newLink: false,
+          readSignedIn: x.read === true,
         },
-        h.onEnd("own") as never,
-      );
-      const own = yield* h.call;
-      expect(h.signedIn(own)).toBe(false);
-      expect((yield* h.finish(own, { error })).e).toEqual({ _tag: "stopped" });
+        h.onEnd(name) as never,
+        1,
+        x.tryAt,
+      ),
+    );
+  /** Closed to the account: it was refused three different links in a row. */
+  const closed = (names: ReadonlyArray<string> = ["x", "y", "z"]) =>
+    Effect.gen(function* () {
+      for (const name of names) {
+        yield* refusedOut(name);
+        yield* account(name, "refuses");
+      }
+      yield* TestClock.adjust("15 minutes"); // the third holds the site
+    });
+  return {
+    ...h,
+    get sites() {
+      return h.sites;
+    },
+    error,
+    press,
+    offered,
+    refusedOut,
+    account,
+    ended,
+    own,
+    closed,
+  };
+});
+const started = { _tag: "started" };
+const waitsForPerson = { _tag: "hold", hold: { code: "sign_in", tryNow: true } };
+
+// Bug: with a sign-in at the site, an expired link to a file asked for another
+// sign-in alone.
+it.effect(
+  "a link to a file that its site refuses with the account too waits as a refused link, for a person who is signed in there",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* fileSetup;
+      yield* h.signIn("v");
+      yield* h.refusedOut("a");
+      expect(yield* h.account("a", "refuses")).toMatchObject({
+        hold: { code: "sign_in", params: { why: "link_refused_signed_in" }, tryNow: true },
+      });
+    }),
+);
+
+// Bug: a dead link that tried the account first held up every good one.
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each([
+  ["before them", "before"],
+  ["after them", "after"],
+  ["before them but Off, and turned on after", "off"],
+] as const)(
+  "of links to files a site with no rule refuses, one at a time tries the account; refused for a dead one, it goes on to the next, and once it opens one the rest follow: signed in %s",
+  ([, when]) =>
+    Effect.gen(function* () {
+      const h = yield* fileSetup;
+      if (when !== "after") yield* h.signIn("v");
+      if (when === "off") h.signInSettings.mode = "off";
+      yield* h.refusedOut("dead");
+      if (when !== "before") {
+        expect(yield* h.ended).toMatchObject({ _tag: "hold", hold: { code: "sign_in" } });
+        yield* h.refusedOut("good");
+        expect(yield* h.ended).toMatchObject({ _tag: "hold", hold: { code: "sign_in" } });
+        // With none there it waits on, asking nothing, after a restart too.
+        yield* h.restart;
+        expect(yield* h.offered("dead")).toMatchObject(waitsForPerson);
+        if (when === "off") h.signInSettings.mode = "auto";
+        else yield* h.signIn("v");
+        expect(yield* h.offered("dead")).toEqual(started);
+      }
+      const c = yield* h.call;
+      expect(h.signedIn(c)).toBe(true);
+      expect(yield* h.offered("good")).toMatchObject(oneTries);
+      expect((yield* h.finish(c, { error: h.error })).e).toMatchObject(waitsForPerson);
+      if (when === "before") yield* h.refusedOut("good");
+      else expect(yield* h.offered("good")).toEqual(started);
+      expect(yield* h.account("good", "opens")).toMatchObject({ _tag: "done" });
+      expect(yield* h.offered("dead")).toMatchObject(waitsForPerson);
     }),
 );
 
 it.effect(
-  "links to files that wait since the account was refused at a site with no rule: Try now on all of them is one fresh try of it, before and after a restart; a look-up let through wakes the others, the first of which tries it alone, and never the ones it was refused for themselves, which a restart leaves waiting too",
+  "an account refused for three links to files in a row is tried for no other, nor after a restart, and each waits for the person; Try now on all of them tries it three times more at most, one of them for a link it hasn't answered, and a look-up let through once more",
   () =>
     Effect.gen(function* () {
-      const h = yield* bareSetup;
+      const h = yield* fileSetup;
       yield* h.signIn("v");
-      const error = failing({ _tag: "cooldown", on: "site", blocked: true, oneFile: true });
-      const offered = (name: string, tryAt?: number) =>
-        h.offered(`${name}.mp4`, tryAt === undefined ? {} : { tryAt });
-      const started = { _tag: "started" };
-      const waits = { _tag: "hold", hold: { code: "sign_in", tryNow: true } };
-      const held = (e: unknown) => e as { readonly _tag: string; readonly hold: Hold };
-      // Its look-up's next request is the account's, and refused.
-      const accountRefused = Effect.gen(function* () {
-        const c = yield* h.call;
-        expect(h.signedIn(c)).toBe(true);
-        const { e } = yield* h.finish(c, { error });
-        expect(e).toMatchObject(waits);
-        return held(e);
-      });
-      const refusedOut = (name: string) =>
-        Effect.gen(function* () {
-          expect(yield* offered(name)).toEqual(started);
-          const c = yield* h.call;
-          expect(h.signedIn(c)).toBe(false);
-          yield* TestClock.adjust("5 seconds");
-          yield* Deferred.fail(c.end, error);
-        });
-      yield* refusedOut("a");
-      const a = yield* accountRefused;
-      yield* refusedOut("b");
-      const b = held((yield* Queue.take(h.ended)).e);
-      expect(b).toMatchObject(waits);
-
-      const press = Effect.map(Clock.currentTimeMillis, (ms) => ms * 1000);
-      const all = yield* press;
-      expect(yield* offered("a", all)).toEqual(started);
-      expect(yield* offered("b", all)).toMatchObject(oneTries);
-      yield* accountRefused;
-      expect(yield* offered("b", all)).toMatchObject(waits);
+      yield* h.closed();
+      const waiting = ["d", "e", "f"];
+      for (const name of waiting) {
+        yield* h.refusedOut(name);
+        expect(yield* h.ended).toMatchObject(waitsForPerson);
+      }
       yield* h.restart;
-      expect(yield* offered("b", all)).toMatchObject(waits);
-      expect(yield* offered("a", all)).toMatchObject(waits);
-      yield* TestClock.adjust("1 second");
-      const again = yield* press;
-      expect(yield* offered("a", again)).toEqual(started);
-      yield* accountRefused;
-      expect(yield* offered("b", again)).toMatchObject(waits);
+      const all = ["x", "y", "z", ...waiting];
+      for (const name of all) expect(yield* h.offered(name)).toMatchObject(waitsForPerson);
 
-      h.keys.length = 0;
+      const tryAt = yield* h.press;
+      const tried: Array<string> = [];
+      for (const name of all) {
+        if ((yield* h.offered(name, { tryAt }))._tag !== "started") continue;
+        tried.push(name);
+        yield* h.account(name, "refuses");
+      }
+      expect(tried).toEqual(["x", "y", "d"]);
+      for (const name of all)
+        expect(yield* h.offered(name, { tryAt })).toMatchObject(waitsForPerson);
+
       yield* h.finish(yield* h.asks("page"), { ok: probed(h.at("page")) });
-      expect([woke(h.keys, a), woke(h.keys, b)]).toEqual([false, true]);
-      expect(yield* offered("a")).toMatchObject(waits);
-      yield* h.restart;
-      expect(yield* offered("a")).toMatchObject(waits);
-      expect(yield* offered("b")).toEqual(started);
-      expect(yield* offered("a", again)).toMatchObject(waits);
-      yield* accountRefused;
+      expect(yield* h.offered("x")).toMatchObject(waitsForPerson);
+      expect(yield* h.offered("e")).toEqual(started);
+      yield* h.account("e", "refuses");
+      expect(yield* h.offered("f")).toMatchObject(waitsForPerson);
+      expect(yield* Queue.size(h.calls)).toBe(0);
+    }),
+);
+
+// Bug: a download the account had opened waited, or ended as a link that
+// stopped working, once the account was refused other links.
+it.effect(
+  "a download the account opened goes on with it once it was refused for other links, after a restart too: as a list's entry that became a download, and after a Retry, where the site refuses it signed out again; with the sign-in Off, refused so, it waits for it",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* fileSetup;
+      const item = { site: "example.org", id: "mine" };
+      // Asked after a restart, which forgets what was read a moment ago.
+      const asks = (task: string, epoch = 1) =>
+        Effect.gen(function* () {
+          yield* h.restart;
+          yield* TestClock.adjust("1 minute");
+          return yield* h.probe(task, h.at("mine.mp4"), { item, extra: 1, epoch });
+        });
+      const refusedSignedOut = Effect.gen(function* () {
+        const c = yield* h.call;
+        expect(h.signedIn(c)).toBe(false);
+        yield* TestClock.adjust("5 seconds");
+        yield* Deferred.fail(c.end, h.error);
+      });
+      yield* h.signIn("v");
+      expect(yield* asks("list")).toEqual(started);
+      yield* refusedSignedOut;
+      expect(yield* h.account("mine", "opens")).toMatchObject({ _tag: "done" });
+      yield* h.closed();
+
+      expect(yield* asks("list")).toEqual(started);
+      yield* h.account("mine", "opens");
+      yield* h.sites.itemMoves("list", "entry", 1, item);
+      expect(yield* asks("entry")).toEqual(started);
+      yield* h.account("mine", "opens");
+      yield* h.closed(["p", "q", "r"]);
+      expect(yield* asks("entry", 2)).toEqual(started);
+      yield* refusedSignedOut;
+      yield* h.account("mine", "opens");
+
+      h.signInSettings.mode = "off";
+      expect(yield* asks("entry", 2)).toEqual(started);
+      yield* refusedSignedOut;
+      expect(yield* h.ended).toMatchObject({ _tag: "hold", hold: { code: "sign_in" } });
+      expect(yield* asks("entry", 2)).toMatchObject(waitsForPerson);
+      h.signInSettings.mode = "auto";
+      expect(yield* asks("entry", 2)).toEqual(started);
+      expect(yield* h.account("mine", "opens")).toMatchObject({ _tag: "done" });
+    }),
+);
+
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each([
+  ["ends as stopped", false],
+  ["waits for the person where the account read the download", true],
+] as const)(
+  "a person's own link that stopped working asks for its turn with the account, again after a pause; where the account was refused for three others it %s",
+  ([, read]) =>
+    Effect.gen(function* () {
+      const h = yield* fileSetup;
+      yield* h.signIn("v");
+      // Paused while it has the turn, it asks for it anew.
+      yield* h.own("own");
+      const first = yield* h.call;
+      yield* TestClock.adjust("5 seconds");
+      yield* Deferred.fail(first.end, h.error);
+      expect(h.signedIn(yield* h.call)).toBe(true);
+      yield* h.sites.stop(h.step("own.mp4", "probe"));
+      yield* h.closed();
+      yield* h.own("own", { read });
+      const c = yield* h.call;
+      expect(h.signedIn(c)).toBe(false);
+      const { e } = yield* h.finish(c, { error: h.error });
+      if (!read) {
+        expect(e).toEqual({ _tag: "stopped" });
+        return;
+      }
+      expect(e).toMatchObject(waitsForPerson);
+      expect(yield* h.own("own", { read })).toMatchObject(waitsForPerson);
+      yield* h.own("own", { read, tryAt: yield* h.press });
+      expect(yield* h.account("own", "opens")).toMatchObject({ _tag: "done" });
     }),
 );
 

@@ -670,21 +670,21 @@ it("the app's daemon leaves its lifecycle lines in its log, those it writes afte
 
 it.each([
   {
-    name: "a start moves a log past a mebibyte aside, as the previous log",
-    size: 1 << 20,
+    name: "a start moves a log past 64 KiB aside, as the previous log",
+    size: 1 << 16,
     held: false,
     moved: true,
   },
   { name: "a start keeps a smaller log and adds to it", size: 1000, held: false, moved: false },
   {
     name: "a start that finds the folder held keeps the running daemon's log, however large",
-    size: 1 << 20,
+    size: 1 << 16,
     held: true,
     moved: false,
   },
   {
     name: "a start that can't move the log aside adds to it",
-    size: 1 << 20,
+    size: 1 << 16,
     held: false,
     moved: false,
     blocked: true,

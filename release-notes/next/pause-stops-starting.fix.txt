@@ -1,0 +1,1 @@
+After a Pause of many downloads, one that was just starting now stops right away too.

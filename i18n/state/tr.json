@@ -29868,36 +29868,7 @@
       },
       "review": "ok",
       "back": "Explore runs on a newer browser engine that includes the security fixes of November and December. A window a site opens always shows that site's address; if a page wants to start a download by itself, Arroxy asks you first."
-    },
-    "notes.v1_2_2.agents-trial-run": {
-      "hash": "d89986509e18a96f",
-      "meaning": "f1cb6c5e41c399bf",
-      "review": "ok",
-      "back": "If an AI agent asks for a trial of a change or a deletion but expresses the request wrongly, Arroxy now reports this to the agent instead of actually performing the operation."
-    },
-    "notes.v1_2_2.one-plan-at-a-time": {
-      "hash": "c212121cafb39a89",
-      "meaning": "56ad7cfa2e1f960f",
-      "terms": {
-        "link": "Bağlantı"
-      },
-      "review": "ok",
-      "back": "When you paste a thousand or more links and leave them waiting, Arroxy no longer closes by itself after a few minutes."
-    },
-    "notes.v1_2_2.own-tools-only": {
-      "hash": "2dc3aec38bfc26bb",
-      "meaning": "3f77b29d50df4981",
-      "terms": {
-        "tool": "Araç",
-        "computer": "Bilgisayar"
-      },
-      "review": "ok",
-      "back": "Arroxy, while looking for tools on your computer, runs only the tools you chose."
     }
-  },
-  "models": {
-    "review": "codex",
-    "translate": "default"
   },
   "glossary": {
     "download": "İndirme",

@@ -94,11 +94,6 @@
       "commands-paste-anywhere": "W systemie Windows polecenia, które Arroxy pokazuje do skopiowania, działają teraz także w Wierszu polecenia.",
       "safer-explore_lead": "Bezpieczniejsze „Odkrywaj”.",
       "safer-explore": "„Odkrywaj” działa na nowszym silniku przeglądarki, z poprawkami zabezpieczeń z listopada i grudnia. Okno otwarte przez witrynę zawsze pokazuje adres tej witryny, a gdy strona sama rozpoczyna pobieranie, Arroxy najpierw pyta Cię o zgodę."
-    },
-    "v1_2_2": {
-      "own-tools-only": "Gdy Arroxy szuka narzędzi na Twoim komputerze, uruchamia tylko te wybrane przez Ciebie.",
-      "agents-trial-run": "Jeśli agent AI poprosi o próbne wykonanie zmiany lub usunięcia, ale źle sformułuje prośbę, Arroxy teraz go o tym poinformuje, zamiast faktycznie wykonać operację.",
-      "one-plan-at-a-time": "Wklejenie tysiąca lub więcej linków i pozostawienie ich na później nie powoduje już, że Arroxy po kilku minutach przestaje działać."
     }
   }
 }

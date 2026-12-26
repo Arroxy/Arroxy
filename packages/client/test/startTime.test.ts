@@ -1,6 +1,6 @@
 // A start time as a person types it on this computer's clock.
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { startTimeTyped } from "../src/startTime.ts";
+import { startTimeAhead, startTimeTyped } from "../src/startTime.ts";
 
 const zone = process.env["TZ"];
 beforeAll(() => void (process.env["TZ"] = "Europe/Kyiv"));
@@ -23,4 +23,10 @@ it("a time of day is its next one, a day and time that moment on this computer, 
     ["tonight", undefined],
   ] as const)
     expect(startTimeTyped(text, from), text).toBe(at);
+});
+
+it("a day already past, as a slip in the month gives, is no time still to come, and a moment that has just passed is", () => {
+  const from = new Date("2026-12-08T01:30:00+02:00");
+  expect(startTimeAhead("2026-11-09 02:00", from)).toBeUndefined();
+  expect(startTimeAhead("2026-12-08T01:29:30+02:00", from)).toBeDefined();
 });

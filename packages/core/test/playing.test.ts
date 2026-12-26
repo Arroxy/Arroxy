@@ -227,7 +227,16 @@ it.effect(
       });
       expect(yield* h.playing.open({ id: "s_1" }, "t_1")).toEqual({
         _tag: "opened",
-        paths: { manifest: "/play/id1/manifest.m3u8", duration: 0, live: true, captions: [] },
+        paths: {
+          manifest: "/play/id1/manifest.m3u8",
+          duration: 0,
+          live: true,
+          pictures: [
+            { height: 360, pictureSize: 360 },
+            { height: 720, pictureSize: 720 },
+          ],
+          captions: [],
+        },
       });
       expect(h.sources[0]).toMatchObject({ kind: "hls", duration: 0 });
     }),

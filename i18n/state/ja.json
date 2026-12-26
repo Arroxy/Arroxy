@@ -29848,36 +29848,7 @@
       },
       "review": "ok",
       "back": "Explore's browser engine is now newer and includes the November and December security fixes. A window opened by a site always shows that site's address. When a page tries to start a download automatically, Arroxy first asks you whether to download it."
-    },
-    "notes.v1_2_2.agents-trial-run": {
-      "hash": "d89986509e18a96f",
-      "meaning": "f1cb6c5e41c399bf",
-      "review": "ok",
-      "back": "When an AI agent has asked for a trial run of a change or deletion but specified it the wrong way, Arroxy now points out the mistake without actually carrying it out."
-    },
-    "notes.v1_2_2.one-plan-at-a-time": {
-      "hash": "c212121cafb39a89",
-      "meaning": "56ad7cfa2e1f960f",
-      "terms": {
-        "link": "リンク"
-      },
-      "review": "ok",
-      "back": "Even if you paste 1,000 or more links and leave them as they are, Arroxy no longer quits on its own a few minutes later."
-    },
-    "notes.v1_2_2.own-tools-only": {
-      "hash": "2dc3aec38bfc26bb",
-      "meaning": "3f77b29d50df4981",
-      "terms": {
-        "tool": "ツール",
-        "computer": "コンピューター"
-      },
-      "review": "ok",
-      "back": "What Arroxy starts when it looks for tools on the computer is only the tools you chose yourself."
     }
-  },
-  "models": {
-    "review": "codex",
-    "translate": "default"
   },
   "glossary": {
     "download": "ダウンロード",

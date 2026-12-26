@@ -38,7 +38,18 @@
 import { deletesMark } from "./deletes.ts";
 import { createHash } from "node:crypto";
 import * as path from "node:path";
-import { Cause, Duration, Effect, Exit, Fiber, Option, Queue, Schema, Semaphore } from "effect";
+import {
+  Cause,
+  Duration,
+  Effect,
+  Exit,
+  Fiber,
+  Latch,
+  Option,
+  Queue,
+  Schema,
+  Semaphore,
+} from "effect";
 import type { SqlClient, Statement } from "effect/sql";
 import { savedEnding } from "@arroxy/engine/files";
 import { languageKey } from "@arroxy/engine/media";
@@ -76,7 +87,9 @@ import { Format } from "@arroxy/contract/plan";
 import { actions } from "@arroxy/contract/codes";
 import { audioContainers, videoContainers } from "./containers.ts";
 import { resultActs, timed } from "./kindUses.ts";
-import { type CopyFile, type Made, same } from "./planner.ts";
+import { hasWords, type LyricsRecord } from "./lyrics.ts";
+import { decodeText } from "./media-subtitles.ts";
+import { type CopyFile, copyThrough, type Made, same } from "./planner.ts";
 import { pictureSize } from "./ranking.ts";
 
 // What Library needs of Host: the folder `begin` makes, and the volume
@@ -84,7 +97,12 @@ import { pictureSize } from "./ranking.ts";
 // file's path is kept from its volume's mount point, so a share mounted
 // again elsewhere still holds it.
 export interface LibraryHost {
-  readonly ensureFolder: (folder: string, at: Micros, need?: number) => Effect.Effect<FolderState>;
+  readonly ensureFolder: (
+    folder: string,
+    at: Micros,
+    need?: number,
+    largest?: number,
+  ) => Effect.Effect<FolderState>;
   // The same look, which makes nothing.
   readonly folderState: (folder: string, at: Micros, need?: number) => Effect.Effect<FolderState>;
   // Whether the computer starts things from a folder (start-places.ts), which
@@ -123,6 +141,9 @@ export interface LibraryHost {
   // (a drive answering again, the mount table changing).
   readonly mountsSeen: () => number;
   readonly untilMountsChange: (since: number) => Effect.Effect<void>;
+  // Whether `p`, no link followed, lies on a network share, by the OS's
+  // mount table alone, so it wakes no drive.
+  readonly onShare: (p: string) => Effect.Effect<boolean>;
   // Watches `folders` and every folder under them until closed, telling
   // `changed` the paths that changed, or a whole folder when the OS may have
   // dropped some; it answers the folders it watches, leaving the others,
@@ -201,7 +222,7 @@ export interface MadeFrom {
   readonly set: Readonly<Record<string, unknown>>;
   readonly made?: CopyFile;
   // A remake in place encoded a stream of the copy again or cut it, so it is
-  // no action's copy any more (`sameCopy`).
+  // no action's copy any more (`sameCopyAs`).
   readonly altered?: true;
 }
 // What a copy records of its source once it is remade in place into what
@@ -253,6 +274,7 @@ export interface Making {
   readonly libraryType: string;
   readonly folder: string; // the task's fixed folder once it has a work folder
   readonly need: number; // bytes the steps will write, when the offer says
+  readonly largest?: number; // `Plan.largest`
   // The resolved choice; until Tasks passes it, Arroxy's shipped value.
   readonly duplicates?: Duplicates;
   // The planner's rendering of the names choice, which `begin` checks can
@@ -285,6 +307,10 @@ export interface Making {
   readonly lists?: ListsOf;
   // The step `begin` gates is the delivery, which names the result's files.
   readonly delivers?: boolean;
+  // The result the task adds what its link has to: it is what the task had,
+  // whatever its parts or its duplicates choice, while it isn't removed, so
+  // the task makes only what that result lacks.
+  readonly addsTo?: string;
 }
 
 // What an entry's result owes its lists (ARCHITECTURE.md, Lists;
@@ -366,7 +392,13 @@ export interface ResultRecord {
   readonly container?: string;
   readonly sort?: string; // what sort of file its link led straight to (contract `FileSort`)
   readonly embedded?: {
-    readonly subtitles: ReadonlyArray<{ readonly language: string; readonly automatic: boolean }>;
+    // `site`: from the site's file; a record from before that was kept has
+    // none, nor has a track the video came with.
+    readonly subtitles: ReadonlyArray<{
+      readonly language: string;
+      readonly automatic: boolean;
+      readonly site?: true;
+    }>;
     readonly chapters: boolean;
     readonly tags: boolean;
     readonly cover: boolean;
@@ -399,6 +431,10 @@ export interface ResultRecord {
   // What the file's own tags said over its page's (Media's `Passed.own`);
   // absent in a record from before it was kept.
   readonly own?: SongTags;
+  // How the song's lyrics were last looked up; absent for one never looked
+  // up, or whose lyrics the person took out.  The words are in its `lyrics`
+  // file, and in its tags where its container holds them.
+  readonly lyrics?: LyricsRecord;
   // The item's chapters as the file spans them, in ms of its own time: the
   // site's, shifted and trimmed to what its cut kept, which Trim offers as
   // parts.  None for an item with none, or a record from before they were
@@ -430,8 +466,10 @@ export type Reworkable =
       readonly libraryType: string;
       readonly partCopy: boolean;
       readonly record: ResultRecord;
-      // The picture's and the sound's codec as the file arrived, when it said.
+      // The picture's and the sound's codec, and the picture's frame rate, as
+      // the file arrived, when it said.
       readonly codec?: string;
+      readonly frameRate?: number;
       readonly soundCodec?: string;
       // The file's hash as Library recorded it, which a remake of it is
       // made from (`replace`'s `from`).
@@ -443,7 +481,8 @@ export type Reworkable =
     };
 
 // How a rework's replace ended: the new file in place, `kept` naming the
-// old one when the trash refused it, so it stays beside the new file;
+// old one when it stays beside the new file: the trash refused it, or the
+// drive failed as the new file got its name, which may be lost;
 // refused, the delivered file as it was, since it changed, is gone or its
 // result was deleted; `offline` while its volume isn't mounted, the journal
 // kept for when it is; `lost` when the remade file went before it moved;
@@ -713,13 +752,22 @@ const soundCodecOf = (arrived: string | null): string | undefined => {
 
 // `parts` with the sound tracks in the order their file holds them, by the
 // languages it said as it arrived (`languages`), the rest where they were: a
-// copy, or a remake in place, starts with the track the file starts with.
-const asOrdered = (parts: ReadonlyArray<string>, languages: unknown): ReadonlyArray<string> => {
+// copy, or a remake in place, starts with the track the file starts with.  A
+// file says no region, so two of one language are in the order of `formats`,
+// what it was made from, which the pass puts into it one after the other.
+const asOrdered = (
+  parts: ReadonlyArray<string>,
+  formats: ReadonlyArray<StoredFormat>,
+  languages: unknown,
+): ReadonlyArray<string> => {
   const sounds = parts.filter((p) => p.startsWith("sound"));
-  if (!Array.isArray(languages) || sounds.length < 2) return parts;
+  if (sounds.length < 2) return parts;
   const spoken = (l: string) => languageKey(l).split("-")[0];
-  const left = [...sounds];
-  const heard = (languages as ReadonlyArray<string>).flatMap((l) => {
+  const made = formats.flatMap((f) => f.parts).filter((p) => sounds.includes(p));
+  const left = [...new Set([...made, ...sounds])];
+  const said = Array.isArray(languages) ? (languages as ReadonlyArray<string>) : [];
+  // Fewer than its tracks don't say which has none.
+  const heard = (said.length < sounds.length ? [] : said).flatMap((l) => {
     const at = left.findIndex((p) => spoken(p.split(":")[1] ?? "und") === spoken(l));
     return at < 0 ? [] : left.splice(at, 1);
   });
@@ -734,16 +782,21 @@ const asOrdered = (parts: ReadonlyArray<string>, languages: unknown): ReadonlyAr
 // parts with what the site offers.  A file nothing was read of, one changed
 // since it was read, or one whose parts nobody recorded, is as recorded.
 const inFile = (
-  r: { readonly kind: string; readonly parts: ReadonlyArray<string> },
+  r: {
+    readonly kind: string;
+    readonly parts: ReadonlyArray<string>;
+    readonly formats: ReadonlyArray<StoredFormat>;
+  },
   file: { readonly arrived?: unknown; readonly changed?: boolean } | undefined,
 ): { readonly kind: string; readonly parts: ReadonlyArray<string> } => {
-  if (file?.changed === true) return r;
+  const { kind } = r;
+  if (file?.changed === true) return { kind, parts: asOrdered(r.parts, r.formats, undefined) };
   const read = (file?.arrived ?? {}) as { readonly [k: string]: unknown };
-  const parts = asOrdered(r.parts, read["languages"]);
+  const parts = asOrdered(r.parts, r.formats, read["languages"]);
   const says = (...keys: ReadonlyArray<string>) => keys.some((k) => read[k] !== undefined);
   const picture = says("videoCodec", "width", "height", "frameRate");
   const sound = says("audioCodec", "audioBitrate", "channels");
-  if (r.kind !== "video" || parts.length === 0 || picture === sound) return { ...r, parts };
+  if (kind !== "video" || parts.length === 0 || picture === sound) return { kind, parts };
   return picture
     ? { kind: "picture", parts: parts.filter((p) => !p.startsWith("sound")) }
     : { kind: "audio", parts: parts.filter((p) => p !== "picture") };
@@ -757,6 +810,16 @@ const asFetched = (
   r: { readonly kind: string; readonly parts: ReadonlyArray<string> },
   container: string | undefined,
 ): boolean => container === undefined && r.parts.length > 0 && timed(r.kind as Made);
+
+// The picture's frame rate as the file arrived.
+const frameRateOf = (arrived: string | null): { readonly frameRate?: number } => {
+  try {
+    const v = arrived === null ? undefined : (JSON.parse(arrived) as { frameRate?: unknown });
+    return typeof v?.frameRate === "number" ? { frameRate: v.frameRate } : {};
+  } catch {
+    return {};
+  }
+};
 
 // The picture recorded as the file arrived: its size (`pictureSize`), and
 // its own width and height.
@@ -779,13 +842,25 @@ const pictureOf = (
   }
 };
 
-// Whether a result's recorded `parts` are those asked for.  A result with
-// none was downloaded by an earlier Arroxy, which never said which it took
-// (`recordEarlier`): it is had by its kind alone, since a link its record
-// calls had must not then download again.  Not subtitles, whose parts are
-// their languages: another language is another download.
+// Whether a result's recorded `parts` are those asked for, or those and other
+// sound of a language asked for: a choice of one region (`pt-BR`) took all its
+// language's tracks before, and what it downloaded is not downloaded again.  A
+// result with none was downloaded by an earlier Arroxy, which never said which
+// it took (`recordEarlier`): it is had by its kind alone, since a link its
+// record calls had must not then download again.  Not subtitles, whose parts
+// are their languages: another language is another download.
 const holdsParts = (kind: string, recorded: ReadonlyArray<string>, asked: ReadonlyArray<string>) =>
-  (recorded.length === 0 && kind !== "subtitles") || sameParts(recorded, asked);
+  (recorded.length === 0 && kind !== "subtitles") || coversParts(recorded, asked);
+const coversParts = (recorded: ReadonlyArray<string>, asked: ReadonlyArray<string>) => {
+  const languageOf = (part: string) =>
+    part.startsWith("sound:") ? languageKey(part.slice(6)).split("-")[0] : undefined;
+  const spoken = new Set(asked.flatMap((p) => languageOf(p) ?? []));
+  const besides = recorded.filter((p) => !asked.includes(p));
+  return (
+    asked.every((p) => recorded.includes(p)) &&
+    besides.every((p) => spoken.has(languageOf(p) ?? ""))
+  );
+};
 const sameParts = (a: ReadonlyArray<string>, b: ReadonlyArray<string>) =>
   a.length === b.length && [...a].sort().every((p, i) => p === [...b].sort()[i]);
 
@@ -809,6 +884,17 @@ export const makingKey = (site: string, id: string) => `making:${site}/${id}`;
 // replace is still there, woken once it is gone or revoked.
 export const replacingKey = (result: string) => `replacing:${result}`;
 
+/**
+ * Whether a walk of a person's folders never enters the folder `name` in
+ * `dir`: a hidden one, as Arroxy's work folders and the trash on macOS and
+ * Linux are; Windows' Recycle Bin; and macOS's Library in the home folder
+ * (`LibraryHost.folderAt`'s `~`).
+ */
+export const passedOver = (dir: string, name: string, home: string) =>
+  name.startsWith(".") ||
+  name.toLowerCase() === "$recycle.bin" ||
+  path.join(dir, name) === path.join(home, "Library");
+
 // The shortest a learned name limit goes.
 const NAME_FLOOR = 64;
 // How many times one delivery may choose its stem again before it gives up.
@@ -818,6 +904,13 @@ const FORECAST_NUMBERS = 20;
 // How long a delivery a quiet volume held up waits before it tries again,
 // as a folder's offline hold does.
 const RETRY_MS = 30_000;
+
+/**
+ * What a look at a file an earlier Arroxy made found (`recordEarlier`): the
+ * file, one with nothing in it, none on a drive that is there, or nothing it
+ * can tell by, as with its drive away or a folder this user may not read.
+ */
+export type EarlierFile = "there" | "empty" | "gone" | "unseen";
 
 interface Found {
   readonly id: string;
@@ -837,10 +930,21 @@ interface Found {
   // What an action made it from, and its media file's container.
   readonly from?: MadeFrom;
   readonly container?: string;
+  readonly sort?: string; // what sort of file its link led straight to (contract `FileSort`)
 }
 
 // The result an item is had by, and the title its item goes by.
 export type Had = { readonly result: string; readonly title?: string };
+
+// The result an entry is had by, its files there when it was judged: where
+// its main file is recorded, so a verdict kept differs once the file goes
+// elsewhere, and whether Open starts it (`mayOpen`).
+export type HadBy = {
+  readonly result: string;
+  readonly volume: string;
+  readonly path: string;
+  readonly opens: boolean;
+};
 
 // The filters `selectResults` takes (refs.ts, ResultWhere).
 export type ResultWhere = typeof ResultWhereSchema.strict.Type;
@@ -1011,6 +1115,7 @@ export interface ResultView {
   readonly sort?: string; // what sort of file its link led straight to
   readonly cut: boolean; // its file was cut, by a section or SponsorBlock's segments
   readonly chapters: ResultRecord["chapters"];
+  readonly lyrics: ResultRecord["lyrics"];
 }
 
 /**
@@ -1842,6 +1947,9 @@ export const makeLibrary = (
   // Whether SponsorBlock covers a site (Sites' rules), which a result's
   // SponsorBlock action needs.
   sponsorBlockCovers: (site: string) => boolean = () => false,
+  // Whether the manifest refuses lrclib.net now (Sites' `lyricsRefused`), so
+  // that a song offers no look-up that would send nothing.
+  lyricsRefused: (site: string) => boolean = () => false,
 ) => {
   // The items the lists hold, nested lists included (`where.list`), which
   // sit above Library; the daemon wires them in.
@@ -1969,9 +2077,11 @@ export const makeLibrary = (
         deleted: number | null;
         made_from: string | null;
         container: string | null;
+        sort: string | null;
       }>`
         SELECT id, task, epoch, deleted, made_from,
-          json_extract(record, '$.container') AS container
+          json_extract(record, '$.container') AS container,
+          json_extract(record, '$.sort') AS sort
         FROM library_results
         WHERE item_site = ${site} AND item_id = ${id} AND kind = ${kind}
           AND (part_copy = 0 OR ${copies ? 1 : 0} = 1)
@@ -1996,6 +2106,7 @@ export const makeLibrary = (
             ...(codec === undefined ? {} : { codec }),
             ...(r.made_from === null ? {} : { from: JSON.parse(r.made_from) as MadeFrom }),
             ...(r.container === null ? {} : { container: r.container }),
+            ...(r.sort === null ? {} : { sort: r.sort }),
           } satisfies Found;
         }),
       );
@@ -2006,6 +2117,23 @@ export const makeLibrary = (
   // file where its volume is mounted now or was last seen, with its own
   // state, and the item's title and gone mark.
   const transcripts = makeTranscripts(sql);
+  const lyricsFile = (result: string) =>
+    Effect.gen(function* () {
+      const f = (yield* sql<{ volume: string; path: string }>`
+        SELECT volume, path FROM library_files WHERE result = ${result} AND output = 'lyrics'
+        ORDER BY path LIMIT 1`)[0];
+      return f === undefined ? undefined : (yield* host.at(f.volume, f.path, 0, true)).path;
+    });
+  // More than any song's words, so a file the person put there is never read whole.
+  const LYRICS_MOST = 1024 * 1024;
+  const lyricsText = (result: string) =>
+    Effect.gen(function* () {
+      const file = yield* lyricsFile(result);
+      const size = file === undefined ? undefined : (yield* disk.stat(file))?.size;
+      if (file === undefined || size === undefined || size > LYRICS_MOST) return undefined;
+      const bytes = yield* disk.read(file);
+      return bytes === undefined ? undefined : decodeText(bytes);
+    }).pipe(Effect.catch(() => Effect.succeed(undefined)));
   const resultView = (id: string) =>
     Effect.gen(function* () {
       const r = (yield* sql<{
@@ -2028,6 +2156,7 @@ export const makeLibrary = (
         loudness_tags: number | null;
         loudness_not_tagged: number | null;
         chapters: string | null;
+        lyrics: string | null;
         container: string | null;
         sort: string | null;
         cut: number;
@@ -2037,6 +2166,7 @@ export const makeLibrary = (
           r.made_from, json_extract(r.record, '$.embedded.loudness') AS loudness_tags,
           json_extract(r.record, '$.embedded.loudnessNotTagged') AS loudness_not_tagged,
           json_extract(r.record, '$.chapters') AS chapters,
+          json_extract(r.record, '$.lyrics') AS lyrics,
           json_extract(r.record, '$.container') AS container,
           json_extract(r.record, '$.sort') AS sort,
           (json_extract(r.record, '$.cut.section') IS NOT NULL
@@ -2120,6 +2250,7 @@ export const makeLibrary = (
         cut: r.cut === 1,
         chapters:
           r.chapters === null ? undefined : (JSON.parse(r.chapters) as ResultRecord["chapters"]),
+        lyrics: r.lyrics === null ? undefined : (JSON.parse(r.lyrics) as LyricsRecord),
       } satisfies ResultView;
     });
 
@@ -2471,6 +2602,14 @@ export const makeLibrary = (
         (yield* spelledAt(v.key, [{ within: rel, at: dest }]))(rel).length > 1
       )
         return false;
+      // Nor one that may be of this file by a way round no check could put
+      // right (`putRight`).
+      const name = path.sep + path.basename(dest);
+      const named = yield* sql<{ stem: string; path: string }>`
+        SELECT r.stem, f.path FROM library_files f JOIN library_results r ON r.id = f.result
+        WHERE f.volume = ${v.key} AND substr(f.path, ${-[...name].length}) = ${name}
+          AND f.relocated IS NULL AND r.deleted IS NULL`;
+      if (named.some((r) => tailsIn(r.stem, r.path).includes(rel))) return false;
       return (yield* disk.hash(dest)) === g.hash;
     });
 
@@ -2588,7 +2727,12 @@ export const makeLibrary = (
     duplicates: Duplicates,
     codec?: string,
   ): Effect.Effect<
-    { readonly state: ResultState; readonly gone: boolean; readonly had?: ResultState },
+    {
+      readonly state: ResultState;
+      readonly gone: boolean;
+      readonly had?: ResultState;
+      readonly by?: HadBy;
+    },
     unknown
   > =>
     Effect.gen(function* () {
@@ -2599,14 +2743,25 @@ export const makeLibrary = (
         WHERE item_site = ${item.site} AND item_id = ${item.id} AND kind = ${kind}
           AND part_copy = 0`;
       for (const m of making)
-        if (parts === undefined || sameParts(yield* makingParts(m.task), parts))
+        if (parts === undefined || coversParts(yield* makingParts(m.task), parts))
           states.push("being_made");
       const gone = yield* sql<{ gone: number | null }>`
         SELECT gone FROM library_items WHERE site = ${item.site} AND id = ${item.id}`;
+      const main = h.had?.state === "present" ? h.had.r.media[0] : undefined;
       return {
         state: best(states),
         gone: gone[0]?.gone != null,
         ...(h.had === undefined ? {} : { had: h.had.state }),
+        ...(main === undefined
+          ? {}
+          : {
+              by: {
+                result: h.had!.r.id,
+                volume: main.volume,
+                path: main.path,
+                opens: mayOpen(h.had!.r.sort),
+              },
+            }),
       };
     });
   const state = (
@@ -2625,15 +2780,22 @@ export const makeLibrary = (
     duplicates: Duplicates | undefined,
     parts?: ReadonlyArray<string>,
     codec?: string,
-  ): Effect.Effect<{ readonly state: ResultState; readonly had: boolean }, unknown> =>
+  ): Effect.Effect<
+    { readonly state: ResultState; readonly had: boolean; readonly by?: HadBy },
+    unknown
+  > =>
     Effect.gen(function* () {
       const kinds = kind === "as_served" ? (yield* kindsOf(item)).map((k) => k.kind) : [kind];
       const perKind = yield* Effect.forEach(kinds, (k) =>
         judgeOf(item, k, parts, duplicates ?? SHIPPED_DUPLICATES, codec),
       );
+      const had = perKind.filter((j) => j.had !== undefined);
+      const top = best(had.map((j) => j.had!));
+      const by = had.find((j) => j.had === top)?.by;
       return {
         state: best(perKind.map((j) => j.state)),
-        had: perKind.some((j) => j.had !== undefined),
+        had: had.length > 0,
+        ...(by === undefined ? {} : { by }),
       };
     });
   // The result that makes `judgeEntry` say an item is had under "as served"
@@ -2715,12 +2877,16 @@ export const makeLibrary = (
       return yield* Effect.die(`no name stays free beside ${old}`);
     });
 
+  // The results whose replace met a drive that failed as it was given the
+  // remade file's name.
+  const unnamed = new Set<string>();
   // Carries a journaled replace through from wherever it stopped
   // (`replace`), never failing: while the new file isn't at its place, the
   // delivered file must still hold the hash Library recorded and its result
   // not be deleted, or the replace is refused; then the new file goes in its
   // place, renamed over the old one, or put beside it with the old one sent
-  // to the trash, which, refusing, leaves it there as `kept`; then the
+  // to the trash, which, refusing, leaves it there as `kept`, as does a drive
+  // that fails as the new file gets its name; then the
   // records follow.  A refused or failed replace drops the journal and the
   // remade file, leaving the delivered file as it was; one whose volume
   // isn't mounted is left for when it is.  A revoked one goes no further
@@ -2768,6 +2934,7 @@ export const makeLibrary = (
           yield* release(j.task, src);
           if (!isKept) yield* disk.remove(source);
           yield* sql`DELETE FROM library_replacing WHERE result = ${result}`;
+          unnamed.delete(result);
           return r as Finished;
         });
       const run = Effect.gen(function* () {
@@ -2838,6 +3005,14 @@ export const makeLibrary = (
           inPlace = true;
           if (dest !== source && !isKept) yield* disk.remove(source);
         }
+        // On the drive before the old file goes, which stays for good where
+        // the drive didn't take the new one's name: a later flush of it says
+        // nothing of what this one lost.
+        const named = yield* Effect.result(disk.syncNames([dest]));
+        if (named._tag === "Failure") {
+          unnamed.add(result);
+          if (isOffline(named.failure)) return yield* Effect.fail(named.failure);
+        }
         const rel = path.relative(mount, dest);
         // Its identity is left to the next check: the time comes from the
         // made file, never its place, which a drive leaving may have taken.
@@ -2884,7 +3059,9 @@ export const makeLibrary = (
         // one: Library never deletes a file of the user's for good.
         const old2 = aside ?? (dest !== old ? old : undefined);
         if (old2 !== undefined && (yield* disk.exists(old2))) {
-          const trashed = yield* Effect.exit(host.trash(old2));
+          const trashed = unnamed.has(result)
+            ? Exit.succeed("no_trash" as const)
+            : yield* Effect.exit(host.trash(old2));
           if (
             (trashed._tag === "Failure" || trashed.value === "no_trash") &&
             (yield* disk.exists(old2))
@@ -2892,6 +3069,7 @@ export const makeLibrary = (
             kept = old2;
         }
         yield* sql`DELETE FROM library_replacing WHERE result = ${result}`;
+        unnamed.delete(result);
         return { _tag: "replaced", path: dest, ...(kept === undefined ? {} : { kept }) } as const;
       });
       return yield* run.pipe(
@@ -3119,14 +3297,15 @@ export const makeLibrary = (
 
     // The one rule for what a duplicates choice counts as had
     // (ARCHITECTURE.md, Library, "Duplicates is a choice"): the item's result
-    // of the kind, made from exactly `parts` (any parts when absent), its
+    // of the kind that holds `parts` (`holdsParts`; any when absent), its
     // picture in `codec` when Convert makes one, part copies left out, in a
     // state the choice skips: present or offline, or, for "ever had", not
     // found and deleted too; the best such result first.  Never one for
     // "again".  `begin` and completeness both ask it.  A link's one file is
     // had whichever of `alsoKept`'s kinds it was recorded as.  `counts`:
-    // which results count at all, for an action's copy (`sameCopy`), which
-    // compares what converted it, so a copy whose codec wasn't read counts.
+    // which results count at all, for an action's copy (`sameCopyAs`), which
+    // compares what converted it, so a copy whose codec wasn't read counts;
+    // a copy of one region's sound is never one that holds another's too.
     const hadOf = (
       item: { readonly site: string; readonly id: string },
       kind: string,
@@ -3139,7 +3318,9 @@ export const makeLibrary = (
         const found: Array<{ readonly r: Found; readonly state: ResultState }> = [];
         for (const r of yield* resultsOf(item.site, item.id, kind))
           if (
-            (parts === undefined || holdsParts(kind, r.parts, parts)) &&
+            (parts === undefined ||
+              (holdsParts(kind, r.parts, parts) &&
+                (counts === undefined || r.parts.length <= parts.length))) &&
             (codec === undefined ||
               r.codec === codec ||
               (counts !== undefined && r.codec === undefined) ||
@@ -3297,6 +3478,31 @@ export const makeLibrary = (
   const outOf = `..${path.sep}`;
   const walked = (mount: string, within: string) =>
     within.startsWith(outOf) ? path.relative(mount, path.join(mount, within)) : within;
+  // Where a file recorded by such a way may lie: each end of its recorded
+  // path that is in the folder of its result's `stem`, which that core
+  // recorded rightly, or on the volume's root any end, the shortest first;
+  // none for a path that doesn't look like such a way.  The way went up from
+  // that folder by as many folders as the link's path has, then down from the
+  // root, so it may lead to nothing, or never leave the volume
+  // (`Talks/Volumes/X/Talks/2026/One.mp4`), as on Windows, where it holds a
+  // whole path (`.\Talks\D:\Talks\One.mp4`).  One way isn't seen and stays as
+  // recorded: from a link on a drive mounted inside a folder that its target
+  // lies under too, it lacks the stem's folder.
+  const tailsIn = (stem: string, recorded: string): ReadonlyArray<string> => {
+    if (recorded.startsWith(stem)) return [];
+    const folder = path.dirname(stem);
+    if (folder !== ".") {
+      const inIt = path.sep + folder + path.sep;
+      const ends: Array<string> = [];
+      for (let i = recorded.length; i > 0 && (i = recorded.lastIndexOf(inIt, i - 1)) >= 0;)
+        ends.push(recorded.slice(i + 1));
+      return ends;
+    }
+    if (!recorded.startsWith(outOf) && !path.isAbsolute(recorded)) return [];
+    const names = recorded.split(path.sep);
+    const down = names.slice(names.lastIndexOf("..") + 1);
+    return down.map((_, i) => down.slice(-1 - i).join(path.sep)).filter((t) => t !== recorded);
+  };
   // What two spellings of one place there share.
   const placeKey = (mount: string, within: string) => clashKey(walked(mount, within));
   // Each of `files` on `volume`, by its path there (`within`), with that
@@ -3563,6 +3769,100 @@ export const makeLibrary = (
       return out;
     });
 
+  interface Checked extends Placing {
+    readonly path: string;
+    readonly volume: string;
+    readonly size: number;
+    readonly mtime: number;
+    readonly hash: string;
+    readonly made: number;
+    readonly row: number;
+    readonly output: string;
+    readonly part: string;
+    readonly relocated: number | null;
+    readonly stem: string;
+    readonly home: string; // its result's volume, which `stem` is on
+  }
+  // Records each of `rows`, `result`'s files, at its right place where a
+  // core before 1.2.0 recorded it by a way round (`tailsIn`), and answers
+  // whether it did.  Only once that place is certain: the recorded way leads
+  // there; or the file there has the size and time recorded, and none where
+  // the way leads has.  A media file's place, which begins with its result's
+  // stem, is certain too once the way leads to nothing and nothing is there,
+  // or only what another result records: the file is gone, and reads so from
+  // then on.  Any other file there may be it, edited, or the person's own,
+  // so the record stays until the search or the person finds the file, and
+  // Remove says until then that it can't see it (`goneFrom`).  Whose the file
+  // at the place is, the check that follows judges as for any other.
+  const putRight = (result: string, rows: ReadonlyArray<Checked>) =>
+    Effect.gen(function* () {
+      let put = false;
+      for (const f of rows) {
+        // Relocated since, or on another drive, its stem says nothing of it.
+        if (f.relocated !== null || f.volume !== f.home) continue;
+        const places = tailsIn(f.stem, f.path);
+        if (places.length === 0) continue;
+        const mount = yield* host.mountOf(f.volume);
+        if (mount === undefined) continue;
+        const lies = (p: string) => path.join(mount, p);
+        const same = places.find((p) => lies(p) === lies(f.path));
+        let right = same;
+        let ifAnothers = false;
+        if (right === undefined) {
+          const looked = yield* Effect.result(
+            Effect.forEach([f.path, ...places], (p) => disk.stat(lies(p))),
+          );
+          if (looked._tag === "Failure") continue;
+          const [at, ...there] = looked.success;
+          const isIt = (st: FileStat | undefined) => st?.size === f.size && st.mtime === f.mtime;
+          if (isIt(at)) continue;
+          right = places[there.findIndex(isIt)];
+          if (right === undefined && at === undefined && f.output === "media") {
+            // A chapter's is in the folder named after the stem (`destOf`).
+            const begins = chapterOf(f.part) === undefined ? f.stem : f.stem + path.sep;
+            const i = places.findIndex((p) => p.startsWith(begins));
+            right = places[i];
+            ifAnothers = there[i] !== undefined;
+          }
+        }
+        if (right === undefined) continue;
+        const to = right;
+        const lists = yield* sql.withTransaction(
+          Effect.gen(function* () {
+            const written = yield* sql`UPDATE library_files SET path = ${to}
+              WHERE result = ${result} AND volume = ${f.volume} AND path = ${f.path}
+                AND relocated IS NULL
+                AND EXISTS (SELECT 1 FROM library_results r
+                  WHERE r.id = library_files.result AND r.deleted IS NULL)
+                AND NOT EXISTS (SELECT 1 FROM library_files o
+                  WHERE o.result = ${result} AND o.path = ${to})
+                AND NOT EXISTS (SELECT 1 FROM library_replacing x WHERE x.result = ${result})
+                AND NOT EXISTS (SELECT 1 FROM library_making_files k WHERE k.volume = ${f.volume}
+                  AND k.was = ${f.path})
+                AND ${
+                  ifAnothers
+                    ? sql`EXISTS (SELECT 1 FROM library_files f
+                        JOIN library_results r ON r.id = f.result
+                        WHERE f.volume = ${f.volume} AND f.path = ${to} AND f.result <> ${result}
+                          AND r.deleted IS NULL AND ${keepsPlace})`
+                    : sql`1 = 1`
+                }
+              RETURNING 1`;
+            if (written.length === 0) return undefined;
+            // It showed at that place already.
+            if (same !== undefined) return [];
+            yield* sql`UPDATE library_results SET revision = revision + 1 WHERE id = ${result}`;
+            yield* changed({ type: "result", key: result });
+            return yield* markPlaylistsOf(result);
+          }),
+        );
+        if (lists === undefined) continue;
+        put = true;
+        if (lists.length > 0) askSearch({ _tag: "playlists", lists });
+      }
+      return put;
+    });
+
   // The one reader of the disk for a recorded file's state (ARCHITECTURE.md,
   // Library, "Library stores each recorded file's last check"): stats each
   // file of each of `results` not removed, on a volume mounted now, and
@@ -3572,10 +3872,11 @@ export const makeLibrary = (
   // already was; and a `result` change for each result a file of which went
   // missing or came back.  A file that is another result's (`ownerAt`) is not
   // found for this one, which loses the place.  A file it can't read, as on a share that doesn't
-  // answer, keeps what was stored.  A result with a file newly missing is
-  // searched for by Library's search fiber (`queueSearch`).  `dry` stores
-  // nothing and hands nothing on.  Answers the files it found newly
-  // missing, as `result\0path`.
+  // answer, keeps what was stored.  A file an older core recorded by a way
+  // round is first recorded at its right place (`putRight`).  A result with
+  // a file newly missing is searched for by Library's search fiber
+  // (`queueSearch`).  `dry` stores nothing and hands nothing on.  Answers the
+  // files it found newly missing, as `result\0path`.
   const check = (
     results: ReadonlyArray<string>,
     dry = false,
@@ -3614,23 +3915,14 @@ export const makeLibrary = (
             WHERE ${as} RETURNING 1`,
         });
       for (const result of results) {
-        const rows = yield* sql<{
-          path: string;
-          volume: string;
-          size: number;
-          mtime: number;
-          hash: string;
-          not_found: number | null;
-          seen: number | null;
-          file_id: string | null;
-          made: number;
-          row: number;
-        }>`
+        const read = sql<Checked>`
           SELECT f.path, f.volume, f.size, f.mtime, f.hash, f.not_found, f.seen, f.file_id,
-            r.made, r.rowid AS row
+            f.output, f.part, f.relocated, r.stem, r.volume AS home, r.made, r.rowid AS row
           FROM library_files f
           JOIN library_results r ON r.id = f.result
           WHERE f.result = ${result} AND r.deleted IS NULL`;
+        let rows = yield* read;
+        if (!dry && (yield* putRight(result, rows))) rows = yield* read;
         for (const f of rows) {
           const mount = yield* host.mountOf(f.volume);
           if (mount === undefined) continue;
@@ -3766,18 +4058,26 @@ export const makeLibrary = (
       Queue.offerUnsafe(asked, r);
     }
   };
-  // The folders tasks began in while the core runs, which `runChecks`
-  // watches beside its results' folders; `rewatch` asks it to watch again
-  // when one isn't under a folder it watches.
+  // The folders tasks began in while the core runs, each also where it lies
+  // (`lyingAt`), which `runChecks` watches beside its results' folders;
+  // `rewatch` asks it to watch again when one isn't under a folder it
+  // watches.
   const begunIn = new Map<string, string>(); // folder → its volume
   let rewatch: ((folder: string) => void) | undefined;
   // Asks it to watch the look-in folders again, as when the user's change.
   let lookAgain: (() => void) | undefined;
-  const begunInFolder = (folder: string, volume: string) => {
-    if (begunIn.has(folder)) return;
-    begunIn.set(folder, volume);
-    rewatch?.(folder);
-  };
+  const begunInFolder = (folder: string, volume: string) =>
+    Effect.gen(function* () {
+      if (begunIn.has(folder)) return;
+      for (const f of [folder, yield* lyingAt(folder)]) {
+        begunIn.set(f, volume);
+        rewatch?.(f);
+      }
+    });
+  // Where a folder lies on its volume, as a record names it: itself, unless a
+  // link leads out of the volume its path is on.
+  const lyingAt = (folder: string) =>
+    Effect.map(host.volumeOf(folder), (v) => path.join(v.mount, v.within));
   // The results not removed with a file at one of `paths` or under it, on
   // the volume mounted deepest above it where `at` says.
   const resultsAt = (at: ReadonlyMap<string, string | undefined>, paths: ReadonlyArray<string>) =>
@@ -3835,19 +4135,30 @@ export const makeLibrary = (
   // list's folders; and those the user added (`lookIn`), resolved as a
   // folder choice is (`LibraryHost.folderAt`).  A result's on a volume not
   // mounted is left out; a list's or the user's folder that isn't there
-  // walks as empty.
+  // walks as empty.  The home folder, one above it and a drive's root are left
+  // out where only a result with no task names them: nobody chose them for this
+  // Arroxy's downloads, and a walk or a watch there takes in all a person has.
   const lookInFolders = Effect.gen(function* () {
     const mounts = new Map<string, string | undefined>();
     const folders: Array<string> = [];
-    for (const r of yield* sql<{ volume: string; within: string; own: number }>`
-      SELECT DISTINCT root_volume AS volume, root AS within, 0 AS own FROM library_results
-        WHERE deleted IS NULL AND root IS NOT NULL
-      UNION SELECT DISTINCT volume, stem, 1 FROM library_results
+    const home = yield* host.folderAt("~");
+    for (const r of yield* sql<{
+      volume: string;
+      within: string;
+      own: number;
+      untasked: number;
+    }>`
+      SELECT DISTINCT root_volume AS volume, root AS within, 0 AS own, 0 AS untasked
+        FROM library_results WHERE deleted IS NULL AND root IS NOT NULL
+      UNION SELECT DISTINCT volume, stem, 1, task IS NULL FROM library_results
         WHERE deleted IS NULL AND root IS NULL`) {
       if (!mounts.has(r.volume)) mounts.set(r.volume, yield* host.mountOf(r.volume));
       const mount = mounts.get(r.volume);
-      if (mount !== undefined)
-        folders.push(path.join(mount, r.own === 1 ? path.dirname(r.within) : r.within));
+      if (mount === undefined) continue;
+      const within = r.own === 1 ? path.dirname(r.within) : r.within;
+      const folder = path.join(mount, within);
+      if (r.untasked === 1 && (within === "." || isWithin(home, folder))) continue;
+      folders.push(folder);
     }
     for (const l of yield* sql<{ folder: string; names: string }>`
       SELECT DISTINCT folder, names FROM library_list_folders`)
@@ -3898,10 +4209,16 @@ export const makeLibrary = (
 
   // Every file under the look-in folders walked since their volume last
   // mounted, by path, size, file ID and name, kept while the core runs and
-  // brought up to date at each path a watch tells of (`reindex`); `indexed`,
-  // each folder walked, with its volume.  Why: a search then reads no
+  // brought up to date at each path a watch tells of (`reindex`) and, where
+  // no watch does, by a look (`readNames`); `indexed`, each folder walked,
+  // with its volume and when it was last read.  Why: a search then reads no
   // folder again, and a file found missing later is matched at once.
-  const indexed = new Map<string, string>();
+  const indexed = new Map<string, { readonly volume: string; readonly read: Micros }>();
+  // The files a look saw the names of alone, by name, each with the folder
+  // it was read under: one becomes the index's once its stat is read
+  // (`takeNamed`).  Why: over a share a stat costs several round trips, and
+  // a renamed folder brings thousands of new names at once.
+  const named = new Map<string, Map<string, WalkedFrom>>();
   const index = (() => {
     const byAt = new Map<string, Spotted>();
     const bySize = new Map<number, Set<Spotted>>();
@@ -3958,6 +4275,12 @@ export const makeLibrary = (
         put(byIno, inoKey(f.volume, f.ino), f);
         put(byName, nameOf(f.at), f);
       },
+      has: (at: string) => byAt.has(at),
+      // The files held in the folder `dir`, and the folders in it that hold any.
+      within: (dir: string) => [
+        ...[...(byDir.get(dirKey(dir)) ?? [])].map((f) => f.at),
+        ...(kids.get(dirKey(dir)) ?? []),
+      ],
       // Forgets every file at or under `p`, or on one of `volumes`.
       forget: (p: string | undefined, volumes: ReadonlyArray<string> = []) => {
         if (volumes.length > 0)
@@ -3967,6 +4290,7 @@ export const makeLibrary = (
         const top = path.resolve(p);
         const own = byAt.get(top);
         if (own !== undefined) remove(own);
+        kids.get(dirKey(path.dirname(top)))?.delete(top);
         for (const dirs = [top]; dirs.length > 0;) {
           const dir = dirKey(dirs.pop()!);
           for (const f of byDir.get(dir) ?? []) remove(f);
@@ -3981,13 +4305,6 @@ export const makeLibrary = (
     };
   })();
 
-  // Folders a walk never enters: hidden ones, which hold Arroxy's work
-  // folders and the trash on macOS and Linux; Windows' Recycle Bin; and
-  // macOS's Library in the home folder (`LibraryHost.folderAt`'s `~`).
-  const passedOver = (dir: string, name: string, home: string) =>
-    name.startsWith(".") ||
-    name.toLowerCase() === "$recycle.bin" ||
-    path.join(dir, name) === path.join(home, "Library");
   // Whether `p`, under the look-in folder `folder`, is a path no walk
   // indexes: one in a folder passed over, or a file of the OS's own.
   const unindexed = (folder: string, p: string, home: string) => {
@@ -4001,25 +4318,50 @@ export const makeLibrary = (
     }
     return osOwn.has(path.basename(p).toLowerCase());
   };
+  // The files a look found to be no file of its folder's volume, as those of
+  // one mounted under it, whose stat no later look reads again.
+  const foreign = new Set<string>();
+  // Forgets the names (`named`) under `folder`, or on one of `volumes`.
+  // `index.forget` leaves them: one that is gone is dropped at its stat.
+  const forgetNames = (folder: string | undefined, volumes: ReadonlyArray<string> = []) => {
+    foreign.clear();
+    for (const [name, files] of named) {
+      for (const [at, { v }] of files)
+        if (volumes.includes(v.key) || (folder !== undefined && isWithin(at, folder)))
+          files.delete(at);
+      if (files.size === 0) named.delete(name);
+    }
+  };
+  // The folder a walk began in: its volume, and its device.
+  interface WalkedFrom {
+    readonly top: string;
+    readonly v: { readonly key: string; readonly within: string };
+    readonly dev: FileStat["dev"];
+  }
+  // Indexes the file at `at` a walk from `from` read `s` of.
+  const indexAt = ({ top, v }: WalkedFrom, at: string, s: FileStat) => {
+    const within = path.join(v.within, path.relative(top, at));
+    const f = spottedAt(at, { key: v.key, within }, s);
+    index.add(f);
+    return f;
+  };
   // Indexes `top` and every file under it on its volume: names and one stat
   // per file, never its contents.  It yields between folders, so a long
   // walk lets other work run; Host has no slot to pace it by.  Answers the
   // files it indexed, undefined when nothing is at `top`.  Fails `Offline`
   // when the volume stops answering; a folder it can't list is passed over.
-  const walkInto = (top: string) =>
+  // `names`: of a folder it reads the names alone, forgets each file the
+  // index holds that is there no more, keeps each new name for later
+  // (`named`), and answers no files.
+  const walkInto = (top: string, names = false) =>
     Effect.gen(function* () {
       const st = yield* disk.stat(top);
       if (st === undefined) return undefined;
       const home = yield* host.folderAt("~");
-      const v = yield* host.volumeOf(top);
+      const from: WalkedFrom = { top, v: yield* host.volumeOf(top), dev: st.dev };
       const added: Array<Spotted> = [];
-      const add = (at: string, s: FileStat) => {
-        const f = spottedAt(at, { key: v.key, within: path.relative(v.mount, at) }, s);
-        index.add(f);
-        added.push(f);
-      };
       if (!st.dir) {
-        if (st.file) add(top, st);
+        if (st.file) added.push(indexAt(from, top, st));
         return added;
       }
       const dirs = [top];
@@ -4030,6 +4372,10 @@ export const makeLibrary = (
           if (isOffline(listed.failure)) return yield* Effect.fail(listed.failure);
           continue;
         }
+        if (names) {
+          const there = new Set(listed.success.map((e) => path.join(dir, e.name)));
+          for (const at of index.within(dir)) if (!there.has(at)) index.forget(at);
+        }
         for (const e of listed.success) {
           const at = path.join(dir, e.name);
           if (e.dir) {
@@ -4037,18 +4383,65 @@ export const makeLibrary = (
             continue;
           }
           if (!e.file || osOwn.has(e.name.toLowerCase())) continue;
-          const s = yield* Effect.result(disk.stat(at));
-          if (s._tag === "Failure") {
-            if (isOffline(s.failure)) return yield* Effect.fail(s.failure);
+          if (names) {
+            if (index.has(at) || foreign.has(at)) continue;
+            const key = clashKey(e.name);
+            const alike = named.get(key);
+            if (alike === undefined) named.set(key, new Map([[at, from]]));
+            else alike.set(at, from);
             continue;
           }
-          // A file of a volume mounted under the folder is that volume's.
-          if (s.success !== undefined && s.success.file && s.success.dev === st.dev)
-            add(at, s.success);
+          const f = yield* statInto(from, at);
+          if (f !== undefined) added.push(f);
         }
       }
       return added;
     });
+  // Indexes the file at `at`, seen by a walk from `from`, by its stat;
+  // undefined for none, one it can't read, or one of a volume mounted under
+  // the folder, which is that volume's.  Fails `Offline`.
+  const statInto = (from: WalkedFrom, at: string) =>
+    Effect.gen(function* () {
+      const s = yield* Effect.result(disk.stat(at));
+      if (s._tag === "Failure")
+        return isOffline(s.failure) ? yield* Effect.fail(s.failure) : undefined;
+      if (s.success === undefined || !s.success.file) return undefined;
+      if (s.success.dev === from.dev) return indexAt(from, at, s.success);
+      foreign.add(at);
+      return undefined;
+    });
+  // Indexes the files on `volumes` known by name alone (`named`): those with
+  // the name of one of `missing`, or every one without.  A volume that stops
+  // answering joins `silent`, and the files on one of those are left as they
+  // are.
+  const takeNamed = (
+    volumes: ReadonlySet<string>,
+    missing?: ReadonlyArray<Missing>,
+    silent = new Set<string>(),
+  ) =>
+    Effect.gen(function* () {
+      const keys =
+        missing === undefined
+          ? [...named.keys()]
+          : new Set(missing.map((m) => clashKey(path.basename(m.path))));
+      for (const key of keys)
+        for (const [at, from] of named.get(key) ?? []) {
+          if (!volumes.has(from.v.key) || silent.has(from.v.key)) continue;
+          if ((yield* Effect.result(statInto(from, at)))._tag === "Failure") {
+            silent.add(from.v.key);
+            continue;
+          }
+          const alike = named.get(key);
+          alike?.delete(at);
+          if (alike?.size === 0) named.delete(key);
+        }
+    });
+  // The folders a search walks first: those not indexed yet, every one, or
+  // none.
+  type Walks = "unread" | "all" | "none";
+  // The look-in folders whose volume stopped answering as they were last
+  // walked, left unindexed.
+  let silentFolders: ReadonlyArray<string> = [];
   // Indexes each look-in folder not indexed yet, or every one when
   // `fresh`, and forgets those that are look-in folders no more.  A folder
   // that isn't there stays unindexed.  Answers the folders whose volume
@@ -4060,23 +4453,28 @@ export const makeLibrary = (
         if (!folders.includes(f)) {
           indexed.delete(f);
           index.forget(f);
+          forgetNames(f);
         }
       const away: Array<string> = [];
       for (const f of folders) {
         if (!fresh && indexed.has(f)) continue;
         index.forget(f);
+        forgetNames(f);
         indexed.delete(f);
         walking = f;
+        const read = yield* now;
         yield* Effect.gen(function* () {
           const r = yield* Effect.result(walkInto(f));
           if (r._tag === "Success") {
-            if (r.success !== undefined) indexed.set(f, (yield* host.volumeOf(f)).key);
+            if (r.success !== undefined)
+              indexed.set(f, { volume: (yield* host.volumeOf(f)).key, read });
           } else {
             index.forget(f);
             if (isOffline(r.failure)) away.push(f);
           }
         }).pipe(Effect.ensuring(Effect.sync(() => (walking = undefined))));
       }
+      silentFolders = away;
       return away;
     });
   // The look-in folder being walked now (`indexFolders`), which may have
@@ -4493,8 +4891,8 @@ export const makeLibrary = (
   // A file found matches nothing below this size: small files share
   // contents too often to tell apart.
   const MIN_MATCH = 1024;
-  // How many files nearby a pick one transaction relocates.
-  const NEARBY_WRITTEN = 100;
+  // How many found files one transaction relocates.
+  const WRITTEN_AT_ONCE = 100;
 
   // A missing file's relocation to a file found, and whether it then
   // differs from what Arroxy delivered.
@@ -4597,14 +4995,22 @@ export const makeLibrary = (
   // unknown rather than not there.  A file found is read again before it is
   // taken: one the index holds but that is now another file, or none, is
   // indexed again and the match tried again.  Under `searchLock`.
-  const search = (missing: ReadonlyArray<Missing>, fresh: boolean) =>
+  // `byId`: those only their own file ID finds, since what is known may hold
+  // a copy and not yet the file.
+  const search = (
+    missing: ReadonlyArray<Missing>,
+    walks: Walks,
+    byId: ReadonlySet<Missing> = new Set(),
+  ) =>
     Effect.gen(function* () {
-      const away = yield* indexFolders(fresh);
+      const away = walks === "none" ? [] : yield* indexFolders(walks === "all");
       const recorded = yield* recordedNow;
       const read = { ...hasher(), looseOf: loose(recorded) };
       const { state } = read;
       const taken = new Set<string>();
       const found = new Map<Missing, Relocation>();
+      // Those whose match gave no answer: another may be a copy.
+      const unsure = new Set<Missing>();
       const candidates = new Map<Missing, Array<string>>();
       const offer = (m: Missing, at: string) => {
         const c = candidates.get(m) ?? [];
@@ -4612,13 +5018,29 @@ export const makeLibrary = (
       };
       for (const match of matchers)
         for (const m of missing) {
-          if (found.has(m)) continue;
+          if (found.has(m) || unsure.has(m)) continue;
+          if (byId.has(m) && match !== matchers[0]) continue;
           const free = (c: Spotted) =>
             c.size >= MIN_MATCH && !taken.has(inoKey(c.volume, c.ino)) && !recorded(c, m);
-          let r = yield* match(m, free, read);
+          // Its match, none where a file that may be it gave no answer.
+          const matched = Effect.gen(function* () {
+            const before = state.offline;
+            state.offline = false;
+            const r = yield* match(m, free, read);
+            const silent = state.offline;
+            if (silent) unsure.add(m);
+            state.offline ||= before;
+            return silent ? undefined : r;
+          });
+          let r = yield* matched;
           for (let tries = 0; r !== undefined && !("candidate" in r); tries++) {
-            if (yield* stillThere(r.to)) break;
-            r = tries < 2 ? yield* match(m, free, read) : undefined;
+            const there = yield* thereNow(r.to);
+            if (there === "ok") break;
+            if (there === "offline") {
+              state.offline = true;
+              unsure.add(m);
+            }
+            r = there === "stale" && tries < 2 ? yield* matched : undefined;
           }
           if (r === undefined) continue;
           if ("candidate" in r) offer(m, r.candidate);
@@ -4632,7 +5054,7 @@ export const makeLibrary = (
           for (const c of index.byName(m.path))
             if (!taken.has(inoKey(c.volume, c.ino)) && !recorded(c, m)) offer(m, c.at);
       for (const m of found.keys()) candidates.delete(m);
-      return { found, candidates, away: away.length > 0 || state.offline };
+      return { found, candidates, away: away.length > 0 || state.offline, unread: state.offline };
     });
   // Whether the file the index holds at `c.at` is still there as it
   // holds it, with its file ID, size and time (`ok`); else the index takes
@@ -4650,15 +5072,91 @@ export const makeLibrary = (
         st.success.mtime === c.mtime
       )
         return "ok" as const;
+      if (st._tag === "Failure" && isOffline(st.failure)) return "offline" as const;
       index.forget(c.at);
       yield* Effect.ignore(walkInto(c.at));
-      return st._tag === "Failure" && isOffline(st.failure)
-        ? ("offline" as const)
-        : ("stale" as const);
+      return "stale" as const;
     });
-  const stillThere = (c: Spotted) => Effect.map(thereNow(c), (v) => v === "ok");
   // One search at a time, and the index changes only under it.
   const searchLock = Semaphore.makeUnsafe(1);
+  // A look: brings the index up to date for `missing`, each on a mounted
+  // volume, with the names in those of `folders` walked before, and the
+  // stats those that are new need.  The folders on the volumes of `missing`
+  // go first, and the others are read only for one not on them.  A new
+  // name's stat is read first where a missing file had that name, and there
+  // only the file's own ID ends the look, since a copy may have its name;
+  // else every new one's, so the matchers choose among all of them.  A
+  // volume that stops answering is passed over, and the look ends once only
+  // files on such are left; answers those volumes.  Under `searchLock`.
+  const readNames = (missing: ReadonlyArray<Missing>, folders: ReadonlyArray<string>) =>
+    Effect.gen(function* () {
+      let left = missing;
+      const silent = new Set<string>();
+      const none = () => left.every((m) => silent.has(m.volume));
+      const own = new Set(missing.map((m) => m.volume));
+      const volumeOf = (f: string) => indexed.get(f)?.volume ?? "";
+      const near = (f: string) => own.has(volumeOf(f));
+      const volumes = new Set([...own, ...folders.map(volumeOf)]);
+      for (const some of [folders.filter(near), folders.filter((f) => !near(f))]) {
+        for (const f of some) {
+          const was = indexed.get(f);
+          if (was === undefined || silent.has(was.volume)) continue;
+          const read = yield* now;
+          const r = yield* Effect.result(walkInto(f, true));
+          if (r._tag === "Failure") {
+            if (isOffline(r.failure)) silent.add(was.volume);
+          } else if (r.success === undefined) {
+            index.forget(f);
+            forgetNames(f);
+            indexed.delete(f);
+          } else indexed.set(f, { ...was, read });
+          if (none()) return silent;
+        }
+        yield* takeNamed(volumes, left, silent);
+        if (none()) return silent;
+        const { found } = yield* search(left, "unread", new Set(left));
+        left = left.filter((m) => !found.has(m));
+        if (left.length === 0) return silent;
+      }
+      yield* takeNamed(volumes, undefined, silent);
+      return silent;
+    });
+  // How many of a person's asks are at a search now (`pressing`); `calm`
+  // open while none is, `pressed` while one is.
+  let presses = 0;
+  const calm = Latch.makeUnsafe(true);
+  const pressed = Latch.makeUnsafe(false);
+  // A person's ask, `ask`, under `searchLock`, which waits for no search of
+  // the search fiber's: that one stops, and is taken up again after
+  // (`givingWay`).
+  const pressing = <A, E, R>(ask: Effect.Effect<A, E, R>) =>
+    Effect.acquireUseRelease(
+      Effect.sync(() => {
+        presses++;
+        calm.closeUnsafe();
+        pressed.openUnsafe();
+      }),
+      () => searchLock.withPermits(1)(ask),
+      () =>
+        Effect.sync(() => {
+          if (--presses > 0) return;
+          pressed.closeUnsafe();
+          calm.openUnsafe();
+        }),
+    );
+  // Runs the search fiber's `work`, from the start again for each person's
+  // ask that comes meanwhile (`pressing`), after it.
+  const givingWay = <E, R>(work: Effect.Effect<void, E, R>): Effect.Effect<void, E, R> =>
+    Effect.gen(function* () {
+      for (;;) {
+        yield* calm.await;
+        const done = yield* Effect.raceFirst(
+          Effect.as(work, true),
+          Effect.as(pressed.await, false),
+        );
+        if (done) return;
+      }
+    });
 
   // Where a file recorded beside `media` goes with it, from the folder of
   // `media`'s new place: the same name with the media's stem changed, or
@@ -4767,18 +5265,21 @@ export const makeLibrary = (
       const offline = seen.filter(([, v]) => v === "offline").map(([r]) => r);
       if (rs.length === 0) return { landed: [], stale, offline };
       const at = yield* now;
-      const { landed, lists } = yield* sql.withTransaction(
-        Effect.gen(function* () {
-          const landed = new Set<Relocation>();
-          const holders = yield* holdersNow;
-          for (const r of rs) {
-            const { m, to } = r;
-            if (goingAway.has(m.result)) continue;
-            if (r.beside !== undefined && !landed.has(r.beside)) continue;
-            const there = holders.at(to).filter((o) => !isSame(o, m));
-            if (holders.making(to) || there.some((o) => !yieldsTo(m, o, to))) continue;
-            if (holders.withId(to).some((o) => keepsFile(m, o, to))) continue;
-            const rows = yield* sql`UPDATE library_files SET volume = ${to.volume},
+      // In one step with noting what is still to do for them, so a press
+      // meanwhile leaves none of it undone.
+      const { landed, lists } = yield* sql
+        .withTransaction(
+          Effect.gen(function* () {
+            const landed = new Set<Relocation>();
+            const holders = yield* holdersNow;
+            for (const r of rs) {
+              const { m, to } = r;
+              if (goingAway.has(m.result)) continue;
+              if (r.beside !== undefined && !landed.has(r.beside)) continue;
+              const there = holders.at(to).filter((o) => !isSame(o, m));
+              if (holders.making(to) || there.some((o) => !yieldsTo(m, o, to))) continue;
+              if (holders.withId(to).some((o) => keepsFile(m, o, to))) continue;
+              const rows = yield* sql`UPDATE library_files SET volume = ${to.volume},
                 path = ${to.within}, size = ${to.size}, mtime = ${to.mtime}, relocated = ${at},
                 changed = ${r.changed ? 1 : 0}, seen = ${at}, file_id = ${to.id}, not_found = NULL
               WHERE result = ${m.result} AND volume = ${m.volume} AND path = ${m.path}
@@ -4792,46 +5293,63 @@ export const makeLibrary = (
                 AND NOT EXISTS (SELECT 1 FROM library_making_files k WHERE k.volume = ${m.volume}
                   AND k.was = ${m.path})
               RETURNING 1`;
-            if (rows.length === 0) continue;
-            landed.add(r);
-            yield* takePlace(m.result, to.volume, [to.within, ...there.map((o) => o.path)], at);
-            holders.moved(m, to, there);
-            if (isMedia(m) && chapterOf(m.part) === undefined)
-              yield* sql`UPDATE library_results SET volume = ${to.volume},
+              if (rows.length === 0) continue;
+              landed.add(r);
+              yield* takePlace(m.result, to.volume, [to.within, ...there.map((o) => o.path)], at);
+              holders.moved(m, to, there);
+              if (isMedia(m) && chapterOf(m.part) === undefined)
+                yield* sql`UPDATE library_results SET volume = ${to.volume},
                   stem = ${path.join(path.dirname(to.within), path.basename(to.within, path.extname(to.within)))}
                 WHERE id = ${m.result} AND volume = ${m.volume}
                   AND stem = ${path.join(path.dirname(m.path), path.basename(m.path, path.extname(m.path)))}`;
-          }
-          // What a result brought back leaves on the drive that never came
-          // back has lost its place (`lostPlace`), on the new one: it would
-          // read offline for good, and Remove refuses such a result, but a
-          // file there now that isn't known to be it is the user's.
-          for (const { m, to } of landed)
-            if (isMedia(m) && neverHere(m)) {
-              yield* sql`UPDATE library_files
+            }
+            // What a result brought back leaves on the drive that never came
+            // back has lost its place (`lostPlace`), on the new one: it would
+            // read offline for good, and Remove refuses such a result, but a
+            // file there now that isn't known to be it is the user's.
+            for (const { m, to } of landed)
+              if (isMedia(m) && neverHere(m)) {
+                yield* sql`UPDATE library_files
                 SET volume = ${to.volume}, not_found = ${at}, seen = ${at}, file_id = NULL
                 WHERE result = ${m.result} AND volume = ${m.volume}
                   AND seen IS NULL AND not_found IS NULL`;
-              // The result's own place goes with it, whichever of its media
-              // files the pick was.
-              yield* sql`UPDATE library_results SET volume = ${to.volume},
+                // The result's own place goes with it, whichever of its media
+                // files the pick was.
+                yield* sql`UPDATE library_results SET volume = ${to.volume},
                   stem = ${to.within.slice(0, to.within.length - path.extname(to.within).length)}
                 WHERE id = ${m.result} AND volume = ${m.volume}`;
+              }
+            const lists = new Map<string, ItemKey>();
+            for (const result of new Set([...landed].map((r) => r.m.result))) {
+              yield* sql`UPDATE library_results SET revision = revision + 1 WHERE id = ${result}`;
+              yield* changed({ type: "result", key: result });
+              for (const l of yield* markPlaylistsOf(result)) lists.set(`${l.site}/${l.id}`, l);
             }
-          const lists = new Map<string, ItemKey>();
-          for (const result of new Set([...landed].map((r) => r.m.result))) {
-            yield* sql`UPDATE library_results SET revision = revision + 1 WHERE id = ${result}`;
-            yield* changed({ type: "result", key: result });
-            for (const l of yield* markPlaylistsOf(result)) lists.set(`${l.site}/${l.id}`, l);
-          }
-          return { landed: [...landed], lists: [...lists.values()] };
-        }),
-      );
-      for (const r of landed) checkedAt.set(r.m.result, at);
-      yield* searchDisplaced;
+            return { landed: [...landed], lists: [...lists.values()] };
+          }),
+        )
+        .pipe(
+          Effect.tap(({ landed, lists }) =>
+            Effect.sync(() => {
+              for (const r of landed) {
+                checkedAt.set(r.m.result, at);
+                if (isMedia(r.m)) besideDue.add(r);
+              }
+              for (const l of lists) listsDue.set(itemKeyOf(l), l);
+            }),
+          ),
+          Effect.andThen((done) => Effect.as(searchDisplaced, done)),
+          Effect.uninterruptible,
+        );
       yield* writeDue(lists);
+      for (const l of lists) listsDue.delete(itemKeyOf(l));
       return { landed, stale, offline };
     });
+  // What a search a press stopped (`givingWay`) had yet to do for the files
+  // it relocated, which its next pass does first: the media files whose
+  // extras are to be found beside them, and the lists to write again.
+  const besideDue = new Set<Relocation>();
+  const listsDue = new Map<string, ItemKey>();
   // The other files of the result `media` brings back from a drive that
   // never came back (`neverHere`), each where it would be beside it, taken
   // only at its own size, which with its name and place is all that is known
@@ -4862,8 +5380,20 @@ export const makeLibrary = (
       }
       return out;
     });
+  // Writes the extras found beside each media file of `landed` (`besideOf`).
+  const writeBeside = (landed: ReadonlyArray<Relocation>) =>
+    Effect.gen(function* () {
+      const anothers = anothersFile();
+      const after = yield* Effect.cached(recordedNow);
+      const beside = yield* Effect.forEach(landed, (r) =>
+        isMedia(r.m) ? besideOf(r, after, anothers) : Effect.succeed([]),
+      );
+      const then = yield* writeRelocations(beside.flat());
+      for (const r of landed) besideDue.delete(r);
+      return then;
+    });
   // Writes each relocation, then the extras found beside each media
-  // file's that landed (`besideOf`); one from a drive that never came back
+  // file's that landed (`writeBeside`); one from a drive that never came back
   // is written with the rest of its result's files (`companionsOf`).
   // Answers as `writeRelocations`.
   const writeWithBeside = (rs: ReadonlyArray<Relocation>) =>
@@ -4875,16 +5405,29 @@ export const makeLibrary = (
         isMedia(r.m) && neverHere(r.m) ? companionsOf(r, rs, before, anothers) : Effect.succeed([]),
       );
       const first = yield* writeRelocations([...rs, ...along.flat()]);
-      const after = yield* Effect.cached(recordedNow);
-      const beside = yield* Effect.forEach(first.landed, (r) =>
-        isMedia(r.m) ? besideOf(r, after, anothers) : Effect.succeed([]),
-      );
-      const then = yield* writeRelocations(beside.flat());
+      const then = yield* writeBeside(first.landed);
       return {
         landed: [...first.landed, ...then.landed],
         stale: [...first.stale, ...then.stale],
         offline: [...first.offline, ...then.offline],
       };
+    });
+  // As `writeWithBeside`, a few to a transaction, so no other write, no press
+  // and no quit waits for a renamed folder's thousands.
+  const writeInTurn = (rs: ReadonlyArray<Relocation>) =>
+    Effect.gen(function* () {
+      const all = {
+        landed: [] as Array<Relocation>,
+        stale: [] as Array<Relocation>,
+        offline: [] as Array<Relocation>,
+      };
+      for (let i = 0; i < rs.length; i += WRITTEN_AT_ONCE) {
+        const w = yield* writeWithBeside(rs.slice(i, i + WRITTEN_AT_ONCE));
+        all.landed.push(...w.landed);
+        all.stale.push(...w.stale);
+        all.offline.push(...w.offline);
+      }
+      return all;
     });
   // Searches for `missing` and writes what it found.  A media file found
   // that is no longer the one matched by the time it is written, as one
@@ -4892,18 +5435,24 @@ export const makeLibrary = (
   // now saying what is there, so a true copy elsewhere is taken in the same
   // search.  Answers each file as its last search left it, `away` when
   // either search found a volume that stopped answering, and the writes of
-  // both, as `writeWithBeside` does.  Under `searchLock`.
-  const searchAndWrite = (missing: ReadonlyArray<Missing>, fresh: boolean) =>
+  // both, as `writeWithBeside` does.  `byId` as for `search`.  Under
+  // `searchLock`.
+  const searchAndWrite = (
+    missing: ReadonlyArray<Missing>,
+    walks: Walks,
+    byId?: ReadonlySet<Missing>,
+  ) =>
     Effect.gen(function* () {
-      const s = yield* search(missing, fresh);
-      const w = yield* writeWithBeside([...s.found.values()]);
+      const s = yield* search(missing, walks, byId);
+      const w = yield* writeInTurn([...s.found.values()]);
       const again = w.stale.filter((r) => s.found.get(r.m) === r);
       if (again.length === 0) return { ...s, ...w };
       const s2 = yield* search(
         again.map((r) => r.m),
-        false,
+        walks === "none" ? "none" : "unread",
+        byId,
       );
-      const w2 = yield* writeWithBeside([...s2.found.values()]);
+      const w2 = yield* writeInTurn([...s2.found.values()]);
       const found = new Map(s.found);
       const candidates = new Map(s.candidates);
       for (const r of again) {
@@ -4917,6 +5466,7 @@ export const makeLibrary = (
         found,
         candidates,
         away: s.away || s2.away,
+        unread: s.unread || s2.unread,
         landed: [...w.landed, ...w2.landed],
         stale: [...w.stale.filter((r) => !again.includes(r)), ...w2.stale],
         offline: [...w.offline, ...w2.offline],
@@ -4927,23 +5477,170 @@ export const makeLibrary = (
   // volume, of `results` or of every result, relocating each it finds;
   // with `added`, the files a watch's paths just indexed, less those on
   // record (`notOnRecord`), only those whose size, file ID or name one of
-  // them has, or whose key one may hold.
-  const searchFor = (results: ReadonlyArray<string> | undefined, added?: ReadonlyArray<Spotted>) =>
+  // them has, or whose key one may hold.  Those of `results` are owed a look
+  // since `asked` (`lookForOwed`), and where one is due only a file's own ID
+  // finds it before that: what the index holds else may be a copy.
+  const searchFor = (
+    results: ReadonlyArray<string> | undefined,
+    added?: ReadonlyArray<Spotted>,
+    asked: Micros = 0,
+  ) =>
     searchLock.withPermits(1)(
       Effect.gen(function* () {
         const news = added === undefined ? undefined : yield* notOnRecord(added);
         if (news?.length === 0) return;
         const mayBe = news === undefined ? () => true : mayBeAmong(news);
-        const missing = (yield* rowsOf(results)).filter(
-          (m) => isMedia(m) && m.at !== undefined && mayBe(m),
-        );
+        const rows = (yield* rowsOf(results)).filter((m) => isMedia(m) && mayBe(m));
+        if (results === undefined) {
+          // Those owed a look wait for it, but a watch may tell of one's file.
+          const missing = rows.filter(
+            (m) => m.at !== undefined && (added !== undefined || !owed.has(m.result)),
+          );
+          if (missing.length === 0) return;
+          yield* indexFolders(false);
+          const byId = yield* besideSilence(missing);
+          // Those are owed a look too, once their drive answers.
+          for (const { result } of byId) {
+            if (owed.has(result)) continue;
+            owed.set(result, { since: 0, searched: undefined });
+            asksLeft = 3;
+          }
+          for (const m of missing) if (owed.has(m.result)) byId.add(m);
+          yield* searchAndWrite(missing, "none", byId);
+          return;
+        }
+        for (const m of rows) owed.set(m.result, { since: asked, searched: undefined });
+        const missing = rows.filter((m) => m.at !== undefined);
         if (missing.length === 0) return;
-        yield* searchAndWrite(missing, false);
+        asksLeft = 3;
+        const due = (yield* foldersDue(missing)).length > 0;
+        yield* takeNamed(new Set(missing.map((m) => m.volume)), missing);
+        yield* indexFolders(false);
+        const byId = due ? new Set(missing) : yield* besideSilence(missing);
+        const s = yield* searchAndWrite(missing, "none", byId);
+        searchedAll(
+          missing.filter((m) => !byId.has(m)),
+          s,
+        );
       }),
     );
+  // The results a file of which went missing, until a look for them
+  // (`lookForOwed`): since when, and the index's version once every matcher
+  // was tried on all it held and every file answered.
+  const owed = new Map<string, { readonly since: Micros; searched: number | undefined }>();
+  // How many more times they are looked for again as Host says a drive
+  // answers, or tells of another change, until another file goes missing: a
+  // share that answers slowly isn't asked over and over.
+  let asksLeft = 0;
+  // After a search of `missing` with every matcher, `s`.
+  const searchedAll = (
+    missing: ReadonlyArray<Missing>,
+    s: { readonly unread: boolean; readonly offline: ReadonlyArray<unknown> },
+  ) => {
+    const answered = !s.unread && s.offline.length === 0;
+    for (const m of missing) {
+      const o = owed.get(m.result);
+      if (o !== undefined) o.searched = answered ? index.version() : undefined;
+    }
+  };
+  // No look before then: each is followed by a rest, so that files deleted
+  // one after another, or many at once, keep no drive busy.
+  let restUntil: Micros = 0;
+  let resting = false;
+  const REST_TIMES = 10;
+  const REST_AT_LEAST: Micros = 10_000_000;
+  // The folders the watch covered when it was last set (`runChecks`), which
+  // need no look.
+  let watched: ReadonlyArray<string> = [];
+  // The folders a look for `missing`, results in `owed`, reads: those last
+  // read before one of them went missing, which no watch covers.  A share is
+  // read for its own files alone, so a file deleted on another drive never
+  // wakes a NAS; Find it reads them all.
+  const foldersDue = (missing: ReadonlyArray<Missing>) =>
+    Effect.gen(function* () {
+      const due: Array<string> = [];
+      for (const [f, { volume, read }] of indexed) {
+        const of = missing.filter((m) => read < (owed.get(m.result)?.since ?? 0));
+        if (of.length === 0) continue;
+        if (!of.some((m) => m.volume === volume)) {
+          const mount = yield* host.mountOf(volume);
+          if (mount === undefined || (yield* host.onShare(mount))) continue;
+        }
+        if (watched.length > 0) {
+          const lies = yield* lyingAt(f);
+          if (watched.some((w) => isWithin(lies, w))) continue;
+        }
+        due.push(f);
+      }
+      return due;
+    });
+  // Those of `missing` whose own drive gave no answer, one of `silent` or one
+  // with a folder that didn't as it was last walked: their file may lie there
+  // still, so a copy elsewhere isn't taken for it.
+  const besideSilence = (
+    missing: ReadonlyArray<Missing>,
+    silent: ReadonlySet<string> = new Set(),
+  ) =>
+    Effect.gen(function* () {
+      const out = new Set<Missing>();
+      if (silent.size === 0 && silentFolders.length === 0) return out;
+      for (const m of missing) {
+        const mount = yield* host.mountOf(m.volume);
+        if (mount === undefined || silent.has(m.volume)) out.add(m);
+        else
+          for (const f of silentFolders)
+            if (isWithin(f, mount) && (yield* host.onShare(f)) === (yield* host.onShare(mount)))
+              out.add(m);
+      }
+      return out;
+    });
+  // Looks for the files owed one (`readNames`), and answers undefined; or how
+  // long to wait first, in µs, while the last look's rest lasts.  A file
+  // stays owed while its drive isn't mounted, and where a file or a folder
+  // that may be it gave no answer: it is looked for again as Host says a
+  // drive answers (`asksLeft`), or with the next file to go missing,
+  // never by a timer, which would wake the drive.
+  const lookForOwed = searchLock.withPermits(1)(
+    Effect.gen(function* () {
+      const rows = (yield* rowsOf([...owed.keys()])).filter(isMedia);
+      const still = new Set(rows.map((m) => m.result));
+      for (const r of owed.keys()) if (!still.has(r)) owed.delete(r);
+      const missing = rows.filter((m) => m.at !== undefined);
+      if (missing.length === 0) return undefined;
+      const due = yield* foldersDue(missing);
+      const own = new Set(missing.map((m) => m.volume));
+      const reads =
+        due.length > 0 ||
+        (yield* lookInFolders).some((f) => !indexed.has(f)) ||
+        [...named.values()].some((files) => [...files.values()].some((f) => own.has(f.v.key)));
+      const begun = yield* now;
+      if (reads && begun < restUntil) return restUntil - begun;
+      let silent: ReadonlySet<string> = new Set();
+      if (reads) {
+        silent = yield* readNames(missing, due);
+        const ended = yield* now;
+        restUntil = ended + Math.max(REST_AT_LEAST, REST_TIMES * (ended - begun));
+      }
+      const byId = yield* besideSilence(missing, silent);
+      const left = missing.filter((m) => owed.get(m.result)?.searched !== index.version());
+      if (left.length > 0) {
+        const s = yield* searchAndWrite(left, "none", byId);
+        searchedAll(
+          left.filter((m) => !byId.has(m)),
+          s,
+        );
+      }
+      for (const m of missing)
+        if (silent.size === 0 && !byId.has(m) && owed.get(m.result)?.searched !== undefined)
+          owed.delete(m.result);
+      return undefined;
+    }),
+  );
   // What the search fiber is handed (`runSearches`): results to search
   // for; paths a watch told of; volumes whose mount changed, whose files it
-  // forgets; every file not found; or the files nearby a pick's (`nearby`).
+  // forgets; every file not found; those a look is owed (`owed`); the files
+  // nearby a pick's (`nearby`); or lists whose playlists `putRight` marked,
+  // written here since a check may run inside a playlist's own write.
   // A `library_nearby` row: the folder a pick moved a file from and the one
   // it moved it to, each from its volume's mount point, and the picked file's
   // old place.
@@ -4999,6 +5696,8 @@ export const makeLibrary = (
       }
     | { readonly _tag: "paths"; readonly paths: ReadonlyArray<string> }
     | { readonly _tag: "mounts"; readonly volumes: ReadonlyArray<string> }
+    | { readonly _tag: "playlists"; readonly lists: ReadonlyArray<ItemKey> }
+    | { readonly _tag: "owed" }
     | { readonly _tag: "all" };
   let searchAsks: Queue.Queue<SearchAsk> | undefined;
   const askSearch = (a: SearchAsk) => {
@@ -5010,24 +5709,43 @@ export const makeLibrary = (
   };
   // Library's search fiber, beside its checks' (`runChecks`), so no check,
   // watch or mount change waits on a walk: what it was asked since its
-  // last search at once, the index brought up to date first.
+  // last search at once, the index brought up to date first.  It gives way
+  // to a person's ask (`givingWay`), and ends at once when the core quits.
   const runSearches = (q: Queue.Queue<SearchAsk>) =>
     Effect.gen(function* () {
+      resting = false;
       for (;;) {
         const asks = yield* Queue.takeAll(q);
+        const asked = yield* now;
+        const volumes = asks.flatMap((a) => (a._tag === "mounts" ? a.volumes : []));
+        // Once an ask, so a press meanwhile has none walked again.
+        if (volumes.length > 0)
+          yield* searchLock.withPermits(1)(
+            Effect.sync(() => {
+              for (const [f, { volume }] of indexed)
+                if (volumes.includes(volume)) indexed.delete(f);
+              index.forget(undefined, volumes);
+              forgetNames(undefined, volumes);
+            }),
+          );
+        // How long until the next look, where one is owed (`lookForOwed`).
+        let rest: number | undefined;
         yield* Effect.ignoreCause(
           Effect.gen(function* () {
-            const volumes = asks.flatMap((a) => (a._tag === "mounts" ? a.volumes : []));
+            const lists = [
+              ...asks.flatMap((a) => (a._tag === "playlists" ? a.lists : [])),
+              ...listsDue.values(),
+            ];
+            if (lists.length > 0) {
+              yield* writeDue([...new Map(lists.map((l) => [itemKeyOf(l), l])).values()]);
+              for (const l of lists) listsDue.delete(itemKeyOf(l));
+            }
+            if (besideDue.size > 0)
+              yield* Effect.ignoreCause(searchLock.withPermits(1)(writeBeside([...besideDue])), {
+                log: true,
+              });
             const paths = outermost(asks.flatMap((a) => (a._tag === "paths" ? a.paths : [])));
-            const added = yield* searchLock.withPermits(1)(
-              Effect.gen(function* () {
-                if (volumes.length > 0) {
-                  for (const [f, v] of indexed) if (volumes.includes(v)) indexed.delete(f);
-                  index.forget(undefined, volumes);
-                }
-                return yield* reindex(paths);
-              }),
-            );
+            const added = yield* searchLock.withPermits(1)(reindex(paths));
             // A pass that ends, or fails, is done with; one a quit cut short
             // stays recorded for the next start (`library_nearby`).
             const resumed = volumes.length > 0 ? yield* nearbyAsks(volumes) : [];
@@ -5044,10 +5762,7 @@ export const makeLibrary = (
                           yield* recordedNow,
                           false,
                         );
-                        // A whole drive's, a few to a transaction, so no
-                        // other write waits long.
-                        for (let i = 0; i < near.length; i += NEARBY_WRITTEN)
-                          yield* writeWithBeside(near.slice(i, i + NEARBY_WRITTEN));
+                        yield* writeInTurn(near);
                       }),
                     )
                     .pipe(
@@ -5065,15 +5780,32 @@ export const makeLibrary = (
                     ),
                   { log: true },
                 );
-            if (asks.some((a) => a._tag === "all" || a._tag === "mounts"))
-              return yield* searchFor(undefined);
+            const every = asks.some((a) => a._tag === "all" || a._tag === "mounts");
             const results = [
               ...new Set(asks.flatMap((a) => (a._tag === "results" ? a.results : []))),
             ];
-            if (results.length > 0) yield* searchFor(results);
-            if (added.length > 0) yield* searchFor(undefined, added);
-          }),
+            // First, so the search of every file leaves them to their look.
+            if (results.length > 0) yield* searchFor(results, undefined, asked);
+            if (every) yield* searchFor(undefined);
+            if (!every && added.length > 0) yield* searchFor(undefined, added);
+            if (
+              owed.size > 0 &&
+              (every || results.length > 0 || asks.some((a) => a._tag === "owed"))
+            )
+              rest = yield* lookForOwed;
+          }).pipe(givingWay),
           { log: true },
+        );
+        if (rest === undefined || resting) continue;
+        resting = true;
+        yield* Effect.forkChild(
+          Effect.andThen(
+            Effect.sleep(Duration.micros(BigInt(rest))),
+            Effect.sync(() => {
+              resting = false;
+              askSearch({ _tag: "owed" });
+            }),
+          ),
         );
       }
     });
@@ -5174,8 +5906,8 @@ export const makeLibrary = (
 
   // Find it on `result` (writes.ts, `ResultW`'s `locate`), its files
   // checked first.  Without `file`, a search now for its missing media
-  // files, every look-in folder walked again.  With one, resolved as a
-  // folder choice is, the user's pick (`pickFor`) for its main missing
+  // files, the names in every look-in folder read again, then, for one not
+  // found so, every file.  With one, resolved as a folder choice is, the user's pick (`pickFor`) for its main missing
   // media file, or, with none missing, for one whose drive never came back
   // (`neverHere`), or one Arroxy relocated, so a wrong relocation is
   // undone; but for the one of the result's files whose contents it holds,
@@ -5198,7 +5930,7 @@ export const makeLibrary = (
       const not = (m: Missing, why: Extract<LocatedFile, { _tag: "not_located" }>["why"]) =>
         answers.push({ ...named(m), _tag: "not_located", why });
       let lookIn: string | undefined;
-      const landed = yield* searchLock.withPermits(1)(
+      const landed = yield* pressing(
         Effect.gen(function* () {
           const out: Array<Relocation> = [];
           // The user's pick, among `out`.
@@ -5245,8 +5977,15 @@ export const makeLibrary = (
             for (const m of missing) if (m.at === undefined) not(m, "offline");
             const here = missing.filter((m) => m.at !== undefined);
             if (here.length === 0) return [];
-            const sw = dryRun ? undefined : yield* searchAndWrite(here, true);
-            const s = sw ?? (yield* search(here, true));
+            // The names first (`readNames`), and every file's stat again
+            // only where they don't find all of them.
+            const walked = [...indexed.keys()];
+            if (walked.length > 0) yield* readNames(here, walked);
+            const fresh =
+              walked.length === 0 || (yield* search(here, "unread")).found.size < here.length;
+            const walks = fresh ? "all" : "unread";
+            const sw = dryRun ? undefined : yield* searchAndWrite(here, walks);
+            const s = sw ?? (yield* search(here, walks));
             for (const m of here) {
               const f = s.found.get(m);
               if (f !== undefined) out.push(f);
@@ -5410,7 +6149,7 @@ export const makeLibrary = (
     Effect.gen(function* () {
       const where = yield* host.follow(l.folder);
       const ready = yield* host.ensureFolder(where, at);
-      if (ready._tag === "ready") begunInFolder(where, ready.volume);
+      if (ready._tag === "ready") yield* begunInFolder(where, ready.volume);
       if (ready._tag === "hold") return { _tag: "hold", hold: ready.hold } as const;
       if (ready._tag === "failed")
         return {
@@ -5796,8 +6535,21 @@ export const makeLibrary = (
   // in whole seconds (-1 unknown) and title, then its file's path from the
   // playlist's folder with `/` between folders, as players on every OS
   // read it.  UTF-8, which media servers assume for `.m3u`.
+  // Both are taken where they lie on their volumes: the folder as given, or a
+  // file recorded before its folder moved to another drive, may lead there
+  // through a link.
   const playlistText = (list: ItemKey, kind: string, dir: string) =>
     Effect.gen(function* () {
+      const lies = new Map<string, string>();
+      const placed = (folder: string) =>
+        Effect.gen(function* () {
+          const known = lies.get(folder);
+          if (known !== undefined) return known;
+          const at = yield* lyingAt(folder);
+          lies.set(folder, at);
+          return at;
+        });
+      const from = yield* placed(dir);
       const lines = ["#EXTM3U"];
       const looks = playlistLooks();
       const entries = (yield* inNumberOrder(list)).map((e) => ({
@@ -5820,7 +6572,10 @@ export const makeLibrary = (
                 : (e.title ?? path.basename(l.file, path.extname(l.file)))
             ).replace(/[\r\n]+/g, " ");
             lines.push(`#EXTINF:${seconds},${title}`);
-            lines.push(path.relative(dir, l.file).split(path.sep).join("/"));
+            const file = isWithin(l.file, from)
+              ? l.file
+              : path.join(yield* placed(path.dirname(l.file)), path.basename(l.file));
+            lines.push(path.relative(from, file).split(path.sep).join("/"));
           }
         }
       }
@@ -5937,12 +6692,15 @@ export const makeLibrary = (
         yield* sql`DELETE FROM library_making_files WHERE task = ${owner} AND source = ${row.source}`;
       }
       if ((yield* disk.mkdir(dir)) === "too_long") return true;
+      // The copy each write makes first has one name for the list and kind, so
+      // one that a stopped write left there, or that the system made after it was
+      // stopped, is known by its name and goes with the next write.
+      const tmp = path.join(dir, `.arroxy-m_${hashText(owner).slice(0, 16)}.m3u`);
+      const clear = Effect.ignore(disk.remove(tmp));
+      yield* clear;
       const text = yield* playlistText(list, kind, dir);
       const hash = hashText(text);
       if (ours !== undefined && ours.hash === hash && (yield* disk.exists(ours.path))) return true;
-      const tmp = path.join(dir, `.arroxy-${randomId("m")}.m3u`);
-      const made = yield* disk.createNew(tmp, text);
-      if (made !== "made") return made === "too_long";
       const tmpAt = yield* withinOf(tmp);
       const g: Member = {
         f: { output: "playlist", parts: [], at: tmp, within: tmpAt },
@@ -5953,17 +6711,24 @@ export const makeLibrary = (
       };
       // No numbered name staying free, as when a player saves its own copy
       // over each one, it can't be written: settled.
-      const placed = yield* placeFile(
-        owner,
-        g,
-        (n) => path.join(dir, `${numbered(stem, n)}.m3u`),
-        { list: owner },
-        ours,
-      ).pipe(
-        Effect.ensuring(Effect.ignore(disk.remove(tmp))),
-        Effect.catchDefect(() => Effect.succeed(undefined)),
-      );
-      if (placed === undefined) return true;
+      const placed = yield* Effect.gen(function* () {
+        let made = yield* disk.createNew(tmp, text);
+        // Made just now by the call of a stopped write.
+        if (made === "taken") {
+          yield* clear;
+          made = yield* disk.createNew(tmp, text);
+        }
+        if (made !== "made") return made;
+        return yield* placeFile(
+          owner,
+          g,
+          (n) => path.join(dir, `${numbered(stem, n)}.m3u`),
+          { list: owner },
+          ours,
+        ).pipe(Effect.catchDefect(() => Effect.succeed(undefined)));
+      }).pipe(Effect.ensuring(clear));
+      if (placed === "taken") return false;
+      if (placed === undefined || placed === "too_long") return true;
       if (placed._tag !== "placed") {
         if (placed.reason.code !== "path_too_long") return false;
         // A name the volume refuses as too long: its limit is learned, as a
@@ -6145,20 +6910,78 @@ export const makeLibrary = (
       return { list, day: e.date_day, counted: e.date_count !== null, walk };
     });
 
-  // Whether an action's task `m` would only make `o` again, a result or a
-  // making record: the same copy (`CopyFile`) of the same results.  Nothing
-  // but an action's copy is one.
-  const sameCopy = (
-    m: Making & { readonly from: MadeFrom },
-    o: { readonly from?: MadeFrom; readonly container?: string },
-  ): Effect.Effect<boolean, unknown> =>
-    Effect.gen(function* () {
-      const mine = m.from.made;
-      if (o.from === undefined || o.from.altered === true || mine === undefined) return false;
-      if (!sameParts(o.from.results, m.from.results)) return false;
-      const theirs = o.from.made ?? (yield* m.madeBefore?.(o.from.set, o.container) ?? Effect.void);
-      return theirs !== undefined && same(theirs, mine);
-    });
+  // What a copy comes to over every step since the file its chain of copies
+  // starts from (`of`): one no action copied, or that was cut, so it lacks what
+  // the file before it held, or that is no action's copy any more, or one of
+  // 1.1.0 or older.  `least` and `smaller`: the poorest its sound and its
+  // picture were encoded on the way.
+  interface Descent {
+    readonly of: ReadonlyArray<string>;
+    readonly copy: CopyFile;
+    readonly steps: number;
+    readonly least: number;
+    readonly smaller: boolean;
+  }
+  // Whether an action's task `m` would only make the file of `o` again, a
+  // result or a making record: a copy that starts from the same file and comes
+  // to the same (`copyThrough`), in no more steps and through nothing poorer.
+  // Nothing but an action's copy is one.  For one `m`, asked of each `o` in
+  // turn: what each source comes to is worked out once, since an item may have
+  // a thousand copies.
+  const sameCopyAs = (m: Making & { readonly from: MadeFrom }) => {
+    const known = new Map<string, Descent | undefined>();
+    const descentOf = (id: string): Effect.Effect<Descent | undefined, unknown> =>
+      Effect.gen(function* () {
+        if (known.has(id)) return known.get(id);
+        // A record that led back to itself would end here.
+        known.set(id, undefined);
+        const row = (yield* sql<{ made_from: string | null }>`
+          SELECT made_from FROM library_results WHERE id = ${id} AND part_copy = 0`)[0];
+        const from = row?.made_from == null ? undefined : (JSON.parse(row.made_from) as MadeFrom);
+        if (from?.made === undefined || from.altered === true) return undefined;
+        const d = yield* through(from.results, from.made);
+        known.set(id, d);
+        return d;
+      });
+    const through = (results: ReadonlyArray<string>, made: CopyFile) =>
+      Effect.gen(function* () {
+        const { section, segments } = made.source ?? {};
+        const cut =
+          section !== undefined || ((segments as ReadonlyArray<unknown>) ?? []).length > 0;
+        const before = cut || results.length !== 1 ? undefined : yield* descentOf(results[0]!);
+        return {
+          of: before?.of ?? results,
+          copy: before === undefined ? made : copyThrough(before.copy, made),
+          steps: (before?.steps ?? 0) + 1,
+          least: Math.min(before?.least ?? Infinity, made.bitrate ?? Infinity),
+          smaller: before?.smaller === true || made.convert?.quality === "smaller",
+        } satisfies Descent;
+      });
+    let mine: Descent | undefined;
+    return (o: {
+      readonly from?: MadeFrom;
+      readonly container?: string;
+    }): Effect.Effect<boolean, unknown> =>
+      Effect.gen(function* () {
+        if (o.from === undefined || o.from.altered === true || m.from.made === undefined)
+          return false;
+        const made =
+          o.from.made ??
+          (sameParts(o.from.results, m.from.results)
+            ? yield* m.madeBefore?.(o.from.set, o.container) ?? Effect.void
+            : undefined);
+        if (made === undefined) return false;
+        mine ??= yield* through(m.from.results, m.from.made);
+        const theirs = yield* through(o.from.results, made);
+        return (
+          sameParts(theirs.of, mine.of) &&
+          theirs.steps <= mine.steps &&
+          theirs.least >= mine.least &&
+          (!theirs.smaller || mine.smaller) &&
+          same(theirs.copy, mine.copy)
+        );
+      });
+  };
 
   // What `begin` decides, and the writes it makes once it is `started`,
   // kept apart: deciding reads the database and the drives and writes
@@ -6183,11 +7006,7 @@ export const makeLibrary = (
         made_from: string | null;
       }>`SELECT folder, kind, library_type, epoch, part_copy, made_from FROM library_making WHERE task = ${m.task}`;
       const { from } = m;
-      const counts =
-        from === undefined
-          ? undefined
-          : (o: { readonly from?: MadeFrom; readonly container?: string }) =>
-              sameCopy({ ...m, from }, o);
+      const counts = from === undefined ? undefined : sameCopyAs({ ...m, from });
       // Kept as this epoch recorded it while the copy stays the same, and at
       // the delivery, whose file is made: an edit too late to change the file,
       // or its source's remake since, stays off the record.
@@ -6234,7 +7053,7 @@ export const makeLibrary = (
         if (
           r.task === m.task &&
           (r.epoch === m.epoch || (!begun && (r.epoch ?? 0) >= ownFrom)) &&
-          sameParts(r.parts, m.parts)
+          coversParts(r.parts, m.parts)
         ) {
           const state = yield* j.stateOf(r);
           if (state === "present" || state === "offline")
@@ -6245,6 +7064,28 @@ export const makeLibrary = (
               present: state === "present",
             });
         }
+      // An add to a result had it, in whatever state its files are, and
+      // never again once it is removed.
+      if (m.addsTo !== undefined) {
+        const [at] = yield* sql<{ site: string; item: string; kind: string }>`
+          SELECT item_site AS site, item_id AS item, kind
+          FROM library_results WHERE id = ${m.addsTo}`;
+        const target =
+          at === undefined
+            ? undefined
+            : (yield* resultsOf(at.site, at.item, at.kind, true)).find((r) => r.id === m.addsTo);
+        if (target === undefined || target.deleted)
+          return answer({
+            _tag: "failed",
+            failure: { code: "source_not_found", params: { result: m.addsTo, link: m.item.link } },
+          });
+        return answer({
+          _tag: "had",
+          result: target.id,
+          own: false,
+          present: (yield* j.stateOf(target)) === "present",
+        });
+      }
       let notFound: string | undefined;
       if (duplicates !== "again" && !begun && m.partCopy !== true) {
         const { had, found } = yield* j.hadOf(m.item, m.kind, m.parts, duplicates, m.codec, counts);
@@ -6263,7 +7104,7 @@ export const makeLibrary = (
         for (const o of others)
           if (
             o.kind === m.kind &&
-            sameParts(yield* makingParts(o.task), m.parts) &&
+            (counts === undefined ? coversParts : sameParts)(yield* makingParts(o.task), m.parts) &&
             (counts === undefined ||
               (yield* counts(
                 o.made_from === null ? {} : { from: JSON.parse(o.made_from) as MadeFrom },
@@ -6315,8 +7156,8 @@ export const makeLibrary = (
           failure: { code: "path_too_long", params: { path: folder } },
         });
       const lists = m.lists === undefined ? null : JSON.stringify(m.lists);
-      const ready = yield* looks.ensureFolder(where, at, m.need);
-      if (ready._tag === "ready") begunInFolder(where, ready.volume);
+      const ready = yield* looks.ensureFolder(where, at, m.need, m.largest);
+      if (ready._tag === "ready") yield* begunInFolder(where, ready.volume);
       if (ready._tag === "hold") return answer({ _tag: "hold", hold: ready.hold });
       if (ready._tag === "failed")
         return answer({
@@ -6429,6 +7270,14 @@ export const makeLibrary = (
       );
     });
 
+  // Whether a transcript file of `result` is recorded and not known to be gone.
+  const hasScript = (result: string) =>
+    Effect.map(
+      sql`SELECT 1 FROM library_files
+        WHERE result = ${result} AND output = 'transcript' AND not_found IS NULL`,
+      (r) => r.length > 0,
+    );
+
   // Moves outputs made later from the work folder: beside `result`'s
   // files, under the stem of the media file's current name, so a renamed
   // video keeps its pairs (refitted, with `shortened`, when it can't keep
@@ -6441,14 +7290,22 @@ export const makeLibrary = (
   // `deliver`, so a retry after a crash finishes the move.  A file that
   // can't be moved, its name too long or its folder offline, is `notMade`
   // with why, and the rest still go: an extra never fails its task
-  // (ARCHITECTURE.md, Failures, "A task's main output is required").
+  // (ARCHITECTURE.md, Failures, "A task's main output is required").  A
+  // result takes one transcript file: a second one, asked before the first
+  // landed, counts as delivered with it.
   const deliverMore = (
     task: string,
     to: { readonly result: string } | { readonly list: ListTarget },
-    files: ReadonlyArray<WorkFile>,
+    given: ReadonlyArray<WorkFile>,
     own: Effect.Effect<void, unknown> = Effect.void,
   ) =>
     Effect.gen(function* () {
+      const files =
+        "result" in to &&
+        given.some((f) => f.output === "transcript") &&
+        (yield* hasScript(to.result))
+          ? given.filter((f) => f.output !== "transcript")
+          : given;
       const b = "result" in to ? yield* besideResult(to.result) : yield* besideList(to.list);
       const result = "result" in to ? { result: to.result } : {};
       if (b._tag === "unready")
@@ -6486,6 +7343,18 @@ export const makeLibrary = (
           }
           placed.push(g);
           delivered.push({ output: f.output, path: g.at, renamed: r.renamed });
+        }
+        // A drive that breaks now may lose their names, so none is made,
+        // as after a drive that gave no answer.
+        const named = yield* Effect.result(disk.syncNames(placed.map((g) => g.at)));
+        if (named._tag === "Failure") {
+          if (isOffline(named.failure)) return yield* Effect.fail(named.failure);
+          const reason = {
+            code: "engine_error",
+            params: { engine: "arroxy", output: String(named.failure) },
+          };
+          for (const g of placed.splice(0)) notMade.push({ from: g.f.at, reason });
+          delivered.length = 0;
         }
         const ats = new Map<
           Member,
@@ -6558,7 +7427,7 @@ export const makeLibrary = (
           _tag: "delivered",
           ...("result" in to ? { result: to.result } : {}),
           files: [],
-          notMade: files.map((f) => ({
+          notMade: given.map((f) => ({
             from: f.at,
             reason: offlineReason(path.dirname(e.path)),
           })),
@@ -6997,11 +7866,20 @@ export const makeLibrary = (
       }
     }
   };
+  // The volumes holding a recorded file, each found by a step past the one
+  // before in the index by path: a DISTINCT reads every file's row of it.
+  const volumesHeld = Effect.map(
+    sql<{ volume: string }>`WITH RECURSIVE v(volume) AS (
+        SELECT min(volume) FROM library_files
+        UNION ALL SELECT (SELECT min(volume) FROM library_files WHERE volume > v.volume)
+          FROM v WHERE v.volume IS NOT NULL)
+      SELECT volume FROM v WHERE volume IS NOT NULL`,
+    (rows) => rows.map((r) => r.volume),
+  );
   // The volumes holding a recorded file that aren't mounted now.
   const volumesOffline = Effect.gen(function* () {
     const out: Array<string> = [];
-    for (const { volume } of yield* sql<{ volume: string }>`
-      SELECT DISTINCT volume FROM library_files`)
+    for (const volume of yield* volumesHeld)
       if ((yield* host.mountOf(volume)) === undefined) out.push(volume);
     return out;
   });
@@ -7211,11 +8089,11 @@ export const makeLibrary = (
     // Library, "`begin` is Library's one gate"), idempotent.  `had` when
     // this epoch already delivered the result.  While the task has no making
     // record of this epoch, unless the duplicates choice is to download
-    // again, `had` when a result of the kind, made from exactly these parts,
-    // is in a state the choice skips, looking for its files first, and a
+    // again, `had` when a result of the kind that holds these parts
+    // (`holdsParts`) is in a state the choice skips, looking for its files first, and a
     // hold naming the other task while that task's making record could make
-    // this task had (the same kind and parts, never a part copy's).  An
-    // action's task (`from`) has, and waits on, only its own copy (`sameCopy`).
+    // this task had (of the kind, holding its parts, never a part copy's).  An
+    // action's task (`from`) has, and waits on, only its own copy (`sameCopyAs`).
     // Otherwise it checks the name fits, makes the folder through Host's
     // `ensureFolder`, which checks its room, and records what is being made:
     // the task's own record takes the kind, parts, library type and epoch its
@@ -7511,6 +8389,9 @@ export const makeLibrary = (
           }
           stem = undefined;
         }
+        // On the drive before a record says they are there, a delivery a
+        // crash cut short included, whose files have their names already.
+        yield* disk.syncNames(group.map((g) => g.at));
         const id = randomId("r");
         // Every file sits beside the stem, or in a folder beside it, on its volume.
         const v = yield* host.volumeOf(path.dirname(stem));
@@ -7738,6 +8619,38 @@ export const makeLibrary = (
         (rows) => new Map(rows.map((r) => [r.id, r.size])),
       ),
 
+    // Where the main files of `results` are: how many folders hold them, and
+    // the deepest that holds them all, itself or in folders inside it; none
+    // where they are on several volumes, share only a volume's root, or are on
+    // one that isn't mounted.  Files removed or not found count for nothing.
+    foldersOf: (results: ReadonlyArray<string>) =>
+      Effect.gen(function* () {
+        const rows = yield* sql<{ volume: string; path: string }>`
+          SELECT f.volume, f.path FROM library_files f JOIN library_results r ON r.id = f.result
+          WHERE f.result IN (SELECT value FROM json_each(${JSON.stringify(results)}))
+            AND f.output = 'media' AND f.not_found IS NULL AND r.deleted IS NULL`;
+        const dirs = new Map(
+          rows.map((f) => {
+            const dir = path.dirname(f.path);
+            return [`${f.volume} ${dir}`, { volume: f.volume, dir }] as const;
+          }),
+        );
+        const all = [...dirs.values()];
+        const [first] = all;
+        if (first === undefined || all.some((d) => d.volume !== first.volume))
+          return { count: all.length };
+        let shared = first.dir.split(path.sep);
+        for (const { dir } of all) {
+          const parts = dir.split(path.sep);
+          const differs = shared.findIndex((p, i) => p !== parts[i]);
+          if (differs >= 0) shared = shared.slice(0, differs);
+        }
+        const within = shared.join(path.sep);
+        if (within === "" || within === ".") return { count: all.length };
+        const at = yield* host.at(first.volume, within, 0, false);
+        return { count: all.length, ...(at._tag === "mounted" ? { folder: at.path } : {}) };
+      }),
+
     // The newest of `results`, with its state by `stateOf`'s rule, its
     // files' recorded bytes and, from two up, how many of its media files
     // are each one image (an `image:<n>` part alone, `partId`'s form);
@@ -7835,7 +8748,8 @@ export const makeLibrary = (
     // deleted outside Arroxy shows at the next check of its result.
     // Its search fiber (`runSearches`) searches for the media files missing
     // on a mounted volume: at the start, those already not found; after a
-    // check, those it found newly missing; and every one after a mount
+    // check, those it found newly missing, reading the names again in the
+    // folders no watch covers (`lookForOwed`); and every one after a mount
     // change or a watch's event, once its index is up to date.
     runChecks: Effect.gen(function* () {
       waiting.clear();
@@ -7846,15 +8760,13 @@ export const makeLibrary = (
       // The files nearby a pick that a core which quit hadn't finished.
       for (const a of yield* nearbyAsks()) askSearch(a);
       yield* Effect.forkChild(runSearches(searchQueue));
-      // What the watch tells: paths that changed, or to watch again.
-      const told = yield* Queue.unbounded<ReadonlyArray<string> | "rewatch">();
-      const volumes = Effect.map(
-        sql<{ volume: string }>`SELECT DISTINCT volume FROM library_files`,
-        (rows) => rows.map((r) => r.volume),
-      );
+      // What the watch tells: paths that changed, or to watch again
+      // (`rewatch`), then to search too, as the look-in folders changed
+      // (`look_in`).
+      const told = yield* Queue.unbounded<ReadonlyArray<string> | "rewatch" | "look_in">();
       const where = Effect.gen(function* () {
         const at = new Map<string, string | undefined>();
-        for (const v of yield* volumes) at.set(v, yield* host.mountOf(v));
+        for (const v of yield* volumesHeld) at.set(v, yield* host.mountOf(v));
         return at;
       });
       // The results to check on the volumes of `of` that are mounted.
@@ -7865,14 +8777,15 @@ export const makeLibrary = (
         });
       const watchFolders = host.watchFolders;
       let watch: { readonly watched: ReadonlyArray<string>; close(): void } | undefined;
-      // Every file of a result lies under a look-in folder, and so does
-      // each place a file moved within one goes.
+      // Every file of a result lies under a look-in folder, but one in a
+      // folder `lookInFolders` leaves out, and so does each place a file
+      // moved within one goes.  A folder that is a link to another volume is
+      // watched where it leads too: the watch names a path by the folder it
+      // watches, and a record names it by where it lies.
       const watchAgain = (at: ReadonlyMap<string, string | undefined>) =>
         watchFolders === undefined
           ? Effect.void
           : Effect.gen(function* () {
-              watch?.close();
-              watch = undefined;
               // A volume `at` doesn't know holds no file yet: Host says
               // whether its folder is there.
               const folders = new Set(
@@ -7880,10 +8793,16 @@ export const makeLibrary = (
                   .filter(([, volume]) => !at.has(volume) || at.get(volume) !== undefined)
                   .map(([folder]) => folder),
               );
-              for (const f of yield* lookInFolders) folders.add(f);
+              for (const f of yield* lookInFolders) folders.add(f).add(yield* lyingAt(f));
+              // Last, as the looks above can take a while and a change
+              // meanwhile is still told.
+              watch?.close();
+              watch = undefined;
+              watched = [];
               watch = yield* watchFolders(outermost(folders), (paths) =>
                 Queue.offerUnsafe(told, paths),
               );
+              watched = watch.watched;
             });
       // Counted before the first look, so a change during it is seen; a
       // look that fails is taken again at the next change.
@@ -7901,7 +8820,7 @@ export const makeLibrary = (
             if (!(watch?.watched ?? []).some((w) => isWithin(folder, w)))
               Queue.offerUnsafe(told, "rewatch");
           };
-          lookAgain = () => Queue.offerUnsafe(told, "rewatch");
+          lookAgain = () => Queue.offerUnsafe(told, "look_in");
         }
         yield* Effect.ignore(watchAgain(before));
         // Once the watch is set, so a file moved during its walk is told of.
@@ -7928,8 +8847,18 @@ export const makeLibrary = (
             const told_ = next.all;
             yield* Effect.ignoreCause(
               Effect.gen(function* () {
-                if (told_.includes("rewatch")) yield* watchAgain(before);
-                const paths = outermost(told_.flatMap((t) => (t === "rewatch" ? [] : t)));
+                const looksIn = told_.includes("look_in");
+                const had = watch?.watched ?? [];
+                if (looksIn || told_.includes("rewatch"))
+                  yield* Effect.ignoreCause(watchAgain(before), { log: true });
+                // Once the watch is set, as at the start; a folder it is new
+                // to is walked again if a search has walked it meanwhile.
+                if (looksIn) {
+                  const added = (watch?.watched ?? []).filter((f) => !had.includes(f));
+                  askSearch({ _tag: "paths", paths: added });
+                  askSearch({ _tag: "all" });
+                }
+                const paths = outermost(told_.flatMap((t) => (typeof t === "string" ? [] : t)));
                 if (paths.length === 0) return;
                 // Each file not found may have come to one of them, but to
                 // none in a work folder, the trash or a hidden folder.
@@ -7939,7 +8868,7 @@ export const makeLibrary = (
                 // `before` stays without them, for the next mount change to
                 // tell of them.
                 const known = new Map(before);
-                for (const v of yield* volumes)
+                for (const v of yield* volumesHeld)
                   if (!known.has(v)) known.set(v, yield* host.mountOf(v));
                 const results = yield* resultsAt(known, paths);
                 const at = yield* now;
@@ -7960,7 +8889,11 @@ export const makeLibrary = (
             );
             before = now_;
             yield* Effect.ignore(watchAgain(now_));
-            if (moved.length === 0) return;
+            if (moved.length === 0) {
+              // A drive answered again where it was.
+              if (owed.size > 0 && asksLeft-- > 0) askSearch({ _tag: "owed" });
+              return;
+            }
             askSearch({ _tag: "mounts", volumes: moved });
             // Removed ones too: their records show their files' paths.
             for (const { result } of yield* sql<{ result: string }>`
@@ -8051,6 +8984,9 @@ export const makeLibrary = (
                         container: containerOf(v.files)!,
                         loudnessTags: v.loudnessTags || v.loudnessNotTagged,
                         sponsorBlock: !v.cut && sponsorBlockCovers(v.item.site),
+                        ...(v.lyrics === undefined ? {} : { lyrics: v.lyrics }),
+                        lyricsRefused: lyricsRefused(v.item.site),
+                        noSong: v.partCopy || v.libraryType === "podcasts",
                       })
                   ).map((a) => {
                     // A remake names the result at this revision, so that
@@ -8067,7 +9003,9 @@ export const makeLibrary = (
                       code: a.code,
                       message: actions[a.code].message,
                       call,
-                      slots: [{ at: ["choices"], need: "choices", keys: a.keys }],
+                      ...(a.keys.length === 0
+                        ? {}
+                        : { slots: [{ at: ["choices"], need: "choices", keys: a.keys }] }),
                       outcome: a.outcome,
                       // A remake sends the old file to the trash.
                       ...deletesMark(
@@ -8077,6 +9015,30 @@ export const makeLibrary = (
                       ...(v.state === "present" ? {} : { unavailable: v.state }),
                     };
                   }),
+                  // Asking the site for its captions, for a whole video or
+                  // sound with no transcript: a file beside it, or, once its
+                  // files are gone, the words kept for search alone.
+                  ...((v.kind === "video" || v.kind === "audio") &&
+                  !v.partCopy &&
+                  said.transcripts.length === 0 &&
+                  main !== undefined
+                    ? [
+                        {
+                          code: "make_transcript",
+                          message: actions.make_transcript.message,
+                          call: {
+                            _tag: "add",
+                            inputs: [{ _tag: "result", id }],
+                            choices:
+                              v.state === "not_found"
+                                ? { "extras.transcript": false, "transcript.keep": true }
+                                : { "extras.transcript": true },
+                          },
+                          outcome: "adds" as const,
+                          ...(v.state === "offline" ? { unavailable: v.state } : {}),
+                        },
+                      ]
+                    : []),
                   (() => {
                     const call = { _tag: "remove", batch: [{ ref, revision }] };
                     return {
@@ -8124,6 +9086,15 @@ export const makeLibrary = (
                 : [{ ...(c.title === "" ? {} : { title: c.title }), start, end }];
             }),
           ),
+          ...(v.lyrics === undefined
+            ? {}
+            : {
+                lyrics: {
+                  state: v.lyrics.state,
+                  source: v.lyrics.source,
+                  at: rfc3339(v.lyrics.at),
+                },
+              }),
           ...(v.fetched === undefined ? {} : { fetched: v.fetched }),
           leftOut: v.leftOut,
           made: rfc3339(v.made),
@@ -8172,8 +9143,8 @@ export const makeLibrary = (
     // are watched again, and every file not found searched for, the new
     // folders indexed first.
     lookInChanged: Effect.sync(() => {
-      lookAgain?.();
-      askSearch({ _tag: "all" });
+      if (lookAgain === undefined) askSearch({ _tag: "all" });
+      else lookAgain();
     }),
 
     // What a result's recorded media was made of, read from the database
@@ -8188,8 +9159,10 @@ export const makeLibrary = (
           kind: string;
           library_type: string;
           record: string;
+          formats: string;
           made_from: string | null;
-        }>`SELECT kind, library_type, record, made_from FROM library_results WHERE id = ${id}`)[0];
+        }>`SELECT kind, library_type, record, formats, made_from FROM library_results
+          WHERE id = ${id}`)[0];
         if (r === undefined) return undefined;
         const parts = (yield* sql<{ part: string }>`
           SELECT part FROM library_result_parts WHERE result = ${id} ORDER BY part`).map(
@@ -8206,13 +9179,35 @@ export const makeLibrary = (
             ? undefined
             : { arrived: JSON.parse(f.arrived) as unknown, changed: f.changed === 1 };
         return {
-          ...inFile({ kind: r.kind, parts }, file),
+          ...inFile({ kind: r.kind, parts, formats: JSON.parse(r.formats) }, file),
           asFetched: asFetched({ kind: r.kind, parts }, record.container),
           libraryType: r.library_type,
           record,
           ...(r.made_from === null ? {} : { from: JSON.parse(r.made_from) as MadeFrom }),
           ...(codec === undefined ? {} : { codec }),
           ...(soundCodec === undefined ? {} : { soundCodec }),
+          ...frameRateOf(f?.arrived ?? null),
+        };
+      }),
+
+    // The transcript file beside a result's media, where its volume is
+    // mounted now, with its own state as its last check found it, which this
+    // asks for again as `newestOf` does; undefined for none recorded.
+    transcriptFile: (result: string) =>
+      Effect.gen(function* () {
+        const f = (yield* sql<{
+          deleted: number | null;
+          path: string;
+          volume: string;
+          not_found: number | null;
+        }>`SELECT r.deleted, f.path, f.volume, f.not_found FROM library_files f
+          JOIN library_results r ON r.id = f.result
+          WHERE f.result = ${result} AND f.output = 'transcript' ORDER BY f.path LIMIT 1`)[0];
+        if (f === undefined) return undefined;
+        yield* askCheck(result);
+        return {
+          path: (yield* host.at(f.volume, f.path, 0, false)).path,
+          state: f.deleted === null ? yield* fileState(f) : ("deleted" as const),
         };
       }),
 
@@ -8303,9 +9298,21 @@ export const makeLibrary = (
         });
       // Whether a file not found at `at` is gone from a folder that is there:
       // its own, or the one the result was saved into, whose folders the
-      // person may delete whole.
-      const goneFrom = (at: string) =>
+      // person may delete whole.  Never one still recorded by a way round
+      // (`putRight`), which says nothing of the folder its file is in.
+      const goneFrom = ({ path: at, volume }: ResultFileView) =>
         Effect.gen(function* () {
+          const mount = yield* host.mountOf(volume);
+          const recorded = yield* sql<{ path: string; stem: string }>`
+            SELECT f.path, r.stem FROM library_files f JOIN library_results r ON r.id = f.result
+            WHERE f.result = ${id} AND f.volume = ${volume} AND f.relocated IS NULL`;
+          if (
+            mount !== undefined &&
+            recorded.some(
+              (f) => path.join(mount, f.path) === at && tailsIn(f.stem, f.path).length > 0,
+            )
+          )
+            return false;
           if (yield* there(path.dirname(at))) return true;
           const r = (yield* sql<{ root: string | null; root_volume: string | null }>`
             SELECT root, root_volume FROM library_results WHERE id = ${id}`)[0];
@@ -8334,7 +9341,7 @@ export const makeLibrary = (
             } as const;
           const unseen: Array<LeftFile> = [];
           for (const f of v.files)
-            if (f.output === "media" && f.state === "not_found" && !(yield* goneFrom(f.path)))
+            if (f.output === "media" && f.state === "not_found" && !(yield* goneFrom(f)))
               unseen.push({ path: f.path, why: "unseen" });
           if (unseen.length > 0) return { _tag: "refused", revision: now, files: unseen } as const;
           return { _tag: "removed", revision: now, view: v } as const;
@@ -8503,19 +9510,24 @@ export const makeLibrary = (
     // A result's transcripts (transcripts.ts): recording what making one
     // came to, a change to the result's record, where its current one says
     // a search's words, and reading it as passages.  A result removed has
-    // none, and a transcript made for it after is dropped; false then.
+    // none, and a transcript made for it after is dropped; false then.  The
+    // record changes only when something was written.
     recordTranscript: (result: string, outcome: Outcome, at: Micros) =>
       sql.withTransaction(
         Effect.gen(function* () {
           const live = yield* sql`
-            UPDATE library_results SET revision = revision + 1
-            WHERE id = ${result} AND deleted IS NULL RETURNING id`;
+            SELECT id FROM library_results WHERE id = ${result} AND deleted IS NULL`;
           if (live.length === 0) return false;
-          yield* transcripts.record(result, outcome, at);
-          yield* changed({ type: "result", key: result });
+          if (yield* transcripts.record(result, outcome, at)) {
+            yield* sql`UPDATE library_results SET revision = revision + 1 WHERE id = ${result}`;
+            yield* changed({ type: "result", key: result });
+          }
           return true;
         }),
       ),
+    // Whether the result keeps a transcript, which a task that finds it had
+    // needn't fetch the captions for again.
+    hasTranscript: transcripts.has,
     transcriptHits: transcripts.hits,
     passages: transcripts.passages,
 
@@ -8542,8 +9554,24 @@ export const makeLibrary = (
 
     // `judge` for a list's entry under the task's kind, whatever the
     // parts: under "as served" over each kind the library has or makes of
-    // the item, its best state, had when any of them is.
+    // the item, its best state, had when any of them is, `by` the best of
+    // those results, while its files are there.
     judgeEntry,
+    // The path of each of these files where its volume is mounted now,
+    // undefined while it isn't, each volume looked up once however many
+    // files it holds.
+    pathsOf: (
+      files: ReadonlyArray<HadBy>,
+    ): Effect.Effect<(file: HadBy) => string | undefined, unknown> =>
+      Effect.gen(function* () {
+        const mounts = new Map<string, string | undefined>();
+        for (const f of files)
+          if (!mounts.has(f.volume)) mounts.set(f.volume, yield* host.mountOf(f.volume));
+        return (f) => {
+          const mount = mounts.get(f.volume);
+          return mount === undefined ? undefined : path.join(mount, f.path);
+        };
+      }),
     // The result the library has of each of `items`, if any, with its title
     // (`hadResultOf`): one read finds the items with any result, and only
     // those are judged.
@@ -8728,17 +9756,22 @@ export const makeLibrary = (
       }),
 
     // Looks for the files of a download an earlier Arroxy finished, then
-    // answers whether its main file is `gone` from a drive that is there,
-    // and the writes that record it, for the caller's transaction (`write`):
-    // its item, unless the library knows it, which then stays as it is, and its
-    // result, made by `task` at `made`.  The writes answer the result: the
-    // one that already has the main file at that path, where a later
-    // download put its own there, else this one; and `known`, that this one
-    // was recorded before, whatever became of it since, which writes nothing.
-    // It runs only for a download not here yet (Tasks' `addEarlier`).  A file gone from its drive is recorded as not found, so every client
-    // says so and Find it takes another place for it; one whose drive isn't
-    // there, or gives no answer, is offline until the drive is back, or a
-    // person's pick says where it is now (`neverHere`).
+    // answers what it found of its main file (`EarlierFile`), and the writes
+    // that record it, for the caller's transaction (`write`): its item, or
+    // only the title it lacks where the library knows it, and its result,
+    // made by `task` at `made`; with neither, a file only its name tells of
+    // (old-files.ts), made when its drive says.  The writes answer the
+    // result: the one that already has the main file at that path, as where
+    // a later download put its own there, else this one; and `known`, that
+    // this download was recorded before, whatever became of it since, which
+    // writes nothing.  A result at that path with no task is this download,
+    // known now for what it was: it becomes this task's, of its kind, date
+    // and other files, since a task's record finds its size and its file's
+    // actions by the result it made.  A file gone from its drive is recorded
+    // as not found, so every client says so and Find it takes another place
+    // for it; one whose drive isn't there, or gives no answer, is offline
+    // until the drive is back, or a person's pick says where it is now
+    // (`neverHere`).
     //
     // What nobody recorded isn't guessed: its parts stay empty
     // (`holdsParts`), and its files' hashes `""`, not read yet, since
@@ -8747,14 +9780,14 @@ export const makeLibrary = (
     // hash, and no pass remakes it (`source`).
     recordEarlier: (r: {
       readonly id: string;
-      readonly task: string;
+      readonly task?: string;
       readonly item: ItemKey;
       readonly link: string;
       readonly title?: string;
       readonly kind: Made;
       readonly partCopy: boolean;
       readonly libraryType: string;
-      readonly made: Micros;
+      readonly made?: Micros;
       readonly files: ReadonlyArray<{
         readonly output: string;
         readonly path: string;
@@ -8762,7 +9795,8 @@ export const makeLibrary = (
       }>;
     }): Effect.Effect<
       {
-        readonly gone: boolean;
+        /** Absent for a download with no file. */
+        readonly found?: EarlierFile;
         readonly write: Effect.Effect<{ readonly result?: string; readonly known?: true }, unknown>;
       },
       unknown
@@ -8774,56 +9808,92 @@ export const makeLibrary = (
             // Its folder's, which many share: Host keeps what it resolves.
             const v = yield* host.volumeNamed(path.dirname(f.path));
             const st = yield* Effect.result(disk.stat(f.path));
-            const there = st._tag === "Success" && st.success?.file === true;
+            const seen =
+              st._tag === "Success" && st.success?.file === true ? st.success : undefined;
+            const found: EarlierFile =
+              seen !== undefined
+                ? seen.size > 0
+                  ? "there"
+                  : "empty"
+                : st._tag === "Success" && (yield* host.mountOf(v.key)) !== undefined
+                  ? "gone"
+                  : "unseen";
             return {
               ...f,
               v: { ...v, within: path.join(v.within, path.basename(f.path)) },
-              st: there ? st.success : undefined,
-              gone: !there && st._tag === "Success" && (yield* host.mountOf(v.key)) !== undefined,
+              st: seen,
+              found,
             };
           }),
         );
+        const main = files[0];
         const write = Effect.gen(function* () {
           if ((yield* sql`SELECT 1 FROM library_results WHERE id = ${r.id}`).length > 0)
             return { result: r.id, known: true } as const;
-          const item = yield* sql`SELECT 1 FROM library_items
+          const [item] = yield* sql<{ link: string; title: string | null }>`
+            SELECT link, catalog ->> '$.title' AS title FROM library_items
             WHERE site = ${r.item.site} AND id = ${r.item.id}`;
-          if (item.length === 0)
+          if (item === undefined || (item.title === null && r.title !== undefined))
             yield* recordItem(
               r.item,
-              r.link,
+              item?.link ?? r.link,
               r.title === undefined ? {} : { title: r.title },
               "keeps",
             );
-          const main = files[0];
           if (main === undefined) return {};
+          const record = (result: string) =>
+            Effect.gen(function* () {
+              for (const [i, f] of files.entries())
+                yield* sql`
+                  INSERT OR IGNORE INTO library_files
+                    (result, output, part, path, volume, size, hash, mtime, seen, file_id, not_found)
+                  VALUES (${result}, ${f.output}, ${i === 0 ? "" : String(i)}, ${f.v.within}, ${f.v.key},
+                    ${f.st?.size ?? f.size ?? 0}, '', ${f.st?.mtime ?? 0},
+                    ${f.st === undefined ? null : at}, ${f.st?.id ?? null},
+                    ${f.found === "gone" ? at : null})`;
+              yield* changed({ type: "result", key: result });
+              return { result };
+            });
+          const drive = main.st?.birth ?? main.st?.mtime;
+          const made =
+            r.made ?? (drive === undefined ? at : Math.min(at, Math.max(0, drive * 1000)));
           // One that lost the place (`lostPlace`) has no file there.
-          const has = (yield* sql<{ result: string }>`
-            SELECT f.result FROM library_files f JOIN library_results x ON x.id = f.result
+          const has = (yield* sql<{ result: string; task: string | null }>`
+            SELECT f.result, x.task FROM library_files f JOIN library_results x ON x.id = f.result
             WHERE f.volume = ${main.v.key} AND f.path = ${main.v.within} AND x.deleted IS NULL
               AND ${keepsPlace}
             ORDER BY x.made DESC LIMIT 1`)[0];
-          if (has !== undefined) return { result: has.result };
+          if (has !== undefined) {
+            if (r.task !== undefined && has.task === r.task)
+              return { result: has.result, known: true } as const;
+            if (r.task === undefined || has.task !== null) return { result: has.result };
+            yield* sql`UPDATE library_results SET task = ${r.task}, epoch = 1, kind = ${r.kind},
+              part_copy = ${r.partCopy ? 1 : 0}, made = ${made}, revision = revision + 1
+              WHERE id = ${has.result}`;
+            return yield* record(has.result);
+          }
           const { within } = main.v;
           yield* sql`
             INSERT INTO library_results
               (id, item_site, item_id, kind, part_copy, library_type, task, epoch, made, volume, stem)
             VALUES (${r.id}, ${r.item.site}, ${r.item.id}, ${r.kind}, ${r.partCopy ? 1 : 0},
-              ${r.libraryType}, ${r.task}, 1, ${r.made}, ${main.v.key},
-              ${within.slice(0, within.length - path.extname(within).length)})`;
-          for (const [i, f] of files.entries())
-            yield* sql`
-              INSERT OR IGNORE INTO library_files
-                (result, output, part, path, volume, size, hash, mtime, seen, file_id, not_found)
-              VALUES (${r.id}, ${f.output}, ${i === 0 ? "" : String(i)}, ${f.v.within}, ${f.v.key},
-                ${f.st?.size ?? f.size ?? 0}, '', ${f.st?.mtime ?? 0},
-                ${f.st === undefined ? null : at}, ${f.st?.id ?? null},
-                ${f.gone ? at : null})`;
-          yield* changed({ type: "result", key: r.id });
-          return { result: r.id };
+              ${r.libraryType}, ${r.task ?? null}, ${r.task === undefined ? null : 1}, ${made},
+              ${main.v.key}, ${within.slice(0, within.length - path.extname(within).length)})`;
+          return yield* record(r.id);
         });
-        return { gone: files[0]?.gone === true, write };
+        return { ...(main === undefined ? {} : { found: main.found }), write };
       }),
+
+    // Of `items`, those the library has no result of, whatever its kind and
+    // a removed one counted, nor one being made; a part copy is neither.
+    without: (items: ReadonlyArray<ItemKey>): Effect.Effect<ReadonlyArray<ItemKey>, unknown> =>
+      sql<ItemKey>`
+        SELECT DISTINCT i.value ->> 0 AS site, i.value ->> 1 AS id
+        FROM json_each(${JSON.stringify(items.map((i) => [i.site, i.id]))}) i
+        WHERE NOT EXISTS (SELECT 1 FROM library_results r WHERE r.item_site = i.value ->> 0
+            AND r.item_id = i.value ->> 1 AND r.part_copy = 0)
+          AND NOT EXISTS (SELECT 1 FROM library_making m WHERE m.item_site = i.value ->> 0
+            AND m.item_id = i.value ->> 1 AND m.part_copy = 0)`,
 
     // Marks the item gone at its site (`at`), as a task ended `gone` for it
     // learned, recording it with `link` when the library didn't know it
@@ -8918,12 +9988,79 @@ export const makeLibrary = (
       files: ReadonlyArray<WorkFile>,
     ): Effect.Effect<DeliveredToList, unknown> => deliverMore(task, { list }, files),
 
+    // What a look-up of the lyrics of `item`'s song found before, so that
+    // downloading it again asks nobody: its newest result's record, with the
+    // words where its state has some, read from the file they are in.  None
+    // for a song whose look-up got no answer, or whose file isn't there.
+    lyricsKnown: (
+      item: ItemKey,
+    ): Effect.Effect<
+      { readonly record: LyricsRecord; readonly text?: string } | undefined,
+      unknown
+    > =>
+      Effect.gen(function* () {
+        const rows = yield* sql<{ id: string; lyrics: string }>`
+          SELECT id, json_extract(record, '$.lyrics') AS lyrics FROM library_results
+          WHERE item_site = ${item.site} AND item_id = ${item.id}
+            AND json_extract(record, '$.lyrics') IS NOT NULL
+          ORDER BY made DESC, rowid DESC`;
+        for (const r of rows) {
+          const record = JSON.parse(r.lyrics) as LyricsRecord;
+          if (record.state === "instrumental" || record.state === "none") return { record };
+          if (!hasWords(record.state)) continue;
+          const text = yield* lyricsText(r.id);
+          if (text !== undefined) return { record, text };
+        }
+        return undefined;
+      }),
+    // The words in `result`'s lyrics file as it is now, whoever changed it;
+    // none for a result with no such file, or one that can't be read now.
+    lyricsText: (result: string) => lyricsText(result),
+    // Where that file is now.
+    lyricsFile: (result: string) => lyricsFile(result),
+    // Makes `lyrics` what `result` keeps of its look-up, none when they were
+    // taken out, and sends the file its earlier ones are in to the trash; the
+    // new ones' file is then delivered beside it.  Done again, it changes
+    // nothing: a look-up is known by its time.  A file the trash refuses, or
+    // whose drive has none, stays, and is recorded no more: its path is answered.
+    setLyrics: (
+      result: string,
+      lyrics: LyricsRecord | undefined,
+    ): Effect.Effect<string | undefined, unknown> =>
+      Effect.gen(function* () {
+        const r = (yield* sql<{ lyrics: string | null }>`
+          SELECT json_extract(record, '$.lyrics') AS lyrics FROM library_results
+          WHERE id = ${result} AND deleted IS NULL`)[0];
+        const had = r?.lyrics == null ? undefined : (JSON.parse(r.lyrics) as LyricsRecord);
+        if (r === undefined || had?.at === lyrics?.at) return undefined;
+        const file = yield* lyricsFile(result);
+        const trashed =
+          file === undefined || !(yield* disk.exists(file))
+            ? undefined
+            : yield* Effect.exit(host.trash(file));
+        yield* sql.withTransaction(
+          Effect.gen(function* () {
+            yield* sql`DELETE FROM library_files WHERE result = ${result} AND output = 'lyrics'`;
+            yield* sql`UPDATE library_results SET revision = revision + 1, record = ${
+              lyrics === undefined
+                ? sql`json_remove(record, '$.lyrics')`
+                : sql`json_set(record, '$.lyrics', json(${JSON.stringify(lyrics)}))`
+            } WHERE id = ${result}`;
+            yield* changed({ type: "result", key: result });
+          }),
+        );
+        return trashed !== undefined && !(Exit.isSuccess(trashed) && trashed.value === "trashed")
+          ? file
+          : undefined;
+      }).pipe(inResult(result)),
+
     // The outputs `result` holds, by output and part, for what a task had
     // still makes beside it: those whose files are present or offline, so
-    // one the user deleted is made again.
-    outputsOf: (result: string) =>
+    // one the user deleted is made again.  `look` off reads them as last
+    // recorded, for a record read, which can't store what a look finds.
+    outputsOf: (result: string, look = true) =>
       Effect.gen(function* () {
-        yield* check([result]);
+        if (look) yield* check([result]);
         const rows = yield* sql<{
           output: string;
           part: string;
@@ -8950,9 +10087,10 @@ export const makeLibrary = (
           library_type: string;
           deleted: number | null;
           record: string;
+          formats: string;
           task: string | null;
-        }>`SELECT kind, part_copy, library_type, deleted, record, task FROM library_results
-          WHERE id = ${result}`)[0];
+        }>`SELECT kind, part_copy, library_type, deleted, record, formats, task
+          FROM library_results WHERE id = ${result}`)[0];
         if (r === undefined || r.deleted !== null)
           return { _tag: "refused", why: "deleted" } as const;
         // An action on a result is any task's to remake (`task` undefined).
@@ -9002,7 +10140,7 @@ export const makeLibrary = (
         return {
           _tag: there === "present" ? "ready" : "offline",
           path: file,
-          ...inFile(made, read),
+          ...inFile({ ...made, formats: JSON.parse(r.formats) }, read),
           libraryType: r.library_type,
           partCopy: r.part_copy === 1,
           record: JSON.parse(r.record) as ResultRecord,
@@ -9010,6 +10148,7 @@ export const makeLibrary = (
           ...(soundCodecOf(f.arrived) === undefined
             ? {}
             : { soundCodec: soundCodecOf(f.arrived)! }),
+          ...frameRateOf(f.arrived),
           hash: f.hash,
         } as const;
       }),
@@ -9340,7 +10479,13 @@ const StoredRecord = Schema.Struct({
   sort: optional(Str),
   embedded: optional(
     Schema.Struct({
-      subtitles: Schema.Array(Schema.Struct({ language: Str, automatic: Bool })),
+      subtitles: Schema.Array(
+        Schema.Struct({
+          language: Str,
+          automatic: Bool,
+          site: optional(Schema.Literal(true)),
+        }),
+      ),
       chapters: Bool,
       tags: Bool,
       cover: Bool,
@@ -9366,6 +10511,22 @@ const StoredRecord = Schema.Struct({
       track: optional(Num),
       tracks: optional(Num),
       date: optional(Str),
+    }),
+  ),
+  lyrics: optional(
+    Schema.Struct({
+      state: Schema.Literals([
+        "timed",
+        "plain",
+        "instrumental",
+        "none",
+        "unreachable",
+        "refused",
+        "unasked",
+      ]),
+      source: Schema.Literals(["lrclib", "site"]),
+      id: optional(Num),
+      at: Num,
     }),
   ),
   chapters: optional(Schema.Array(Schema.Struct({ start: Num, end: optional(Num), title: Str }))),

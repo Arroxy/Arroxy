@@ -1,0 +1,72 @@
+/* The mascot's one wave (mascot.tsx): his greeting arm swings from his lower
+   side as he leans to it, his "Hi!" pops up, and he blinks at the end.  Before
+   and after it he stands in the same pose, but for the bubble, which waits
+   for a wave that is still to come. */
+
+.mascot-lids,
+[data-wave="coming"] .mascot-bubble {
+  opacity: 0;
+}
+[data-wave="on"] .mascot-arm {
+  transform-origin: 106px 326px;
+  animation: mascot-wave 2.5s ease-in-out 0.15s;
+}
+@keyframes mascot-wave {
+  12%,
+  42% {
+    transform: rotate(4deg);
+  }
+  27%,
+  57% {
+    transform: rotate(-22deg);
+  }
+  72% {
+    transform: rotate(3deg);
+  }
+  87% {
+    transform: rotate(-9deg);
+  }
+}
+[data-wave="on"] .mascot-lean {
+  transform-origin: 181px 400px;
+  animation: mascot-lean 2.5s ease-in-out 0.15s;
+}
+@keyframes mascot-lean {
+  0%,
+  88%,
+  100% {
+    transform: none;
+  }
+  14%,
+  66% {
+    transform: rotate(2.2deg);
+  }
+}
+[data-wave="on"] .mascot-lids {
+  animation: mascot-shut 0.17s 2.35s;
+}
+@keyframes mascot-shut {
+  from,
+  to {
+    opacity: 1;
+  }
+}
+[data-wave="on"] .mascot-eyes {
+  animation: mascot-hide 0.17s 2.35s;
+}
+@keyframes mascot-hide {
+  from,
+  to {
+    opacity: 0;
+  }
+}
+[data-wave="on"] .mascot-bubble {
+  transform-origin: 90px 46px;
+  animation: mascot-pop 0.34s cubic-bezier(0.3, 1.5, 0.5, 1) 0.2s backwards;
+}
+@keyframes mascot-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}

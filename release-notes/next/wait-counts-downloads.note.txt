@@ -1,0 +1,1 @@
+For scripts: arroxy task wait and arroxy add on a playlist count its downloads alone, no longer the playlist itself, so a playlist of 2 says 2 done.

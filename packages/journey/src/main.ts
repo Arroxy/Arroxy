@@ -268,6 +268,10 @@ if (values.report !== undefined) {
     ? undefined
     : {
         core: endOf(path.join(data, "daemon.log")),
+        // What the core itself logged, when it logged anything.
+        ...(fs.existsSync(path.join(data, "core.log"))
+          ? { coreLines: endOf(path.join(data, "core.log")) }
+          : {}),
         ...(app === undefined ? {} : { app: endOf(app), appErrors: endOf(`${app}.err`) }),
       };
   fs.writeFileSync(values.report, `${JSON.stringify({ ...report, logs })}\n`);

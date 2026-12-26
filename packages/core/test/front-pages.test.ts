@@ -7,7 +7,6 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { expect, it } from "@effect/vitest";
 import { Effect } from "effect";
-import { openDatabase } from "../src/db.ts";
 import { makeFront } from "../src/front.ts";
 import { makeHub } from "../src/hub.ts";
 import type { CommentsAnswer, PageAnswer, SuggestionsAnswer } from "../src/sites.ts";
@@ -15,6 +14,7 @@ import type { Homes } from "../src/shipped.ts";
 import type { Settings } from "../src/settings.ts";
 import type { SignIns } from "../src/signins.ts";
 import type { Tasks } from "../src/tasks.ts";
+import { openFresh } from "./fresh.ts";
 import { rules } from "./rules.ts";
 
 type Obj = { readonly [k: string]: any };
@@ -38,12 +38,13 @@ const harness = (
       Effect.sync(() => fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-front-pages-"))),
       (d) => Effect.sync(() => fs.rmSync(d, { recursive: true, force: true })),
     );
-    const db = yield* openDatabase(dir, 1, () => Effect.void);
+    const db = yield* openFresh(dir);
     if (db._tag !== "open") return yield* Effect.die(db.failure);
     const asked: Array<readonly [string, string | undefined]> = [];
     // The most records each read was asked for.
     const limits: Array<number | undefined> = [];
     const front = makeFront({
+      log: { tell: () => Effect.void, recent: () => Effect.succeed([]) },
       unfit: undefined,
       // No task of any row's item is on its way, and the library has none.
       tasks: { select: () => Effect.succeed({ rows: [] }) } as unknown as Tasks,

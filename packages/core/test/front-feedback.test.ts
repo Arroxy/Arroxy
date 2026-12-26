@@ -7,18 +7,21 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { describe, expect, it } from "@effect/vitest";
 import { Deferred, Effect, Fiber } from "effect";
+import { TestClock } from "effect/testing";
 import { forward } from "@arroxy/contract/decode";
-import { openDatabase } from "../src/db.ts";
 import { checkImages, type Feedback, type FeedbackBody, type Sent } from "../src/feedback.ts";
 import { makeFront } from "../src/front.ts";
 import { makeVotes } from "../src/votes.ts";
 import { makeHub } from "../src/hub.ts";
 import { redact } from "../src/host.ts";
+import type { LogLine } from "../src/log.ts";
 import type { SignIns } from "../src/signins.ts";
 import type { Homes } from "../src/shipped.ts";
 import type { Settings } from "../src/settings.ts";
 import type { Tasks } from "../src/tasks.ts";
+import { rfc3339 } from "../src/time.ts";
 import type { ToolRow } from "../src/tools.ts";
+import { openFresh } from "./fresh.ts";
 import { rules } from "./rules.ts";
 
 type Obj = { readonly [k: string]: any };
@@ -39,7 +42,7 @@ const harness = (opts: { feedback?: boolean; languages?: ReadonlyArray<string> }
       Effect.sync(() => fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-front-fb-"))),
       (d) => Effect.sync(() => fs.rmSync(d, { recursive: true, force: true })),
     );
-    const db = yield* openDatabase(dir, 1, () => Effect.void);
+    const db = yield* openFresh(dir);
     if (db._tag !== "open") return yield* Effect.die(db.failure);
     const hub = yield* makeHub;
     const sent: Array<FeedbackBody> = [];
@@ -65,6 +68,8 @@ const harness = (opts: { feedback?: boolean; languages?: ReadonlyArray<string> }
       queueDies: boolean;
       // The sites of the last downloads, the newest first.
       sites: Array<string>;
+      // The log's lines, the newest first.
+      log: Array<LogLine>;
     } = {
       answer: { _tag: "sent", report: "9d0c1c9e-5b57-4f43-9f6a-2d3b4c5d6e7f", unstored: 0 },
       hold: undefined,
@@ -80,6 +85,7 @@ const harness = (opts: { feedback?: boolean; languages?: ReadonlyArray<string> }
       votes: { features: [], languages: [] },
       queueDies: false,
       sites: [],
+      log: [],
     };
     const feedback: Feedback = {
       check: checkImages,
@@ -109,6 +115,13 @@ const harness = (opts: { feedback?: boolean; languages?: ReadonlyArray<string> }
         }),
     };
     const front = makeFront({
+      log: {
+        tell: () => Effect.void,
+        recent: (most, since) =>
+          Effect.sync(() =>
+            state.log.filter((l) => since === undefined || l.at >= rfc3339(since)).slice(0, most),
+          ),
+      },
       unfit: undefined,
       tasks: {
         // A queue write that dies, for a batch that fails after its vote.
@@ -240,7 +253,7 @@ describe("the feedback record", () => {
 
 describe("the sites a report names", () => {
   it.effect(
-    "are each once, the newest download's first, with whether any other is among them, and absent with no recent download",
+    "are each once, the newest download's first and then the log's, with whether any other is among them, and absent when neither names any",
     () =>
       Effect.gen(function* () {
         const { get, state } = yield* harness();
@@ -250,11 +263,42 @@ describe("the sites a report names", () => {
         state.sites = ["nas.ann-smith.org", "youtube"];
         const shown = yield* get;
         expect(shown["sites"]).toEqual({ named: ["youtube"], others: true });
+        // Those of the log's lines too, though their downloads are long gone.
+        const line = { at: rfc3339(0) as LogLine["at"], of: "hold" as const, message: "" };
+        state.sites = ["youtube"];
+        state.log = [
+          { ...line, params: { site: "vimeo" } },
+          { ...line, params: { site: "youtube" } },
+          { ...line, code: "reddit_list_refused" },
+        ];
+        expect((yield* get)["sites"]).toEqual({ named: ["youtube", "vimeo", "reddit"] });
+        state.sites = [];
+        state.log = [{ ...line, params: { site: "…" } }];
+        expect((yield* get)["sites"]).toEqual({ named: [], others: true });
         // It may stand among the links offered, which go only on a yes to each.
         expect(shown["diagnostics"]).not.toContain("ann-smith");
       }).pipe(Effect.scoped),
   );
 });
+
+it.effect(
+  "a report carries the log's newest 50 lines, none older than a week, of the 500 a client can read",
+  () =>
+    Effect.gen(function* () {
+      const { call, get, state } = yield* harness();
+      state.log = Array.from({ length: 600 }, (_, n) => ({
+        at: rfc3339(n) as LogLine["at"],
+        of: "start" as const,
+        message: `line ${n}`,
+      }));
+      const lines = (body: Obj) => (body["log"] as ReadonlyArray<Obj>).map((l) => l["message"]);
+      const sent = lines(JSON.parse((yield* get)["diagnostics"]));
+      expect([sent[0], sent.at(-1), sent.length]).toEqual(["line 0", "line 49", 50]);
+      expect(lines(yield* call("get", { ref: { _tag: "diagnostics" } }))).toHaveLength(500);
+      yield* TestClock.adjust("8 days");
+      expect(JSON.parse((yield* get)["diagnostics"])).not.toHaveProperty("log");
+    }).pipe(Effect.scoped),
+);
 
 describe("a feedback send", () => {
   it.effect(
@@ -677,7 +721,7 @@ describe("a vote", () => {
       yield* send("renderer", "feedback", { message: "Works" });
       yield* send("mcp", "feedback", { message: "Works" });
       yield* send("renderer", "vote", { kind: "language", code: "pl" });
-      expect(senders).toEqual(["person", "agent", "none"]);
+      expect(senders).toEqual(["person", "agent", undefined]);
     }).pipe(Effect.scoped),
   );
 

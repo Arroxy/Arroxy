@@ -4,27 +4,55 @@
 // value, else what Arroxy ships, and writes through `edit`; Reset is its
 // record's `unset`. A setting a newer core serves that this window doesn't
 // place shows under Other, by its own message.
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import {
+  Fragment,
+  type ReactElement,
+  type ReactNode,
+  type RefObject,
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { isPlace } from "@arroxy/contract/base";
 import {
-  ChevronDown,
+  Captions,
+  Clapperboard,
   Compass,
+  Cpu,
   Download,
+  Gauge,
   Globe,
   Heart,
   Info,
   Library as LibraryIcon,
+  ListVideo,
   type LucideIcon,
   Monitor,
   Palette,
+  Paperclip,
+  Pin,
   RefreshCw,
   RotateCcw,
+  ScrollText,
   Search,
+  Signpost,
   Undo2,
 } from "lucide-react";
-import { type SettingsAt, useGoBackPane } from "@/view/nav";
+import { servesLinks } from "@/view/links";
+import { type At, type SettingsAt, useGoBackPane } from "@/view/nav";
 import { useUpdate } from "@/view/update";
-import { FindCtx, FindScope, firstFound, hideWhenEmpty, useFind } from "@/components/find";
+import {
+  FindCtx,
+  FindScope,
+  foundRows,
+  hideWhenEmpty,
+  scoreOf,
+  useFind,
+  useTitleFits,
+} from "@/components/find";
 import { SignInOptions } from "@/screens/signins/SignInsScreen";
 import { AppMark } from "@/components/app-mark";
 import { DiscordMark, GitHubMark } from "@/components/brand-icons";
@@ -78,9 +106,7 @@ import { usePress } from "@/view/press";
 import { unsaved, type Unsaved } from "@/view/refused";
 import { UnsavedLine } from "@/view/said";
 import { FolderField } from "@/screens/choices/FolderField";
-import { reveal } from "@/screens/choices/openSections";
-import { DefaultsEditors } from "@/screens/profiles/EditPane";
-import { ProfileSwitcher } from "@/screens/profiles/ProfileSwitcher";
+import { useReveal } from "@/screens/choices/openSections";
 import { activeProfileOf, profileName } from "@/view/profile";
 import { TopRow } from "@/view/topRow";
 import { usePrefReset, useRestorable } from "./device";
@@ -89,32 +115,31 @@ import { ThisComputer, useHotkeyReading } from "./ThisComputer";
 import { APP_LINKS } from "@arroxy/client/appLinks";
 import { codeKey, settingHintText } from "@arroxy/client/text";
 import { Appearance } from "./Appearance";
+import { Defaults, DefaultsProvider, PinnedDefaults } from "./Defaults";
+import { Logs } from "./Logs";
+import { headings, landing, type Page, pageOfChoice } from "./pages";
 import { Reset } from "./Reset";
 import { Tools } from "./Tools";
 import { LibrarySection } from "./Library";
+import { LinksPage } from "./Links";
 
-type Section =
-  | "appearance"
-  | "computer"
-  | "downloads"
-  | "library"
-  | "network"
-  | "explore"
-  | "updates"
-  | "about";
-// The sections in the groups the list shows them in.
-const groups: ReadonlyArray<ReadonlyArray<Section>> = [
-  ["appearance", "computer", "downloads", "library", "network", "explore"],
-  ["updates", "about"],
-];
-const icons: Record<Section, LucideIcon> = {
+const icons: Record<Page, LucideIcon> = {
   appearance: Palette,
   computer: Monitor,
-  downloads: Download,
   library: LibraryIcon,
-  network: Globe,
   explore: Compass,
+  downloads: Download,
+  links: Signpost,
+  speed: Gauge,
+  converting: Cpu,
+  network: Globe,
+  pinned: Pin,
+  video: Clapperboard,
+  subtitles: Captions,
+  lists: ListVideo,
+  extras: Paperclip,
   updates: RefreshCw,
+  logs: ScrollText,
   about: Info,
 };
 // The settings this window places; any other the core serves goes under Other.
@@ -138,68 +163,86 @@ const placed = new Set([
   "start_at_login",
   "app_menu_entry",
   "remove_done",
+  "give_up_after",
   "related_videos",
   "incoming_port",
   "usage_reports",
   "library.look_in",
   // Set by the pin beside each choice, in every choice editor (view/pins.ts).
   "pinned_choices",
+  // Its page holds them (Links.tsx).
+  "music_profile",
+  "podcasts_profile",
+  "pictures_profile",
+  "sound_profile",
 ]);
 
-/** `at`: `defaults` opens the Downloads section, which shows the user's defaults; `route`, the proxy's row; `about` and `updates`, their sections; `asks.vote`, the row that turns a vote's question on and off; `site_key.<site>`, that key's row. */
-export function SettingsScreen({ at: open }: { at?: SettingsAt | undefined }) {
+// More than any row can score, so a page that what is typed names comes before the others.
+const NAMED = 10_000;
+// Less than any row, a guess included.
+const NONE = -NAMED;
+
+/** What to go to on a page once it shows: a row by its label, or one of the user's defaults by its choice. */
+type Jump = { readonly label: string } | { readonly choice: string };
+
+/** `at`: where a link into Settings lands (`landing`); `lines` and `from`: see `At`. */
+export function SettingsScreen({
+  at: open,
+  lines,
+  from,
+}: {
+  at?: SettingsAt | undefined;
+  lines?: At["lines"];
+  from?: At["from"];
+}) {
   const x = useText();
   const s = useStore();
-  const [at, setAt] = useState<Section>(
-    open === "defaults" || open === "encoders"
-      ? "downloads"
-      : open === "route"
-        ? "network"
-        : open === "about"
-          ? "about"
-          : open === "asks.vote"
-            ? "computer"
-            : open === "updates" || open?.startsWith("site_key.")
-              ? "updates"
-              : "appearance",
-  );
+  const [at, setAt] = useState<Page>(() => landing(open).page);
   const [find, setFind] = useState("");
-  // In less room, whether the section's page covers the list; while finding, the found rows do.
+  // In less room, whether the page covers the list; while finding, the found rows do.
   const [opened, setOpened] = useState(open !== undefined);
-  const pick = (k: Section) => {
+  const pick = (k: Page) => {
     setFind("");
     setAt(k);
     setOpened(true);
+    setLed(undefined);
   };
   const q = find.trim();
-  // Library's section shows while the core serves its setting, which a core
+  // Library's page shows while the core serves its setting, which a core
   // that turns the library off doesn't.
   const libraryServed = s.settings.some(
     (r) => r.ref.key === "library.look_in" && r.notBuilt === undefined,
   );
-  const listed = groups.map((g) => g.filter((k) => k !== "library" || libraryServed));
+  const listed = headings.map((h) => ({
+    ...h,
+    pages: h.pages.filter(
+      (k) => (k !== "library" || libraryServed) && (k !== "links" || servesLinks(s)),
+    ),
+  }));
+  const pages = listed.flatMap((h) => h.pages);
   const input = useRef<HTMLInputElement>(null);
   const body = useRef<HTMLDivElement>(null);
-  // A row Enter jumped to, by its label: scrolled to and marked once it shows,
-  // then forgotten, which takes its mark away. `choice`: it is a row of your
-  // defaults, for this choice.
-  const [jump, setJump] = useState<{ label: string; choice?: string | undefined } | undefined>(
-    () => {
-      if (open === "asks.vote") return { label: x.t("settings.asks.vote") };
-      const key =
-        open === "route"
-          ? "route"
-          : open === "encoders"
-            ? "encoder"
-            : open?.startsWith("site_key.")
-              ? open
-              : undefined;
-      const setting = key === undefined ? undefined : s.settings.find((q) => q.ref.key === key);
-      return key !== undefined && setting
-        ? { label: x.t(`code.setting.${key}`, { defaultValue: setting.message }) }
-        : undefined;
-    },
-  );
+  // The row a link or Enter went to: scrolled to and marked once it shows,
+  // then forgotten, which takes its mark away.
+  const [jump, setJump] = useState<Jump | undefined>(() => {
+    const { setting: key, ask } = landing(open);
+    if (ask !== undefined) return { label: x.t(`settings.asks.${ask}`) };
+    const setting = key === undefined ? undefined : s.settings.find((r) => r.ref.key === key);
+    return setting
+      ? { label: x.t(`code.setting.${key}`, { defaultValue: setting.message }) }
+      : undefined;
+  });
+  // The choice it went to keeps its row while its page shows, even where it does nothing now.
+  const [led, setLed] = useState<string>();
+  const toChoice = (choice: string, page = pageOfChoice(choice)) => {
+    pick(page);
+    setLed(choice);
+    setJump({ choice });
+  };
+  // A row of a profile open beside Settings leads to the user's defaults here (useEditHost.ts).
+  const lead = useRef(toChoice);
+  lead.current = toChoice;
+  useReveal(useCallback((choice: string) => lead.current(choice), []));
   useEffect(() => {
     if (!jump) return;
     let tries = 0;
@@ -208,13 +251,14 @@ export function SettingsScreen({ at: open }: { at?: SettingsAt | undefined }) {
     const look = () => {
       // Your defaults grow once the core says what they read: a row in them isn't there yet,
       // and one below them would move after it was scrolled to.
-      if (body.current?.querySelector("[data-defaults] > section[aria-busy]"))
+      if (body.current?.querySelector("section[aria-busy]"))
         return void (f = requestAnimationFrame(look));
-      const scope = jump.choice ? document.querySelector("[data-defaults]") : body.current;
-      const row = [...(scope?.querySelectorAll<HTMLElement>("[data-found]") ?? [])].find(
-        (r) => r.dataset.found === jump.label && (jump.choice || !r.closest("[data-defaults]")),
-      );
-      if (!row && jump.choice) reveal(jump.choice);
+      const row =
+        "choice" in jump
+          ? body.current?.querySelector<HTMLElement>(`[data-choice="${CSS.escape(jump.choice)}"]`)
+          : [...(body.current?.querySelectorAll<HTMLElement>("[data-found]") ?? [])].find(
+              (r) => r.dataset["found"] === jump.label && r.dataset["choice"] === undefined,
+            );
       if (!row && tries++ < 10) return void (f = requestAnimationFrame(look));
       if (!row) return setJump(undefined);
       row.scrollIntoView({ block: "center" });
@@ -233,20 +277,29 @@ export function SettingsScreen({ at: open }: { at?: SettingsAt | undefined }) {
   }, [jump]);
   // While Settings shows.
   useCommand("find", () => input.current?.focus());
-  const toFirst = () => {
-    const row = firstFound(body.current);
-    const section = row?.closest<HTMLElement>("[data-section]")?.dataset.section as
-      | Section
-      | undefined;
-    const label = row?.dataset.found;
-    if (!row || !section || !label) return;
-    pick(section);
-    setJump({ label, choice: row.closest("[data-defaults]") ? row.dataset.choice : undefined });
+  // Another page, or other rows found, starts at its top; a row gone to is scrolled to after.
+  useLayoutEffect(() => {
+    if (body.current) body.current.scrollTop = 0;
+  }, [at, q]);
+  const toBest = () => {
+    const found = foundRows(body.current);
+    const partOf = (r: HTMLElement) => r.closest<HTMLElement>("[data-section]");
+    // A page it names stands first, and the best of its own rows is meant.
+    const named = found.filter((r) => partOf(r)?.dataset["named"]);
+    const [first, ...rest] = named.length ? named : found;
+    if (first === undefined) return;
+    const row = rest.reduce((a, b) => (scoreOf(b) > scoreOf(a) ? b : a), first);
+    const page = partOf(row)?.dataset["section"] as Page | undefined;
+    // One of Sites' rows, which has no page here, is used where it was found.
+    if (page === undefined) return void rowControl(row)?.focus();
+    if (row.dataset["choice"] !== undefined) return toChoice(row.dataset["choice"], page);
+    pick(page);
+    setJump({ label: row.dataset["found"] ?? "" });
   };
-  const shown = q !== "" ? listed.flat() : [at];
+  const shown = q === "" ? [at] : pages;
   const where = q !== "" ? x.t("settings.found") : x.t(`settings.section.${at}`);
   return (
-    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+    <div data-edits-defaults className="flex min-h-0 min-w-0 flex-1 flex-col">
       <h1 className="sr-only">{x.t("settings.title")}</h1>
       <ListPage
         listWidth={14}
@@ -278,7 +331,7 @@ export function SettingsScreen({ at: open }: { at?: SettingsAt | undefined }) {
                 onKeyDown={(e) => {
                   // An Enter that ends a word written in Japanese, Chinese or Korean isn't one to go.
                   if (e.nativeEvent.isComposing) return;
-                  if (e.key === "Enter") toFirst();
+                  if (e.key === "Enter") toBest();
                   if (e.key === "Escape") setFind("");
                 }}
                 placeholder={x.t("settings.search")}
@@ -308,15 +361,23 @@ export function SettingsScreen({ at: open }: { at?: SettingsAt | undefined }) {
               kind="listbox"
               pick={how}
               label={x.t("settings.sections")}
-              rows={listed.flat().map((k) => ({ key: k, ids: [k] }))}
+              rows={pages.map((k) => ({ key: k, ids: [k] }))}
               start={at}
-              onPick={(k) => pick(k as Section)}
-              onOpen={(k) => pick(k as Section)}
+              onPick={(k) => pick(k as Page)}
+              onOpen={(k) => pick(k as Page)}
               className="flex flex-col gap-4"
             >
-              {listed.map((g) => (
-                <div key={g[0]} className="flex flex-col gap-0.5">
-                  {g.map((k) => (
+              {listed.map((h) => (
+                <div
+                  key={h.id}
+                  role="group"
+                  aria-label={x.t(`settings.heading.${h.id}`)}
+                  className="flex flex-col gap-0.5"
+                >
+                  <p aria-hidden className="px-2 pb-0.5 text-xs font-medium text-muted-foreground">
+                    {x.t(`settings.heading.${h.id}`)}
+                  </p>
+                  {h.pages.map((k) => (
                     <SectionRow key={k} k={k} shown={q === "" && at === k} onPick={() => pick(k)} />
                   ))}
                 </div>
@@ -369,27 +430,26 @@ export function SettingsScreen({ at: open }: { at?: SettingsAt | undefined }) {
                   {x.t("choices.search.closest", { query: q })}
                 </p>
               ) : null}
-              {shown.map((k) => (
-                <SectionPart key={k} k={k} titled={q !== ""}>
-                  {k === "appearance" ? (
-                    <Appearance />
-                  ) : k === "computer" ? (
-                    <Computer />
-                  ) : k === "downloads" ? (
-                    <Downloads />
-                  ) : k === "library" ? (
-                    <LibrarySection />
-                  ) : k === "network" ? (
-                    <Network />
-                  ) : k === "explore" ? (
-                    <ExploreSettings />
-                  ) : k === "updates" ? (
-                    <Updates />
-                  ) : (
-                    <About />
-                  )}
-                </SectionPart>
-              ))}
+              <DefaultsProvider query={q} led={led} onLeave={() => setLed(undefined)}>
+                <Ranked
+                  q={q}
+                  body={body}
+                  pages={shown.map((k) => (
+                    <SectionPart key={k} k={k} titled={q !== ""}>
+                      <PageOf
+                        k={k}
+                        lines={lines}
+                        from={from}
+                        go={(to) => {
+                          pick(to);
+                          // The link pressed goes with its page.
+                          body.current?.focus({ preventScroll: true });
+                        }}
+                      />
+                    </SectionPart>
+                  ))}
+                />
+              </DefaultsProvider>
               {q !== "" ? <SitesFound /> : null}
             </div>
           </FindCtx.Provider>
@@ -400,8 +460,96 @@ export function SettingsScreen({ at: open }: { at?: SettingsAt | undefined }) {
 }
 
 /**
- * While finding, Sites' sign-in options, which live on Sites rather than in
- * a section here, under Sites' name; hidden with no match.
+ * The pages, while finding in the order of what is typed: one it names, then
+ * by their best row. The rows say how well each fits (components/find.tsx), so
+ * it is read from them once they show, before the window is painted. It holds
+ * the order itself, so a new one moves the pages and draws none again.
+ */
+function Ranked({
+  q,
+  body,
+  pages,
+}: {
+  q: string;
+  body: RefObject<HTMLElement | null>;
+  pages: ReadonlyArray<ReactElement>;
+}) {
+  const [order, setOrder] = useState<ReadonlyArray<string>>([]);
+  useLayoutEffect(() => {
+    if (q === "") return;
+    const best = new Map<string, number>();
+    // Asking which of them a guess's rule hides would have the browser work out every style twice
+    // a letter; a guess scores under the others, so only pages that don't show stand out of order.
+    for (const row of body.current?.querySelectorAll<HTMLElement>("[data-found]:not([hidden])") ??
+      []) {
+      const part = row.closest<HTMLElement>("[data-section]");
+      const page = part?.dataset["section"] ?? "";
+      best.set(
+        page,
+        Math.max(best.get(page) ?? (part?.dataset["named"] ? NAMED : NONE), scoreOf(row)),
+      );
+    }
+    const next = pages
+      .map((p) => String(p.key))
+      .toSorted((a, b) => (best.get(b) ?? NONE) - (best.get(a) ?? NONE));
+    if (next.join() !== order.join()) setOrder(next);
+  });
+  const place = (p: ReactElement) => {
+    const at = order.indexOf(String(p.key));
+    return at < 0 ? order.length : at;
+  };
+  return q === "" ? pages : pages.toSorted((a, b) => place(a) - place(b));
+}
+
+/** What a page holds; `go` leads to another page. */
+function PageOf({
+  k,
+  lines,
+  from,
+  go,
+}: {
+  k: Page;
+  lines: At["lines"];
+  from: At["from"];
+  go: (k: Page) => void;
+}) {
+  switch (k) {
+    case "appearance":
+      return <Appearance />;
+    case "computer":
+      return <Computer />;
+    case "library":
+      return <LibrarySection />;
+    case "explore":
+      return <ExploreSettings />;
+    case "downloads":
+      return <Downloads go={go} />;
+    case "links":
+      return <LinksPage lines={lines} from={from} />;
+    case "speed":
+      return <Speed />;
+    case "converting":
+      return <Converting />;
+    case "network":
+      return <Network />;
+    case "pinned":
+    case "video":
+    case "subtitles":
+    case "lists":
+    case "extras":
+      return <DefaultsPage k={k} />;
+    case "updates":
+      return <Updates />;
+    case "logs":
+      return <Logs open={() => go("logs")} />;
+    case "about":
+      return <About />;
+  }
+}
+
+/**
+ * While finding, Sites' sign-in options, which live on Sites rather than on
+ * a page here, under Sites' name; hidden with no match.
  */
 function SitesFound() {
   const x = useText();
@@ -416,8 +564,8 @@ function SitesFound() {
   );
 }
 
-/** A section in Settings' list, shown beside it when picked; a long name wraps. */
-function SectionRow({ k, shown, onPick }: { k: Section; shown: boolean; onPick: () => void }) {
+/** A page in Settings' list, shown beside it when picked; a long name wraps. */
+function SectionRow({ k, shown, onPick }: { k: Page; shown: boolean; onPick: () => void }) {
   const x = useText();
   const Icon = icons[k];
   return (
@@ -499,30 +647,17 @@ function RestoreDevice({ after }: { after: () => void }) {
   );
 }
 
-/** The defaults' choices among found settings, under their own title. */
-function FoundDefaults({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section data-defaults className={cn("flex flex-col gap-3", hideWhenEmpty)}>
-      <h2 className="px-1 text-base font-semibold">{title}</h2>
-      <FindScope title={title}>{children}</FindScope>
-    </section>
-  );
-}
-
-/** One section's groups; while finding, under the section's name, and hidden with no match. */
-function SectionPart({
-  k,
-  titled,
-  children,
-}: {
-  k: Section;
-  titled: boolean;
-  children: ReactNode;
-}) {
+/** One page's groups; while finding, under the page's name, and hidden with no match. */
+function SectionPart({ k, titled, children }: { k: Page; titled: boolean; children: ReactNode }) {
   const x = useText();
   const title = x.t(`settings.section.${k}`);
+  const named = useTitleFits(title) !== undefined;
   return (
-    <div data-section={k} className={cn("flex flex-col gap-8", titled && hideWhenEmpty)}>
+    <div
+      data-section={k}
+      data-named={named || undefined}
+      className={cn("flex flex-col gap-8", titled && hideWhenEmpty)}
+    >
       {titled ? <h2 className="px-1 text-sm font-medium text-muted-foreground">{title}</h2> : null}
       <FindScope title={title}>{children}</FindScope>
     </div>
@@ -535,33 +670,106 @@ function ExploreSettings() {
   const x = useText();
   const engine = x.pref("searchEngine");
   const reset = usePrefReset("searchEngine");
+  const sideReset = usePrefReset("downloadsSide");
+  const positionReset = usePrefReset("downloadsPosition");
   if (!s.explore)
     return <p className="text-sm text-muted-foreground">{x.t("settings.desktopOnlyExplore")}</p>;
+  const sides = {
+    right: x.t("settings.downloadsPanel.right"),
+    left: x.t("settings.downloadsPanel.left"),
+  };
+  const positions = {
+    beside: x.t("settings.downloadsPanel.beside"),
+    over: x.t("settings.downloadsPanel.over"),
+  };
   return (
-    <Group title={x.t("nav.explore")}>
-      <Row label={engine} reset={reset}>
-        <Select
-          value={s.prefs.searchEngine}
-          onValueChange={(v) => s.setPrefs({ searchEngine: v as string })}
-          items={Object.keys(engines).map((e) => ({
-            value: e,
-            label: x.t(`settings.engine.${e}`),
-          }))}
+    <>
+      <Group title={x.t("nav.explore")}>
+        <Row
+          label={engine}
+          reset={reset}
+          values={Object.keys(engines).map((e) => x.t(`settings.engine.${e}`))}
+          also={x.t("settings.also.searchEngine")}
         >
-          <SelectTrigger size="sm" className="min-w-44" aria-label={engine}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {Object.keys(engines).map((e) => (
-              <SelectItem key={e} value={e}>
-                {x.t(`settings.engine.${e}`)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </Row>
-      <SettingRow k="related_videos" />
-    </Group>
+          <Select
+            value={s.prefs.searchEngine}
+            onValueChange={(v) => s.setPrefs({ searchEngine: v as string })}
+            items={Object.keys(engines).map((e) => ({
+              value: e,
+              label: x.t(`settings.engine.${e}`),
+            }))}
+          >
+            <SelectTrigger size="sm" className="min-w-44" aria-label={engine}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {Object.keys(engines).map((e) => (
+                <SelectItem key={e} value={e}>
+                  {x.t(`settings.engine.${e}`)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </Row>
+        <SettingRow k="related_videos" />
+      </Group>
+      <Group title={x.t("settings.downloadsPanel.title")}>
+        <Row
+          label={x.t("settings.downloadsPanel.side")}
+          reset={sideReset}
+          values={Object.values(sides)}
+          also={x.t("settings.also.downloadsSide")}
+        >
+          <Select
+            value={s.prefs.downloadsSide}
+            onValueChange={(v) => s.setPrefs({ downloadsSide: v as "right" | "left" })}
+            items={Object.entries(sides).map(([value, label]) => ({ value, label }))}
+          >
+            <SelectTrigger
+              size="sm"
+              className="min-w-44"
+              aria-label={x.t("settings.downloadsPanel.side")}
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {Object.entries(sides).map(([value, label]) => (
+                <SelectItem key={value} value={value}>
+                  {label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </Row>
+        <Row
+          label={x.t("settings.downloadsPanel.position")}
+          reset={positionReset}
+          values={Object.values(positions)}
+          also={x.t("settings.also.downloadsPosition")}
+        >
+          <Select
+            value={s.prefs.downloadsPosition}
+            onValueChange={(v) => s.setPrefs({ downloadsPosition: v as "beside" | "over" })}
+            items={Object.entries(positions).map(([value, label]) => ({ value, label }))}
+          >
+            <SelectTrigger
+              size="sm"
+              className="min-w-44"
+              aria-label={x.t("settings.downloadsPanel.position")}
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {Object.entries(positions).map(([value, label]) => (
+                <SelectItem key={value} value={value}>
+                  {label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </Row>
+      </Group>
+    </>
   );
 }
 
@@ -593,20 +801,17 @@ function AppMenuRow() {
   return r?.unsupported !== undefined ? null : <SettingRow k="app_menu_entry" />;
 }
 
+// The pages people look for on Downloads, where 1.2.0 had what they hold.
+const formerlyHere = ["links", "video", "subtitles", "extras"] as const;
+
 /**
- * The device's profile, picked as the paste bar picks it, and under it the
- * user's defaults in place: the folder once, with a note when the
- * profile in use saves to a folder of its own.
+ * Where files go: the user's own folder and names, with a note when the
+ * profile for everything else saves to a folder of its own.
  */
-function Downloads() {
+function Downloads({ go }: { go: (k: Page) => void }) {
   const s = useStore();
   const x = useText();
-  // Finding opens More settings, which stays open so a jump finds its row.
   const finding = useFind() !== "";
-  const [more, setMore] = useState(false);
-  useEffect(() => {
-    if (finding) setMore(true);
-  }, [finding]);
   const active = activeProfileOf(s.profiles, s.prefs.activeProfile);
   const value = useValueText();
   // Where new downloads go, as the core's plan of the profile in use, or of
@@ -636,73 +841,81 @@ function Downloads() {
       : place
         ? value("folder", place)
         : `\u2066${x.name.homeShort(folder)}\u2069`;
-  const saves =
-    folder === undefined || profileFolder === undefined
-      ? undefined
-      : [
-          {
-            short: place ? value.bare("folder", place) : folder,
-            full: place ? value.whole("folder", place) : folder,
-            path: place === undefined,
-          },
-        ];
-  const editors = <DefaultsEditors search={false} />;
   return (
     <>
-      <Group title={x.t("settings.newDownloads")}>
-        <Row label={x.t("settings.profile")} hint={x.t("settings.profileHint")}>
-          <ProfileSwitcher defaultsInPlace saves={saves} />
-        </Row>
+      {finding ? null : (
+        <p className="px-1 text-sm text-muted-foreground">
+          {x.t("settings.elsewhere")}{" "}
+          {formerlyHere.map((k, i) => (
+            <Fragment key={k}>
+              {i ? " · " : null}
+              <Button
+                variant="link"
+                size="sm"
+                className="h-auto p-0 underline decoration-primary/50"
+                onClick={() => go(k)}
+              >
+                {x.t(`settings.section.${k}`)}
+              </Button>
+            </Fragment>
+          ))}
+        </p>
+      )}
+      <div className={cn("flex flex-col gap-2", finding && hideWhenEmpty)}>
+        <Defaults page="downloads" only="where" />
+        {!finding && active && profileFolder && active.spec.choices?.["folder"] !== undefined ? (
+          <p className="px-1 text-xs text-muted-foreground">
+            {x.t("settings.profileFolder", {
+              profile: profileName(x.t, active),
+              folder: profileFolder,
+            })}
+          </p>
+        ) : null}
+      </div>
+      <Group title={x.t("settings.otherFiles")}>
         <FileFolderRow />
       </Group>
-      {finding ? (
-        <FoundDefaults title={x.t("settings.defaults")}>{editors}</FoundDefaults>
-      ) : (
-        <section data-defaults className="flex flex-col gap-3">
-          <div>
-            <h3 className="text-sm font-semibold">{x.t("settings.defaults")}</h3>
-            <p className="text-xs text-muted-foreground">{x.t("settings.defaultsHint")}</p>
-            {active && profileFolder && active.spec.choices?.["folder"] !== undefined ? (
-              <p className="text-xs text-muted-foreground">
-                {x.t("settings.profileFolder", {
-                  profile: profileName(x.t, active),
-                  folder: profileFolder,
-                })}
-              </p>
-            ) : null}
-          </div>
-          {editors}
-        </section>
-      )}
+      <Defaults page="downloads" only="again" legend={false} />
       <Group title={x.t("settings.downloadList")}>
         <SettingRow k="remove_done" />
+        <SettingRow k="give_up_after" />
       </Group>
+      <Others />
+    </>
+  );
+}
+
+/** A page of the user's defaults alone, which says first what they are. */
+function DefaultsPage({ k }: { k: Page }) {
+  const x = useText();
+  return (
+    <>
+      {useFind() === "" ? (
+        <div className="-mb-4 flex flex-col gap-1 px-1 text-sm text-muted-foreground">
+          <p>{x.t("settings.defaultsHint")}</p>
+          {k === "pinned" ? <p>{x.t("settings.pinnedHint")}</p> : null}
+        </div>
+      ) : null}
+      {k === "pinned" ? <PinnedDefaults /> : <Defaults page={k} />}
+    </>
+  );
+}
+
+/** How fast downloads go, and how much goes on at once. */
+function Speed() {
+  const x = useText();
+  return (
+    <>
       <Group title={x.t("settings.speed")}>
         <SettingRow k="speed_limit" />
         <SettingRow k="slots.network" />
         <SettingRow k="gentle" />
       </Group>
-      <Converting />
-      {finding ? null : (
-        <Button
-          variant="outline"
-          size="sm"
-          className="self-start"
-          onClick={() => setMore(!more)}
-          aria-expanded={more}
-        >
-          {x.t(more ? "settings.fewer" : "settings.more")}
-          <ChevronDown className={cn(more && "rotate-180")} aria-hidden />
-        </Button>
-      )}
-      {more ? (
-        <Group title={x.t("settings.advanced")}>
-          <SettingRow k="load_limit" />
-          <SettingRow k="connections" />
-          <SettingRow k="slots.probe" />
-        </Group>
-      ) : null}
-      <Others />
+      <Group title={x.t("settings.advanced")}>
+        <SettingRow k="connections" />
+        <SettingRow k="slots.probe" />
+        <SettingRow k="load_limit" />
+      </Group>
     </>
   );
 }
@@ -739,6 +952,7 @@ function FileFolderRow() {
     <Row
       label={name}
       hint={<span id={hint}>{x.t("settings.fileFolderHint")}</span>}
+      also={`${x.t("settings.fileFolderHint")} ${x.t("settings.also.fileFolder")}`}
       reset={
         set === undefined
           ? undefined
@@ -890,6 +1104,7 @@ function EncoderWords({
           <Row
             key={e.encoder}
             label={name}
+            also={x.t("settings.also.encoders")}
             hint={
               scale === "quality" || offered.length ? (
                 <>
@@ -979,6 +1194,7 @@ function Network() {
         <SettingRow k="incoming_port" />
         <SettingRow k="slots.upload" />
       </Group>
+      <Defaults page="network" />
     </>
   );
 }
@@ -999,6 +1215,7 @@ function Updates() {
     <>
       <Group title={x.t("app.name")}>
         <Row
+          also={x.t("settings.also.version")}
           label={x.t("settings.version", { version: q.daemon.app })}
           hint={
             u ? (
@@ -1079,14 +1296,19 @@ function About() {
   ] as const;
   return (
     <>
-      <Group title={x.t("settings.section.about")}>
+      <Group title={x.t("settings.about")}>
         <Row
           icon={<AppMark />}
           label={x.t("settings.aboutVersion", { version: s.queue.daemon.app })}
           hint={runsOn ? x.t("settings.runsOn", runsOn) : null}
         />
         {upgraded ? (
-          <Row icon={<Undo2 aria-hidden />} label={x.t("goBack.row")} hint={x.t("goBack.rowHint")}>
+          <Row
+            icon={<Undo2 aria-hidden />}
+            label={x.t("goBack.row")}
+            hint={x.t("goBack.rowHint")}
+            also={x.t("settings.also.goBack")}
+          >
             <Button size="sm" variant="outline" onClick={goBack.show}>
               {x.t("goBack.open")}
             </Button>
@@ -1239,6 +1461,8 @@ export function SettingRow({
     <Row
       label={label ?? name}
       icon={icon}
+      values={valuesOf(x, k)}
+      also={`${settingHintText(x.t, r) ?? ""} ${x.t(`settings.also.${k}`, { defaultValue: "" })}`}
       reset={
         unset && {
           label: x.t("settings.reset", { name }),
@@ -1318,6 +1542,18 @@ function ShellLoginRow({ shell, icon }: { shell: Shell; icon?: ReactNode }) {
     />
   );
 }
+
+// The values a setting's control offers in words, which a search finds it by.
+const valuesOf = (x: ReturnType<typeof useText>, k: string): ReadonlyArray<string> | undefined =>
+  k === "gentle"
+    ? gentles.map((g) => x.t(`code.choice.gentle.${g}`))
+    : k === "encoder"
+      ? encoderWays.map((g) => x.t(`code.choice.encoder.${g}`))
+      : k === "route"
+        ? (["system", "direct", "proxy"] as const).map((w) => x.t(`settings.${w}`))
+        : undefined;
+const gentles = ["off", "balanced", "careful"] as const;
+const encoderWays = ["auto", "cpu"] as const;
 
 // The kinds of the settings this window places, for one that ships unset.
 const switches = new Set(["start_at_login", "app_menu_entry"]);
@@ -1409,13 +1645,30 @@ function Control({
           disabled={disabled}
           aria-label={name}
         >
-          {["off", "balanced", "careful"].map((g) => (
+          {gentles.map((g) => (
             <ToggleGroupItem key={g} value={g}>
               {x.t(`code.choice.gentle.${g}`)}
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
       </span>
+    );
+  }
+  if (k === "give_up_after") {
+    const word = (v: unknown) => x.t(`code.choice.give_up_after.${String(v)}`);
+    return (
+      <Select value={String(value)} onValueChange={(v) => v !== null && set(v)} disabled={disabled}>
+        <SelectTrigger size="sm" aria-label={name} className="min-w-44">
+          <SelectValue>{word(value)}</SelectValue>
+        </SelectTrigger>
+        <SelectContent align="end" alignItemWithTrigger={false}>
+          {["hour", "day", "week", "never"].map((v) => (
+            <SelectItem key={v} value={v}>
+              {word(v)}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
     );
   }
   if (k === "encoder")
@@ -1428,7 +1681,7 @@ function Control({
         disabled={disabled}
         aria-label={name}
       >
-        {["auto", "cpu"].map((g) => (
+        {encoderWays.map((g) => (
           <ToggleGroupItem key={g} value={g}>
             {x.t(`code.choice.encoder.${g}`)}
           </ToggleGroupItem>

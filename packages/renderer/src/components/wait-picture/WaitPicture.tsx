@@ -8,7 +8,6 @@ import {
   type CSSProperties,
   memo,
   type ReactNode,
-  type RefObject,
   useEffect,
   useId,
   useReducer,
@@ -18,6 +17,7 @@ import {
 import { formatWait } from "@/lib/format";
 import { useText } from "@/i18n";
 import { useReducedMotion } from "@/lib/reducedMotion";
+import { useSeen } from "@/lib/seen";
 import { cn } from "@/lib/utils";
 import { filledOf, type Rounds } from "@/view/siteWait";
 import {
@@ -34,8 +34,17 @@ import {
   Snore,
   TALL,
   Tick,
-} from "./drawing";
-import { AsleepEyes, Cheek, Lid, Mouth, Pupil, type Turn, turnsTo, White } from "./face";
+} from "@/components/mascot/drawing";
+import {
+  AsleepEyes,
+  Cheek,
+  Lid,
+  Mouth,
+  Pupil,
+  type Turn,
+  turnsTo,
+  White,
+} from "@/components/mascot/face";
 import { acting, type Mood, type Pose, stillOf } from "./script";
 import { SiteMark } from "./SiteMark";
 import "./wait-picture.css";
@@ -47,28 +56,6 @@ const moods = {
   door: { box: [-16, -20, 628, 432], size: 105, nudge: "-translate-x-px" },
   bot: { box: [-16, -20, 638, 432], size: 103, nudge: "translate-x-px" },
 } as const;
-
-/** Whether the element can be seen: scrolled into view, in a window that shows. */
-function useSeen(ref: RefObject<Element | null>) {
-  const [seen, setSeen] = useState(false);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    let inView = false;
-    const tell = () => setSeen(inView && document.visibilityState === "visible");
-    const watch = new IntersectionObserver((es) => {
-      inView = es.at(-1)?.isIntersecting ?? false;
-      tell();
-    });
-    watch.observe(el);
-    document.addEventListener("visibilitychange", tell);
-    return () => {
-      watch.disconnect();
-      document.removeEventListener("visibilitychange", tell);
-    };
-  }, [ref]);
-  return seen;
-}
 
 /** The pose he is in: acting while he `moves`, else still. */
 function usePose(mood: Mood, trying: boolean, moves: boolean): Pose {
@@ -252,13 +239,15 @@ const Parts = memo(function Parts({ mood, site }: { mood: Mood; site: string }) 
     </svg>
   );
   // At the door and the sign he is turned to them; napping, there is nothing beside him.
-  const turns = mood === "nap" ? undefined : turnsTo(mood === "door");
+  const turns = mood === "nap" ? undefined : turnsTo(mood === "door" ? "mark" : "box");
   const face = (...mouths: ReadonlyArray<Pose["mouth"]>) => (
     <>
       {sides.map((n) => layer(`wait-cheek-${n}`, <Cheek id={id} side={n} />, turns?.cheeks[n]))}
       <div className="wait-eyes">
         {sides.map((n) => layer(`wait-white-${n}`, <White id={id} side={n} />, turns?.eyes[n]))}
-        {sides.map((n) => layer(`wait-pupil-${n}`, <Pupil id={id} side={n} />, turns?.pupils[n]))}
+        {sides.map((n) =>
+          layer(`wait-pupil-${n}`, <Pupil id={id} side={n} aside={turns?.aside} />, turns?.eyes[n]),
+        )}
       </div>
       <div className="wait-lids">
         {sides.map((n) => layer(`wait-lid-${n}`, <Lid side={n} />, turns?.eyes[n]))}

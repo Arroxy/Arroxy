@@ -136,7 +136,10 @@ const verdictOf = (
       case "cancelled":
         return { verdict: "passed_over", why: `${run.status} with nothing tested` };
       case "red":
-        return { verdict: "red", why: run.status };
+        return {
+          verdict: "red",
+          why: run.status === "success" ? "a job recorded a failure" : run.status,
+        };
       case "passed":
         return { verdict: "green", why: run.status };
     }
@@ -183,7 +186,7 @@ const screensJudged = <R extends Run>(
  * Every `check.yml`, `release.yml` and `screens.yml` run of one commit that counts, oldest
  * first, each judged.  `runs` are the commit's runs, `tasks` every task of
  * them (all attempts; more tasks do no harm), `statuses` the commit's
- * statuses, where a cancelled `queue` run's jobs record their failures.
+ * statuses, where a `queue` run's jobs record their failures.
  */
 export const judgeCommit = <R extends Run>(
   runs: ReadonlyArray<R>,

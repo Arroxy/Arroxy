@@ -55,6 +55,17 @@ describe("pnpm land: the queue", () => {
     expect(remoteRef("refs/heads/next")).toBe(f.queue()[1]?.sha);
   });
 
+  it("a run Forgejo calls a success while a job of it recorded a failure lands nothing: it is red, and its only entry is ejected with 8", async () => {
+    // As run 9869 of 2026-12-16 was, whose Linux screens job had failed.
+    const f = fake();
+    f.breaks = [{ files: ["a.txt"], test: "a.test.ts", saidSuccess: true }];
+    const before = remoteRef("refs/heads/next");
+    const a = f.caller(10);
+    expect(await f.landed("a", { keep: true }, branchWith("a"), a)).toBe(EJECTED);
+    expect(a.errors.join("\n")).toContain("a.test.ts");
+    expect(remoteRef("refs/heads/next")).toBe(before);
+  });
+
   it("a push that leaves behind a stack whose run passed, its entries still waiting, says so in the queue's log", async () => {
     const f = fake();
     let moved = false;
@@ -111,7 +122,7 @@ describe("pnpm land: the queue", () => {
     expect(landed).not.toContain("a.test.ts: a");
     const said = git(["log", "--reverse", "--format=%B", STATE_REF], main);
     expect(said).toMatch(
-      /ejected a \(8\): stack [0-9a-f]{10} failed in shared\.test\.ts, which fails alone on a's tip and passes alone on the tip before it/,
+      /ejected a \(8\): stack [0-9a-f]{10} failed in shared\.test\.ts, whose failing test fails alone on a's tip and passes alone on the tip before it/,
     );
     expect(callers.find((x) => x.n === "a")?.c.errors.join("\n")).toContain(
       "FAIL  |in process| shared.test.ts > breaks",

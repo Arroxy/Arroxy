@@ -1,0 +1,302 @@
+// The list of Downloads, apart from the screen it stands on: its filters, the
+// lines under them and the rows, what needs the user and what is going on, by
+// section, and below them what finished or was cancelled, by day
+// (`useDownloads`).  What is picked, the order and cards or table are the
+// window's, the same wherever the list stands.
+import { useEffect, useState } from "react";
+import { Mascot } from "@/components/mascot";
+import { ColumnHeads, useColumns } from "@/components/downloads-table";
+import { useWidth } from "@/components/split";
+import { BulkBar, TaskGrid } from "@/components/task-list";
+import { Button } from "@/components/ui/button";
+import { useText } from "@/i18n";
+import { type Action, useStore } from "@/store";
+import { keepSort, readSort } from "@/view/doneSort";
+import { finishedRows, narrows, type Picked, withSpan } from "@/view/downloads";
+import { pick, usePicked } from "@/view/picked";
+import { isPicked } from "@/view/selection";
+import {
+  keepHinted,
+  keepView,
+  readHinted,
+  readView,
+  type View,
+  WIDE_ROOM,
+} from "@/view/tableColumns";
+import { bareWords, valueText } from "@/view/value";
+import { DownloadsBar, PickedLine, showAll, TableHint } from "./DownloadsBar";
+import { useDownloads } from "./useDownloads";
+
+/**
+ * The room the table needs, in rem at the usual text size, of the place the
+ * list stands in: under it, cards show whatever is picked.  From
+ * `WIDE_ROOM` the line that offers the table shows.
+ */
+const TABLE_ROOM = 45;
+
+/**
+ * What `DownloadsList` draws, held by the place it stands in, which also opens
+ * a download (`list.openTask`), runs an action and draws `list.dialog`.
+ * `ref`: goes on the element whose width the list has.
+ */
+export function useDownloadsList({
+  selected,
+  onSelect,
+}: {
+  selected: string | undefined;
+  /** Opens a task's details, or none; `through`: the tasks they step through. */
+  onSelect: (id: string | undefined, through?: ReadonlyArray<string>) => void;
+}) {
+  const s = useStore();
+  const picked = usePicked();
+  // Find's words as typed; the core is asked a moment after typing stops.
+  const [find, setFind] = useState(picked.text);
+  useEffect(() => {
+    if (find.trim() === picked.text) return;
+    const later = setTimeout(() => pick({ ...picked, text: find.trim() }), 250);
+    return () => clearTimeout(later);
+  }, [find, picked]);
+  // Everything shown again from elsewhere, as after an add, empties Find too.
+  useEffect(() => {
+    if (!narrows(picked)) setFind("");
+  }, [picked]);
+  // A span's start holds until this computer's next midnight: Today is then the new day.
+  useEffect(() => {
+    if (picked.span === "any") return;
+    const now = new Date();
+    const midnight = new Date(now);
+    midnight.setHours(24, 0, 0, 0);
+    const later = setTimeout(
+      () => pick(withSpan(picked, picked.span, new Date())),
+      midnight.getTime() - now.getTime(),
+    );
+    return () => clearTimeout(later);
+  }, [picked]);
+  const [sort, setSort] = useState(readSort);
+  const onSort = (to: typeof sort) => {
+    setSort(to);
+    keepSort(to);
+  };
+  const [ref, width] = useWidth();
+  // Larger text needs more room for the same columns.
+  const room = width / (s.prefs.textSize / 14);
+  const [view, setView] = useState(readView);
+  const [hinted, setHinted] = useState(readHinted);
+  const onHinted = () => {
+    setHinted(true);
+    keepHinted();
+  };
+  const onView = (to: View) => {
+    setView(to);
+    keepView(to);
+    if (to === "table") onHinted();
+  };
+  const table = view === "table" && room >= TABLE_ROOM;
+  const columns = useColumns(room);
+  const shows = useDownloads({ picked, sort, table, selected, onSelect });
+  return {
+    ...shows,
+    ref,
+    picked,
+    find,
+    setFind,
+    sort,
+    onSort,
+    view,
+    onView: room >= TABLE_ROOM ? onView : undefined,
+    table,
+    columns,
+    hint:
+      view === "cards" && !hinted && room >= WIDE_ROOM && shows.any
+        ? { onTry: () => onView("table"), onClose: onHinted }
+        : undefined,
+  };
+}
+
+/**
+ * The filters, the lines under them and the rows, or the words for none.
+ * `actions`: what the queue offers of every download, beside the filters.
+ * `pasted` and `quiet`: as `NoDownloads` has them.
+ */
+export function DownloadsList({
+  of: shows,
+  actions,
+  pasted,
+  quiet = false,
+}: {
+  of: ReturnType<typeof useDownloadsList>;
+  actions: ReadonlyArray<Action>;
+  pasted?: number | undefined;
+  quiet?: boolean;
+}) {
+  const s = useStore();
+  const x = useText();
+  const { list, told, clear, picked, table, sort, onSort, columns, hint } = shows;
+  const clearing = useClearing(picked);
+  const total = shows.counts[picked.chip];
+  const footer =
+    total === undefined || finishedRows(picked) === undefined
+      ? undefined
+      : x.t(shows.more ? "done.footer" : "done.footerAll", { count: total });
+
+  return (
+    // Never shorter than what it holds, a line of the list at least: past that its place scrolls.
+    <div
+      data-ground="stage"
+      data-column="list"
+      data-table={table || undefined}
+      // What a row has room for goes by the list's width, which open details take from.
+      className="@container/list flex min-h-fit flex-1 flex-col"
+    >
+      <DownloadsBar
+        picked={picked}
+        onPick={(to) => {
+          if (to.text !== picked.text) shows.setFind(to.text);
+          pick(to);
+        }}
+        find={shows.find}
+        onFind={shows.setFind}
+        counts={shows.counts}
+        toCome={shows.toCome}
+        sort={sort}
+        onSort={onSort}
+        sorts={finishedRows(picked) !== undefined}
+        view={shows.view}
+        onView={shows.onView}
+        shows={table ? "table" : "cards"}
+        bulk={
+          list.bulk ? (
+            <BulkBar
+              list={list}
+              filter={picked.chip === "all" ? undefined : x.t(`queue.filter.${picked.chip}`)}
+              copyLinks
+            />
+          ) : undefined
+        }
+        actions={actions}
+        found={shows.found}
+        run={list.run}
+        onClear={clear && (() => list.run(clear, undefined, { what: clearing }))}
+        queue={s.queue}
+      />
+      <PickedLine
+        picked={picked}
+        onPick={pick}
+        hidden={shows.hidden}
+        wide={table}
+        unread={list.bulk && shows.more && list.rows.every((r) => isPicked(list.sel, r))}
+        refused={shows.refused !== undefined && shows.any}
+      />
+      {hint ? <TableHint {...hint} /> : null}
+      {shows.any ? (
+        <TaskGrid
+          list={list}
+          // Another pick starts at the top as another order does.
+          order={`${sort} ${JSON.stringify(picked)}`}
+          label={x.t("queue.label")}
+          footer={footer}
+          table={
+            table
+              ? {
+                  columns,
+                  heads: <ColumnHeads columns={columns} sort={sort} onSort={onSort} />,
+                }
+              : undefined
+          }
+        />
+      ) : shows.answered ? (
+        <NoDownloads
+          picked={picked}
+          refused={shows.refused !== undefined}
+          pasted={pasted}
+          quiet={quiet}
+          needed={pasted !== undefined && told.some((n) => n.needsPerson)}
+          waves={pasted !== undefined}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+/** What Clear's question says it removes: the finished part, or only what the picks leave of it. */
+function useClearing(p: Picked): string {
+  const x = useText();
+  const parts = [
+    ...(p.chip === "finished" ? [x.t("done.scope.done")] : []),
+    ...(p.chip === "cancelled" ? [x.t("done.scope.cancelled")] : []),
+    ...(p.span === "any" ? [] : [x.t(`done.scope.${p.span}`)]),
+    ...(p.text ? [x.t("done.scope.text", { text: p.text })] : []),
+    ...p.kinds.map((k) => valueText(bareWords(x), "kind", k)),
+    ...p.sites.map((site) => x.t("done.scope.site", { site: x.name.site(site) })),
+  ];
+  return parts.length === 0
+    ? x.t("queue.clearAll")
+    : x.t("done.clearWhat", {
+        what: x.lists({ type: "unit", style: "long" }).format(parts),
+      });
+}
+
+/**
+ * What Downloads shows with no row to show, for what is picked and `pasted`
+ * links on the paste bar, undefined beside Explore's page, which has none.
+ * `quiet`: no words, while the one pasted link is read and its buttons are
+ * still to come.  `needed`: a line of Arroxy's own above needs the person, such
+ * as a broken tool, so nothing here cheers or says that nothing does.  `waves`:
+ * the mascot greets with a wave where the whole list is empty; not beside
+ * Explore's page, nor in first start's demonstration of it.
+ */
+export function NoDownloads({
+  picked,
+  refused,
+  pasted,
+  quiet,
+  needed = false,
+  waves = false,
+}: {
+  picked: Picked;
+  /** Whether the core refused the read, as one too old for a filter does. */
+  refused: boolean;
+  pasted: number | undefined;
+  quiet: boolean;
+  needed?: boolean;
+  waves?: boolean;
+}) {
+  const x = useText();
+  const found = picked.text !== "" || picked.sites.length > 0 || picked.kinds.length > 0;
+  const text = refused
+    ? x.t("done.empty.refused")
+    : found || picked.span !== "any"
+      ? x.t("queue.empty.find")
+      : picked.chip === "needsYou"
+        ? needed
+          ? undefined
+          : x.t("queue.empty.needsYou")
+        : narrows(picked)
+          ? x.t("queue.empty.chip")
+          : quiet
+            ? undefined
+            : x.t(
+                pasted === undefined
+                  ? "queue.empty.explore"
+                  : pasted > 0
+                    ? "queue.empty.pasted"
+                    : "queue.empty.all",
+              );
+  return (
+    <div className="flex flex-col items-center gap-3 px-4 py-20 text-center text-sm text-muted-foreground">
+      {found || refused || needed ? null : (
+        <Mascot
+          pose={picked.chip === "needsYou" ? "finished" : "hi"}
+          waves={waves && !narrows(picked) ? "downloads" : undefined}
+          className="h-24"
+        />
+      )}
+      {text === undefined ? null : <p>{text}</p>}
+      {narrows(picked) ? (
+        <Button variant="outline" size="sm" onClick={showAll}>
+          {x.t("queue.showAll")}
+        </Button>
+      ) : null}
+    </div>
+  );
+}

@@ -1,18 +1,14 @@
-// The profile new downloads use on this device, as the add panel shows it
-// (Explore's split button has its own): its name, where it saves, and a grid to
-// switch to another. Your defaults are reached from the intro line, not
-// offered as a card. A
-// card is its icon and name; hovering it says what picking it changes. The
-// grid's footer edits the one in use. Switching changes this
-// device's active profile, which the shortcut and the tray's download use
-// too, so the grid says so. Given `own`, it holds one download's profile
-// instead, as the paste bar's, Explore's and the playlist chooser's do, and
-// leaves the device's alone; the bar's button also says where the profile
+// The profile of what is being added, as the paste bar, Explore and the
+// playlist chooser show it: its name and a grid to pick another, for these
+// downloads alone; Settings' Profiles for links says what the rest get. Your
+// defaults are reached from the intro line, not offered as a card. A card is
+// its icon and name; hovering it says what picking it changes. The grid's
+// footer edits the one in use. The bar's button also says where the profile
 // came from (`own.chip`), wearing the site's mark when it is the site's.
 // The paste bar's settings line shows it as a plain button, the profile
 // alone, and its popover holds the paste's one-time changes beside a list
 // of the profiles (`once`).
-import { Check, ChevronDown, Folder, Pencil, Plus, Settings2 } from "lucide-react";
+import { Check, ChevronDown, Pencil, Plus, Settings2 } from "lucide-react";
 import {
   Archive,
   AudioLines,
@@ -31,7 +27,7 @@ import {
 import { type ReactElement, type ReactNode, useRef, useState } from "react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Button } from "@/components/ui/button";
-import { OneLine, PathEnd } from "@/components/coded";
+import { OneLine } from "@/components/coded";
 import {
   Popover,
   PopoverContent,
@@ -48,7 +44,6 @@ import { useValueText } from "@/screens/choices/words";
 import { useEdit } from "@/view/edit";
 import { useEditLayer } from "@/view/editLayer";
 import { useGo } from "@/view/nav";
-import type { Saved } from "@/view/paste";
 import { activeProfileOf, profileName, shownProfilesOf } from "@/view/profile";
 import { groupName, profilesByGroup } from "@/view/profileGroups";
 import { unmarked } from "@/lib/direction";
@@ -131,9 +126,6 @@ function ChangedDot({ label }: { label: string }) {
 }
 
 export function ProfileSwitcher({
-  saves,
-  defaultsInPlace,
-  onPick,
   own,
   once,
   onOpenChange,
@@ -155,39 +147,25 @@ export function ProfileSwitcher({
    * the profile alone, with no folder.
    */
   once?: ((close: () => void) => ReactNode) | undefined;
-  /**
-   * Where this profile saves for what is being added, as `plan` says, each
-   * folder once: the bar says one, or how many, and the grid lists them with
-   * the folders the core has for them.
-   */
-  saves?: ReadonlyArray<Saved> | undefined;
-  /** The screen shows your defaults in place, so the intro doesn't link to them. */
-  defaultsInPlace?: boolean | undefined;
-} & (
-  | {
-      /** Hears each pick, after it becomes this device's: a profile's key. */
-      onPick?: (profile: string) => void;
-      own?: undefined;
-    }
-  | {
-      onPick?: undefined;
-      /** One download's profile, a key, and what a pick does in its place. */
-      own: {
-        readonly value: string;
-        readonly onPick: (profile: string) => void;
-        /** How many downloads the pick covers, when counted; the popover says so. */
-        readonly downloads?: number | undefined;
-        /** Where the profile came from, after its name on the button. */
-        /** `quiet`: named only to screen readers, where something beside the button says it, as the add bar's Remember box does. */
-        readonly chip?:
-          | { readonly text: string; readonly site: boolean; readonly quiet?: boolean }
-          | undefined;
-        /** The popover's title and what a pick reaches, in place of the counted ones. */
-        readonly title?: string | undefined;
-        readonly scope?: ReactNode;
-      };
-    }
-)) {
+  /** The profile, a key, and what a pick does. */
+  own: {
+    readonly value: string;
+    readonly onPick: (profile: string) => void;
+    /** How many downloads the pick covers, when counted; the popover says so. */
+    readonly downloads?: number | undefined;
+    /**
+     * Where the profile came from, after its name on the button. `quiet`:
+     * named only to screen readers, where something beside the button says it,
+     * as the line under the add bar does.
+     */
+    readonly chip?:
+      | { readonly text: string; readonly site: boolean; readonly quiet?: boolean }
+      | undefined;
+    /** The popover's title and what a pick reaches, in place of the counted ones. */
+    readonly title?: string | undefined;
+    readonly scope?: ReactNode;
+  };
+}) {
   const s = useStore();
   const save = useEdit();
   const x = useText();
@@ -202,13 +180,9 @@ export function ProfileSwitcher({
   const grid = useRef<HTMLDivElement>(null);
   const edit = useEditLayer();
   const shown = shownProfilesOf(s.profiles);
-  const inUse = activeProfileOf(s.profiles, own ? own.value : s.prefs.activeProfile);
+  const inUse = activeProfileOf(s.profiles, own.value);
   const choose = (key: string) => {
-    if (own) own.onPick(key);
-    else {
-      s.setPrefs({ activeProfile: key });
-      onPick?.(key);
-    }
+    own.onPick(key);
     setOpen(false);
   };
   if (inUse === undefined) return null;
@@ -301,8 +275,6 @@ export function ProfileSwitcher({
   };
   // The groups Profiles arranges, every one open here, an empty one left out.
   const groups = profilesByGroup(s.profileGroups, shown, { hideEmpty: true });
-  // The line's button says the profile alone: the line says the rest.
-  const said = once ? undefined : saves;
   const popover = (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
@@ -314,7 +286,7 @@ export function ProfileSwitcher({
               variant="ghost"
               className={cn(
                 "h-8 min-w-0 shrink justify-start gap-2 px-2 text-start aria-expanded:bg-muted",
-                own?.chip?.site === true &&
+                own.chip?.site === true &&
                   !own.chip.quiet &&
                   "rounded-full border border-site/50 bg-site/5",
               )}
@@ -332,26 +304,18 @@ export function ProfileSwitcher({
           <ChevronDown aria-hidden />
         ) : (
           <>
-            {/* One sentence a translator can order, holding the name and
-              folder the button shows (WCAG 2.5.3); the shown parts are its
-              picture. */}
+            {/* One sentence a translator can order, holding the name
+              the button shows (WCAG 2.5.3); the shown parts are its picture. */}
             <span className="sr-only">
-              {own?.chip
+              {own.chip
                 ? x.t("switcher.labelFrom", { profile: name, from: own.chip.text })
-                : said?.length === 1
-                  ? x.t("switcher.labelSaves", {
-                      profile: name,
-                      folder: x.name.homeShort(said[0]!.short),
-                    })
-                  : said?.length
-                    ? x.t("switcher.labelSavesMany", { profile: name, count: said.length })
-                    : x.t("switcher.label", { profile: name })}
+                : x.t("switcher.label", { profile: name })}
             </span>
             <Icon className="size-4 shrink-0 text-primary" aria-hidden />
             <OneLine className="shrink-0 font-medium" aria-hidden>
               {name}
             </OneLine>
-            {own?.chip && !own.chip.quiet ? (
+            {own.chip && !own.chip.quiet ? (
               <span
                 aria-hidden
                 className={cn(
@@ -364,30 +328,13 @@ export function ProfileSwitcher({
                 <bdi dir="auto">{own.chip.text}</bdi>
               </span>
             ) : null}
-            {said?.length ? (
-              <span
-                className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground max-lg:hidden"
-                aria-hidden
-              >
-                <Folder className="size-3.5 shrink-0" />
-                {said.length === 1 && said[0]!.path ? (
-                  <PathEnd path={said[0]!.full} />
-                ) : (
-                  <bdi dir="ltr" className="truncate">
-                    {said.length === 1
-                      ? said[0]!.short
-                      : x.t("switcher.savesMany", { count: said.length })}
-                  </bdi>
-                )}
-              </span>
-            ) : null}
             {once ? null : <span className="flex-1" />}
             <ChevronDown className="size-4 shrink-0 text-muted-foreground" aria-hidden />
           </>
         )}
       </PopoverTrigger>
       {/* Focus starts on the grid itself, not its first card, whose tooltip
-            would open over the folders listed above it before anyone asked. */}
+            would open over the sentence above it before anyone asked. */}
       <PopoverContent
         ref={grid}
         initialFocus={grid}
@@ -401,52 +348,25 @@ export function ProfileSwitcher({
         {/* Only the body scrolls, so the footer below covers no card. */}
         <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3">
           <PopoverHeader>
-            <PopoverTitle>{own?.title ?? x.t("switcher.title")}</PopoverTitle>
+            <PopoverTitle>{own.title ?? x.t("switcher.title")}</PopoverTitle>
             <PopoverDescription>
-              {own?.scope !== undefined
+              {own.scope !== undefined
                 ? own.scope
-                : own
-                  ? own.downloads === undefined
-                    ? x.t("switcher.scopeSome")
-                    : x.t("switcher.scopeOne", { count: own.downloads })
-                  : x.t("switcher.scope")}
-              {defaultsInPlace ? null : (
-                <>
-                  {" "}
-                  <Button
-                    variant="link"
-                    className="h-auto min-h-0 p-0 text-xs underline decoration-primary/50"
-                    onClick={() => {
-                      setOpen(false);
-                      edit("defaults");
-                    }}
-                  >
-                    {x.t("switcher.editDefaults")}
-                  </Button>
-                </>
-              )}
+                : own.downloads === undefined
+                  ? x.t("switcher.scopeSome")
+                  : x.t("switcher.scopeOne", { count: own.downloads })}{" "}
+              <Button
+                variant="link"
+                className="h-auto min-h-0 p-0 text-xs underline decoration-primary/50"
+                onClick={() => {
+                  setOpen(false);
+                  edit("defaults");
+                }}
+              >
+                {x.t("switcher.editDefaults")}
+              </Button>
             </PopoverDescription>
           </PopoverHeader>
-          {/* The bar's folder is cut, so the whole of each, with the folder
-              the core has for its place, is said here, where keys reach. */}
-          {said?.length ? (
-            <div className="flex flex-col gap-0.5 text-xs text-muted-foreground">
-              <span className="font-medium text-foreground">
-                {x.t(said.length === 1 ? "switcher.savesTo" : "switcher.savesToMany", {
-                  count: said.length,
-                })}
-              </span>
-              <ul className="flex flex-col gap-0.5">
-                {said.map((f) => (
-                  <li key={f.full}>
-                    <bdi dir="ltr" className="break-all">
-                      {f.full}
-                    </bdi>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
           {/* With the one-time changes, the profiles are a column beside them where the popover is wide, and above them where it isn't. */}
           <div className={cn("flex flex-col gap-3", once && "@xl/pick:flex-row")}>
             {once ? (
