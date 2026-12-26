@@ -814,6 +814,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   so a file the user gave the name of one they deleted, or numbered anew, goes to the result whose file it is, and the other loses the place.
   A result that lost its place keeps no file from it.
   A volume that stops answering leaves what wasn't found unknown, never not there.
+  So does an error that says nothing of what is there, as a dropped share gives (`files.ts`, `saysNothing`): while a missing file's own drive gives either, only its file ID finds it, never a copy elsewhere, unless a person asks with Find it (`library.ts`, `besideSilence`).
   Why: users' apps move and retag files, a content hash finds any moved file of any kind, two items can share a title, and Download again makes a second copy with the same hash, which removing one result would then trash.
 - **A folder watch is a hint, never the truth** (`host.ts`, `watchFolders`): on macOS alone, Host watches the look-in folders and those tasks begin in, on local volumes only; an event that names no file, or a watch that fails, tells the whole folder changed, and a watch that fails or can't start leaves its folder to the other checks until Library watches again, at the next mount change.
   Linux has no watch, since an error in Node's watch of a tree there can end the process; nor has Windows, since its watch holds the folder open, which stops the user renaming a folder above it.

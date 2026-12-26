@@ -2798,9 +2798,14 @@ it.effect(
 
 // Bug: Remove would then trash the copy, a file of the person's own.
 // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
-it.effect.each(["before", "after"] as const)(
-  "a copy on another drive is never taken for a file gone missing %s the start whose own drive gives no answer, which is found there once it does",
-  (when) =>
+it.effect.each([
+  { when: "before", how: "gives no answer" },
+  { when: "after", how: "gives no answer" },
+  { when: "before", how: "answers with an error", at: "its folder" },
+  { when: "after", how: "answers with an error", at: "the file" },
+] as const)(
+  "a copy on another drive is never taken for a file gone missing $when the start whose own drive $how, which is found there once it reads again",
+  ({ when, how, ...row }) =>
     Effect.gen(function* () {
       const s = yield* setupOn({ unwatched: true });
       const backup = path.join(s.dir, "Backup");
@@ -2817,14 +2822,20 @@ it.effect.each(["before", "after"] as const)(
       fs.copyFileSync(one!.at, path.join(backup, "One.mp4"));
       const mine = path.join(s.folder, "Mine.mp4");
       moveTo(one!.at, mine);
-      // Its folder can't be read, though each file in it can be asked for.
+      // Its folder can't be read, though each file in it can be asked for; or
+      // the file can't, though its name can be read.
+      const unread = "at" in row && row.at === "the file" ? mine : s.folder;
       let silent = true;
       const asked = Promise.withResolvers<void>();
       s.looks.stat = (file, stat) =>
-        silent && file === s.folder
+        silent && file === unread
           ? Effect.andThen(
               Effect.sync(() => asked.resolve()),
-              Effect.fail(new Offline({ path: file })),
+              Effect.fail(
+                how === "gives no answer"
+                  ? new Offline({ path: file })
+                  : Object.assign(new Error(`EIO: i/o error, stat '${file}'`), { code: "EIO" }),
+              ),
             )
           : stat(file);
       if (when === "before") yield* s.library.mainFile(one!.result);

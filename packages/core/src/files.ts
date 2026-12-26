@@ -46,6 +46,15 @@ export const isOffline = (e: unknown): e is Offline => e instanceof Offline;
 export const isFull = (e: unknown): boolean => codeOf(e) === "ENOSPC";
 /** Whether the OS refused a call its file, as in a folder closed to this user or on a read-only drive. */
 export const refusedByOs = (e: unknown) => ["EPERM", "EACCES", "EROFS"].includes(codeOf(e));
+// What a path itself can't give, whatever its drive does.
+const ofThePath = new Set(["ENOENT", "ENOTDIR", "ELOOP", "ENAMETOOLONG", "EINVAL"]);
+/**
+ * Whether a read that failed so says nothing of what is there: the drive gave
+ * no answer, or an error of its own or its network's, as a share that dropped
+ * does, not a refusal.
+ */
+export const saysNothing = (e: unknown) =>
+  isOffline(e) || !(refusedByOs(e) || ofThePath.has(codeOf(e)));
 /** Whether `dir` is a drive's own root, such as `F:\` or `\\server\share`. */
 export const isRoot = (dir: string) => path.resolve(dir) === path.parse(path.resolve(dir)).root;
 /**

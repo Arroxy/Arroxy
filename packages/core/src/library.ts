@@ -80,7 +80,7 @@ import {
 } from "./names.ts";
 import { fromRfc3339, type Micros, now, rfc3339 } from "./time.ts";
 import { makeTranscripts, type Outcome } from "./transcripts.ts";
-import { type Files, type FileStat, isOffline, LostBytes, Offline } from "./files.ts";
+import { type Files, type FileStat, isOffline, LostBytes, Offline, saysNothing } from "./files.ts";
 import { type Change, itemKeyOf, itemOfKey } from "./hub.ts";
 import type { ResultWhere as ResultWhereSchema } from "@arroxy/contract/refs";
 import { Format } from "@arroxy/contract/plan";
@@ -4336,6 +4336,10 @@ export const makeLibrary = (
   // The files a look found to be no file of its folder's volume, as those of
   // one mounted under it, whose stat no later look reads again.
   const foreign = new Set<string>();
+  // The paths a walk or a look last got an error for that says nothing of what
+  // is there (`saysNothing`), but for a folder in `silentFolders`: a missing
+  // file on their drive may be there still.
+  const unreadAt = new Set<string>();
   // Forgets the names (`named`) under `folder`, or on one of `volumes`.
   // `index.forget` leaves them: one that is gone is dropped at its stat.
   const forgetNames = (folder: string | undefined, volumes: ReadonlyArray<string> = []) => {
@@ -4360,23 +4364,35 @@ export const makeLibrary = (
     index.add(f);
     return f;
   };
+  // Notes that reading `at` failed with `e`, where that leaves it unknown.
+  const noteUnread = (at: string, e: unknown) =>
+    Effect.sync(() => {
+      if (saysNothing(e) && !isOffline(e)) unreadAt.add(at);
+    });
   // Indexes `top` and every file under it on its volume: names and one stat
   // per file, never its contents.  It yields between folders, so a long
   // walk lets other work run; Host has no slot to pace it by.  Answers the
   // files it indexed, undefined when nothing is at `top`.  Fails `Offline`
   // when the volume stops answering; a folder it can't list is passed over.
+  // What an error leaves unknown joins `unreadAt`.
   // `names`: of a folder it reads the names alone, forgets each file the
   // index holds that is there no more, keeps each new name for later
   // (`named`), and answers no files.
   const walkInto = (top: string, names = false) =>
     Effect.gen(function* () {
-      const st = yield* disk.stat(top);
-      if (st === undefined) return undefined;
+      // Those of an earlier walk that this one reads, known once it is through.
+      const had = new Set([...unreadAt].filter((p) => isWithin(p, top)));
+      const readAll = () => {
+        for (const p of had) unreadAt.delete(p);
+      };
+      const st = yield* Effect.tapError(disk.stat(top), (e) => noteUnread(top, e));
+      if (st === undefined) return void readAll();
       const home = yield* host.folderAt("~");
       const from: WalkedFrom = { top, v: yield* host.volumeOf(top), dev: st.dev };
       const added: Array<Spotted> = [];
       if (!st.dir) {
         if (st.file) added.push(indexAt(from, top, st));
+        readAll();
         return added;
       }
       const dirs = [top];
@@ -4385,6 +4401,8 @@ export const makeLibrary = (
         const listed = yield* Effect.result(disk.entries(dir));
         if (listed._tag === "Failure") {
           if (isOffline(listed.failure)) return yield* Effect.fail(listed.failure);
+          yield* noteUnread(dir, listed.failure);
+          had.delete(dir);
           continue;
         }
         if (names) {
@@ -4408,8 +4426,10 @@ export const makeLibrary = (
           }
           const f = yield* statInto(from, at);
           if (f !== undefined) added.push(f);
+          had.delete(at);
         }
       }
+      readAll();
       return added;
     });
   // Indexes the file at `at`, seen by a walk from `from`, by its stat;
@@ -4418,8 +4438,12 @@ export const makeLibrary = (
   const statInto = (from: WalkedFrom, at: string) =>
     Effect.gen(function* () {
       const s = yield* Effect.result(disk.stat(at));
-      if (s._tag === "Failure")
-        return isOffline(s.failure) ? yield* Effect.fail(s.failure) : undefined;
+      if (s._tag === "Failure") {
+        if (isOffline(s.failure)) return yield* Effect.fail(s.failure);
+        yield* noteUnread(at, s.failure);
+        return undefined;
+      }
+      unreadAt.delete(at);
       if (s.success === undefined || !s.success.file) return undefined;
       if (s.success.dev === from.dev) return indexAt(from, at, s.success);
       foreign.add(at);
@@ -4451,6 +4475,9 @@ export const makeLibrary = (
           if (alike?.size === 0) named.delete(key);
         }
     });
+  // Whether a file on one of `volumes` is known by name alone.
+  const namesLeft = (volumes: ReadonlySet<string>) =>
+    [...named.values()].some((files) => [...files.values()].some((f) => volumes.has(f.v.key)));
   // The folders a search walks first: those not indexed yet, every one, or
   // none.
   type Walks = "unread" | "all" | "none";
@@ -4470,6 +4497,9 @@ export const makeLibrary = (
           index.forget(f);
           forgetNames(f);
         }
+      // Nor does one under no such folder, as of a share since unmounted, say
+      // anything of a drive.
+      for (const p of unreadAt) if (!folders.some((f) => isWithin(p, f))) unreadAt.delete(p);
       const away: Array<string> = [];
       for (const f of folders) {
         if (!fresh && indexed.has(f)) continue;
@@ -4707,10 +4737,11 @@ export const makeLibrary = (
 
   // A file's sha256, kept while the file has the same file ID, size and
   // modified time, undefined when it can't be read; `offline` set when its
-  // volume stopped answering.  A kept hash only picks a match: the file
-  // is read again before it is taken (`writeRelocations`), and that read's
-  // hash is kept in its place, since a file edited in place keeps its file
-  // ID, size and time.
+  // volume stopped answering, `failed` when it answered with an error that
+  // says nothing of the file (`saysNothing`).  A kept hash only picks a
+  // match: the file is read again before it is taken (`writeRelocations`),
+  // and that read's hash is kept in its place, since a file edited in place
+  // keeps its file ID, size and time.
   const hashes = new Map<string, string>();
   type Hashed = Pick<Spotted, "volume" | "ino" | "at" | "size" | "mtime">;
   const keepHash = (c: Hashed, h: string) => {
@@ -4718,7 +4749,7 @@ export const makeLibrary = (
     hashes.set(`${c.volume}\0${c.ino}\0${c.at}\0${c.size}\0${c.mtime}`, h);
   };
   const hasher = () => {
-    const state = { offline: false };
+    const state = { offline: false, failed: false };
     const hashOf = (c: Hashed) => {
       const known = hashes.get(`${c.volume}\0${c.ino}\0${c.at}\0${c.size}\0${c.mtime}`);
       return known !== undefined
@@ -4726,6 +4757,7 @@ export const makeLibrary = (
         : Effect.map(Effect.result(disk.hash(c.at)), (r) => {
             if (r._tag === "Failure") {
               if (isOffline(r.failure)) state.offline = true;
+              else if (saysNothing(r.failure)) state.failed = true;
               return undefined;
             }
             keepHash(c, r.success);
@@ -5011,11 +5043,12 @@ export const makeLibrary = (
   // taken: one the index holds but that is now another file, or none, is
   // indexed again and the match tried again.  Under `searchLock`.
   // `byId`: those only their own file ID finds, since what is known may hold
-  // a copy and not yet the file.
+  // a copy and not yet the file; or `asked`, a person's Find it, which goes on
+  // past a file whose contents can't be read.
   const search = (
     missing: ReadonlyArray<Missing>,
     walks: Walks,
-    byId: ReadonlySet<Missing> = new Set(),
+    byId: ReadonlySet<Missing> | "asked" = new Set(),
   ) =>
     Effect.gen(function* () {
       const away = walks === "none" ? [] : yield* indexFolders(walks === "all");
@@ -5034,24 +5067,26 @@ export const makeLibrary = (
       for (const match of matchers)
         for (const m of missing) {
           if (found.has(m) || unsure.has(m)) continue;
-          if (byId.has(m) && match !== matchers[0]) continue;
+          if (byId !== "asked" && byId.has(m) && match !== matchers[0]) continue;
           const free = (c: Spotted) =>
             c.size >= MIN_MATCH && !taken.has(inoKey(c.volume, c.ino)) && !recorded(c, m);
           // Its match, none where a file that may be it gave no answer.
           const matched = Effect.gen(function* () {
-            const before = state.offline;
+            const before = { ...state };
             state.offline = false;
+            state.failed = false;
             const r = yield* match(m, free, read);
-            const silent = state.offline;
+            const silent = state.offline || (state.failed && byId !== "asked");
             if (silent) unsure.add(m);
-            state.offline ||= before;
+            state.offline ||= before.offline;
+            state.failed ||= before.failed;
             return silent ? undefined : r;
           });
           let r = yield* matched;
           for (let tries = 0; r !== undefined && !("candidate" in r); tries++) {
             const there = yield* thereNow(r.to);
             if (there === "ok") break;
-            if (there === "offline") {
+            if (there === "offline" || there === "failed") {
               state.offline = true;
               unsure.add(m);
             }
@@ -5069,11 +5104,17 @@ export const makeLibrary = (
           for (const c of index.byName(m.path))
             if (!taken.has(inoKey(c.volume, c.ino)) && !recorded(c, m)) offer(m, c.at);
       for (const m of found.keys()) candidates.delete(m);
-      return { found, candidates, away: away.length > 0 || state.offline, unread: state.offline };
+      return {
+        found,
+        candidates,
+        away: away.length > 0 || state.offline,
+        unread: state.offline || state.failed,
+      };
     });
   // Whether the file the index holds at `c.at` is still there as it
   // holds it, with its file ID, size and time (`ok`); else the index takes
   // what is there now, and `offline` says its volume stopped answering,
+  // `failed` that it answered with an error that says nothing of the file,
   // `stale` that another file or none is there.
   const thereNow = (c: Spotted) =>
     Effect.gen(function* () {
@@ -5088,6 +5129,7 @@ export const makeLibrary = (
       )
         return "ok" as const;
       if (st._tag === "Failure" && isOffline(st.failure)) return "offline" as const;
+      if (st._tag === "Failure" && saysNothing(st.failure)) return "failed" as const;
       index.forget(c.at);
       yield* Effect.ignore(walkInto(c.at));
       return "stale" as const;
@@ -5238,8 +5280,9 @@ export const makeLibrary = (
   // hash matched it, that hash read afresh; a user's pick and a match by
   // key need only the first.  A hash match costs a second read of the file, which a wrong
   // relocation would cost the user more than.  `stale` when the file is
-  // another one now or none; `offline` when its volume stopped answering,
-  // which says nothing of the file.  The hash it reads is kept (`hashes`).
+  // another one now or none; `offline` or `failed` when its volume stopped
+  // answering or answered with an error, which says nothing of the file.  The
+  // hash it reads is kept (`hashes`).
   const stillMatches = (r: Relocation) =>
     Effect.gen(function* () {
       const there = yield* thereNow(r.to);
@@ -5250,7 +5293,11 @@ export const makeLibrary = (
       if (!byHash) return "ok" as const;
       const h = yield* Effect.result(disk.hash(r.to.at));
       if (h._tag === "Failure")
-        return isOffline(h.failure) ? ("offline" as const) : ("stale" as const);
+        return isOffline(h.failure)
+          ? ("offline" as const)
+          : saysNothing(h.failure)
+            ? ("failed" as const)
+            : ("stale" as const);
       keepHash(r.to, h.success);
       return h.success === r.m.hash ? ("ok" as const) : ("stale" as const);
     });
@@ -5268,8 +5315,8 @@ export const makeLibrary = (
   // result's stem with it.  A `result` change and a new revision for each
   // result (`shownRevision`), and its lists' `.m3u` written again.  Answers
   // those that landed, and, apart, those whose file is no longer the one
-  // matched (`stale`) and those whose volume stopped answering as it was
-  // read again (`offline`), both from `stillMatches`.
+  // matched (`stale`) and those whose volume stopped answering, or answered
+  // with an error, as it was read again (`offline`), both from `stillMatches`.
   const writeRelocations = (all: ReadonlyArray<Relocation>) =>
     Effect.gen(function* () {
       const seen = yield* Effect.forEach(all, (r) =>
@@ -5277,7 +5324,7 @@ export const makeLibrary = (
       );
       const rs = seen.filter(([, v]) => v === "ok").map(([r]) => r);
       const stale = seen.filter(([, v]) => v === "stale").map(([r]) => r);
-      const offline = seen.filter(([, v]) => v === "offline").map(([r]) => r);
+      const offline = seen.filter(([, v]) => v === "offline" || v === "failed").map(([r]) => r);
       if (rs.length === 0) return { landed: [], stale, offline };
       const at = yield* now;
       // In one step with noting what is still to do for them, so a press
@@ -5455,7 +5502,7 @@ export const makeLibrary = (
   const searchAndWrite = (
     missing: ReadonlyArray<Missing>,
     walks: Walks,
-    byId?: ReadonlySet<Missing>,
+    byId?: ReadonlySet<Missing> | "asked",
   ) =>
     Effect.gen(function* () {
       const s = yield* search(missing, walks, byId);
@@ -5528,8 +5575,11 @@ export const makeLibrary = (
         const missing = rows.filter((m) => m.at !== undefined);
         if (missing.length === 0) return;
         asksLeft = 3;
-        const due = (yield* foldersDue(missing)).length > 0;
-        yield* takeNamed(new Set(missing.map((m) => m.volume)), missing);
+        const own = new Set(missing.map((m) => m.volume));
+        const looked = (yield* foldersDue(missing)).length === 0;
+        yield* takeNamed(own, missing);
+        // A look cut short leaves names it hasn't read the stats of.
+        const due = !looked || namesLeft(own);
         yield* indexFolders(false);
         const byId = due ? new Set(missing) : yield* besideSilence(missing);
         const s = yield* searchAndWrite(missing, "none", byId);
@@ -5568,20 +5618,21 @@ export const makeLibrary = (
   // need no look.
   let watched: ReadonlyArray<string> = [];
   // The folders a look for `missing`, results in `owed`, reads: those last
-  // read before one of them went missing, which no watch covers.  A share is
-  // read for its own files alone, so a file deleted on another drive never
-  // wakes a NAS; Find it reads them all.
+  // read before one of them went missing, which no watch covers, or with an
+  // error (`unreadAt`).  A share is read for its own files alone, so a file
+  // deleted on another drive never wakes a NAS; Find it reads them all.
   const foldersDue = (missing: ReadonlyArray<Missing>) =>
     Effect.gen(function* () {
       const due: Array<string> = [];
       for (const [f, { volume, read }] of indexed) {
-        const of = missing.filter((m) => read < (owed.get(m.result)?.since ?? 0));
+        const failed = [...unreadAt].some((p) => isWithin(p, f));
+        const of = missing.filter((m) => failed || read < (owed.get(m.result)?.since ?? 0));
         if (of.length === 0) continue;
         if (!of.some((m) => m.volume === volume)) {
           const mount = yield* host.mountOf(volume);
           if (mount === undefined || (yield* host.onShare(mount))) continue;
         }
-        if (watched.length > 0) {
+        if (!failed && watched.length > 0) {
           const lies = yield* lyingAt(f);
           if (watched.some((w) => isWithin(lies, w))) continue;
         }
@@ -5590,22 +5641,32 @@ export const makeLibrary = (
       return due;
     });
   // Those of `missing` whose own drive gave no answer, one of `silent` or one
-  // with a folder that didn't as it was last walked: their file may lie there
-  // still, so a copy elsewhere isn't taken for it.
+  // with a folder that didn't as it was last walked, or answered with an error
+  // (`unreadAt`): their file may lie there still, so a copy elsewhere isn't
+  // taken for it.
   const besideSilence = (
     missing: ReadonlyArray<Missing>,
     silent: ReadonlySet<string> = new Set(),
   ) =>
     Effect.gen(function* () {
       const out = new Set<Missing>();
-      if (silent.size === 0 && silentFolders.length === 0) return out;
+      const unknown = [...silentFolders, ...unreadAt];
+      if (silent.size === 0 && unknown.length === 0) return out;
+      const drives = new Map<string, boolean>();
+      const isBeside = (volume: string) =>
+        Effect.gen(function* () {
+          if (silent.has(volume)) return true;
+          const mount = yield* host.mountOf(volume);
+          if (mount === undefined) return true;
+          const onShare = yield* host.onShare(mount);
+          for (const f of unknown)
+            if (isWithin(f, mount) && (yield* host.onShare(f)) === onShare) return true;
+          return false;
+        });
       for (const m of missing) {
-        const mount = yield* host.mountOf(m.volume);
-        if (mount === undefined || silent.has(m.volume)) out.add(m);
-        else
-          for (const f of silentFolders)
-            if (isWithin(f, mount) && (yield* host.onShare(f)) === (yield* host.onShare(mount)))
-              out.add(m);
+        let beside = drives.get(m.volume);
+        if (beside === undefined) drives.set(m.volume, (beside = yield* isBeside(m.volume)));
+        if (beside) out.add(m);
       }
       return out;
     });
@@ -5625,9 +5686,7 @@ export const makeLibrary = (
       const due = yield* foldersDue(missing);
       const own = new Set(missing.map((m) => m.volume));
       const reads =
-        due.length > 0 ||
-        (yield* lookInFolders).some((f) => !indexed.has(f)) ||
-        [...named.values()].some((files) => [...files.values()].some((f) => own.has(f.v.key)));
+        due.length > 0 || (yield* lookInFolders).some((f) => !indexed.has(f)) || namesLeft(own);
       const begun = yield* now;
       if (reads && begun < restUntil) return restUntil - begun;
       let silent: ReadonlySet<string> = new Set();
@@ -5997,10 +6056,11 @@ export const makeLibrary = (
             const walked = [...indexed.keys()];
             if (walked.length > 0) yield* readNames(here, walked);
             const fresh =
-              walked.length === 0 || (yield* search(here, "unread")).found.size < here.length;
+              walked.length === 0 ||
+              (yield* search(here, "unread", "asked")).found.size < here.length;
             const walks = fresh ? "all" : "unread";
-            const sw = dryRun ? undefined : yield* searchAndWrite(here, walks);
-            const s = sw ?? (yield* search(here, walks));
+            const sw = dryRun ? undefined : yield* searchAndWrite(here, walks, "asked");
+            const s = sw ?? (yield* search(here, walks, "asked"));
             for (const m of here) {
               const f = s.found.get(m);
               if (f !== undefined) out.push(f);
