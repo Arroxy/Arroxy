@@ -26217,6 +26217,26 @@ it.effect(
     }),
 );
 
+// Bug: made for a cut file already in its folder, it had the whole video's times.
+it.effect(
+  "what is said, asked for by Retry once a cut file is done, is placed beside it at the file's own times",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const folder = path.join(h.dir, "out");
+      yield* withoutTranscript(h, { folder, kind: "audio", "section.range": { from: 3_000 } });
+      const [task] = yield* h.sql<{ id: string }>`SELECT id FROM tasks_tasks`;
+      yield* h.write(task!.id, { choices: { "extras.transcript": true }, retry: true });
+      yield* h.probe(captioned());
+      yield* fetchedCaptions(yield* Queue.take(h.fetches));
+      yield* h.until(task!.id, (r) => r["state"]["_tag"] === "done" && r["epoch"] === 2);
+      const file = tree(folder).find((f) => f.endsWith(".txt"))!;
+      const said = fs.readFileSync(path.join(folder, file), "utf8");
+      expect(said).toContain("0:04");
+      expect(said).not.toContain("Hello there");
+    }),
+);
+
 it.effect(
   "a kept transcript is saved beside its file as text, Markdown or subtitles, at the times a cut file has, once for the same text, a file of the person's own by that name left alone, and is removed with its result",
   () =>

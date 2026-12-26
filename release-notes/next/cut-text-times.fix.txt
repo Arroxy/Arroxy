@@ -1,0 +1,1 @@
+Subtitles or a transcript added by Retry to a video that was cut now have the times of the cut video, not of the whole one.

@@ -12510,11 +12510,16 @@ export const makeTasks = (
               : got.slice(0, 1).map((f) => ({ path: f.path }));
         // Subtitle files are cut by the stretches the pass kept, which the
         // picture's keyframes moved, never by the stretches asked.
+        // One made for a file delivered before, which no pass of this epoch
+        // made, is cut by the stretches that file holds.
         // A transcript alone is cut by the section asked, as no pass cut it.
         const kept =
           w.plan.made === "transcript" && w.plan.section !== undefined
             ? [sectionKept(w.plan.section)]
-            : passKept(w);
+            : (passKept(w) ??
+              (w.mediaResult === undefined
+                ? undefined
+                : (yield* library.stretchesOf(w.mediaResult))?.kept));
         const header = w.offer.list;
         // One made for a file delivered before asks the file's record.
         const own =
