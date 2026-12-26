@@ -2663,6 +2663,8 @@ export const makeTasks = (
     readonly unused: (site: string) => Effect.Effect<boolean>;
     // Where its sign-in comes from, which a fix for it follows.
     readonly fixSourceOf: (site: string) => Effect.Effect<FixSource>;
+    // Whether it works and names an account.
+    readonly withAccount: (site: string) => Effect.Effect<boolean>;
     // The ways in beside its fix that need no Explore.
     readonly offersOf: (site: string) => Effect.Effect<ReadonlyArray<Obj>>;
   },
@@ -19261,8 +19263,9 @@ export const makeTasks = (
         : undefined;
 
   // Where each site's sign-in comes from, as the view being built read it.
-  type SourcesOf = (site: string) => FixSource;
-  const exploreOf: SourcesOf = () => ({ _tag: "explore" });
+  // `account`: whether that sign-in works and names an account.
+  type SourcesOf = (site: string) => { readonly source: FixSource; readonly account: boolean };
+  const exploreOf: SourcesOf = () => ({ source: { _tag: "explore" }, account: false });
   // The ways in beside a sign-in's fix that need no Explore, by site
   // (Sign-ins' `offersOf`), as the view being built read them.
   type OffersOf = (site: string) => ReadonlyArray<Obj>;
@@ -19279,7 +19282,7 @@ export const makeTasks = (
     sources: SourcesOf,
   ) => {
     const site = String(params["site"]);
-    const source = sources(site);
+    const { source } = sources(site);
     const other =
       code === "sign_in_other_account" && source._tag === "explore"
         ? sites().rules.otherAccountOf(site)
@@ -19712,12 +19715,20 @@ export const makeTasks = (
     return [pickFolder(t, value, restart["startOver"] === true ? { retry: true, ...restart } : {})];
   };
   // The sign-in a wait offers where one may get past it too.
+  // One signed in already is offered another account's instead: Try now and
+  // Retry go on with the one there is.
+  const signInAnew = (p: Obj, sources: SourcesOf) =>
+    signInAction(
+      sources(String(p["site"])).account ? "sign_in_other_account" : "sign_in",
+      p,
+      sources,
+    );
   const signInToo = (p: Obj, t: TaskRow, c: HoldCtx) =>
     p["signIn"] !== true
       ? []
       : c.off.has(String(p["site"]))
         ? [turnOnSignIn(p, t, false)]
-        : [signInAction("sign_in", p, c.sources), ...c.offers(String(p["site"]))];
+        : [signInAnew(p, c.sources), ...c.offers(String(p["site"]))];
   const holdFixes: {
     readonly [code in keyof typeof holds]: (p: Obj, t: TaskRow, c: HoldCtx) => ReadonlyArray<Obj>;
   } = {
@@ -20022,7 +20033,7 @@ export const makeTasks = (
   // An answer a sign-in may change, where none was tried: Retry, the task's
   // own verb, goes on signed in once there is one.
   const signInHere: Fixes = (p, t, _plan, off, src, offers) =>
-    off ? [turnOnSignIn(p, t)] : [signInAction("sign_in", p, src), ...offers(String(p["site"]))];
+    off ? [turnOnSignIn(p, t)] : [signInAnew(p, src), ...offers(String(p["site"]))];
   // The failures whose fixes are sign-in fixes, which follow the site's mode
   // and where its sign-in comes from: each is read with both, and told when
   // either changes (`fixesChanged`).
@@ -21161,7 +21172,7 @@ export const makeTasks = (
       const signInFixes =
         holds.some((h) => h !== undefined && offersSignIn(h)) ||
         (t.failure_code !== null && signInFailures.has(t.failure_code));
-      const fixSources = new Map<string, FixSource>();
+      const fixSources = new Map<string, ReturnType<SourcesOf>>();
       const fixOffers = new Map<string, ReadonlyArray<Obj>>();
       if (signInFixes)
         for (const site of new Set(
@@ -21171,10 +21182,13 @@ export const makeTasks = (
             ...holds.map((h) => (h?.params as Obj | undefined)?.["site"]),
           ].filter((x): x is string => typeof x === "string"),
         )) {
-          fixSources.set(site, yield* signIns.fixSourceOf(site));
+          fixSources.set(site, {
+            source: yield* signIns.fixSourceOf(site),
+            account: yield* signIns.withAccount(site),
+          });
           fixOffers.set(site, yield* signIns.offersOf(site));
         }
-      const sources: SourcesOf = (site) => fixSources.get(site) ?? { _tag: "explore" };
+      const sources: SourcesOf = (site) => fixSources.get(site) ?? exploreOf(site);
       const offers: OffersOf = (site) => fixOffers.get(site) ?? [];
       const off = new Set<string>();
       for (const h of holds)

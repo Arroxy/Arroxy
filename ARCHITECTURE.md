@@ -1198,7 +1198,8 @@ A few rules describe features designed but not built yet, such as subscriptions,
   No client opens Explore for a fix of another source, and a terminal says what to do.
   A client words what follows by where the fix sits: on a failure's fix, which only a task an older core failed still has (`age_restricted`, `members_only`), the person's Retry of the task; on a hold's fix for a browser sign-in that Arroxy checks again by itself; nothing for Explore's or a file's hold.
   But where the person got access for the account it has, which nothing tells Arroxy, a client says to try again.
-  The tasks whose fix names a source are told again when the site's mode or the `browser` or `cookies_file` setting changes.
+  Where a wait or a failure offers a sign-in though no account was tried, a person signed in there is offered another account's instead (`tasks.ts`, `signInAnew`): Retry or Try now goes on with the one there is.
+  The tasks whose fix names a source are told again when the site's mode or the `browser` or `cookies_file` setting changes, and when its sign-in begins or stops working.
   The `user_agent` wait's fix stays Explore's whatever the source, since Sites holds a step on it exactly while its File or Browser sign-in has no user agent (see Each run gets a fresh copy of its sign-in).
   An `account_check` hold on a browser sign-in is asked again sooner than the hour (`sites.ts`, "An `account_check` hold on a browser sign-in").
   Why: a fix that opened Explore for a Browser or File sign-in would change nothing, and its task would wait out the hour.

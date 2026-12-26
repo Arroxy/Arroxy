@@ -421,8 +421,9 @@ export const makeSignIns = Effect.fn(function* (deps: {
   // sign-ins holds as sites the user set (`select`).
   readonly profiled: Effect.Effect<ReadonlyArray<string>>;
   readonly onKey: (key: string) => Effect.Effect<void>;
-  // A site's sign-in mode, or when it is used, may have changed: a site's
-  // own, or, with none, the setting every site without its own follows.
+  // A site's sign-in mode, when it is used, or whether it works may have
+  // changed: a site's own, or, with none, the setting every site without its
+  // own follows.
   readonly onMode: (site?: string) => Effect.Effect<void>;
   readonly readBrowser: (b: BrowserSetting) => Effect.Effect<BrowserRead>;
   readonly browsers: Effect.Effect<ReadonlyArray<BrowserProfile>>;
@@ -789,6 +790,8 @@ export const makeSignIns = Effect.fn(function* (deps: {
             ? wasFailing !== failing
             : was !== undefined || state._tag !== "none" || failing !== undefined;
         if (changed) yield* hub.publish({ type: "signin", key: site });
+        const works = (t: string | undefined) => t?.startsWith("signed_in:") === true;
+        if (works(was) !== works(tag)) yield* deps.onMode(site);
         // Last, so what a failed write left untold the next look tells.
         seen.set(site, hash);
         shown.set(site, tag);
@@ -1890,6 +1893,13 @@ export const makeSignIns = Effect.fn(function* (deps: {
     // Whether a site has a working sign-in, as its record would show it,
     // which may start a look at the browser in the background (`shownOf`).
     signedIn: (site: string) => Effect.map(shownOf(site), (s) => s.state._tag === "signed_in"),
+    // Whether a site has a working sign-in that names an account, which
+    // cookies of a visit alone may not.  Pure, as `fixSourceOf` is.
+    withAccount: (site: string) =>
+      Effect.map(
+        stateOf(site),
+        (s) => s.state._tag === "signed_in" && deps.sessionOf(site).length > 0,
+      ),
     // Whether a site has a working sign-in, as of the last look, that its
     // downloads don't all go out with.  Starts no look, so it reads no browser.
     unused: (site: string) =>

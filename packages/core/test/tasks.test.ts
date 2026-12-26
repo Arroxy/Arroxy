@@ -3012,28 +3012,41 @@ it.effect.each([
 
 // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
 it.effect.each(["site_answered", "gone_or_closed", "nothing_signed_out", "preview_only"] as const)(
-  "a task failed %s, which no account tried, offers a sign-in where the site's comes from, and turning it on while it is Off",
+  "a task failed %s, which no account tried, offers a sign-in where the site's comes from, another account's once signed in there, and turning it on while it is Off",
   (code) =>
     Effect.gen(function* () {
       const h = yield* setup;
       const { id } = yield* h.add();
       yield* h.probe(separate);
       const f = yield* Queue.take(h.fetches);
+      const site = "tiktok";
       const params = {
-        site: "fake",
+        site,
         ...(code === "site_answered" || code === "gone_or_closed" ? { signIn: true } : {}),
         ...(code === "preview_only" ? { signedIn: false } : {}),
       };
       yield* f.end({ _tag: "failed", failure: { code, params } } as never);
       yield* h.until(id, (r) => r["state"]["_tag"] === "failed");
       const failure = Effect.map(h.record(id), (r) => r["state"]["failure"] as Rec);
-      const mode = (mode: string) =>
-        h.call("edit", { batch: [{ ref: { _tag: "signin", site: "fake" }, patch: { mode } }] });
-      yield* mode("browser");
+      const signIn = (patch: Rec) =>
+        h.call("edit", { batch: [{ ref: { _tag: "signin", site }, patch }] });
+      yield* signIn({ mode: "browser" });
       const shown = yield* failure;
       expect(codesOf(shown)).toEqual(["sign_in", ...elsewhere]);
       expect(shown["actions"][0]["params"]["source"]).toEqual({ _tag: "browser" });
-      yield* mode("off");
+      yield* signIn({ mode: "auto" });
+      const cookie = { name: "sessionid", value: "v", domain: ".tiktok.com", path: "/" };
+      // Told of it, with nothing about the task itself changed.
+      const told = yield* Effect.forkChild(
+        h.until(id, (r) => codesOf(r["state"]["failure"])[0] === "sign_in_other_account"),
+        { startImmediately: true },
+      );
+      yield* signIn({ push: { source: "explore", cookies: [cookie] } });
+      expect(codesOf((yield* Fiber.join(told))["state"]["failure"])).toEqual([
+        "sign_in_other_account",
+        ...elsewhere,
+      ]);
+      yield* signIn({ mode: "off" });
       expect(codesOf(yield* failure)).toEqual(["turn_on_sign_in"]);
     }),
 );

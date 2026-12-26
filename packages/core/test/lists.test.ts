@@ -623,6 +623,7 @@ const setup = Effect.gen(function* () {
         isOff: () => Effect.succeed(false),
         unused: () => Effect.succeed(false),
         fixSourceOf: () => Effect.succeed({ _tag: "explore" as const }),
+        withAccount: () => Effect.succeed(false),
         offersOf: () => Effect.succeed([]),
       },
     );
