@@ -8481,6 +8481,10 @@
       "text": "Changed since you last saw it; look again",
       "note": "The first line of a refusal, a short statement: nothing was saved, since what it would change has changed since the person last saw it. It may have been changed in another window, by a command or an agent, or by the app itself, as when a download finished. 'Look again' asks the person to check how it is now, then try again if they still want to."
     },
+    "server_unconfirmed": {
+      "text": "It uses a server this Arroxy has never used, which only the person may allow: they can run its command",
+      "note": "The first line of a refusal, read by an AI agent that asked Arroxy to use a folder on a file server (such as a NAS) the person has never used in Arroxy. 'It' is the agent's call; 'the person' is the agent's user; 'its command' is a command given beside this text."
+    },
     "disk_full": {
       "text": "The drive with Arroxy's data is full, so this couldn't be saved. Free up some room, then try again.",
       "note": "Why something the person just pressed or typed did not work: the drive that holds Arroxy's own files has no room left. Nothing says how much of it was saved, so don't say that nothing changed."

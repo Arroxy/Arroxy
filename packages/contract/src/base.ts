@@ -142,8 +142,17 @@ const absolute = (p: string) =>
   p.startsWith("/") ||
   /^[A-Za-z]:[\\/]/.test(p) ||
   /^\\\\[^\\]/.test(p);
+// Marked, so that a rule about the folders and files a call names finds each
+// by its type (places.ts).  The mark stays out of the served schema.
+const placeMark = { "x-place": true } as never;
+/** Whether a schema is a `Path` or a `Folder`. */
+export const isPathType = (s: { readonly ast: { readonly annotations?: object | undefined } }) =>
+  (s.ast.annotations as { readonly "x-place"?: unknown } | undefined)?.["x-place"] === true;
 const pathOf = (text: typeof OwnText) =>
-  text.check(Schema.makeFilter(absolute, takesNote("path"))).pipe(Schema.brand("Path"));
+  text
+    .annotate(placeMark)
+    .check(Schema.makeFilter(absolute, takesNote("path")))
+    .pipe(Schema.brand("Path"));
 export const Path = pathOf(OwnText);
 // A path with a name made from a site's text, such as a downloaded file's.
 export const SitePath = pathOf(SiteText);
@@ -240,9 +249,9 @@ export const isPlace = (p: string) => {
 // (`videos/Channels`), stored by name; else a path, as a Custom… folder is
 // (ARCHITECTURE.md, Choices, profiles and settings, "A folder choice names
 // a place or a path").
-export const Folder = OwnText.check(
-  Schema.makeFilter((p) => isPlace(p) || absolute(p), takesNote("folder")),
-).pipe(Schema.brand("Folder"));
+export const Folder = OwnText.annotate(placeMark)
+  .check(Schema.makeFilter((p) => isPlace(p) || absolute(p), takesNote("folder")))
+  .pipe(Schema.brand("Folder"));
 
 export const Progress = annotate(
   struct({

@@ -1295,6 +1295,76 @@ describe("a report that would carry links", () => {
   });
 });
 
+describe("a server the person never used in Arroxy", () => {
+  // Hand-written, modeled on the core's refusal (front.ts, `serversAsked`).
+  const command = "arroxy call add '{}'";
+  const core = () =>
+    recording(({ payload }) => {
+      if (payload.serverOk?.includes("nas") === true) return { outcome: "created", tasks: [] };
+      throw new CallFailed({
+        _tag: "server_unconfirmed",
+        message: "It uses a server this Arroxy has never used",
+        servers: ["nas"],
+        command,
+      });
+    });
+  const choices = { folder: "\\\\nas\\media" };
+  const inputs = [{ _tag: "link", url: "https://fake.test/one" }];
+  const ref = { _tag: "setting", key: "library.look_in" };
+  const calls = [
+    ["add", { key: "k", inputs, choices }, "Save to"],
+    ["plan", { of: { _tag: "add", inputs, choices } }, "Look at"],
+    ["write", { edit: { batch: [{ ref: { _tag: "defaults" }, patch: { choices } }] } }, "Save to"],
+    [
+      "write",
+      { edit: { batch: [{ ref, patch: { value: [choices.folder] } }] } },
+      "Look for moved files on",
+    ],
+  ] as const;
+
+  it("is named to the person in a form, never on a yes the agent wrote, and their yes sends the call with that server allowed; a no, or a form closed, sends nothing", async () => {
+    // A plan and an add take no such field from an agent at all.
+    for (const [name, args] of calls.filter(([, args]) => !("edit" in args))) {
+      const { core: c, sent } = core();
+      const wrote = await run(name, { ...args, serverOk: ["nas"] }, c, forms);
+      expect(wrote.result.structuredContent.code).toBe("bad_input");
+      expect(sent).toEqual([]);
+    }
+    for (const [name, args, verb] of calls) {
+      const { core: c, sent } = core();
+      const own = "edit" in args ? { edit: { ...args.edit, serverOk: ["nas"] } } : args;
+      const ask = await asks(own, c, forms, name);
+      expect(sent.map((s) => s.payload.serverOk)).toEqual([undefined]);
+      expect(ask.form.message).toBe(
+        `${verb} the server “nas”? Windows signs in to it with your account, so say yes only if you know it.`,
+      );
+      for (const no of [
+        { action: "accept", content: { server: "leave" } },
+        { action: "decline" },
+        { action: "cancel" },
+      ] as const) {
+        const left = await run(name, own, c, response(ask.state, no));
+        expect(left.result.structuredContent).toEqual({ asked: { outcome: "not_sent" } });
+      }
+      expect(sent).toHaveLength(1);
+      await run(
+        name,
+        own,
+        c,
+        response(ask.state, { action: "accept", content: { server: "use" } }),
+      );
+      expect(sent.slice(1).map((s) => s.payload.serverOk)).toEqual([["nas"]]);
+    }
+  });
+
+  it("is refused with the command the person runs where the host shows no form", async () => {
+    const [name, args] = calls[0];
+    const r = await run(name, args, core().core);
+    expect(r.result.isError).toBe(true);
+    expect(JSON.stringify(r.result)).toContain(command);
+  });
+});
+
 describe("a change of how Arroxy connects", () => {
   // Hand-written, modeled on the core's write of the route setting (settings.ts, `personSets`).
   const ref = { _tag: "setting", key: "route" };

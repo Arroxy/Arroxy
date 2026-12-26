@@ -37,6 +37,7 @@ import {
   routeForm,
   routeSkip,
 } from "./route.ts";
+import { askedServers, withServers } from "./servers.ts";
 import { Ask, type Host, waitRun } from "./wait.ts";
 
 export { Ask, type Host, RESULT_LIMIT, WAIT_LIMIT_MS };
@@ -346,15 +347,18 @@ const planRead = read(
   "plan",
   "plan",
   `Read what links are and what adding them would download, without adding anything: a dry run of add for a link, a video, a playlist or a channel. Each link's input says what it names (unsaid: the link doesn't say whether it is one video or a list, known once looked up) and its verdict: the person has it, or it is already in Downloads, where its actions offer Download again, which makes another copy. For one link: plan ${PLAN_EXAMPLE}. Several links too big for one result come without each link's biggest parts, named in its omitted with the plan of that link alone, which reads them.`,
+  { omit: ["serverOk"] },
 );
 
 const plan: Tool = {
   ...planRead,
   smaller:
     "plan fewer links, or an edit of fewer records or of one of an add's downloads, in one call. For links, light: true reads only what each one is.",
-  run: async (args, core, { signal }) => {
+  run: async (args, core, host) => {
     if (neverFits(args)) throw new CallFailed({ ...tooBig(plan), message: NEVER_FITS });
-    return fittedPlan(await answer(core, "plan", args, signal), args);
+    return withServers(args, host, async (p) =>
+      fittedPlan(await answer(core, "plan", p, host.signal), args),
+    );
   },
 };
 
@@ -489,7 +493,7 @@ const add: Tool = {
   },
   inputSchema: shallow("add", {
     required: ["key"],
-    omit: ["noDelete"],
+    omit: ["noDelete", "serverOk"],
     say: {
       // This tool requires the key the contract lets a client leave out.
       key: "Your own key for this add: the same key again never adds twice",
@@ -499,14 +503,16 @@ const add: Tool = {
   // The answer of an add can't be asked again, so the page is asked for in
   // the call: a task list past one result would be the agent's only refs.
   // An additive tool can't destroy: a remake of a file in place is refused.
-  run: (args, core, { signal }) => {
-    const guarded = { ...args, noDelete: true };
-    const page = (args["page"] ?? {}) as Obj;
-    // A limit that is no number goes to the core as it is, which refuses it.
-    if (page["limit"] !== undefined && typeof page["limit"] !== "number")
-      return answer(core, "add", guarded, signal);
-    const limit = typeof page["limit"] === "number" ? Math.min(page["limit"], 50) : PAGE;
-    return answer(core, "add", { ...guarded, page: { limit } }, signal);
+  run: (args, core, host) => {
+    const limit = ((args["page"] ?? {}) as Obj)["limit"];
+    const page =
+      // A limit that is no number goes to the core as it is, which refuses it.
+      limit !== undefined && typeof limit !== "number"
+        ? {}
+        : { page: { limit: limit === undefined ? PAGE : Math.min(limit, 50) } };
+    return withServers({ ...args, noDelete: true, ...page }, host, (p) =>
+      answer(core, "add", p, host.signal),
+    );
   },
 };
 
@@ -557,70 +563,78 @@ const composed = (args: Obj, destroys: boolean): { method: string; payload: Obj 
 const writes =
   (destroys: boolean): Tool["run"] =>
   async (args, core, host) => {
-    const { signal, forms, round } = host;
-    const { method, payload: given } = composed(args, destroys);
-    // What a reset takes is the person's to say too (reset.ts); `write` is refused one below.
-    if (destroys && method === "edit" && resets(given) && given["dryRun"] !== true) {
-      if ((given["batch"] as ReadonlyArray<Obj>).length > 1)
-        throw new Bad("reset Arroxy in a call of its own");
-      return resetWith(
-        given,
-        host,
-        (ref) => answer(core, "get", { ref }, signal),
-        (payload) => answer(core, "edit", payload, signal),
-      );
-    }
-    // Which links a report carries is the person's to say (links.ts).
-    if (forms === true && linksAmongOthers(given))
-      throw new Bad("send a report with links in a call of its own");
-    if (forms === true && routeAmongOthers(given))
-      throw new Bad("change how Arroxy connects in a call of its own");
-    const own = noOwnRouteYes(forms === true ? noOwnForGood(noOwnYes(given)) : given);
-    if (round !== undefined) {
-      const finished = await answeredForGood(round.state, round.response, (p) =>
-        answer(core, "remove", p, signal),
-      );
-      if (finished !== undefined) return finished;
-    }
-    const payload =
-      round === undefined
-        ? own
-        : (askedRoute(round.state) ? answeredRoute : answeredLinks)(
-            own,
-            round.state,
-            round.response,
-          );
-    if (payload === undefined) return { asked: { outcome: "not_sent" } };
-    // The core refuses a whole call, naming each ref, when any part of it
-    // deletes something that can't come back: an additive tool can't destroy.
-    const guarded =
-      !destroys && (method === "edit" || method === "remove" || method === "add")
-        ? { ...payload, noDelete: true }
-        : payload;
-    // A record's offered add, such as a channel's videos, is still an add,
-    // whose answer can't be asked again: its tasks are asked for a page at a
-    // time, as the add tool asks.
-    const sent = method === "add" ? { ...guarded, page: { limit: PAGE } } : guarded;
-    const report = await answer(core, method, sent, signal);
-    // Files the trash won't take (forGood.ts); `write` never deletes them.
-    const forGood = destroys && method === "remove" ? forGoodOf(unwrap(report) as Obj) : undefined;
-    if (forGood !== undefined && payload["dryRun"] !== true)
-      return forms === true
-        ? new Ask(...forGoodForm(forGood, report, await namesOf(core)))
-        : { ...report, askPerson: { forGood: forGood.files.length } };
-    // Where nothing can ask them, the skip names the command they run.
-    const route = routeSkip(report);
-    if (route !== undefined && forms === true && payload["dryRun"] !== true)
-      return new Ask(...routeForm(route, payload));
-    // Past 1,000 downloads, or an unknown number, the yes is the person's,
-    // never the agent's: the size to put to them, as data.
-    const links = linksSkip(report);
-    if (links !== undefined && forms === true && payload["dryRun"] !== true)
-      return new Ask(...linksForm(links));
-    if (links !== undefined) return { ...report, askPerson: { links } };
-    const size = sizeSkip(report);
-    return size === undefined ? report : { ...sizeWorded(report), askPerson: { sizeOk: size } };
+    const { method, payload } = composed(args, destroys);
+    // An answer about servers is `withServers`' alone: the call goes on as if no other form had been asked.
+    const { round: _, ...first } = host;
+    const rest = askedServers(host.round?.state) ? first : host;
+    return withServers(payload, host, (p) => written(method, p, destroys, core, rest));
   };
+const written = async (
+  method: string,
+  given: Obj,
+  destroys: boolean,
+  core: Core,
+  host: Host,
+): Promise<Obj | Ask> => {
+  const { signal, forms, round } = host;
+  // What a reset takes is the person's to say too (reset.ts); `write` is refused one below.
+  if (destroys && method === "edit" && resets(given) && given["dryRun"] !== true) {
+    if ((given["batch"] as ReadonlyArray<Obj>).length > 1)
+      throw new Bad("reset Arroxy in a call of its own");
+    return resetWith(
+      given,
+      host,
+      (ref) => answer(core, "get", { ref }, signal),
+      (payload) => answer(core, "edit", payload, signal),
+    );
+  }
+  // Which links a report carries is the person's to say (links.ts).
+  if (forms === true && linksAmongOthers(given))
+    throw new Bad("send a report with links in a call of its own");
+  if (forms === true && routeAmongOthers(given))
+    throw new Bad("change how Arroxy connects in a call of its own");
+  const own = noOwnRouteYes(forms === true ? noOwnForGood(noOwnYes(given)) : given);
+  if (round !== undefined) {
+    const finished = await answeredForGood(round.state, round.response, (p) =>
+      answer(core, "remove", p, signal),
+    );
+    if (finished !== undefined) return finished;
+  }
+  const payload =
+    round === undefined
+      ? own
+      : (askedRoute(round.state) ? answeredRoute : answeredLinks)(own, round.state, round.response);
+  if (payload === undefined) return { asked: { outcome: "not_sent" } };
+  // The core refuses a whole call, naming each ref, when any part of it
+  // deletes something that can't come back: an additive tool can't destroy.
+  const guarded =
+    !destroys && (method === "edit" || method === "remove" || method === "add")
+      ? { ...payload, noDelete: true }
+      : payload;
+  // A record's offered add, such as a channel's videos, is still an add,
+  // whose answer can't be asked again: its tasks are asked for a page at a
+  // time, as the add tool asks.
+  const sent = method === "add" ? { ...guarded, page: { limit: PAGE } } : guarded;
+  const report = await answer(core, method, sent, signal);
+  // Files the trash won't take (forGood.ts); `write` never deletes them.
+  const forGood = destroys && method === "remove" ? forGoodOf(unwrap(report) as Obj) : undefined;
+  if (forGood !== undefined && payload["dryRun"] !== true)
+    return forms === true
+      ? new Ask(...forGoodForm(forGood, report, await namesOf(core)))
+      : { ...report, askPerson: { forGood: forGood.files.length } };
+  // Where nothing can ask them, the skip names the command they run.
+  const route = routeSkip(report);
+  if (route !== undefined && forms === true && payload["dryRun"] !== true)
+    return new Ask(...routeForm(route, payload));
+  // Past 1,000 downloads, or an unknown number, the yes is the person's,
+  // never the agent's: the size to put to them, as data.
+  const links = linksSkip(report);
+  if (links !== undefined && forms === true && payload["dryRun"] !== true)
+    return new Ask(...linksForm(links));
+  if (links !== undefined) return { ...report, askPerson: { links } };
+  const size = sizeSkip(report);
+  return size === undefined ? report : { ...sizeWorded(report), askPerson: { sizeOk: size } };
+};
 
 // The core's names, which a form's words are said with; none where it won't say.
 const namesOf = (core: Core): Promise<Names> =>

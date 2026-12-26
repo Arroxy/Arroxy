@@ -50,6 +50,7 @@ import {
   type Upgrade,
 } from "../src/host.ts";
 import { plainNotes } from "../src/release-notes.ts";
+import { serversOf } from "../src/servers.ts";
 import { ownFolders } from "../src/start-places.ts";
 import { toolKey } from "../src/tools.ts";
 import type { UpdateCheck } from "../src/update.ts";
@@ -2659,6 +2660,21 @@ it.effect(
       expect(fs.readdirSync(path.join(own, "tools"))).toEqual([]);
       for (const folder of [dir, path.join(dir, "Arroxy Core 2"), path.join(app, "My videos")])
         expect(yield* host.ensureFolder(folder, 0), folder).toMatchObject({ _tag: "ready" });
+    }),
+);
+
+// What an AI agent may name without asking, on Windows (front.ts, `serversAsked`).
+it.effect(
+  "the server a drive letter is mapped to counts as one the person uses, and no drive of this computer does",
+  () =>
+    Effect.gen(function* () {
+      const host = makeHost(() => Effect.void, undefined, {
+        mounts: Effect.succeed([
+          { point: "C:\\", type: "local", source: "\\\\?\\Volume{c}\\" },
+          { point: "Z:\\", type: "smb", source: "\\\\NAS\\media" },
+        ]),
+      });
+      expect(serversOf(yield* host.sharesUsed)).toEqual(new Set(["nas"]));
     }),
 );
 

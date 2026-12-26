@@ -3332,6 +3332,9 @@ export const refusals = {
   disk_full: e(
     "The drive with Arroxy's data is full, so this couldn't be saved. Free up some room, then try again.",
   ),
+  server_unconfirmed: e(
+    "It uses a server this Arroxy has never used, which only the person may allow: they can run its command",
+  ),
 };
 
 // Why a resolved choice has its value, and why a question asks it.

@@ -105,6 +105,8 @@ export const tagMessages: { readonly [tag: string]: string } = {
   stale: "A record changed since it was read",
   disk_full: "The disk with the core's data had no room for it",
   not_built: "Known to this core but not built yet",
+  server_unconfirmed:
+    "A server an AI agent named that this core never used, without the person's yes",
   // find's answers and watch's events
   records: "Whole records",
   projected: "Records cut to the fields named",

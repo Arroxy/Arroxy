@@ -59,6 +59,7 @@ import { oldDownloads } from "./old-downloads.ts";
 import { makeOldFiles } from "./old-files.ts";
 import { oldLook } from "./old-look.ts";
 import { goBackSteps } from "./go-back.ts";
+import { serversOf } from "./servers.ts";
 import { ownFolders } from "./start-places.ts";
 import type { NotesData } from "./release-notes.ts";
 import { makeLibrary } from "./library.ts";
@@ -1041,6 +1042,15 @@ export const runDaemon = (
         contract: CONTRACT_VERSION,
         homes: served,
         places: placesOffered(served, flatpak !== undefined),
+        // Elsewhere such an address is a plain local path.
+        ...(process.platform === "win32"
+          ? {
+              serversUsed: Effect.map(
+                Effect.all([host.sharesUsed, Effect.orDie(settings.foldersNamed)]),
+                (of) => serversOf(of.flat()),
+              ),
+            }
+          : {}),
         home: os.homedir(),
         sites: rules.names,
         popular: rules.popular,

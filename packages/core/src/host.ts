@@ -2954,6 +2954,13 @@ export const makeHost = (
     // A path in one of those by its own path; any other as it is.
     ownPath: pickedOwn.ownPath,
 
+    // The addresses of the shares and drives Host ever reached, and of those
+    // the computer has mounted now, a mapped drive's share among them.
+    sharesUsed: Effect.gen(function* () {
+      const seen = [...(yield* volumes.all).values()].flatMap((v) => [v.share ?? "", v.mount]);
+      return [...seen, ...(yield* mountTable()).flatMap((m) => [m.source, m.point])];
+    }),
+
     // Where a folder choice is now: in the Flatpak, for one given by a picked
     // folder's own path, there (`inPicked`); under a point a drive was last
     // seen mounted at, which nothing holds now, the same folder under where

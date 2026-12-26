@@ -79,7 +79,7 @@ import {
   AudioCodec,
   VideoCodec,
 } from "./values.ts";
-import { AddDraft, EditDraft } from "./writes.ts";
+import { AddDraft, EditDraft, serverOk } from "./writes.ts";
 
 // ---- An offer, in Arroxy's terms.
 
@@ -620,4 +620,5 @@ export const PlanPayload = struct({
     PlanOffer,
     "What to plan against: a library type's sample, or one input; absent, what is known, else the sample",
   ),
+  serverOk,
 });

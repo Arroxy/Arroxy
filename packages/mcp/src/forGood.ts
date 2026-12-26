@@ -9,7 +9,7 @@ import { afterForGood, type ForGood } from "@arroxy/client/forGood";
 import { namer, type Names } from "@arroxy/client/names";
 import { skipText } from "@arroxy/client/text";
 import { CallFailed, english } from "./core.ts";
-import { pagePath } from "./pageWords.ts";
+import { inQuotes } from "./pageWords.ts";
 import type { Ask, Response } from "./wait.ts";
 
 type Obj = { readonly [k: string]: unknown };
@@ -40,7 +40,7 @@ export const forGoodForm = (
 ): readonly [form: Ask["form"], state: State & Obj] => {
   const n = asked.files.length;
   const own = namer(english, names);
-  const name = { ...own, homeShort: (path: string) => pagePath(own.homeShort(path)) };
+  const name = { ...own, homeShort: (path: string) => inQuotes(own.homeShort(path)) };
   return [
     {
       message: [

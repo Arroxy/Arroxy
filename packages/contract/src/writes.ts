@@ -908,6 +908,16 @@ export const SiteW = writable(
 // call's time; `profile` absent gives each link what its line gives
 // (`ProfileFrom`).
 const { profile: _profile, ...addSpec } = AddW.specFields;
+// The person's yes to each server that a folder or file of the call is on by
+// the server's own address (`\\server\share`), by the name the refusal
+// `server_unconfirmed` (calls.ts) gave.  An AI agent's call over MCP needs it
+// on Windows, which signs in to a server at the first look, for one Arroxy
+// has never used; the MCP adapter drops one the agent wrote and asks the
+// person.  No other call takes notice of it.  A call's own, never an action's.
+export const serverOk = optDescribed(
+  arr(OwnText),
+  "The servers, by name, that the person allowed this call to use; one an agent writes itself is dropped",
+);
 export const addPayload = {
   key: optDescribed(
     AddKey,
@@ -970,6 +980,7 @@ export const AddPayload = struct({
     struct({ limit: Count }),
     "Answer only its first limit downloads; made counts them all, with the ref that lists them",
   ),
+  serverOk,
 });
 export const AddCall = tagged("add", addPayload);
 
@@ -1372,7 +1383,7 @@ export const editPayload = {
     "true: refused whole, as would_delete, if any part deletes what can't come back",
   ),
 } as const;
-export const EditPayload = struct(editPayload);
+export const EditPayload = struct({ ...editPayload, serverOk });
 
 export const removePayload = {
   batch: reqDescribed(

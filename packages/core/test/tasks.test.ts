@@ -79,6 +79,7 @@ import {
   stepId,
   taskOfStepId,
 } from "../src/model.ts";
+import { serversOf } from "../src/servers.ts";
 import { type Item, makeSettings } from "../src/settings.ts";
 import { type BrowserRead, makeSignIns } from "../src/signins.ts";
 import type { ToolRow } from "../src/tools.ts";
@@ -1621,6 +1622,8 @@ const setup = Effect.gen(function* () {
       },
       signIns,
       hub,
+      // As on Windows, which alone asks an agent about servers.
+      serversUsed: Effect.map(Effect.orDie(settings.foldersNamed), serversOf),
       startId: "s",
       app: "0.0.0",
       contract: 1,
@@ -3880,6 +3883,32 @@ it.effect(
         { spec: { value: file }, userSet: true },
       );
       yield* h.until(id, (r) => r["state"]["_tag"] !== "failed");
+    }),
+);
+
+// What a look at a server gives away, the person's sign-in, is gone with the look.
+it.effect(
+  "an AI agent's call that names a server the person never used in Arroxy is refused whole, with the command that sends it, unless they allowed that very server; one their defaults name, a mapped drive and a person's own call go through",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const choices = { folder: "\\\\NAS\\media" };
+      const inputs = [{ _tag: "link", url: "https://fake.test/one" }];
+      const defaults = { batch: [{ ref: { _tag: "defaults" }, patch: { choices } }] };
+      const asAgent = (method: string, payload: Rec) => h.callAs("mcp", method, payload, h.device);
+      const asked = { _tag: "server_unconfirmed", servers: ["nas"] };
+      const of = { _tag: "add", inputs, choices };
+      const refused = yield* Effect.flip(asAgent("plan", { of }));
+      expect(refused).toMatchObject(asked);
+      expect(refused["command"]).toContain("arroxy call plan ");
+      expect(yield* Effect.flip(asAgent("add", { inputs, choices }))).toMatchObject(asked);
+      expect(yield* Effect.flip(asAgent("edit", defaults))).toMatchObject(asked);
+      expect(yield* Effect.flip(asAgent("plan", { of, serverOk: ["other"] }))).toMatchObject(asked);
+      yield* asAgent("plan", { of, serverOk: ["nas"] });
+      yield* asAgent("plan", { of: { ...of, choices: { folder: "Z:\\media" } } });
+      yield* h.callAs("cli", "plan", { of }, h.device);
+      yield* h.call("edit", defaults);
+      yield* asAgent("add", { inputs, choices: { folder: "\\\\nas\\other share" } });
     }),
 );
 

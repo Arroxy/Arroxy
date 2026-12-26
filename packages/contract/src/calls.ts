@@ -198,6 +198,15 @@ export const Refusal = annotate(
     // A write the disk with the core's data had no room for.  Of a call that
     // names several things, some may be stored.
     tagged("disk_full", { message: OwnText }),
+    // An AI agent's call names servers, by their own address, that this
+    // Arroxy has never used: nothing was looked at, and only the person's yes
+    // lets it through (`serverOk`).  `command`: the same call, for the person
+    // to run.
+    tagged("server_unconfirmed", {
+      message: OwnText,
+      servers: arr(OwnText),
+      command: OwnText,
+    }),
   ]),
   { identifier: "Refusal" },
 );

@@ -2472,6 +2472,7 @@
     "invalid": "Some values aren't ones this core accepts",
     "not_built": "This core doesn't serve this yet",
     "stale": "Changed since you last saw it; look again",
+    "server_unconfirmed": "It uses a server this Arroxy has never used, which only the person may allow: they can run its command",
     "disk_full": "The drive with Arroxy's data is full, so this couldn't be saved. Free up some room, then try again."
   },
   "takes": {

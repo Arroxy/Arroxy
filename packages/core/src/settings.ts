@@ -3608,6 +3608,18 @@ export const makeSettings = (
         }
         return changed as ReadonlyArray<string>;
       }),
+    // Every folder a profile or your defaults name or named, and those Arroxy
+    // looks in for moved files.
+    foldersNamed: Effect.gen(function* () {
+      const rows = yield* sql<{ folder: string }>`
+        SELECT DISTINCT json_extract(choices, '$.folder') AS folder FROM settings_versions
+        WHERE json_type(choices, '$.folder') = 'text'`;
+      const lookIn = (yield* read("library.look_in")).value;
+      return [
+        ...rows.map((r) => r.folder),
+        ...(Array.isArray(lookIn) ? (lookIn as ReadonlyArray<string>) : []),
+      ];
+    }),
     layers,
     currentPin,
     newer,

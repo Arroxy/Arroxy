@@ -21,6 +21,7 @@ import { Deferred, Duration, Effect, Exit, Result, Schema, Semaphore, Stream } f
 import {
   AddReport,
   FindPage,
+  type MethodName,
   methods,
   WaitAnswer,
   WatchEvent,
@@ -69,6 +70,7 @@ import {
 } from "@arroxy/contract/records";
 import { enumInfos, served } from "@arroxy/contract/served";
 import { type Area, offChoice, offIn, partsOff, withoutOff } from "@arroxy/contract/areas";
+import { placesIn } from "@arroxy/contract/places";
 import type { Opened } from "@arroxy/os/opening";
 import { choiceMessages, settingFields } from "@arroxy/contract/values";
 import {
@@ -107,6 +109,7 @@ import {
   usageReportsAction,
   firstStartActions,
 } from "./settings.ts";
+import { serversOf } from "./servers.ts";
 import { type Homes, shippedFor } from "./shipped.ts";
 import type { SignIns } from "./signins.ts";
 import type { Comment, CommentSort } from "@arroxy/pages/reader";
@@ -246,9 +249,7 @@ const draftNotBuilt = (draft: Obj, at: Path) => {
 export const isRefusal = (e: unknown): e is Refusal =>
   typeof e === "object" &&
   e !== null &&
-  ["unsupported", "invalid", "stale", "not_built", "disk_full"].includes(
-    (e as { _tag?: unknown })._tag as string,
-  );
+  Object.hasOwn(refusals, String((e as { _tag?: unknown })._tag));
 
 // What `find`'s `fields` entry names in `rec`: a field, or a part of one by a
 // dotted path (`state.question.prompts`), which reaches only into objects.  A
@@ -285,6 +286,7 @@ const projectionOf = (rec: Obj, fields: ReadonlyArray<string>) => ({
   ),
 });
 
+type Servers = ReadonlyArray<string> | undefined;
 const refuse = (r: Refusal) => Effect.fail(r as unknown as { readonly [k: string]: unknown });
 
 type TaskOrAdd =
@@ -584,6 +586,9 @@ export const makeFront = (deps: {
   };
   // The newer Arroxy Host's update check found, and how this install takes it.
   readonly update: () => AppUpdate | undefined;
+  // The servers the person uses in Arroxy by now (servers.ts), on Windows
+  // alone, which signs in to a server at a look at its address.
+  readonly serversUsed?: Effect.Effect<ReadonlySet<string>>;
   // This core runs on a server, which it never puts to sleep (whenDone.ts).
   readonly server?: boolean;
   // What its latest look found while no newer release is offered (`checked`).
@@ -6043,15 +6048,39 @@ export const makeFront = (deps: {
     return turns[p["light"] === true ? "light" : "whole"].withPermits(1)(work);
   };
 
+  // An AI agent's call over MCP that names, by its address, a server the
+  // person hasn't used in Arroxy is refused before anything looks there,
+  // but for those `ok` names as allowed by them: a look alone signs this
+  // computer in to it (ARCHITECTURE.md, Agents).  A person's other device
+  // is not asked.
+  const serversAsked = (method: string, p: Obj, session: Session, ok: Servers = []) =>
+    Effect.gen(function* () {
+      if (deps.serversUsed === undefined || session.client !== "mcp") return undefined;
+      const named = serversOf(placesIn(method as MethodName, p));
+      for (const s of ok) named.delete(s);
+      if (named.size === 0) return undefined;
+      const used = yield* deps.serversUsed;
+      const servers = [...named].filter((s) => !used.has(s));
+      if (servers.length === 0) return undefined;
+      return {
+        _tag: "server_unconfirmed",
+        message: refusals.server_unconfirmed.message,
+        servers,
+        command: commandLine(["arroxy", "call", method, JSON.stringify(p)]),
+      } satisfies Refusal;
+    });
+
   // One contract call: decoded strictly, answered in the method's strict
   // encoding, or refused.
   const answer = (method: string, json: unknown, session: Session) =>
     Effect.gen(function* () {
       const decoded = decodeRequest(method, json);
       if (decoded._tag === "Failure") return yield* refuse(decoded.failure as Refusal);
-      const p = decoded.success as Obj;
+      const { serverOk, ...p } = decoded.success as Obj;
       const off = offIn(p, offParts);
       if (off !== undefined) return yield* refuse(notBuilt(off, "an area this core turns off"));
+      const servers = yield* serversAsked(method, p, session, serverOk as Servers);
+      if (servers !== undefined) return yield* refuse(servers);
       switch (method) {
         case "plan":
           return yield* inTurn(

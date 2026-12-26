@@ -41,8 +41,8 @@ export const oneLine = (words: string): string => bare(words.replace(/\s+/gu, " 
 const quoted = (line: string) =>
   `“${line.replace(/["“”„‟«»″‶〝〞〟＂❝❞❠⹂\u02ba\u02dd\u02ee\u05f4]/gu, "'")}”`;
 
-/** A file's path, whose name a page's title gave, quoted for a form and whole, since it says which file. */
-export const pagePath = (path: string): string => quoted(oneLine(path));
+/** Words quoted for a form and whole, since they say which one is meant: a file's path, whose name a page's title gave, or a server's name. */
+export const inQuotes = (words: string): string => quoted(oneLine(words));
 
 /**
  * `words` a page wrote, quoted for a form; `none`, Arroxy's own words for the
