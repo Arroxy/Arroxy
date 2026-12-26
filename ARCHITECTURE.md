@@ -482,6 +482,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
 - **An ended list's record offers Pause, Resume and Cancel over what hasn't ended under it, a list inside it still looked up included, each counted** (`tasks.ts`, `actionsUnder`).
   They lead a done list's own actions and follow a failed one's fixes, and Cancel over more than one asks first, as a set's does.
   Each call names what is under the list when it is sent, so unlike a set's it also reaches a download that began since the read: the person named the list, not its members.
+  Beside them comes the list's own speed limit, which names the list itself: each download under it without a nearer limit follows it, one that begins later too.
   Once the list's task is removed its downloads are ordinary downloads, named by `origin` as the list's set, whose read offers these too.
   Why: stopping a list's downloads is one act on every surface, from the record the person opened, and the CLI's `task cancel <list>` sends what the window's Cancel does.
   Ruled out: a client composing them from the set's read, which each surface would do on its own; a reach in the record's call, which the core keeps only a while though a client may hold the record long, or the ids themselves, which make a long list's record long;

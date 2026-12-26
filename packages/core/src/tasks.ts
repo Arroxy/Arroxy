@@ -13363,6 +13363,10 @@ export const makeTasks = (
       };
       return { total, actions: [...(yield* setFixes(w, rows, keep)), ...out] };
     });
+  // The list's own speed limit, which a download under it without a nearer
+  // one follows: its record offers it once ended too, beside `actionsUnder`,
+  // while any goes on.
+  const limitsSpeed = verbs.find((v) => v.code === "limit_speed")!;
   // What an ended list's record offers over the tasks under it, at any
   // depth, that haven't ended, lists still walked included: Pause, Resume
   // and Cancel, each where it applies to some, counted now.  An ended task
@@ -20038,7 +20042,12 @@ export const makeTasks = (
           : lead === "transcript" && state === "done" && !remakable
             ? offered.filter((x) => x["code"] !== "download_again")
             : offered;
-      const underActs = adds && t.ended !== null ? yield* actionsUnder(t.id, pin) : [];
+      const goingUnder = adds && t.ended !== null ? yield* actionsUnder(t.id, pin) : [];
+      const underActs =
+        // One tried again, that failed before its list was heard, takes no limit.
+        goingUnder.length > 0 && isListTask(t)
+          ? [...goingUnder, taskAction(limitsSpeed, t, pin)]
+          : goingUnder;
       return {
         _tag: "task",
         ref: { _tag: "task", id: t.id },

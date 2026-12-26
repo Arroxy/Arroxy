@@ -271,8 +271,8 @@ export const outputStateText = (t: TFunction, state: string) =>
   t(`details.output.${state}`, { defaultValue: t("details.output.unknown") });
 
 /**
- * Whether `a`, on `t`'s record, is over the downloads of its list, not its
- * own: an ended task has nothing of its own left to pause, resume or cancel.
+ * Whether `a`, on `t`'s record, reaches only the downloads of its list: an
+ * ended task has nothing of its own left to pause, resume, cancel or slow down.
  */
 export const overDownloads = (t: Task, a: Action) =>
-  "ended" in t.state && (a.code === "pause" || a.code === "resume" || a.code === "cancel");
+  "ended" in t.state && ["pause", "resume", "cancel", "limit_speed"].includes(a.code);
