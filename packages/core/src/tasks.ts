@@ -3341,14 +3341,23 @@ export const makeTasks = (
   // asks the same of its add, whose row holds every link it was given and
   // whose pause may hold every one of its downloads, so a paste of thousands
   // read a record at a time would cost their square.  So is it with a tool's
-  // failures (`failedBy`), which each of them names in its own fixes.
+  // failures (`failedBy`), which each of them names in its own fixes, and with
+  // the active profiles, which each link that lacks its profile's kind offers.
   interface AskedOfAdds {
     readonly rows: Map<string, AddRow | undefined>;
     readonly held: Map<string, HeldByAdd>;
     readonly failedBy: Map<string, ToolFailures>;
+    readonly profiles: Map<string, ReadonlyArray<ProfileSaid>>;
+  }
+  // What a question that offers profiles says of one (`missingProfiles`).
+  interface ProfileSaid {
+    readonly key: string;
+    readonly message: string;
+    readonly builtIn?: unknown;
+    readonly kind: unknown;
   }
   let askedOfAdds = new WeakMap<object, AskedOfAdds>();
-  // `ask`'s answer about add or tool `key`, kept in `kept` for every snapshot of the
+  // `ask`'s answer about `key`, such as an add or a tool, kept in `kept` for every snapshot of the
   // same data.  Outside a snapshot it asks each time, since a write's own
   // transaction may have changed it.  `ask` reads the database alone, and
   // `key` alone says what it asks.
@@ -3362,7 +3371,7 @@ export const makeTasks = (
       if (data === undefined) return yield* ask;
       let asked = askedOfAdds.get(data);
       if (asked === undefined) {
-        asked = { rows: new Map(), held: new Map(), failedBy: new Map() };
+        asked = { rows: new Map(), held: new Map(), failedBy: new Map(), profiles: new Map() };
         askedOfAdds.set(data, asked);
       }
       letGo.refresh();
@@ -5737,6 +5746,25 @@ export const makeTasks = (
         probed(t),
       );
     });
+  // The active profiles, in their order.
+  const activeProfiles = keptPerData(
+    (asked) => asked.profiles,
+    "active",
+    Effect.gen(function* () {
+      const out: Array<ProfileSaid> = [];
+      for (const key of yield* settings.profileKeys({ state: ["active"] })) {
+        const rec = yield* settings.profileRecord(key);
+        if (rec === undefined) continue;
+        out.push({
+          key,
+          message: rec.message,
+          builtIn: rec.builtIn,
+          kind: rec.layer["kind"]?.value,
+        });
+      }
+      return out;
+    }),
+  );
   // The profiles a task that has only `has` may read instead of the one
   // that asked its kind, each with its words, and the best fit: the built-in
   // that makes what it has, else Everything.
@@ -5749,15 +5777,13 @@ export const makeTasks = (
           ? plan.kind.layer === "profile"
           : k === "as_served" || has.includes(String(k));
       const options: Array<{ value: string; message: string; detail?: Obj }> = [];
-      for (const key of yield* settings.profileKeys({ state: ["active"] })) {
-        const rec = yield* settings.profileRecord(key);
-        if (rec === undefined || !fits(rec.layer["kind"]?.value)) continue;
-        options.push({
-          value: key,
-          message: rec.message,
-          ...(rec.builtIn === undefined ? {} : { detail: { builtIn: rec.builtIn } }),
-        });
-      }
+      for (const p of yield* activeProfiles)
+        if (fits(p.kind))
+          options.push({
+            value: p.key,
+            message: p.message,
+            ...(p.builtIn === undefined ? {} : { detail: { builtIn: p.builtIn } }),
+          });
       const only = has.length === 1 ? has[0] : undefined;
       const best =
         only === "audio" || only === "images" || only === "documents" || only === "subtitles"
