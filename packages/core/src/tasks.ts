@@ -484,7 +484,8 @@ export const addSetFields: ReadonlySet<string> = new Set<keyof AddSet>([
 // interactive marks nothing, so no task waits for an answer that never
 // comes.  Never NULL, so its negation holds for every other add.  The
 // add's own layer need not set `"*"`: a look-up asks unless an answer wrote
-// another value there (`lookUpLayer`).
+// another value there (`lookUpLayer`).  The index `tasks_adds_look_ups` has
+// this very condition, so a change here takes a migration that makes it anew.
 const lookUpAdd = `json_extract(a.facts, '$.lookUp') IS 1
   AND coalesce(json_extract(a.choices, '$."*"'), 'ask') = 'ask'`;
 // The choices a look-up add (`facts.lookUp`) reads as its own layer: what
@@ -2650,10 +2651,11 @@ export const makeTasks = (
   // one included) by the item its record's in-Downloads verdict judges, a
   // link naming an item as its probe keyed it and one naming both as its
   // link reads, whether or not it takes its list.  Read through the item
-  // index, and `tasks_tasks_unkeyed` for the tasks no probe keyed yet, which
-  // hold a link naming both that takes its list; never a scan of every task,
-  // so each index is named: SQLite can't use the item index for a list of
-  // pairs, and reads every pasted link's task instead.
+  // index, and through the look-up adds (`tasks_adds_look_ups`) for their
+  // tasks no probe keyed and no Download covers yet, which hold a link naming
+  // both that takes its list; never a scan of every task, so each index is
+  // named: SQLite can't use the item index for a list of pairs, and reads
+  // every pasted link's task instead.
   const lookUpsOf = (items: ReadonlySet<string>) =>
     Effect.gen(function* () {
       const by = new Map<string, Array<{ readonly id: string; readonly key: string }>>();
@@ -2673,9 +2675,11 @@ export const makeTasks = (
           SELECT i.rowid FROM json_each(?) k CROSS JOIN tasks_tasks i INDEXED BY tasks_tasks_by_item
             ON i.item_site = k.value ->> '$[0]' AND i.item_id = k.value ->> '$[1]'
           UNION ALL
-          SELECT rowid FROM tasks_tasks INDEXED BY tasks_tasks_unkeyed
-          WHERE item_site IS NULL AND input_index IS NOT NULL
-            AND (ended IS NULL OR end_state = 'failed'))
+          SELECT i.rowid FROM tasks_adds a INDEXED BY tasks_adds_look_ups
+          CROSS JOIN tasks_tasks i INDEXED BY tasks_tasks_unkeyed_by_add
+            ON i.add_key = a.key AND i.item_site IS NULL AND i.input_index IS NOT NULL
+              AND i.covered IS NULL AND (i.ended IS NULL OR i.end_state = 'failed')
+          WHERE ${lookUpAdd})
         SELECT t.id, a.key, t.input, t.item_site, t.item_id FROM named
         CROSS JOIN tasks_tasks t ON t.rowid = named.at JOIN tasks_adds a ON a.key = t.add_key
         WHERE +t.input_index IS NOT NULL AND (t.ended IS NULL OR t.end_state = 'failed')

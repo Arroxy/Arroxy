@@ -8828,9 +8828,10 @@ it.effect(
 
 // Bug: with thousands in Downloads each look at all of them read past every
 // offer, tens of KB each, and each change read the task of every pasted link,
-// so on Windows a Resume of many stood still.
+// so on Windows a Resume of many stood still; then still the task of every
+// pasted link that waits, so with thousands of them it did on any system.
 it.effect(
-  "a look at every download reads no offer, and a download's change reads neither every pasted link nor a list's entries nobody has looked up",
+  "a look at every download reads no offer, and a download's change reads neither a list's entries nobody has looked up nor any pasted link that waits but those a look-up still shows",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -8849,13 +8850,18 @@ it.effect(
       expect(offers.filter((d) => !d.includes("tasks_offers_light"))).toEqual([]);
       const change = yield* plansMade;
       yield* h.write(one, { retry: true });
-      const asked = (yield* change(h)).filter((p) => p.asks.includes("tasks_tasks_unkeyed"));
+      const asked = (yield* change(h)).filter((p) => p.asks.includes("tasks_adds_look_ups"));
+      // A paste stays a look-up once downloaded, its links then covered.
+      expect(asked.filter((p) => !p.asks.includes("i.covered IS NULL"))).toEqual([]);
       const steps = asked.flatMap((p) => p.steps);
       expect(
-        [...new Set(steps.filter((d) => /^(SCAN|SEARCH) (i|t|tasks_tasks)\b/.test(d)))].toSorted(),
+        [
+          ...new Set(steps.filter((d) => /^(SCAN|SEARCH) (i|t|tasks_tasks)\b|look_ups/.test(d))),
+        ].toSorted(),
       ).toEqual([
-        "SCAN tasks_tasks USING INDEX tasks_tasks_unkeyed",
+        "SCAN a USING INDEX tasks_adds_look_ups",
         "SEARCH i USING COVERING INDEX tasks_tasks_by_item (item_site=? AND item_id=?)",
+        "SEARCH i USING INDEX tasks_tasks_unkeyed_by_add (add_key=?)",
         "SEARCH t USING INTEGER PRIMARY KEY (rowid=?)",
       ]);
     }),
