@@ -5709,6 +5709,10 @@ export const makeFront = (deps: {
         // (`outsideCounts`), and the whole set's counts only when that moved.
         let lastCounts: string | undefined;
         let lastOutside: string | undefined;
+        // The tasks last counted, sent or not: one that came into the set and
+        // left it again by the time its events are read is in no batch as a
+        // change, though the counts read between the two hold it.
+        let counted: ReadonlySet<string> = new Set();
         const actionsOf = where === undefined ? undefined : yield* tasks.liveActions;
         const outsideOf = where === undefined ? undefined : tasks.outsideCounts(where);
         const actionsEvent = (seq: number, outsideOnly = false) =>
@@ -5735,6 +5739,7 @@ export const makeFront = (deps: {
                       };
                     }),
                   );
+                  counted = c.tasks;
                   lastOutside = c.outside;
                   if (a === undefined) return Stream.empty;
                   lastCounts = c.counts;
@@ -5832,9 +5837,9 @@ export const makeFront = (deps: {
         };
         // A batch of the log's events, those already waiting when the
         // watch takes the next: the records they concern, each once at the
-        // cursor of its newest event, which a resume from any earlier
-        // cursor reads again, then the set's actions, worked out once for
-        // the batch, when a count moved.
+        // cursor of its newest event or an earlier one, from which a resume
+        // reads it again, then the set's actions, worked out once for the
+        // batch, when a count moved.
         const batchOf = (es: ReadonlyArray<Logged>, at: number) =>
           Stream.unwrap(
             Effect.gen(function* () {
@@ -5866,9 +5871,10 @@ export const makeFront = (deps: {
                 const ms = m === undefined ? [] : "ref" in m ? [m] : m;
                 put(ms, e.seq);
                 if (e.change.progress === true) continue;
-                if (ms.length > 0) inside = true;
-                if (ms.length > 0 || (outsideOf !== undefined && e.change.type === "task"))
-                  moved = e.seq;
+                const recount =
+                  ms.length > 0 || (e.change.type === "task" && counted.has(e.change.key));
+                if (recount) inside = true;
+                if (recount || (outsideOf !== undefined && e.change.type === "task")) moved = e.seq;
               }
               if (readBatch !== undefined) {
                 const ms = yield* readBatch(es.map((e) => e.change));
@@ -5882,11 +5888,14 @@ export const makeFront = (deps: {
               // rest is looked at anew.
               batchIn = undefined;
               const xs = [...sent.values()];
+              if (moved === undefined || actionsOf === undefined) return sending(xs);
+              // Until the actions are sent, no record's cursor is past what moved
+              // them: a client cut off before them reads that event again, and
+              // hears them.
+              const before = moved - 1;
               return Stream.concat(
-                sending(xs),
-                moved === undefined
-                  ? Stream.empty
-                  : actionsEvent(Math.max(moved, xs.at(-1)?.seq ?? moved), !inside),
+                sending(xs.map((x) => ({ ...x, seq: Math.min(x.seq, before) }))),
+                actionsEvent(Math.max(moved, xs.at(-1)?.seq ?? moved), !inside),
               );
             }).pipe(working),
           );

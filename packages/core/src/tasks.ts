@@ -13587,8 +13587,9 @@ export const makeTasks = (
     });
 
   // A set's actions: per verb, the tasks it applies to now, kept as a reach
-  // whose ref its call writes to.  `counts` alone keeps none, for a watch
-  // that sends actions only when a count changes.
+  // whose ref its call writes to.  `setCounts` keeps none: it gives the counts
+  // and the `tasks` counted, for a watch that sends actions only when a count
+  // changes.
   // The rows a verb would reach but for another remake of their result that
   // hasn't ended (`withOlder`'s `held`): only a verb that reads `held` leaves any.
   const leftOutBy = (rows: ReadonlyArray<{ readonly t: LightFacts; readonly f: Facts }>, v: Verb) =>
@@ -13600,6 +13601,7 @@ export const makeTasks = (
       const outside = read === undefined ? undefined : yield* read;
       return {
         total,
+        tasks: new Set([...rows, ...removed].map((r) => r.t.id)),
         counts:
           [
             `total:${total}`,

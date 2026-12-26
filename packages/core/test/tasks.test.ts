@@ -4328,6 +4328,58 @@ it.effect(
     }),
 );
 
+// Bug: the bar over a set went on saying one download too many, and offering what
+// none was there for, until something else in the set changed.
+it.effect(
+  "a set's total is right after a download came into it and left again between two reads of its watch, and after the watch was cut off just before it was sent",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const add = (n: number) =>
+        Effect.map(
+          h.add({ inputs: [{ _tag: "link", url: `https://fake.test/${n}` }] }),
+          (x) => x.id,
+        );
+      const [a, b, c, d] = [yield* add(1), yield* add(2), yield* add(3), yield* add(4)];
+      // Each by itself: one whose add is paused stays paused as it is resumed.
+      for (const id of [a, c, d]) yield* h.write(id, { want: "paused" });
+      const of = { _tag: "task", where: { section: ["paused"] } };
+      const next = yield* h.watch({ of });
+      const says = (total: number) =>
+        eventsUntil(next, (e) => e["_tag"] === "actions" && e["total"] === total);
+      const leaves = (id: string) =>
+        eventsUntil(next, (e) => e["_tag"] === "left" && e["ref"]["id"] === id);
+      yield* eventsUntil(next, (e) => e["_tag"] === "live");
+      // b comes once a's change was read, before the set is counted.
+      yield* h.write(a, { choices: { "embed.chapters": false } });
+      yield* eventsUntil(next, (e) => e["record"]?.["ref"]?.["id"] === a);
+      yield* h.write(b, { want: "paused" });
+      yield* says(4);
+      yield* h.write(b, { want: "go" });
+      yield* says(3);
+      // The same with no count moved: a leaves for good as b comes.
+      yield* h.write(a, { want: "cancelled" });
+      yield* leaves(a);
+      yield* h.write(b, { want: "paused" });
+      const gate = { counted: yield* Deferred.make<void>(), go: yield* Deferred.make<void>() };
+      h.setCounts.next = gate;
+      const alone = yield* Effect.forkChild(says(2));
+      yield* Deferred.await(gate.counted);
+      yield* h.write(b, { want: "go" });
+      yield* Deferred.succeed(gate.go, undefined);
+      const told = yield* Fiber.join(alone);
+      expect(told.filter((e) => e["_tag"] === "actions")).toHaveLength(1);
+      // Cut off before the total, after another's progress, as while downloads run.
+      yield* h.write(d, { want: "cancelled" });
+      yield* h.hub.publish({ type: "task", key: c, progress: true });
+      const cut = yield* eventsUntil(next, (e) => e["record"]?.["ref"]?.["id"] === c);
+      expect(cut.map((e) => e["_tag"])).not.toContain("actions");
+      const resumed = yield* h.watch({ of, cursor: cut.at(-1)!["cursor"] });
+      const rest = yield* eventsUntil(resumed, (e) => e["_tag"] === "actions");
+      expect(rest.at(-1)).toMatchObject({ total: 1 });
+    }),
+);
+
 // Bug: while the few rows just written went ahead, the client wrote more, so
 // one of the others went out between ever more of them.
 it.effect(
