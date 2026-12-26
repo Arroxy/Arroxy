@@ -726,7 +726,7 @@
     "no_chapters": "The video has no chapters",
     "not_covered": "SponsorBlock doesn't cover this site",
     "on_a_part": "Not used for a part of the video",
-    "no_cut": "Used only to cut a part or SponsorBlock's segments",
+    "no_cut": "Used only to cut out a part or SponsorBlock's segments, or to split into chapters",
     "no_convert_codec": "Used only with AV1, H.264 or H.265 as the video codec, or with a frame rate cap",
     "no_captions": "The site has no captions for this video",
     "no_spoken_captions": "No captions in the language it's spoken in",

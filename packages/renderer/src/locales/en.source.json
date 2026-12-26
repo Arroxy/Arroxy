@@ -3035,8 +3035,8 @@
         "note": "Section heading in the download options for optional additions such as chapters, thumbnails and metadata."
       },
       "sponsorBlock": {
-        "text": "SponsorBlock",
-        "note": "Section heading for options that skip or mark sponsor and similar segments. It is the name of an outside service and stays as a name."
+        "text": "SponsorBlock and cutting",
+        "note": "Section heading for the options that cut a video: SponsorBlock's (leaving out or marking sponsor and similar segments), Split into chapters, and How to cut. SponsorBlock is the name of an outside service and stays as a name."
       },
       "library": {
         "text": "Library",

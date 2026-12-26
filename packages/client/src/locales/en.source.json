@@ -2685,8 +2685,8 @@
       "note": "Note beside a setting explaining it doesn't apply when downloading only a part (time range) of a video."
     },
     "no_cut": {
-      "text": "Used only to cut a part or SponsorBlock's segments",
-      "note": "Note beside a setting explaining it applies only when the app cuts out a time range or SponsorBlock-marked segments from the video."
+      "text": "Used only to cut out a part or SponsorBlock's segments, or to split into chapters",
+      "note": "Note beside a setting explaining it applies only when the app cuts a video or sound: a time range out of it, the segments SponsorBlock marks, or the whole of it into one file per chapter."
     },
     "no_convert_codec": {
       "text": "Used only with AV1, H.264 or H.265 as the video codec, or with a frame rate cap",

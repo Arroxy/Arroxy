@@ -74,7 +74,13 @@ const placed: ReadonlyArray<Part> = [
   {
     id: "sponsorBlock",
     page: "video",
-    keys: ["sponsorBlock.mode", "sponsorBlock.categories", "cut"],
+    keys: [
+      "sponsorBlock.mode",
+      "sponsorBlock.categories",
+      "split.chapters",
+      "split.keepWhole",
+      "cut",
+    ],
   },
   {
     id: "subtitles",
@@ -113,14 +119,7 @@ const placed: ReadonlyArray<Part> = [
   {
     id: "inside",
     page: "extras",
-    keys: [
-      "embed.chapters",
-      "embed.tags",
-      "embed.cover",
-      "cover.shape",
-      "split.chapters",
-      "split.keepWhole",
-    ],
+    keys: ["embed.chapters", "embed.tags", "embed.cover", "cover.shape"],
   },
   {
     id: "beside",
