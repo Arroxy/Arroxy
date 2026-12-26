@@ -334,6 +334,7 @@ export function usePasteOptions(
       : undefined;
   const pasteNames = first?.profileNamed === true ? first.spec.profile : undefined;
   // Once a paste shows that takes them, it is handed the changes, and the draft goes.
+  // oxlint-disable-next-line react-hooks/exhaustive-deps -- it sets only what isn't empty yet, so it ends once the draft is gone
   useEffect(() => {
     if (!own) return;
     sent.current = undefined;

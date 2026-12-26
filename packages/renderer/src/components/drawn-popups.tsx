@@ -125,6 +125,7 @@ export function DrawnContent({
   const [place, setPlace] = useState<{ left: number; top: number; wide: number; high: number }>();
   const layer = drawn?.layer ?? null;
   const scale = drawn?.scale || 1;
+  // oxlint-disable-next-line react-hooks/exhaustive-deps -- any draw may move what it measures, and a place less than a pixel off is kept
   useLayoutEffect(() => {
     const [el, button] = [box.current, at.current];
     if (!open || !layer || !el || !button) return;

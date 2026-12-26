@@ -430,7 +430,7 @@ export function Stage({ feature }: { feature: Feature }) {
         return { records: where.text === undefined ? words : matching(words, where.text) };
       },
     };
-  }, [lines]);
+  }, [lines, x.lang]);
   const rows = f.rows ?? [];
   const keyOf = (code: string) => profiles.find((p) => p.builtIn === code)?.ref.key;
   const profile = keyOf("1080p");

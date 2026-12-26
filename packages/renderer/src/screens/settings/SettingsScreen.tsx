@@ -495,6 +495,7 @@ function Ranked({
   pages: ReadonlyArray<ReactElement>;
 }) {
   const [order, setOrder] = useState<ReadonlyArray<string>>([]);
+  // oxlint-disable-next-line react-hooks/exhaustive-deps -- the rows' scores change with any draw, and it sets only another order
   useLayoutEffect(() => {
     if (q === "") return;
     const best = new Map<string, number>();

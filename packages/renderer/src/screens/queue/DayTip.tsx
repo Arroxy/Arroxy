@@ -85,6 +85,7 @@ export function useDayTip(
   // Until the counts are in, the record says of no tip.
   const ready = table !== undefined && s.queue.sections.length > 0 && fit !== "unknown";
   // Before the rows are drawn, so they are drawn once, in their place.
+  // oxlint-disable-next-line react-hooks/exhaustive-deps -- any draw may bring what it waits for, and `decided` lets it set the tip only once
   useLayoutEffect(() => {
     if (decided.current || document.hidden) return;
     if (table?.rows) rowsSince.current ??= performance.now();

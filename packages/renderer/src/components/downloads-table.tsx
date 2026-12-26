@@ -31,7 +31,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
-import { useStore } from "@/store";
+// oxlint-disable-next-line no-restricted-imports -- the columns here read it, the rows' cells never
+import { useStore as useStoreInList } from "@/store";
 import type { DoneSort } from "@/view/doneSort";
 import {
   ascending,
@@ -70,7 +71,7 @@ export type Columns = ReturnType<typeof useColumns>;
 /** The table's columns as this device last left them, in `room` rem at the usual text size, which says how many show (`visibleIn`). */
 export function useColumns(room: number) {
   const x = useText();
-  const { textSize, zoom } = useStore().prefs;
+  const { textSize, zoom } = useStoreInList().prefs;
   const scale = (zoom / 100) * (textSize / 14);
   const [layout, setLayout] = useState(readLayout);
   const change = (to: Layout) => {

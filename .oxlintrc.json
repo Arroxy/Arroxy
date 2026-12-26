@@ -20,6 +20,53 @@
       }
     },
     {
+      "files": ["packages/renderer/src/**"],
+      "plugins": ["react"],
+      "rules": {
+        "react/exhaustive-deps": "error",
+        "react/rules-of-hooks": "error",
+        // React Compiler's rules are experimental, and the app isn't built with it. Read once, 25 of their findings
+        // held two small faults; the other 117, all of `refs`, weren't read. The react-perf set (over 1,200 findings) and
+        // the rules of style stay off too: they ask for more code, and name no fault.
+        "react/error-boundaries": "off",
+        "react/globals": "off",
+        "react/immutability": "off",
+        "react/incompatible-library": "off",
+        "react/preserve-manual-memoization": "off",
+        "react/purity": "off",
+        "react/refs": "off",
+        "react/set-state-in-effect": "off",
+        "react/set-state-in-render": "off",
+        "react/static-components": "off",
+        "react/use-memo": "off",
+        "react/void-use-memo": "off"
+      }
+    },
+    {
+      "files": [
+        "packages/renderer/src/components/{coded,downloads-table,task-bits,task-list}.tsx",
+        "packages/renderer/src/screens/{details/EntryList,explore/ArroxyRows,queue/PasteRow}.tsx"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "youtubei.js",
+                "message": "Only packages/pages-youtube imports YouTube.js (ARCHITECTURE.md, Site pages)."
+              },
+              {
+                "name": "@/store",
+                "importNames": ["useStore"],
+                "message": "A list's row that reads the whole store draws again on every message from the core: read it with useStoreNow as the person acts, or take what the row shows from its list."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       "files": ["packages/pages/src/**"],
       "rules": {
         "no-restricted-imports": [

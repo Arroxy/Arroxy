@@ -52,6 +52,7 @@ export function useShort(words: string) {
   const ref = useRef<HTMLDivElement>(null);
   const [short, setShort] = useState(false);
   useLayoutEffect(() => setShort(false), [words]);
+  // oxlint-disable-next-line react-hooks/exhaustive-deps -- what it measures changes with any draw, and it only ever sets `short` once
   useLayoutEffect(() => {
     const [first, last] = [ref.current?.firstElementChild, ref.current?.lastElementChild];
     if (short || !first || !last || first === last) return;

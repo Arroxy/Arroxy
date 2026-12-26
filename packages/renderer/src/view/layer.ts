@@ -108,6 +108,7 @@ export function useLayerWrites<V extends Values>(
   for (const [k, v] of Object.entries(mine)) if (v === null) delete shown[k];
   // A value the core now holds is its own again, once no write of it is on
   // its way, which could still change the core's.
+  // oxlint-disable-next-line react-hooks/exhaustive-deps -- `line` is a ref, which no list of dependencies follows, and it sets only while a value is held
   useEffect(() => {
     const busy = new Set(
       [line.current.now, ...line.current.next]

@@ -137,7 +137,8 @@ export function EditPane({
   const profile = defaults ? undefined : s.profiles.find((q) => q.ref.key === target.profile);
   // Focus comes into the pane as it opens, and again where a row switches what it edits.
   const title = useRef<HTMLElement>(null);
-  useEffect(() => title.current?.focus(), [defaults ? "defaults" : profile?.ref.key]);
+  const edits = defaults ? "defaults" : profile?.ref.key;
+  useEffect(() => title.current?.focus(), [edits]);
   return (
     <Pane
       title={defaults ? x.t("settings.defaults") : profile ? profileName(x.t, profile) : ""}

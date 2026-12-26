@@ -125,6 +125,8 @@ export function DownloadsBar({
   const act = useAct();
   const [more, setMore] = useState(false);
   useLanding("more", () => setMore(true));
+  // Called by the filter menu, once it is open.
+  const useGroups = () => useFilterGroups(picked, onPick, toCome);
   // Sleep when done as the core offers it: on, off or, with neither, why not.
   const sleepOn = queue?.actions.find((a) => a.code === "sleep_when_done");
   const sleepOff = queue?.actions.find((a) => a.code === "dont_sleep");
@@ -189,7 +191,7 @@ export function DownloadsBar({
           <span aria-hidden className="hidden size-8 shrink-0 @max-lg/bar:[[data-open]+&]:block" />
           <FilterMenu
             on={picked.sites.length > 0 || picked.kinds.length > 0 || picked.span !== "any"}
-            useGroups={() => useFilterGroups(picked, onPick, toCome)}
+            useGroups={useGroups}
           />
           {sorts && shows !== "table" ? (
             <DropdownMenu>

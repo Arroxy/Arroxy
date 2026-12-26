@@ -39,8 +39,8 @@ type Asking = {
 };
 
 // What `use` came to, a call that failed included.
-const tried = <T,>(use: (path: string) => Promise<Used<T>>, path: string): Promise<Used<T>> =>
-  use(path).catch((e: unknown) => ({ unsaved: unsavedBy(e) }));
+const tried = <T,>(take: (path: string) => Promise<Used<T>>, path: string): Promise<Used<T>> =>
+  take(path).catch((e: unknown) => ({ unsaved: unsavedBy(e) }));
 
 const Ask = createContext<
   ((a: Omit<Asking, "id" | "done">) => Promise<Used<unknown> | undefined>) | null

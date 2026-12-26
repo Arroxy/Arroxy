@@ -103,7 +103,7 @@ function ToolLine({ tool }: { tool: string }) {
     if ("unsaved" in used) setProblem(used.unsaved);
     else setTrial(used.done);
   };
-  const useFound = (a: Action) => {
+  const pickFound = (a: Action) => {
     setProblem(undefined);
     setTrial(undefined);
     void dryRun(
@@ -217,7 +217,7 @@ function ToolLine({ tool }: { tool: string }) {
                 variant="outline"
                 className="h-auto min-h-6 min-w-0 shrink py-1 text-start font-normal whitespace-normal [overflow-wrap:anywhere]"
                 disabled={fixed}
-                onClick={() => useFound(a)}
+                onClick={() => pickFound(a)}
               >
                 {label(a)}
               </Button>

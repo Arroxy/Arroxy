@@ -77,7 +77,8 @@ import {
   useHeldNow,
   useSetActions,
   useRefSets,
-  useStore,
+  // oxlint-disable-next-line no-restricted-imports -- the lists here read it, their rows never
+  useStore as useStoreInList,
   useStoreNow,
 } from "@/store";
 import { useText } from "@/i18n";
@@ -338,7 +339,7 @@ export function useTaskList({
   // core, and, for one still going, from the window's own tasks, which hold a
   // download as it finishes, before that read does, so its row is never
   // without it.
-  const { tasks: live, downloadsComing } = useStore();
+  const { tasks: live, downloadsComing } = useStoreInList();
   // While words stand in Find, the finished lists with a match open by themselves, and what
   // the person opens or closes of them holds until the words change: clearing them brings
   // back what was open before.
@@ -2583,7 +2584,7 @@ export function BulkBar({
 }) {
   const ids = [...list.sel.picked];
   const { counted, hiddenCount, deselect: onDeselect, onSet: onRun } = list;
-  const s = useStore();
+  const s = useStoreInList();
   const x = useText();
   const label = useActionText();
   const { menu, setMenu, place } = list.menus;
@@ -2614,6 +2615,7 @@ export function BulkBar({
   const bar = useRef<HTMLDivElement>(null);
   const [room, setRoom] = useState(ALL_FIT);
   const [, setWidth] = useState(0);
+  // oxlint-disable-next-line react-hooks/exhaustive-deps -- what it measures changes with any draw, and `room` only goes down, to -1
   useLayoutEffect(() => {
     const el = bar.current;
     // A button at work is wider by its spinner, and folding it away would hide that.

@@ -1540,11 +1540,12 @@ export function AddFlowProvider({
     awayToast.current?.();
     awayToast.current = s.toast({ key: "add.sizeAsksAway", show: goHere });
   };
+  const asksSize = sizing !== undefined;
   useEffect(() => {
-    if (!here && sizing !== undefined) return;
+    if (!here && asksSize) return;
     awayToast.current?.();
     awayToast.current = undefined;
-  }, [here, sizing === undefined]);
+  }, [here, asksSize]);
   const [repeatOf, setRepeat] = useState<Repeat>();
   // The copies still in Downloads: one another window removed leaves nothing to show.
   const copies =
@@ -1557,11 +1558,12 @@ export function AddFlowProvider({
   // Downloads, where the note offers Add it again. That toast goes once the note does or
   // Downloads shows.
   const repeatToast = useRef<(() => void) | undefined>(undefined);
+  const showsRepeat = repeat !== undefined;
   useEffect(() => {
-    if (!here && repeat !== undefined) return;
+    if (!here && showsRepeat) return;
     repeatToast.current?.();
     repeatToast.current = undefined;
-  }, [here, repeat === undefined]);
+  }, [here, showsRepeat]);
   // A press while a change of the options is on its way is taken at once and sent once the paste
   // holds them all, as that paste then offers it (`latest`). Whether to: not where one wasn't
   // saved, which a toast says, nor once the paste gave way to another or is gone.

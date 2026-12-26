@@ -80,6 +80,7 @@ function useCountdown(next: string | undefined) {
   const [, again] = useReducer((n: number) => n + 1, 0);
   const now = Date.now();
   const left = next === undefined ? 0 : Date.parse(next) - now;
+  // oxlint-disable-next-line react-hooks/exhaustive-deps -- each draw sets the timer for the next one
   useEffect(() => {
     if (!(left > 0)) return;
     // Its last minute counts whole seconds; before it, the ring moves too little to see sooner.

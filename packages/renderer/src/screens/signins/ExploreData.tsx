@@ -108,6 +108,7 @@ function Cookies({ explore }: { explore: Explore }) {
       (c) => (setJar(c), setFailed(false)),
       () => setFailed(true),
     );
+  // oxlint-disable-next-line react-hooks/exhaustive-deps -- read on opening
   useEffect(() => void load(), []);
   // Once a Remove lands, its row leaves, the focused button with it, and the
   // dialog would take the focus to itself; while the focus is still on it,
