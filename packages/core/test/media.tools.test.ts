@@ -2833,6 +2833,53 @@ describe("Media with the real FFmpeg", () => {
       }),
   );
 
+  // Bug: a chapter began at the keyframe after its own, its picture ahead of
+  // its sound: Matroska keeps no decoding times, and how far ahead a keyframe is
+  // decoded was taken from another one, which is 1 ms off at 29.97 frames a
+  // second and far more where frames were dropped.
+  it.each([
+    ["at 29.97 frames a second", "null"],
+    ["with uneven frames", "select='gt(mod(n,7),1)+lt(random(1),0.5)'"],
+  ] as const)("splits an H.264 MKV %s on its keyframes, every frame once", (_, filter) =>
+    Effect.gen(function* () {
+      const film = path.join(tempFolder("film"), "film.mkv");
+      run([
+        ..."-f lavfi -i testsrc2=size=320x240:rate=30000/1001 -frames:v 600".split(" "),
+        ...`-vf ${filter} -fps_mode vfr -c:v libx264 -g 50 -keyint_min 50`.split(" "),
+        ..."-sc_threshold 0 -pix_fmt yuv420p".split(" "),
+        film,
+      ]);
+      const packets = (
+        JSON.parse(
+          execFileSync(
+            bin("ffprobe"),
+            ["-v", "error", "-show_entries", "packet=pts_time,flags", "-of", "json", film],
+            { env: { PATH: "/usr/bin:/bin", ...env }, encoding: "utf8" },
+          ),
+        ) as { packets: ReadonlyArray<{ pts_time: string; flags: string }> }
+      ).packets.map((x) => ({
+        at: Math.round(Number(x.pts_time) * 1000),
+        key: x.flags.startsWith("K"),
+      }));
+      const keys = packets.filter((x) => x.key).map((x) => x.at);
+      // Every other keyframe begins a chapter, so each holds one more.
+      const starts = keys.filter((_k, i) => i % 2 === 0);
+      expect(starts.length).toBe(6);
+      const out = yield* splitInto({
+        path: film,
+        container: "mkv",
+        chapters: starts.map((start, i) => ({ start, title: `Part ${i + 1}` })),
+        duration: packets.at(-1)!.at + 33,
+      });
+      expect(out.files.map((f) => pictures(f.path))).toEqual(
+        starts.map((start, i) => {
+          const before = (at: number) => packets.filter((x) => x.at < at).length;
+          return pictures(film).slice(before(start), before(starts[i + 1] ?? Infinity));
+        }),
+      );
+    }).pipe(Effect.scoped, Effect.runPromise),
+  );
+
   // Bug: a chapter's file whose sound starts after its stretch's start had
   // the sound moved to the file's start, the picture and sound out of step.
   it.live("keeps a chapter's sound where it starts when it starts after the chapter's start", () =>

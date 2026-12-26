@@ -2172,7 +2172,11 @@ const keyPackets = (spawn: Spawn, tool: ToolRef, path: string, index: number, wi
     const us = (t: number) => (t * num! * 1e6) / den!;
     // A keyframe with no decoding time of its own, as Matroska's first
     // packets after a seek, runs ahead by as far as the stream's other
-    // keyframes do, else its packets at most.
+    // keyframes do, else its packets at most, and a tick more, since times
+    // rounded to whole ticks can put two such leads one apart.  A guess, wrong
+    // where frames come unevenly, so the read begins before a keyframe that a
+    // cut starts at (`stretches`): only the file's first, or one right after
+    // another, is left to it.
     const leadOf = (keyframes: boolean) =>
       (p.packets ?? []).reduce(
         (most, x) =>
@@ -2191,7 +2195,7 @@ const keyPackets = (spawn: Spawn, tool: ToolRef, path: string, index: number, wi
             .filter((x) => typeof x.pts === "number" && (x.flags ?? "").includes("K"))
             .map((x) => ({
               us: us(x.pts!),
-              ahead: Math.max(0, us(typeof x.dts === "number" ? x.pts! - x.dts : lead)),
+              ahead: Math.max(0, us(typeof x.dts === "number" ? x.pts! - x.dts : lead + 1)),
             }))
             .sort((a, b) => a.us - b.us)
             .filter((x, i, all) => i === 0 || all[i - 1]!.us !== x.us);
@@ -2389,18 +2393,21 @@ const copyPiece = (
 };
 
 // Each stretch of `keep` (ms of the file's own time) as a window: from the
-// keyframe at or before its start to its end, or 30 s past its start when
-// it runs to the end.  One from 0 is read from the file's start, unsought:
-// a seek to 0 in an MP4 whose edit list hides frames before it, as a
-// ranged file's does, skips the keyframe they need.
+// keyframe before its start, so that one at its start usually isn't the first
+// packet read, which may have no decoding time, to its end, or 30 s past its start
+// when it runs to the end.  One from 0 is read from the file's start, unsought:
+// a seek to 0 in an MP4 whose edit list hides frames before it, as a ranged
+// file's does, skips the keyframe they need.
 const stretches =
   (keep: ReadonlyArray<Kept>): Windows =>
   (start) =>
     keep
-      .map(
-        (k) =>
-          `${k.from <= 0 ? "" : seconds(k.from + start)}%${k.to === undefined ? `+${seconds(30_000)}` : seconds(k.to + start)}`,
-      )
+      .map((k) => {
+        // Past what a keyframe's time can be off by, rounded to a millisecond.
+        const from = k.from - 2;
+        const to = k.to ?? k.from + 30_000;
+        return `${from <= 0 ? "" : seconds(from + start)}%${from <= 0 && k.to === undefined ? `+${seconds(30_000)}` : seconds(to + start)}`;
+      })
       .join(",");
 
 // How far each side of a time `keyframes` looks, in ms.
