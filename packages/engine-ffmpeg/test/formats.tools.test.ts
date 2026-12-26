@@ -9,8 +9,10 @@ import * as path from "node:path";
 import { expect, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { ONLY_ITSELF } from "@arroxy/engine/formats";
+import type { Make } from "@arroxy/engine/processor";
 import { tempFolder } from "@arroxy/dev/temp";
 import { unpackDevTool } from "@arroxy/dev/tools";
+import { makeArgs } from "../src/ffmpeg.ts";
 
 // A 16 by 16 JPEG XL, which the FFmpeg macOS ships reads but can't make:
 // captured on 2026-12-25 from FFmpeg 9.0.2-39-g7adfbe40dc on Linux, `ffmpeg -f
@@ -103,4 +105,69 @@ it("reads a file of every kind a site serves", async () => {
     ),
   );
   expect({ unmade, unread }).toEqual({ unmade: [], unread: [] });
+});
+
+// Layouts sites serve sound in, each beside the one of Opus's that has room for
+// all its channels.  Not here: those Opus has none for as they are (2.1, 3.1,
+// and any with wide or height speakers), whose channels FFmpeg mixes or drops.
+const opusOf: Readonly<Record<string, string>> = {
+  mono: "mono",
+  stereo: "stereo",
+  "3.0": "3.0",
+  "3.0(back)": "quad",
+  "4.0": "5.0",
+  quad: "quad",
+  "quad(side)": "quad",
+  "5.0": "5.0",
+  "5.0(side)": "5.0",
+  "4.1": "5.1",
+  "5.1": "5.1",
+  "5.1(side)": "5.1",
+  "6.1": "6.1",
+  "7.0": "7.1",
+  "7.1": "7.1",
+};
+
+it("converts surround sound to Opus however a site lays out its channels, its loudness evened or not", async () => {
+  const tool = await unpackDevTool("ffmpeg", tempFolder("ffmpeg"));
+  const env = { PATH: "/usr/bin:/bin", ...tool.env };
+  const dir = tempFolder("layouts");
+  // What it printed; what it said instead, where it failed.
+  const run = (name: "ffmpeg" | "ffprobe", args: ReadonlyArray<string>) =>
+    Effect.promise(
+      () =>
+        new Promise<string>((done) =>
+          execFile(tool.files[name]!, args, { env }, (e, out, err) =>
+            done(e === null ? out.trim() : `failed: ${err.trim()}`),
+          ),
+        ),
+    );
+  const measured = [
+    { integrated: -14.2, truePeak: -1.2, range: 6.4, threshold: -24.31, offset: 0.02 },
+  ];
+  const converted = (from: string, evened: boolean) =>
+    Effect.gen(function* () {
+      const served = path.join(dir, `${from} ${evened}.wav`);
+      const output = path.join(dir, `${from} ${evened}.opus`);
+      const noise = `anoisesrc=duration=1:amplitude=0.2,aformat=channel_layouts=${from}`;
+      yield* run("ffmpeg", ["-nostdin", "-v", "error", "-f", "lavfi", "-i", noise, served]);
+      const make: Make = {
+        inputs: [{ path: served, streams: [{ index: 0, kind: "sound" }] }],
+        container: "opus",
+        sound: { codec: "opus", bitrate: 192_000 },
+        output,
+        ...(evened ? { loudness: { measured, adjust: true } } : {}),
+      };
+      const said = yield* run("ffmpeg", makeArgs(make, { tools: {} }));
+      if (said.startsWith("failed")) return said;
+      const layout = ["-v", "error", "-show_entries", "stream=channel_layout", "-of", "csv=p=0"];
+      return yield* run("ffprobe", [...layout, output]);
+    });
+  const all = (evened: boolean) =>
+    Effect.all(
+      Object.fromEntries(Object.keys(opusOf).map((from) => [from, converted(from, evened)])),
+      { concurrency: 4 },
+    );
+  expect(await Effect.runPromise(all(false))).toEqual(opusOf);
+  expect(await Effect.runPromise(all(true))).toEqual(opusOf);
 });

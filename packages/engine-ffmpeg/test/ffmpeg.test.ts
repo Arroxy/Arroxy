@@ -1597,6 +1597,12 @@ describe("even loudness", () => {
     expect(flag(converted, "-filter:a:0")).toEqual([
       "loudnorm=I=-18:TP=-1:LRA=11:measured_I=-14.2:measured_TP=-1.2:measured_LRA=6.4:measured_thresh=-24.31:offset=0.02:linear=true:print_format=none,aresample=48000",
     ]);
+    // To Opus, which takes its own layouts alone, in the same filter: of two
+    // given for a track, FFmpeg keeps the last.
+    const opus = makeArgs({ ...base, container: "opus", sound: { codec: "opus" } }, run);
+    expect(flag(opus, "-filter:a:0")).toEqual([
+      expect.stringMatching(/^loudnorm=.*,aresample=48000,aformat=channel_layouts=/),
+    ]);
     // Tags only: tagged, even where it is converted.
     const tagsOnly = makeArgs(
       { ...base, loudness: { measured: [measured] }, sound: { codec: "mp3", bitrate: 192_000 } },

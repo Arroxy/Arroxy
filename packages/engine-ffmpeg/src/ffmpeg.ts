@@ -610,6 +610,12 @@ const subtitleEncoders: Readonly<
   Record<NonNullable<Make["inputs"][number]["streams"][number]["codec"]>, string>
 > = { timed_text: "mov_text", vtt: "webvtt", srt: "srt" };
 const lossy: ReadonlySet<AudioCodec> = new Set(["aac", "mp3", "opus", "vorbis", "ac3", "eac3"]);
+// libopus refuses any layout of speakers but its own, such as Dolby's 5.1, whose
+// side speakers Opus has at the back.  From these FFmpeg takes the one it scores
+// nearest, and leaves a sound already in one as it is.  Channels the layout
+// taken lacks are mixed into others, but the bass of a 2.1 or 3.1 is dropped,
+// as whenever FFmpeg mixes sound down.
+const opusLayouts = "aformat=channel_layouts=mono|stereo|3.0|quad|5.0|5.1|6.1|7.1";
 
 // The ISO 639-2/B code of every ISO 639-1 language, and the /T codes where
 // they differ.  Matroska's TrackLanguage is ISO 639-2/B, and FFmpeg writes
@@ -1660,11 +1666,17 @@ export const makeArgs = (make: Make, run: ProcessorRun, prepared: Prepared = {})
   else {
     const { codec, bitrate } = make.sound;
     args.push("-c:a", encoders[codec]);
-    // Each converted track brought to the target by its own measure.
-    if (evened?.adjust)
-      evened.measured.forEach((m, n) => {
-        if (m !== undefined) args.push(`-filter:a:${n}`, adjustFilter(m));
-      });
+    // Each converted track brought to the target by its own measure, and to
+    // Opus in a layout it has.  In one filter: FFmpeg keeps only the last
+    // given for a track.
+    for (let n = 0; n < soundTracks(make); n++) {
+      const measured = evened?.adjust ? evened.measured[n] : undefined;
+      const filters = [
+        ...(measured === undefined ? [] : [adjustFilter(measured)]),
+        ...(codec === "opus" ? [opusLayouts] : []),
+      ];
+      if (filters.length > 0) args.push(`-filter:a:${n}`, filters.join(","));
+    }
     if (bitrate !== undefined && lossy.has(codec))
       args.push("-b:a", `${Math.round(bitrate / 1000)}k`);
   }
