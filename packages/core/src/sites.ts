@@ -5060,16 +5060,19 @@ export const makeSites = Effect.fn(function* (deps: {
     noted,
     onKey,
   });
+  // The list task whose entry step `s` looks up: `fromList`, or the step's own
+  // task, which walks it.  None for any other step.
+  const listOf = (s: StepRef, fromList: string | undefined) =>
+    s.on === undefined ? fromList : s.task;
   const listAccounts = makeListAccounts();
-  // The account of the list step `s` is an entry of: `fromList`, or the step's
-  // own task, which walks it.  None for any other step.
+  // The account of the list step `s` is an entry of (`listOf`), if of one.
   const listAccountOf = (
     s: StepRef,
     fromList: string | undefined,
     on: { readonly site: string; readonly route: string },
     c: Credential,
   ): ListAccount | undefined => {
-    const list = s.on === undefined ? fromList : s.task;
+    const list = listOf(s, fromList);
     return list === undefined ? undefined : { list, ...on, account: signInAccount(c) };
   };
   const keepLimit = (l: Limit) =>
@@ -5629,6 +5632,13 @@ export const makeSites = Effect.fn(function* (deps: {
         hostsOf(b).some((y) => getDomain(y, { allowPrivateDomains: true }) === domain)
       );
     });
+  // Whose limit one `host` gave a step at `site` is: another site's, as a
+  // page's video's, but the step's own for a host of its own domain that no
+  // rule names, which its pages and its account share, or for one not known.
+  const limitedSite = (site: string, host: string | undefined) => {
+    const of = host === undefined ? site : siteOfHost(host);
+    return !ruled(of) && oneAccount(site, of) ? site : of;
+  };
   // Who a fetch at `site` goes out as: the identity its data was probed as,
   // whatever the task's steps for the item switched to since, which its data
   // never answers for; switched once the task's steps for the item have.
@@ -7763,7 +7773,7 @@ export const makeSites = Effect.fn(function* (deps: {
         const { failing: ended_, ...rest } = retries;
         const unlike = ended_ === undefined ? Effect.void : keepRetries(step, rest, at);
         const l: LimitOn = {
-          site: e.class.host === undefined ? site : siteOfHost(e.class.host),
+          site: limitedSite(site, e.class.host),
           route: a.route,
           ...(on === "account" ? { identity: a.identity } : {}),
           ...(typeof on === "object" ? { request: on.request } : {}),
@@ -9971,6 +9981,41 @@ export const makeSites = Effect.fn(function* (deps: {
       : read.u.href;
   };
 
+  // The site whose videos a page shows, where it asked for a break at such a
+  // page's look-up, and when it last did (stamp clock): by the pages' site and
+  // their list, or the page's own task.  The page, and its list's next ones,
+  // would ask that site again, though each is a link to another; a page that
+  // reads forgets it.
+  const videosAt = new Map<
+    string,
+    { readonly site: string; readonly route: string; readonly stamp: Micros }
+  >();
+  const videosKey = (s: StepRef, fromList: string | undefined, site: string) =>
+    `${listOf(s, fromList) ?? s.task}.${site}`;
+  // Step `id` waits for another site, so the next that waits for its own goes.
+  const givesUpTry = (id: string) =>
+    Effect.suspend(() => {
+      const t = trying.get(id);
+      return t === undefined ? Effect.void : tryEnded(id, t, "other");
+    });
+  // The hold of such a page while that limit stands, unless Try now since the
+  // site last asked passes it.
+  const videoHold = (
+    key: string,
+    route: string,
+    identity: Identity["_tag"],
+    at: Micros,
+    tryAt: Micros | undefined,
+  ): Hold | undefined => {
+    const to = videosAt.get(key);
+    if (to === undefined || to.route !== route) return undefined;
+    const a: Attempt = { site: to.site, route, identity, request: "probe" };
+    const l = [...limits.values()].find((x) => x.until > at && covers(x, a));
+    if (l === undefined) return undefined;
+    const last = { ...l, stamp: Math.max(l.stamp, to.stamp) };
+    return l.quota !== true && triesPast(a, tryAt, last) ? undefined : holdOf(l, a);
+  };
+
   // A probe's attempt, through `start`, which keeps what it learned of an
   // item (see "Fresh offers") and, given a walk, lists the list it finds
   // into the walk's handlers.  `released`: `start`'s.  `item`: the item
@@ -10268,7 +10313,17 @@ export const makeSites = Effect.fn(function* (deps: {
               ? refusedElsewhere(link, exit)
               : undefined;
           if (to !== undefined) return { _tag: "leads_on", link: to } satisfies LeadsOn;
-          const p = yield* exit;
+          const videos = videosKey(step, fromList, site);
+          const p = yield* Effect.tapError(exit, (e) =>
+            Effect.gen(function* () {
+              if (e._tag !== "engine_error" || e.class._tag !== "cooldown") return;
+              const of = limitedSite(site, e.class.host);
+              if (of === site) return;
+              videosAt.set(videos, { site: of, route: routeKey(route), stamp: yield* stamped });
+              yield* givesUpTry(stepId(step));
+            }),
+          );
+          videosAt.delete(videos);
           if (p._tag === "unchanged")
             return yield* Effect.die("a link's probe was answered unchanged");
           // A list is keyed by its header's link, an item by the one it was
@@ -10741,6 +10796,19 @@ export const makeSites = Effect.fn(function* (deps: {
                 const d = list[i]!;
                 const at = yield* now;
                 yield* rebaseLimits(at);
+                const videos = fromPage
+                  ? undefined
+                  : videoHold(
+                      videosKey(step, what.fromList, site),
+                      routeKey(route),
+                      as.identity,
+                      at,
+                      tryAt,
+                    );
+                if (videos !== undefined) {
+                  yield* givesUpTry(id);
+                  return { _tag: "hold", hold: videos } as const;
+                }
                 const spent = standingAllowance(site, routeKey(route), d.id, at);
                 if (spent === undefined)
                   return yield* attempt(
@@ -11761,6 +11829,7 @@ export const makeSites = Effect.fn(function* (deps: {
             progress,
             backToSignedOut,
             shownMost,
+            videosAt,
           ])
             for (const id of map.keys()) if (id.startsWith(`${task}.`)) map.delete(id);
         }),

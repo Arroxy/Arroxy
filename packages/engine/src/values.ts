@@ -144,6 +144,8 @@ export type DownloaderClass =
       // The limit's grain: the site on the route, the account, or one kind
       // of request the adapter knows the site limits apart.
       readonly on: "site" | "account" | { readonly request: string };
+      // The host that gave it, where the adapter knows: a page's look-up may
+      // go on to another site's video.  Sites says whose limit it is.
       readonly host?: string;
       // The site refused this network rather than asking it to slow down,
       // as a 403 or 412 to its own page, or the tool's own "your IP may be

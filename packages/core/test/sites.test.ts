@@ -136,6 +136,7 @@ const claimed = (link: string) => {
       "fixture.test",
       "vimeo.com",
       "bsky.app",
+      "newsroom.tiktok.com",
     ].includes(host) ||
     host === "soundcloud.com" ||
     host === "nebula.tv" ||
@@ -9943,6 +9944,75 @@ it.effect.each<readonly [string, DownloaderError, string]>([
       yield* TestClock.adjust("10 minutes");
       expect(yield* h.fetch("a", "example.org", got.fetchData)).toEqual({ _tag: "started" });
       expect(asked(yield* h.call)[1]).toBe("video's");
+    }),
+);
+
+// Bug: the page's site was held, which asked for nothing, and the video's own
+// downloads went on asking a site that had said to stop.
+it.effect(
+  "a page whose video's site asks to slow down holds that site's downloads and the rest of the page's list, not another page of its site, and is looked up again once the time is over, or once for each Try now",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const video = "https://www.youtube.com/watch?v=aBcDeFgHiJk";
+      const link = (task: string) => `https://example.org/${task}`;
+      const slow = (host: string) => ({
+        error: failing({ _tag: "cooldown", on: "site", after: 600_000, host }),
+      });
+      const waits = { _tag: "hold", hold: { code: "cooldown", params: { site: "youtube" } } };
+      const entry = (task: string, x = {}) => h.probe(task, link(task), { fromList: "walk", ...x });
+      expect(yield* entry("a")).toEqual({ _tag: "started" });
+      expect((yield* h.finish(yield* h.call, slow("www.youtube.com"))).e).toMatchObject(waits);
+      yield* TestClock.adjust("1 minute");
+      expect(yield* h.probe("v", video)).toMatchObject(waits);
+      expect(yield* entry("b")).toMatchObject(waits);
+      expect(yield* h.probe("c", link("c"))).toEqual({ _tag: "started" });
+      // Its own video there too, it waits alone, however often it is offered.
+      expect((yield* h.finish(yield* h.call, slow("www.youtube.com"))).e).toMatchObject(waits);
+      yield* TestClock.adjust("1 minute");
+      expect(yield* h.probe("c", link("c"))).toMatchObject(waits);
+      const tryAt = yield* h.stamp;
+      yield* TestClock.adjust("1 second");
+      expect(yield* entry("a", { tryAt })).toEqual({ _tag: "started" });
+      yield* h.finish(yield* h.call, slow("www.youtube.com"));
+      yield* TestClock.adjust("1 minute");
+      for (const task of ["a", "b"]) expect(yield* entry(task, { tryAt })).toMatchObject(waits);
+      yield* TestClock.adjust("11 minutes");
+      for (const task of ["a", "b"]) {
+        expect(yield* entry(task)).toEqual({ _tag: "started" });
+        yield* h.finish(yield* h.call, { ok: probed(link(task)) });
+        yield* TestClock.adjust("1 minute");
+      }
+      // A site of the same company as its video's, which no rule names.
+      expect(yield* h.probe("n", "https://newsroom.tiktok.com/n")).toEqual({ _tag: "started" });
+      expect((yield* h.finish(yield* h.call, slow("www.tiktok.com"))).e).toMatchObject({
+        hold: { params: { site: "tiktok" } },
+      });
+    }),
+);
+
+it.effect(
+  "a host of the page's own domain that refuses this network is the page's own site, whose sign-in is tried",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const page = "https://example.org/post";
+      yield* h.push("example.org", [
+        { name: "sid", value: "v", domain: ".example.org", path: "/" },
+      ]);
+      expect(yield* h.probe("a", page)).toEqual({ _tag: "started" });
+      const { e } = yield* h.finish(yield* h.call, {
+        error: failing({
+          _tag: "cooldown",
+          on: "site",
+          blocked: true,
+          host: "video.example.org",
+        }),
+      });
+      expect(e).toMatchObject({ _tag: "hold", hold: { code: "pacing" } });
+      yield* TestClock.adjust("1 minute");
+      expect(yield* h.probe("a", page)).toEqual({ _tag: "started" });
+      expect((yield* h.call).run.cookies).toBeDefined();
     }),
 );
 

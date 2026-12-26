@@ -1290,34 +1290,40 @@ interface Reading {
   readonly extractor: string;
   readonly link: string;
 }
+// YouTube's player for other sites' pages, which it serves from a host of its
+// own: the same videos, by the same service.
+const NOCOOKIE = /^https?:\/\/(?:www\.)?youtube-nocookie\.com\//i;
 // What a failed probe means (`classify`), with where it stopped, if the
 // extractor that failed is the one whose link the run named last: one that
 // fails while it is set up has named none.  A link yt-dlp packed more into for
 // its next extractor (`smuggle_url`), as the page a Vimeo video may be played
-// on, is none to ask for alone.  A 403 to a link that names a file and that no
-// extractor of its site's reads says so (`oneFile`): it may be that link's alone.
+// on, is none to ask for alone, but its host is still who asked to slow down.
+// A 403 to a link that names a file and that no extractor of its site's reads
+// says so (`oneFile`): it may be that link's alone.
 export const probeFailed = (ran: {
   readonly stderr: ReadonlyArray<string>;
   readonly reading: Reading | undefined;
 }): DownloaderError => {
   const e = classify(ran.stderr, true);
   const { reading } = ran;
-  return e._tag === "spawn_error" ||
+  if (
+    e._tag === "spawn_error" ||
     reading === undefined ||
-    reading.link.includes("#__youtubedl_smuggle") ||
     extractorOf(errorLines(ran.stderr).at(-1) ?? "") !== reading.extractor
-    ? e
-    : {
-        ...e,
-        ...(e._tag === "engine_error" &&
-        e.class._tag === "cooldown" &&
-        e.class.blocked === true &&
-        reading.extractor === "generic" &&
-        namesFile(reading.link)
-          ? { class: { ...e.class, oneFile: true } }
-          : {}),
-        stoppedAt: reading.link,
-      };
+  )
+    return e;
+  const link = reading.link.replace(NOCOOKIE, "https://www.youtube.com/");
+  const packed = link.includes("#__youtubedl_smuggle");
+  const stopped = packed ? {} : { stoppedAt: link };
+  if (e._tag !== "engine_error" || e.class._tag !== "cooldown") return { ...e, ...stopped };
+  const host = URL.canParse(link) ? new URL(link).hostname : "";
+  const oneFile =
+    !packed && e.class.blocked === true && reading.extractor === "generic" && namesFile(link);
+  return {
+    ...e,
+    class: { ...e.class, ...(oneFile ? { oneFile } : host === "" ? {} : { host }) },
+    ...stopped,
+  };
 };
 
 // `requests`: the probe's, raised by each request note.

@@ -4493,7 +4493,22 @@ describe("error table", () => {
       ["https://share.mov/watch?file=clip.mp4", "generic"],
       ["https://rumble.com/clip.mp4", "Rumble"],
     ] as const)
-      expect(classOf(link, extractor)).toEqual(blocked);
+      expect(classOf(link, extractor)).toEqual({ ...blocked, host: new URL(link).host });
+  });
+
+  // Hand-written from yt-dlp's source (2026.12.12, `youtube/_video.py`,
+  // `vimeo.py`).
+  it("a break asked for at a page's video names the video's host, YouTube's own for its player on other sites, and one packed with its page too", () => {
+    for (const [extractor, link, host] of [
+      ["youtube", "https://www.youtube-nocookie.com/embed/aBcDeFgHiJk", "www.youtube.com"],
+      ["vimeo", "https://player.vimeo.com/video/1#__youtubedl_smuggle=%7B%7D", "player.vimeo.com"],
+    ] as const)
+      expect(
+        probeFailed({
+          stderr: [`ERROR: [${extractor}] 1: HTTP Error 429: Too Many Requests`],
+          reading: { extractor, link },
+        }),
+      ).toMatchObject({ class: { _tag: "cooldown", host } });
   });
 
   // Hand-written from yt-dlp's source (2026.12.12, `common.py`, `vimeo.py`).

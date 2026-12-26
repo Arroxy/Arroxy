@@ -1059,6 +1059,8 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Every engine's tool runs as a separate process the spawner starts, and the refusal check stays in the core in front of every engine.
   Why: a user can build, run and check the whole app from its source, and no engine gets past a refusal.
 - **Every link and every item has a site key,** which rules, sign-ins, pacing and cooldowns go by: the link's applies to its probe, and the item's, keyed from the item's own link, to everything after; an error's sign-in or cooldown belongs to the site of the host that gave it.
+  So a page whose video's site asks for a break waits for that site, whose own downloads wait too, while the page's site goes on; the next pages of the same list, whose videos are most often there as well, wait with it without being read (`sites.ts`, `videosAt`).
+  A host of the page's own domain is the page's site here, since one service answers for both and one account opens both (`limitedSite`).
   A page's look-up that ends at a video another known site refuses for who asks, as for age, goes on in the same step as a look-up of the video's own link, so that site's sign-in is asked for and neither site gets the other's.
   An item's id is the site's id for what it serves, such as a post, not a media file, as `recognize` names it from the item's own link, or, where the site rules say that link names the item only by a name its owner may change, as a SoundCloud track's slug, the site's own id its downloader reports beside it (`Offer.siteId`); an adapter's tool ids stay inside the adapter.
   Known sites list their hosts in the site rules, which say how each site's pages, accounts and share links are keyed (`sites.ts`, "Site rules").
