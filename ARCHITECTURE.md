@@ -552,6 +552,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Back in line moves each of the task's own steps running past the slots that its turn would hold, so neither a look-up that opens a question nor a list's walk's look-ups, into a slot and under the cap while both have room, and otherwise stops it and readies it in its turn, where it goes on from what it wrote (`tasks.ts`, `sendBack`).
   Two kinds of request someone waits on pass the site's request cap too, a look-up's own probe (a person waits on it) and a task's extra, such as a download's thumbnail or a list's own picture (its delivery waits on it), while fewer than 3 such requests run past it, but no slot, each staying past the cap until it ends, Back in line moving it only into a slot (`sites.ts`, `WAITED_ON_PAST`).
   None of them passes a cooldown, any spacing or a signed-in account's hourly budget.
+  A site's or an account's next turn under its spacing goes to the first in line as it comes up, a Start now before all others, never to a step whose offer was under way by then (`dispatcher.ts`, `ChosenAt`).
   Why: running past the CPU's or GPU's slots would only slow the others, and nothing a user or an agent starts can get an account banned;
   a download started now never holds back the one ahead of it, nor do long downloads filling a site's cap hold a pasted link's look-up or a finished file's thumbnail;
   and one sent back waits for its turn rather than running beside the one ahead.

@@ -3,6 +3,7 @@ import { Clock, Deferred, Duration, Effect, Fiber, Queue } from "effect";
 import { TestClock } from "effect/testing";
 import {
   type Answer,
+  ChosenAt,
   type Lane,
   makeDispatcher,
   type Offered,
@@ -141,11 +142,13 @@ it.effect(
       const d = yield* makeDispatcher((s) =>
         Effect.gen(function* () {
           offers++;
-          const at = yield* now;
           const site = s.task[0]!;
           const next = free[site];
           if (next !== undefined) {
-            if (at < next)
+            // The site's turn comes up while this offer is under way.
+            if (s.task.endsWith("51")) yield* TestClock.adjust("1 second");
+            const at = yield* now;
+            if (Math.min(at, (yield* ChosenAt).at ?? at) < next)
               return {
                 _tag: "hold",
                 hold: hold(
@@ -167,9 +170,14 @@ it.effect(
       for (const [order, task] of steps.entries())
         yield* d.ready(step(task), { turn: "A", lane: "turn", order });
       const made = yield* Deferred.await(all);
-      expect(went).toEqual(["a", "b", "s1", "c", "r1", "d", "s2", "e", "r2", "f", "s3", "last"]);
+      expect(went).toEqual(
+        ["a", "b", "s1", "c", "r1", "d", "s2", "e", "r2", "f", "s3"].concat(
+          // While s51 is offered, then while r51 is.
+          ["s4", "r3", "s5", "r4", "last"],
+        ),
+      );
       // Each once, and for each turn the step that took it and the one behind.
-      expect(made).toBeLessThanOrEqual(steps.length + 2 * 5);
+      expect(made).toBeLessThanOrEqual(steps.length + 2 * 9);
     }),
 );
 

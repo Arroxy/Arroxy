@@ -71,9 +71,9 @@
 // go, and whose record then shows it; so is its lifting, once the step is
 // offered again and starts or ends.
 
-import { Clock, Deferred, Duration, Effect, Fiber, Queue, References } from "effect";
+import { Clock, Context, Deferred, Duration, Effect, Fiber, Queue, References } from "effect";
 import { type Hold, type StepRef, stepId } from "./model.ts";
-import { now } from "./time.ts";
+import { type Micros, now } from "./time.ts";
 
 // How many offers a pass makes before it lets others have the thread.  Why:
 // Effect's own yield counts operations since a fiber last resumed, and an
@@ -114,6 +114,17 @@ export type Answer =
   | Exclude<Offered, { readonly _tag: "wait" }>
   | { readonly _tag: "again"; readonly found: unknown };
 export type Reply = (a: Answer) => Effect.Effect<void>;
+/**
+ * In an offer, what the clock read as the pass chose its step.  Unset
+ * elsewhere, and once the offer answers, so a fiber it started never reads it.
+ * A turn that came up since is no step's yet: whoever gives turns out holds
+ * the step until then, and the pass offers the first in order.  Why: with
+ * thousands waiting an offer is always under way when a site's turn comes up,
+ * and took it from a Start now each time.
+ */
+export const ChosenAt = Context.Reference<{ at?: Micros }>("arroxy/core/ChosenAt", {
+  defaultValue: () => ({}),
+});
 
 const spends = (h: Hold) => !h.tryNow || h.spends === true;
 // A hold a step got, by each of its keys and then by all of them: it says a
@@ -639,7 +650,9 @@ export const makeDispatcher = Effect.fn(function* (
             if (e.waiting === undefined) e.early = a;
             return Effect.void;
           });
-        const r = yield* offer(e.step, found, reply);
+        const chosen: { at?: Micros } = { at };
+        const r = yield* Effect.provideService(offer(e.step, found, reply), ChosenAt, chosen);
+        delete chosen.at;
         const early = e.early;
         delete e.early;
         // Unless the step was withdrawn or readied again while it was offered.

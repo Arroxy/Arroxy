@@ -57,7 +57,7 @@ import {
   Stream,
 } from "effect";
 import { TestClock } from "effect/testing";
-import { makeDispatcher } from "../src/dispatcher.ts";
+import { ChosenAt, makeDispatcher } from "../src/dispatcher.ts";
 import { shiftedClock } from "../src/clock.ts";
 import type { GiveUpAfter } from "../src/giving-up.ts";
 import { folderOffline, type Host, type HostSettings, makeHost } from "../src/host.ts";
@@ -2790,6 +2790,48 @@ it.effect(
         hold: { code: "pacing", params: { site: "example.org", cap: true }, startNow: true },
       });
       expect((capped as { hold: Hold }).hold.until).toBeUndefined();
+    }),
+);
+
+// Bug: with thousands of downloads waiting, one was always being offered when
+// the site's turn came up, and took it from a Start now each time.
+it.effect(
+  "a turn that comes up while the queue offers a step isn't that step's, by the site's spacing, the account's or its hour",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      h.set.gentle = "off";
+      const end = (task: string) =>
+        Effect.flatMap(h.call, (c) => h.finish(c, { ok: probed(`https://example.org/${task}`) }));
+      // Chosen a while before the turn comes up, and offered that long after.
+      const late = (task: string, turnIn: number) =>
+        Effect.gen(function* () {
+          yield* TestClock.adjust(turnIn - 500);
+          const chosen = { at: yield* now };
+          yield* TestClock.adjust(1_000);
+          const offered = h.probe(task, `https://example.org/${task}`);
+          expect(yield* Effect.provideService(offered, ChosenAt, chosen)).toMatchObject({
+            _tag: "hold",
+            hold: { code: "pacing", params: { cap: false } },
+          });
+          expect(yield* offered).toEqual({ _tag: "started" });
+          yield* end(task);
+        });
+      yield* h.probe("a", "https://example.org/a");
+      yield* end("a");
+      yield* late("b", 1_000);
+      h.signInSettings.use = "always";
+      yield* h.push("example.org", [
+        { name: "sid", value: "v", domain: ".example.org", path: "/" },
+      ]);
+      yield* TestClock.adjust("1 minute");
+      yield* h.probe("c", "https://example.org/c");
+      yield* end("c");
+      yield* late("d", 3_000);
+      yield* h.sql`INSERT INTO sites_account_starts (site, at)
+        WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 120)
+        SELECT 'example.org', ${yield* now} + i - 120 FROM n`;
+      yield* late("e", 60 * 60_000);
     }),
 );
 

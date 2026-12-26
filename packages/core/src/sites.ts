@@ -138,6 +138,7 @@ import {
 import { type OrderFor, readOrders, type Shape } from "./orders.ts";
 import { makeMinters, MINTER_TOOLS, type Minters, type MinterTools } from "./minter.ts";
 import type { ItemKey, ListedRow } from "./library.ts";
+import { ChosenAt } from "./dispatcher.ts";
 import { makeFeed } from "./feed.ts";
 import { type AccountWait, makeAccountTries } from "./account-tries.ts";
 import { makeTries, type Pace, untried, updated, type Versions } from "./site-tries.ts";
@@ -5333,7 +5334,15 @@ export const makeSites = Effect.fn(function* (deps: {
   // (ARCHITECTURE.md, Waits, "Start now jumps the queue").
   // The cap's hold says `cap`: it has no time, lifting when one of the
   // site's requests ends, which can take as long as a download.
-  const pacing = (site: string, at: Micros, pastCap: boolean, factor: number): Hold | undefined => {
+  // `chosenAt`: when the queue chose the step, or now (`ChosenAt`): a turn
+  // that came up since isn't its own.
+  const pacing = (
+    site: string,
+    at: Micros,
+    pastCap: boolean,
+    factor: number,
+    chosenAt = at,
+  ): Hold | undefined => {
     const p = paced.get(site);
     if (p === undefined) return undefined;
     const base = { code: "pacing" as const, since: at, keys: [pacingKey(site)] };
@@ -5343,7 +5352,7 @@ export const makeSites = Effect.fn(function* (deps: {
     // A start the clock has since gone back past counts as made now.
     if (p.last > at) p.last = at;
     const next = Math.ceil(p.last + p.gap * factor);
-    return next > at
+    return next > chosenAt
       ? { ...base, params: { site, cap: false }, until: next, startNow: false, tryNow: false }
       : undefined;
   };
@@ -5409,7 +5418,7 @@ export const makeSites = Effect.fn(function* (deps: {
   // (`factorOf`), which a look-up's own probe doesn't take.
   // Neither Start now nor Try now passes them (ARCHITECTURE.md, Waits,
   // "Start now jumps the queue but never risks an account").
-  const accountPacing = (site: string, at: Micros, factor: number) =>
+  const accountPacing = (site: string, at: Micros, factor: number, chosenAt = at) =>
     Effect.gen(function* () {
       const base = {
         code: "pacing",
@@ -5421,7 +5430,7 @@ export const makeSites = Effect.fn(function* (deps: {
       if (p !== undefined) {
         if (p.last > at) p.last = at;
         const next = Math.ceil(p.last + p.gap * factor);
-        if (next > at)
+        if (next > chosenAt)
           return {
             ...base,
             until: next,
@@ -5432,7 +5441,7 @@ export const makeSites = Effect.fn(function* (deps: {
       const kept = yield* sql<{
         readonly at: number;
       }>`SELECT at FROM sites_account_starts
-        WHERE site = ${site} AND at > ${at - HOUR} ORDER BY at`.pipe(Effect.orDie);
+        WHERE site = ${site} AND at > ${chosenAt - HOUR} ORDER BY at`.pipe(Effect.orDie);
       const past = kept.filter((s) => s.at <= at);
       let starts = past;
       if (past.length === kept.length) accountAhead.delete(site);
@@ -7794,6 +7803,7 @@ export const makeSites = Effect.fn(function* (deps: {
           return { _tag: "ended" } as const;
         }
         const at = yield* now;
+        const chosenAt = inFiber ? at : Math.min(at, (yield* ChosenAt).at ?? at);
         const route =
           opts.picked === undefined
             ? yield* settings.routeTo(opts.link).pipe(Effect.orDie)
@@ -8026,8 +8036,10 @@ export const makeSites = Effect.fn(function* (deps: {
         const paces =
           opts.noSlot === true
             ? undefined
-            : (pacing(site, at, extra > 0 || pastAsWaitedOn, factor) ??
-              (credential === undefined ? undefined : yield* accountPacing(site, at, factor)));
+            : (pacing(site, at, extra > 0 || pastAsWaitedOn, factor, chosenAt) ??
+              (credential === undefined
+                ? undefined
+                : yield* accountPacing(site, at, factor, chosenAt)));
         if (paces !== undefined) return yield* held(paces);
         const resource = resourceOf(request, opts.role ?? "main");
         const lease =
