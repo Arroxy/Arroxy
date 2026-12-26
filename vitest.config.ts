@@ -294,12 +294,19 @@ export default defineConfig({
     // four runs were killed there (exit 137, 2026-12-09).  Summed over the
     // run's processes (an 18-core Mac, screens three at a time, 2026-12-10),
     // that minute peaked 0.5 GB lower at six and 0.8 GB lower at five, which
-    // took under a minute more: five leaves the guest about 1 GB.
+    // took under a minute more: five left the guest about 1 GB then.
     ...(tightLinux
       ? { maxWorkers: 5 }
       : process.env["CI"] === "true"
         ? {}
         : { maxWorkers: Math.min(6, Math.max(1, os.availableParallelism() - 1)) }),
+    // A worker's heap for what lasts, in MB, Buffers not counted.  With memory
+    // to spare Node leaves garbage lying, and a runner has none: files that need
+    // 0.6 GB took 2 to 3 GB, and four side by side killed a worker on a runner
+    // with 8 GB (2026-12-26).  The five largest files pass at half of it, so one
+    // that meets it keeps what it should let go of.  Its worker then ends as one
+    // killed from outside, and the run's log names the file.
+    execArgv: ["--max-old-space-size=1536"],
     testTimeout: 60_000,
     hookTimeout: 60_000,
     // A title keeps the whole of a row's `$name`: vitest cuts it at 40
