@@ -501,6 +501,17 @@ it("a download a site refused on this network says so, and its help says another
   );
 });
 
+// A text formatted in no language shows the core's English instead, so
+// everyone else would read this common wait in English.
+it("a wait at a site that turned Arroxy away reads in the person's language, whether or not the site limits how much is opened without an account", () => {
+  const words = "{limit, select, true {{site} begrenzt es} other {{site} lässt uns nicht rein}}";
+  const t = translator("de", { en, de: { hold: { turned_away: words } } });
+  const read = (params: object) =>
+    text(t, "hold", { code: "turned_away", message: "in English", params });
+  expect(read({ site: "example" })).toBe("example lässt uns nicht rein");
+  expect(read({ site: "example", limit: true })).toBe("example begrenzt es");
+});
+
 // Bug: YouTube's refusal of a request it can't verify, for want of a site
 // proof, read "YouTube refused this network", and its help sent the person
 // to change networks only.

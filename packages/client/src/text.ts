@@ -179,6 +179,19 @@ const enumParams: {
   ),
 );
 
+// Each code's params that may be absent, by kind and code.
+const optionalParams: { readonly [kindAndCode: string]: ReadonlyArray<string> } =
+  Object.fromEntries(
+    Object.entries(catalog).flatMap(([kind, codes]) =>
+      Object.entries(
+        codes as { [code: string]: { params: Record<string, { ast: SchemaAST.AST }> } },
+      ).map(([code, entry]) => [
+        `${kind}.${code}`,
+        Object.keys(entry.params).filter((p) => SchemaAST.isOptional(entry.params[p]!.ast)),
+      ]),
+    ),
+  );
+
 // A param that may be absent is the same schema, marked so, with its checks;
 // the frozen handshake's own copy goes by its name.
 const isBytes = (ast: SchemaAST.AST) =>
@@ -279,7 +292,12 @@ export const wordedParams = (
       t(codeKey("choice", `${ps["choice"]}.${ps["value"]}`), { defaultValue: ps["value"] }),
     ]);
   for (const [p, path] of Object.entries(pathsIn(kind, c))) names.push([p, name.homeShort(path)]);
-  const withNames = { ...ps, ...Object.fromEntries(names) };
+  // One left out is given as such: a text that picks its words by it then takes
+  // its `other`, where one given no value for it can't be formatted at all.
+  const none = Object.fromEntries(
+    (optionalParams[`${kind}.${c.code}`] ?? []).map((p) => [p, undefined]),
+  );
+  const withNames = { ...none, ...ps, ...Object.fromEntries(names) };
   return Object.fromEntries(
     Object.entries(withNames).map(([p, v]) => [
       p,
