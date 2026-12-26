@@ -1021,6 +1021,8 @@
       "unchanged": "Nothing was changed.",
       "cannotContinue": "That link's site can't continue a download",
       "orStartOver": "Nothing was changed. Paste a link from another site, or start over with that link: the part already downloaded is deleted, and the whole file is downloaded again.",
+      "changed": "The file at this link has changed",
+      "orStartOverChanged": "Paste a link to the same file, or start over: the part already downloaded is deleted, and the new file is downloaded whole.",
       "separately": "Download it separately",
       "from": "From {page}"
     },

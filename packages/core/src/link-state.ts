@@ -13,13 +13,16 @@ import type { Micros } from "./time.ts";
 export type StartOverWhy = "cannot_continue" | "file_changed";
 
 /**
- * A new link that changed nothing: it leads to another file, doesn't work
- * either, or its site can't continue the file.
+ * A link that changed nothing, a new one or the download's own asked again: it
+ * leads to another file, doesn't work either, or its site can't continue the
+ * file.
  */
 export interface RefusedLink {
   readonly why: "another_file" | "not_working" | "cannot_continue";
   readonly size?: number; // of the file it leads to
-  readonly link?: string; // where a person's Start over begins from it
+  // Where a person's Start over begins from it: one whose site can't continue
+  // the file, or the download's own, whose file changed.
+  readonly link?: string;
 }
 
 export interface LinkState {
@@ -41,6 +44,8 @@ export interface LinkState {
   /** It waits for a person since then: its link stopped working. */
   readonly stopped?: Micros;
   readonly refused?: RefusedLink;
+  /** It goes on after such a wait, and no byte came since. */
+  readonly waited?: true;
   /** One answer said that it can't go on; the same again starts it over. */
   readonly odd?: true;
   /**
@@ -104,32 +109,50 @@ export const linkRefused = (s: LinkState, at: Micros): LinkState =>
 export const linkStopped = (s: LinkState, at: Micros): LinkState =>
   s.tries === undefined
     ? {
-        // A person who asked it again knows what became of the new link.
-        ...but(s, "asked", "odd", "wait", ...(s.stopped === undefined ? [] : ["refused" as const])),
+        // A person who asked it again knows what became of the new link.  A
+        // start over that was due waits for them too (`hasWaited`).
+        ...but(
+          s,
+          "asked",
+          "odd",
+          "wait",
+          "fresh",
+          ...(s.stopped === undefined ? [] : ["refused" as const]),
+        ),
         asks: true,
         stopped: at,
       }
     : newLinkRefused(s, { why: "not_working" }, at);
+
+/**
+ * It waited for a person, who read that what was downloaded is kept: until new
+ * bytes come, nothing of it goes but by their press.
+ */
+export const hasWaited = (s: LinkState): boolean => s.stopped !== undefined || s.waited === true;
 
 /** The link a person gave that no new bytes came through yet; none for one that works. */
 export const givenLink = (s: LinkState): string | undefined =>
   s.tries ?? (s.was === undefined ? undefined : s.link);
 
 /**
- * The given link changes nothing, the link before it is the download's again.
- * It waits for the person, though that link may work: its site may not be able
- * to continue the file, and nothing kept goes after a person gave a link but
- * by that person's Start over, or where no link could go on from it, as its
- * drive lost part of it (`fromLoss`).
+ * The link asked changes nothing, a given one or the download's `own` asked
+ * again: the link before a given one is the download's again.  It waits for the
+ * person, though its link may work: its site may not be able to continue the
+ * file, and nothing kept goes after a person gave or asked a link but by that
+ * person's Start over, or where no link could go on from it, as its drive lost
+ * part of it (`fromLoss`).
  */
 export const newLinkRefused = (
   s: LinkState,
   refused: Omit<RefusedLink, "link">,
   at: Micros,
+  own?: string,
 ): LinkState => {
-  const link = givenLink(s);
+  const link = givenLink(s) ?? own;
   const back = s.tries === undefined ? s.was : undefined;
-  const cannot = refused.why === "cannot_continue";
+  const begins =
+    link !== undefined &&
+    (refused.why === "cannot_continue" || (refused.why === "another_file" && link === own));
   return {
     ...but(
       s,
@@ -138,12 +161,14 @@ export const newLinkRefused = (
       "wait",
       "silent",
       "fresh",
-      ...(back === undefined ? [] : (["asked", "was", "link"] as const)),
+      "asked",
+      "waited",
+      ...(back === undefined ? [] : (["was", "link"] as const)),
     ),
     ...back,
     asks: true,
     stopped: at,
-    refused: { ...refused, ...(cannot && link !== undefined ? { link } : {}) },
+    refused: { ...refused, ...(begins ? { link } : {}) },
   };
 };
 
@@ -172,7 +197,10 @@ export const personAsks = (s: LinkState, link?: string): LinkState => ({
   ...(link === undefined ? {} : { tries: link }),
 });
 
-/** A person starts over from the refused `link`, which is asked before anything kept goes. */
+/**
+ * A person starts over from `link`, which is asked before anything kept goes:
+ * once it leads to the file, the download begins anew.
+ */
 export const startsOver = (s: LinkState, link: string): LinkState => ({
   ...personAsks(s, link),
   fresh: "asked",
@@ -187,6 +215,7 @@ export const onItsOwn = (s: LinkState): LinkState => ({ ...but(s, "asks", "for")
 /** The look-up says that it goes on from where it stopped. */
 export const goesOn = (s: LinkState): LinkState => ({
   ...but(s, "asks", "tries", "stopped", "refused", "wait", "silent"),
+  ...(hasWaited(s) ? { waited: true } : {}),
   ...(s.tries === undefined
     ? {}
     : { link: s.tries, was: s.was ?? (s.link === undefined ? {} : { link: s.link }) }),
@@ -238,7 +267,7 @@ export const againAfterLoss = (s: LinkState, at: Micros): LinkState => {
 };
 /** Its first new bytes came: what it was asked for is over. */
 export const bytesCame = (s: LinkState): LinkState =>
-  but(s, "asked", "odd", "fresh", "fromLoss", "wait", "was");
+  but(s, "asked", "odd", "fresh", "fromLoss", "wait", "was", "waited");
 
 /**
  * What a new attempt of the person's keeps of it: the link that works; from
@@ -249,6 +278,7 @@ export const restartedLink = (s: LinkState, fresh: boolean): LinkState => {
   return {
     ...(link === undefined ? {} : { link }),
     ...(fresh || s.was === undefined ? {} : { was: s.was }),
+    ...(fresh || !hasWaited(s) ? {} : { waited: true }),
     ...(fresh || s.fromLoss === undefined ? {} : { fromLoss: true }),
   };
 };

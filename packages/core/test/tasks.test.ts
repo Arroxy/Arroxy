@@ -8195,13 +8195,89 @@ it.effect(
       yield* f.looked(yield* Queue.take(h.looks), f.offer("os.iso", 10), "cannot");
       yield* startOver;
       yield* f.looked(yield* Queue.take(h.looks), { ...f.offer("os.iso", 10), link }, "cannot");
+      yield* h.probe({ ...f.offer("os.iso", 10), link });
       const begun = yield* Queue.take(h.fetches);
-      expect(begun.more?.own?.fresh).toBe(true);
-      expect(fs.readFileSync(f.partial, "utf8")).toBe("1234");
-      yield* begun.more!.own!.came(true);
+      expect(fs.existsSync(f.partial)).toBe(false);
+      yield* begun.more!.own!.came(false);
       expect((yield* h.record(f.id))["notices"]).toEqual([]);
       yield* h.fetched(begun);
-      yield* h.until(f.id, (r) => r["state"]["_tag"] === "done");
+      const done = yield* h.until(f.id, (r) => r["state"]["_tag"] === "done");
+      expect(done["summary"]["link"]).toBe(link);
+    }),
+);
+
+// Bug: Try now had the file started over by itself, under a card that said that
+// what was downloaded is kept; and Start over after another folder was picked
+// deleted it, then asked the dead link.
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each([
+  ["can't be continued there", "cannot", 10, "cannot_continue", "look-up"],
+  ["changed there", "another", 12, "another_file", "look-up"],
+  [
+    "can't be continued there, as only its download shows",
+    "cannot",
+    10,
+    "cannot_continue",
+    "fetch",
+  ],
+  ["can't be continued there, as a Retry finds", "cannot", 10, "cannot_continue", "retry"],
+] as const)(
+  "Try now on a download whose link stopped keeps what it has where its file %s, says so and offers Start over, which deletes it only once the link answered and takes the folder picked since",
+  ([, continues, size, why, shownBy]) =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const f = yield* partOfAFile(h);
+      yield* f.stop;
+      const refusedAs = (as: string) =>
+        h.until(f.id, (r) => r["state"]["wait"]?.["hold"]?.["params"]?.["refused"]?.["why"] === as);
+      yield* h.write(f.id, { tryAt: true });
+      const answered = Effect.flatMap(Queue.take(h.looks), (c) => {
+        expect(c.link).toBe("https://fake.test/one");
+        return f.looked(c, f.offer("os.iso", size), continues);
+      });
+      if (shownBy === "fetch") {
+        yield* f.looked(yield* Queue.take(h.looks), f.offer("os.iso", size), "yes");
+        yield* (yield* Queue.take(h.fetches)).end({ _tag: "start_over", why: continues });
+      } else if (shownBy === "retry") {
+        yield* (yield* Queue.take(h.looks)).end({
+          _tag: "failed",
+          failure: { code: "site_refused", params: { site: "fake.test" } },
+        } as never);
+        yield* h.until(f.id, (r) => r["state"]["_tag"] === "failed");
+        yield* h.write(f.id, { retry: true });
+        yield* answered;
+      } else yield* answered;
+      const over = (f.hold(yield* refusedAs(why))["actions"] as ReadonlyArray<Rec>).find(
+        (a) => a["code"] === "start_over",
+      );
+      expect(over?.["deletes"]).toBeDefined();
+      const B = path.join(h.dir, "B");
+      yield* h.write(f.id, { choices: { folder: B } });
+      yield* h.write(f.id, { startOver: true });
+      yield* (yield* Queue.take(h.looks)).end({ _tag: "stopped" });
+      yield* refusedAs("not_working");
+      expect(fs.readFileSync(f.partial, "utf8")).toBe("1234");
+      yield* h.write(f.id, { startOver: true });
+      yield* answered;
+      yield* h.probe(f.offer("os.iso", size));
+      expect(path.dirname((yield* Queue.take(h.fetches)).work)).toBe(B);
+      expect(fs.existsSync(f.partial)).toBe(false);
+    }),
+);
+
+it.effect(
+  "a download that waits for a new link can leave a drive that is gone, by Start over in another folder",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const f = yield* partOfAFile(h);
+      yield* f.stop;
+      h.offline.add(path.dirname(f.first.work));
+      const B = path.join(h.dir, "B");
+      yield* h.write(f.id, { choices: { folder: B } });
+      yield* h.write(f.id, { startOver: true });
+      yield* h.probe(f.offer("os.iso", 10));
+      expect(path.dirname((yield* Queue.take(h.fetches)).work)).toBe(B);
     }),
 );
 

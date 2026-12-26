@@ -7,7 +7,7 @@ import { waitOf } from "./task";
 export type LinkStopped = {
   readonly hold: { readonly code: string; readonly message: string; readonly params?: unknown };
   readonly takes: Action | undefined;
-  /** Offered where the last new link's site can't continue the file. */
+  /** Offered where the last link's site can't continue the file, or its own link's file changed. */
   readonly startOver?: Action | undefined;
 };
 const newLinkIn = (actions: ReadonlyArray<Action>) => actions.find((a) => a.code === "new_link");

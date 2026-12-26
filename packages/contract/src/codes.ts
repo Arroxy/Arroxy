@@ -568,9 +568,11 @@ export const holds = {
   // goes on from them (ARCHITECTURE.md, Failures, "A link that stopped
   // working").  `kept` and `size`: the bytes here and the whole file's, each
   // where known; `page`: the page the link was found on, an address its site
-  // chose; `refused`: the last new link that changed nothing, and its file's
-  // size.  One whose site `cannot_continue` the file is offered as Start over,
-  // which deletes what is kept and downloads the file whole from that link.
+  // chose; `refused`: the last link that changed nothing, a new one or its own
+  // asked again (Try now), and its file's size.  One whose site
+  // `cannot_continue` the file, and its own, whose file changed, is offered as
+  // Start over, which deletes what is kept, once that link answered, and
+  // downloads the file whole from it.
   link_stopped: h("site", "person", "This link stopped working", {
     ...site,
     kept: Schema.optionalKey(Bytes),

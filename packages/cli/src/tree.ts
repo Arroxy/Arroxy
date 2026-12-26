@@ -1145,6 +1145,7 @@ const reportNewLink = (ref: Obj, answer: unknown, link: string) =>
     };
     const bytes = (n: number | undefined) => (n === undefined ? "" : formatBytes(language(), n));
     const sized = refused?.size !== undefined && size !== undefined && refused.size !== size;
+    const startOver = `  ${say("follow.startOverWith", { command: commandLine(["arroxy", "task", "start-over", String(ref["id"])]) })}`;
     yield* emit("record", task, () =>
       refused?.why === "another_file"
         ? [
@@ -1154,13 +1155,15 @@ const reportNewLink = (ref: Obj, answer: unknown, link: string) =>
               id: ref["id"],
               yours: bytes(size),
             }),
-            `  ${say("follow.separately", { command: commandLine(["arroxy", "add", link]) })}`,
+            // Its own link given again, whose file changed since.
+            (hold["actions"] as ReadonlyArray<Obj> | undefined)?.some(
+              (a) => a["code"] === "start_over",
+            )
+              ? startOver
+              : `  ${say("follow.separately", { command: commandLine(["arroxy", "add", link]) })}`,
           ].join("\n")
         : refused?.why === "cannot_continue"
-          ? [
-              say("follow.linkCannotContinue"),
-              `  ${say("follow.startOverWith", { command: commandLine(["arroxy", "task", "start-over", String(ref["id"])]) })}`,
-            ].join("\n")
+          ? [say("follow.linkCannotContinue"), startOver].join("\n")
           : say("follow.linkNotWorking"),
     );
     return yield* new Exit({ code: exitCodes.failed });

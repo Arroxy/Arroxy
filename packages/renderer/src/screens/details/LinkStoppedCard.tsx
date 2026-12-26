@@ -134,10 +134,12 @@ export function LinkStoppedCard({
   const from = webPage(page);
   const another = refused?.why === "another_file";
   const cannot = refused?.why === "cannot_continue";
+  const { takes, startOver: over } = stopped;
+  // Another file is offered as Start over only from the download's own link.
+  const changed = another && over !== undefined;
   const typed = link.trim() !== "";
   // Text that is no link is said here, at once: nothing is sent.
   const [noLink, setNoLink] = useState(false);
-  const { takes, startOver: over } = stopped;
   return (
     <div ref={card} className="flex flex-col gap-3 text-sm">
       {status === undefined ? null : (
@@ -214,23 +216,32 @@ export function LinkStoppedCard({
           <p className="flex items-center gap-2 font-medium">
             <CircleAlert className="size-4 shrink-0 text-warning" aria-hidden />
             {x.t(
-              another
-                ? "details.link.another"
-                : cannot
-                  ? "details.link.cannotContinue"
-                  : "details.link.notWorking",
+              changed
+                ? "details.link.changed"
+                : another
+                  ? "details.link.another"
+                  : cannot
+                    ? "details.link.cannotContinue"
+                    : "details.link.notWorking",
             )}
           </p>
           <p>
             {another &&
+            !changed &&
             refused.size !== undefined &&
             size !== undefined &&
             // Two sizes that read alike would say that it is the same file.
             x.bytes(refused.size) !== x.bytes(size)
               ? x.t("details.link.sizes", { size: x.bytes(refused.size), yours: x.bytes(size) })
-              : x.t(cannot ? "details.link.orStartOver" : "details.link.unchanged")}
+              : x.t(
+                  changed
+                    ? "details.link.orStartOverChanged"
+                    : cannot
+                      ? "details.link.orStartOver"
+                      : "details.link.unchanged",
+                )}
           </p>
-          {cannot && over ? (
+          {over ? (
             <Button
               size="sm"
               variant="outline"
@@ -241,7 +252,7 @@ export function LinkStoppedCard({
               {label(over)}
             </Button>
           ) : null}
-          {another && given ? (
+          {another && !changed && given ? (
             <Button
               size="sm"
               variant="outline"

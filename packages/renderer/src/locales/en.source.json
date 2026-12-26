@@ -3628,6 +3628,14 @@
         "text": "Nothing was changed. Paste a link from another site, or start over with that link: the part already downloaded is deleted, and the whole file is downloaded again.",
         "note": "Under that heading, above the button Start over. 'That link' is the one just refused, even when another is typed in the field above."
       },
+      "changed": {
+        "text": "The file at this link has changed",
+        "note": "Heading of a warning after the person tried an unfinished download's own link again: it works, but its site has another version of the file there now."
+      },
+      "orStartOverChanged": {
+        "text": "Paste a link to the same file, or start over: the part already downloaded is deleted, and the new file is downloaded whole.",
+        "note": "Under that heading, above the button Start over. 'The same file' is the old one, of which a part is downloaded already."
+      },
       "separately": {
         "text": "Download it separately",
         "note": "Button in the warning that the new link leads to another file: downloads that file as a download of its own."
