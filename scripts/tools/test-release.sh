@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # What a published Arroxy's own real-tool tests say of the list a tools run is
-# about to publish: `verdict/<release>_<system>` holds `success` or `failure`.
-# Anything else that goes wrong ends this without one, as it says nothing of
-# the tools.
+# about to publish: `verdict/<release>_<system>` holds `success` or `failure`,
+# and the list's hash, so that no other list goes out on it.  Anything else that
+# goes wrong ends this without one, as it says nothing of the tools.
 #
 #   BUILDS=<what look found> LIST_SHA256=<the built list's> bash src/scripts/tools/test-release.sh <release> <ref> <system>
 #
@@ -35,5 +35,5 @@ verdict=success
 (cd "$code" && ARROXY_DEV_TOOLS="$tools" npx vitest run .tools.test. "--project=!screens, real tools") ||
   verdict=failure
 mkdir -p verdict
-echo "$verdict" >"verdict/${release}_$system"
+echo "$verdict $LIST_SHA256" >"verdict/${release}_$system"
 echo "Arroxy $release on $system: $verdict"

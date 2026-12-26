@@ -306,6 +306,7 @@ jobs:
       - name: scan
         env:
           BUILDS: ${{ steps.unpack.outputs.builds }}
+          LIST_SHA256: ${{ needs.build.outputs.sha256 }}
         run: |
           code=0
           if [ "$BUILDS" = 0 ]; then
@@ -315,8 +316,8 @@ jobs:
           fi
           mkdir verdict
           case $code in
-            0) echo clean >verdict/defender ;;
-            3) echo flagged >verdict/defender ;;
+            0) echo "clean $LIST_SHA256" >verdict/defender ;;
+            3) echo "flagged $LIST_SHA256" >verdict/defender ;;
             *) exit "$code" ;;
           esac
       - name: hand on
