@@ -2797,9 +2797,10 @@ it.effect(
 );
 
 // Bug: Remove would then trash the copy, a file of the person's own.
-it.effect(
-  "a copy on another drive is never taken for a file whose own drive gives no answer, which is found there once it does",
-  () =>
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each(["before", "after"] as const)(
+  "a copy on another drive is never taken for a file gone missing %s the start whose own drive gives no answer, which is found there once it does",
+  (when) =>
     Effect.gen(function* () {
       const s = yield* setupOn({ unwatched: true });
       const backup = path.join(s.dir, "Backup");
@@ -2826,6 +2827,7 @@ it.effect(
               Effect.fail(new Offline({ path: file })),
             )
           : stat(file);
+      if (when === "before") yield* s.library.mainFile(one!.result);
       const { lib, until } = yield* startedOn(s);
       yield* lib.mainFile(one!.result);
       yield* Effect.promise(() => asked.promise);

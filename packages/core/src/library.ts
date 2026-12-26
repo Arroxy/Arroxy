@@ -5496,8 +5496,17 @@ export const makeLibrary = (
           const missing = rows.filter(
             (m) => m.at !== undefined && (added !== undefined || !owed.has(m.result)),
           );
-          const byId = new Set(missing.filter((m) => owed.has(m.result)));
-          if (missing.length > 0) yield* searchAndWrite(missing, "unread", byId);
+          if (missing.length === 0) return;
+          yield* indexFolders(false);
+          const byId = yield* besideSilence(missing);
+          // Those are owed a look too, once their drive answers.
+          for (const { result } of byId) {
+            if (owed.has(result)) continue;
+            owed.set(result, { since: 0, searched: undefined });
+            asksLeft = 3;
+          }
+          for (const m of missing) if (owed.has(m.result)) byId.add(m);
+          yield* searchAndWrite(missing, "none", byId);
           return;
         }
         for (const m of rows) owed.set(m.result, { since: asked, searched: undefined });
