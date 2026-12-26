@@ -297,6 +297,20 @@ export const offIn = (v: unknown, off: OffParts, at: Path = []): Path | undefine
   return undefined;
 };
 
+/**
+ * `p`, a call's payload, asking for no field an area of `off` owns: a record
+ * cut to fields leaves out one its core doesn't know, so it is as if this one
+ * didn't, and the core never works it out.
+ */
+export const askedOn = (p: unknown, off: OffParts): unknown => {
+  if (!isObj(p) || !Array.isArray(p["fields"])) return p;
+  const of = isObj(p["of"]) ? p["of"] : p["ref"];
+  const owned = isObj(of) ? off.fields.get(String(of["_tag"])) : undefined;
+  return owned === undefined
+    ? p
+    : { ...p, fields: p["fields"].filter((f) => !owned.includes(String(f).split(".")[0]!)) };
+};
+
 // An action: a code and one call.
 const isAction = (v: unknown): v is Obj =>
   isObj(v) && typeof v["code"] === "string" && isObj(v["call"]);

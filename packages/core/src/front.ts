@@ -70,7 +70,7 @@ import {
   withoutActions,
 } from "@arroxy/contract/records";
 import { enumInfos, served } from "@arroxy/contract/served";
-import { type Area, offChoice, offIn, partsOff, withoutOff } from "@arroxy/contract/areas";
+import { type Area, askedOn, offChoice, offIn, partsOff, withoutOff } from "@arroxy/contract/areas";
 import { placesIn } from "@arroxy/contract/places";
 import type { Opened } from "@arroxy/os/opening";
 import { choiceMessages, settingFields } from "@arroxy/contract/values";
@@ -6829,7 +6829,7 @@ export const makeFront = (deps: {
     Effect.gen(function* () {
       const decoded = decodeRequest(method, json);
       if (decoded._tag === "Failure") return yield* refuse(decoded.failure as Refusal);
-      const { serverOk, ...p } = decoded.success as Obj;
+      const { serverOk, ...p } = askedOn(decoded.success, offParts) as Obj;
       const off = offIn(p, offParts);
       if (off !== undefined) return yield* refuse(notBuilt(off, "an area this core turns off"));
       const servers = yield* serversAsked(method, p, session, serverOk as Servers);
@@ -6931,7 +6931,7 @@ export const makeFront = (deps: {
       return Stream.unwrap(
         Effect.as(
           called("watch", json, session),
-          Stream.mapEffect(watch(decoded.success as Obj, session), (e) =>
+          Stream.mapEffect(watch(askedOn(decoded.success, offParts) as Obj, session), (e) =>
             toSession(withoutOff(e, offParts), session),
           ),
         ),
