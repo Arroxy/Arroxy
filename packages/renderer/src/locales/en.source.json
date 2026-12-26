@@ -8841,8 +8841,8 @@
         "note": "Plain sentence under the heading of the preview page for a feature Arroxy does not have yet: the media library: everything downloaded, grouped by library type (music, shows, films, podcasts and so on). Written to the person, saying what it will do."
       },
       "point1": {
-        "text": "It notices when you move or delete a file outside Arroxy",
-        "note": "First of two short bullet points on the preview page for a feature Arroxy does not have yet: the media library: everything downloaded, grouped by library type (music, shows, films, podcasts and so on). A fact the person can rely on, not a sentence of promotion."
+        "text": "Like Downloads, it notices when you move or delete a file outside Arroxy",
+        "note": "First of two short bullet points on the preview page for a feature Arroxy does not have yet: the media library: everything downloaded, grouped by library type (music, shows, films, podcasts and so on). A fact the person can rely on, not a sentence of promotion. Downloads, the app's list of downloads, does this already, and the text says so."
       },
       "point2": {
         "text": "It works the same in the app, the CLI and your AI agent",
@@ -8887,8 +8887,8 @@
         "note": "Plain sentence under the heading of the preview page for a feature Arroxy does not have yet: live recording: saving a live stream while it is on air. Written to the person, saying what it will do."
       },
       "point1": {
-        "text": "A stream that hasn't started waits, and Arroxy tells you what it is waiting for",
-        "note": "First of two short bullet points on the preview page for a feature Arroxy does not have yet: live recording: saving a live stream while it is on air. A fact the person can rely on, not a sentence of promotion."
+        "text": "A stream that hasn't started waits, and its recording begins when the stream does",
+        "note": "First of two short bullet points on the preview page for a feature Arroxy does not have yet: live recording: saving a live stream while it is on air. A fact the person can rely on, not a sentence of promotion. Waiting for a stream to start works today; recording it is what is still to come."
       },
       "point2": {
         "text": "The finished file is marked as a live recording",
@@ -9159,7 +9159,7 @@
         "note": "Heading of the preview page for a feature Arroxy does not have yet: your own themes: making a colour theme for Arroxy's own window, or adding one from a file. Arroxy has ready-made themes already; these are the person's own. \"One\" is a theme. The README's list of what's coming shows it after the name."
       },
       "body": {
-        "text": "Choose your theme's colours for light and for dark, or add a theme from a file.",
+        "text": "Choose all of a theme's colours, not just its accent, for light and for dark, or add a theme from a file.",
         "note": "Plain sentence under the heading of the preview page for a feature Arroxy does not have yet: your own themes: making a colour theme for Arroxy's own window, or adding one from a file. Ready-made themes are a separate thing that comes earlier. Written to the person, saying what it will do. The theme is the one the person makes; light and dark are the two looks the window has."
       },
       "point1": {
@@ -9182,8 +9182,8 @@
         "note": "Heading of the preview page for a feature Arroxy does not have yet: a subtitle editor: a person corrects the words of a download's subtitles and when each line shows, and has them translated into another language. Whether it gets built isn't decided, so nothing may read as a promise. Says what it would do for the person; never the feature's own name. The README's list of what's coming shows it after the name."
       },
       "body": {
-        "text": "Correct wrong words, move lines that show too early or too late, and get the subtitles in another language. It isn't decided yet: your vote helps.",
-        "note": "Plain text under the heading of the preview page for a feature Arroxy does not have yet: a subtitle editor: a person corrects the words of a download's subtitles and when each line shows, and has them translated into another language. Whether it gets built isn't decided, so nothing may read as a promise. Written to the person. The last sentence says no one has decided to build it, and that voting, with the button below, helps to decide."
+        "text": "Correct wrong words, move lines that show too early or too late, and translate the subtitles into another language. It isn't decided yet: your vote helps.",
+        "note": "Plain text under the heading of the preview page for a feature Arroxy does not have yet: a subtitle editor: a person corrects the words of a download's subtitles and when each line shows, and has them translated into another language. Whether it gets built isn't decided, so nothing may read as a promise. Written to the person. The last sentence says no one has decided to build it, and that voting, with the button below, helps to decide. Arroxy already downloads the subtitles a video has, in any of their languages, but never a site's machine translations; translating them would be new."
       },
       "point1": {
         "text": "The subtitles you downloaded would be kept, so you could go back to them",
@@ -9205,8 +9205,8 @@
         "note": "Heading of the preview page for a feature Arroxy does not have yet: video details: saving what a site shows about a video, which is its description, its comments and facts such as its title, channel and date, without downloading the video. Whether it gets built isn't decided, so nothing may read as a promise. Says what it would do for the person; never the feature's own name. The README's list of what's coming shows it after the name."
       },
       "body": {
-        "text": "Arroxy would save what a site shows about a video: its description, its comments, and facts such as its title, channel and date. It isn't decided yet: your vote helps.",
-        "note": "Plain text under the heading of the preview page for a feature Arroxy does not have yet: video details: saving what a site shows about a video, which is its description, its comments and facts such as its title, channel and date, without downloading the video. Whether it gets built isn't decided, so nothing may read as a promise. Written to the person. The last sentence says no one has decided to build it, and that voting, with the button below, helps to decide."
+        "text": "You can already save a video's description, or an info file with its title and date, beside a download. Video details would save these on their own, and the video's comments too. It isn't decided yet: your vote helps.",
+        "note": "Plain text under the heading of the preview page for a feature Arroxy does not have yet: video details: saving what a site shows about a video, which is its description, its comments and facts such as its title, channel and date, without downloading the video. Whether it gets built isn't decided, so nothing may read as a promise. Written to the person. The last sentence says no one has decided to build it, and that voting, with the button below, helps to decide. The first sentence says what works today: two choices of a download, each a file beside it. The second says what would be new; “on their own” is with no video, sound or subtitles."
       },
       "point1": {
         "text": "The video itself wouldn't be downloaded, so it would take little space",
@@ -9274,8 +9274,8 @@
         "note": "Heading of the preview page for a feature Arroxy does not have yet: file hosting sites: websites where a person uploads a file and shares it by its link, often slow without a paid account. Not cloud drives. Whether it gets built isn't decided, so nothing may read as a promise, and no site is named. Says what it would do for the person; never the feature's own name. The README's list of what's coming shows it after the name."
       },
       "body": {
-        "text": "Arroxy would download the files people share on such sites, with a paid account of yours or without one. It isn't decided yet: your vote helps.",
-        "note": "Plain text under the heading of the preview page for a feature Arroxy does not have yet: file hosting sites: websites where a person uploads a file and shares it by its link, often slow without a paid account. Not cloud drives. Whether it gets built isn't decided, so nothing may read as a promise, and no site is named. Written to the person. The last sentence says no one has decided to build it, and that voting, with the button below, helps to decide."
+        "text": "Arroxy can already save a file whose link leads straight to it, and pictures and videos from some of these sites. With this, Arroxy would save any file from these sites' pages, with or without a paid account. It isn't decided yet: your vote helps.",
+        "note": "Plain text under the heading of the preview page for a feature Arroxy does not have yet: file hosting sites: websites where a person uploads a file and shares it by its link, often slow without a paid account. Not cloud drives. Whether it gets built isn't decided, so nothing may read as a promise, and no site is named. Written to the person. The last sentence says no one has decided to build it, and that voting, with the button below, helps to decide. The first sentence says what works today, the second what would be new: a link to a site's page for a file, not to the file itself."
       },
       "point1": {
         "text": "Without a paid account, a site's waiting times and limits would stay",

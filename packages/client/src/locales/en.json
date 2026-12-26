@@ -177,7 +177,7 @@
     "star_ask": "Enjoying Arroxy? A star on GitHub helps others find it.",
     "usage_reports_on": "Anonymous usage reports are on. Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site, why some failed and whether you were signed in, and how setting up its tools went. It also sends how you use it, by name only: the features and buttons you used (command line and agent apps too), whether you downloaded videos, sound, pictures or other files, the settings you changed, and whether its requests, such as for a star on GitHub or for feedback, came up and got a yes. Our server also counts your country. The reports never hold your links, files, sign-ins or a setting's value",
     "download_folder_unanswered": "Where should downloads go? Until you answer, each goes to your usual folder for its kind, such as your videos or music folder",
-    "start_at_login_unanswered": "Open Arroxy when you log in? It then goes on with downloads and checks subscriptions without you opening it. Until you answer, it doesn't start at login",
+    "start_at_login_unanswered": "Open Arroxy when you log in? Your downloads then continue without you opening it. Until you answer, it doesn't start at login",
     "profile_removed_active": "{count, plural, one {# device used this profile and now uses {profile}} other {# devices used this profile and now use {profile}}}",
     "profile_removed_sites": "{count, plural, one {# site used this profile, and its line is off now} other {# sites used this profile, and their lines are off now}}",
     "device_profile_removed": "Its profile {profile} was removed, so it uses {now}",

@@ -643,8 +643,8 @@
       "note": "Question shown while Arroxy is being set up: where downloaded files should go. Until answered, each download goes to the person's usual folder for its kind; the videos and music folders are two examples. Answer buttons are separate."
     },
     "start_at_login_unanswered": {
-      "text": "Open Arroxy when you log in? It then goes on with downloads and checks subscriptions without you opening it. Until you answer, it doesn't start at login",
-      "note": "Question shown while Arroxy is being set up: whether Arroxy should launch when the person logs in to the computer, so downloads continue and subscriptions are checked in the background. Until answered, it doesn't launch at login. Answer buttons are separate."
+      "text": "Open Arroxy when you log in? Your downloads then continue without you opening it. Until you answer, it doesn't start at login",
+      "note": "Question shown while Arroxy is being set up: whether Arroxy should launch when the person logs in to the computer, so downloads continue in the background. Until answered, it doesn't launch at login. Answer buttons are separate."
     },
     "profile_removed_active": {
       "text": "{count, plural, one {# device used this profile and now uses {profile}} other {# devices used this profile and now use {profile}}}",

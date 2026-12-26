@@ -2494,7 +2494,7 @@
       "name": "Library",
       "heading": "Everything you've downloaded, in one place",
       "body": "Browse your downloads by what they are, such as music, shows, films and podcasts, long after they have left the queue.",
-      "point1": "It notices when you move or delete a file outside Arroxy",
+      "point1": "Like Downloads, it notices when you move or delete a file outside Arroxy",
       "point2": "It works the same in the app, the CLI and your AI agent"
     },
     "subscriptions": {
@@ -2508,7 +2508,7 @@
       "name": "Live",
       "heading": "Record a live stream",
       "body": "Record a stream from now or from its start, until it ends or a time you choose.",
-      "point1": "A stream that hasn't started waits, and Arroxy tells you what it is waiting for",
+      "point1": "A stream that hasn't started waits, and its recording begins when the stream does",
       "point2": "The finished file is marked as a live recording"
     },
     "remoteAccess": {
@@ -2591,21 +2591,21 @@
     "themes": {
       "name": "Your own themes",
       "heading": "Make your own, or add one from a file",
-      "body": "Choose your theme's colours for light and for dark, or add a theme from a file.",
+      "body": "Choose all of a theme's colours, not just its accent, for light and for dark, or add a theme from a file.",
       "point1": "Themes are one small file, easy to share",
       "point2": "A theme can't load anything from the internet, and one click turns it off"
     },
     "subtitleEditor": {
       "name": "Subtitle editor",
       "heading": "Fix a download's subtitles, or translate them",
-      "body": "Correct wrong words, move lines that show too early or too late, and get the subtitles in another language. It isn't decided yet: your vote helps.",
+      "body": "Correct wrong words, move lines that show too early or too late, and translate the subtitles into another language. It isn't decided yet: your vote helps.",
       "point1": "The subtitles you downloaded would be kept, so you could go back to them",
       "point2": "Translating would use an AI model on your computer, or your own key for an online one"
     },
     "videoDetails": {
       "name": "Video details",
       "heading": "Save a video's description and comments without the video",
-      "body": "Arroxy would save what a site shows about a video: its description, its comments, and facts such as its title, channel and date. It isn't decided yet: your vote helps.",
+      "body": "You can already save a video's description, or an info file with its title and date, beside a download. Video details would save these on their own, and the video's comments too. It isn't decided yet: your vote helps.",
       "point1": "The video itself wouldn't be downloaded, so it would take little space",
       "point2": "Reading the comments of a popular video could take a while"
     },
@@ -2626,7 +2626,7 @@
     "fileHosts": {
       "name": "File hosting sites",
       "heading": "Download from sites where people share files by link",
-      "body": "Arroxy would download the files people share on such sites, with a paid account of yours or without one. It isn't decided yet: your vote helps.",
+      "body": "Arroxy can already save a file whose link leads straight to it, and pictures and videos from some of these sites. With this, Arroxy would save any file from these sites' pages, with or without a paid account. It isn't decided yet: your vote helps.",
       "point1": "Without a paid account, a site's waiting times and limits would stay",
       "point2": "These sites change often, so some would stop working from time to time"
     },

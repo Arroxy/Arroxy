@@ -1848,7 +1848,7 @@ export const notices = {
   // The same, where a login can start Arroxy: whether it should.
   start_at_login_unanswered: c(
     "config",
-    "Open Arroxy when you log in? It then goes on with downloads and checks subscriptions without you opening it. Until you answer, it doesn't start at login",
+    "Open Arroxy when you log in? Your downloads then continue without you opening it. Until you answer, it doesn't start at login",
   ), // actions start_at_login, turn_off_start_at_login
   profile_removed_active: c(
     "choice",
