@@ -1,0 +1,1 @@
+In a narrow window, the bar of selected downloads shows as many of its buttons as fit.

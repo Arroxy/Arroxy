@@ -16,6 +16,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { flushSync } from "react-dom";
 import { sortText } from "@arroxy/client/file";
 import { keptLine, keptOf, makesTranscript } from "@arroxy/client/status";
 import { noticeWhy } from "@arroxy/client/text";
@@ -46,7 +47,7 @@ import {
 } from "@/components/task-bits";
 import { Hinted, isCut } from "@/components/hint";
 import { keysText } from "@/components/shortcut";
-import { keysOf, useArea, useCommand } from "@/commands/dispatch";
+import { keysOf, runCommand, useArea, useCommand } from "@/commands/dispatch";
 import { ariaKeys, type Keys } from "@/commands/keys";
 import { NoticeIcon } from "@/components/notice";
 import {
@@ -200,6 +201,18 @@ const MeasureCtx = createContext<((el: HTMLElement | null) => void) | undefined>
 /** The list's long-press on a row (`useTaskList`'s `press`). */
 const PressCtx = createContext<(key: string) => void>(() => undefined);
 
+/** What the bulk selection `of` was asked to do and hasn't shown done yet (`TaskListState.onSet`). */
+type Work = {
+  /** Its own, whatever its selection has lost since. */
+  readonly key: object;
+  readonly of: Selection;
+  /** What it could do at the first press. */
+  readonly actions: ReadonlyArray<Action>;
+  readonly going: number;
+  /** The codes of those the core refused or that failed, not pressed again since. */
+  readonly refused: ReadonlyArray<string>;
+};
+
 // The troubles open now, kept for the window's life, so a trouble opened
 // stays open as its rows change, Downloads is left and shown again, or a
 // Find unfolds it for a while.
@@ -253,6 +266,13 @@ export function useTaskList({
   onSelect: (id: string | undefined, through?: ReadonlyArray<string>) => void;
 }) {
   const [chosen, setSel] = useState<Selection>(none);
+  const [work, drawWork] = useState<Work>();
+  const nowWork = useRef(work);
+  const setWork = (to: Work) => {
+    nowWork.current = to;
+    drawWork(to);
+  };
+  const working = work?.of === chosen && work.going > 0 ? work : undefined;
   const [opened, setOpened] = useState<ReadonlySet<string>>(() => new Set(openTroubles));
   /** What finished or was cancelled under these lists, of what the filters leave. */
   const finishedIn = (lists: ReadonlyArray<string>) => ({
@@ -365,7 +385,11 @@ export function useTaskList({
   const kept = prune(chosen, (id) => !elsewhere.complete || there.has(id));
   // A pick the core no longer has goes for good, so a later read can't bring it back.
   useEffect(() => {
-    if (kept !== chosen) setSel(kept);
+    if (kept === chosen) return;
+    setSel(kept);
+    // Work that ends before the next draw finds it.
+    nowChosen.current = kept;
+    if (nowWork.current?.of === chosen) setWork({ ...nowWork.current, of: kept });
   }, [kept, chosen]);
   const own = follow(kept, everyRow);
   // Whether a selection is just what the details show: that task, or the
@@ -469,7 +493,10 @@ export function useTaskList({
     if (own !== "none") setMenu({ of: at.row, at, open: true });
   };
   const pick = (key: string, how: How, from?: string) => {
-    setSel(pickAmong(sel, rows, key, how, from));
+    // A selection at work has done its part: a pick meanwhile adds nothing to it, though a row
+    // of it can still be taken out.
+    const drops = how === "toggle" && rows.some((r) => r.key === key && isPicked(sel, r));
+    setSel(pickAmong(working && !drops ? none : sel, rows, key, how, from));
     // Adding to a long-press's selection keeps it on; any pick after a right click's is its own.
     if (how === "plain" || begun === "menu") setBegun(undefined);
     const row = rows.find((r) => r.key === key);
@@ -490,7 +517,7 @@ export function useTaskList({
   // A long-press: while a selection is on it adds or removes the row; else it
   // starts one of the row alone, opening nothing.
   const press = (key: string) => {
-    if (bulk) return pick(key, "toggle");
+    if (bulk && !working) return pick(key, "toggle");
     setSel(choose(none, rows, key, "plain"));
     setBegun("press");
   };
@@ -555,23 +582,50 @@ export function useTaskList({
     /** Moves the files of these downloads to the trash, those of a finished list's row all of them. */
     trash: files.trash,
     /**
-     * Runs an action from the bulk bar, which closes once the window shows it done; one the
-     * core refused, that failed, or that asks in the side pane first leaves the selection to press
-     * again.
+     * Runs an action from the bulk bar, which closes once the window shows it done, with every
+     * other pressed meanwhile; one the core refused, that failed, or that asks in the side pane
+     * first leaves the selection to press again.
      */
     onSet: (a: Action) => {
-      const sent = run(a, undefined, { tasks: pickedTasks });
-      return sent?.then((r) => {
-        if (r === undefined || unsavedIn(r)) return;
-        // A selection made meanwhile stays; one whose downloads all left still gives its focus back.
-        if (nowChosen.current !== chosen && nowChosen.current.picked.size > 0) return;
-        // A focus that has moved on meanwhile stays where it is.
-        const at = document.activeElement;
-        const here = at === null || at === document.body || at.closest("[role=toolbar]") !== null;
-        // By now the rows may have moved to a long list's end, where it mustn't follow them.
-        if (here) close({ preventScroll: true });
-        else setSel(none);
-      });
+      // As the core offers it now: another's work may have changed the downloads since the bar drew it.
+      const live = setActions.find((o) => o.code === a.code) ?? a;
+      const sent = run(live, undefined, { tasks: pickedTasks });
+      if (sent === undefined) return undefined;
+      const last = nowWork.current;
+      const at =
+        last?.of === chosen && last.going > 0
+          ? last
+          : { key: {}, of: chosen, actions: setActions, going: 0, refused: [] };
+      const others = at.refused.filter((code) => code !== a.code);
+      setWork({ ...at, going: at.going + 1, refused: others });
+      // One pressed on another selection since has its own.
+      const ended = (saved: boolean) => {
+        const was = nowWork.current;
+        if (was?.key !== at.key) return undefined;
+        const refused = saved ? was.refused : [...was.refused, a.code];
+        const now = { ...was, going: was.going - 1, refused };
+        setWork(now);
+        return now;
+      };
+      return sent.then(
+        (r) => {
+          const now = ended(r !== undefined && unsavedIn(r) === undefined);
+          if (now === undefined || now.going > 0 || now.refused.length > 0) return;
+          // A selection made meanwhile stays; one whose downloads all left still gives its focus back.
+          if (nowChosen.current !== now.of) return;
+          // A focus that has moved on meanwhile stays where it is.
+          const focus = document.activeElement;
+          const here =
+            focus === null || focus === document.body || focus.closest("[role=toolbar]") !== null;
+          // By now the rows may have moved to a long list's end, where it mustn't follow them.
+          if (here) close({ preventScroll: true });
+          else setSel(none);
+        },
+        (e: unknown) => {
+          ended(false);
+          throw e;
+        },
+      );
     },
     groups: shown,
     rows,
@@ -584,6 +638,13 @@ export function useTaskList({
     bulk,
     /** What a bulk selection can do; none until the core says. */
     setActions,
+    /**
+     * The same as its bar shows it: while any of it is at work, as it was at the first press, so
+     * no Resume takes the place of the Pause just pressed.
+     */
+    barActions: working?.actions ?? setActions,
+    /** Whether an action of the bulk selection is at work (`onSet`). */
+    working: working !== undefined,
     menus: { menu, setMenu, ask, place, removes },
     hiddenCount: hidden(sel, rows),
     pick,
@@ -606,7 +667,7 @@ export function useTaskList({
     },
     press,
     selectAll: () => {
-      setSel(allAmong(sel, rows));
+      setSel(allAmong(working ? none : sel, rows));
       if (begun === "menu") setBegun(undefined);
     },
     /** Drops what is picked; none while that is just what the details show, which closing them drops. */
@@ -2145,6 +2206,9 @@ function TaskRow({
   );
 }
 
+// The bar's room for two actions and Copy links (`BulkBar`).
+const ALL_FIT = 3;
+
 /**
  * What a bulk selection can do, in its filters' place: ✕ with the count,
  * the two actions that take the most of the selected rows (fewer where the
@@ -2153,7 +2217,8 @@ function TaskRow({
  * and its hint names them. `filter`: the filter shown, when it isn't All.
  * `copyLinks`: offers Copy links, which puts the selected downloads' links
  * on the clipboard, one to a line, an open finished list's row standing for its entries and
- * a closed one's giving the list's own link; it sits under More where the bar is narrow.
+ * a closed one's giving the list's own link; it is the first to go under More where the bar
+ * is narrow.
  */
 export function BulkBar({
   list,
@@ -2171,13 +2236,16 @@ export function BulkBar({
   const label = useActionText();
   const { menu, setMenu, place } = list.menus;
   const selection = ids.join(" ");
-  // While one of its buttons is at work the bar stays as it was at the press, so no
-  // Resume takes the place of the Pause just pressed.
-  const [working, setWorking] = useState<{
-    readonly selection: string;
-    readonly actions: ReadonlyArray<Action>;
-  }>();
-  const actions = working?.selection === selection ? working.actions : list.setActions;
+  // The bar is in Find's place, and has nothing left to do but show the work.
+  useCommand(
+    "find",
+    () => {
+      flushSync(() => list.clear?.());
+      runCommand("find");
+    },
+    { enabled: () => list.working },
+  );
+  const actions = list.barActions;
   const kept = actions.filter((a) => !a.deletes);
   const last = actions.filter((a) => a.deletes);
   // Placed as the core's answer brings them, so a button never moves under the pointer.
@@ -2188,11 +2256,11 @@ export function BulkBar({
     kept.filter((a) => !opensPane(a)),
   );
   if (placing !== ranked) setRanked(placing);
-  // As many of the two as the bar holds, and below none, those that delete go
-  // under More too; a resize tries two again, and measures again even where
-  // it already held two, as when a side pane opens beside the list.
+  // As many of the two as the bar holds, and Copy links while it holds more; below none, those
+  // that delete go under More too. A resize tries all again, and measures again even where the
+  // bar already held them, as when a side pane opens beside the list.
   const bar = useRef<HTMLDivElement>(null);
-  const [room, setRoom] = useState(2);
+  const [room, setRoom] = useState(ALL_FIT);
   const [, setWidth] = useState(0);
   useLayoutEffect(() => {
     const el = bar.current;
@@ -2204,13 +2272,13 @@ export function BulkBar({
     const el = bar.current;
     if (!el) return;
     const watch = new ResizeObserver(([e]) => {
-      setRoom(2);
+      setRoom(ALL_FIT);
       setWidth(e?.contentRect.width ?? 0);
     });
     watch.observe(el);
     return () => watch.disconnect();
   }, [selection]);
-  const most = shownActions(placing, kept, Math.max(room, 0));
+  const most = shownActions(placing, kept, Math.min(Math.max(room, 0), 2));
   const more = kept.filter((a) => !most.has(a.code));
   const apart = room < 0 ? [] : last;
   const under = room < 0 ? last : [];
@@ -2244,11 +2312,7 @@ export function BulkBar({
       className: cn(a.deletes && "text-destructive", isHeld(a) && "opacity-50"),
       disabled: isHeld(a),
       focusableWhenDisabled: true,
-      press: () => {
-        const sent = onRun(a);
-        if (sent) setWorking({ selection, actions });
-        return sent?.finally(() => setWorking(undefined));
-      },
+      press: () => onRun(a),
     };
     return every(a) ? (
       <WorkingButton key={a.code} {...props}>
@@ -2268,7 +2332,8 @@ export function BulkBar({
       onClick={() => {
         void onRun(a);
         // Its menu closes with the press, so nothing here could show it at work.
-        if (!a.confirm && !opensPane(a)) onDeselect();
+        // While a button is, the bar closes with the last to end.
+        if (!a.confirm && !opensPane(a) && !list.working) onDeselect();
       }}
     >
       {every(a) ? (
@@ -2309,8 +2374,8 @@ export function BulkBar({
       );
   // Their files, whatever the bar has room for: under More, last.
   const filed = withFiles(list.pickedTasks, list.within);
-  const showCopy = links.length > 0 && room >= 0;
-  const underCopy = links.length > 0 && room < 0;
+  const showCopy = links.length > 0 && room === ALL_FIT;
+  const underCopy = links.length > 0 && !showCopy;
   const items = (
     these: ReadonlyArray<Action>,
     copied: boolean,
