@@ -2453,6 +2453,10 @@
         "text": "Already in Downloads: Download again adds another copy",
         "note": "Line under the tiles when the link's video is already in the Downloads list (waiting, downloading or paused): the Download again button adds a second copy."
       },
+      "allHad": {
+        "text": "You already have this whole list. To download any of it again, open “Choose first…”",
+        "note": "Line under the add panel's Download tile, which is off, when the person already has every video of the pasted playlist or channel. “Choose first…” is the button below it, add.bar.chooseFirst: word it the same."
+      },
       "list": {
         "text": "Download: {does}",
         "note": "Line under the tiles for a list: what Download will take of it. {does} is one of the list phrases, such as 'the first 100 of 300 (All 300 in its ▾)'."

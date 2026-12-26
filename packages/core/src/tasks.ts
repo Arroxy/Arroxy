@@ -6080,6 +6080,12 @@ export const makeTasks = (
   };
   const coveredSize = (covered: ReadonlyArray<Cover>) => sumSizes(covered.map((c) => c.size));
 
+  // Whether it is a list its Download takes whole and would skip whole, since
+  // the library has each entry.  One a how many cuts short isn't: another how
+  // many may take what is new.
+  const hasWhole = ({ size: { known, count = 0, skipped = 0 }, list: q }: Cover): boolean =>
+    known && count > 0 && skipped >= count && q?.total !== undefined && count >= q.total;
+
   // The lane a step is readied in (ARCHITECTURE.md, Waits, "Start now
   // jumps the queue", and Questions, "A question holds back only the step
   // that uses its answer"): a task started now runs beside the turns; the
@@ -12845,7 +12851,12 @@ export const makeTasks = (
           ],
           size: pausedSize(size, coverAddsPaused(covered, a, code.endsWith("_paused"))),
         }));
-      const accepts = downloads(["accept", "answer_paused"], {});
+      // Not where all it covers is lists the person has whole: it would only
+      // add an empty row of each.  Their questions still take entries picked
+      // to be downloaded again.
+      const accepts = covered.every((c) => hasWhole(c))
+        ? []
+        : downloads(["accept", "answer_paused"], {});
       // Download again: the same Download with `again`, which makes another
       // copy, offered on a look-up of one link whose item Downloads already
       // makes or the library has (`verdictOfLookUp`), so a client's Download

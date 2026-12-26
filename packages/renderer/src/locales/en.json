@@ -675,6 +675,7 @@
       "fileNoProfile": "A file is saved as it is, in {folder}. The profile “{profile}” isn't used for it.",
       "fileRestarts": "This site can't continue a stopped download, so a pause starts it over.",
       "inDownloads": "Already in Downloads: Download again adds another copy",
+      "allHad": "You already have this whole list. To download any of it again, open “Choose first…”",
       "list": "Download: {does}",
       "listFirstOf": "the first {kept, number} of {total, number} (All {total, number} in its ▾)",
       "listFirst": "the first {kept, number}",

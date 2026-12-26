@@ -1043,6 +1043,16 @@ function Panel({
   };
   // Which part of the list Download takes; none when it takes the whole, which goes unsaid.
   const listClause = keptOf(kept);
+  // Of a list the person has whole the core offers no Download, so the line says what does work.
+  const allHad =
+    mine &&
+    !listing &&
+    !offered("accept") &&
+    total !== undefined &&
+    total > 0 &&
+    (t?.summary?.list?.had ?? 0) >= total
+      ? x.t("add.does.allHad")
+      : undefined;
   const pausedOf = (code: PausedCode, hint: string, howMany?: number) =>
     function Paused(close: () => void) {
       return (
@@ -1192,7 +1202,7 @@ function Panel({
         "list",
       ),
     ];
-    does = listClause && x.t("add.does.both", { list: theList, does: listClause });
+    does = allHad ?? (listClause && x.t("add.does.both", { list: theList, does: listClause }));
   } else if (kind === "unsaid") {
     const isList = found && isListRow(t);
     const isItem = found && !isList;
@@ -1232,7 +1242,7 @@ function Panel({
       ),
     ];
     does = isList
-      ? listClause && x.t("add.does.unsaidList", { does: listClause })
+      ? (allHad ?? (listClause && x.t("add.does.unsaidList", { does: listClause })))
       : isItem
         ? // Where the copy is, known only once the plan of the link itself says so.
           itemAgain && verdict !== undefined
@@ -1258,7 +1268,7 @@ function Panel({
     );
     does =
       kind === "list"
-        ? listClause && x.t("add.does.list", { does: listClause })
+        ? (allHad ?? (listClause && x.t("add.does.list", { does: listClause })))
         : kind === "item"
           ? again
             ? hadSays
