@@ -255,7 +255,6 @@ export function Split({
               panelRef={pane}
               defaultSize={rem(savedWidth() ?? sideUsual)}
               minSize={rem(paneMin)}
-              maxSize={rem(Math.max(paneMin, width - mainMin))}
               groupResizeBehavior="preserve-pixel-size"
               className="flex min-w-0"
             >
