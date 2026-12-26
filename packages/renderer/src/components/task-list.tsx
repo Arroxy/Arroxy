@@ -2146,10 +2146,27 @@ function TaskRow({
           </span>
         </span>
       );
-    if (s.ratio === undefined || !s.key.startsWith("status.fetching")) return undefined;
+    if (!s.key.startsWith("status.fetching")) return undefined;
+    // Of a size the site doesn't say, how much so far.
+    const got = s.values?.["done"];
+    const far =
+      s.ratio !== undefined ? x.percent(s.ratio) : typeof got === "number" ? x.bytes(got) : "";
+    const speed = columns?.visible.speed ? undefined : fetchParts(x, s)?.speed;
     const until = s.values?.["left"];
     const left = columns?.visible.left || typeof until !== "string" ? undefined : x.left(until);
-    return [x.percent(s.ratio), left && x.t("done.also", { what: left })].filter(Boolean).join(" ");
+    const also = (what: string) => <bdi dir={x.dir}>{x.t("done.also", { what })}</bdi>;
+    return (
+      // One line high: what has no room for the whole of it wraps out of sight, the time left
+      // first. Room for the usual digits, so little moves as the numbers change.
+      <span
+        title={statusText(s)}
+        className="flex h-lh flex-wrap gap-x-1 overflow-hidden whitespace-nowrap"
+      >
+        <span className="min-w-[4ch] text-end">{far}</span>
+        {speed && <span className="min-w-[8ch]">{also(speed)}</span>}
+        {left && <span>{also(left)}</span>}
+      </span>
+    );
   };
   return (
     <RowFrame

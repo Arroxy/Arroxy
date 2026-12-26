@@ -443,7 +443,7 @@ A progress bar is blue while its task runs and grey in every other state.
 
 A finished list's notice that it kept nothing (`nothing_kept`, `entries_wrong_kind`), and a finished download's that its link lacked what was asked and Arroxy took what it had (`taken_as_served`), since a plain Finished would hide either,
 shows on its row on a line under the state, as its words with the Info mark in the same grey as the state line, cut at the row's width; it changes neither the state's colour nor its icon.
-In the table it stands in the status's cell in place of Finished, after the state's icon, in two to four words, since a cell cuts a sentence before it says anything; the hint and a screen reader have the whole of it.
+In the table it stands in the status's cell in place of Finished, after the state's icon, in two to four words, or its own sentence where it has no such words, since a cell cuts a long one; the hint and a screen reader have the whole of it.
 A fix it has is in the details.
 
 A cancelled download's row reads dimmed: its title in `muted-foreground` at the normal weight and its picture faded to grey, so among the finished ones what finished stands out from what the user ended, which is most of a busy morning's rows; its state keeps its icon and words.
@@ -609,6 +609,7 @@ Why: a finished download that moved to another screen left the person looking fo
 **Cards or a table, as the person picks on each device.**
 Cards come first for everyone; where there is room for every column, one line offers the table until it is tried or closed.
 The table is the same rows, picks, keys and menus, one line each across the screen's width: a name, then the columns the person keeps, whose order and widths are theirs; a row's main action sits in its status, its button beside ⋯ shows under the pointer or with the keyboard's focus, and the rest is under ⋯.
+A running row's status says the percent (how much so far, of a size nobody says), the speed and the time left, each whole or not at all: where the room is short the time left goes first, then the speed, and one that has a column of its own isn't said twice. The numbers keep the room they usually need, so little beside them moves as they change.
 Under 45 rem, an open pane counted and larger text needing more, cards show and the pick is kept; a phone has cards alone.
 On glass too the table takes the whole width, past the column that cards keep to.
 A heading sorts only by what the core can order, and looks like one that sorts only then; speed and time left never do, as rows would move under the pointer. A sort orders each section by itself: what needs the person and what runs stay on top whatever is sorted by.

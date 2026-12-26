@@ -1,0 +1,1 @@
+In the Downloads table, a running download shows its speed, one not finished yet shows its quality and folder, and a finished one says what it lacks.
