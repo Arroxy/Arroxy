@@ -1180,9 +1180,10 @@ export interface Reading<T> {
  * undefined until the first page, or while `of` is undefined, the last set's
  * until another's first page, and null when the core refuses it.  For a set the core serves by `find` alone, such as
  * one result's passages, which a watch doesn't carry: `changes` is what moves
- * when they do, such as their result's revision.
+ * when they do, such as their result's revision.  `most`: reads the first
+ * that many alone, for a caller that says how many more there are.
  */
-export function useRead<T>(of: object | undefined, changes: unknown): Reading<T> {
+export function useRead<T>(of: object | undefined, changes: unknown, most?: number): Reading<T> {
   const c = useContext(Ctx);
   if (!c) throw new Error("useRead outside StoreProvider");
   const l = c.core;
@@ -1195,14 +1196,14 @@ export function useRead<T>(of: object | undefined, changes: unknown): Reading<T>
       let all: ReadonlyArray<T> = [];
       let after: unknown;
       do {
-        const page = { limit: PAGE, ...(after === undefined ? {} : { after }) };
+        const page = { limit: most ?? PAGE, ...(after === undefined ? {} : { after }) };
         const r = (await l.call("find", { of, page })) as {
           readonly records?: ReadonlyArray<T>;
           readonly next?: unknown;
         };
         if (stale) return;
         all = [...all, ...(r.records ?? [])];
-        after = r.next;
+        after = most === undefined ? r.next : undefined;
         const next = { of: refKey(of), records: all, whole: after === undefined };
         // The same set read again stays whole on the screen until it is.
         setGot((was) => (was.of === next.of && was.whole && !next.whole ? was : next));

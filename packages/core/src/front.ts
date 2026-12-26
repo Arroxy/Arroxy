@@ -1190,6 +1190,24 @@ export const makeFront = (deps: {
     const picked = deps.picked?.() ?? [];
     return picked.length === 0 ? {} : { picked };
   };
+  // The one Stop of all the text being got (`gettingText`).
+  const stopText = {
+    code: "stop_text",
+    message: actions.stop_text.message,
+    call: {
+      _tag: "edit",
+      batch: [{ ref: { _tag: "queue" }, patch: { gettingText: "stop" } }],
+    },
+  };
+  const lossOf = (
+    code: "running" | "getting_text",
+    params: { readonly count: number; readonly of: Obj },
+  ) => ({
+    code,
+    params,
+    message: english(ifStopped[code], params),
+    onUpdate: ifStopped[code].fixed?.["onUpdate"] === true,
+  });
   // `counted`: false for a read cut to none of `queueCounted`, which then
   // aren't what they say.
   const queueRecord = (session: Session, counted = true) =>
@@ -1202,8 +1220,9 @@ export const makeFront = (deps: {
         Effect.map(settings.thisDevice, (d) => d === session.device),
         reset?.notices ?? Effect.succeed([]),
         Effect.map(now, whenDone.view),
+        tasks.transcript.all,
       ]),
-      ([q, told, found, numbers, own, ofReset, { sleepAt, ...sleep }]) => {
+      ([q, told, found, numbers, own, ofReset, { sleepAt, ...sleep }, text]) => {
         const enc = deps.encoders === undefined ? undefined : encoderView(numbers, q.revision);
         const need = needsYou(q, told);
         return {
@@ -1262,6 +1281,7 @@ export const makeFront = (deps: {
           // its notice.
           actions: [
             ...q.actions,
+            ...(text === undefined ? [] : [stopText]),
             ...whenDoneActions(sleep),
             ...(enc?.actions ?? []),
             releaseNotesAction(deps.releaseNotes),
@@ -1315,17 +1335,15 @@ export const makeFront = (deps: {
           ),
           ...sleep,
           ...(sleepAt === undefined ? {} : { sleepAt: rfc3339(sleepAt) }),
-          ifStopped:
-            q.running.length === 0
+          ...(text === undefined ? {} : { gettingText: text }),
+          ifStopped: [
+            ...(q.running.length === 0
               ? []
-              : [
-                  {
-                    code: "running",
-                    params: { count: q.running.length, of: ids(q.running) },
-                    message: english(ifStopped.running, { count: q.running.length }),
-                    onUpdate: ifStopped.running.fixed?.["onUpdate"] === true,
-                  },
-                ],
+              : [lossOf("running", { count: q.running.length, of: ids(q.running) })]),
+            ...(text === undefined
+              ? []
+              : [lossOf("getting_text", { count: text.count, of: text.of })]),
+          ],
         };
       },
     );
@@ -2630,6 +2648,7 @@ export const makeFront = (deps: {
     | { readonly _tag: "tool"; readonly tool: string; readonly item: Item }
     // The queue's Sleep when done, and what only the app sends about it.
     | { readonly _tag: "whenDone"; readonly on: boolean; readonly item: Item }
+    | { readonly _tag: "stopText"; readonly item: Item }
     | { readonly _tag: "sleep"; readonly item: Item }
     | { readonly _tag: "playing"; readonly plays: boolean; readonly item: Item }
     | { readonly _tag: "encoder"; readonly encoder: string; readonly item: Item }
@@ -3597,6 +3616,8 @@ export const makeFront = (deps: {
           item,
           skips: beside(["playing"]),
         } as Planned;
+      if (tag === "queue" && patch["gettingText"] === "stop")
+        return { _tag: "stopText", item, skips: beside(["gettingText"]) } as Planned;
       if (tag === "queue" && "whenDone" in patch)
         return {
           _tag: "whenDone",
@@ -4198,7 +4219,10 @@ export const makeFront = (deps: {
           (item.patch as Obj | undefined)?.["transcript"] !== undefined &&
           (item.ref as Obj | undefined)?.["_tag"] === "result"
             ? [{ path: ["batch", n, "patch", "transcript"], ...said("transcript_never_atomic") }]
-            : [],
+            : item.ref["_tag"] === "queue" &&
+                "gettingText" in ((item.patch as Obj | undefined) ?? {})
+              ? [{ path: ["batch", n, "patch", "gettingText"], ...said("transcript_never_atomic") }]
+              : [],
         );
         if (texts.length > 0)
           return yield* refuse({
@@ -4581,6 +4605,20 @@ export const makeFront = (deps: {
               outcome: known ? "changed" : "refused",
               changed: [],
               skipped: known ? [] : [skipEntry("not_found", {}, undefined, 1, x.item.ref)],
+              reach: noReach,
+              notices: [],
+            });
+            continue;
+          }
+          if (x._tag === "stopText") {
+            const going = dryRun
+              ? tasks.transcript.results().length > 0
+              : yield* tasks.transcript.stopAll(session);
+            results.push({
+              ref: x.item.ref,
+              outcome: going ? "changed" : "unchanged",
+              changed: going ? [["gettingText"]] : [],
+              skipped: [],
               reach: noReach,
               notices: [],
             });

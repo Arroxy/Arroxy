@@ -3028,7 +3028,8 @@ export const makeTasks = (
         if (c.type !== "task" || c.progress === true) continue;
         counted.push(c.key);
         const result = workingFor.get(c.key);
-        if (result !== undefined) all.push({ type: "result", key: result });
+        if (result !== undefined)
+          all.push({ type: "result", key: result }, { type: "queue", key: "" });
       }
       // Progress alone, the most frequent change, asks nothing.
       const none = new Map<string, never>();
@@ -16992,7 +16993,45 @@ export const makeTasks = (
       workingFor.delete(t.id);
       yield* removeNow(t.id);
       yield* addGoesWithLast(t as TaskRow);
-      if (t.of_result !== null) yield* hub.publish({ type: "result", key: t.of_result });
+      if (t.of_result !== null)
+        yield* hub.publishAll([
+          { type: "result", key: t.of_result },
+          { type: "queue", key: "" },
+        ]);
+    });
+  // All that goes on, for the queue's record (contract, `gettingText`), and
+  // its Stop, which answers whether it ended any.  Every cancel is stored
+  // before the first is brought in line, as `writeWants` does: else each that
+  // stops frees its slot for the next in line, which asks its site for nothing.
+  const allGoing = Effect.gen(function* () {
+    const ids = [...workingFor.keys()];
+    if (ids.length === 0) return undefined;
+    const [first] = yield* sql<{ id: string; added: number }>`
+      SELECT id, added FROM tasks_tasks WHERE id IN (SELECT value FROM json_each(${JSON.stringify(ids)}))
+      ORDER BY added, rowid LIMIT 1`;
+    if (first === undefined) return undefined;
+    const busy = new Set([...sites().runningTasks(), ...media().runningTasks()]);
+    const wait = ids.some((id) => busy.has(id))
+      ? undefined
+      : (yield* transcriptGoing(workingFor.get(first.id)!))?.wait;
+    return {
+      count: ids.length,
+      since: rfc3339(first.added as Micros),
+      ...(wait === undefined ? {} : { wait }),
+      of: { _tag: "result", where: { gettingText: true } },
+    };
+  });
+  const stopAllText = (session: Session) =>
+    Effect.gen(function* () {
+      const by = stampedBy(yield* stamp, session);
+      const stored = yield* sql.withTransaction(
+        Effect.forEach([...workingFor.keys()], (id) =>
+          Effect.map(storeWant(id, "cancelled", by), (was) => ({ id, was })),
+        ),
+      );
+      const there = stored.filter((x) => x.was !== undefined);
+      for (const x of there) yield* locked(x.id)(wantStored(x.id, "cancelled", x.was));
+      return there.length > 0;
     });
   // At a start: those a stop or a crash left go on, but one that had ended,
   // or whose result was removed.
@@ -28288,6 +28327,9 @@ export const makeTasks = (
       stop: stopTranscript,
       going: transcriptGoing,
       settled: transcriptSettled,
+      results: () => [...workingFor.values()],
+      all: allGoing,
+      stopAll: stopAllText,
     },
 
     // The writes that put downloads of an earlier Arroxy here, for the

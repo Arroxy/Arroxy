@@ -3013,6 +3013,15 @@ const recordText = (
     if (figure !== undefined)
       lines.push(`  progress: ${w.figure(figure, r["unsized"] as number | undefined)}`);
     if (r["doneForNow"] === true) lines.push(`  ${say("tree.doneForNow")}`);
+    // The transcripts being got, which are no downloads, and what they wait for.
+    const text = r["gettingText"] as Obj | undefined;
+    if (text !== undefined) {
+      lines.push(`  getting transcripts: ${String(text["count"])}  ${list(text["of"] as Obj)}`);
+      const wait = text["wait"] as Obj | undefined;
+      const hold = wait?.["hold"] as Coded | undefined;
+      if (wait !== undefined)
+        lines.push(`    ${hold === undefined ? "waiting their turn" : w.code("hold", hold)}`);
+    }
     // Sleep when done: its countdown, what it waits for, or why it isn't offered.
     const sleeps =
       typeof r["sleepAt"] === "string"

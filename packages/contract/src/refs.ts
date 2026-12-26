@@ -344,6 +344,7 @@ export const ResultWhere = where("Result", ResultId, {
   made: optDescribed(Between, "Made in this span"),
   from: optDescribed(arr(ResultId), "Made by an action on one of these results"),
   list: optDescribed(arr(ItemKey), "Of items these lists hold, nested lists included"),
+  gettingText: optDescribed(Yes, "Whose transcript is being got from its site now"),
 });
 
 export const ProfileWhere = where("Profile", ProfileKey, {

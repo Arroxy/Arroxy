@@ -2087,6 +2087,8 @@ export const makeLibrary = (
   // Whether a search over results looks in what they say too: not while the
   // area that shows where they say it is off, so none is found unexplained.
   searchesSaid = true,
+  // The results whose text is being got now (`where.gettingText`), which Tasks knows.
+  gettingText: () => ReadonlyArray<string> = () => [],
 ) => {
   // The items the lists hold, nested lists included (`where.list`), which
   // sit above Library; the daemon wires them in.
@@ -8292,6 +8294,9 @@ export const makeLibrary = (
         ids === undefined ? [] : [sql`r.id IN (SELECT value FROM json_each(${json(ids)}))`],
         w.item === undefined ? [] : [itemsIn(w.item)],
         held === undefined ? [] : [itemsIn(held)],
+        w.gettingText === undefined
+          ? []
+          : [sql`r.id IN (SELECT value FROM json_each(${json(gettingText())}))`],
         w.site === undefined
           ? []
           : [sql`r.item_site IN (SELECT value FROM json_each(${json([...siteKeys(w.site)])}))`],

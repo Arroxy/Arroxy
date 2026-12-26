@@ -2387,6 +2387,7 @@ export const actions = {
   // the one that stops it.
   get_transcript: a("Get the transcript"),
   stop_transcript: a("Stop getting the transcript"),
+  stop_text: a("Stop getting transcripts"), // all of them, at once
   // The edit that writes a kept transcript beside the result's file, in the
   // format its slot takes, text with times as written.
   save_transcript: a("Save the transcript as a file"),
@@ -2894,6 +2895,7 @@ export const actionOn = {
   find_it: ["result", "task"],
   get_transcript: ["result"],
   stop_transcript: ["result"],
+  stop_text: ["queue"],
   save_transcript: ["result"],
   pick_result_file: ["result"],
   use_this_file: ["result"],
@@ -3676,6 +3678,11 @@ export const ifStopped = {
   running: q(
     true,
     "{count, plural, one {# download stops and resumes} other {# downloads stop and resume}} at the next start",
+    counted,
+  ),
+  getting_text: q(
+    true,
+    "{count, plural, one {# transcript being got stops and resumes} other {# transcripts being got stop and resume}} at the next start",
     counted,
   ),
 };

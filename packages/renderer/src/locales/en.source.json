@@ -1296,6 +1296,14 @@
       "text": "{count, plural, one {# is paused separately and stays paused.} other {# are paused separately and stay paused.}}",
       "note": "Second sentence of the banner shown while all downloads are paused, beside the Resume downloads button: that button will not continue the downloads the person paused one by one or added paused. {count} is how many of those there are. Plural by count."
     },
+    "gettingText": {
+      "text": "{count, plural, one {Getting # transcript} other {Getting # transcripts}}",
+      "note": "Line on top of Downloads, with a spinner and a Stop button, while Arroxy gets the transcripts (what is said, as text) of finished downloads from their sites. A press opens the list of which. {count} is how many are still to come. Plural by count."
+    },
+    "gettingTextMore": {
+      "text": "{count, plural, one {and # more} other {and # more}}",
+      "note": "Last line of the opened list of finished downloads whose transcripts are being got, when it shows only the first ones. {count} is how many it leaves out."
+    },
     "profileRemoved": {
       "text": "Your profile {profile} was removed, so yours is now {now}",
       "note": "Line at the top of Downloads, with the buttons Restore and Dismiss: the profile (saved settings set) this person used was deleted by another app or from another device, so Arroxy picked them another. {profile} is the removed profile's name; {now} is the name of the one they use now."

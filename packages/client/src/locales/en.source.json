@@ -1542,6 +1542,10 @@
       "text": "Stop getting the transcript",
       "note": "Button in place of “Get the transcript” while Arroxy is getting it: stops that, and the downloaded file stays as it is."
     },
+    "stop_text": {
+      "text": "Stop getting transcripts",
+      "note": "Button on the line on top of Downloads that says how many transcripts are being got: stops them all at once. The downloaded files stay as they are."
+    },
     "save_transcript": {
       "text": "Save the transcript as a file",
       "note": "Button on a downloaded video or audio file that has a transcript: writes the text of what is said as a file beside the downloaded one, in the format the person picks."
@@ -3023,6 +3027,10 @@
     "running": {
       "text": "{count, plural, one {# download stops and resumes at the next start} other {# downloads stop and resume at the next start}}",
       "note": "Line in a quit confirmation listing what happens if Arroxy stops. {count} is the number of downloads in progress that pause and continue when the app next starts."
+    },
+    "getting_text": {
+      "text": "{count, plural, one {# transcript being got stops and resumes at the next start} other {# transcripts being got stop and resume at the next start}}",
+      "note": "Line in a quit confirmation listing what happens if Arroxy stops: it is getting that many transcripts (what is said, as text) of finished downloads from their sites, and goes on with them when it runs again."
     }
   },
   "update_how": {

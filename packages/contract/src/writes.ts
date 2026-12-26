@@ -650,6 +650,8 @@ export const QueueW = writable(
     // and null once none does: the queue isn't done for now meanwhile.  It
     // goes with the app's session.
     playing: nullOr(Yes),
+    // Ends the getting of every finished download's text (action `stop_text`).
+    gettingText: enumOf("GettingTextAct", { stop: "Stop getting them all" }),
     retryTool: OwnText,
     // Tests a graphics card's encoder again (action `test_encoder`).
     testEncoder: EncoderId,

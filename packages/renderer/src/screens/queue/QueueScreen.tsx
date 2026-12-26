@@ -16,6 +16,7 @@ import { useActionText } from "@/view/action";
 import { pasteIsOne } from "@/view/paste";
 import { questionOf } from "@/view/task";
 import { DownloadsList, useDownloadsList } from "./DownloadsList";
+import { GettingText } from "./GettingText";
 import { LinksOffer } from "./LinksOffer";
 import { useAddFlow } from "./addFlow";
 import { PasteBar } from "./PasteBar";
@@ -90,6 +91,7 @@ export function QueueScreen({
               </WorkingButton>
             </div>
           ) : null}
+          <GettingText queue={s.queue} run={list.run} />
           <LinksOffer />
           {told.map((n) => {
             const imported =

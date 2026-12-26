@@ -353,6 +353,8 @@
     "speed": "{speed}/s",
     "pausedBanner": "Downloads are paused. Nothing starts until you resume them.",
     "pausedBannerStay": "{count, plural, one {# is paused separately and stays paused.} other {# are paused separately and stay paused.}}",
+    "gettingText": "{count, plural, one {Getting # transcript} other {Getting # transcripts}}",
+    "gettingTextMore": "{count, plural, one {and # more} other {and # more}}",
     "profileRemoved": "Your profile {profile} was removed, so yours is now {now}",
     "profileHidden": "Your profile {profile} was hidden, so yours is now {now}",
     "find": "Find",

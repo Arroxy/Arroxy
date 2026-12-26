@@ -411,6 +411,9 @@ const setup = Effect.gen(function* () {
     ),
     undefined,
     rules.sponsorBlockCovers,
+    undefined,
+    undefined,
+    () => tasks.transcript.results(),
   );
   type Gate = { readonly entered: Deferred.Deferred<void>; readonly go: Deferred.Deferred<void> };
   const gates: {
@@ -26060,7 +26063,7 @@ const settledTranscript = (h: Effect.Success<typeof setup>, ref: Rec) =>
   h.untilResult(ref, (r) => r["transcriptGetting"] === undefined);
 
 it.effect(
-  "Get the transcript asks the site for the captions alone and keeps their text with the finished file, which stays as it was whatever the defaults ask; a second press joins the first, a pause of the queue doesn't hold it, and no list or count of downloads has it",
+  "Get the transcript asks the site for the captions alone and keeps their text with the finished file, which stays as it was whatever the defaults ask; a second press joins the first, a pause of the queue doesn't hold it, and no list or count of downloads has it, but the queue says it goes on and that a stop interrupts it",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -26092,7 +26095,6 @@ it.effect(
           queue: [
             queue["tasks"],
             queue["sections"],
-            queue["ifStopped"],
             cut.flatMap((e) => (e["_tag"] === "projected" ? [e["record"]["fields"]] : [])),
           ],
         };
@@ -26110,6 +26112,13 @@ it.effect(
       yield* h.probe(captioned());
       const f = yield* Queue.take(h.fetches);
       expect(f.step.kind).toBe("subtitles");
+      const queue = h.call("get", { ref: { _tag: "queue" } });
+      const busy = yield* queue;
+      expect(busy["gettingText"]).toMatchObject({ count: 1 });
+      expect(busy["gettingText"]["wait"]).toBeUndefined();
+      expect(busy["ifStopped"]).toMatchObject([{ code: "getting_text", params: { count: 1 } }]);
+      const found = yield* h.call("find", { of: busy["gettingText"]["of"] });
+      expect(found["records"].map((r: Rec) => r["ref"])).toEqual([ref]);
       // Its folder may take no new file.
       expect(f.work.startsWith(folder)).toBe(false);
       expect(yield* lists).toEqual(before);
@@ -26120,6 +26129,7 @@ it.effect(
       expect(codesOf(got)).not.toContain("get_transcript");
       expect(tree(folder)).toEqual(["One [one].m4a"]);
       expect(fs.readFileSync(path.join(folder, "One [one].m4a")).equals(media)).toBe(true);
+      expect(yield* queue).not.toHaveProperty("gettingText");
       expect(h.passes.length).toBe(passes);
       expect(yield* lists).toEqual(before);
       // Nothing of it stays.
@@ -26173,7 +26183,12 @@ it.effect(
 
       yield* transcriptAct(h, ref, "get");
       yield* Queue.take(h.probes);
-      expect(yield* transcriptAct(h, ref, "stop")).toBe("changed");
+      // The queue's one Stop, for all that go on.
+      const all = yield* h.call("get", { ref: { _tag: "queue" } });
+      yield* send(
+        h,
+        (all["actions"] as ReadonlyArray<Rec>).find((a) => a["code"] === "stop_text")!,
+      );
       const stopped = yield* settledTranscript(h, ref);
       expect(stopped["transcriptChecked"]).toEqual(last["transcriptChecked"]);
       expect(codesOf(stopped)).toContain("get_transcript");

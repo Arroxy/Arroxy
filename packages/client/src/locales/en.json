@@ -414,6 +414,7 @@
     "find_it": "Find it",
     "get_transcript": "Get the transcript",
     "stop_transcript": "Stop getting the transcript",
+    "stop_text": "Stop getting transcripts",
     "save_transcript": "Save the transcript as a file",
     "pick_result_file": "Point at the file",
     "use_this_file": "Use {path}",
@@ -831,7 +832,8 @@
   "if_stopped": {
     "checks_stop": "{count, plural, one {# subscription stops being checked until Arroxy runs again} other {# subscriptions stop being checked until Arroxy runs again}}",
     "live_gap": "{count, plural, one {# live recording will have a gap} other {# live recordings will have a gap}}",
-    "running": "{count, plural, one {# download stops and resumes at the next start} other {# downloads stop and resume at the next start}}"
+    "running": "{count, plural, one {# download stops and resumes at the next start} other {# downloads stop and resume at the next start}}",
+    "getting_text": "{count, plural, one {# transcript being got stops and resumes at the next start} other {# transcripts being got stop and resume at the next start}}"
   },
   "update_how": {
     "through_core": "Arroxy updates itself",

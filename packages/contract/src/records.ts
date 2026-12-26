@@ -122,6 +122,7 @@ import {
   ProfileOne,
   QueueOne,
   Ref,
+  ResultMany,
   ResultOne,
   SchemaOne,
   ThumbnailOne,
@@ -1090,6 +1091,15 @@ export const QueueRecord = record("queue", OwnText, QueueOne, {
   // or a closed lid): a start time waits, a video plays in Arroxy, or Sleep
   // when done is on and the queue isn't done for now.
   keepAwake: opt(Yes),
+  // The text being got for finished downloads, such as transcripts
+  // (`get_transcript`): how many go on, since when the first of them, and
+  // `wait`, what the first in line waits for while none runs.  They are no
+  // downloads, so no other count, figure or section here has them, but they
+  // take slots and sites' limits as downloads do, so a client shows this beside
+  // the downloads: else nothing says where a slot went.  `stop_text` ends them
+  // all.  Named for the text, not for transcripts, as other text got for
+  // finished downloads counts here too.  Absent while none goes on.
+  gettingText: opt(struct({ count: Schema.Int, since: Instant, wait: opt(Wait), of: ResultMany })),
   // What a `stop` would cost now, which Quit shows first: checks that stop
   // until Arroxy runs again, live recordings that get a gap, ….
   ifStopped: arr(coded("IfStoppedCode", ifStopped, IfStoppedCode, { onUpdate: Schema.Boolean })),

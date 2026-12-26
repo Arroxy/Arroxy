@@ -923,6 +923,8 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Inside, a task of the item's link makes it, asking the site for the captions in the language spoken alone and nothing of a profile or the defaults (`tasks.ts`, `getTranscript`; `kindUses.ts`, `textOnly`).
   The result it works for is noted on it (`of_result`), and it is no download: no list, count, section, figure, sign-in notice, Reset or act on a set takes it, and neither the queue's pause nor its start time holds it, while a site's limits do, as any request's.
   What only a person can lift, or what may take hours, such as a sign-in or a site's limit for the day, ends it instead, with that as why, since no list would show it waiting; asking again is one press.
+  It takes slots and a site's limits as downloads do, so the queue's record says it as one figure, never as rows: `gettingText`, how many go on, since when, and what the first in line waits for while none runs.
+  Its `of` finds their results, one `stop_text` ends them all, and a stop names them among what it interrupts.
   Its work folder is in Arroxy's data folder, so the video's own folder may be read-only, or its drive away.
   One goes on at a time for a result, so a second call joins it.
   It goes with its add once it ends, and a start goes on with one a stop left, unless its result was removed.

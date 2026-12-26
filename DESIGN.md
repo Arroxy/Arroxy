@@ -631,6 +631,12 @@ Why: cards read best for a few downloads, and with thousands a person compares s
 At the very top nothing is held, so a new download shows at once; nor while the person scrolls, nor as another sort or filter starts from the top.
 Why: among thousands a person loses the row they were reading, and the pointer comes to rest on another download.
 
+**Work that is no download is one line on top.**
+While transcripts are got for finished downloads, one line over the list says how many and what they wait for, with Stop; it opens to which they are, and goes by itself once none does.
+One alone shows only after three seconds, as most take less and a line that flashes by pushes the list down and up.
+Why: they hold a slot and use up a site's limit, so with nothing shown a waiting download has no visible reason to wait.
+Ruled out: a row each, which two hundred at once would bury the downloads under and each of which would then have to be cleared away.
+
 **A filter never hides trouble.**
 While a filter hides a download or a notice that needs the person, one line says how many, with Show all, which takes every filter off.
 The app opens on All, and adding a download in this window shows everything again, so the new row is in sight; a filter otherwise lasts until it is taken off, also when the person goes to another screen and back.
