@@ -2005,10 +2005,11 @@ const familyRank = (encoder: string) => familyOrder.findIndex((f) => encoder.end
 const BACKOFFS = [5, 30, 120, 600].map((s) => s * 1_000_000);
 
 // Whether a file in a work folder has a name a pass or a split gives what it
-// makes there: half made, or a chapter's whole file.  Its run removes them, but
-// not on a drive that gives no answer, nor when the core dies.
+// makes there: half made, or whole, as a pass's or a chapter's file is before
+// its end is recorded.  Its run removes the half made, but not on a drive that
+// gives no answer, nor when the core dies.  A fetched file may have such a name.
 export const madeByPass = (name: string) =>
-  /^(?:media\.(?:pass|again)|chapter\.\d+(?:\.(?:pass|tags))?)\.[^.]+$/.test(name);
+  /^(?:media(?:\.(?:pass|again))?|chapter\.\d+(?:\.(?:pass|tags))?)\.[^.]+$/.test(name);
 
 // How a run of the processor passed its backoff: the backoff's
 // `version` then, and its own number when it is Try now's trial.
