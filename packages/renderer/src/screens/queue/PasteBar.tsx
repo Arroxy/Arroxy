@@ -68,7 +68,7 @@ import { useForget } from "@/screens/signins/SiteProfiles";
 import { type Add, type Plan, type PlanPayload, type Task, useNamedTasks, useStore } from "@/store";
 import { codeKey } from "@arroxy/client/text";
 import { useText } from "@/i18n";
-import { type PlanWait, usePlanWait } from "@/view/plan";
+import { type PlanWait, usePlanWait, useWaited } from "@/view/plan";
 import { resolvedNow } from "@/view/question";
 import { beneathFrom } from "@/view/choices";
 import { questionOf, titleOf } from "@/view/task";
@@ -77,6 +77,7 @@ import { linkStoppedOf } from "@/view/linkStopped";
 import { TaskTitle } from "@/components/coded";
 import {
   marksCopy,
+  linksOf,
   pasteActions,
   pasteFigures,
   pasteFolders,
@@ -731,8 +732,10 @@ const DRAWN = [
   "copied",
   "cardLink",
   "awaitedLinks",
+  "beingRead",
   "looking",
   "busy",
+  "sending",
   "said",
   "sizing",
   "repeat",
@@ -823,6 +826,11 @@ function Panel({
   // links that is and its value.
   const notes = pasteNotes(x, options.differs, rows, (key) => profileNameOf(x.t, s.profiles, key));
   const several = paste.length > 0 && !pasteIsOne(paste);
+  // The links being read, from the press on; then the paste's own while it has no row and no
+  // card says so. A few are read before the line would show.
+  const readNow = flow.beingRead ?? (reading && !mine && !several ? linksOf(paste) : undefined);
+  const readLong = useWaited(readNow !== undefined, 300);
+  const readSpin = useWaited(readNow !== undefined, 1000);
   // The paste's one link, while the box stands for it.
   const t = mine && rows.length === 1 ? rows[0] : undefined;
   const offered = (code: string) => mine && pasteActions(paste, code).length > 0;
@@ -1075,6 +1083,12 @@ function Panel({
       keys={o.keys ? keysOf("add.now") : undefined}
       main={o.main}
       disabled={!can(o.pr)}
+      // With a link typed over a paste of several, only the paste's own Download is on its way.
+      sending={
+        mine &&
+        flow.sending !== undefined &&
+        (flow.sending === o.pr || flow.sending === (o.paused ?? "answer_paused"))
+      }
       onClick={() =>
         press({ code: o.pr, ...(o.howMany === undefined ? {} : { howMany: o.howMany }) })
       }
@@ -1105,6 +1119,7 @@ function Panel({
         keys={keysOf("add.now")}
         main
         disabled={takes === undefined && !can(mainCode)}
+        sending={mine && flow.sending !== undefined}
         onClick={pressMain}
         more={x.t("add.bar.more", { tile: x.t("add.bar.continue") })}
         {...(can("download_again")
@@ -1363,6 +1378,7 @@ function Panel({
           plans={links.length ? [] : plans}
           shown={shown}
           busy={busy}
+          sending={flow.sending !== undefined}
           run={flow.sendPaste}
           with={flow.with}
           setWith={flow.setWith}
@@ -1373,9 +1389,8 @@ function Panel({
           onEdit={onEdit}
           {...(paneSays ? { said: repeatNote } : {})}
         />
-      ) : reading && mine ? null : reading ? (
-        <ReadingLinks />
       ) : null}
+      {readNow !== undefined && readLong ? <ReadingLinks count={readNow} spin={readSpin} /> : null}
       {/* Last, so its coming moves no button. */}
       <DoesLine>{repeatNote && !paneSays ? repeatNote : sizing ? null : does}</DoesLine>
       {notes.profile ? <p className="px-1 text-xs font-medium">{notes.profile}</p> : null}
@@ -1395,6 +1410,7 @@ function SeveralPaste({
   plans,
   shown,
   busy,
+  sending,
   run,
   with: sendWith,
   setWith,
@@ -1412,6 +1428,8 @@ function SeveralPaste({
   plans: ReadonlyArray<Planned>;
   shown: string | undefined;
   busy: boolean;
+  /** Its Download or Add without starting is on its way. */
+  sending: boolean;
   run: (code: Code) => void;
   with: With;
   setWith: (w: With) => void;
@@ -1480,6 +1498,7 @@ function SeveralPaste({
       keys={keysOf("add.now")}
       main={!paneAsks}
       disabled={!can}
+      sending={sending}
       onClick={() => run("accept")}
       more={x.t("add.moreWays")}
       note={withText(sendWith)}

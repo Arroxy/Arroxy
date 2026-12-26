@@ -538,7 +538,6 @@
     "choicesLabel": "Optionen für die eingefügten Links",
     "download": "{count, plural, =0 {Herunterladen} one {Herunterladen} other {# herunterladen}}{changes, plural, =0 {} one { + # Änderung} other { + # Änderungen}}",
     "clearBox": "Feld leeren",
-    "lookingUp": "Links werden gelesen…",
     "repeat": "Wie Link {n}",
     "alsoAs": "Auch eingefügt als {link}",
     "notTaken": "Arroxy kann diesen Link nicht herunterladen",

@@ -538,7 +538,6 @@
     "choicesLabel": "Opções para os links colados",
     "download": "{count, plural, =0 {Baixar} one {Baixar} many {Baixar #} other {Baixar #}}{changes, plural, =0 {} one { + # alteração} many { + # de alterações} other { + # alterações}}",
     "clearBox": "Limpar a caixa",
-    "lookingUp": "Lendo os links…",
     "repeat": "Igual ao link {n}",
     "alsoAs": "Também colado como {link}",
     "notTaken": "O Arroxy não consegue baixar este link",

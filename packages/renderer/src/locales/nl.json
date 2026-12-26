@@ -538,7 +538,6 @@
     "choicesLabel": "Keuzes voor de geplakte links",
     "download": "{count, plural, =0 {Downloaden} one {Downloaden} other {# downloaden}}{changes, plural, =0 {} one { + # wijziging} other { + # wijzigingen}}",
     "clearBox": "Vak leegmaken",
-    "lookingUp": "Links lezen…",
     "repeat": "Hetzelfde als link {n}",
     "alsoAs": "Ook geplakt als {link}",
     "notTaken": "Arroxy kan deze link niet downloaden",

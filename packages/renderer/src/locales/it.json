@@ -538,7 +538,6 @@
     "choicesLabel": "Opzioni per i link incollati",
     "download": "{count, plural, =0 {Scarica} one {Scarica} many {Scarica #} other {Scarica #}}{changes, plural, =0 {} one { + # modifica} many { + # di modifiche} other { + # modifiche}}",
     "clearBox": "Svuota la casella",
-    "lookingUp": "Lettura dei link…",
     "repeat": "Uguale al link {n}",
     "alsoAs": "Incollato anche come {link}",
     "notTaken": "Arroxy non può scaricare questo link",

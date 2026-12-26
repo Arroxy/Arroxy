@@ -538,7 +538,6 @@
     "choicesLabel": "خيارات الروابط الملصقة",
     "download": "{count, plural, =0 {تنزيل} zero {تنزيل} one {تنزيل} two {تنزيل #} few {تنزيل #} many {تنزيل #} other {تنزيل #}}{changes, plural, =0 {} zero {} one { + تغيير واحد} two { + تغييران} few { + # تغييرات} many { + # تغييرًا} other { + # تغيير}}",
     "clearBox": "مسح المربع",
-    "lookingUp": "جارٍ قراءة الروابط…",
     "repeat": "مطابق للرابط {n}",
     "alsoAs": "لُصق أيضًا بصيغة {link}",
     "notTaken": "يتعذّر على Arroxy تنزيل هذا الرابط",

@@ -25,7 +25,7 @@ import { type More, Pane, type PaneFoot, SplitButton } from "@/components/pane";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Bar, StatusBar, ToneIcon, useListLine } from "@/components/task-bits";
 import type { Task } from "@/store";
-import { pasteFigures, pasteLinkOf } from "@/view/paste";
+import { linksOf, pasteLinkOf } from "@/view/paste";
 import { usePastePane } from "@/screens/queue/pastePane";
 import { type Action, useListName, useNamedTasks, usePaste, useResultNow, useStore } from "@/store";
 import { useTaskDetail } from "@/view/detail";
@@ -538,8 +538,7 @@ export function TaskDetails({
     q !== undefined && pastedAs !== undefined
       ? {
           label: x.t("pastePane.title", {
-            count:
-              pasteFigures(paste)?.links ?? paste.reduce((n, a) => n + a.spec.inputs.length, 0),
+            count: linksOf(paste),
           }),
           onClick: () => side.show("paste"),
         }

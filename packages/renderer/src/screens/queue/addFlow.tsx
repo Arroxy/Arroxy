@@ -37,7 +37,7 @@ import {
   usePaste,
   useStore,
 } from "@/store";
-import { marksCopy, pasteActions, pasteFigures, pasteIsOne, usePasteOptions } from "@/view/paste";
+import { linksOf, marksCopy, pasteActions, pasteIsOne, usePasteOptions } from "@/view/paste";
 import { usePasteTasks } from "@/view/pasteTasks";
 import { isSizeAsk, type Size, sizeSkipped } from "@/view/size";
 import { againFills, inDownloadsOf } from "@/view/again";
@@ -171,10 +171,14 @@ export type AddFlow = {
   readonly cardLink: string | undefined;
   /** The links of a look-up of several on its way, or whose paste is still to show: what the bar plans meanwhile. */
   readonly awaitedLinks: ReadonlyArray<string> | undefined;
+  /** How many links a look-up of several is reading, the box's or Several links', until it ends or its paste shows. */
+  readonly beingRead: number | undefined;
   /** A look-up is on its way. */
   readonly looking: boolean;
   /** Download, Add without starting or Choose first's switch is on its way. */
   readonly busy: boolean;
+  /** The Download or Add without starting whose send is on its way. */
+  readonly sending: Code | undefined;
   /** What the last look-up or press left out, and why, until dismissed, the box changes or the next look-up. */
   readonly said: Omit<Toast, "id"> | undefined;
   /** Takes away `said`, but not a newer one. */
@@ -420,8 +424,7 @@ export function AddFlowProvider({
   // aside; and that count for the paste a look-up from this window is replacing, until the new
   // paste shows.
   const linksNow = useRef(0);
-  linksNow.current =
-    pasteFigures(paste)?.links ?? paste.reduce((n, a) => n + a.spec.inputs.length, 0);
+  linksNow.current = linksOf(paste);
   const replacing = useRef<{ count: number; before: ReadonlySet<string> } | undefined>(undefined);
   // The paste the last one set aside, until it is back or a new look-up: see `openPaste`.
   const swapBack = useRef<{ keys: ReadonlySet<string>; open: boolean } | undefined>(undefined);
@@ -527,6 +530,7 @@ export function AddFlowProvider({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once the paste shows or goes
   }, [pasteKeys, severalPasted]);
   const [busy, setBusy] = useState(false);
+  const [sending, setSending] = useState<Code>();
   const [said, setSaid] = useState<Omit<Toast, "id">>();
   // The look-up on its way, the box's or Several links', and what it came to: whether the core
   // added any, which a tile pressed meanwhile waits for rather than sending another.
@@ -546,6 +550,22 @@ export function AddFlowProvider({
   useEffect(() => {
     if (awaitedShows) setAwaitedPaste(undefined);
   }, [awaitedShows]);
+  // How many links the look-up `on`, the box's or Several links', is reading, while it is several:
+  // until its paste shows, which may be before the core answers, or the look-up ends. `before`:
+  // the paste as the look-up began, so an add neither in it nor given up is the look-up's, once
+  // no look-up Clear marked is unanswered: until then, it may be that one's.
+  const [read, setRead] = useState<{
+    readonly on: LookUp;
+    readonly count: number;
+    readonly before: ReadonlySet<string>;
+  }>();
+  const readShows =
+    read !== undefined &&
+    unansweredCount === 0 &&
+    paste.some((a) => !read.before.has(a.ref.key) && !gone.current.has(a.ref.key));
+  useEffect(() => {
+    if (readShows) setRead(undefined);
+  }, [readShows]);
   // `onWay` while it is the box's, which Clear ends; Several links' own runs on.
   const boxLookUp = useRef<LookUp | undefined>(undefined);
   // Adds Clear took the box from before they showed: cleared as they show, and whether that
@@ -764,11 +784,18 @@ export function AddFlowProvider({
       };
       let by: Picks = { options, ...from };
       for (;;) {
+        // Cleared while the round before was undone: as one cleared while it is sent, below.
+        if (on.cleared) {
+          undoPrior(on.paste);
+          return false;
+        }
         const one = all.length === 1 ? all[0] : undefined;
         const inBox = asked === undefined ? one : undefined;
         setSaid(undefined);
         ended.current = undefined;
         setAwaitedPaste(asked === undefined && one === undefined ? { links: all } : undefined);
+        const before = new Set<string>(pasteNow.current.map((a) => a.ref.key));
+        setRead(one === undefined ? { on, count: all.length, before } : undefined);
         setLookingAt(inBox);
         if (asked === undefined) setBox(inBox ?? left);
         const sent = await send(all, ticked, () => !on.cleared, over, by).catch(
@@ -832,6 +859,7 @@ export function AddFlowProvider({
     const p = rounds().finally(() => {
       if (running.current === p) running.current = undefined;
       if (unanswered.current.delete(on)) countUnanswered();
+      setRead((now) => (now?.on === on ? undefined : now));
       // A cleared look-up let the box go when Clear marked it.
       if (onWay.current !== on) return;
       letGo();
@@ -1070,10 +1098,7 @@ export function AddFlowProvider({
     );
     if (!undo) return;
     const adds = cleared.map((x) => x.add);
-    const count =
-      of === paste && refused.length === 0
-        ? linksNow.current
-        : (pasteFigures(adds)?.links ?? adds.reduce((n, a) => n + a.spec.inputs.length, 0));
+    const count = of === paste && refused.length === 0 ? linksNow.current : linksOf(adds);
     s.toast({
       key: "pastePane.cleared",
       values: { count },
@@ -1169,6 +1194,7 @@ export function AddFlowProvider({
     if (clearsPaste) void clearPaste();
     else if (boxPaste?.add === "" && boxPaste.of !== undefined) clearWhenShown(boxPaste.of);
     if (boxLookUp.current) {
+      setRead(undefined);
       boxLookUp.current.cleared = true;
       boxLookUp.current.paste = clearsPaste;
       unanswered.current.add(boxLookUp.current);
@@ -1295,6 +1321,7 @@ export function AddFlowProvider({
       ];
     };
     setBusy(true);
+    setSending(code);
     setRepeat(undefined);
     try {
       const sent = await Promise.allSettled(sends.map((x) => s.send(x.action, fills(x))));
@@ -1474,6 +1501,7 @@ export function AddFlowProvider({
       return { ended: true };
     } finally {
       setBusy(false);
+      setSending(undefined);
     }
   };
   // Choose first: a paste of several shows in the side pane; a video looked up as its list is
@@ -1632,8 +1660,10 @@ export function AddFlowProvider({
     copied,
     cardLink,
     awaitedLinks: awaitedPaste?.links,
+    beingRead: readShows ? undefined : read?.count,
     looking,
     busy,
+    sending,
     said,
     dismissSaid: () => setSaid((now) => (now === said ? undefined : now)),
     with: sendWith,

@@ -538,7 +538,6 @@
     "choicesLabel": "붙여넣은 링크의 옵션",
     "download": "{count, plural, =0 {다운로드} =1 {다운로드} other {다운로드 #개}}{changes, plural, =0 {} other { + 변경 #개}}",
     "clearBox": "입력란 지우기",
-    "lookingUp": "링크를 읽는 중…",
     "repeat": "{n}번 링크와 같음",
     "alsoAs": "다른 형태로도 붙여넣음: {link}",
     "notTaken": "Arroxy에서 이 링크를 다운로드할 수 없습니다",

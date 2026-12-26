@@ -538,7 +538,6 @@
     "choicesLabel": "Yapıştırılan bağlantılar için seçenekler",
     "download": "{count, plural, =0 {İndir} one {İndir} other {İndir (#)}}{changes, plural, =0 {} one { + # değişiklik} other { + # değişiklik}}",
     "clearBox": "Kutuyu temizle",
-    "lookingUp": "Bağlantılar okunuyor…",
     "repeat": "{n}. bağlantıyla aynı",
     "alsoAs": "{link} olarak da yapıştırıldı",
     "notTaken": "Arroxy bu bağlantıyı indiremiyor",

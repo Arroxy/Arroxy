@@ -577,6 +577,10 @@ export const pasteFigures = (paste: ReadonlyArray<Add>): Figures | undefined => 
   } as Figures;
 };
 
+/** How many links the paste holds, those its adds left out too, whether or not the core has sent its figures. */
+export const linksOf = (paste: ReadonlyArray<Add>): number =>
+  pasteFigures(paste)?.links ?? paste.reduce((n, a) => n + a.spec.inputs.length, 0);
+
 /** A pasted link the add left out: its number, its link, and the row it repeats, if it does. */
 export type NotAdded = {
   readonly n: number;

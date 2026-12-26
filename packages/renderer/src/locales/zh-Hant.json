@@ -538,7 +538,6 @@
     "choicesLabel": "貼上內容的選項",
     "download": "{count, plural, =0 {下載} =1 {下載} other {下載 # 項}}{changes, plural, =0 {} other { + # 項變更}}",
     "clearBox": "清空輸入框",
-    "lookingUp": "正在讀取連結…",
     "repeat": "與連結 {n} 相同",
     "alsoAs": "也貼上了同一項目的另一個連結：{link}",
     "notTaken": "Arroxy 無法下載此連結",

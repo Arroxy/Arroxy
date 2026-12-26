@@ -538,7 +538,6 @@
     "choicesLabel": "Opciones para los enlaces pegados",
     "download": "{count, plural, =0 {Descargar} one {Descargar} many {Descargar #} other {Descargar #}}{changes, plural, =0 {} one { + # cambio} many { + # de cambios} other { + # cambios}}",
     "clearBox": "Vaciar el cuadro",
-    "lookingUp": "Leyendo los enlaces…",
     "repeat": "Igual que el enlace {n}",
     "alsoAs": "También pegado como {link}",
     "notTaken": "Arroxy no puede descargar este enlace",

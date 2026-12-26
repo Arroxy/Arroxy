@@ -538,7 +538,6 @@
     "choicesLabel": "貼り付けたリンクの設定項目",
     "download": "{count, plural, =0 {ダウンロード} =1 {ダウンロード} other {# 件をダウンロード}}{changes, plural, =0 {} other { + # 件の変更}}",
     "clearBox": "入力欄をクリア",
-    "lookingUp": "リンクを読み込んでいます…",
     "repeat": "リンク {n} と同じ",
     "alsoAs": "{link} としても貼り付けられています",
     "notTaken": "Arroxy ではこのリンクをダウンロードできません",

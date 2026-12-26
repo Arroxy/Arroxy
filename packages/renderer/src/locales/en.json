@@ -549,7 +549,7 @@
     "choicesLabel": "Choices for the paste",
     "download": "{count, plural, =0 {Download} one {Download} other {Download #}}{changes, plural, =0 {} one { + # change} other { + # changes}}",
     "clearBox": "Clear the box",
-    "lookingUp": "Reading the links…",
+    "lookingUp": "{count, plural, one {Reading the link…} other {Reading # links…}}",
     "repeat": "Same as link {n}",
     "alsoAs": "Also pasted as {link}",
     "notTaken": "Arroxy can't download this link",

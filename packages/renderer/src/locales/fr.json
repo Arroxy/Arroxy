@@ -538,7 +538,6 @@
     "choicesLabel": "Options pour les liens collés",
     "download": "{count, plural, =0 {Télécharger} one {Télécharger} many {Télécharger #} other {Télécharger #}}{changes, plural, =0 {} one { + # modification} many { + # de modifications} other { + # modifications}}",
     "clearBox": "Vider le champ",
-    "lookingUp": "Lecture des liens…",
     "repeat": "Identique au lien {n}",
     "alsoAs": "Également collé sous la forme {link}",
     "notTaken": "Arroxy ne peut pas télécharger ce lien",

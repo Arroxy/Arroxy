@@ -538,7 +538,6 @@
     "choicesLabel": "粘贴内容的选项",
     "download": "{count, plural, =0 {下载} =1 {下载} other {下载 # 项}}{changes, plural, =0 {} other { + # 项更改}}",
     "clearBox": "清空输入框",
-    "lookingUp": "正在读取链接…",
     "repeat": "与链接 {n} 相同",
     "alsoAs": "也以 {link} 的形式粘贴过",
     "notTaken": "Arroxy 无法下载此链接",

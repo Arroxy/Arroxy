@@ -1,0 +1,1 @@
+If the drive fills up while you press Download, what you ticked is no longer lost: the download starts by itself once there is room, or when you press again.

@@ -39,7 +39,7 @@ import { type Unsaved, unsavedBy, unsavedIn, unsavedToasts } from "@/view/refuse
 import { usePlan } from "@/view/plan";
 import { questionOf, titleOf, waitOf, triesFirst } from "@/view/task";
 import { listKindOf } from "@/screens/details/paneName";
-import type { Figures, NotAdded } from "@/view/paste";
+import { type Figures, linksOf, type NotAdded } from "@/view/paste";
 import { reachOf } from "@/view/several";
 import { profilePicked } from "@/view/siteProfile";
 import { isListRow, PasteRow, type Verdict } from "./PasteRow";
@@ -77,13 +77,13 @@ const nothingNew = (rows: ReadonlyArray<Task>, had: ReadonlySet<string>) =>
 const leftHad = (rows: ReadonlyArray<Task>, had: ReadonlySet<string>) =>
   rows.filter((t) => t.unticked && had.has(t.ref.id)).length;
 
-/** Says the links are being read, where their rows will show. */
-export function ReadingLinks() {
+/** Says that `count` links are being read, where their rows will show; `spin` once the wait is long enough for a spinner. */
+export function ReadingLinks({ count, spin = true }: { count: number; spin?: boolean }) {
   const x = useText();
   return (
     <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status">
-      <Spinner aria-hidden />
-      {x.t("add.lookingUp")}
+      {spin ? <Spinner aria-hidden /> : <Search className="size-4" aria-hidden />}
+      {x.t("add.lookingUp", { count })}
     </p>
   );
 }
@@ -490,7 +490,7 @@ export function PastePane({
           </DropdownMenu>
         </div>
         {reading ? (
-          <ReadingLinks />
+          <ReadingLinks count={linksOf(paste)} />
         ) : (
           <div className="flex flex-wrap items-center gap-2">
             <Checkbox

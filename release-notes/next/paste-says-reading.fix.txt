@@ -1,0 +1,1 @@
+When you paste thousands of links, Arroxy says that it is reading them, instead of looking as if nothing had happened.

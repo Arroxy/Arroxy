@@ -1983,8 +1983,8 @@
       "note": "Tooltip or accessible name of a button that empties the paste box while it holds links that aren't pasted yet; the links already pasted below it stay."
     },
     "lookingUp": {
-      "text": "Reading the links…",
-      "note": "Progress message while the app reads the pasted links. Ends with an ellipsis."
+      "text": "{count, plural, one {Reading the link…} other {Reading # links…}}",
+      "note": "Progress message while the app reads the pasted links, which may take half a minute for thousands. # is how many. Ends with an ellipsis."
     },
     "repeat": {
       "text": "Same as link {n}",
