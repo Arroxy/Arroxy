@@ -2053,7 +2053,8 @@ export const actions = {
   // A tool's file found where a package manager or the PATH put it, made
   // the user's own: an edit of its setting, whose dry run
   // tells what it costs.  On the core's record, only to the core's own
-  // computer, which alone may set it.
+  // computer, which alone may set it.  It has a version only where the file
+  // was the user's own before, since the search runs none it finds.
   use_found_tool: a("Use your {tool} at {path}", {
     tool: OwnText.annotateKey({ description: "The tool, such as yt-dlp" }),
     path: PathText.annotateKey({ description: "The file, on the core's computer" }),

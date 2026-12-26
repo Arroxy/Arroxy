@@ -2293,8 +2293,8 @@ export const makeHost = (
       ownSeen.set(tool, ok);
       return machine?.onChange ?? Effect.void;
     });
-  // The tools a package manager or the PATH put on this computer, and the
-  // real version of each and of each own file, looked at while the
+  // The tools a package manager or the PATH put on this computer, none of
+  // them run, and the real version of each own file, looked at while the
   // core runs (`watch`).  A version run that hasn't answered in a minute,
   // as a first run an antivirus scans may take, tells none.
   const spawner =

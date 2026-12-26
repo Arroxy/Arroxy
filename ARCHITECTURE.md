@@ -1554,7 +1554,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Sites still refuses the manifest's sites before any engine.
   How Host looks at, runs and holds it is in `host.ts` ("A user's own tools").
   Why: old Arroxy let advanced users pick their own tools, and Arroxy keeps every capability it had, telling the user plainly what they give up.
-- Host offers the tools a package manager or the PATH put on the core's computer as the user's own, and names the command that installs one only while Arroxy's own can't run (`found-tools.ts`, "The user's own tools found"; `install-commands.ts`, "The command that installs").
+- Host offers the tools a package manager or the PATH put on the core's computer as the user's own, its search running none of them, and names the command that installs one only while Arroxy's own can't run (`found-tools.ts`, "The user's own tools found"; `install-commands.ts`, "The command that installs").
 - **The offers of a found tool and of the command that installs one reach only the core's own computer:** the front leaves them out of everything it sends any other device (the contract's `ownComputerOnly`).
   The offer, `use_found_tool` on the core's record, is the same edit as choosing the file, so its dry run tells the cost; a task that failed `no_tool_for_platform` or `tool_refused` offers each found file of its tool with its Retry in one edit, `use_found_tool_and_retry`, while the user has set none of their own.
   A tool Arroxy can't set up always has a notice on the core's record naming it (`tool`), and clients group a tool's notices by `tool`, never by a message parameter, so a tool with no row, such as one with no build for this computer, has them too.

@@ -13,9 +13,7 @@ import { generateKeys, sign } from "@arroxy/manifest/sign";
 import type { Obj, Scenario } from "../build.ts";
 
 const win = process.platform === "win32";
-// A file the core takes for a tool.  It runs one it finds for its version
-// but on macOS: here the script answers with none, and Windows refuses to
-// start the empty .exe; either way the core offers it with no version.
+// A file the core takes for a tool, which it offers and never runs.
 const runnable = (file: string) => {
   fs.writeFileSync(file, win ? "" : "#!/bin/sh\nexit 0\n");
   fs.chmodSync(file, 0o755);

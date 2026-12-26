@@ -1,10 +1,17 @@
 // The user's own tools found on the core's computer, offered only to it
 // (ARCHITECTURE.md, Subprocesses and files, "The offers of a found tool"):
 // each yt-dlp, gallery-dl and FFmpeg (with `ffprobe` beside it) that a
-// package manager or the PATH put there and `lookOwn` finds runnable, but
-// one the system refused to run for its version, `.exe` only on Windows, offered once to be made the user's own, and the
-// real version of each found file and each file a `tools.<tool>` setting
-// names, from one run of it through the spawner per file as it is now.
+// package manager or the PATH put there and `lookOwn` finds runnable,
+// `.exe` only on Windows, offered once to be made the user's own, and the
+// real version of each file a `tools.<tool>` setting names, from one run of
+// it through the spawner per file as it is now.
+//
+// This search runs no file it finds, only the one a setting names: a
+// program runs with the user's rights, so which one does is theirs to say.
+// So an offer has a version only where the file was the user's own while
+// this core ran, and a file the system refused to run then is offered no
+// more while it stays as it is.
+//
 // Host looks at start and every 5 s, and tells again whenever what is
 // found changes, so a tool the user just installed in a terminal shows up
 // as they come back; it polls since a folder that doesn't exist yet can't
@@ -33,14 +40,6 @@ export interface FoundTool {
   readonly version?: string;
 }
 
-// A folder to look in, and whether a file found there may be run for its
-// version: on macOS only a package manager's, since running a quarantined
-// file someone unzipped onto the PATH shows a Gatekeeper dialog.
-export interface Folder {
-  readonly dir: string;
-  readonly runs: boolean;
-}
-
 type Env = { readonly [k: string]: string | undefined };
 
 // Where a package manager or the PATH puts a tool on `platform`, the PATH
@@ -56,7 +55,7 @@ export const toolFolders = (
   platform: NodeJS.Platform,
   home: string,
   o: { readonly sandboxed?: boolean; readonly root?: string } = {},
-): ReadonlyArray<Folder> => {
+): ReadonlyArray<string> => {
   if (o.sandboxed === true || env["FLATPAK_ID"] !== undefined || env["SNAP"] !== undefined)
     return [];
   const win = platform === "win32";
@@ -84,18 +83,17 @@ export const toolFolders = (
         fixed("/opt/local/bin"), // MacPorts
         p.join(home, ".nix-profile", "bin"),
       ];
-  const managedKeys = new Set(managed.map(key));
   const onPath = (env["PATH"] ?? env["Path"] ?? "")
     .split(win ? ";" : ":")
     .map((d) => d.trim().replace(/^"(.*)"$/, "$1"))
     .filter((d) => d !== "" && p.isAbsolute(d));
   const seen = new Set<string>();
-  const out: Array<Folder> = [];
+  const out: Array<string> = [];
   for (const dir of [...onPath, ...managed, p.join(home, ".local", "bin")]) {
     const k = key(dir);
     if (seen.has(k)) continue;
     seen.add(k);
-    out.push({ dir, runs: platform !== "darwin" || managedKeys.has(k) });
+    out.push(dir);
   }
   return out;
 };
@@ -115,7 +113,7 @@ export const versionIn = (tool: OwnToolName, out: string): string | undefined =>
 export interface FoundToolsDeps {
   readonly files: Pick<Files, "stat" | "lstat" | "realpath">;
   readonly platform: NodeJS.Platform;
-  readonly folders: Effect.Effect<ReadonlyArray<Folder>>; // `toolFolders`', at each look
+  readonly folders: Effect.Effect<ReadonlyArray<string>>; // `toolFolders`', at each look
   readonly toolsFolder?: string; // Arroxy's own, never offered
   // Where package managers may be (`managerPlaces`'), at each look, or
   // `sandboxed` when Arroxy sees none of the computer's.
@@ -124,7 +122,7 @@ export interface FoundToolsDeps {
   // `stuck`), which alone lets the core offer to install the user's own.
   readonly stuck: (tool: OwnToolName) => boolean;
   readonly own: () => OwnTools;
-  // What one run of the file for its version printed, `""` for nothing,
+  // What one run of the user's own file for its version printed, `""` for nothing,
   // false when the system refuses to run it, or none when it didn't run or
   // answer otherwise, which a later look tries again.
   readonly run: (ref: ToolRef) => Effect.Effect<string | false | undefined>;
@@ -161,14 +159,17 @@ export const makeFoundTools = (deps: FoundToolsDeps) => {
     return rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel));
   };
 
+  // What a run of the file as it is now told, kept for the next look;
+  // undefined when it never ran.
+  const known = (ref: ToolRef, seen: Map<string, string | null | false>) => {
+    const v = seen.has(ref.version) ? seen.get(ref.version) : versions.get(ref.version);
+    if (v !== undefined) seen.set(ref.version, v);
+    return v;
+  };
   const versionOf = (ref: ToolRef, seen: Map<string, string | null | false>) =>
     Effect.gen(function* () {
-      const before = seen.has(ref.version) ? seen : versions;
-      if (before.has(ref.version)) {
-        const known = before.get(ref.version)!;
-        seen.set(ref.version, known);
-        return known ?? undefined;
-      }
+      const before = known(ref, seen);
+      if (before !== undefined) return before ?? undefined;
       const out = yield* deps.run(ref);
       if (out === undefined) return undefined;
       if (out === false) {
@@ -210,7 +211,7 @@ export const makeFoundTools = (deps: FoundToolsDeps) => {
       }
       const reals = new Set<string>();
       for (const folder of folders) {
-        const file = path.join(folder.dir, exe(tool));
+        const file = path.join(folder, exe(tool));
         const r = yield* Effect.orElseSucceed(
           lookOwn(files, tool, file, platform),
           () => undefined,
@@ -220,9 +221,9 @@ export const makeFoundTools = (deps: FoundToolsDeps) => {
         if (reals.has(real) || real === setReal) continue;
         if (deps.toolsFolder !== undefined && under(real, ownReal)) continue;
         reals.add(real);
-        const v = folder.runs ? yield* versionOf(r.ref, seen) : undefined;
+        const v = known(r.ref, seen);
         if (v === false) continue; // no better than Arroxy's own refused
-        nextOffers.push({ tool, path: file, ...(v === undefined ? {} : { version: v }) });
+        nextOffers.push({ tool, path: file, ...(typeof v === "string" ? { version: v } : {}) });
       }
     }
     // Each tool not found gets the command that installs it, which
