@@ -94,7 +94,7 @@ interface ProbeCall {
   readonly link: string;
   readonly walk?: SitesWalk;
   readonly item?: ItemKey;
-  readonly fromList?: boolean;
+  readonly fromList?: string;
   readonly watching?: boolean;
   readonly end: (e: SiteEnded<Probed>) => Effect.Effect<void>;
 }
@@ -372,7 +372,7 @@ const setup = Effect.gen(function* () {
         link: string;
         walk?: SitesWalk;
         item?: ItemKey;
-        fromList?: boolean;
+        fromList?: string;
         watching?: boolean;
       },
       end: (e: SiteEnded<Probed>) => Effect.Effect<void>,

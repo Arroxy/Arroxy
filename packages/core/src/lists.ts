@@ -3732,12 +3732,19 @@ export const makeLists = (deps: ListsDeps) => {
   // A walk step offered: its own list's next page, a nested list's walk,
   // or an entry probe, which probes its entry's item alone.  `ended` when
   // the step is no longer the walk's, as after a pause or a restart.
-  const offer = (step: StepRef, extra: number, tryAt?: Micros): Effect.Effect<Started, unknown> =>
+  // `retriedAt`: when a person last sent the walk again.
+  const offer = (
+    step: StepRef,
+    extra: number,
+    tryAt?: Micros,
+    retriedAt?: Micros,
+  ): Effect.Effect<Started, unknown> =>
     Effect.gen(function* () {
       const c = yield* deps.context(step.task);
       const what = yield* stepOf(step);
       if (c === undefined || c.ended || what === undefined) return { _tag: "ended" } as const;
       const onEnd_ = deps.landing(step, (e: SiteEnded<Probed>) => stepEnded(step, probeEnd(e)));
+      const asked = retriedAt === undefined ? {} : { retriedAt };
       // An entry's probe is for the item the row leads to, which may be
       // one inside its link, as a post's video.
       if (what._tag === "entry")
@@ -3745,14 +3752,14 @@ export const makeLists = (deps: ListsDeps) => {
           .sites()
           .probe(
             step,
-            { link: what.link, item: rowDataOf(what.row).row.leadsTo },
+            { link: what.link, item: rowDataOf(what.row).row.leadsTo, ...asked },
             onEnd_,
             extra,
             tryAt,
           );
       const walk = yield* startWalk(step, c);
       const link = step.on === undefined ? c.link : what.link;
-      return yield* deps.sites().probe(step, { link, walk }, onEnd_, extra, tryAt);
+      return yield* deps.sites().probe(step, { link, walk, ...asked }, onEnd_, extra, tryAt);
     });
   // A walk step's end: held, readied with its hold; a later page of the
   // task's own list that failed fails the task; otherwise the walk is

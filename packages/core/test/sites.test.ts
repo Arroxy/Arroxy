@@ -550,7 +550,8 @@ const setupWith = (
       readonly epoch?: number;
       readonly watching?: true;
       readonly lookUp?: true;
-      readonly fromList?: true;
+      readonly fromList?: string | undefined;
+      readonly retriedAt?: number;
       // Its step and request when not the media's, and whether it is an
       // extra beside the task's main output.
       readonly request?: "subtitles" | "thumbnail";
@@ -570,6 +571,7 @@ const setupWith = (
           ...(x.watching === undefined ? {} : { watching: x.watching }),
           ...(x.lookUp === undefined ? {} : { lookUp: x.lookUp }),
           ...(x.fromList === undefined ? {} : { fromList: x.fromList }),
+          ...(x.retriedAt === undefined ? {} : { retriedAt: x.retriedAt }),
         },
         onEnd(task),
         x.extra ?? 0,
@@ -2491,7 +2493,7 @@ it.effect(
     Effect.gen(function* () {
       const h = yield* setup;
       const error = failing({ _tag: "cooldown", on: "site", blocked: true, oneFile: true });
-      const waits = (task: string, x: { readonly fromList?: true } = {}) =>
+      const waits = (task: string, x: { readonly fromList?: string } = {}) =>
         Effect.gen(function* () {
           yield* TestClock.adjust("1 minute");
           expect(yield* h.probe(task, `https://example.org/${task}.iso`, x)).toEqual({
@@ -2505,7 +2507,7 @@ it.effect(
         params: { site: "example.org", why: "link_refused" },
         tryNow: true,
       });
-      expect(yield* waits("b", { fromList: true })).toMatchObject({
+      expect(yield* waits("b", { fromList: "walk" })).toMatchObject({
         code: "sign_in",
         params: { why: "unknown" },
       });
@@ -4483,7 +4485,7 @@ it.effect(
       const { h } = yield* betterAt("better");
       for (const [n, on, more] of [
         [1, { on: "entry" }, {}],
-        [2, {}, { fromList: true }],
+        [2, {}, { fromList: "walk" }],
       ] as const) {
         const link = `https://www.instagram.com/p/C0deX_${n}/`;
         yield* TestClock.adjust("10 minutes");
@@ -4754,7 +4756,13 @@ const toolSetup = Effect.gen(function* () {
     {
       link = at(task),
       ...x
-    }: { readonly tryAt?: number; readonly link?: string; readonly fromList?: true } = {},
+    }: {
+      readonly tryAt?: number;
+      readonly link?: string;
+      readonly fromList?: string;
+      readonly retriedAt?: number;
+      readonly epoch?: number;
+    } = {},
   ) => Effect.andThen(TestClock.adjust("1 minute"), h.probe(task, link, x));
   // Its probe goes out signed out: gallery-dl doesn't read the link, which
   // says nothing of the page, and yt-dlp answers `end`.
@@ -4946,7 +4954,7 @@ it.effect(
             TestClock.adjust("1 minute"),
             h.sites.probe(
               { task, epoch: 1, kind: "probe" },
-              { link: h.at(task), ...(first === cannotRead ? { fromList: true } : {}) },
+              { link: h.at(task), ...(first === cannotRead ? { fromList: "walk" } : {}) },
               h.onEnd(task),
               0,
               undefined,
@@ -5016,7 +5024,7 @@ it.effect(
       yield* probe("a", "https://example.org/a");
       expect((yield* call).given).toBe(true);
       yield* TestClock.adjust("1 minute");
-      yield* probe("b", "https://example.org/b", { fromList: true });
+      yield* probe("b", "https://example.org/b", { fromList: "walk" });
       expect((yield* call).given).toBe(undefined);
     }),
 );
@@ -5040,7 +5048,7 @@ it.effect(
       h.signInSettings.use = "needed";
       for (const [task, x] of [
         ["b", {}],
-        ["c", { fromList: true }],
+        ["c", { fromList: "walk" }],
       ] as const) {
         yield* h.tries(task, preview, x);
         expect(yield* h.offered(task, x)).toEqual({ _tag: "started" });
@@ -7945,11 +7953,228 @@ it.effect(
         },
       };
       expect(yield* h.tries("a", refused)).toMatchObject(ends);
-      expect(yield* h.tries("list", refused, { fromList: true })).toMatchObject(ends);
+      expect(yield* h.tries("list", refused, { fromList: "walk" })).toMatchObject(ends);
       h.signInSettings.mode = "off";
       expect(yield* h.tries("b", refused)).toMatchObject(ends);
       // Another refusal of the connection still waits for the site.
       expect(yield* h.tries("c", h.away)).toMatchObject({ e: { _tag: "hold" } });
+    }),
+);
+
+// Bug: each post of a profile its site refused signed in too asked it again
+// with the person's account, until that account's hour was spent.
+const refusedList = Effect.gen(function* () {
+  const h = yield* awaySignedIn;
+  const away = failing({ _tag: "downloader", why: "turned_away" });
+  const byName = { ...away, code: "gone_or_closed" } as DownloaderError;
+  const looks = (task: string, x: Parameters<typeof h.probe>[2]) =>
+    Effect.andThen(
+      TestClock.adjust("1 minute"),
+      h.probe(task, fixtureSite.link(task), { fromList: "walk", ...x }),
+    );
+  // Looks up an entry its site refuses signed out as `refusal` says: its end,
+  // or, asked signed in too, `then` as what that try gets.
+  const looksUp = (
+    task: string,
+    refusal: DownloaderError,
+    then: Parameters<typeof h.finish>[1],
+    x: Parameters<typeof h.probe>[2] = {},
+  ) =>
+    Effect.gen(function* () {
+      expect(yield* looks(task, x)).toEqual({ _tag: "started" });
+      const signedOut = yield* h.call;
+      expect(signedOut.run.cookies).toBeUndefined();
+      yield* Deferred.fail(signedOut.end, refusal);
+      const next = yield* Effect.raceFirst(h.call, h.end);
+      if (!("run" in next)) return { signedIn: false, e: next.e };
+      expect(next.run.cookies).toBeDefined();
+      return { signedIn: true, e: (yield* h.finish(next, then)).e };
+    });
+  const signedInAll = (
+    tasks: ReadonlyArray<string>,
+    x: Parameters<typeof h.probe>[2] = {},
+    refusal = byName,
+  ) =>
+    Effect.map(
+      Effect.forEach(tasks, (t) => looksUp(t, refusal, { error: refusal }, x)),
+      (all) => all.map((r) => r.signedIn),
+    );
+  const opens = { ok: probed(fixtureSite.link("a")) };
+  return { ...h, opens, away, byName, looksUp, signedInAll };
+});
+
+it.effect(
+  "once its site refuses three of a list's posts in a row signed in too, the rest end as signed out, offering a Retry signed in, which asks with the account for three more; another list, a person's own link and a post the account opens ask with it anew",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* refusedList;
+      expect(yield* h.signedInAll(["a", "b", "c", "d"])).toEqual([true, true, true, false]);
+      expect((yield* h.looksUp("e", h.byName, h.opens)).e).toEqual({
+        _tag: "failed",
+        failure: { code: "gone_or_closed", params: { site: "fixture", signIn: true } },
+      });
+      // One press on all of them.
+      yield* TestClock.adjust("1 minute");
+      const retry = { epoch: 2, retriedAt: yield* h.stamp };
+      expect(yield* h.signedInAll(["d", "e", "a", "b"], retry)).toEqual([true, true, true, false]);
+      expect(yield* h.signedInAll(["f"], { fromList: "another" })).toEqual([true]);
+      expect(yield* h.signedInAll(["g"], { fromList: undefined })).toEqual([true]);
+      // One of the pressed the account opens, and the list goes on with it.
+      const again = { epoch: 3, retriedAt: yield* h.stamp };
+      expect(yield* h.looksUp("d", h.byName, h.opens, again)).toMatchObject({
+        e: { _tag: "done" },
+      });
+      expect(yield* h.signedInAll(["h"])).toEqual([true]);
+    }),
+);
+
+it.effect(
+  "once its site turns the connection away from one of a list's posts signed in too, the rest wait with it without asking with the account, one tries it after half an hour, and all go on with it once that one opens",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* refusedList;
+      const waits = { _tag: "hold", hold: { code: "turned_away" } };
+      expect(yield* h.looksUp("a", h.away, { error: h.away })).toMatchObject({
+        signedIn: true,
+        e: waits,
+      });
+      for (const [task, refusal] of [
+        ["b", h.away],
+        ["c", h.byName],
+      ] as const) {
+        const r = yield* h.looksUp(task, refusal, h.opens);
+        expect(r).toMatchObject({ signedIn: false, e: waits });
+        // What it says was tried is what it tried.
+        const { tried } = (r.e as { hold: Hold }).hold.params as {
+          tried: ReadonlyArray<{ identity: string }>;
+        };
+        expect(tried.map((t) => t.identity)).toEqual(["anonymous"]);
+      }
+      expect(yield* h.probe("b", fixtureSite.link("b"), { fromList: "walk" })).toMatchObject(waits);
+      yield* TestClock.adjust("30 minutes");
+      expect(yield* h.probe("b", fixtureSite.link("b"), { fromList: "walk" })).toEqual({
+        _tag: "started",
+      });
+      const b = yield* h.call;
+      expect(b.run.cookies).toBeDefined();
+      expect(yield* h.probe("c", fixtureSite.link("c"), { fromList: "walk" })).toMatchObject(waits);
+      expect(yield* h.finish(b, h.opens)).toMatchObject({ e: { _tag: "done" } });
+      expect(yield* h.probe("c", fixtureSite.link("c"), { fromList: "walk" })).not.toMatchObject(
+        waits,
+      );
+      yield* TestClock.adjust("1 minute");
+      expect(yield* h.probe("c", fixtureSite.link("c"), { fromList: "walk" })).toEqual({
+        _tag: "started",
+      });
+      expect((yield* h.call).run.cookies).toBeDefined();
+    }),
+);
+
+// A list's posts outrun their account, whose requests go further apart, so many
+// wait for their turn with it by the time the site's answers are in.
+const switchedList = Effect.gen(function* () {
+  const h = yield* setup;
+  // A second between the site's requests, three between the account's.
+  h.set.gentle = "off";
+  yield* h.push("example.org", [{ name: "sid", value: "v", domain: ".example.org", path: "/" }]);
+  const away = failing({ _tag: "downloader", why: "turned_away" });
+  const byName = { ...away, code: "gone_or_closed" } as DownloaderError;
+  const offer = (task: string, x: Parameters<typeof h.probe>[2] = {}) =>
+    h.probe(task, `https://example.org/${task}`, { fromList: "walk", ...x });
+  // Each refused signed out, then waiting for its turn with the account.
+  const switched = (tasks: ReadonlyArray<string>, refusal: DownloaderError) =>
+    Effect.forEach(tasks, (task) =>
+      Effect.gen(function* () {
+        yield* TestClock.adjust("2 seconds");
+        expect(yield* offer(task)).toEqual({ _tag: "started" });
+        const c = yield* h.call;
+        expect(c.run.cookies).toBeUndefined();
+        expect((yield* h.finish(c, { error: refusal })).e).toMatchObject({
+          hold: { code: "pacing" },
+        });
+      }),
+    );
+  // Its turn with the account, which gets `then`.
+  const asks = (
+    task: string,
+    then: Parameters<typeof h.finish>[1],
+    x: Parameters<typeof h.probe>[2] = {},
+  ) =>
+    Effect.gen(function* () {
+      yield* TestClock.adjust("5 seconds");
+      expect(yield* offer(task, x)).toEqual({ _tag: "started" });
+      const c = yield* h.call;
+      expect(c.run.cookies).toBeDefined();
+      return (yield* h.finish(c, then)).e;
+    });
+  return { ...h, away, byName, offer, switched, asks };
+});
+
+it.effect(
+  "a list's posts waiting for their turn with the account end without it once it is refused three others in a row, but for one it opened before",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* switchedList;
+      yield* h.switched(["a", "b", "c", "d", "e", "f"], h.byName);
+      const opens = { ok: probed("https://example.org/a") };
+      expect(yield* h.asks("a", opens)).toMatchObject({ _tag: "done" });
+      for (const task of ["b", "c", "d"])
+        expect(yield* h.asks(task, { error: h.byName })).toMatchObject({ _tag: "failed" });
+      for (const task of ["e", "f"]) {
+        expect(yield* h.offer(task)).toEqual({ _tag: "ended" });
+        expect((yield* h.end).e).toMatchObject({
+          failure: { code: "gone_or_closed", params: { signIn: true } },
+        });
+      }
+      // Its links run out, so it is looked up again.
+      yield* TestClock.adjust("1 day");
+      expect(yield* h.asks("a", opens)).toMatchObject({ _tag: "done" });
+      // So does the entry's own download, looked up apart from its list's walk.
+      yield* TestClock.adjust("1 day");
+      const own = h.probe("own", "https://example.org/a", { fromList: "walk" });
+      expect(yield* own).toEqual({ _tag: "started" });
+      expect((yield* h.finish(yield* h.call, { error: h.byName })).e).toMatchObject({
+        hold: { code: "pacing" },
+      });
+      yield* TestClock.adjust("5 seconds");
+      expect(yield* own).toEqual({ _tag: "started" });
+    }),
+);
+
+it.effect(
+  "Try now on all of a list's posts that wait for a site to take the connection again asks with the account once when it is turned away again, and all go on with it once a Retry of one opens",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* switchedList;
+      const waits = { _tag: "hold", hold: { code: "turned_away" } };
+      yield* h.switched(["a", "b", "c"], h.away);
+      expect(yield* h.asks("a", { error: h.away })).toMatchObject(waits);
+      for (const task of ["b", "c"]) expect(yield* h.offer(task)).toMatchObject(waits);
+      yield* TestClock.adjust("1 minute");
+      const tryAt = yield* h.stamp;
+      expect(yield* h.offer("b", { tryAt })).toEqual({ _tag: "started" });
+      const b = yield* h.call;
+      // Pressed too, it is in line behind that one.
+      expect(yield* h.offer("c", { tryAt })).toMatchObject({ hold: { code: "pacing" } });
+      expect((yield* h.finish(b, { error: h.away })).e).toMatchObject(waits);
+      yield* TestClock.adjust("5 seconds");
+      const held = [yield* h.offer("b", { tryAt }), yield* h.offer("c", { tryAt })];
+      for (const w of held) expect(w).toMatchObject(waits);
+      const retriedAt = yield* h.stamp;
+      yield* TestClock.adjust("1 minute");
+      // Two sent again, one refused by name and one the account opens.
+      const again = { epoch: 2, retriedAt };
+      for (const task of ["d", "a"]) {
+        yield* TestClock.adjust("2 seconds");
+        expect(yield* h.offer(task, again)).toEqual({ _tag: "started" });
+        yield* h.finish(yield* h.call, { error: h.byName });
+      }
+      expect(yield* h.asks("d", { error: h.byName }, again)).toMatchObject({ _tag: "failed" });
+      h.keys.length = 0;
+      yield* h.asks("a", { ok: probed("https://example.org/a") }, again);
+      for (const w of held) expect(woke(h.keys, w as never)).toBe(true);
+      for (const task of ["b", "c"])
+        yield* h.asks(task, { ok: probed(`https://example.org/${task}`) }, { tryAt });
     }),
 );
 
@@ -7990,7 +8215,7 @@ it.effect(
       yield* TestClock.adjust("1 minute");
       yield* h.sites.probe(
         { task: "listed", epoch: 1, kind: "probe" },
-        { link: watchLink("l"), fromList: true },
+        { link: watchLink("l"), fromList: "walk" },
         h.onEnd("listed"),
         0,
         undefined,
@@ -8106,7 +8331,7 @@ it.effect(
       expect(yield* ends).toEqual({ _tag: "gone" });
       yield* h.sites.probe(
         { task: "listed", epoch: 1, kind: "probe" },
-        { link: "https://example.org/l", fromList: true },
+        { link: "https://example.org/l", fromList: "walk" },
         h.onEnd("listed"),
         0,
         undefined,

@@ -631,6 +631,17 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Why: a person who signed in at such a site expects Arroxy to use it there, as it does where a site asks for a sign-in; and a site that did refuse the network sees the account from a distrusted address once, not once per download or per retry.
   Ruled out: ending the account's tries at one file's refusal, which let a dead link hold up every good one behind it; and trying it for each file, which sends hundreds of refused requests with a person's account.
   Ruled out too: the same at sites with rules, whose own words already say when an account helps; and asking the person each time, which "Always use your sign-in" did, and which leaves a list waiting for someone who may be away.
+- **A list stops asking with an account that doesn't help** (`list-accounts.ts`).
+  Where a site refuses its entries signed out, each would go on to the person's account, so a refused profile of hundreds spent the account's hour, and those after it, on one and the same answer.
+  Once the site turned the connection away from one entry signed in too, the list's others wait with that one (`turned_away`), and one of them tries for all when its time comes;
+  once it refused three different ones in a row by name, as TikTok's of a post that may be removed, the rest end with what the site said signed out, offering a Retry signed in, since three posts may all be gone but a profile seldom is.
+  An entry the account opens begins the count anew, lets those that wait go on with it, and is never kept from it itself; another account, list or route has a count of its own.
+  Many are often in line for the account when the answer comes, so each is asked about again as its turn comes, one let go with others counting what came since.
+  A person's press, Retry or Try now, on an entry or a Retry of its list, asks with the account again, and stops after three in a row too, however many it reached: all it reached carry one stamp, and only refusals since count.
+  An entry kept from the account says nothing of it: its turns are its own, signed out.
+  It is kept in memory, so a restart may spend as many tries again.
+  A link a person added goes to the account by itself as ever, and an account the person chose to always use is asked for each entry.
+  Ruled out: counting per site, as a bare refusal does, since at a site with rules one profile's refusal says nothing of another's.
 - **A tool's fix retries every task that tool failed: Set up again, Use Arroxy's own and Use your tool each retry every task failed with a failure naming that tool, and the write's report says how many** (`tasks.ts`, `toolFixCall`).
   Why: the tool is every task's, so fixing it from one failed row leaves none of the others failed for it.
 - **A set named by one trouble offers that trouble's fixes, each reaching the whole set: a fix's write on its own task becomes the same write with Retry on the set** (`tasks.ts`, `setFixes`).

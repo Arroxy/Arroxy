@@ -10998,6 +10998,12 @@ export const makeTasks = (
     Effect.map(addRow(t.add_key), (a) =>
       Math.max(a?.added ?? 0, a?.want_at ?? 0, t.want_at ?? 0, t.try_at ?? 0),
     );
+  // When a person last sent a task again, as with Retry: one stamp for all it
+  // reached.  None for a task the core sent again by itself.
+  const retriedAt = (t: TaskFacts): Micros | undefined =>
+    t.epoch > 1 && t.want === "go" && t.want_client !== "core"
+      ? (t.want_at ?? undefined)
+      : undefined;
   const lookAt = (step: StepRef, reply: Reply): Effect.Effect<Offered> =>
     Effect.gen(function* () {
       looksOn.set(step.task, (looksOn.get(step.task) ?? 0) + 1);
@@ -11313,7 +11319,7 @@ export const makeTasks = (
           return yield* probeListAgain(t, step, extra, tryAt);
         if (walking) {
           const others = sites().runningTasks().includes(t.id);
-          const begun = yield* lists.offer(step, extra, tryAt);
+          const begun = yield* lists.offer(step, extra, tryAt, retriedAt(t));
           if (begun._tag === "started" && !others && dispatcher().lastHold(step) === undefined)
             yield* walkGoesOn(t.id);
           return begun;
@@ -11351,13 +11357,20 @@ export const makeTasks = (
             : undefined;
         const own = found === undefined ? undefined : (yield* library.known(found))?.link;
         const item = own === undefined ? yield* lists.itemOfTask(t.id) : found;
+        const list = yield* lists.parentOf(t.id);
+        const of = list === undefined ? undefined : yield* taskRow(list);
+        // A Retry of its list asks for each of its entries again.
+        const retried = [retriedAt(t), of === undefined ? undefined : retriedAt(of)]
+          .filter((at) => at !== undefined)
+          .toSorted((x, y) => y - x)[0];
         const begun = yield* sites().probe(
           step,
           {
             link: linkStateOf(t).link ?? own ?? inputUrl(t),
             ...(walk === undefined ? {} : { walk }),
             ...(item === undefined ? {} : { item }),
-            ...((yield* lists.parentOf(t.id)) === undefined ? {} : { fromList: true }),
+            ...(list === undefined ? {} : { fromList: list }),
+            ...(retried === undefined ? {} : { retriedAt: retried }),
             // Only while a person waits on it: answered or downloaded, a
             // look-up's task is paced as any other.
             ...(t.covered === null && (yield* lookingUp(t.id)) ? { lookUp: true } : {}),
@@ -15642,13 +15655,20 @@ export const makeTasks = (
   // the next epoch.  It doesn't when the task is gone, or when the task is
   // an action's remake and another remake of its result began while its
   // files were cleared (the guarded write is the check): the task stays
-  // ended, and what it stopped and cleared stays gone.
-  const restart = (id: string, session: Session, fresh: boolean, again = false) =>
+  // ended, and what it stopped and cleared stays gone.  `pressed`: the one
+  // stamp of a press that reaches a whole set (`retriedAt`).
+  const restart = (
+    id: string,
+    session: Session,
+    fresh: boolean,
+    again = false,
+    pressed: Effect.Effect<Micros, unknown> = stamp,
+  ) =>
     Effect.gen(function* () {
       const t = yield* taskRow(id);
       if (t === undefined) return false;
       const was = yield* wantRow(id);
-      const at = yield* stamp;
+      const at = yield* pressed;
       const pin = Math.max(t.pin, yield* settings.currentPin);
       if (fresh) {
         yield* stopAll(id, t.epoch);
@@ -17890,7 +17910,13 @@ export const makeTasks = (
               }
               if (
                 dry ||
-                (yield* restart(m.id, session, false, p.choices?.["duplicates"] === "again"))
+                (yield* restart(
+                  m.id,
+                  session,
+                  false,
+                  p.choices?.["duplicates"] === "again",
+                  pressed,
+                ))
               ) {
                 paths.push(["retry"]);
                 // The restart makes what the edit changed, but what carried
@@ -17914,7 +17940,7 @@ export const makeTasks = (
               yield* takeLink(m.id, link, session, true);
               paths.push(["startOver"]);
               notMade = [];
-            } else if (dry || (yield* restart(m.id, session, true))) {
+            } else if (dry || (yield* restart(m.id, session, true, false, pressed))) {
               paths.push(["startOver"]);
               notMade = [];
             } else overtaken = "startOver";

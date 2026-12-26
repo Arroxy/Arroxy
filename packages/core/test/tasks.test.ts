@@ -144,6 +144,7 @@ interface Call<E> {
   readonly item?: { readonly site: string; readonly id: string }; // a probe's item asked for
   readonly walk?: SitesWalk; // a probe's walk, which a list's probe reports its rows to
   readonly lookUp?: true; // a probe a person waits on, which Gentle doesn't slow
+  readonly retriedAt?: number; // when a person last sent a probe's task again
 }
 // The running version's release notes, as the harness's Host names them.
 const releaseNotes = "https://github.com/antonio-orionus/arroxy/releases/tag/v0.0.0";
@@ -609,11 +610,13 @@ const setup = Effect.gen(function* () {
         item,
         walk,
         lookUp,
+        retriedAt,
       }: {
         link: string;
         item?: { site: string; id: string };
         walk?: SitesWalk;
         lookUp?: boolean;
+        retriedAt?: number;
       },
       end: (e: SiteEnded<Probed>) => Effect.Effect<void>,
       extra = 0,
@@ -646,6 +649,7 @@ const setup = Effect.gen(function* () {
           end: track(step, end),
           extra,
           ...(lookUp === true ? { lookUp: true as const } : {}),
+          ...(retriedAt === undefined ? {} : { retriedAt }),
           ...(item === undefined ? {} : { item }),
           ...(walk === undefined ? {} : { walk }),
         });
@@ -24115,9 +24119,10 @@ it.effect(
 );
 
 // A site that refuses the first few of a set tries no more of them for that
-// press (sites.test.ts, "tries it three times more at most").
+// press (sites.test.ts, "tries it three times more at most", and "for three
+// more").
 it.effect(
-  "Try now on a set of downloads is one press, at one time, and the next press a later one",
+  "Try now on a set of downloads is one press, at one time, and the next press a later one, as is Retry on one",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -24142,6 +24147,19 @@ it.effect(
       const [first, second] = [[...(yield* press)], [...(yield* press)]];
       expect([first.length, second.length]).toEqual([1, 1]);
       expect(second[0]).toBeGreaterThan(first[0]!);
+      const edit = (patch: Rec) =>
+        h.call("edit", { batch: [{ ref: { _tag: "task", where: { ids } }, patch }] });
+      const retried = Effect.gen(function* () {
+        yield* edit({ want: "cancelled" });
+        for (const id of ids) yield* h.until(id, (r) => r["state"]["_tag"] === "cancelled");
+        yield* edit({ retry: true });
+        const probes = yield* Effect.forEach(ids, () => Queue.take(h.probes));
+        return new Set(probes.map((p) => p.retriedAt!));
+      });
+      const [third, fourth] = [[...(yield* retried)], [...(yield* retried)]];
+      expect([third.length, fourth.length]).toEqual([1, 1]);
+      expect(third[0]).toBeGreaterThan(second[0]!);
+      expect(fourth[0]).toBeGreaterThan(third[0]!);
     }),
 );
 
