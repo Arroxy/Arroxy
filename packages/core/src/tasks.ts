@@ -3340,6 +3340,8 @@ export const makeTasks = (
       if (f === undefined) return yield* Effect.die(`result ${result} has no media file to rework`);
       return yield* workPathNow(f);
     });
+  // Whether a drive is still saving what a fetch of this task left it.
+  const savesOwn = (task: string) => sites().savesIn(workPathOf("", task));
   // A task's work folder as its facts name it, for a read.
   const workPathOfFacts = (t: TaskFacts) =>
     t.wf === null || t.wf_volume === null
@@ -10208,6 +10210,17 @@ export const makeTasks = (
           }),
       };
     });
+  // The hold of a fetch stopped while its drive still took what it had: it waits
+  // for that at its gate, where it holds no slot and no turn at its site.  None
+  // once the drive has been silent too long to be only slow, or is silent with
+  // nothing left to save (`Host.driveIs`).
+  const saveHold = (folder: string) =>
+    Effect.gen(function* () {
+      if (!(yield* sites().savingIn(folder))) return undefined;
+      if (env.driveIs !== undefined && (yield* env.driveIs(folder)) === "silent") return undefined;
+      const hold = driveWriting(path.dirname(folder), yield* now);
+      return { ...hold, keys: [...hold.keys, savedKey(folder)] } satisfies Hold;
+    });
   // `to`: the folder its files go to, judged in place of the one they are in.
   const gate = (t: TaskFacts, w: Work, step: StepRef, need: number, to?: string) =>
     Effect.gen(function* () {
@@ -10457,15 +10470,9 @@ export const makeTasks = (
         folder = made.work;
       }
       yield* recordStarted(t.id, "begin", w.plan);
-      // Stopped while its drive still took what it had, it waits for that here,
-      // where it holds no slot and no turn at its site.
-      if (step.kind === "fetch" && (yield* sites().savingIn(folder))) {
-        const hold = driveWriting(path.dirname(folder), yield* now);
-        return {
-          _tag: "hold",
-          hold: { ...hold, keys: [...hold.keys, savedKey(folder)] },
-        } as const;
-      }
+      // Begun again in the folder it left while that is still being saved.
+      const saves = step.kind === "fetch" ? yield* saveHold(folder) : undefined;
+      if (saves !== undefined) return { _tag: "hold", hold: saves } as const;
       return { _tag: "go", work: folder } as const;
     });
 
@@ -11132,6 +11139,11 @@ export const makeTasks = (
         step.kind === "split" ||
         (step.kind === "deliver" && !w.mediaDelivered)
       ) {
+        // First of all: a drive busy with the save may seem silent, or lack the room.
+        const wf = step.kind === "fetch" ? yield* workFolderOf(t.id) : undefined;
+        const at = wf === undefined ? undefined : yield* workAt(wf);
+        const saved = at?._tag === "mounted" ? yield* saveHold(at.path) : undefined;
+        if (saved !== undefined) return { _tag: "hold", hold: saved } as const;
         // Room for what the step at hand writes: the fetch its files and
         // the pass's copy of them, the pass its output, the split a copy
         // of the pass's file, the delivery nothing (a rename on the same
@@ -14425,13 +14437,16 @@ export const makeTasks = (
   ]);
   const setFixes = (
     w: TaskWhere,
-    rows: ReadonlyArray<{ readonly t: LightFacts; readonly f: Facts }>,
+    all: ReadonlyArray<{ readonly t: LightFacts; readonly f: Facts }>,
     keep: (r: Reach) => string,
   ) =>
     Effect.gen(function* () {
       const first = w.trouble?.length === 1 ? w.trouble[0] : undefined;
+      if (first === undefined || !setFixable.has(first.code)) return [];
+      // Those the fix isn't for, as their own record says (`holdFixes`).
+      const rows = first.code === "drive_writing" ? all.filter((r) => !savesOwn(r.t.id)) : all;
+      if (rows.length === 0) return [];
       const reached = rows.filter((r) => r.f.held !== true);
-      if (first === undefined || rows.length === 0 || !setFixable.has(first.code)) return [];
       type Fixed = { readonly actions?: ReadonlyArray<Obj> } | undefined;
       const state = (yield* taskRecord(rows[0]!.t.id, false))?.state as
         | { readonly failure?: Fixed; readonly wait?: { readonly hold?: Fixed } }
@@ -19626,8 +19641,10 @@ export const makeTasks = (
     looking_up: none,
     backoff: none,
     drive_error: none,
-    // One that never ends its writing, as a share that died may not.
-    drive_writing: (_p, t, c) => pickHeld(t, c),
+    // For one that never ends another download's write, as a share that died
+    // may not.  While it writes this one's own file, another folder would throw
+    // that file away.
+    drive_writing: (_p, t, c) => (savesOwn(t.id) ? [] : pickHeld(t, c)),
     no_answer: showRoute,
     failing: none,
     site_failing: none,

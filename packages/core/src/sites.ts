@@ -169,7 +169,7 @@ import {
   type SignInState,
 } from "./signins.ts";
 import { codeOf, dataFolderFiles as files, refusedByOs } from "./files.ts";
-import { fetchInto, isSettling, settleAll } from "./partials.ts";
+import { fetchInto, isSettling, settlesIn, settleAll } from "./partials.ts";
 import {
   dispatcherFor,
   type QuietHold,
@@ -11604,6 +11604,9 @@ export const makeSites = Effect.fn(function* (deps: {
     // Whether the drive still takes what a stopped fetch left in this work
     // folder: its next fetch has nothing else to do, and `savedKey` wakes it.
     savingIn: (folder: string) => isSettling({ files: host.files, folder, name: "fetch" }),
+    // The same of a work folder of this name, wherever it is and whichever of its
+    // fetches left it, without asking a drive, which may give no answer now.
+    savesIn: (name: string) => settlesIn(name),
     // The own speed limit of these tasks' downloads may be another now: each
     // that runs is fetched on at its new rate as soon as its turn at the site
     // comes, or from its next start (`limitedLater`).  Never waits.

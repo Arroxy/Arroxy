@@ -14,14 +14,14 @@ import {
   makeFiles,
   Offline,
 } from "../src/files.ts";
-import { fetchInto, type Wrote } from "../src/partials.ts";
+import { fetchInto, settlesIn, type Wrote } from "../src/partials.ts";
 
 // A work folder as yt-dlp fills it, fetching one whole file (137), one
 // stream in pieces (hls) and a sound (140).
 const setup = (connections = 1, cut: Array<number> = [], data: { direct?: true } = {}) => {
   let folder = fs.mkdtempSync(path.join(os.tmpdir(), "partials-"));
   const marks = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "data-")), "failed-writes");
-  let core = { fetchInto };
+  let core = { fetchInto, settlesIn };
   const at = (f: string) => path.join(folder, f);
   const put = (files: { readonly [f: string]: string }) => {
     for (const [f, text] of Object.entries(files)) fs.writeFileSync(at(f), text);
@@ -106,6 +106,8 @@ const setup = (connections = 1, cut: Array<number> = [], data: { direct?: true }
       for (const end of ["", ".part"])
         fs.rmSync(at(`hls.mp4.part-Frag${i}${end}`), { force: true });
   };
+  // Whether the drive still takes what a fetch left here, as Tasks asks it.
+  const saves = () => core.settlesIn(path.basename(folder));
   // A core started anew, which remembers nothing.
   const restart = Effect.promise(async () => {
     vi.resetModules();
@@ -138,6 +140,7 @@ const setup = (connections = 1, cut: Array<number> = [], data: { direct?: true }
     nextOn,
     backElsewhere,
     throughLink,
+    saves,
     restart,
     cutMarks,
     unanswered,
@@ -650,7 +653,7 @@ describe("what a stopped fetch left", () => {
         const next = yield* Effect.forkChild(t.nextOn(looks));
         yield* Deferred.await(placed);
         for (let i = 0; i < 20; i++) yield* Effect.yieldNow;
-        expect(begun).toBe(false);
+        expect([begun, t.saves()]).toEqual([false, true]);
         yield* Deferred.succeed(taken, undefined);
         expect(yield* Fiber.join(next)).toEqual(files);
       }),

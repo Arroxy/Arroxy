@@ -34,6 +34,7 @@ import { filledChapters, shiftChapters } from "../src/media-cuts.ts";
 import { type Dispatcher, makeDispatcher } from "../src/dispatcher.ts";
 import { CONTRACT_VERSION } from "@arroxy/contract/calls";
 import {
+  driveWriting,
   folderOffline,
   type HostNotice,
   homesOf,
@@ -98,6 +99,7 @@ import {
   type ThumbnailAnswer,
   type AttemptView,
   type Tried,
+  savedKey,
 } from "../src/sites.ts";
 import { rules, siteKeys } from "./rules.ts";
 import type { AppUpdate, UpdateState } from "../src/update.ts";
@@ -572,6 +574,8 @@ const setup = Effect.gen(function* () {
   const toolVersions = new Map<string, string>();
   // Each item Get it signed in sent to Sites, with the epoch it applies from.
   const signedIn: Array<{ task: string; epoch: number; item: { site: string; id: string } }> = [];
+  // The work folders whose drive still takes what a fetch left in them.
+  const saving = new Set<string>();
   // `next`: the next fetch holds; `byKind`: every fetch of an extra's kind
   // holds while it is set, as a cooldown on subtitles does.
   const fetchHolds: { next?: Hold; look?: Hold; byKind?: { [kind: string]: Hold } } = {};
@@ -772,7 +776,8 @@ const setup = Effect.gen(function* () {
         if (stopGate.value !== undefined) yield* Deferred.await(stopGate.value);
       }),
     progressOf: (step: StepRef) => progress.get(stepId(step)),
-    savingIn: () => Effect.succeed(false),
+    savingIn: (folder: string) => Effect.sync(() => saving.has(folder)),
+    savesIn: (name: string) => [...saving].some((folder) => path.basename(folder) === name),
     // As Sites does, the size a fetch's progress last gave, kept once it ends.
     sizeOf: (step: StepRef) => {
       const p = progress.get(stepId(step));
@@ -1520,7 +1525,9 @@ const setup = Effect.gen(function* () {
         itemFailed: (code) => Effect.sync(() => void failedCodes.push(code)),
         holdProgress: (hold) => holdProgress.get(hold.code),
         driveIs: (p) =>
-          Effect.sync(() => (writing.has(p) ? "writing" : under(quiet, p) ? "silent" : "answers")),
+          Effect.sync(() =>
+            under(writing, p) ? "writing" : under(quiet, p) ? "silent" : "answers",
+          ),
         found: () => foundTools,
         snapshot: db.snapshot,
       },
@@ -2067,6 +2074,7 @@ const setup = Effect.gen(function* () {
     beforeExists,
     wake,
     changesSince,
+    saving,
     fetchHolds,
     holdProgress,
     toolsRetried,
@@ -7723,6 +7731,59 @@ it.effect.each([
       expect(failed["state"]["failure"]).toMatchObject({ code });
       expect(whole.length).toBeGreaterThan(0);
       expect(fs.readdirSync(work)).toEqual(whole);
+    }),
+);
+
+// Bug: Pick a folder deleted the finished file its drive was still saving, and
+// downloaded it again.
+it.effect(
+  "a resumed download that waits for its drive to save its own file offers no other folder, which would delete that file, nor does a set for it, and goes on once it is saved",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const A = path.join(h.dir, "A");
+      fs.mkdirSync(A);
+      const heldOf = (r: Rec) => {
+        const hold = r["state"]["wait"]?.["hold"];
+        return hold?.["code"] === "drive_writing" ? codesOf(hold) : undefined;
+      };
+      const waits = (id: string) =>
+        Effect.map(
+          h.until(id, (r) => heldOf(r) !== undefined),
+          heldOf,
+        );
+      const { until: _, ...writes } = driveWriting(A, 1 as Micros);
+      h.fetchHolds.next = writes;
+      const other = yield* h.add({ choices: { folder: A } });
+      yield* h.probe(separate, "fake", "other");
+      // Once its empty work folder is gone, its folder can change.
+      yield* h.until(other.id, (r) => heldOf(r)?.includes("pick_folder") === true);
+      const own = yield* h.add({ choices: { folder: A } });
+      yield* h.probe(separate, "fake", "own");
+      const f = yield* Queue.take(h.fetches);
+      fs.writeFileSync(path.join(f.work, "v.mp4"), "v");
+      yield* h.write(own.id, { want: "paused" });
+      h.saving.add(f.work);
+      // Busy with the save, the drive answers nothing else for now.
+      h.quiet.add(A);
+      h.writing.add(A);
+      yield* h.write(own.id, { want: "go" });
+      expect(yield* waits(own.id)).toEqual([]);
+      const set = yield* h.call("find", {
+        of: { _tag: "task", where: { trouble: [{ of: "hold", code: "drive_writing", about: A }] } },
+      });
+      expect((set["records"] as ReadonlyArray<Rec>).length).toBe(2);
+      expect(
+        (set["actions"] as ReadonlyArray<Rec>).find((a) => a["code"] === "pick_folder")?.["reach"],
+      ).toMatchObject({ count: 1 });
+      h.quiet.delete(A);
+      h.writing.delete(A);
+      yield* h.wake(mountsKey);
+      expect((yield* Queue.take(h.fetches)).step.task).toBe(other.id);
+      expect(yield* waits(own.id)).toEqual([]);
+      h.saving.delete(f.work);
+      yield* h.wake(savedKey(f.work));
+      expect((yield* Queue.take(h.fetches)).work).toBe(f.work);
     }),
 );
 

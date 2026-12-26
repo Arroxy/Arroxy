@@ -400,6 +400,9 @@ export const isSettling = (o: Place) =>
         const fiber = settling.get(at);
         return fiber !== undefined && fiber.pollUnsafe() === undefined;
       });
+/** Whether a drive still takes what any fetch left in a folder of this name, asking no drive. */
+export const settlesIn = (name: string) =>
+  [...settling.keys()].some((at) => path.basename(path.dirname(at)) === name);
 /** Gives every file a drive still takes as long as a stopped fetch gives its last note. */
 export const settleAll = Effect.suspend(() =>
   Effect.timeoutOption(
