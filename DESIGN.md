@@ -967,6 +967,7 @@ These rows are the one place a list has filled buttons: the fix is what the pers
 A fix that would delete what is downloaded is never on the row nor in its menu, only in the details, outlined, beside a sentence that says it.
 In a narrow window and in the table only the first of the two shows, so the status keeps its room: a click on the row opens the details, and a long fix is cut before the status is.
 The add bar's card and a paste's links have room for one button too: the fix, or See why.
+Where the fix is a proxy found, or the way back from one that is down, it leads and Try now is in the row's menu and the details' footer; a proxy found is named only by the wait's help, so the card and a paste's links show See why in its place.
 The details show the wait and its fix in a card and never a spinner beside it, which would say that Arroxy is still looking the link up.
 Why: a pasted age-restricted video's row said Choose, which named neither what was wrong nor the way out, so people added it again and again without signing in.
 

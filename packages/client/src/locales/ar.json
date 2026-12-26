@@ -207,7 +207,6 @@
     "earlier_delivery": "في انتظار انتهاء نقل ملفاته السابقة",
     "replace_unfinished": "في انتظار انتهاء تغيير آخر على هذا الملف",
     "day_open": "في انتظار جلب كل عناصر {day}",
-    "route_down": "مسار الشبكة معطّل",
     "proxy_unusable": "{why, select, socks4 {لا يدعم Arroxy الخوادم الوكيلة من نوع SOCKS4} kind {لا يدعم Arroxy هذا النوع من الخوادم الوكيلة} unreadable {يتعذّر على Arroxy قراءة عنوان الخادم الوكيل} other {يتعذّر على Arroxy استخدام الخادم الوكيل}}",
     "system_proxy_down": "الخادم الوكيل لهذا الكمبيوتر لا يستجيب",
     "page_unread": "تتعذّر قراءة صفحة {site} حاليًا",

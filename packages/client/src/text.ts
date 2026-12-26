@@ -61,6 +61,7 @@ export type CodeKind =
   | "status"
   | "trouble"
   | "setting"
+  | "hold_help"
   | "kind"
   | "not_killed"
   | "fileName"
@@ -360,10 +361,23 @@ export const text = (
  * With no coded reason, `said`: the line of the tool that met it, in its own
  * words and language.  Undefined when the notice has neither; a reason that
  * is the reading tool's own words, a string, has none to word.
+ * A notice that offers a proxy found names it here (`hold_help`), as the help
+ * of a hold that offers one does.
  */
 export const noticeWhy = (notice: {
   readonly params?: unknown;
+  readonly actions?: ReadonlyArray<{ readonly code: string; readonly params?: unknown }>;
 }): { readonly kind: CodeKind; readonly reason: Coded } | { readonly said: string } | undefined => {
+  const proxy = notice.actions?.find((a) => a.code === "use_proxy");
+  if (proxy !== undefined)
+    return {
+      kind: "hold_help",
+      reason: {
+        code: "proxy_found.tool",
+        message: proxy.code,
+        params: { ...(notice.params as object | undefined), ...(proxy.params as object) },
+      },
+    };
   const { reason, said } = (notice.params ?? {}) as {
     readonly reason?: unknown;
     readonly said?: unknown;
@@ -485,12 +499,28 @@ export const holdHelpText = (
 ): string | undefined => {
   const worded = wordedParams(t, "hold", hold, name);
   if (worded === undefined) return undefined;
-  return withSaid(t, t(holdHelpKey(hold), { ...worded, defaultValue: "" }) || undefined, worded);
+  // A proxy found, by its action's address.
+  const found = { ...worded, ...(routeFixIn(hold)?.params as object | undefined) };
+  return withSaid(t, t(holdHelpKey(hold), { ...found, defaultValue: "" }) || undefined, worded);
 };
 /** A hold as the core sends it, with the fixes it offers. */
 type Held = Coded & {
-  readonly actions?: ReadonlyArray<{ readonly code: string; readonly deletes?: true | undefined }>;
+  readonly actions?: ReadonlyArray<{
+    readonly code: string;
+    readonly params?: unknown;
+    readonly deletes?: true | undefined;
+  }>;
 };
+/**
+ * The fix a hold offers that changes the route itself: back from a proxy that
+ * isn't answering, which the hold's own words name, or through one found on the
+ * core's computer, which only its help names, so a surface that shows that
+ * button shows the help beside it.
+ */
+export const routeFixIn = <A extends { readonly code: string }>(hold: {
+  readonly actions?: ReadonlyArray<A>;
+}): A | undefined =>
+  hold.actions?.find((a) => a.code === "go_back_route" || a.code === "use_proxy");
 // A sign-in wait's help depends on why the sign-in is asked; a core that
 // sent no reason gets the one for a cause it doesn't know.  A spent
 // allowance's says a key of the user's own lifts it where the core offers one.
@@ -498,6 +528,10 @@ const holdHelpKey = (hold: Held): string => {
   // Another folder for a file partly downloaded starts it over, which its button doesn't say.
   if (hold.actions?.some((a) => a.code === "pick_folder" && a.deletes === true) === true)
     return "code.hold_help.folder_starts_over";
+  if (routeFixIn(hold)?.code === "use_proxy")
+    return `code.hold_help.proxy_found.${
+      hold.code === "no_answer" ? "site" : hold.code === "no_connection" ? "tool" : "other"
+    }`;
   const why = (hold.params as { readonly why?: unknown } | undefined)?.why;
   if (hold.code === "allowance")
     return `code.hold_help.allowance.${

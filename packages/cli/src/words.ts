@@ -584,7 +584,12 @@ export const noticeLines = (w: Wording, notice: Obj): ReadonlyArray<string> => {
     needsPerson: notice["needsPerson"] === true,
   });
   const why = reasonWords(w, notice);
-  return why === undefined ? [text] : [text, `  ${say("words.why", { reason: why })}`];
+  if (why === undefined) return [text];
+  // A proxy found is no reason, but what its action is about.
+  const found = noticeWhy(notice);
+  return found !== undefined && "kind" in found && found.kind === "hold_help"
+    ? [text, `  ${why}`]
+    : [text, `  ${say("words.why", { reason: why })}`];
 };
 const reasonWords = (w: Wording, notice: Obj): string | undefined => {
   const reason = (notice["params"] as Obj | undefined)?.["reason"];

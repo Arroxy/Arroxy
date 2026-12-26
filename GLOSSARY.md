@@ -127,6 +127,9 @@ Who a downloader's attempt goes out as: anonymous, or with its site's sign-in.
 **route**:
 The network path requests take: directly, through a proxy the user typed, or like this computer, through whatever proxy the computer's own settings name at each request (as a VPN app's system-proxy mode sets it), and directly where they name none. Like this computer is what Arroxy ships.
 
+**proxy app**:
+A program on the computer Arroxy runs on that serves a proxy there for other programs, such as Clash or v2rayN; Arroxy knows one by its answer on a port such apps use, never by name.
+
 **site proof**:
 A token a site demands of every client, such as YouTube's PO token.
 _Avoid_: token, which names the handshake's and pairing's

@@ -1,0 +1,2 @@
+Can't reach a site? Use the proxy you already run
+When a site gives no answer and a proxy app is running on your computer, Arroxy offers it on the download. One press tries the site through it, and Arroxy switches only if the site answers.

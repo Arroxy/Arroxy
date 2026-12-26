@@ -127,6 +127,7 @@ import {
 import { CodedText, folderOf, OneLine, PathEnd, StatusLine, TaskTitle } from "@/components/coded";
 import { siteLinkOf } from "@/view/link";
 import { linkStoppedOf } from "@/view/linkStopped";
+import { routeFixOf } from "@/view/routeFix";
 import { useActionPane } from "@/view/nav";
 import { ActionIcon, actionIcons } from "@/components/action-icon";
 import { fileActions } from "@/view/fileActions";
@@ -1854,22 +1855,31 @@ function TroubleRow({
   const [cut, setCut] = useState(false);
   const [keyed, setKeyed] = useState(false);
   const [hovered, setHovered] = useState(false);
+  // The proxy its first button is about, which only these words name.
+  const route = routeFixOf(one);
+  const help = route && x.holdHelp(route.hold);
   const count = until
     ? x.t("queue.troubleCountUntil", { count: trouble.count, until: x.due(until) })
     : x.t("queue.troubleCount", { count: trouble.count });
-  const button = (a: Action, n: number) => (
-    <Button
-      key={a.code}
-      size="xs"
-      variant="outline"
-      tabIndex={-1}
+  const button = (a: Action, n: number) => {
+    const props = {
+      size: "xs",
+      variant: "outline",
+      tabIndex: -1,
       // In little room the words keep it, and ⋯ holds these too.
-      className={cn("shrink-0", n === 0 ? "@max-lg/list:hidden" : "@max-4xl/list:hidden")}
-      onClick={() => run(a)}
-    >
-      {label(unreached(a))}
-    </Button>
-  );
+      className: cn("shrink-0", n === 0 ? "@max-lg/list:hidden" : "@max-4xl/list:hidden"),
+    } as const;
+    // A route is asked first whether the site answers, which can take seconds.
+    return a.code === route?.fix.code ? (
+      <WorkingButton key={a.code} {...props} press={() => run(a)}>
+        {label(unreached(a))}
+      </WorkingButton>
+    ) : (
+      <Button key={a.code} {...props} onClick={() => run(a)}>
+        {label(unreached(a))}
+      </Button>
+    );
+  };
   // None until its set is read: an empty ⋯ would open nothing.
   const end =
     buttons && trouble.actions.length > 0 ? (
@@ -1961,10 +1971,21 @@ function TroubleRow({
           {count}
           <FromList from={from} />
         </span>
+        {help ? <HelpLine help={help} /> : null}
       </span>
       {buttons ? lead.map(button) : null}
       {end}
     </RowFrame>
+  );
+}
+
+/** What a hold's button is about, under its status: whole where the row is narrow, as on a phone, else on one line. */
+function HelpLine({ help }: { help: string }) {
+  const x = useText();
+  return (
+    <span className="mt-0.5 block text-xs text-muted-foreground @lg/list:truncate" title={help}>
+      <bdi dir={x.dir}>{help}</bdi>
+    </span>
   );
 }
 
@@ -2044,7 +2065,14 @@ function TaskRow({
   const kept = holds && statusText(holds, "relative");
   // What keeps it from starting, whose fix its row offers.
   const stuck = stuckOf(t);
-  const first = stuck && firstFixOf(t);
+  // A row whose fix another row speaks for: a trouble's has the fix for all under it, and of a
+  // list's entries held at once Arroxy lets one try at a time.
+  const whyOnly =
+    ("folded" in p.row && p.row.folded === true) || (nested === true && !t.needsPerson);
+  // The proxy its button is about, which only these words name.
+  const route = routeFixOf(t);
+  const help = route && !(stuck && whyOnly) ? x.holdHelp(route.hold) : undefined;
+  const first = stuck ? firstFixOf(t) : route?.fix;
   // Its menu leads with it too, unless it is among the download's own actions there.
   const fix =
     first === undefined || first.deletes || t.actions.some((a) => a.code === first.code)
@@ -2126,12 +2154,23 @@ function TaskRow({
     <WaitButtons
       t={t}
       wait={stuck}
-      // A trouble's row has the fix for all under it, and of a list's entries held at once
-      // Arroxy lets one try at a time.
-      whyOnly={("folded" in p.row && p.row.folded === true) || (nested === true && !t.needsPerson)}
+      whyOnly={whyOnly}
       table={columns !== undefined}
       onOpen={() => onOpen(t.ref.id)}
     />
+  ) : route ? (
+    <WorkingButton
+      key={route.fix.code}
+      size="xs"
+      variant="outline"
+      tabIndex={-1}
+      // In little room the words keep it, and ⋯ holds it too.
+      className="shrink-0 @max-lg/list:hidden"
+      title={help}
+      press={() => run(route.fix)}
+    >
+      {label(route.fix)}
+    </WorkingButton>
   ) : asks === undefined ? null : (
     <Button
       size="xs"
@@ -2164,7 +2203,7 @@ function TaskRow({
     />
   );
   const quickButton =
-    p.bulk || asks || stuck ? null : primary && Icon && shownIn ? (
+    p.bulk || asks || stuck || route ? null : primary && Icon && shownIn ? (
       <Hinted
         hint={x.t("action.revealIn", { folder: shownIn })}
         keys={keysOf("row.reveal")}
@@ -2391,6 +2430,7 @@ function TaskRow({
             </span>
           </span>
         ) : null}
+        {help ? <HelpLine help={help} /> : null}
         <StatusBar s={s} className="mt-1 pe-8" />
       </span>
       {/* While several are selected, the selection's bar holds the actions. */}

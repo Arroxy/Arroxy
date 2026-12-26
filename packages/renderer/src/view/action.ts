@@ -20,6 +20,7 @@ import { remakeToast } from "./remake";
 import {
   notFoundToast,
   otherFileToast,
+  routeThroughToast,
   skipsOf,
   type Unsaved,
   unsavedBesideSize,
@@ -277,7 +278,8 @@ export function useAct(task?: string) {
   };
   // A write that retried more than one task says how many, as nothing
   // else on screen does until each row moves, and a Remove that left some in
-  // the list how many; a refused one's toast says why instead.
+  // the list how many, and one that changed the route for every site which
+  // proxy it goes through; a refused one's toast says why instead.
   const counted = (a: Action, r: WriteReport | undefined, picked?: string) => {
     if (r === undefined || unsavedIn(r)) return r;
     const s = now();
@@ -300,6 +302,8 @@ export function useAct(task?: string) {
     if (n > 1) s.toast({ key: "toast.retrying", values: { count: n } });
     const left = leftBy(a, r);
     if (left > 0) s.toast({ key: "toast.stayed", values: { count: left } });
+    const through = routeThroughToast(r);
+    if (through) s.toast(through);
     return r;
   };
   return async (

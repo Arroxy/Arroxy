@@ -276,6 +276,11 @@ const noToolForPlatform = {
 } as const;
 // The user's own file for a tool, the `tools.<tool>` setting's.
 const ownTool = { tool: OwnText, path: PathText };
+// Where a proxy offered to a download that got no answer was found.
+const proxyBy = phrasesOf("ProxyBy", {
+  app: "a proxy app running on the core's computer",
+  computer: "the proxy the core's computer is set to use",
+}).strict;
 const ownToolMissing = {
   message: "Your own {tool} isn't at {path}",
   params: ownTool,
@@ -439,7 +444,19 @@ export const holds = {
     day: OwnText,
     task: OwnText,
   }),
-  route_down: h("network", "arroxy", "The route is down", { route: OwnText }),
+  // The proxy the person set takes no connection.  `address`, its host and
+  // port, never the account in it, and `known` with it: absent in what an
+  // older core stored.
+  route_down: h(
+    "network",
+    "arroxy",
+    "{known, select, true {The proxy at {address} isn't answering} other {Your proxy isn't answering}}",
+    {
+      route: OwnText,
+      known: Schema.optionalKey(Schema.Boolean),
+      address: Schema.optionalKey(OwnText),
+    },
+  ),
   // The proxy the route setting names is one no request can go out on, so
   // nothing goes out until a person changes it: old Arroxy's, kept as it was
   // typed there, since a write here refuses one (`route_address`).
@@ -1794,7 +1811,7 @@ export const notices = {
     "tool",
     "{tool} can't be set up: Arroxy can't download it and keeps trying. If you're online, a VPN or proxy may be needed: turn on its system proxy or TUN mode, or set a proxy in Arroxy's settings.",
     { tool: OwnText },
-  ), // actions show_setting (route), install_tool
+  ), // actions use_proxy, show_setting (route), install_tool
   // The core's record: a tool's newest version doesn't fit on the drive with
   // the tools folder, `path`, first setup or update; Arroxy tries again by
   // itself, and an older version, if there is one, runs meanwhile.
@@ -1803,6 +1820,13 @@ export const notices = {
     "{tool} can't be set up or updated: the drive with {path} is full. Free up about {missing}, and Arroxy does it by itself.",
     { tool: OwnText, path: OwnText, missing: Bytes },
   ),
+  // The report of a `use_proxy`, whose Undo sets the route as it was.
+  // Like this computer, a site that computer's proxy leaves out goes directly.
+  route_through: c(
+    "network",
+    "{by, select, app {Arroxy now connects through {address}, for every site} computer {Arroxy now connects like this computer, through {address}} other {Arroxy now connects through {address}}}",
+    { address: OwnText, by: proxyBy },
+  ), // action undo
   // The core's record, while a tool's own file is set: what it
   // costs, told before the setting takes effect too (its write's report).
   own_tool: c(
@@ -2351,12 +2375,36 @@ export const actions = {
   get_lyrics: a("Get lyrics from lrclib.net"),
   look_again: a("Look for lyrics again"),
   remove_lyrics: a("Remove lyrics"),
-  // A setting a person looks at, such as where each encoder's numbers are
-  // kept: the app opens Settings at it, and a client with no Settings names
-  // where to read it.
+  // A proxy app found running on the core's computer, or the proxy that
+  // computer is set to use while Arroxy isn't, offered to a download that got
+  // no answer: an edit of the route setting for every site, which the core
+  // makes only once the silent site answers through it (`ifAnswers`).
+  use_proxy: a("Use this proxy", {
+    address: OwnText.annotateKey({ description: "The proxy's host and port" }),
+    by: proxyBy,
+  }),
+  // The route as it was before `use_proxy` changed it, once that proxy takes
+  // no connection.
+  go_back_route: a(
+    "{to, select, system {Connect like this computer} direct {Connect directly} proxy {Go back to {earlier}} other {Connect as before}}",
+    {
+      address: OwnText.annotateKey({ description: "The proxy that isn't answering" }),
+      to: phrasesOf("RouteBack", {
+        system: "whatever proxy this computer is set to use",
+        direct: "no proxy",
+        proxy: "the proxy the person had set",
+      }).strict,
+      earlier: Schema.optionalKey(
+        OwnText.annotateKey({ description: "That proxy's host and port" }),
+      ),
+    },
+  ),
   // An allowance hold's fix: the user's own key for the site, which the app
   // opens Settings at and a client with none names the setting for.
   use_own_key: a("Use your own {site} key", siteParam, "none"),
+  // A setting a person looks at, such as where each encoder's numbers are
+  // kept: the app opens Settings at it, and a client with no Settings names
+  // where to read it.
   show_setting: a(
     "Settings",
     {
@@ -2797,6 +2845,8 @@ export const actionOn = {
   make_transcript: ["result"],
   pick_result_file: ["result"],
   use_this_file: ["result"],
+  use_proxy: ["task", "queue_notice"],
+  go_back_route: ["task"],
   show_setting: ["task", "queue_notice"],
   use_own_key: ["task"],
   convert_it: ["task"],
@@ -3249,6 +3299,13 @@ export const skips = {
       missing: "nothing is there",
       not_a_file: "it isn't a file",
     }).strict,
+  }),
+  // A route set only if a site answers through it (`ifAnswers`), which gave no
+  // answer there: the route stays as it was.
+  // `site`: its host where it is no site Arroxy knows, as a tool's server.
+  no_answer_through: e("No answer from {site} through {address} either. Nothing was changed", {
+    ...siteParam,
+    address: OwnText,
   }),
   want_in_batch: e("A managedBy batch never writes wants"),
   with_add_only: e("Removed only with its add"),

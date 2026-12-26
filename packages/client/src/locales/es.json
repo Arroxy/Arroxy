@@ -207,7 +207,6 @@
     "earlier_delivery": "Esperando a que sus archivos anteriores terminen de moverse",
     "replace_unfinished": "Esperando a que termine otro cambio en este archivo",
     "day_open": "Esperando a que se listen todos los elementos del día {day}",
-    "route_down": "La ruta no funciona",
     "proxy_unusable": "{why, select, socks4 {Arroxy no admite proxies SOCKS4} kind {Arroxy no admite este tipo de proxy} unreadable {Arroxy no puede leer la dirección de tu proxy} other {Arroxy no puede usar tu proxy}}",
     "system_proxy_down": "El proxy de este equipo no responde",
     "page_unread": "Aún no se puede leer la página de {site}",

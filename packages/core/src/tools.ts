@@ -157,6 +157,8 @@ export interface ToolsDeps {
   // reports, reports.ts): in a fiber of its own, so no setup waits for
   // it, except as the core stops (`quit`), when it is awaited.
   readonly onSetup?: (report: SetupReport) => Effect.Effect<void>;
+  // A tool's download failed twice in a row for want of a server.
+  readonly onUnreachable?: Effect.Effect<void>;
 }
 
 // What one setup that downloads did, in raw facts.  A setup is one
@@ -255,6 +257,8 @@ export interface ToolsNotice {
   // A setting a person may need to change: the route, for a download
   // that got no answer, which a VPN or proxy may be needed for.
   readonly showSetting?: "route";
+  // The address that gave no answer, which a proxy found is tried with.
+  readonly unanswered?: string;
 }
 
 export const toolKey = (tool: string) => `tool:${tool}`;
@@ -477,6 +481,8 @@ interface Setup {
       }
     | undefined;
 }
+// Only from the second failed try, so one passing outage says nothing.
+const unreachable = (s: Setup) => (s.unserved?.tries ?? 0) >= 2;
 const idle = { _tag: "idle" } as const;
 
 type Installed =
@@ -999,6 +1005,7 @@ export const makeTools = (config: ToolsConfig, deps: ToolsDeps) => {
             ? { since: s.unserved?.since ?? at, tries: (s.unserved?.tries ?? 0) + 1 }
             : undefined;
         if (!noRoom(f)) s.full = undefined;
+        if (unreachable(s)) yield* deps.onUnreachable ?? Effect.void;
         if (f._tag === "blocked") {
           s.phase = {
             _tag: "failed",
@@ -1527,6 +1534,10 @@ export const makeTools = (config: ToolsConfig, deps: ToolsDeps) => {
       return hold("tool_setup");
     });
 
+  const sourceOf = (tool: ToolName): string | undefined =>
+    platform === undefined
+      ? undefined
+      : buildsFor(list, tool, platform).flatMap((b) => buildSources(list, b.build))[0];
   // The core record's notice about a tool the list names, if any:
   // its newest version failed, which needs a person while no older one
   // works; it has no build for this computer while the downloads may run
@@ -1592,7 +1603,7 @@ export const makeTools = (config: ToolsConfig, deps: ToolsDeps) => {
       };
     // Only from the second failed try, so one passing outage or
     // server error offers no install of the user's own.
-    if (s?.unserved !== undefined && s.unserved.tries >= 2 && !works(builds))
+    if (s?.unserved !== undefined && unreachable(s) && !works(builds))
       return {
         notice: {
           id: `tool_unreachable:${tool}`,
@@ -1601,6 +1612,7 @@ export const makeTools = (config: ToolsConfig, deps: ToolsDeps) => {
           tool,
           at: s.unserved.since,
           showSetting: "route",
+          ...((url) => (url === undefined ? {} : { unanswered: url }))(sourceOf(tool)),
         },
         stuck: true,
       };
@@ -1796,6 +1808,14 @@ export const makeTools = (config: ToolsConfig, deps: ToolsDeps) => {
     // The places the list in force adds where usage reports ask first
     // (consent.ts), none for the build's own, which the core knows itself.
     consentRegions: (): ReadonlyArray<string> => list.consentRegions,
+
+    // Whether a tool can't be downloaded, as `tool_unreachable` tells it.
+    unreachable: () =>
+      (Object.keys(list.tools) as ReadonlyArray<ToolName>).some(
+        (tool) => toolNotice(tool)?.notice.code === "tool_unreachable",
+      ),
+    // The first address `tool` is downloaded from; none where it has no build here.
+    sourceOf,
 
     // The core record's notices about the list and the tools: each tool
     // that can't be set up, told whether or not a step asked, which

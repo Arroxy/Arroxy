@@ -1065,6 +1065,11 @@ export const makeDispatcher = Effect.fn(function* (
     // The ready steps held on `key`, those readied first ahead.
     heldOn: (key: string): ReadonlyArray<StepRef> =>
       [...entries.values()].filter((e) => e.held?.keys.includes(key) === true).map((e) => e.step),
+    /** The steps held with any of `codes`. */
+    heldFor: (codes: ReadonlySet<string>): ReadonlyArray<StepRef> =>
+      [...entries.values()]
+        .filter((e) => e.held !== undefined && codes.has(e.held.code))
+        .map((e) => e.step),
     laneOf: (step: StepRef) => entries.get(stepId(step))?.lane,
   };
 });

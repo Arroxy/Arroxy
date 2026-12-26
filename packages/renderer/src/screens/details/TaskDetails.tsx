@@ -236,6 +236,8 @@ export function TaskDetails({
   // A finished list's Remove leaves what under it failed or still goes.
   const reached = { tasks: isOver(t) ? [t] : [t, ...under] };
   const files = useTrash();
+  // Its site is asked first whether it answers through the proxy, which can take seconds.
+  const [routing, setRouting] = useState(false);
   const act = (a: Action) => {
     if (a.confirm) return void runner.run(a, undefined, reached);
     // Where the fix sits, which words what follows a sign-in fix done elsewhere.
@@ -245,7 +247,11 @@ export function TaskDetails({
         : (hold ?? held)?.actions.some((f) => f.code === a.code)
           ? "hold"
           : undefined;
-    void run(a, [], on);
+    const sent = run(a, [], on);
+    if (a.code === "use_proxy") {
+      setRouting(true);
+      void sent.finally(() => setRouting(false));
+    }
     ran(a);
   };
   const { stands } = useAway({ task: t.ref.id });
@@ -737,6 +743,7 @@ export function TaskDetails({
                   <SplitButton
                     label={named(fix)}
                     onClick={() => act(fix)}
+                    busy={routing}
                     disabled={isHeld(fix)}
                     describedBy={describedByHeld(fix)}
                     quiet={!!fix.deletes}

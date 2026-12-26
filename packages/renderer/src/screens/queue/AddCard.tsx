@@ -24,7 +24,8 @@ import { useWaited } from "@/view/plan";
 import { profileNameOf } from "@/view/profile";
 import type { Prompt } from "@/view/question";
 import { keptLine, keptOf } from "@arroxy/client/status";
-import { firstFixOf, hasTitle, inListText, questionOf, statusOf, titleOf } from "@/view/task";
+import { hasTitle, inListText, questionOf, statusOf, titleOf } from "@/view/task";
+import { lineFixOf } from "@/view/routeFix";
 import { stuckOf } from "@/view/siteWait";
 import { linkStoppedOf } from "@/view/linkStopped";
 import { lookedUpKind, looksUp, type Verdict, VerdictNote } from "./PasteRow";
@@ -104,7 +105,7 @@ export function AddCard({
   const missing = missingOf(t);
   // The way past a held look-up's wait, here since a look-up has no row in Downloads; with none
   // to press first, See why, which opens its details.
-  const fixIt = t && firstFixOf(t);
+  const fixIt = t && lineFixOf(t);
   const waits = fixIt === undefined && t !== undefined && stuckOf(t)?.trying === false;
   const embedded = t?.summary?.embeddedFrom;
   // A list's own facts, as the pasted row says them.

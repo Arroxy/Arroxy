@@ -124,6 +124,7 @@ const harness = (opts: {
         profileKeys: () => Effect.succeed([]),
         // Every setting as shipped.
         read: () => Effect.succeed({}),
+        askRoutes: () => Effect.succeed(new Map()),
       } as unknown as Settings,
       signIns: {} as SignIns,
       hub: yield* makeHub,

@@ -23,8 +23,9 @@ import { StatusBar, Thumb, ToneIcon, useStatusText } from "@/components/task-bit
 import { type Action, type Plan, type Task, useHeldNow } from "@/store";
 import { TaskTitle } from "@/components/coded";
 import { useText } from "@/i18n";
-import { firstFixOf, hasTitle, questionOf, statusOf, titleOf } from "@/view/task";
+import { hasTitle, questionOf, statusOf, titleOf } from "@/view/task";
 import { sameRow } from "@/view/sameRow";
+import { lineFixOf } from "@/view/routeFix";
 import { stuckOf } from "@/view/siteWait";
 import { useActionText } from "@/view/action";
 import { listKindOf } from "@/screens/details/paneName";
@@ -345,7 +346,7 @@ function RowControls({
   const actionText = useActionText();
   // The way past a held look-up's wait, past which the look-up goes on by itself; with none to
   // press first, See why, which opens its details.
-  const fixIt = firstFixOf(t);
+  const fixIt = lineFixOf(t);
   const inList = t.summary?.named !== undefined;
   return (
     <>

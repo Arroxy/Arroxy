@@ -45,6 +45,7 @@ import { Deferred, Duration, Effect, Exit } from "effect";
 import { closingDead, type Looks } from "./connections.ts";
 import { linkHostMissing, type Unresolved } from "./hostNames.ts";
 import { readProxyAddress } from "./proxyAddress.ts";
+import { addressOf } from "./proxyApps.ts";
 import type { Route } from "./settings.ts";
 import type { Hold } from "./model.ts";
 import { type Micros, now } from "./time.ts";
@@ -128,7 +129,7 @@ const proxyAnswers = (url: string) =>
 // Whether a site's host answers on a route at all: any HTTP answer to a
 // HEAD of its root, through the route, within 5 seconds.  A refusal or an
 // error page is an answer; only silence isn't.
-const hostAnswers = (route: Route, origin: string) =>
+export const hostAnswers = (route: Route, origin: string) =>
   Effect.promise(async () => {
     const dispatcher = dispatcherFor(route);
     try {
@@ -393,9 +394,13 @@ export const makeRoutes = (
         startNow: false,
         tryNow: false,
       };
+    const address = own ? addressOf(route) : undefined;
     return {
       code: route._tag === "proxy" && route.computer === true ? "system_proxy_down" : "route_down",
-      params: { route: routeKind(route) },
+      params: {
+        route: routeKind(route),
+        ...(address === undefined ? {} : { known: true, address }),
+      },
       since: d.since,
       until: d.checked + RECHECK,
       keys: [upKey(routeKey(route)), ROUTE_KEY],

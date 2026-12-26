@@ -24,7 +24,7 @@ import {
   triesSameAccount,
   troubleFixes,
 } from "@arroxy/client/status";
-import { codeKey, type Coded, profileFromText } from "@arroxy/client/text";
+import { codeKey, type Coded, profileFromText, routeFixIn } from "@arroxy/client/text";
 import { FindPage } from "@arroxy/contract/calls";
 import { placeNames, recordedStates } from "@arroxy/contract/base";
 import { skips } from "@arroxy/contract/codes";
@@ -1220,7 +1220,11 @@ const findPage = (type: string, where: Obj, extra: Obj = {}) =>
   }));
 
 /** A trouble in words, and its fixes as lines, each the command that sends it (`actionLine`). */
-type TroubleText = { readonly words: string; readonly fixes: ReadonlyArray<string> };
+type TroubleText = {
+  readonly words: string;
+  readonly fixes: ReadonlyArray<string>;
+  readonly help?: string;
+};
 // Each of `groups`' troubles as the window's trouble row says it, in their
 // order: one of its tasks' status (`Wording.trouble`), else that task's own
 // message, and the fixes on its set (`troubleFixes`) where `view` is
@@ -1262,9 +1266,17 @@ const troubleWords = (groups: ReadonlyArray<Obj>, w: Wording, view?: SchemaView)
                       all,
                     ),
                   );
+            // Which proxy its fix is about, which the fix itself doesn't say.
+            const wait = (one["state"] as { readonly wait?: TaskWait } | undefined)?.wait;
+            const hold = wait?.hold as Parameters<typeof routeFixIn>[0] | undefined;
+            const help =
+              wait !== undefined && hold !== undefined && routeFixIn(hold) !== undefined
+                ? w.waitHelp(wait)
+                : undefined;
             return {
               words: w.trouble(one, until, Number(g["count"]), why) ?? String(one["message"]),
               fixes,
+              ...(help === undefined ? {} : { help }),
             };
           },
         ),
@@ -2927,6 +2939,7 @@ const recordText = (
         const fix = text.fixes[0];
         return [
           `${indent}${text.words}: ${String(g["count"])}  ${list(g["of"] as Obj)}`,
+          ...(text.help === undefined ? [] : [`${indent}  ${text.help}`]),
           ...(fix === undefined ? [] : [`${indent}  ${fix}`]),
         ];
       });
@@ -3371,7 +3384,7 @@ const pageText = (
           .join(", ");
         return [
           `${key}: ${String(g["count"])}  (${list(g["of"] as Obj)})`,
-          ...(troubles?.[i]?.fixes ?? []).map((f) => `  ${f}`),
+          ...[troubles?.[i]?.help ?? [], troubles?.[i]?.fixes ?? []].flat().map((f) => `  ${f}`),
         ];
       })
       .join("\n");

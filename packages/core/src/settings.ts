@@ -48,6 +48,7 @@ import {
 import type { AppMenuUnsupported, LoginUnsupported } from "@arroxy/os/installKind";
 import { english, said } from "./english.ts";
 import { addressShown, readProxyAddress, withoutAccount } from "./proxyAddress.ts";
+import { addressOf, type RouteFacts } from "./proxyApps.ts";
 import {
   type CoreQuestion,
   coreQuestions,
@@ -292,6 +293,9 @@ const personSets = (
   const agents = tool || key === "browser" || /^[\\/]{2}/.test(String(value));
   return who.device !== own || (agent && agents) ? "this_device_only" : undefined;
 };
+// Where the route `use_proxy` changed is kept, beside the settings: no setting
+// of the contract's, so no client reads or writes it.
+const ROUTE_BEFORE = "route_before";
 // What Reset Arroxy does with each setting: puts it back with `settings` or
 // with `sign_ins`, or keeps it, as what another place or an answer given once
 // rests on: where files are, how this computer reaches the internet, whether
@@ -619,7 +623,8 @@ const noticeOf = (
     | "device_profile_removed"
     | "welcome"
     | "language_offer"
-    | "own_tool",
+    | "own_tool"
+    | "route_through",
   params: Obj,
   at: Micros,
   shown: Obj = params,
@@ -836,6 +841,9 @@ export interface WriteOptions {
   readonly at: Micros;
   /** Keeps a proxy address no request can go out on, as only the import does (old-arroxy.ts). */
   readonly keepProxy?: true;
+  // The routes a site answered through just now (`askRoutes`), as JSON, each
+  // with the setting's revision as it was asked.
+  readonly proved?: ReadonlyMap<string, string>;
 }
 
 // A setting's stored value and revision.
@@ -1044,6 +1052,7 @@ export const makeSettings = (
     ownToolCheck = (_tool, file) => Effect.succeed(path.isAbsolute(file) ? undefined : "relative"),
     statFile,
     ownPath = (file) => file,
+    routeAnswers = () => Effect.succeed(false),
     os = hotkeyOsOf(process.platform),
     offered = () => Effect.succeed({ actions: [] }),
     loginUnsupported,
@@ -1098,6 +1107,8 @@ export const makeSettings = (
     // A path by the one a person knows it by (Host's `ownPath`), by which two
     // look-in folders are the same.
     readonly ownPath?: (file: string) => string;
+    // Whether the site at `origin` answers on a route, asked once (Host's).
+    readonly routeAnswers?: (route: Route, origin: string) => Effect.Effect<boolean>;
     // What a write of `cookies_file` looks at: the file at a path as the
     // user gives it, `~/…` under the home as the File source reads it.  A
     // path where nothing is (`missing`), or anything but a file (`not_a_file`:
@@ -1172,6 +1183,13 @@ export const makeSettings = (
     (rows) => rows[0] ?? { since: null, declined: 0 },
   );
 
+  // What `use_proxy` changed the route from: null where it was unset, none
+  // where the person set the route themselves since.
+  const routeBefore = Effect.map(
+    sql<{ value: string }>`SELECT value FROM settings_values WHERE key = ${ROUTE_BEFORE}`,
+    (rows): RouteSetting | null | undefined =>
+      rows[0] === undefined ? undefined : (JSON.parse(rows[0].value) as RouteSetting | null),
+  );
   // The route setting as set, else as shipped.
   const routeSetting = (): Effect.Effect<RouteSetting, unknown> =>
     Effect.map(read("route"), (r) => (r.value ?? shippedSettings["route"]) as RouteSetting);
@@ -1187,12 +1205,13 @@ export const makeSettings = (
       ),
     ).pipe(Effect.orElseSucceed(() => undefined)),
   );
+  // The route a request to `link` goes out on with the setting at `r`.
+  const routeOf = (r: RouteSetting, link: string): Effect.Effect<Route> =>
+    r._tag !== "system"
+      ? Effect.succeed(r)
+      : Effect.map(computerProxy, (p) => computerRoute(p, hostOf(link)));
   const routeTo = (link: string): Effect.Effect<Route, unknown> =>
-    Effect.flatMap(routeSetting(), (r) =>
-      r._tag !== "system"
-        ? Effect.succeed(r)
-        : Effect.map(computerProxy, (p) => computerRoute(p, hostOf(link))),
-    );
+    Effect.flatMap(routeSetting(), (r) => routeOf(r, link));
 
   // ---- Reads.
 
@@ -2026,7 +2045,9 @@ export const makeSettings = (
           ? lookInStored(p["value"])
           : key === "pinned_choices"
             ? withUnknownPins(p["value"], now.value)
-            : p["value"];
+            : p["goBack"] === true
+              ? yield* routeBefore
+              : p["value"];
       // The same yes to usage reports again answers their question anew, where
       // the stored one was given to earlier words.
       const anew = key === "usage_reports" && value === true && now.words < WORDS;
@@ -2054,9 +2075,13 @@ export const makeSettings = (
                     }
                   : {}),
               command: commandLine(
-                value === null
-                  ? ["arroxy", "setting", "unset", key]
-                  : ["arroxy", "setting", "set", key, ...valueFlags(commanded(value))],
+                // The person's own yes takes the core's word for the earlier
+                // route: its address stays here.
+                p["goBack"] === true
+                  ? ["arroxy", "setting", "set", key, "--set", "goBack=true"]
+                  : value === null
+                    ? ["arroxy", "setting", "unset", key]
+                    : ["arroxy", "setting", "set", key, ...valueFlags(commanded(value))],
               ),
             },
             ["patch", "value"],
@@ -2080,6 +2105,32 @@ export const makeSettings = (
             now.revision,
           );
       }
+      const link = key === "route" && value !== null ? p["ifAnswers"] : undefined;
+      // Kept already where the route now is one `use_proxy` set.
+      const before = link === undefined ? undefined : yield* routeBefore;
+      const through =
+        typeof link === "string"
+          ? addressOf(yield* routeOf(value as RouteSetting, link))
+          : undefined;
+      if (typeof link === "string") {
+        const asked = o.proved?.get(JSON.stringify(value));
+        // This computer's proxy went away since it was offered, or another
+        // write changed the route while the site was asked, which stands.  An
+        // `atomic` call learns it in its dry run, before it writes any part.
+        if (through === undefined || (asked !== undefined && asked !== String(now.revision)))
+          return refused(ref, skipOf("changed_since", ref), now.revision);
+        if (asked === undefined && !o.dryRun)
+          return refused(
+            ref,
+            skipOf(
+              "no_answer_through",
+              ref,
+              { site: sites.of(link)?.site ?? hostOf(link) ?? link, address: through },
+              ["patch", "ifAnswers"],
+            ),
+            now.revision,
+          );
+      }
       const cookiesWhy = key === "cookies_file" ? fileProblems.get(`${key}\0${value}`) : undefined;
       if (cookiesWhy !== undefined)
         return refused(
@@ -2094,6 +2145,16 @@ export const makeSettings = (
           ON CONFLICT (key) DO UPDATE SET value = excluded.value, at = excluded.at,
             revision = revision + 1, words = excluded.words`;
         changes.push({ type: "setting", key });
+        if (key === "route") {
+          // Set by hand, it has no way back but its own record's.
+          if (link === undefined)
+            yield* sql`DELETE FROM settings_values WHERE key = ${ROUTE_BEFORE}`;
+          else
+            yield* sql`
+              INSERT INTO settings_values (key, value, at, revision)
+              VALUES (${ROUTE_BEFORE}, ${JSON.stringify(now.value ?? null)}, ${o.at}, 1)
+              ON CONFLICT (key) DO NOTHING`;
+        }
         if (key === "start_at_login") yield* recordAnswer("first_start_login", o.at, changes);
         // The queue's record shows each encoder's numbers and offers Restore for a changed row.
         if (key === "encoders") changes.push({ type: "queue", key: "" });
@@ -2112,6 +2173,36 @@ export const makeSettings = (
               ],
             }
           : {}),
+        ...(link === undefined || o.dryRun
+          ? {}
+          : // Its Undo carries no earlier proxy, whose address may hold a password.
+            {
+              notices: [
+                {
+                  ...noticeOf(
+                    "route_through",
+                    {
+                      address: through ?? "",
+                      by: (value as RouteSetting)._tag === "system" ? "computer" : "app",
+                    },
+                    o.at,
+                  ),
+                  actions: [
+                    actionOf(
+                      "undo",
+                      editCall([
+                        {
+                          ref,
+                          revision: String(now.revision + 1),
+                          patch:
+                            before === undefined ? { goBack: true } : { value: now.value ?? null },
+                        },
+                      ]),
+                    ),
+                  ],
+                },
+              ],
+            }),
       });
     });
 
@@ -3641,6 +3732,40 @@ export const makeSettings = (
     // The three profiles nearest `key` by key, built-in code or name, for
     // an answer that names none.
     nearestProfiles,
+    // What the offers of a route go by (proxyApps.ts).
+    routeFacts: Effect.gen(function* () {
+      const before = yield* routeBefore;
+      return {
+        route: yield* routeSetting(),
+        ...(before === undefined ? {} : { before }),
+        computer: yield* computerProxy,
+      } satisfies RouteFacts;
+    }),
+    // Asks the site of each route item with `ifAnswers` once through its new
+    // route, and gives the routes that were answered, for `write`'s `proved`.
+    // Apart from `write`, which holds every other write meanwhile.  An item
+    // `write` refuses for who asks, or for its revision, is never sent out.
+    askRoutes: (items: ReadonlyArray<Item>, who: Who) =>
+      Effect.gen(function* () {
+        const proved = new Map<string, string>();
+        const own = yield* thisDevice;
+        for (const { ref, patch, revision } of items) {
+          const value = patch["value"];
+          const link = patch["ifAnswers"];
+          if (ref["_tag"] !== "setting" || ref["key"] !== "route") continue;
+          if (value == null || typeof link !== "string" || !URL.canParse(link)) continue;
+          if (personSets("route", patch, who, own) !== undefined) continue;
+          const now = String((yield* read("route")).revision);
+          if (revision !== undefined && revision !== now) continue;
+          const { origin, protocol } = new URL(link);
+          if (protocol !== "http:" && protocol !== "https:") continue;
+          const route = yield* routeOf(value as RouteSetting, link);
+          // One that would reach the site through no proxy is never tried out.
+          if (route._tag === "proxy" && (yield* routeAnswers(route, origin)))
+            proved.set(JSON.stringify(value), now);
+        }
+        return proved;
+      }),
     // Writes: `edit` items for profiles, profile groups, the defaults,
     // settings and devices, and `remove` items for profiles and groups.
     write: (items: ReadonlyArray<Item>, o: WriteOptions): Effect.Effect<Written, unknown> => {
@@ -3923,7 +4048,10 @@ export const makeSettings = (
       return {
         settings: values.flatMap((r) => {
           const v = JSON.parse(r.value) as unknown;
-          return v === null || same(v, ships.get(r.key) ?? null) || notBuiltSettings.has(r.key)
+          return v === null ||
+            same(v, ships.get(r.key) ?? null) ||
+            notBuiltSettings.has(r.key) ||
+            r.key === ROUTE_BEFORE
             ? []
             : [{ name: r.key, as: fingerprint(v) }];
         }),

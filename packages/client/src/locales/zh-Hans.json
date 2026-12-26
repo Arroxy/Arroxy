@@ -207,7 +207,6 @@
     "earlier_delivery": "等待先前任务的文件移动完成",
     "replace_unfinished": "正在等待此文件的另一项更改完成",
     "day_open": "等待列出 {day} 发布的全部项目",
-    "route_down": "线路不可用",
     "proxy_unusable": "{why, select, socks4 {Arroxy 不支持 SOCKS4 代理} kind {Arroxy 不支持此类型的代理} unreadable {Arroxy 无法识别你的代理地址} other {Arroxy 无法使用你的代理}}",
     "system_proxy_down": "这台电脑的代理没有响应",
     "page_unread": "暂时无法读取 {site} 页面",

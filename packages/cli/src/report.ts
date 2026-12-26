@@ -111,6 +111,7 @@ export const actionHelp: {
     retry: "Retry every download that failed, except those removed at their site",
     show_folder: "Show the folder it names, or where it is",
     show_setting: "Show the setting one of its notices says to change",
+    use_proxy: "Connect through the proxy found on the core's computer, for every site",
     use_found_tool: "Use the copy of the tool found on this computer as your own",
     dismiss: "Dismiss one of its notices",
     not_now: "Answer an ask, such as for feedback or a star, with not now",
@@ -152,6 +153,9 @@ export const actionHelp: {
       "Use the copy of the tool found on this computer as your own, and retry",
     show_folder: "Show its file or folder, or where it is",
     show_setting: "Show the setting its hold or notice says to change",
+    use_proxy:
+      "Connect through the proxy found on the core's computer, for every site, if its site answers through it",
+    go_back_route: "Connect as before the proxy that isn't answering, for every site",
     tick: "Tick its link in its paste, to download it",
     untick: "Untick its link in its paste, to leave it out",
     accept: "Answer its question as it offers",

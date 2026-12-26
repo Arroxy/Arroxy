@@ -428,7 +428,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   whether only a person can lift it, with the actions that lift it when only a person can, and, on a hold waiting on another task (another task's result, or the walk of an entry's list), that task's own actions that move it, which Tasks gives each hold and failure by its code;
   whether _now_ and Try now pass it (the task's own Try now acts on it;
   the hold never lists it again);
-  which of these ways past it every client offers first (`firstFix`), Try now for a wait Arroxy ends by itself, the fix for one a person ends or a spent allowance, and none for a cooldown or a block, which a try too soon makes longer (`tasks.ts`, `firstFixOf`);
+  which of these ways past it every client offers first (`firstFix`), Try now for a wait Arroxy ends by itself unless it offers a proxy found or the way back from one, the fix for one a person ends or a spent allowance, and none for a cooldown or a block, which a try too soon makes longer (`tasks.ts`, `firstFixOf`);
   and progress.
   Host holds for a slot, a tool being set up or its download getting no answer, a route down, a site's host gone quiet on its route, or a folder offline or without room, a hold its `folderState`, `ensureTool` or route calls return whole and Library, Sites and Media pass up unchanged.
   Library holds for another task whose result would make this one had, for the task's own earlier attempt epoch's delivery, which it finishes by itself, and for the day a delivery's name waits on (`library.ts`, "The day a delivery's name waits on").
@@ -749,6 +749,14 @@ A few rules describe features designed but not built yet, such as subscriptions,
   A request got no answer when its engine marks the backoff `noAnswer`: the name didn't resolve, nothing listened, or the connection timed out or was cut, never a site's own answer, such as a 503, which no VPN helps.
   Why: the core can't tell this computer offline from a network that blocks a server, which a user in a country that blocks sites otherwise meets as a retry without end and no reason;
   one passing timeout says nothing, so a step's first backoff stays plain.
+- **While something waits for want of an answer, the core offers a proxy this computer has and the route isn't on, and only a press takes it** (`proxyApps.ts`, action `use_proxy`):
+  the proxy the computer is set to use, where the route setting isn't Like this computer and that proxy would carry the site, else a proxy app on one of the ports such apps use by default, looked for at most once a minute.
+  The look stays on this computer and names no site, and it never says which app it found, since a port doesn't prove it.
+  The press is an edit of the route setting with `ifAnswers`: the silent server, a download's site or the one a tool comes from, is asked once through the new route, before the write takes its lock, and the route is set, for every site, only if it answers and nobody changed the route meanwhile.
+  Taking the computer's own proxy sets the route to Like this computer, never to that proxy's address, which may hold an account: what the computer sends around its proxy goes directly from then on, and everything does once it has none.
+  What the route was before is kept until a person sets it themselves, so once that proxy takes no connection, as with its app closed, its wait offers the way back to exactly that (`go_back_route`), never to another route, and none where that leads to the same proxy; the core alone knows it, since an earlier proxy's address may hold a password.
+  Why: a person whose network blocks a site often has such an app running but not as the computer's proxy, and otherwise has to know its address.
+  Ruled out: asking the site by each route before the press and saying which answered, which would leave the user's route (`docs/adr/0011-every-request-on-the-users-route.md`); setting the route unasked; and Tor's ports, since who runs it chooses what goes through it.
 - **A step that keeps ending with the same error says how many times in a row, from the second, with the tool's own words for the latest, while it goes on trying** (`failing`, counted beside its backoffs, so across a restart).
   Same means the same downloader and the same error code of its adapter's, a drive's errors aside; another error, a request that got no answer, the site asking to slow down, or progress past any earlier attempt's starts the count again.
   Why: a download that can't work otherwise reads as about to go on, for good.

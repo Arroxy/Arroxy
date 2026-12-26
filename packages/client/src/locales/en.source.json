@@ -742,6 +742,10 @@
       "text": "Your own {tool} isn't at {path}",
       "note": "Notice that the helper tool the person configured is not at the given location. {tool} is the tool's name; {path} is the configured file location."
     },
+    "route_through": {
+      "text": "{by, select, app {Arroxy now connects through {address}, for every site} computer {Arroxy now connects like this computer, through {address}} other {Arroxy now connects through {address}}}",
+      "note": "Message after the person pressed 'Use this proxy': the website answered through it, so Arroxy now uses it. {address} is the proxy's address, such as 127.0.0.1:7890. 'app': a proxy app found running, now used for every website; 'computer': the proxy this computer is set to use, so Arroxy now connects as the computer does ('like this computer' is that choice's name in Settings), some sites without the proxy perhaps; 'other': found in some other way. An Undo button is beside it."
+    },
     "tool_unreachable": {
       "text": "{tool} can't be set up: Arroxy can't download it and keeps trying. If you're online, a VPN or proxy may be needed: turn on its system proxy or TUN mode, or set a proxy in Arroxy's settings.",
       "note": "Notice that a helper tool could not be downloaded and set up; Arroxy keeps retrying. {tool} is the tool's name. The second sentence is a hint for people whose network blocks the download server (as in some countries): Arroxy can't tell that from being offline, so keep it conditional and never say anything is blocked. 'its system proxy or TUN mode' are the two ways a VPN app can carry other apps' traffic; keep 'TUN' as is. A Settings button sits beside it in the app."
@@ -837,8 +841,8 @@
       "note": "Queue status for a subscription: waits until all items published on a given day are known. {day} is a date."
     },
     "route_down": {
-      "text": "The route is down",
-      "note": "Queue status: the network route chosen for the download (such as a VPN or proxy) is not working."
+      "text": "{known, select, true {The proxy at {address} isn't answering} other {Your proxy isn't answering}}",
+      "note": "Queue status: downloads wait because the proxy the person set in Arroxy takes no connection, as when its app was closed. {address} is the proxy's address, such as 127.0.0.1:7890; 'other' is for when it isn't known. When Arroxy tries again may follow. A button beside it may go back to how Arroxy connected before."
     },
     "proxy_unusable": {
       "text": "{why, select, socks4 {Arroxy doesn't support SOCKS4 proxies} kind {Arroxy doesn't support this type of proxy} unreadable {Arroxy can't read your proxy's address} other {Arroxy can't use your proxy}}",
@@ -1574,6 +1578,14 @@
       "text": "Remove lyrics",
       "note": "Menu item on a downloaded song that has lyrics: takes the song's words out of the song file and moves the lyrics file beside it to the trash. The song itself stays."
     },
+    "use_proxy": {
+      "text": "Use this proxy",
+      "note": "Button beside a sentence that names a proxy found on this computer: Arroxy checks that the website answers through it and then connects through it for every website."
+    },
+    "go_back_route": {
+      "text": "{to, select, system {Connect like this computer} direct {Connect directly} proxy {Go back to {earlier}} other {Connect as before}}",
+      "note": "Button beside a sentence that says the proxy Arroxy uses isn't answering: connects again as before that proxy was picked. 'system': as the computer itself does, with whatever proxy it is set to use; 'direct': with no proxy; 'proxy': through the proxy set before, whose address is {earlier}, such as 127.0.0.1:1080; 'other': in some other way."
+    },
     "show_setting": {
       "text": "Settings",
       "note": "Button on a notice that opens Settings where the setting it names is kept; it carries which setting. Short, one word like the Settings screen's own name."
@@ -2224,6 +2236,10 @@
     "not_settable": {
       "text": "Not settable here",
       "note": "Reason a setting change was refused: that setting cannot be changed from this place."
+    },
+    "no_answer_through": {
+      "text": "No answer from {site} through {address} either. Nothing was changed",
+      "note": "Why 'Use this proxy' changed nothing: Arroxy asked the website through that proxy and got no answer there, as without it. {site} is the website's name, or the address of a server Arroxy gets its tools from; {address} is the proxy's, such as 127.0.0.1:7890."
     },
     "want_in_batch": {
       "text": "A managedBy batch never writes wants",
@@ -3587,6 +3603,20 @@
     "failing": {
       "text": "Arroxy goes on trying by itself.",
       "note": "Help sentence under a waiting download whose status says it failed several times in a row. The downloader's own words for the error follow it, as in: yt-dlp said: “…”."
+    },
+    "proxy_found": {
+      "site": {
+        "text": "{by, select, computer {This computer uses a proxy ({address}).} other {A proxy app is running on this computer ({address}).}} You may need it to reach {site}.",
+        "note": "Help under a download whose status says the website gives no answer, when Arroxy found a proxy it doesn't go through: a proxy app such as Clash or v2rayN running on the computer ('other'), or the proxy the computer's own settings name ('computer'). Arroxy can't tell being offline from a network that blocks the site, so it says only that the person 'may' need the proxy. A button beside it reads 'Use this proxy'. {address} is the proxy's address, such as 127.0.0.1:7890; {site} is the website's name. Keep it as short as the English."
+      },
+      "tool": {
+        "text": "{by, select, computer {This computer uses a proxy ({address}).} other {A proxy app is running on this computer ({address}).}} You may need it to reach {tool}'s download server.",
+        "note": "The same help under a download that waits because the server Arroxy downloads a helper program from gives no answer. {tool} is the program's name, such as yt-dlp; {address} is the proxy's address, such as 127.0.0.1:7890. A button beside it reads 'Use this proxy'."
+      },
+      "other": {
+        "text": "{by, select, computer {This computer uses a proxy ({address}).} other {A proxy app is running on this computer ({address}).}}",
+        "note": "The same help under a download that waits because the proxy Arroxy goes through isn't answering, when Arroxy found another one. {address} is that other proxy's address, such as 127.0.0.1:7890. A button beside it reads 'Use this proxy'."
+      }
     },
     "site_failing": {
       "text": "Arroxy tries one from time to time by itself.",

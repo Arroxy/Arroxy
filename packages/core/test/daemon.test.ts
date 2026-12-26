@@ -19,6 +19,7 @@ import { type Mount, pathOps } from "../src/host.ts";
 import { manualTimers } from "./timers.ts";
 import { theDisk } from "./disk.ts";
 import { greet } from "./greet.ts";
+import * as fixture from "../../fixture-site/src/site.ts";
 import { ids, requests } from "../../contract/test/rpc-lines.ts";
 import { openFresh } from "./fresh.ts";
 
@@ -114,6 +115,7 @@ const inProcess = (
         // its requests go on this computer's proxy.
         toolSearch: false,
         systemProxy: () => Promise.resolve(systemProxy),
+        proxyApps: Effect.succeed([]),
         ...(mounts === undefined ? {} : { mounts: Effect.succeed(mounts) }),
         // An install's file, as Windows' installer ships it.
         ...(appUpdate === undefined
@@ -139,11 +141,11 @@ const inProcess = (
 
 // A client of the daemon the data folder's discovery file names, once it
 // has said hello.
-const greetIn = (data: string) =>
+const greetIn = (data: string, client?: string) =>
   Effect.acquireRelease(
     Effect.promise(() => {
       const d = readDiscovery(data)!;
-      return greet(d.endpoint, d.token);
+      return greet(d.endpoint, d.token, client);
     }),
     (c) => Effect.sync(() => c.socket.destroy()),
   );
@@ -741,3 +743,227 @@ describe.skipIf(process.platform === "win32")("with a mount table", () => {
       }),
   );
 });
+
+// A proxy on this computer in front of the fixture site's, until it is closed:
+// what each connection asked it for, and whether it passes that on or cuts it.
+const proxyTo = (site: fixture.Site, passes: boolean) =>
+  Effect.acquireRelease(
+    Effect.promise(async () => {
+      const asked: Array<string> = [];
+      const state = { passes };
+      const open = new Set<net.Socket>();
+      const server = net.createServer((s) => {
+        open.add(s);
+        s.on("error", () => undefined);
+        s.once("data", (first: Buffer) => {
+          asked.push(first.toString("latin1").split("\r\n")[0]!);
+          if (!state.passes) return void s.destroy();
+          const on = net.connect(Number(new URL(site.proxy).port), "127.0.0.1");
+          open.add(on);
+          on.on("error", () => s.destroy());
+          on.write(first);
+          s.pipe(on).pipe(s);
+        });
+      });
+      await new Promise<void>((up) => server.listen(0, "127.0.0.1", up));
+      const { port } = server.address() as net.AddressInfo;
+      return {
+        asked,
+        state,
+        address: `127.0.0.1:${port}`,
+        close: () => {
+          for (const s of open) s.destroy();
+          server.close();
+        },
+      };
+    }),
+    (p) => Effect.sync(p.close),
+  );
+
+it.effect(
+  "a download whose site gives no answer is offered a proxy found here: the press asks that site alone through it first and changes nothing without an answer, with one it moves every site there, Undo puts the route back, and once that proxy is gone the way back is offered; an AI agent's press, either way, asks no site and changes nothing without the person's yes",
+  () =>
+    Effect.gen(function* () {
+      const data = yield* folder;
+      const site = yield* Effect.acquireRelease(
+        Effect.promise(() => fixture.start([fixture.subtitled("one"), fixture.subtitled("two")])),
+        (s) => Effect.promise(s.close),
+      );
+      const found = yield* proxyTo(site, false);
+      // The person's own, through which the site never answers.
+      const theirs = yield* proxyTo(site, false);
+      const before = { _tag: "proxy", url: `http://me:secret@${theirs.address}` };
+      const daemon = yield* inProcess(data, undefined, undefined, undefined, undefined, {
+        fixtureSite: true,
+        proxyApps: Effect.succeed([`http://${found.address}`]),
+      });
+      yield* daemon.next("ready");
+      const c = yield* greetIn(data);
+      c.send({ _tag: "session" });
+      yield* Effect.promise(c.next);
+      type Rec = { readonly [k: string]: any };
+      let id = 0;
+      const send = (tag: string, payload: object) => {
+        id += 1;
+        c.socket.write(
+          `{"_tag":"Request","id":${id},"tag":"${tag}","payload":${JSON.stringify(payload)},${ids},"headers":[]}\n`,
+        );
+        return id;
+      };
+      const seen: Array<Rec> = [];
+      // The clock moves a turn at a time while something is awaited.
+      const during = <A>(what: Effect.Effect<A>) =>
+        Effect.raceFirst(
+          what,
+          Effect.forever(
+            Effect.andThen(
+              Effect.promise(() => new Promise<void>((turn) => setImmediate(turn))),
+              TestClock.adjust("100 millis"),
+            ),
+          ),
+        );
+      const frame = Effect.map(Effect.promise(c.next), (f) => {
+        const m = f as Rec;
+        if (m["_tag"] === "Chunk") {
+          c.socket.write(`{"_tag":"Ack","requestId":${m["requestId"]}}\n`);
+          for (const v of m["values"]) if (v.record) seen.push(v.record);
+        }
+        return m;
+      });
+      const call = (method: string, payload: object) =>
+        during(
+          Effect.gen(function* () {
+            const own = send("call", { method, payload });
+            for (;;) {
+              const m = yield* frame;
+              if (m["_tag"] === "Exit" && m["requestId"] === own) return m["exit"].value as Rec;
+            }
+          }),
+        );
+      // Adds a link and watches its download.
+      const follow = (url: string) =>
+        Effect.map(
+          call("add", {
+            key: url,
+            inputs: [{ _tag: "link", url }],
+            choices: { folder: path.join(data, "out") },
+          }),
+          (added) => send("watch", { payload: { of: added["tasks"][0].ref } }),
+        );
+      yield* call("edit", {
+        batch: [{ ref: { _tag: "setting", key: "route" }, patch: { value: before } }],
+      });
+      yield* follow(fixture.link("one"));
+      const until = (what: (r: Rec) => boolean) =>
+        during(
+          Effect.gen(function* () {
+            for (;;) {
+              const last = seen.at(-1);
+              if (last !== undefined && what(last)) return last;
+              yield* frame;
+            }
+          }),
+        );
+      const fixes = (r: Rec): ReadonlyArray<Rec> => r["state"]?.wait?.hold?.actions ?? [];
+      const fix = (r: Rec, code: string) => fixes(r).find((a) => a["code"] === code);
+      const route = Effect.map(
+        call("get", { ref: { _tag: "setting", key: "route" } }),
+        (r) => r["spec"]?.value ?? r["value"],
+      );
+      const press = (a: Rec | undefined) => call("edit", { batch: a!["call"].batch });
+      const agent = yield* greetIn(data, "mcp");
+      agent.send({ _tag: "session" });
+      yield* Effect.promise(agent.next);
+      // An agent's press, with no yes: what it is refused with.
+      const agentPress = (a: Rec | undefined) =>
+        during(
+          Effect.promise(async () => {
+            const payload = { method: "edit", payload: { batch: a!["call"].batch } };
+            agent.socket.write(
+              `{"_tag":"Request","id":1,"tag":"call","payload":${JSON.stringify(payload)},${ids},"headers":[]}\n`,
+            );
+            for (;;) {
+              const m = (await agent.next()) as Rec;
+              if (m["_tag"] === "Exit") return m["exit"].value["results"][0] as Rec;
+            }
+          }),
+        );
+      const offered = yield* until((r) => fix(r, "use_proxy") !== undefined);
+      expect(offered["state"].wait.hold).toMatchObject({
+        code: "no_answer",
+        firstFix: "use_proxy",
+      });
+      expect(fix(offered, "use_proxy")!["params"]).toEqual({ address: found.address, by: "app" });
+      expect(yield* agentPress(fix(offered, "use_proxy"))).toMatchObject({
+        outcome: "refused",
+        skipped: [
+          { code: "route_unconfirmed", params: { to: { url: `http://${found.address}` } } },
+        ],
+      });
+      expect(found.asked, "asked through the proxy before the person's press").toEqual([]);
+
+      const no = yield* press(fix(offered, "use_proxy"));
+      expect(no["results"]).toMatchObject([
+        {
+          outcome: "refused",
+          skipped: [
+            { code: "no_answer_through", params: { site: "fixture", address: found.address } },
+          ],
+        },
+      ]);
+      expect(yield* route).toEqual(before);
+      expect(found.asked).toHaveLength(1);
+      expect(found.asked[0]).toContain(new URL(fixture.link("one")).host);
+
+      found.state.passes = true;
+      const yes = yield* press(fix(offered, "use_proxy"));
+      expect(yes["results"]).toMatchObject([
+        {
+          outcome: "changed",
+          notices: [{ code: "route_through", params: { address: found.address, by: "app" } }],
+        },
+      ]);
+      expect(yield* route).toEqual({ _tag: "proxy", url: `http://${found.address}` });
+      // The download that waited goes on: its site tells what it is.
+      yield* until((r) => r["item"] !== undefined);
+      const undo = yes["results"][0].notices[0].actions[0];
+      const agents = yield* agentPress(undo);
+      expect(agents).toMatchObject({
+        outcome: "refused",
+        skipped: [
+          {
+            code: "route_unconfirmed",
+            params: {
+              to: { _tag: "proxy", url: `http://${theirs.address}` },
+              command: "arroxy setting set route --set goBack=true",
+            },
+          },
+        ],
+      });
+      yield* press(undo);
+      expect(yield* route).toEqual(before);
+
+      // Taken again, and then its app is closed.
+      yield* press(fix(offered, "use_proxy"));
+      expect(yield* route).not.toEqual(before);
+      found.close();
+      yield* follow(fixture.link("two"));
+      const down = yield* until((r) => fix(r, "go_back_route") !== undefined);
+      expect(down["state"].wait.hold).toMatchObject({
+        code: "route_down",
+        firstFix: "go_back_route",
+        params: { address: found.address },
+      });
+      expect(fix(down, "go_back_route")!["params"]).toEqual({
+        address: found.address,
+        to: "proxy",
+        earlier: theirs.address,
+      });
+      expect(
+        JSON.stringify([...seen, yes, agents]),
+        "the person's own proxy's password",
+      ).not.toContain("secret");
+      yield* press(fix(down, "go_back_route"));
+      expect(yield* route).toEqual(before);
+    }),
+);

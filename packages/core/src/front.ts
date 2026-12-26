@@ -153,6 +153,7 @@ import { makeWhenDone, type WhenDoneView } from "./whenDone.ts";
 import { toolWords } from "./tools.ts";
 import { ownEngineWords } from "./english.ts";
 import type { FoundTool } from "./found-tools.ts";
+import { type RouteOffers, useProxyAction } from "./proxyApps.ts";
 import type { InstallCommand } from "./install-commands.ts";
 import { type Audience, isPersonsClient } from "./asks.ts";
 import type { HostNotice, ImportOutcome, ImportQuestion, ImportTicked, SetupLine } from "./host.ts";
@@ -514,6 +515,8 @@ export const makeFront = (deps: {
   // The tools Host found on the core's computer, and the command that
   // installs each tool Arroxy can't set up.
   readonly found: () => ReadonlyArray<FoundTool>;
+  // What a download that gets no answer is offered of the route (Host's).
+  readonly routeOffers?: () => RouteOffers;
   readonly installs: () => ReadonlyArray<InstallCommand>;
   // Host's notices on the core's record: the tools list refused or stale,
   // each tool only a person can get past, and What's new;
@@ -1062,6 +1065,7 @@ export const makeFront = (deps: {
     actions: [
       ...(n.fix === undefined ? [] : [retryToolAction(n.fix.retryTool, revision)]),
       ...(n.show === undefined ? [] : [showFolderAction(n.show)]),
+      ...useProxyAction(deps.routeOffers?.(), n.unanswered, actions.use_proxy.message),
       ...(n.showSetting === undefined ? [] : [showSettingAction(n.showSetting)]),
       ...(n.reset === undefined ? [] : [resetToolAction(n.reset)]),
       ...(n.releaseNotes === true ? [releaseNotesAction(deps.releaseNotes)] : []),
@@ -3870,10 +3874,19 @@ export const makeFront = (deps: {
       Effect.gen(function* () {
         const goesOn = p["dryRun"] === true ? restore : whole;
         const after: Array<After> = [];
+        const proved =
+          removing || p["dryRun"] === true
+            ? new Map<string, string>()
+            : yield* restore(
+                settings.askRoutes(
+                  (p["batch"] as ReadonlyArray<Item>).filter((i) => i.patch !== undefined) as never,
+                  { device: session.device, client: session.client },
+                ),
+              );
         const report = yield* Effect.scoped(
           Effect.andThen(
             restore(writes.takeScoped(1)),
-            goesOn(writeLocked(p, session, removing, after)),
+            goesOn(writeLocked(p, session, removing, after, proved)),
           ),
         );
         if (after.length === 0) return report;
@@ -3895,7 +3908,14 @@ export const makeFront = (deps: {
     readonly run: Effect.Effect<Obj, unknown>;
   }
   // `write`'s part that holds `writes`, which its caller takes.
-  const writeLocked = (p: Obj, session: Session, removing: boolean, after: Array<After>) =>
+  // `proved`: the routes a site answered through just before (`askRoutes`).
+  const writeLocked = (
+    p: Obj,
+    session: Session,
+    removing: boolean,
+    after: Array<After>,
+    proved: ReadonlyMap<string, string>,
+  ) =>
     Effect.gen(function* () {
       const batch = p["batch"] as ReadonlyArray<Item>;
       const dryRun = p["dryRun"] === true;
@@ -4084,6 +4104,7 @@ export const makeFront = (deps: {
           atomic: atom,
           who: { device: session.device, client: session.client },
           at,
+          proved,
         });
         const settingsWrite = (dry: boolean, atom: boolean) =>
           removing

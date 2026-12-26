@@ -102,6 +102,8 @@ const things = [
   "reset",
   // Settings' Logs opened, which reads the log by itself.
   "logs",
+  // A proxy found on the computer taken for a download that got no answer.
+  "found_proxy",
 ] as const;
 type Thing = (typeof things)[number];
 
@@ -364,7 +366,10 @@ export const usesOf = (c: Call): ReadonlyArray<string> => {
   ];
   const timing = (c.method === "add" ? [p] : did.map((i) => objOf(i["patch"]))).flatMap(timingOf);
   const reset = did.some((i) => objOf(i["ref"])["_tag"] === "reset_arroxy") ? ["reset"] : [];
-  const features = [...chose, ...lined, ...reported, ...timing, ...reset];
+  const found = did.some((i) => objOf(i["patch"])["ifAnswers"] !== undefined)
+    ? ["found_proxy"]
+    : [];
+  const features = [...chose, ...lined, ...reported, ...timing, ...reset, ...found];
   if (c.client === "cli") return ["used", "cli", ...features];
   if (c.client === "mcp") return ["used", "mcp", `agent.${agentOf(c.agent)}`, ...features];
   const window = c.client === "renderer" ? ["window"] : [];

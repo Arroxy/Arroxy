@@ -82,8 +82,23 @@ export const unsaved = (write: Promise<Answered | undefined>): Promise<Unsaved |
 /** The toast that says why, where nothing on screen is about the write. */
 export const unsavedToast = (u: Unsaved): Omit<Toast, "id"> =>
   "lines" in u
-    ? { key: "toast.notSaved", lines: u.lines }
+    ? // Its own words end with that nothing was changed.
+      u.lines.length === 1 && u.lines[0]!.code === "no_answer_through"
+      ? { key: "toast.notSaved", heading: u.lines[0]! }
+      : { key: "toast.notSaved", lines: u.lines }
     : { key: "action.notSaved", values: { reason: u.reason } };
+
+/** What a write that took a proxy found reports, with its Undo; undefined for any other. */
+export const routeThroughToast = (r: WriteReport): Omit<Toast, "id"> | undefined => {
+  const n = r.results.flatMap((k) => k.notices).find((k) => k.code === "route_through");
+  return (
+    n && {
+      key: "code.notice.route_through",
+      heading: { kind: "notice", code: n.code, params: n.params, message: n.message },
+      actions: n.actions,
+    }
+  );
+};
 
 /**
  * Find it's answer that left a file not found, as a toast: why, and the ways on

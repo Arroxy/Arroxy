@@ -30,7 +30,7 @@ const setupOn = (
   computer: { proxy: ComputerProxy } = { proxy: { _tag: "none" } },
   follow?: Pick<
     Parameters<typeof makeSettings>[2] & object,
-    "computerProxy" | "routeChanged" | "statFile" | "ownToolCheck"
+    "computerProxy" | "routeChanged" | "routeAnswers" | "statFile" | "ownToolCheck"
   >,
 ) =>
   Effect.gen(function* () {
@@ -341,6 +341,38 @@ it.effect(
       expect((yield* as("mcp", { value: theirs })).outcome).toBe("unchanged");
       expect((yield* as("mcp", { value: proxy, routeOk: true })).outcome).toBe("changed");
       expect((yield* as("renderer", { value: { _tag: "direct" } })).outcome).toBe("changed");
+    }),
+);
+
+it.effect(
+  "a route the person sets while a site is asked through a proxy they were offered stays, though the site answers",
+  () =>
+    Effect.gen(function* () {
+      let meanwhile: Effect.Effect<unknown, unknown> = Effect.void;
+      const { settings, setting, one, device } = yield* setupOn(
+        "other",
+        undefined,
+        undefined,
+        undefined,
+        { routeAnswers: () => Effect.as(Effect.orDie(Effect.suspend(() => meanwhile)), true) },
+      );
+      const ref = { _tag: "setting", key: "route" };
+      const value = { _tag: "proxy", url: "socks5://127.0.0.1:7890" };
+      const press = [{ ref, patch: { value, ifAnswers: "https://example.com/a" } as never }];
+      const who = { device, client: "renderer" };
+      const pressed = Effect.gen(function* () {
+        const proved = yield* settings.askRoutes(press, who);
+        const w = yield* settings.write(press, { dryRun: false, who, at: 9_000_000, proved });
+        return (w as Extract<Written, { _tag: "done" }>).results[0]!;
+      });
+      meanwhile = one([{ ref, patch: { value: { _tag: "direct" } } as never }]);
+      expect(yield* pressed).toMatchObject({
+        outcome: "refused",
+        skipped: [{ code: "changed_since" }],
+      });
+      expect((yield* setting("route"))["spec"]).toEqual({ value: { _tag: "direct" } });
+      meanwhile = Effect.void;
+      expect((yield* pressed).outcome).toBe("changed");
     }),
 );
 

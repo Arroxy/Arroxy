@@ -114,6 +114,7 @@ const harness = (state: {
         deviceIds: () => Effect.succeed(["d"]),
         profileKeys: () => Effect.succeed([]),
         ownToolActions: () => [],
+        askRoutes: () => Effect.succeed(new Map()),
       } as unknown as Settings,
       signIns: {} as SignIns,
       hub,

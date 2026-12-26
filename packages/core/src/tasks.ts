@@ -120,6 +120,7 @@ import {
   type Offer,
   type Pick as FetchPick,
   type ThumbnailPick,
+  type ToolName,
 } from "@arroxy/engine/values";
 import type { Dispatcher, Lane, Offered, Reply } from "./dispatcher.ts";
 import { codeOf, CopyFailed, type Files, isFull, isOffline, orOffline } from "./files.ts";
@@ -392,6 +393,7 @@ import { isDownloaded, isNote } from "./partials.ts";
 import { type Due, sooner } from "./whenDone.ts";
 import { makeBatch, unsizedOf, type Waits, waitingOf, type Weighed } from "./progress.ts";
 import { holdView as holdViewOf, type Mover } from "./hold-view.ts";
+import { type RouteOffers, useProxyAction } from "./proxyApps.ts";
 import { fromRfc3339, now, rfc3339, type Micros } from "./time.ts";
 import type { Downloaded } from "./uses.ts";
 import {
@@ -732,6 +734,12 @@ export interface TasksEnv {
   // set no file of their own for, which a task that failed for want of one
   // offers.
   readonly found?: () => ReadonlyArray<{ tool: string; path: string; version?: string }>;
+  // What a download that gets no answer is offered of the route, and that a
+  // step waits so (Host's, proxyApps.ts).
+  readonly routeOffers?: () => RouteOffers;
+  readonly routeWanted?: Effect.Effect<void>;
+  // Where a tool is downloaded from (Host's).
+  readonly toolSource?: (tool: ToolName) => string | undefined;
   // Reads as one view of the database (db.ts), as `wait` reads its records.
   readonly snapshot: Snapshot;
 }
@@ -748,6 +756,9 @@ export const machineEnv = (
     | "holdProgress"
     | "driveIs"
     | "foundUnset"
+    | "routeOffers"
+    | "routeWanted"
+    | "toolSource"
   >,
   snapshot: Snapshot,
 ): Effect.Effect<TasksEnv> =>
@@ -764,6 +775,9 @@ export const machineEnv = (
     holdProgress: host.holdProgress,
     driveIs: host.driveIs,
     found: host.foundUnset,
+    routeOffers: host.routeOffers,
+    routeWanted: host.routeWanted,
+    toolSource: host.toolSource,
     snapshot,
   }));
 
@@ -1200,6 +1214,13 @@ const whyOf = (params: unknown) => {
     ? {}
     : { why: why === "link_refused_signed_in" ? "link_refused" : why };
 };
+// The holds for want of an answer, which another route may bring.
+export const unansweredHolds: ReadonlySet<Hold["code"]> = new Set([
+  "no_answer",
+  "no_connection",
+  "route_down",
+  "system_proxy_down",
+]);
 // Whether a hold's fixes sign in to a site, so follow where its sign-in comes from.
 const offersSignIn = (h: Hold) =>
   h.code === "sign_in" ||
@@ -14927,10 +14948,14 @@ export const makeTasks = (
   // What a set's actions count beyond its own tasks, a part of `setCounts`
   // that a change to a task outside the set can move: a set named by one
   // tool's failure offers that tool's fix, which reaches every task the
-  // tool failed and runs again a remake among them (`fixMarks`).  Undefined
-  // for a set whose actions count its own tasks alone.
+  // tool failed and runs again a remake among them (`fixMarks`), and one named
+  // by a wait for want of an answer offers a proxy found.  Undefined for a
+  // set whose actions count its own tasks alone.
   const outsideCounts = (w: TaskWhere) => {
     const first = w.trouble?.length === 1 ? w.trouble[0] : undefined;
+    // What is offered of the route comes and goes with no change to a task.
+    if (first?.of === "hold" && (unansweredHolds as ReadonlySet<string>).has(first.code))
+      return Effect.sync(() => JSON.stringify(env.routeOffers?.() ?? {}));
     if (
       first?.of !== "failure" ||
       first.about === undefined ||
@@ -14970,6 +14995,8 @@ export const makeTasks = (
     "drive_writing",
     "no_connection",
     "no_answer",
+    "route_down",
+    "system_proxy_down",
     "pick_folder",
     "folder_not_shared",
     "folder_never_shared",
@@ -20662,6 +20689,37 @@ export const makeTasks = (
   // A download that got no answer, which a VPN or proxy may be needed for:
   // the route, which the app opens in Settings and other clients name.
   const showRoute = () => [showSetting("route")];
+  // First, a proxy found that the route isn't on, which is set once the server
+  // that gave no answer, by default the one the download's link leads to now or
+  // a new link being tried, answers through it; and the way back from one that `use_proxy` set and that takes no
+  // connection.
+  const useProxy = (t: TaskRow, server = linkStateOf(t).tries ?? linkNow(t)): ReadonlyArray<Obj> =>
+    useProxyAction(env.routeOffers?.(), server, english(actionEntry("use_proxy")));
+  const goBackRoute = (): ReadonlyArray<Obj> => {
+    const back = env.routeOffers?.().back;
+    if (back === undefined) return [];
+    const params = {
+      address: back.address,
+      to: back.to,
+      ...(back.earlier === undefined ? {} : { earlier: back.earlier }),
+    };
+    return [
+      {
+        code: "go_back_route",
+        params,
+        message: english(actionEntry("go_back_route"), params),
+        call: {
+          _tag: "edit",
+          batch: [{ ref: { _tag: "setting", key: "route" }, patch: { goBack: true } }],
+        },
+      },
+    ];
+  };
+  // Its words name one proxy, so one of the two at most.
+  const backOrProxy = (t: TaskRow) => {
+    const back = goBackRoute();
+    return back.length > 0 ? back : useProxy(t);
+  };
   // What a hold's view reads beyond the task's row: what a hold waiting on
   // another task shows of it (`movesOf`), and the folder with the restart
   // its edit takes (`folderRestart`).
@@ -20760,7 +20818,10 @@ export const makeTasks = (
     slot: none,
     tool_setup: none,
     tool_retry: none,
-    no_connection: showRoute,
+    no_connection: (p, t) => [
+      ...useProxy(t, env.toolSource?.(p["tool"] as ToolName) ?? ""),
+      ...showRoute(),
+    ],
     // A drive gone for good; one that holds the user's own tool
     // takes Arroxy's own instead, which the step then runs.
     folder_offline: (p, t, c) =>
@@ -20769,9 +20830,9 @@ export const makeTasks = (
     earlier_delivery: none,
     replace_unfinished: none,
     day_open: none, // its task's moves (`heldOn`)
-    route_down: none,
+    route_down: (_p, t) => backOrProxy(t),
     proxy_unusable: showRoute,
-    system_proxy_down: none,
+    system_proxy_down: (_p, t) => backOrProxy(t),
     not_yet: none,
     not_yet_untimed: none,
     starts_at: (_p, _t, c) => [changeStartTime(c.add)],
@@ -20787,7 +20848,7 @@ export const makeTasks = (
     // may not.  While it writes this one's own file, another folder would throw
     // that file away.
     drive_writing: (_p, t, c) => (savesOwn(t.id) ? [] : pickHeld(t, c)),
-    no_answer: showRoute,
+    no_answer: (_p, t) => [...useProxy(t), ...showRoute()],
     failing: none,
     site_failing: none,
     // A site that refuses whoever isn't signed in may read as one that
@@ -21103,16 +21164,18 @@ export const makeTasks = (
 
   // What a hold's view names first (contract `Hold.firstFix`).  A wait Arroxy
   // ends by itself is only hurried, so Try now leads where it passes the hold,
-  // before a route or a sign-in that may not be the cause; a wait for a person,
+  // before a route or a sign-in that may not be the cause, but not before a
+  // proxy found or the way back from one that is down; a wait for a person,
   // or a spent allowance, ends by its own fix.  One Arroxy ends, as when a
   // drive is back, never leads with a fix that deletes what is downloaded.
   // A site that asked to slow down, or refused this network, gets none: a try
   // it turns away starts the wait again, longer, so no client presses it.
   const firstFixOf = (h: Hold, fixes: ReadonlyArray<Obj>) => {
     if (h.code === "starts_at" || h.code === "cooldown" || h.code === "blocked") return undefined;
+    const own = fixes[0];
+    if (own?.["code"] === "use_proxy" || own?.["code"] === "go_back_route") return own["code"];
     const waits = holdViewOf(h).movedBy !== "person";
     if (h.tryNow && waits) return "try_now";
-    const own = fixes[0];
     if (own !== undefined) return waits && own["deletes"] === true ? undefined : own["code"];
     return h.tryNow ? "try_now" : undefined;
   };
@@ -26814,6 +26877,8 @@ export const makeTasks = (
         yield* restingTold(step.task);
         const hold = dispatcher().lastHold(step);
         if (hold !== undefined) yield* toLog({ of: "hold", code: hold.code, params: hold.params });
+        if (hold !== undefined && unansweredHolds.has(hold.code))
+          yield* env.routeWanted ?? Effect.void;
         // A look-up that waits for a sign-in, or on a page no downloader can
         // read, as a private one may be, may not be needed.  One the person
         // chose to make signed in is, since what is here may have been fetched
@@ -27043,6 +27108,22 @@ export const makeTasks = (
         yield* noticeOnce(step.task, step.epoch, code, params);
         yield* hub.publish({ type: "task", key: step.task });
       }).pipe(Effect.orDie),
+
+    // What is offered of the route changed: each download that waits for want
+    // of an answer is told again, since its hold offers it.  Only logged, all
+    // at once, as `publishHeld`'s: an offer moves nothing that is summed.
+    routeOffersChanged: Effect.suspend(() => {
+      const waiting = new Set(
+        dispatcher()
+          .heldFor(unansweredHolds)
+          .map((s) => s.task),
+      );
+      return sql.afterCommit(
+        events.publishAll(
+          [...waiting].filter((id) => !readying.has(id)).map((key) => ({ type: "task", key })),
+        ),
+      );
+    }),
 
     // The tools found on the core's computer changed: each task that failed
     // for want of a tool whose finds changed is told again, since its fix

@@ -100,7 +100,7 @@ import {
 } from "./sites.ts";
 import { makeStampClock } from "./clock.ts";
 import { makeLog } from "./log.ts";
-import { machineEnv, makeTasks, type Session } from "./tasks.ts";
+import { machineEnv, makeTasks, type Session, unansweredHolds } from "./tasks.ts";
 import { now, rfc3339 } from "./time.ts";
 import { cachedComputerProxy } from "./computerProxy.ts";
 import { inAccountHome, readSystemProxy, type SystemProxy } from "@arroxy/os/systemProxy";
@@ -283,7 +283,10 @@ export interface ToolsSource {
 export const runDaemon = (
   dataFolder: string,
   toolsSource?: ToolsSource,
-  machine: Pick<HostOptions, "mounts" | "mountParents" | "reports" | "feedback" | "region"> & {
+  machine: Pick<
+    HostOptions,
+    "mounts" | "mountParents" | "reports" | "feedback" | "region" | "proxyApps"
+  > & {
     readonly appUpdate?: string;
     readonly install?: Install;
     // Whether that install's Mac bundle carries a Developer ID signature, in
@@ -711,6 +714,7 @@ export const runDaemon = (
         routeChanged: Effect.suspend(() => routeChanged),
         ownToolCheck: (tool, file) => host.ownToolProblem(tool, file),
         ownPath: (file) => host.ownPath(file),
+        routeAnswers: (route, origin) => host.routeAnswers(route, origin),
         // `~/…` as the File source reads it (below).
         statFile: (file) =>
           Effect.suspend(() => Effect.flatMap(host.folderAt(file), (at) => host.files.stat(at))),
@@ -750,6 +754,13 @@ export const runDaemon = (
                 tools: { folder: path.join(dataFolder, "tools"), ...builtIn },
               }),
           routeTo: settings.routeTo,
+          routeFacts: settings.routeFacts,
+          unanswered: Effect.sync(
+            () => dispatcher !== undefined && dispatcher.heldFor(unansweredHolds).length > 0,
+          ),
+          onRouteOffers: Effect.suspend(() =>
+            dispatcher === undefined ? Effect.void : tasks.routeOffersChanged,
+          ),
           update,
           wanted: (tool) => Effect.sync(() => dispatcher?.waitsOn(`tool:${tool}`) === true),
           stamp,
@@ -790,6 +801,9 @@ export const runDaemon = (
             app: appFolder(install),
             usual: Object.values(yield* homes(process.platform, install.kind === "flatpak")),
           }),
+          // A dev or test core, under a home of its own, looks for none of
+          // the computer's proxy apps, as it follows no proxy of its.
+          ...(systemProxy === undefined ? { proxyApps: Effect.succeed([]) } : {}),
           ...osMounts,
           // A dev or test core starts no program on the computer that runs it:
           // Open there is judged by the same rules and starts nothing.
@@ -1067,6 +1081,7 @@ export const runDaemon = (
         testEncoder: (encoder) => Effect.forkIn(media.testEncoder(encoder), core),
         encoderNumbers: Effect.map(settings.media, (m) => m.numbers),
         found: () => host.found(),
+        routeOffers: host.routeOffers,
         installs: () => host.installs(),
         notices: host.notices,
         releaseNotes: host.releaseNotes,

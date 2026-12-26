@@ -1635,6 +1635,7 @@ it.effect(
         // A network that blocks its server looks the same: the route may
         // need a VPN or proxy.
         showSetting: "route",
+        unanswered: `http://localhost:${port}/y.tar.br`,
       };
       expect(tools.stuck("yt-dlp")).toBe(true);
       expect(yield* tools.notices).toEqual([unreachable]);

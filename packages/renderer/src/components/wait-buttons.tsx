@@ -1,9 +1,11 @@
 // The buttons of a download's row while a wait keeps it from starting
 // (`stuckOf`): the way past the wait, and why it waits.
 import { Button } from "@/components/ui/button";
+import { WorkingButton } from "@/components/working-button";
 import { useText } from "@/i18n";
 import type { Action, Task } from "@/store";
 import { useAct, useActionText } from "@/view/action";
+import { routeFixOf } from "@/view/routeFix";
 import type { SiteWait } from "@/view/siteWait";
 import { firstFixOf } from "@/view/task";
 
@@ -39,14 +41,28 @@ export function WaitButtons({
   const fix = whyOnly || first?.deletes ? undefined : first;
   const words = fix && label(fix);
   const tryToo = whyOnly || first ? undefined : t.actions.find((a) => a.code === "try_now");
+  const size = table ? "max-w-28" : "max-w-60 @max-lg/list:max-w-40";
+  const route = routeFixOf(t);
   const second = table ? "hidden" : "@max-lg/list:hidden";
   return (
     <span className="flex shrink-0 items-center gap-1.5">
-      {fix ? (
+      {fix && fix.code === route?.fix.code ? (
+        // A route is asked first whether the site answers, which can take seconds.
+        <WorkingButton
+          key={fix.code}
+          size="xs"
+          tabIndex={-1}
+          className={size}
+          title={x.holdHelp(route.hold) ?? words}
+          press={() => act(fix, [], "hold")}
+        >
+          <span className="truncate">{words}</span>
+        </WorkingButton>
+      ) : fix ? (
         <Button
           size="xs"
           tabIndex={-1}
-          className={table ? "max-w-28" : "max-w-60 @max-lg/list:max-w-40"}
+          className={size}
           title={words}
           disabled={wait.trying}
           focusableWhenDisabled

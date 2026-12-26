@@ -337,18 +337,22 @@ it("when a download tries again reads as now once that time has come or passed, 
   const at = (seconds: number) => new Date(now + seconds * 1000).toISOString();
   // Hand-written, modeled on a task its site asked to slow down (records.ts,
   // TaskRecord; codes.ts, `cooldown`) and one downloading with a time it ends.
-  const held = (code: string) => (until: string) =>
-    ({
-      state: {
-        _tag: "queued",
-        wait: {
-          _tag: "held",
-          hold: { code, message: "", params: { site: "example.com", cap: false }, until },
+  const held =
+    (code: string, params: object = { site: "example.com", cap: false }) =>
+    (until: string) =>
+      ({
+        state: {
+          _tag: "queued",
+          wait: {
+            _tag: "held",
+            hold: { code, message: "", params, until },
+          },
         },
-      },
-      steps: [],
-    }) as unknown as Task;
-  const [cooling, spaced, cut] = [held("cooldown"), held("pacing"), held("route_down")];
+        steps: [],
+      }) as unknown as Task;
+  const [cooling, spaced] = [held("cooldown"), held("pacing")];
+  const proxy = { route: "http_proxy", known: true, address: "127.0.0.1:7890" };
+  const cut = held("route_down", proxy);
   const quiet = held("no_answer");
   const fetching = (eta: string) =>
     ({
@@ -368,7 +372,9 @@ it("when a download tries again reads as now once that time has come or passed, 
     expect(statusText(x, statusOf(fetching(at(passed))))).toBe("1 B of 4 B · 2 B/s");
     // One ahead of it took that turn, or asked for it.
     expect(statusText(x, statusOf(spaced(at(passed))))).toBe("Spacing requests to example.com");
-    expect(statusText(x, statusOf(cut(at(passed))))).toBe("The route is down");
+    expect(statusText(x, statusOf(cut(at(passed))))).toBe(
+      "The proxy at 127.0.0.1:7890 isn't answering",
+    );
     expect(statusText(x, statusOf(quiet(at(passed))))).toBe("No answer from example.com");
   }
   expect(statusText(x, statusOf(fetching(at(600))))).toBe("1 B of 4 B · 2 B/s · about 10 min left");

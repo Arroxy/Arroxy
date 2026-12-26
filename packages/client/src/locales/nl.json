@@ -207,7 +207,6 @@
     "earlier_delivery": "Wachten tot de eerdere bestanden zijn verplaatst",
     "replace_unfinished": "Wacht tot een andere wijziging van dit bestand klaar is",
     "day_open": "Wachten tot alle items van {day} bekend zijn",
-    "route_down": "De route werkt niet",
     "proxy_unusable": "{why, select, socks4 {Arroxy ondersteunt geen SOCKS4-proxy's} kind {Arroxy ondersteunt dit type proxy niet} unreadable {Arroxy kan het adres van je proxy niet lezen} other {Arroxy kan je proxy niet gebruiken}}",
     "system_proxy_down": "De proxy van deze computer reageert niet",
     "page_unread": "Kan de pagina op {site} nog niet lezen",

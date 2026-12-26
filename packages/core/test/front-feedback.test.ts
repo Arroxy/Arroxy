@@ -162,6 +162,7 @@ const harness = (opts: { feedback?: boolean; languages?: ReadonlyArray<string> }
       settings: {
         languageOf: () => Effect.sync(() => state.language),
         thisDevice: Effect.succeed("d"),
+        askRoutes: () => Effect.succeed(new Map()),
       } as unknown as Settings,
       signIns: {} as SignIns,
       hub,

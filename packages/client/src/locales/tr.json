@@ -207,7 +207,6 @@
     "earlier_delivery": "Önceki dosyaları taşınana kadar bekliyor",
     "replace_unfinished": "Bu dosyadaki başka bir değişikliğin bitmesi bekleniyor",
     "day_open": "{day} tarihindeki tüm öğelerin listelenmesi bekleniyor",
-    "route_down": "Seçilen ağ rotası çalışmıyor",
     "proxy_unusable": "{why, select, socks4 {Arroxy SOCKS4 proxy'lerini desteklemiyor} kind {Arroxy bu proxy türünü desteklemiyor} unreadable {Arroxy proxy'nizin adresini okuyamıyor} other {Arroxy proxy'nizi kullanamıyor}}",
     "system_proxy_down": "Bu bilgisayarın proxy'si yanıt vermiyor",
     "page_unread": "{site} sayfası henüz okunamıyor",

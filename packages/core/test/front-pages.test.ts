@@ -57,6 +57,7 @@ const harness = (
           Effect.succeed(
             key === "related_videos" && related !== undefined ? { value: related } : {},
           ),
+        askRoutes: () => Effect.succeed(new Map()),
       } as unknown as Settings,
       signIns: {} as SignIns,
       hub: yield* makeHub,

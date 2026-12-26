@@ -1798,7 +1798,10 @@ it.effect.each([
       });
       const held = yield* finish(yield* call, { error: failing({ _tag: "backoff" }) });
       expect(held).toMatchObject({ e: down(30 * S) });
-      expect((held.e as { hold: Hold }).hold.params).toEqual({ route: "http_proxy" });
+      expect((held.e as { hold: Hold }).hold.params).toEqual({
+        route: "http_proxy",
+        ...(computer ? {} : { known: true, address: `127.0.0.1:${port}` }),
+      });
       // Another step on it waits too, sending nothing.
       const b = yield* probe("b", "http://fixture.test/item/b");
       expect(b).toMatchObject(down(30 * S));

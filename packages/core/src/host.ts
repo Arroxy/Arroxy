@@ -39,8 +39,15 @@ import {
 import type { SqlClient } from "effect/sql";
 import { Spawner, type ToolName, type ToolRef } from "@arroxy/engine/values";
 import type { Failed, Hold, Progress, StepRef } from "./model.ts";
-import { currentRoute, makeRoutes } from "./routes.ts";
+import { currentRoute, hostAnswers, makeRoutes } from "./routes.ts";
 import type { Dispatcher } from "./dispatcher.ts";
+import {
+  makeRouteOffers,
+  noOffers,
+  proxyApps,
+  type RouteFacts,
+  type RouteOffers,
+} from "./proxyApps.ts";
 import { linkHostMissing, type Unresolved } from "./hostNames.ts";
 import { type OwnToolCheck, type Route, shippedSettings } from "./settings.ts";
 import { folderAt, type Homes } from "./shipped.ts";
@@ -463,6 +470,12 @@ export interface HostMachine {
   // The route a request to a URL goes out on (settings.ts), Host's own
   // downloads' included.
   readonly routeTo: (url: string) => Effect.Effect<Route, unknown>;
+  // What a download that gets no answer may be offered of the route goes by
+  // (proxyApps.ts), and what runs once that is another; none offered without.
+  readonly routeFacts?: Effect.Effect<RouteFacts, unknown>;
+  // Whether a step waits for want of an answer.
+  readonly unanswered?: Effect.Effect<boolean>;
+  readonly onRouteOffers?: Effect.Effect<void>;
   // Whether a ready step is held on `tool:<tool>` (the Dispatcher's count).
   readonly wanted: (tool: ToolName) => Effect.Effect<boolean>;
   // The core's stamp time (clock.ts), which Try now's `tryAt` is read on.
@@ -558,6 +571,8 @@ export interface HostOptions {
   // Whether a site's host answers on a route: a HEAD through it by default
   // (routes.ts); a test gives its own, so no check reaches the network.
   readonly hostAnswers?: (route: Route, origin: string) => Effect.Effect<boolean>;
+  // The proxy apps running here; the computer's own ports by default.
+  readonly proxyApps?: Effect.Effect<ReadonlyArray<string>>;
   // Whether a link's host doesn't exist; the name servers by default.
   readonly linkHostMissing?: (unresolved: Unresolved) => Effect.Effect<boolean>;
   // What `open` starts the computer's own opener with; `systemOpener` by
@@ -1397,6 +1412,21 @@ export const makeHost = (
   // downloads alike.
   const routes = makeRoutes(onKey, options.hostAnswers, options.linkHostMissing);
   const route = machine === undefined ? undefined : currentRoute(routes, machine.routeTo);
+  const routeOffers: ReturnType<typeof makeRouteOffers> | undefined =
+    machine?.routeFacts === undefined
+      ? undefined
+      : makeRouteOffers({
+          facts: machine.routeFacts,
+          look: options.proxyApps ?? proxyApps(),
+          waits: Effect.map(
+            machine.unanswered ?? Effect.succeed(false),
+            (step): boolean => step || tools?.unreachable() === true,
+          ),
+          changed: Effect.andThen(
+            machine.onRouteOffers ?? Effect.void,
+            machine.onChange ?? Effect.void,
+          ),
+        });
   const setups: Array<SetupLine> = [];
   // Whether reports ask first here (consent.ts).  Without a region to
   // read, as in tests, it asks, so nothing goes out unanswered.
@@ -1494,6 +1524,7 @@ export const makeHost = (
             ? {}
             : { onConsentPlaces: machine.onReportsDefault }),
           ...(machine.onProgress === undefined ? {} : { onProgress: machine.onProgress }),
+          onUnreachable: routeOffers?.wanted ?? Effect.void,
           onSetup: (r) =>
             Effect.andThen(
               Effect.flatMap(now, (at) =>
@@ -3879,9 +3910,23 @@ export const makeHost = (
         : undefined,
     // Call when the route setting changes.
     routeChanged: Effect.andThen(
-      tools?.routeChanged ?? Effect.void,
-      machine?.update?.routeChanged ?? Effect.void,
+      routeOffers?.routeChanged ?? Effect.void,
+      Effect.andThen(
+        tools?.routeChanged ?? Effect.void,
+        machine?.update?.routeChanged ?? Effect.void,
+      ),
     ),
+    // What a download that gets no answer is offered of the route, and that
+    // one waits so (proxyApps.ts).
+    routeOffers: (): RouteOffers => routeOffers?.offers() ?? noOffers,
+    routeWanted: routeOffers?.wanted ?? Effect.void,
+    // Where a tool is downloaded from, which a proxy found is tried with.
+    toolSource: (tool: ToolName): string | undefined => tools?.sourceOf(tool),
+    // Whether a site answers through a route `use_proxy` would set.
+    routeAnswers: (route: Route, origin: string): Effect.Effect<boolean> =>
+      Effect.tap((options.hostAnswers ?? hostAnswers)(route, origin), (ok) =>
+        ok ? Effect.void : (routeOffers?.noHelp(route) ?? Effect.void),
+      ),
     // Whether Host may download what no step waits for: until
     // called, it may not.  The daemon calls it once Tasks exists, and at each
     // change of the queue's want, forbidding it while the queue is paused.
@@ -3965,6 +4010,7 @@ export const makeHost = (
       // add the place this computer is in, and no report may go out before
       // the verdict reads it.
       if (reports !== undefined) yield* Effect.forkScoped(reports.start);
+      if (routeOffers !== undefined) yield* Effect.forkScoped(routeOffers.watch);
       yield* lookOwnTools;
       // A build that ships no tools still updates: the feed goes out on
       // agents of Host's own, which the tools share when there are some.

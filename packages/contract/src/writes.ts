@@ -644,9 +644,22 @@ const settingW = <K extends SK>(k: K) =>
 // write over MCP is skipped as `route_unconfirmed`.  The MCP adapter
 // gives it once the person says yes in the host's form, never on the agent's
 // word; no other client needs it.
+// `ifAnswers`: a link whose site is asked once through the new route, which is
+// set only if it answers.  `goBack`: the route as it was before such a write
+// changed it, which the core keeps, so no action carries an earlier proxy's
+// password.
 const routeW = writable(
   { value: unsettable(settingFields.route, settingKeyMessages.route) },
-  { adopt: Yes, routeOk: Yes, ...dismiss },
+  {
+    adopt: Yes,
+    routeOk: Yes,
+    goBack: Yes,
+    ifAnswers: OwnText.annotate({
+      description:
+        "A link: its site is asked once through this route, which is set only if the site answers",
+    }),
+    ...dismiss,
+  },
 );
 // `reportsOk`: the same for a write of `usage_reports` that may let usage
 // reports go out, skipped as `reports_unconfirmed` without it.

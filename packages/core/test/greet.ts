@@ -47,7 +47,7 @@ export const connect = (to: string | Duplex) => {
   return { send, next, socket };
 };
 
-export const greet = async (to: string | Duplex, token: string) => {
+export const greet = async (to: string | Duplex, token: string, client = "cli") => {
   const { send, next, socket } = connect(to);
   const clientNonce = randomToken();
   send({ _tag: "challenge", nonce: clientNonce, kinds: ["token_hmac"] });
@@ -58,6 +58,6 @@ export const greet = async (to: string | Duplex, token: string) => {
     kind: "token_hmac",
     mac: await proofMac(token, "client", clientNonce, daemonNonce),
   });
-  send({ _tag: "hello", versions: { app: "0.0.0", contract: 1 }, capabilities: [], client: "cli" });
+  send({ _tag: "hello", versions: { app: "0.0.0", contract: 1 }, capabilities: [], client });
   return { hello: await next(), send, next, socket };
 };

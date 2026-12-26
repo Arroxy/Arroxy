@@ -22275,7 +22275,7 @@ it.effect(
           progress: { done: 10, total: 100, unit: "bytes" },
           hold: expect.objectContaining({
             code: "route_down",
-            message: "The route is down",
+            message: "Your proxy isn't answering",
             cause: "network",
             since: "2026-11-13T00:00:00.000000Z",
           }),
@@ -22682,7 +22682,7 @@ it.effect(
       expect(yield* h.call("get", { ref })).toMatchObject({
         _tag: "absent",
         ref,
-        message: "No thumbnail now. The route is down",
+        message: "No thumbnail now. Your proxy isn't answering",
       });
       h.thumbnails.set("youtube/vX", {
         _tag: "failed",
