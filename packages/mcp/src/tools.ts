@@ -366,7 +366,7 @@ const planRead = read(
   "plan",
   "plan",
   `Read what links are and what adding them would download, without adding anything: a dry run of add for a link, a video, a playlist, a channel or a search's words. Each link's input says what it names (unsaid: the link doesn't say whether it is one video or a list, known once looked up) and its verdict: the person has it, or it is already in Downloads, where its actions offer Download again, which makes another copy. For one link: plan ${PLAN_EXAMPLE}. Several links too big for one result come without each link's biggest parts, named in its omitted with the plan of that link alone, which reads them.`,
-  { omit: ["serverOk"] },
+  { omit: ["serverOk", "alike"] },
 );
 
 const plan: Tool = {

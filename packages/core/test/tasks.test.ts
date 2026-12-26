@@ -13863,6 +13863,73 @@ it.effect(
     }),
 );
 
+// Bug: the plan of a paste repeated for each link all that its links have in
+// common, so past some thousand it was too large to send.
+it.effect(
+  "a plan of many links that asks for shared ones says each plan once, however many links come to it, and gives each link the plan it gets alone",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      h.untaken.add("untaken.test");
+      yield* h.call("edit", {
+        batch: [
+          { ref: { _tag: "site", site: "youtube" }, patch: { profile: "builtin.audio" } },
+          { ref: { _tag: "site", site: "blog.example" }, patch: { profile: "builtin.720p" } },
+          // Apart from the last by its profile alone.
+          { ref: { _tag: "site", site: "files.example.org" }, patch: { profile: "builtin.1080p" } },
+        ],
+      });
+      const sorts = (n: number) => [
+        `https://www.youtube.com/watch?v=aaaaaaaa${n}`,
+        `https://www.youtube.com/watch?v=cccccccc${n}&list=PLx${n}`,
+        `https://blog.example/post${n}`,
+        `https://page${n}.example/post`,
+        `https://files.example.org/harbor-${n}.iso`,
+        `https://untaken.test/talk${n}`,
+        `harbor lights ${n}`,
+      ];
+      const links = (count: number) =>
+        Array.from({ length: count }, (_, i) => sorts(100 + i)).flat();
+      // With no profile picked, with one that a site's line gives too, and with another.
+      for (const more of [{}, { profile: "builtin.720p" }, { profile: "builtin.1080p" }]) {
+        const plan = (urls: ReadonlyArray<string>, alike: Rec) =>
+          h.call("plan", {
+            of: {
+              _tag: "add",
+              inputs: urls.map((url) => ({ _tag: "link", url })),
+              choices: { folder: path.join(h.dir, "picked") },
+              ...more,
+            },
+            ...alike,
+          });
+        // The disk's room moves between two reads.
+        const still = (p: Rec) => ({ ...p, folder: { ...p["folder"], free: 0 } });
+        const shared = yield* plan(links(2), { alike: true });
+        const decoded = decodeStrict(PlanAnswer, shared);
+        if (Result.isFailure(decoded)) throw new Error(JSON.stringify(decoded.failure));
+        for (const [i, url] of links(2).entries()) {
+          const { line, ...alone } = (yield* plan([url], {}))["planned"][0] as Rec;
+          const { item: _i, ...input } = alone["input"];
+          const { plan: at, ...its } = shared["inputs"][i] as Rec;
+          expect({ ...still(shared["plans"][at]), input: its }).toEqual({
+            ...still(alone as Rec),
+            input: {
+              ...input,
+              ...(line === undefined ? {} : { line }),
+              // A link's own offers are asked for alone, but for the search of words.
+              actions: (input["actions"] as ReadonlyArray<Rec>).filter(
+                (a) => a["code"] === "search",
+              ),
+            },
+          });
+        }
+        const many = yield* plan(links(300), { alike: true });
+        expect(many["inputs"]).toHaveLength(2100);
+        expect(many["plans"]).toHaveLength(shared["plans"].length);
+      }
+    }),
+);
+
 // Files on disk, and a result beside other inputs, are inputs no core of this release builds,
 // as are a subscription's repeat and start and an action's revision: an add refuses them
 // whole, and so does the plan of that add, never a plan of what the add won't make.

@@ -63,7 +63,7 @@ import { serversOf } from "./servers.ts";
 import { ownFolders } from "./start-places.ts";
 import type { NotesData } from "./release-notes.ts";
 import { madeByArroxy, makeLibrary, mayHaveMadeProgramIn } from "./library.ts";
-import { inRuns, lengthOf, LONGEST } from "./messages.ts";
+import { inRuns, lengthOf, LONGEST, TOO_LARGE } from "./messages.ts";
 import { isLoopbackHost, listenLoopback, type Loopback } from "./loopback.ts";
 import { makePlayback } from "./playback.ts";
 import { captionFetcher, makePlaying, type Playing } from "./playing.ts";
@@ -226,7 +226,7 @@ export const serveRpc = (conn: Duplex, front: RpcFront, session: Session, watche
                   writes.has(method) &&
                     (payload as { readonly dryRun?: unknown } | null)?.dryRun !== true
                     ? "This was carried out, but the report of it is too large to send"
-                    : "The answer is too large to send; ask for less at a time",
+                    : TOO_LARGE,
                 ),
               ),
         ),

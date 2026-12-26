@@ -182,6 +182,17 @@ export const Offer = annotate(
 
 // ---- The answer.
 
+/**
+ * The profile a link gets with no pick for it, and the line that gives it,
+ * which a client offers to change where a person picked another.  `site`: the
+ * key whose record holds its site's line, which may be a part of the site it
+ * is signed in at, as YouTube Music is of YouTube.
+ */
+export const LinkLine = annotate(
+  struct({ site: SiteKey, profile: ProfileKey, from: ProfileFrom }),
+  { identifier: "LinkLine" },
+);
+
 // What `recognize` says of one input: no request is made.
 export const InputPlan = struct({
   input: Input,
@@ -244,6 +255,10 @@ export const InputPlan = struct({
       tagged("had", { result: opt(ResultId), title: opt(SiteText) }),
     ]),
   ),
+  // Where the answer's links share plans (`PlanPayload.alike`): its plan's place
+  // in `PlanAnswer.plans`, and what its line gives it, which that plan can't say.
+  plan: opt(Schema.Int),
+  line: opt(LinkLine),
   // The adds a person can make of this link alone, none when no
   // downloader takes it: Download, or the item and the list each said
   // outright; Download again where `verdict` is set; then Choose first and
@@ -258,16 +273,6 @@ export const FolderState = struct({
   need: opt(Bytes),
 });
 
-/**
- * The profile a link gets with no pick for it, and the line that gives it,
- * which a client offers to change where a person picked another.  `site`: the
- * key whose record holds its site's line, which may be a part of the site it
- * is signed in at, as YouTube Music is of YouTube.
- */
-export const LinkLine = annotate(
-  struct({ site: SiteKey, profile: ProfileKey, from: ProfileFrom }),
-  { identifier: "LinkLine" },
-);
 // The profile an add or a draft resolved, at the version its pin reads; a
 // removed one included, which an add naming it still uses.
 export const ProfileUsed = annotate(
@@ -588,13 +593,20 @@ export const Planned = annotate(
 // from an add's draft, with the draft's profile and choices.  Its tasks
 // read the current versions until their Download, whatever pin it names.
 // Absent when no link is taken, and for a subscription's draft.
-// `inputs`: a light plan's (`links` with `light`), each link as `recognize`
-// and an add's skip rules see it, with no adds of its own (`actions` empty)
-// and not what the library holds of it beyond its `verdict` (`item`),
-// `planned` then empty.
+// `inputs`: a light plan's (`light`) and one's whose links share plans
+// (`alike`), each link as `recognize` and an add's skip rules see it, with no
+// adds of its own (its `actions` hold a search of words alone) and not what the
+// library holds of it beyond its `verdict` (`item`); `planned` is then empty, but
+// for a draft with no link, which has its one plan there.
+// `plans`: for `alike`, the plans the links come to, each once, without
+// `input` or `line`; each of `inputs` names its own (`InputPlan.plan`), also one
+// an add leaves out.  How many there are goes by the profiles, the sorts of link
+// and what Arroxy knows of their sites, never by how many links there are; only
+// an action on a result has one of its own.
 export const PlanAnswer = struct({
   planned: arr(Planned),
   inputs: opt(arr(InputPlan)),
+  plans: opt(arr(Planned)),
   actions: opt(arr(Action)),
 });
 
@@ -619,6 +631,10 @@ export const PlanPayload = struct({
   light: optDescribed(
     Yes,
     "true: only what each link is and the Look up, for thousands of links; refused beside an edit",
+  ),
+  alike: optDescribed(
+    Yes,
+    "true: links that come to the same plan share one, for thousands of links; refused beside light or an edit",
   ),
   offer: optDescribed(
     PlanOffer,

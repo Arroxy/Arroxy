@@ -10,6 +10,8 @@ export const MESSAGE_ROOM = MESSAGE_LIMIT / 2;
 
 /** The longest answer that can be sent, less what `effect/rpc` puts around it. */
 export const LONGEST = MESSAGE_LIMIT - 4096;
+/** What a call whose answer is longer is told. */
+export const TOO_LARGE = "The answer is too large to send; ask for less at a time";
 /**
  * The longest record, less what a page or a watch says around it, such as
  * its set's actions.  A longer one is left out, as one the contract refuses is.

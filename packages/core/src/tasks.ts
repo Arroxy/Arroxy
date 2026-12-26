@@ -257,6 +257,7 @@ import {
 } from "./media.ts";
 import { makerOf } from "./media-text.ts";
 import type { Transcribed } from "./media-transcript.ts";
+import { lengthOf as lengthSent, LONGEST, TOO_LARGE } from "./messages.ts";
 import type { Outcome as TranscriptOutcome, TranscriptMissing } from "./transcripts.ts";
 import {
   type NamingPlan,
@@ -1635,9 +1636,13 @@ export interface Checked {
   readonly invalid: { readonly [key: string]: Obj };
   readonly notBuilt: ReadonlyArray<string>;
 }
+interface HowMuch {
+  readonly light?: true;
+  readonly alike?: true;
+}
 export type PreviewOf =
-  | { readonly _tag: "links"; readonly inputs: ReadonlyArray<Obj>; readonly light?: true }
-  | { readonly _tag: "add"; readonly draft: Obj; readonly checked: Checked; readonly light?: true }
+  | ({ readonly _tag: "links"; readonly inputs: ReadonlyArray<Obj> } & HowMuch)
+  | ({ readonly _tag: "add"; readonly draft: Obj; readonly checked: Checked } & HowMuch)
   | {
       readonly _tag: "edit";
       readonly items: ReadonlyArray<{
@@ -26892,7 +26897,13 @@ export const makeTasks = (
         // The draft's choices the Look up's add keeps: a look-up always starts by
         // asking, so a draft's own `"*"` (an answer's `accepted`) is left out.
         const { "*": _asks, ...bar } = add ?? {};
-        const ips = yield* inputPlans(inputs, to.searchOn);
+        const alike = of.alike === true;
+        const ips = yield* inputPlans(inputs, to.searchOn, alike);
+        // The plans the links come to, each worked out once: thousands of links
+        // come to a handful.
+        const plans: Array<{ readonly plan: Obj; readonly length: number }> = [];
+        const placeOf = new Map<string, number>();
+        const planAt: Array<number> = []; // each link's place in `plans`
         // Each link's profile, as its add would resolve it.
         const resolved = yield* profilesFor(
           named,
@@ -26900,65 +26911,55 @@ export const makeTasks = (
           session.device,
           inputs.length === 1,
         );
+        const ofAll = { homes: env.homes, home: env.home, off: offParts, language };
+        let length = 0;
         for (const [j, ip] of ips.entries()) {
           const { libraryType, at: _at, ...seen } = ip;
           const mine = resolved.each[j]!;
           const { layers, pinned, acts } = yield* underOf(mine.profile);
-          const { profile: _shown, ...unpicked } = pinned;
-          const input: Obj = {
-            ...seen,
-            actions: [
-              ...downloadsOf(seen, named === undefined ? unpicked : pinned),
-              ...searchOf(seen, named, pin, bar),
-            ],
-          };
-          const known: Known = {
-            homes: env.homes,
-            home: env.home,
-            off: offParts,
-            language,
-            sponsorBlock: sites().rules.sponsorBlockCovers(String(input["site"] ?? "")),
+          const own = {
+            sponsorBlock: sites().rules.sponsorBlockCovers(String(seen["site"] ?? "")),
             ...(libraryType === undefined ? {} : { siteType: libraryType }),
           };
+          const known: Known = { ...ofAll, ...own };
           // An action says what it would make of its result, as `add` sorts it,
           // planned over the result's own record beside its file, as its task
           // is: no lookup to wait on.
-          const acting = input["input"] as { _tag?: string; id?: string } | undefined;
-          const sorted =
-            acting?._tag === "result"
-              ? yield* actionOutcome(mine.profile, pin, bar, language, String(acting.id))
-              : undefined;
-          // A remake in place runs the plan of the file's own record and the
-          // add alone, a copy the one of the layers.
-          const acted =
-            sorted === undefined
-              ? undefined
-              : sorted.outcome === "in_place"
-                ? sorted.remade
-                : sorted.plan;
-          const p =
-            acted === undefined
-              ? sampled(layers, known, sample)
-              : { type: acted.libraryType.value, plan: acted };
-          const one = yield* plannedOf({
-            input,
-            offer: "sample",
-            sample: p.type,
-            profile: mine.profile,
-            profileFrom: mine.from,
-            ...(ip.at === undefined ? {} : { line: { site: ip.at.site, ...mine.line } }),
-            pin,
-            plan: p.plan,
-            ...(of._tag === "add" ? { checked: of.checked } : {}),
-            needsProbe: input.taken === true && sorted === undefined,
-            actions: acts,
-            at,
-            unknownNames: sorted === undefined,
-          });
-          planned.push(
-            acting?._tag !== "result"
-              ? one
-              : {
+          const acting = seen["input"] as { _tag?: string; id?: string } | undefined;
+          // All that the plan says but of this one link.
+          const planOfKey = Effect.gen(function* () {
+            const sorted =
+              acting?._tag === "result"
+                ? yield* actionOutcome(mine.profile, pin, bar, language, String(acting.id))
+                : undefined;
+            // A remake in place runs the plan of the file's own record and the
+            // add alone, a copy the one of the layers.
+            const acted =
+              sorted === undefined
+                ? undefined
+                : sorted.outcome === "in_place"
+                  ? sorted.remade
+                  : sorted.plan;
+            const p =
+              acted === undefined
+                ? sampled(layers, known, sample)
+                : { type: acted.libraryType.value, plan: acted };
+            const one = yield* plannedOf({
+              offer: "sample",
+              sample: p.type,
+              profile: mine.profile,
+              profileFrom: mine.from,
+              pin,
+              plan: p.plan,
+              ...(of._tag === "add" ? { checked: of.checked } : {}),
+              needsProbe: ip.taken && sorted === undefined,
+              actions: acts,
+              at,
+              unknownNames: sorted === undefined,
+            });
+            return acting?._tag !== "result"
+              ? (one as Obj)
+              : ({
                   ...one,
                   // What the file holds is known, unlike what a sample's site
                   // would serve: what the action leaves out is said.
@@ -26971,8 +26972,36 @@ export const makeTasks = (
                       : "nothing",
                   ...(sorted?.outcome === "not_built" ? { notBuilt: sorted.what } : {}),
                   also: sorted !== undefined && "also" in sorted ? sorted.also : [],
-                },
-          );
+                } as Obj);
+          });
+          // All a plan goes by that differs between links; an action's goes by its result.
+          const planKey =
+            acting?._tag === "result"
+              ? String(j)
+              : JSON.stringify([mine.profile, mine.from, ip.taken, own]);
+          let place = placeOf.get(planKey);
+          if (place === undefined) {
+            const plan = yield* planOfKey;
+            place = plans.push({ plan, length: lengthSent(plan) }) - 1;
+            placeOf.set(planKey, place);
+          }
+          planAt.push(place);
+          if (alike) continue;
+          // The plans alone, without their links, are already too long to send.
+          if ((length += plans[place]!.length) > LONGEST)
+            return yield* Effect.die(new Error(TOO_LARGE));
+          const { profile: _shown, ...unpicked } = pinned;
+          planned.push({
+            input: {
+              ...seen,
+              actions: [
+                ...downloadsOf(seen, named === undefined ? unpicked : pinned),
+                ...searchOf(seen, named, pin, bar),
+              ],
+            },
+            ...(ip.at === undefined ? {} : { line: { site: ip.at.site, ...mine.line } }),
+            ...plans[place]!.plan,
+          });
         }
         // A draft with no link yet, such as the paste bar's choices before a
         // paste, still plans: one task of the sample, which says what the
@@ -27007,7 +27036,23 @@ export const makeTasks = (
         // add doesn't take one yet.  Planned from a draft, it starts with the
         // draft's profile, pin and choices, and a draft's item or list isn't
         // asked.
-        return looksUp(ips) ? { planned, actions: [lookUpOf(ips, named, pin, bar)] } : { planned };
+        return {
+          planned,
+          ...(alike
+            ? {
+                inputs: ips.map(({ libraryType: _t, at, ...ip }, j) => ({
+                  ...ip,
+                  plan: planAt[j]!,
+                  ...(at === undefined
+                    ? {}
+                    : { line: { site: at.site, ...resolved.each[j]!.line } }),
+                  actions: searchOf(ip, named, pin, bar),
+                })),
+                plans: plans.map((p) => p.plan),
+              }
+            : {}),
+          ...(looksUp(ips) ? { actions: [lookUpOf(ips, named, pin, bar)] } : {}),
+        };
       }
 
       for (const item of of.items) {

@@ -668,11 +668,17 @@ export const pasteOffers = (
 } => {
   const taken = pastePlans(plans);
   const groups: Array<{ key: unknown; plans: Array<Planned> }> = [];
+  // Links that share a plan hold the same actions, compared once.
+  const groupOf = new Map<Planned["actions"], (typeof groups)[number]>();
   for (const q of taken) {
-    const key = offersOf(q);
-    const g = groups.find((r) => same(r.key, key));
-    if (g) g.plans.push(q);
-    else groups.push({ key, plans: [q] });
+    let g = groupOf.get(q.actions);
+    if (g === undefined) {
+      const key = offersOf(q);
+      g = groups.find((r) => same(r.key, key));
+      if (g === undefined) groups.push((g = { key, plans: [] }));
+      groupOf.set(q.actions, g);
+    }
+    g.plans.push(q);
   }
   return groups.length > 1
     ? {

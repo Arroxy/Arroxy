@@ -357,6 +357,8 @@ export function PasteBar({
             choices: options.values,
             ...(named === undefined ? {} : { profile: named as never }),
           },
+          // A paste of thousands comes to a handful of plans.
+          ...(shownLinks.length > 1 ? { alike: true } : {}),
         } as PlanPayload)
       : undefined,
     // Planned again when a line of the list changes, the device's own profile

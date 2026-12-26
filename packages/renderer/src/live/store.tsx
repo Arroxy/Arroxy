@@ -33,6 +33,7 @@ import {
   TaskRecord,
 } from "@arroxy/contract/records";
 import { knownAccent, knownContrast, knownGlass, knownTheme } from "@arroxy/client/themes";
+import { eachPlanned } from "@arroxy/client/plans";
 import { live, type Live, type LiveState, refKey } from "@arroxy/client/live";
 import {
   enumMessages,
@@ -813,7 +814,7 @@ const storeFrom = ({ core: l, own }: Held, s: LiveState): Store => {
       }
       return [...out];
     },
-    plan: async (p, stop) => read(PlanAnswer, await call("plan", p, stop)) as Plan,
+    plan: async (p, stop) => eachPlanned(read(PlanAnswer, await call("plan", p, stop)) as Plan),
     edit: async (items, o) => {
       const r = reportOf(
         await call("edit", { batch: items, ...(o?.dryRun ? { dryRun: true } : {}) }),

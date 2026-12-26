@@ -2617,9 +2617,14 @@ export const makeFront = (deps: {
       const light = p["light"] === true ? { light: true as const } : {};
       if (p["light"] === true && of["_tag"] !== "links" && of["_tag"] !== "add")
         return yield* refuse(notBuilt(["light"], "a light plan of an edit"));
+      const alike = p["alike"] === true ? { alike: true as const } : {};
+      if (p["alike"] === true && of["_tag"] !== "links" && of["_tag"] !== "add")
+        return yield* refuse(notBuilt(["alike"], "plans an edit's tasks share"));
+      if (p["alike"] === true && p["light"] === true)
+        return yield* refuse(notBuilt(["alike"], "shared plans in a light plan, which has none"));
       let req: PreviewOf;
       if (of["_tag"] === "links")
-        req = { _tag: "links", inputs: of["inputs"] as Array<Obj>, ...light };
+        req = { _tag: "links", inputs: of["inputs"] as Array<Obj>, ...light, ...alike };
       else if (of["_tag"] === "add") {
         const inputs = (of["inputs"] as ReadonlyArray<{ _tag: string }> | undefined) ?? [];
         const unbuilt =
@@ -2639,6 +2644,7 @@ export const makeFront = (deps: {
           draft: { ...draft, ...(c.choices === undefined ? {} : { choices: c.choices }) },
           checked: c.checked,
           ...light,
+          ...alike,
         };
       } else {
         const items: Array<{ ref: Obj; patch: Obj; checked: Checked }> = [];
