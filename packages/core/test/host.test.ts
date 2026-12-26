@@ -5,7 +5,7 @@ import * as http from "node:http";
 import type { AddressInfo } from "node:net";
 import * as path from "node:path";
 import { describe, expect, it } from "@effect/vitest";
-import { onTestFinished } from "vitest";
+import { onTestFinished, vi } from "vitest";
 import { Effect, Fiber, Queue } from "effect";
 import { TestClock } from "effect/testing";
 import { decodeList, encodeList } from "@arroxy/manifest/manifest";
@@ -444,6 +444,24 @@ describe.skipIf(process.platform === "win32")("volumes", () => {
         }
         expect(yield* took("ex", most + 1)).toEqual(["ready", true]);
       }),
+  );
+
+  // Bug: a removal whose folder was closed to the person took the file the trash
+  // had refused for gone, and recorded its result as deleted.
+  it.effect("a file in a folder closed to the person is never taken for one that is gone", () =>
+    Effect.gen(function* () {
+      const host = makeHost(() => Effect.void, undefined, { mounts: Effect.succeed([]) });
+      const file = path.join(tmp(), "One.mp4");
+      expect(yield* host.present(file)).toBe("absent");
+      // As the OS answers there, whoever runs the tests.
+      const closed = Object.assign(new Error("closed"), { code: "EACCES" });
+      const calls = [
+        vi.spyOn(fs.promises, "stat").mockRejectedValue(closed),
+        vi.spyOn(fs.promises, "access").mockRejectedValue(closed),
+      ];
+      onTestFinished(() => calls.forEach((c) => c.mockRestore()));
+      expect(yield* host.present(file)).toBe("present");
+    }),
   );
 
   // Bug: a folder on a network share or under an automounter was read with

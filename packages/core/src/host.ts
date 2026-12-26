@@ -2769,10 +2769,17 @@ export const makeHost = (
     mountOf: (key: string, fresh = false): Effect.Effect<string | undefined> => mountOf(key, fresh),
 
     // Whether a file is there: on a share that doesn't answer in time,
-    // offline.
+    // offline.  One the OS won't let Arroxy look for, as in a folder closed to
+    // the person, counts as there: absent is said only where nothing is.
     present: (file: string): Effect.Effect<"present" | "absent" | "offline"> =>
       Effect.gen(function* () {
-        const r = yield* quietly(files.access(file));
+        const r = yield* quietly(
+          Effect.catchIf(
+            files.exists(file),
+            (e) => !isOffline(e),
+            () => Effect.succeed(true),
+          ),
+        );
         return Option.isNone(r) ? "offline" : r.value ? "present" : "absent";
       }),
 
