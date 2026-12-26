@@ -11000,26 +11000,34 @@ it.effect(
     }),
 );
 
-// Whether a pasted link is in Downloads is its add's record's (its
-// Download again), so a watcher of the paste hears another task's.
+// Whether a pasted link is in Downloads is its add's record's and its
+// download's (their Download again), so a watcher of either hears another
+// task's.
 it.effect(
-  "a paste's add is re-sent to its watchers when another task starts or ends making its link's item, with its Download again then offered or gone",
+  "a paste's add and the download it looked up are re-sent to their watchers when another task starts or ends making its link's item, with their Download again then offered or gone",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
       const url = "https://fake.test/one";
       const p = yield* paste(h.call, url);
+      yield* h.probe(separate, "fake.test", "/one");
+      yield* h.until(p.id, (r) => r["state"]["wait"]?.["_tag"] === "looked_up");
+      const offers = Effect.map(h.record(p.id), (r) => codesOf(r).includes("download_again"));
+      expect(yield* offers).toBe(false);
+      const told = [`add:${p.key}`, `task:${p.id}`];
       const from = h.hub.current();
       const other = (yield* h.call("add", { inputs: [{ _tag: "link", url }] }))["tasks"][0]["ref"][
         "id"
       ] as string;
-      expect(yield* h.changesSince(from)).toContain(`add:${p.key}`);
+      expect(yield* h.changesSince(from)).toEqual(expect.arrayContaining(told));
       expect(yield* addAction(h, p.key, "download_again")).toBeDefined();
+      expect(yield* offers).toBe(true);
       const ending = h.hub.current();
       yield* h.write(other, { want: "cancelled" });
       yield* h.until(other, (r) => r["state"]["_tag"] === "cancelled");
-      expect(yield* h.changesSince(ending)).toContain(`add:${p.key}`);
+      expect(yield* h.changesSince(ending)).toEqual(expect.arrayContaining(told));
       expect(yield* addAction(h, p.key, "download_again")).toBeUndefined();
+      expect(yield* offers).toBe(false);
       // A link naming both, its look-up taking the list, hears by the
       // video its link names.
       const clip = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";

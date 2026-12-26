@@ -2799,8 +2799,8 @@ export const makeTasks = (
   // A look-up's top-level task's change is its add's too: the add's
   // Download sums their questions.  So is another task's of the item a
   // look-up's quiet task names (`lookUpsOf`): whether that item is in
-  // Downloads is part of the look-up's add's record, so its start or end is
-  // the add's change.
+  // Downloads is part of the look-up's add's record and of its task's, their
+  // Download again, so its start or end is a change of both.
   const publishAll = (cs: Iterable<Change>) =>
     Effect.gen(function* () {
       const { log, counted } = yield* changesOf(cs);
@@ -2826,6 +2826,7 @@ export const makeTasks = (
       const counted: Array<string> = [];
       const given = [...cs].filter((c) => c.type !== "task" || !readying.has(c.key));
       const adds = new Set(given.filter((c) => c.type === "add").map((c) => c.key));
+      const lookedUp = new Set<string>(); // the quiet tasks another task's change is one of
       for (const c of given) {
         all.push(c);
         if (c.type !== "task" || c.progress === true) continue;
@@ -2837,15 +2838,20 @@ export const makeTasks = (
       const lookUps = counted.length === 0 ? none : yield* lookUpAddsOf(counted);
       const quiet = yield* lookUpsOf(new Set([...itemsOf.values()].flat()));
       for (const k of counted) {
-        const same = (itemsOf.get(k) ?? []).flatMap((i) => quiet.get(i) ?? []);
-        for (const add of [lookUps.get(k), ...same.filter((q) => q.id !== k).map((q) => q.key)])
+        const same = (itemsOf.get(k) ?? [])
+          .flatMap((i) => quiet.get(i) ?? [])
+          .filter((q) => q.id !== k);
+        for (const q of same) if (!readying.has(q.id)) lookedUp.add(q.id);
+        for (const add of [lookUps.get(k), ...same.map((q) => q.key)])
           if (add !== undefined && !adds.has(add)) {
             adds.add(add);
             all.push({ type: "add", key: add });
           }
       }
+      for (const k of counted) lookedUp.delete(k);
+      for (const key of lookedUp) all.push({ type: "task", key });
       const log = Effect.gen(function* () {
-        for (const k of counted) {
+        for (const k of [...counted, ...lookedUp]) {
           // First, since the fiber may give way before it: a change published
           // meanwhile must be the one `was` names.
           const at = yield* mark;
