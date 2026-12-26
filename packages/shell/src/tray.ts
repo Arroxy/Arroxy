@@ -65,6 +65,8 @@ export interface Presence {
   readonly device: (d: DeviceSeen) => void;
   // A task that needs a person, as the core's watch of them sends it.
   readonly needs: (t: NeedsSeen) => void;
+  // It needs one no more, for now.
+  readonly needsNoMore: (ref: unknown) => void;
   // The window closed to the tray: the first time ever on this profile, a
   // notification says Arroxy still runs and where its icon is; on macOS the
   // second time too, where the system's own question covered the first.
@@ -423,6 +425,7 @@ export const presence = (opts: {
       render();
     },
     needs: (t) => needs.task(t),
+    needsNoMore: needs.left,
     closed,
     window: (w) => {
       windows.add(w);

@@ -334,6 +334,10 @@ export interface NeedsSeen {
   };
 }
 
+// How long after a press a person has likely gone on to something else.
+const GONE_ON = 60_000;
+const idOf = (ref: unknown): unknown => (ref as { readonly id?: unknown }).id;
+
 /**
  * Tells the user, through `notify`, of tasks that came to need a person
  * (the core's `needsPerson`), as the watch of them sends each: a task once
@@ -343,7 +347,10 @@ export interface NeedsSeen {
  * failure after a question, does; and so does each time a file's link stops
  * working after more of the file came.  A new link refused since the app
  * started tells nothing, as its giver sees the answer, nor does a Try now that
- * ends there again, however late.  Records that come within one
+ * ends there again, unless the answer took so long that they have likely gone
+ * on to something else (`GONE_ON`).  That time counts from when the task left
+ * the set, so a new link given to one paused since before then, and refused at
+ * once, tells too: nothing says when it was given.  Records that come within one
  * `later` are one notification.  The core record's notices that need a person,
  * such as a tool that can't be set up, are told each once, as they come.
  * With notifications off, tasks and notices are still marked told, so
@@ -354,37 +361,51 @@ export interface NeedsSeen {
 export const needsYou = (
   notify: (title: string, body: string) => void,
   later: (f: () => void) => void = (f) => void setTimeout(f, 500),
-  started = Date.now(),
+  now: () => number = Date.now,
 ) => {
+  const started = now();
   const told = new Set<string>();
-  // How much of its file each task whose link stopped had, as last said.
-  const stoppedAt = new Map<string, number | undefined>();
-  const waiting: Array<NeedsSeen> = [];
+  // Each task whose link stopped, as last said: when, and how much of its file
+  // it had.
+  const stopped = new Map<string, { readonly since?: string; readonly kept?: number }>();
+  // When each task last left the set, as by a press, until it is back.
+  const away = new Map<unknown, number>();
+  const waiting: Array<{ readonly t: NeedsSeen; readonly late: boolean }> = [];
   let on: boolean | undefined;
   let early: ReadonlyArray<NoticeSeen> = [];
   let pending = false;
+  // Whether `t` says anything new; `late`: it came back long after it had left.
+  const isNew = (t: NeedsSeen, late: boolean): boolean => {
+    const w = t.state?.wait;
+    const { hold } = w ?? {};
+    const attempt = `${JSON.stringify(t.ref)}#${t.epoch}`;
+    if (hold?.code === "link_stopped") {
+      // Told apart by what of the file is here, which only a link that works
+      // adds to; nobody can say while its drive is away, and then none comes.
+      const { kept, refused } = (hold.params ?? {}) as { kept?: number; refused?: unknown };
+      const { since } = hold;
+      const before = stopped.get(attempt);
+      const had = before?.kept;
+      stopped.set(attempt, {
+        ...(since === undefined ? {} : { since }),
+        ...((kept ?? had) === undefined ? {} : { kept: (kept ?? had)! }),
+      });
+      // A pause and Resume bring back the same stop, however late.
+      if (late && since !== before?.since) return true;
+      if (before !== undefined && (kept === undefined || had === undefined || kept === had))
+        return false;
+      return refused === undefined || Date.parse(since ?? "") < started;
+    }
+    const why = t.state?.failure === undefined ? `${w?._tag}:${w?.step}:${hold?.code}` : "failed";
+    const key = `${attempt}#${why}`;
+    if (told.has(key)) return false;
+    told.add(key);
+    return true;
+  };
   const tell = () => {
     pending = false;
     if (on === undefined) return;
-    const fresh = waiting.splice(0).filter((t) => {
-      const w = t.state?.wait;
-      const { hold } = w ?? {};
-      const attempt = `${JSON.stringify(t.ref)}#${t.epoch}`;
-      if (hold?.code === "link_stopped") {
-        // Told apart by what of the file is here, which only a link that works
-        // adds to; nobody can say while its drive is away, and then none comes.
-        const { kept, refused } = (hold.params ?? {}) as { kept?: number; refused?: unknown };
-        const [seen, before] = [stoppedAt.has(attempt), stoppedAt.get(attempt)];
-        stoppedAt.set(attempt, kept ?? before);
-        if (seen && (kept === undefined || before === undefined || kept === before)) return false;
-        return refused === undefined || Date.parse(hold.since ?? "") < started;
-      }
-      const why = t.state?.failure === undefined ? `${w?._tag}:${w?.step}:${hold?.code}` : "failed";
-      const key = `${attempt}#${why}`;
-      if (told.has(key)) return false;
-      told.add(key);
-      return true;
-    });
+    const fresh = waiting.splice(0).flatMap(({ t, late }) => (isNew(t, late) ? [t] : []));
     const [t, ...more] = fresh;
     if (t === undefined || !on) return;
     if (more.length > 0)
@@ -423,8 +444,12 @@ export const needsYou = (
       if (!pending) tell();
     },
     notices,
+    /** It is in the set no more: a person acted, or it goes on. */
+    left: (ref: unknown): void => void away.set(idOf(ref), now()),
     task: (t: NeedsSeen) => {
-      waiting.push(t);
+      const id = idOf(t.ref);
+      waiting.push({ t, late: now() - (away.get(id) ?? Infinity) > GONE_ON });
+      away.delete(id);
       if (pending) return;
       pending = true;
       later(tell);

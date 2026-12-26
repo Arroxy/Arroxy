@@ -702,8 +702,11 @@ const session = Effect.scoped(
       void watch.use(prefs.clipboardWatch);
       shown?.device(d);
     });
-    yield* follow(s, { _tag: "task", where: { needsPerson: true } }, (t) =>
-      shown?.needs(t as unknown as NeedsSeen),
+    yield* follow(
+      s,
+      { _tag: "task", where: { needsPerson: true } },
+      (t) => shown?.needs(t as unknown as NeedsSeen),
+      (ref) => shown?.needsNoMore(ref),
     );
     for (const w of browser?.watches ?? []) yield* follow(s, w.of, w.f);
     yield* follow(s, { _tag: "setting", key: "start_at_login" }, (r) => {

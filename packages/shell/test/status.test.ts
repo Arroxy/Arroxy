@@ -321,13 +321,13 @@ it.each([
 
 // The notifications `needsYou` sends, each burst told when the test says
 // the moment has come.
-const teller = (notifications: boolean | "unknown" = true, started?: number) => {
+const teller = (notifications: boolean | "unknown" = true, now?: () => number) => {
   const sent: Array<{ title: string; body: string }> = [];
   const due: Array<() => void> = [];
   const n = needsYou(
     (title, body) => sent.push({ title, body }),
     (f) => void due.push(f),
-    started,
+    now,
   );
   if (notifications !== "unknown") n.notifications(notifications);
   const burst = (...tasks: ReadonlyArray<NeedsSeen>) => {
@@ -401,10 +401,19 @@ it("a download that comes to need you is told once per attempt and reason, with 
 
 // Bugs: the second link of one download that stopped, hours after the first,
 // told nobody, nor did one refused before a restart; Try now on a dead link
-// told the person who had just pressed it.
-it("a file's download tells each time its link stops working after more of the file came, by the file's name, and not again for a new link refused or a Try now, but once at a start", () => {
-  const at = (minute: number) => `2026-12-26T10:0${minute}:00Z`;
-  const { burst } = teller(true, Date.parse(at(0)));
+// told the person who had just pressed it, and then one whose answer took
+// minutes told nobody.
+it("a file's download tells each time its link stops working after more of the file came, by the file's name, and again for a new link refused or a Try now only where the answer took over a minute, but once at a start", () => {
+  const at = (minute: number) => `2026-12-26T10:${String(minute).padStart(2, "0")}:00Z`;
+  let minute = 0;
+  const now = () => Date.parse(at(minute));
+  const { n, burst } = teller(true, now);
+  // It leaves the set as the person acts, and is back so many minutes later.
+  const after = (minutes: number, t: (minute: number) => NeedsSeen) => {
+    n.left(t(0).ref);
+    minute += minutes;
+    return burst(t(minute));
+  };
   const stopped = (minute: number, kept: number | undefined, refused?: string): NeedsSeen => {
     const t = held("link_stopped", "the core's words");
     const hold = {
@@ -427,14 +436,17 @@ it("a file's download tells each time its link stops working after more of the f
   ];
   expect({
     first: burst(stopped(1, 100)),
-    pausedAndResumed: burst(stopped(1, 100)),
-    triedNow: burst(stopped(2, 100)),
-    refused: burst(stopped(3, 100, "another_file")),
-    driveAway: burst(stopped(3, undefined)),
-    driveBack: burst(stopped(3, 100)),
-    again: burst(stopped(4, 250)),
-    firstRefused: teller(true, Date.parse(at(0))).burst(stopped(3, 100, "another_file")),
-    atAStart: teller(true, Date.parse(at(5))).burst(stopped(3, 100, "another_file")),
+    pausedAndResumed: after(5, () => stopped(1, 100)),
+    triedNow: after(0, () => stopped(5, 100)),
+    refused: after(1, (m) => stopped(m, 100, "another_file")),
+    driveAway: burst(stopped(6, undefined)),
+    driveBack: burst(stopped(6, 100)),
+    triedNowAndGone: after(4, (m) => stopped(m, 100)),
+    refusedAndGone: after(4, (m) => stopped(m, 100, "not_working")),
+    startedOverAndGone: after(4, (m) => ({ ...stopped(m, 100, "not_working"), epoch: 7 })),
+    again: after(0, () => stopped(19, 250)),
+    firstRefused: teller(true, () => Date.parse(at(0))).burst(stopped(3, 100, "another_file")),
+    atAStart: teller(true, () => Date.parse(at(5))).burst(stopped(3, 100, "another_file")),
   }).toEqual({
     first: told,
     pausedAndResumed: [],
@@ -442,6 +454,9 @@ it("a file's download tells each time its link stops working after more of the f
     refused: [],
     driveAway: [],
     driveBack: [],
+    triedNowAndGone: told,
+    refusedAndGone: told,
+    startedOverAndGone: told,
     again: told,
     firstRefused: [],
     atAStart: told,
