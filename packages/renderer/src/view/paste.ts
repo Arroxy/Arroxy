@@ -522,23 +522,49 @@ type Row = {
 // What a row would give beneath the draft: its own beneath where the draft sets it.
 const beneathRow = (r: Row | undefined) => (r?.own !== undefined ? r.beneath : r);
 
+type Rows = { readonly [k: string]: Row | undefined };
+
+// The link the paste's one reading of a choice comes from: the first it acts on, else the first
+// that has a use for it, as one whose profile sets it, else the first that has it at all.
+const speaks = (key: string, links: ReadonlyArray<Rows>): Rows | undefined =>
+  links.find((c) => c[key] !== undefined && c[key].inactive === undefined) ??
+  links.find((c) => c[key] !== undefined && !unused(key, c)) ??
+  links.find((c) => c[key] !== undefined);
+
+// The choices of each link that is taken, those with the same choices as one.
+const rowsOf = (plans: ReadonlyArray<Planned>): ReadonlyArray<Rows> => [
+  ...new Set(pastePlans(plans).map((q) => q.choices as Rows)),
+];
+
+/**
+ * The choices the paste shows as one: each as the first of its links that it
+ * acts on has it, as a video's height where a song comes first.
+ */
+export const pasteChoices = (plans: ReadonlyArray<Planned>): Planned["choices"] => {
+  const links = rowsOf(plans);
+  return Object.fromEntries(
+    [...new Set(links.flatMap((c) => Object.keys(c)))].map((k) => [k, speaks(k, links)?.[k]]),
+  ) as Planned["choices"];
+};
+
 /**
  * The choices whose source differs between the paste's links: where one
  * takes a value from your defaults and another from its library type's, the
- * one source the first link names would be wrong for the rest.
+ * one source `pasteChoices` names would be wrong for the rest.  As in
+ * `pasteVaried`, a link that has no use for the choice doesn't count.
  */
 export const pasteMixed = (plans: ReadonlyArray<Planned>): ReadonlySet<string> => {
-  const taken = pastePlans(plans).map(
-    (q) => q.choices as { readonly [k: string]: Row | undefined },
-  );
+  const links = rowsOf(plans);
   const mixed = new Set<string>();
-  for (const k of new Set(taken.flatMap((c) => Object.keys(c))))
-    for (const c of taken) {
-      const a = beneathRow(givenOf(taken[0]![k]));
+  for (const k of new Set(links.flatMap((c) => Object.keys(c)))) {
+    const a = beneathRow(givenOf(speaks(k, links)?.[k]));
+    for (const c of links) {
+      if (unused(k, c)) continue;
       const b = beneathRow(givenOf(c[k]));
       if (!same(a?.value, b?.value) || a?.source !== b?.source || a?.layer !== b?.layer)
         mixed.add(k);
     }
+  }
   return mixed;
 };
 

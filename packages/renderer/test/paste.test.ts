@@ -12,6 +12,7 @@ import en from "../src/locales/en.json" with { type: "json" };
 import {
   pasteDiffers,
   pasteFolders,
+  pasteChoices,
   pasteMixed,
   pasteNotAdded,
   pasteNotes,
@@ -112,15 +113,18 @@ it("a source the links don't share is named mixed, and one they share is not", (
     ]),
   ).toEqual(new Set(["height"]));
   expect(pasteMixed([plan("/a", { choices: same }), plan("/b", { choices: same })]).size).toBe(0);
-  // Arroxy's own height acts on a video and not on an audio track: no one reading is true of both.
+  // A song has no use for a height, so the video's stands for both, whichever comes first.
   const shipped = { value: 1080, layer: "shipped", source: "automatic" };
   const notUsed = { ...shipped, inactive: { code: "not_for_kind", params: { kind: "audio" } } };
-  expect(
-    pasteMixed([
-      plan("/a", { choices: { ...same, "quality.height": shipped } }),
-      plan("/b", { choices: { ...same, "quality.height": notUsed } }),
-    ]),
-  ).toEqual(new Set(["quality.height"]));
+  const film = plan("/a", { choices: { ...same, "quality.height": shipped } });
+  const song = plan("/b", { choices: { ...same, "quality.height": notUsed } });
+  for (const both of [
+    [film, song],
+    [song, film],
+  ]) {
+    expect(pasteMixed(both).size).toBe(0);
+    expect(pasteChoices(both)["quality.height"]).toEqual(shipped);
+  }
 });
 
 // Bug: the last subtitle language unticked equals the first link's own Off, so the line dropped it

@@ -86,6 +86,7 @@ import {
   marksCopy,
   linksOf,
   pasteActions,
+  pasteChoices,
   pasteFigures,
   pasteFolders,
   pasteIsOne,
@@ -1771,7 +1772,7 @@ function PasteChoices({
   const names = first?.names.find((n) => n.output === "media")?.segments;
   const beneath = beneathFrom(
     answer,
-    first?.choices,
+    linked ? pasteChoices(plans) : first?.choices,
     "add",
     layerName,
     pasteMixed(plans),
