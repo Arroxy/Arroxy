@@ -2282,7 +2282,11 @@ export function BulkBar({
   const more = kept.filter((a) => !most.has(a.code));
   const apart = room < 0 ? [] : last;
   const under = room < 0 ? last : [];
-  const every = (a: Action) => (a.reach?.count ?? counted.size) >= counted.size;
+  // A list still going, whose own task a Remove leaves.
+  const stays = (t: Task) => standsForList(t) && !isOver(t);
+  const leaves = list.known.some((t) => counted.has(t.ref.id) && stays(t));
+  const every = (a: Action) =>
+    !(a.code === "remove" && leaves) && (a.reach?.count ?? counted.size) >= counted.size;
   const text = (a: Action) => label(every(a) ? unreached(a) : a);
   // The rows an action takes, those of the selection whose record offers it, and how many in all.
   const named = (a: Action) => {
@@ -2290,6 +2294,7 @@ export function BulkBar({
       (t) =>
         // Where an open list's videos are picked with it, it is they that go.
         (a.code === "remove" ? counted : list.sel.picked).has(t.ref.id) &&
+        !(a.code === "remove" && stays(t)) &&
         t.actions.some((b) => b.code === a.code && !isHeld(b) && !overDownloads(t, b)),
     );
     const shown = on.slice(0, 3);

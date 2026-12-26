@@ -8945,6 +8945,62 @@ it.effect(
     }),
 );
 
+// Bug: a playlist picked while it went lost its own row to Remove, and nobody
+// was told that its downloads went on without it.
+it.effect(
+  "Remove over picked rows leaves out a list with a download still to come and takes what finished of it, as many as it says; one that names the list alone takes it and says how many go on",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const { id, of } = yield* listOf(h, "PL", ["v1", "v2", "v3"]);
+      yield* finished(h, of["v1"]!, "v1");
+      const there = Effect.map(h.tasks().select({ ids: [id, ...Object.values(of)] }), ({ rows }) =>
+        rows.map(({ t }) => t.id).toSorted(),
+      );
+      const removeOf = (ids: ReadonlyArray<string>) =>
+        Effect.map(h.tasks().setActions({ ids }), ({ actions }) =>
+          (actions as ReadonlyArray<Rec>).find((a) => a["code"] === "remove"),
+        );
+      const remove = (ref: TaskRef) =>
+        Effect.map(h.tasks().writeItem(ref, { remove: true }, undefined, h.session, false), (out) =>
+          h.tasks().summarize(out, 1),
+        );
+      expect(yield* removeOf([id])).toBeUndefined();
+      expect(yield* remove({ _tag: "task", where: { ids: [id] } })).toMatchObject({
+        changed: [],
+        skipped: [{ code: "no_longer_applies", ids: [id] }],
+      });
+      // Nor does it refuse a call that is made whole or not at all.
+      yield* h.tasks().atomically(
+        [{ _tag: "task", where: { state: ["done"] } }],
+        ([ref]) =>
+          Effect.gen(function* () {
+            const out = yield* h
+              .tasks()
+              .writeItem(ref!, { remove: true }, undefined, h.session, true);
+            expect([...out.outcomes]).toEqual([[of["v1"], { _tag: "changed" }]]);
+          }),
+        true,
+      );
+      const picked = (yield* removeOf([id, of["v1"]!, of["v2"]!]))!;
+      expect(picked["reach"]["count"]).toBe(1);
+      expect((yield* remove(picked["call"]["batch"][0]["ref"])).changed).toEqual([of["v1"]]);
+      const left = [id, of["v2"]!, of["v3"]!].toSorted();
+      expect(yield* there).toEqual(left);
+      expect(yield* remove({ _tag: "task", id })).toMatchObject({
+        changed: [id],
+        notices: [{ code: "list_removed_alone", params: { count: 2 } }],
+      });
+      expect(yield* there).toEqual(left.filter((x) => x !== id));
+      // Named with all that is still to come of it, a list goes with that.
+      const whole = yield* listOf(h, "ALL", ["w1"]);
+      const all = [whole.id, whole.of["w1"]!];
+      expect((yield* remove({ _tag: "task", where: { ids: all } })).changed.toSorted()).toEqual(
+        all.toSorted(),
+      );
+    }),
+);
+
 it.effect(
   "a filter of the finished part's rows finds a list by any finished or cancelled download under it, one that matches all of it, by the title of any list above that download too; `ids` name the rows",
   () =>

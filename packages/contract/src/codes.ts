@@ -1938,6 +1938,13 @@ export const notices = {
   filter_edited: c("choice", "Entries already decided stay so; the list can be added again", {
     task: TaskId,
   }), // action add_list_again
+  // In the report of a Remove that named a list's task by itself.  `count`:
+  // the downloads under it still to come.
+  list_removed_alone: c(
+    "choice",
+    "Only the list was removed. {count, plural, one {# of its downloads is} other {# of its downloads are}} still in Downloads",
+    { count: Tallied },
+  ),
   choice_retired: c("choice", "{choice} is no longer honored", choice),
   entry_removed: c("library", "Its task was removed without a result"), // action add_item_again
   left_out_of_export: c("config", "Left out of a portable export: it can't exist without {path}", {
@@ -3020,7 +3027,8 @@ export const skips = {
   // file another app holds open.
   not_deleted: e("{path} couldn't be deleted", { path: SitePathText }),
   // In a set's reach, unchanged itself, but what its add or the queue wants
-  // changed, so the verb no longer applies to it.
+  // changed, so the verb no longer applies to it; or a list a set's Remove
+  // leaves, since a download of it is still to come.
   no_longer_applies: e("No longer applies"),
   expired: e("Read again: this start of Arroxy no longer holds that set"),
   started: e("Its step has started"),

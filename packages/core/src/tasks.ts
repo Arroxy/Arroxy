@@ -13334,28 +13334,47 @@ export const makeTasks = (
   // `removed`: what its Remove reaches, for a list named by its id what the
   // list's own Remove takes (`finishedStanding`), so it never drops a list and
   // leaves its downloads; the other verbs reach that list itself, whose Retry
-  // looks it up again.
-  const rowsReached = (w: TaskWhere) =>
+  // looks it up again.  `going`: the lists it leaves, since a download under
+  // them is still to come: read for the set's button; or for its `write`,
+  // which takes what still runs too, so such a list stays only for one that
+  // the set doesn't name.
+  const rowsReached = (w: TaskWhere, write = false) =>
     Effect.gen(function* () {
       if (w.finishedRow !== true) {
         const { rows } = yield* selectTasks(w);
+        const going = new Set(
+          yield* lists.goingOf(
+            rows.flatMap(({ t }) =>
+              t.headed === 1 || (write && t.ended === null && isListTask(t)) ? [t.id] : [],
+            ),
+            write ? rows.map((r) => r.t.id) : [],
+          ),
+        );
         const heads = w.ids === undefined ? [] : rows.filter((r) => r.t.headed === 1);
         const under = new Map<string, ReadonlyArray<string>>();
         for (const { t } of heads) {
           const ids = (yield* finishedStanding(t.id)).map((x) => x.id);
-          if (ids.length > 0) under.set(t.id, ids);
+          if (ids.length === 0) continue;
+          under.set(t.id, ids);
+          going.delete(t.id);
         }
         const named = yield* withOlder(rows);
-        if (under.size === 0) return { total: rows.length, rows: named, removed: named };
+        const total = rows.length;
+        if (under.size === 0)
+          return { total, rows: named, removed: named.filter((r) => !going.has(r.t.id)), going };
         const reached = yield* selectTasks({
-          ids: [...new Set(rows.flatMap((r) => under.get(r.t.id) ?? [r.t.id]))],
+          ids: [
+            ...new Set(
+              rows.flatMap((r) => under.get(r.t.id) ?? (going.has(r.t.id) ? [] : [r.t.id])),
+            ),
+          ],
         });
-        return { total: rows.length, rows: named, removed: yield* withOlder(reached.rows) };
+        return { total, rows: named, removed: yield* withOlder(reached.rows), going };
       }
       const named = yield* finishedRows(w);
       const ids = [...new Set(named.flatMap((r) => r.finished))];
       const rows = yield* withOlder((yield* selectTasks({ ids })).rows);
-      return { total: named.length, rows, removed: rows };
+      return { total: named.length, rows, removed: rows, going: new Set<string>() };
     });
 
   // A set's actions: per verb, the tasks it applies to now, kept as a reach
@@ -16043,8 +16062,11 @@ export const makeTasks = (
   // `dry`; the outcomes say what would.  `notBuilt`: the patch's choices
   // this core doesn't act on, skipped once for the item whatever it reached.
   // `byItself`: a Download pressed before, which no person writes now.
+  // `takes`: what a Remove of a set takes, found already (`atomically`), and
+  // when each had ended then: one that ended, or began again, since stays.
+  type Taken = { readonly id: string; readonly ended: Micros | null };
   const writeItem = (
-    ref: TaskRef,
+    ref: TaskRef & { readonly takes?: ReadonlyArray<Taken> },
     p: TaskPatch,
     expected: string | undefined,
     session: Session,
@@ -16054,7 +16076,7 @@ export const makeTasks = (
     Effect.gen(function* () {
       let pressedAt: Micros | undefined; // Try now's, once it applies
       // `ended`: when a member of a `where` had ended as the set was read.
-      type Member = { readonly id: string; readonly revision?: number; readonly ended?: number };
+      type Member = Partial<Taken> & { readonly id: string; readonly revision?: number };
       let members: ReadonlyArray<Member>;
       let verb: Verb | undefined;
       const outcomes = new Map<string, Outcome>();
@@ -16073,6 +16095,15 @@ export const makeTasks = (
           };
         verb = verbOf(reach.verb);
         members = [...reach.keys].map(([id, revision]) => ({ id, revision }));
+      } else if (ref.takes !== undefined) members = ref.takes;
+      else if (p.remove === true) {
+        // As the set's own Remove, but that it takes what still runs too.
+        const { removed, going } = yield* rowsReached(ref.where, true);
+        members = removed.map((r) => ({
+          id: r.t.id,
+          ...(r.t.ended === null ? {} : { ended: r.t.ended }),
+        }));
+        for (const id of going) outcomes.set(id, { _tag: "skipped", code: "no_longer_applies" });
       } else
         members = (yield* select(ref.where)).rows.map((r) => ({
           id: r.t.id,
@@ -16389,8 +16420,18 @@ export const makeTasks = (
             return { _tag: "unchanged" } as const;
           }
           if (p.remove === true) {
+            // Named by itself, a list goes alone, and what it added goes on.
+            const left =
+              "id" in ref && (t.headed === 1 || isListTask(t))
+                ? (yield* lists.readersUnder(m.id, false)).filter((r) => r.lists === 0).length
+                : 0;
             if (!dry) yield* t.quiet === 1 ? removeWithAdd(t, session) : removeTask(m.id, session);
-            return { _tag: "changed" } as const;
+            return {
+              _tag: "changed",
+              ...(left === 0
+                ? {}
+                : { notices: [noticeOf("list_removed_alone", { count: left }, yield* now)] }),
+            } as const;
           }
           const paths: Array<Path> = [];
           let layer: "add" | "task" | undefined;
@@ -24096,10 +24137,12 @@ export const makeTasks = (
     // Runs `self` holding the lock of every task the refs reach now, taken
     // parents first (`lockingAll`), with the refs narrowed to those tasks, so no engine
     // change lands between an atomic call's check and its writes, and its
-    // writes reach no task added since (the front's atomic `edit`).
+    // writes reach no task added since (the front's atomic `edit`).  `removing`:
+    // what a Remove of a set takes, so a list it leaves, unsaid, refuses no such call.
     atomically: <A, E, R>(
       refs: ReadonlyArray<TaskRef>,
       self: (narrowed: ReadonlyArray<TaskRef>) => Effect.Effect<A, E, R>,
+      removing = false,
     ) =>
       Effect.gen(function* () {
         const ids = new Set<string>();
@@ -24112,9 +24155,16 @@ export const makeTasks = (
             for (const id of reachOf(ref.where.reach)?.keys.keys() ?? []) ids.add(id);
             narrowed.push(ref);
           } else {
-            const found = (yield* select(ref.where)).rows.map((r) => r.t.id);
+            const rows = removing
+              ? (yield* rowsReached(ref.where, true)).removed
+              : (yield* select(ref.where)).rows;
+            const found = rows.map((r) => r.t.id);
             for (const id of found) ids.add(id);
-            narrowed.push({ _tag: "task", where: { ...ref.where, ids: found } });
+            narrowed.push({
+              _tag: "task",
+              where: { ...ref.where, ids: found },
+              ...(removing ? { takes: rows.map((r) => ({ id: r.t.id, ended: r.t.ended })) } : {}),
+            } as TaskRef);
           }
         }
         return yield* lockingAll(ids, self(narrowed));

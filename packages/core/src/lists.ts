@@ -4912,6 +4912,25 @@ export const makeLists = (deps: ListsDeps) => {
           WHERE d.task IS NOT NULL)
         SELECT id, epoch, add_key, want, want_at, rest_at, ended FROM tasks_tasks
         WHERE id IN (SELECT id FROM sub) AND ended IS NULL ORDER BY started IS NULL`,
+    // Those of the list's tasks `tasks` with an unended task under them, at any
+    // depth, that isn't one of `but`.
+    goingOf: (tasks: ReadonlyArray<string>, but: ReadonlyArray<string>) =>
+      Effect.map(
+        tasks.length === 0
+          ? Effect.succeed([])
+          : sql<{ list: string }>`
+        WITH RECURSIVE sub(list, id) AS (
+          SELECT d.walk_task, d.task FROM tasks_decisions d
+          WHERE d.walk_task IN (SELECT value FROM json_each(${JSON.stringify(tasks)}))
+            AND d.task IS NOT NULL
+          UNION
+          SELECT sub.list, d.task FROM tasks_decisions d JOIN sub ON d.walk_task = sub.id
+          WHERE d.task IS NOT NULL)
+        SELECT DISTINCT sub.list AS list FROM sub JOIN tasks_tasks t ON t.id = sub.id
+        WHERE t.ended IS NULL
+          AND t.id NOT IN (SELECT value FROM json_each(${JSON.stringify(but)}))`,
+        (rows): ReadonlySet<string> => new Set(rows.map((r) => r.list)),
+      ),
     // How many downloads a list's task has done, at any depth, of how many it
     // keeps (contract `TaskRecord.downloads`): those its walks kept, less
     // the cancelled, the removed that left no result and the lists among

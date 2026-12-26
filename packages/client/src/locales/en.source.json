@@ -654,6 +654,10 @@
       "text": "Items already decided stay so; the list can be added again",
       "note": "Notice after editing a subscription's filter: items already accepted or rejected stay that way, and the list can be added again."
     },
+    "list_removed_alone": {
+      "text": "Only the list was removed. {count, plural, one {# of its downloads is} other {# of its downloads are}} still in Downloads",
+      "note": "Said on the command line, and to an AI agent, after a playlist or another list was removed from Arroxy's downloads by itself while videos of it were still waiting or downloading: the list's own row is gone, and those videos stay in Downloads, each with a row of its own. {count} is how many. Downloads is the name of that page."
+    },
     "choice_retired": {
       "text": "“{choice}” is no longer honored",
       "note": "Notice that a saved setting is no longer supported by the app. {choice} is the setting's name in quotes."

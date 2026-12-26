@@ -180,6 +180,7 @@
     "language_offer": "Want Arroxy in {language}?",
     "earlier_entries": "The edit applies from today; earlier items can be added once",
     "filter_edited": "Items already decided stay so; the list can be added again",
+    "list_removed_alone": "Only the list was removed. {count, plural, one {# of its downloads is} other {# of its downloads are}} still in Downloads",
     "choice_retired": "“{choice}” is no longer honored",
     "entry_removed": "Its task was removed without a result",
     "left_out_of_export": "Left out of a portable export: it can't exist without {path}",

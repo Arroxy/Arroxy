@@ -4635,6 +4635,7 @@ export const makeFront = (deps: {
             });
             return run;
           }),
+        removing,
       );
       if (recheckAfter) yield* tasks.recheckVersions;
       return done;
