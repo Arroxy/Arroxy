@@ -1365,7 +1365,6 @@
       "moveDown": "Bajar grupo",
       "ungrouped": "Se deshizo el grupo {name}"
     },
-    "sites": "{count, plural, one {Lo recuerda # sitio: {sites}} many {Lo recuerdan # de sitios: {sites}} other {Lo recuerdan # sitios: {sites}}}",
     "removeSitesTitleDelete": "¿Eliminar {name}?",
     "removeSitesTitleHide": "¿Ocultar {name}?",
     "devices": "{count, plural, one {# dispositivo lo usa para nuevas descargas} many {# de dispositivos lo usan para nuevas descargas} other {# dispositivos lo usan para nuevas descargas}}",

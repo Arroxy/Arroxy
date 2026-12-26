@@ -1365,7 +1365,6 @@
       "moveDown": "グループを下へ移動",
       "ungrouped": "{name} のグループを解除しました"
     },
-    "sites": "{count, plural, other {#件のサイト用に保存済み：{sites}}}",
     "removeSitesTitleDelete": "{name} を削除しますか？",
     "removeSitesTitleHide": "{name} を非表示にしますか？",
     "devices": "{count, plural, other {# 台のデバイスが新しいダウンロードに使用しています}}",

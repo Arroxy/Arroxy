@@ -237,8 +237,6 @@ export function ProfilesScreen({ at }: { at?: string | undefined }) {
     ? []
     : [...links.sites, ...links.kinds].filter((l) => l.on && l.profile !== p.ref.key);
   const listed = (names: ReadonlyArray<string>) => x.lists().format(names);
-  const sites = sitesOf(p);
-  const sitesText = listed(sites);
   // Hide and Delete report what the core offers next, its Undo first, in a
   // toast, with what the removal moved: the devices and the lines that
   // used it. Removing one that lines give asks first, naming them. While
@@ -577,11 +575,6 @@ export function ProfilesScreen({ at }: { at?: string | undefined }) {
             {p.followers.devices.count > (active ? 1 : 0) ? (
               <p className="text-xs text-muted-foreground">
                 {x.t("profiles.devices", { count: p.followers.devices.count })}
-              </p>
-            ) : null}
-            {sites.length ? (
-              <p className="text-xs text-muted-foreground">
-                {x.t("profiles.sites", { count: sites.length, sites: sitesText })}
               </p>
             ) : null}
             {/* The page's padding, for the row that stays at its very top. */}

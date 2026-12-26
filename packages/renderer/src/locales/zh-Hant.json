@@ -1365,7 +1365,6 @@
       "moveDown": "下移群組",
       "ungrouped": "已解散群組「{name}」"
     },
-    "sites": "{count, plural, other {已為 # 個網站記住：{sites}}}",
     "removeSitesTitleDelete": "要刪除「{name}」嗎？",
     "removeSitesTitleHide": "要隱藏「{name}」嗎？",
     "devices": "{count, plural, other {# 台裝置將它用於新的下載}}",

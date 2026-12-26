@@ -1365,7 +1365,6 @@
       "moveDown": "Groep omlaag verplaatsen",
       "ungrouped": "Groep {name} opgeheven"
     },
-    "sites": "{count, plural, one {Onthouden voor # site: {sites}} other {Onthouden voor # sites: {sites}}}",
     "removeSitesTitleDelete": "{name} verwijderen?",
     "removeSitesTitleHide": "{name} verbergen?",
     "devices": "{count, plural, one {# apparaat gebruikt het voor nieuwe downloads} other {# apparaten gebruiken het voor nieuwe downloads}}",

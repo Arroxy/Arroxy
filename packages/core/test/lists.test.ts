@@ -3843,7 +3843,7 @@ it.effect(
           "Each video: up to 1080p, H.264",
         ],
         [{}, { kind: "picture" }, "Each video, without sound: up to 1080p"],
-        [{ profile: "song" }, {}, "Sound only, MP3"],
+        [{ profile: "song" }, {}, "Audio only, MP3"],
         [{ profiles: [{ entries: [entry], profile: "song" }] }, {}, undefined],
         [{}, { kind: "as_served" }, undefined],
         [{}, { kind: "images" }, undefined],

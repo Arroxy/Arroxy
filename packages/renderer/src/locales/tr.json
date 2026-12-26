@@ -1365,7 +1365,6 @@
       "moveDown": "Grubu aşağı taşı",
       "ungrouped": "{name} grubundaki profiller gruptan çıkarıldı"
     },
-    "sites": "{count, plural, one {# site için hatırlanıyor: {sites}} other {# site için hatırlanıyor: {sites}}}",
     "removeSitesTitleDelete": "{name} silinsin mi?",
     "removeSitesTitleHide": "{name} gizlensin mi?",
     "devices": "{count, plural, one {# cihaz bunu yeni indirmeler için kullanıyor} other {# cihaz bunu yeni indirmeler için kullanıyor}}",

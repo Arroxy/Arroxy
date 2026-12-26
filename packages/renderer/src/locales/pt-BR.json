@@ -1365,7 +1365,6 @@
       "moveDown": "Mover grupo para baixo",
       "ungrouped": "Grupo {name} desfeito"
     },
-    "sites": "{count, plural, =1 {Salvo como padrão de # site: {sites}} one {Salvo como padrão de # sites: {sites}} many {Salvo como padrão de # de sites: {sites}} other {Salvo como padrão de # sites: {sites}}}",
     "removeSitesTitleDelete": "Excluir {name}?",
     "removeSitesTitleHide": "Ocultar {name}?",
     "devices": "{count, plural, =1 {# dispositivo o usa para novos downloads} one {# dispositivos o usam para novos downloads} many {# de dispositivos o usam para novos downloads} other {# dispositivos o usam para novos downloads}}",

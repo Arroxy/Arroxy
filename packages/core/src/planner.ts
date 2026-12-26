@@ -2452,7 +2452,7 @@ export const eachOf = (choices: Parameters<typeof convertCodecOf>[0]) => {
     return {
       kind,
       ...(container === undefined ? {} : { container }),
-      message: ["Sound only", ...(container === undefined ? [] : [fileTypeOf(container)])].join(
+      message: ["Audio only", ...(container === undefined ? [] : [fileTypeOf(container)])].join(
         ", ",
       ),
     };

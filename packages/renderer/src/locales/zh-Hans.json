@@ -1365,7 +1365,6 @@
       "moveDown": "下移分组",
       "ungrouped": "已解散分组 {name}"
     },
-    "sites": "{count, plural, other {# 个网站记住了此预设：{sites}}}",
     "removeSitesTitleDelete": "删除 {name}？",
     "removeSitesTitleHide": "隐藏 {name}？",
     "devices": "{count, plural, other {# 台设备将其用于新下载}}",

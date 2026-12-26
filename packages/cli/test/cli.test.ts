@@ -1681,9 +1681,9 @@ it("a result action that remakes the file asks first, naming the remake, refuses
   expect(piped.code).not.toBe(0);
   expect(piped.printed).toContain("--yes");
   // At a terminal it says what the remake does and asks; no is no add.
-  const no = await run(args, answer, [], [[/in place/, "n"]]);
+  const no = await run(args, answer, [], [[/to the trash/, "n"]]);
   expect(sends(no)).toEqual([]);
-  const yes = await run(args, answer, [], [[/in place/, "y"]]);
+  const yes = await run(args, answer, [], [[/to the trash/, "y"]]);
   expect(sends(yes)).toHaveLength(1);
   // The plan sorts the very add that is sent.
   const planned = yes.calls.find((c) => c.method === "plan")!.payload as Obj;
@@ -2089,11 +2089,9 @@ it("lists an action the core holds unavailable with its reason, a remake's as th
     ],
   };
   const shown = await run(["task", "show", "7"], () => remake);
-  expect(shown.printed).toMatch(
-    /task retry 7.*not now: Another remake of this file hasn't ended yet/,
-  );
+  expect(shown.printed).toMatch(/task retry 7.*not now: This file is already set to be made again/);
   // Only the held action carries the reason.
-  expect(shown.printed).not.toMatch(/task polish 7.*hasn't ended/);
+  expect(shown.printed).not.toMatch(/task polish 7.*not now/);
   const offline = {
     _tag: "result",
     ref: { _tag: "result", id: "r1" },
@@ -2168,7 +2166,7 @@ it("sends nothing for a set's action the core lists with nothing to reach, and s
   // The reason is said once: the left-out tail carries it.
   expect(r.printed).not.toContain("not now");
   expect(r.printed).toContain(
-    "(2 downloads left out: other remakes of their files haven't ended yet)",
+    "(2 downloads left out: their files are already set to be made again)",
   );
 });
 
@@ -4510,7 +4508,9 @@ it("a remake skipped because another remake of the file hasn't ended prints the 
         },
   );
   expect(again.code).not.toBe(0);
-  expect(again.printed).toContain("    the remake still running: arroxy task show t_remake");
+  expect(again.printed).toContain(
+    "    the download that makes it again: arroxy task show t_remake",
+  );
 });
 
 it("an answer skipped as already in Downloads prints the command that shows that copy and the one that downloads it again, and fails", async () => {

@@ -1365,7 +1365,6 @@
       "moveDown": "Przenieś grupę niżej",
       "ungrouped": "Rozwiązano grupę {name}"
     },
-    "sites": "{count, plural, one {Zapamiętany dla # witryny: {sites}} few {Zapamiętany dla # witryn: {sites}} many {Zapamiętany dla # witryn: {sites}} other {Zapamiętany dla # witryny: {sites}}}",
     "removeSitesTitleDelete": "Usunąć {name}?",
     "removeSitesTitleHide": "Ukryć {name}?",
     "devices": "{count, plural, one {# urządzenie używa go do nowych pobierań} few {# urządzenia używają go do nowych pobierań} many {# urządzeń używa go do nowych pobierań} other {# urządzenia używa go do nowych pobierań}}",

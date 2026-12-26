@@ -1365,7 +1365,6 @@
       "moveDown": "Sposta il gruppo verso il basso",
       "ungrouped": "I profili di {name} non sono più in un gruppo"
     },
-    "sites": "{count, plural, one {Memorizzato per # sito: {sites}} many {Memorizzato per # di siti: {sites}} other {Memorizzato per # siti: {sites}}}",
     "removeSitesTitleDelete": "Eliminare {name}?",
     "removeSitesTitleHide": "Nascondere {name}?",
     "devices": "{count, plural, one {# dispositivo lo usa per i nuovi download} many {# di dispositivi lo usano per i nuovi download} other {# dispositivi lo usano per i nuovi download}}",

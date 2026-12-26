@@ -260,7 +260,7 @@ The files that hold one copy of an item, such as a video with its subtitles, as 
 A new result an action on a finished download makes beside its source, from the source's file, when the action cuts, drops or re-encodes a stream; it records the results it was made from, and the source stays as it was.
 
 **remake**:
-An action on a finished download that changes only how its streams are packaged (container, embeds, tags, cover, chapters, SponsorBlock), making the result's own file again and sending the old file to the OS trash.
+An action on a finished download that changes only how its streams are packaged (container, embeds, tags, cover, chapters, SponsorBlock), making the result's own file again and sending the old file to the OS trash. What users read calls it making the file again.
 
 **library**:
 What Arroxy records beyond the task history: each item's results, every list a task found, and what it learned about each, such as an item's catalog fields or that it was removed at its site.

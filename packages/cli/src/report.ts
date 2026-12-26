@@ -46,7 +46,7 @@ export const nounHelp: { readonly [type: string]: string } = {
   entry: "The entries of a list, such as a playlist's videos",
   item: "What a site serves, such as a video or a track, and what Arroxy knows of it",
   result:
-    "Your downloaded files, as the library records them. An action on one makes a copy beside it or remakes it, such as `arroxy result trim <id> --section.range-from 0:30 --section.range-to 1:30`; `result show <id>` lists the actions that fit it",
+    "Your downloaded files, as the library records them. An action on one makes a copy beside it or makes it again, such as `arroxy result trim <id> --section.range-from 0:30 --section.range-to 1:30`; `result show <id>` lists the actions that fit it",
   profile: "Saved sets of choices, such as quality and folder",
   profile_group: "The groups your profiles are sorted in, such as Video and For TVs",
   defaults: "Your default choices",

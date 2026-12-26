@@ -390,7 +390,7 @@
     "moreActions": "More",
     "dropExtras": "Don't make",
     "reachMore": "{names} and {count, plural, other {# more}}",
-    "leftOut": "{count, plural, one {# left out: another remake of its file hasn't ended yet} other {# left out: other remakes of their files haven't ended yet}}",
+    "leftOut": "{count, plural, one {# left out: its file is already set to be made again} other {# left out: their files are already set to be made again}}",
     "showEntries": "Show its downloads",
     "hideEntries": "Hide its downloads",
     "selectOne": "Select {title}",
@@ -677,7 +677,7 @@
       "anyNumber": "Any number",
       "howManyLabel": "How many {word, select, tracks {tracks} posts {posts} items {items} other {videos}}",
       "chooseFirst": "Choose first…",
-      "openListHint": "Go back to the list this was pasted from, and choose from it. Nothing starts yet.",
+      "openListHint": "Go back to the list this came from, and choose from it. Nothing starts yet.",
       "chooseFirstHint": "Pick what to download, its formats and files, before anything starts. Enter in the box does it too.",
       "itsFormats": "This {word, select, tracks {track} posts {post} items {item} other {video}}'s formats",
       "itsFormatsHint": "Its quality, sound and files",
@@ -690,7 +690,7 @@
       "fileNoProfile": "A file is saved as it is, in {folder}. The profile “{profile}” isn't used for it.",
       "fileRestarts": "This site can't continue a stopped download, so a pause starts it over.",
       "inDownloads": "Already in Downloads: Download again adds another copy",
-      "allHad": "You already have this whole list. To download any of it again, open “Choose first…”",
+      "allHad": "You already have this whole list. To download any of it again, open “Choose first…”.",
       "list": "Download: {does}",
       "listFirstOf": "the first {kept, number} of {total, number} (All {total, number} in its ▾)",
       "listFirst": "the first {kept, number}",
@@ -829,7 +829,7 @@
     "entriesAdded": "{count, plural, one {Added # item} other {Added # items}}",
     "retrying": "{count, plural, one {Retrying # download} other {Retrying # downloads}}",
     "folderChanged": "{count, plural, one {# download will be saved to {folder}} other {# downloads will be saved to {folder}}}",
-    "listFolderChanged": "This list now saves to {folder}. Downloads that started or got a folder of their own keep it.",
+    "listFolderChanged": "This list now saves to {folder}. Downloads that started or got a folder of their own keep theirs.",
     "stayed": "{count, plural, one {# download changed meanwhile, so it stays in the list} other {# downloads changed meanwhile, so they stay in the list}}",
     "signedIn": "Signed in to {site}",
     "profileSaved": "Profile saved",
@@ -848,7 +848,7 @@
     "profileGone": "The profile you picked was removed. Pick another one.",
     "remakeOffered": "Saved. The file stays as it is until you make it again.",
     "remakeRefused": "Saved, but the file can't be changed",
-    "usesFile": "Now uses “{file}”{renamed, select, yes { for “{was}”} other {}}"
+    "usesFile": "Now uses “{file}”{renamed, select, yes { in place of “{was}”} other {}}"
   },
   "problem": {
     "takes": "{problem} (takes {expected})"
@@ -1078,8 +1078,8 @@
       "noMatch": "Nothing said matches those words.",
       "unchecked": "This download has no transcript.",
       "why": {
-        "no_captions": "The site has no captions for this video.",
-        "no_spoken_captions": "The site has no captions in the language this video is spoken in.",
+        "no_captions": "The site has no captions for this item.",
+        "no_spoken_captions": "The site has no captions in the language it's spoken in.",
         "captions_not_sent": "The site didn't send its captions. Try again later."
       },
       "sourceOther": "From another source",
@@ -1120,7 +1120,7 @@
     "now": "Now",
     "bytesOf": "{done} of {total}",
     "attempt": "Try {n}, with {engine} · {signedIn, select, yes {signed in} other {not signed in}} · {route, select, proxy {through your proxy} other {direct connection}}",
-    "convertItFoot": "Convert it remakes the file from the one you have; nothing downloads again.",
+    "convertItFoot": "Convert it makes the file again from the one you have, without downloading anything.",
     "took": {
       "seconds": "{s} s",
       "minutesSeconds": "{m} min {s} s",
@@ -1466,7 +1466,6 @@
       "moveDown": "Move group down",
       "ungrouped": "Ungrouped {name}"
     },
-    "sites": "{count, plural, one {Remembered for # site: {sites}} other {Remembered for # sites: {sites}}}",
     "removeSitesTitleDelete": "Delete {name}?",
     "removeSitesTitleHide": "Hide {name}?",
     "removeSites": "Profiles for links uses it for {sites}, and {count, plural, one {that line is switched off} other {those lines are switched off}}. Downloads already added keep {name}. Undo brings {count, plural, one {it} other {them}} back.",
@@ -1834,12 +1833,12 @@
         "tumblr": "api"
       }
     },
-    "pinnedHint": "The pin beside a choice keeps it here, and at the top of every profile and download.",
+    "pinnedHint": "The pin beside a choice keeps it on this page, in Just this once, and at the top of every profile and download.",
     "pinnedNone": "Nothing is pinned."
   },
   "sites": {
-    "forgetAll": "{count, plural, one {Remove the line of # site} other {Remove all #}}",
-    "forgetAllTitle": "{count, plural, one {Remove the line of # site?} other {Remove the lines of all # sites?}}",
+    "forgetAll": "{count, plural, one {Remove the line for # site} other {Remove all #}}",
+    "forgetAllTitle": "{count, plural, one {Remove the line for # site?} other {Remove the lines for all # sites?}}",
     "forgetAllText": "{count, plural, one {{sites} loses its line, and its links go by the lines below.} other {{sites} lose their lines, and their links go by the lines below.}} Downloads already added keep their profiles. Undo brings them back.",
     "forgotToast": "{count, plural, one {Removed the line for {sites}} other {Removed the lines for # sites}}",
     "setFor": "Give a site a profile…",
@@ -2348,7 +2347,7 @@
       "best": "Nothing is converted.",
       "off": "{makes, select, rate {Where the site has only a higher frame rate, the file keeps it; nothing is converted.} other {Where the site has no {codec}, another codec is taken; nothing is converted.}}",
       "on": "{makes, select, rate {Every file ends up at {fps} fps or less: where the site has only a higher frame rate, the card says so and Arroxy converts after the download, which takes time and loses a little quality.} both {Every file ends up in {codec} at {fps} fps or less: where the site has none, the card says so and Arroxy converts after the download, which takes time and loses a little quality.} other {Every file ends up in {codec}: where the site has none, the card says so and Arroxy converts after the download, which takes time and loses a little quality.}}",
-      "slow": "The processor makes this one, which can take longer than the video itself."
+      "slow": "The processor converts this one, which can take longer than the video itself."
     }
   },
   "codec": {
@@ -2745,7 +2744,7 @@
     "byLink": "By the link",
     "oneProfile": "Always one profile",
     "offTitle": "The automatic lines are off",
-    "offText": "{sites, select, yes {Your sites get their own profiles, and every other link gets {profile}.} other {Every link gets {profile}.}} A link with only a photo asks you for a profile. Turn them on, and Arroxy picks a profile for music, podcasts and photos by itself.",
+    "offText": "{sites, select, yes {Your sites get their own profiles, and every other link gets {profile}.} other {Every link gets {profile}.}} A link with only pictures asks you for a profile. Turn them on, and Arroxy picks a profile for music, podcasts and pictures by itself.",
     "turnOn": "Turn on",
     "sites": "Sites",
     "noSites": "None yet. Give a site its own profile here, or as you download from it.",
@@ -2783,7 +2782,7 @@
     "usedForRest": "{others, plural, =0 {Used for every link} other {Used for everything but {lines}}}",
     "offerText": "New: Arroxy can pick the profile by itself, such as {profile} for a song.",
     "offerSame": "Everything else stays as it is.",
-    "offerUsual": "You mostly pick {profile}, so it becomes your usual profile too.{sites, plural, =0 {} one { {site} keeps its own.} other { Your sites keep their own.}}",
+    "offerUsual": "You mostly pick {profile}, so it becomes your profile for everything else.{sites, plural, =0 {} one { {site} keeps its own.} other { Your sites keep their own.}}",
     "offerSee": "See the list",
     "offerNo": "No thanks",
     "offerDone": "Arroxy picks the profile by the link now.",

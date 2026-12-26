@@ -780,7 +780,7 @@
     },
     "link_profiles": {
       "text": "New: Arroxy can pick the profile by itself",
-      "note": "Notice in Downloads, for a person who used the app before it could choose a profile (a saved set of download settings) by what a link is, such as a song. A sentence saying what would change follows; its buttons are Try it, See the list and Not now."
+      "note": "Notice in Downloads, for a person who used the app before it could choose a profile (a saved set of download settings) by what a link is, such as a song. A sentence saying what would change follows; its buttons are Try it, See the list and No thanks."
     },
     "started_over_drive": {
       "text": "Started over: the drive lost part of the file while it was being saved",
@@ -857,7 +857,7 @@
       "note": "Queue status: none of the programs Arroxy downloads with could read the site's page, often because the site changed it; Arroxy tries again later. Shown beside a picture of Arroxy's mascot asleep. Keep it short. {site} is the website's name."
     },
     "turned_away": {
-      "text": "{limit, select, true {{site} limits how much this network may open without an account} other {{site} didn't let us in}}",
+      "text": "{limit, select, true {{site} limits how many pages this network may open without an account} other {{site} didn't let us in}}",
       "note": "Queue status: the site turned away this computer's internet connection. First form: the site (Facebook) shows visitors with no account only so many pages from one internet connection, and this one has reached that for now; Arroxy tries again by itself. Second form: often because it takes it for a bot or a VPN; a short, natural line matters more than the joke. Shown beside a picture of Arroxy's mascot in front of a closed door, so \"us\" is Arroxy and the user. {site} is the website's name."
     },
     "account_check": {
@@ -1185,14 +1185,14 @@
       "note": "Error: a download of a file began again from the beginning several times and still didn't finish, so Arroxy stopped. {why}: cannot_continue when the connection broke each time and the site only sends a file whole; file_changed when the file at the site changed each time; other when the reason isn't known. {site} is the website's name."
     },
     "no_speech": {
-      "text": "The captions have no words said",
+      "text": "The captions have no spoken words",
       "note": "Error: a transcript was asked for, but the captions the site gave hold no spoken words, only sound labels such as music, or nothing."
     }
   },
   "extra_end": {
     "none_found": {
-      "text": "There were none to get",
-      "note": "Reason shown under a notice that a song's lyrics weren't found: the lyrics website has none for this song. ‘None’ means lyrics."
+      "text": "No lyrics were found for this song",
+      "note": "Reason shown under a notice that a song's lyrics weren't found: the lyrics website has none for this song, or the song's details were too few to look it up by."
     },
     "dropped": {
       "text": "You turned it off before it finished",
@@ -1207,7 +1207,7 @@
       "note": "Reason shown under a notice that an extra (subtitles, thumbnail, description…) wasn't made: the main file it belongs to (the video, sound or picture) was deleted before the extra could be delivered."
     },
     "no_captions": {
-      "text": "The site has no captions for this video",
+      "text": "The site has no captions for this item",
       "note": "Reason shown under a notice that a transcript wasn't made: the site offers no captions."
     },
     "no_spoken_captions": {
@@ -1559,7 +1559,7 @@
       "note": "Menu item on a downloaded song: looks up the song's words at the website lrclib.net (a name: keep it as is) and puts them into the song and into a file beside it."
     },
     "look_again": {
-      "text": "Look for lyrics again",
+      "text": "Look up the lyrics again",
       "note": "Menu item on a downloaded song whose words were looked up before, found or not: asks the lyrics website once more."
     },
     "remove_lyrics": {
@@ -2066,12 +2066,12 @@
       "note": "Reason a change was skipped: the links of an add (a batch of links) cannot be edited after it was made."
     },
     "outcome_fixed": {
-      "text": "What a remake does to the file was fixed when it was added",
-      "note": "Reason a change was refused: a remake of a finished download's file in place (a new container, tags, cover) takes only changes to how the file is packaged, so a cut, audio only, a conversion, the folder or the quality can't be set on it; start another action for it."
+      "text": "What this download does to the file was decided when it was added",
+      "note": "Reason a change was refused: a download that makes a finished file again in place (with a new container, tags, cover) takes only changes to how the file is packaged, so a cut, audio only, a conversion, the folder or the quality can't be set on it; start another action for it."
     },
     "remake_underway": {
-      "text": "Another remake of this file hasn't ended yet",
-      "note": "Reason an add was refused: a remake of a finished download's file in place (a new container, tags, cover) is already waiting or running for the same file, and a second one would work on the file the first replaces; add it again once the first has ended."
+      "text": "This file is already set to be made again",
+      "note": "Reason an add was refused: another action that makes the same finished file again in place (with a new container, tags, cover) is already waiting, paused or running, and a second one would work on the file the first replaces; add it again once the first has ended. Word it as the button “Make the download again”."
     },
     "ended": {
       "text": "Already ended",
@@ -2202,8 +2202,8 @@
       "note": "Warning that an action would start a large batch of downloads, or add them waiting paused without starting, and needs confirmation. {paused} is true when they would be added paused; {known} says whether the count is known; {count} is the number of downloads."
     },
     "rework_refused": {
-      "text": "Can't remake it from the delivered file: {why, select, not_found {the file isn't where Arroxy put it} deleted {its result was removed} changed {the file has changed since} unread {Arroxy doesn't know all that is in it, and would lose the rest} cut {the file is already cut} nothing {there's nothing to remake} other_task {another download made that file} split {it was split into chapters} one_track {the file type picked holds one sound track and this file has several, so pick one that holds them all, such as M4A} other {{why}}}",
-      "note": "Reason remaking an output from the downloaded file is impossible. {why}: file moved, removed, changed, holding parts Arroxy never read (so a new file would lack them), already cut, nothing to remake, made by another download, split into chapters, or the file type picked (such as MP3) can hold only one audio track while the file has several."
+      "text": "Can't make it again from its file: {why, select, not_found {the file isn't where Arroxy put it} deleted {its result was removed} changed {the file has changed since} unread {Arroxy doesn't know everything that is in it, and what it doesn't know of would be lost} cut {the file is already cut} nothing {there's nothing to make again} other_task {another download made that file} split {it was split into chapters} one_track {the file type picked holds one sound track and this file has several, so pick one that holds them all, such as M4A} other {{why}}}",
+      "note": "Reason why something Arroxy made, such as the download itself, can't be made again from the downloaded file, as the button \"Make the download again\" does. {why}: file moved, removed, changed, holding parts Arroxy never read (so a new file would lack them), already cut, nothing to make again, made by another download, split into chapters, or the file type picked (such as MP3) can hold only one audio track while the file has several."
     },
     "not_settable": {
       "text": "Not settable here",
@@ -2737,12 +2737,12 @@
       "note": "Note beside a setting explaining it applies only when the app cuts a video or sound: a time range out of it, the segments SponsorBlock marks, or the whole of it into one file per chapter."
     },
     "no_convert_codec": {
-      "text": "Used only with AV1, H.264 or H.265 as the video codec, or with a frame rate cap",
+      "text": "Used only with AV1, H.264 or H.265 as the video codec, or with a frame rate limit",
       "note": "Note beside a setting explaining it applies only when the video codec is AV1, H.264 or H.265 (video compression formats). Keep codec names."
     },
     "no_captions": {
-      "text": "The site has no captions for this video",
-      "note": "Note beside a transcript setting explaining it does nothing because the site offers no captions for the video being downloaded."
+      "text": "The site has no captions for this item",
+      "note": "Note beside a transcript setting explaining it does nothing because the site offers no captions for what is being downloaded, a video or a podcast episode."
     },
     "no_spoken_captions": {
       "text": "No captions in the language it's spoken in",
@@ -5269,8 +5269,8 @@
       }
     },
     "each": {
-      "text": "{kind, select, audio {Sound only} picture {Each video, without sound: {cap, select, none {best quality} other {up to {height}p}}} other {Each video: {cap, select, none {best quality} other {up to {height}p}}}}",
-      "note": "Short line beside the Download button of a playlist or other list, saying what each video in it will be downloaded as. The app may add a codec and a file type after it, with commas, such as 'Each video: up to 1080p, H.264, MP4' or 'Sound only, MP3'. {height} is the largest picture size taken, such as 1080; a video the site has only smaller comes smaller. 'best quality' means no limit is set. 'Sound only': the sound alone, with no picture. 'without sound': the picture alone."
+      "text": "{kind, select, audio {Audio only} picture {Each video, without sound: {cap, select, none {best quality} other {up to {height}p}}} other {Each video: {cap, select, none {best quality} other {up to {height}p}}}}",
+      "note": "Short line beside the Download button of a playlist or other list, saying what each video in it will be downloaded as. The app may add a codec and a file type after it, with commas, such as 'Each video: up to 1080p, H.264, MP4' or 'Audio only, MP3'. {height} is the largest picture size taken, such as 1080; a video the site has only smaller comes smaller. 'best quality' means no limit is set. 'Audio only': the sound alone, with no picture. 'without sound': the picture alone."
     },
     "ask": {
       "text": "Ask every time",
@@ -6116,7 +6116,7 @@
       "note": "Status line while a video's picture is converted a second time by itself, because the first try made a larger file than wanted; the progress starts again from 0%. It stands where Converting the picture stood, so keep it short."
     },
     "secondRun": {
-      "text": "second run, for a smaller file",
+      "text": "second try, for a smaller file",
       "note": "Fragment in the line of a conversion step, after its percentage or state: the picture is being converted a second time by itself, because the first try made a larger file than wanted. It follows another phrase, so it starts with a small letter."
     },
     "passing": {
@@ -6529,7 +6529,7 @@
         "note": "Question asked on the terminal before an action that starts many downloads; the answer is typed y or n after it. {label} is the action; {size} says how many and how big."
       },
       "remakeAsk": {
-        "text": "{label} remakes the file in place and sends the old one to the trash. Go on?",
+        "text": "{label} makes this file again and sends the old one to the trash. Go on?",
         "note": "Question asked on the terminal before an action on a downloaded file that changes the file itself; the answer is typed y or n after it. {label} is the action as the command line names it."
       },
       "forGoodAsk": {
@@ -6622,11 +6622,11 @@
       },
       "held": {
         "text": "(not now: {why})",
-        "note": "Tail of an offered action's line in a record's list of what it offers, for an action the core lists but refuses for now, as in \"Retry (not now: Another remake of this file hasn't ended yet)\". {why} is the core's own words for the reason, such as that another remake of the same file hasn't ended, or that the file is on a volume that isn't mounted."
+        "note": "Tail of an offered action's line in a record's list of what it offers, for an action the core lists but refuses for now, as in \"Retry (not now: This file is already set to be made again)\". {why} is the core's own words for the reason, such as that another remake of the same file hasn't ended, or that the file is on a volume that isn't mounted."
       },
       "leftOut": {
-        "text": "({count, plural, one {# download left out: another remake of its file hasn't ended yet} other {# downloads left out: other remakes of their files haven't ended yet}})",
-        "note": "Tail of an offered action's line in a record's list of what it offers, for a set's Retry, Check again or Download again that leaves out downloads because another remake of their file hasn't ended yet, as in \"(2 downloads left out: other remakes of their files haven't ended yet)\". {count} is how many it leaves out."
+        "text": "({count, plural, one {# download left out: its file is already set to be made again} other {# downloads left out: their files are already set to be made again}})",
+        "note": "Tail of an offered action's line in a record's list of what it offers, for a set's Retry, Check again or Download again that leaves out downloads because another action that makes their file again hasn't ended yet, as in \"(2 downloads left out: their files are already set to be made again)\". {count} is how many it leaves out. The other action may be running, waiting or paused."
       },
       "reachesNone": {
         "text": "{verb} would reach no download now.",
@@ -7697,8 +7697,8 @@
         "note": "Indented line under a change that was not made because it would download again a video already in the Downloads list. {show} is the command that shows that download, such as arroxy task show t_abc, which stays as written."
       },
       "remakeUnderway": {
-        "text": "the remake still running: {show}",
-        "note": "Indented line under a change that was not made because another remake of the same file, such as a conversion, hasn't ended. {show} is the command that shows that remake's download, such as arroxy task show t_abc, which stays as written."
+        "text": "the download that makes it again: {show}",
+        "note": "Indented line under a change that was not made because another action that makes the same file again, such as a conversion, hasn't ended. {show} is the command that shows that action's download, such as arroxy task show t_abc, which stays as written."
       },
       "readAgain": {
         "text": "read it again: {command}",

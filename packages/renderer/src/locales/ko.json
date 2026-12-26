@@ -1365,7 +1365,6 @@
       "moveDown": "그룹을 아래로 이동",
       "ungrouped": "{name} 그룹 해제됨"
     },
-    "sites": "{count, plural, other {사이트 #곳에 지정됨: {sites}}}",
     "removeSitesTitleDelete": "{name} 프로필을 삭제하시겠습니까?",
     "removeSitesTitleHide": "{name} 프로필을 숨기시겠습니까?",
     "devices": "{count, plural, other {기기 #대에서 새 다운로드에 사용 중}}",

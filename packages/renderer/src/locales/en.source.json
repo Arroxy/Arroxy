@@ -1427,8 +1427,8 @@
       "note": "Names the downloads an action will affect. {names} is a list of download titles and {count} how many further ones are not named. Plural by count."
     },
     "leftOut": {
-      "text": "{count, plural, one {# left out: another remake of its file hasn't ended yet} other {# left out: other remakes of their files haven't ended yet}}",
-      "note": "Hint of a selection-bar action (Retry, Check again, Download again) that leaves out some of the selected downloads because another remake of their file hasn't ended yet. {count} is how many it leaves out; the plural picks 'its file hasn't' for one and 'their files haven't' for several."
+      "text": "{count, plural, one {# left out: its file is already set to be made again} other {# left out: their files are already set to be made again}}",
+      "note": "Hint of a selection-bar action (Retry, Check again, Download again) that leaves out some of the selected downloads because another action that makes their file again hasn't ended yet. {count} is how many it leaves out; the plural picks 'its file is' for one and 'their files are' for several. The other action may be running, waiting or paused."
     },
     "showEntries": {
       "text": "Show its downloads",
@@ -2299,7 +2299,7 @@
       },
       "chipSites": {
         "text": "{count, plural, one {# site} other {# sites}}",
-        "note": "Small tag after a profile's name on the add bar: each of the pasted links' {count} websites remembers this profile."
+        "note": "Small tag after a profile's name on the add bar: the pasted links, from {count} websites, all get this profile, though for different reasons, such as one by its website's line in Profiles for links and another because it is music."
       },
       "title": {
         "text": "{of, select, list {Profile for these downloads} other {{count, plural, one {Profile for this download} other {Profile for these # downloads}}}}",
@@ -2307,19 +2307,19 @@
       },
       "forget": {
         "text": "Remove",
-        "note": "Button beside a website's profile: the website stops keeping it, so its links use the person's own profile."
+        "note": "Button beside a website's profile: takes away the website's line in Profiles for links, so its links get their profile from the other lines there."
       },
       "perSite": {
         "text": "Per link",
-        "note": "Add bar's profile picker when the pasted links' websites give different profiles: each website's own."
+        "note": "Add bar's profile picker when the pasted links get different profiles: each link its own."
       },
       "perSiteTitle": {
         "text": "Profiles per link",
-        "note": "Title of the add bar's Per site popover, listing each pasted website with its profile."
+        "note": "Title of what opens from the add bar's button Per link: a list of the pasted links' websites, each with its profile and what gave it, such as its own line or Music."
       },
       "perSiteScope": {
         "text": "Each link gets its own profile. Pick one profile below to use it for {of, select, list {all these downloads} other {{count, plural, one {this download} other {all # downloads}}}}, this paste only.",
-        "note": "Line under the Per site popover's title. {count} is how many downloads the paste starts. {of} is list for a playlist's or channel's link, whose downloads aren't counted yet."
+        "note": "Line under the title Profiles per link. {count} is how many downloads the paste starts. {of} is list for a playlist's or channel's link, whose downloads aren't counted yet."
       },
       "siteMenu": {
         "text": "Profile for {site}: {profile}",
@@ -2327,7 +2327,7 @@
       },
       "oneForAll": {
         "text": "{of, select, list {Use one profile for all of them} other {{count, plural, one {Use one profile for it} other {Use one profile for all #}}}}",
-        "note": "Menu button in the Per site popover: pick one profile for every download of this paste. {count} is how many. {of} is list for a playlist's or channel's link, whose downloads aren't counted yet."
+        "note": "Menu button under the title Profiles per link: pick one profile for every download of this paste. {count} is how many. {of} is list for a playlist's or channel's link, whose downloads aren't counted yet."
       },
       "embedSameProfile": {
         "text": "The page is on {page}, so the {word, select, videos {video} tracks {track} posts {post} other {item}} it embeds from {host} gets the same profile as the page.",
@@ -2462,7 +2462,7 @@
         "note": "Tile under the add bar's download tiles: opens the link's choices (a list's entries, a video's formats) in the side pane before anything starts."
       },
       "openListHint": {
-        "text": "Go back to the list this was pasted from, and choose from it. Nothing starts yet.",
+        "text": "Go back to the list this came from, and choose from it. Nothing starts yet.",
         "note": "Hint of the tile under Choose first… that reads, such as, 'Open the playlist': the person pasted a video inside a list and picked the video alone; the tile brings the list back, so they can choose its entries."
       },
       "chooseFirstHint": {
@@ -2508,7 +2508,7 @@
         "note": "Line under the tiles when the link's video is already in the Downloads list (waiting, downloading or paused): the Download again button adds a second copy."
       },
       "allHad": {
-        "text": "You already have this whole list. To download any of it again, open “Choose first…”",
+        "text": "You already have this whole list. To download any of it again, open “Choose first…”.",
         "note": "Line under the add panel's Download tile, which is off, when the person already has every video of the pasted playlist or channel. “Choose first…” is the button below it, add.bar.chooseFirst: word it the same."
       },
       "list": {
@@ -3008,7 +3008,7 @@
       "note": "Brief pop-up after Change folder on downloads that haven't started: where they will be saved once they download. {count} is how many; {folder} is the folder as a path, such as ~/Videos/Trips. Plural by count."
     },
     "listFolderChanged": {
-      "text": "This list now saves to {folder}. Downloads that started or got a folder of their own keep it.",
+      "text": "This list now saves to {folder}. Downloads that started or got a folder of their own keep theirs.",
       "note": "Brief pop-up after Change folder on a whole playlist, channel or other list in Downloads: its downloads that wait, and those it still adds, go to the new folder; those that started, and those the person gave a folder by themselves, stay with theirs. {folder} is the folder as a path, such as ~/Videos/Trips."
     },
     "stayed": {
@@ -3084,7 +3084,7 @@
       "note": "Heading of a brief pop-up after the person changed the settings of a finished download whose file is missing or was changed by another program. A line under it gives the reason; buttons beside it offer Download again and Find it."
     },
     "usesFile": {
-      "text": "Now uses “{file}”{renamed, select, yes { for “{was}”} other {}}",
+      "text": "Now uses “{file}”{renamed, select, yes { in place of “{was}”} other {}}",
       "note": "Brief pop-up heading after a person showed Arroxy which file on their computer is a finished download's, and Arroxy took it although it isn't the same as the one it made. {file}: the name of the file they picked. {was}: the name of the download's file it now stands for. renamed: yes when the two names differ. A line under it says that the file differs from the one Arroxy made."
     }
   },
@@ -3824,11 +3824,11 @@
       },
       "why": {
         "no_captions": {
-          "text": "The site has no captions for this video.",
+          "text": "The site has no captions for this item.",
           "note": "Message in a transcript's tab: the site offers no captions, so no transcript could be made."
         },
         "no_spoken_captions": {
-          "text": "The site has no captions in the language this video is spoken in.",
+          "text": "The site has no captions in the language it's spoken in.",
           "note": "Message in a transcript's tab: the site has captions, but none in the language spoken, so no transcript was made."
         },
         "captions_not_sent": {
@@ -3974,8 +3974,8 @@
       "note": "Line in the steps tab describing one try at downloading. {n} is the attempt number, {engine} the download tool's name; then whether signed in, and whether through the person's proxy or direct."
     },
     "convertItFoot": {
-      "text": "Convert it remakes the file from the one you have; nothing downloads again.",
-      "note": "Small print under the notice that a finished video may not play on some TVs, explaining its Convert it button: it makes an H.264 copy from the file already on the computer, with no new download."
+      "text": "Convert it makes the file again from the one you have, without downloading anything.",
+      "note": "Small print under the notice that a finished video may not play on some TVs, explaining its Convert it button: it makes the file again with its picture in H.264, from the file already on the computer, with no new download."
     },
     "took": {
       "seconds": {
@@ -5185,10 +5185,6 @@
         "text": "Ungrouped {name}",
         "note": "Toast after a group is removed, saying its profiles are no longer in a group. {name} is the removed group's name."
       }
-    },
-    "sites": {
-      "text": "{count, plural, one {Remembered for # site: {sites}} other {Remembered for # sites: {sites}}}",
-      "note": "Line on a profile's page saying which websites keep this profile for their links. {sites} lists the websites, such as instagram.com and pinterest.com."
     },
     "removeSitesTitleDelete": {
       "text": "Delete {name}?",
@@ -6516,8 +6512,8 @@
       }
     },
     "pinnedHint": {
-      "text": "The pin beside a choice keeps it here, and at the top of every profile and download.",
-      "note": "Line at the top of the Settings page Pinned. The pin is the small button at the end of each option's row."
+      "text": "The pin beside a choice keeps it on this page, in Just this once, and at the top of every profile and download.",
+      "note": "Line at the top of the Settings page Pinned. The pin is the small button at the end of each option's row. Just this once is the name of the button and panel add.once.title: word it the same."
     },
     "pinnedNone": {
       "text": "Nothing is pinned.",
@@ -6526,11 +6522,11 @@
   },
   "sites": {
     "forgetAll": {
-      "text": "{count, plural, one {Remove the line of # site} other {Remove all #}}",
+      "text": "{count, plural, one {Remove the line for # site} other {Remove all #}}",
       "note": "Button under the websites in the list Profiles for links, and in the question it opens: removes every website's line there, which says which profile (saved set of download settings) its links get. Only the lines go: the profiles, the sign-ins and the downloads stay. {count} is how many websites have one."
     },
     "forgetAllTitle": {
-      "text": "{count, plural, one {Remove the line of # site?} other {Remove the lines of all # sites?}}",
+      "text": "{count, plural, one {Remove the line for # site?} other {Remove the lines for all # sites?}}",
       "note": "Title of the question before removing every website's line from the list Profiles for links; the text under it says what follows. {count} is how many websites have one."
     },
     "forgetAllText": {
@@ -8298,7 +8294,7 @@
         "note": "Note under the checked convert option. {codec} is a codec name. Where the site lacks it, the choice card says so and Arroxy converts afterwards, slower with a little quality loss. With a frame rate limit alone (rate) or beside the codec (both), {fps} is that limit."
       },
       "slow": {
-        "text": "The processor makes this one, which can take longer than the video itself.",
+        "text": "The processor converts this one, which can take longer than the video itself.",
         "note": "Added after the note under the checked convert option when the computer's processor will do the conversion, not its graphics card, so it is slow."
       }
     }
@@ -9661,7 +9657,7 @@
       "note": "Settings' page Profiles for links: a list of which profile (saved set of download settings) a link gets. Heading of a note for a person who used the app before it could choose a profile by what a link is, or switched all of that off."
     },
     "offText": {
-      "text": "{sites, select, yes {Your sites get their own profiles, and every other link gets {profile}.} other {Every link gets {profile}.}} A link with only a photo asks you for a profile. Turn them on, and Arroxy picks a profile for music, podcasts and photos by itself.",
+      "text": "{sites, select, yes {Your sites get their own profiles, and every other link gets {profile}.} other {Every link gets {profile}.}} A link with only pictures asks you for a profile. Turn them on, and Arroxy picks a profile for music, podcasts and pictures by itself.",
       "note": "Settings' page Profiles for links: a list of which profile (saved set of download settings) a link gets. Text under 'The automatic lines are off'. {sites} is whether any website has a line of its own; {profile} is the person's own profile."
     },
     "turnOn": {
@@ -9813,7 +9809,7 @@
       "note": "Second sentence of that notice."
     },
     "offerUsual": {
-      "text": "You mostly pick {profile}, so it becomes your usual profile too.{sites, plural, =0 {} one { {site} keeps its own.} other { Your sites keep their own.}}",
+      "text": "You mostly pick {profile}, so it becomes your profile for everything else.{sites, plural, =0 {} one { {site} keeps its own.} other { Your sites keep their own.}}",
       "note": "Second sentence of that notice for a person who picks another profile by hand most of the time. {profile} is that one; {sites} is how many websites have a profile of their own, and {site} the one, when it is one."
     },
     "offerSee": {
