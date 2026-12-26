@@ -39,16 +39,18 @@ export const runsByDay = (sort: DoneSort) => sort === "ended" || sort === "ended
 
 const end = (t: Task) => ("ended" in t.state ? Date.parse(t.state.ended) : 0);
 /**
- * How many bytes a download got, or a list's downloads together, or, while it
- * runs, will get as far as is known; none for one cancelled after an earlier
- * finish, which got nothing in its last run.
+ * How many bytes a download got, or a list's downloads together, or, until it
+ * ends, will get as far as is known, by its fetch or, for a link straight to a
+ * file, by its look-up; none for one cancelled after an earlier finish, which
+ * got nothing in its last run.
  */
 export const sizeOf = (t: Task): number | undefined => {
   if (t.downloads?.size !== undefined) return t.downloads.size;
   if (t.state._tag === "done") return t.result?.size;
   if ("ended" in t.state) return undefined;
   const p = t.steps.find((s) => s.kind === "fetch" && s.progress?.total)?.progress;
-  return p === undefined || (p.unit !== undefined && p.unit !== "bytes") ? undefined : p.total;
+  if (p === undefined) return t.summary?.size;
+  return p.unit === undefined || p.unit === "bytes" ? p.total : undefined;
 };
 
 /** Orders two tasks, those alike in the order the newest ended first; one without a size comes last either way. */
