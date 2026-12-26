@@ -485,13 +485,13 @@ export function CommandRow({ shell }: { shell: Shell }) {
   const x = useText();
   const [state, setState] = useState<CommandState>();
   // Why the shell couldn't say how the command stands.
-  const [unread, setUnread] = useState<string>();
+  const [unread, setUnread] = useState<{ readonly by: unknown }>();
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     let shown = true;
     shell.command.state().then(
       (c) => shown && setState(c),
-      (e: unknown) => shown && setUnread(x.failure(e)),
+      (e: unknown) => shown && setUnread({ by: e }),
     );
     return () => void (shown = false);
   }, [shell]);
@@ -559,7 +559,7 @@ export function CommandRow({ shell }: { shell: Shell }) {
   const hint =
     state === undefined ? (
       unread === undefined ? undefined : (
-        x.t("settings.cliNotRead", { reason: unread })
+        x.t("settings.cliNotRead", { reason: x.failure(unread.by) })
       )
     ) : state._tag === "installed" ? (
       <>

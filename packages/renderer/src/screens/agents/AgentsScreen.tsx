@@ -104,12 +104,12 @@ function McpServer({ shell }: { shell: Shell }) {
   const x = useText();
   // Undefined until the shell answers.
   const [host, setHost] = useState<AgentHost>();
-  const [unread, setUnread] = useState<string>();
+  const [unread, setUnread] = useState<{ readonly by: unknown }>();
   useEffect(() => {
     let shown = true;
     shell.command.host().then(
       (h) => shown && setHost(h),
-      (e: unknown) => shown && setUnread(x.failure(e)),
+      (e: unknown) => shown && setUnread({ by: e }),
     );
     return () => void (shown = false);
   }, [shell]);
@@ -119,7 +119,10 @@ function McpServer({ shell }: { shell: Shell }) {
   return (
     <Group title={x.t("agents.title")} hint={x.t("agents.titleHint")}>
       {unread !== undefined ? (
-        <Row label={x.t("agents.apps")} hint={x.t("agents.notRead", { reason: unread })} />
+        <Row
+          label={x.t("agents.apps")}
+          hint={x.t("agents.notRead", { reason: x.failure(unread.by) })}
+        />
       ) : host === undefined ? null : host._tag === "unsupported" ? (
         <Row label={x.t("agents.apps")} hint={x.t(`agents.unsupported.${host.reason}`)} />
       ) : (
