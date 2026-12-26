@@ -94,7 +94,7 @@ import { MissingPicker } from "./MissingPicker";
 import { type EntriesPick, EntryList } from "./EntryList";
 import { HowMany, type HowManyPick } from "./HowMany";
 import { ProfileCounts } from "./ProfileCounts";
-import { exactOf, type Picks, picksOf, plannedPicks } from "@/view/formats";
+import { exactOf, type Picks, picksOf, plannedPicks, setByPicture } from "@/view/formats";
 import { repickedSound, soundTilesOf } from "@/view/picker";
 import {
   acts as actsUnder,
@@ -1507,8 +1507,7 @@ const repicks: { readonly [K in Key]?: "picture" | "sound" | "tracks" } = {
   "subtitles.sources": "tracks",
 };
 
-/** The rows the exact formats or subtitle tracks set, by what sets them. */
-const setByPicture = ["quality.height", "quality.frameRate", "quality.codec", "quality.hdr"];
+/** The rows the exact subtitle tracks set. */
 const setByTracks = ["subtitles.languages", "subtitles.sources"];
 
 /** The question's answer as it stands, where a pick differs from the core's suggestion. */

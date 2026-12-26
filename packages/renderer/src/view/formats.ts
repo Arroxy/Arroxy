@@ -72,6 +72,36 @@ export const picksOf = (v: unknown): Picks =>
         (v as Exact).flatMap((f) => (f.parts ?? []).map((part) => [part, f.format] as const)),
       )
     : {};
+/** The choices a picture's format picked by hand settles in their place. */
+export const setByPicture: ReadonlyArray<string> = [
+  "quality.height",
+  "quality.frameRate",
+  "quality.codec",
+  "quality.hdr",
+  "quality.aiUpscaled",
+];
+/** The same for a sound's. */
+const setBySound: ReadonlyArray<string> = ["quality.sound", "quality.channels", "soundTracks"];
+/** The ones Convert still brings the file to, whatever format it was made from. */
+const setByConvert: ReadonlyArray<string> = ["quality.frameRate", "quality.codec"];
+
+/**
+ * The choices that do nothing beside the exact formats `v`, a `quality.formats` value, whatever
+ * they are set to. `soundIds` are the item's sound parts; `converts`, whether Convert is on.
+ */
+export const overriddenBy = (
+  v: unknown,
+  soundIds: ReadonlyArray<string>,
+  converts: boolean,
+): ReadonlyArray<string> => {
+  const parts = Object.keys(picksOf(v));
+  return [
+    ...(parts.some((k) => !soundIds.includes(k))
+      ? setByPicture.filter((k) => !converts || !setByConvert.includes(k))
+      : []),
+    ...(parts.some((k) => soundIds.includes(k)) ? setBySound : []),
+  ];
+};
 /** The formats a plan picks for the picture and the sound, as picks. */
 export const plannedPicks = (
   picks: ReadonlyArray<{ readonly part: string; readonly kind: string; readonly format?: string }>,

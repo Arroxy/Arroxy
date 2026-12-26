@@ -127,7 +127,7 @@ import { entriesOf, isOneOfList, listKindOf } from "./paneName";
 import { useFormatsText } from "./FormatGrid";
 import { exactText, choiceName, choiceNames } from "@/view/value";
 import { profileNameOf } from "@/view/profile";
-import type { Exact } from "@/view/formats";
+import { type Exact, overriddenBy, picksOf } from "@/view/formats";
 import { Transcript, useTranscriptOf } from "./Transcript";
 import { WhyPick } from "./WhyPick";
 import { SaveOffer } from "@/screens/choices/SaveOffer";
@@ -1157,6 +1157,29 @@ const rowsOf = (t: WholeTask) =>
     readonly [K in Key]?: Resolved;
   };
 
+// The choices the formats picked by hand for this download settle in their place, as `resolved`, its
+// own choices or a plan's of a change to them, has both.  Not its sound tracks while they name the
+// ones the formats take, as the core records them with a pick.
+const overriddenIn = (
+  t: WholeTask,
+  resolved: { readonly [k: string]: unknown },
+): ReadonlyArray<string> => {
+  if (t.offer === undefined) return [];
+  const at = (k: Key) => (resolved[k] as Resolved | undefined)?.value;
+  const sounds = t.offer.parts.filter((p) => p.kind === "sound");
+  const formats = at("quality.formats");
+  const picked = picksOf(formats);
+  const taken = new Set(sounds.flatMap((p) => (p.id in picked && p.language ? [p.language] : [])));
+  const tracks = at("soundTracks") as { readonly languages?: ReadonlyArray<string> } | undefined;
+  const named = new Set(tracks?.languages);
+  const recorded = named.size === taken.size && [...named].every((l) => taken.has(l));
+  return overriddenBy(
+    formats,
+    sounds.map((p) => p.id),
+    at("convert.missing") === true,
+  ).filter((k) => k !== "soundTracks" || !recorded);
+};
+
 // Follow, which names the profile it goes back to following: its list's, else its add's.
 const isFollow = (a: Action) => a.code === "inherit_profile" || a.code === "follow_profile";
 
@@ -1212,6 +1235,10 @@ function Choices({
   // download, which no profile holds, stands just before how it is cut; the exact subtitle
   // tracks, which take the language rule's place, just after it.
   const resolved = rowsOf(t);
+  const overridden = overriddenIn(t, t.resolved);
+  // Said of a value set for this download, which reads as in force; any other gives way to one anyway.
+  const settled = (k: Key) =>
+    resolvedOf(t, k)?.own && overridden.includes(k) ? [x.t("question.overriddenByFormats")] : [];
   const rows = editorKeys
     .flatMap((k) =>
       k === "cut"
@@ -1333,10 +1360,13 @@ function Choices({
                       {clearer}
                     </span>
                     <span className="block text-xs text-muted-foreground">
-                      {x.t("details.ownLater", {
-                        reach: t.choicesReach,
-                        when: x.code("editable", r.editable),
-                      })}
+                      {x.joined([
+                        x.t("details.ownLater", {
+                          reach: t.choicesReach,
+                          when: x.code("editable", r.editable),
+                        }),
+                        ...settled(k),
+                      ])}
                     </span>
                   </>
                 ) : (
@@ -1347,9 +1377,12 @@ function Choices({
                         {r.own ? <SetMark /> : null}
                       </span>
                       <span className="block text-xs text-muted-foreground">
-                        {r.own
-                          ? x.t("details.own", { reach: t.choicesReach })
-                          : x.t(`source.${r.source}`)}
+                        {x.joined([
+                          r.own
+                            ? x.t("details.own", { reach: t.choicesReach })
+                            : x.t(`source.${r.source}`),
+                          ...settled(k),
+                        ])}
                       </span>
                     </div>
                     {clearer}
@@ -1609,6 +1642,12 @@ function ChoicesEditor({
         profileKey={t.readsProfile}
         skip={fixed}
         applied={base}
+        notes={Object.fromEntries(
+          overriddenIn(t, resolved ?? t.resolved).map((k) => [
+            k,
+            x.t("question.overriddenByFormats"),
+          ]),
+        )}
         level={4}
         makeDefault={makeDefault}
         site={[...new Set((t.offer?.parts ?? []).flatMap((p) => (p.language ? [p.language] : [])))]}
