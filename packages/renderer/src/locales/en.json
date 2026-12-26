@@ -492,7 +492,13 @@
       "name": "Name",
       "name_back": "Name, Z to A",
       "added": "Newest added first",
-      "added_oldest": "Oldest added first"
+      "added_oldest": "Oldest added first",
+      "site": "Site",
+      "site_back": "Site, Z to A",
+      "channel": "Channel",
+      "channel_back": "Channel, Z to A",
+      "best": "Best quality first",
+      "worst": "Lowest quality first"
     },
     "today": "Today",
     "yesterday": "Yesterday",

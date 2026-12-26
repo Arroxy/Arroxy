@@ -1,7 +1,7 @@
 // How a task reads in a row: one status line, taken from the record's
 // state, wait, steps and section as the core sent them.
-import { hostOf } from "@arroxy/client/file";
 import { TaskSection } from "@arroxy/contract/base";
+import { channelOf } from "@arroxy/contract/order";
 import type { TFunction } from "i18next";
 import type { Action, Task } from "../store";
 import { codecWords } from "./formats.ts";
@@ -88,9 +88,9 @@ export const inListText = (t: TFunction, task: Task | undefined) => {
     all: total !== undefined && total > 0 && (list?.had ?? 0) >= total ? "yes" : "no",
   });
 };
-/** Who made it, as the site names them; a link's own file names no one, so the site it is from. */
+/** Who made it, or where a link's own file is from (`channelOf`). */
 export const byOf = (t: Task) =>
-  t.summary?.by ?? (t.summary?.sort === undefined ? undefined : hostOf(t.summary.link));
+  t.summary && channelOf({ ...t.summary, file: t.summary.sort !== undefined });
 
 // A step's kind, a pass, a step's state, an output or an output's state a
 // newer core adds, which this client's catalog has no words for, reads as
@@ -296,3 +296,15 @@ export const outputStateText = (t: TFunction, state: string) =>
 export const overDownloads = (t: Task, a: Action) =>
   "ended" in t.state &&
   ["pause", "resume", "cancel", "limit_speed", "change_folder"].includes(a.code);
+
+/** What `key` is set to for a download, unless it is known not to act on what the download makes. */
+export const chosen = (t: Task, key: "quality.height" | "container.audio" | "folder") => {
+  const r = t.resolved[key];
+  return r === undefined || r.inactive !== undefined ? undefined : r.value;
+};
+
+/** Whether a person picked the very formats it takes. */
+export const exact = (t: Task) => {
+  const formats = t.resolved["quality.formats"]?.value;
+  return typeof formats === "object" && formats !== null;
+};

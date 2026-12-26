@@ -1,0 +1,1 @@
+The Downloads table also sorts by site, channel and quality, and shows a sound's bitrate.

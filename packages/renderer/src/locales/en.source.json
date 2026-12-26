@@ -1790,6 +1790,30 @@
       "added_oldest": {
         "text": "Oldest added first",
         "note": "Order of the finished downloads, picked from a table heading: the first added first, whenever each finished."
+      },
+      "site": {
+        "text": "Site",
+        "note": "Order of the downloads, picked from a table heading: by the site each came from, A to Z."
+      },
+      "site_back": {
+        "text": "Site, Z to A",
+        "note": "Order of the downloads, picked from a table heading: by the site each came from, from the end of the alphabet."
+      },
+      "channel": {
+        "text": "Channel",
+        "note": "Order of the downloads, picked from a table heading: by who made each, such as its channel or its artist, A to Z."
+      },
+      "channel_back": {
+        "text": "Channel, Z to A",
+        "note": "Order of the downloads, picked from a table heading: by who made each, from the end of the alphabet."
+      },
+      "best": {
+        "text": "Best quality first",
+        "note": "Order of the downloads, picked from a table heading: videos by picture size, 2160p before 1080p, then sounds by bitrate."
+      },
+      "worst": {
+        "text": "Lowest quality first",
+        "note": "Order of the downloads, picked from a table heading: sounds by bitrate, the lowest first, then videos by picture size, 480p before 1080p."
       }
     },
     "today": {

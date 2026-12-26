@@ -2,6 +2,7 @@
 // disk image or a PDF say: its sort, its size and where it is from, and that
 // the profile in use wasn't made for it.
 
+import { hostOf } from "@arroxy/contract/order";
 import { bytesText } from "./status.ts";
 import { codeKey, type Translate } from "./text.ts";
 
@@ -16,12 +17,6 @@ export interface FileTask {
     | undefined;
   readonly resolved?: { readonly [choice: string]: unknown };
 }
-
-/** A link's host as a person reads it; none for a text that is no link. */
-export const hostOf = (link: string): string | undefined => {
-  const host = URL.parse(link)?.hostname.replace(/^www\./, "");
-  return host === "" ? undefined : host;
-};
 
 /** "Disk image", in the client's language; a sort a newer core sends reads as any file. */
 export const sortText = (t: Translate, sort: string): string =>

@@ -87,6 +87,9 @@ export const columnSorts: Partial<Readonly<Record<ColumnId, readonly [DoneSort, 
   size: ["largest", "smallest"],
   added: ["added", "added_oldest"],
   ended: ["ended", "ended_oldest"],
+  site: ["site", "site_back"],
+  channel: ["channel", "channel_back"],
+  quality: ["best", "worst"],
 };
 /** The orders whose values go up the list's length, as `aria-sort` says it. */
 export const ascending: ReadonlySet<DoneSort> = new Set([
@@ -94,6 +97,9 @@ export const ascending: ReadonlySet<DoneSort> = new Set([
   "smallest",
   "added_oldest",
   "ended_oldest",
+  "site",
+  "channel",
+  "worst",
 ]);
 
 /** What the person changed of the columns; what is absent is as it comes. */

@@ -97,6 +97,7 @@ import {
 } from "@/view/selection";
 import {
   byOf,
+  chosen,
   extraNameText,
   fetchParts,
   filesGone,
@@ -132,7 +133,7 @@ import {
   tableLine,
   useDoneOf,
 } from "@/components/downloads-table";
-import { sizeOf } from "@/view/doneSort";
+import { qualityOf, sizeOf } from "@/view/doneSort";
 import { rowsWithin } from "@/view/downloads";
 import { alike, sameRow } from "@/view/sameRow";
 import { bareWords, valueText } from "@/view/value";
@@ -1343,39 +1344,30 @@ const rowName = "min-w-0 truncate text-sm font-medium";
 const noticeInShort = (x: ReturnType<typeof useText>, n: Task["notices"][number]) =>
   x.t(`table.told.${n.code}`, { ...n.params, defaultValue: x.code("notice", n) });
 
-/** What `key` is set to for a download, unless it is known not to act on what the download makes. */
-const chosen = (t: Task, key: "quality.height" | "container.audio" | "folder") => {
-  const r = t.resolved[key];
-  return r === undefined || r.inactive !== undefined ? undefined : r.value;
-};
-
-/** Whether a person picked the very formats it takes. */
-const exact = (t: Task) => {
-  const formats = t.resolved["quality.formats"]?.value;
-  return typeof formats === "object" && formats !== null;
-};
-
 /**
- * A download's quality in a cell: its picture's size once its file is there,
- * until then the most it may take, or nothing where exact formats were
- * picked, which only its page names; for sound its file type, since a record
- * doesn't say which bitrate it has. Undefined where nothing is known of it yet.
+ * A download's quality in a cell (`qualityOf`): its picture's size, the most
+ * it may take while no more is known, and for sound its file type with its
+ * bitrate. Undefined where nothing is known of it yet.
  */
 const qualityText = (x: ReturnType<typeof useText>, t: Task, file: string | undefined) => {
-  if (t.kind === "audio") {
-    const type =
-      file === undefined
+  const { height, most, audioBitrate } = qualityOf(t);
+  if (height !== undefined) return valueText(bareWords(x), "quality.height", height);
+  if (most !== undefined) return x.t("add.line.height", { n: most });
+  const type =
+    t.kind !== "audio"
+      ? undefined
+      : file === undefined
         ? chosen(t, "container.audio")
         : /\.([a-z0-9]+)$/i.exec(file)?.[1]?.toLowerCase();
-    if (type === undefined || type === "auto" || type === "ask") return undefined;
-    const name = String(type);
-    return x.t(`code.choice.container.audio.${name}`, { defaultValue: name.toUpperCase() });
-  }
-  const height = t.result?.media?.height;
-  if (height !== undefined) return valueText(bareWords(x), "quality.height", height);
-  if (t.kind !== "video" || t.state._tag === "done" || exact(t)) return undefined;
-  const most = chosen(t, "quality.height");
-  return typeof most === "number" ? x.t("add.line.height", { n: most }) : undefined;
+  const name = type === "auto" || type === "ask" ? undefined : (type as string | undefined);
+  return (
+    [
+      name && x.t(`code.choice.container.audio.${name}`, { defaultValue: name.toUpperCase() }),
+      audioBitrate && x.t("code.format.kbps", { n: Math.round(audioBitrate / 1000) }),
+    ]
+      .filter(Boolean)
+      .join(" ") || undefined
+  );
 };
 
 /** What a table's columns say of a record, whatever its state but for its status; a day's heading leaves the day to itself. */

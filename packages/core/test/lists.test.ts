@@ -9270,7 +9270,7 @@ it.effect(
 // so on Windows a Resume of many stood still; then still the task of every
 // pasted link that waits, so with thousands of them it did on any system.
 it.effect(
-  "a look at every download reads no offer, and a download's change reads neither a list's entries nobody has looked up nor any pasted link that waits but those a look-up still shows",
+  "a look at every download, or an order over the finished ones, reads no offer, and a download's change reads neither a list's entries nobody has looked up nor any pasted link that waits but those a look-up still shows",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -9287,6 +9287,15 @@ it.effect(
       expect(look.filter((p) => /\bf\.(offer|fetch_data)\b/.test(p.asks))).toEqual([]);
       const offers = look.flatMap((p) => p.steps).filter((d) => /^(SCAN|SEARCH) f\b/.test(d));
       expect(offers.filter((d) => !d.includes("tasks_offers_light"))).toEqual([]);
+      // Nor an order over all that is finished: the index holds what it goes by.
+      const orders = yield* plansMade;
+      for (const sort of ["name", "site", "channel", "quality"] as const)
+        yield* rowsOf(h, {}, sort);
+      const reads = (yield* orders(h)).flatMap((p) => p.steps.filter((d) => /offers/.test(d)));
+      expect(reads).toContain(
+        "SEARCH tasks_offers USING COVERING INDEX tasks_offers_words (task=?)",
+      );
+      expect(reads.filter((d) => !/tasks_offers_(light|words)/.test(d))).toEqual([]);
       const change = yield* plansMade;
       yield* h.write(one, { retry: true });
       const asked = (yield* change(h)).filter((p) => p.asks.includes("tasks_adds_look_ups"));
@@ -9463,6 +9472,50 @@ it.effect(
         );
       expect(yield* at(false)).toEqual([of["v1"], of["v2"]]);
       expect(yield* at(true)).toEqual([of["v2"], of["v1"]]);
+    }),
+);
+
+it.effect(
+  "by site, by channel and by quality, videos by picture size before sounds by bitrate, a row without the value comes last both ways, and alike rows the newest first",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      // Each with what its site said of it and what its file was as it arrived.
+      const one = (v: string, site: string, catalog: Rec, arrived: Rec | null, file = false) =>
+        Effect.gen(function* () {
+          const id = yield* alone(h, v);
+          yield* h.sql`UPDATE tasks_tasks SET item_site = ${site} WHERE id = ${id}`;
+          yield* h.sql`UPDATE tasks_offers SET offer = json_patch(offer, ${JSON.stringify({
+            catalog,
+            ...(file ? { file: { sort: "other" } } : {}),
+          })}) WHERE task = ${id}`;
+          yield* h.sql`UPDATE library_files
+            SET arrived = ${arrived === null ? null : JSON.stringify(arrived)}
+            WHERE result IN (SELECT result FROM tasks_outputs WHERE task = ${id})`;
+        });
+      const full = { width: 1920, height: 1080, audioBitrate: 320_000 };
+      yield* one("full", "youtube", { uploader: "Channel 10" }, full);
+      yield* one("low", "vimeo", { artist: "channel 2" }, { audioBitrate: 128_000 });
+      yield* one("song", "vimeo", { uploader: "Zoe" }, { audioCodec: "mp3", bitrate: 256_000 });
+      yield* one("again", "youtube", { uploader: "Channel 10" }, full);
+      yield* one("small", "archive.org.", { uploader: "Beta" }, { width: 1280, height: 720 });
+      yield* one("file", "youtube", {}, null, true);
+      yield* cancelled(h, (yield* h.add(linkOf("none"))).id);
+      const both = (sort: TaskSort) => Effect.all([rowsOf(h, {}, sort), rowsOf(h, {}, sort, true)]);
+      expect(yield* both("quality")).toEqual([
+        ["again", "full", "small", "song", "low", "none", "file"],
+        ["low", "song", "small", "again", "full", "none", "file"],
+      ]);
+      // As their names say it, not their keys: Vimeo and YouTube after archive.org.
+      expect(yield* both("site")).toEqual([
+        ["small", "none", "song", "low", "file", "again", "full"],
+        ["file", "again", "full", "song", "low", "none", "small"],
+      ]);
+      // A link's own file by its host; numbers in a name by their value.
+      expect(yield* both("channel")).toEqual([
+        ["small", "low", "again", "full", "file", "song", "none"],
+        ["song", "file", "again", "full", "low", "small", "none"],
+      ]);
     }),
 );
 

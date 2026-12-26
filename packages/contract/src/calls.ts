@@ -425,6 +425,11 @@ const findExtras = {
       largest:
         "By the size of the files a finished task made, largest first; tasks that finished with none, or haven't finished, come last",
       name: "By name, A to Z, numbers in it by their value",
+      site: "By the site it is from, A to Z as by name; tasks from no site come last",
+      channel:
+        "By who made it, such as its channel, A to Z as by name, a link's own file by its host; tasks that name no one come last",
+      quality:
+        "By the quality of the file an ended task's record shows (its result's media), best first: videos by picture size, then sounds by bitrate; tasks whose file doesn't say, or that have none, come last",
     }),
     "The order of the records",
   ),

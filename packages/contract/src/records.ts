@@ -620,8 +620,10 @@ export const MadeResult = struct({
   // file itself: its bytes and its codec, and as `height` its picture
   // size, what `1080p` names, beside the picture's own `width` and
   // `lines`, its height in pixels: a wide film at 1920 by 804 says 1080,
-  // 1920 and 804.  Absent for a result of several files, such as a
-  // post's images or a split's chapters.
+  // 1920 and 804.  `audioBitrate`: its sound's, in bits a second; of a file
+  // with no picture that names none for its sound, the whole file's.  Absent
+  // for a result of several files, such as a post's images or a split's
+  // chapters.
   media: opt(
     struct({
       size: Bytes,
@@ -629,6 +631,7 @@ export const MadeResult = struct({
       width: opt(Schema.Int),
       lines: opt(Schema.Int),
       codec: opt(VideoCodec),
+      audioBitrate: opt(Schema.Int),
     }),
   ),
 });
@@ -769,6 +772,13 @@ export const TaskRecord = record("task", SiteText, TaskOne, {
   // which may change after it ended; absent for a task that made none, such
   // as one that ended as a duplicate.
   result: opt(MadeResult),
+  // The formats Arroxy picked for it (`picks` says why): their picture size, as
+  // `result.media`'s `height` counts it, and their sound's bitrate, in bits a
+  // second, each where the site says it.  From when it begins until it ends:
+  // then `result.media` says what the file itself is, which may be smaller
+  // where Arroxy converted it.  Absent for what downloads no video and no
+  // sound, as a list, subtitles alone or a change to a file already made.
+  picked: opt(struct({ height: opt(Schema.Int), audioBitrate: opt(Schema.Int) })),
   // Every choice resolved, the library type the planner picked included.
   resolved: ResolvedChoices,
   // The pin it reads every layer at, and the layers newer versions would

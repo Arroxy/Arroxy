@@ -105,7 +105,7 @@ import type { FixSource } from "./signins.ts";
 import { type Area, partsOff } from "@arroxy/contract/areas";
 import { BUILT_IN_PREFIX, TaskSection as TaskSectionSchema } from "@arroxy/contract/base";
 import { choiceOptions, noneKeys, profileHolds } from "@arroxy/contract/choices";
-import { compareNames } from "@arroxy/contract/order";
+import { channelOf, compareNames, qualityRank } from "@arroxy/contract/order";
 import type { remakeNotBuilt } from "@arroxy/contract/plan";
 import { MADE_FILES, MADE_LISTED, MADE_NOTICES } from "@arroxy/contract/calls";
 import { asEntry } from "@arroxy/engine/files";
@@ -251,6 +251,7 @@ import {
   type Segment as CutSegment,
   shiftChapters,
 } from "./media-cuts.ts";
+import { type OfferWords, wordsOfOffers } from "./migrations/offers-words.ts";
 import {
   contractStepOf,
   type Ended,
@@ -938,6 +939,7 @@ interface Words {
   readonly link: string | undefined; // its offer's
   readonly title: string | undefined;
   readonly by: string | undefined;
+  readonly file: boolean; // its link is a file's own
 }
 /** A download as a yes to Reset Arroxy holds it. */
 export interface Removable {
@@ -1077,10 +1079,23 @@ const movingOf = (w: { readonly moving: string | null } | undefined) =>
 
 // The orders a task set is listed in (contract `Sort`), the others refused
 // as not built.
-const taskSorts = ["added", "ended", "ended_oldest", "largest", "name"] as const;
+const taskSorts = [
+  "added",
+  "ended",
+  "ended_oldest",
+  "largest",
+  "name",
+  "site",
+  "channel",
+  "quality",
+] as const;
 export type TaskSort = (typeof taskSorts)[number];
 export const isTaskSort = (s: unknown): s is TaskSort =>
   (taskSorts as ReadonlyArray<unknown>).includes(s);
+// Those that go by text, as `compareNames` orders it.
+const byText: ReadonlySet<TaskSort> = new Set(["name", "site", "channel"]);
+// Those that go by when, where the newest ended says nothing more.
+const byTime: ReadonlySet<TaskSort> = new Set(["added", "ended", "ended_oldest"]);
 // Where a task stands in a set listed in one of those orders, compared field
 // by field: whether the order leaves it last, what the order is by, then the
 // newest ended first where that is another thing, and what sets apart tasks
@@ -1113,7 +1128,7 @@ const placeIn = (sort: TaskSort, reverse: boolean, token: string): Place | undef
   if (given?.length !== 7 || given[0] !== orderName(sort, reverse)) return undefined;
   const [, last, by, newest, added, turn, id] = given;
   return [last, newest, added, turn].every((n) => typeof n === "number") &&
-    typeof by === (sort === "name" ? "string" : "number") &&
+    typeof by === (byText.has(sort) ? "string" : "number") &&
     typeof id === "string"
     ? ([last, by, newest, added, turn, id] as Place)
     : undefined;
@@ -14148,21 +14163,24 @@ export const makeTasks = (
         else out.set(t.id, words);
       }
       if (unread.length > 0) {
-        const offers = yield* sql.unsafe<{ id: string; link: string; catalog: string }>(
-          `SELECT f.task AS id, f.offer ->> '$.link' AS link, f.offer -> '$.catalog' AS catalog
-           FROM tasks_offers f WHERE f.task IN (SELECT value FROM json_each(?))`,
-          [JSON.stringify(unread.map((t) => t.id))],
-        );
-        const by = new Map(offers.map((o) => [o.id, o]));
+        const offers = yield* sql.unsafe<OfferWords>(wordsOfOffers, [
+          JSON.stringify(unread.map((t) => t.id)),
+        ]);
+        const by = new Map(offers.map((o) => [o.task, o]));
         for (const t of unread) {
           const o = by.get(t.id);
-          const catalog = parse<SiteOffer["catalog"]>(o?.catalog ?? null);
-          if (o === undefined || catalog === undefined) continue;
+          if (o === undefined) continue;
+          const title = o.title ?? undefined;
           const words = {
             url: inputUrl(t),
-            link: o.link,
-            title: catalog.title,
-            by: makerOf(catalog),
+            link: o.link ?? undefined,
+            title,
+            by: makerOf({
+              title,
+              artist: o.artist ?? undefined,
+              uploader: o.uploader ?? undefined,
+            }),
+            file: o.file === 1,
           };
           if (may(changedAt(t.id))) keptOffers.set(t.id, { of: offerOf(t), words });
           out.set(t.id, words);
@@ -14201,13 +14219,20 @@ export const makeTasks = (
             link: undefined,
             title: catalog?.title,
             by: makerOf(catalog),
+            file: false,
           });
         }
       }
       for (const [id, t] of yield* wholeOf(others)) {
         const offer = parse<SiteOffer>(t.offer);
         const s = yield* summaryOfTask(t, offer);
-        out.set(id, { url: inputUrl(t), link: offer?.link, title: s?.title, by: s?.by });
+        out.set(id, {
+          url: inputUrl(t),
+          link: offer?.link,
+          title: s?.title,
+          by: s?.by,
+          file: s !== undefined && "sort" in s,
+        });
       }
       return out;
     });
@@ -21774,6 +21799,19 @@ export const makeTasks = (
       (made): ReadonlyMap<string, number> =>
         new Map([...made].flatMap(([id, { size }]) => (size === null ? [] : [[id, size]]))),
     );
+  // How good each ended task's record says its result's file is
+  // (`result.media`), as `qualityRank` ranks it; one that doesn't say is absent.
+  const qualitiesMade = (tasks: ReadonlyArray<string>) =>
+    Effect.gen(function* () {
+      const made = yield* newestMade(tasks);
+      const said = yield* library.qualitiesOf([...made.values()].map((m) => m.result));
+      return new Map(
+        [...made].flatMap(([id, { result }]) => {
+          const q = qualityRank(said.get(result) ?? {});
+          return q === undefined ? [] : [[id, q] as const];
+        }),
+      ) as ReadonlyMap<string, number>;
+    });
   // The size of what each row's finished tasks made, added up; none for a row that made nothing.
   const sizesTogether = (rows: ReadonlyArray<Pick<FinishedRow, "id" | "whole">>) =>
     Effect.map(sizesMade(rows.flatMap((r) => r.whole)), (sizes) => {
@@ -21785,6 +21823,27 @@ export const makeTasks = (
         }
       return out as ReadonlyMap<string, number>;
     });
+  // The formats a begun task's fetch takes (contract `picked`), as its site
+  // says each; nothing for a task that fetches no video and no sound.
+  const takenBy = (w: Work | undefined) => {
+    if (w?.main === undefined || !("picks" in w.main)) return {};
+    const { formats, parts } = w.offer;
+    const kinds = new Map(parts.map((p) => [p.id, p.kind]));
+    // Not of a whole video fetched for its sound alone.
+    const pictured = w.plan.parts?.some((p) => kinds.get(p) === "picture") === true;
+    const all = { height: 0, audioBitrate: 0 };
+    for (const { format } of w.main.picks) {
+      const f = formats.find((x) => x.id === format);
+      const holds = new Set(f?.carries.map((c) => kinds.get(c)));
+      if (pictured && holds.has("picture"))
+        all.height = Math.max(all.height, counted(pictureSize(f!)) ?? 0);
+      // The whole of a file of sound alone is its sound's.
+      const sound = f?.audioBitrate ?? (holds.size === 1 && holds.has("sound") ? f!.bitrate : 0);
+      all.audioBitrate = Math.max(all.audioBitrate, counted(sound) ?? 0);
+    }
+    const said = Object.entries(all).filter(([, n]) => n > 0);
+    return said.length === 0 ? {} : { picked: Object.fromEntries(said) as Partial<typeof all> };
+  };
   // `added`: as `add` reports the task, whose wait is its question as soon
   // as one exists, pending included, so an agent learns of it before it
   // reports the add done (ARCHITECTURE.md, Adds and subscriptions, "An add
@@ -22782,6 +22841,7 @@ export const makeTasks = (
           : {
               result: madeResultView(made),
             }),
+        ...(state === "active" ? takenBy(w) : {}),
         resolved: resolvedView(plan, {
           editable: (k) => editabilityOf(state, k, ctx),
           step: taskStep(t),
@@ -26183,7 +26243,7 @@ export const makeTasks = (
         const whole =
           finished === undefined
             ? (yield* select(w)).rows
-            : sort === "name"
+            : byText.has(sort)
               ? (yield* selectTasks({ ids: finished.map((r) => r.id) })).rows
               : [];
         const facts = new Map(whole.map((r) => [r.t.id, r]));
@@ -26200,19 +26260,55 @@ export const makeTasks = (
             : finished === undefined
               ? yield* shownEndsOf(whole.map((r) => r.t))
               : new Map(finished.map((r) => [r.id, r.ended]));
-        const named = sort === "name" ? yield* wordsOf(whole.map((r) => r.t)) : undefined;
+        const named =
+          sort === "name" || sort === "channel" ? yield* wordsOf(whole.map((r) => r.t)) : undefined;
+        const qualities =
+          sort === "quality"
+            ? yield* qualitiesMade(rows.flatMap((t) => (t.ended === null ? [] : [t.id])))
+            : undefined;
+        // What the order goes by; undefined for a task without it, which it leaves last.
+        const valueOf = (t: (typeof rows)[number]): number | string | undefined => {
+          const words = named?.get(t.id);
+          switch (sort) {
+            case "added":
+              return t.added;
+            case "name":
+              return taskNameOf(words, facts.get(t.id)!.t);
+            case "channel":
+              return words && channelOf(words);
+            case "site": {
+              const site = siteOfTask(facts.get(t.id)!.t);
+              return site === undefined ? undefined : siteName(site);
+            }
+            case "quality": {
+              const rank = qualities!.get(t.id);
+              return rank === undefined ? undefined : -rank;
+            }
+            case "largest": {
+              const size = sizes!.get(t.id);
+              return size === undefined ? undefined : -size;
+            }
+            case "ended":
+            case "ended_oldest": {
+              const end = ends.get(t.id);
+              return end === undefined ? undefined : sort === "ended" ? -end : end;
+            }
+          }
+        };
         const placed: Array<{ readonly id: string; readonly at: Place }> = [];
         for (const t of rows) {
-          const newest = -(ends.get(t.id) ?? 0);
-          const by: readonly [0 | 1, number | string, number] =
-            sort === "added"
-              ? [0, t.added, 0]
-              : sort === "name"
-                ? [0, taskNameOf(named!.get(t.id), facts.get(t.id)!.t), newest]
-                : sort === "largest"
-                  ? [sizes!.has(t.id) ? 0 : 1, -(sizes!.get(t.id) ?? 0), newest]
-                  : [t.ended === null ? 1 : 0, sort === "ended" ? newest : -newest, 0];
-          placed.push({ id: t.id, at: [...by, t.added, t.turn_order, t.id] });
+          const value = valueOf(t);
+          placed.push({
+            id: t.id,
+            at: [
+              value === undefined ? 1 : 0,
+              value ?? (byText.has(sort) ? "" : 0),
+              byTime.has(sort) ? 0 : -(ends.get(t.id) ?? 0),
+              t.added,
+              t.turn_order,
+              t.id,
+            ],
+          });
         }
         placed.sort((x, y) => comparePlaces(x.at, y.at, sort, reverse));
         const start =
@@ -26222,7 +26318,7 @@ export const makeTasks = (
         const page = start < 0 ? [] : placed.slice(start, start + limit);
         const last = page.at(-1);
         const tokenAt = (at: Place) => tokenOf([orderName(sort, reverse), ...at]);
-        if (finished !== undefined && sort !== "name")
+        if (finished !== undefined && !byText.has(sort))
           for (const r of (yield* selectTasks({ ids: page.map((x) => x.id) })).rows)
             facts.set(r.t.id, r);
         return {

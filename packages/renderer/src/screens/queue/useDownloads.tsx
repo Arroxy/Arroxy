@@ -3,7 +3,8 @@
 // page at a time and grouped by the day each ended.  The cards and the table
 // both draw what this gives, and every count, the line on what is hidden and
 // Clear come from the same picks, so none of them disagree.
-import { useEffect, useId, useMemo, useRef } from "react";
+import { siteInMessage } from "@arroxy/client/names";
+import { useCallback, useEffect, useId, useMemo, useRef } from "react";
 import { Hinted } from "@/components/hint";
 import { Button } from "@/components/ui/button";
 import { useStatusText } from "@/components/task-bits";
@@ -99,6 +100,8 @@ export function useDownloads({
   const label = useActionText();
   const statusText = useStatusText();
   const retryWhy = useId();
+  // As the core names a site where it orders by it.
+  const siteWord = useCallback((site: string) => siteInMessage(x.name, site), [x.name]);
   // ---- The finished part's rows, as far as they are read.
   const read = usePaged<Task>(finishedRows(picked), pageOrder[sort]);
   // The last set read stays while another pick's first page comes, but not
@@ -107,8 +110,8 @@ export function useDownloads({
   if (read) last.current = read;
   const paged = finishedRows(picked) === undefined ? undefined : (read ?? last.current);
   const finished = useMemo(
-    () => (paged === undefined ? noTasks : inOrder(paged, sort).filter(isOver)),
-    [paged, sort],
+    () => (paged === undefined ? noTasks : inOrder(paged, sort, siteWord).filter(isOver)),
+    [paged, sort, siteWord],
   );
   // ---- What is still to come, which the window's own watch holds whole.
   const tasks = useMemo(() => s.tasks.filter((t) => t.section !== "done"), [s.tasks]);
@@ -333,7 +336,7 @@ export function useDownloads({
         // A list is one of them, however many downloads it holds.
         count: countOf(here, wholes),
         lists: wholes,
-        order: table && !runsByDay(sort) ? compareTasks(sort) : undefined,
+        order: table && !runsByDay(sort) ? compareTasks(sort, siteWord) : undefined,
         // A Find wants rows, so troubles unfold to the rows it matches.
         troubles: picked.text ? undefined : troublesOf(g, here),
         extra:

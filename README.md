@@ -368,7 +368,7 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
 
 - Pause, resume, start now, put back in line, retry and cancel; or pause all downloads at once.
 - Search your downloads, and show them all or only those that need you, are in progress, finished or were cancelled; filter by site, by kind, or by when they ended.
-- Cards, or a table in a wide window: pick its columns, move and resize them, and sort by size, name or date.
+- Cards, or a table in a wide window: pick its columns, move and resize them, and sort by name, size, quality, channel, site or date.
 - Select several downloads and act on them together.
 - Add without starting.
 - Start downloads at a time you pick, such as at night, and let the computer sleep when they're done.

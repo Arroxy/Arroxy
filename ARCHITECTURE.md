@@ -1289,6 +1289,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   The CLI's top-level help (`arroxy --help`, bare `arroxy`) only looks, unlike every command the core serves, a command's own help included: it waits for a core that is starting, and with none says how to start one at once, with the commands it lacks, since an app's start takes a minute under Rosetta and the top level can answer without one.
   A core from an older app is still replaced by that help, as by every client, so help never answers from a stale one.
   On a server, whatever runs the daemon starts it, and `stop`, SIGTERM or SIGINT drains it, as they do on a computer.
+  A known limit there: Node 24.15, the oldest it runs on, brings an SQLite (3.51) with which a download can't be removed once a drive has damaged the few words of its offer that an index holds (`migrations/offers-words.ts`); Node 24.16 and the app bring a newer one, which removes it.
   A drained daemon exits 0, or ends itself by SIGKILL when a request the OS never answers still holds it after a grace (`exit.ts`), so a supervisor sees it killed, never a hang, and should count that as a clean stop (systemd's `SuccessExitStatus=SIGKILL`);
   in a container it runs under an init, such as Docker's `--init`, since the kernel drops a SIGKILL a namespace's first process sends itself.
   The daemon never exits by itself (one whose files are gone drains when a client meets it, above), and draining kills what still runs after a short grace, since a killed download resumes.

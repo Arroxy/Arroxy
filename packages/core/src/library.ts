@@ -853,6 +853,19 @@ const pictureOf = (
   }
 };
 
+// The sound recorded as the file arrived: its bitrate, in bits a second.  A
+// file with no picture that names none for its sound is all sound, so its own.
+const soundOf = (arrived: string | null): { readonly audioBitrate?: number } => {
+  try {
+    const v = (arrived === null ? {} : JSON.parse(arrived)) as { readonly [k: string]: unknown };
+    const alone = v["height"] === undefined && v["videoCodec"] === undefined;
+    const rate = v["audioBitrate"] ?? (alone ? v["bitrate"] : undefined);
+    return typeof rate === "number" ? { audioBitrate: rate } : {};
+  } catch {
+    return {};
+  }
+};
+
 // Whether a result's recorded `parts` are those asked for, or those and other
 // sound of a language asked for: a choice of one region (`pt-BR`) took all its
 // language's tracks before, and what it downloaded is not downloaded again.  A
@@ -8866,6 +8879,7 @@ export const makeLibrary = (
                 media: {
                   size: one.size,
                   ...pictureOf(one.arrived),
+                  ...soundOf(one.arrived),
                   ...(codec === undefined ? {} : { codec }),
                 },
               }),
@@ -8875,6 +8889,22 @@ export const makeLibrary = (
           ...(r.sort === null ? {} : { sort: r.sort }),
         };
       }),
+
+    // How good the one media file of each of `results` is, as `newestOf` says
+    // it; absent for a result of several files or of none.
+    qualitiesOf: (results: ReadonlyArray<string>) =>
+      Effect.map(
+        sql<{ result: string; arrived: string | null }>`
+          SELECT result, arrived FROM library_files
+          WHERE output = 'media' AND result IN (SELECT value FROM json_each(${JSON.stringify(results)}))
+          GROUP BY result HAVING count(*) = 1`,
+        (rows) =>
+          new Map(
+            rows.map(
+              (r) => [r.result, { ...pictureOf(r.arrived), ...soundOf(r.arrived) }] as const,
+            ),
+          ) as ReadonlyMap<string, { readonly height?: number; readonly audioBitrate?: number }>,
+      ),
 
     // By result, the task that made it; none for one a removed task made or
     // an id never recorded.
