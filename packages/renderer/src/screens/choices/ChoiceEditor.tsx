@@ -13,10 +13,12 @@ import {
   useContext,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
 import { Hinted } from "@/components/hint";
+import { Steady, scrollerOf } from "@/components/steady";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Input } from "@/components/ui/input";
@@ -87,6 +89,7 @@ export function ChoiceEditor({
   const id = useId();
   const Heading = `h${level}` as const;
   const root = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLDivElement>(null);
   // Its row has the focus once, when it first shows: one that shows again, as after a change that
   // moves it, takes none from what the person does now.
   const arrived = useRef<string>(undefined);
@@ -164,7 +167,7 @@ export function ChoiceEditor({
     ));
   return (
     // A container, so its rows' controls narrow where it is narrow (`choices-narrow`).
-    <div ref={root} className="@container/choices flex flex-col gap-3" onFocus={keepsFocus}>
+    <Steady at={root} className="@container/choices flex flex-col gap-3" onFocus={keepsFocus}>
       {beneath._tag === "failed" ? <Refused beneath={beneath} /> : null}
       {editor.asks.length ? (
         <section aria-labelledby={`${id}-asks`} className="mb-1 flex flex-col gap-1.5">
@@ -176,6 +179,7 @@ export function ChoiceEditor({
       ) : null}
       {search ? (
         <SearchBox
+          at={box}
           query={query}
           onQuery={setQuery}
           enter={() =>
@@ -190,7 +194,7 @@ export function ChoiceEditor({
         downloads={input.downloads}
       />
       {editor.found ? (
-        <Results query={query.trim()} found={editor.found} lines={lines} />
+        <Results box={box} query={query.trim()} found={editor.found} lines={lines} />
       ) : (
         <>
           {input.lead ? (
@@ -218,16 +222,18 @@ export function ChoiceEditor({
           ) : null}
         </>
       )}
-    </div>
+    </Steady>
   );
 }
 
 /** Finds a choice by its name, a value or another word for it; Escape clears it, Enter goes to the first found. */
 function SearchBox({
+  at,
   query,
   onQuery,
   enter,
 }: {
+  at: RefObject<HTMLDivElement | null>;
   query: string;
   onQuery: (to: string) => void;
   enter: () => void;
@@ -237,7 +243,7 @@ function SearchBox({
   const name = x.t("choices.search.name");
   const hint = useFittingPlaceholder(input, x.t("choices.search.hint"), name);
   return (
-    <div className="relative">
+    <div ref={at} className="relative">
       <Search
         className="pointer-events-none absolute inset-y-0 inset-s-2.5 my-auto size-4 text-muted-foreground"
         aria-hidden
@@ -283,19 +289,29 @@ function SearchBox({
   );
 }
 
+// Found rows that would open past the end of what is in view bring their
+// search to the top instead, so they stand right beneath what is typed.
 function Results({
+  box,
   query,
   found,
   lines,
 }: {
+  box: RefObject<HTMLDivElement | null>;
   query: string;
   found: NonNullable<Editor["found"]>;
   lines: (ls: ReadonlyArray<Line>) => ReactNode;
 }) {
   const x = useText();
   const count = found.lines.length;
+  const at = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const end = scrollerOf(at.current!)?.getBoundingClientRect().bottom ?? window.innerHeight;
+    if (at.current!.getBoundingClientRect().bottom > end)
+      box.current?.scrollIntoView({ block: "start" });
+  }, [query, count, box]);
   return (
-    <div data-results className="flex flex-col gap-2">
+    <div ref={at} data-results className="flex flex-col gap-2">
       <p
         role="status"
         className={cn("text-xs text-muted-foreground", count > 0 && !found.guessed && "sr-only")}
