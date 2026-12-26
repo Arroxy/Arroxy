@@ -14,8 +14,9 @@
 # round the proxy fails here, as it does on the project's runners, whose
 # gateway lets nothing else out.  Before the command it tries to get out
 # itself, and fails if it can, so a block that stopped working is never taken
-# for one.  On Linux the command gets a network namespace with nothing but
-# loopback, which nothing it starts leaves without root.  Windows has none, so there the
+# for one.  On Linux the command gets a network namespace of its own, with
+# loopback and a card that leads nowhere, which nothing it starts leaves
+# without root.  Windows has none, so there the
 # firewall refuses every program that no rule lets out, and the runner's own
 # are let out, since a job whose runner goes quiet is lost.  Windows still
 # answers names, through its own DNS service; no connection follows.
@@ -73,6 +74,12 @@ close() {
       if [ ! -e "/run/netns/$NS" ]; then
         sudo ip netns add "$NS"
         sudo ip -n "$NS" link set lo up
+        # With no card but loopback, Chromium never finishes trying a WebRTC
+        # call.  No route leads out by this one, so a program that tries to
+        # get out still fails at once.
+        sudo ip -n "$NS" link add nowhere type dummy
+        sudo ip -n "$NS" addr add 192.0.2.1/24 dev nowhere
+        sudo ip -n "$NS" link set nowhere up
       fi
       ;;
     MINGW* | MSYS*)
