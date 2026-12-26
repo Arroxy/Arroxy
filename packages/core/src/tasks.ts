@@ -22656,6 +22656,16 @@ export const makeTasks = (
       const sections = new Map<TaskSection, number>(sectionOrder.map((s) => [s, 0]));
       const at = (yield* now) / 1000;
       const soonest = (ms: number) => (ms < at ? Infinity : ms);
+      // When the trouble its place tells of lifts: where that time has passed
+      // and the first in line has since got another for all (`lastHold`), that.
+      const liftsAt = (id: string, code: string, told: string) => {
+        if (Date.parse(told) >= at) return told;
+        const next = dispatcher()
+          .readyOf(id)
+          .map((step) => dispatcher().lastHold(step))
+          .find((h) => h?.wakes === true && h.code === code && (h.until ?? 0) / 1000 >= at)?.until;
+        return next === undefined ? told : rfc3339(next);
+      };
       // Each section's tasks by trouble, with when the soonest lifts.
       const troubles = new Map<
         string,
@@ -22678,13 +22688,12 @@ export const makeTasks = (
         const g = troubles.get(id) ?? troubles.set(id, { key, count: 0 }).get(id)!;
         g.why = sharedWhy(g.why, g.count, tr.why);
         g.count++;
-        // One whose time has passed waits behind another (`lastHold`), so it
-        // counts only where none is ahead.
-        if (
-          tr.until !== undefined &&
-          (g.until === undefined || soonest(Date.parse(tr.until)) < soonest(Date.parse(g.until)))
-        )
-          g.until = tr.until;
+        // One whose time has passed waits behind another, so it counts only
+        // where none is ahead.
+        if (tr.until === undefined) continue;
+        const until = liftsAt(t.id, tr.trouble.code, tr.until);
+        if (g.until === undefined || soonest(Date.parse(until)) < soonest(Date.parse(g.until)))
+          g.until = until;
       }
       const ids = new Set(rows.map((t) => t.id));
       for (const id of places.keys()) if (!ids.has(id)) places.delete(id);

@@ -10430,7 +10430,9 @@ export const makeSites = Effect.fn(function* (deps: {
         outages.set(id, since);
         const until = since + wait;
         if (at >= until) return undefined;
-        return { ...hold, until: Math.min(hold.until ?? until, until) };
+        // Its end is this step's own, so no other step asks for it.
+        const { wakes: _, ...own } = hold;
+        return { ...own, until: Math.min(hold.until ?? until, until) };
       };
       const started = yield* ask((e) =>
         Effect.gen(function* () {

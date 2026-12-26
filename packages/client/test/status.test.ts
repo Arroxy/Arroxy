@@ -348,7 +348,7 @@ it("when a download tries again reads as now once that time has come or passed, 
       },
       steps: [],
     }) as unknown as Task;
-  const [cooling, spaced] = [held("cooldown"), held("pacing")];
+  const [cooling, spaced, cut] = [held("cooldown"), held("pacing"), held("route_down")];
   const fetching = (eta: string) =>
     ({
       state: { _tag: "active" },
@@ -365,8 +365,9 @@ it("when a download tries again reads as now once that time has come or passed, 
       `${slow} (tries again now)`,
     );
     expect(statusText(x, statusOf(fetching(at(passed))))).toBe("1 B of 4 B · 2 B/s");
-    // One ahead of it took that turn.
+    // One ahead of it took that turn, or asked for it.
     expect(statusText(x, statusOf(spaced(at(passed))))).toBe("Spacing requests to example.com");
+    expect(statusText(x, statusOf(cut(at(passed))))).toBe("The route is down");
   }
   expect(statusText(x, statusOf(fetching(at(600))))).toBe("1 B of 4 B · 2 B/s · about 10 min left");
 });

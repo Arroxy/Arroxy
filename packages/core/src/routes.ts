@@ -15,9 +15,9 @@
 // proxy is checked when a request through it failed as one that may pass,
 // and found down it holds every request on it with `route_down`, before
 // any tool, slot or request; the first request offered once the last
-// check is `RECHECK` old checks again, waking every step held on it once
-// it answers.  What is down lives only in memory: a new core checks
-// afresh.
+// check is `RECHECK` old checks again, for every step held on it
+// (`Hold.wakes`), waking them all once it answers.  What is down lives only
+// in memory: a new core checks afresh.
 //
 // Host liveness is the same per host on a route, for every route, the
 // direct one included: a step's second request in a row to a host that got
@@ -303,10 +303,16 @@ export const makeRoutes = (
         { discard: true },
       ),
     );
-  const down = new Map<string, { since: Micros; checked: Micros }>();
+  // `wakes`: a wake at the end of its hold's time is on its way.
+  interface Down {
+    readonly since: Micros;
+    checked: Micros;
+    wakes?: boolean;
+  }
+  const down = new Map<string, Down>();
   const upKey = (key: string) => `route-up:${key}`;
   // A proxy of the computer's (the `system` route) is named as such.
-  const hold = (route: Route, d: { since: Micros; checked: Micros }): Hold => {
+  const holdOn = (route: Route, d: Down): Hold => {
     const own = route._tag === "proxy" && route.computer !== true;
     const read = own ? readProxyAddress(route.url) : undefined;
     // No check finds this one back: only another route ends the wait.
@@ -325,10 +331,33 @@ export const makeRoutes = (
       since: d.since,
       until: d.checked + RECHECK,
       keys: [upKey(routeKey(route)), ROUTE_KEY],
+      wakes: true,
       startNow: false,
       tryNow: false,
     };
   };
+  // The hold of a step on a route that is down, whose keys wake at its time.
+  // Each hold given sees to that, so a step offered a hair early, which gets
+  // the same hold again, has its wake too.  Never later than `RECHECK`, however
+  // the clock was set meanwhile; whole, so none counts as on its way that isn't.
+  const hold = (route: Route, d: Down) =>
+    Effect.gen(function* () {
+      const held = holdOn(route, d);
+      if (held.until === undefined || d.wakes === true) return held;
+      const key = routeKey(route);
+      const wait = Math.min(RECHECK, Math.max(0, Math.ceil(held.until - (yield* now))));
+      d.wakes = true;
+      yield* Effect.forkDetach(
+        Effect.andThen(
+          Effect.sleep(Duration.micros(BigInt(wait))),
+          Effect.suspend(() => {
+            d.wakes = false;
+            return down.get(key) === d ? onKey(upKey(key)) : Effect.void;
+          }),
+        ),
+      );
+      return held;
+    }).pipe(Effect.uninterruptible);
   return {
     // Before a request on `route`: its hold while the route is down,
     // checked again once the last check is `RECHECK` old.
@@ -344,10 +373,10 @@ export const makeRoutes = (
           down.set(key, { since: at, checked: at });
         const d = down.get(key);
         if (d === undefined) return undefined;
-        if (at >= d.checked && at < d.checked + RECHECK) return hold(route, d);
+        if (at >= d.checked && at < d.checked + RECHECK) return yield* hold(route, d);
         // Marked checked first, so the requests offered meanwhile hold.
         d.checked = at;
-        if (!(yield* proxyAnswers(route.url))) return hold(route, d);
+        if (!(yield* proxyAnswers(route.url))) return yield* hold(route, d);
         down.delete(key);
         yield* onKey(upKey(key));
         return undefined;
@@ -361,11 +390,11 @@ export const makeRoutes = (
         const key = routeKey(route);
         const was = down.get(key);
         if (was !== undefined && at >= was.checked && at < was.checked + RECHECK)
-          return hold(route, was);
+          return yield* hold(route, was);
         if (yield* proxyAnswers(route.url)) return undefined;
-        const d = { since: was?.since ?? at, checked: at };
+        const d: Down = { since: was?.since ?? at, checked: at };
         down.set(key, d);
-        return hold(route, d);
+        return yield* hold(route, d);
       }),
     // Before a step's request to `origin` on `route`: its wait while the
     // host is quiet.  Once the wait since the last check is over, or the

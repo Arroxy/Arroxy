@@ -1579,6 +1579,81 @@ it.effect(
     }).pipe(Effect.scoped),
 );
 
+// Bug: while a proxy was away, each of its checks offered every download that
+// waited on it: seconds of work every half minute with thousands.
+it.effect(
+  "each check of a proxy that is away has the queue offer a few of the downloads that wait on it, not all, a song's words are given up on in time though another waits longer ahead of them, and they go on once one finds it back",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const port = yield* Effect.scoped(listening());
+      h.set.route = { _tag: "proxy", url: `http://127.0.0.1:${port}` };
+      let offers = 0;
+      const went = new Set<string>();
+      const queue = yield* makeDispatcher(({ task, kind }) =>
+        Effect.gen(function* () {
+          offers++;
+          if (kind === "fetch")
+            return yield* h.sites.lyrics(
+              h.step(task, "fetch"),
+              "fixture",
+              Effect.succeed(aSong),
+              task === "patient",
+              h.onEnd(task),
+            );
+          const r = yield* h.probe(task, `http://fixture.test/item/${task}`);
+          if (r._tag === "started") went.add(task);
+          return r;
+        }),
+      );
+      const waiting = Array.from({ length: 40 }, (_, i) => `${i}`);
+      for (const [order, task] of waiting.entries())
+        yield* queue.ready({ task, kind: "probe", epoch: 1 }, { turn: "a", lane: "turn", order });
+      // What woke since, then the pass it brings.
+      const passed = Effect.gen(function* () {
+        for (const key of h.keys.splice(0)) yield* queue.wake(key);
+        yield* queue.caughtUp([], "1 minute");
+      });
+      yield* passed;
+      const first = went.size;
+      for (let n = 0; n < first; n++)
+        yield* h.finish(yield* h.call, { error: failing({ _tag: "backoff" }) });
+      yield* passed;
+      for (const [n, task] of ["patient", "words"].entries())
+        yield* queue.ready(
+          { task, kind: "fetch", epoch: 1 },
+          { turn: "a", lane: "turn", order: waiting.length + n },
+        );
+      yield* passed;
+      for (let check = 1; check <= 3; check++) {
+        const before = offers;
+        yield* TestClock.adjust("30 seconds");
+        // By itself, whatever else goes on.
+        const { keys } = queue.lastHold({ task: "39", kind: "probe", epoch: 1 })!;
+        expect(keys.some((k) => h.keys.includes(k))).toBe(true);
+        yield* passed;
+        expect(offers - before).toBeLessThan(10);
+        for (const task of ["30", "39"])
+          expect(queue.lastHold({ task, kind: "probe", epoch: 1 })?.until).toBe(
+            (check + 1) * 30 * S,
+          );
+      }
+      expect(went.size).toBe(first);
+      yield* TestClock.adjust("30 seconds");
+      yield* passed;
+      expect(yield* h.end).toMatchObject({ task: "words", e: { _tag: "done" } });
+      yield* queue.withdraw({ task: "patient", kind: "fetch", epoch: 1 });
+      yield* listening(port);
+      yield* TestClock.adjust("30 seconds");
+      yield* passed;
+      for (let n = first; n < waiting.length; n++) {
+        yield* h.finish(yield* h.call, { ok: probed("http://fixture.test/item/x") });
+        yield* passed;
+      }
+      expect(went.size).toBe(waiting.length);
+    }).pipe(Effect.scoped),
+);
+
 // This computer's proxy (the `system` route) holds as the user's own does,
 // in words that name the computer's.
 // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each

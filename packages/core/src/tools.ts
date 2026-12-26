@@ -1407,9 +1407,14 @@ export const makeTools = (config: ToolsConfig, deps: ToolsDeps) => {
       // for it, and falls back only once it has failed.
       if (s.phase._tag !== "running") {
         // No setup starts on a route found down: the step holds
-        // `route_down`, which lifts once the route answers.
+        // `route_down`, which lifts once the route answers, or once the tool
+        // is there another way, as when the user sets their own.
         const down = yield* deps.route.gate(buildSources(list, newest.build), at);
-        if (down !== undefined) return (yield* fallback) ?? ({ _tag: "hold", hold: down } as const);
+        if (down !== undefined)
+          return (
+            (yield* fallback) ??
+            ({ _tag: "hold", hold: { ...down, keys: [...down.keys, toolKey(tool)] } } as const)
+          );
         if (have._tag === "broken") {
           const cleared = yield* clearBroken(s, tool, have, at);
           if (cleared._tag === "failed") return yield* failed(cleared);
