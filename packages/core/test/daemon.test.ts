@@ -442,7 +442,7 @@ it.effect("looks at its install's update feed when its build ships no tools", ()
     const feed = yield* feedIn(data);
     const daemon = yield* inProcess(data, undefined, feed.file);
     yield* daemon.next("ready");
-    expect(yield* feed.asked).toMatch(/^\/feed\/latest(-mac|-linux)?\.yml$/);
+    expect(yield* feed.asked).toMatch(/^\/feed\/latest(-mac|-linux|-linux-arm64)?\.yml$/);
     const c = yield* greetIn(data);
     c.send({ _tag: "stop" });
     expect(yield* Fiber.join(daemon.fiber)).toBe(0);
@@ -462,7 +462,7 @@ it.effect(
         bypass: [],
       });
       yield* daemon.next("ready");
-      expect(yield* feed.asked).toMatch(/^\/feed\/latest(-mac|-linux)?\.yml$/);
+      expect(yield* feed.asked).toMatch(/^\/feed\/latest(-mac|-linux|-linux-arm64)?\.yml$/);
       const c = yield* greetIn(data);
       c.send({ _tag: "stop" });
       expect(yield* Fiber.join(daemon.fiber)).toBe(0);
