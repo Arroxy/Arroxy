@@ -352,11 +352,11 @@ const taskTitle = (t: Obj): string | undefined =>
   typeof t["name"] === "string" && t["name"] !== "" ? t["name"] : undefined;
 
 /** An input of a request as the person gave it: its link, its file's path, or the result it remakes. */
-export const inputText = (input: Obj): string =>
+export const inputText = (input: Obj, { name }: Pick<Wording, "name">): string =>
   input["_tag"] === "link"
     ? String(input["url"])
     : input["_tag"] === "file"
-      ? String(input["path"])
+      ? name.ownPath(String(input["path"]))
       : input["_tag"] === "result"
         ? say("words.resultInput", { id: String(input["id"]) })
         : JSON.stringify(input);
@@ -364,14 +364,14 @@ export const inputText = (input: Obj): string =>
 // A request by what was added, how many downloads it made and when, which
 // tell one from another: the core's message only counts its tasks.  None
 // for a record shaped as no client here knows.
-const requestName = (r: Obj): string | undefined => {
+const requestName = (r: Obj, w: Wording): string | undefined => {
   const inputs = (r["spec"] as Obj | undefined)?.["inputs"];
   const at = (r["added"] as Obj | undefined)?.["at"];
   const groups = r["tasks"];
   if (!Array.isArray(inputs) || inputs.length === 0 || typeof at !== "string") return undefined;
   if (!Array.isArray(groups)) return undefined;
   return say("words.request", {
-    input: inputText(inputs[0] as Obj),
+    input: inputText(inputs[0] as Obj, w),
     more: inputs.length - 1,
     count: (groups as ReadonlyArray<Obj>).reduce(
       (n, g) => n + (typeof g["count"] === "number" ? g["count"] : 0),
@@ -389,7 +389,7 @@ const requestName = (r: Obj): string | undefined => {
  * downloads it made and when; any other record by the core's message.
  */
 export const recordName = (r: Obj, w: Wording = plainWording): string => {
-  if (r["_tag"] === "add") return requestName(r) ?? String(r["message"]);
+  if (r["_tag"] === "add") return requestName(r, w) ?? String(r["message"]);
   if (r["_tag"] === "task") {
     // The core's message names the task itself; a status worded here doesn't.
     const status = w.status(r);

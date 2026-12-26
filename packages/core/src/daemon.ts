@@ -695,6 +695,7 @@ export const runDaemon = (
           : { computerProxy: (changed) => cachedComputerProxy(systemProxy, now, changed) }),
         routeChanged: Effect.suspend(() => routeChanged),
         ownToolCheck: (tool, file) => host.ownToolProblem(tool, file),
+        ownPath: (file) => host.ownPath(file),
         // `~/…` as the File source reads it (below).
         statFile: (file) =>
           Effect.suspend(() => Effect.flatMap(host.folderAt(file), (at) => host.files.stat(at))),
@@ -908,6 +909,12 @@ export const runDaemon = (
           cookiesFile: Effect.flatMap(settings.signIns.cookiesFile, (file) =>
             file === undefined ? Effect.succeed(undefined) : host.folderAt(file),
           ),
+          // So is a browser's profile given as a folder.
+          browser: Effect.flatMap(settings.signIns.browser, (b) =>
+            b?.profile === undefined || !path.isAbsolute(b.profile)
+              ? Effect.succeed(b)
+              : Effect.map(host.folderAt(b.profile), (profile) => ({ ...b, profile })),
+          ),
         },
         hostsOf: rules.hostsOf,
         keyOf: rules.keyOf,
@@ -1021,6 +1028,7 @@ export const runDaemon = (
         retryTool: (tool) => host.retryTool(tool as never),
         open: host.open,
         encoders: () => media.encoderRows(),
+        picked: () => host.picked(),
         // Forked, so no write waits on a card's trial.
         testEncoder: (encoder) => Effect.forkIn(media.testEncoder(encoder), core),
         encoderNumbers: Effect.map(settings.media, (m) => m.numbers),

@@ -59,7 +59,15 @@ import {
 } from "./report.ts";
 import { language, say, wordsFor } from "./say.ts";
 import { howManyValue, keepValue, lengthOf, setPairs, stateOf, usage, usageSay } from "./values.ts";
-import { noticeLines, Offered, recordName, rowLength, type TaskWait, Wording } from "./words.ts";
+import {
+  inputText,
+  noticeLines,
+  Offered,
+  recordName,
+  rowLength,
+  type TaskWait,
+  Wording,
+} from "./words.ts";
 
 type Obj = { readonly [k: string]: unknown };
 
@@ -2118,9 +2126,7 @@ export const planCommand = (view: SchemaView) => {
               .map((p) =>
                 leftOut(p) !== undefined
                   ? [
-                      String(
-                        (p.input!.input as Obj)["url"] ?? (p.input!.input as Obj)["path"] ?? "",
-                      ),
+                      inputText(p.input!.input as Obj, w),
                       `  ${say("report.skipped", { why: leftOut(p)! })}`,
                     ].join("\n")
                   : [

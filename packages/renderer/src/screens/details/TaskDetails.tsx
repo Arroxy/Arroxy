@@ -1047,7 +1047,7 @@ function Files({ t }: { t: Task }) {
                   lost ? (
                     <bdi
                       key={f}
-                      title={f}
+                      title={x.name.ownPath(f)}
                       className="block break-all font-mono text-xs text-muted-foreground"
                       dir="ltr"
                     >

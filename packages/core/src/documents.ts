@@ -12,7 +12,7 @@
 
 import { execFile } from "node:child_process";
 import * as path from "node:path";
-import { Effect } from "effect";
+import { Cause, Effect, Exit } from "effect";
 import { type Files, dataFolderFiles as plainFiles } from "./files.ts";
 import type { Mount } from "./host.ts";
 
@@ -44,7 +44,8 @@ const WAITING = 4;
 /**
  * Adds each picked folder that opens now to a mount table.  What gives no
  * answer for `noAnswer` ms, or an error, stays as it last was; while `WAITING`
- * of them wait, so does every other, and none is looked at.
+ * of them wait, so does every other, and none is looked at.  Each look tells
+ * `seen` every document but those of a single file.
  */
 export const pickedLook = (
   ops: {
@@ -53,6 +54,7 @@ export const pickedLook = (
     readonly noAnswer: number;
   },
   files: Pick<Files, "readdir" | "stat"> = plainFiles,
+  seen: (documents: ReadonlyArray<string>) => Effect.Effect<void> = () => Effect.void,
 ) => {
   const waiting = new Set<string>();
   const ask = <A>(at: string, look: Effect.Effect<A, unknown>, before: A) =>
@@ -78,6 +80,7 @@ export const pickedLook = (
   const folders = new Map<string, ReadonlyArray<Mount>>();
   // Documents of a single file, as one dropped on the window: never a folder.
   const single = new Set<string>();
+  const awayFiles = new Set<string>();
   const folderIn = (document: string) =>
     Effect.gen(function* () {
       const found: Array<Mount> = [];
@@ -87,11 +90,20 @@ export const pickedLook = (
         if (s?.dir === true) found.push({ point, type: PICKED, source: PORTAL, instance: s.id });
         else if (s !== undefined) single.add(document);
       }
+      // One that shows nothing is of a folder or of a file that is away: the
+      // portal lets nobody write in the folder it makes for a picked folder,
+      // and does in one for a single file.
+      if (found.length === 0 && !single.has(document)) {
+        const s = yield* files.stat(document);
+        if (s !== undefined && (s.mode & 0o200) !== 0) awayFiles.add(document);
+        else awayFiles.delete(document);
+      }
       return found;
     });
   return (mounts: ReadonlyArray<Mount>): Effect.Effect<ReadonlyArray<Mount>> =>
     Effect.gen(function* () {
       const picked: Array<Mount> = [];
+      const given: Array<string> = [];
       for (const m of mounts) {
         if (m.type !== PORTAL) continue;
         const all = yield* ask(m.point, files.readdir(m.point), documents.get(m.point) ?? []);
@@ -106,7 +118,13 @@ export const pickedLook = (
           { concurrency: WAITING },
         );
         picked.push(...found.flat());
+        given.push(
+          ...all
+            .map((id) => path.join(m.point, id))
+            .filter((d) => !single.has(d) && !awayFiles.has(d)),
+        );
       }
+      yield* seen(given);
       return [...mounts, ...picked];
     });
 };
@@ -124,6 +142,158 @@ export const pickedId = (m: Mount, files: Pick<Files, "driveSize">) =>
     const size = yield* Effect.orElseSucceed(files.driveSize(m.point), () => undefined);
     return own === undefined || size === undefined ? undefined : `picked:${size}:${own}`;
   });
+
+/** A picked folder: `at`, a path the core reaches it by, and its `own` on the computer. */
+export interface OwnFolder {
+  readonly at: string;
+  readonly own: string;
+}
+// How long an own path is waited for: the portal's question gives up after 5 s.
+const ASK_WAIT = "6 seconds";
+// The longest wait between two askings, in seconds.  A portal that failed until
+// then, for a minute or more, may never answer, so nothing is held for it.
+const LONGEST_WAIT = 60;
+/**
+ * The own paths of the picked folders `seen` is told of (`pickedLook`), each
+ * asked of the portal in the background until it answers, a while longer apart
+ * each time; never again of a portal too old for the question.  `changed` runs
+ * when what `folders` answers does, and when `unsure` may have ended.
+ * `runtime`, the person's runtime folder, is where the system's dialog names a
+ * document (`<runtime>/doc`); its files are read by the portal's mount, which
+ * that links to, so a folder has a path by each.
+ */
+export const ownFolders = (o: {
+  readonly changed: Effect.Effect<void>;
+  readonly ask?: AskPortal;
+  readonly runtime?: string | undefined;
+}) => {
+  const own = new Map<string, string>(); // by the document's path
+  const asked = new Set<string>();
+  const unknown = new Set<string>(); // those asked for that no answer came for yet
+  let documents: ReadonlyArray<string> = [];
+  let tooOld = false;
+  let told = "[]";
+  let asking: Promise<unknown> = Promise.resolve();
+  const folders = (): ReadonlyArray<OwnFolder> =>
+    documents.flatMap((d) => {
+      const its = own.get(d);
+      if (its === undefined) return [];
+      const name = path.join(path.basename(d), path.basename(its));
+      const under = [path.dirname(d), ...(o.runtime ? [path.join(o.runtime, "doc")] : [])];
+      return [...new Set(under)].map((root) => ({ at: path.join(root, name), own: its }));
+    });
+  const tell = Effect.suspend(() => {
+    const now = JSON.stringify(folders());
+    if (now === told) return Effect.void;
+    told = now;
+    return Effect.ignoreCause(o.changed);
+  });
+  // `fresh` are waited for no more: whatever they held looks again.
+  const settle = (fresh: ReadonlyArray<string>) =>
+    Effect.suspend(() => {
+      if (fresh.filter((d) => unknown.delete(d)).length > 0) told = "";
+      return tell;
+    });
+  // `first` runs once the portal answered or failed for the first time.
+  const askFor = (fresh: ReadonlyArray<string>, first: () => void) =>
+    Effect.gen(function* () {
+      let still = fresh;
+      for (let wait = 1; !tooOld; wait = Math.min(wait * 2, LONGEST_WAIT)) {
+        still = fresh.filter((d) => documents.includes(d));
+        const got = yield* Effect.exit(
+          ownPaths(
+            still.map((d) => path.basename(d)),
+            o.ask,
+          ),
+        );
+        if (Exit.isSuccess(got)) {
+          for (const d of still) {
+            const its = got.value.get(path.basename(d));
+            if (its !== undefined) own.set(d, its);
+          }
+          break;
+        }
+        const why = Cause.squash(got.cause);
+        // No such question, or no `gdbus` to ask it with.
+        tooOld = /UnknownMethod|ENOENT/.test(String(why));
+        if (wait < LONGEST_WAIT)
+          yield* Effect.logInfo("the desktop doesn't tell where picked folders are", why);
+        first();
+        if (wait === LONGEST_WAIT) yield* settle(fresh);
+        if (!tooOld) yield* Effect.sleep(wait * 1000);
+      }
+      // One that had left, as all do while the portal starts again, wasn't
+      // asked for: it is once it is back.
+      for (const d of fresh) if (!still.includes(d)) asked.delete(d);
+      yield* settle(fresh);
+    }).pipe(Effect.ensuring(Effect.sync(first)));
+  /**
+   * Where the core reaches `file`, given by its own path on the computer: in
+   * the picked folder the portal says is there, the innermost; undefined in
+   * none.  Of two documents of that one folder, as when it was picked again,
+   * the one that opens (`mounts`).  Where none does, the file is offline to every
+   * read, and never looked for in a picked folder around it: another drive, or
+   * none, may be at that place there.  So a path a person typed never leads to
+   * another folder that took the picked one's place.
+   */
+  const at = (file: string, mounts: ReadonlyArray<Mount>): string | undefined => {
+    const open = new Set(mounts.filter(isDocument).map((m) => path.dirname(m.point)));
+    return documents
+      .flatMap((d) => {
+        const its = own.get(d);
+        if (its === undefined) return [];
+        const rest = path.relative(its, file);
+        return rest === ".." || rest.startsWith(`..${path.sep}`)
+          ? []
+          : [{ at: path.join(d, path.basename(its), rest), own: its, open: open.has(d) }];
+      })
+      .toSorted((a, b) => b.own.length - a.own.length || Number(b.open) - Number(a.open))[0]?.at;
+  };
+  return {
+    folders,
+    seen: (now: ReadonlyArray<string>): Effect.Effect<void> =>
+      Effect.suspend(() => {
+        documents = now;
+        const fresh = tooOld ? [] : now.filter((d) => !asked.has(d));
+        if (fresh.length === 0) return tell;
+        for (const d of fresh) {
+          asked.add(d);
+          unknown.add(d);
+        }
+        const { promise, resolve } = Promise.withResolvers<void>();
+        asking = Promise.all([asking, promise]);
+        return Effect.asVoid(Effect.forkDetach(askFor(fresh, resolve)));
+      }),
+    /** Whether the last look at the portal's mount `here` saw the picked folder that `real` is in. */
+    saw: (real: string, here: Mount): boolean => {
+      const [id = ""] = path.relative(here.point, real).split(path.sep);
+      return documents.includes(path.join(here.point, id));
+    },
+    at,
+    /** `at`, once the portal has answered for what was seen, or failed to. */
+    reached: (file: string, mounts: ReadonlyArray<Mount>) =>
+      Effect.map(
+        Effect.timeoutOption(
+          Effect.promise(() => asking),
+          ASK_WAIT,
+        ),
+        () => at(file, mounts),
+      ),
+    /**
+     * Whether a path may yet turn out to be in a picked folder: the portal
+     * hasn't answered for one, and hasn't failed for long (`LONGEST_WAIT`).
+     */
+    unsure: () => !tooOld && unknown.size > 0,
+    /** A picked folder's path, or one in it, by its own path; any other as it is. */
+    ownPath: (file: string): string => {
+      for (const f of folders()) {
+        const rest = path.relative(f.at, file);
+        if (rest !== ".." && !rest.startsWith(`..${path.sep}`)) return path.join(f.own, rest);
+      }
+      return file;
+    },
+  };
+};
 
 /** Runs the portal's own question and gives what it printed; a test's is a stand-in. */
 export type AskPortal = (args: ReadonlyArray<string>) => Effect.Effect<string, unknown>;

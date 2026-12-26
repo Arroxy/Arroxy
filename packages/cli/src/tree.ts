@@ -2835,7 +2835,7 @@ const recordText = (
       if (valueLines === undefined)
         lines.push(`  ${say("tree.settingValue", { value: settingValueOf(r, w) })}`);
     } else if (k === "inputs" && r["_tag"] === "add" && Array.isArray(v))
-      lines.push("  inputs:", ...(v as ReadonlyArray<Obj>).map((x) => `    ${inputText(x)}`));
+      lines.push("  inputs:", ...(v as ReadonlyArray<Obj>).map((x) => `    ${inputText(x, w)}`));
     else if (k === "speedLimit" && typeof v === "number")
       lines.push(`  ${flagName(k)}: ${measureText("rate", v)}`);
     // Once at a time: by the flag that sets it, on the person's own clock.

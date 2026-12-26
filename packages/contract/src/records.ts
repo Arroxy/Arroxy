@@ -973,6 +973,15 @@ const ToolRow = struct({
   path: opt(OwnText),
 });
 
+// A folder the core reaches at a path that isn't the folder's own on the
+// computer, as Arroxy's Flatpak reaches one picked in the desktop's dialog:
+// `/run/user/1000/doc/1f932f54/FAT` for `/media/ann/FAT`.  A client shows
+// `at`, and any path under it, as `own` with the same rest; what it opens
+// or sends back keeps the path as the core gave it.  `own` is where the
+// folder was when it was picked, so it is no proof that it is still there,
+// or that the core can write to that path.
+export const PickedFolder = struct({ at: Path, own: Path });
+
 // The queue and the core's own state.  Its `revision` is the queue's: it
 // moves with the queue's want and what its tasks' writes change, never
 // with the core's own notices, which stand and lift as a hold does; a
@@ -1031,6 +1040,10 @@ export const QueueRecord = record("queue", OwnText, QueueOne, {
   // Convert's encoders on this computer, the processor's first; each row's
   // Test again and Restore are this record's actions naming its encoder.
   encoders: opt(arr(EncoderRow)),
+  // The folders the core reaches at another path than their own, one row for
+  // each path it may give one by.  Absent when there are none, and where the
+  // desktop is too old to say.
+  picked: opt(arr(PickedFolder)),
   update: opt(
     struct({
       version: OwnText,

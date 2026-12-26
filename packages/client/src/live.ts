@@ -39,7 +39,7 @@ import { FindPage, WatchEvent } from "@arroxy/contract/calls";
 import { type Projected, TaskRecord } from "@arroxy/contract/records";
 import type { Read } from "@arroxy/contract/codec";
 import { read, readProjected } from "@arroxy/contract/decode";
-import { type Names, names, namesQuery, noNames } from "./names.ts";
+import { type Names, names, namesQuery, noNames, pickedIn } from "./names.ts";
 import {
   ConnectError,
   connectFailureLine,
@@ -190,7 +190,12 @@ export type LiveState = {
   readonly daemonStarted?: string;
   /** Each followed watch's records by name, once its first snapshot is live, or before, `coming` or `filling`. */
   readonly sets: Readonly<Record<string, Watched>>;
-  /** The core's names for its sites and tools; none until it answers. */
+  /**
+   * The core's names for its sites and tools; none until it answers.  Its
+   * `picked` is the queue record's, for a window that follows it, and the
+   * object stays the same until a name or a picked folder changes, since
+   * every row that shows a path is drawn from it.
+   */
   readonly names: Names;
 };
 
@@ -649,6 +654,16 @@ export const liveOn = (
     f.showsAt = performance.now() + fillsAgain(f.pending!.size);
     publish(name, f);
   };
+  const withPicked = (n: Names, picked: Names["picked"]): Names => {
+    const { picked: _was, ...rest } = n;
+    return picked === undefined ? rest : { ...rest, picked };
+  };
+  // The queue's record comes about every second, most often with the same folders.
+  const namePicked = (picked: Names["picked"]) => {
+    if (JSON.stringify(picked) !== JSON.stringify(state.names.picked))
+      setState({ names: withPicked(state.names, picked) });
+  };
+
   const apply = (name: string, f: Follow, e: Event) => {
     if (e._tag === "unknown") return; // an event this client doesn't know: nothing it shows
     if (e._tag === "reset") {
@@ -662,7 +677,9 @@ export const liveOn = (
         // A record this client can't read as any type it knows: nothing a screen can show.
         if (e.record._tag === "unknown") return;
         const k = refKey(e.record.ref);
-        (f.pending ?? f.held).set(k, newestOf(f, k, e.record, e.view));
+        const record = newestOf(f, k, e.record, e.view);
+        (f.pending ?? f.held).set(k, record);
+        if (record._tag === "queue") namePicked(pickedIn(record));
         if (f.set === undefined && f.pending?.size === FIRST_ROWS && isListed(f.of)) {
           f.set = { records: f.held, coming: new Map(f.pending) };
           setSet(name, f.set);
@@ -885,15 +902,17 @@ export const liveOn = (
   }
 
   // The names `s`'s core gives, none from one that refuses, or nothing
-  // new from a session that closed first.
+  // new from a session that closed first.  The picked folders stay until the
+  // queue's record says others: a watch that resumes may send none.
   const askNames = (s: Session) =>
-    Effect.map(Effect.exit(s.call("find", namesQuery)), (r): { names?: Names } =>
-      Exit.isSuccess(r)
-        ? { names: names(r.value) }
+    Effect.map(Effect.exit(s.call("find", namesQuery)), (r): { names?: Names } => {
+      const given = Exit.isSuccess(r)
+        ? names(r.value)
         : Option.getOrUndefined(Cause.findErrorOption(r.cause)) instanceof Refused
-          ? { names: noNames }
-          : {},
-    );
+          ? noNames
+          : undefined;
+      return given === undefined ? {} : { names: withPicked(given, state.names.picked) };
+    });
 
   // One attempt: from a ready daemon, a session held until it closes.
   const attempt = Effect.scoped(

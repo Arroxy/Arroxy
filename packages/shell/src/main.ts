@@ -74,7 +74,7 @@ import { say, speak } from "./say.ts";
 import { webPage } from "./opening.ts";
 import { graphicsOf } from "./graphics.ts";
 import { type DeviceSeen, devicePrefs, type NeedsSeen, useNames } from "./status.ts";
-import { names, namesQuery } from "@arroxy/client/names";
+import { names, namesQuery, noNames, pickedIn } from "@arroxy/client/names";
 import type { AgentApp } from "@arroxy/client/bridge";
 import { hostApps } from "@arroxy/os/hostCommand";
 import { addTo, type AppsHost } from "./agentApps.ts";
@@ -662,7 +662,8 @@ const session = Effect.scoped(
     question.opened();
     // The sites and tools the core names, for the words of what the shell tells.
     const served = yield* Effect.exit(s.call("find", namesQuery));
-    useNames(Exit.isSuccess(served) ? names(served.value) : undefined);
+    const named = Exit.isSuccess(served) ? names(served.value) : noNames;
+    useNames(named);
     shown?.connect(core);
     browser?.connect(core);
     const b = browser;
@@ -694,6 +695,8 @@ const session = Effect.scoped(
     yield* Effect.addFinalizer(() => Effect.sync(() => ((queue = undefined), seeQueue(undefined))));
     yield* follow(s, { _tag: "queue" }, (q) => {
       queue = q;
+      const picked = pickedIn(q);
+      useNames(picked === undefined ? named : { ...named, picked });
       takesOld?.queue(q);
       shown?.queue(q);
       seeQueue(q);

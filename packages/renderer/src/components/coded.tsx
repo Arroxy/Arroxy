@@ -15,7 +15,7 @@ import { type Task, useStoreNow } from "@/store";
 import { type Status, statusText, titleOf } from "@/view/task";
 import { bareWords, valueText } from "@/view/value";
 import { pathsIn } from "@arroxy/client/text";
-import { type Coded, type CodeKind, useHomeShort, useText } from "@/i18n";
+import { type Coded, type CodeKind, usePathWords, useText } from "@/i18n";
 
 // Marks where a path goes in the catalog's words: U+E000, a private-use
 // character no catalog holds.
@@ -54,8 +54,8 @@ export function StatusWords({ s }: { s: Status }) {
 export function PlaceText({ place }: { place: string }) {
   const x = useText();
   const short = valueText(bareWords(x), "folder", place);
-  const { placeFolder } = x.name;
-  const full = valueText({ ...x, name: { placeFolder } }, "folder", place);
+  const { placeFolder, ownPath } = x.name;
+  const full = valueText({ ...x, name: { placeFolder, homeShort: ownPath } }, "folder", place);
   return (
     <Hinted
       hint={full}
@@ -197,9 +197,10 @@ export const folderOf = (path: string): string | undefined => {
 export function PathText({ path, copy: copyable = true }: { path: string; copy?: boolean }) {
   const x = useText();
   const { folders, name } = pathCut(x.name.homeShort(path));
+  const whole = x.name.ownPath(path);
   const now = useStoreNow();
   const copy = () =>
-    void (navigator.clipboard?.writeText(path) ?? Promise.reject(new Error("No clipboard")))
+    void (navigator.clipboard?.writeText(whole) ?? Promise.reject(new Error("No clipboard")))
       .then(
         () => true,
         () => false,
@@ -208,7 +209,7 @@ export function PathText({ path, copy: copyable = true }: { path: string; copy?:
   return (
     <span className="inline-flex max-w-full min-w-0 items-center gap-0.5 align-bottom">
       <Hinted
-        hint={path}
+        hint={whole}
         render={
           <code
             tabIndex={0}
@@ -248,14 +249,14 @@ export function PathText({ path, copy: copyable = true }: { path: string; copy?:
  * screen shows on a line it can't wrap (DESIGN.md, Typography).
  */
 export function PathEnd({ path, className }: { path: string; className?: string }) {
-  const homeShort = useHomeShort();
+  const { homeShort, ownPath } = usePathWords();
   return (
     // The outer span lays out in the page's direction, so `ms-auto` means
     // what it says, and names the page's start side; the inner one cuts the
     // start, right to left, and aligns a path that fits to that side, which
     // Chromium's `match-parent` would put at the inner span's own start.
     <span
-      title={path}
+      title={ownPath(path)}
       className={cn("min-w-0 font-mono [--path-start:left] rtl:[--path-start:right]", className)}
     >
       <span dir="rtl" className="block truncate [text-align:var(--path-start)]">

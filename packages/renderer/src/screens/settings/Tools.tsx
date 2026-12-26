@@ -156,7 +156,7 @@ function ToolLine({ tool }: { tool: string }) {
         <>
           {about ? <span className="block">{about}</span> : null}
           {row?.path ? (
-            <span className="block" dir="auto" title={row.path}>
+            <span className="block" dir="auto" title={x.name.ownPath(row.path)}>
               {row.version
                 ? x.t("settings.toolOwnVersion", {
                     version: row.version,

@@ -2,7 +2,7 @@
 // first, then the English the core serves, then the key; and what it reads
 // them from, the names' own `find` or a whole schema record.
 import { expect, it } from "vitest";
-import { enumMessages, names, namer, noNames, popular } from "../src/names.ts";
+import { enumMessages, names, namer, noNames, ownPathsIn, popular } from "../src/names.ts";
 import { catalogs } from "../src/catalogs.ts";
 import { type Translate, translator } from "../src/text.ts";
 
@@ -193,6 +193,35 @@ it("reads the names from their own find or a whole schema record, leaving out an
   expect(namer(translator("en", catalogs), noNames).places).toEqual([]);
   // A core that serves no `off` turns no area off.
   expect(names({ _tag: "records", records: [] })).toEqual({ ...noNames, off: new Set() });
+});
+
+it("shows a folder the core reaches at another path, and what is in it, by its own path everywhere but in what goes back to the core, and a folder beside it as it is", () => {
+  const at = "/run/user/1000/doc/1f932f54/FAT";
+  const home = "/run/user/1000/doc/ab12/Films";
+  const picked = [
+    { at, own: "/media/ann/FAT" },
+    { at: home, own: "/home/ann/Films" },
+  ];
+  const name = namer(translator("en", catalogs), { ...noNames, home: "/home/ann", picked });
+  expect([at, `${at}/a.mp4`, `${at}2/a.mp4`, `${home}/b.mp4`].map(name.homeShort)).toEqual([
+    "/media/ann/FAT",
+    "/media/ann/FAT/a.mp4",
+    `${at}2/a.mp4`,
+    "~/Films/b.mp4",
+  ]);
+  expect(name.ownPath(`${home}/b.mp4`)).toBe("/home/ann/Films/b.mp4");
+  const call = { _tag: "edit", batch: [{ patch: { file: `${at}/a.mp4` } }] };
+  expect(
+    ownPathsIn(picked)({
+      files: [`${at}/a.mp4`, `${at}2/a.mp4`],
+      message: `No room in ${at}. Not ${at}2`,
+      actions: [{ params: { path: at }, call }],
+    }),
+  ).toEqual({
+    files: ["/media/ann/FAT/a.mp4", `${at}2/a.mp4`],
+    message: `No room in /media/ann/FAT. Not ${at}2`,
+    actions: [{ params: { path: "/media/ann/FAT" }, call }],
+  });
 });
 
 it("names the videos place Movies where its served folder is called that, and Videos where it isn't, for every client", () => {

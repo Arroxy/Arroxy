@@ -60,7 +60,9 @@ export function ToneIcon({ tone, className }: { tone: Tone; className?: string }
 export function useStatusText() {
   const x = useText();
   type Ended = "relative" | "timeOfDay" | "dateTime";
-  const whole = { ...x, code: (kind: CodeKind, c: Coded) => x.code(kind, c, pathsIn(kind, c)) };
+  const paths = (kind: CodeKind, c: Coded) =>
+    Object.fromEntries(Object.entries(pathsIn(kind, c)).map(([p, at]) => [p, x.name.ownPath(at)]));
+  const whole = { ...x, code: (kind: CodeKind, c: Coded) => x.code(kind, c, paths(kind, c)) };
   return Object.assign((s: Status, ended: Ended = "relative") => statusText(x, s, ended), {
     whole: (s: Status, ended: Ended = "relative") => statusText(whole, s, ended),
   });

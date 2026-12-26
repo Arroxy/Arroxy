@@ -11,6 +11,7 @@
 import { Cause, Effect, Exit, Scope } from "effect";
 import { connect, ensure, offersFor, type Start } from "@arroxy/client/node/connect";
 import { catalogs } from "@arroxy/client/catalogs";
+import { ownPathsIn, pickedIn, pickedQuery } from "@arroxy/client/names";
 import { ConnectError, connectFailureText, Refused, type Session } from "@arroxy/client/session";
 import { translator } from "@arroxy/client/text";
 import { thisInstall } from "@arroxy/os/installKind";
@@ -113,7 +114,12 @@ interface Open {
 export interface Core {
   /** The agent app's own name, said as the session opens: the first one named holds, as one app starts one adapter. */
   readonly calledBy: (agent: string | undefined) => void;
-  /** One contract call, answered as JSON; rejects with `CallFailed`. */
+  /**
+   * One contract call, answered as JSON; rejects with `CallFailed`.  In both,
+   * a path in a folder the core reaches at another path is the folder's own,
+   * which the agent and the person can use, but for the parts an agent sends
+   * back, such as an action's call (`ownPathsIn`).
+   */
   readonly call: (method: string, payload: unknown, signal?: AbortSignal) => Promise<unknown>;
   /** Ends the session, if one is open. */
   readonly close: () => Promise<void>;
@@ -185,11 +191,18 @@ export const makeCore = (folder: string, start: Start | undefined, replaces = fa
       } catch (e) {
         throw e instanceof ConnectError ? failed(e, canStart, replaces) : e;
       }
+      // Asked after each call, so a folder just picked reads right at once; a
+      // core that can't say leaves every path as it gives it.
+      const own = async <T>(answer: T): Promise<T> => {
+        const got = await settle(o.session.call("get", pickedQuery)).catch(() => undefined);
+        return ownPathsIn(pickedIn(got))(answer);
+      };
       try {
-        return await settle(o.session.call(method, sizesRead(method, payload)), signal);
+        return await own(await settle(o.session.call(method, sizesRead(method, payload)), signal));
       } catch (e) {
         // The core's refusal, its site text marked as data (`untrusted.ts`).
-        if (e instanceof Refused) throw new CallFailed(wrap(e.refusal, answerOf("refusal")) as Obj);
+        if (e instanceof Refused)
+          throw new CallFailed(wrap(await own(e.refusal), answerOf("refusal")) as Obj);
         if (e instanceof ConnectError) throw failed(e, canStart, replaces);
         throw e;
       }

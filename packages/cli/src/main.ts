@@ -63,7 +63,7 @@ import { hostCommand, hostConfig, hostLine, hostPrompt } from "@arroxy/os/hostCo
 import { thisInstall } from "@arroxy/os/installKind";
 import { checkout } from "@arroxy/os/dataFolder";
 import type * as Adapter from "@arroxy/mcp/main";
-import { everyProfileName, noNames } from "@arroxy/client/names";
+import { everyProfileName, noNames, pickedIn, pickedQuery } from "@arroxy/client/names";
 import { ChangedLines, Headline, Offered, plainWording, Wording, wordingOf } from "./words.ts";
 
 const about = "Download and manage downloads through the Arroxy core";
@@ -353,7 +353,7 @@ export const online = (view: SchemaView, argv: ReadonlyArray<string>, root = com
     Effect.provideService(Offered, (record, action) => offeredCommand(view, record, action)),
     Effect.provideService(Headline, headline),
     Effect.provideService(ChangedLines, (r, changed, w) => changedLines(view, r, changed, w)),
-    Effect.updateService(Core, forText),
+    Effect.updateService(Core, (c) => forText(c, view.names.picked)),
     // A size typed anywhere in a call goes as bytes, a raw call's and an
     // action's slot included.
     Effect.updateService(Core, (c) => ({
@@ -521,8 +521,9 @@ export const program = (
         ),
       );
       if (session === undefined) return;
-      // A core that refuses or fails the profiles leaves them named by key, which is no error.
-      const [record, profiles] = yield* Effect.all(
+      // A core that refuses or fails the profiles leaves them named by key, and one that does the
+      // picked folders leaves their paths as it gives them, which `--json` prints anyway: no error.
+      const [record, profiles, picked] = yield* Effect.all(
         [
           session.call("get", { ref: { _tag: "schema" } }).pipe(
             Effect.catchTag("Refused", (r) => refused(r).pipe(Effect.provideService(Json, json))),
@@ -533,8 +534,14 @@ export const program = (
           everyProfileName((q) => session.call("find", q)).pipe(
             Effect.catch(() => Effect.succeed(noNames.profiles)),
           ),
+          json
+            ? Effect.succeed(undefined)
+            : session.call("get", pickedQuery).pipe(
+                Effect.map(pickedIn),
+                Effect.catch(() => Effect.succeed(undefined)),
+              ),
         ],
-        { concurrency: 2 },
+        { concurrency: 3 },
       );
       const view = yield* Effect.try({
         try: () => readSchema(record as never),
@@ -552,7 +559,8 @@ export const program = (
         ),
       );
       // A core that went away mid-command is no core, whichever command ran.
-      return yield* online({ ...view, names: { ...view.names, profiles } }, argv).pipe(
+      const named = { ...view.names, profiles, ...(picked === undefined ? {} : { picked }) };
+      return yield* online({ ...view, names: named }, argv).pipe(
         Effect.catchTag("ConnectError", (e) =>
           noCore(e, folder).pipe(Effect.provideService(Json, json)),
         ),

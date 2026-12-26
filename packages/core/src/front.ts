@@ -504,6 +504,9 @@ export const makeFront = (deps: {
   // Media's encoders on this computer, as the queue's record lists them;
   // Test again of one; and the user's numbers, whose rows Restore drops.
   readonly encoders?: () => ReadonlyArray<EncoderRow>;
+  // The folders picked in the Flatpak, each path the core gives one by with
+  // the folder's own (Host's `picked`).
+  readonly picked?: () => ReadonlyArray<{ readonly at: string; readonly own: string }>;
   readonly testEncoder?: (encoder: string) => Effect.Effect<unknown>;
   readonly encoderNumbers?: Effect.Effect<EncoderNumbers>;
   // The tools Host found on the core's computer, and the command that
@@ -1138,6 +1141,10 @@ export const makeFront = (deps: {
       ],
     };
   };
+  const pickedRows = () => {
+    const picked = deps.picked?.() ?? [];
+    return picked.length === 0 ? {} : { picked };
+  };
   const queueRecord = (session: Session) =>
     Effect.map(
       Effect.all([
@@ -1237,6 +1244,7 @@ export const makeFront = (deps: {
           troubles: q.troubles,
           tools: deps.tools(),
           ...(enc === undefined ? {} : { encoders: enc.rows }),
+          ...pickedRows(),
           ...((u) =>
             u === undefined ? {} : { update: updateView(u, deps.updateState?.() ?? offeredState) })(
             deps.update(),
@@ -6053,8 +6061,19 @@ export const makeFront = (deps: {
             ),
           );
         case "get": {
-          const record = yield* get(p["ref"] as Obj, session);
+          const ref = p["ref"] as Obj;
           const fields = p["fields"] as ReadonlyArray<string> | undefined;
+          // A command that prints paths asks for these each time it runs, so
+          // the answer reads no task.
+          if (ref["_tag"] === "queue" && fields?.length === 1 && fields[0] === "picked")
+            return yield* encode(GotProjected, {
+              _tag: "projected",
+              ...projectionOf(
+                { _tag: "queue", ref, revision: yield* tasks.queueRevision, ...pickedRows() },
+                fields,
+              ),
+            });
+          const record = yield* get(ref, session);
           return fields === undefined || record["_tag"] === "absent"
             ? yield* readAnswer(AnyRecord, record)
             : yield* encode(GotProjected, { _tag: "projected", ...projectionOf(record, fields) });

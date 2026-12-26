@@ -231,7 +231,7 @@ const paths: { readonly [kindAndCode: string]: ReadonlyArray<string> } = Object.
 const pathParams = (kind: CodeKind, code: string): ReadonlyArray<string> =>
   kind === "call_failure" ? ["path"] : (paths[`${kind}.${code}`] ?? []);
 
-/** `c`'s params that hold a path on the core's machine (the contract's `PathText`), whole: what a hint words them with, or a copy takes. */
+/** `c`'s params that hold a path on the core's machine (the contract's `PathText`), whole, as the core gave it. */
 export const pathsIn = (kind: CodeKind, c: Coded): { readonly [param: string]: string } => {
   const ps = (c.params ?? {}) as { readonly [param: string]: unknown };
   return Object.fromEntries(

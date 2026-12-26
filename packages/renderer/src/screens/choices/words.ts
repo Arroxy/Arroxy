@@ -24,8 +24,8 @@ export function useValueText() {
   return Object.assign((key: Key, v: unknown): string => valueText(x, key, v), {
     bare: (key: Key, v: unknown): string => valueText(bareWords(x), key, v),
     whole: (key: Key, v: unknown): string => {
-      const { placeFolder } = x.name;
-      return valueText({ ...x, name: { placeFolder } }, key, v);
+      const { placeFolder, ownPath } = x.name;
+      return valueText({ ...x, name: { placeFolder, homeShort: ownPath } }, key, v);
     },
   });
 }

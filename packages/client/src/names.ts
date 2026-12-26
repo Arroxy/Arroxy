@@ -39,6 +39,13 @@ export type Names = {
   /** The core user's home folder as the core's computer writes it; none from a core that serves none. */
   readonly home?: string;
   /**
+   * The folders the core reaches at another path than their own, longest
+   * path first, as `pickedIn` reads them.  They change while the core runs,
+   * so the queue's record serves them, never the schema, and a client that
+   * wants them fills this in.
+   */
+  readonly picked?: ReadonlyArray<Picked>;
+  /**
    * The areas the core turns off (`@arroxy/contract/areas`), whose screens a
    * client leaves out; unknown, so every one left out, until a core answers.
    */
@@ -54,6 +61,9 @@ export type Names = {
 /** What the areas a core turns off own, so a client offers none of it; every area's until a core answers. */
 export const offParts = ({ off }: Pick<Names, "off">): OffParts =>
   partsOff((Object.keys(areaParts) as ReadonlyArray<Area>).filter((a) => off?.has(a) !== false));
+
+/** A folder the core reaches at `at`, whose own path on the computer is `own` (the contract's `PickedFolder`). */
+export type Picked = { readonly at: string; readonly own: string };
 
 /** What a client knows before the core answers, or from a core too old to serve names: keys. */
 export const noNames: Names = {
@@ -121,6 +131,19 @@ export const names = (answer: unknown): Names => {
     off: new Set(list("off").filter((a): a is string => typeof a === "string")),
     profiles: new Map(),
   };
+};
+
+/** The `get` that asks a core for its picked folders alone, for a client that doesn't follow the queue; a core too old to serve them refuses it. */
+export const pickedQuery = { ref: { _tag: "queue" }, fields: ["picked"] } as const;
+
+/** The folders in `pickedQuery`'s answer or in a queue record, for `Names.picked`; undefined for none. */
+export const pickedIn = (answer: unknown): ReadonlyArray<Picked> | undefined => {
+  const from = isObj(answer) && isObj(answer["fields"]) ? answer["fields"] : answer;
+  const list = isObj(from) && Array.isArray(from["picked"]) ? from["picked"] : [];
+  const picked = (list as ReadonlyArray<unknown>).flatMap((p) =>
+    strings(p, "at", "own") ? [{ at: p["at"], own: p["own"] } as Picked] : [],
+  );
+  return picked.length === 0 ? undefined : picked.sort((a, b) => b.at.length - a.at.length);
 };
 
 /** What a profile is named by: the name its user gave it, the built-in it is, and the core's English name. */
@@ -274,11 +297,19 @@ export type Namer = {
   /** A usual place's folder on the core's computer, as the core serves it; none from a core that serves none. */
   readonly placeFolder: (place: string) => string | undefined;
   /**
-   * A path as a person writes it: under the core user's home folder, as
-   * `~/…`; as it is anywhere else.  Every path a window shows goes through
-   * it, a coded message's too (`text`); what someone copies, a hint that
-   * tells the whole path and a command to run give it as it is, and so does
-   * all the command line prints, whose names carry no home (`wordingOf`).
+   * A path as the person's own computer has it: one in a folder the core
+   * reaches at another path (`Names.picked`), under that folder's own path;
+   * any other as it is.  What someone copies and a hint that tells the whole
+   * path give this; what is opened or sent to the core stays the path the
+   * core gave.
+   */
+  readonly ownPath: (path: string) => string;
+  /**
+   * A path as a person writes it: its `ownPath`, under the core user's home
+   * folder as `~/…`.  Every path a window shows goes through it, a coded
+   * message's too (`text`); a command to run gives a path as the core does,
+   * and the command line prints each whole, as its names carry no home
+   * (`wordingOf`).
    */
   readonly homeShort: (path: string) => string;
   /**
@@ -354,14 +385,87 @@ export const languageWords = (t: Translate, lang: string): ((tag: string) => str
 export const siteInMessage = (name: Namer, key: string): string =>
   name.site(key).replace(/\.$/, "");
 
-/** `Namer.homeShort` for the core user's home folder, `Names.home`; every path as it is while no core has said it. */
-export const homeShortIn = (served: string | undefined): Namer["homeShort"] => {
-  const home = served?.replace(/[\\/]+$/, "");
-  return (path) => {
-    if (!home || !path.startsWith(home)) return path;
-    const rest = path.slice(home.length);
-    return rest === "" || /^[\\/]/.test(rest) ? `~${rest}` : path;
+// What follows `folder` in `path`, from its separator on; undefined for a
+// path that isn't the folder or in it, as `/FAT2` isn't in `/FAT`.
+const restIn = (folder: string, path: string): string | undefined => {
+  if (!path.startsWith(folder)) return undefined;
+  const rest = path.slice(folder.length);
+  return rest === "" || /^[\\/]/.test(rest) ? rest : undefined;
+};
+
+/** `Namer.ownPath` for `Names.picked`. */
+export const ownPathIn =
+  (picked: Names["picked"] = []): Namer["ownPath"] =>
+  (path) => {
+    for (const { at, own } of picked) {
+      const rest = restIn(at, path);
+      if (rest !== undefined) return own + rest;
+    }
+    return path;
   };
+
+/** `Namer.homeShort` for what `Names` has of the core's folders; every path as it is while no core has said any. */
+export const homeShortIn = ({ home: served, picked }: Pick<Names, "home" | "picked">) => {
+  const home = served?.replace(/[\\/]+$/, "");
+  const ownPath = ownPathIn(picked);
+  return (path: string): string => {
+    const own = ownPath(path);
+    const rest = home ? restIn(home, own) : undefined;
+    return rest === undefined ? own : `~${rest}`;
+  };
+};
+
+// The parts of an answer that go back to the core, or into a command, as
+// they came: an action's call and an answer's next one, what a set of
+// records is found by, a trouble, whose folder is its key, and what an add
+// was given.  `picked` itself says both paths.
+const asServed: ReadonlySet<string> = new Set([
+  "call",
+  "next",
+  "arguments",
+  "where",
+  "trouble",
+  "input",
+  "inputs",
+  "command",
+  "picked",
+]);
+const escaped = (s: string) => s.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&");
+
+/**
+ * A core's answer as a client that passes answers on reads it, such as an
+ * agent's or a terminal's: every path in a folder of `picked`, alone or in a
+ * sentence, as `Namer.ownPath` gives it, but for what goes back to the core
+ * (`asServed`).  The shape stays, and so does a part with nothing to change.
+ */
+export const ownPathsIn = (picked: Names["picked"]): (<T>(answer: T) => T) => {
+  if (picked === undefined) return (answer) => answer;
+  const ownPath = ownPathIn(picked);
+  const owns = new Map(picked.map((p) => [p.at, p.own]));
+  // In a sentence, a folder's path ends where no name goes on: before a
+  // space, a separator or a mark, a full stop only at a word's end.
+  const said = new RegExp(
+    `(?:${picked.map((p) => escaped(p.at)).join("|")})(?![\\p{L}\\p{M}\\p{N}_-]|\\.\\S)`,
+    "gu",
+  );
+  const shown = (v: unknown, key: string): unknown => {
+    if (typeof v === "string")
+      return key !== "message" && /^([\\/]|[A-Za-z]:[\\/])/.test(v)
+        ? ownPath(v)
+        : v.replace(said, (at) => owns.get(at)!);
+    if (Array.isArray(v)) {
+      const all = v.map((x) => shown(x, key));
+      return all.every((x, i) => x === v[i]) ? v : all;
+    }
+    if (!isObj(v)) return v;
+    const all = Object.entries(v).map(([k, x]) => {
+      // A field asked for by a dotted path is named by its last part.
+      const name = k.slice(k.lastIndexOf(".") + 1);
+      return [k, asServed.has(name) ? x : shown(x, name)] as const;
+    });
+    return all.every(([k, x]) => x === v[k]) ? v : Object.fromEntries(all);
+  };
+  return (answer) => shown(answer, "") as typeof answer;
 };
 
 /** `n`'s names through `t`, whose words are in `lang`, the language sizes, lists and languages read in. */
@@ -423,7 +527,8 @@ export const namer = (t: Translate, n: Names, lang = t.lang ?? "en"): Namer => {
     },
     engine: (key) => (tool(key) !== key ? tool(key) : (n.engines.get(key) ?? site(key))),
     placeFolder: (place) => n.places.get(place),
-    homeShort: homeShortIn(n.home),
+    ownPath: ownPathIn(n.picked),
+    homeShort: homeShortIn(n),
     place: (place) =>
       t(
         place === "videos" && /(^|[\\/])Movies$/.test(n.places.get(place) ?? "")

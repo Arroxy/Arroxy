@@ -8,6 +8,7 @@
 
 import { Data, Effect, Option, Stream } from "effect";
 import { Flag, GlobalFlag } from "effect/cli";
+import { type Names, ownPathsIn } from "@arroxy/client/names";
 import { Refused, type Session } from "@arroxy/client/session";
 
 export const Json = GlobalFlag.Setting("json")({
@@ -76,19 +77,22 @@ const controls = /[\u0000-\u0008\u000e-\u001f\u007f-\u009f]/g;
 export const printable = (s: string): string =>
   s.replace(escapes, "").replace(lineBreaks, " ").replace(controls, "");
 
-// A value with its strings printable: itself where none changed, else a
-// copy that keeps the core's original under this key.  So what a command
-// sends back is what the core wrote, whole or copied, wherever it holds no
-// control; only a part that does needs `exact` before it is copied.
+// A value with its strings printable: `was`, the core's own, where none
+// differs from it, else a copy that keeps the core's original under this
+// key.  So what a command sends back is what the core wrote, whole or
+// copied, wherever it holds no control and no picked folder's path; only a
+// part that does needs `exact` before it is copied.  `v` is `was`, or a copy
+// of its shape with other strings (`ownPathsIn`).
 const original = Symbol("original");
-const printableIn = (v: unknown): unknown => {
+const printableIn = (v: unknown, was: unknown = v): unknown => {
   if (typeof v === "string") return printable(v);
   if (typeof v !== "object" || v === null) return v;
   const entries = Array.isArray(v) ? v.map((x, i) => [i, x] as const) : Object.entries(v);
-  const clean = entries.map(([k, x]) => [k, printableIn(x)] as const);
-  if (clean.every(([, x], i) => x === entries[i]![1])) return v;
+  const of = was as { readonly [k: string | number]: unknown };
+  const clean = entries.map(([k, x]) => [k, printableIn(x, of[k])] as const);
+  if (clean.every(([k, x]) => x === of[k])) return was;
   const copy = Array.isArray(v) ? clean.map(([, x]) => x) : Object.fromEntries(clean);
-  Object.defineProperty(copy, original, { value: v });
+  Object.defineProperty(copy, original, { value: was });
   return copy;
 };
 
@@ -107,14 +111,10 @@ const exactIn = (v: unknown): unknown =>
         ? v.map(exactIn)
         : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, exactIn(x)]));
 
-const refusalIn = <E>(e: E): E =>
-  e instanceof Refused
-    ? (new Refused({ refusal: printableIn(e.refusal) as Refused["refusal"] }) as E)
-    : e;
-
 // The session as text output reads it: every answer, event and refusal
-// with its strings printable, and every part of an answer a command sends
-// back as the core wrote it.  Under `--json` it is the session as it is,
+// with its strings printable and each path in a folder of `picked` by the
+// folder's own path (`ownPathsIn`), and every part of an answer a command
+// sends back as the core wrote it.  Under `--json` it is the session as it is,
 // since JSON escapes what a terminal would act on and a script needs the
 // values exact.
 //
@@ -125,7 +125,13 @@ const refusalIn = <E>(e: E): E =>
 // separators written as `\uXXXX` (`escapeRawControls`).  A command that
 // reads site text from the core any other way passes it through the same
 // `printable`.
-export const forText = (s: Session): Session => {
+export const forText = (s: Session, picked: Names["picked"]): Session => {
+  const own = ownPathsIn(picked);
+  const shown = (v: unknown) => printableIn(own(v), v);
+  const refusalIn = <E>(e: E): E =>
+    e instanceof Refused
+      ? (new Refused({ refusal: shown(e.refusal) as Refused["refusal"] }) as E)
+      : e;
   const text = Effect.map(Effect.serviceOption(Json), (j) => !Option.getOrElse(j, () => false));
   return {
     ...s,
@@ -134,7 +140,7 @@ export const forText = (s: Session): Session => {
         t
           ? s
               .call(method, exactIn(payload) as typeof payload)
-              .pipe(Effect.map(printableIn), Effect.mapError(refusalIn))
+              .pipe(Effect.map(shown), Effect.mapError(refusalIn))
           : s.call(method, payload),
       ),
     watch: (payload) =>
@@ -143,7 +149,7 @@ export const forText = (s: Session): Session => {
           t
             ? s
                 .watch(exactIn(payload) as typeof payload)
-                .pipe(Stream.map(printableIn), Stream.mapError(refusalIn))
+                .pipe(Stream.map(shown), Stream.mapError(refusalIn))
             : s.watch(payload),
         ),
       ),

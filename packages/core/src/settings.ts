@@ -1016,6 +1016,7 @@ export const makeSettings = (
   {
     ownToolCheck = (_tool, file) => Effect.succeed(path.isAbsolute(file) ? undefined : "relative"),
     statFile,
+    ownPath = (file) => file,
     os = hotkeyOsOf(process.platform),
     offered = () => Effect.succeed({ actions: [] }),
     loginUnsupported,
@@ -1067,6 +1068,9 @@ export const makeSettings = (
       readonly hostsOf: (site: string) => ReadonlyArray<string>;
     };
     readonly ownToolCheck?: OwnToolCheck;
+    // A path by the one a person knows it by (Host's `ownPath`), by which two
+    // look-in folders are the same.
+    readonly ownPath?: (file: string) => string;
     // What a write of `cookies_file` looks at: the file at a path as the
     // user gives it, `~/…` under the home as the File source reads it.  A
     // path where nothing is (`missing`), or anything but a file (`not_a_file`:
@@ -1943,7 +1947,7 @@ export const makeSettings = (
     return value.flatMap((f) => {
       if (typeof f !== "string") return [f];
       const folder = f.startsWith("~") ? f : path.resolve(f);
-      const key = process.platform === "linux" ? folder : clashKey(folder);
+      const key = process.platform === "linux" ? ownPath(folder) : clashKey(folder);
       if (seen.has(key)) return [];
       seen.add(key);
       return [folder];

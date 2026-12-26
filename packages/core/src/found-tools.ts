@@ -122,6 +122,8 @@ export interface FoundToolsDeps {
   // `stuck`), which alone lets the core offer to install the user's own.
   readonly stuck: (tool: OwnToolName) => boolean;
   readonly own: () => OwnTools;
+  // Where the core reaches a file `own` names (Host's `toolAt`).
+  readonly reach?: (file: string) => string;
   // What one run of the user's own file for its version printed, `""` for nothing,
   // false when the system refuses to run it, or none when it didn't run or
   // answer otherwise, which a later look tries again.
@@ -193,10 +195,11 @@ export const makeFoundTools = (deps: FoundToolsDeps) => {
     const replaced: Array<OwnToolName> = [];
     for (const tool of ownToolNames) {
       const setFile = set[tool];
-      const setReal = setFile === undefined ? undefined : yield* realOf(setFile);
-      if (setFile !== undefined) {
+      const setAt = setFile === undefined ? undefined : (deps.reach?.(setFile) ?? setFile);
+      const setReal = setAt === undefined ? undefined : yield* realOf(setAt);
+      if (setFile !== undefined && setAt !== undefined) {
         const r = yield* Effect.orElseSucceed(
-          lookOwn(files, tool, setFile, platform),
+          lookOwn(files, tool, setAt, platform),
           () => undefined,
         );
         if (r?._tag === "ready") {

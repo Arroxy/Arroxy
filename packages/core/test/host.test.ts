@@ -122,6 +122,10 @@ describe("a resource's slots", () => {
 
 const tmp = () => fs.realpathSync(tempFolder("host"));
 
+// A desktop too old to tell where picked folders are.  Without one a test on
+// Linux would ask the computer's own.
+const askPortal = () => Effect.fail(new Error("GDBus.Error: UnknownMethod"));
+
 describe.skipIf(process.platform === "win32")("volumes", () => {
   // A mount table the test changes, as plugging disks in and out would:
   // each disk has the filesystem ID Host reads as the OS would give it, or
@@ -352,6 +356,7 @@ describe.skipIf(process.platform === "win32")("volumes", () => {
             fsId: () => Effect.succeed(undefined),
             home,
             sandboxed,
+            askPortal,
           });
           return Effect.map(host.ensureFolder(folder, 0), (s) =>
             s._tag === "failed" ? folderFailure(s) : s._tag,
@@ -466,6 +471,7 @@ describe.skipIf(process.platform === "win32")("volumes", () => {
             fsId: (m) =>
               Effect.succeed(m.type === "document" ? `picked:${size}:/media/me/Stick` : undefined),
             sandboxed: true,
+            askPortal,
           });
         const first = pick("a1");
         const host = drive();
@@ -501,6 +507,78 @@ describe.skipIf(process.platform === "win32")("volumes", () => {
         });
         expect(yield* host.follow(path.join(first, "Music"))).toBe(path.join(again, "Music"));
       }),
+  );
+
+  // Bug: a folder picked in the Flatpak read as the portal's path everywhere,
+  // and its own path, typed or pasted, was refused.
+  it.effect(
+    "in the Flatpak, a picked folder is served with its own path on the computer, once the portal tells it, though it started again meanwhile, and that path, typed, leads to it alone: offline while the portal no longer opens it or doesn't answer, never to what stands there now or to a picked folder around it",
+    () =>
+      Effect.gen(function* () {
+        const root = fs.realpathSync(tmp());
+        const portal = path.join(root, "doc");
+        // The portal's folder for a picked folder is one nobody writes in; one
+        // for a single file is the person's.
+        const document = (id: string, name: string, file = false) => {
+          const at = path.join(portal, id, name);
+          fs.mkdirSync(file ? path.dirname(at) : at, { recursive: true });
+          if (file) fs.writeFileSync(at, "one");
+          else fs.chmodSync(path.dirname(at), 0o500);
+          return at;
+        };
+        yield* Effect.addFinalizer(() =>
+          Effect.sync(() => {
+            for (const id of fs.readdirSync(portal)) fs.chmodSync(path.join(portal, id), 0o700);
+          }),
+        );
+        const stick = document("a1", "Stick");
+        const around = document("c3", "ann");
+        document("f0", "list.torrent", true);
+        const own = path.join(root, "media", "ann", "Stick");
+        const asked: Array<string> = [];
+        let answers = false;
+        let up = true;
+        const host = makeHost(() => Effect.void, undefined, {
+          mounts: Effect.sync(() => [
+            { point: "/", type: "tmpfs", source: "tmpfs" },
+            ...(up ? [{ point: portal, type: "fuse.portal", source: "portal" }] : []),
+          ]),
+          sandboxed: true,
+          askPortal: (args) =>
+            Effect.suspend(() => {
+              asked.push(args.at(-1)!);
+              return answers
+                ? Effect.succeed(`({'a1': b'${own}', 'c3': b'${path.dirname(own)}'},)`)
+                : Effect.fail(new Error("Timeout was reached"));
+            }),
+        });
+        // The portal gives no answer yet, as while the person signs in.
+        expect(yield* host.folderState(yield* host.follow(own), 0)).toMatchObject({ _tag: "hold" });
+        // It starts again, its mount gone as it is asked once more.
+        up = false;
+        yield* later;
+        yield* host.follow(own);
+        yield* later;
+        up = true;
+        answers = true;
+        expect(yield* host.follow(path.join(own, "Music"))).toBe(path.join(stick, "Music"));
+        expect(yield* host.follow(`${own}2`)).toBe(path.join(around, "Stick2"));
+        expect(yield* host.follow(`${path.dirname(own)}2`)).toBe(`${path.dirname(own)}2`);
+        // So does a folder to look in, or a file pointed at.
+        expect(yield* host.folderAt(path.join(own, "One.mp4"))).toBe(path.join(stick, "One.mp4"));
+        expect(host.picked()).toContainEqual({ at: stick, own });
+        expect(new Set(asked)).toEqual(new Set(["['a1', 'c3']"]));
+
+        // Another folder at its path now, which the portal doesn't open.
+        fs.mkdirSync(own, { recursive: true });
+        fs.chmodSync(path.dirname(stick), 0o700);
+        fs.rmSync(stick, { recursive: true });
+        fs.chmodSync(path.dirname(stick), 0o500);
+        yield* later;
+        const at = yield* host.follow(own);
+        expect(at).toBe(stick);
+        expect(yield* host.folderState(at, 0)).toMatchObject({ _tag: "hold" });
+      }).pipe(Effect.scoped),
   );
 
   // Bug: a folder on a network share or under an automounter was read with
@@ -1530,6 +1608,7 @@ describe("trash", () => {
       const sent: Array<string> = [];
       const host = makeHost(() => Effect.void, undefined, {
         sandboxed: true,
+        askPortal,
         home: root,
         mounts: Effect.succeed([
           { point: "/", type: "tmpfs", source: "tmpfs" },

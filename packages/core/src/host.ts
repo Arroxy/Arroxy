@@ -122,7 +122,15 @@ import {
   shippedNotes,
   unreadNotes,
 } from "./release-notes.ts";
-import { isDocument, isPicked, pickedId, pickedLook, unopened } from "./documents.ts";
+import {
+  type AskPortal,
+  isDocument,
+  isPicked,
+  ownFolders,
+  pickedId,
+  pickedLook,
+  unopened,
+} from "./documents.ts";
 import { randomId } from "./ids.ts";
 import { releaseNotesPage, type UpdateCheck } from "./update.ts";
 import {
@@ -510,6 +518,8 @@ export interface HostOptions {
   // with the computer can still be made and written there, in memory, and
   // goes with all it holds when Arroxy closes, so `folderState` refuses it.
   readonly sandboxed?: boolean;
+  // Asks the Flatpak's document portal; a test answers for it.
+  readonly askPortal?: AskPortal;
   // More folders where drives mount, beside the OS's own, as a test marks one.
   readonly mountParents?: ReadonlyArray<string>;
   // How `watchFolders` watches a folder's tree, Node's by default.
@@ -1736,9 +1746,20 @@ export const makeHost = (
   const platform = process.platform;
   const volumes = volumeStore(options.sql);
   const osTable = options.mounts ?? readMounts(platform);
+  const pickedOwn = ownFolders({
+    changed: Effect.andThen(
+      Effect.sync(() => signal()),
+      machine?.onChange ?? Effect.void,
+    ),
+    runtime: process.env["XDG_RUNTIME_DIR"],
+    ...(options.askPortal === undefined ? {} : { ask: options.askPortal }),
+  });
   const readTable =
     options.sandboxed === true
-      ? Effect.flatMap(osTable, pickedLook({ ...pathOps, noAnswer: NO_ANSWER_MS }))
+      ? Effect.flatMap(
+          osTable,
+          pickedLook({ ...pathOps, noAnswer: NO_ANSWER_MS }, undefined, pickedOwn.seen),
+        )
       : osTable;
   const mountParents = [...osMountParents, ...(options.mountParents ?? [])];
 
@@ -2098,8 +2119,9 @@ export const makeHost = (
       if (existing !== undefined && Option.isSome(found))
         reals.set(realKey(existing), found.value.resolved);
       let here = mountAt(real, mounts, platform);
-      // The table may be from before the person picked this folder.
-      if (options.sandboxed === true && unopened(real, here)) {
+      // The table may be from before the person picked this folder.  One it has
+      // that doesn't open is away, and is found by the next table as it opens.
+      if (options.sandboxed === true && unopened(real, here) && !pickedOwn.saw(real, here)) {
         yield* freshTable;
         mounts = yield* mountTable();
         here = mountAt(real, mounts, platform);
@@ -2121,6 +2143,30 @@ export const makeHost = (
   const pickedMount = (file: string) =>
     options.sandboxed === true
       ? Effect.map(locate(path.dirname(file)), ({ here }) => (isPicked(here) ? here : undefined))
+      : Effect.succeed(undefined);
+
+  // Where the core reaches a folder or file given by its own path on the
+  // computer that the Flatpak's sandbox has only as a picked folder's
+  // (`ownFolders`, `reached`); undefined for any other.  `real` too, as the
+  // portal names a folder with its links resolved, such as `/var/home/ann` for
+  // `/home/ann`.
+  const inPicked = ({
+    abs,
+    real,
+    here,
+  }: {
+    readonly abs: string;
+    readonly real: string;
+    readonly here: Mount;
+  }) =>
+    options.sandboxed === true && inSandbox(here)
+      ? Effect.gen(function* () {
+          const mounts = yield* mountTable();
+          return (
+            (yield* pickedOwn.reached(abs, mounts)) ??
+            (real === abs ? undefined : pickedOwn.at(real, mounts))
+          );
+        })
       : Effect.succeed(undefined);
 
   // The volume Host last answered at each mount point, to a caller that
@@ -2201,7 +2247,9 @@ export const makeHost = (
       const { abs, existing, here } = located;
       if (yield* goneAt(located)) return heldOffline(folder, at);
       if (options.sandboxed === true && inSandbox(here))
-        return notShared(folder, folderShare(abs, options.home ?? os.homedir()));
+        return pickedOwn.unsure()
+          ? heldOffline(folder, at)
+          : notShared(folder, folderShare(abs, options.home ?? os.homedir()));
       if (existing === undefined) return failed(folder, "never_seen");
       if (existing !== abs && mountParents.includes(existing)) return failed(folder, "never_seen");
       const room = yield* quietly(raw.room(existing));
@@ -2441,6 +2489,15 @@ export const makeHost = (
   // step looks again.
   const ownSeen = new Map<string, boolean>();
   const own = (): OwnTools => settings.ownTools ?? {};
+  // A tool's file where the core reaches it: one in a picked folder may be set
+  // by its own path, which counts where the sandbox has the folder only so, as
+  // in `inPicked`, told by the last table read.
+  const toolAt = (file: string) => {
+    const mounts = table?.mounts ?? [];
+    return options.sandboxed === true && inSandbox(mountAt(file, mounts, platform))
+      ? (pickedOwn.at(file, mounts) ?? file)
+      : file;
+  };
   const seeOwn = (tool: string, ok: boolean) =>
     Effect.suspend(() => {
       if (ownSeen.get(tool) === ok) return Effect.void;
@@ -2501,6 +2558,7 @@ export const makeHost = (
           ...(machine.tools === undefined ? {} : { toolsFolder: machine.tools.folder }),
           stuck: (tool) => tools?.stuck(tool) === true,
           own,
+          reach: toolAt,
           run: (ref) =>
             Effect.scoped(
               Effect.gen(function* () {
@@ -2549,7 +2607,7 @@ export const makeHost = (
       const dir = path.dirname(file);
       // Woken by its drive, or by a reset of the setting.
       const offline = { _tag: "hold", hold: folderOffline(dir, at, tool) } as const;
-      const found = yield* orOffline(lookOwn(files, tool, file), "offline" as const);
+      const found = yield* orOffline(lookOwn(files, tool, toolAt(file)), "offline" as const);
       if (found === "offline") return offline;
       if (found._tag === "bad" && found.why === "missing") {
         // Looked at only when the file is gone: a folder the user can't
@@ -2780,7 +2838,7 @@ export const makeHost = (
 
     // Whether `file` can run as the user's own `tool`, which a
     // write of its setting checks first: the reason it can't, or none.
-    ownToolProblem: ownToolProblem(files),
+    ownToolProblem: (tool: OwnToolName, file: string) => ownToolProblem(files)(tool, toolAt(file)),
 
     // A folder's state on this machine, and whether it has room for `need`
     // bytes.  Never makes anything.  A missing folder is ready when the
@@ -2793,7 +2851,14 @@ export const makeHost = (
       downloadLook(folder, at, need, largest),
     startsThings: startsIn,
 
-    // Where a folder choice is now: under a point a drive was last
+    // The folders picked in the Flatpak, with their own paths on the computer
+    // (`ownFolders`), as the queue's record lists them; none anywhere else.
+    picked: pickedOwn.folders,
+    // A path in one of those by its own path; any other as it is.
+    ownPath: pickedOwn.ownPath,
+
+    // Where a folder choice is now: in the Flatpak, for one given by a picked
+    // folder's own path, there (`inPicked`); under a point a drive was last
     // seen mounted at, which nothing holds now, the same folder under where
     // that drive is mounted now; otherwise, or while it isn't mounted, the
     // folder as given.  `folderState` and every file call take a path as
@@ -2803,6 +2868,8 @@ export const makeHost = (
       Effect.gen(function* () {
         const { abs, hung, real, here, listed } = yield* locate(folder);
         if (hung) return folder;
+        const picked = yield* inPicked({ abs, real, here });
+        if (picked !== undefined) return picked;
         const points = yield* volumes.points;
         const point = followedFrom(real, here, listed, points.keys(), platform);
         if (point === undefined) return folder;
@@ -3065,11 +3132,15 @@ export const makeHost = (
     // A folder as the user gives one, such as a look-in folder or a file
     // picked for Find it, as a path on this computer: `~`, a place and a
     // root with no drive resolved as a folder choice is (shipped.ts,
-    // `folderAt`).
+    // `folderAt`), and in the Flatpak a path in a picked folder's own
+    // (`inPicked`).
     folderAt: (folder: string): Effect.Effect<string> =>
-      Effect.map(homesNow, (h) =>
-        folderAt(folder, { homes: h, home: options.home ?? os.homedir() }),
-      ),
+      Effect.gen(function* () {
+        const homes = yield* homesNow;
+        const at = folderAt(folder, { homes, home: options.home ?? os.homedir() });
+        if (options.sandboxed !== true || !path.isAbsolute(at)) return at;
+        return (yield* inPicked(yield* locate(at))) ?? at;
+      }),
 
     // The newest listed version of a tool, ready, or the hold or failure
     // that answers the step (tools.ts).  `tryAt`: the task's Try now stamp,
@@ -3116,7 +3187,7 @@ export const makeHost = (
       const file = isOwnTool(tool) ? own()[tool] : undefined;
       if (file !== undefined)
         return Effect.map(
-          orOffline(lookOwn(files, tool as OwnToolName, file), "offline" as const),
+          orOffline(lookOwn(files, tool as OwnToolName, toolAt(file)), "offline" as const),
           (r) => (r !== "offline" && r._tag === "ready" ? r.ref.version : undefined),
         );
       if (tool === "js-runtime") return Effect.succeed(jsRuntime()?.version);

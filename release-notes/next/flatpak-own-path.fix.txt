@@ -1,0 +1,1 @@
+In the Flatpak, a folder you picked in the desktop's dialog is shown by its own path, such as /media/ann/FAT, and you can type that path too. It works on desktops from Debian 13, Fedora 43 and Ubuntu 25.10 on; before, the folder showed as a path under /run.

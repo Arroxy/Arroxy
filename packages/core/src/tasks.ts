@@ -26450,6 +26450,8 @@ export const makeTasks = (
         (ks) => ks.length > 0,
       ),
     queueView,
+    /** `queueView`'s revision alone, which reads no task. */
+    queueRevision: Effect.map(queueRow, (q) => String(q.revision)),
     dues,
     select,
     setActions: (w: TaskWhere) => setActions(w),
