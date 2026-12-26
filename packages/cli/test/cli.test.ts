@@ -9500,12 +9500,12 @@ it.each([["add"], ["plan"]])(
             {
               path: command === "add" ? ["inputs", index] : ["of", "inputs", index],
               code: "file_not_built",
-              message: "a file on disk as an input",
+              message: "a file on your computer as an input",
             },
           ],
         },
       });
-    const words = "Arroxy can't take a file from disk yet; give it a link";
+    const words = "Arroxy can't take a file from your computer yet; give it a link";
     // This very file exists, so it is typed as a file input, which the core refuses.
     const alone = await run([command, import.meta.filename], refusedAt(0));
     expect(alone.code).toBe(1);
@@ -9534,7 +9534,7 @@ it.each([["add"], ["plan"]])(
               {
                 path: command === "add" ? ["inputs", 0] : ["of", "inputs", 0],
                 code: "file_not_built",
-                message: "a file on disk as an input",
+                message: "a file on your computer as an input",
               },
               { path: ["start"], code: "not_built", message: "subscriptions" },
             ],

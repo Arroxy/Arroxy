@@ -1793,8 +1793,8 @@
     "pinnedNone": "Nothing is pinned."
   },
   "sites": {
-    "forgetAll": "{count, plural, one {Remove # site's line} other {Remove all #}}",
-    "forgetAllTitle": "{count, plural, one {Remove # site's line?} other {Remove the lines of all # sites?}}",
+    "forgetAll": "{count, plural, one {Remove the line of # site} other {Remove all #}}",
+    "forgetAllTitle": "{count, plural, one {Remove the line of # site?} other {Remove the lines of all # sites?}}",
     "forgetAllText": "{count, plural, one {{sites} loses its line, and its links go by the lines below.} other {{sites} lose their lines, and their links go by the lines below.}} Downloads already added keep their profiles. Undo brings them back.",
     "forgotToast": "{count, plural, one {Removed the line for {sites}} other {Removed the lines for # sites}}",
     "setFor": "Give a site a profile…",

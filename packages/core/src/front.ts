@@ -199,7 +199,8 @@ const notBuilt = (path: Path, what: string, code = "not_built"): Refusal => ({
 
 // An input that is a file on disk, which no release builds: refused at that input, in a code
 // of its own so every client says to give a link, not that something is "not built".
-const fileNotBuilt = (path: Path) => notBuilt(path, "a file on disk as an input", "file_not_built");
+const fileNotBuilt = (path: Path) =>
+  notBuilt(path, "a file on your computer as an input", "file_not_built");
 
 // What `add` refuses of its inputs, at `at`, before it reads anything; the
 // plan of an add refuses the same, as the plan of an add that would be

@@ -605,7 +605,7 @@
     "missing": "Required",
     "conflict": "Can't be given together",
     "not_built": "Known to this core but not built yet",
-    "file_not_built": "Arroxy can't take a file from disk yet; give it a link",
+    "file_not_built": "Arroxy can't take a file from your computer yet; give it a link",
     "hotkey_os_keys": "Not keys this computer's shortcut may take: {why, select, typing {typing needs keys with Shift or nothing} primaryAlone {other apps use Cmd or Ctrl with one key for their own commands} altAlone {Alt or Option without Cmd or Ctrl types characters or opens menus} redo {other apps redo with Cmd or Ctrl, Shift and Z} screenshot {macOS takes screenshots with Cmd, Shift and 3, 4 or 5} reopenTab {browsers reopen a closed tab with Cmd or Ctrl, Shift and T} plainPaste {other apps paste as plain text with Cmd or Ctrl, Shift and V} altGr {Ctrl and Alt together type characters on Windows, as AltGr} other {{why}}}",
     "route_address": "Not a proxy address Arroxy can use ({why, select, socks4 {SOCKS4 isn't supported} kind {not a kind of proxy Arroxy uses} unreadable {not an address} other {{why}}}); give one such as http://host:8080, socks5://host:1080 or host:8080",
     "not_a_still_webp": "Not a still WebP with no animation or extra chunks, at most {side} pixels on its long side",
@@ -880,8 +880,8 @@
   "call_failure": {
     "core_failed": "Arroxy's core hit a problem ({why})",
     "access_denied": "Arroxy doesn't have permission to use {path}",
-    "read_only": "{path} is on a disk that can't be written to",
-    "disk_full": "The disk that holds {path} is full",
+    "read_only": "{path} is on a drive that can't be written to",
+    "disk_full": "The drive that holds {path} is full",
     "not_found": "{path} wasn't found",
     "busy": "{path} is in use by another program"
   },

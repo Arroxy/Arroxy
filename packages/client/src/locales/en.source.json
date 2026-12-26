@@ -2248,7 +2248,7 @@
       "note": "Validation message that a feature or option is recognised but not yet implemented."
     },
     "file_not_built": {
-      "text": "Arroxy can't take a file from disk yet; give it a link",
+      "text": "Arroxy can't take a file from your computer yet; give it a link",
       "note": "Validation message shown after the name of an input the person typed, when that input is a file on their computer: this version of Arroxy takes only links to add or plan, so they should give a link instead."
     },
     "hotkey_os_keys": {
@@ -3169,11 +3169,11 @@
       "note": "Why something failed: the computer didn't let Arroxy read, change or run a file or folder. {path} is its path. Shown after a heading such as 'Not saved:' or 'Couldn't change the command:'. A sentence, no final period."
     },
     "read_only": {
-      "text": "{path} is on a disk that can't be written to",
-      "note": "Why something failed: the file or folder is on a read-only disk. {path} is its path. Shown after a heading such as 'Not saved:' or 'Couldn't change the command:'. A sentence, no final period."
+      "text": "{path} is on a drive that can't be written to",
+      "note": "Why something failed: the file or folder is on a read-only drive. {path} is its path. Shown after a heading such as 'Not saved:' or 'Couldn't change the command:'. A sentence, no final period."
     },
     "disk_full": {
-      "text": "The disk that holds {path} is full",
+      "text": "The drive that holds {path} is full",
       "note": "Why something failed: no free space left. {path} is the file or folder Arroxy tried to write. Shown after a heading such as 'Not saved:' or 'Couldn't change the command:'. A sentence, no final period."
     },
     "not_found": {

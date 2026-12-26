@@ -75,8 +75,8 @@ it("an OS error a person can meet says what it was in the catalog's words, namin
   expect(failures.map((e) => callFailureText(en, e))).toEqual([
     "Arroxy doesn't have permission to use /usr/local/bin/arroxy",
     "Arroxy doesn't have permission to use /usr/local/bin/arroxy",
-    "/usr/local/bin/arroxy is on a disk that can't be written to",
-    "The disk that holds /opt/arroxy/cli is full",
+    "/usr/local/bin/arroxy is on a drive that can't be written to",
+    "The drive that holds /opt/arroxy/cli is full",
     "/home/a/.local/bin wasn't found",
     "C:\\A\\arroxy.exe is in use by another program",
     "EMFILE: failed, open '/home/a/.local/bin/arroxy'",

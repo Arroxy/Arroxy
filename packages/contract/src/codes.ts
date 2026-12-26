@@ -3148,7 +3148,7 @@ export const problems = {
   // Known to this core, never turned into the update offer as `unsupported` is.
   not_built: e("Known to this core but not built yet"),
   // An add's or a plan's input that is a file on disk, which no release builds yet.
-  file_not_built: e("Arroxy can't take a file from disk yet; give it a link"),
+  file_not_built: e("Arroxy can't take a file from your computer yet; give it a link"),
   // What a refusal says beyond `invalid` and `conflict`: why, so a person
   // learns the cause.
   not_a_still_webp: e(

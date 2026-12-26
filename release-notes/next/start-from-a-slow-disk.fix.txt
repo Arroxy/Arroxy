@@ -1,1 +1,1 @@
-With thousands of downloads on a slow hard disk, Arroxy no longer says at a start that it doesn't answer.
+With thousands of downloads on a slow hard drive, Arroxy no longer says at a start that it doesn't answer.

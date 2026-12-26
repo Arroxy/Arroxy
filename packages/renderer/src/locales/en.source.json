@@ -6364,11 +6364,11 @@
   },
   "sites": {
     "forgetAll": {
-      "text": "{count, plural, one {Remove # site's line} other {Remove all #}}",
+      "text": "{count, plural, one {Remove the line of # site} other {Remove all #}}",
       "note": "Button under the websites in the list Profiles for links, and in the question it opens: removes every website's line there, which says which profile (saved set of download settings) its links get. Only the lines go: the profiles, the sign-ins and the downloads stay. {count} is how many websites have one."
     },
     "forgetAllTitle": {
-      "text": "{count, plural, one {Remove # site's line?} other {Remove the lines of all # sites?}}",
+      "text": "{count, plural, one {Remove the line of # site?} other {Remove the lines of all # sites?}}",
       "note": "Title of the question before removing every website's line from the list Profiles for links; the text under it says what follows. {count} is how many websites have one."
     },
     "forgetAllText": {
