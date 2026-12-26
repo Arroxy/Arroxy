@@ -2254,13 +2254,15 @@ export const makeMedia = Effect.fn(function* (
     | undefined;
   // What a pass held for a CPU slot read of its inputs, by its key, for its
   // next wake: taken then, and used while the inputs are the same files,
-  // by path, size and change time.
+  // by path, size and change time; its keyframes only while it cuts at the
+  // times they were read near, since a pass that waits can have its section
+  // changed.
   const looked = new Map<
     string,
     {
       readonly stamp: string;
       readonly inspected: ReadonlyArray<Inspected>;
-      readonly keyframes?: ReadonlyArray<number>;
+      readonly keyframes?: { readonly near: string; readonly times: ReadonlyArray<number> };
     }
   >();
   const stampOf = (inputs: ReadonlyArray<{ readonly path: string }>) =>
@@ -2877,11 +2879,11 @@ export const makeMedia = Effect.fn(function* (
           let d = decide(input, inspected, facts);
           let keyframes = known?.keyframes;
           if (d._tag === "make" && d.snap !== undefined) {
-            if (keyframes === undefined) {
-              const { path, index, keep, length } = d.snap;
-              const near = keep.flatMap(({ from, to = length }) =>
-                to === undefined ? [from] : [from, to],
-              );
+            const { path, index, keep, length } = d.snap;
+            const near = keep.flatMap(({ from, to = length }) =>
+              to === undefined ? [from] : [from, to],
+            );
+            if (keyframes?.near !== near.join()) {
               const read = yield* inst.keyframes({
                 path,
                 index,
@@ -2900,9 +2902,9 @@ export const makeMedia = Effect.fn(function* (
                 if (by !== undefined)
                   return yield* Effect.fail({ _tag: "corrupt", path, short: by } as const);
               }
-              keyframes = read.times;
+              keyframes = { near: near.join(), times: read.times };
             }
-            d = decide(input, inspected, { ...facts, keyframes });
+            d = decide(input, inspected, { ...facts, keyframes: keyframes.times });
           }
           if (d._tag === "lacks")
             return yield* Effect.fail({
@@ -2964,7 +2966,7 @@ export const makeMedia = Effect.fn(function* (
               ? decide(input, inspected, {
                   ...facts,
                   cards: [],
-                  ...(keyframes === undefined ? {} : { keyframes }),
+                  ...(keyframes === undefined ? {} : { keyframes: keyframes.times }),
                 })
               : undefined;
           const forCard =
