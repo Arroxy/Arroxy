@@ -3036,6 +3036,11 @@ export const makeHost = (
           : { _tag: "failed", failure: { code: "no_tool_for_platform", params: { tool } } },
       );
     },
+    // Keeps the tools `refs` on disk until the scope closes, however new a
+    // version comes: whoever runs a tool takes this as its work starts
+    // (tools.ts, `inUse`).
+    inUse: (refs: ReadonlyArray<ToolRef>): Effect.Effect<void, never, Scope.Scope> =>
+      tools?.inUse(refs) ?? Effect.void,
     // The version of `tool` to run now, for a caller no step stands behind
     // that only uses a tool once it is set up, as the encoders' warm-up:
     // of Arroxy's, the newest listed version once it is ready, starting no

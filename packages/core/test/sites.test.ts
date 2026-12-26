@@ -290,6 +290,7 @@ const setupWith = (
     Pick<
       Host,
       | "ensureTool"
+      | "inUse"
       | "versionSetUp"
       | "lookForNewerTools"
       | "toolLooks"
@@ -1550,6 +1551,45 @@ it.effect(
       expect(ends.at(-1)).toMatchObject({
         failure: { code: "kept_failing", params: { tool: "yt-dlp", version: "7", others: true } },
       });
+    }),
+);
+
+// A newer version set up meanwhile deletes the older once nothing holds it.
+it.effect(
+  "a look-up and a download hold the version of the downloader they run until they end",
+  () =>
+    Effect.gen(function* () {
+      const calls = yield* Queue.unbounded<Call>();
+      const inUse: Array<string> = [];
+      const h = yield* setupWith(
+        undefined,
+        [{ ...fake(calls), id: "yt-dlp", tools: { probe: ["yt-dlp"], fetch: ["yt-dlp"] } }],
+        undefined,
+        {
+          ensureTool: (tool) =>
+            Effect.succeed({
+              _tag: "ready",
+              ref: { tool, version: "7", dir: "/tools", files: {} },
+            }),
+          inUse: (refs) =>
+            Effect.acquireRelease(
+              Effect.sync(() => void inUse.push(...refs.map((r) => `${r.tool} ${r.version}`))),
+              () => Effect.sync(() => void inUse.splice(0)),
+            ),
+        },
+      );
+      const link = "http://fixture.test/item/f";
+      yield* h.probe("f", link);
+      const probing = yield* Queue.take(calls);
+      expect(inUse).toEqual(["yt-dlp 7"]);
+      const { e } = yield* h.finish(probing, { ok: probed(link) });
+      expect(inUse).toEqual([]);
+      yield* TestClock.adjust("1 minute");
+      yield* h.fetch("f", "fixture", (e as { value: Probed }).value.fetchData);
+      const fetching = yield* Queue.take(calls);
+      expect(inUse).toEqual(["yt-dlp 7"]);
+      yield* h.finish(fetching, { ok: [] });
+      expect(inUse).toEqual([]);
     }),
 );
 
@@ -9413,6 +9453,7 @@ it.effect(
               files: { "yt-dlp": "/data/tools/yt-dlp/yt-dlp" },
             },
           } as const),
+        inUse: () => Effect.void,
         spawner: Layer.succeed(Spawner, {
           spawn: (c) =>
             Effect.sync(() => {

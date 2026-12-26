@@ -1,0 +1,1 @@
+Arroxy deletes the old version of a tool it uses, such as FFmpeg, as soon as the new one works and no download runs the old one, so an update no longer keeps hundreds of megabytes until the next start.

@@ -6,7 +6,7 @@ import { Clock, Deferred, Effect, Fiber, Option, Queue } from "effect";
 import { TestClock } from "effect/testing";
 import type { Report } from "@arroxy/engine/downloader";
 import type { About, Inspected, Make, MakeDone, Processor, Tags } from "@arroxy/engine/processor";
-import type { Catalog, ProcessorError, ToolName } from "@arroxy/engine/values";
+import type { Catalog, ProcessorError, ToolName, ToolRef } from "@arroxy/engine/values";
 import { fileOps, type Flushed, makeFiles as filesWith, Offline } from "../src/files.ts";
 import { folderFull, type FolderState, makeHost, pathOps } from "../src/host.ts";
 import {
@@ -226,7 +226,7 @@ const passWith = (
 // are the keys Media wakes; `disk.full` fills the work folder's disk;
 // `inspecting.busy` fails the next inspect as `backoff`;
 // `inspecting.refused`: the system won't run FFmpeg outside a merge either;
-// `ready`: the FFmpeg to run.
+// `ready`: the FFmpeg to run; `inUse`: those held for a run now.
 const flaky = (
   script: Array<
     "backoff" | "later" | "final" | "ok" | "wait" | "lag" | "slow" | "missing" | "refused"
@@ -302,6 +302,7 @@ const flaky = (
     const ready = { tool: "ffmpeg" as const, version: "1", dir: work, files: {} };
     const base = hostOf();
     const disk = { full: false };
+    const inUse: Array<string> = [];
     const host = {
       ...base,
       folderState: (folder: string, at: number, need = 0): Effect.Effect<FolderState> =>
@@ -320,6 +321,11 @@ const flaky = (
         }),
       readyTool: () => Effect.succeed({ ...ready }),
       versionSetUp: () => Effect.succeed(ready.version),
+      inUse: (refs: ReadonlyArray<ToolRef>) =>
+        Effect.acquireRelease(
+          Effect.sync(() => void inUse.push(...refs.map((r) => `${r.tool} ${r.version}`))),
+          () => Effect.sync(() => void inUse.pop()),
+        ),
     };
     const keys = yield* Queue.unbounded<string>();
     const media = yield* makeMedia(
@@ -351,7 +357,7 @@ const flaky = (
           yield* Effect.raceFirst(Queue.take(making), Effect.asVoid(Deferred.await(ended)));
         return { r, step, ended: Deferred.await(ended) };
       });
-    return { media, pass, keys, release, lagging, disk, inspecting, ready };
+    return { media, pass, keys, release, lagging, disk, inspecting, ready, inUse };
   });
 const S = 1_000_000; // a second, in the core's microseconds
 // The hold a pass ended with.
@@ -361,6 +367,18 @@ const holdOf = (e: PassEnded): Hold => {
 };
 const lengthOf = (h: Hold) => h.until! - h.since;
 const after = (h: Hold) => TestClock.adjust(`${lengthOf(h) / 1000} millis`);
+
+// A newer version set up meanwhile deletes the older once nothing holds it.
+it.effect("a pass holds the version of FFmpeg it runs until it ends", () =>
+  Effect.gen(function* () {
+    const { pass, release, inUse } = yield* flaky(["wait"]);
+    const { ended } = yield* pass("t1");
+    expect(inUse).toEqual(["ffmpeg 1"]);
+    yield* Deferred.succeed(release, undefined);
+    yield* ended;
+    expect(inUse).toEqual([]);
+  }).pipe(Effect.scoped),
+);
 
 // FFmpeg exits 0 on a source cut short, so a file shorter than the pass was
 // asked to keep is the only sign: the pass fails, never delivering it.

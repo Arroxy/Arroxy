@@ -201,6 +201,7 @@ const byName: { readonly [name: string]: (r: Rng) => Json } = {
   known: (r) => r() < 0.5,
   leftOut: (r) => int(r, 0, 1000),
   milestone: (r) => int(r, 10, 1000),
+  missing: (r) => int(r, 0, 1e12),
   need: (r) => int(r, 0, 1e12),
   kept: (r) => int(r, 0, 1e12),
   size: (r) => int(r, 0, 1e12),

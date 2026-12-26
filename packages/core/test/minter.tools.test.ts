@@ -56,6 +56,7 @@ it.effect(
       );
       const minters = yield* makeMinters({
         spawner,
+        inUse: () => Effect.void,
         refused: () => false,
         userAgent: "ArroxyTest/1.0",
       });

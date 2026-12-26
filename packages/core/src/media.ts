@@ -1971,9 +1971,11 @@ export const madeByPass = (name: string) =>
 
 // How a run of the processor passed its backoff: the backoff's
 // `version` then, and its own number when it is Try now's trial.
+// `ffmpeg`: the one it runs, kept on disk until it ends.
 export interface Gated {
   readonly version: number;
   readonly trial?: number;
+  readonly ffmpeg: ToolRef;
 }
 
 // The notice for each way a picture came out 8-bit.
@@ -2268,7 +2270,10 @@ export const makeMedia = Effect.fn(function* (
     scope = "media:trial",
   ) =>
     Effect.scoped(
-      Effect.flatMap(processor.open(), (inst) => work(inst, { tools: { ffmpeg } })),
+      Effect.andThen(
+        host.inUse([ffmpeg]),
+        Effect.flatMap(processor.open(), (inst) => work(inst, { tools: { ffmpeg } })),
+      ),
     ).pipe(Effect.provide(layer), Effect.provideService(SpawnScope, scope));
   // `processing` with the newest FFmpeg, once it is set up: it never starts
   // its setup, which Host's setup ahead owns, so a paused queue downloads
@@ -2354,15 +2359,16 @@ export const makeMedia = Effect.fn(function* (
       backoff = { ...backoff, since: at, until: at + (backoff.until - backoff.since) };
     return backoff;
   };
-  const backedOff = (tryAt: Micros | undefined) =>
+  const backedOff = (tryAt: Micros | undefined, ffmpeg: ToolRef) =>
     Effect.gen(function* () {
       const at = yield* now;
       const b = rebase(at);
-      if (b === undefined || at >= b.until) return { _tag: "passed", passed: { version } } as const;
+      if (b === undefined || at >= b.until)
+        return { _tag: "passed", passed: { version, ffmpeg } } as const;
       if (b.trial !== undefined || tryAt === undefined || tryAt <= b.stamp)
         return { _tag: "hold", hold: backoffHold(b) } as const;
       b.trial = ++trials;
-      return { _tag: "passed", passed: { version, trial: b.trial } } as const;
+      return { _tag: "passed", passed: { version, trial: b.trial, ffmpeg } } as const;
     });
   // A run failed in a way that passes by itself: the backoff starts again,
   // longer than the last or as long as the processor says, unless the run
@@ -2591,6 +2597,7 @@ export const makeMedia = Effect.fn(function* (
         });
       let wrote = 0;
       const run = Effect.gen(function* () {
+        if (passed !== undefined) yield* host.inUse([passed.ffmpeg]);
         const before = yield* bytesIn(folder);
         // Before the scope closes, which deletes what the run wrote.
         return yield* Effect.tapError(work, (e) =>
@@ -2696,7 +2703,7 @@ export const makeMedia = Effect.fn(function* (
         yield* onEnd(tool);
         return { _tag: "ended" } as const;
       }
-      const gate = yield* backedOff(tryAt);
+      const gate = yield* backedOff(tryAt, tool.ref);
       if (gate._tag === "hold") return gate;
       given = tool.ref;
       const run: ProcessorRun = { tools: { ffmpeg: tool.ref } };

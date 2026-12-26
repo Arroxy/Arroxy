@@ -4517,7 +4517,11 @@ export const inFlatpak = (
 // must share (`inFlatpak`).
 export const browserReader =
   (
-    host: { readonly ensureTool: Host["ensureTool"]; readonly spawner: Host["spawner"] },
+    host: {
+      readonly ensureTool: Host["ensureTool"];
+      readonly inUse: Host["inUse"];
+      readonly spawner: Host["spawner"];
+    },
     dataFolder: string,
     flatpak?: Flatpak,
   ) =>
@@ -4530,6 +4534,7 @@ export const browserReader =
           _tag: "unreadable",
           reason: "Arroxy is still setting up yt-dlp",
         } as const;
+      yield* host.inUse([tool.ref]);
       const scratch = yield* scratchFolder(path.join(dataFolder, "tmp"), "browser-");
       const read = yield* readBrowserCookies(
         yield* Spawner,
@@ -4920,6 +4925,7 @@ export const makeSites = Effect.fn(function* (deps: {
   const proofsFrom = new Map<string, number>();
   const minters = yield* makeMinters({
     spawner: host.spawner,
+    inUse: host.inUse,
     refused,
     userAgent: SITE_PROOF_AGENT,
   });
@@ -8546,6 +8552,8 @@ export const makeSites = Effect.fn(function* (deps: {
             }
           });
         const work = Effect.gen(function* () {
+          // The minter's too, which may start at any ask for a proof.
+          yield* host.inUse([...Object.values(tools.tools), ...Object.values(minterTools ?? {})]);
           const connections = yield* settings.connections.pipe(Effect.orDie);
           // The engine's own requests go out as the attempt's identity.
           const routed = yield* clientFor(route);

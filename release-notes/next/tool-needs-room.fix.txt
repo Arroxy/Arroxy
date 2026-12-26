@@ -1,0 +1,1 @@
+When the drive has too little room to set up or update a tool Arroxy uses, such as FFmpeg, Arroxy now says how much to free, and goes on by itself once there is that much, instead of downloading the tool again and again.

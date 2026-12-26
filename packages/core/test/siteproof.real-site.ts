@@ -158,6 +158,7 @@ const withMinters = <A>(f: (m: Minters) => Effect.Effect<A, unknown, HttpClient.
     if (db._tag !== "open") return yield* Effect.die(db.failure);
     const minters = yield* makeMinters({
       spawner: Layer.succeed(Spawner, makeSpawner(db.sql)),
+      inUse: () => Effect.void,
       refused: () => false,
       userAgent: SITE_PROOF_AGENT,
     });

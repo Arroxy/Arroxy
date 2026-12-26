@@ -1756,6 +1756,14 @@ export const notices = {
     "{tool} can't be set up: Arroxy can't download it and keeps trying. If you're online, a VPN or proxy may be needed: turn on its system proxy or TUN mode, or set a proxy in Arroxy's settings.",
     { tool: OwnText },
   ), // actions show_setting (route), install_tool
+  // The core's record: a tool's newest version doesn't fit on the drive with
+  // the tools folder, `path`, first setup or update; Arroxy tries again by
+  // itself, and an older version, if there is one, runs meanwhile.
+  tool_no_room: c(
+    "tool",
+    "{tool} can't be set up or updated: the drive with {path} is full. Free up about {missing}, and Arroxy does it by itself.",
+    { tool: OwnText, path: OwnText, missing: Bytes },
+  ),
   // The core's record, while a tool's own file is set: what it
   // costs, told before the setting takes effect too (its write's report).
   own_tool: c(

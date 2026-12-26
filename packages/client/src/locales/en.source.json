@@ -738,6 +738,10 @@
       "text": "{tool} can't be set up: Arroxy can't download it and keeps trying. If you're online, a VPN or proxy may be needed: turn on its system proxy or TUN mode, or set a proxy in Arroxy's settings.",
       "note": "Notice that a helper tool could not be downloaded and set up; Arroxy keeps retrying. {tool} is the tool's name. The second sentence is a hint for people whose network blocks the download server (as in some countries): Arroxy can't tell that from being offline, so keep it conditional and never say anything is blocked. 'its system proxy or TUN mode' are the two ways a VPN app can carry other apps' traffic; keep 'TUN' as is. A Settings button sits beside it in the app."
     },
+    "tool_no_room": {
+      "text": "{tool} can't be set up or updated: the drive with {path} is full. Free up about {missing}, and Arroxy does it by itself.",
+      "note": "Notice that a helper tool, such as FFmpeg, could not be set up or updated because the drive holding Arroxy's tools has no free space. {tool} is the tool's name, {path} the folder, {missing} how much more must be free, such as 430 MB. Arroxy tries again by itself once there is room."
+    },
     "subtitle_tracks_gone": {
       "text": "Some subtitle tracks you picked are gone at the site: {tracks}",
       "note": "Notice that subtitle tracks the person selected no longer exist on the website. {tracks} is a list of the track or language names."

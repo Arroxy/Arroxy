@@ -201,6 +201,7 @@
     "own_tool": "Arroxy won't update or test your own {tool}. Keeping it up to date and safe is up to you: an old one can break downloads.",
     "own_tool_missing": "Your own {tool} isn't at {path}",
     "tool_unreachable": "{tool} can't be set up: Arroxy can't download it and keeps trying. If you're online, a VPN or proxy may be needed: turn on its system proxy or TUN mode, or set a proxy in Arroxy's settings.",
+    "tool_no_room": "{tool} can't be set up or updated: the drive with {path} is full. Free up about {missing}, and Arroxy does it by itself.",
     "subtitle_tracks_gone": "Some subtitle tracks you picked are gone at the site: {tracks}",
     "only_dubbed_sound": "Every sound track is dubbed by AI or describes the picture, so Arroxy took the first",
     "subtitle_too_large": "The captions are too large to make a transcript from",
