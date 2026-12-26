@@ -463,6 +463,12 @@
       "finished": "Finished",
       "cancelled": "Cancelled",
       "linkStopped": "Link stopped"
+    },
+    "told": {
+      "better_signed_in": "{what, select, quality {Better if signed in} original {Better if signed in} other {More if signed in}}",
+      "taken_as_served": "No {kind, select, as_served {media} video {video} audio {sound} picture {picture} images {image} documents {document} files {file} subtitles {subtitle} transcript {sound} other {{kind}}} in it",
+      "nothing_kept": "Nothing kept",
+      "entries_wrong_kind": "{count, number} left out"
     }
   },
   "done": {

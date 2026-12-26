@@ -1697,6 +1697,24 @@
         "text": "Link stopped",
         "note": "Status of one download in its table row, beside a button 'New link…': the address it was downloading from stopped working before it finished, so it waits for another. Short, as its cell is narrow; the row's hint says it in full: 'This link stopped working'."
       }
+    },
+    "told": {
+      "better_signed_in": {
+        "text": "{what, select, quality {Better if signed in} original {Better if signed in} other {More if signed in}}",
+        "note": "Status of one finished download in its table row, after a tick and an 'i' mark. Short, as its cell holds about 20 letters; the row's hint says it in full: 'YouTube gives signed-in people a higher quality of this'. {what}: quality, original for the original file, or other for more files or formats."
+      },
+      "taken_as_served": {
+        "text": "No {kind, select, as_served {media} video {video} audio {sound} picture {picture} images {image} documents {document} files {file} subtitles {subtitle} transcript {sound} other {{kind}}} in it",
+        "note": "Status of one finished download in its table row, after a tick and an 'i' mark. Short, as its cell holds about 20 letters; the row's hint says it in full: 'The item has no video part, so Arroxy took whatever it is'. {kind}: what the person asked for and the page didn't have."
+      },
+      "nothing_kept": {
+        "text": "Nothing kept",
+        "note": "Status of one finished download in its table row, after a tick and an 'i' mark. Short, as its cell holds about 20 letters; the row's hint says it in full: 'Nothing kept to download: Length turned 12 videos away'. Nothing in the list was downloaded: the person's own filters turned some of it away, and the rest wasn't picked."
+      },
+      "entries_wrong_kind": {
+        "text": "{count, number} left out",
+        "note": "Status of one finished download in its table row, after a tick and an 'i' mark. Short, as its cell holds about 20 letters; the row's hint says it in full: '3 posts have no video part, so they weren't downloaded'. {count}: how many of the list's items."
+      }
     }
   },
   "done": {

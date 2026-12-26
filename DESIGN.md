@@ -443,6 +443,7 @@ A progress bar is blue while its task runs and grey in every other state.
 
 A finished list's notice that it kept nothing (`nothing_kept`, `entries_wrong_kind`), and a finished download's that its link lacked what was asked and Arroxy took what it had (`taken_as_served`), since a plain Finished would hide either,
 shows on its row on a line under the state, as its words with the Info mark in the same grey as the state line, cut at the row's width; it changes neither the state's colour nor its icon.
+In the table it stands in the status's cell in place of Finished, after the state's icon, in two to four words, since a cell cuts a sentence before it says anything; the hint and a screen reader have the whole of it.
 A fix it has is in the details.
 
 A cancelled download's row reads dimmed: its title in `muted-foreground` at the normal weight and its picture faded to grey, so among the finished ones what finished stands out from what the user ended, which is most of a busy morning's rows; its state keeps its icon and words.

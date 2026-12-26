@@ -1335,6 +1335,13 @@ const rowButton = (table: boolean) =>
 /** A row's name, on one line; a list's chevron stands behind it, so every name starts at one edge. */
 const rowName = "min-w-0 truncate text-sm font-medium";
 
+/**
+ * A finished row's notice (`rowNoticeOf`) in the few words a cell holds; its
+ * own words where they are as few, or where none were written for its code.
+ */
+const noticeInShort = (x: ReturnType<typeof useText>, n: Task["notices"][number]) =>
+  x.t(`table.told.${n.code}`, { ...n.params, defaultValue: x.code("notice", n) });
+
 /** What a table's columns say of a record, whatever its state but for its status; a day's heading leaves the day to itself. */
 function useRecordCells() {
   const x = useText();
@@ -2060,9 +2067,23 @@ function TaskRow({
   // A table's status in few words: its icon and bar say the rest, and so do the columns shown.
   const inShort = () => {
     if (t.state._tag === "done") {
-      if (files || !none) return files ?? x.t("table.is.finished");
+      if (files || !told || !line) return files ?? x.t("table.is.finished");
+      // Why it wasn't made says nothing of what, so the hint begins with that.
+      const why = x.code(line.kind, line.c);
+      const whole =
+        line.kind === "notice"
+          ? why
+          : `${x.code("notice", told)} ${x.t("done.also", { what: why })}`;
       return (
-        <span title={line && x.code(line.kind, line.c)}>{outputStateText(x.t, "not_made")}</span>
+        <span title={whole} className="flex items-center gap-1">
+          <NoticeIcon code={told.code} className="size-3.5" />
+          <span className="sr-only">
+            {x.t("table.is.finished")} {x.t("done.also", { what: whole })}
+          </span>
+          <span aria-hidden className="truncate">
+            {none && makesTranscript(t) ? outputStateText(x.t, "not_made") : noticeInShort(x, told)}
+          </span>
+        </span>
       );
     }
     if (cancelled) return x.t("table.is.cancelled");
