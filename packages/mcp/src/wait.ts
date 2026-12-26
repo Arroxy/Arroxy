@@ -65,18 +65,28 @@ export class Ask {
  * tasks that wait on a person when there are any; else none, since the
  * answer's `made` says all there is to tell.  Without it, as from an older
  * core or where it didn't fit, `find` on the waited ref's tasks, for their
- * files.  Where that is one task, it is named: an add's one download may be
- * another add's, which went on with its link.
+ * files.  An add's are named where they are few: some may be another add's,
+ * which went on with its links, and no filter finds those by this add.
  */
 export const nextOf = (answer: Obj, ref: Obj): Obj | undefined => {
   if (answer["settled"] !== true) return { tool: "wait", arguments: { ref } };
   const on = answer["onPerson"] as Obj | undefined;
   if (Number(on?.["count"] ?? 0) > 0) return { tool: "find", arguments: { of: on!["of"] } };
   if (answer["made"] !== undefined) return undefined;
-  const groups = (answer["groups"] as ReadonlyArray<Obj> | undefined) ?? [];
-  const one = ref["_tag"] === "add" && groups.length === 1 && groups[0]!["count"] === 1;
-  const of = one ? (groups[0]!["of"] as Obj) : tasksOf(ref);
+  const ids = ref["_tag"] === "add" ? idsOf(answer) : [];
+  const of =
+    ids.length === 0 || ids.length > NAMED ? tasksOf(ref) : { _tag: "task", where: { ids } };
   return { tool: "find", arguments: of["_tag"] === "task" ? { of, fields: SETTLED } : { of } };
+};
+
+// Every task `answer`'s groups count, by id; none where a group doesn't say.
+const idsOf = (answer: Obj): ReadonlyArray<unknown> => {
+  const groups = ((answer["groups"] as ReadonlyArray<Obj> | undefined) ?? []).map((g) => {
+    const of = g["of"] as Obj | undefined;
+    const ids = of?.["id"] === undefined ? (of?.["where"] as Obj | undefined)?.["ids"] : [of["id"]];
+    return Array.isArray(ids) && ids.length === g["count"] ? ids : undefined;
+  });
+  return groups.every((g) => g !== undefined) ? groups.flat() : [];
 };
 
 // What a settled task's find reads: its title, its state, its files, how
@@ -192,7 +202,7 @@ const fitted = (whole: Obj, ref: Obj, room: number): Obj => {
   const { each: _, lists: __, ...sums } = (out["made"] as Obj | undefined) ?? {};
   const on = out["onPerson"] as Obj | undefined;
   if (Number(on?.["count"] ?? 0) === 0) {
-    const next = nextOf({ ...bare, made: undefined }, ref);
+    const next = nextOf({ ...whole, made: undefined }, ref);
     return { ...bare, ...(out["made"] === undefined ? {} : { made: sums }), next };
   }
   // The ids go out twice, here and in `next`: half the room for both, and

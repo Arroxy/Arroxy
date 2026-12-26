@@ -293,6 +293,22 @@ describe("the reads", () => {
       tool: "find",
       arguments: { of: { _tag: "task", where: { add: ["a1"] } }, fields: expect.any(Array) },
     });
+    // One of an add's downloads may be another add's, which went on with a link of it.
+    const groups = [
+      { key: { state: "done" }, count: 1, of: { _tag: "task", id: "t3" } },
+      {
+        key: { state: "cancelled" },
+        count: 2,
+        of: { _tag: "task", where: { ids: ["t4", "t5"] } },
+      },
+    ];
+    expect(await next({ settled: true, groups, onPerson: onPerson(0) }, add)).toEqual({
+      tool: "find",
+      arguments: {
+        of: { _tag: "task", where: { ids: ["t3", "t4", "t5"] } },
+        fields: expect.any(Array),
+      },
+    });
     expect(await next({ settled: true, groups: [], onPerson: onPerson(0) }, task)).toEqual({
       tool: "find",
       arguments: { of: { _tag: "task", where: { under: ["t1"] } }, fields: expect.any(Array) },
