@@ -6606,6 +6606,15 @@ it.each([
     k("douyin", "6961737553342991651"),
     undefined,
   ],
+  ["https://www.pinterest.com/pin/12345/", k("pinterest", "/pin/12345/"), undefined],
+  ["https://www.pinterest.de/pin/12345", k("pinterest", "/pin/12345/"), undefined],
+  ["https://pinterest.co.uk/pin/a-kitchen--12345/", k("pinterest", "/pin/12345/"), undefined],
+  ["https://br.pinterest.com/pin/12345/sent/?sender=1", k("pinterest", "/pin/12345/"), undefined],
+  [
+    "https://pinterest.example.org/pin/12345/",
+    k("pinterest.example.org", "/pin/12345/"),
+    undefined,
+  ],
 ] as const)("%s names %o, its list %o", (link, item, list) => {
   const r = names(link);
   expect([r.item, r.list]).toEqual([item, list]);

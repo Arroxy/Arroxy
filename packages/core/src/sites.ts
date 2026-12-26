@@ -773,6 +773,22 @@ const facebookNames = (u: URL): Named => {
   }
   return {};
 };
+// Pinterest's domains, a country's own among them, as yt-dlp's reader lists
+// them (its pinterest.py, 2026.12.12).  gallery-dl's reads any host that begins
+// with `pinterest.`, someone else's too.
+const PINTEREST = (
+  "com fr de ch jp cl ca it co.uk nz ru com.au at pt co.kr es com.mx dk ph th com.uy co nl info " +
+  "kr ie vn com.vn ec mx in pe co.at hu co.in co.nz id com.ec com.py tw be uk com.bo com.pe"
+)
+  .split(" ")
+  .map((end) => `pinterest.${end}`);
+// Pinterest: a pin by its id, on any of these domains, with or without its
+// title before it, whichever page of the pin the link opens; in the form most
+// of its links have, since a pin was keyed by its link's path before.
+const pinterestNames = (u: URL): Named => {
+  const pin = /^\/pin\/(?:[^/]+--)?(\d+)(?:\/|$)/.exec(u.pathname)?.[1];
+  return pin === undefined ? {} : { item: `/pin/${pin}/`, guessed: true };
+};
 // Bilibili: a video by its `BV` id, a part of it `?p=<n>` as `<BV>_p<n>`, as
 // yt-dlp ids it (its last `p`, as a number); an `av` link by the `BV` id
 // its number maps to (`bvOf`); an anime episode `ep<n>`, an audio track
@@ -1163,9 +1179,11 @@ const commonSites: ReadonlyArray<SiteRule> = [
     }),
   ),
   // Their order gives them to gallery-dl (scripts/tools/orders.json).
+  hostOnly("pinterest", "Pinterest", [...PINTEREST, "pin.it"], pinterestNames, {
+    subdomains: true,
+  }),
   ...[
     ["flickr", "Flickr", ["flickr.com", "flic.kr"]],
-    ["pinterest", "Pinterest", ["pinterest.com", "pin.it"]],
     ["scrolller", "Scrolller", ["scrolller.com"]],
   ].map(([site, name, hosts]) =>
     hostOnly(site as string, name as string, hosts as ReadonlyArray<string>, () => ({}), {
