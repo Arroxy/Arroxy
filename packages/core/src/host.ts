@@ -502,6 +502,14 @@ export interface HostMachine {
   // The tools found on the computer changed, which a task failed for want
   // of one offers.
   readonly onFound?: Effect.Effect<void>;
+  // Whether a file is one Arroxy made (Library's `madeByArroxy`), which is
+  // never offered as a tool; none, as in a test of Host alone, knows of none.
+  readonly made?: (file: {
+    readonly volume: string;
+    readonly within: string;
+    readonly size: number;
+    readonly id: string;
+  }) => Effect.Effect<boolean, unknown>;
   // Where the user's own tools are looked for (found-tools.ts): the
   // daemon's environment, OS and home folder by default.
   // Off (`false`) for a test's daemon, so what it finds never depends on
@@ -2332,28 +2340,36 @@ export const makeHost = (
       } satisfies FolderState;
     });
 
-  // Why no download goes to a folder, as written, with its links resolved or,
-  // for one picked in the Flatpak, by its own path, if none does
+  // Every path a folder goes by: as written, with its links resolved and, for
+  // one picked in the Flatpak, its own.
+  const pathsOf = (folder: string) =>
+    Effect.gen(function* () {
+      const { abs, real, here } = yield* locate(folder);
+      if (options.sandboxed !== true || !isPicked(here)) return [abs, real];
+      // Its own path may still be asked for, as when it was picked just now.
+      yield* pickedOwn.reached(real, yield* mountTable());
+      return [abs, real, pickedOwn.ownPath(real)];
+    });
+  // Whether the folder of the paths `of` is the one of `dirs` or, but for
+  // `alone`, one inside it.
+  const leadsTo = (of: ReadonlyArray<string>, dirs: ReadonlyArray<string>, alone: boolean) => {
+    // macOS opens a name in any case, and in either form of its accents.
+    const fold = (at: string) => (platform === "darwin" ? at.normalize("NFC").toLowerCase() : at);
+    return dirs.some((d) =>
+      of.some(
+        (at) =>
+          isUnder(fold(at), fold(d), platform) && (!alone || isUnder(fold(d), fold(at), platform)),
+      ),
+    );
+  };
+  // Why no download goes to a folder, by any of its paths, if none does
   // (start-places.ts).  Reads only.
   const barred = (folder: string): Effect.Effect<FolderBar | undefined> =>
     Effect.gen(function* () {
-      const { abs, real, here } = yield* locate(folder);
-      const paths = [abs, real];
-      if (options.sandboxed === true && isPicked(here)) {
-        // Its own path may still be asked for, as when it was picked just now.
-        yield* pickedOwn.reached(real, yield* mountTable());
-        paths.push(pickedOwn.ownPath(real));
-      }
-      if (paths.some(startsThings)) return "starts_things";
-      // macOS opens a name in any case, and in either form of its accents.
-      const fold = (p: string) => (platform === "darwin" ? p.normalize("NFC").toLowerCase() : p);
-      for (const { at, alone } of options.own ?? []) {
-        const own = yield* locate(at);
-        for (const dir of [own.abs, own.real].map(fold))
-          for (const p of paths.map(fold))
-            if (isUnder(p, dir, platform) && (alone !== true || isUnder(dir, p, platform)))
-              return "arroxys_own";
-      }
+      const to = yield* pathsOf(folder);
+      if (to.some(startsThings)) return "starts_things";
+      for (const { at, alone } of options.own ?? [])
+        if (leadsTo(to, yield* pathsOf(at), alone === true)) return "arroxys_own";
       return undefined;
     });
   // `look` for a folder downloads go to, which a barred one isn't.  One picked in
@@ -2625,18 +2641,63 @@ export const makeHost = (
       atomic: yield* at("/run/ostree-booted"),
     };
   });
+  // Every folder tools are looked for in, at each look: none without a search.
+  const searched =
+    machine === undefined || machine.search === false
+      ? Effect.succeed<ReadonlyArray<string>>([])
+      : Effect.map(sandbox, (sb) =>
+          toolFolders(env, searchPlatform, home, {
+            sandboxed: sb.sandboxed,
+            ...(search?.root === undefined ? {} : { root: search.root }),
+          }),
+        );
+  // Whether a folder is one of those, or holds a tool of the user's own, so
+  // that a file there may be run by its name or read by a tool beside it: by
+  // its path however written, or as the same folder on the disk, which a short
+  // name, a mapped drive or a share may lead to.
+  const holdsTools = (folder: string): Effect.Effect<boolean> =>
+    Effect.gen(function* () {
+      const identity = (dir: string) =>
+        Effect.map(
+          Effect.orElseSucceed(files.stat(dir), () => undefined),
+          (s) => (s === undefined || s.ino === 0 ? undefined : s.id),
+        );
+      const to = yield* pathsOf(folder);
+      const id = yield* identity(folder);
+      const owns: Array<string> = [];
+      // A link's own folder, and the one of the file it leads to.
+      for (const f of Object.values(own()))
+        if (f !== undefined) owns.push(path.dirname(f), path.dirname((yield* locate(f)).real));
+      for (const dir of [...(yield* searched), ...owns])
+        if (
+          leadsTo(to, yield* pathsOf(dir), true) ||
+          (id !== undefined && (yield* identity(dir)) === id)
+        )
+          return true;
+      return false;
+    });
+  // Whether a file came from the internet, by the mark Windows keeps, or is
+  // one Arroxy made.  WinGet marks what it installs as trusted instead.  Fails
+  // where either can't be read, so that the file isn't offered.
+  const downloaded = (file: string): Effect.Effect<boolean, unknown> =>
+    Effect.gen(function* () {
+      if (searchPlatform === "win32") {
+        const mark = yield* files.read(`${file}:Zone.Identifier`);
+        if (mark !== undefined && /^\s*ZoneId\s*=\s*[34]\s*$/im.test(mark.toString())) return true;
+      }
+      const s = yield* files.stat(file);
+      if (s === undefined || machine?.made === undefined) return false;
+      const { key: volume, within } = yield* volumeOf(file);
+      return yield* machine.made({ volume, within, size: s.size, id: s.id });
+    });
   const found =
     machine === undefined || machine.search === false
       ? undefined
       : makeFoundTools({
           files,
           platform: searchPlatform,
-          folders: Effect.map(sandbox, (sb) =>
-            toolFolders(env, searchPlatform, home, {
-              sandboxed: sb.sandboxed,
-              ...(search?.root === undefined ? {} : { root: search.root }),
-            }),
-          ),
+          folders: searched,
+          downloaded,
           managers: Effect.map(sandbox, (sb) =>
             sb.sandboxed
               ? ("sandboxed" as const)
@@ -2978,6 +3039,7 @@ export const makeHost = (
     runFolderState: (folder: string, at: Micros, need: number): Effect.Effect<FolderState> =>
       look(folder, at, need, 0),
     barred,
+    holdsTools,
 
     // The folders picked in the Flatpak, with their own paths on the computer
     // (`ownFolders`), as the queue's record lists them; none anywhere else.

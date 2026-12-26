@@ -29,7 +29,7 @@
 import * as path from "node:path";
 import { isDeviceName, isIllegalNameChar } from "@arroxy/contract/base";
 import type { NameFieldName } from "@arroxy/contract/values";
-import { savedEnding, withoutTurns } from "@arroxy/engine/files";
+import { endingAmongTools, savedEnding, withoutTurns } from "@arroxy/engine/files";
 
 // One piece of a rendered name: literal text, where `/` separates levels,
 // or a field's text.  A field is present, missing (its text empty) or
@@ -401,9 +401,9 @@ export const typedName = (
   const typed = withoutTurns(given).trim();
   const dot = typed.lastIndexOf(".");
   const lower = typed.toLowerCase();
-  const written = [savedEnding(own ?? ""), own ?? ""].find(
-    (e) => e !== "" && lower.endsWith(`.${e.toLowerCase()}`),
-  );
+  const written = (
+    own === undefined || own === "" ? [] : [savedEnding(own), endingAmongTools(own), own]
+  ).find((e) => lower.endsWith(`.${e.toLowerCase()}`));
   const name =
     written !== undefined
       ? typed.slice(0, -written.length - 1).trimEnd()

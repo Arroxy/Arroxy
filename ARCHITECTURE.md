@@ -194,6 +194,12 @@ A few rules describe features designed but not built yet, such as subscriptions,
   A file added to a video an earlier version saved in one ends as not made for the same reason (`library.ts`, `besideResult`).
   A name or a list whose folders would lead into one loses them, and its files go to the folder chosen.
   Why: a site names the files Arroxy saves, so one saved there would run as the person, and Arroxy's next update would take one in the app's folder with it.
+- **Among tools, a file that may be a program gets `.download` after its name:** in a folder Arroxy looks for tools in, or one with a tool of the user's own (`host.ts`, `holdsTools`), only an ending known to be harmless is kept (`@arroxy/engine/files`, `isHarmless`), and the download says so (`program_renamed`).
+  The ending of every file Library puts anywhere comes from one function (`library.ts`, `extOf`), and the plan shows the same name.
+  Why not bar the folder, as one the computer starts things from: some have their Downloads folder on the PATH, and videos there harm nobody.
+  The core's own PATH counts, as it was when the core started, on a server too.
+  The folder is judged as the file is saved: one that comes to hold tools later leaves the names in it as they are, since they are the user's by then.
+  A sandboxed core (Flatpak, Snap) knows only the folders of the tools set in it, as it can't read the computer's PATH.
 - **A folder picked in the Flatpak's dialog is read by its own path and reached by the portal's** (`documents.ts`): the desktop gives the Flatpak such a folder at a path of its own making, so the queue record says each one's own path (`picked`), and every client shows that one, copies it and says it to an agent (`names.ts`, `ownPath`, `ownPathsIn`).
   What opens a file, goes back to the core or prints as `--json` keeps the path the core gave.
   The own path is where the folder was when it was picked, never proof that Arroxy can write there: typed, it leads only into the innermost picked folder the portal names at that path, and is offline while that one doesn't open, whatever stands at the path by then or lies around it (`ownFolders`, `at`).
@@ -1762,6 +1768,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   `install_tool` is a no-call action: the desktop app opens a visible terminal that runs it at once and stays open, where the user answers any prompt, and the CLI prints it with where to run it.
   Arroxy never runs it (`install-commands.ts`, "Arroxy never runs a package manager itself").
   Why: the user who just installed a tool in the terminal the app opened finds it offered when they come back.
+  A file Arroxy made, or one with the mark Windows gives what comes from the internet, is never offered: nobody installed it. WinGet marks what it installs as trusted, so that is. The user can still choose any file themselves.
 - **Open starts the computer's own opener on a done task's file, for a client on the core's own computer only:** the edit's `open` on a task, or on a result, whose file it opens once its task is removed, offered as `open_file` (in the contract's `ownComputerOnly`), is answered `not_opened` with its reason from any other device, and for a task that isn't done or a file that isn't there.
   The core decides what is opened, never the client: `@arroxy/os/opening` opens only a file, by its real path, of a kind on an allow-list that an app only shows or plays, and never a network path; a folder, a program or any other kind is revealed in the file manager instead,
   which selects it and never runs it, even a package kind such as `.pkg` (`not_opened` as `shown`), and nothing that runs is ever started.

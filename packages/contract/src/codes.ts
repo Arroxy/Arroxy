@@ -1502,6 +1502,13 @@ export const notices = {
     reason: ExtraReason,
   }), // action make_extra
   name_taken: c("folder", "Delivered as {name}: the name was taken", { name: SiteText }),
+  // A file that may be a program, in a folder whose programs run by their name:
+  // one the core looks for tools in, or one with a tool of the user's own.
+  program_renamed: c(
+    "folder",
+    "Saved as {name}: your computer runs programs from this folder. If you trust the file, take .download off its name",
+    { name: SiteText },
+  ),
   output_missing: c("library", "Made {output} again: not found where it was", output),
   // Find it's report, per file it relocated (writes.ts, `ResultW`): its
   // new path, the path the result's record showed before, which output of

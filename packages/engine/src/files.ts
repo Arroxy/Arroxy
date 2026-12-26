@@ -71,6 +71,37 @@ const shortcuts =
 export const savedEnding = (ending: string): string =>
   shortcuts.test(ending) ? `${ending}.download` : ending;
 
+// The endings of files that only show, play or hold something: what Arroxy
+// makes, and the media, pictures, subtitles, documents and archives a site
+// serves.  Any other counts as a program's, one nobody listed included.
+const harmless: ReadonlySet<string> = new Set(
+  (
+    `${endings.document} ${endings.archive} ` +
+    "mp4 m4v mov mkv webm ogv ogm avi divx flv f4v ts mts m2ts mpg mpeg m2v vob 3gp 3g2 wmv asf mxf rm rmvb " +
+    "m4a m4b mka weba aac mp2 mp3 opus ogg oga flac wav aif aiff wma ac3 eac3 " +
+    "jpg jpeg jpe png gif webp avif heic heif bmp tif tiff jxl " +
+    "srt vtt ttml ass ssa sbv sub idx sup pgs json3 srv1 srv2 srv3 lrc nfo m3u m3u8"
+  ).split(" "),
+);
+/**
+ * Whether a file with `ending` only shows, plays or holds something: its last
+ * part says so, as Windows reads it, which leaves out the dots and spaces after
+ * it.  One with a colon isn't, since Windows takes the name to end there.
+ */
+export const isHarmless = (ending: string): boolean => {
+  const read = ending.replace(/[. ]+$/, "").toLowerCase();
+  return !read.includes(":") && harmless.has(read.slice(read.lastIndexOf(".") + 1));
+};
+/**
+ * The ending a file is saved with in a folder whose programs run by their
+ * name: its own where it is harmless, and any other with `.download` after it,
+ * so nothing runs it unless a person renames it.
+ */
+export const endingAmongTools = (ending: string): string =>
+  isHarmless(ending) || /(?:^|\.)download$/i.test(ending)
+    ? ending
+    : `${ending}${ending === "" ? "" : "."}download`;
+
 /** A file's name without its ending. */
 export const stemOfFile = (file: NamedFile): string =>
   file.name.slice(0, -(file.ending.length + 1));

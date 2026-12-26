@@ -394,6 +394,10 @@
       "text": "Delivered as {name}: the name was taken",
       "note": "Notice that the file was saved under a different name because the wanted name already existed. {name} is the file name actually used."
     },
+    "program_renamed": {
+      "text": "Saved as {name}: your computer runs programs from this folder. If you trust the file, take .download off its name",
+      "note": "A line on a finished download, telling why its file got another name. It was saved in a folder whose programs the computer can run by name, so Arroxy added .download to the file's name to keep it from being run by accident. {name} is the new file name, such as setup.exe.download. Keep .download as written, with its dot: it is the ending to remove."
+    },
     "output_missing": {
       "text": "{output, select, media {The download wasn't found and was made again} subtitles {The subtitles weren't found and were made again} thumbnail {The thumbnail wasn't found and was made again} description {The description wasn't found and was made again} metadata {The info file wasn't found and was made again} transcript {The transcript wasn't found and was made again} lyrics {The lyrics weren't found and were made again} list_files {The list's own files weren't found and were made again} playlist {The playlist file wasn't found and was made again} other {{output}}}",
       "note": "Notice that a previously made output had disappeared and was created again. {output} selects which: download, subtitles, thumbnail, description, info file, transcript, list's files, playlist file."

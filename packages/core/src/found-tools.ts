@@ -115,6 +115,9 @@ export interface FoundToolsDeps {
   readonly platform: NodeJS.Platform;
   readonly folders: Effect.Effect<ReadonlyArray<string>>; // `toolFolders`', at each look
   readonly toolsFolder?: string; // Arroxy's own, never offered
+  // Whether a file, its links resolved, was downloaded, by Arroxy or a
+  // browser: never offered either, as nobody installed it.
+  readonly downloaded: (file: string) => Effect.Effect<boolean, unknown>;
   // Where package managers may be (`managerPlaces`'), at each look, or
   // `sandboxed` when Arroxy sees none of the computer's.
   readonly managers?: Effect.Effect<ReadonlyArray<ManagerPlace> | "sandboxed">;
@@ -145,6 +148,9 @@ export const makeFoundTools = (deps: FoundToolsDeps) => {
   // system refuses to run it.  Neither runs again until the file changes or
   // the core starts anew: Windows shows a message at each refusal.
   let versions = new Map<string, string | null | false>();
+  // Whether each file was downloaded, or how many looks found it wasn't, by the
+  // same key.
+  let origin = new Map<string, number | "downloaded">();
   let offers: ReadonlyArray<FoundTool> = [];
   let installs: ReadonlyArray<InstallCommand> = [];
   let cantInstall: { readonly [T in OwnToolName]?: NoInstall } = {};
@@ -193,6 +199,7 @@ export const makeFoundTools = (deps: FoundToolsDeps) => {
     const nextOwn: { [T in OwnToolName]?: { path: string; version: string } } = {};
     const nextOffers: Array<FoundTool> = [];
     const replaced: Array<OwnToolName> = [];
+    const nextOrigin: typeof origin = new Map();
     for (const tool of ownToolNames) {
       const setFile = set[tool];
       const setAt = setFile === undefined ? undefined : (deps.reach?.(setFile) ?? setFile);
@@ -224,6 +231,21 @@ export const makeFoundTools = (deps: FoundToolsDeps) => {
         if (reals.has(real) || real === setReal) continue;
         if (deps.toolsFolder !== undefined && under(real, ownReal)) continue;
         reals.add(real);
+        // Asked in two looks, as Arroxy records a file just after it is there;
+        // one downloaded stays so, and one that can't be asked about waits.
+        const before = origin.get(r.ref.version) ?? 0;
+        let next: number | "downloaded" | undefined = before;
+        if (before !== "downloaded" && before < 2) {
+          next = before + 1;
+          for (const f of Object.values(r.ref.files)) {
+            const is = yield* Effect.orElseSucceed(deps.downloaded(yield* realOf(f)), () => null);
+            if (is === false) continue;
+            next = is === true ? "downloaded" : undefined;
+            break;
+          }
+        }
+        if (next !== undefined) nextOrigin.set(r.ref.version, next);
+        if (next === undefined || next === "downloaded") continue;
         const v = known(r.ref, seen);
         if (v === false) continue; // no better than Arroxy's own refused
         nextOffers.push({ tool, path: file, ...(typeof v === "string" ? { version: v } : {}) });
@@ -259,6 +281,7 @@ export const makeFoundTools = (deps: FoundToolsDeps) => {
       JSON.stringify([nextOffers, nextOwn, nextInstalls, nextCant]) !==
       JSON.stringify([offers, ownVersions, installs, cantInstall]);
     versions = seen;
+    origin = nextOrigin;
     offers = nextOffers;
     ownVersions = nextOwn;
     installs = nextInstalls;

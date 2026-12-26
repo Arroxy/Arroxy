@@ -2101,6 +2101,7 @@ const setup = Effect.gen(function* () {
     slowFolder,
     broken,
     starting,
+    host,
     afterFreshAt,
     afterMade,
     beforeExists,
@@ -8628,6 +8629,69 @@ it.effect("bytes no downloader could name that turn out to be no media are fetch
     yield* h.fetched(yield* Queue.take(h.fetches));
     yield* h.until(id, (r) => r["state"]["_tag"] === "done");
   }),
+);
+
+// Nothing the computer could run by its name is saved where it looks for programs.
+it.effect(
+  "a file that may be a program is saved with .download after its name in a folder with one of the user's tools, by a link to it too, which the plan shows and the download says; a video there, and such a file in a folder inside it, keep their names",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const programs = path.join(h.dir, "Programs");
+      const link = path.join(h.dir, "link");
+      const elsewhere = path.join(programs, "Films");
+      fs.mkdirSync(elsewhere, { recursive: true });
+      fs.symlinkSync(programs, link, "junction");
+      yield* h.host.useSettings({ ownTools: { ffmpeg: path.join(programs, "ffmpeg") } });
+      const saved = (folder: string, name: string) =>
+        Effect.gen(function* () {
+          const { id } = yield* h.add({ choices: { folder } });
+          const file = fileOfName(name);
+          if (file === undefined) yield* h.probe(directVideo());
+          else {
+            const part = partOfFile(file);
+            yield* h.probe({
+              link: "https://fake.test/one",
+              file,
+              catalog: { title: name },
+              parts: [part],
+              formats: [{ id: "f", carries: [part.id], container: file.ending, size: 10 }],
+              outputs: ["media"],
+            });
+          }
+          const fetch = yield* Queue.take(h.fetches);
+          const planned = (yield* h.call("plan", {
+            of: {
+              _tag: "edit",
+              batch: [{ ref: { _tag: "task", id }, patch: { choices: { folder } } }],
+            },
+          }))["planned"][0];
+          yield* h.fetched(fetch);
+          const done = yield* h.until(id, (r) => r["state"]["_tag"] === "done");
+          const at = done["outputs"][0]["files"][0] as string;
+          expect(fs.existsSync(at)).toBe(true);
+          yield* h.call("remove", { batch: [{ ref: { _tag: "task", id } }] });
+          yield* h.removed(id);
+          return {
+            name: path.basename(at),
+            planned: path.basename(planned["names"][0]["path"]),
+            said: done["notices"].filter((n: Rec) => n["code"] === "program_renamed"),
+          };
+        });
+      for (const [folder, name] of [
+        [programs, "setup.exe"],
+        [link, "tool.run"],
+      ] as const)
+        expect(yield* saved(folder, name)).toMatchObject({
+          name: `${name}.download`,
+          planned: `${name}.download`,
+          said: [{ params: { name: `${name}.download` } }],
+        });
+      expect(yield* saved(elsewhere, "other.exe")).toMatchObject({ name: "other.exe", said: [] });
+      const video = yield* saved(programs, "a video");
+      expect(video.name).toMatch(/\.mp4$/);
+      expect(video.said).toEqual([]);
+    }),
 );
 
 // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each

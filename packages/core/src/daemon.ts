@@ -62,7 +62,7 @@ import { goBackSteps } from "./go-back.ts";
 import { serversOf } from "./servers.ts";
 import { ownFolders } from "./start-places.ts";
 import type { NotesData } from "./release-notes.ts";
-import { makeLibrary } from "./library.ts";
+import { madeByArroxy, makeLibrary } from "./library.ts";
 import { inRuns, lengthOf, LONGEST } from "./messages.ts";
 import { isLoopbackHost, listenLoopback, type Loopback } from "./loopback.ts";
 import { makePlayback } from "./playback.ts";
@@ -783,6 +783,7 @@ export const runDaemon = (
           onFound: Effect.suspend(() =>
             dispatcher === undefined ? Effect.void : tasks.foundChanged,
           ),
+          made: (file) => madeByArroxy(sql, file),
           // Before Sites exists, there is nothing running to stop.
           onRefused: Effect.suspend(() =>
             sites === undefined ? Effect.void : sites.refusalsChanged,

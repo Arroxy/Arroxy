@@ -21,6 +21,7 @@ import {
   type ResultKey,
   type ResultWhere,
   type WorkFile,
+  madeByArroxy,
   makeLibrary,
 } from "../src/library.ts";
 import { titleOnly } from "../src/names.ts";
@@ -457,6 +458,7 @@ const setupOn = (o: { readonly unwatched?: true } = {}) =>
       );
     return {
       library,
+      host,
       restart,
       folder,
       tagged,
@@ -1021,6 +1023,59 @@ it.effect(
       yield* db.sql`INSERT INTO library_text (library_text, rank) VALUES ('integrity-check', 1)`;
       const left = yield* db.sql`SELECT 1 FROM library_transcripts WHERE result = ${d.result}`;
       expect(left).toEqual([]);
+    }),
+);
+
+it.effect(
+  "in a folder with a tool of the user's own, only a file whose last ending is harmless keeps its name, any other gets .download after it, and each is known as Arroxy's, renamed too",
+  () =>
+    Effect.gen(function* () {
+      const { library, host, folder, making, work, usb, db } = yield* setup;
+      yield* host.useSettings({ ownTools: { ffmpeg: path.join(folder, "ffmpeg") } });
+      yield* library.begin(making("t1"), 1);
+      const w = path.dirname(work("t1"));
+      fs.mkdirSync(w, { recursive: true });
+      const saved: Readonly<Record<string, string>> = {
+        MP4: "MP4",
+        "tar.gz": "tar.gz",
+        "mp4.exe": "mp4.exe.download",
+        "exe.": "exe..download",
+        unheard: "unheard.download",
+        lnk: "lnk.download",
+      };
+      const files = Object.keys(saved).map((ext, n) => {
+        const from = path.join(w, `${n}.part`);
+        fs.writeFileSync(from, `file ${n}`);
+        return { output: "media", parts: ["picture", "sound:en"], from, ext, tag: `${n}` };
+      });
+      const d = yield* library.deliver(
+        "t1",
+        files,
+        { engine: "fixture", identity: "anonymous", formats: [] },
+        2,
+        titleOnly("One"),
+        { container: "mp4" },
+      );
+      if (d._tag !== "delivered") return yield* Effect.die(d);
+      expect(d.files.map((f) => path.basename(f.path))).toEqual(
+        Object.values(saved).map((ending, n) => `One.${n}.${ending}`),
+      );
+      const made = (file: string) =>
+        Effect.gen(function* () {
+          const v = yield* usb.volumes.volumeOf(path.dirname(file));
+          const within = path.join(v.within, path.basename(file));
+          const { size, id } = (yield* host.files.stat(file))!;
+          return yield* madeByArroxy(db.sql, { volume: v.key, within, size, id });
+        });
+      const renamed = path.join(folder, "yt-dlp");
+      for (const { path: file } of d.files) {
+        expect(yield* made(file)).toBe(true);
+        fs.renameSync(file, renamed);
+        expect(yield* made(renamed)).toBe(true);
+      }
+      const users = path.join(folder, "gallery-dl");
+      fs.writeFileSync(users, "the user's own");
+      expect(yield* made(users)).toBe(false);
     }),
 );
 

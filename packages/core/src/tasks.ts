@@ -12824,6 +12824,9 @@ export const makeTasks = (
           for (const f of r.files)
             if (f.renamed)
               yield* notice(t.id, t.epoch, "name_taken", { name: path.basename(f.path) });
+          for (const f of r.files)
+            if (f.amongTools === true)
+              yield* notice(t.id, t.epoch, "program_renamed", { name: path.basename(f.path) });
           if (r.shortened !== undefined)
             yield* notice(t.id, t.epoch, "name_shortened", { name: r.shortened });
           // Said only of what the system would have checked as it opens.
@@ -24300,7 +24303,12 @@ export const makeTasks = (
       const known = segments.every((g) => g.field === undefined || g.state !== "unknown");
       const at = known && placed._tag === "fits" ? placed.name : undefined;
       const dir = at === undefined ? "" : path.join((placed as { dir: string }).dir, ...at.dirs);
-      const expected = unknown ? undefined : (plan.ending ?? plan.expected);
+      const served = unknown ? undefined : (plan.ending ?? plan.expected);
+      // Not placed yet, it goes straight in the folder if no level is named.
+      const into =
+        at !== undefined ? dir : segments.some((g) => g.text.includes("/")) ? undefined : folder;
+      const expected =
+        served === undefined || into === undefined ? served : yield* library.endingIn(into, served);
       const ending = expected === undefined ? "" : `.${expected}`;
       const number =
         // With the ending not known yet, only a folder of chapters says what to look for.

@@ -51,7 +51,7 @@ import {
   Semaphore,
 } from "effect";
 import type { SqlClient, Statement } from "effect/sql";
-import { savedEnding } from "@arroxy/engine/files";
+import { endingAmongTools, isHarmless, savedEnding } from "@arroxy/engine/files";
 import { languageKey } from "@arroxy/engine/media";
 import type { SongTags } from "@arroxy/engine/processor";
 import { type Catalog, counted, type ListKind, type PartKind } from "@arroxy/engine/values";
@@ -118,6 +118,9 @@ export interface LibraryHost {
   // Why no download goes to a folder (start-places.ts), if none does, which
   // the two calls above fail for: asked of the folders a name puts under one.
   readonly barred: (folder: string) => Effect.Effect<FolderBar | undefined>;
+  // Whether the computer runs programs from a folder by their name, as far as
+  // Host knows: one it looks for tools in, or one with a tool of the user's own.
+  readonly holdsTools: (folder: string) => Effect.Effect<boolean>;
   // Where a folder choice is now: followed to its drive's new mount point,
   // otherwise itself.  Every other call takes a path as given.
   readonly follow: (folder: string) => Effect.Effect<string>;
@@ -649,6 +652,8 @@ export interface WorkFile extends Omit<DeliveryFile, "from"> {
   readonly within: string;
   // A chapter's file name, fitted to the volume's limit when delivered.
   readonly chapterAs?: string;
+  // Goes to a folder with tools, where it may be a program (`amongTools`).
+  readonly amongTools?: boolean;
 }
 
 /**
@@ -665,6 +670,8 @@ export interface Moved {
     readonly output: string;
     readonly path: string;
     readonly renamed: boolean; // took a numbered name: the name was taken
+    // Saved with `.download` after its ending, since its folder holds tools.
+    readonly amongTools?: boolean;
   }>;
   // The stem, when the name was shortened to fit: `name_shortened`.
   readonly shortened?: string;
@@ -722,7 +729,14 @@ const containerOf = (files: ReadonlyArray<{ readonly output: string; readonly pa
   return media === undefined ? undefined : path.extname(media.path).slice(1).toLowerCase();
 };
 
-const extOf = (f: WorkFile) => `.${savedEnding(f.ext ?? path.extname(f.at).slice(1))}`;
+const endingOf = (f: WorkFile) => f.ext ?? path.extname(f.at).slice(1);
+// Every delivered file's name ends as this says.
+const extOf = (f: WorkFile) =>
+  `.${(f.amongTools === true ? endingAmongTools : savedEnding)(endingOf(f))}`;
+// Whether `f`, delivered at `at`, got `.download` for the tools in its folder:
+// read from its name, as a delivery cut short keeps the name it chose.
+const gotDownload = (f: WorkFile, at: string) =>
+  at.endsWith(".download") && !savedEnding(endingOf(f)).endsWith("download");
 // What a clash number adds to a name.
 const CLASH = " (99)";
 const suffixOf = (f: WorkFile) => {
@@ -1989,6 +2003,31 @@ const makeLists = (
       ),
   };
 };
+
+// The part of a file's ID that stays with it on its volume, since macOS gives a
+// drive another device number at each mount.
+const inoOf = (id: string) => id.slice(id.indexOf(":") + 1);
+/**
+ * Whether Library recorded the file at `within` on `volume`, of `size` and
+ * with the identity `id`, there or before a rename.  Reads the database alone,
+ * so Host, which is made before Library, can ask.
+ */
+export const madeByArroxy = (
+  sql: SqlClient.SqlClient,
+  file: {
+    readonly volume: string;
+    readonly within: string;
+    readonly size: number;
+    readonly id: string;
+  },
+): Effect.Effect<boolean, unknown> =>
+  Effect.map(
+    sql`SELECT 1 FROM library_files WHERE volume = ${file.volume} AND size = ${file.size}
+      AND (path = ${file.within} COLLATE NOCASE
+        OR (substr(file_id, instr(file_id, ':') + 1) = ${inoOf(file.id)} AND ${inoOf(file.id)} != '0'))
+      LIMIT 1`,
+    (r) => r.length > 0,
+  );
 
 // `onKey` emits an event key, which wakes the steps held on it; Library calls
 // it once the change it tells of commits.
@@ -4320,7 +4359,6 @@ export const makeLibrary = (
     readonly ino: string;
     readonly birth?: number;
   }
-  const inoOf = (id: string) => id.slice(id.indexOf(":") + 1);
   // Whether a recorded file's last known ID is that of the file at `f`.
   const sameId = (
     m: { readonly volume: string; readonly file_id: string | null },
@@ -6657,6 +6695,17 @@ export const makeLibrary = (
       };
     });
 
+  // `f` as the folder `destAt` puts it in takes it: among tools, one that may
+  // be a program gets another ending (`extOf`).  Asked anew whenever its
+  // folder is chosen, as a user may have put a tool there since.
+  const asItsFolderTakes = (f: WorkFile, destAt: (f: WorkFile) => string) =>
+    isHarmless(endingOf(f))
+      ? Effect.succeed(f)
+      : Effect.map(host.holdsTools(path.dirname(destAt(f))), (amongTools) => ({
+          ...f,
+          amongTools,
+        }));
+
   // The entries of a list in number order: by place, then by date and its
   // count, then as recorded.
   const inNumberOrder = (list: ItemKey) =>
@@ -7602,7 +7651,7 @@ export const makeLibrary = (
         given.some((f) => f.output === "transcript") &&
         (yield* hasScript(to.result))
           ? given.filter((f) => f.output !== "transcript")
-          : given;
+          : [...given];
       const b = "result" in to ? yield* besideResult(to.result) : yield* besideList(to.list);
       const result = "result" in to ? { result: to.result } : {};
       if (b._tag === "unready")
@@ -7613,8 +7662,10 @@ export const makeLibrary = (
           notMade: files.map((f) => ({ from: f.at, reason: b.reason })),
         } as const;
       return yield* Effect.gen(function* () {
+        for (const [i, f] of files.entries())
+          files[i] = yield* asItsFolderTakes(f, (x) => b.destAt(x, 1));
         const notMade: Array<NotMade> = [];
-        const delivered: Array<{ output: string; path: string; renamed: boolean }> = [];
+        const delivered: Array<Moved["files"][number]> = [];
         const placed: Array<Member> = [];
         // Every file settled from what an earlier try left, and hashed,
         // before Library takes the delivery on.
@@ -7639,7 +7690,12 @@ export const makeLibrary = (
             continue;
           }
           placed.push(g);
-          delivered.push({ output: f.output, path: g.at, renamed: r.renamed });
+          delivered.push({
+            output: f.output,
+            path: g.at,
+            renamed: r.renamed,
+            ...(gotDownload(f, g.at) ? { amongTools: true } : {}),
+          });
         }
         // A drive that breaks now may lose their names, so none is made,
         // as after a drive that gave no answer.
@@ -8582,11 +8638,14 @@ export const makeLibrary = (
         if (unsureNames.has(task)) yield* takeBack(task, group);
         yield* own;
         // Each chapter's name, fitted to the volume's limit as it stands,
-        // again whenever a refusal lowers it.
-        // `under`: the folder of the stem chosen, whose whole path then
-        // bounds each name too.
-        const nameChapters = (under?: string) =>
+        // again whenever a refusal lowers it, and each file's ending as the
+        // folder it goes to takes it.  `under`: the stem chosen, whose whole
+        // path then bounds each name too.
+        const nameFiles = (under?: string) =>
           Effect.gen(function* () {
+            if (under !== undefined)
+              for (const [i, g] of group.entries())
+                group[i] = { ...g, f: yield* asItsFolderTakes(g.f, (f) => destOf(under, f)) };
             const limit = (yield* host.volumeOf(m.folder)).nameLimit ?? 255;
             const room = under === undefined ? limit : roomBelow(under, platform) - SUFFIX_ROOM;
             for (const [i, g] of group.entries())
@@ -8599,7 +8658,7 @@ export const makeLibrary = (
                   },
                 };
           });
-        yield* nameChapters();
+        yield* nameFiles();
         const at_ = (stem: string, g: Member) => destOf(stem, g.f);
         // Where the volume it was chosen on is mounted now.
         let stem = m.stem === null ? undefined : yield* mountOrOffline(m.stem_volume!, m.stem);
@@ -8641,7 +8700,7 @@ export const makeLibrary = (
           const dir = path.join(m.folder, ...f.dirs);
           if ((yield* disk.mkdir(dir)) === "too_long")
             return { _tag: "too_long", dest: path.join(dir, f.stem) } as const;
-          yield* nameChapters(path.join(dir, f.stem));
+          yield* nameFiles(path.join(dir, f.stem));
           // A name an earlier result of this item takes, its picture in
           // another codec: this one is a version of it, named by its label,
           // in the same folder, where the rendered name fits it.  Else, and
@@ -8667,14 +8726,14 @@ export const makeLibrary = (
               );
               if (l._tag === "fits" && l.dirs.join("/") === f.dirs.join("/")) {
                 const at = path.join(m.folder, ...l.dirs);
-                yield* nameChapters(path.join(at, l.stem));
+                yield* nameFiles(path.join(at, l.stem));
                 for (let n = 1; ; n++) {
                   const s = path.join(at, numbered(l.stem, n));
                   if (yield* reserve(task, group, s, n, l.shortened))
                     return { _tag: "chosen", stem: s, number: n, shortened: l.shortened } as const;
                 }
               }
-              yield* nameChapters(plain);
+              yield* nameFiles(plain);
             }
           }
           for (let n = 1; ; n++) {
@@ -8729,12 +8788,12 @@ export const makeLibrary = (
           if (tries >= CHOICES) return yield* Effect.die(`no name stays free under ${m.folder}`);
           // The stem chosen before holds while its names are ours or free;
           // otherwise the whole group takes a stem chosen anew, numbered.
-          if (stem !== undefined) yield* nameChapters(stem);
+          if (stem !== undefined) yield* nameFiles(stem);
           if (stem === undefined || !(yield* reserve(task, group, stem, number, shortened))) {
             const c = yield* choose;
             if (c._tag === "too_long") {
               yield* refused(c.dest);
-              yield* nameChapters();
+              yield* nameFiles();
               stem = undefined;
               continue;
             }
@@ -8765,7 +8824,7 @@ export const makeLibrary = (
           }
           if (failed.why === "too_long") {
             yield* refused(failed.dest);
-            yield* nameChapters();
+            yield* nameFiles();
           }
           stem = undefined;
         }
@@ -8851,7 +8910,12 @@ export const makeLibrary = (
         return {
           _tag: "delivered",
           result: id,
-          files: group.map((g) => ({ output: g.f.output, path: g.at, renamed: number > 1 })),
+          files: group.map((g) => ({
+            output: g.f.output,
+            path: g.at,
+            renamed: number > 1,
+            ...(gotDownload(g.f, g.at) ? { amongTools: true } : {}),
+          })),
           ...(shortened ? { shortened: path.basename(stem!) } : {}),
           ...(marks?.includes("refused") ? { unmarked: true as const } : {}),
         } as const;
@@ -8930,6 +8994,11 @@ export const makeLibrary = (
     // whose path it shows, and a names change on a task past `begin`.
     placeOf,
     numberFor,
+    /** The ending a file with `ending` gets in the folder `dir`, before it is there. */
+    endingIn: (dir: string, ending: string): Effect.Effect<string> =>
+      isHarmless(ending)
+        ? Effect.succeed(ending)
+        : Effect.map(host.holdsTools(dir), (among) => (among ? endingAmongTools(ending) : ending)),
 
     // A result's media file as recorded, its path within its volume (the
     // shortest, as `reworkable` takes it): for a caller that puts it where
