@@ -1076,7 +1076,9 @@ export const EntryRecord = record("entry", SiteText, EntryOne, {
 // listing, which changes as the list does; what its listing or its entry
 // probe told of it; `result`, what the library holds of its item for the
 // kind the task makes, absent on a list entry; `had`, that result is one
-// the add's duplicates choice skips, a prediction until its task begins;
+// the add's duplicates choice skips, a prediction until its task begins,
+// and while its file is there `actions` are a finished download's, Open and
+// Show in folder, whose path says where;
 // `out`, why the add's filters, as they stand now, would leave it out, so
 // a client shows it unticked with why: an answer that keeps it anyway
 // screens it under the choices it gives it (its own profile, else the

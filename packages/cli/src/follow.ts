@@ -793,8 +793,17 @@ export const questionText = (
         ]
           .flatMap((part) => (part === undefined ? [] : [`  ${part}`]))
           .join("");
+        const file = ((e["actions"] ?? []) as ReadonlyArray<Obj>).find(
+          (a) => a["code"] === "show_folder",
+        )?.["params"] as Obj | undefined;
+        const haveIt =
+          e["had"] !== true
+            ? undefined
+            : typeof file?.["path"] === "string"
+              ? say("follow.haveItAt", { path: file["path"] })
+              : say("follow.haveIt");
         lines.push(
-          `    ${String(e["position"] ?? "").padStart(4)}  ${String((e["ref"] as Obj)["entry"])}  ${String(e["title"] ?? "")}${length}${preselectedOf(e) ? `  ${say("follow.preselectedMark")}` : ""}${e["had"] === true ? `  ${say("follow.haveIt")}` : ""}${out === undefined ? "" : `  (${leftOut(out, w)})`}`,
+          `    ${String(e["position"] ?? "").padStart(4)}  ${String((e["ref"] as Obj)["entry"])}  ${String(e["title"] ?? "")}${length}${preselectedOf(e) ? `  ${say("follow.preselectedMark")}` : ""}${haveIt === undefined ? "" : `  ${haveIt}`}${out === undefined ? "" : `  (${leftOut(out, w)})`}`,
         );
       }
       if (p["howMany"] !== true && (p["more"] === true || p["listing"] === true)) {

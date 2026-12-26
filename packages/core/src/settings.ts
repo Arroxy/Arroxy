@@ -1162,9 +1162,19 @@ export const makeSettings = (
 
   // ---- Reads.
 
-  const thisDevice = Effect.map(
-    sql<{ id: string }>`SELECT id FROM settings_devices ORDER BY rowid LIMIT 1`,
-    (rows) => rows[0]?.id ?? "",
+  // The core's own computer: its row is made with the database and never
+  // goes, so it is read once, as each record sent that offers Open asks.
+  let ownDevice: string | undefined;
+  const thisDevice = Effect.suspend(() =>
+    ownDevice !== undefined
+      ? Effect.succeed(ownDevice)
+      : Effect.map(
+          sql<{ id: string }>`SELECT id FROM settings_devices ORDER BY rowid LIMIT 1`,
+          (rows) => {
+            ownDevice = rows[0]?.id;
+            return ownDevice ?? "";
+          },
+        ),
   );
   const layerRow = (key: string) =>
     Effect.map(sql<LayerRow>`SELECT * FROM settings_layers WHERE key = ${key}`, (rows) => rows[0]);

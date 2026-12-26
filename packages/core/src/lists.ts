@@ -242,6 +242,7 @@ import type { OffParts } from "@arroxy/contract/areas";
 import type { holds, TurnedAwayCode } from "@arroxy/contract/codes";
 import { listLevel } from "@arroxy/contract/choices";
 import { createHash } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
 import { Effect } from "effect";
 import type { SqlClient, Statement } from "effect/sql";
 import { asEntry } from "@arroxy/engine/files";
@@ -259,6 +260,7 @@ import type {
   Duplicates,
   EntryNumbers,
   EntryRow,
+  HadBy,
   ItemKey,
   Library,
   ListedRow,
@@ -458,6 +460,7 @@ export interface ShownEntry {
   readonly live?: string; // "live" while it streams, as its probe or listing said
   readonly result?: string;
   readonly had: boolean;
+  readonly hadBy?: HadBy; // the result it is had by, while its files are there
   readonly probing: boolean;
   readonly preselected: boolean;
   readonly out?: Why; // why its filters would leave it out, as they stand now
@@ -870,7 +873,11 @@ interface RowData {
   // duplicates as they stand.
   readonly lib?: Lib;
 }
-type Lib = { readonly state: ResultState; readonly had: boolean };
+// `by`: the result it is had by, while its files are there; none in a row
+// an older core judged.
+type Lib = { readonly state: ResultState; readonly had: boolean; readonly by?: HadBy };
+const sameLib = (a: Lib | undefined, b: Lib) =>
+  a?.state === b.state && a.had === b.had && isDeepStrictEqual(a.by, b.by);
 // Why a row is, or would be, turned away.
 type Why = { readonly code: string; readonly params?: Obj };
 // Why an entry was turned away, as a decision is written: a known code,
@@ -2631,7 +2638,7 @@ export const makeLists = (deps: ListsDeps) => {
           makers.set(d.profile, m);
         }
         const lib = yield* libOf(m, r, d);
-        if (d.lib?.state !== lib.state || d.lib.had !== lib.had) verdicts.push({ r, lib });
+        if (!sameLib(d.lib, lib)) verdicts.push({ r, lib });
       }
       // Each row judged leaves `stale` once its verdict is written.
       const judged = () =>
@@ -2651,7 +2658,7 @@ export const makeLists = (deps: ListsDeps) => {
               if (r === undefined || r.state !== "shown") continue;
               const d = rowDataOf(r);
               if (!sameKey(d.row.leadsTo, rowDataOf(v.r).row.leadsTo)) continue;
-              if (d.lib?.state === v.lib.state && d.lib.had === v.lib.had) continue;
+              if (sameLib(d.lib, v.lib)) continue;
               yield* setRow(r, "shown", { ...d, lib: v.lib });
               changed = true;
             }
@@ -3928,6 +3935,7 @@ export const makeLists = (deps: ListsDeps) => {
       ...(live === undefined ? {} : { live }),
       ...(result === undefined ? {} : { result }),
       had,
+      ...(had && d.lib?.by !== undefined ? { hadBy: d.lib.by } : {}),
       probing: d.probe === true,
       ...(d.out === undefined ? {} : { out: d.out }),
     } satisfies Omit<ShownEntry, "preselected">;

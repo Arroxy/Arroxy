@@ -108,7 +108,7 @@ import {
   untilApart,
   outputStateText,
 } from "@/view/task";
-import { CodedText, OneLine, pathCut, PathEnd, StatusLine, TaskTitle } from "@/components/coded";
+import { CodedText, folderOf, OneLine, PathEnd, StatusLine, TaskTitle } from "@/components/coded";
 import { siteLinkOf } from "@/view/link";
 import { linkStoppedOf } from "@/view/linkStopped";
 import { useActionPane } from "@/view/nav";
@@ -1140,17 +1140,6 @@ function useLongPress(then: () => void) {
     onPointerCancel: stop,
   };
 }
-
-/**
- * The folder a file's path is in, as `PathText` cuts a path: its folders,
- * without their last separator unless they are a root (`/`, `C:\`); none
- * for a bare name.
- */
-const folderOf = (path: string): string | undefined => {
-  const { folders } = pathCut(path);
-  if (folders === "") return undefined;
-  return /^([\\/]+|[A-Za-z]:[\\/])$/.test(folders) ? folders : folders.replace(/[\\/]+$/, "");
-};
 
 /** The props every row shares: how it is picked, and whether a bulk selection is on, which shows every checkbox and hides the rows' own buttons. */
 type RowProps = {

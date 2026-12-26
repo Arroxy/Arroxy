@@ -2648,6 +2648,7 @@ type OnType =
   | "queue"
   | "queue_notice"
   | "entry"
+  | "listed"
   | "item"
   | "site_page"
   | "result"
@@ -2728,8 +2729,8 @@ export const actionOn = {
   use_found_tool: ["queue"],
   use_found_tool_and_retry: ["task"],
   install_tool: ["queue_notice"],
-  show_folder: ["task", "queue_notice"],
-  open_file: ["task", "result"],
+  show_folder: ["task", "queue_notice", "listed"],
+  open_file: ["task", "result", "listed"],
   find_it: ["result", "task"],
   make_transcript: ["result"],
   pick_result_file: ["result"],

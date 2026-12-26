@@ -8601,6 +8601,10 @@
     "untickedByYou": {
       "text": "Unticked by you",
       "note": "Reason shown under a list entry that the person unticked themselves, so it won't download. Sits where other reasons, such as 'You have it', do."
+    },
+    "haveItIn": {
+      "text": "You have it in {folder}",
+      "note": "Line under a list entry the person has already downloaded: where its file is. {folder} is the folder's path, such as ~/Movies/Arroxy."
     }
   },
   "coming": {

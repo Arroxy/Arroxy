@@ -7942,6 +7942,10 @@
         "text": "(have it)",
         "note": "Mark after an entry of a list, meaning the user already has it downloaded."
       },
+      "haveItAt": {
+        "text": "(have it: {path})",
+        "note": "Mark after an entry of a list, meaning the user already has it downloaded. {path} is where its file is on the computer."
+      },
       "preselectedMark": {
         "text": "(preselected)",
         "note": "Mark after an entry of a list, meaning the answer as suggested keeps it; --but leaves such an entry out."

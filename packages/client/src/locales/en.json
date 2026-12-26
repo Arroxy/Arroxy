@@ -2329,6 +2329,7 @@
       "listingMore": "(listing more of the list)",
       "listingStopped": "(listing stopped: {why})",
       "haveIt": "(have it)",
+      "haveItAt": "(have it: {path})",
       "preselectedMark": "(preselected)",
       "restPreselected": "{how, select, upTo {{known, select, true {Up to {kept, number} of {count, plural, one {the other {entryWord, select, videos {video} tracks {track} posts {post} other {item}}} other {the other # {entryWord, select, videos {videos} tracks {tracks} posts {posts} other {items}}}}, not listed yet, are preselected} other {Up to {kept, number} of the rest of the list, not listed yet, are preselected}}} all {{known, select, true {{count, plural, one {The other {entryWord, select, videos {video} tracks {track} posts {post} other {item}}} other {The other # {entryWord, select, videos {videos} tracks {tracks} posts {posts} other {items}}}}, not listed yet, are preselected} other {The rest of the list, not listed yet, is preselected}}} other {{known, select, true {{count, plural, one {The other {entryWord, select, videos {video} tracks {track} posts {post} other {item}}} other {The other # {entryWord, select, videos {videos} tracks {tracks} posts {posts} other {items}}}}, not listed yet, are not preselected} other {The rest of the list, not listed yet, is not preselected}}}}",
       "answeringAdds": "Answering as it stands adds {size} paused{ask, select, true {: add --yes} other {}}",

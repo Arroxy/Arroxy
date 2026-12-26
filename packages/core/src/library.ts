@@ -916,10 +916,21 @@ interface Found {
   // What an action made it from, and its media file's container.
   readonly from?: MadeFrom;
   readonly container?: string;
+  readonly sort?: string; // what sort of file its link led straight to (contract `FileSort`)
 }
 
 // The result an item is had by, and the title its item goes by.
 export type Had = { readonly result: string; readonly title?: string };
+
+// The result an entry is had by, its files there when it was judged: where
+// its main file is recorded, so a verdict kept differs once the file goes
+// elsewhere, and whether Open starts it (`mayOpen`).
+export type HadBy = {
+  readonly result: string;
+  readonly volume: string;
+  readonly path: string;
+  readonly opens: boolean;
+};
 
 // The filters `selectResults` takes (refs.ts, ResultWhere).
 export type ResultWhere = typeof ResultWhereSchema.strict.Type;
@@ -2052,9 +2063,11 @@ export const makeLibrary = (
         deleted: number | null;
         made_from: string | null;
         container: string | null;
+        sort: string | null;
       }>`
         SELECT id, task, epoch, deleted, made_from,
-          json_extract(record, '$.container') AS container
+          json_extract(record, '$.container') AS container,
+          json_extract(record, '$.sort') AS sort
         FROM library_results
         WHERE item_site = ${site} AND item_id = ${id} AND kind = ${kind}
           AND (part_copy = 0 OR ${copies ? 1 : 0} = 1)
@@ -2079,6 +2092,7 @@ export const makeLibrary = (
             ...(codec === undefined ? {} : { codec }),
             ...(r.made_from === null ? {} : { from: JSON.parse(r.made_from) as MadeFrom }),
             ...(r.container === null ? {} : { container: r.container }),
+            ...(r.sort === null ? {} : { sort: r.sort }),
           } satisfies Found;
         }),
       );
@@ -2699,7 +2713,12 @@ export const makeLibrary = (
     duplicates: Duplicates,
     codec?: string,
   ): Effect.Effect<
-    { readonly state: ResultState; readonly gone: boolean; readonly had?: ResultState },
+    {
+      readonly state: ResultState;
+      readonly gone: boolean;
+      readonly had?: ResultState;
+      readonly by?: HadBy;
+    },
     unknown
   > =>
     Effect.gen(function* () {
@@ -2714,10 +2733,21 @@ export const makeLibrary = (
           states.push("being_made");
       const gone = yield* sql<{ gone: number | null }>`
         SELECT gone FROM library_items WHERE site = ${item.site} AND id = ${item.id}`;
+      const main = h.had?.state === "present" ? h.had.r.media[0] : undefined;
       return {
         state: best(states),
         gone: gone[0]?.gone != null,
         ...(h.had === undefined ? {} : { had: h.had.state }),
+        ...(main === undefined
+          ? {}
+          : {
+              by: {
+                result: h.had!.r.id,
+                volume: main.volume,
+                path: main.path,
+                opens: mayOpen(h.had!.r.sort),
+              },
+            }),
       };
     });
   const state = (
@@ -2736,15 +2766,22 @@ export const makeLibrary = (
     duplicates: Duplicates | undefined,
     parts?: ReadonlyArray<string>,
     codec?: string,
-  ): Effect.Effect<{ readonly state: ResultState; readonly had: boolean }, unknown> =>
+  ): Effect.Effect<
+    { readonly state: ResultState; readonly had: boolean; readonly by?: HadBy },
+    unknown
+  > =>
     Effect.gen(function* () {
       const kinds = kind === "as_served" ? (yield* kindsOf(item)).map((k) => k.kind) : [kind];
       const perKind = yield* Effect.forEach(kinds, (k) =>
         judgeOf(item, k, parts, duplicates ?? SHIPPED_DUPLICATES, codec),
       );
+      const had = perKind.filter((j) => j.had !== undefined);
+      const top = best(had.map((j) => j.had!));
+      const by = had.find((j) => j.had === top)?.by;
       return {
         state: best(perKind.map((j) => j.state)),
-        had: perKind.some((j) => j.had !== undefined),
+        had: had.length > 0,
+        ...(by === undefined ? {} : { by }),
       };
     });
   // The result that makes `judgeEntry` say an item is had under "as served"
@@ -9068,8 +9105,24 @@ export const makeLibrary = (
 
     // `judge` for a list's entry under the task's kind, whatever the
     // parts: under "as served" over each kind the library has or makes of
-    // the item, its best state, had when any of them is.
+    // the item, its best state, had when any of them is, `by` the best of
+    // those results, while its files are there.
     judgeEntry,
+    // The path of each of these files where its volume is mounted now,
+    // undefined while it isn't, each volume looked up once however many
+    // files it holds.
+    pathsOf: (
+      files: ReadonlyArray<HadBy>,
+    ): Effect.Effect<(file: HadBy) => string | undefined, unknown> =>
+      Effect.gen(function* () {
+        const mounts = new Map<string, string | undefined>();
+        for (const f of files)
+          if (!mounts.has(f.volume)) mounts.set(f.volume, yield* host.mountOf(f.volume));
+        return (f) => {
+          const mount = mounts.get(f.volume);
+          return mount === undefined ? undefined : path.join(mount, f.path);
+        };
+      }),
     // The result the library has of each of `items`, if any, with its title
     // (`hadResultOf`): one read finds the items with any result, and only
     // those are judged.

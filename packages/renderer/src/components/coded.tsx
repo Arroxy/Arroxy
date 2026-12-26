@@ -182,6 +182,17 @@ export const pathInBrief = (path: string, most = 88) => {
   return drive + (near === folders ? "" : `…${folders.at(-1)}`) + near + last;
 };
 
+/**
+ * The folder a file's path is in, as `PathText` cuts a path: its folders,
+ * without their last separator unless they are a root (`/`, `C:\`); none
+ * for a bare name.
+ */
+export const folderOf = (path: string): string | undefined => {
+  const { folders } = pathCut(path);
+  if (folders === "") return undefined;
+  return /^([\\/]+|[A-Za-z]:[\\/])$/.test(folders) ? folders : folders.replace(/[\\/]+$/, "");
+};
+
 /** One path, as `CodedText` shows it; `copy: false` where the screen offers no copy of it. */
 export function PathText({ path, copy: copyable = true }: { path: string; copy?: boolean }) {
   const x = useText();

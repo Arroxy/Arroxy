@@ -2425,7 +2425,8 @@
     "readsProfile": "These downloads read {profile}, except for the choices you change here or set on this download.",
     "readsGone": "These downloads read a profile since removed: give them another.",
     "pastedBy": "Link {n, number} downloads it",
-    "untickedByYou": "Unticked by you"
+    "untickedByYou": "Unticked by you",
+    "haveItIn": "You have it in {folder}"
   },
   "coming": {
     "stage": {

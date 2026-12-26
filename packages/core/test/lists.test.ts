@@ -4802,6 +4802,26 @@ it.effect(
       // The prompt counts them.
       const pl = yield* asked({}, "PL");
       expect(yield* marksOf(pl)).toEqual([1, [true, false]]);
+      // The one it has says where its file is, and opens it, while it is there.
+      const placesOf = (id: string) =>
+        Effect.gen(function* () {
+          const shown = yield* listedOf(h, yield* openQuestion(h, id));
+          // Else no answer that holds the entry leaves the core.
+          expect(strayActions(shown)).toEqual([]);
+          return shown.map((e) =>
+            (e["actions"] as ReadonlyArray<Rec>).map((a) => [
+              a["code"],
+              a["params"] === undefined ? undefined : fs.readFileSync(a["params"]["path"], "utf8"),
+            ]),
+          );
+        });
+      expect(yield* placesOf(pl)).toEqual([
+        [
+          ["open_file", undefined],
+          ["show_folder", "v1"],
+        ],
+        [],
+      ]);
       // Download again set while the question is open.
       yield* h.write(pl, { choices: { duplicates: "again" } });
       expect(yield* marksOf(pl)).toEqual([0, [false, false]]);

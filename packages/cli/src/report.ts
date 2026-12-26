@@ -135,6 +135,10 @@ export const actionHelp: {
     dismiss: "Dismiss one of its notices",
     use_browser_profile: "Use the sign-ins of one of a browser's profiles",
   },
+  listed: {
+    show_folder: "Show where the file of one you have is",
+    open_file: "Open the file of one you have",
+  },
   result: {
     use_this_file: "Use a file found by its name as this result's file",
   },

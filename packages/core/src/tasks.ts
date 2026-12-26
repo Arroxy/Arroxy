@@ -19842,7 +19842,12 @@ export const makeTasks = (
         const t = c === undefined ? undefined : yield* taskRow(c.task);
         if (c === undefined || t === undefined) return [];
         const es = yield* lists.listedEntries(c, entries && new Set(entries));
+        // An entry the person has offers a done download's own actions on its file.
+        const pathOf = yield* library.pathsOf(es.flatMap((e) => e.hadBy ?? []));
+        const open = english(actionEntry("open_file"), {});
         return es.map((e) => {
+          const has = e.hadBy;
+          const at = has && pathOf(has);
           const by = makerOf({ ...e.catalog, title: e.catalog?.title ?? e.title });
           return {
             _tag: "listed",
@@ -19850,7 +19855,30 @@ export const makeTasks = (
             revision: String(t.revision),
             message: e.title ?? e.leadsTo.id,
             notices: [],
-            actions: [],
+            actions:
+              has === undefined || at === undefined
+                ? []
+                : [
+                    ...(has.opens
+                      ? [
+                          {
+                            code: "open_file",
+                            message: open,
+                            call: {
+                              _tag: "edit",
+                              batch: [
+                                { ref: { _tag: "result", id: has.result }, patch: { open: true } },
+                              ],
+                            },
+                          },
+                        ]
+                      : []),
+                    {
+                      code: "show_folder",
+                      params: { path: at },
+                      message: english(actionEntry("show_folder"), { path: at }),
+                    },
+                  ],
             list: e.list,
             numbers: numbersView(e.numbers),
             position: e.position,
