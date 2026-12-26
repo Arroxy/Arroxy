@@ -24,7 +24,8 @@
 // anew once this computer's addresses changed, as on another network.  All are
 // forgotten with the browsing data.
 //
-// It covers the requests Electron's hooks show.  Behind a proxy the names are the proxy's to
+// It covers the requests Electron's hooks show; WebRTC's connections are
+// Chromium's to refuse, as far as it does (`chromiumLook.ts`).  Behind a proxy the names are the proxy's to
 // look up.  A name that answers this look-up with one address and Chromium's
 // own a moment later with another gets its request through: an http one's
 // answer is then refused, a plain socket's isn't.
@@ -79,8 +80,11 @@ export interface GuardedRequest {
  * - `again`: the page is to be asked for once more, its first answer unseen,
  *   since that one may be a kept page the device only said hasn't changed
  *   (304), which no hook tells from a new one.
+ * - `as a site's`: it passes, and Chromium is to be told that the page is a
+ *   site's, which it would take for a local one by its address: a proxy's here
+ *   or one a VPN app made up.
  */
-export type Verdict = "passes" | "refused" | "again";
+export type Verdict = "passes" | "as a site's" | "refused" | "again";
 
 /** The checks; neither fails. */
 export interface LocalGuard {
@@ -146,6 +150,8 @@ madeUp.addSubnet("fdfe:dcba:9876::", 48, "ipv6");
 // The public IPv6 addresses (`2000::/3`).
 const global6 = new BlockList();
 global6.addSubnet("2000::", 3, "ipv6");
+
+const isMadeUp = (ip: string): boolean => isIP(ip) === 6 && madeUp.check(ip, "ipv6");
 
 type Side = "local" | "public";
 
@@ -345,18 +351,21 @@ export const localGuard = (network: Network, waitMs: number): LocalGuard => {
       const { origin } = url;
       const says = written(url.hostname);
       const page = isPage(r);
-      if (r.ip === undefined || r.ip === "") return "passes";
+      // For an answer whose address isn't the server's: a proxy's, or none.
+      const unseen = () =>
+        page && (says ?? sides.get(origin)?.side) !== "local" ? "as a site's" : "passes";
+      if (r.ip === undefined || r.ip === "") return unseen();
       const side = sideOf(r.ip);
       // What says its own side was checked before the request went.
-      if (says !== undefined) return "passes";
+      if (says !== undefined) return side === "local" ? unseen() : "passes";
       const pub = (): Verdict => {
         keep(origin, "public");
-        return "passes";
+        return page && isMadeUp(r.ip ?? "") ? "as a site's" : "passes";
       };
       const was = sides.get(origin);
       if (side === "public" && was?.side === "public" && was.told !== undefined) return pub();
       // Behind a proxy the address is the proxy's, often this computer's own.
-      if (!(await direct(url))) return "passes";
+      if (!(await direct(url))) return unseen();
       if (side === "public" && sides.get(origin)?.side !== "local") return pub();
       if (siteAsks(r)) {
         dropsKept(r);

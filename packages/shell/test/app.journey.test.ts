@@ -536,14 +536,25 @@ const listening = async (server: http.Server) => {
 };
 const anyOrigin = { "access-control-allow-origin": "*" };
 
+// In a page: a WebRTC call through a relay at `port` here, and `then` once it
+// was tried.
+const calls = (port: number, then: string) => `
+  const call = new RTCPeerConnection({
+    iceServers: [{ urls: "turn:127.0.0.1:${port}?transport=tcp", username: "u", credential: "c" }],
+  });
+  call.createDataChannel("x");
+  call.onicegatheringstatechange = () => { if (call.iceGatheringState === "complete") ${then}; };
+  call.setLocalDescription();`;
+
 // Every answer the site gets comes from the proxy's address, this computer's.
-it("a site open in Explore through a proxy on this computer, as a VPN app's, loads its own files, and its request to a server on this computer never arrives", async () => {
+it("a site open in Explore through a proxy on this computer, as a VPN app's, loads its own files, and neither its request nor its WebRTC call to a server on this computer arrives", async () => {
   const { scenario, page } = await open("held-step");
   const arrived: Array<string | undefined> = [];
   const own = http.createServer((req, res) => {
     arrived.push(req.url);
     res.writeHead(200, anyOrigin).end("this computer's");
   });
+  own.on("connection", () => arrived.push("a connection"));
   const ownPort = await listening(own);
   let told: (v: unknown) => void = () => {};
   const said = new Promise<unknown>((r) => (told = r));
@@ -556,7 +567,7 @@ it("a site open in Explore through a proxy on this computer, as a VPN app's, loa
       .writeHead(200, { "content-type": "text/html" })
       .end(
         url.pathname === "/"
-          ? `<!doctype html><script type="module">${asks({ site: "/file", here: `http://127.0.0.1:${ownPort}/` })} fetch("/said?v=" + encodeURIComponent(JSON.stringify(said)));</script>`
+          ? `<!doctype html><script type="module">${asks({ site: "/file", here: `http://127.0.0.1:${ownPort}/` })} await new Promise((tried) => { ${calls(ownPort, "tried()")} }); fetch("/said?v=" + encodeURIComponent(JSON.stringify(said)));</script>`
           : "the site's",
       );
   });
@@ -900,6 +911,37 @@ it("a site laid out wider than its part of the window is as wide from its first 
   await expect.poll(said(other), slow).toEqual([900, x, y]);
   await show(300);
   await expect.poll(said(other), slow).toEqual([400, x, y]);
+});
+
+// Chromium's own check, which Electron leaves switched off and Arroxy switches
+// on: a new Electron without the switch fails this.  The header marks a page
+// served from here as one from the internet.
+it("a site's page open in Explore gets no WebRTC connection to this computer's address; a page of this computer's own does", async () => {
+  const { scenario, page } = await open("held-step");
+  const arrived: Array<string> = [];
+  let asker = "";
+  const relay = http.createServer();
+  relay.on("connection", () => arrived.push(asker));
+  closing(relay);
+  const relayPort = await listening(relay);
+  let told = () => {};
+  const caller = html(`<script>${calls(relayPort, 'fetch("/tried")')}</script>`);
+  const site = await siteOf(scenario, {
+    "/site": (req, res) => {
+      res.setHeader("content-security-policy", "treat-as-public-address");
+      caller(req, res);
+    },
+    "/own": caller,
+    "/tried": (_req, res) => (told(), void res.writeHead(204).end()),
+  });
+  for (const path of ["/site", "/own"]) {
+    asker = path;
+    const tried = new Promise<void>((ok) => (told = ok));
+    if (path === "/site") await explore(page, "place", { _tag: "show", bounds, home: site + path });
+    else await explore(page, "do", { _tag: "go", url: site + path });
+    await tried;
+  }
+  expect(new Set(arrived)).toEqual(new Set(["/own"]));
 });
 
 // Modeled on "Sign in with …": the site opens its window a moment after the

@@ -129,6 +129,32 @@ export const withHints = (
   return nav && !has && secure(d.url) ? { ...hints, ...d.requestHeaders } : d.requestHeaders;
 };
 
+type Headers = Record<string, string | Array<string>>;
+
+// Whether an answer may show a page: any but a redirect and a download, as
+// Chromium tells them.  Those keep their headers as they came, since Electron
+// writes changed ones anew and a name in an old encoding wouldn't survive it.
+const shows = (d: { readonly statusCode: number; readonly responseHeaders?: Headers }): boolean => {
+  const all = (name: string) =>
+    Object.entries(d.responseHeaders ?? {}).flatMap(([k, v]) =>
+      k.toLowerCase() === name ? v : [],
+    );
+  const [kind, ...more] = all("content-disposition");
+  return !(
+    ([301, 302, 303, 307, 308].includes(d.statusCode) && all("location").length > 0) ||
+    (kind !== undefined && more.length === 0 && /^\s*attachment\s*(;|$)/i.test(kind))
+  );
+};
+
+// A page's headers, with the one that has Chromium count the page as one from
+// the internet, whatever address it came from.
+const ofSite = (headers: Headers = {}): Headers => {
+  const name =
+    Object.keys(headers).find((k) => k.toLowerCase() === "content-security-policy") ??
+    "Content-Security-Policy";
+  return { ...headers, [name]: [headers[name] ?? [], "treat-as-public-address"].flat() };
+};
+
 const extension = fileURLToPath(new URL("./look", import.meta.url));
 
 /** What the session's hooks need from Explore's side. */
@@ -200,6 +226,12 @@ export const chromiumLook = (app: App): ((ses: Session, around: Surroundings) =>
   // Chromium reads a repeated switch's last value only: every feature the
   // app turns off goes in this one or the one above.
   app.commandLine.appendSwitch("disable-features", "Fledge,AdInterestGroupAPI");
+  // A site's page opens no WebRTC connection to a local address written as a
+  // number: Chromium asks for a permission first, which Explore gives no page.
+  // It doesn't look at where a name leads, nor at `0.0.0.0`, nor at a device's
+  // public address.  Electron switches Chromium's check of requests off for
+  // good, so those are `localGuard.ts`'s; this part has a switch of its own.
+  app.commandLine.appendSwitch("enable-blink-features", "LocalNetworkAccessWebRTC");
   const major = Number(process.versions.chrome.split(".")[0]);
   const userAgent = stockUserAgent(major, process.platform);
   app.userAgentFallback = userAgent;
@@ -494,7 +526,7 @@ export const chromiumLook = (app: App): ((ses: Session, around: Surroundings) =>
           statusLine: "HTTP/1.1 307 Internal Redirect",
           responseHeaders: { Location: [d.url] },
         });
-      const received = () => {
+      const received = (asSite: boolean) => {
         if (isPage(d)) comes(d.webContents, byRequest(d), d.url);
         const { again } = hints.heard({
           id: d.id,
@@ -503,7 +535,13 @@ export const chromiumLook = (app: App): ((ses: Session, around: Surroundings) =>
           resourceType: d.resourceType,
           headers: d.responseHeaders ?? {},
         });
-        const pass = () => (ads !== undefined ? ads.onHeadersReceived(d, answer) : answer({}));
+        const passed: typeof answer = (r) =>
+          answer(
+            asSite && shows(d)
+              ? { ...r, responseHeaders: ofSite(r.responseHeaders ?? d.responseHeaders) }
+              : r,
+          );
+        const pass = () => (ads !== undefined ? ads.onHeadersReceived(d, passed) : passed({}));
         if (!again) return pass();
         // A response that lacked what its page needs is asked for again, now
         // with the hints; the page never sees the first response, but its
@@ -518,7 +556,7 @@ export const chromiumLook = (app: App): ((ses: Session, around: Surroundings) =>
             ? answer({ cancel: true })
             : verdict === "again"
               ? askAgain()
-              : received(),
+              : received(verdict === "as a site's"),
         )
         .catch(unchecked(answer));
     });

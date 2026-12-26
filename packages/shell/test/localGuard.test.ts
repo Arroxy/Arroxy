@@ -261,6 +261,28 @@ it("a device's page from the cache can ask for nothing, but what was kept of it 
   expect(await guard.refusesRequest(own)).toBe(false);
 });
 
+// By a proxy's address on this computer, Chromium would take each for a page of
+// this computer's, whose WebRTC may reach it.
+it("a page whose answer tells no address of its server, as through a proxy, from the cache or by a VPN app's made-up one, passes as a site's, unless a device answered for its name", async () => {
+  const { guard, route, from } = home({ direct: false });
+  const page = (url: string, ip?: string) =>
+    guard.checkAnswer({
+      ...from(undefined, url, "mainFrame"),
+      ...(ip === undefined ? {} : { ip }),
+    });
+  for (const url of ["http://site.test/", "https://site.test/", "http://203.0.113.5/"]) {
+    expect([url, await page(url, "127.0.0.1")]).toEqual([url, "as a site's"]);
+    expect([url, await page(url)]).toEqual([url, "as a site's"]);
+  }
+  expect(await page("http://localhost:3000/", "127.0.0.1")).toBe("passes");
+  // A proxy with a public address tells nothing of a name either.
+  expect(await page("http://router.test/", "203.0.113.9")).toBe("as a site's");
+  route.direct = true;
+  expect(await page("http://router.test/", "192.168.1.1")).toBe("again");
+  expect(await page("http://router.test/")).toBe("passes");
+  expect(await page("http://site.test/", "fc00::9")).toBe("as a site's");
+});
+
 it("a site's request over https that does more than read isn't sent to a name that leads to a local address; one to a public name goes, and no name is looked up for it once it has answered", async () => {
   const { guard, asked, from } = home();
   const posts = (url: string) =>
