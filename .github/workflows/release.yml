@@ -139,6 +139,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           RELEASE_ID: ${{ needs.draft.outputs.id }}
           RUSTUP_TOOLCHAIN: "1.99.1"
+          VERSION: ${{ inputs.version }}
         run: |
           rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --target x86_64-pc-windows-gnu
           git fetch -q --depth 1 origin "$GITHUB_SHA"
@@ -146,7 +147,7 @@ jobs:
           bash "$RUNNER_TEMP/ci-mingw.sh"
           (cd packages/shell/native && cargo fetch --locked)
           mkdir "$RUNNER_TEMP/session"
-          node packages/shell/native/build.ts "$RUNNER_TEMP/session/session.node"
+          node packages/shell/native/build.ts "$RUNNER_TEMP/session/session.node" "$VERSION"
           node scripts/release-build.ts upload "$RUNNER_TEMP/session"
   build:
     needs: [draft, session]

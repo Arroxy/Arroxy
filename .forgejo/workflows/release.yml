@@ -84,8 +84,10 @@ jobs:
       - name: build
         continue-on-error: true
         working-directory: src
+        env:
+          VERSION: ${{ inputs.version }}
         run: |
-          node packages/shell/native/build.ts "${RUNNER_TEMP:-/tmp}/session.node"
+          node packages/shell/native/build.ts "${RUNNER_TEMP:-/tmp}/session.node" "$VERSION"
           node scripts/ci-artifact.ts upload session-module "${RUNNER_TEMP:-/tmp}/session.node"
   build:
     needs: [draft, session]
