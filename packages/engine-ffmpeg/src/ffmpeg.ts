@@ -2128,7 +2128,8 @@ type Windows = (start: number) => string;
 // the `windows`: each keyframe's time and how far its decoding runs ahead
 // of it (the frames B-frames reorder), and every packet's time, in exact
 // microseconds of its time base, and the µs the file starts at, which a
-// seek counts its time from (`inOwnTime`).  Windows are in own time, but
+// seek counts its time from, also as `moved`, to the nearest tick of that
+// time base (`inOwnTime`).  Windows are in own time, but
 // ffprobe reads `-read_intervals` as the file's absolute time, so the
 // file's start is read first and each window is shifted by it: one in
 // own time reads the same frames whatever the container starts at.
@@ -2205,11 +2206,13 @@ const keyPackets = (spawn: Spawn, tool: ToolRef, path: string, index: number, wi
           ].sort((a, b) => a - b);
     // Whole µs, as FFmpeg holds it: 0.023 s times 1e6 is 23000.000000000004,
     // which would put a seek 1 µs before the keyframe it aims at.
+    const start = Math.round((numberOf(p.format?.start_time) ?? 0) * 1e6);
     return {
       stream,
       keys,
       frames,
-      start: Math.round((numberOf(p.format?.start_time) ?? 0) * 1e6),
+      start,
+      moved: num! > 0 && den! > 0 ? us(Math.round((start * den!) / (num! * 1e6))) : start,
       endedEarly: probed.stderr.some((l) => endsEarly.test(l)),
     };
   });
@@ -2250,17 +2253,21 @@ const stopOf = (spawn: Spawn, tool: ToolRef, path: string, index: number) =>
   });
 
 // A picture's packets' times (`keyPackets`) counted from the file's start,
-// as a seek or a stretch counts them.
+// as a seek or a stretch counts them, and `decodes`, each keyframe's decoding
+// time as FFmpeg has it once an MP4 or a Matroska is read.  It takes the file's
+// start off in whole ticks of the picture's time base (`moved`), so the two
+// differ by up to half a tick where another stream starts the file.
 const inOwnTime = <
   P extends {
     readonly keys: ReadonlyArray<{ readonly us: number; readonly ahead: number }>;
     readonly frames: ReadonlyArray<number>;
     readonly start: number;
+    readonly moved: number;
   },
 >(
   p: P,
 ) => ({
-  keys: p.keys.map((k) => ({ ...k, us: k.us - p.start })),
+  keys: p.keys.map((k) => ({ us: k.us - p.start, decodes: k.us - k.ahead - p.moved })),
   frames: p.frames.map((t) => t - p.start),
 });
 
@@ -2338,7 +2345,7 @@ const cueStarts = (spawn: Spawn, tool: ToolRef, path: string, indices: ReadonlyA
 
 // How one stretch of a picture is copied into a piece of its own, given
 // the picture's `keys` and every packet's time (`frames`), both in µs, as
-// `keyPackets` read them: the arguments that follow the input, and
+// `inOwnTime` gives them: the arguments that follow the input, and
 // `before`, in ms, how far the stretch starts past the piece's first
 // keyframe, when it does.  The piece runs from the keyframe at or before
 // the stretch's start, to the millisecond, which for a start at 0 may lie
@@ -2346,14 +2353,15 @@ const cueStarts = (spawn: Spawn, tool: ToolRef, path: string, indices: ReadonlyA
 // that the output hides again by `before`.  It ends where `Make.keep`
 // says a copy ends.
 //
-// It is cut as the input is read, from the keyframe's decoding time, and
+// It is cut as the input is read, from the keyframe's decoding time (a µs
+// past it drops the keyframe, and the copy then starts at the next one), and
 // stopped by count: a seek in the input itself lands a keyframe early in
 // Matroska with a picture B-frames reorder, or in an MP4 whose edit list
 // hides frames before its start, and a copy keeps what lies before; and
 // Matroska only guesses decoding times.
 const copyPiece = (
   k: Kept,
-  keys: ReadonlyArray<{ readonly us: number; readonly ahead: number }>,
+  keys: ReadonlyArray<{ readonly us: number; readonly decodes: number }>,
   frames: ReadonlyArray<number>,
 ): { readonly args: ReadonlyArray<string>; readonly before?: number } => {
   const from = k.from * 1000;
@@ -2368,7 +2376,7 @@ const copyPiece = (
       : (keys.find((x) => Math.abs(x.us - k.to! * 1000) < 1000)?.us ?? k.to * 1000);
   return {
     args: [
-      ...(whole ? [] : ["-ss", (Math.floor(start.us - start.ahead) / 1e6).toFixed(6)]),
+      ...(whole ? [] : ["-ss", (Math.floor(start.decodes) / 1e6).toFixed(6)]),
       ...(end === undefined
         ? []
         : [
@@ -2441,7 +2449,7 @@ const encodeOf = (k: Kept, frames: ReadonlyArray<number>): Piece => ({
 // has no piece.
 export const piecesOf = (
   k: Kept,
-  keys: ReadonlyArray<{ readonly us: number; readonly ahead: number }>,
+  keys: ReadonlyArray<{ readonly us: number; readonly decodes: number }>,
   frames: ReadonlyArray<number>,
 ): ReadonlyArray<Piece> => {
   const from = k.from * 1000;
@@ -2885,6 +2893,7 @@ const makeFile = (
               keys: [],
               frames: [] as ReadonlyArray<number>,
               start: 0,
+              moved: 0,
             })),
           ),
         );

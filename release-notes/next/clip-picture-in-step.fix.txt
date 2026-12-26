@@ -1,0 +1,1 @@
+A part cut from a video no longer plays its picture seconds ahead of its sound, as it could from some sites.

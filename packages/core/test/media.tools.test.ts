@@ -324,6 +324,41 @@ beforeAll(async () => {
     "make_zero",
     at("ranged.mp4"),
   ]);
+  // The 6 s from the keyframe at 2 s as a part's fetch leaves them of an HLS
+  // stream whose segments hold picture and sound together: the segments
+  // joined, then cut at that keyframe.  The file starts with its sound, 50 ms
+  // before the first picture shows, and not on a tick of the picture's time
+  // base, 1/90000 s.
+  run([
+    "-i",
+    at("clip.mp4"),
+    "-c",
+    "copy",
+    "-f",
+    "hls",
+    "-hls_time",
+    "2",
+    "-hls_playlist_type",
+    "vod",
+    "-hls_segment_filename",
+    at("together%d.ts"),
+    at("together.m3u8"),
+  ]);
+  fs.writeFileSync(
+    at("together.ts"),
+    Buffer.concat([1, 2, 3].map((n) => fs.readFileSync(at(`together${n}.ts`)))),
+  );
+  run([
+    "-ss",
+    "0.051",
+    "-i",
+    at("together.ts"),
+    "-c",
+    "copy",
+    "-avoid_negative_ts",
+    "make_zero",
+    at("ranged-together.mp4"),
+  ]);
   // The same picture's every tenth frame 6 ms late, as a phone's frames come
   // at varying times; its average rate stays 30 a second, and ffprobe's own
   // base rate too.
@@ -2307,31 +2342,33 @@ describe("Media with the real FFmpeg", () => {
   // frames fall on thirds of one, so a time within a millisecond of a frame
   // is not an exact cut's to make.
   const onFrames = () => ({ from: startOfRanged() + 1_120, to: startOfRanged() + 4_120 });
-  // Where the fetch says the file starts: the keyframe's 4 s less where the
-  // file puts it, as its first keyframe packet says, rounded up to the
-  // millisecond.
-  const startOfRanged = () => {
-    const packets = (
-      JSON.parse(
-        execFileSync(
-          bin("ffprobe"),
-          [
-            "-v",
-            "error",
-            "-select_streams",
-            "v:0",
-            "-show_entries",
-            "packet=pts_time,flags",
-            "-of",
-            "json",
-            s("ranged.mp4"),
-          ],
-          { ...run, encoding: "utf8" },
-        ),
-      ) as { packets: ReadonlyArray<{ pts_time: string; flags: string }> }
-    ).packets;
+  // Where the fetch says a file starts: the time in the item of the keyframe
+  // it begins with, less where the file puts it, counted from the file's own
+  // start, rounded up to the millisecond.
+  const startOfRanged = (file = "ranged.mp4", keyframe = 4) => {
+    const { packets, format } = JSON.parse(
+      execFileSync(
+        bin("ffprobe"),
+        [
+          "-v",
+          "error",
+          "-select_streams",
+          "v:0",
+          "-show_entries",
+          "format=start_time:packet=pts_time,flags",
+          "-of",
+          "json",
+          s(file),
+        ],
+        { ...run, encoding: "utf8" },
+      ),
+    ) as {
+      packets: ReadonlyArray<{ pts_time: string; flags: string }>;
+      format: { start_time: string };
+    };
     const key = packets.find((p) => p.flags.startsWith("K"))!;
-    return Math.ceil((4 - Number(key.pts_time)) * 1000 - 1e-6);
+    const at = Number(key.pts_time) - Number(format.start_time);
+    return Math.ceil((keyframe - at) * 1000 - 1e-6);
   };
   // On keyframes, its end is the file's own, at 9 s: nearer than the last
   // keyframe, at 8 s, which would lose the last second asked for.
@@ -2353,6 +2390,30 @@ describe("Media with the real FFmpeg", () => {
       inStep(out.path);
       expect(decodeErrors(out.path)).toBe("");
     }),
+  );
+
+  // Bug: the picture began at the keyframe after, 2 s ahead of its sound all
+  // through, wherever the file's start rounded up to the picture's time base.
+  it.live(
+    "cuts a section fetched alone from a stream of picture and sound together, on keyframes, both from the one before it",
+    () =>
+      Effect.gen(function* () {
+        const file = "ranged-together.mp4";
+        const out = yield* pass({
+          files: [
+            {
+              path: s(file),
+              parts: ["picture", "sound:en"],
+              starts: startOfRanged(file, 2),
+            },
+          ],
+          section: { from: 3_000, to: 6_000, cut: "keyframes" },
+        });
+        expect(Math.abs(out.cut!.section!.from - 2_000)).toBeLessThanOrEqual(2);
+        // Exactly the pictures shown from 2 s up to 6 s, at 30 a second.
+        expect(pictures(out.path)).toEqual(pictures(s("clip.mp4")).slice(60, 180));
+        inStep(out.path);
+      }),
   );
 
   it.live("cuts a section yt-dlp fetched alone, exactly, its subtitles by the section", () =>
