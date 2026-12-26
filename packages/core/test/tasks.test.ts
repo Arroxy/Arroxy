@@ -22430,7 +22430,13 @@ it.effect(
       const call = structuredClone(q["answer"]["call"]);
       call.batch[0].patch.profile = "builtin.everything";
       const { _tag, ...payload } = call;
+      h.passWaits.next = true;
       yield* h.call(_tag, payload);
+      const pass = yield* Queue.take(h.passRuns);
+      // What the fetch read is fixed, though that file was fetched before.
+      const cut = { choices: { "section.range": { from: 1_000, to: 2_000 } } };
+      expect((yield* h.write(id, cut))["skipped"]).toMatchObject([{ code: "started" }]);
+      yield* pass.finish;
       const done = yield* h.until(id, (r) => ["done", "failed"].includes(r["state"]["_tag"]));
       expect(done["state"]["_tag"]).toBe("done");
       // The file already fetched is the one made, never fetched again, and
