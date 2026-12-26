@@ -2992,6 +2992,13 @@ export const makeHost = (
         ): Effect.Effect<FolderWatch> =>
           watchFolders(platform, folders, mountTable(), files, changed, options.watchTree)
       : undefined,
+    // Whether `p`, no link followed, lies on a network share, by the OS's
+    // mount table alone.
+    onShare: (p: string): Effect.Effect<boolean> =>
+      Effect.map(
+        Effect.orElseSucceed(mountTable(), () => []),
+        (table) => networkTypes.has(mountAt(p, table, platform).type),
+      ),
     // Marks files as downloaded from `link` (`markDownloaded`).
     markDownloaded: (
       paths: ReadonlyArray<string>,

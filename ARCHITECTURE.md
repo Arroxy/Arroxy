@@ -787,7 +787,13 @@ A few rules describe features designed but not built yet, such as subscriptions,
   the look-in folders are every folder choice a result was delivered under, each list's folders, and each folder the user added or pointed Find it at, the last kept in the setting `library.look_in` as given and resolved as a folder choice is; the rest are learned from the results and lists, never stored;
   the home folder and a drive's root are left out where only a file of old Arroxy's with no task is in them.
   Library's search fiber, apart from its checks, searches when a check finds a media file newly missing, at the start for every one not found on a mounted volume, and after a mount change or a watch's event; Find it searches at once.
-  A search reads an index of every file under the look-in folders by size, file ID and name, kept in memory while the core runs: each folder is walked, names and one stat per file, hidden folders, the trash and macOS's Library passed over, once per start or mount, and a watch's event walks only the path it names, none in a folder passed over; Find it walks every folder again.
+  A search reads an index of every file under the look-in folders by size, file ID and name, kept in memory while the core runs: each folder is walked, names and one stat per file, hidden folders, the trash and macOS's Library passed over, once per start or mount, and a watch's event walks only the path it names, none in a folder passed over.
+  Where no watch covers a folder, a file gone missing since it was read has a look read the names there again, and the stats new names need; then none looks for ten times as long as that took, 10 s at least, and what goes missing meanwhile waits for the next.
+  Until its look only a file's own ID finds it, since what the index holds else may be a copy.
+  A look reads a network share for that share's own files alone, so a file deleted on another drive never wakes a NAS; a drive that stops answering is passed over, and its files are looked for again as it answers.
+  Find it reads the names so too, shares included, and walks every folder again only when they don't find the file.
+  Why names alone: over a share a stat costs up to five round trips, so a second walk of 5,000 files takes minutes, and their names a moment.
+  A search in the background gives way to Find it and starts again after it.
   A file the index holds is read again before it is taken, so one moved away since, with another saved at its path, is never taken for it.
   The file ID within its volume, confirmed by the same size and modified time, relocates a file with no read;
   else its hash decides, and another hash relocates it as changed, a retag then a move, only for a file of its extension made no later than Arroxy last saw it, since the OS gives a deleted file's ID to new files.

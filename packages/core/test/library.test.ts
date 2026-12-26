@@ -141,7 +141,8 @@ const usbVolumes = (usb: string) => {
 // A Library on a real database in a temp data folder, its migration run,
 // with the keys Host emits recorded; the media folder is on a volume of its
 // own, which a test may unplug.
-const setupOn = () =>
+// `unwatched`: Host watches no folder, as on Windows, on Linux and on a share.
+const setupOn = (o: { readonly unwatched?: true } = {}) =>
   Effect.gen(function* () {
     const dir = yield* Effect.acquireRelease(
       Effect.sync(() => fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-library-"))),
@@ -332,16 +333,19 @@ const setupOn = () =>
               const m = /tag:([^/\s]+)\/(\S+)/.exec(fs.readFileSync(file, "utf8"));
               return m === null ? undefined : { site: m[1]!, id: m[2]! };
             }),
-          watchFolders: (folders, tell) =>
-            Effect.sync(() => {
-              watches.folders.push(folders);
-              watches.tell = tell;
-              watches.armed.shift()?.();
-              return {
-                watched: folders.filter((f) => fs.existsSync(f)),
-                close: () => void watches.closed++,
-              };
-            }),
+          watchFolders:
+            o.unwatched === true
+              ? undefined
+              : (folders, tell) =>
+                  Effect.sync(() => {
+                    watches.folders.push(folders);
+                    watches.tell = tell;
+                    watches.armed.shift()?.();
+                    return {
+                      watched: folders.filter((f) => fs.existsSync(f)),
+                      close: () => void watches.closed++,
+                    };
+                  }),
           files: {
             ...viaHost,
             stat,
@@ -2704,6 +2708,117 @@ it.effect("a file moved while the first search still walks its folder is found",
       (r) => r["state"] === "present" && pathOf(r) !== one.files[0]!.path,
     );
     expect(pathOf(found)).toBe(to);
+  }),
+);
+
+// Four downloads where Host watches no folder, the first deleted and missed,
+// so the first search has read their folder.
+const unwatched = Effect.gen(function* () {
+  const s = yield* setupOn({ unwatched: true });
+  const made: Array<{ readonly result: string; readonly at: string }> = [];
+  for (const id of ["Gone", "One", "Two", "Three"]) {
+    const item = { site: "fixture", id, link: `https://fixture.test/${id}` };
+    yield* s.library.begin(s.making(id, { item }), 1);
+    const d = yield* s.deliver(id, id, big(id));
+    made.push({ result: d.result, at: d.files[0]!.path });
+  }
+  const read = Promise.withResolvers<void>();
+  s.listed.on = (f) => (f === s.folder ? read.resolve() : undefined);
+  const started = yield* startedOn(s);
+  const [gone, one, two, three] = made;
+  fs.rmSync(gone!.at);
+  yield* started.lib.mainFile(gone!.result);
+  yield* Effect.promise(() => read.promise);
+  yield* TestClock.adjust("1 minute");
+  return { ...s, ...started, gone: gone!, one: one!, two: two!, three: three! };
+});
+
+// Bug: a folder was read once a start, so where no watch tells of a move a
+// file moved after that stayed not found until Find it, the next start or the
+// drive's next mount.
+it.effect(
+  "where no watch covers its folder, a file moved after the first search is found by itself, and so are a renamed folder's, by one look at the names",
+  () =>
+    Effect.gen(function* () {
+      const { folder, lib, until, lists, usb, one, two, three } = yield* unwatched;
+      const foundAt = (d: typeof one, to: string) =>
+        Effect.gen(function* () {
+          yield* lib.mainFile(d.result);
+          const r = yield* until(d.result, (r) => r["state"] === "present" && pathOf(r) !== d.at);
+          expect(pathOf(r)).toBe(to);
+        });
+      const mine = path.join(folder, "Mine", "Renamed.mp4");
+      moveTo(one.at, mine);
+      yield* foundAt(one, mine);
+      yield* TestClock.adjust("1 hour");
+      const looks = lists.filter((f) => f === folder).length;
+      const [second, third] = [two, three].map((d) =>
+        path.join(folder, "Set", path.basename(d.at)),
+      );
+      moveTo(two.at, second!);
+      moveTo(three.at, third!);
+      yield* foundAt(two, second!);
+      expect(usb.looked).not.toContain(third);
+      yield* foundAt(three, third!);
+      expect(lists.filter((f) => f === folder).length - looks).toBe(1);
+    }),
+);
+
+it.effect(
+  "a file moved during the rest after a look is found by the next, though Find it on another read the folders meanwhile, and so is one moved again after Find it found it",
+  () =>
+    Effect.gen(function* () {
+      const { folder, lib, until, gone, one, two } = yield* unwatched;
+      moveTo(one.at, path.join(folder, "Mine.mp4"));
+      yield* lib.mainFile(one.result);
+      yield* until(one.result, (r) => r["state"] === "present");
+      yield* TestClock.adjust("1 second");
+      const other = path.join(folder, "Other.mp4");
+      moveTo(two.at, other);
+      yield* lib.mainFile(two.result);
+      yield* TestClock.adjust("1 second");
+      expect((yield* lib.resultRecord(two.result)) as Rec).toMatchObject({ state: "not_found" });
+      expect(yield* lib.locate(gone.result, undefined, false)).toMatchObject({
+        files: [{ _tag: "not_located", why: "not_found" }],
+      });
+      yield* TestClock.adjust("1 hour");
+      expect(pathOf(yield* until(two.result, (r) => r["state"] === "present"))).toBe(other);
+      // Missing again during the next rest, Find it on it, and once more.
+      for (const name of ["Third.mp4", "Fourth.mp4"]) {
+        yield* TestClock.adjust("1 second");
+        const from = pathOf((yield* lib.resultRecord(two.result)) as Rec);
+        moveTo(from, path.join(folder, name));
+        yield* lib.mainFile(two.result);
+        if (name === "Third.mp4") yield* lib.locate(two.result, undefined, false);
+      }
+      yield* TestClock.adjust("1 hour");
+      yield* until(two.result, (r) => pathOf(r) === path.join(folder, "Fourth.mp4"));
+    }),
+);
+
+it.effect("Find it doesn't wait for a look under way, which goes on once it has answered", () =>
+  Effect.gen(function* () {
+    const { folder, looks, lib, until, one, two } = yield* unwatched;
+    const held = Promise.withResolvers<void>();
+    const [mine, other] = ["Mine.mp4", "Other.mp4"].map((n) => path.join(folder, n));
+    moveTo(one.at, mine!);
+    // The look's first read of the new name gets no answer.
+    let reads = 0;
+    looks.stat = (file, stat) =>
+      file === mine && reads++ === 0
+        ? Effect.andThen(
+            Effect.sync(() => held.resolve()),
+            Effect.never,
+          )
+        : stat(file);
+    yield* lib.mainFile(one.result);
+    yield* Effect.promise(() => held.promise);
+    moveTo(two.at, other!);
+    expect(yield* lib.locate(two.result, undefined, false)).toMatchObject({
+      files: [{ _tag: "relocated", to: other }],
+    });
+    yield* TestClock.adjust("1 hour");
+    yield* until(one.result, (r) => r["state"] === "present");
   }),
 );
 

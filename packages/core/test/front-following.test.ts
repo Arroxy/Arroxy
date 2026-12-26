@@ -69,6 +69,7 @@ const harness = (opts: {
         trash: unused,
         trashLook: () => unused,
         markDownloaded: unused,
+        onShare: unused,
         watchFolders: unused,
         folderAt: unused,
         files,
