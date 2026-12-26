@@ -1521,14 +1521,30 @@ const spokenLanguage = (o: Offer): string | undefined => {
   );
 };
 
-// The sound tracks a video or audio output takes.  `selected` takes every
-// track of each language it names, regional variants included, and is
-// honored when every language it names is covered.  The track taken by
-// default (auto, single, a selection none of whose languages is served)
-// is never one the site dubbed by AI or one describing the picture unless
-// every track is (`dubbed`): the add's language's, else the original, else
-// the one the site plays first, else the first plain one.
+// The sound tracks a video or audio output takes.  `selected` takes, of each
+// language it names, what `ofLanguage` does, and is honored when each was.
+// The track taken by default (auto, single, a selection none of whose
+// languages is served) is never one the site dubbed by AI or one describing
+// the picture unless every track is (`dubbed`): the add's language's, else the
+// original, else the one the site plays first, else the first plain one.
 const plain = (p: Part) => p.aiDubbed !== true && p.audioDescription !== true;
+// The tracks a language asked for by name takes: a base code (`pt`) every
+// region's, a full tag (`pt-BR`) that region's alone.  Where a full tag has
+// none, the language's tracks that name no region, which may be it, else its
+// other regions', which don't honor it: a video without its sound is worse
+// than one with a neighbour's.  Of those, a plain one stands before a dub by
+// AI, and either before one that describes the picture.
+const ofLanguage = (sounds: ReadonlyArray<Part>, asked: string) => {
+  const heard = (p: Part) => p.audioDescription !== true;
+  const isOwn = (p: Part) => p.language !== undefined && takesLanguage(asked, p.language);
+  const own = sounds.filter(isOwn);
+  if (own.some(heard)) return { take: own, honored: true };
+  const all = sounds.filter((p) => spoken(p.language) === spoken(asked));
+  const near = [all.filter(plain), all.filter(heard), all].find((ps) => ps.length > 0) ?? [];
+  const bare = near.filter((p) => !languageKey(p.language ?? "").includes("-"));
+  const it = [near.filter(isOwn), bare].find((ps) => ps.length > 0);
+  return it === undefined ? { take: near, honored: false } : { take: it, honored: true };
+};
 export const tracks = (
   served: ReadonlyArray<Part>,
   choice: SoundTracks,
@@ -1563,11 +1579,10 @@ export const tracks = (
         : { take: [mine], honored: true };
     }
     case "selected": {
-      const wanted = new Set(choice.languages.map(spoken));
-      const take = sounds.filter((p) => wanted.has(spoken(p.language)));
-      const covered = new Set(take.map((p) => spoken(p.language)));
+      const each = choice.languages.map((l) => ofLanguage(sounds, l));
+      const take = sounds.filter((p) => each.some((e) => e.take.includes(p)));
       return take.length > 0
-        ? { take, honored: [...wanted].every((l) => covered.has(l)) }
+        ? { take, honored: each.every((e) => e.honored) }
         : { take: [original], honored: false, ...dubbed };
     }
   }

@@ -822,13 +822,25 @@ const pictureOf = (
   }
 };
 
-// Whether a result's recorded `parts` are those asked for.  A result with
-// none was downloaded by an earlier Arroxy, which never said which it took
-// (`recordEarlier`): it is had by its kind alone, since a link its record
-// calls had must not then download again.  Not subtitles, whose parts are
-// their languages: another language is another download.
+// Whether a result's recorded `parts` are those asked for, or those and other
+// sound of a language asked for: a choice of one region (`pt-BR`) took all its
+// language's tracks before, and what it downloaded is not downloaded again.  A
+// result with none was downloaded by an earlier Arroxy, which never said which
+// it took (`recordEarlier`): it is had by its kind alone, since a link its
+// record calls had must not then download again.  Not subtitles, whose parts
+// are their languages: another language is another download.
 const holdsParts = (kind: string, recorded: ReadonlyArray<string>, asked: ReadonlyArray<string>) =>
-  (recorded.length === 0 && kind !== "subtitles") || sameParts(recorded, asked);
+  (recorded.length === 0 && kind !== "subtitles") || coversParts(recorded, asked);
+const coversParts = (recorded: ReadonlyArray<string>, asked: ReadonlyArray<string>) => {
+  const languageOf = (part: string) =>
+    part.startsWith("sound:") ? languageKey(part.slice(6)).split("-")[0] : undefined;
+  const spoken = new Set(asked.flatMap((p) => languageOf(p) ?? []));
+  const besides = recorded.filter((p) => !asked.includes(p));
+  return (
+    asked.every((p) => recorded.includes(p)) &&
+    besides.every((p) => spoken.has(languageOf(p) ?? ""))
+  );
+};
 const sameParts = (a: ReadonlyArray<string>, b: ReadonlyArray<string>) =>
   a.length === b.length && [...a].sort().every((p, i) => p === [...b].sort()[i]);
 
@@ -2692,7 +2704,7 @@ export const makeLibrary = (
         WHERE item_site = ${item.site} AND item_id = ${item.id} AND kind = ${kind}
           AND part_copy = 0`;
       for (const m of making)
-        if (parts === undefined || sameParts(yield* makingParts(m.task), parts))
+        if (parts === undefined || coversParts(yield* makingParts(m.task), parts))
           states.push("being_made");
       const gone = yield* sql<{ gone: number | null }>`
         SELECT gone FROM library_items WHERE site = ${item.site} AND id = ${item.id}`;
@@ -3228,14 +3240,15 @@ export const makeLibrary = (
 
     // The one rule for what a duplicates choice counts as had
     // (ARCHITECTURE.md, Library, "Duplicates is a choice"): the item's result
-    // of the kind, made from exactly `parts` (any parts when absent), its
+    // of the kind that holds `parts` (`holdsParts`; any when absent), its
     // picture in `codec` when Convert makes one, part copies left out, in a
     // state the choice skips: present or offline, or, for "ever had", not
     // found and deleted too; the best such result first.  Never one for
     // "again".  `begin` and completeness both ask it.  A link's one file is
     // had whichever of `alsoKept`'s kinds it was recorded as.  `counts`:
     // which results count at all, for an action's copy (`sameCopy`), which
-    // compares what converted it, so a copy whose codec wasn't read counts.
+    // compares what converted it, so a copy whose codec wasn't read counts;
+    // a copy of one region's sound is never one that holds another's too.
     const hadOf = (
       item: { readonly site: string; readonly id: string },
       kind: string,
@@ -3248,7 +3261,9 @@ export const makeLibrary = (
         const found: Array<{ readonly r: Found; readonly state: ResultState }> = [];
         for (const r of yield* resultsOf(item.site, item.id, kind))
           if (
-            (parts === undefined || holdsParts(kind, r.parts, parts)) &&
+            (parts === undefined ||
+              (holdsParts(kind, r.parts, parts) &&
+                (counts === undefined || r.parts.length <= parts.length))) &&
             (codec === undefined ||
               r.codec === codec ||
               (counts !== undefined && r.codec === undefined) ||
@@ -6482,7 +6497,7 @@ export const makeLibrary = (
         if (
           r.task === m.task &&
           (r.epoch === m.epoch || (!begun && (r.epoch ?? 0) >= ownFrom)) &&
-          sameParts(r.parts, m.parts)
+          coversParts(r.parts, m.parts)
         ) {
           const state = yield* j.stateOf(r);
           if (state === "present" || state === "offline")
@@ -6533,7 +6548,7 @@ export const makeLibrary = (
         for (const o of others)
           if (
             o.kind === m.kind &&
-            sameParts(yield* makingParts(o.task), m.parts) &&
+            (counts === undefined ? coversParts : sameParts)(yield* makingParts(o.task), m.parts) &&
             (counts === undefined ||
               (yield* counts(
                 o.made_from === null ? {} : { from: JSON.parse(o.made_from) as MadeFrom },
@@ -7518,10 +7533,10 @@ export const makeLibrary = (
     // Library, "`begin` is Library's one gate"), idempotent.  `had` when
     // this epoch already delivered the result.  While the task has no making
     // record of this epoch, unless the duplicates choice is to download
-    // again, `had` when a result of the kind, made from exactly these parts,
-    // is in a state the choice skips, looking for its files first, and a
+    // again, `had` when a result of the kind that holds these parts
+    // (`holdsParts`) is in a state the choice skips, looking for its files first, and a
     // hold naming the other task while that task's making record could make
-    // this task had (the same kind and parts, never a part copy's).  An
+    // this task had (of the kind, holding its parts, never a part copy's).  An
     // action's task (`from`) has, and waits on, only its own copy (`sameCopy`).
     // Otherwise it checks the name fits, makes the folder through Host's
     // `ensureFolder`, which checks its room, and records what is being made:

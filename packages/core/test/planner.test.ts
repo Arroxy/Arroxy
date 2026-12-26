@@ -816,6 +816,46 @@ describe("sound tracks", () => {
     ).toEqual([["sound:ko"], []]);
   });
 
+  const missed = [{ code: "not_honored", params: { choice: "soundTracks" } }];
+  it.each([
+    ["one region's alone", ["pt-BR"], ["pt-PT", "pt-BR", "en"], ["pt-BR"], []],
+    ["every region's for the language", ["pt"], ["pt-PT", "pt-BR", "en"], ["pt-PT", "pt-BR"], []],
+    [
+      "another region's, said, where it has no other",
+      ["pt-BR"],
+      ["en", "pt-PT"],
+      ["pt-PT"],
+      missed,
+    ],
+    ["the one that names no region first", ["pt-BR"], ["pt-PT", "pt", "en"], ["pt"], []],
+    [
+      "a plain one before one that describes the picture",
+      ["en-US"],
+      ["en", "en-US-desc"],
+      ["en"],
+      [],
+    ],
+  ] as const)("sound tracks picked by name take %s", (_, languages, served, take, notices) => {
+    const sounds = served.map((l): Part => ({
+      id: `sound:${l}`,
+      kind: "sound",
+      language: l.replace("-desc", ""),
+      ...(l.endsWith("-desc") ? { audioDescription: true as const } : {}),
+    }));
+    const o = offer(
+      [picture, ...sounds],
+      [
+        f("v", ["picture"], { height: 1080 }),
+        ...sounds.map((p) => f(p.id, [p.id], { audioCodec: "opus", audioBitrate: 160_000 })),
+      ],
+    );
+    const p = plan({ task: { soundTracks: { _tag: "selected", languages } } }, o);
+    expect(new Set(p.parts?.filter((x) => x.startsWith("sound")))).toEqual(
+      new Set(take.map((l) => `sound:${l}`)),
+    );
+    expect(p.notices).toEqual(notices);
+  });
+
   // yt-dlp 2026.11.23's real probe of a YouTube lecture, an English original
   // and nine AI dubs, as the engine reads it.
   it("a German add of a YouTube video with AI dubs takes the English original, and a dub only when asked, from a captured probe", () => {

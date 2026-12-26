@@ -14951,14 +14951,17 @@ it.effect(
       h.passArrived.next = { videoCodec: "h264", audioCodec: "aac", languages: ["pt", "pt"] };
       yield* h.fetched(yield* Queue.take(h.fetches));
       const done = yield* h.until(id, (r) => r["state"]["_tag"] === "done");
-      const added = yield* h.call("add", {
-        inputs: [{ _tag: "result", id: done["result"]["ref"]["id"] as string }],
-        choices: { kind: "audio", "quality.formats": [{ format: "br", parts: ["sound:pt-BR"] }] },
-      });
-      yield* h.until(
-        added["tasks"][0]["ref"]["id"] as string,
-        (r) => r["state"]["_tag"] === "done",
-      );
+      // A copy with both already made is no copy of the one.
+      for (const soundTracks of [{ _tag: "all" }, { _tag: "selected", languages: ["pt-BR"] }]) {
+        const added = yield* h.call("add", {
+          inputs: [{ _tag: "result", id: done["result"]["ref"]["id"] as string }],
+          choices: { kind: "audio", soundTracks },
+        });
+        yield* h.until(
+          added["tasks"][0]["ref"]["id"] as string,
+          (r) => r["state"]["_tag"] === "done",
+        );
+      }
       const pass = h.passes.at(-1)!;
       expect(pass.parts).toEqual(["sound:pt-BR"]);
       const spoken = (index: number) =>

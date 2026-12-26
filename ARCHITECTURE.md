@@ -740,6 +740,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   A task that takes a part of its one input, a section or some files, or whose plan picks a clip's stretch as its section, makes a part copy: it is never had, and `begin` never answers its task `had`.
   An action's task has only a copy the same action made ("An action on a finished download", below).
   A list is never had.
+  A result is had too by a task that takes fewer sound tracks of the same languages, such as one of its two regions, though an action's copy isn't.
   An images-only task downloads a post's images again that an as-served result holds.
   Parts are what the item holds, never how its site packages them: each format says which parts it carries, a stream with both picture and sound carrying both, so a video is had alike whether it came as one stream, two, or over SABR.
   A task under Convert has a result only when its picture is in the codec Convert makes, as the result's recorded picture says: an earlier copy in another codec isn't had, so the task makes a converted result beside it, and its duplicates choice judges that one alone; a result made under Convert is had by any task of its kind, Convert or not.

@@ -3769,6 +3769,25 @@ it.effect.each([
     }),
 );
 
+// Sound tracks set to one region took every region's before it took that one's alone.
+it.effect(
+  "a video that holds two regions' sound isn't downloaded again for one of them, and one that lacks the region asked for is",
+  () =>
+    Effect.gen(function* () {
+      const s = yield* setup;
+      const of = (...sounds: ReadonlyArray<string>) => ({ parts: ["picture", ...sounds] });
+      yield* s.library.begin(s.making("t1", of("sound:pt-PT", "sound:pt-BR")), 1);
+      const { result } = yield* s.deliver("t1");
+      const again = (task: string, m: Partial<Making>) => s.library.begin(s.making(task, m), 1);
+      expect(yield* again("t2", of("sound:pt-BR"))).toMatchObject({ _tag: "had", result });
+      // A Retry of the download itself, for an extra, too.
+      expect(
+        yield* again("t1", { ...of("sound:pt-BR"), epoch: 2, duplicates: "again" }),
+      ).toMatchObject({ _tag: "had", result, own: true });
+      expect(yield* again("t3", of("sound:pt-AO"))).toMatchObject({ _tag: "started" });
+    }),
+);
+
 it.effect(
   "a remake or an extra of an older result that takes the name of a newer result's deleted file stays the older result's",
   () =>

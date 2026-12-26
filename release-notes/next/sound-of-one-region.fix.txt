@@ -1,0 +1,1 @@
+When you choose one region of a language for the sound, such as Portuguese from Brazil, Arroxy now takes that region alone where the site has it, and another region's only where it doesn't. An MP3, FLAC or WAV you have in the other region downloads again if you add its link again.

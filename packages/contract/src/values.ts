@@ -398,6 +398,9 @@ export const DocumentsContainer = enumOf("DocumentsContainer", {
 });
 
 // Which sound tracks a video or audio output takes, when an item has several.
+// Of `selected`, a base code (`pt`) takes every region's track, and a full tag
+// (`pt-BR`) that region's alone, else one that names no region, else other
+// regions', with a notice.
 export const SoundTracks = oneOf([
   vtagged("auto", {}), // the add's language when served, the original otherwise
   vtagged("single", {}), // the original track
