@@ -86,9 +86,10 @@ export const unsavedToast = (u: Unsaved): Omit<Toast, "id"> =>
     : { key: "action.notSaved", values: { reason: u.reason } };
 
 /**
- * Find it's answer that found no file, as a toast: why, and the ways on the
- * core offers, a file of the same name among them; undefined for any other
- * answer.
+ * Find it's answer that left a file not found, as a toast: why, and the ways on
+ * the core offers, a file of the same name among them; undefined for any other
+ * answer.  What it did find is recorded all the same, so beside that it never
+ * says Not saved.
  */
 export const notFoundToast = (r: WriteReport | undefined): Omit<Toast, "id"> | undefined => {
   const [one, ...more] = r?.results ?? [];
@@ -99,7 +100,7 @@ export const notFoundToast = (r: WriteReport | undefined): Omit<Toast, "id"> | u
     (a) => a.code === "use_this_file" || a.code === "pick_result_file",
   );
   return {
-    key: "toast.notSaved",
+    key: one!.outcome === "refused" ? "toast.notSaved" : "toast.someNotFound",
     ...(lines.length === 1 ? { heading: lines[0]! } : { lines }),
     actions,
   };

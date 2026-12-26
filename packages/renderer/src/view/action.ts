@@ -198,8 +198,8 @@ export function useTellReport() {
  * still returned; `tell` takes that telling over for a call that goes
  * through `said`, for a caller that sends many and says them together,
  * except one that would download again a video in Downloads, whose own
- * toast names that copy (`inDownloadsToast`), and Find it's that found no
- * file, whose own offers the ways on (`notFoundToast`). A
+ * toast names that copy (`inDownloadsToast`), and Find it's that left a
+ * file not found, whose own offers the ways on (`notFoundToast`). A
  * write that retried more than one task says how many (`retriedBy`) in a
  * toast. New link… without a link opens the details at its field; Choose sites opens Sites, Sign in on Sites the site's row there, Send feedback the form in the
  * side pane, Report this the same form about its download, and Star on GitHub its page before its call.
@@ -441,6 +441,7 @@ export function useAct(task?: string) {
     });
     if (used === undefined) return;
     if ("unsaved" in used) return void s.toast(missed ?? unsavedToast(used.unsaved));
+    if (missed) s.toast(missed);
     return counted(a, used.done);
   };
 }

@@ -1939,7 +1939,7 @@ export const notices = {
   choice_retired: c("choice", "{choice} is no longer honored", choice),
   entry_removed: c("library", "Its task was removed without a result"), // action add_item_again
   left_out_of_export: c("config", "Left out of a portable export: it can't exist without {path}", {
-    path: OwnText,
+    path: PathText,
   }),
 };
 /**

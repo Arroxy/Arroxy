@@ -818,6 +818,7 @@
     "notSavedMany": "Not saved for {count, plural, one {# download} other {# downloads}}",
     "notOpened": "Not opened",
     "notTrashed": "Some files are still there",
+    "someNotFound": "Some files weren't found",
     "noFiles": "No files here to move to the trash",
     "addUnknown": "Arroxy couldn't tell whether these links were added. Check your downloads before adding them again.",
     "profileGone": "The profile you picked was removed. Pick another one."

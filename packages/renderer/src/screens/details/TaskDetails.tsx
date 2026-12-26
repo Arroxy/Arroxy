@@ -85,6 +85,7 @@ import { trashAction, useTrash, withFiles } from "@/view/trash";
 import { fileActions } from "@/view/fileActions";
 import { clearKept, keptAt, useKept } from "@/view/kept";
 import { useDoubleClick } from "@/components/list-grid";
+import { useGo } from "@/view/nav";
 import { unsaved, type Unsaved, unsavedBy, unsavedToast, useUnsavedText } from "@/view/refused";
 import { describedByHeld, heldWhy, heldWhyId, isHeld } from "@/view/held";
 import { siteLinkOf } from "@/view/link";
@@ -1328,6 +1329,7 @@ function ChoicesEditor({
 }) {
   const x = useText();
   const s = useStore();
+  const go = useGo();
   const tell = useTellReport();
   const unsavedText = useUnsavedText();
   const [problem, setProblem] = useState<ReactNode>();
@@ -1442,13 +1444,23 @@ function ChoicesEditor({
             // a toast offers to make it all the same.
             onClick={() => {
               setProblem(undefined);
+              // Another row picked meanwhile took this editor away: a toast says why then, and
+              // its Show comes back to the change, unless Cancel let it go.
+              const refused = (why: Unsaved) => {
+                if (title.current) setProblem(unsavedText(why));
+                else if (keptAt(editKey(t.ref.id)) !== undefined)
+                  s.toast({
+                    ...unsavedToast(why),
+                    show: () => go("queue", { task: t.ref.id }),
+                  });
+              };
               void s.edit([change as never]).then(
                 (r) => {
                   const told = tell(r);
                   if (told === "made" || told === "offered") onDone();
-                  else setProblem(unsavedText(told));
+                  else refused(told);
                 },
-                (e: unknown) => setProblem(unsavedText(unsavedBy(e))),
+                (e: unknown) => refused(unsavedBy(e)),
               );
             }}
           >
