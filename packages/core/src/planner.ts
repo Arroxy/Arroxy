@@ -2520,9 +2520,11 @@ const switches: {
     affects: (k) => k === "split.keepWhole" || k === "cut",
   },
 };
-// What the switches' values set, each read by `value` (`null`: unset).
-const switchedBy = (value: (key: string) => unknown): Switched =>
-  Object.entries(switches).reduce<Switched>((s, [key, w]) => ({ ...s, ...w.sets(value(key)) }), {
+// What the switches' values set, each read by `value` (`null`: unset). A question over an offer
+// asks this hundreds of times, so one object is filled, not one made per switch.
+const switchList = Object.entries(switches);
+const switchedBy = (value: (key: string) => unknown): Switched => {
+  const s: Switched = {
     kind: "as_served",
     range: undefined,
     section: false,
@@ -2537,7 +2539,10 @@ const switchedBy = (value: (key: string) => unknown): Switched =>
     converting: false,
     embedCover: false,
     splitting: false,
-  });
+  };
+  for (const [key, w] of switchList) Object.assign(s, w.sets(value(key)));
+  return s;
+};
 
 // A switch a question asks, with its answers.
 interface AskedSwitch {
@@ -3221,9 +3226,17 @@ const resolveAll = (all: Layers, offer: Offer | undefined, known: Known): Plan =
       ) !== undefined;
     const switched = (key: string) => choices[key]?.value === true;
     // Whether a choice acts under these answers to the switches the
-    // question asks, the rest as the choices give them.  SponsorBlock never
-    // acts on a section.
+    // question asks, the rest as the choices give them.  One set of answers
+    // is asked about for each of dozens of choices, so what is made under it
+    // is kept, by the answers that differ from the choices.
+    const madeUnder = new Map<string, ReturnType<typeof underAnswers>>();
     const actsAnswered = (key: string, a: ReadonlyMap<string, unknown>) => {
+      const by = JSON.stringify([...a].filter(([k, v]) => v !== (choices[k]?.value ?? null)));
+      let u = madeUnder.get(by);
+      if (u === undefined) madeUnder.set(by, (u = underAnswers(a)));
+      return u !== false && actsOn(key, u.made, u.under);
+    };
+    const underAnswers = (a: ReadonlyMap<string, unknown>) => {
       const at = (k: string) => (a.has(k) ? a.get(k) : (choices[k]?.value ?? null));
       const s = switchedBy(at);
       // What is made, as the plan decides it: from the parts the filters on parts leave.
@@ -3237,14 +3250,18 @@ const resolveAll = (all: Layers, offer: Offer | undefined, known: Known): Plan =
       // refuses, and the question that follows asks again, so it hides no prompt here.
       const made = under({ value: s.kind as KindValue, source: "automatic" }, parts);
       if ("wrongKind" in made) return false;
-      return actsOn(key, made.made, {
-        ...s,
-        sponsorBlock: covers && moving(made.made) && !s.section,
-        subtitles: holds.has("subtitle"),
-        noLanguages: namesNone(choices) && !s.exactTracks && !asksLanguages,
-        chapters: hasChapters(offer, s.range),
-        takes: made.takes,
-      });
+      return {
+        made: made.made,
+        under: {
+          ...s,
+          // Never on a section.
+          sponsorBlock: covers && moving(made.made) && !s.section,
+          subtitles: holds.has("subtitle"),
+          noLanguages: namesNone(choices) && !s.exactTracks && !asksLanguages,
+          chapters: hasChapters(offer, s.range),
+          takes: made.takes,
+        },
+      };
     };
     // What declining a prompt about an extra writes: that extra off.
     const declineOf = (key: string): Prompt["decline"] => {

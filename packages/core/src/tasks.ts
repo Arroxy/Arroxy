@@ -5911,21 +5911,30 @@ export const makeTasks = (
       return undefined;
     });
   // What the add's Download covers (`coverableWhere`), with each task's
-  // question if one is shown, for the size; a failed one's Retry is
+  // size (`taskSize`) and what the add's record tells of it; a failed one's Retry is
   // accepted when its question opens.  An add that isn't a look-up has
   // none: each of its questions waits in Needs you for its own answer.
   // `howMany`: the how many the Download sets (`AddAccept.howMany`), which
   // each task's size is counted under in its place.
   const coverableOf = (a: AddRow, howMany?: number | "all") =>
     Effect.gen(function* () {
+      // Before the rows are read: a change marked later may be missing from them.
+      const from = yield* mark;
       const ts = yield* readFacts(
         `${withFacts} JOIN tasks_adds a ON a.key = t.add_key
         WHERE t.add_key = ? AND ${coverableWhere}
         ORDER BY t.added`,
         [a.key],
       );
+      const limit = yield* loadLimit;
+      const may = yield* keepsHere;
       return yield* Effect.forEach(ts, (t) =>
         Effect.gen(function* () {
+          const at = changes.get(t.id) ?? 0;
+          const keeping = howMany === undefined && at < from && may(at);
+          const of = `${at} ${t.epoch} ${t.revision} ${a.revision} ${limit}`;
+          const kept = keeping ? itemCovers.get(t.id) : undefined;
+          if (kept?.of === of) return { t, ...kept.cover };
           const plan = yield* planOf(t, a);
           const r = sites().rules.recognize(inputUrl(t));
           // A link naming both that item or list leads to its list counts the
@@ -5952,24 +5961,48 @@ export const makeTasks = (
             c === undefined || tq?.list === undefined
               ? undefined
               : yield* lists.answerSize(c, tq.list.q, {}, yield* answerDraft(t, { howMany }));
-          return {
-            t,
-            tq,
-            answersHowMany,
-            remembered: remembered === undefined ? undefined : sized(remembered, true),
-            // Read with no offer: an item's drops what a walk reads, and a
-            // link taken as its item still counts its list by it.
-            cap:
-              howMany ??
-              budgetOf(resolve(l, undefined, knownOf(t, a)).choices, yield* loadLimit, false),
-            ...(under === undefined ? {} : { under: under.size }),
+          // Read with no offer: an item's drops what a walk reads, and a
+          // link taken as its item still counts its list by it.
+          const cap = howMany ?? budgetOf(blindPlan(l, knownOf(t, a)).choices, limit, false);
+          const cover: Cover = {
+            size: taskSize({
+              t,
+              tq,
+              answersHowMany,
+              remembered: remembered === undefined ? undefined : sized(remembered, true),
+              cap,
+              ...(under === undefined ? {} : { under: under.size }),
+            }),
+            cap,
+            made: plan.made,
+            list: tq?.list?.q,
             // Whether a list's Download takes exactly its first entries.
             first: (under ?? tq?.list)?.first === true,
           };
+          // A list's rests on what its walk and Library hold too.
+          const item = probed(t) && !isListTask(t) && tq?.list === undefined;
+          if (keeping && item && remembered === undefined) itemCovers.set(t.id, { of, cover });
+          return { t, ...cover };
         }),
       );
     });
-  type Coverable = Effect.Success<ReturnType<typeof coverableOf>>[number];
+  interface Cover {
+    readonly size: Size;
+    // How many its list keeps (`taskSize`'s `cap`).
+    readonly cap: number | "all";
+    // What an item's plan makes.
+    readonly made: Plan["made"];
+    // The list question it shows.
+    readonly list: ListQuestion | undefined;
+    readonly first: boolean;
+  }
+  type Coverable = Cover & { readonly t: TaskFacts };
+  // Each looked-up item's `Cover`, kept until the task changes: an add's record covers each of its
+  // links, thousands in a long paste, and is read again whenever one of them changes. `of`: the
+  // task's change number, epoch and revision, the load limit, and the add's revision, which an edit
+  // of the whole add moves before it tells of each task. The queue's record drops those of tasks
+  // gone since.
+  const itemCovers = new Map<string, { readonly of: string; readonly cover: Cover }>();
   // How many downloads the add's Download starts of a task it covers: a
   // shown list question's own Accept's size, or while it lists its page
   // at most its site's count (`atMost`); one for a video, or a link not
@@ -6014,16 +6047,7 @@ export const makeTasks = (
     const r = sites().rules.recognize(inputUrl(t));
     return r._tag === "link" && r.item !== undefined ? sized(1, true) : sized(undefined, false);
   };
-  const coveredSize = (
-    covered: ReadonlyArray<{
-      readonly t: TaskFacts;
-      readonly tq: TaskQuestion | undefined;
-      readonly answersHowMany?: boolean;
-      readonly remembered?: Size | undefined;
-      readonly cap: number | "all";
-      readonly under?: Size;
-    }>,
-  ) => sumSizes(covered.map(taskSize));
+  const coveredSize = (covered: ReadonlyArray<Cover>) => sumSizes(covered.map((c) => c.size));
 
   // The lane a step is readied in (ARCHITECTURE.md, Waits, "Start now
   // jumps the queue", and Questions, "A question holds back only the step
@@ -13098,8 +13122,7 @@ export const makeTasks = (
       const lists: Array<{ task: string; takes: Size; of?: number; first?: true }> = [];
       const words = new Set<"video" | "track" | "other">();
       for (const c of covered) {
-        const size = taskSize(c);
-        const q = c.tq?.list?.q;
+        const { size, list: q } = c;
         if (q !== undefined) {
           const of = q.total ?? (q.more ? undefined : q.shown.length);
           lists.push({
@@ -13118,7 +13141,7 @@ export const makeTasks = (
                 );
           words.add(word === "videos" ? "video" : word === "tracks" ? "track" : "other");
         } else if (probed(c.t) && !isListTask(c.t)) {
-          const made = (yield* planOf(c.t, a)).made;
+          const { made } = c;
           words.add(made === "audio" ? "track" : made === "video" ? "video" : "other");
         }
       }
@@ -19041,7 +19064,7 @@ export const makeTasks = (
           }
           const again = p.accept?.again === true;
           const mark: Covered = {
-            ...(yes === undefined ? {} : { sizeOk: yes === true ? true : taskSize(c) }),
+            ...(yes === undefined ? {} : { sizeOk: yes === true ? true : c.size }),
             ...(again
               ? { copies: { duplicates: yield* ownDuplicates(t, (yield* addRow(key)) ?? a) } }
               : {}),
@@ -19090,7 +19113,7 @@ export const makeTasks = (
         // What it started and left out, for the paste's toast: the sizes of
         // the tasks it reached, an Accept refused now leaving its task out.
         if (yield* isPaste(key)) {
-          const started = sumSizes(covered.filter((c) => reach.has(c.t.id)).map(taskSize));
+          const started = sumSizes(covered.filter((c) => reach.has(c.t.id)).map((c) => c.size));
           notes.push(
             noticeOf(
               "paste_downloading",
@@ -22665,6 +22688,7 @@ export const makeTasks = (
       }
       const ids = new Set(rows.map((t) => t.id));
       for (const id of places.keys()) if (!ids.has(id)) places.delete(id);
+      for (const id of itemCovers.keys()) if (!ids.has(id)) itemCovers.delete(id);
       const started = rows.filter((t) => t.state === "active");
       const adds = new Map<string, AddRow | undefined>();
       for (const t of started)
