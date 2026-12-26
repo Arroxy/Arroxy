@@ -1,0 +1,1 @@
+Removing thousands of waiting downloads at once takes less time.

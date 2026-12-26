@@ -12581,7 +12581,7 @@ export const makeTasks = (
   ];
   // Whether a task is among the downloads its add's pause holds, by the
   // one pause rule.
-  const heldIn = (t: WantRow | undefined, a: AddRow) =>
+  const heldIn = (t: WantRow | undefined, a: Pick<AddRow, "want" | "want_at">) =>
     t !== undefined &&
     t.ended === null &&
     pausedBy({ want: t.want, at: t.want_at }, { want: a.want, at: a.want_at }) === "add";
@@ -12622,7 +12622,8 @@ export const makeTasks = (
   const heldMoved = (was: WantRow | undefined, id: string) =>
     Effect.gen(function* () {
       if (was === undefined) return;
-      const a = yield* addRow(was.add_key);
+      const [a] = yield* sql<Pick<AddRow, "key" | "want" | "want_at">>`
+        SELECT key, want, want_at FROM tasks_adds WHERE key = ${was.add_key}`;
       if (a === undefined || heldIn(was, a) === heldIn(yield* wantRow(id), a)) return;
       yield* heldChanged(a.key);
     });
@@ -14969,7 +14970,9 @@ export const makeTasks = (
   // stored on the add, so a start after a crash finishes it (`resumeAll`).
   const dropAddIfDone = (key: string) =>
     Effect.gen(function* () {
-      const a = yield* addRow(key);
+      // Not its whole row, which holds each link of a paste of thousands.
+      const [a] = yield* sql<{ removing: number }>`
+        SELECT removing FROM tasks_adds WHERE key = ${key}`;
       if (
         a?.removing !== 1 ||
         (yield* sql`SELECT 1 FROM tasks_tasks WHERE add_key = ${key} LIMIT 1`).length > 0
