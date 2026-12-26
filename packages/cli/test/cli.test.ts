@@ -27,6 +27,7 @@ import { Core } from "../src/fixed.ts";
 import { fakeCore } from "./fakeCore.ts";
 import { commandsOf, exitCode, online, program } from "../src/main.ts";
 import { doneAsking } from "../src/out.ts";
+import { language } from "../src/say.ts";
 import { shownInTerminal } from "../src/report.ts";
 import { plainWording, wordingOf } from "../src/words.ts";
 
@@ -106,6 +107,23 @@ const newer = (...codes: ReadonlyArray<unknown>) => {
 // served schema takes far longer to make than most of these tests to run.
 let plainNewer: ReturnType<typeof newer> | undefined;
 const newerOnce = () => (plainNewer ??= newer());
+// The contract as it is, served once, and the view read of it: a test that
+// changes either serves its own.
+let wholeContract: ReturnType<typeof served> | undefined;
+const servedOnce = () => (wholeContract ??= served());
+let wholeView: ReturnType<typeof readSchema> | undefined;
+const viewOnce = () => (wholeView ??= readSchema(servedOnce()));
+
+// A view's commands, built once for all the runs against it, as they are the
+// most a run makes.  They are worded as they are built, so a test in another
+// language gets its own.
+const built = new WeakMap<ReturnType<typeof readSchema>, ReturnType<typeof commandsOf>>();
+const commandsFor = (view: ReturnType<typeof readSchema>) => {
+  if (language() !== "en") return commandsOf(view);
+  const root = built.get(view) ?? commandsOf(view);
+  built.set(view, root);
+  return root;
+};
 
 // Runs `arroxy <args>` against a core answering `answer(method, payload)`,
 // which refuses the call where the answer is a `Refused`, and fails it
@@ -125,7 +143,6 @@ const run = async (
   events: ReadonlyArray<unknown> | ((payload: Obj) => ReadonlyArray<unknown>) = [],
   typed?: Array<readonly [prompt: string | RegExp, line: string]>,
   view = newerOnce(),
-  root = commandsOf(view),
 ) => {
   const calls: Array<{ readonly method: string; readonly payload: Obj }> = [];
   const printed: Array<string> = [];
@@ -150,7 +167,7 @@ const run = async (
   vi.spyOn(process.stdout, "write").mockImplementation(print);
   vi.spyOn(process.stderr, "write").mockImplementation(print);
   const exit = await Effect.runPromiseExit(
-    online(view, args, root).pipe(
+    online(view, args, commandsFor(view)).pipe(
       Effect.provideService(Core, {
         hello: {} as never,
         device: "d",
@@ -180,6 +197,12 @@ const run = async (
       Effect.ensuring(keyboard === undefined ? Effect.void : doneAsking),
     ),
   );
+  // What a run that forks, such as a wait, leaves for the event loop's next
+  // turn holds the run's commands, and nothing else here would ever turn it:
+  // gigabytes over this file.  A run that has ended does nothing more in it.
+  const atEnd = [calls.length, printed.length];
+  await new Promise((r) => setImmediate(r));
+  expect([calls.length, printed.length], "a run went on after its end").toEqual(atEnd);
   return {
     code: exitCode(exit as EffectExit.Exit<unknown, unknown>),
     calls,
@@ -187,24 +210,18 @@ const run = async (
   };
 };
 
-// A view's commands are built once for all the help read of it, in the
-// language of the first: a test in another language reads a view of its own.
-const built = new WeakMap<ReturnType<typeof readSchema>, ReturnType<typeof commandsOf>>();
-
 // `arroxy <args>` in process against `view`, for what it prints, the
 // console's lines first: effect/cli prints help through console.log, and a
 // mistyped command's errors through console.error.  Far faster
 // than `runMain`, which fetches the whole served schema (over a megabyte)
 // through a socket on every run.
 const helpOf = async (args: ReadonlyArray<string>, view: ReturnType<typeof readSchema>) => {
-  const root = built.get(view) ?? commandsOf(view);
-  built.set(view, root);
   const logged: Array<string> = [];
   const keep = (s: unknown) => void logged.push(`${s}\n`);
   const log = vi.spyOn(console, "log").mockImplementation(keep);
   const error = vi.spyOn(console, "error").mockImplementation(keep);
   try {
-    const r = await run(args, () => ({}), [], undefined, view, root);
+    const r = await run(args, () => ({}), [], undefined, view);
     return { code: r.code, printed: logged.join("") + r.printed };
   } finally {
     log.mockRestore();
@@ -6539,7 +6556,7 @@ it("plan --look-up sends the plan's Look up, waits for it, and prints what each 
   expect(none.printed).toContain("can't look up any of these links");
   expect(none.calls.map((c) => c.method)).toEqual(["plan"]);
 
-  const help = (await helpOf(["--help"], readSchema(served()))).printed.split("\n");
+  const help = (await helpOf(["--help"], viewOnce())).printed.split("\n");
   const said = help.findIndex((l) => l.includes("# See what it holds, without downloading"));
   expect(help[said + 1]?.trim()).toBe("arroxy plan --look-up <link>");
 });
@@ -8892,7 +8909,7 @@ it("daemon stop and force-stop with no core running say none runs, and exit 0", 
 });
 
 it("each example in the help is a command whose flags and values the core's commands take", async () => {
-  const view = readSchema(served());
+  const view = viewOnce();
   // Each command's help is read once, however many examples run it.
   const read = new Map<string, Awaited<ReturnType<typeof helpOf>>>();
   const help = async (path: ReadonlyArray<string>) => {
@@ -8936,7 +8953,7 @@ it("each example in the help is a command whose flags and values the core's comm
 // still reads some characters: `$`, a backtick, `!` or `\` in bash or zsh, `$`
 // or a backtick in PowerShell, `%` in Command Prompt.
 it("each example in the help runs as pasted in zsh, bash and Command Prompt: a link with ? or & in it is in double quotes", async () => {
-  const view = readSchema(served());
+  const view = viewOnce();
   const examples = async (path: ReadonlyArray<string>) => {
     const r = await helpOf([...path, "--help"], view);
     expect(r.code).toBe(0);
@@ -8960,7 +8977,7 @@ it("each example in the help runs as pasted in zsh, bash and Command Prompt: a l
 });
 
 it("the help offers only flags that act and commands that exist: no library --wizard or --log-level, task's verbs as its commands, and a list's actions as a list's", async () => {
-  const view = readSchema(served());
+  const view = viewOnce();
   const top = await helpOf(["--help"], view);
   expect(top.code).toBe(0);
   expect(top.printed).not.toMatch(/--wizard|--log-level/);
@@ -8992,7 +9009,7 @@ it("the help offers only flags that act and commands that exist: no library --wi
 // Help has no record, so an action's message there fills no `{path}` or
 // `{output}`, and a flag the schema gives no words to says nothing.
 it("no command's help labels an action with a record's unfilled path, output, container, manager, kind, languages or label, or with words that say nothing without the record, such as a bare Tick, Dismiss, Not now, Test again or Undo, and each list or watch flag says what it takes", async () => {
-  const view = readSchema(served());
+  const view = viewOnce();
   const top = (await helpOf(["--help"], view)).printed;
   const nouns = (top.split("SUBCOMMANDS")[1] ?? "")
     .split("EXAMPLES")[0]!
@@ -9035,7 +9052,7 @@ it("no command's help labels an action with a record's unfilled path, output, co
 // `actionOn`'s `queue_notice`), so a newcomer reading the queue's help
 // tells the queue's own commands from a notice's.
 it("queue's help lists what only its notices offer apart from its own commands, under where to find those notices, and an action both offer once, among its own", async () => {
-  const view = readSchema(served());
+  const view = viewOnce();
   const help = (await helpOf(["queue", "--help"], view)).printed;
   const [own, notices] = (help.split("SUBCOMMANDS")[1] ?? "").split(
     "\nFrom the queue's notices (arroxy queue show lists those it has):\n",
@@ -9067,7 +9084,7 @@ it("queue's help lists what only its notices offer apart from its own commands, 
 // contract decides them (served.ts, which leaves out each setting and
 // action of an off area too).
 it("on a core that turns the release's areas off, the CLI has no command for what they own, which it has on a core with them on", async () => {
-  const on = readSchema(served());
+  const on = viewOnce();
   const released = readSchema(served(offInRelease));
   const help = async (view: typeof on, ...of: ReadonlyArray<string>) => {
     const r = await helpOf([...of, "--help"], view);
@@ -9101,7 +9118,7 @@ it("on a core that turns the release's areas off, the CLI has no command for wha
 // (`direct`, or `proxy` with a URL) took only `--set value=<JSON>`; and
 // `setting set tools.yt-dlp <path>` refused the path typed after the key.
 it("a setting whose value is a word or a tagged value takes the word, or the tagged value's fields alone: Gentle's level or factor, the route direct, through a proxy or like this computer; and the value typed after the key as --value takes it, but not both", async () => {
-  const core = await fakeCore({ answer: () => served() });
+  const core = await fakeCore({ answer: () => servedOnce() });
   const flags = async (key: string) => {
     const r = await runMain(["setting", "set", key, "--help"], core.dir);
     expect(r.code).toBe(0);
@@ -9811,7 +9828,7 @@ it.each([
 ] as const)(
   "a mistyped command or flag prints its error on the first line, then only the command that shows the rest, and exits 2: %j",
   async (args, printed) => {
-    const core = await fakeCore({ answer: () => served() });
+    const core = await fakeCore({ answer: () => servedOnce() });
     const r = await runMain(args, core.dir);
     expect(r.code).toBe(2);
     expect(r.printed.split("\n").filter((l) => l !== "")).toEqual(printed);
@@ -9820,7 +9837,7 @@ it.each([
 );
 
 it("with --json, a mistyped command's error is in English whatever language the terminal asks for", async () => {
-  const core = await fakeCore({ answer: () => served() });
+  const core = await fakeCore({ answer: () => servedOnce() });
   vi.stubEnv("LC_ALL", "es_ES.UTF-8");
   const r = await runMain(["xyzzy", "--json"], core.dir);
   expect(JSON.parse(r.standard)).toEqual({
@@ -10072,7 +10089,7 @@ it("a core that can't be used says why in the catalog's words and what to do, ne
 });
 
 it("a command run with no app, finding a daemon that holds the folder but hasn't listened yet, says it waits for the core, once and not in JSON, and then uses it", async () => {
-  const ready = await fakeCore({ answer: () => served() });
+  const ready = await fakeCore({ answer: () => servedOnce() });
   const waiting = "Waiting for Arroxy's core to start";
   const run = async (args: ReadonlyArray<string>) => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-cli-"));
@@ -10225,7 +10242,7 @@ it("a command whose core ended its watch before it closed the session says Arrox
   // As the CLI runs, against a core whose watch ends, as a stopping core's
   // does: from the app, which a command opens hidden, it says so rather than
   // sending its reader to the window.
-  const core = await fakeCore({ answer: () => served() });
+  const core = await fakeCore({ answer: () => servedOnce() });
   const open: Start = () =>
     Effect.fail(new ConnectError({ code: "none_running", message: "none running" }));
   for (const [start, hint, desktop = true] of [
@@ -10562,7 +10579,7 @@ it("--timeout of a length it can't read is a usage error naming the forms, and n
   // As the CLI runs, against a core: the error first, then where to see the rest.
   const waits: Array<unknown> = [];
   const core = await fakeCore({
-    answer: (m, payload) => (m === "wait" && waits.push(payload), served()),
+    answer: (m, payload) => (m === "wait" && waits.push(payload), servedOnce()),
   });
   const asRun = await runMain(["task", "wait", "7", "--timeout", "soon"], core.dir);
   expect(asRun.code).toBe(2);
