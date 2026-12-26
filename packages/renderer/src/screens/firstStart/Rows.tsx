@@ -19,7 +19,7 @@ import {
   SystemSettingsHint,
 } from "@/screens/settings/ThisComputer";
 
-/** A row: its icon, words and hint, and its controls on the same line. */
+/** A row: its icon, words and hint, and its controls beside them, or under them where the row is too narrow for both. */
 export function Item({
   icon,
   label,
@@ -32,16 +32,18 @@ export function Item({
   children?: ReactNode;
 }) {
   return (
-    <div className="flex items-center gap-3 px-4 py-3">
-      <span className="flex size-5 shrink-0 items-center justify-center text-muted-foreground [&>*]:size-4">
-        {icon}
-      </span>
-      <div className="min-w-0 flex-1">
-        <div className="text-sm font-medium">{label}</div>
-        {hint ? <div className="mt-0.5 text-xs text-muted-foreground">{hint}</div> : null}
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
+      <div className="flex min-w-0 flex-1 basis-[calc(8.5rem*var(--words))] items-center gap-3">
+        <span className="flex size-5 shrink-0 items-center justify-center text-muted-foreground [&>*]:size-4">
+          {icon}
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="text-sm font-medium">{label}</div>
+          {hint ? <div className="mt-0.5 text-xs text-muted-foreground">{hint}</div> : null}
+        </div>
       </div>
       {children === undefined || children === null ? null : (
-        <div className="flex shrink-0 items-center gap-2">{children}</div>
+        <div className="flex max-w-full items-center gap-2">{children}</div>
       )}
     </div>
   );

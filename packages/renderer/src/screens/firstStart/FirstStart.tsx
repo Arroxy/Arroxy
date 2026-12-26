@@ -395,11 +395,17 @@ function LanguageAndLook() {
           onValueChange={(v) => v[0] && s.setPrefs({ theme: v[0] as typeof s.prefs.theme })}
           size="sm"
           variant="outline"
+          className="items-stretch"
         >
           {(["system", "light", "dark"] as const).map((t) => {
             const Icon = themeIcon[t];
             return (
-              <ToggleGroupItem key={t} value={t}>
+              // On a small phone each word goes under its icon.
+              <ToggleGroupItem
+                key={t}
+                value={t}
+                className="h-auto min-h-7 shrink flex-wrap content-center py-0.5 whitespace-normal"
+              >
                 <Icon aria-hidden /> {x.t(`settings.themes.${t}`)}
               </ToggleGroupItem>
             );
