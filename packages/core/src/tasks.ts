@@ -2542,9 +2542,10 @@ const START_NOW_EXTRA = 3; // how far past the network's and probe's slots Start
 // How many plans of links not looked up yet are kept (`keptBlind`): those of
 // a few pastes, each with a few sorts of link.
 const BLIND_KEPT = 64;
-// How many new tasks are readied with the thread held (`readiedTogether`),
-// and how many turns others then get before the next ones: one read of a long
-// queue takes hundreds, so with a turn a chunk it would wait out the list.
+// How many new tasks are readied with the thread held (`readiedTogether`), or
+// told of, and how many turns others then get before the next ones: one read of
+// a long queue takes hundreds, so with a turn a chunk it would wait out the
+// list.
 // Smaller chunks answer no sooner and ready a long list later, since the
 // dispatcher looks over every step between them.
 const READY_CHUNK = 64;
@@ -7700,6 +7701,7 @@ export const makeTasks = (
       ),
     );
   };
+  const letOthers = Effect.replicateEffect(Effect.yieldNow, READY_TURNS, { discard: true });
   // New tasks, once the transaction that wrote them committed: each
   // readied by `ready`, then all logged at once, after their add's change,
   // which `add` reads, so a watch reads them in one batch rather than each
@@ -7710,7 +7712,9 @@ export const makeTasks = (
   // about a millisecond a task, and others run between chunks, when a
   // dispatcher pass may start or hold the steps readied so far; a fiber
   // forked meanwhile turns yielding back on (`forkFree`).  They are logged
-  // however readying ends, so a watch never misses a task committed.
+  // however readying ends, so a watch never misses a task committed.  Only
+  // then are others told what they show of each (`tellOthers`), a chunk at a
+  // time too: that may read its whole record, seconds for thousands.
   // `also`: other adds whose records the new one changed, told in the
   // same batch.
   const readiedTogether = <E>(
@@ -7724,23 +7728,41 @@ export const makeTasks = (
     Effect.uninterruptible(
       Effect.suspend(() => {
         let logged = false;
+        let untold: ReadonlyArray<string> = [];
         const log = Effect.suspend(() => {
           if (logged) return Effect.void;
           logged = true;
           for (const id of ids) readying.delete(id);
           return Effect.flatMap(Effect.exit(Effect.orDie(add)), (key) =>
             Effect.andThen(
-              hub.publishAll([
-                ...(Exit.isSuccess(key) && key.value !== undefined
-                  ? [{ type: "add", key: key.value } as const]
-                  : []),
-                ...also.map((k) => ({ type: "add", key: k }) as const),
-                ...ids.map((id) => ({ type: "task", key: id }) as const),
-              ]),
+              Effect.flatMap(
+                changesOf([
+                  ...(Exit.isSuccess(key) && key.value !== undefined
+                    ? [{ type: "add", key: key.value } as const]
+                    : []),
+                  ...also.map((k) => ({ type: "add", key: k }) as const),
+                  ...ids.map((id) => ({ type: "task", key: id }) as const),
+                ]),
+                (c) => {
+                  untold = c.counted;
+                  return sql.afterCommit(c.log);
+                },
+              ),
               Exit.isFailure(key) ? Effect.failCause(key.cause) : Effect.void,
             ),
           );
         });
+        const tellAll = Effect.suspend(() =>
+          Effect.forEach(
+            untold,
+            (id, i) =>
+              Effect.andThen(
+                i > 0 && i % READY_CHUNK === 0 ? letOthers : Effect.void,
+                orLogged(tellOthers(id)),
+              ),
+            { discard: true },
+          ),
+        );
         for (const id of ids) {
           olderKnown.set(id, false);
           readying.add(id);
@@ -7760,8 +7782,7 @@ export const makeTasks = (
                   )
                   .pipe(Effect.orDie)).map((r) => r.id);
           for (let at = 0; at < turns.length; at += READY_CHUNK) {
-            if (at > 0)
-              yield* Effect.replicateEffect(Effect.yieldNow, READY_TURNS, { discard: true });
+            if (at > 0) yield* letOthers;
             const last = at + READY_CHUNK >= turns.length;
             // The last chunk logs them all before its thread is let go.
             yield* Effect.forEach(turns.slice(at, at + READY_CHUNK), ready, { discard: true }).pipe(
@@ -7769,7 +7790,7 @@ export const makeTasks = (
               Effect.provideService(References.PreventSchedulerYield, true),
             );
           }
-        }).pipe(Effect.ensuring(log));
+        }).pipe(Effect.ensuring(Effect.ensuring(log, tellAll)));
       }),
     );
   // `Effect.forkDetach`, its fiber yielding as any other though forked

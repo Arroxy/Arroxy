@@ -1108,13 +1108,16 @@ it.effect(
 // before the rest are logged, each cost it a read inside the call.  The
 // core readies 64 at a time, letting other work run between: past that,
 // the first may start before the batch, which still brings them first.
+// Bug: working out each one's place, for the lists above, held the core for
+// seconds with thousands.
 it.effect(
-  "a watcher reads the tasks one call adds in one batch, after their add's change: a paste of several links', none started before it, and the 100 entries' a list's answer keeps",
+  "a watcher reads the tasks one call adds in one batch, after their add's change: a paste of several links', none started before it, and the 100 entries' a list's answer keeps, others let in between that batch and the call's end",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
       // The changes a watcher reading all along reads while `call` runs,
       // batch by batch.
+      // `after`: the turns others got from the batch of many to its end.
       const batchesOf = <A, E>(call: Effect.Effect<A, E>) =>
         Effect.gen(function* () {
           const done = `${Math.random()}`;
@@ -1132,10 +1135,22 @@ it.effect(
             ),
             { startImmediately: true },
           );
+          let after = 0;
+          yield* Effect.forkScoped(
+            Effect.forever(
+              Effect.andThen(
+                Effect.sync(() => {
+                  if (batches.some((b) => b.length > 64)) after++;
+                }),
+                Effect.yieldNow,
+              ),
+            ),
+          );
           const a = yield* call;
+          const counted = after;
           yield* h.hub.publish({ type: "queue", key: done });
           yield* Fiber.join(reading);
-          return { a, batches };
+          return { a, batches, after: counted };
         }).pipe(Effect.scoped);
       // The batch that brings the first of `tasks` brings them all after
       // `add`, and, when `unstarted`, none of their probes started before it.
@@ -1183,6 +1198,7 @@ it.effect(
         kept.map((t) => t.id),
         false,
       );
+      expect(answered.after).toBeGreaterThan(100);
     }),
 );
 
