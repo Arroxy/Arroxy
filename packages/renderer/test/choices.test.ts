@@ -244,7 +244,7 @@ describe("how a choice's value reads", () => {
   });
 });
 
-describe("where subtitles go is one row over the two switches", () => {
+describe("where subtitles go is one row over its switches", () => {
   const i18n = i18next.createInstance();
   void i18n.use(ICU).init({
     lng: "en",
@@ -320,7 +320,7 @@ describe("where subtitles go is one row over the two switches", () => {
       where: place("files", "add", place("inside", "profile")),
     },
   );
-  it("says what the two come to over every layer, marks it as the layer's that set either, and names what lies beneath", () => {
+  it("says what they come to over every layer, marks it as the layer's that set any, and names what lies beneath", () => {
     const here = editor({ "extras.subtitles": true, "embed.subtitles": false }, filesHere, "add");
     expect(here.place).toMatchObject({
       text: "As separate files",
@@ -360,16 +360,21 @@ describe("where subtitles go is one row over the two switches", () => {
     expect(at("Subtitle format")!.inactiveText).toBe("Used only with “As separate files” on");
   });
 
-  it("writes both switches at once, takes both back, and shows a pick before the core has read it", () => {
+  it("writes every switch at once, takes them all back, and shows a pick before the core has read it", () => {
     const { place: row, written } = editor({}, filesHere, "add");
-    for (const v of ["files", "inside", "both", undefined]) row!.set(v);
+    for (const v of ["files", "inside", "both", "transcripts", undefined]) row!.set(v);
     expect(written).toEqual([
       { "extras.subtitles": true, "embed.subtitles": false },
       { "extras.subtitles": false, "embed.subtitles": true },
       { "extras.subtitles": true, "embed.subtitles": true },
+      { "extras.subtitles": false, "embed.subtitles": false, "extras.subtitleText": true },
       {},
     ]);
-    expect(editor(written[1]!, filesHere, "add").place).toMatchObject({ text: "Inside the video" });
+    for (const [i, text] of [
+      [1, "Inside the video"],
+      [3, "Only in Transcripts"],
+    ] as const)
+      expect(editor(written[i]!, filesHere, "add").place).toMatchObject({ text });
   });
 
   it("is gone while subtitles are off, which the Subtitles row says and turns round, though the switches say it: a search for either's name finds that row", () => {

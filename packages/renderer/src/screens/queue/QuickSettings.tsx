@@ -81,10 +81,11 @@ import {
   asOneRow,
   insideSwitch,
   subtitlesUnder,
+  textSwitch,
   type SwitchesRead,
   whereIn,
   whereRow,
-  wheres,
+  wheresOf,
   whereSwitches,
   withWhere,
 } from "@/view/subtitlesWhere";
@@ -114,7 +115,7 @@ const icons: { readonly [k: string]: LucideIcon } = {
 // Every choice the editor lists, in its order: the order the line names a paste's other changes in.
 const editorOrder: ReadonlyArray<Key> = choiceGroups
   .flatMap((g) => g.keys)
-  .filter((k) => k !== insideSwitch);
+  .filter((k) => k !== insideSwitch && k !== textSwitch);
 // A link's item or list is that link's own answer, a list's entries, how many and their order
 // are the list's own, picked in its pane, and `*` makes the paste ask: none is a change from
 // the profile.
@@ -227,7 +228,7 @@ function useSetting(
         : key === "subtitles.languages"
           ? subtitleModes(kind)
           : key === whereRow
-            ? wheres
+            ? wheresOf(off)
             : offeredValues(key).filter((v) => !offChoice(off, key, v));
     const all = [...offered, "ask"];
     const options = value === undefined || all.some((o) => same(o, value)) ? all : [value, ...all];

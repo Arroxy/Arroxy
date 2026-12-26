@@ -1,4 +1,4 @@
-import { nothingOff } from "@arroxy/contract/areas";
+import { nothingOff, partsOff } from "@arroxy/contract/areas";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { describe, expect, it } from "@effect/vitest";
@@ -99,8 +99,6 @@ const dash = offer(
 );
 const plan = (l: Draft, o: Offer = dash, language?: string) =>
   resolve(layers(l), o, known(language === undefined ? {} : { language }));
-const choice = (l: Draft, key: string, o?: Offer, k: More = {}) =>
-  resolve(layers(l), o, known(k)).choices[key];
 
 // The offer of a link that leads straight to the file `name`.
 const fileOffer = (name: string): Offer => {
@@ -1186,7 +1184,7 @@ const placesOf = (l: Draft) => {
   const s = extra({ ...l, add: { kind: "video", ...l.add } }).subtitles;
   return s === undefined
     ? "none"
-    : [s.files && "files", s.embed && "inside"].filter(Boolean).join();
+    : [s.files && "files", s.embed && "inside"].filter(Boolean).join() || "transcripts";
 };
 const profileOf = (values: Record<string, unknown>) => ({ values, builtIn: new Set<string>() });
 const german = { "subtitles.languages": ["de"] };
@@ -1268,7 +1266,7 @@ describe("naming subtitle languages turns subtitles on", () => {
     expect(languages?.subtitles).toMatchObject(got);
   });
 
-  // What every client's row over the two switches reads; the plan makes the same.
+  // What every client's row over the switches reads; the plan makes the same.
   const filesOnly = { "extras.subtitles": true, "embed.subtitles": false };
   it.each<[string, Draft, string, Record<string, unknown> | undefined]>([
     [
@@ -1306,6 +1304,18 @@ describe("naming subtitle languages turns subtitles on", () => {
       { value: "files", layer: "add", beneath: { value: "inside", layer: "profile" } },
     ],
     ["languages with both off", { profile: profileOf({ ...german, ...off }) }, "none", undefined],
+    [
+      "both off in a profile saved before text alone was a place, over defaults that want it",
+      { defaults: { "extras.subtitleText": true }, profile: profileOf(off) },
+      "none",
+      undefined,
+    ],
+    [
+      "German for this download, over a profile that keeps them only in Transcripts",
+      { profile: profileOf({ "extras.subtitleText": true }), add: german },
+      "transcripts",
+      { value: "transcripts", layer: "profile", beneath: { value: "files", layer: "shipped" } },
+    ],
   ])("where they go is said as the plan makes them: %s", (_, l, made, got) => {
     expect(placesOf(l)).toBe(made);
     const { choices, inactive } = extra({ ...l, add: { kind: "video", ...l.add } });
@@ -1324,6 +1334,47 @@ describe("naming subtitle languages turns subtitles on", () => {
     );
     expect(placesOf({ profile: profileOf({ ...off, ...saved }) })).toBe("files");
   });
+
+  // The window writes files and inside with every place, and text with its own.
+  const place = {
+    files: { "extras.subtitles": true, "embed.subtitles": false },
+    inside: { "extras.subtitles": false, "embed.subtitles": true },
+    both: { "extras.subtitles": true, "embed.subtitles": true },
+    transcripts: { ...off, "extras.subtitleText": true },
+    none: off,
+    unticked: { ...off, "extras.subtitleText": false },
+  };
+  const beneaths = {
+    nothing: {},
+    ...place,
+    "files alone": { "extras.subtitles": true },
+    "inside alone": { "embed.subtitles": true },
+    "text alone": { "extras.subtitleText": true },
+  };
+  const names = Object.keys(beneaths) as Array<keyof typeof beneaths>;
+  it.each(Object.keys(place) as Array<keyof typeof place>)(
+    "a save of where subtitles go, %s, puts them there whatever the profile and your defaults say, and offers nothing once it is saved",
+    (to) => {
+      for (const defaults of names)
+        for (const values of names)
+          for (const sound of [false, true]) {
+            const l: Draft = { defaults: beneaths[defaults], profile: profileOf(beneaths[values]) };
+            const add = { ...(sound ? { kind: "audio" } : {}), ...place[to] };
+            const changed = (d: Draft) =>
+              changes({ add }, layers(d), subtitled, known({ language: "en-US" })).filter((r) =>
+                r.choice.includes("ubtitle"),
+              );
+            const rows = Object.fromEntries(changed(l).map((r) => [r.choice, r.after]));
+            const profile = profileOf({ ...l.profile?.values, ...rows });
+            const says = `${defaults}, then ${values}, sound ${String(sound)}`;
+            expect([says, placesOf({ ...l, profile })]).toEqual([
+              says,
+              placesOf({ ...l, add: place[to] }),
+            ]);
+            expect([says, changed({ ...l, profile })]).toEqual([says, []]);
+          }
+    },
+  );
 
   // Add it again carries a download's own layers as one, where a switch the
   // paste set would beat the languages its list named over it.
@@ -2155,26 +2206,21 @@ describe("a transcript, from the caption track in the spoken language", () => {
     ]);
   });
 
-  it("plans a transcript beside the media for the extra or for keeping one for search, on the track its subtitles step fetches", () => {
-    for (const key of ["extras.transcript", "transcript.keep"] as const) {
-      const p = plan(
-        { add: { "extras.transcript": false, "transcript.keep": false, [key]: true } },
-        withCaptions(),
-      );
-      expect(p.outputs).toContainEqual({
-        output: "transcript",
-        required: false,
-        part: "subtitle:en",
-        language: "en",
-        from: ["subtitles"],
-      });
-      expect(p.steps).toContainEqual({
-        step: "subtitles",
-        main: false,
-        wantedBy: [key],
-        picks: [{ format: "en.vtt", parts: ["subtitle:en"] }],
-      });
-    }
+  it("plans a transcript beside the media for the extra, on the track its subtitles step fetches", () => {
+    const p = plan({ add: { "extras.transcript": true } }, withCaptions());
+    expect(p.outputs).toContainEqual({
+      output: "transcript",
+      required: false,
+      part: "subtitle:en",
+      language: "en",
+      from: ["subtitles"],
+    });
+    expect(p.steps).toContainEqual({
+      step: "subtitles",
+      main: false,
+      wantedBy: ["extras.transcript"],
+      picks: [{ format: "en.vtt", parts: ["subtitle:en"] }],
+    });
   });
 
   it("fetches a track the subtitle files take once", () => {
@@ -2189,38 +2235,102 @@ describe("a transcript, from the caption track in the spoken language", () => {
       wantedBy: ReadonlyArray<string>;
     };
     expect(step.picks).toEqual([{ format: "en.vtt", parts: ["subtitle:en"] }]);
-    expect(step.wantedBy).toEqual(["extras.subtitles", "extras.transcript", "transcript.keep"]);
+    expect(step.wantedBy).toEqual(["extras.subtitles", "extras.transcript"]);
   });
 
-  it("says why an item has no transcript on the choices that asked for one, and keeps it for its result", () => {
+  it("says why an item has no transcript on the extra that asked for one, and keeps it for its result", () => {
     const none = plan({ add: { "extras.transcript": true } }, offer([picture, en], [aac]));
     expect(none.transcriptChecked).toBe("no_captions");
     expect(none.inactive?.["extras.transcript"]?.why).toEqual({ code: "no_captions" });
-    expect(none.inactive?.["transcript.keep"]?.why).toEqual({ code: "no_captions" });
     expect(none.outputs?.map((o) => o.output)).toEqual(["media"]);
-    // A track that isn't the spoken language's, among several.
-    const unmarked = offer(
-      [
-        picture,
-        en,
-        track({ inSpokenLanguage: undefined as never }),
-        track({ id: "subtitle:de", language: "de", inSpokenLanguage: undefined as never }),
-      ],
-      [f("v", ["picture"]), aac, vtt, f("de.vtt", ["subtitle:de"], { container: "vtt" })],
+    // Tracks nothing says are the spoken language's, among several.
+    expect(plan({ add: { "extras.transcript": true } }, unmarked).transcriptChecked).toBe(
+      "no_spoken_captions",
     );
-    expect(plan({ add: {} }, unmarked).transcriptChecked).toBe("no_spoken_captions");
     // Asking for nothing asks the site for nothing, and records nothing.
-    const quiet = plan({ add: { "transcript.keep": false } }, offer([picture, en], [aac]));
+    const quiet = plan({}, offer([picture, en], [aac]));
     expect(quiet.transcriptChecked).toBeUndefined();
   });
 
-  it("keeps a transcript for search as shipped, and acts only on a video or audio download", () => {
-    expect(choice({}, "transcript.keep", withCaptions())?.value).toBe(true);
-    expect(
-      plan({ add: { kind: "picture" } }, withCaptions()).inactive?.["transcript.keep"]?.why,
-    ).toEqual({
-      code: "not_for_kind",
-      params: { kind: "picture" },
+  const unmarked = offer(
+    [
+      picture,
+      { id: "sound", kind: "sound" },
+      { id: "subtitle:en", kind: "subtitle", language: "en", automatic: false },
+      { id: "subtitle:de", kind: "subtitle", language: "de", automatic: false },
+    ],
+    [
+      f("v", ["picture"]),
+      f("a", ["sound"], { audioCodec: "aac" }),
+      vtt,
+      f("de.vtt", ["subtitle:de"], { container: "vtt" }),
+    ],
+  );
+  const inTranscripts = { "extras.subtitleText": true };
+  const both = { ...inTranscripts, "subtitles.languages": ["en", "de"] };
+  const made = (p: Plan) => p.outputs?.map((o) => o.output);
+
+  it("keeps the text of every subtitle track a download takes, wherever the subtitles go, asking the site for each once", () => {
+    for (const [add, outputs] of [
+      [{ ...both, "extras.subtitles": true }, ["media", "subtitles", "subtitles", "transcript"]],
+      [both, ["media", "transcript"]],
+      [{ ...both, "embed.subtitles": true }, ["media", "transcript"]],
+    ] as const) {
+      const p = plan({ add }, unmarked);
+      expect(made(p)).toEqual(outputs);
+      expect(p.texts?.map((t) => t.language)).toEqual(["en", "de"]);
+      expect(p.steps?.filter((x) => x.step === "subtitles")).toMatchObject([
+        { picks: [{ parts: ["subtitle:en"] }, { parts: ["subtitle:de"] }] },
+      ]);
+    }
+  });
+
+  it("subtitles only in Transcripts make no file, so no format acts, and say nothing where the item has none but name each language asked for that it lacks", () => {
+    const p = plan({ add: inTranscripts }, withCaptions());
+    expect(made(p)).toEqual(["media", "transcript"]);
+    expect(p.inactive?.["subtitles.format"]?.why).toEqual({
+      code: "needs_choice",
+      params: { choice: "extras.subtitles" },
     });
+    const none = plan({ add: inTranscripts }, offer([picture, en], [aac]));
+    expect(made(none)).toEqual(["media"]);
+    expect(none.notices).toEqual([]);
+    for (const languages of [["fr"], ["en", "fr"]])
+      expect(
+        plan({ add: { ...inTranscripts, "subtitles.languages": languages } }, withCaptions())
+          .notices,
+      ).toEqual([{ code: "subtitles_missing", params: { languages: ["fr"] } }]);
+    // The kind Subtitles only is its files, whatever the switches.
+    const files = plan({ add: { kind: "subtitles", ...inTranscripts } }, withCaptions());
+    expect(files.made).toBe("subtitles");
+    expect(files.subtitles?.files).toBe(true);
+    expect(files.inactive?.["subtitles.format"]).toBeUndefined();
+  });
+
+  it("sound taken alone keeps its subtitles' text and gets no file of them, but a song asks for none: its words are its lyrics", () => {
+    const sound = { kind: "audio", "extras.subtitles": true };
+    const p = plan({ add: sound }, withCaptions());
+    expect(made(p)).toEqual(["media", "transcript"]);
+    expect(p.texts).toMatchObject([{ language: "en", inSpokenLanguage: true }]);
+    expect(p.inactive?.["subtitles.place"]?.why).toEqual({
+      code: "not_for_kind",
+      params: { kind: "audio" },
+    });
+    const song = plan({ add: { ...sound, libraryType: "music" } }, withCaptions());
+    expect(made(song)).toEqual(["media"]);
+    expect(song.steps?.some((x) => x.step === "subtitles")).toBe(false);
+  });
+
+  it("with Subtitles off, or transcripts off in this Arroxy, no text is kept, and subtitles only in Transcripts come to nothing", () => {
+    const off = (add: NonNullable<Draft["add"]>) =>
+      resolve(layers({ add }), withCaptions(), known({ off: partsOff(["transcripts"]) }));
+    for (const p of [plan({}, withCaptions()), off(inTranscripts)]) {
+      expect(made(p)).toEqual(["media"]);
+      expect(p.steps?.some((x) => x.step === "subtitles")).toBe(false);
+    }
+    expect(made(off({ ...inTranscripts, "extras.subtitles": true }))).toEqual([
+      "media",
+      "subtitles",
+    ]);
   });
 });

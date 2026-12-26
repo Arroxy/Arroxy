@@ -348,7 +348,6 @@
   },
   "queue": {
     "label": "Descargas",
-    "transcript": "Transcripción",
     "speed": "{speed}/s",
     "pausedBanner": "Las descargas están en pausa. Nada se inicia hasta que las reanudes.",
     "pausedBannerStay": "{count, plural, one {# está en pausa por separado y sigue en pausa.} many {# están en pausa por separado y siguen en pausa.} other {# están en pausa por separado y siguen en pausa.}}",
@@ -815,7 +814,6 @@
     "inDownloads": "Sin cambios: ya está en Descargas",
     "added": "{count, plural, one {Se agregó # descarga} many {Se agregaron # de descargas} other {Se agregaron # descargas}}",
     "lookUpFailed": "{count, plural, one {No se pudo consultar el enlace} many {No se pudieron consultar # de enlaces} other {No se pudieron consultar # enlaces}}",
-    "makingTranscript": "{count, plural, one {Creando una transcripción} many {Creando # de transcripciones} other {Creando # transcripciones}}",
     "copiedAdded": "Enlace agregado desde el portapapeles",
     "answered": "Opción guardada",
     "entriesAdded": "{count, plural, one {Se agregó # elemento} many {Se agregaron # de elementos} other {Se agregaron # elementos}}",

@@ -2335,7 +2335,7 @@ describe("files of their own", () => {
   );
 
   it.effect(
-    "makes a transcript's lines from a caption track cut as the media is, and its file only when one is asked for",
+    "keeps a caption track's lines whole, on the site's clock, and writes its file, only when one is asked for, cut as the media is",
     () =>
       Effect.gen(function* () {
         const work = yield* folder;
@@ -2348,15 +2348,17 @@ describe("files of their own", () => {
         const input = (file: boolean) =>
           ({
             output: "transcript",
-            track: {
-              path: track,
-              language: "en",
-              automatic: true,
-              inSpokenLanguage: true,
-              part: "subtitle:en",
-            },
+            tracks: [
+              {
+                path: track,
+                language: "en",
+                automatic: true,
+                inSpokenLanguage: true,
+                part: "subtitle:en",
+              },
+            ],
             kept: [{ from: 10_000 }],
-            file,
+            ...(file ? { fileOf: "subtitle:en" } : {}),
             head: { title: "A talk", link: "https://fixture.test/a" },
             site: "fixture",
             work,
@@ -2368,17 +2370,22 @@ describe("files of their own", () => {
           value: {
             files: [],
             notices: [],
-            transcript: {
-              source: "automatic",
-              language: "en",
-              inSpokenLanguage: true,
-              madeBy: { site: "fixture", track: "subtitle:en", format: "vtt" },
-              lines: [{ at: 2_000, end: 3_000, text: "In 2024" }],
-            },
+            transcripts: [
+              {
+                source: "automatic",
+                language: "en",
+                inSpokenLanguage: true,
+                madeBy: { site: "fixture", track: "subtitle:en", format: "vtt" },
+                lines: [
+                  { at: 1_000, end: 2_000, text: "One" },
+                  { at: 12_000, end: 13_000, text: "In 2024" },
+                ],
+              },
+            ],
           },
         });
         expect(fs.readdirSync(work)).toEqual(["in.en.vtt"]);
-        // Asked as a file: the same lines, written beside the title, link and source.
+        // Asked as a file: what the media holds of them, beside the title, link and source.
         const file = yield* makeFiles(media, input(true));
         expect(file).toMatchObject({
           _tag: "done",
@@ -2412,20 +2419,24 @@ describe("files of their own", () => {
         const of = (p: string) =>
           ({
             output: "transcript",
-            track: { path: p, automatic: false, inSpokenLanguage: false },
-            file: true,
+            tracks: [{ path: p, automatic: false, inSpokenLanguage: false, part: "subtitle:x" }],
+            fileOf: "subtitle:x",
             head: { title: "T", link: "" },
             site: "fixture",
             work,
           }) as const;
         expect(yield* makeFiles(media, of(quiet))).toEqual({
           _tag: "done",
-          value: { files: [], notices: [] },
+          value: { files: [], notices: [], transcripts: [] },
         });
         for (const p of [big, heavy])
           expect(yield* makeFiles(media, of(p))).toEqual({
             _tag: "done",
-            value: { files: [], notices: [{ code: "subtitle_too_large", params: {} }] },
+            value: {
+              files: [],
+              notices: [{ code: "subtitle_too_large", params: {} }],
+              transcripts: [],
+            },
           });
       }).pipe(Effect.scoped),
   );

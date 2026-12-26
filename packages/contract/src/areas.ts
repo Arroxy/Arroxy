@@ -20,9 +20,8 @@ const areaMessages = {
   library:
     "The media library: browsing results by their library type's levels, and the folders Arroxy looks in for moved files",
   transcripts:
-    "Transcripts: what an item says as a text file, alone or beside its download, or made later",
-  transcript_search:
-    "What downloads say, kept for search: reading a transcript in Arroxy and finding a moment in one",
+    "Transcripts: what an item says, kept from the subtitles it comes with and read in Arroxy, or as a text file",
+  transcript_search: "Finding a moment in what downloads say",
   drop_extras:
     "Turning one extra off while its download is under way, as an action of the download",
   file_packing: "Packing images into one comic book file, and documents into a PDF or an EPUB",
@@ -85,20 +84,18 @@ export const areaParts: { readonly [S in Area]: Parts } = {
   library: { ...nothing, settings: ["library.look_in"], groupBy: ["levels"] },
   transcripts: {
     ...nothing,
-    choices: ["extras.transcript"],
+    refs: ["passage"],
+    choices: ["extras.transcript", "extras.subtitleText"],
     values: { kind: ["transcript"] },
-    fields: { result: ["transcripts", "transcriptChecked"], task: ["transcript"] },
+    fields: { result: ["transcripts", "transcriptChecked", "transcriptGetting"] },
+    patch: { result: ["transcript"] },
     builtIns: ["transcript"],
-    actions: ["make_transcript"],
+    actions: ["get_transcript", "stop_transcript", "save_transcript"],
     codes: ["transcript", "no_captions", "no_spoken_captions", "no_speech", "subtitle_too_large"],
-    // What an action on a result comes to, which only Make a transcript does.
-    enums: { ActionSort: ["adds"], ActionOutcome: ["adds"] },
+    enums: { SubtitlesWhere: ["transcripts"] },
   },
-  // Keeping one asks the site for captions with every download.
   transcript_search: {
     ...nothing,
-    refs: ["passage"],
-    choices: ["transcript.keep"],
     fields: { result: ["hits"] },
   },
   drop_extras: { ...nothing, actions: ["drop_extra"] },
@@ -128,10 +125,9 @@ export const choicesNotBuilt: ReadonlyArray<keyof typeof choiceMessages> = [
   "seedLimit",
 ];
 
-/** The areas a release build's core turns off: every one. */
+/** The areas a release build's core turns off. */
 export const offInRelease: ReadonlyArray<Area> = [
   "library",
-  "transcripts",
   "transcript_search",
   "drop_extras",
   "file_packing",

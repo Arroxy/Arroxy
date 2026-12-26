@@ -490,9 +490,9 @@ export interface Made {
     readonly automatic?: boolean;
   }>;
   readonly notices: ReadonlyArray<MediaNotice>;
-  // A transcript's text, which Library keeps whether or not a file of it is
-  // delivered (`files` holds the file only when one was asked for).
-  readonly transcript?: Transcribed;
+  // The transcripts made, one of each track with words, which Library keeps
+  // whether or not a file of one is delivered (`files`).
+  readonly transcripts?: ReadonlyArray<Transcribed>;
 }
 
 export const arrivedOf = (i: Inspected): Arrived => {

@@ -417,13 +417,14 @@ export const AudioBitrate = enumOf("AudioBitrate", {
 });
 
 // Subtitle tracks, as files (`extras.subtitles`), embedded (`embed.subtitles`)
-// or as the main output (`kind: subtitles`); `SubtitlesWhere` is what the two
-// switches come to together.  A base code takes its regional
+// or as the main output (`kind: subtitles`), or as text alone
+// (`extras.subtitleText`); `SubtitlesWhere` is what the three switches come to
+// together.  A base code takes its regional
 // variants; machine-translated tracks are never taken.  `auto` takes the
 // add's language, else the one spoken, as `soundTracks` does; `spoken` always
 // the one spoken.  Where nothing says which is spoken, neither takes a guess.
 // A layer that sets it, or `subtitles.tracks`, turns subtitles on, as files,
-// where no switch (`extras.subtitles`, `embed.subtitles`) is on already;
+// where no switch (those two or `extras.subtitleText`) is on already;
 // but not where that layer or one above it sets a switch, which then holds
 // as set, so `embed.subtitles` alone puts them inside and makes no files.
 // An empty list takes none.
@@ -451,6 +452,7 @@ export const SubtitlesWhere = enumOf("SubtitlesWhere", {
   files: "As separate files",
   inside: "Inside the video",
   both: "Both",
+  transcripts: "Only in Transcripts: their text to read and search, no file",
 });
 export const SubtitlePlace = enumOf("SubtitlePlace", {
   beside: "Beside the media",
@@ -1202,15 +1204,15 @@ export const choiceMessages = {
   "extras.lyrics":
     "A song's lyrics, in a file beside it and in its tags; none for a part of one, one split into chapters or a podcast. Sends its title, artist and length to lrclib.net, so ask the person before turning it on",
   "extras.transcript": "A transcript: text of what's said, from the site's captions",
-  "transcript.keep":
-    "Keep a transcript of what's said for the library's search, from the site's captions; no file unless a transcript is asked for",
+  "extras.subtitleText":
+    "Subtitles only in Transcripts: their text to read and search, no file; set extras.subtitles and embed.subtitles to false too, as either puts them elsewhere",
   "extras.listFiles":
     "A list's own files, such as tvshow.nfo or an album's cover; only the library types music, podcasts and shows have any",
   "extras.playlist": "A list's .m3u",
   "subtitles.tracks":
     "Exactly these subtitle tracks of one item, in place of the languages and sources; turns subtitles on as subtitles.languages does",
   "subtitles.languages":
-    "Which subtitle languages; auto: the add's language, else the one spoken; spoken: always the one spoken; setting it saves them as files unless the same layer or one above sets extras.subtitles or embed.subtitles; an empty list means none",
+    "Which subtitle languages; auto: the add's language, else the one spoken; spoken: always the one spoken; setting it turns extras.subtitles on unless the same layer or one above sets it, embed.subtitles or extras.subtitleText; an empty list means none",
   "subtitles.sources": "Which subtitle sources, per language",
   "subtitles.format": "The subtitle files' format",
   "subtitles.place": "Where subtitle files go",

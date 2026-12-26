@@ -98,6 +98,27 @@ export const keptBefore = (
   return { asked: upTo(length), got: upTo(stopsAt) };
 };
 
+// The stretches of an item a file holds that was cut to `inner` from a file
+// holding `outer` of it, each undefined for whole.
+export const through = (
+  outer: ReadonlyArray<Kept> | undefined,
+  inner: ReadonlyArray<Kept> | undefined,
+): ReadonlyArray<Kept> | undefined => {
+  if (outer === undefined || inner === undefined) return outer ?? inner;
+  return inner.flatMap((i) => {
+    let offset = 0;
+    return outer.flatMap((o): ReadonlyArray<Kept> => {
+      const at = offset;
+      offset += (o.to ?? Number.POSITIVE_INFINITY) - o.from;
+      const from = Math.max(i.from, at);
+      const to = Math.min(i.to ?? Number.POSITIVE_INFINITY, offset);
+      if (to <= from) return [];
+      const start = o.from + from - at;
+      return [Number.isFinite(to) ? { from: start, to: o.from + to - at } : { from: start }];
+    });
+  });
+};
+
 // Where a stretch of the source lands in the output: the kept pieces of
 // it, which always meet in the output, since what lies between them is
 // cut; undefined when nothing of it is kept.

@@ -43,6 +43,7 @@ import { APP_VERSION } from "@arroxy/contract/handshake";
 import { Core, daemon, raw, refused } from "./fixed.ts";
 import { addCommand, planCommand } from "./follow.ts";
 import { linksCommand } from "./links.ts";
+import { transcriptCommand } from "./transcript.ts";
 import { answerCommand } from "./questions.ts";
 import { changedLines, fromSchema, headline, offeredCommand } from "./tree.ts";
 import {
@@ -118,8 +119,8 @@ const everydayOf = (view: SchemaView) => [
           description: "Find what's said in your downloads, and when it's said",
         },
         {
-          command: "arroxy passage list --result <result>",
-          description: "Read one result's transcript, with times; result list shows each result",
+          command: "arroxy transcript <id> --get",
+          description: "Read what a download says, with times; its text is got the first time",
         },
       ]
     : []),
@@ -321,6 +322,7 @@ export const commandsOf = (view: SchemaView) =>
       planCommand(view),
       answerCommand(view),
       linksCommand,
+      ...(view.types.some((t) => t.type === "passage") ? [transcriptCommand] : []),
       daemon,
       agents(),
       mcpListed(),

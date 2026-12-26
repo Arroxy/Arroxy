@@ -408,7 +408,6 @@
     "show_folder": "Показать {path}",
     "open_file": "Открыть",
     "find_it": "Найти файл",
-    "make_transcript": "Создать расшифровку",
     "pick_result_file": "Указать файл",
     "use_this_file": "Использовать {path}",
     "convert_it": "Конвертировать",
@@ -1270,10 +1269,7 @@
       },
       "cut": "Способ обрезки",
       "liveEnd": "Окончание записи трансляции",
-      "seedLimit": "Как долго раздавать",
-      "transcript": {
-        "keep": "Хранить расшифровку для поиска"
-      }
+      "seedLimit": "Как долго раздавать"
     },
     "ChoiceAlso": {
       "quality": {

@@ -137,7 +137,6 @@ import {
   type Tasks,
   type TaskWhere,
   taskWhereFields,
-  leadOutput,
   listedState,
   type WriteResult,
   isTaskSort,
@@ -152,6 +151,8 @@ import type { Call } from "./uses.ts";
 import { type CrashReport, makeCrashes } from "./crashes.ts";
 import { makeWhenDone, type WhenDoneView } from "./whenDone.ts";
 import { toolWords } from "./tools.ts";
+import type { TranscriptFormat } from "./media-transcript.ts";
+import type { Which } from "./transcripts.ts";
 import { ownEngineWords } from "./english.ts";
 import type { FoundTool } from "./found-tools.ts";
 import { type RouteOffers, useProxyAction } from "./proxyApps.ts";
@@ -180,6 +181,8 @@ import {
 } from "./update.ts";
 
 type Obj = { readonly [k: string]: unknown };
+// What an edit does with a result's transcript (writes.ts, `ResultW`).
+type TranscriptAct = "get" | "stop" | { readonly save: TranscriptFormat; readonly which?: Which };
 
 type Refusal = { readonly _tag: string; readonly message: string; readonly [k: string]: unknown };
 type Path = ReadonlyArray<string | number>;
@@ -672,6 +675,7 @@ export const makeFront = (deps: {
     | "groupResults"
     | "transcriptHits"
     | "passages"
+    | "saveTranscript"
     | "resultsTouchedBy"
     | "removeResult"
     | "removing"
@@ -817,23 +821,33 @@ export const makeFront = (deps: {
   // remake of it hasn't ended (`being_made`): the core refuses a second
   // remake of the same file (`remake_underway`), so this only tells a client
   // not to offer it.
+  // Beside it, how the getting of its transcript goes, and its Stop in the
+  // place of Get the transcript, which only Tasks knows.
   const resultRecord = (id: string) =>
-    Effect.flatMap(deps.results.resultRecord(id), (rec) =>
-      rec === undefined || !rec.actions.some((a) => "outcome" in a && a.outcome === "in_place")
-        ? Effect.succeed(rec)
-        : Effect.map(tasks.remaking(id), (busy) =>
-            busy !== undefined
+    Effect.gen(function* () {
+      const rec = yield* deps.results.resultRecord(id);
+      if (rec === undefined) return undefined;
+      const inPlace = (a: (typeof rec.actions)[number]) =>
+        "outcome" in a && a.outcome === "in_place";
+      const busy = rec.actions.some(inPlace) ? yield* tasks.remaking(id) : undefined;
+      const going = yield* tasks.transcript.going(id);
+      if (busy === undefined && going === undefined) return rec;
+      return {
+        ...rec,
+        ...(going === undefined ? {} : { transcriptGetting: going }),
+        actions: rec.actions.map((a) =>
+          busy !== undefined && inPlace(a) && !("unavailable" in a)
+            ? { ...a, unavailable: "being_made" as const }
+            : going !== undefined && a.code === "get_transcript"
               ? {
-                  ...rec,
-                  actions: rec.actions.map((a) =>
-                    "outcome" in a && a.outcome === "in_place" && !("unavailable" in a)
-                      ? { ...a, unavailable: "being_made" as const }
-                      : a,
-                  ),
+                  code: "stop_transcript" as const,
+                  message: english(actions.stop_transcript),
+                  call: { _tag: "edit", batch: [{ ref: rec.ref, patch: { transcript: "stop" } }] },
                 }
-              : rec,
-          ),
-    );
+              : a,
+        ),
+      };
+    });
 
   // Every record is read in one snapshot: built from many queries, one read
   // across a write would mix the two, as a list's question whose row
@@ -1357,7 +1371,10 @@ export const makeFront = (deps: {
       })),
       uses: madeKinds
         .filter((kind) => !offChoice(offParts, "kind", kind))
-        .map((kind) => ({ kind, choices: uses(kind, servedChoices) })),
+        .map((kind) => ({
+          kind,
+          choices: uses(kind, servedChoices, !offParts.choices.has("extras.subtitleText")),
+        })),
       notBuilt: {
         choices: servedChoices.filter((k) => !isBuilt(k)),
         settings: [...notBuiltSettings].filter((k) => !offParts.settings.has(k)),
@@ -2221,9 +2238,11 @@ export const makeFront = (deps: {
         return (yield* resultRecord(String(ref["id"]))) ?? absent(ref, "result");
       if (tag === "passage")
         return (
-          (yield* deps.results.passages(String(ref["result"]), {})).find(
-            (p) => p.at === ref["at"],
-          ) ?? absent(ref, "passage")
+          (yield* deps.results.passages(String(ref["result"]), {
+            transcript: ref["transcript"] as Which | undefined,
+          }))
+            .find((p) => p.at === ref["at"])
+            ?.record() ?? absent(ref, "passage")
         );
       return yield* refuse(notBuilt(["ref"], `get of ${String(tag)}`));
     });
@@ -2638,6 +2657,13 @@ export const makeFront = (deps: {
         readonly file: string | undefined;
         readonly item: Item;
       }
+    // Get the transcript of a result, or its Stop (`transcript`).
+    | {
+        readonly _tag: "transcript";
+        readonly id: string;
+        readonly act: TranscriptAct;
+        readonly item: Item;
+      }
     | { readonly _tag: "removeAdd"; readonly key: string; readonly item: Item }
     | { readonly _tag: "queue"; readonly want: "go" | "paused"; readonly item: Item }
     // A feedback send: its patch is the send itself.
@@ -2663,9 +2689,9 @@ export const makeFront = (deps: {
     | { readonly _tag: "resultRemove"; readonly target: string | Obj; readonly item: Item }
   );
 
-  // `open`: a done task's main file, the first file of its record's
-  // `leadOutput`, or a result's (Library's `mainFile`), in its app, on the core's
-  // own computer alone.  Opened is a change; the file revealed instead is
+  // `open`: a done task's main file, the first of its record's media, or a
+  // result's (Library's `mainFile`), in its app, on the core's own computer
+  // alone.  Opened is a change; the file revealed instead is
   // unchanged, and any other answer refused, each with its reason
   // (`not_opened`); a result never recorded, or removed, is `not_found`.
   const openItem = (x: Extract<Planned, { _tag: "open" }>, dryRun: boolean, own: boolean) =>
@@ -2696,16 +2722,11 @@ export const makeFront = (deps: {
         if (rec === undefined) return notFound;
         if ((rec["state"] as Obj | undefined)?.["_tag"] !== "done") return not("not_done");
         // Its file on a drive unplugged is offline, never gone.
-        const transcript = rec["transcript"] as Obj | undefined;
-        const held = transcript ?? (rec["result"] as Obj | undefined);
-        if (held?.["state"] === "offline") return not("offline");
-        // A transcript's own task lists the download it stands beside too.  A
-        // subtitles-only task's media is an output per track, one left out
+        if ((rec["result"] as Obj | undefined)?.["state"] === "offline") return not("offline");
+        // A subtitles-only task's media is an output per track, one left out
         // having no file.
-        const lead = leadOutput(rec["summary"] as Parameters<typeof leadOutput>[0]);
-        if (lead === "transcript" && transcript === undefined) return not("no_file");
         file = (rec["outputs"] as ReadonlyArray<Obj>)
-          .filter((o) => o["output"] === lead)
+          .filter((o) => o["output"] === "media")
           .flatMap((o) => o["files"] as ReadonlyArray<unknown>)[0];
       }
       if (typeof file !== "string") return not("no_file");
@@ -2715,6 +2736,67 @@ export const makeFront = (deps: {
         : opened === "shown" || opened === "no_app"
           ? not(opened, "unchanged")
           : not(opened === "missing" ? "no_file" : opened);
+    });
+
+  // `transcript`: a second Get while one goes on, and a Stop with none, change
+  // nothing; a result removed, or whose item's link nobody knows, is `not_found`.
+  // Save writes to the result's drive, so its `saving` runs once the edit's
+  // lock is let go, and answers the report.
+  const transcriptItem = (
+    x: Extract<Planned, { _tag: "transcript" }>,
+    dryRun: boolean,
+    session: Session,
+  ) =>
+    Effect.gen(function* () {
+      const report = (outcome: string, skipped: ReadonlyArray<Obj> = []) => ({
+        ref: x.item.ref,
+        outcome,
+        changed: outcome === "changed" ? [["transcript"]] : [],
+        skipped,
+        reach: noReach,
+        notices: [],
+      });
+      const rec = yield* resultRecord(x.id);
+      if (rec === undefined || rec.state === "deleted")
+        return {
+          report: report("refused", [skipEntry("not_found", {}, undefined, 1, x.item.ref)]),
+        };
+      if (typeof x.act === "object") {
+        const { save, which } = x.act;
+        // A dry run writes nothing, so it can't say where.
+        if (dryRun) return { report: report("changed") };
+        const saving = Effect.gen(function* () {
+          const s = yield* deps.results.saveTranscript(x.id, save, which);
+          if (s._tag === "not")
+            return report("refused", [
+              skipEntry("not_saved", { why: s.why }, ["patch", "transcript"], 1, x.item.ref),
+            ]);
+          const params = { path: s.path };
+          return {
+            ...report(s.made ? "changed" : "unchanged"),
+            notices: [
+              {
+                id: randomId("n"),
+                code: "file_saved",
+                params,
+                message: english(notices.file_saved, params),
+                cause: notices.file_saved.cause,
+                at: rfc3339(yield* now),
+                actions: [],
+              },
+            ],
+          };
+        });
+        return { report: report("unchanged"), saving };
+      }
+      const offers = (rec.actions ?? []).some((a) => a.code === `${String(x.act)}_transcript`);
+      if (!offers) return { report: report("unchanged") };
+      if (dryRun) return { report: report("changed") };
+      const done =
+        x.act === "stop"
+          ? yield* tasks.transcript.stop(x.id, session)
+          : (yield* tasks.transcript.get(x.id, session)) === "started";
+      return { report: report(done ? "changed" : "unchanged") };
     });
 
   // `locate`, Find it: checked under the edit's lock, where a result never
@@ -3404,8 +3486,8 @@ export const makeFront = (deps: {
                 skips: beside(["push"]),
               }
         ) as Planned;
-      // A result takes one intent at a time: Open or Find it, each a write
-      // of its own.  The ref names one result: no `ResultMany` member is in
+      // A result takes one intent at a time: Open, Find it or its transcript,
+      // each a write of its own.  The ref names one result: no `ResultMany` member is in
       // `EditItem`, so none reaches here.
       if (tag === "result") {
         const id = String(item.ref["id"]);
@@ -3418,6 +3500,8 @@ export const makeFront = (deps: {
           } as Planned;
         if (patch["open"] === true)
           return { _tag: "open", ref: { _tag: "result", id }, item, skips: [] } as Planned;
+        const act = patch["transcript"] as TranscriptAct | undefined;
+        if (act !== undefined) return { _tag: "transcript", id, act, item, skips: [] } as Planned;
         const file = (patch["locate"] as { readonly file?: string } | undefined)?.file;
         return { _tag: "locate", id, file, item, skips: [] } as Planned;
       }
@@ -3785,6 +3869,7 @@ export const makeFront = (deps: {
   const resultRemoval = (
     x: Extract<Planned, { _tag: "resultRemove" }>,
     dryRun: boolean,
+    session: Session,
     at: Micros,
     // Its `together` gains each result the check passed, and is read as
     // `trash` runs.
@@ -3817,7 +3902,10 @@ export const makeFront = (deps: {
             if (r._tag === "not_found")
               skipped.push(skipEntry("not_found", {}, undefined, 1, named));
             else revision = r.revision;
-            if (r._tag === "removed") passed.push({ id, revision: r.revision });
+            if (r._tag === "removed") {
+              passed.push({ id, revision: r.revision });
+              if (how === "remove") yield* tasks.transcript.stop(id, session);
+            }
             if (r._tag === "changed_since") {
               // It stays after all, so its file is not one of those that go.
               removing.together.delete(id);
@@ -4105,6 +4193,19 @@ export const makeFront = (deps: {
               ]
             : [],
         );
+        // Nor a transcript, got from its site or written to a drive.
+        const texts = batch.flatMap((item, n) =>
+          (item.patch as Obj | undefined)?.["transcript"] !== undefined &&
+          (item.ref as Obj | undefined)?.["_tag"] === "result"
+            ? [{ path: ["batch", n, "patch", "transcript"], ...said("transcript_never_atomic") }]
+            : [],
+        );
+        if (texts.length > 0)
+          return yield* refuse({
+            _tag: "invalid",
+            message: "An atomic call holds no transcript",
+            problems: texts,
+          });
         if (locates.length > 0)
           return yield* refuse({
             _tag: "invalid",
@@ -4714,13 +4815,20 @@ export const makeFront = (deps: {
           }
           if (x._tag === "resultRemove") {
             removals ??= deps.results.removing();
-            const r = yield* resultRemoval(x, dryRun, at, removals);
+            const r = yield* resultRemoval(x, dryRun, session, at, removals);
             if (r.trash !== undefined) after.push({ n: results.length, ...r.trash });
             results.push(r.report);
             continue;
           }
           if (x._tag === "open") {
             results.push(yield* openItem(x, dryRun, own));
+            continue;
+          }
+          if (x._tag === "transcript") {
+            const r = yield* transcriptItem(x, dryRun, session);
+            // A slow drive holds up no other edit.
+            if ("saving" in r) after.push({ n: results.length, run: r.saving });
+            results.push(r.report);
             continue;
           }
           if (x._tag === "locate") {
@@ -5116,11 +5224,12 @@ export const makeFront = (deps: {
               from: where["from"] as number | undefined,
               to: where["to"] as number | undefined,
               words,
+              transcript: where["transcript"] as Which | undefined,
             }),
-            (ps) => ps.map((p) => ({ key: p as Obj, at: [n, p.at] as const })),
+            (ps) => ps.map((p) => ({ key: p, at: [n, p.at] as const })),
           ),
         )).flat();
-        return yield* pageOf(rows, (p) => Effect.succeed(p));
+        return yield* pageOf(rows, (p) => Effect.succeed(p.record() as Obj));
       }
       if (of["_tag"] === "queue") return page([yield* queueRecord(session)], {});
       if (of["_tag"] === "vote") {
@@ -5283,6 +5392,22 @@ export const makeFront = (deps: {
     Effect.gen(function* () {
       const ref = p["ref"] as Obj;
       const limit = typeof p["limit"] === "number" ? p["limit"] : 20;
+      const timeout = typeof p["timeout"] === "number" ? p["timeout"] : undefined;
+      if (ref["_tag"] === "result") {
+        const id = String(ref["id"]);
+        const rec = yield* deps.results.resultRecord(id);
+        if (rec === undefined || rec["state"] === "deleted")
+          return yield* refuse({
+            _tag: "invalid",
+            message: refusals.invalid.message,
+            problems: [{ path: ["ref"], ...said("not_found") }],
+          });
+        return {
+          settled: yield* tasks.transcript.settled(id, timeout),
+          groups: [],
+          onPerson: { count: 0, of: ref, tasks: [] },
+        };
+      }
       const set = ref["where"] !== undefined;
       // A set of adds waits on the tasks of the adds its `where` names when
       // the call arrives, as `find` of them lists those adds.
@@ -5300,7 +5425,6 @@ export const makeFront = (deps: {
           message: refusals.invalid.message,
           problems: [{ path: ["ref"], ...said("not_found") }],
         });
-      const timeout = typeof p["timeout"] === "number" ? p["timeout"] : undefined;
       return yield* tasks.waitOn(r, limit, timeout);
     }).pipe(Effect.scoped);
 

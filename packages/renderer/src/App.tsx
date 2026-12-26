@@ -793,6 +793,7 @@ function Frame({
                 ledTo?.newLink && edit.shown === undefined ? ledTo : undefined
               }
               atRow={ledTo?.row && ledTo}
+              atTab={ledTo?.tab && ledTo}
             />
           ) : reading ? (
             <DetailsReading onClose={() => select(undefined)} />

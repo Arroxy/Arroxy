@@ -107,6 +107,8 @@ export const Slot = annotate(
         // A speed, such as Limit speed's limit: the call as composed
         // holds none there, and the core refuses it unfilled.
         byteRate: "A speed in bytes per second, or null for none",
+        // What a transcript is saved as (refs.ts, `TranscriptFormat`).
+        format: "The file's format; as written, text with times",
         // An add's Download and its change_start_time.
         startAt: "The time its downloads start, or null for at once",
       }),
@@ -197,7 +199,6 @@ export const Action = annotate(
       enumOf("ActionSort", {
         copy: "A copy made beside the file",
         in_place: "The file remade in place, the old one sent to the trash",
-        adds: "More of what the link has, made beside the file",
       }),
     ),
     // On a result's action: the file's state that keeps it from acting now.

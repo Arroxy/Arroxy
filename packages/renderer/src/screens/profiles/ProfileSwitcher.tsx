@@ -47,7 +47,14 @@ import { activeProfileOf, profileName, shownProfilesOf } from "@/view/profile";
 import { groupName, profilesByGroup } from "@/view/profileGroups";
 import { unmarked } from "@/lib/direction";
 import { ProfileTile } from "@/screens/queue/AddTiles";
-import { insideSwitch, isWhere, whereOf, whereRow, whereSwitches } from "@/view/subtitlesWhere";
+import {
+  insideSwitch,
+  isWhere,
+  textSwitch,
+  whereOf,
+  whereRow,
+  whereSwitches,
+} from "@/view/subtitlesWhere";
 import { choiceName, choiceNames } from "@/view/value";
 
 /** The icon codes the core accepts, in the order the icon picker lists them. */
@@ -89,15 +96,13 @@ type Chosen = { readonly value?: unknown; readonly source?: string };
 /** The choices a profile sets, in the core's order; one given way to the layers below is no value it makes. */
 const setsOf = (p: Profile) => {
   const layer = p.layer as Readonly<Record<string, Chosen | undefined>>;
-  // One set alone stands for itself: what the two come to is for the layers beneath to say too.
-  const both = whereSwitches.every((k) => typeof layer[k]?.value === "boolean");
+  // One set alone stands for itself: what they come to is for the layers beneath to say too.
+  const on = (k: string) => layer[k]?.value === true;
+  const both = [whereRow, insideSwitch].every((k) => typeof layer[k]?.value === "boolean");
   const none = JSON.stringify(layer["subtitles.languages"]?.value) === "[]";
-  const place =
-    both && !none
-      ? whereOf(layer[whereRow]?.value === true, layer[insideSwitch]?.value === true)
-      : undefined;
-  // The two that say where subtitles go are one line, and off is the subtitles'.
-  const off = whereSwitches.every((k) => layer[k]?.value === false);
+  const place = both && !none ? whereOf(on(whereRow), on(insideSwitch), on(textSwitch)) : undefined;
+  // Those that say where subtitles go are one line, and off is the subtitles'.
+  const off = both && !whereSwitches.some(on);
   const said: Readonly<Record<string, Chosen | undefined>> = {
     ...layer,
     ...(off ? { "subtitles.languages": { ...layer[whereRow]!, value: [] } } : {}),

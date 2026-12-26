@@ -1284,10 +1284,6 @@
       "text": "Downloads",
       "note": "Heading and accessible name of the screen listing current downloads. Same word as the sidebar item."
     },
-    "transcript": {
-      "text": "Transcript",
-      "note": "What a row in Downloads and its details are about, where it only made the text of what is said in a video: shown after “Finished 9:42 PM ·”, beside the video's title, and as its type in the table."
-    },
     "speed": {
       "text": "{speed}/s",
       "note": "A running download's speed in its row, after how long is left. {speed} is a data amount such as '2.4 MB'; the '/s' means per second."
@@ -1633,6 +1629,10 @@
     "finishedPart": {
       "text": "Finished and cancelled",
       "note": "Spoken heading over the finished and cancelled downloads while they are listed by size or name rather than by day."
+    },
+    "showTranscript": {
+      "text": "Show the transcript",
+      "note": "Entry in the menu of a finished download that has a transcript: opens the download's details on the Transcript tab."
     }
   },
   "table": {
@@ -2979,10 +2979,6 @@
       "text": "{count, plural, one {Couldn't look up the link} other {Couldn't look up # links}}",
       "note": "Heading of a brief pop-up after a press on Download, when Arroxy could read none of the pasted links, so nothing downloads. Why, such as a missing tool, follows under it. {count} is the number of links."
     },
-    "makingTranscript": {
-      "text": "{count, plural, one {Making a transcript} other {Making # transcripts}}",
-      "note": "Brief pop-up after a press on Make a transcript, while Arroxy still works on it. {count} is the number of transcripts."
-    },
     "copiedAdded": {
       "text": "Link added from clipboard",
       "note": "Brief pop-up when a link copied to the clipboard was put in the link box automatically, with Undo."
@@ -3839,8 +3835,8 @@
         "note": "Name of the box in a transcript's tab where a person types words to find in what the video says."
       },
       "copy": {
-        "text": "Copy text",
-        "note": "Name of the button in a transcript's tab that copies the transcript's words to the clipboard."
+        "text": "Copy",
+        "note": "Button above a transcript that opens a menu: copy it as text, or as text with times."
       },
       "copied": {
         "text": "Copied the transcript",
@@ -3851,8 +3847,8 @@
         "note": "Short message shown when the transcript's words could not be copied to the clipboard."
       },
       "show": {
-        "text": "Show the transcript file",
-        "note": "Name of the button in a transcript's tab that shows the transcript's text file in the computer's file manager."
+        "text": "Show the saved file in its folder",
+        "note": "Last entry of the menu Save as file above a transcript, where a text file of it is beside the video already."
       },
       "noMatch": {
         "text": "Nothing said matches those words.",
@@ -3874,6 +3870,14 @@
         "captions_not_sent": {
           "text": "The site didn't send its captions. Try again later.",
           "note": "Message in a transcript's tab: the site did not send its captions when asked, so no transcript was made yet."
+        },
+        "too_large": {
+          "text": "The site's captions are too big to read.",
+          "note": "Message in a transcript's tab: the site's caption file is larger than Arroxy reads, so no transcript could be made."
+        },
+        "failed": {
+          "text": "Couldn't get the transcript.",
+          "note": "Message in a transcript's tab: asking the site for its captions failed. What failed is said in the next sentence."
         }
       },
       "sourceOther": {
@@ -3887,6 +3891,96 @@
       "empty": {
         "text": "This transcript has no words.",
         "note": "Message in a transcript's tab when it exists but holds no text."
+      },
+      "from": {
+        "text": "From the captions on the site. The video isn't downloaded again.",
+        "note": "Line under the button Get the transcript in a transcript's tab, saying what pressing it does."
+      },
+      "getting": {
+        "text": "Getting the captions",
+        "note": "Shown with a spinner in a transcript's tab after a press on Get the transcript, while Arroxy asks the site for its captions."
+      },
+      "stop": {
+        "text": "Stop",
+        "note": "Button beside “Getting the captions” that ends it."
+      },
+      "again": {
+        "text": "Try again",
+        "note": "Button in a transcript's tab that asks the site for its captions again, where it had none before or didn't answer."
+      },
+      "asked": {
+        "text": "Asked {when}",
+        "note": "Small line in a transcript's tab under why there is no transcript: when Arroxy last asked the site. {when} is a day and time, such as Nov 14, 3:14 PM."
+      },
+      "language": {
+        "text": "Language: {language}",
+        "note": "Name, for a screen reader, of the button in a transcript's tab that switches between the transcript's languages. {language} is the one shown."
+      },
+      "languageUnknown": {
+        "text": "Unknown language",
+        "note": "A transcript whose captions name no language, in the menu of a transcript's languages and on its button."
+      },
+      "notSpoken": {
+        "text": "maybe not the language it's spoken in",
+        "note": "Part of the line above a transcript, after its language: the site doesn't say which language the video is spoken in, so these captions may be a translation."
+      },
+      "save": {
+        "text": "Save as file",
+        "note": "Button above a transcript that opens a menu of file formats: the picked one is written beside the video."
+      },
+      "toRead": {
+        "text": "To read",
+        "note": "Heading in the menu Save as file above a transcript, over text formats a person reads: Text, Text with times, Markdown."
+      },
+      "forPlayers": {
+        "text": "Subtitles for a player",
+        "note": "Heading in the menu Save as file above a transcript, over subtitle formats a video player shows: SRT, WebVTT, ASS, LRC."
+      },
+      "format": {
+        "text": {
+          "text": "Text",
+          "note": "File format in the menus Copy and Save as file above a transcript: the words alone."
+        },
+        "timed_text": {
+          "text": "Text with times",
+          "note": "File format in the menus Copy and Save as file above a transcript: the words, each paragraph led by its time in the video."
+        },
+        "markdown": {
+          "text": "Markdown",
+          "note": "File format in the menu Save as file above a transcript. A name, usually left as it is."
+        },
+        "srt": {
+          "text": "SRT",
+          "note": "Subtitle format in the menu Save as file above a transcript. A name, left as it is."
+        },
+        "vtt": {
+          "text": "WebVTT",
+          "note": "Subtitle format in the menu Save as file above a transcript. A name, left as it is."
+        },
+        "ass": {
+          "text": "ASS",
+          "note": "Subtitle format in the menu Save as file above a transcript. A name, left as it is."
+        },
+        "lrc": {
+          "text": "LRC",
+          "note": "Subtitle and lyrics format in the menu Save as file above a transcript. A name, left as it is."
+        }
+      },
+      "saved": {
+        "text": "Saved as {name}",
+        "note": "Brief message after a transcript was saved as a file beside the video, with a button that shows it in its folder. {name} is the file's name."
+      },
+      "found": {
+        "text": "{count, plural, one {# paragraph. Click it} other {# paragraphs. Click one}} to see it in the full text.",
+        "note": "Line under the find box of a transcript once words are typed: how many paragraphs say them. A click on a paragraph shows it in its place in the whole transcript."
+      },
+      "back": {
+        "text": "{count, plural, one {Back to the paragraph} other {Back to the # paragraphs}} with “{words}”",
+        "note": "Button under the find box of a transcript after a click on a found paragraph: returns to what the search found. {words} are the words searched for."
+      },
+      "inFull": {
+        "text": "Show it in the full text",
+        "note": "Hint on a found paragraph of a transcript: a click shows it in its place in the whole transcript."
       }
     },
     "listFiles": {
@@ -8364,6 +8458,10 @@
       "asFiles": {
         "text": "{folder, select, yes {in a folder as {format}} other {as {format}}}",
         "note": "Fragment completing the subtitles summary: subtitles are separate files, in a folder if {folder} is yes. {format} is a subtitle format such as SRT."
+      },
+      "inTranscripts": {
+        "text": "in Transcripts",
+        "note": "Fragment completing the subtitles summary, as in '2 subtitles in Transcripts': no subtitle file is saved, their text is kept inside Arroxy, in the download's Transcript tab."
       }
     },
     "size": {

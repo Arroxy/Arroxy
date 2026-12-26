@@ -131,10 +131,14 @@ const JOBS = [
   "Pause, resume or cancel: get the task, then write the action it offers. A list's task that has ended offers these over its downloads that haven't, each action's reach saying how many; once that task is removed, find tasks by origin, its id, with state queued and active, for them.",
   "Find a file: get a task or find tasks, and read where its files are.",
   "Put the computer to sleep once downloads are done: get the queue, then write its sleep_when_done action, or dont_sleep to cancel; where it isn't offered, the queue's whenDoneUnavailable says why.",
+  ...(offInRelease.includes("transcripts")
+    ? []
+    : [
+        "Read what a download says: find passages of its result, all or those that say some words. With no transcript kept, write the result's get_transcript action, which downloads no video again, then wait on the result; its transcriptChecked says why there is none.",
+      ]),
   ...(offInRelease.includes("transcript_search")
     ? []
     : [
-        "Read what a download says: find passages of its result; with none, the result's transcriptChecked says why.",
         "Search downloads for words said in them: find results by text; those whose transcript says the words come with their hits.",
       ]),
   `List many downloads: find ${FIND_EXAMPLE}, then get the one to read whole.`,
@@ -473,7 +477,7 @@ const wait: Tool = {
   ...read(
     "wait",
     "wait",
-    `Wait for a download, or for the downloads of an add, to settle: done, failed, asking you something, or waiting for what may take hours or weeks, such as a newer downloader or a site that refused this connection; that one goes on by itself. Returns within ${WAIT_LIMIT_MS / 1000} seconds, settled or not, naming the next call while there is one. Settled, its made is what to tell the person: how many downloads brought files, how many they already had, the folder, each file with its quality where they are few, and what is less than they asked for. When many downloads need someone, onPerson's count says how many, and what it lists and finds may be the first of them: wait again for the rest once those are dealt with.`,
+    `Wait for a download, or for the downloads of an add, to settle: done, failed, asking you something, or waiting for what may take hours or weeks, such as a newer downloader or a site that refused this connection; that one goes on by itself. Returns within ${WAIT_LIMIT_MS / 1000} seconds, settled or not, naming the next call while there is one. Settled, its made is what to tell the person: how many downloads brought files, how many they already had, the folder, each file with its quality where they are few, and what is less than they asked for. When many downloads need someone, onPerson's count says how many, and what it lists and finds may be the first of them: wait again for the rest once those are dealt with. On a result, it waits for its transcript being got.`,
     {
       required: ["ref"],
       // The cap is this tool's own, under a host's tool timeout.

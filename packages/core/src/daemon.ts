@@ -889,6 +889,7 @@ export const runDaemon = (
         // `rules` is made below, before any result is read.
         (site) => rules.sponsorBlockCovers(site),
         (site) => sites?.lyricsRefused(site) === true,
+        !areasOff.includes("transcript_search"),
       );
       // As with old downloads: only a user's own core looks (`--old-arroxy`).
       const oldFiles =
@@ -919,6 +920,7 @@ export const runDaemon = (
         {
           ...(yield* machineEnv(host, opened.snapshot)),
           off: areasOff,
+          ownWork: path.join(dataFolder, "work"),
           queueWant,
           itemDone: host.itemDone,
           tell: activity.tell,
@@ -935,6 +937,13 @@ export const runDaemon = (
           withAccount: (site) => Effect.suspend(() => signIns.withAccount(site)),
           fixSourceOf: (site) => Effect.suspend(() => signIns.fixSourceOf(site)),
           offersOf: (site) => Effect.suspend(() => signIns.offersOf(site)),
+          reading: (site) =>
+            Effect.suspend(() =>
+              Effect.map(
+                signIns.credential(site),
+                (s) => s._tag !== "signed_in" && s.pending === true,
+              ),
+            ),
         },
       );
       dispatcher = yield* makeDispatcher(tasks.offer, tasks.held, tasks.worded).pipe(

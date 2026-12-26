@@ -408,7 +408,6 @@
     "show_folder": "Mostrar {path}",
     "open_file": "Abrir",
     "find_it": "Localizar",
-    "make_transcript": "Gerar uma transcrição",
     "pick_result_file": "Indicar o arquivo",
     "use_this_file": "Usar {path}",
     "convert_it": "Converter",
@@ -1270,10 +1269,7 @@
       },
       "cut": "Como cortar",
       "liveEnd": "Quando a gravação ao vivo termina",
-      "seedLimit": "Por quanto tempo compartilhar",
-      "transcript": {
-        "keep": "Guardar uma transcrição para usar na pesquisa"
-      }
+      "seedLimit": "Por quanto tempo compartilhar"
     },
     "ChoiceAlso": {
       "quality": {

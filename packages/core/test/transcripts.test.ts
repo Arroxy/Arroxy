@@ -88,7 +88,8 @@ it.effect(
           },
         ],
       });
-      expect(yield* store.passages("r1", { words: '"brown fox"' })).toMatchObject([
+      const said = yield* store.passages("r1", { words: '"brown fox"' });
+      expect(said.map((p) => p.record())).toMatchObject([
         {
           text: "the quick brown fox jumps",
           matches: [
@@ -96,6 +97,34 @@ it.effect(
             { from: 16, to: 19 },
           ],
         },
+      ]);
+    }),
+);
+
+it.effect(
+  "a transcript is read and searched as its file holds the item: words said in a stretch cut out aren't found, and those after it have the file's times",
+  () =>
+    Effect.gen(function* () {
+      const { store, result } = yield* setup;
+      yield* result("r1");
+      yield* store.record(
+        "r1",
+        captions([
+          { at: 0, end: 2000, text: "hello" },
+          { at: 10_000, end: 12_000, text: "our sponsor" },
+          { at: 30_000, end: 32_000, text: "the fox" },
+        ]),
+        at(1),
+      );
+      const held = { kept: [{ from: 0, to: 5000 }, { from: 20_000 }] };
+      const read = yield* store.passages("r1", {}, held);
+      expect(read.map((p) => p.record())).toMatchObject([
+        { at: 0, text: "hello" },
+        { at: 15_000, end: 17_000, text: "the fox" },
+      ]);
+      expect(yield* store.hits("r1", "sponsor", held)).toBeUndefined();
+      expect((yield* store.hits("r1", "fox", held))!.top).toMatchObject([
+        { at: 15_000, text: "the fox", matches: [{ from: 4, to: 7 }] },
       ]);
     }),
 );

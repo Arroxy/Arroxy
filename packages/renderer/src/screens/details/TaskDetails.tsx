@@ -2,7 +2,7 @@
 // pickers, then its files, choices and steps, with what to do about it in the
 // pane's footer. Every button is one of the record's actions, labelled by its code.
 import { fileFacts } from "@arroxy/client/file";
-import { checksLink, makesTranscript, triesSameAccount } from "@arroxy/client/status";
+import { checksLink, triesSameAccount } from "@arroxy/client/status";
 import { codeKey, profileFromText } from "@arroxy/client/text";
 import { isPlace } from "@arroxy/contract/base";
 import {
@@ -173,6 +173,10 @@ const unread = new Set([
   "files_unsupported",
 ]);
 
+// The tab the person picked last, which the next download's details open on,
+// until the window closes.
+let pickedTab = "files";
+
 /** The details' pane while the record it shows is read: its frame, with nothing of another's to press. */
 export function DetailsReading({ onClose }: { onClose: () => void }) {
   const x = useText();
@@ -202,6 +206,7 @@ export function TaskDetails({
   came,
   newLink,
   atRow,
+  atTab,
 }: {
   t: Task;
   onClose: () => void;
@@ -212,6 +217,8 @@ export function TaskDetails({
   newLink?: object | undefined;
   /** Each new one opens the choices at its row. */
   atRow?: { readonly row?: ChoicesRow } | undefined;
+  /** Each new one opens the details on its tab. */
+  atTab?: { readonly tab?: string } | undefined;
 }) {
   const t = useHeldNow(useTaskDetail(watched));
   const x = useText();
@@ -279,7 +286,16 @@ export function TaskDetails({
   );
   const [opened, setOpened] = useState(false);
   // A kept edit's details, once it is let go, are the choices it changed.
-  const [tab, setTab] = useState(editing === undefined ? "files" : "choices");
+  const [tab, setTab] = useState(editing === undefined ? pickedTab : "choices");
+  const showTab = (to: string) => {
+    setTab(to);
+    pickedTab = to;
+  };
+  useEffect(() => {
+    if (atTab?.tab === undefined) return;
+    setEditing(undefined);
+    showTab(atTab.tab);
+  }, [atTab]);
   useEffect(() => {
     if (atRow === undefined) return;
     // Its row is among the details, not in the editor, whose half-done edit stays kept.
@@ -642,10 +658,8 @@ export function TaskDetails({
         context ? (
           <bdi>{context}</bdi>
         ) : (
-          x.joined([
-            makesTranscript(t) ? x.t("queue.transcript") : undefined,
-            ...(oneOfList ? [inListText(x.t, t)] : [...(fileFacts(x, t) ?? [by]), length]),
-          ]) || undefined
+          x.joined(oneOfList ? [inListText(x.t, t)] : [...(fileFacts(x, t) ?? [by]), length]) ||
+          undefined
         )
       }
       extra={
@@ -893,9 +907,10 @@ export function TaskDetails({
     );
   return frame(
     <Tabs
-      value={tab}
+      // One without the picked tab shows its files; the next with it shows it again.
+      value={tab === "transcript" && !transcript ? "files" : tab}
       onValueChange={(v) => {
-        setTab(String(v));
+        showTab(String(v));
         setBack(false);
       }}
       className="px-4 pb-4"
@@ -930,7 +945,7 @@ export function TaskDetails({
       </TabsContent>
       {transcript ? (
         <TabsContent value="transcript" className="pt-2">
-          <Transcript t={t} result={transcript} />
+          <Transcript key={transcript.ref.id} result={transcript} />
         </TabsContent>
       ) : null}
     </Tabs>,
@@ -1037,15 +1052,19 @@ function Files({ t }: { t: Task }) {
   // with its whole path and nothing to show in a folder. The state is the
   // result's, which its main output decides, so extras keep theirs.
   const gone = filesGone(t);
-  // A transcript's own task made that alone: the download it stands beside is another's.
-  const adds = makesTranscript(t);
-  const own = adds ? t.outputs.filter((o) => o.output === "transcript") : t.outputs;
-  // A video with no captions has none among its outputs, which says so here too.
-  const outputs: ReadonlyArray<Output> =
-    adds && own.length === 0 && t.state._tag === "done"
-      ? [{ output: "transcript", required: false, state: "not_made", files: [] }]
-      : own;
-  const extra = (o: Output) => !o.required && !adds;
+  // Text kept in Arroxy alone is no file: the Transcript tab has it, and a
+  // notice says when what was asked for couldn't be made.
+  const outputs = t.outputs.filter(
+    (o) =>
+      o.output !== "transcript" ||
+      o.files.length > 0 ||
+      t.notices.some(
+        (n) =>
+          n.code === "extra_not_made" &&
+          (n.params as { readonly output?: string } | undefined)?.output === "transcript",
+      ),
+  );
+  const extra = (o: Output) => !o.required;
   const lostOf = (o: Output) => o.state === "delivered" && !extra(o) && gone !== undefined;
   // The row the ways to find the file are under: they are the result's, not a file's.
   const main = outputs.findIndex((o) => o.state === "delivered" && o.required);
@@ -1153,7 +1172,7 @@ type Resolved = {
 };
 const resolvedOf = (t: WholeTask, k: Key) =>
   t.resolved[k as keyof WholeTask["resolved"]] as Resolved | undefined;
-// Each choice as its row reads it: the two subtitle switches are one row.
+// Each choice as its row reads it: the subtitle switches are one row.
 const rowsOf = (t: WholeTask) =>
   asOneRow(t.resolved as { readonly [k: string]: unknown }) as {
     readonly [K in Key]?: Resolved;
@@ -1264,7 +1283,7 @@ function Choices({
   // Clear takes its own button away: focus goes on to Change.
   const changeRef = useRef<HTMLButtonElement>(null);
   const tell = useTellReport();
-  // What a row's Clear unsets: where subtitles go is two choices, and subtitles only this
+  // What a row's Clear unsets: where subtitles go is several choices, and subtitles only this
   // download's switches would keep on take those with them.
   const clears = (k: Key): ReadonlyArray<Key> =>
     k === whereRow && isWhere(resolved[k]?.value)

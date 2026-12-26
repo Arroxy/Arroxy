@@ -89,6 +89,7 @@ const placed: ReadonlyArray<Part> = [
       "subtitles.languages",
       "extras.subtitles",
       "embed.subtitles",
+      "extras.subtitleText",
       "embed.showSubtitles",
       "subtitles.sources",
       "subtitles.format",

@@ -110,6 +110,7 @@ import {
   insideSwitch,
   named,
   switchesFor,
+  textSwitch,
   whereOf,
   whereRow,
   wheres,
@@ -193,6 +194,7 @@ const pickerChoices = [
   "subtitles.tracks",
   "embed.subtitles",
   "extras.subtitles",
+  "extras.subtitleText",
   "subtitles.place",
   "subtitles.format",
 ] as const;
@@ -961,27 +963,30 @@ export function QuestionView({
         set: (v) => answerRow(i, p.choice as Key, v),
       };
     });
-  // Both subtitle switches asked are one row, which answers both; none while subtitles are off,
+  // The subtitle switches asked are one row, which answers them all; none while subtitles are off,
   // which the languages' row says.
   const files = asked[whereRow];
   const inside = asked[insideSwitch];
+  const text = asked[textSwitch];
   const noneAnswered = !tracksSet && same(asked["subtitles.languages"]?.value, []);
+  // Sound alone has no place to pick: its subtitles are text, and their row says whether they come.
+  if (inside === undefined && text !== undefined) for (const k of whereSwitches) delete asked[k];
   if (files !== undefined && inside !== undefined) {
-    const place = (a: Asked, b: Asked, of: "value" | "suggested") =>
-      whereOf(a[of] === true, b[of] === true);
-    delete asked[insideSwitch];
-    delete asked[whereRow];
-    if (!noneAnswered && place(files, inside, "value") !== undefined)
+    const place = (of: "value" | "suggested") =>
+      whereOf(files[of] === true, inside[of] === true, text?.[of] === true);
+    for (const k of whereSwitches) delete asked[k];
+    if (!noneAnswered && place("value") !== undefined)
       asked[whereRow] = {
-        value: place(files, inside, "value"),
-        suggested: place(files, inside, "suggested"),
-        changed: files.changed || inside.changed,
-        options: wheres,
-        own: files.own || inside.own,
+        value: place("value"),
+        suggested: place("suggested"),
+        changed: files.changed || inside.changed || text?.changed === true,
+        // A question that doesn't ask about text alone takes no answer that says it.
+        options: text === undefined ? wheres.filter((w) => w !== "transcripts") : wheres,
+        own: files.own || inside.own || text?.own === true,
         set: (v) => {
           const next = [...picks];
           for (const [k, w] of Object.entries(switchesFor(v)))
-            next[choiceAt(k)] = w === undefined ? undefined : { value: w };
+            if (choiceAt(k) >= 0) next[choiceAt(k)] = w === undefined ? undefined : { value: w };
           setPicks(tidy(next));
         },
       };

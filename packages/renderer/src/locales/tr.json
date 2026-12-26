@@ -348,7 +348,6 @@
   },
   "queue": {
     "label": "İndirmeler",
-    "transcript": "Transkript",
     "speed": "{speed}/sn",
     "pausedBanner": "İndirmeler duraklatıldı. Siz devam ettirene kadar hiçbir şey başlamaz.",
     "pausedBannerStay": "{count, plural, one {# indirme ayrıca duraklatıldı ve öyle kalacak.} other {# indirme ayrı ayrı duraklatıldı ve öyle kalacak.}}",
@@ -815,7 +814,6 @@
     "inDownloads": "Değiştirilmedi: Bu zaten İndirmeler ekranında",
     "added": "{count, plural, one {# indirme eklendi} other {# indirme eklendi}}",
     "lookUpFailed": "{count, plural, one {Bağlantı sorgulanamadı} other {# bağlantı sorgulanamadı}}",
-    "makingTranscript": "{count, plural, one {Transkript oluşturuluyor} other {# transkript oluşturuluyor}}",
     "copiedAdded": "Bağlantı panodan eklendi",
     "answered": "Seçenek kaydedildi",
     "entriesAdded": "{count, plural, one {# öğe eklendi} other {# öğe eklendi}}",

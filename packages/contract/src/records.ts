@@ -92,6 +92,7 @@ import {
   updateHow,
   UpdateHowCode,
   actionOn,
+  ExtraReason,
   noticePlaces,
   goBack,
   GoBackCode,
@@ -140,6 +141,7 @@ import {
   SearchSuggestionsOne,
   Tally,
   TaskOne,
+  TranscriptSource,
   Trouble,
   WalkKey,
 } from "./refs.ts";
@@ -583,7 +585,6 @@ export const TaskSummary = annotate(
           convert: "Converts the picture to another codec",
           loudness: "Evens the loudness by adjusting the sound",
           split: "Splits it into a file for each chapter",
-          make_transcript: "Adds the transcript of what is said, changing no file",
         }),
       ),
     ),
@@ -764,10 +765,6 @@ export const TaskRecord = record("task", SiteText, TaskOne, {
   epoch: Schema.Int,
   steps: arr(Step),
   outputs: arr(Output),
-  // Where the file is of a done task that only added a transcript to a
-  // result, as `result` says it of what a task downloaded; absent when it
-  // has no file of its own, and for every other task.
-  transcript: opt(struct({ state: RecordedState })),
   // The newest result it made, once it has ended, with that result's state,
   // which may change after it ended; absent for a task that made none, such
   // as one that ended as a duplicate.
@@ -1221,22 +1218,22 @@ export const Arrived = struct({
 // ---- Transcripts (core, transcripts.ts): what an item says, as text with
 // when each line was said, kept by the library.
 
-export const TranscriptSource = enumOf("TranscriptSource", {
-  uploaded: "The uploader's captions",
-  automatic: "The site's automatic captions",
-});
 // Why a result has no transcript: an outcome, never an error, which
 // making a transcript again asks the site about anew.
 export const TranscriptMissing = enumOf("TranscriptMissing", {
   no_captions: "The site has no captions for this item",
   no_spoken_captions: "No captions in the language it's spoken in",
   captions_not_sent: "The site didn't send its captions; try again later",
+  too_large: "The captions are too large to read",
+  failed: "They couldn't be got, as `failure` says",
 });
 // One transcript a result has.  `current` is the one search and passages
-// read: the uploader's captions before the site's automatic ones.
+// read: one in the language spoken before one that isn't, then the
+// uploader's captions before the site's automatic ones.
 // `inSpokenLanguage`: its downloader said its track is in the language the
 // item is spoken in; false when it was the item's one track and no one
-// said.  `duration`, in milliseconds, runs to its last line's end.
+// said.  `duration`, in milliseconds, runs to its last line's end, on the
+// item's own clock, which its file's is not once it is cut.
 export const Transcript = struct({
   source: TranscriptSource,
   language: opt(SiteText),
@@ -1326,9 +1323,16 @@ export const ResultRecord = record("result", SiteText, ResultOne, {
   // one a link's download made.  A list of results, so that merging several
   // needs no new field.
   from: opt(struct({ results: arr(ResultOne), set: PlainLayer })),
-  transcripts: arr(Transcript),
-  // Why it has none, and when that was found; absent once one is made.
-  transcriptChecked: opt(struct({ reason: TranscriptMissing, at: Instant })),
+  // Always sent, empty for none: a client of 1.3.0 fails to read a result without it.
+  transcripts: opt(arr(Transcript)),
+  // What asking for one last came to, when that was none, and when; absent
+  // once one is made.  `failure`: what stopped it, for `failed`.
+  transcriptChecked: opt(
+    struct({ reason: TranscriptMissing, at: Instant, failure: opt(ExtraReason) }),
+  ),
+  // One is being got (`get_transcript`), since when, and what it waits for,
+  // if anything; `stop_transcript` ends it.
+  transcriptGetting: opt(struct({ since: Instant, wait: opt(Wait) })),
   // On a `find` whose `where.text` its current transcript says.
   hits: opt(Hits),
 });

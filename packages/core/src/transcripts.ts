@@ -22,9 +22,13 @@
 //     a hit's line is the count of line breaks before its mark.
 //
 // A result may have several transcripts, one per source and language;
-// search and passages read its current one: the uploader's captions
-// before the site's automatic ones, one in the spoken language before
-// one that isn't, then the newest.
+// search reads its current one, and so do passages, unless told which: one in the spoken language
+// before one that isn't, the uploader's captions before the site's
+// automatic ones, then the newest.
+//
+// The lines are kept on the item's own clock.  A result's file may hold less
+// of the item, so `hits` and `passages` are told what it holds (`Held`),
+// leave out what was said in the rest, and give the file's times.
 //
 // A rowid is always bound as an integer (`CAST(? AS INTEGER)`): a
 // JavaScript number binds as REAL, and FTS5 then drops the rowid
@@ -32,16 +36,21 @@
 
 import { Effect } from "effect";
 import type { SqlClient } from "effect/sql";
-import { clock, type Line, passagesOf } from "./media-transcript.ts";
+import type { Kept } from "@arroxy/engine/processor";
+import { clock, type Line, passagesOf, placedLines } from "./media-transcript.ts";
 import { type Micros, rfc3339 } from "./time.ts";
 
 export type TranscriptSource = "uploaded" | "automatic";
-export type TranscriptMissing = "no_captions" | "no_spoken_captions" | "captions_not_sent";
+export type TranscriptMissing =
+  | "no_captions"
+  | "no_spoken_captions"
+  | "captions_not_sent"
+  | "too_large"
+  | "failed";
 
 // What making a transcript came to: one, made from its source's lines, or
 // why there is none.  `madeBy` says what made it (for captions: the site,
-// the track's tag and its format); `timedTo`, the result's file whose
-// timeline its times follow, absent for the site's own.
+// the track's tag and its format).
 export type Outcome =
   | {
       readonly _tag: "made";
@@ -49,10 +58,26 @@ export type Outcome =
       readonly language?: string | undefined;
       readonly inSpokenLanguage: boolean;
       readonly madeBy: { readonly [k: string]: unknown };
-      readonly timedTo?: string | undefined;
       readonly lines: ReadonlyArray<Line>;
     }
-  | { readonly _tag: "missing"; readonly reason: TranscriptMissing };
+  | {
+      readonly _tag: "missing";
+      readonly reason: TranscriptMissing;
+      // What stopped it, for `failed`: a hold's or a failure's code and params.
+      readonly failure?: { readonly [k: string]: unknown };
+    };
+
+// What of its item a result's file holds: the stretches, absent for the
+// whole, and where its chapters start, in the file's own time.
+export interface Held {
+  readonly kept?: ReadonlyArray<Kept> | undefined;
+  readonly chapters?: ReadonlyArray<number> | undefined;
+}
+// Which of a result's transcripts: absent, its current one.
+export interface Which {
+  readonly source: string;
+  readonly language?: string | undefined;
+}
 
 // A stretch of text a search found, in UTF-16 code units, `to` excluded.
 export interface Marked {
@@ -215,13 +240,24 @@ export const makeTranscripts = (sql: SqlClient.SqlClient) => {
       yield* sql`UPDATE library_transcripts SET current = 0 WHERE result = ${result} AND current = 1`;
       yield* sql`UPDATE library_transcripts SET current = 1 WHERE id = (
         SELECT id FROM library_transcripts WHERE result = ${result}
-        ORDER BY source = 'uploaded' DESC, in_spoken_language DESC, made DESC, id DESC
+        ORDER BY in_spoken_language DESC, source = 'uploaded' DESC, made DESC, id DESC
         LIMIT 1)`;
     });
-  const current = (result: string) =>
+  const textOf = (result: string, which?: Which) =>
     Effect.map(
-      sql<{ id: number; text: string; times: Uint8Array }>`
-        SELECT id, text, times FROM library_transcripts WHERE result = ${result} AND current = 1`,
+      sql<{
+        id: number;
+        text: string;
+        times: Uint8Array;
+        source: string;
+        language: string | null;
+        in_spoken_language: number;
+      }>`
+        SELECT id, text, times, source, language, in_spoken_language FROM library_transcripts WHERE result = ${result} AND ${
+          which === undefined
+            ? sql`current = 1`
+            : sql`source = ${which.source} AND language IS ${which.language ?? null}`
+        }`,
       (rows) => rows[0],
     );
   const markedIn = (id: number, query: string) =>
@@ -235,41 +271,47 @@ export const makeTranscripts = (sql: SqlClient.SqlClient) => {
   return {
     // Records what making a result's transcript came to, at `at`: a
     // transcript replaces the one from the same source in the same
-    // language and clears why there was none; no transcript records why,
-    // unless the result has one, or says the same already, which keeps when
-    // that was first found.  False when nothing was written.
+    // language and clears why there was none; no transcript records why and
+    // when, in place of what was said before and beside any it has.
     record: (result: string, outcome: Outcome, at: Micros) =>
       sql.withTransaction(
         Effect.gen(function* () {
           if (outcome._tag === "missing") {
-            const has = yield* sql`SELECT 1 FROM library_transcripts WHERE result = ${result}`;
-            const said = yield* sql`SELECT 1 FROM library_transcript_checks
-              WHERE result = ${result} AND reason = ${outcome.reason}`;
-            if (has.length > 0 || said.length > 0) return false;
-            yield* sql`INSERT INTO library_transcript_checks (result, reason, at)
-              VALUES (${result}, ${outcome.reason}, ${at})
-              ON CONFLICT (result) DO UPDATE SET reason = excluded.reason, at = excluded.at`;
-            return true;
+            yield* sql`INSERT OR REPLACE INTO library_transcript_checks (result, reason, at, failure)
+              VALUES (${result}, ${outcome.reason}, ${at},
+                ${outcome.failure === undefined ? null : JSON.stringify(outcome.failure)})`;
+            return;
           }
           yield* sql`DELETE FROM library_transcripts WHERE result = ${result}
             AND source = ${outcome.source} AND language IS ${outcome.language ?? null}`;
           yield* sql`DELETE FROM library_transcript_checks WHERE result = ${result}`;
           yield* sql`INSERT INTO library_transcripts
-            (result, source, language, in_spoken_language, made_by, timed_to, made, current, text, times)
+            (result, source, language, in_spoken_language, made_by, made, current, text, times)
             VALUES (${result}, ${outcome.source}, ${outcome.language ?? null},
               ${outcome.inSpokenLanguage ? 1 : 0}, ${JSON.stringify(outcome.madeBy)},
-              ${outcome.timedTo ?? null}, ${at}, 0,
+              ${at}, 0,
               ${outcome.lines.map((l) => stored(l.text)).join("\n")}, ${timesOf(outcome.lines)})`;
           yield* choose(result);
-          return true;
         }),
       ),
 
-    // Whether a result keeps a transcript, without reading its timing data.
-    has: (result: string) =>
+    // Whether a result keeps a transcript of each of `tracks`.
+    has: (
+      result: string,
+      tracks: ReadonlyArray<{ readonly language?: string; readonly automatic: boolean }>,
+    ) =>
       Effect.map(
-        sql`SELECT 1 FROM library_transcripts WHERE result = ${result} LIMIT 1`,
-        (rows) => rows.length > 0,
+        sql<{ source: string; language: string | null }>`
+          SELECT source, language FROM library_transcripts WHERE result = ${result}`,
+        (rows) =>
+          rows.length > 0 &&
+          tracks.every((t) =>
+            rows.some(
+              (r) =>
+                r.source === (t.automatic ? "automatic" : "uploaded") &&
+                r.language === (t.language ?? null),
+            ),
+          ),
       ),
 
     // Forgets a result's transcripts and why it had none, as removing it does.
@@ -292,8 +334,8 @@ export const makeTranscripts = (sql: SqlClient.SqlClient) => {
           times: Uint8Array;
         }>`SELECT source, language, in_spoken_language, made, current, times
           FROM library_transcripts WHERE result = ${result} ORDER BY current DESC, made DESC, id DESC`;
-        const check = (yield* sql<{ reason: string; at: number }>`
-          SELECT reason, at FROM library_transcript_checks WHERE result = ${result}`)[0];
+        const check = (yield* sql<{ reason: string; at: number; failure: string | null }>`
+          SELECT reason, at, failure FROM library_transcript_checks WHERE result = ${result}`)[0];
         return {
           transcripts: rows.map((r) => {
             const t = new DataView(r.times.buffer, r.times.byteOffset, r.times.byteLength);
@@ -312,6 +354,9 @@ export const makeTranscripts = (sql: SqlClient.SqlClient) => {
                 checked: {
                   reason: check.reason as TranscriptMissing,
                   at: rfc3339(check.at as Micros),
+                  ...(check.failure === null
+                    ? {}
+                    : { failure: JSON.parse(check.failure) as object }),
                 },
               }),
         };
@@ -333,16 +378,18 @@ export const makeTranscripts = (sql: SqlClient.SqlClient) => {
 
     // Where a result's current transcript says `words`: how many moments,
     // and the first `TOP_HITS` in time order, each with its line's time
-    // and the words around it; undefined when it doesn't say them.
-    hits: (result: string, words: string) =>
+    // and the words around it; undefined when what its file holds doesn't
+    // say them.
+    hits: (result: string, words: string, held: Held = {}) =>
       Effect.gen(function* () {
         const query = queryOf(words);
-        const row = query === undefined ? undefined : yield* current(result);
+        const row = query === undefined ? undefined : yield* textOf(result);
         if (query === undefined || row === undefined) return undefined;
         const marked = yield* markedIn(row.id, query);
         if (marked === undefined) return undefined;
-        const lines = linesOf(row.text, row.times);
-        const marks = marksOf(marked);
+        const lines = placedLines(linesOf(row.text, row.times), held.kept);
+        const every = marksOf(marked);
+        const marks = lines.map((l) => every[l.line]!);
         const moments: Array<{ first: number; last: number }> = [];
         marks.forEach((m, i) => {
           const prev = moments.at(-1);
@@ -373,60 +420,90 @@ export const makeTranscripts = (sql: SqlClient.SqlClient) => {
         };
       }),
 
-    // A result's current transcript as passages (media-transcript.ts) in
-    // time order, as records (records.ts, PassageRecord): those that end
-    // after `from` and start before `to`, and with `words`, only those
-    // that say them, marked.
+    // A result's transcript whole, line by line as its file holds it, with
+    // where it came from; undefined for one it hasn't.
+    text: (result: string, which: Which | undefined, held: Held = {}) =>
+      Effect.map(textOf(result, which), (row) =>
+        row === undefined
+          ? undefined
+          : {
+              source: row.source as TranscriptSource,
+              ...(row.language === null ? {} : { language: row.language }),
+              inSpokenLanguage: row.in_spoken_language === 1,
+              lines: placedLines(linesOf(row.text, row.times), held.kept),
+            },
+      ),
+
+    // A result's transcript as passages (media-transcript.ts) in time order,
+    // as its file holds it: those that end after `from` and start before
+    // `to`, and with `words`, only those that say them, marked.  Each is
+    // placed by when it starts, and `record` makes the one asked for
+    // (records.ts, PassageRecord), so a page of ten hours of talk costs its
+    // own few.
     passages: (
       result: string,
       where: {
         readonly from?: number | undefined;
         readonly to?: number | undefined;
         readonly words?: string | undefined;
+        readonly transcript?: Which | undefined;
       },
+      held: Held = {},
     ) =>
       Effect.gen(function* () {
-        const row = yield* current(result);
+        const row = yield* textOf(result, where.transcript);
         if (row === undefined) return [];
-        const lines = linesOf(row.text, row.times);
-        let marks: ReturnType<typeof marksOf> | undefined;
+        const lines = placedLines(linesOf(row.text, row.times), held.kept);
+        let marks: ReadonlyArray<ReadonlyArray<Marked>> | undefined;
         if (where.words !== undefined) {
           const query = queryOf(where.words);
           const marked = query === undefined ? undefined : yield* markedIn(row.id, query);
           if (marked === undefined) return [];
-          marks = marksOf(marked);
+          const every = marksOf(marked);
+          marks = lines.map((l) => every[l.line]!.matches);
         }
-        const out = [];
-        for (const p of passagesOf(lines)) {
-          if (where.from !== undefined && p.end <= where.from) continue;
-          if (where.to !== undefined && p.at >= where.to) continue;
-          let text = "";
-          const matches: Array<Marked> = [];
-          for (let i = p.first; i <= p.last; i++) {
-            const line = lines[i]!.text;
-            const gap = text === "" || line === "" ? "" : " ";
-            const base = text.length + gap.length;
-            text += gap + line;
-            for (const m of marks?.[i]?.matches ?? [])
-              matches.push({ from: base + m.from, to: base + m.to });
-          }
-          if (marks !== undefined && matches.length === 0) continue;
-          const ref = { _tag: "passage", result, at: p.at } as const;
-          out.push({
-            _tag: "passage" as const,
-            ref,
-            revision: String(row.id),
-            message: clock(p.at),
-            notices: [],
-            actions: [],
-            result: { _tag: "result", id: result } as const,
+        // Another text, or the same one timed anew, once its file is cut.
+        const revision = `${row.id}.${(held.kept ?? []).reduce((n, k) => n + k.from * 2 + (k.to ?? 0), 0)}`;
+        return passagesOf(lines, held.chapters)
+          .filter(
+            (p) =>
+              (where.from === undefined || p.end > where.from) &&
+              (where.to === undefined || p.at < where.to) &&
+              (marks === undefined || marks.slice(p.first, p.last + 1).some((m) => m.length > 0)),
+          )
+          .map((p) => ({
             at: p.at,
-            end: p.end,
-            text,
-            ...(marks === undefined ? {} : { matches }),
-          });
-        }
-        return out;
+            record: () => {
+              let text = "";
+              const matches: Array<Marked> = [];
+              for (let i = p.first; i <= p.last; i++) {
+                const line = lines[i]!.text;
+                const gap = text === "" || line === "" ? "" : " ";
+                const base = text.length + gap.length;
+                text += gap + line;
+                for (const m of marks?.[i] ?? [])
+                  matches.push({ from: base + m.from, to: base + m.to });
+              }
+              return {
+                _tag: "passage" as const,
+                ref: {
+                  _tag: "passage",
+                  result,
+                  at: p.at,
+                  ...(where.transcript === undefined ? {} : { transcript: where.transcript }),
+                } as const,
+                revision,
+                message: clock(p.at),
+                notices: [],
+                actions: [],
+                result: { _tag: "result", id: result } as const,
+                at: p.at,
+                end: p.end,
+                text,
+                ...(marks === undefined ? {} : { matches }),
+              };
+            },
+          }));
       }),
   };
 };

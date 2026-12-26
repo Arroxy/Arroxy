@@ -24,7 +24,8 @@ export type Fill = { readonly at: SlotAt; readonly value: unknown };
  * core wrote in the call.  `link`: a new link to the file a download holds
  * part of (`new_link`).  `byteRate` is a speed, such as Limit speed's limit,
  * in bytes per second, or `null` for none.  `startAt` is when an add's
- * downloads start, as an RFC 3339 time, or `null` for at once.  `message`, `contact`, `diagnostics` and `images`
+ * downloads start, as an RFC 3339 time, or `null` for at once.  `format` is
+ * the format a transcript is saved in.  `message`, `contact`, `diagnostics` and `images`
  * are a feedback send's (the feedback record's `send_report`): `diagnostics`
  * `false` sends none, and a contact of only spaces clears the kept one.
  * `links` (`send_report_with_links`): the tasks whose link goes, which the
@@ -50,6 +51,7 @@ export interface SlotValues {
   readonly reset?: Obj;
   readonly byteRate?: number | null;
   readonly startAt?: string | null;
+  readonly format?: string;
 }
 
 /**
@@ -72,7 +74,8 @@ export type SlotBad =
         | "choices"
         | "howMany"
         | "byteRate"
-        | "startAt";
+        | "startAt"
+        | "format";
     };
 
 /**
@@ -130,6 +133,8 @@ export const fillSlots = (
       if (values.byteRate !== undefined) fills.push({ at, value: values.byteRate });
     } else if (need === "startAt") {
       if (values.startAt !== undefined) fills.push({ at, value: values.startAt });
+    } else if (need === "format") {
+      if (values.format !== undefined) fills.push({ at, value: values.format });
     } else if (need === "name") {
       if (values.name !== undefined) fills.push({ at, value: values.name });
     } else if (need === "link") {
@@ -196,6 +201,8 @@ export const fillSlots = (
     return { bad: { kind: "takes_no", need: "byteRate" } };
   if (values.startAt !== undefined && !needs.includes("startAt"))
     return { bad: { kind: "takes_no", need: "startAt" } };
+  if (values.format !== undefined && !needs.includes("format"))
+    return { bad: { kind: "takes_no", need: "format" } };
   return { fills };
 };
 

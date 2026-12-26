@@ -38,7 +38,7 @@ import { useAct, useActionText, useSuggestionText } from "@/view/action";
 import { savedToast } from "@/view/makeDefault";
 import { changedChoices, leftOutOf, saveFills, slotOf } from "@/view/slots";
 import { Label } from "@/components/ui/label";
-import { insideSwitch, whereOf, whereRow, whereSwitches } from "@/view/subtitlesWhere";
+import { whereOf, whereRow, whereSwitches } from "@/view/subtitlesWhere";
 import { choiceName, choiceNames } from "@/view/value";
 
 const isUpdate = (a: Action) => a.code === "update_profile";
@@ -202,30 +202,32 @@ export function SaveOffer({
 
 type Change = NonNullable<Action["changes"]>[number];
 /**
- * A review's lines: a change each, but where subtitles go, whose two choices
- * are one line that ticks both, `off` where they went or go nowhere.
+ * A review's lines: a change each, but where subtitles go, whose choices are
+ * one line that ticks those that change, `off` where they went or go nowhere.
+ * Of two that change, a third the changes leave out is off: text alone changes
+ * wherever subtitles stop or start going there, which has the others off.
  */
 const linesOf = (
   rows: ReadonlyArray<Change>,
 ): ReadonlyArray<Change & { readonly writes: ReadonlyArray<string> }> => {
-  const files = rows.find((c) => c.choice === whereRow);
-  const inside = rows.find((c) => c.choice === insideSwitch);
+  const all = whereSwitches.map((k) => rows.find((c) => c.choice === k));
+  const changed = all.filter((c) => c !== undefined);
   return rows.flatMap((c) => {
-    if (files === undefined || inside === undefined || (c !== files && c !== inside))
-      return [{ ...c, writes: [c.choice] }];
-    if (c === inside) return [];
-    const place = (a: unknown, b: unknown) => whereOf(a === true, b === true) ?? "off";
-    const known = [files, inside].find((q) => q.before?.value !== undefined)?.before;
+    if (changed.length < 2 || !changed.includes(c)) return [{ ...c, writes: [c.choice] }];
+    if (c !== changed[0]) return [];
+    const place = (of: (q: Change) => unknown) => {
+      const [files, inside, text] = all.map((q) => q !== undefined && of(q) === true);
+      return whereOf(files!, inside!, text!) ?? "off";
+    };
+    const known = changed.find((q) => q.before?.value !== undefined)?.before;
     return [
       {
-        ...files,
-        before: known && {
-          ...known,
-          value: place(files.before?.value, inside.before?.value),
-        },
-        after: place(files.after, inside.after),
-        stays: files.stays ?? inside.stays,
-        writes: whereSwitches,
+        ...c,
+        choice: whereRow,
+        before: known && { ...known, value: place((q) => q.before?.value) },
+        after: place((q) => q.after),
+        stays: changed.find((q) => q.stays !== undefined)?.stays,
+        writes: changed.map((q) => q.choice),
       } as Change & { readonly writes: ReadonlyArray<string> },
     ];
   });
@@ -258,7 +260,8 @@ function SaveReview({
   const update = isUpdate(a);
   const make = isMake(a);
   const ofProfile = (a.params as { profile?: string } | undefined)?.profile;
-  const builtIn = s.profiles.find((p) => p.ref.key === ofProfile)?.builtIn !== undefined;
+  const saved = s.profiles.find((p) => p.ref.key === ofProfile);
+  const builtIn = saved?.builtIn !== undefined;
   const sourceText = (src: string) => x.t(`save.source.${src}`, { defaultValue: "" });
   const ids = useId();
   // A folder's path as a path, on one line with its last name in view, as a

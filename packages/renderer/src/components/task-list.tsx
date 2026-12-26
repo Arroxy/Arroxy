@@ -19,7 +19,7 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 import { sortText } from "@arroxy/client/file";
-import { keptLine, keptOf, makesTranscript } from "@arroxy/client/status";
+import { keptLine, keptOf } from "@arroxy/client/status";
 import { noticeWhy } from "@arroxy/client/text";
 import { isPlace } from "@arroxy/contract/base";
 import { ChevronDown, FileX, MoreHorizontal, X, Zap } from "lucide-react";
@@ -124,13 +124,12 @@ import {
   troubleFixes,
   troubleStatus,
   untilApart,
-  outputStateText,
 } from "@/view/task";
 import { CodedText, folderOf, OneLine, PathEnd, StatusLine, TaskTitle } from "@/components/coded";
 import { siteLinkOf } from "@/view/link";
 import { linkStoppedOf } from "@/view/linkStopped";
 import { routeFixOf } from "@/view/routeFix";
-import { useActionPane } from "@/view/nav";
+import { useActionPane, useGo } from "@/view/nav";
 import { ActionIcon, actionIcons } from "@/components/action-icon";
 import { fileActions } from "@/view/fileActions";
 import { unsavedIn } from "@/view/refused";
@@ -1485,9 +1484,7 @@ function useRecordCells() {
       type:
         sort !== undefined
           ? sortText(x.t, sort)
-          : makesTranscript(t)
-            ? x.t("queue.transcript")
-            : t.kind && valueText(bareWords(x), "kind", t.kind),
+          : t.kind && valueText(bareWords(x), "kind", t.kind),
       size: size === undefined ? undefined : <bdi>{x.bytes(size)}</bdi>,
       speed: fetching && <bdi>{fetching.speed}</bdi>,
       left: fetching && typeof until === "string" ? <bdi>{x.left(until)}</bdi> : undefined,
@@ -2080,8 +2077,6 @@ function TaskRow({
   const file = useOpenFile();
   const s = statusOf(t);
   const title = titleOf(t);
-  // What the row is, where its title alone would read as the video's.
-  const what = makesTranscript(t) ? x.t("queue.transcript") : undefined;
   // A download its add or the queue pauses: the button is the way past that pause, since
   // its own Pause would change nothing the person sees; the menu leads with it, and
   // the download's own Pause says it is only this one.
@@ -2282,7 +2277,7 @@ function TaskRow({
             {x.t("table.is.finished")} {x.t("done.also", { what: whole })}
           </span>
           <span aria-hidden className="truncate">
-            {none && makesTranscript(t) ? outputStateText(x.t, "not_made") : noticeInShort(x, told)}
+            {noticeInShort(x, told)}
           </span>
         </span>
       );
@@ -2338,7 +2333,6 @@ function TaskRow({
           <span className={cn(rowName, muted)}>
             <TaskTitle t={t} />
           </span>
-          {what ? <span className="shrink-0 text-xs text-muted-foreground">{what}</span> : null}
         </>
       }
       cells={() => ({
@@ -2393,11 +2387,6 @@ function TaskRow({
             />
           )}
           {dated ? <StatusLine s={s} ended="day" className="shrink-0 @lg/list:hidden" /> : null}
-          {what ? (
-            <span className="shrink-0">
-              <bdi dir={x.dir}>{x.t("done.also", { what })}</bdi>
-            </span>
-          ) : null}
           {/* It gives way before the state's words do. */}
           {kept ? (
             <span className="max-w-max min-w-0 grow basis-0 truncate" title={kept}>
@@ -2895,11 +2884,36 @@ function RowMenu({
       setRecord(undefined);
     };
   }, [open, result, now]);
-  const { copies, remakes, adds, away, find } = fileActions(
+  const { copies, remakes, away, find } = fileActions(
     record?.ref.id === result ? (record?.actions ?? []) : [],
     record?.state,
   );
-  const onFile = [...copies, ...remakes, ...adds];
+  const onFile = [...copies, ...remakes];
+  // Its transcript: the way to it, or to get it, which its details show.
+  const go = useGo();
+  const toTranscript = () => {
+    if (files) go("queue", { task: files.ref.id, tab: "transcript" });
+  };
+  const its = record?.ref.id === result ? record : undefined;
+  const getIt = its?.actions.find((a) => a.code === "get_transcript");
+  const transcript =
+    its && ((its.transcripts ?? []).length > 0 || its.transcriptGetting) ? (
+      <DropdownMenuItem onClick={toTranscript}>
+        <ActionIcon code="get_transcript" />
+        {x.t("queue.showTranscript")}
+      </DropdownMenuItem>
+    ) : getIt ? (
+      <DropdownMenuItem
+        disabled={getIt.unavailable !== undefined}
+        onClick={() => {
+          run(getIt);
+          toTranscript();
+        }}
+      >
+        <ActionIcon code={getIt.code} />
+        {text(getIt)}
+      </DropdownMenuItem>
+    ) : null;
   const drops = actions.filter((a) => a.code === "drop_extra");
   // One that opens no pane: there is nothing to choose.
   const atOnce = (a: Action) => (
@@ -3005,9 +3019,10 @@ function RowMenu({
               </DropdownMenuItem>
             ),
           )}
-        {onFile.length || find.length ? (
+        {onFile.length || find.length || transcript ? (
           <>
             <DropdownMenuSeparator />
+            {transcript}
             {away ? (
               // While the file is away, its state names the group the
               // disabled actions are in, after the way to find the file.
@@ -3017,12 +3032,10 @@ function RowMenu({
                 </DropdownMenuLabel>
                 {finds}
                 {copies.map(fileItem)}
-                {adds.map(atOnce)}
               </DropdownMenuGroup>
             ) : (
               <>
                 {copies.map(fileItem)}
-                {adds.map(atOnce)}
                 {finds}
               </>
             )}

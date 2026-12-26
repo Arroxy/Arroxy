@@ -6,7 +6,14 @@
 // break a transcript in the same places.
 
 import type { Kept } from "@arroxy/engine/processor";
-import { type Served, cutCues, dedupeRolling, readSubtitles } from "./media-subtitles.ts";
+import { mapSpan } from "./media-cuts.ts";
+import {
+  dedupeRolling,
+  readSubtitles,
+  type Served,
+  type SubtitleFormat,
+  writeSubtitles,
+} from "./media-subtitles.ts";
 
 // One line of a transcript: a cleaned caption cue, with when it was said
 // in milliseconds.
@@ -104,21 +111,21 @@ const onlyLabels = (said: string): boolean => {
   return true;
 };
 
-// A caption track's lines, as a transcript keeps them: the cues read as
+// A caption track's lines, as a transcript keeps them, on the item's own
+// clock whatever its file was cut to (`placedLines`): the cues read as
 // subtitle files read them, an automatic track's rolling repeats undone,
-// cut as the media was (`kept`), markup and line breaks gone, and a cue
-// that is only sound labels dropped; a label inside a line, and every
+// markup and line breaks gone, and a cue that is only sound labels dropped; a label inside a line, and every
 // digit, kept.  `too_large` past `MAX_CUES`; undefined for a track
 // with no text, such as a bitmap one.
 export const linesOf = (
   served: Served,
   text: string,
-  options: { readonly automatic: boolean; readonly kept?: ReadonlyArray<Kept> | undefined },
+  options: { readonly automatic: boolean },
 ): ReadonlyArray<Line> | "too_large" | undefined => {
   const parsed = readSubtitles(served, text);
   if (parsed === undefined) return undefined;
   if (parsed.cues.length > MAX_CUES) return "too_large";
-  const cues = cutCues(options.automatic ? dedupeRolling(parsed.cues) : parsed.cues, options.kept);
+  const cues = options.automatic ? dedupeRolling(parsed.cues) : parsed.cues;
   return cues.flatMap((c) => {
     const said = c.text
       .replace(/<\/?[ibu]>/g, "")
@@ -128,25 +135,112 @@ export const linesOf = (
   });
 };
 
+// Lines on the clock of a file that holds only `kept` of the item (undefined
+// for the whole): those said in what was cut are gone, and the rest move.
+// Each keeps its place in `lines`, `line`.
+// Why at reading: a file cut again later needs its text neither fetched nor
+// made anew.
+export const placedLines = (
+  lines: ReadonlyArray<Line>,
+  kept: ReadonlyArray<Kept> | undefined,
+): ReadonlyArray<Line & { readonly line: number }> =>
+  lines.flatMap((l, line) => {
+    // A line of no length, as some tracks have, is still said.
+    const span = kept === undefined ? undefined : mapSpan(kept, l.at, Math.max(l.end, l.at + 1));
+    return kept === undefined
+      ? [{ ...l, line }]
+      : span === undefined
+        ? []
+        : [{ at: span.start, end: span.end, text: l.text, line }];
+  });
+
+// The transcript file's line saying where its text came from.  English: the
+// core keeps no catalog of its own for the words of a file it writes.
+export const sourceLine = (t: {
+  readonly source: "uploaded" | "automatic";
+  readonly language?: string | undefined;
+  readonly inSpokenLanguage: boolean;
+}) =>
+  `From the ${t.source === "automatic" ? "site's automatic" : "uploader's"} captions` +
+  `${t.language === undefined ? "" : `, ${t.language}`}` +
+  `${t.inSpokenLanguage ? "" : " (not confirmed as the spoken language)"}`;
+
+interface Head {
+  readonly title: string;
+  readonly link: string;
+  readonly source: string;
+}
+const paragraphs = (
+  lines: ReadonlyArray<Line>,
+  chapters: ReadonlyArray<number> | undefined,
+  lead: (time: string) => string,
+) =>
+  passagesOf(lines, chapters).map(
+    (p) =>
+      `${lead(clock(p.at))}${lines
+        .slice(p.first, p.last + 1)
+        .map((l) => l.text)
+        .join(" ")}\n`,
+  );
+
 // The file beside the media, `<stem>.transcript.txt`: the item's title, its
 // link and where the transcript came from, a blank line, then each passage
 // led by when it starts, `[12:34]`, a blank line between.  Plain text reads
 // as prose to a person and costs an agent a quarter of WebVTT's tokens.
 export const transcriptFile = (
-  head: { readonly title: string; readonly link: string; readonly source: string },
+  head: Head,
   lines: ReadonlyArray<Line>,
   chapters?: ReadonlyArray<number>,
 ): string =>
-  [
-    head.title,
-    head.link,
-    head.source,
-    "",
-    ...passagesOf(lines, chapters).map(
-      (p) =>
-        `[${clock(p.at)}] ${lines
-          .slice(p.first, p.last + 1)
-          .map((l) => l.text)
-          .join(" ")}\n`,
-    ),
-  ].join("\n");
+  [head.title, head.link, head.source, "", ...paragraphs(lines, chapters, (t) => `[${t}] `)].join(
+    "\n",
+  );
+
+// What a kept transcript is saved as (refs.ts, `TranscriptFormat`).
+export type TranscriptFormat = "text" | "timed_text" | "markdown" | SubtitleFormat;
+
+// The text of the file a transcript is saved as, with its ending.  A
+// subtitle file is made from the lines as they were said, one cue each;
+// the others from passages.
+export const savedAs = (
+  format: TranscriptFormat,
+  head: Head,
+  lines: ReadonlyArray<Line>,
+  chapters?: ReadonlyArray<number>,
+): { readonly text: string; readonly ext: string } => {
+  switch (format) {
+    case "text":
+      return {
+        text: [
+          head.title,
+          head.link,
+          head.source,
+          "",
+          ...paragraphs(lines, chapters, () => ""),
+        ].join("\n"),
+        ext: "txt",
+      };
+    case "timed_text":
+      return { text: transcriptFile(head, lines, chapters), ext: "txt" };
+    case "markdown":
+      return {
+        text: [
+          `# ${head.title}`,
+          "",
+          `<${head.link}>  `,
+          head.source,
+          "",
+          ...paragraphs(lines, chapters, (t) => `**${t}** `),
+        ].join("\n"),
+        ext: "md",
+      };
+    default:
+      return {
+        text: writeSubtitles(
+          format,
+          lines.map((l) => ({ start: l.at, end: l.end, text: l.text })),
+        ),
+        ext: format,
+      };
+  }
+};

@@ -408,7 +408,6 @@
     "show_folder": "{path} klasörünü göster",
     "open_file": "Aç",
     "find_it": "Bul",
-    "make_transcript": "Transkript oluştur",
     "pick_result_file": "Dosyanın yerini göster",
     "use_this_file": "{path} dosyasını kullan",
     "convert_it": "Dönüştür",
@@ -1270,10 +1269,7 @@
       },
       "cut": "Kesme yöntemi",
       "liveEnd": "Canlı kaydın bitiş zamanı",
-      "seedLimit": "Paylaşım süresi",
-      "transcript": {
-        "keep": "Arama için transkripti sakla"
-      }
+      "seedLimit": "Paylaşım süresi"
     },
     "ChoiceAlso": {
       "quality": {

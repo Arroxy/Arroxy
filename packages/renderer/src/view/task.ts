@@ -59,7 +59,7 @@ export const sections: ReadonlyArray<Section> = TaskSection.strict.literals.filt
  * they are there.
  */
 export const filesGone = (t: Task): string | undefined => {
-  const at = (t.transcript ?? t.result)?.state;
+  const at = t.result?.state;
   return at === "present" ? undefined : at;
 };
 /** An input as it reads: a link, a file's path, a result's id, or a newer core's own message for a kind this client doesn't know. */

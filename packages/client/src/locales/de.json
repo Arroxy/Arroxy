@@ -408,7 +408,6 @@
     "show_folder": "{path} anzeigen",
     "open_file": "Öffnen",
     "find_it": "Datei suchen",
-    "make_transcript": "Transkript erstellen",
     "pick_result_file": "Datei angeben",
     "use_this_file": "{path} verwenden",
     "convert_it": "Konvertieren",
@@ -1270,10 +1269,7 @@
       },
       "cut": "Schnittart",
       "liveEnd": "Wann die Livestream-Aufnahme endet",
-      "seedLimit": "Wie lange geteilt wird",
-      "transcript": {
-        "keep": "Transkript für die Suche aufbewahren"
-      }
+      "seedLimit": "Wie lange geteilt wird"
     },
     "ChoiceAlso": {
       "quality": {

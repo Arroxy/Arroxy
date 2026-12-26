@@ -348,7 +348,6 @@
   },
   "queue": {
     "label": "Pobieranie",
-    "transcript": "Transkrypcja",
     "speed": "{speed}/s",
     "pausedBanner": "Pobierania są wstrzymane. Nic się nie rozpocznie, dopóki ich nie wznowisz.",
     "pausedBannerStay": "{count, plural, one {# pobieranie jest wstrzymane osobno i pozostanie wstrzymane.} few {# pobierania są wstrzymane osobno i pozostaną wstrzymane.} many {# pobierań jest wstrzymanych osobno i pozostanie wstrzymanych.} other {# pobierania jest wstrzymane osobno i pozostanie wstrzymane.}}",
@@ -815,7 +814,6 @@
     "inDownloads": "Bez zmian: to już jest na liście „Pobieranie”",
     "added": "{count, plural, one {Dodano # pobieranie} few {Dodano # pobierania} many {Dodano # pobierań} other {Dodano # pobierania}}",
     "lookUpFailed": "{count, plural, one {Nie udało się sprawdzić linku} few {Nie udało się sprawdzić # linków} many {Nie udało się sprawdzić # linków} other {Nie udało się sprawdzić # linku}}",
-    "makingTranscript": "{count, plural, one {Tworzenie transkrypcji} few {Tworzenie # transkrypcji} many {Tworzenie # transkrypcji} other {Tworzenie # transkrypcji}}",
     "copiedAdded": "Dodano link ze schowka",
     "answered": "Zapisano odpowiedź",
     "entriesAdded": "{count, plural, one {Dodano # element} few {Dodano # elementy} many {Dodano # elementów} other {Dodano # elementu}}",

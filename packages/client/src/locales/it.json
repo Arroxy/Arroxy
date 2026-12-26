@@ -408,7 +408,6 @@
     "show_folder": "Mostra {path}",
     "open_file": "Apri",
     "find_it": "Trovalo",
-    "make_transcript": "Crea una trascrizione",
     "pick_result_file": "Indica il file",
     "use_this_file": "Usa {path}",
     "convert_it": "Converti",
@@ -1270,10 +1269,7 @@
       },
       "cut": "Come tagliare",
       "liveEnd": "Quando termina la registrazione della diretta",
-      "seedLimit": "Per quanto tempo condividere",
-      "transcript": {
-        "keep": "Conserva una trascrizione per la ricerca"
-      }
+      "seedLimit": "Per quanto tempo condividere"
     },
     "ChoiceAlso": {
       "quality": {

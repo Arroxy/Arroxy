@@ -408,7 +408,6 @@
     "show_folder": "{path} を表示",
     "open_file": "既定のアプリで表示",
     "find_it": "ファイルを探す",
-    "make_transcript": "文字起こしを作成",
     "pick_result_file": "ファイルを指定",
     "use_this_file": "{path} を使用",
     "convert_it": "変換",
@@ -1270,10 +1269,7 @@
       },
       "cut": "カットの方法",
       "liveEnd": "ライブ録画の終了タイミング",
-      "seedLimit": "共有を続ける期間",
-      "transcript": {
-        "keep": "検索用に文字起こしを保持"
-      }
+      "seedLimit": "共有を続ける期間"
     },
     "ChoiceAlso": {
       "quality": {

@@ -491,7 +491,7 @@ const writeLrc = (cues: ReadonlyArray<Cue>): string => {
     .join("");
 };
 
-const write = (format: SubtitleFormat, cues: ReadonlyArray<Cue>): string => {
+export const writeSubtitles = (format: SubtitleFormat, cues: ReadonlyArray<Cue>): string => {
   switch (format) {
     case "srt":
       return cues
@@ -593,7 +593,7 @@ export const convertSubtitles = (
     return { ...writeAss(parsed.ass, options.kept), stylesDropped: false };
   const cues = cutCues(options.automatic ? dedupeRolling(parsed.cues) : parsed.cues, options.kept);
   return {
-    text: write(format, cues),
+    text: writeSubtitles(format, cues),
     stylesDropped: parsed.ass !== undefined,
     words: cues.some((c) => shows(c.text)),
   };

@@ -184,13 +184,16 @@ export type Places = {
   readonly inside?: { readonly on: boolean } | undefined;
   /** As files of their own acts, and is on. */
   readonly files?: { readonly on: boolean } | undefined;
+  /** Only in Transcripts acts, and is on. */
+  readonly text?: { readonly on: boolean } | undefined;
 };
 
 /** Whether the subtitles go somewhere: a place is on, or none can be chosen, as for subtitles only. */
 export const placed = (p: Places) =>
   p.inside?.on === true ||
   p.files?.on === true ||
-  (p.inside === undefined && p.files === undefined);
+  p.text?.on === true ||
+  (p.inside === undefined && p.files === undefined && p.text === undefined);
 
 /**
  * The subtitle tracks ticked: the exact tracks picked, else, while they go
@@ -205,8 +208,8 @@ export const tickedTracks = (
 /**
  * The choices ticking subtitle tracks writes: the exact tracks, and, with
  * nowhere for them to go, files of their own, which never changes whether
- * they go inside the video. No track ticked clears the tracks and turns both
- * places off.
+ * they go inside the video. No track ticked clears the tracks and turns every
+ * place off.
  */
 export const tickTracks = (
   next: ReadonlyArray<string>,
@@ -217,6 +220,7 @@ export const tickTracks = (
         "subtitles.tracks": undefined,
         ...(places.inside ? { "embed.subtitles": false } : {}),
         ...(places.files ? { "extras.subtitles": false } : {}),
+        ...(places.text ? { "extras.subtitleText": false } : {}),
       }
     : {
         "subtitles.tracks": next,

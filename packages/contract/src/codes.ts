@@ -993,7 +993,7 @@ export const extraEnds = {
   had: c("library", "The result it would join was already had"),
   // The result it would join was deleted before it was delivered.
   deleted: c("library", "The result it would join was deleted"),
-  // Make a transcript asked the site for captions it doesn't have.
+  // Get the transcript asked the site for captions it doesn't have.
   no_captions: c("site", "The site has no captions for this item"),
   no_spoken_captions: c("site", "No captions in the language it's spoken in"),
   // What was asked for it has none, as a lyrics site of a song.
@@ -1048,7 +1048,10 @@ export const causeOfReason = (reason: unknown): CauseValue | undefined => {
   const code = (reason as { readonly code?: unknown } | undefined)?.code;
   return typeof code === "string" ? reportedCauses.get(code) : undefined;
 };
-const ExtraReason = reasonOf("ExtraReason", [holds, failures, extraEnds]);
+// Named, so that the served document writes it once for all that report one.
+export const ExtraReason = annotate(reasonOf("ExtraReason", [holds, failures, extraEnds]), {
+  identifier: "ExtraReason",
+});
 const EarlierReason = reasonOf("EarlierReason", [holds, failures]);
 const ReworkReason = reasonOf("ReworkReason", [failures, reworkEnds]);
 export const WalkReason = reasonOf("WalkReason", [failures]);
@@ -1538,6 +1541,9 @@ export const notices = {
   file_differs: c("library", "This file differs from the one Arroxy made", {
     path: SitePathText,
   }),
+  // A result's transcript saved as a file beside its own (writes.ts,
+  // `ResultW`), new or there already with the same text.
+  file_saved: c("library", "Saved as {path}", { path: SitePathText }),
   // Find it with a file in a folder no look-in folder holds: the folder
   // joined the setting `library.look_in`, so later searches look there.
   look_in_added: c("library", "Arroxy now looks in {folder} for moved files", {
@@ -2376,10 +2382,14 @@ export const actions = {
   // Also on the failure of an action on such a result, `source_not_found`,
   // beside `download_again`.
   find_it: a("Find it"),
-  // A result with no transcript: the add of that result with the transcript
-  // as an extra, or kept for search alone when its file is gone, which asks
-  // the site for its captions and makes nothing else again.
-  make_transcript: a("Make a transcript"),
+  // A result with no transcript: the edit that asks its site for the captions
+  // in the language spoken and keeps their text (writes.ts, `ResultW`), and
+  // the one that stops it.
+  get_transcript: a("Get the transcript"),
+  stop_transcript: a("Stop getting the transcript"),
+  // The edit that writes a kept transcript beside the result's file, in the
+  // format its slot takes, text with times as written.
+  save_transcript: a("Save the transcript as a file"),
   // Find it with the file the user points at, on the core's computer alone
   // (`ownComputerOnly`): the edit's `locate` with the file in its slot.
   // Offered on a result whose media file is missing, is on a drive that
@@ -2882,7 +2892,9 @@ export const actionOn = {
   show_folder: ["task", "queue_notice", "listed"],
   open_file: ["task", "result", "listed"],
   find_it: ["result", "task"],
-  make_transcript: ["result"],
+  get_transcript: ["result"],
+  stop_transcript: ["result"],
+  save_transcript: ["result"],
   pick_result_file: ["result"],
   use_this_file: ["result"],
   use_proxy: ["task", "queue_notice"],
@@ -3342,6 +3354,15 @@ export const skips = {
       failed: "the computer's opener couldn't be started",
     }).strict,
   }),
+  // A result's transcript that couldn't be saved as a file beside its own.
+  not_saved: e("Not saved: {why}", {
+    why: phrasesOf("NotSaved", {
+      no_transcript: "this download has no such transcript",
+      offline: "its drive isn't connected",
+      path_too_long: "its name would be too long for that folder",
+      failed: "its folder couldn't be written to",
+    }).strict,
+  }),
   not_a_tool_file: e("{path} isn't a file Arroxy can run: {why}", {
     path: PathText,
     why: phrasesOf("NotAToolFile", {
@@ -3411,6 +3432,9 @@ export const problems = {
   would_delete: e("Deletes something that can't come back: use the delete tool"),
   locate_never_atomic: e(
     "Find it can't be part of an all-or-nothing (atomic) change: the place it records for a file can't be undone",
+  ),
+  transcript_never_atomic: e(
+    "A transcript can't be part of an all-or-nothing (atomic) change: getting it from its site or saving it as a file can't be undone",
   ),
   named_twice: e("Named twice"),
   not_with_own_profile: e(

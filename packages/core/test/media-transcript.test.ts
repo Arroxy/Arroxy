@@ -1,6 +1,6 @@
 import * as fs from "node:fs";
 import { describe, expect, it } from "vitest";
-import { type Line, linesOf, transcriptFile } from "../src/media-transcript.ts";
+import { type Line, linesOf, placedLines, transcriptFile } from "../src/media-transcript.ts";
 
 // Hand-written, modeled on YouTube's automatic captions as yt-dlp saves
 // them in WebVTT: each line rolls up into the next cue, a 10 ms cue
@@ -74,7 +74,8 @@ describe("caption tracks as lines", () => {
   });
 
   it("are timed to a section cut from the item, from 0 at its start", () => {
-    expect(linesOf("srt", uploaded, { automatic: false, kept: [{ from: 3000 }] })).toEqual([
+    const lines = linesOf("srt", uploaded, { automatic: false }) as ReadonlyArray<Line>;
+    expect(placedLines(lines, [{ from: 3000 }])).toMatchObject([
       { at: 0, end: 2000, text: "2" },
       { at: 2000, end: 4000, text: "to the second part" },
     ]);

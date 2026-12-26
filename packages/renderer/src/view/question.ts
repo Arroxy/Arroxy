@@ -11,7 +11,7 @@ import { actsUnder, unaskedActsUnder } from "@arroxy/client/question";
 import { arroxys, isAccepted, perInput } from "./choices";
 import type { Task } from "../store";
 import { questionOf } from "./task";
-import { insideSwitch, whereOf, whereRow } from "./subtitlesWhere.ts";
+import { insideSwitch, textSwitch, whereOf, whereRow, whereSwitches } from "./subtitlesWhere.ts";
 
 type Question = NonNullable<ReturnType<typeof questionOf>>;
 export type Prompt = Question["prompts"][number];
@@ -29,13 +29,13 @@ export const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.strin
 type Drafted = ReadonlyArray<{ readonly value: unknown } | undefined>;
 
 const languages = "subtitles.languages";
-const switches: ReadonlySet<string> = new Set(["embed.subtitles", "extras.subtitles"]);
+const switches: ReadonlySet<string> = new Set(whereSwitches);
 const placeOf = (prompts: ReadonlyArray<Prompt>, choice: string) =>
   prompts.findIndex((x) => x._tag === "choice" && x.choice === choice);
 
 /**
  * What the draft gives a choice: its pick, and subtitles as files where
- * languages are picked and neither switch is, or is on as the core
+ * languages are picked and no switch is, or is on as the core
  * preselected it, as the core reads such an answer.
  */
 export const pickedIn =
@@ -139,7 +139,7 @@ const readResolved = (t: Task): Task["resolved"] => {
     };
   };
   // Where subtitles that come go under the answer: each switch as picked, else as preselected,
-  // else as a layer sets it; files where neither is on, as the core puts languages named alone.
+  // else as a layer sets it; files where none is on, as the core puts languages named alone.
   const goTo = () => {
     const rowOf = (k: string) => (t.resolved as { readonly [k: string]: Row | undefined })[k];
     const on = (k: string) => {
@@ -156,7 +156,7 @@ const readResolved = (t: Task): Task["resolved"] => {
       picks[at("kind")]?.value ?? (p?._tag === "choice" ? p.preselected : rowOf("kind")?.value);
     return kind === "subtitles" || kind === "transcript"
       ? undefined
-      : (whereOf(on(whereRow), on(insideSwitch)) ?? "files");
+      : (whereOf(on(whereRow), on(insideSwitch), on(textSwitch)) ?? "files");
   };
   // What the subtitles come to under the answer, in place of the core's word under the preselection.
   const come = (row: Row, on: boolean): Row => {

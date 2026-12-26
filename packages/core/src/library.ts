@@ -81,7 +81,8 @@ import {
   titleOnly,
 } from "./names.ts";
 import { fromRfc3339, type Micros, now, rfc3339 } from "./time.ts";
-import { makeTranscripts, type Outcome } from "./transcripts.ts";
+import { type Held, makeTranscripts, type Outcome, type Which } from "./transcripts.ts";
+import { savedAs, sourceLine, type TranscriptFormat } from "./media-transcript.ts";
 import {
   type Files,
   type FileStat,
@@ -98,6 +99,7 @@ import { actions } from "@arroxy/contract/codes";
 import { audioContainers, videoContainers } from "./containers.ts";
 import { resultActs, timed } from "./kindUses.ts";
 import { hasWords, type LyricsRecord } from "./lyrics.ts";
+import { keptOf, through } from "./media-cuts.ts";
 import { decodeText } from "./media-subtitles.ts";
 import { type CopyFile, copyThrough, type Made, same } from "./planner.ts";
 import { pictureSize } from "./ranking.ts";
@@ -454,6 +456,10 @@ export interface ResultRecord {
     // moved them from `segments`; a record written before this has none.
     readonly kept?: ReadonlyArray<{ readonly from: number; readonly to?: number }>;
   };
+  // An action's copy: the stretches of the item it holds, through every file
+  // it was made from, whose own cuts `cut` doesn't tell; `[{from: 0}]` for
+  // the whole.  Absent in one made before this was kept.
+  readonly holds?: ReadonlyArray<{ readonly from: number; readonly to?: number }>;
   // The choices a rework remakes a file by, as they were when this one was made
   // or last remade by its download, those set to nothing left out; absent in a
   // record from before they were kept, and in an action's copy.
@@ -2078,6 +2084,9 @@ export const makeLibrary = (
   // Whether the manifest refuses lrclib.net now (Sites' `lyricsRefused`), so
   // that a song offers no look-up that would send nothing.
   lyricsRefused: (site: string) => boolean = () => false,
+  // Whether a search over results looks in what they say too: not while the
+  // area that shows where they say it is off, so none is found unexplained.
+  searchesSaid = true,
 ) => {
   // The items the lists hold, nested lists included (`where.list`), which
   // sit above Library; the daemon wires them in.
@@ -7754,14 +7763,6 @@ export const makeLibrary = (
       );
     });
 
-  // Whether a transcript file of `result` is recorded and not known to be gone.
-  const hasScript = (result: string) =>
-    Effect.map(
-      sql`SELECT 1 FROM library_files
-        WHERE result = ${result} AND output = 'transcript' AND not_found IS NULL`,
-      (r) => r.length > 0,
-    );
-
   // Moves outputs made later from the work folder: beside `result`'s
   // files, under the stem of the media file's current name, so a renamed
   // video keeps its pairs (refitted, with `shortened`, when it can't keep
@@ -7774,9 +7775,7 @@ export const makeLibrary = (
   // `deliver`, so a retry after a crash finishes the move.  A file that
   // can't be moved, its name too long or its folder offline, is `notMade`
   // with why, and the rest still go: an extra never fails its task
-  // (ARCHITECTURE.md, Failures, "A task's main output is required").  A
-  // result takes one transcript file: a second one, asked before the first
-  // landed, counts as delivered with it.
+  // (ARCHITECTURE.md, Failures, "A task's main output is required").
   const deliverMore = (
     task: string,
     to: { readonly result: string } | { readonly list: ListTarget },
@@ -7784,12 +7783,7 @@ export const makeLibrary = (
     own: Effect.Effect<void, unknown> = Effect.void,
   ) =>
     Effect.gen(function* () {
-      const files =
-        "result" in to &&
-        given.some((f) => f.output === "transcript") &&
-        (yield* hasScript(to.result))
-          ? given.filter((f) => f.output !== "transcript")
-          : [...given];
+      const files = [...given];
       const b = "result" in to ? yield* besideResult(to.result) : yield* besideList(to.list);
       const result = "result" in to ? { result: to.result } : {};
       if (b._tag === "unready")
@@ -7925,6 +7919,84 @@ export const makeLibrary = (
         } as const),
       ),
       (e) => ("result" in to ? inResult(to.result)(e) : e),
+    );
+
+  // A save (`saveBeside`) a stop or a lost drive cut short leaves nothing: its
+  // temporary file goes, and the file too, when it got its name and still holds
+  // what was written, since no record says it is the result's.  Its text is
+  // kept, so the next save writes it anew.  While its drive is away it waits.
+  const takeBackSave = (owner: string) =>
+    Effect.gen(function* () {
+      for (const r of yield* sql<{ volume: string; source: string; dest: string; hash: string }>`
+        SELECT volume, source, dest, hash FROM library_making_files WHERE task = ${owner}`) {
+        yield* disk.remove(yield* mountOrOffline(r.volume, r.source));
+        const dest = yield* mountOrOffline(r.volume, r.dest);
+        if ((yield* disk.exists(dest)) && (yield* disk.hash(dest)) === r.hash)
+          yield* disk.remove(dest);
+      }
+      yield* settle(owner);
+    });
+  const oneSave = Semaphore.makeUnsafe(1);
+  const notSaved = (why: "offline" | "path_too_long" | "failed") => ({ _tag: "not", why }) as const;
+  // Writes a small text Arroxy keeps beside a result's file and records it
+  // as one more of the result's files, removed with it.  The same text is
+  // written once: while its file is there as written, that is the answer.
+  const saveBeside = (
+    result: string,
+    f: Pick<WorkFile, "output" | "suffix" | "tag"> & {
+      readonly part: string;
+      readonly ext: string;
+    },
+    text: string,
+  ) =>
+    Effect.gen(function* () {
+      const hash = hashText(text);
+      for (const r of yield* sql<{ path: string; volume: string }>`
+        SELECT path, volume FROM library_files WHERE result = ${result} AND hash = ${hash}`) {
+        const at = yield* host.at(r.volume, r.path, 0, true);
+        if (at._tag !== "offline" && (yield* disk.exists(at.path)))
+          if ((yield* disk.hash(at.path)) === hash)
+            return { _tag: "saved", path: at.path, made: false } as const;
+      }
+      // Its moves are journaled as a task's are, under a name of its own.
+      const owner = `save:${result}:${f.output}:${f.part}:${f.ext}`;
+      const b = yield* besideResult(result);
+      if (b._tag === "unready") return notSaved("offline");
+      const dir = path.dirname(b.destAt({ ...f, parts: [], at: "", within: "" }, 1));
+      if (!(yield* disk.exists(dir))) return notSaved("failed");
+      // One name for all a result's saves, so whatever a stopped one left there
+      // goes with the next.
+      const tmp = path.join(dir, `.arroxy-m_${hashText(`save:${result}`).slice(0, 16)}`);
+      const clear = Effect.ignore(disk.remove(tmp));
+      return yield* Effect.gen(function* () {
+        yield* takeBackSave(owner);
+        yield* clear;
+        const made = yield* disk.createNew(tmp, text);
+        if (made !== "made") return notSaved(made === "too_long" ? "path_too_long" : "failed");
+        const done = yield* deliverMore(owner, { result }, [
+          { ...f, parts: [], at: tmp, within: yield* withinOf(tmp) },
+        ]);
+        const saved = done._tag === "delivered" ? done.files[0] : undefined;
+        if (saved !== undefined) return { _tag: "saved", path: saved.path, made: true } as const;
+        const code = done._tag === "delivered" ? done.notMade?.[0]?.reason.code : undefined;
+        return notSaved(
+          code === "folder_offline"
+            ? "offline"
+            : code === "path_too_long"
+              ? "path_too_long"
+              : "failed",
+        );
+      }).pipe(Effect.ensuring(clear));
+    }).pipe(
+      Effect.catchCause((c) =>
+        isOffline(Cause.squash(c))
+          ? Effect.succeed(notSaved("offline"))
+          : refusedByFiles(c)
+            ? Effect.succeed(notSaved("failed"))
+            : Effect.failCause(c),
+      ),
+      // Two saves at once would share the name they write under first.
+      oneSave.withPermits(1),
     );
 
   // The folder a task's `begin` fixed, while it is being made.
@@ -8453,6 +8525,54 @@ export const makeLibrary = (
         THEN 'offline'
       ELSE 'present' END)`;
   };
+  // The stretches of its item a result's file holds, `kept` absent for the
+  // whole; undefined where nobody can say, as of a file made from several.
+  const stretchesOf = (
+    id: string,
+  ): Effect.Effect<{ readonly kept?: ResultRecord["holds"] } | undefined, unknown> =>
+    Effect.gen(function* () {
+      const [r] = yield* sql<{ record: string; made_from: string | null }>`
+        SELECT json_object('cut', json_extract(record, '$.cut'), 'holds', json_extract(record, '$.holds'))
+          AS record, made_from FROM library_results WHERE id = ${id}`;
+      if (r === undefined) return undefined;
+      const { cut, holds } = JSON.parse(r.record) as {
+        readonly cut: ResultRecord["cut"] | null;
+        readonly holds: ResultRecord["holds"] | null;
+      };
+      if (holds != null) return { kept: holds };
+      const own = cut?.kept ?? keptOf(cut ?? {});
+      if (r.made_from === null) return own === undefined ? {} : { kept: own };
+      // A copy from before `holds`: known while its source is whole, since
+      // one cut may have been cut after the copy was made.
+      const { results } = JSON.parse(r.made_from) as MadeFrom;
+      const source = results.length === 1 ? yield* stretchesOf(results[0]!) : undefined;
+      if (source === undefined || source.kept !== undefined) return undefined;
+      const kept = through(source.kept, own);
+      return kept === undefined ? {} : { kept };
+    });
+  // What a reading of a result's transcript is placed by.
+  const heldOf = (id: string) =>
+    Effect.gen(function* () {
+      const [r] = yield* sql<{ starts: string }>`
+        SELECT (SELECT json_group_array(json_extract(c.value, '$.start'))
+          FROM json_each(record, '$.chapters') c) AS starts
+        FROM library_results WHERE id = ${id}`;
+      const chapters = r === undefined ? [] : (JSON.parse(r.starts) as ReadonlyArray<number>);
+      return { ...(yield* stretchesOf(id)), chapters } satisfies Held as Held;
+    });
+  // The results whose transcript says `words` in what their files hold.
+  const saying = (words: string) =>
+    Effect.gen(function* () {
+      const said = yield* transcripts.matching(words);
+      if (said === undefined || said.size === 0) return said;
+      const cut = yield* sql<{ id: string }>`SELECT id FROM library_results
+        WHERE id IN (SELECT value FROM json_each(${JSON.stringify([...said.keys()])}))
+          AND (made_from IS NOT NULL OR json_extract(record, '$.cut') IS NOT NULL)`;
+      const out = new Map(said);
+      for (const { id } of cut)
+        if ((yield* transcripts.hits(id, words, yield* heldOf(id))) === undefined) out.delete(id);
+      return out;
+    });
   // Whether a row SQL narrowed holds the `text` a `where` asks, with its
   // place in the set's order; undefined when it asks none.  `text` looks in
   // the result's id and the item's id, link and catalog fields that are
@@ -8463,7 +8583,7 @@ export const makeLibrary = (
     Effect.gen(function* () {
       if (w.text === undefined) return undefined;
       const t = w.text.toLowerCase();
-      const said = yield* transcripts.matching(w.text);
+      const said = searchesSaid ? yield* saying(w.text) : undefined;
       return (r: {
         readonly rowid: number;
         readonly id: string;
@@ -9094,8 +9214,14 @@ export const makeLibrary = (
       ),
 
     // At start, before any task resumes: settles the moves of every task
-    // that no longer makes anything, as a crash may have left them.
+    // that no longer makes anything, and of every save, as a crash may have
+    // left them.
     settleOrphans: Effect.gen(function* () {
+      for (const r of yield* sql<{ task: string }>`
+        SELECT DISTINCT task FROM library_making_files WHERE task LIKE 'save:%'`)
+        yield* takeBackSave(r.task).pipe(
+          Effect.catchCause((c) => Effect.logWarning("a save cut short stays", c)),
+        );
       const rows = yield* sql<{ task: string }>`
         SELECT DISTINCT task FROM library_making_files
         WHERE task NOT IN (SELECT task FROM library_making) AND result IS NULL AND list IS NULL
@@ -9631,27 +9757,40 @@ export const makeLibrary = (
                       ...(v.state === "present" ? {} : { unavailable: v.state }),
                     };
                   }),
-                  // Asking the site for its captions, for a whole video or
-                  // sound with no transcript: a file beside it, or, once its
-                  // files are gone, the words kept for search alone.
+                  // Asking the site for its captions, for a video or sound
+                  // with no transcript, whatever became of its file.  Not a
+                  // copy nobody can say what of the item it holds.
                   ...((v.kind === "video" || v.kind === "audio") &&
-                  !v.partCopy &&
                   said.transcripts.length === 0 &&
-                  main !== undefined
+                  main !== undefined &&
+                  (yield* stretchesOf(id)) !== undefined
                     ? [
                         {
-                          code: "make_transcript",
-                          message: actions.make_transcript.message,
+                          code: "get_transcript",
+                          message: actions.get_transcript.message,
                           call: {
-                            _tag: "add",
-                            inputs: [{ _tag: "result", id }],
-                            choices:
-                              v.state === "not_found"
-                                ? { "extras.transcript": false, "transcript.keep": true }
-                                : { "extras.transcript": true },
+                            _tag: "edit",
+                            batch: [{ ref, patch: { transcript: "get" } }],
                           },
-                          outcome: "adds" as const,
-                          ...(v.state === "offline" ? { unavailable: v.state } : {}),
+                        },
+                      ]
+                    : []),
+                  ...(said.transcripts.length > 0
+                    ? [
+                        {
+                          code: "save_transcript",
+                          message: actions.save_transcript.message,
+                          call: {
+                            _tag: "edit",
+                            batch: [{ ref, patch: { transcript: { save: "timed_text" } } }],
+                          },
+                          slots: [
+                            {
+                              at: ["batch", 0, "patch", "transcript", "save"],
+                              need: "format",
+                            },
+                          ],
+                          ...(v.state === "present" ? {} : { unavailable: v.state }),
                         },
                       ]
                     : []),
@@ -9803,27 +9942,6 @@ export const makeLibrary = (
           ...(codec === undefined ? {} : { codec }),
           ...(soundCodec === undefined ? {} : { soundCodec }),
           ...frameRateOf(f?.arrived ?? null),
-        };
-      }),
-
-    // The transcript file beside a result's media, where its volume is
-    // mounted now, with its own state as its last check found it, which this
-    // asks for again as `newestOf` does; undefined for none recorded.
-    transcriptFile: (result: string) =>
-      Effect.gen(function* () {
-        const f = (yield* sql<{
-          deleted: number | null;
-          path: string;
-          volume: string;
-          not_found: number | null;
-        }>`SELECT r.deleted, f.path, f.volume, f.not_found FROM library_files f
-          JOIN library_results r ON r.id = f.result
-          WHERE f.result = ${result} AND f.output = 'transcript' ORDER BY f.path LIMIT 1`)[0];
-        if (f === undefined) return undefined;
-        yield* askCheck(result);
-        return {
-          path: (yield* host.at(f.volume, f.path, 0, false)).path,
-          state: f.deleted === null ? yield* fileState(f) : ("deleted" as const),
         };
       }),
 
@@ -10142,26 +10260,71 @@ export const makeLibrary = (
     // A result's transcripts (transcripts.ts): recording what making one
     // came to, a change to the result's record, where its current one says
     // a search's words, and reading it as passages.  A result removed has
-    // none, and a transcript made for it after is dropped; false then.  The
-    // record changes only when something was written.
+    // none, and a transcript made for it after is dropped; false then.
     recordTranscript: (result: string, outcome: Outcome, at: Micros) =>
       sql.withTransaction(
         Effect.gen(function* () {
           const live = yield* sql`
             SELECT id FROM library_results WHERE id = ${result} AND deleted IS NULL`;
           if (live.length === 0) return false;
-          if (yield* transcripts.record(result, outcome, at)) {
-            yield* sql`UPDATE library_results SET revision = revision + 1 WHERE id = ${result}`;
-            yield* changed({ type: "result", key: result });
-          }
+          yield* transcripts.record(result, outcome, at);
+          yield* sql`UPDATE library_results SET revision = revision + 1 WHERE id = ${result}`;
+          yield* changed({ type: "result", key: result });
           return true;
         }),
       ),
-    // Whether the result keeps a transcript, which a task that finds it had
-    // needn't fetch the captions for again.
-    hasTranscript: transcripts.has,
-    transcriptHits: transcripts.hits,
-    passages: transcripts.passages,
+    // Whether, since `at`, a result was told a transcript or why it has none.
+    transcriptTold: (result: string, at: Micros) =>
+      Effect.map(
+        sql`SELECT 1 FROM library_transcripts WHERE result = ${result} AND made >= ${at}
+          UNION SELECT 1 FROM library_transcript_checks WHERE result = ${result} AND at >= ${at}`,
+        (rows) => rows.length > 0,
+      ),
+    // Whether the result keeps a transcript of each of these tracks, which a
+    // task that finds it had needn't fetch the captions for again.
+    hasTranscripts: transcripts.has,
+    transcriptHits: (result: string, words: string) =>
+      Effect.flatMap(heldOf(result), (held) => transcripts.hits(result, words, held)),
+    // The result's transcript as passages, at the times its file has.
+    passages: (result: string, where: Parameters<typeof transcripts.passages>[1]) =>
+      Effect.flatMap(heldOf(result), (held) => transcripts.passages(result, where, held)),
+    // The stretches of its item a result's file holds.
+    stretchesOf,
+    // Saves a kept transcript as a file beside the result's own, at the
+    // times its file has: a subtitle file is named as one, so players find
+    // it, and any other `<name>.transcript`.
+    saveTranscript: (result: string, format: TranscriptFormat, which: Which | undefined) =>
+      Effect.gen(function* () {
+        const held = yield* heldOf(result);
+        const kept = yield* transcripts.text(result, which, held);
+        const [r] = yield* sql<{ title: string | null; link: string }>`
+          SELECT i.catalog ->> '$.title' AS title, i.link FROM library_results r
+          JOIN library_items i ON i.site = r.item_site AND i.id = r.item_id
+          WHERE r.id = ${result} AND r.deleted IS NULL`;
+        if (kept === undefined || r === undefined)
+          return { _tag: "not", why: "no_transcript" } as const;
+        const { text, ext } = savedAs(
+          format,
+          { title: r.title ?? r.link, link: r.link, source: sourceLine(kept) },
+          kept.lines,
+          held.chapters,
+        );
+        const words = format === "text" || format === "timed_text" || format === "markdown";
+        return yield* saveBeside(
+          result,
+          {
+            output: words ? "transcript" : "subtitles",
+            part: `transcript:${kept.source}:${kept.language ?? ""}`,
+            ext,
+            ...(words
+              ? { suffix: ".transcript" }
+              : kept.language === undefined
+                ? {}
+                : { tag: kept.language }),
+          },
+          text,
+        );
+      }),
 
     // `state(item, kind, parts?)`: an item's state for one kind, judged
     // against the given parts, such as a plan's, or any result of the kind
@@ -11149,6 +11312,7 @@ const StoredRecord = Schema.Struct({
       kept: optional(Schema.Array(Schema.Struct({ from: Num, to: optional(Num) }))),
     }),
   ),
+  holds: optional(Schema.Array(Schema.Struct({ from: Num, to: optional(Num) }))),
   made: optional(Obj),
   madeOwn: optional(Schema.Array(Str)),
   own: optional(

@@ -71,7 +71,8 @@ test("an area off leaves the others' parts served", () => {
   const off = names(["transcript_search"]);
   expect(off).toContain('"site_page"');
   expect(off).toContain('"related_videos"');
-  expect(off).not.toContain('"passage"');
+  expect(off).toContain('"passage"');
+  expect(off).not.toContain('"hits"');
 });
 
 test("an answer leaves out an off area's actions, in a list or alone, an action whose call names what it owns, and its choices", () => {

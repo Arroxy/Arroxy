@@ -76,6 +76,8 @@ export class Ask {
  */
 export const nextOf = (answer: Obj, ref: Obj): Obj | undefined => {
   if (answer["settled"] !== true) return { tool: "wait", arguments: { ref } };
+  // Its transcript, or why there is none.
+  if (ref["_tag"] === "result") return { tool: "get", arguments: { ref } };
   const on = answer["onPerson"] as Obj | undefined;
   if (Number(on?.["count"] ?? 0) > 0) return { tool: "find", arguments: { of: on!["of"] } };
   if (answer["made"] !== undefined) return undefined;

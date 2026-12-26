@@ -408,7 +408,6 @@
     "show_folder": "{path} weergeven",
     "open_file": "Openen",
     "find_it": "Terugvinden",
-    "make_transcript": "Een transcript maken",
     "pick_result_file": "Bestand aanwijzen",
     "use_this_file": "{path} gebruiken",
     "convert_it": "Converteren",
@@ -1270,10 +1269,7 @@
       },
       "cut": "Manier van knippen",
       "liveEnd": "Wanneer de live-opname stopt",
-      "seedLimit": "Hoelang delen",
-      "transcript": {
-        "keep": "Een transcript bewaren om in te zoeken"
-      }
+      "seedLimit": "Hoelang delen"
     },
     "ChoiceAlso": {
       "quality": {

@@ -60,16 +60,28 @@ const soundKeys: ReadonlySet<string> = new Set([
   "audioBitrate",
 ]);
 
+// Whether subtitles are taken and which, whatever they become.
+const whichSubtitles: ReadonlySet<string> = new Set([
+  "extras.subtitles",
+  "extras.subtitleText",
+  "subtitles.languages",
+  "subtitles.sources",
+  "subtitles.tracks",
+]);
+
 /**
  * Whether the choice `key` can act on an output `made`, by the kind alone.
  * `takes`: the part kinds the output takes, its kind's own unless the item
  * served more (an as served post of images beside documents), which the
- * container choices of images and documents read.
+ * container choices of images and documents read.  `words`: text is kept of
+ * the subtitles of sound taken alone, which go nowhere else: false while
+ * transcripts are off, and for a song, whose words are its lyrics.
  */
 export const kindActs = (
   key: string,
   made: Made,
   takes: ReadonlyArray<PartKind> = partKindsOf[made],
+  words = false,
 ): boolean => {
   // A file is saved as it is, with nothing made beside it.
   if (made === "files" && (key.startsWith("extras.") || key === "quality.formats")) return false;
@@ -82,12 +94,13 @@ export const kindActs = (
       pictureKeys.has(key) ||
       soundKeys.has(key) ||
       /^(quality|container|convert|split|sponsorBlock|embed|subtitles|transcript)\./.test(key) ||
-      /^extras\.(subtitles|thumbnail|description|nfo|transcript)$/.test(key) ||
+      /^extras\.(subtitles|subtitleText|thumbnail|description|nfo|transcript)$/.test(key) ||
       key === "cover.shape" ||
       key === "loudness" ||
       key === "cut"
     );
-  if (key === "transcript.keep" || key === "extras.transcript") return sounding(made);
+  if (key === "extras.transcript") return sounding(made);
+  if (made === "audio" && whichSubtitles.has(key)) return words;
   if (pictureKeys.has(key)) return moving(made);
   if (soundKeys.has(key)) return sounding(made);
   // SponsorBlock cuts a picture's timeline, never audio's or a subtitle's.
@@ -108,6 +121,7 @@ export const kindActs = (
     case "container.documents":
       return takes.includes("document");
     case "extras.subtitles":
+    case "extras.subtitleText":
     case "embed.subtitles":
     case "embed.showSubtitles":
       return moving(made);
@@ -198,13 +212,13 @@ export const outcomeOf = (
   return out;
 };
 
-/**
- * Whether an action's choices add to a result what its link has, changing
- * no file of it: a transcript kept for search or made as a file beside it.
- */
-export const addsOnly = (choices: { readonly [key: string]: unknown }): boolean =>
-  outcomeOf(Object.entries(choices).map(([key, value]) => ({ key, value }))) === undefined &&
-  (choices["extras.transcript"] === true || choices["transcript.keep"] === true);
+/** The choices that take subtitles as text alone, in the language spoken: what Get the transcript asks. */
+export const textOnly = {
+  "extras.subtitles": false,
+  "embed.subtitles": false,
+  "extras.subtitleText": true,
+  "subtitles.languages": "spoken",
+} as const;
 
 /** What an action's choices do to a file's streams, as a task's summary names it (`TaskSummary.did`), in the order a title says it. */
 export const didOf = (
@@ -220,9 +234,9 @@ export const didOf = (
   return did;
 };
 
-/** The choices of `keys` that can act on an output `made`, by the kind alone. */
-export const uses = (made: Made, keys: Iterable<string>): ReadonlyArray<string> =>
-  [...keys].filter((k) => kindActs(k, made));
+/** The choices of `keys` that can act on an output `made`, by the kind alone; `words` as for `kindActs`. */
+export const uses = (made: Made, keys: Iterable<string>, words: boolean): ReadonlyArray<string> =>
+  [...keys].filter((k) => kindActs(k, made, partKindsOf[made], words));
 
 /** An action a finished result lists (the record's table of actions): its code, what it comes to, and the choices it sets itself; a dialog over `plan` sets the rest. */
 export interface ResultAct {

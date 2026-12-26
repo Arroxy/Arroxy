@@ -559,7 +559,7 @@ export const WatchEvent = oneOf([
 export const WaitPayload = struct({
   ref: reqDescribed(
     WaitableRef,
-    "The download or add to wait for, or a set of downloads by a where",
+    "The download or add to wait for, or a set of downloads by a where; or a result, until its transcript is no longer being got",
   ),
   // Answer after this long, settled or not, measured on the core's clock
   // from when the call arrives, so no client's clock matters.
@@ -592,6 +592,10 @@ export const WaitPayload = struct({
 // answer, and a 300-task add answers in one page.  A ref that names one
 // task or add the core has none of is refused as `invalid`, `not_found` at
 // `ref`: a mistyped id must not read as a wait that ended.
+//
+// Waiting on a result waits for `transcriptGetting` to go, at once where none
+// goes on.  It has no groups, and never waits on a person: what only one can
+// lift ends the getting, and the result's record says so (`transcriptChecked`).
 //
 // `made`, once settled: what the downloads that are done brought, for whoever
 // waited to say with no record read, in a size that doesn't grow with their

@@ -408,7 +408,6 @@
     "show_folder": "显示 {path}",
     "open_file": "打开",
     "find_it": "查找文件",
-    "make_transcript": "生成转写文稿",
     "pick_result_file": "指定文件位置",
     "use_this_file": "使用 {path}",
     "convert_it": "转换",
@@ -1270,10 +1269,7 @@
       },
       "cut": "剪切方式",
       "liveEnd": "直播录制何时结束",
-      "seedLimit": "持续分享多久",
-      "transcript": {
-        "keep": "保留转写文稿供搜索"
-      }
+      "seedLimit": "持续分享多久"
     },
     "ChoiceAlso": {
       "quality": {

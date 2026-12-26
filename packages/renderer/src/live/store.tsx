@@ -1167,28 +1167,32 @@ export function useCountsOnce(
   return key === undefined ? noCounts : got?.of === key ? got.groups : undefined;
 }
 
+/** What `useRead` has read: `whole` once no page is left to come. */
+export interface Reading<T> {
+  readonly records: ReadonlyArray<T> | null | undefined;
+  readonly whole: boolean;
+}
+
 /**
  * Every record `of` names, read with `find` a page at a time, and again
- * whenever `changes` does; undefined until the first read is whole, or while
- * `of` is undefined, the last read while the next is on its way, and null when
- * the core refuses it.  For a set the core serves by `find` alone, such as
+ * whenever `changes` does.  Its pages show as they come, so a long set starts
+ * at once; read again, it shows once the new read is whole.  `records` is
+ * undefined until the first page, or while `of` is undefined, the last set's
+ * until another's first page, and null when the core refuses it.  For a set the core serves by `find` alone, such as
  * one result's passages, which a watch doesn't carry: `changes` is what moves
  * when they do, such as their result's revision.
  */
-export function useRead<T>(
-  of: object | undefined,
-  changes: unknown,
-): ReadonlyArray<T> | null | undefined {
+export function useRead<T>(of: object | undefined, changes: unknown): Reading<T> {
   const c = useContext(Ctx);
   if (!c) throw new Error("useRead outside StoreProvider");
   const l = c.core;
   const key = of === undefined ? undefined : refKey([of, changes]);
-  const [got, setGot] = useState<ReadonlyArray<T> | null>();
+  const [got, setGot] = useState<Reading<T> & { readonly of?: string }>(unread);
   useEffect(() => {
     if (of === undefined || key === undefined) return;
     let stale = false;
     const read = async () => {
-      const all: Array<T> = [];
+      let all: ReadonlyArray<T> = [];
       let after: unknown;
       do {
         const page = { limit: PAGE, ...(after === undefined ? {} : { after }) };
@@ -1196,22 +1200,23 @@ export function useRead<T>(
           readonly records?: ReadonlyArray<T>;
           readonly next?: unknown;
         };
-        all.push(...(r.records ?? []));
+        if (stale) return;
+        all = [...all, ...(r.records ?? [])];
         after = r.next;
-      } while (!stale && after !== undefined);
-      return all;
+        const next = { of: refKey(of), records: all, whole: after === undefined };
+        // The same set read again stays whole on the screen until it is.
+        setGot((was) => (was.of === next.of && was.whole && !next.whole ? was : next));
+      } while (after !== undefined);
     };
-    read().then(
-      (all) => stale || setGot(all),
-      () => stale || setGot(null),
-    );
+    read().catch(() => stale || setGot({ records: null, whole: true }));
     return () => {
       stale = true;
     };
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- `key` stands for `of` and `changes`
   }, [l, key]);
-  return key === undefined ? undefined : got;
+  return key === undefined ? unread : got;
 }
+const unread: Reading<never> = { records: undefined, whole: false };
 
 /**
  * The sites Explore's Home offers past the ones you download from, as the

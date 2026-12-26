@@ -119,6 +119,7 @@
     "output_missing": "{output, select, media {The download wasn't found and was made again} subtitles {The subtitles weren't found and were made again} thumbnail {The thumbnail wasn't found and was made again} description {The description wasn't found and was made again} metadata {The info file wasn't found and was made again} transcript {The transcript wasn't found and was made again} lyrics {The lyrics weren't found and were made again} list_files {The list's own files weren't found and were made again} playlist {The playlist file wasn't found and was made again} other {{output}}}",
     "file_relocated": "Found at {path}: {by, select, id {the same file, moved on its drive} hash {the same contents} key {Arroxy's mark for this item is in it} pick {you picked it} other {{by}}}",
     "file_differs": "This file differs from the one Arroxy made",
+    "file_saved": "Saved as {path}",
     "look_in_added": "Arroxy now looks in {folder} for moved files",
     "rework_not_made": "{output, select, media {The download wasn't made again} subtitles {The subtitles weren't made again} thumbnail {The thumbnail wasn't made again} description {The description wasn't made again} metadata {The info file wasn't made again} transcript {The transcript wasn't made again} lyrics {The lyrics weren't made again} list_files {The list's own files weren't made again} playlist {The playlist file wasn't made again} other {{output}}}",
     "old_file_kept": "Arroxy kept the old file at {path}. Check that the new one works before you delete it.",
@@ -411,7 +412,9 @@
     "show_folder": "Show {path}",
     "open_file": "Open it",
     "find_it": "Find it",
-    "make_transcript": "Make a transcript",
+    "get_transcript": "Get the transcript",
+    "stop_transcript": "Stop getting the transcript",
+    "save_transcript": "Save the transcript as a file",
     "pick_result_file": "Point at the file",
     "use_this_file": "Use {path}",
     "convert_it": "Convert it",
@@ -612,6 +615,7 @@
     "token_sign_in_not_supported_yet": "{site} sign-in isn't supported in this release: it doesn't take the cookies Arroxy signs in with",
     "not_located": "{path} wasn't found: {why, select, not_found {none of the folders Arroxy looks in holds it} folder_gone {its folder isn't there. If you deleted it, remove the download from the list instead} offline {its drive isn't connected} folder_offline {a folder Arroxy looks in didn't answer} unreadable {{file} couldn't be read} missing {there's no file at {file}} taken {{file} belongs to another download, or to another part of this one} other {{why}}}",
     "not_opened": "Not opened: {why, select, not_here {only a client on the computer Arroxy runs on can open a file} not_done {the download isn't finished} no_file {its file isn't there} offline {its drive isn't connected} refused {this computer won't open that path} shown {its folder was shown instead} no_app {no app on this computer opens this kind of file, so its folder was shown} no_display {the computer Arroxy runs on has no screen to open it on} failed {the computer's opener couldn't be started} other {{why}}}",
+    "not_saved": "Not saved: {why, select, no_transcript {this download has no such transcript} offline {its drive isn't connected} path_too_long {its name would be too long for that folder} failed {its folder couldn't be written to} other {{why}}}",
     "sleep_unavailable": "{why, select, server {Can't sleep when done: Arroxy runs on a server, which it never puts to sleep} no_app {Open the Arroxy app on the computer that downloads, and it can sleep when done} other {Can't sleep when done: {why}}}",
     "not_sleeping": "Not put to sleep: {why, select, off {Sleep when done is off} not_done {downloads aren't done} too_soon {its countdown hasn't ended} too_late {its countdown ended a while ago} other {{why}}}",
     "app_only": "Only the Arroxy app on the computer Arroxy runs on can send this",
@@ -642,6 +646,7 @@
     "sleep_never_atomic": "Sleep when done can't be part of an all-or-nothing (atomic) change",
     "would_delete": "Deletes something that can't come back: use the delete tool",
     "locate_never_atomic": "Find it can't be part of an all-or-nothing (atomic) change: the place it records for a file can't be undone",
+    "transcript_never_atomic": "A transcript can't be part of an all-or-nothing (atomic) change: getting it from its site or saving it as a file can't be undone",
     "named_twice": "Named twice",
     "not_with_own_profile": "A task goes back to its add's profile or takes one of its own, not both",
     "counts_take_no_sort_or_page": "Counts take no sort or page",
@@ -1191,7 +1196,8 @@
     "SubtitlesWhere": {
       "files": "As separate files",
       "inside": "Inside the video",
-      "both": "Both"
+      "both": "Both",
+      "transcripts": "Only in Transcripts"
     },
     "ChoiceKey": {
       "kind": "What to download",
@@ -1236,6 +1242,7 @@
       },
       "extras": {
         "subtitles": "Subtitles as separate files",
+        "subtitleText": "Subtitles only in Transcripts",
         "thumbnail": "Thumbnail as a file",
         "description": "Description as a file",
         "nfo": "Info file for media servers (.nfo)",
@@ -1291,10 +1298,7 @@
       },
       "cut": "How to cut",
       "liveEnd": "When the live recording ends",
-      "seedLimit": "How long to share",
-      "transcript": {
-        "keep": "Keep a transcript for search"
-      }
+      "seedLimit": "How long to share"
     },
     "ChoiceAlso": {
       "quality": {
@@ -1547,7 +1551,9 @@
     "TranscriptMissing": {
       "no_captions": "the site has no captions for this item",
       "no_spoken_captions": "no captions in the language it's spoken in",
-      "captions_not_sent": "the site didn't send its captions; try again later"
+      "captions_not_sent": "the site didn't send its captions; try again later",
+      "too_large": "its captions are too big to read",
+      "failed": "they couldn't be got"
     },
     "RemakeNotBuilt": {
       "untag_loudness": "taking its loudness tags out",
@@ -2243,6 +2249,16 @@
       "lackingAsked": "language: Arroxy has no {language} words yet. Asked for already",
       "askFor": "To ask Arroxy's makers for {language}: {command}",
       "askedFor": "Asked Arroxy's makers for {language} already"
+    },
+    "transcript": {
+      "notDone": "{download} has no finished file yet, so nothing it says can be read",
+      "none": "no transcript yet",
+      "getIt": "get it from the site: {command}",
+      "asking": "asking the site for its captions…",
+      "badTime": "{flag} takes a time in the file, such as 1:30, 1:02:05 or 90, not {given}",
+      "noLanguage": "no transcript in {given}; it has {languages}",
+      "noMatch": "nothing said matches those words",
+      "nothing": "nothing is said there"
     },
     "import": {
       "noQuestion": "There's no question about your earlier Arroxy: it was answered, or this Arroxy found none.",

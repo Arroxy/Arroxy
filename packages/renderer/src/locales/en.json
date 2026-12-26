@@ -350,7 +350,6 @@
   },
   "queue": {
     "label": "Downloads",
-    "transcript": "Transcript",
     "speed": "{speed}/s",
     "pausedBanner": "Downloads are paused. Nothing starts until you resume them.",
     "pausedBannerStay": "{count, plural, one {# is paused separately and stays paused.} other {# are paused separately and stay paused.}}",
@@ -444,7 +443,8 @@
     "clearAll": "Every finished and cancelled download.",
     "unread": "More finished downloads further down aren't selected. Scroll down to load them.",
     "showAll": "Show all",
-    "finishedPart": "Finished and cancelled"
+    "finishedPart": "Finished and cancelled",
+    "showTranscript": "Show the transcript"
   },
   "table": {
     "columns": "Columns",
@@ -822,7 +822,6 @@
     "inDownloads": "Not changed: it's already in Downloads",
     "added": "{count, plural, one {Added # download} other {Added # downloads}}",
     "lookUpFailed": "{count, plural, one {Couldn't look up the link} other {Couldn't look up # links}}",
-    "makingTranscript": "{count, plural, one {Making a transcript} other {Making # transcripts}}",
     "copiedAdded": "Link added from clipboard",
     "answered": "Choice saved",
     "entriesAdded": "{count, plural, one {Added # item} other {Added # items}}",
@@ -1081,20 +1080,46 @@
       },
       "made": "made {when}",
       "find": "Find in the transcript",
-      "copy": "Copy text",
+      "copy": "Copy",
       "copied": "Copied the transcript",
       "notCopied": "Couldn't copy the transcript",
-      "show": "Show the transcript file",
+      "show": "Show the saved file in its folder",
       "noMatch": "Nothing said matches those words.",
       "unchecked": "This download has no transcript.",
       "why": {
         "no_captions": "The site has no captions for this item.",
         "no_spoken_captions": "The site has no captions in the language it's spoken in.",
-        "captions_not_sent": "The site didn't send its captions. Try again later."
+        "captions_not_sent": "The site didn't send its captions. Try again later.",
+        "too_large": "The site's captions are too big to read.",
+        "failed": "Couldn't get the transcript."
       },
       "sourceOther": "From another source",
       "unread": "Couldn't read the transcript.",
-      "empty": "This transcript has no words."
+      "empty": "This transcript has no words.",
+      "from": "From the captions on the site. The video isn't downloaded again.",
+      "getting": "Getting the captions",
+      "stop": "Stop",
+      "again": "Try again",
+      "asked": "Asked {when}",
+      "language": "Language: {language}",
+      "languageUnknown": "Unknown language",
+      "notSpoken": "maybe not the language it's spoken in",
+      "save": "Save as file",
+      "toRead": "To read",
+      "forPlayers": "Subtitles for a player",
+      "format": {
+        "text": "Text",
+        "timed_text": "Text with times",
+        "markdown": "Markdown",
+        "srt": "SRT",
+        "vtt": "WebVTT",
+        "ass": "ASS",
+        "lrc": "LRC"
+      },
+      "saved": "Saved as {name}",
+      "found": "{count, plural, one {# paragraph. Click it} other {# paragraphs. Click one}} to see it in the full text.",
+      "back": "{count, plural, one {Back to the paragraph} other {Back to the # paragraphs}} with “{words}”",
+      "inFull": "Show it in the full text"
     },
     "listFiles": "Each video you keep from the list becomes a download of its own.",
     "noFiles": "Nothing to show until the link is looked up.",
@@ -2364,7 +2389,8 @@
       "noSound": "no sound",
       "subtitles": "{count, plural, one {# subtitle} other {# subtitles}} {where}",
       "inside": "inside",
-      "asFiles": "{folder, select, yes {in a folder as {format}} other {as {format}}}"
+      "asFiles": "{folder, select, yes {in a folder as {format}} other {as {format}}}",
+      "inTranscripts": "in Transcripts"
     },
     "size": {
       "exact": "{size}",

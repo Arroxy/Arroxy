@@ -220,12 +220,14 @@ function answerOf(
   const where = x.lists().format(
     [
       places.inside?.on ? x.t("picker.picked.inside") : undefined,
-      places.files?.on || (places.inside === undefined && places.files === undefined)
+      acts("subtitles.format")
         ? x.t("picker.picked.asFiles", {
             format: subsFormat,
             folder: places.files?.on && value("subtitles.place") === "folder" ? "yes" : "no",
           })
-        : undefined,
+        : (places.text?.on || places.files?.on) && !places.inside?.on
+          ? x.t("picker.picked.inTranscripts")
+          : undefined,
     ].filter((w): w is string => w !== undefined),
   );
   const said = [
@@ -462,6 +464,7 @@ const subtitlesOf = ({ tracks, planned, drafted, value, slot, acts }: SubtitlesP
   const places: Places = {
     inside: acts("embed.subtitles") ? { on: value("embed.subtitles") === true } : undefined,
     files: acts("extras.subtitles") ? { on: value("extras.subtitles") === true } : undefined,
+    text: acts("extras.subtitleText") ? { on: value("extras.subtitleText") === true } : undefined,
   };
   const shown =
     tracks !== undefined &&
@@ -771,7 +774,7 @@ function SubtitlesSection({
   ticked: ReadonlyArray<string>;
   places: Places;
   nameOf: (language: string | undefined) => string;
-  /** Where subtitle files go, while that acts. */
+  /** Where subtitles that aren't inside the video go, while that acts. */
   place: unknown;
   /** The subtitle files' format, while that acts. */
   format: unknown;
@@ -892,11 +895,13 @@ function SubtitlesSection({
           {ticked.length && places.inside && places.files ? (
             segmented(
               x.t("choices.whereSubtitlesGo"),
-              whereOf(places.files.on, places.inside.on),
-              wheres.map((w) => [w, x.t(codeKey("value", `SubtitlesWhere.${w}`))]),
+              whereOf(places.files.on, places.inside.on, places.text?.on === true),
+              wheres
+                .filter((w) => w !== "transcripts" || places.text !== undefined)
+                .map((w) => [w, x.t(codeKey("value", `SubtitlesWhere.${w}`))]),
               (v) => onChoices(switchesFor(v)),
             )
-          ) : ticked.length && choosable ? (
+          ) : ticked.length && choosable && !(places.text && !places.inside) ? (
             <div
               role="group"
               aria-label={x.t("picker.subtitles.put")}

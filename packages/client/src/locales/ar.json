@@ -408,7 +408,6 @@
     "show_folder": "عرض {path}",
     "open_file": "فتح",
     "find_it": "العثور على الملف",
-    "make_transcript": "إنشاء نص الفيديو",
     "pick_result_file": "تحديد مكان الملف",
     "use_this_file": "استخدام {path}",
     "convert_it": "تحويل",
@@ -1270,10 +1269,7 @@
       },
       "cut": "طريقة القص",
       "liveEnd": "وقت انتهاء التسجيل المباشر",
-      "seedLimit": "مدة المشاركة",
-      "transcript": {
-        "keep": "الاحتفاظ بنص الفيديو للبحث"
-      }
+      "seedLimit": "مدة المشاركة"
     },
     "ChoiceAlso": {
       "quality": {

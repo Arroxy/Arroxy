@@ -1003,6 +1003,53 @@ it.effect("a file a given-up delivery left at its name is adopted by the next on
 );
 
 it.effect(
+  "a transcript's file cut short once it had its name, before its result recorded it, goes at the next start or as it is saved again: no second copy",
+  () =>
+    Effect.gen(function* () {
+      const { library, folder, making, deliver } = yield* setup;
+      yield* library.begin(making("t1"), 1);
+      const d = yield* deliver("t1");
+      yield* library.recordTranscript(
+        d.result,
+        {
+          _tag: "made",
+          source: "uploaded",
+          language: "en",
+          inSpokenLanguage: true,
+          madeBy: {},
+          lines: [{ at: 0, end: 1000, text: "a fox said this" }],
+        },
+        5 as never,
+      );
+      const save = library.saveTranscript(d.result, "srt", undefined);
+      const both = ["One.en.srt", "One.mp4"];
+      // Stopped with the file at its name and nothing of it recorded.
+      const cutShort = Effect.gen(function* () {
+        const link = fileOps.link;
+        const landed = Promise.withResolvers<void>();
+        fileOps.link = async (from, dest) => {
+          await link(from, dest);
+          landed.resolve();
+          await new Promise(() => {});
+        };
+        const stopped = yield* Effect.forkChild(save);
+        yield* Effect.promise(() => landed.promise);
+        fileOps.link = link;
+        yield* Fiber.interrupt(stopped);
+        expect(filesIn(folder)).toEqual(both);
+      });
+      yield* cutShort;
+      yield* library.settleOrphans;
+      expect(filesIn(folder)).toEqual(["One.mp4"]);
+      yield* cutShort;
+      expect(yield* save).toMatchObject({ _tag: "saved", path: path.join(folder, both[0]!) });
+      expect(filesIn(folder)).toEqual(both);
+      yield* library.settleOrphans;
+      expect(filesIn(folder)).toEqual(both);
+    }),
+);
+
+it.effect(
   "a transcript changes its result's record, and removing the result forgets its transcripts and why it had none: its record lists none, search no longer finds it, the index agrees, and one made after is dropped",
   () =>
     Effect.gen(function* () {

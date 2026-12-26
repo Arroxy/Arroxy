@@ -478,7 +478,7 @@ A choice that can't matter here has no row, pinned or not: a video's download ha
 The filters on kind of media, size and language judge a video's own parts too, so one that is set shows undimmed.
 The line of the layers, lowest first, is the key to the rows' colours: it stands under the search, over the rows it explains, and stays there while they scroll or the search narrows them.
 A search stands on top, but where the screen has one of its own, such as Settings: it finds a choice by its name, a value or another word people use for it, one that does nothing now too, and shows the live row.
-A question with one answer is one row, however many choices the core keeps for it: where subtitles go (as separate files, inside the video, or both) stands under Subtitles, which alone says that none come, and is gone while they are off.
+A question with one answer is one row, however many choices the core keeps for it: where subtitles go (as separate files, inside the video, both, or only in Transcripts) stands under Subtitles, which alone says that none come, and is gone while they are off.
 Ruled out: a switch for each place, which read as able to contradict each other, and with both off left a language that downloads nothing.
 A value that takes more than a menu (a range, a name pattern, languages) opens from the value, so every row stays one line high, and every control has one width, so their edges make one column.
 Why: a person who came to change the quality met sixty rows, each with a sentence and links of its own, and couldn't tell which mattered.
@@ -815,7 +815,6 @@ Why: a list of 19 is tidied many at a time, and a menu for each is three clicks.
 A status never looks like a button, and an editable field never looks disabled.
 
 **A file has a quiet tile in the picture's place**, on the add bar's card and in every row: the muted fill with the icon of its sort (a document, a disk image, an app, an archive, or any file), never the tint a video wears while its picture loads.
-So has the row of a transcript made for a finished download, with the scroll icon Make a transcript has, and the word Transcript after its state: with the video's picture and title alone it read as the video a second time.
 Why: a file has no picture to wait for, and the icon says what it is before its name is read.
 
 **The add bar's tiles are the one place a button grows.**

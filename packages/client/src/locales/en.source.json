@@ -410,6 +410,10 @@
       "text": "This file differs from the one Arroxy made",
       "note": "Warning after the person chose a file for a missing download that is not identical to the file Arroxy saved and carries no Arroxy tag: Arroxy uses it anyway, as the person said it is that file. {path} is the chosen file and is not shown."
     },
+    "file_saved": {
+      "text": "Saved as {path}",
+      "note": "Brief message after a video's transcript was saved as a file beside the video. {path} is the new file, with its folder."
+    },
     "look_in_added": {
       "text": "Arroxy now looks in {folder} for moved files",
       "note": "Notice after the person pointed Find it at a file in a folder Arroxy didn't search before: the folder was added to the folders Arroxy searches for moved or renamed files. {folder} is that folder's path."
@@ -1530,9 +1534,17 @@
       "text": "Find it",
       "note": "Button on a downloaded file Arroxy can't find where it saved it, and on a download made from that file that failed because the file is gone: Arroxy searches the folders it knows for the file, which may have been moved or renamed."
     },
-    "make_transcript": {
-      "text": "Make a transcript",
-      "note": "Button on a downloaded video or audio file that has no transcript: Arroxy asks the site for its captions and saves the text of what is said beside the file, without downloading the file again."
+    "get_transcript": {
+      "text": "Get the transcript",
+      "note": "Button on a downloaded video or audio file that has no transcript: Arroxy asks the site for its captions and keeps the text of what is said, to read and search in Arroxy, without downloading the file again."
+    },
+    "stop_transcript": {
+      "text": "Stop getting the transcript",
+      "note": "Button in place of “Get the transcript” while Arroxy is getting it: stops that, and the downloaded file stays as it is."
+    },
+    "save_transcript": {
+      "text": "Save the transcript as a file",
+      "note": "Button on a downloaded video or audio file that has a transcript: writes the text of what is said as a file beside the downloaded one, in the format the person picks."
     },
     "pick_result_file": {
       "text": "Point at the file",
@@ -2281,6 +2293,10 @@
       "text": "Not opened: {why, select, not_here {only a client on the computer Arroxy runs on can open a file} not_done {the download isn't finished} no_file {its file isn't there} offline {its drive isn't connected} refused {this computer won't open that path} shown {its folder was shown instead} no_app {no app on this computer opens this kind of file, so its folder was shown} no_display {the computer Arroxy runs on has no screen to open it on} failed {the computer's opener couldn't be started} other {{why}}}",
       "note": "Reason a finished download's file was not opened in its app. {why} says why: the client is not on the computer running Arroxy, the download isn't finished, the file is gone, its drive isn't connected, the path is one the computer won't open, the file's folder was shown instead because the file isn't a kind that only shows or plays, no app on the computer opens files of its kind (so its folder was shown), the computer Arroxy runs on has no screen at all (such as a server), or the computer's opener couldn't start."
     },
+    "not_saved": {
+      "text": "Not saved: {why, select, no_transcript {this download has no such transcript} offline {its drive isn't connected} path_too_long {its name would be too long for that folder} failed {its folder couldn't be written to} other {{why}}}",
+      "note": "Reason a video's transcript was not saved as a file beside the video. {why} says why: there is no transcript in that language, the video's drive isn't connected, the file name would be longer than the folder allows, or the folder couldn't be written to, as when it is gone or read-only."
+    },
     "sleep_unavailable": {
       "text": "{why, select, server {Can't sleep when done: Arroxy runs on a server, which it never puts to sleep} no_app {Open the Arroxy app on the computer that downloads, and it can sleep when done} other {Can't sleep when done: {why}}}",
       "note": "Reason Sleep when done can't be turned on, shown where the switch would be. {why}: Arroxy runs on a server, or the Arroxy app isn't open on the computer that would go to sleep."
@@ -2394,6 +2410,10 @@
     "locate_never_atomic": {
       "text": "Find it can't be part of an all-or-nothing (atomic) change: the place it records for a file can't be undone",
       "note": "A reason a call was refused, listed under the refusal beside the field it names, in the sentence that follows the field's name. \"Find it\" is the button that searches for a moved download; an all-or-nothing (atomic) call is one whose changes all happen or none do. Short, without a final period."
+    },
+    "transcript_never_atomic": {
+      "text": "A transcript can't be part of an all-or-nothing (atomic) change: getting it from its site or saving it as a file can't be undone",
+      "note": "A reason a call was refused, listed under the refusal beside the field it names, in the sentence that follows the field's name. An all-or-nothing (atomic) call is one whose changes all happen or none do. Short, without a final period."
     },
     "named_twice": {
       "text": "Named twice",
@@ -4178,6 +4198,10 @@
       "both": {
         "text": "Both",
         "note": "Value of the setting “Where subtitles go”, after “As separate files” and “Inside the video”: subtitles go into the video and are saved as separate files too."
+      },
+      "transcripts": {
+        "text": "Only in Transcripts",
+        "note": "Value of the setting “Where subtitles go”, after “As separate files”, “Inside the video” and “Both”: no subtitle file is saved and nothing goes into the video; the subtitles' text is kept inside Arroxy, to read and search in the download's Transcript tab. Use the same word as that tab's name, in the plural."
       }
     },
     "ChoiceKey": {
@@ -4309,6 +4333,10 @@
         "subtitles": {
           "text": "Subtitles as separate files",
           "note": "Name of a yes/no setting: save subtitles as their own files next to the video. Row label under the extra files to save."
+        },
+        "subtitleText": {
+          "text": "Subtitles only in Transcripts",
+          "note": "Name of a yes/no setting: keep subtitles only as text inside Arroxy, in the download's Transcript tab, with no file. Shown where it is named apart from the row “Where subtitles go”, such as in a list of changed settings. Use the same word as that tab's name, in the plural."
         },
         "thumbnail": {
           "text": "Thumbnail as a file",
@@ -4500,12 +4528,6 @@
       "seedLimit": {
         "text": "How long to share",
         "note": "Name of a setting for torrents: how long to keep uploading (seeding) to others after the download finishes. Row label."
-      },
-      "transcript": {
-        "keep": {
-          "text": "Keep a transcript for search",
-          "note": "Name of a yes/no setting: keep the text of what is said in each download, taken from the site's captions, so the library can search it. No file is saved by this setting. Row label in download or profile settings."
-        }
       }
     },
     "ChoiceAlso": {
@@ -5320,6 +5342,14 @@
       "captions_not_sent": {
         "text": "the site didn't send its captions; try again later",
         "note": "Why a result has no transcript, in its details: the site did not send its captions when asked."
+      },
+      "too_large": {
+        "text": "its captions are too big to read",
+        "note": "Why a result has no transcript, in its details: the site's caption file is larger than Arroxy reads."
+      },
+      "failed": {
+        "text": "they couldn't be got",
+        "note": "Why a result has no transcript, in its details: asking the site for its captions failed. What failed follows after a colon."
       }
     },
     "RemakeNotBuilt": {
@@ -7603,6 +7633,40 @@
       "askedFor": {
         "text": "Asked Arroxy's makers for {language} already",
         "note": "Line of arroxy import show under a language that has no translation of the app, once a request for it was sent, from this or another device. {language} is that language's name, for example Polish."
+      }
+    },
+    "transcript": {
+      "notDone": {
+        "text": "{download} has no finished file yet, so nothing it says can be read",
+        "note": "Error of arroxy transcript, the command that prints what a video says, for a download that isn't finished or made no file. {download} is its id as typed."
+      },
+      "none": {
+        "text": "no transcript yet",
+        "note": "Output of arroxy transcript for a download whose text was never asked for; the next line gives the command that gets it."
+      },
+      "getIt": {
+        "text": "get it from the site: {command}",
+        "note": "Output of arroxy transcript under why there is no transcript: the command that asks the site for its captions."
+      },
+      "asking": {
+        "text": "asking the site for its captions…",
+        "note": "Line of arroxy transcript --get while the site is asked for what a video says, which takes some seconds or longer."
+      },
+      "badTime": {
+        "text": "{flag} takes a time in the file, such as 1:30, 1:02:05 or 90, not {given}",
+        "note": "Error of arroxy transcript for a time it can't read. {flag} is --from or --to; {given} is what was typed."
+      },
+      "noLanguage": {
+        "text": "no transcript in {given}; it has {languages}",
+        "note": "Error of arroxy transcript --language. {given} is the language code typed, such as de; {languages} the codes it has, such as en, fr."
+      },
+      "noMatch": {
+        "text": "nothing said matches those words",
+        "note": "Output of arroxy transcript --find when no paragraph says the words."
+      },
+      "nothing": {
+        "text": "nothing is said there",
+        "note": "Output of arroxy transcript when the transcript, or the part asked for with --from and --to, has no words."
       }
     },
     "import": {

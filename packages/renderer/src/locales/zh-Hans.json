@@ -348,7 +348,6 @@
   },
   "queue": {
     "label": "下载",
-    "transcript": "转写文稿",
     "speed": "{speed}/秒",
     "pausedBanner": "下载已暂停。在你继续之前，不会开始任何下载。",
     "pausedBannerStay": "{count, plural, other {# 个下载是单独暂停的，将保持暂停。}}",
@@ -815,7 +814,6 @@
     "inDownloads": "未更改：已在“下载”中",
     "added": "{count, plural, other {已添加 # 个下载任务}}",
     "lookUpFailed": "{count, plural, =1 {无法查询该链接} other {无法查询 # 个链接}}",
-    "makingTranscript": "{count, plural, =1 {正在生成转写文稿} other {正在生成 # 份转写文稿}}",
     "copiedAdded": "已从剪贴板添加链接",
     "answered": "选项已保存",
     "entriesAdded": "{count, plural, other {已添加 # 个项目}}",

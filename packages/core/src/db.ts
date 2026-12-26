@@ -74,6 +74,7 @@ import { second } from "./migrations/second.ts";
 import { speedLimits } from "./migrations/speed-limits.ts";
 import { startScans } from "./migrations/start-scans.ts";
 import { startTimes } from "./migrations/start-times.ts";
+import { transcriptWork } from "./migrations/transcript-work.ts";
 import { unkeyed } from "./migrations/unkeyed.ts";
 import { waitingLinks } from "./migrations/waiting-links.ts";
 import { words } from "./migrations/words.ts";
@@ -124,6 +125,7 @@ export const migrations: ReadonlyArray<ReadonlyArray<string>> = [
   movedWork,
   offersWords,
   pickedFolders,
+  transcriptWork,
 ];
 export const SCHEMA = migrations.length;
 // The last schema of a version that only freed what it deleted

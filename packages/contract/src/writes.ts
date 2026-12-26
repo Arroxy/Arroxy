@@ -95,6 +95,8 @@ import {
   SiteOne,
   TaskMany,
   TaskOne,
+  TranscriptFormat,
+  WhichTranscript,
 } from "./refs.ts";
 import { ImportFailed, ImportGroup, ResetPart } from "./codes.ts";
 import {
@@ -453,8 +455,7 @@ export const TaskW = writable(
     // too, as `ended` on a download that is done, and as `not_settable`
     // on any other or beside a Retry.
     newLink: SiteText,
-    // Open: a done task's main file, or the transcript of one that only made
-    // that, in its app, on the computer the core runs
+    // Open: a done task's main file in its app, on the computer the core runs
     // on alone: the daemon starts the computer's own opener for a kind an app
     // only shows or plays, else reveals the file in its folder (ARCHITECTURE.md,
     // Subprocesses and files, "Open starts the computer's own opener on a
@@ -533,6 +534,26 @@ export const ResultW = writable(
     // offers `pick_result_file` and a `use_this_file` per candidate.
     // Refused in an atomic call: a relocation writes outside its rollback.
     locate: struct({ file: opt(Path) }),
+    // Get the transcript: asks the item's site for its captions in the
+    // language spoken, no picture or sound, and keeps their text with the
+    // result.  It shows in no list of downloads: the result's
+    // `transcriptGetting` says how it goes, and `transcripts` or
+    // `transcriptChecked` how it ended.  One goes on at a time, so a second
+    // `get` is `unchanged`, as is a `stop` with none going on.
+    //
+    // Save writes the kept text beside the result's file, asking no site:
+    // `file_saved` says where, and `not_saved` why it couldn't.  The same
+    // text in the same format has one file, however often it is asked.
+    transcript: anyOf([
+      enumOf("TranscriptAct", {
+        get: "Get it from the item's site",
+        stop: "Stop getting it",
+      }),
+      struct({
+        save: TranscriptFormat,
+        which: optDescribed(WhichTranscript, "Of this transcript; absent: its current one"),
+      }),
+    ]),
     // Open: the result's media file in its app, as `TaskW`'s `open` opens a
     // done task's, so a result whose task was removed still opens; on the
     // core's own computer only, with `not_opened` and its reason otherwise.

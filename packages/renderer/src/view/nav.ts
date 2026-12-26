@@ -31,6 +31,8 @@ export type At = {
   readonly task?: string;
   /** With `task`: its details open on the field for a new link. */
   readonly newLink?: true;
+  /** With `task`: its details open on that tab. */
+  readonly tab?: "transcript";
   /** With `task`: its details open on that row of its choices. */
   readonly row?: ChoicesRow;
   /** With `signIns`: the site whose row shows, as a sign-in's Sign in on Sites names it. */

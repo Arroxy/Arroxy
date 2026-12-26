@@ -302,7 +302,7 @@ export type Below = {
   readonly askedBy?: string | undefined;
   /** On the subtitle languages alone: what the subtitles come to. */
   readonly subtitles?: SubtitlesBelow | undefined;
-  /** On where subtitles go alone: what the two switches come to, and the values of theirs the core read for it. */
+  /** On where subtitles go alone: what the switches come to, and the values of theirs the core read for it. */
   readonly where?: { readonly value: unknown; readonly read: SwitchesRead } | undefined;
 };
 
@@ -343,6 +343,7 @@ export const withSubtitles = (
     ...(v !== undefined && isWhere(where) ? switchesFor(where) : {}),
     "subtitles.languages": v,
   };
+  for (const k of whereSwitches) if (next[k] === undefined) delete next[k];
   delete next["subtitles.tracks"];
   if (v === undefined) {
     delete next["subtitles.languages"];
@@ -363,7 +364,7 @@ export const exactTracks = "tracks";
  * other, what applies now, a built-in's own value or Automatic's included.
  * `layer`: the layer's code; null over a download's own layer, its add's or
  * its task's, where each choice's `own` says whether it is set there.
- * The two subtitle switches are one row (`asOneRow`), but where `apart`: an
+ * The subtitle switches are one row (`asOneRow`), but where `apart`: an
  * action on a finished file, whose Embed is about the file alone.
  */
 export const beneathOf = (

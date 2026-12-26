@@ -423,8 +423,29 @@ export const EntryOne = tagged("entry", { list: ItemKey, at: EntryAt, add: opt(A
 export const ListedOne = tagged("listed", { walk: WalkKey, entry: EntryId });
 export const ItemOne = tagged("item", { site: SiteKey, id: ItemId });
 export const ResultOne = tagged("result", { id: ResultId });
-// One passage of a result's current transcript, by when it starts.
-export const PassageOne = tagged("passage", { result: ResultId, at: Offset });
+// One of the transcripts a result has, one per source and language
+// (records.ts, `Transcript`).
+export const TranscriptSource = enumOf("TranscriptSource", {
+  uploaded: "The uploader's captions",
+  automatic: "The site's automatic captions",
+});
+// A file a kept transcript is saved as.
+export const TranscriptFormat = enumOf("TranscriptFormat", {
+  text: "Text",
+  timed_text: "Text, each paragraph led by its time",
+  markdown: "Markdown, each paragraph led by its time",
+  srt: "SubRip subtitles",
+  vtt: "WebVTT subtitles",
+  ass: "ASS subtitles",
+  lrc: "LRC, lyrics with a time a line",
+});
+export const WhichTranscript = struct({ source: TranscriptSource, language: opt(SiteText) });
+// One passage of a result's transcript, by when it starts in its file.
+export const PassageOne = tagged("passage", {
+  result: ResultId,
+  at: Offset,
+  transcript: optDescribed(WhichTranscript, "Of this transcript; absent: its current one"),
+});
 export const ProfileOne = tagged("profile", { key: ProfileKey });
 export const ProfileGroupOne = tagged("profile_group", { key: ProfileGroupId });
 // Without libraryType, the user's global defaults.
@@ -529,6 +550,10 @@ export const PassageWhere = annotate(
     from: optDescribed(Offset, "Ending after this time, in milliseconds from the start"),
     to: optDescribed(Offset, "Starting before this time, in milliseconds from the start"),
     text: optDescribed(OwnText, "Saying these words"),
+    transcript: optDescribed(
+      WhichTranscript,
+      "Of this one of each result's transcripts; absent: its current one",
+    ),
   }),
   { identifier: "PassageWhere" },
 );
@@ -649,8 +674,9 @@ export const RemovableRef = oneOf([
   DeviceOne,
 ]);
 
-// What `wait` can name: anything whose tasks can settle.
-export const WaitableRef = oneOf([TaskMany, AddMany, TaskOne, AddOne]);
+// What `wait` can name: anything whose tasks can settle, and a result, whose
+// transcript being got can.
+export const WaitableRef = oneOf([TaskMany, AddMany, TaskOne, AddOne, ResultOne]);
 
 // ---- groupBy, per record type.  `levels` is the library type's own levels
 // (show, season; artist, album; …), which the core resolves per library

@@ -172,7 +172,7 @@ export const choiceFields = {
   "extras.nfo": Schema.Boolean,
   "extras.lyrics": Schema.Boolean,
   "extras.transcript": Schema.Boolean,
-  "transcript.keep": Schema.Boolean,
+  "extras.subtitleText": Schema.Boolean,
   "extras.listFiles": Schema.Boolean,
   "extras.playlist": Schema.Boolean,
   // About one input: exactly these tracks, in place of the languages and
@@ -397,9 +397,9 @@ const InvalidChoice = annotate(
 // choice says them (`auto`, the add's language).  `tracks`: exact tracks
 // stand in for the languages.  `layer`, `source`: the first layer, from the
 // download down, that says whether subtitles come or in which languages.
-// `where`: whether they go into files, inside the video or both, absent where
+// `where`: whether they go into files, inside the video, both or only in Transcripts, absent where
 // they are off or are all the download makes; its own `layer` is the first that
-// sets a switch, and its `beneath` what unsetting both switches there gives.
+// sets a switch, and its `beneath` what unsetting every switch there gives.
 const whereFields = {
   value: SubtitlesWhere,
   layer: LayerCode,

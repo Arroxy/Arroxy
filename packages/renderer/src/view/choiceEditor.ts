@@ -29,9 +29,10 @@ import {
 import {
   insideSwitch,
   subtitlesUnder,
+  textSwitch,
   whereIn,
   whereRow,
-  wheres,
+  wheresOf,
   whereSwitches,
   withWhere,
 } from "./subtitlesWhere";
@@ -271,11 +272,19 @@ const besideList: { readonly [K in Key]?: Key } = {
   "names.list": "extras.playlist",
 };
 const rows = new Map(choiceGroups.flatMap((g) => g.rows.map((r) => [r.key, r] as const)));
-// Both subtitle switches as one row, in place of the first's (`subtitlesWhere.ts`).
-const where: ChoiceRow = { key: whereRow, control: "select", values: wheres };
-/** The key of the row that edits a choice: a choice's own, the subtitles' for exact tracks, or where subtitles go for either switch. */
+// The subtitle switches as one row, in place of the first's (`subtitlesWhere.ts`).
+const where = (off: OffParts): ChoiceRow => ({
+  key: whereRow,
+  control: "select",
+  values: wheresOf(off),
+});
+/** The key of the row that edits a choice: a choice's own, the subtitles' for exact tracks, or where subtitles go for any of their switches. */
 export const rowOf = (choice: string): Key =>
-  choice === "subtitles.tracks" ? subtitles : choice === insideSwitch ? whereRow : (choice as Key);
+  choice === "subtitles.tracks"
+    ? subtitles
+    : choice === insideSwitch || choice === textSwitch
+      ? whereRow
+      : (choice as Key);
 
 /** What decides which choices have a row: the part of an editor's input that `rowRules` reads. */
 type RowInput = Pick<
@@ -312,7 +321,8 @@ const rowRules = (x: Text, input: RowInput) => {
   const isWhereRow = (k: Key) => k === whereRow && !apart;
   // The choices a row writes.
   const writes = (k: Key): ReadonlyArray<Key> => (isWhereRow(k) ? whereSwitches : [k]);
-  const rowDef = (k: Key): ChoiceRow | undefined => (isWhereRow(k) ? where : rows.get(k));
+  const rowDef = (k: Key): ChoiceRow | undefined =>
+    isWhereRow(k) ? where(input.off) : rows.get(k);
   const waits = (k: Key) => pending !== undefined && writes(k).some((w) => w in pending);
   const inactiveOf = (k: Key) => (input.inactive ? input.inactive[k] : below[k]?.inactive);
 
@@ -394,6 +404,7 @@ const rowRules = (x: Text, input: RowInput) => {
     onAFile && k.startsWith("quality.") && below[k] === undefined && !setHere(k);
   const canShow = (d: ChoiceRow) =>
     !(d.key === insideSwitch && !apart) &&
+    d.key !== textSwitch &&
     !(isWhereRow(d.key) && noSubtitles && !asked?.[d.key]) &&
     !input.off.choices.has(d.key) &&
     !(
@@ -841,7 +852,12 @@ export const editorOf = (x: Text, input: EditorInput): Editor => {
   // The words a row is found by beside its name: the subtitles' too where, off, they have no
   // row that says where they go, and that row's by the names of the switches it stands for.
   const alsoOf = (k: Key): string =>
-    [k, ...(isWhereRow(k) || (k === subtitles && unplaced) ? whereSwitches : [])]
+    [
+      k,
+      ...(isWhereRow(k) || (k === subtitles && unplaced)
+        ? whereSwitches.filter((w) => !input.off.choices.has(w))
+        : []),
+    ]
       .flatMap((w) => [
         x.t(codeKey("value", `ChoiceAlso.${w}`), { defaultValue: "" }),
         ...(w === k && !isWhereRow(k) ? [] : [choiceName(x, w)]),

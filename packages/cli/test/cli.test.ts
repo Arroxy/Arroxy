@@ -19,7 +19,7 @@ import { readSchema } from "@arroxy/client/schema";
 import { CONTRACT_VERSION } from "@arroxy/contract/calls";
 import { HANDSHAKE_SECONDS } from "@arroxy/contract/handshake";
 import { served } from "@arroxy/contract/served";
-import { nothingOff, offInRelease } from "@arroxy/contract/areas";
+import { type Area, areaParts, nothingOff } from "@arroxy/contract/areas";
 import { resolve } from "@arroxy/core/planner";
 import { commandLine, jsonWord, shellWord } from "@arroxy/os/commandLine";
 import { hostPrompt } from "@arroxy/os/hostCommand";
@@ -9238,9 +9238,10 @@ it("queue's help lists what only its notices offer apart from its own commands, 
 // The CLI's commands are built from the core's schema, so the served
 // contract decides them (served.ts, which leaves out each setting and
 // action of an off area too).
-it("on a core that turns the release's areas off, the CLI has no command for what they own, which it has on a core with them on", async () => {
+it("on a core that turns areas off, the CLI has no command for what they own, which it has on a core with them on", async () => {
   const on = viewOnce();
-  const released = readSchema(served(offInRelease));
+  const every = Object.keys(areaParts) as ReadonlyArray<Area>;
+  const released = readSchema(served(every));
   const help = async (view: typeof on, ...of: ReadonlyArray<string>) => {
     const r = await helpOf([...of, "--help"], view);
     expect(r.code).toBe(0);
@@ -9256,7 +9257,7 @@ it("on a core that turns the release's areas off, the CLI has no command for wha
   const off = await commands(released);
   for (const name of owned) expect(off).not.toContain(name);
   // A whole run asks the core that runs for its commands.
-  const core = await fakeCore({ answer: () => served(offInRelease) });
+  const core = await fakeCore({ answer: () => served(every) });
   const whole = await runMain(["--help"], core.dir);
   expect(whole.printed).toMatch(/\n\s+task\s/);
   expect(whole.printed).not.toMatch(/\n\s+passage\s/);
@@ -9264,8 +9265,8 @@ it("on a core that turns the release's areas off, the CLI has no command for wha
   for (const of of [[], ["add"], ["result"], ["task"], ["defaults", "set"]]) {
     expect(await help(released, ...of), of.join(" ")).not.toMatch(/transcript|drop-extra/i);
   }
-  expect(await help(on, "add")).toMatch(/--transcript/);
-  expect(await help(on, "result")).toMatch(/make-transcript/);
+  expect(await help(on, "add")).toMatch(/--extras\.transcript/);
+  expect(await help(on, "result")).toMatch(/get-transcript/);
   expect(await help(on, "task")).toMatch(/drop-extra/);
 });
 
@@ -10077,6 +10078,86 @@ const resultWith = (more: Record<string, unknown>) => ({
   state: "present",
   transcripts: [],
   ...more,
+});
+
+it("transcript reads a download by its id: gets the text from the site when asked and there is none, waiting for it, prints each paragraph in the part and language asked for, and says why and how where there is none", async () => {
+  let kept = false;
+  const calls: Array<[string, Obj]> = [];
+  const core = (method: string, payload: Obj): unknown => {
+    calls.push([method, payload]);
+    if (method === "edit") {
+      kept = true;
+      return {
+        dryRun: false,
+        results: [refReport({ _tag: "result", id: "r_1" }, "changed")],
+        notices: [],
+      };
+    }
+    if (method === "wait")
+      return {
+        settled: true,
+        groups: [],
+        onPerson: { count: 0, of: { _tag: "result", id: "r_1" }, tasks: [] },
+      };
+    if (method === "find")
+      return { _tag: "records", records: [passage(600_000, "Measure twice, cut once.")] };
+    if ((payload["ref"] as Obj)["_tag"] === "task")
+      return { _tag: "task", result: { ref: { _tag: "result", id: "r_1" } } };
+    return resultWith(
+      kept
+        ? {
+            transcripts: ["en", "de"].map((language) => ({
+              source: "uploaded",
+              language,
+              inSpokenLanguage: language === "en",
+              made: "2026-12-24T10:00:00.000Z",
+              current: language === "en",
+              duration: 700_000,
+            })),
+          }
+        : {
+            transcriptChecked: { reason: "no_captions", at: "2026-12-24T10:00:00.000Z" },
+            actions: [
+              {
+                code: "get_transcript",
+                message: "Get the transcript",
+                call: {
+                  _tag: "edit",
+                  batch: [{ ref: { _tag: "result", id: "r_1" }, patch: { transcript: "get" } }],
+                },
+              },
+            ],
+          },
+    );
+  };
+  const none = await run(["transcript", "t_1"], core);
+  expect(none.printed).toMatch(/the site has no captions/);
+  expect(none.printed).toContain("arroxy transcript t_1 --get");
+  expect(calls.some(([m]) => m === "edit")).toBe(false);
+
+  const got = await run(
+    ["transcript", "t_1", "--get", "--from", "10:00", "--language", "de-AT"],
+    core,
+  );
+  expect(got.printed.trim()).toBe(
+    "asking the site for its captions…\n10:00  Measure twice, cut once.",
+  );
+  expect(calls.filter(([m]) => m === "edit" || m === "wait")).toEqual([
+    ["edit", { batch: [{ ref: { _tag: "result", id: "r_1" }, patch: { transcript: "get" } }] }],
+    ["wait", { ref: { _tag: "result", id: "r_1" } }],
+  ]);
+  expect(calls.findLast(([m]) => m === "find")![1]).toMatchObject({
+    of: {
+      _tag: "passage",
+      where: {
+        result: ["r_1"],
+        from: 600_000,
+        transcript: { source: "uploaded", language: "de" },
+      },
+    },
+  });
+  const other = await run(["transcript", "r_1", "--language", "fr"], core);
+  expect(other.printed).toContain("en, de");
 });
 
 it("lists a result a search found with its hits under it, those past the first few counted, and shows which transcripts a result has or why it has none", async () => {

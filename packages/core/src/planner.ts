@@ -327,7 +327,7 @@ export const firstReaders = {
   "extras.nfo": "own",
   "extras.lyrics": "lyrics",
   "extras.transcript": "own",
-  "transcript.keep": "own",
+  "extras.subtitleText": "subtitles",
   "extras.listFiles": "own",
   "extras.playlist": "own",
   "subtitles.languages": "subtitles",
@@ -377,11 +377,11 @@ export interface SubtitlesGot {
   readonly listTask?: string;
   readonly source: Source;
 }
-// Whether subtitles that come go into files, inside the video or both, as the
-// two switches and the languages named say together.  `layer`: the first that
+// Whether subtitles that come go into files, inside the video, both or only in
+// Transcripts, as the switches and the languages named say together.  `layer`: the first that
 // sets a switch, `shipped` where none does.
 export interface SubtitlesPlaced {
-  readonly value: "files" | "inside" | "both";
+  readonly value: "files" | "inside" | "both" | "transcripts";
   readonly layer: LayerCode;
   readonly listTask?: string;
   readonly source: Source;
@@ -558,7 +558,7 @@ const sets = (v: unknown) => v !== undefined && v !== "ask" && v !== "inherit" &
  *
  * Over the layers beneath, subtitles go where these gave them apart.  A plain
  * join can change that, since in one layer a switch holds over the languages
- * beside it, whichever was set later; it then sets both switches to what they
+ * beside it, whichever was set later; it then sets every switch to what they
  * came to, but one that asks still asks.  They are weighed under the library
  * type a layer names; where none does, under no type's defaults, which can be
  * wrong for a type whose defaults say otherwise.
@@ -582,7 +582,9 @@ export const joinLayers = (layers: Layers, picked: Obj = {}): Obj => {
   const named = giversOf(levelsOf({ ...beneath, add: out }, {}, ""), "libraryType")[0]?.value;
   const type = Object.keys(layers.types).indexOf(String(named)) + 1;
   for (const [n, key] of subtitleSwitches.entries())
-    if (out[key] !== "ask") out[key] = apart[type]![n];
+    if (out[key] !== "ask") out[key] = apart[type]![n]!;
+  // Said only where it is on: the others both off say it is off (`noSubtitles`).
+  if (out["extras.subtitleText"] === false) delete out["extras.subtitleText"];
   return out;
 };
 /**
@@ -614,8 +616,8 @@ interface Level {
 // Whether a level is the download's own, not a profile's or the defaults'.
 const isOwn = (l: Level) => l.layer === "add" || l.layer === "list" || l.layer === "task";
 const user = (): Source => "set";
-const levelsOf = (layers: Layers, shipped: Obj, type: string): ReadonlyArray<Level> =>
-  [
+const levelsOf = (layers: Layers, shipped: Obj, type: string): ReadonlyArray<Level> => {
+  const levels = [
     {
       layer: "started",
       values: layers.started,
@@ -637,6 +639,17 @@ const levelsOf = (layers: Layers, shipped: Obj, type: string): ReadonlyArray<Lev
     { layer: "defaults", values: layers.defaults, source: user },
     { layer: "shipped", values: shipped, source: () => "automatic" },
   ] satisfies ReadonlyArray<Level>;
+  return levels.map((l: Level) => ({ ...l, values: noSubtitles(l.values) }));
+};
+// A layer that turns subtitle files and embedding off with no word of text
+// alone has subtitles off: one saved before text alone was a place, or
+// imported, would else keep text a layer beneath asks for.
+const noSubtitles = (values: Obj | undefined): Obj | undefined =>
+  values?.["extras.subtitles"] === false &&
+  values["embed.subtitles"] === false &&
+  values["extras.subtitleText"] === undefined
+    ? { ...values, "extras.subtitleText": false }
+    : values;
 // Every value the levels give a key, highest first, less a built
 // choice's values this core doesn't act on yet.  A started value reports
 // the source it recorded, else that of the highest layer below that gives
@@ -690,7 +703,11 @@ const giversOf = (
 // languages").  Skipped: what a started step recorded, which is no one's
 // choice.  No languages (`[]`) turn nothing on, yet count as named, so they
 // hide the ones a layer below names.
-const subtitleSwitches: ReadonlyArray<string> = ["extras.subtitles", "embed.subtitles"];
+export const subtitleSwitches: ReadonlyArray<string> = [
+  "extras.subtitles",
+  "embed.subtitles",
+  "extras.subtitleText",
+];
 const subtitleNames: ReadonlyArray<string> = ["subtitles.languages", "subtitles.tracks"];
 /** The choices that say whether subtitles come, where, and in which languages. */
 export const subtitleSays: ReadonlyArray<string> = [...subtitleNames, ...subtitleSwitches];
@@ -721,12 +738,16 @@ const subtitlesNamedIn = (levels: ReadonlyArray<Level>): Level | undefined => {
 // unsetting the languages and exact tracks gives where the layer that decides
 // names either, and its switches with them where they alone would keep
 // subtitles on.  `where` says it of the switches, with `beneath` what unsetting
-// both gives.  `kind`: what the download makes, where a layer says it: an
+// them gives.  `kind`: what the download makes, where a layer says it: an
 // audio file has none, and a download of subtitles alone always some.
 const subtitlesIn = (
   levels: ReadonlyArray<Level>,
   kind: unknown,
+  words: boolean,
+  textKept: boolean,
 ): NonNullable<Choice["subtitles"]> => {
+  const isOn = (ls: ReadonlyArray<Level>, key: string) =>
+    (key !== "extras.subtitleText" || textKept) && giversOf(ls, key)[0]?.value === true;
   const read = (ls: ReadonlyArray<Level>): SubtitlesGot & { readonly at: number } => {
     const top = (key: string) => giversOf(ls, key)[0]?.value;
     const at = ls.findIndex(
@@ -740,10 +761,13 @@ const subtitlesIn = (
     const languages = top("subtitles.languages") ?? "auto";
     const come =
       (kind === "subtitles" ||
-        subtitleSwitches.some((k) => top(k) === true) ||
+        subtitleSwitches.some((k) => isOn(ls, k)) ||
         subtitlesNamedIn(ls) !== undefined) &&
       (tracks || !same(languages, [])) &&
-      !(madeKinds.includes(kind as Made) && !kindActs("subtitles.languages", kind as Made));
+      !(
+        madeKinds.includes(kind as Made) &&
+        !kindActs("subtitles.languages", kind as Made, partKindsOf[kind as Made], words)
+      );
     return {
       at,
       value: come ? languages : "off",
@@ -768,7 +792,7 @@ const subtitlesIn = (
     ls: ReadonlyArray<Level>,
   ): (SubtitlesPlaced & { readonly at: number }) | undefined => {
     if (!besides || read(ls).value === "off") return undefined;
-    const on = (key: string) => giversOf(ls, key)[0]?.value === true;
+    const on = (key: string) => isOn(ls, key);
     const inside = on("embed.subtitles");
     const files = on("extras.subtitles") || subtitlesNamedIn(ls) !== undefined;
     const at = ls.findIndex(
@@ -780,7 +804,13 @@ const subtitlesIn = (
     const by = ls[at];
     return {
       at,
-      value: inside ? (files ? "both" : "inside") : "files",
+      value: inside
+        ? files
+          ? "both"
+          : "inside"
+        : files || !on("extras.subtitleText")
+          ? "files"
+          : "transcripts",
       layer: by?.layer ?? "shipped",
       ...(by?.listTask === undefined ? {} : { listTask: by.listTask }),
       source:
@@ -829,16 +859,17 @@ export const subtitlesWrite = (base: Obj, patch: Obj): Obj => {
     ? patch
     : { ...patch, ...Object.fromEntries(cleared.map((k) => [k, null])) };
 };
-// Whether subtitles go beside the file and inside it by `l`, as
-// `subtitleSwitches` lists the two: under no library type's defaults first,
+// Whether subtitles go beside the file, inside it and in Transcripts by `l`, as
+// `subtitleSwitches` lists the three: under no library type's defaults first,
 // then under each that has some.
-const subtitlesGo = (l: Layers): ReadonlyArray<readonly [boolean, boolean]> =>
+const subtitlesGo = (l: Layers): ReadonlyArray<ReadonlyArray<boolean>> =>
   ["", ...Object.keys(l.types)].map((type) => {
     const levels = levelsOf(l, {}, type);
     const on = (k: string) => giversOf(levels, k)[0]?.value === true;
     return [
       on("extras.subtitles") || subtitlesNamedIn(levels) !== undefined,
       on("embed.subtitles"),
+      on("extras.subtitleText"),
     ];
   });
 /**
@@ -1251,11 +1282,21 @@ export interface SubtitleTrack {
 }
 export interface Subtitles {
   readonly tracks: ReadonlyArray<SubtitleTrack>;
-  readonly files: boolean; // delivered as files of their own
-  readonly embed: boolean; // embedded by the pass
+  // Where they go: files of their own, inside the video by the pass, both, or
+  // neither, which is their text alone (`extras.subtitleText`).
+  readonly files: boolean;
+  readonly embed: boolean;
   // The files' format; embedding converts to what the container holds.
   readonly format: "srt" | "vtt" | "ass" | "lrc";
-  readonly place: "beside" | "folder";
+  readonly place: "beside" | "folder"; // the files'
+}
+// A track whose text Library keeps with the result: `inSpokenLanguage`, the
+// downloader or the sound says it is in the language spoken.
+export interface TextTrack {
+  readonly part: string;
+  readonly language?: string;
+  readonly automatic: boolean;
+  readonly inSpokenLanguage: boolean;
 }
 // What the pass embeds into the media file, each only where there is
 // something to embed: the tracks, the site's chapters (never into a
@@ -1426,9 +1467,13 @@ export interface Plan {
   // probe that get its files, the main output's first.
   readonly outputs?: ReadonlyArray<PlannedOutput>;
   readonly steps?: ReadonlyArray<PlannedStep>;
-  // Why a transcript asked for (the extra, or keeping one for search) isn't
-  // planned: the item lists no captions, or none in its spoken language.
-  // Library records it on the result.
+  // The tracks the subtitles step gets, whose text is kept: every one taken
+  // for the subtitles, at no request of its own, and a transcript's.  Absent
+  // while transcripts are off.
+  readonly texts?: ReadonlyArray<TextTrack>;
+  // Why text asked for by itself (the kind, the extra, or subtitles only in
+  // Transcripts) isn't planned: the item lists no captions, or none in the
+  // languages asked.  Library records it on the result.
   readonly transcriptChecked?: "no_captions" | "no_spoken_captions";
   readonly subtitles?: Subtitles; // when any track is taken
   readonly embed?: Embed; // for a main output with a timeline: video, audio, picture
@@ -1541,6 +1586,10 @@ const spokenLanguage = (o: Offer): string | undefined => {
         ),
   );
 };
+
+// Whether subtitle track `p` is in the language spoken, `heard`.
+const isSpoken = (p: Part, heard: string | undefined): boolean =>
+  p.inSpokenLanguage === true || (heard !== undefined && spoken(p.language) === heard);
 
 // The sound tracks a video or audio output takes.  `selected` takes, of each
 // language it names, what `ofLanguage` does, and is honored when each was.
@@ -1678,11 +1727,12 @@ const orderView = (
   }));
 
 // The caption track a transcript reads, and the format it is read in, or
-// why there is none.  Among the tracks in the spoken language (as the
-// downloader marks them), the uploader's before the site's automatic one;
-// with none marked, the item's one uploaded track, which the transcript
-// records as not confirmed as spoken; with several, none, since only a
-// downloader can say which one is spoken.  Never a machine translation.
+// why there is none.  Among the tracks in the spoken language
+// (`spokenLanguage`), the uploader's before the site's automatic one;
+// where nothing says which that is, the item's one uploaded track, which the
+// transcript records as not confirmed as spoken; with several, none.
+// Never a machine translation.  Subtitles never take that guess: a file
+// can't say it is one.
 // Its format: word times and no rolling repeats first.  Why: a
 // non-English video's English track on YouTube is a machine translation,
 // the one the site limits, and a guess at the language gets it wrong.
@@ -1714,8 +1764,8 @@ export const transcriptTrack = (offer: Offer): TranscriptPick => {
     return format === undefined ? [] : [{ part: p, format }];
   });
   if (readable.length === 0) return { _tag: "none", reason: "no_captions" };
-  const spoken = readable.filter((t) => t.part.inSpokenLanguage === true);
-  const pick = spoken.find((t) => t.part.automatic !== true) ?? spoken[0];
+  const heard = readable.filter((t) => isSpoken(t.part, spokenLanguage(offer)));
+  const pick = heard.find((t) => t.part.automatic !== true) ?? heard[0];
   if (pick !== undefined) return { _tag: "track", ...pick, inSpokenLanguage: true };
   const uploaded = readable.filter((t) => t.part.automatic !== true);
   return uploaded.length === 1
@@ -2279,9 +2329,11 @@ export interface Acts {
   readonly noSegmentTypes: boolean; // sponsorBlock.categories names none, and no question asks them or the mode
   readonly subtitleFiles: boolean; // extras.subtitles
   readonly embedSubtitles: boolean; // embed.subtitles
+  readonly subtitleText: boolean; // extras.subtitleText
   readonly exactTracks: boolean; // subtitles.tracks set: the languages and sources give way
   readonly noLanguages: boolean; // subtitles.languages names none, and no question asks them
   readonly subtitles: boolean; // the item has subtitle tracks, machine-translated ones aside
+  readonly words: boolean; // sound alone keeps its subtitles' text (`kindActs`)
   readonly convertible: boolean; // quality.codec names a codec Convert makes
   readonly capped: boolean; // quality.frameRate is a cap, which Convert brings a picture down to
   readonly converting: boolean; // convert.missing is on, or asked
@@ -2299,7 +2351,7 @@ export interface Acts {
 // the rest are absent from the plan.
 export const actsOn = (key: string, made: Made, on: Acts): boolean => {
   // The kind's own rule first (kindUses.ts); what follows is the offer's.
-  if (!kindActs(key, made, on.takes)) return false;
+  if (!kindActs(key, made, on.takes, on.words)) return false;
   // SponsorBlock never acts on a section.
   if (key === "sponsorBlock.mode")
     return on.sponsorBlock && !(on.sponsorBlockOn && on.noSegmentTypes);
@@ -2314,7 +2366,7 @@ export const actsOn = (key: string, made: Made, on: Acts): boolean => {
     return (
       made === "subtitles" ||
       on.subtitleFiles ||
-      (on.embedSubtitles &&
+      ((on.embedSubtitles || on.subtitleText) &&
         (key === "subtitles.languages" ||
           key === "subtitles.sources" ||
           key === "subtitles.tracks"))
@@ -2339,6 +2391,7 @@ export const actsOn = (key: string, made: Made, on: Acts): boolean => {
     case "split.keepWhole":
       return on.chapters && on.splitting;
     case "extras.subtitles":
+    case "extras.subtitleText":
       return !on.noLanguages;
     case "embed.subtitles":
       return on.subtitles && !on.noLanguages;
@@ -2359,7 +2412,7 @@ export const actsOn = (key: string, made: Made, on: Acts): boolean => {
 // reads that fails, the kind's parts before a switch.
 const inactiveWhy = (key: string, made: Made, on: Acts): InactiveWhy => {
   const kind = { code: "not_for_kind", params: { kind: made } } as const;
-  if (!kindActs(key, made, on.takes)) return kind;
+  if (!kindActs(key, made, on.takes, on.words)) return kind;
   if (key.startsWith("sponsorBlock."))
     return on.section
       ? { code: "on_a_part" }
@@ -2369,7 +2422,8 @@ const inactiveWhy = (key: string, made: Made, on: Acts): InactiveWhy => {
           ? { code: "no_segment_types" }
           : { code: "needs_choice", params: { choice: "sponsorBlock.mode" } };
   if (key.startsWith("subtitles.")) {
-    const subtitlesOn = made === "subtitles" || on.subtitleFiles || on.embedSubtitles;
+    const subtitlesOn =
+      made === "subtitles" || on.subtitleFiles || on.embedSubtitles || on.subtitleText;
     if (
       (key === "subtitles.languages" || key === "subtitles.sources") &&
       on.exactTracks &&
@@ -2392,6 +2446,7 @@ const inactiveWhy = (key: string, made: Made, on: Acts): InactiveWhy => {
       : { code: "needs_choice", params: { choice: "split.chapters" } };
   switch (key) {
     case "extras.subtitles":
+    case "extras.subtitleText":
       return { code: "no_subtitle_languages" };
     case "embed.subtitles":
       return { code: on.subtitles ? "no_subtitle_languages" : "no_subtitles" };
@@ -2416,7 +2471,7 @@ const inactiveWhy = (key: string, made: Made, on: Acts): InactiveWhy => {
 // question asks in (ARCHITECTURE.md, Questions).
 type Switched = Omit<
   Acts,
-  "sponsorBlock" | "noSegmentTypes" | "subtitles" | "noLanguages" | "chapters" | "takes"
+  "sponsorBlock" | "noSegmentTypes" | "subtitles" | "words" | "noLanguages" | "chapters" | "takes"
 > & {
   readonly kind: string;
   readonly range: Range | undefined; // the part taken, when it is given
@@ -2565,6 +2620,10 @@ const switches: {
     affects: (k) => subtitleKeys(k) || k === "embed.showSubtitles",
   },
   "extras.subtitles": { sets: (v) => ({ subtitleFiles: v === true }), affects: subtitleKeys },
+  "extras.subtitleText": {
+    sets: (v) => ({ subtitleText: v === true }),
+    affects: subtitleKeys,
+  },
   "subtitles.tracks": {
     sets: (v) => ({ exactTracks: v !== null }),
     set: true,
@@ -2609,6 +2668,7 @@ const switchedBy = (value: (key: string) => unknown): Switched => {
     soundBitrate: false,
     subtitleFiles: false,
     embedSubtitles: false,
+    subtitleText: false,
     exactTracks: false,
     convertible: false,
     capped: false,
@@ -2860,7 +2920,9 @@ const optionsOf = (
   off: OffParts,
   keep: ReadonlySet<string> = new Set(),
 ): ReadonlyArray<PromptOption> | undefined => {
-  const values = choiceOptions[key]?.filter((o) => isBuilt(key, o.value));
+  const values = choiceOptions[key]?.filter(
+    (o) => isBuilt(key, o.value) && !offChoice(off, key, o.value),
+  );
   const kindOf = (id: string) => offer.parts.find((p) => p.id === id)?.kind;
   const languages = (k: PartKind) => [
     ...new Set(
@@ -3071,8 +3133,12 @@ const onLayers = (layers: Layers, off: OffParts): Layers => {
     ...(started === undefined ? {} : { started: on(started) }),
   };
 };
+// Subtitles only in Transcripts stay so while transcripts are off, and then
+// come to nothing: what lies beneath would make files nobody asked for.
 const onValues = (values: Obj, off: OffParts): Obj =>
-  Object.fromEntries(Object.entries(values).filter(([k, v]) => !offChoice(off, k, v)));
+  Object.fromEntries(
+    Object.entries(values).filter(([k, v]) => k === "extras.subtitleText" || !offChoice(off, k, v)),
+  );
 const resolveAll = (all: Layers, offer: Offer | undefined, known: Known): Plan => {
   const given = onLayers(all, known.off);
   const file = directFile(offer);
@@ -3098,6 +3164,8 @@ const resolveAll = (all: Layers, offer: Offer | undefined, known: Known): Plan =
   const type = typeof typeOf?.value === "string" ? typeOf.value : "general";
   const shipped = onValues(shippedFor(type), known.off);
   const levels = levelsOf(layers, shipped, type);
+  const textKept = !known.off.choices.has("extras.subtitleText");
+  const words = textKept && type !== "music";
 
   // The names of each level the type names; a level another type names
   // acts on nothing here.
@@ -3228,7 +3296,7 @@ const resolveAll = (all: Layers, offer: Offer | undefined, known: Known): Plan =
   if (languages !== undefined)
     choices["subtitles.languages"] = {
       ...languages,
-      subtitles: subtitlesIn(levels, choices["kind"]?.value),
+      subtitles: subtitlesIn(levels, choices["kind"]?.value, words, textKept),
     };
   // Item or list acts only on a link that names both.
   const both = known.names === undefined || known.names === "both";
@@ -3364,6 +3432,7 @@ const resolveAll = (all: Layers, offer: Offer | undefined, known: Known): Plan =
           sponsorBlock: covers && moving(made.made) && !s.section,
           noSegmentTypes,
           subtitles: holds.has("subtitle"),
+          words,
           noLanguages:
             namesNone(choices, "subtitles.languages") && !s.exactTracks && !asksLanguages,
           chapters: hasChapters(offer, s.range),
@@ -3375,7 +3444,7 @@ const resolveAll = (all: Layers, offer: Offer | undefined, known: Known): Plan =
     const declineOf = (key: string): Prompt["decline"] => {
       if (key.startsWith("extras.")) return { [key]: false };
       if (key.startsWith("subtitles.") && guess !== "subtitles") {
-        const off = ["extras.subtitles", "embed.subtitles"].filter(switched);
+        const off = subtitleSwitches.filter(switched);
         return off.length === 0 ? undefined : Object.fromEntries(off.map((k) => [k, false]));
       }
       if (key.startsWith("sponsorBlock.")) return { "sponsorBlock.mode": "off" };
@@ -3630,7 +3699,7 @@ const resolveAll = (all: Layers, offer: Offer | undefined, known: Known): Plan =
       const asked = madeOf(String(kind.value));
       if (asked !== undefined)
         for (const key of Object.keys(choices)) {
-          if (kindActs(key, asked, partKindsOf[asked])) continue;
+          if (kindActs(key, asked, partKindsOf[asked], words)) continue;
           const c = choices[key]!;
           if (c.value !== undefined)
             inactive[key] = { choice: c, why: { code: "not_for_kind", params: { kind: asked } } };
@@ -3713,8 +3782,10 @@ const resolveAll = (all: Layers, offer: Offer | undefined, known: Known): Plan =
       choices["sponsorBlock.mode"]?.asked === undefined,
     subtitleFiles: value("extras.subtitles") === true,
     embedSubtitles: value("embed.subtitles") === true,
+    subtitleText: value("extras.subtitleText") === true,
     exactTracks: value("subtitles.tracks") !== undefined,
     subtitles: held.has("subtitle"),
+    words,
     noLanguages:
       namesNone(choices, "subtitles.languages") &&
       value("subtitles.tracks") === undefined &&
@@ -3738,23 +3809,20 @@ const resolveAll = (all: Layers, offer: Offer | undefined, known: Known): Plan =
   // A choice that doesn't act on this item is off.
   const on = (key: ChoiceKey) => value(key) === true;
 
-  // A transcript, which the kind, the extra or keeping one for search asks
-  // for: the caption track it reads, or why the item has none, which the
-  // choices that asked say (`inactive`) and the result records
-  // (`transcriptChecked`).
-  const transcriptAsked: ReadonlyArray<ChoiceKey> = (
-    ["extras.transcript", "transcript.keep"] as const
-  ).filter(on);
+  // A transcript as a file, which the kind or the extra asks for: the caption
+  // track it reads, or why the item has none, which the extra says
+  // (`inactive`).
   const transcript =
-    output === "transcript" || transcriptAsked.length > 0 ? transcriptTrack(kept) : undefined;
-  if (transcript?._tag === "none")
-    for (const key of transcriptAsked) deactivate(key, { code: transcript.reason });
-  const transcriptOf = transcript?._tag === "track" ? transcript : undefined;
-  const transcriptChecked = transcript?._tag === "none" ? transcript.reason : undefined;
+    output === "transcript" || on("extras.transcript") ? transcriptTrack(kept) : undefined;
+  if (transcript?._tag === "none") deactivate("extras.transcript", { code: transcript.reason });
 
   // The extras, each where the item has what it needs.
   const asked = value<LanguagesAsked>("subtitles.languages");
-  const subtitleFiles = output === "subtitles" || on("extras.subtitles");
+  const subtitleFiles = output === "subtitles" || (on("extras.subtitles") && moving(output));
+  // Sound alone has no subtitle files, so there the switch for them asks for their text.
+  const apart =
+    subtitleFiles || (textKept && (on("extras.subtitles") || on("extras.subtitleText")));
+  const textAlone = apart && !subtitleFiles && !on("embed.subtitles");
   const subsIn = (languages: ReadonlyArray<string>) =>
     subtitleTracks(
       kept,
@@ -3766,7 +3834,7 @@ const resolveAll = (all: Layers, offer: Offer | undefined, known: Known): Plan =
   // A language a layer names stays the only one; Automatic goes on to the one
   // spoken, and what is said of a track or a missing one is of the first.
   const tries =
-    subtitleFiles || on("embed.subtitles")
+    apart || on("embed.subtitles")
       ? subtitleLanguages(asked, known.language, spokenLanguage(kept)).map(subsIn)
       : [];
   const subs = tries.find((s) => s.tracks.length > 0) ?? tries[0];
@@ -3798,7 +3866,8 @@ const resolveAll = (all: Layers, offer: Offer | undefined, known: Known): Plan =
   const missing =
     subs?.missing ??
     (askedHere === undefined || typeof askedHere === "string" ? [] : subsIn(askedHere).missing);
-  if (missing.length > 0)
+  // Text alone in no named language is quiet: its result says why there is none.
+  if (missing.length > 0 && (!textAlone || Array.isArray(asked)))
     notices.push({ code: "subtitles_missing", params: { languages: missing } });
   // With no subtitles listed at all none are embedded, so every track picked
   // for it is gone.
@@ -3806,6 +3875,13 @@ const resolveAll = (all: Layers, offer: Offer | undefined, known: Known): Plan =
   if (gone.length > 0)
     notices.push({ code: "subtitle_tracks_gone", params: { tracks: gone.map(goneOf) } });
   const subtitlePicks = tracksTaken.map((t): Pick => ({ format: t.format, parts: [t.part] }));
+  // Text alone in no named language may take the guess a transcript does.
+  const guessed =
+    textAlone && tracksTaken.length === 0 && !Array.isArray(asked) && exactTracks === undefined
+      ? transcriptTrack(kept)
+      : undefined;
+  const transcriptOf = [transcript, guessed].find((t) => t?._tag === "track");
+  const transcriptChecked = [transcript, guessed].find((t) => t?._tag === "none")?.reason;
   // The transcript's track is fetched by the subtitles step in the format
   // the transcript reads best, unless the subtitle files or the embedding
   // take it already: then once, in the format they chose, which the
@@ -3816,6 +3892,23 @@ const resolveAll = (all: Layers, offer: Offer | undefined, known: Known): Plan =
       : { format: transcriptOf.format.id, parts: [transcriptOf.part.id] };
   const fetchPicks =
     transcriptPick === undefined ? subtitlePicks : [...subtitlePicks, transcriptPick];
+  // Whatever the subtitles step gets is kept as text too.
+  const spokenIn = spokenLanguage(kept);
+  const texts = !textKept
+    ? []
+    : fetchPicks.flatMap((x) => {
+        const p = kept.parts.find((q) => q.id === x.parts[0]);
+        return p === undefined
+          ? []
+          : [
+              {
+                part: p.id,
+                ...(p.language === undefined ? {} : { language: p.language }),
+                automatic: p.automatic === true,
+                inSpokenLanguage: isSpoken(p, spokenIn),
+              } satisfies TextTrack,
+            ];
+      });
   const thumbnail = kept.thumbnails?.at(-1)?.id;
   // Why each subtitle track and the thumbnail: the thumbnail is the
   // one the site lists last, its best.
@@ -3904,7 +3997,8 @@ const resolveAll = (all: Layers, offer: Offer | undefined, known: Known): Plan =
             wantedBy: [
               ...(on("extras.subtitles") ? ["extras.subtitles"] : []),
               ...(on("embed.subtitles") ? ["embed.subtitles"] : []),
-              ...(transcriptOf === undefined ? [] : transcriptAsked.filter(on)),
+              ...(on("extras.subtitleText") ? ["extras.subtitleText"] : []),
+              ...(transcript?._tag === "track" ? ["extras.transcript"] : []),
             ],
             picks: fetchPicks,
           },
@@ -3940,7 +4034,7 @@ const resolveAll = (all: Layers, offer: Offer | undefined, known: Known): Plan =
     ...(output === "transcript"
       ? []
       : [{ output: "media", required: true, from: [from] } as const]),
-    ...(output !== "subtitles" && on("extras.subtitles")
+    ...(output !== "subtitles" && subtitleFiles
       ? tracksTaken.map((t): PlannedOutput => ({
           output: "subtitles",
           required: false,
@@ -3949,7 +4043,9 @@ const resolveAll = (all: Layers, offer: Offer | undefined, known: Known): Plan =
           from: ["subtitles"],
         }))
       : []),
-    ...(transcriptOf !== undefined
+    // The kind's and the extra's name the track their file is made of; the
+    // text kept of all of them alone is quiet and names none.
+    ...(transcript !== undefined && transcriptOf !== undefined
       ? [
           {
             output: "transcript",
@@ -3961,7 +4057,9 @@ const resolveAll = (all: Layers, offer: Offer | undefined, known: Known): Plan =
             from: ["subtitles"],
           } satisfies PlannedOutput,
         ]
-      : []),
+      : texts.length > 0
+        ? [{ output: "transcript", required: false, from: ["subtitles"] } satisfies PlannedOutput]
+        : []),
     ...(thumbnailFile
       ? [{ output: "thumbnail", required: false, from: ["thumbnail"] } as const]
       : []),
@@ -3971,6 +4069,7 @@ const resolveAll = (all: Layers, offer: Offer | undefined, known: Known): Plan =
   ];
   const extras = {
     ...(subtitles === undefined ? {} : { subtitles }),
+    ...(texts.length === 0 ? {} : { texts }),
     ...(thumbnailFile || coverOn ? { thumbnail } : {}),
   };
 
@@ -4014,6 +4113,7 @@ const resolveAll = (all: Layers, offer: Offer | undefined, known: Known): Plan =
     const n = named(nameFieldsOf(kept, known));
     return {
       ...planR,
+      ...(texts.length === 0 ? {} : { texts }),
       made: output,
       picks: fetchPicks,
       why: [],
@@ -4792,6 +4892,72 @@ export interface Change {
   readonly listTask?: string;
 }
 const leftOutKeys: ReadonlySet<string> = new Set(["folder", "duplicates"]);
+interface Given {
+  readonly value: unknown;
+  readonly from: string;
+  readonly layer: Change["layer"];
+  readonly listTask?: string;
+}
+const placeActs = (full: Plan, k: string) => {
+  const why = full.inactive?.[k]?.why.code;
+  return why === undefined || why === "replaced";
+};
+// The rows of where a download's subtitles go: each switch that differs from
+// what the layers beneath come to, and, where the layer saved into would come
+// to another place with those alone, the rest too, such as text alone, which
+// holds only with the other two off, or a switch that layer itself holds.
+// None where the switches the download sets (`given`) come to the same place,
+// or act on nothing it makes.
+const placeRows = (
+  given: ReadonlyMap<string, Given | undefined>,
+  own: ReadonlyArray<{ readonly layer: Change["layer"]; readonly values: Obj | undefined }>,
+  full: Plan,
+  beneath: Plan,
+  baseline: Layers,
+  others: ReadonlyArray<Change>,
+  offer: Offer | undefined,
+  known: Known,
+): ReadonlyArray<Change> => {
+  const set = [...given].filter(([k, g]) => g !== undefined && placeActs(full, k));
+  if (set.length === 0) return [];
+  // Only those this core has, text alone only where it is all there is.
+  const keys = subtitleSwitches.filter((k) => !known.off.choices.has(k));
+  const placeOf = (p: Plan): Readonly<Record<string, boolean>> => {
+    const on = (k: string) => (p.choices[k] ?? p.inactive?.[k]?.choice)?.value === true;
+    const besides = on("extras.subtitles") || on("embed.subtitles");
+    return Object.fromEntries(
+      keys.map((k) => [k, on(k) && (k !== "extras.subtitleText" || !besides)]),
+    );
+  };
+  const [before, after] = [placeOf(beneath), placeOf(full)];
+  const differ = keys.filter((k) => before[k] !== after[k]);
+  if (differ.length === 0) return [];
+  const saved: Obj = Object.fromEntries([
+    ...others.filter((c) => c.leftOut !== true && c.idle !== true).map((c) => [c.choice, c.after]),
+    ...differ.map((k) => [k, after[k]]),
+  ]);
+  const { profile } = baseline;
+  const into: Layers =
+    profile === undefined
+      ? { ...baseline, defaults: { ...baseline.defaults, ...saved } }
+      : { ...baseline, profile: { ...profile, values: { ...profile.values, ...saved } } };
+  const rows = same(placeOf(resolve(into, offer, known)), after) ? differ : keys;
+  // A switch the download doesn't set itself comes of the topmost it does.
+  const top = own.findLast((l) => subtitleSwitches.some((k) => l.values?.[k] !== undefined));
+  const by = set.find(([k]) => top?.values?.[k] !== undefined)?.[1] ?? set[0]![1]!;
+  return rows.map((k) => {
+    const { from, layer, listTask } = given.get(k) ?? by;
+    const b = beneath.choices[k] ?? beneath.inactive?.[k]?.choice;
+    return {
+      choice: k,
+      before: { value: before[k], source: b?.source ?? "automatic" },
+      after: after[k],
+      from,
+      layer,
+      ...(listTask === undefined ? {} : { listTask }),
+    };
+  });
+};
 export const changes = (
   own: Some<Layers, "add" | "list" | "task">,
   baseline: Layers,
@@ -4799,12 +4965,6 @@ export const changes = (
   known: Known,
 ): ReadonlyArray<Change> => {
   const bp = resolve(baseline, offer, known);
-  interface Given {
-    readonly value: unknown;
-    readonly from: string;
-    readonly layer: Change["layer"];
-    readonly listTask?: string;
-  }
   const given = new Map<string, Given>();
   // What the download makes, its own layers included, says what acts.
   const full = resolve({ ...baseline, ...own }, offer, known);
@@ -4839,6 +4999,10 @@ export const changes = (
     subtitleSwitches.some((k) => given.has(k) || gives(k, into?.[k]))
   )
     given.set("extras.subtitles", { ...naming, value: true });
+  // Where subtitles go is one answer over three switches, so its rows are
+  // worked out together, once the others are (`placeRows`).
+  const switches = new Map(subtitleSwitches.flatMap((k) => [[k, given.get(k)] as const]));
+  for (const k of subtitleSwitches) given.delete(k);
   const out: Array<Change> = [];
   const push = (k: string, g: Given, after: unknown, givesWay = false) => {
     const off = full.inactive?.[k]?.why.code;
@@ -4874,6 +5038,10 @@ export const changes = (
   };
   for (const [k, g] of given)
     if (!downloadOnly(k) && !(k in derived) && differs(k, g)) push(k, g, g.value);
+  out.push(...placeRows(switches, levels, full, bp, baseline, out, offer, known));
+  // A place that does nothing here is the download's own all the same.
+  for (const [k, g] of switches)
+    if (g !== undefined && !placeActs(full, k) && differs(k, g)) push(k, g, g.value);
   if (Object.keys(derived).length === 0) return out;
   // What the baseline alone picks on this offer, as the same rules: its
   // formats, and its subtitle tracks when exact ones are given.

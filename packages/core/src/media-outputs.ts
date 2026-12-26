@@ -23,7 +23,13 @@ import type { Kept, Processor, ProcessorRun } from "@arroxy/engine/processor";
 import type { Host } from "./host.ts";
 import type { Gated, Made, MediaNotice, PassError, SubtitleFile } from "./media.ts";
 import { convertSubtitles, decodeText, servedOf, type SubtitleFormat } from "./media-subtitles.ts";
-import { linesOf, transcriptFile } from "./media-transcript.ts";
+import {
+  linesOf,
+  placedLines,
+  sourceLine,
+  type Transcribed,
+  transcriptFile,
+} from "./media-transcript.ts";
 import { descriptionText, nfo, type NfoInput, showNfo, type ShowNfoInput } from "./media-text.ts";
 import type { Hold } from "./model.ts";
 
@@ -55,14 +61,13 @@ export interface OutputFacts {
     readonly part?: string;
     readonly language?: string;
     readonly automatic?: boolean;
-    // A transcript's track: the downloader said it is in the spoken language.
+    // A transcript's track: it is in the language spoken.
     readonly inSpokenLanguage?: boolean;
   }>;
   readonly subtitleFormat: SubtitleFormat;
-  // A transcript: whether a file is written beside what the text Library
-  // keeps (the extra and the kind ask for one, keeping it for search
-  // doesn't).
-  readonly file?: boolean;
+  // The track a transcript's file is written of, beside the text Library
+  // keeps of each; absent where no file is asked for.
+  readonly fileOf?: string;
   // The stretches of the media the pass kept, when the output reads them.
   readonly kept?: ReadonlyArray<Kept>;
   // The offer's data.
@@ -95,15 +100,15 @@ export type OutputInput =
     }
   | {
       readonly output: "transcript";
-      readonly track: {
+      readonly tracks: ReadonlyArray<{
         readonly path: string;
         readonly language?: string;
         readonly automatic: boolean;
         readonly inSpokenLanguage: boolean;
-        readonly part?: string;
-      };
+        readonly part: string;
+      }>;
       readonly kept?: ReadonlyArray<Kept>;
-      readonly file: boolean;
+      readonly fileOf?: string;
       readonly head: { readonly title: string; readonly link: string };
       readonly chapters?: ReadonlyArray<number>;
       readonly site: string;
@@ -227,17 +232,6 @@ export const captionText = (files: Pick<Host["files"], "stat" | "read">, p: stri
     return bytes === undefined ? undefined : decodeText(bytes);
   });
 
-// The transcript file's line saying where its text came from.  English: the
-// core keeps no catalog of its own for the words of a file it writes.
-const sourceLine = (t: {
-  readonly source: "uploaded" | "automatic";
-  readonly language?: string;
-  readonly inSpokenLanguage: boolean;
-}) =>
-  `From the ${t.source === "automatic" ? "site's automatic" : "uploader's"} captions` +
-  `${t.language === undefined ? "" : `, ${t.language}`}` +
-  `${t.inSpokenLanguage ? "" : " (not confirmed as the spoken language)"}`;
-
 type Of<K extends OutputKey> = Extract<OutputInput, { readonly output: K }>;
 
 // Writes a text file whole.
@@ -325,75 +319,75 @@ export const outputMakers: { readonly [K in OutputKey]: OutputMaker } = {
     afterMedia: true,
     afterDelivery: true,
     reads: { fetched: "subtitles", kept: true },
-    input: (f) => {
-      const track = f.fetched[0];
-      return track === undefined
+    input: (f) =>
+      f.fetched.length === 0
         ? undefined
         : {
             output: "transcript",
-            track: {
-              path: track.path,
-              ...(track.language === undefined ? {} : { language: track.language }),
-              automatic: track.automatic ?? false,
-              inSpokenLanguage: track.inSpokenLanguage ?? false,
-              ...(track.part === undefined ? {} : { part: track.part }),
-            },
+            tracks: f.fetched.map((x) => ({
+              path: x.path,
+              ...(x.language === undefined ? {} : { language: x.language }),
+              automatic: x.automatic ?? false,
+              inSpokenLanguage: x.inSpokenLanguage ?? false,
+              part: x.part ?? "",
+            })),
             ...(f.kept === undefined ? {} : { kept: f.kept }),
-            file: f.file ?? false,
+            ...(f.fileOf === undefined ? {} : { fileOf: f.fileOf }),
             head: { title: f.offer.title ?? f.offer.id, link: f.offer.link ?? "" },
             ...(f.offer.chapters === undefined ? {} : { chapters: f.offer.chapters }),
             site: f.offer.site,
             work: f.work,
-          };
-    },
+          },
+    // A track with no words, or too large, leaves the others' text; one that
+    // can't be read fails them all.
     run: (i, ctx) => {
       const input = i as Of<"transcript">;
-      const { track } = input;
       const work = Effect.gen(function* () {
-        const text = yield* ctx.disk(captionText(ctx.files, track.path));
-        if (text === undefined)
-          return yield* Effect.fail({ _tag: "unmade" as const, output: "transcript" });
-        const lines =
-          text === "too_large"
-            ? text
-            : linesOf(servedOf(track.path, text), text, {
-                automatic: track.automatic,
-                kept: input.kept,
-              });
-        if (lines === "too_large")
-          return {
-            files: [],
-            notices: [
-              {
-                code: "subtitle_too_large",
-                params: track.language === undefined ? {} : { language: track.language },
-              },
-            ],
-          } satisfies Made;
-        if (lines === undefined || lines.length === 0)
-          return { files: [], notices: [] } satisfies Made;
-        const transcript = {
-          source: track.automatic ? ("automatic" as const) : ("uploaded" as const),
-          ...(track.language === undefined ? {} : { language: track.language }),
-          inSpokenLanguage: track.inSpokenLanguage,
-          madeBy: {
-            site: input.site,
-            ...(track.part === undefined ? {} : { track: track.part }),
-            format: path.extname(track.path).slice(1),
-          },
-          lines,
-        };
-        if (!input.file) return { files: [], notices: [], transcript } satisfies Made;
-        const file = yield* ctx.writeWhole(
-          input.work,
-          "transcript.txt",
-          transcriptFile(
-            { ...input.head, source: sourceLine(transcript) },
+        const transcripts: Array<Transcribed> = [];
+        const notices: Array<MediaNotice> = [];
+        const files: Array<Made["files"][number]> = [];
+        for (const track of input.tracks) {
+          const text = yield* ctx.disk(captionText(ctx.files, track.path));
+          if (text === undefined)
+            return yield* Effect.fail({ _tag: "unmade" as const, output: "transcript" });
+          const lines =
+            text === "too_large"
+              ? text
+              : linesOf(servedOf(track.path, text), text, { automatic: track.automatic });
+          if (lines === "too_large") {
+            notices.push({
+              code: "subtitle_too_large",
+              params: track.language === undefined ? {} : { language: track.language },
+            });
+            continue;
+          }
+          if (lines === undefined || lines.length === 0) continue;
+          const transcript: Transcribed = {
+            source: track.automatic ? "automatic" : "uploaded",
+            ...(track.language === undefined ? {} : { language: track.language }),
+            inSpokenLanguage: track.inSpokenLanguage,
+            madeBy: {
+              site: input.site,
+              track: track.part,
+              format: path.extname(track.path).slice(1),
+            },
             lines,
-            input.kept === undefined ? input.chapters : undefined,
-          ),
-        );
-        return { files: [{ path: file }], notices: [], transcript } satisfies Made;
+          };
+          transcripts.push(transcript);
+          const placed = placedLines(lines, input.kept);
+          if (track.part !== input.fileOf || placed.length === 0) continue;
+          const file = yield* ctx.writeWhole(
+            input.work,
+            "transcript.txt",
+            transcriptFile(
+              { ...input.head, source: sourceLine(transcript) },
+              placed,
+              input.kept === undefined ? input.chapters : undefined,
+            ),
+          );
+          files.push({ path: file });
+        }
+        return { files, notices, transcripts } satisfies Made;
       });
       return ctx.start(input.work, work);
     },

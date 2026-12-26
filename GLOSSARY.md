@@ -102,7 +102,7 @@ A code and one contract call, with the `revision` of the record it was read from
 A sequenced change the core emits on `watch`.
 
 **area**:
-A part of Arroxy a release can turn off whole: the media library's browsing, transcripts as files, search in transcripts, or the YouTube frontend's Arroxy view. One that is off reaches no client; what it keeps is still stored. _Avoid_: feature, which an area holds several of.
+A part of Arroxy a release can turn off whole: the media library's browsing, transcripts, search in transcripts, or the YouTube frontend's Arroxy view. One that is off reaches no client; what it keeps is still stored. _Avoid_: feature, which an area holds several of.
 
 ## Sites and what they serve
 
@@ -269,7 +269,7 @@ An action on a finished download that changes only how its streams are packaged 
 What Arroxy records beyond the task history: each item's results, every list a task found, and what it learned about each, such as an item's catalog fields or that it was removed at its site.
 
 **transcript**:
-What an item says, as text with the time each line was said, made from the site's captions in the spoken language. The library keeps every transcript Arroxy makes, so a search finds the moment something was said.
+What an item says, as text with the time each line was said, made from the subtitles an item comes with. The library keeps one of every subtitle track a download takes, so a search finds the moment something was said.
 
 **passage**:
 A paragraph of a transcript with when it starts and ends, broken where the speaker pauses: what reading a transcript answers with.
@@ -278,7 +278,7 @@ A paragraph of a transcript with when it starts and ends, broken where the speak
 A song's words, timed line by line where they can be, from the song's own site where it serves them, else looked up at a lyrics site by the song's title, artist and length, and kept in its tags and in a file beside it.
 
 **spoken language**:
-The language an item's sound is in, as its downloader knows it; the one language a transcript is made in.
+The language an item's sound is in, as its downloader or its sound tells it; the language a transcript made as a file is in.
 
 **duplicate**:
 A task whose item already has a result of the kind it wants, in a state its duplicates choice or its subscription's rule skips. An action's task is one only of a copy that would be the same file made from the same result.

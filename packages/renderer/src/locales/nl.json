@@ -348,7 +348,6 @@
   },
   "queue": {
     "label": "Downloads",
-    "transcript": "Transcript",
     "speed": "{speed}/s",
     "pausedBanner": "Downloads zijn gepauzeerd. Er start niets totdat je ze hervat.",
     "pausedBannerStay": "{count, plural, one {# is apart gepauzeerd en blijft gepauzeerd.} other {# zijn apart gepauzeerd en blijven gepauzeerd.}}",
@@ -815,7 +814,6 @@
     "inDownloads": "Niet gewijzigd: dit staat al in Downloads",
     "added": "{count, plural, one {# download toegevoegd} other {# downloads toegevoegd}}",
     "lookUpFailed": "{count, plural, one {Kon de link niet opzoeken} other {Kon # links niet opzoeken}}",
-    "makingTranscript": "{count, plural, one {Transcript wordt gemaakt} other {# transcripten worden gemaakt}}",
     "copiedAdded": "Link toegevoegd vanaf het klembord",
     "answered": "Keuze opgeslagen",
     "entriesAdded": "{count, plural, one {# item toegevoegd} other {# items toegevoegd}}",

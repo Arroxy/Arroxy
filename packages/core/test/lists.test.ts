@@ -608,6 +608,7 @@ const setup = Effect.gen(function* () {
       {
         home: path.join(dir, "home"),
         homes,
+        ownWork: path.join(dir, "data", "work"),
         locale: "en-US",
         folderState: host.folderState,
         follow: host.follow,
@@ -629,6 +630,7 @@ const setup = Effect.gen(function* () {
         fixSourceOf: () => Effect.succeed({ _tag: "explore" as const }),
         withAccount: () => Effect.succeed(false),
         offersOf: () => Effect.succeed([]),
+        reading: () => Effect.succeed(false),
       },
     );
     own = yield* Scope.provide(life)(makeDispatcher(t.offer, t.held));

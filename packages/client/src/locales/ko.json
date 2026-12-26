@@ -408,7 +408,6 @@
     "show_folder": "{path} 열기",
     "open_file": "열기",
     "find_it": "찾기",
-    "make_transcript": "스크립트 만들기",
     "pick_result_file": "파일 지정",
     "use_this_file": "{path} 사용",
     "convert_it": "변환",
@@ -1270,10 +1269,7 @@
       },
       "cut": "자르는 방식",
       "liveEnd": "라이브 녹화 종료 시점",
-      "seedLimit": "공유 기간",
-      "transcript": {
-        "keep": "검색용 스크립트 보관"
-      }
+      "seedLimit": "공유 기간"
     },
     "ChoiceAlso": {
       "quality": {

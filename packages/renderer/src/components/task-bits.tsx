@@ -17,13 +17,11 @@ import {
   Music,
   Package,
   Pause,
-  ScrollText,
   Search,
   SearchCheck,
 } from "lucide-react";
 import { type Task, useStoreNow } from "@/store";
 import { type Coded, type CodeKind, useText } from "@/i18n";
-import { makesTranscript } from "@arroxy/client/status";
 import { pathsIn } from "@arroxy/client/text";
 import { cn } from "@/lib/utils";
 import { type Status, statusText, type Tone } from "@/view/task";
@@ -138,9 +136,8 @@ export function Thumb({
   const hue = [...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
   const list = t.summary?.list !== undefined;
   const sort = t.summary?.sort;
-  const transcript = makesTranscript(t);
-  if (sort !== undefined || transcript) {
-    const Sort = transcript ? ScrollText : (sortIcons[sort ?? ""] ?? File);
+  if (sort !== undefined) {
+    const Sort = sortIcons[sort] ?? File;
     return (
       <div
         // Small, the icon stands at its end, beside the row's checkbox.

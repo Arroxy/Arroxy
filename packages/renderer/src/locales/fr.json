@@ -348,7 +348,6 @@
   },
   "queue": {
     "label": "Téléchargements",
-    "transcript": "Transcription",
     "speed": "{speed}/s",
     "pausedBanner": "Les téléchargements sont en pause. Rien ne démarre tant que vous ne les reprenez pas.",
     "pausedBannerStay": "{count, plural, one {# est en pause séparément et le reste.} many {# sont en pause séparément et le restent.} other {# sont en pause séparément et le restent.}}",
@@ -815,7 +814,6 @@
     "inDownloads": "Non modifié : déjà dans Téléchargements",
     "added": "{count, plural, one {# téléchargement ajouté} many {# de téléchargements ajoutés} other {# téléchargements ajoutés}}",
     "lookUpFailed": "{count, plural, =1 {Impossible d'analyser le lien} one {Impossible d'analyser # lien} many {Impossible d'analyser # de liens} other {Impossible d'analyser # liens}}",
-    "makingTranscript": "{count, plural, =1 {Création d'une transcription} one {Création de # transcription} many {Création de # de transcriptions} other {Création de # transcriptions}}",
     "copiedAdded": "Lien ajouté depuis le presse-papiers",
     "answered": "Option enregistrée",
     "entriesAdded": "{count, plural, one {# élément ajouté} many {# d'éléments ajoutés} other {# éléments ajoutés}}",

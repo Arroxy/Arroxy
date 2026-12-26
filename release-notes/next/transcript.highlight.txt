@@ -1,0 +1,2 @@
+Read what a video says
+A finished download now has a Transcript tab: press Get the transcript, and Arroxy keeps the text of the captions on the site, with times, without downloading the video again. Find words in it, copy it, or save it as text or subtitles.

@@ -348,7 +348,6 @@
   },
   "queue": {
     "label": "ダウンロード",
-    "transcript": "文字起こし",
     "speed": "{speed}/秒",
     "pausedBanner": "ダウンロードは一時停止中です。再開するまで何も開始されません。",
     "pausedBannerStay": "{count, plural, other {# 件は個別に一時停止されているため、一時停止したままになります。}}",
@@ -815,7 +814,6 @@
     "inDownloads": "変更なし：すでに「ダウンロード」にあります",
     "added": "{count, plural, other {#件のダウンロードを追加しました}}",
     "lookUpFailed": "{count, plural, =1 {リンクを解析できませんでした} other {# 件のリンクを解析できませんでした}}",
-    "makingTranscript": "{count, plural, =1 {文字起こしを作成中} other {# 件の文字起こしを作成中}}",
     "copiedAdded": "クリップボードのリンクを追加しました",
     "answered": "回答を保存しました",
     "entriesAdded": "{count, plural, other {#件のアイテムを追加しました}}",

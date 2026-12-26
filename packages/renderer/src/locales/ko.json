@@ -348,7 +348,6 @@
   },
   "queue": {
     "label": "다운로드",
-    "transcript": "스크립트",
     "speed": "{speed}/s",
     "pausedBanner": "다운로드가 일시 중지되었습니다. 재개할 때까지 대기 중인 다운로드는 시작되지 않습니다.",
     "pausedBannerStay": "{count, plural, other {다운로드 #개는 개별적으로 일시 중지되었으며 일시 중지 상태로 유지됩니다.}}",
@@ -815,7 +814,6 @@
     "inDownloads": "변경되지 않음: 이미 “다운로드”에 있습니다",
     "added": "{count, plural, other {다운로드 #개를 추가했습니다}}",
     "lookUpFailed": "{count, plural, =1 {링크를 조회하지 못했습니다} other {링크 #개를 조회하지 못했습니다}}",
-    "makingTranscript": "{count, plural, =1 {스크립트를 만드는 중} other {스크립트 #개를 만드는 중}}",
     "copiedAdded": "클립보드에서 링크를 추가했습니다",
     "answered": "옵션을 저장했습니다",
     "entriesAdded": "{count, plural, other {항목 #개를 추가했습니다}}",

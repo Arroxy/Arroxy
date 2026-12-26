@@ -23,13 +23,17 @@ export const pinnedFor = (kind: unknown, pins: Pins): ReadonlyArray<Key> => {
   return [...starting, ...(added as ReadonlyArray<Key>)];
 };
 
-const whereSubtitlesGo: ReadonlyArray<string> = ["extras.subtitles", "embed.subtitles"];
+const whereSubtitlesGo: ReadonlyArray<string> = [
+  "extras.subtitles",
+  "embed.subtitles",
+  "extras.subtitleText",
+];
 
 /**
  * The setting's value once `choice` is pinned or unpinned in the editor of
  * downloads that make `kind`.  It holds everywhere: one pinned while editing
  * a video is pinned for audio too.  Unpinning one the person had pinned only
- * takes that back, so another kind that starts with it keeps it.  The two
+ * takes that back, so another kind that starts with it keeps it.  The three
  * choices that say where subtitles go are one pin, as they are one row.
  */
 export const withPin = (

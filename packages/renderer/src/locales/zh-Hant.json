@@ -348,7 +348,6 @@
   },
   "queue": {
     "label": "下載",
-    "transcript": "轉錄稿",
     "speed": "{speed}/秒",
     "pausedBanner": "下載已暫停。在您繼續之前，不會開始任何下載。",
     "pausedBannerStay": "{count, plural, other {# 項下載是個別暫停的，會維持暫停。}}",
@@ -815,7 +814,6 @@
     "inDownloads": "未變更：已在「下載」中",
     "added": "{count, plural, other {已新增 # 項下載}}",
     "lookUpFailed": "{count, plural, =1 {無法查詢該連結} other {無法查詢 # 個連結}}",
-    "makingTranscript": "{count, plural, =1 {正在產生轉錄稿} other {正在產生 # 份轉錄稿}}",
     "copiedAdded": "已從剪貼簿新增連結",
     "answered": "已儲存選擇",
     "entriesAdded": "{count, plural, other {已新增 # 個項目}}",

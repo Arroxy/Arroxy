@@ -7,7 +7,7 @@ import { expect, it } from "vitest";
 import type { Action } from "../src/store.ts";
 import i18next from "i18next";
 import ICU from "i18next-icu";
-import { nothingOff, offInRelease, type OffParts, partsOff } from "@arroxy/contract/areas";
+import { nothingOff, type OffParts, partsOff } from "@arroxy/contract/areas";
 import { catalogs } from "@arroxy/client/catalogs";
 import en from "../src/locales/en.json" with { type: "json" };
 import { editorOf } from "../src/view/choiceEditor.ts";
@@ -262,9 +262,9 @@ it("with transcripts off, no choice of one has a row or is found by search, and 
     };
   };
   expect(said(nothingOff)).toEqual({
-    rows: ["extras.transcript", "transcript.keep"],
+    rows: ["extras.transcript"],
     kinds: ["transcript"],
-    found: expect.arrayContaining(["kind", "extras.transcript", "transcript.keep"]),
+    found: expect.arrayContaining(["kind", "extras.transcript"]),
   });
-  expect(said(partsOff(offInRelease))).toEqual({ rows: [], kinds: [], found: [] });
+  expect(said(partsOff(["transcripts"]))).toEqual({ rows: [], kinds: [], found: [] });
 });

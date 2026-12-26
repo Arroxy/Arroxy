@@ -119,7 +119,7 @@ const general: Obj = {
   "extras.nfo": false,
   "extras.lyrics": false,
   "extras.transcript": false,
-  "transcript.keep": true,
+  "extras.subtitleText": false,
   "extras.listFiles": false,
   "extras.playlist": false,
   "subtitles.languages": "auto",
@@ -208,9 +208,6 @@ const own: {
     // A download split into chapters numbers them as tracks of an album
     // named after it, as an album or a course uploaded as one video is.
     readonly chapterTracks?: true;
-    // Its items' captions aren't worth keeping for search: a lyrics video's
-    // are `[Music]` and words its title already holds.
-    readonly noTranscripts?: true;
     readonly listFiles?: ListFiles;
     readonly tabFilter?: (typeof filterFields)["filter.tab"]["strict"]["Type"];
   };
@@ -250,7 +247,6 @@ const own: {
     squareCover: true,
     loudness: "tags",
     chapterTracks: true,
-    noTranscripts: true,
     extras: ["extras.playlist", "extras.listFiles"],
     listFiles: { image: "cover" },
     // A channel, such as a YouTube Music artist's, walks its Releases tab,
@@ -408,7 +404,6 @@ export const typeOwnedChoices: ReadonlySet<string> = new Set([
   "folder",
   "cover.shape",
   "loudness",
-  "transcript.keep",
   ...Object.values(own).flatMap((o) => [
     ...o.levels.map((l) => `names.${l.level}`),
     ...(o.extras ?? []),
@@ -427,7 +422,6 @@ export const shippedFor = (type: string): Obj => {
     ...(o.tabFilter === undefined ? {} : { "filter.tab": o.tabFilter }),
     ...(o.squareCover ? { "cover.shape": "square" } : {}),
     ...(o.loudness === undefined ? {} : { loudness: o.loudness }),
-    ...(o.noTranscripts ? { "transcript.keep": false } : {}),
     folder: o.folder,
   };
 };
