@@ -58,6 +58,13 @@ describe("caption tracks as lines", () => {
     ]);
   });
 
+  // Each note more doubled the ways this line was read in, so these took minutes, 40 an hour.
+  it("read a line of many notes and one word at once", () => {
+    const said = `${"♪".repeat(38)}la`;
+    const sung = `WEBVTT\n\n00:00:01.000 --> 00:00:02.000\n${said}\n`;
+    expect(linesOf("vtt", sung, { automatic: false })).toMatchObject([{ text: said }]);
+  });
+
   it("strip markup and line breaks from an uploader's cues, keeping a cue that is only a number", () => {
     expect(linesOf("srt", uploaded, { automatic: false })).toEqual([
       { at: 1000, end: 3000, text: "Hello & welcome" },

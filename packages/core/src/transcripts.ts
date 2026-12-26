@@ -90,10 +90,15 @@ const endsNoSpace = new RegExp(`[${noSpaces}]\\p{M}*$`, "u");
 // and FTS5 reads a NUL as the end of a query.
 const ours = /\p{Cc}/gu;
 
-// A line's text as stored: one line, NFC, no control characters, with the
+// The marks past 30 on one letter, more than any script writes: sorting them,
+// as NFC does, takes time that grows with the square of their number.
+const pastMarks = /(?<=\p{M}{30})\p{M}{1,1000}/gu;
+
+// A line's text as stored: one line, NFC, no more marks on a letter than those, no control characters, with the
 // separator around each character of a script written without spaces.
 const stored = (s: string) =>
   s
+    .replace(pastMarks, "")
     .normalize("NFC")
     .replace(ours, " ")
     .replace(unit, (u) => SEP + u + SEP);

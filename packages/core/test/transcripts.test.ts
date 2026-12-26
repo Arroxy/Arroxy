@@ -47,6 +47,19 @@ const captions = (lines: ReadonlyArray<Line>, more: Partial<Outcome> = {}): Outc
   }) as Outcome;
 const at = (n: number) => n as Micros;
 
+// Sorted whole, as Unicode's normal form asks, these marks held the core for minutes.
+it.effect("a letter under thousands of marks is kept at once, with the first 30 of them", () =>
+  Effect.gen(function* () {
+    const { store, result } = yield* setup;
+    yield* result("r1");
+    const text = `x${"\u0301".repeat(250_000)}${"\u0316".repeat(250_000)} fox`;
+    yield* store.record("r1", captions([{ at: 0, end: 1000, text }]), at(1));
+    expect(yield* store.hits("r1", "fox")).toMatchObject({
+      top: [{ text: `x${"\u0301".repeat(30)} fox` }],
+    });
+  }),
+);
+
 it.effect(
   "a phrase that runs on past a line break is one hit, marked on both lines, ending with the second",
   () =>

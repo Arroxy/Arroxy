@@ -42,7 +42,7 @@ export const SENTENCE_AFTER = 420;
 // No passage grows past this many characters, unless one line does.
 export const LONGEST = 1200;
 
-const sentenceEnd = /[.!?…。！？]["'”’)\]]*$/u;
+const sentenceEnd = /[.!?…。！？]["'”’)\]]*$/;
 
 // The passages of `lines`, in time order: a new one starts after a pause
 // over 2.5 s, after the first line ending a sentence once the passage
@@ -94,8 +94,15 @@ export const clock = (ms: number): string => {
 // bounded where it is read, `media-outputs.ts`).
 export const MAX_CUES = 200_000;
 
-// A cue that is only sound labels: `[Music]`, `(applause)`, `♪`.
-const onlyLabels = /^(?:\s|\[[^\]]*\]|\([^)]*\)|[♪♫]+)+$/u;
+// Whether a cue is only sound labels: `[Music]`, `(applause)`, `♪`.  One label
+// at a time: one pattern over them all tries every way to split a line of notes,
+// and runs out of stack on a long one, as the `u` flag also does.
+const label = /\s+|\[[^\]]*\]|\([^)]*\)|[♪♫]+/y;
+const onlyLabels = (said: string): boolean => {
+  label.lastIndex = 0;
+  while (label.lastIndex < said.length) if (!label.test(said)) return false;
+  return true;
+};
 
 // A caption track's lines, as a transcript keeps them: the cues read as
 // subtitle files read them, an automatic track's rolling repeats undone,
@@ -117,7 +124,7 @@ export const linesOf = (
       .replace(/<\/?[ibu]>/g, "")
       .replace(/\s+/g, " ")
       .trim();
-    return said === "" || onlyLabels.test(said) ? [] : [{ at: c.start, end: c.end, text: said }];
+    return said === "" || onlyLabels(said) ? [] : [{ at: c.start, end: c.end, text: said }];
   });
 };
 

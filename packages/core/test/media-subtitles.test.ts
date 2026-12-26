@@ -1,5 +1,10 @@
 import { describe, expect, it } from "@effect/vitest";
-import { convertSubtitles, dedupeRolling, readSubtitles } from "../src/media-subtitles.ts";
+import {
+  convertSubtitles,
+  dedupeRolling,
+  readSubtitles,
+  servedOf,
+} from "../src/media-subtitles.ts";
 
 // YouTube's automatic captions as WebVTT, as yt-dlp saves them: each line
 // rolls up into the next cue, a 10 ms cue repeats the finished lines, and
@@ -71,6 +76,21 @@ describe("reading served formats", () => {
     ]);
   });
 
+  it("leaves out what isn't in json3's form, and shows a character code that doesn't exist as written", () => {
+    const events = [
+      null,
+      5,
+      { tStartMs: 1, segs: 2 },
+      { tStartMs: 1000, dDurationMs: "x", segs: [null, { utf8: "a" }] },
+    ];
+    expect(readSubtitles("json3", JSON.stringify({ events }))?.cues).toEqual([
+      { start: 1000, end: 1000, text: "a" },
+    ]);
+    expect(readSubtitles("json3", '{"events":5}')?.cues).toEqual([]);
+    const cue = "WEBVTT\n\n00:00:01.000 --> 00:00:02.000\n&#99999999;\n";
+    expect(readSubtitles("vtt", cue)?.cues).toMatchObject([{ text: "&#99999999;" }]);
+  });
+
   it("reads srv3 and TTML, entities decoded and breaks kept", () => {
     const srv3 = `<?xml version="1.0"?><timedtext format="3"><body><p t="1000" d="1500">fish &amp; <s>chips</s></p></body></timedtext>`;
     expect(readSubtitles("srv3", srv3)?.cues).toEqual([
@@ -83,6 +103,42 @@ describe("reading served formats", () => {
       { start: 1000, end: 2000, text: "one\ntwo" },
       { start: 3000, end: 3500, text: "three" },
     ]);
+  });
+});
+
+// Made by hand.  Each took minutes while the reader's time grew with the square
+// of the file's length, and the core does nothing else meanwhile.
+describe("a caption file made to be slow", () => {
+  const long = 600_000;
+  const cue = (body: string) => `WEBVTT\n\n00:00:01.000 --> 00:00:02.000\n${body}\n`;
+  const many = Array.from({ length: long / 4 }, (_, i) => `line ${i}`).join("\n");
+  it.each([
+    ["tags never closed", "vtt", cue("<a".repeat(long))],
+    ["one tag never closed", "vtt", cue(`<${"a".repeat(long)}`)],
+    ["spaces inside a line", "vtt", cue(`a${" ".repeat(long)}b`)],
+    ["two cues of thousands of lines", "vtt", `${cue(many)}\n${cue(`${many} more`)}`],
+    [
+      "override blocks never closed",
+      "ass",
+      `[Events]\nDialogue: 0,0:00:01.00,0:00:02.00,D,,0,0,0,,${"{".repeat(long)}`,
+    ],
+    [
+      "a style line of thousands of fields",
+      "ass",
+      `[Events]\nFormat: ${"a,".repeat(long / 2)}\n${"Dialogue:\n".repeat(long / 2)}`,
+    ],
+    ["paragraphs never closed", "srv3", `<timedtext>${"<p ".repeat(long)}`],
+    [
+      "spans never closed",
+      "ttml",
+      `<tt><p begin="1s" end="2s">${"<span".repeat(long / 4)}</p></tt>`,
+    ],
+    ["heads never closed", "ttml", "<tt ".repeat(long)],
+  ] as const)("reads %s at once", (_, served, text) => {
+    expect(convertSubtitles(served, text, "lrc", { automatic: true })).toBeDefined();
+  });
+  it("tells what a file is at once, however many empty lines follow its first number", () => {
+    expect(servedOf("a.srt", `1${"\n".repeat(long)}x`)).toBe("srt");
   });
 });
 
