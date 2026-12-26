@@ -7183,12 +7183,14 @@ export const makeTasks = (
   // Tries `task` in `after` ms, and then every so often until the database
   // takes a write.  One fiber sleeps for each task (`sleeping`), so a press
   // that tries at once and fails adds none.
-  const sleeping = new Set<string>();
+  // Each fiber's latch ends its sleep early (`diskHasRoom`).
+  const sleeping = new Map<string, Latch.Latch>();
   const onceWritable = (task: string, after: number): Effect.Effect<void> =>
     Effect.suspend(() => {
       if (sleeping.has(task)) return Effect.void;
-      sleeping.add(task);
-      return Effect.sleep(after).pipe(
+      const early = Latch.makeUnsafe(false);
+      sleeping.set(task, early);
+      return Effect.timeoutOption(early.await, after).pipe(
         Effect.ensuring(Effect.sync(() => void sleeping.delete(task))),
         Effect.andThen(writeNow(task)),
         Effect.catchCause((c) =>
@@ -24320,6 +24322,17 @@ export const makeTasks = (
     // A downloader may have another version, as at the start or once one is
     // set up: what gave up on the last one is tried again.
     downloaderMayBeNewer: retryKeptFailing,
+    // The disk with the database has clearly more room than when it was full:
+    // each task that waits to write tries now, once, and then as before.  Only
+    // those that wait as it begins, since one refused again sleeps anew at
+    // once, and one at a time, so others get their turn between.
+    diskHasRoom: Effect.suspend(() =>
+      Effect.forEach(
+        [...sleeping.values()],
+        (early) => Effect.andThen(early.open, Effect.yieldNow),
+        { discard: true },
+      ),
+    ),
     // A step got a hold, or its hold lifted, which `record` records: its
     // record shows it, so the task is marked changing until that is logged,
     // and an extra's hold may let the pass, or the task's end, stop waiting

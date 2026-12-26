@@ -272,9 +272,25 @@ const BEGIN = "BEGIN IMMEDIATE /* begun by the lease */";
 const waiting = (
   inner: SqliteClient.SqliteClient,
   wait: Wait,
+  // Runs after each statement the drive had no room for.
+  refused: Effect.Effect<void>,
 ): Effect.Effect<Database, SqlError.SqlError, Scope.Scope> =>
   Effect.gen(function* () {
-    const raw = (yield* inner.reserve) as Leased;
+    const reserved = (yield* inner.reserve) as Leased;
+    const telling =
+      <Args extends ReadonlyArray<unknown>>(
+        run: (...args: Args) => Effect.Effect<any, SqlError.SqlError>,
+      ) =>
+      (...args: Args) =>
+        Effect.tapError(run(...args), (e) => (isFull(e) ? refused : Effect.void));
+    const raw: Leased = {
+      ...reserved,
+      execute: telling(reserved.execute),
+      executeRaw: telling(reserved.executeRaw),
+      executeValues: telling(reserved.executeValues),
+      executeValuesUnprepared: telling(reserved.executeValuesUnprepared),
+      executeUnprepared: telling(reserved.executeUnprepared),
+    };
     // Set from just before a lease's `BEGIN` until the machinery's, which
     // that one answers, so a lease interrupted after its `BEGIN` ran rolls
     // back.  One transaction runs at a time.  The machinery's `BEGIN` must
@@ -521,6 +537,9 @@ export const openDatabase = (
     // Called when another program starts or stops holding the database past
     // `HELD_AFTER`; it must not touch the database.
     readonly heldChanged?: Effect.Effect<void>;
+    // Called after each write the drive had no room for, while the database is
+    // updated too; it must not touch the database.
+    readonly refusedFull?: Effect.Effect<void>;
     // Runs in each snapshot read between its start and the statement that
     // fixes its view, for a test to stop a read there.
     readonly beforeFix?: Effect.Effect<void>;
@@ -554,7 +573,7 @@ export const openDatabase = (
       return { _tag: "failed", failure: { code: "database_newer", params: { schema } } };
     const inner = yield* openWhenFree(file);
     const wait = makeWait(options.heldChanged ?? Effect.void);
-    const sql = yield* waiting(inner, wait);
+    const sql = yield* waiting(inner, wait, options.refusedFull ?? Effect.void);
     if (schema < SCHEMA) {
       const backups = path.join(dataFolder, "backups");
       yield* files.mkdir(backups, 0o700);

@@ -40,6 +40,9 @@ import { openDatabase } from "./db.ts";
 import { randomId } from "./ids.ts";
 import { makeDispatcher } from "./dispatcher.ts";
 import { isRefusal, makeFront, type Front } from "./front.ts";
+import { makeFullDisk } from "./full-disk.ts";
+import { english } from "./english.ts";
+import { refusals } from "@arroxy/contract/codes";
 import { type DaemonState, handshake } from "./handshake.ts";
 import {
   homes,
@@ -73,7 +76,7 @@ import {
 import { thisFlatpak } from "@arroxy/os/flatpak";
 import { runsTranslated } from "@arroxy/os/translated";
 import { inertOpener } from "@arroxy/os/opening";
-import { takeLock } from "@arroxy/os/lock";
+import { isFull, takeLock } from "@arroxy/os/lock";
 import { readOsRegion } from "@arroxy/os/region";
 import { makeSettings } from "./settings.ts";
 import { makeSizedLog } from "./sizedLog.ts";
@@ -178,17 +181,25 @@ export const serveRpc = (conn: Duplex, front: RpcFront, session: Session, watche
   });
   type Answer = Schema.Json;
   type Refused = { readonly [k: string]: Schema.Json };
-  // A failure that names no refusal is the core's bug, such as a database
+  const writes: ReadonlySet<string> = new Set(["add", "edit", "remove"]);
+  // A write the full disk refused is a refusal a person can act on.  A read may
+  // meet one too, for its temporary files, and fails as before, since a client
+  // ends a watch that is refused and starts one that failed again.  Any other
+  // failure that names no refusal is the core's bug, such as a database
   // read that fails: it can't cross the wire as the call's error, which only
   // JSON crosses, so the daemon logs it whole and the call ends in a defect
-  // that says why in a line (no stack, which holds the daemon's paths), which
+  // that says why in a line, its deepest cause's, since the outer ones say only
+  // that a statement failed (no stack, which holds the daemon's paths), which
   // the server answers to that call alone.
   const unmapped = (what: string, cause: Cause.Cause<unknown>) => {
-    const e = Cause.squash(cause);
+    let e = Cause.squash(cause);
+    while (e instanceof Error && e.cause instanceof Error) e = e.cause;
     const why = e instanceof Error ? `${e.name}: ${e.message}` : String(e);
     return Effect.andThen(
       Effect.logError(`call_failed: ${what}`, cause),
-      Effect.die(new Error(why)),
+      writes.has(what) && isFull(e)
+        ? Effect.fail({ _tag: "disk_full", message: english(refusals.disk_full) })
+        : Effect.die(new Error(why)),
     );
   };
   const named = (cause: Cause.Cause<unknown>) => {
@@ -206,7 +217,7 @@ export const serveRpc = (conn: Duplex, front: RpcFront, session: Session, watche
             ? Effect.void
             : Effect.die(
                 new Error(
-                  ["add", "edit", "remove"].includes(method) &&
+                  writes.has(method) &&
                     (payload as { readonly dryRun?: unknown } | null)?.dryRun !== true
                     ? "This was carried out, but the report of it is too large to send"
                     : "The answer is too large to send; ask for less at a time",
@@ -280,6 +291,9 @@ export const runDaemon = (
     // A dev or test core: Arroxy's fixture site is one of its sites
     // (`siteRules`), as the black-box suite and the dev scenarios run it.
     readonly fixtureSite?: boolean;
+    // A test's daemon: the bytes free on the data folder's disk, in place of
+    // what the OS says.
+    readonly diskRoom?: Effect.Effect<number>;
     // A dev or test core: every area on, as the dev scenarios and the
     // suites run it, where a user's core turns `offInRelease` off
     // (areas.ts).
@@ -318,6 +332,7 @@ export const runDaemon = (
       toolSearch,
       systemProxy = inAccountHome() ? readSystemProxy : undefined,
       fixtureSite,
+      diskRoom,
       allAreas,
       oldArroxy,
       loginApplies,
@@ -614,6 +629,19 @@ export const runDaemon = (
     let drain: Effect.Effect<void> = Effect.void;
     const start = Effect.gen(function* () {
       const hub = yield* makeHub;
+      let dispatcher: Dispatcher | undefined;
+      const fullDisk = makeFullDisk({
+        folder: dataFolder,
+        now,
+        room: diskRoom === undefined ? files.room : () => diskRoom,
+        diskOf: (p) => Effect.map(files.stat(p), (s) => s?.dev),
+        waiting: () =>
+          dispatcher
+            ?.holdsOf("folder_full")
+            .flatMap((h) => ("path" in h.params ? [String(h.params.path)] : [])) ?? [],
+        changed: hub.publish({ type: "queue", key: "" }),
+        over: Effect.suspend(() => (dispatcher === undefined ? Effect.void : tasks.diskHasRoom)),
+      });
       const opened = yield* openDatabase(
         dataFolder,
         startedAt,
@@ -632,11 +660,12 @@ export const runDaemon = (
               }),
           // The record says whether the database is held; in memory.
           heldChanged: hub.publish({ type: "queue", key: "" }),
+          refusedFull: fullDisk.refused,
         },
       ).pipe(Scope.provide(core));
       if (opened._tag === "failed") return opened.failure;
+      yield* Effect.forkIn(fullDisk.watch, core);
       const sql = opened.sql;
-      let dispatcher: Dispatcher | undefined;
       let sites: Sites | undefined;
       let media: Media | undefined;
       const stamp = makeStampClock(sql);
@@ -709,6 +738,7 @@ export const runDaemon = (
           wanted: (tool) => Effect.sync(() => dispatcher?.waitsOn(`tool:${tool}`) === true),
           stamp,
           heldSince: opened.heldSince,
+          fullDisk: fullDisk.now,
           ...(toolSearch === undefined ? {} : { search: toolSearch }),
           onChange: hub.publish({ type: "queue", key: "" }),
           // Each step held on the tool shows its setup's progress.  Before

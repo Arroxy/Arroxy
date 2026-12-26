@@ -102,6 +102,7 @@ export const tagMessages: { readonly [tag: string]: string } = {
   unsupported: "A field or method this core doesn't know",
   invalid: "A value this core doesn't accept",
   stale: "A record changed since it was read",
+  disk_full: "The disk with the core's data had no room for it",
   not_built: "Known to this core but not built yet",
   // find's answers and watch's events
   records: "Whole records",

@@ -244,7 +244,7 @@ const draftNotBuilt = (draft: Obj, at: Path) => {
 export const isRefusal = (e: unknown): e is Refusal =>
   typeof e === "object" &&
   e !== null &&
-  ["unsupported", "invalid", "stale", "not_built"].includes(
+  ["unsupported", "invalid", "stale", "not_built", "disk_full"].includes(
     (e as { _tag?: unknown })._tag as string,
   );
 

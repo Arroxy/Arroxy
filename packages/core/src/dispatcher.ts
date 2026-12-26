@@ -966,6 +966,9 @@ export const makeDispatcher = Effect.fn(function* (
     // while a step that wasn't withdrawn, by a pause or a cancel, waits on it.
     waitsOn: (key: string) =>
       [...entries.values()].some((e) => e.held?.keys.includes(key) === true),
+    // The holds of `code` ready steps wait on now.
+    holdsOf: (code: string): ReadonlyArray<Hold> =>
+      [...entries.values()].flatMap((e) => (e.held?.code === code ? [e.held] : [])),
     // The ready steps held on `key`, those readied first ahead.
     heldOn: (key: string): ReadonlyArray<StepRef> =>
       [...entries.values()].filter((e) => e.held?.keys.includes(key) === true).map((e) => e.step),

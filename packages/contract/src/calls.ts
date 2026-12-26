@@ -195,6 +195,9 @@ export const Refusal = annotate(
       message: OwnText,
       changed: arr(struct({ ref: CoreRef, revision: Revision })),
     }),
+    // A write the disk with the core's data had no room for.  Of a call that
+    // names several things, some may be stored.
+    tagged("disk_full", { message: OwnText }),
   ]),
   { identifier: "Refusal" },
 );

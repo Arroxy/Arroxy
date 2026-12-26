@@ -1693,6 +1693,14 @@ export const notices = {
     "data",
     "Another program is holding Arroxy's database; downloads go on when it lets go",
   ),
+  // The core's record: the disk with the data folder refuses writes for want of
+  // room, until there is some again.  `downloads`: a download waits for room on
+  // the same disk too, so both are one trouble.
+  disk_full: c(
+    "data",
+    "The drive with Arroxy's data {downloads, select, true {and your downloads } other {}}is full, so nothing new can be saved. Free up some room: downloads then go on by themselves.",
+    { path: OwnText, downloads: Schema.Boolean },
+  ),
   // The core's record: Arroxy stopped in the middle of a reset (the
   // `reset_arroxy` record), and the next start ended it: the parts it put
   // back, and any that stayed, as one that had grown past the person's yes.
@@ -3223,6 +3231,9 @@ export const refusals = {
   invalid: e("Some values aren't ones this core accepts"),
   not_built: e("This core doesn't serve this yet"),
   stale: e("Changed since you last saw it; look again"),
+  disk_full: e(
+    "The drive with Arroxy's data is full, so this couldn't be saved. Free up some room, then try again.",
+  ),
 };
 
 // Why a resolved choice has its value, and why a question asks it.

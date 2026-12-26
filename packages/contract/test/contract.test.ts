@@ -64,7 +64,7 @@ const refusal = (method: string, json: unknown) => {
 const accepted = (method: string, json: unknown) => Result.isSuccess(decodeRequest(method, json));
 const has = (r: ReturnType<typeof refusal>, path: ReadonlyArray<string | number>, code?: string) =>
   r !== undefined &&
-  r._tag !== "stale" &&
+  "problems" in r &&
   r.problems.some((x) => same(x.path, path) && (code === undefined || x.code === code));
 type Json = Schema.Json;
 const at = "2026-11-05T10:00:00Z";
@@ -866,7 +866,7 @@ check(
   [r1, r2, wrongKind].every(
     (r) =>
       r !== undefined &&
-      r._tag !== "stale" &&
+      "problems" in r &&
       !contractWords.test(r.message) &&
       r.problems.every((x) => !contractWords.test(x.message)),
   ),

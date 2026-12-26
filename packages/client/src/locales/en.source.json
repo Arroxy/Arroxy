@@ -546,6 +546,10 @@
       "text": "Another program is holding Arroxy's database; downloads go on when it lets go",
       "note": "Notice that another program locks Arroxy's internal database file; downloads resume automatically when it is released."
     },
+    "disk_full": {
+      "text": "The drive with Arroxy's data {downloads, select, true {and your downloads } other {}}is full, so nothing new can be saved. Free up some room: downloads then go on by themselves.",
+      "note": "Notice at the top of the downloads: the drive that holds Arroxy's own files (its settings and the list of downloads) has no room left. {downloads} is 'true' when the person's downloads go to that same drive and wait for room there too. The notice goes away by itself once there is room."
+    },
     "reset_finished": {
       "text": "Arroxy stopped in the middle of a reset and has finished it: {parts}",
       "note": "Notice after a restart: the app was closed or crashed while it reset itself, and has now finished. {parts} is a list of what was reset, such as \"downloads list and sign-ins\"."
@@ -8322,6 +8326,10 @@
     "stale": {
       "text": "Changed since you last saw it; look again",
       "note": "The first line of a refusal, a short statement: nothing was saved, since what it would change has changed since the person last saw it. It may have been changed in another window, by a command or an agent, or by the app itself, as when a download finished. 'Look again' asks the person to check how it is now, then try again if they still want to."
+    },
+    "disk_full": {
+      "text": "The drive with Arroxy's data is full, so this couldn't be saved. Free up some room, then try again.",
+      "note": "Why something the person just pressed or typed did not work: the drive that holds Arroxy's own files has no room left. Nothing says how much of it was saved, so don't say that nothing changed."
     }
   },
   "takes": {

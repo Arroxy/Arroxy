@@ -21,6 +21,7 @@ import {
   Stream,
 } from "effect";
 import { TestClock } from "effect/testing";
+import { theDisk } from "./disk.ts";
 import { fileOps } from "../src/files.ts";
 import { type Dispatcher, makeDispatcher } from "../src/dispatcher.ts";
 import { type FolderState, folderOffline, homesOf, makeHost } from "../src/host.ts";
@@ -5788,37 +5789,6 @@ it.effect(
     }),
 );
 
-// The disk that holds the database.  It fills up at the `n`th write from
-// `fullAt(n)` on, and refuses each write, as SQLite does then, until `room`.
-const theDisk = Effect.map(
-  Effect.acquireRelease(
-    Effect.sync(() => {
-      const disk = { left: Number.POSITIVE_INFINITY };
-      const { all, run } = StatementSync.prototype;
-      const taken = (sql: string) => {
-        if (!/^\s*(WITH\b.*)?\b(INSERT|UPDATE|DELETE)\b/is.test(sql)) return;
-        if (disk.left <= 1) disk.left = 0;
-        else return void disk.left--;
-        throw Object.assign(new Error("database or disk is full"), { errcode: 13 });
-      };
-      StatementSync.prototype.all = function (this: StatementSync, ...args) {
-        taken(this.sourceSQL);
-        return all.apply(this, args as Parameters<typeof all>);
-      };
-      StatementSync.prototype.run = function (this: StatementSync, ...args) {
-        taken(this.sourceSQL);
-        return run.apply(this, args as Parameters<typeof run>);
-      };
-      return { disk, all, run };
-    }),
-    ({ all, run }) => Effect.sync(() => void Object.assign(StatementSync.prototype, { all, run })),
-  ),
-  ({ disk }) => ({
-    fullAt: (n: number) => void (disk.left = n),
-    room: () => void (disk.left = Number.POSITIVE_INFINITY),
-    isFull: () => disk.left === 0,
-  }),
-);
 // Every row stored of downloads and the library, but how often a person
 // wrote to a task.
 const storedIn = (h: Effect.Success<typeof setup>) =>
@@ -5886,13 +5856,13 @@ it.effect(
     }),
 );
 it.effect(
-  "a paste's Download that the disk cuts short once it is taken is never said to have failed: once there is room, by itself or as Download is pressed again, the list downloads the entries that were ticked, once, and an unticked link goes",
+  "a paste's Download that the disk cuts short once it is taken is never said to have failed: once there is room, by itself, as the core sees the room or as Download is pressed again, the list downloads the entries that were ticked, once, and an unticked link goes",
   () =>
     Effect.gen(function* () {
       const disk = yield* theDisk;
       const h = yield* setup;
       // Each try is cut a write later, once taken every third, until none is;
-      // every other one is pressed again.
+      // each goes on in another of the three ways than the one before it.
       for (let n = 1, taken = 0; ; n += taken === 0 ? 1 : 3) {
         const list = `PL${n}`;
         const { key, ids } = yield* pasted(h, [linkOf(list), linkOf(`other${n}`)]);
@@ -5926,9 +5896,12 @@ it.effect(
           yield* TestClock.adjust("1 minute");
           const { _tag, question } = yield* state;
           expect([_tag === "failed", question?.["pending"] ?? true]).toEqual([false, true]);
+          // Taken for room too early: it tries once and waits on.
+          yield* h.tasks().diskHasRoom;
           disk.room();
-          if (n % 2 === 0) expect(yield* press).toEqual(["changed", []]);
-          else yield* TestClock.adjust("30 seconds");
+          if (taken % 3 === 0) expect(yield* press).toEqual(["changed", []]);
+          else if (taken % 3 === 1) yield* TestClock.adjust("30 seconds");
+          else yield* h.tasks().diskHasRoom;
         }
         // All the paste's other tasks, once the unticked link went: the entry.
         yield* h.until(id, (x) =>

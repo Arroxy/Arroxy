@@ -142,6 +142,7 @@ import {
   watchTree,
   type WatchTree,
 } from "./files.ts";
+import type { FullDisk } from "./full-disk.ts";
 
 export type { Readied, ToolFailure } from "./tools.ts";
 
@@ -417,6 +418,8 @@ export interface HostMachine {
   // When another program began holding the database past db.ts's wait
   // limit, while it does; read from memory, never the database.
   readonly heldSince?: () => Micros | undefined;
+  // The disk with the database while it is full, read from memory too.
+  readonly fullDisk?: () => FullDisk | undefined;
   // Arroxy's own update check (update.ts), which Host keeps looking at
   // the install's feed on its route.
   readonly update?: UpdateCheck;
@@ -600,6 +603,7 @@ export type HostNotice = Omit<ToolsNotice, "code"> & {
     | "own_tool"
     | "own_tool_missing"
     | "database_held"
+    | "disk_full"
     | "usage_reports_unanswered"
     | "usage_reports_uses_unanswered"
     | "usage_reports_on"
@@ -2505,6 +2509,22 @@ export const makeHost = (
     const at = machine?.heldSince?.();
     return at === undefined ? [] : [{ id: "database_held", code: "database_held", params: {}, at }];
   };
+  // The disk with the database, full: only a person can make room.  No
+  // action: showing them the folder would offer its files to delete.
+  const fullNotice = (): ReadonlyArray<HostNotice> => {
+    const full = machine?.fullDisk?.();
+    if (full === undefined) return [];
+    const { at, folder, downloads } = full;
+    return [
+      {
+        id: "disk_full",
+        code: "disk_full",
+        params: { path: folder, downloads },
+        at,
+        needsPerson: true,
+      },
+    ];
+  };
   const ownNotices = (): ReadonlyArray<HostNotice> =>
     Object.entries(own()).flatMap(([tool, file]): ReadonlyArray<HostNotice> => {
       if (file === undefined) return [];
@@ -2538,6 +2558,7 @@ export const makeHost = (
       ]),
       ([t, w, r, f, up, fs, od, look]): ReadonlyArray<HostNotice> => [
         ...heldNotice(),
+        ...fullNotice(),
         ...fs,
         ...r,
         ...f,
