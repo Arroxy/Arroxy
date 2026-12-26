@@ -735,7 +735,7 @@ export function AddFlowProvider({
     let out: Sent = { out: "none" };
     const opened = composerOpened.current;
     const inputs = links.map((url) => ({ _tag: "link" as const, url }));
-    await by.options.lookUp(async (choices, own) => {
+    await by.options.lookUp(async (choices, own, sends) => {
       const profile = own ?? by.profile;
       const plan = await s.plan(
         {
@@ -755,6 +755,8 @@ export function AddFlowProvider({
       }
       if (stop.aborted) return undefined;
       const look = plan.actions?.find((a) => a.code === "look_up");
+      if (look?.call?._tag === "add")
+        sends((look.call.choices ?? {}) as { readonly [k: string]: unknown });
       // Set before sending: the watch may show the new paste before the add's answer comes. Each
       // send lets go only of what it set, which a newer one may have replaced.
       const opening = links.length > 1 ? { at: opened, over } : undefined;

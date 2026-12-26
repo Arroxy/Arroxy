@@ -161,12 +161,12 @@ export function PasteBar({
   const side = usePastePane();
   // What the work left for the bar meanwhile: the side pane, focus, Choose first's tasks.
   useAddFlowPane(side, ref, onChoose, pressing);
-  // A pasted link's Download in the pane waits while the bar's change is on its way.
+  // A pasted link's Download in the pane waits while the bar's change is on its way, or refused.
   const { setWriting } = side;
   useEffect(() => {
-    setWriting(!options.settled);
+    setWriting(!options.settled, options.refused);
     return () => setWriting(false);
-  }, [options.settled, setWriting]);
+  }, [options.settled, options.refused, setWriting]);
   const { several, setSeveral } = flow;
   // A file of links dropped anywhere on the queue, while no pane is open beside it, opens the
   // composer with it; with a pane open its own box takes drops, or it takes none.

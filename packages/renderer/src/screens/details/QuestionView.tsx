@@ -246,6 +246,7 @@ export function QuestionView({
   const isFile = own?.summary?.sort !== undefined;
   const statusText = useStatusText();
   const pasteSide = usePastePane();
+  const heldId = useId();
   const { stands, away } = useAway({ task: keep });
   // A link of a paste of several, chosen in the paste's pane: its picks are saved as they are
   // made and wait for the paste's Download, which sends them; it has no Download of its own.
@@ -650,6 +651,16 @@ export function QuestionView({
     : undefined;
   // A pasted link's Download waits while the paste bar's change to it is on its way.
   const barWrites = quiet && pasteSide.writing;
+  // Or while the bar shows a value the core refuses, which the foot and the button then say.
+  const barRefused = quiet ? pasteSide.refused : undefined;
+  const whyHeld =
+    barRefused &&
+    x.t("add.line.other", {
+      name: x.t(codeKey("value", `ChoiceKey.${barRefused.choice}`), {
+        defaultValue: barRefused.choice,
+      }),
+      value: unsavedText(barRefused.why),
+    });
   const held =
     added === 0 || picks.some((p) => p?.blocked) || partRefused !== undefined || barWrites;
   const offers = drafted?.actions ?? [];
@@ -788,9 +799,10 @@ export function QuestionView({
   const ask = useSizeAsk({
     list: prompt?.list.entryWord,
     size: asking ?? { known: false },
-    busy: sending,
-    problem,
-    onYes: () => void download(true, sized?.how),
+    busy: sending || (barWrites && whyHeld === undefined),
+    // While the bar shows a value the core refuses, the yes starts nothing, and says why.
+    problem: problem ?? whyHeld,
+    onYes: () => (barWrites ? undefined : void download(true, sized?.how)),
     onBack: () => {
       refocus.current = true;
       setSized(undefined);
@@ -993,6 +1005,10 @@ export function QuestionView({
           <span role="alert" className="text-destructive">
             {problem}
           </span>
+        ) : goesOn && whyHeld !== undefined ? (
+          <span role="status" className="text-destructive">
+            {whyHeld}
+          </span>
         ) : goesOn ? undefined : (
           x.t("question.heldForPaste")
         ),
@@ -1032,6 +1048,10 @@ export function QuestionView({
               problem ? (
                 <span role="alert" className="text-destructive">
                   {problem}
+                </span>
+              ) : whyHeld !== undefined ? (
+                <span id={heldId} role="status" className="text-destructive">
+                  {whyHeld}
                 </span>
               ) : copy ? (
                 <span role="status">
@@ -1108,6 +1128,8 @@ export function QuestionView({
                   </>
                 }
                 disabled={held}
+                why={whyHeld}
+                describedBy={whyHeld !== undefined && !problem ? heldId : undefined}
                 busy={sending}
                 onClick={() => void download(false)}
                 hint={{

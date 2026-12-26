@@ -74,6 +74,7 @@ import { SaidLines, ToastPlace, toastDuration } from "@/view/said";
 import { LAYER_PAD, ToastButtonRow } from "@/components/toast-parts";
 import { useLineText } from "@/view/refused";
 import type { ExploreToasts } from "@arroxy/client/explore";
+import type { Refused } from "@/view/layer";
 import {
   type At,
   FeedbackCtx,
@@ -380,7 +381,14 @@ function Frame({
   // the paste bar; opening a download's details takes the pane's place, and
   // the pane closes.
   const [pasteShows, setPasteShows] = useState<PasteShows>();
-  const [pasteWriting, setPasteWriting] = useState(false);
+  const [pasteWriting, setPasteWriting] = useState<{ writing: boolean; refused?: Refused }>({
+    writing: false,
+  });
+  const setWriting = useCallback(
+    (writing: boolean, refused?: Refused) =>
+      setPasteWriting({ writing, ...(refused && { refused }) }),
+    [],
+  );
   const [thisSlot, setThisSlot] = useState<HTMLElement | null>(null);
   const [thisForm, setThisForm] = useState<PaneShown>({ page: false, back: "", top: undefined });
   // The feedback form in the side pane, beside any screen and kept open
@@ -897,8 +905,9 @@ function Frame({
                             hide: hidePaste,
                             slot: thisSlot,
                             form: thisForm,
-                            writing: pasteWriting,
-                            setWriting: setPasteWriting,
+                            writing: pasteWriting.writing,
+                            refused: pasteWriting.refused,
+                            setWriting,
                           }}
                         >
                           <Split

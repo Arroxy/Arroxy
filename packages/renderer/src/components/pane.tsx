@@ -305,6 +305,7 @@ export function SplitButton({
   more,
   moreLabel,
   hint,
+  why,
   describedBy,
 }: {
   label: ReactNode;
@@ -312,6 +313,8 @@ export function SplitButton({
   /** What the main button does, and its shortcut, shown in its tooltip. */
   hint?: { readonly text: string; readonly keys: Keys };
   disabled?: boolean;
+  /** Why the main button is disabled: its hint then, for which it keeps the pointer and focus. */
+  why?: string | undefined;
   /** The id of the line that says why the main button is disabled. */
   describedBy?: string | undefined;
   /** The main action is on its way: off, keeping focus, and marked busy. */
@@ -339,10 +342,11 @@ export function SplitButton({
   const main = (
     <Button
       size="sm"
-      className={wraps}
+      // Held, it stays hoverable, so its hint says why; it is drawn dim all the same.
+      className={cn(wraps, why !== undefined && "opacity-50")}
       variant={variant}
       disabled={(disabled ?? false) || busy}
-      focusableWhenDisabled={busy}
+      focusableWhenDisabled={busy || why !== undefined}
       aria-busy={busy || undefined}
       aria-describedby={describedBy}
       aria-keyshortcuts={hint?.keys}
@@ -352,7 +356,11 @@ export function SplitButton({
   return (
     <ButtonGroup className="max-w-full shrink-0">
       {hint ? (
-        <Hinted hint={hint.text} keys={hint.keys} render={main}>
+        <Hinted
+          hint={why ?? hint.text}
+          {...(why === undefined ? { keys: hint.keys } : {})}
+          render={main}
+        >
           {label}
         </Hinted>
       ) : (

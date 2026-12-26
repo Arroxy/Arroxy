@@ -19,7 +19,7 @@ import {
   withoutAccepted,
   withoutHanded,
 } from "./choices";
-import { refusedBy } from "./refused";
+import { refusedBy, unsavedToast } from "./refused";
 import { profileActions } from "./slots";
 import { type ValueWords, valueText } from "./value";
 
@@ -170,9 +170,15 @@ export const pasteNotes = (
 
 /**
  * A look-up run with the options it sends and the profile it names, if
- * any, saying which add it made, none when it added nothing.
+ * any, saying which add it made, none when it added nothing. It calls `sends`
+ * with the choices the core sends it with, before it goes out: the core
+ * leaves out one it refuses.
  */
-type LookUp = (choices: Options, profile: string | undefined) => Promise<string | undefined>;
+type LookUp = (
+  choices: Options,
+  profile: string | undefined,
+  sends: (choices: Options) => void,
+) => Promise<string | undefined>;
 
 type Options = { readonly [k: string]: unknown };
 
@@ -189,6 +195,8 @@ type Sent = {
   readonly aside: boolean;
   /** The look-up sent before it whose own paste was still to show. */
   readonly before: Sent | undefined;
+  /** The choices it was sent without, as the core refuses them. */
+  refused?: Options;
   add?: string | undefined;
   /** It made no add, or its add is gone. */
   failed?: true;
@@ -242,14 +250,16 @@ const standing = (last: Sent | undefined, showing: string | undefined): Sent | u
  * A Download takes what the paste's adds hold, so it goes out only while
  * they hold what the bar shows: `settled`, or once `saved` answers, which
  * waits for that and says whether every change got there. Where one didn't,
- * a toast has said so and the Download isn't to go. `lost` counts those, for
- * a press that waits for more than the options.
+ * a toast has said so and the Download isn't to go. A value the core refuses
+ * stays with the bar, whose plan says why (`refused`), and `saved` says it too:
+ * the adds hold another. `lost` counts the changes that didn't get there, for a press
+ * that waits for more than the options.
  *
  * `inCore`: the adds the core holds, where `paste` leaves out one being cleared.
  */
 export function usePasteOptions(
   paste: ReadonlyArray<Add>,
-  s: Pick<Store, "getAdd" | "connection">,
+  s: Pick<Store, "getAdd" | "connection" | "toast">,
   inCore: ReadonlyArray<Add> = paste,
 ) {
   const first = paste[0];
@@ -259,6 +269,7 @@ export function usePasteOptions(
   const layer = useLayerWrites(
     paste.map((a) => ({ ref: a.ref, revision: a.revision })),
     withoutHanded(withoutAccepted((first?.spec.choices ?? {}) as Options), first?.handed),
+    { planned: true },
   );
   // What was changed and no add holds yet: the choices, null for one unset
   // since a look-up went out, and the profile.
@@ -282,8 +293,9 @@ export function usePasteOptions(
       (last.shown === undefined && last.before === undefined));
   // Whether the bar still shows the paste the last look-up was sent over.
   const over = !own && holds(last?.shown);
-  // The changes made since the look-up was sent, which its paste is still to be handed.
-  const since = last ? layerPatch(last.draft, draft) : {};
+  // The changes made since the look-up was sent, which its paste is still to be handed, and the
+  // values it was sent without, which are refused there too, so its Download is held.
+  const since = last ? { ...last.refused, ...layerPatch(last.draft, draft) } : {};
   const sincePicked = last && picked !== undefined && picked !== last.profile ? picked : undefined;
   // The profile written last, shown until the paste holds it or the write is lost.
   const wrote = useRef<{ readonly at: string; readonly profile: string; readonly lost: number }>(
@@ -338,12 +350,17 @@ export function usePasteOptions(
   const held = own
     ? sincePicked === undefined && !Object.keys(since).length
     : over && last!.aside && picked === undefined && !Object.keys(draft).length;
-  const settled = !paste.length || (layer.settled && held);
+  const landed = !paste.length || (layer.settled && held);
+  const refused = own || over ? layer.refused : undefined;
+  const settled = landed && refused === undefined;
+  const sayRefused = () => refused !== undefined && s.toast(unsavedToast(refused.why));
   const waiting = useRef<Array<{ readonly lost: number; readonly done: (all: boolean) => void }>>(
     [],
   );
   useEffect(() => {
-    if (settled) for (const w of waiting.current.splice(0)) w.done(w.lost === layer.lost);
+    if (!landed || !waiting.current.length) return;
+    sayRefused();
+    for (const w of waiting.current.splice(0)) w.done(settled && w.lost === layer.lost);
   });
   useEffect(
     () => () => {
@@ -356,16 +373,17 @@ export function usePasteOptions(
     values,
     coming: awaited !== undefined && !paste.length,
     // Read once the writes have landed, so one on its way never shows as a difference.
-    differs: (own ? settled : over && layer.settled)
-      ? pasteDiffers(paste)
-      : new Map<never, never>(),
+    differs: (own ? landed : over && layer.settled) ? pasteDiffers(paste) : new Map<never, never>(),
     saving: (own || over) && layer.saving,
     settled,
+    refused,
     lost: layer.lost,
-    saved: () =>
-      settled
-        ? Promise.resolve(true)
-        : new Promise<boolean>((done) => waiting.current.push({ lost: layer.lost, done })),
+    saved: () => {
+      if (!landed)
+        return new Promise<boolean>((done) => waiting.current.push({ lost: layer.lost, done }));
+      sayRefused();
+      return Promise.resolve(settled);
+    },
     change: own
       ? layer.onChange
       : (next: Options) => setDraft(last ? { ...draft, ...layerPatch(values, next) } : next),
@@ -401,7 +419,12 @@ export function usePasteOptions(
       };
       sent.current = mine;
       try {
-        mine.add = await run(own || over ? options : values, mine.profile);
+        const choices = own || over ? options : values;
+        mine.add = await run(choices, mine.profile, (sends) => {
+          mine.refused = Object.fromEntries(
+            Object.entries(choices).filter(([k]) => !Object.hasOwn(sends, k)),
+          );
+        });
       } finally {
         if (mine.add === undefined) mine.failed = true;
         sent.current = standing(sent.current, showing.current);
