@@ -1978,6 +1978,48 @@ it.effect(
     }),
 );
 
+// Bug: each write's copy had a name of its own, so one left by a Pause, or by a
+// core that ended, stayed in the person's folder for good, seen on Windows.
+it.effect(
+  "a Pause or a crash as a list's .m3u is made leaves no copy of it in the list's folder once it is written again",
+  () =>
+    Effect.gen(function* () {
+      const { library, restart, folder, making, work } = yield* setup;
+      yield* listed(library, five, "Five", ["a", "b"]);
+      const real = fileOps.createNew;
+      const reached = yield* Queue.unbounded<() => unknown>();
+      // The write stops where it makes its file: `make` makes it there.
+      const heldAt = (task: string, id: string) =>
+        Effect.gen(function* () {
+          yield* library.begin(entryOf(making, task, id, five, "Five"), 1);
+          fileOps.createNew = (p, text) =>
+            p.endsWith(".m3u")
+              ? new Promise<never>(() => Queue.offerUnsafe(reached, () => real(p, text)))
+              : real(p, text);
+          const video = yield* Effect.forkChild(deliverEntry(library, work, task, id));
+          const make = yield* Queue.take(reached);
+          fileOps.createNew = real;
+          return { video, make: Effect.promise(async () => void (await make())) };
+        });
+      const inList = () => filesIn(path.join(folder, "Five"));
+      yield* Effect.gen(function* () {
+        // Paused, and the system makes the file all the same.
+        const paused = yield* heldAt("t1", "a");
+        yield* Fiber.interrupt(paused.video);
+        yield* paused.make;
+        expect(inList()).toHaveLength(2);
+        yield* restart().writeDuePlaylists;
+        expect(inList()).toEqual(["Five.m3u", "Title a.mp4"]);
+        // Killed once it was made: nothing of that core runs after.
+        const killed = yield* heldAt("t2", "b");
+        yield* killed.make;
+        expect(inList()).toHaveLength(4);
+        yield* restart().writeDuePlaylists;
+        expect(inList()).toEqual(["Five.m3u", "Title a.mp4", "Title b.mp4"]);
+      }).pipe(Effect.ensuring(Effect.sync(() => (fileOps.createNew = real))));
+    }),
+);
+
 // Bug: with a large list downloading, each video stayed on "Moving to its
 // folder" through the writes of all those that finished before it.
 it.effect(

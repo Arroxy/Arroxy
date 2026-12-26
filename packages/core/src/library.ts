@@ -6207,12 +6207,15 @@ export const makeLibrary = (
         yield* sql`DELETE FROM library_making_files WHERE task = ${owner} AND source = ${row.source}`;
       }
       if ((yield* disk.mkdir(dir)) === "too_long") return true;
+      // The copy each write makes first has one name for the list and kind, so
+      // one that a stopped write left there, or that the system made after it was
+      // stopped, is known by its name and goes with the next write.
+      const tmp = path.join(dir, `.arroxy-m_${hashText(owner).slice(0, 16)}.m3u`);
+      const clear = Effect.ignore(disk.remove(tmp));
+      yield* clear;
       const text = yield* playlistText(list, kind, dir);
       const hash = hashText(text);
       if (ours !== undefined && ours.hash === hash && (yield* disk.exists(ours.path))) return true;
-      const tmp = path.join(dir, `.arroxy-${randomId("m")}.m3u`);
-      const made = yield* disk.createNew(tmp, text);
-      if (made !== "made") return made === "too_long";
       const tmpAt = yield* withinOf(tmp);
       const g: Member = {
         f: { output: "playlist", parts: [], at: tmp, within: tmpAt },
@@ -6223,17 +6226,24 @@ export const makeLibrary = (
       };
       // No numbered name staying free, as when a player saves its own copy
       // over each one, it can't be written: settled.
-      const placed = yield* placeFile(
-        owner,
-        g,
-        (n) => path.join(dir, `${numbered(stem, n)}.m3u`),
-        { list: owner },
-        ours,
-      ).pipe(
-        Effect.ensuring(Effect.ignore(disk.remove(tmp))),
-        Effect.catchDefect(() => Effect.succeed(undefined)),
-      );
-      if (placed === undefined) return true;
+      const placed = yield* Effect.gen(function* () {
+        let made = yield* disk.createNew(tmp, text);
+        // Made just now by the call of a stopped write.
+        if (made === "taken") {
+          yield* clear;
+          made = yield* disk.createNew(tmp, text);
+        }
+        if (made !== "made") return made;
+        return yield* placeFile(
+          owner,
+          g,
+          (n) => path.join(dir, `${numbered(stem, n)}.m3u`),
+          { list: owner },
+          ours,
+        ).pipe(Effect.catchDefect(() => Effect.succeed(undefined)));
+      }).pipe(Effect.ensuring(clear));
+      if (placed === "taken") return false;
+      if (placed === undefined || placed === "too_long") return true;
       if (placed._tag !== "placed") {
         if (placed.reason.code !== "path_too_long") return false;
         // A name the volume refuses as too long: its limit is learned, as a
