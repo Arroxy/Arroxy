@@ -1029,7 +1029,9 @@ const smallDrive = async (mb: number) => {
   return at!;
 };
 
-it.runIf(onCiWindows)(
+// Only an administrator may mount a drive, as GitHub's Windows machines are;
+// the project's own run their jobs as a standard user.
+it.runIf(onCiWindows && process.env["RUNNER_ENVIRONMENT"] === "github-hosted")(
   "an update with no room to unpack it ends with Windows' code for a full disk and leaves the installed Arroxy whole",
   async () => {
     await keepUserPath();
