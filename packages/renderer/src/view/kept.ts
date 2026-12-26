@@ -10,6 +10,15 @@ export const clearKept = (prefix: string) => {
   for (const k of kept.keys()) if (k.startsWith(prefix)) kept.delete(k);
 };
 
+/** What is kept under keys starting with `prefix`, as a call that puts back just that. */
+export const keptNow = (prefix: string): (() => void) => {
+  const was = [...kept].filter(([k]) => k.startsWith(prefix));
+  return () => {
+    clearKept(prefix);
+    for (const [k, v] of was) kept.set(k, v);
+  };
+};
+
 /** The value kept under `key`, undefined for none. */
 export const keptAt = <T>(key: string): T | undefined => kept.get(key) as T | undefined;
 

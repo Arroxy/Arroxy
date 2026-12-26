@@ -85,7 +85,7 @@ import { trashAction, useTrash, withFiles } from "@/view/trash";
 import { fileActions } from "@/view/fileActions";
 import { clearKept, keptAt, useKept } from "@/view/kept";
 import { useDoubleClick } from "@/components/list-grid";
-import { useGo } from "@/view/nav";
+import { useAway } from "@/view/away";
 import { unsaved, type Unsaved, unsavedBy, unsavedToast, useUnsavedText } from "@/view/refused";
 import { describedByHeld, heldWhy, heldWhyId, isHeld } from "@/view/held";
 import { siteLinkOf } from "@/view/link";
@@ -223,6 +223,7 @@ export function TaskDetails({
     void run(a, [], on);
     ran(a);
   };
+  const { stands } = useAway({ task: t.ref.id });
   const newLinkField = useNewLink();
   // The task whose choices the pane edits in place of its details.
   // One left half done, as by picking another row, is open again when its task is.
@@ -757,7 +758,10 @@ export function TaskDetails({
         key={q.opened}
         q={q}
         keep={t.ref.id}
-        onDone={onAnswered ?? onClose}
+        // An answer that lands once another row is picked leaves that row's pane open.
+        onDone={() => {
+          if (stands()) (onAnswered ?? onClose)();
+        }}
         {...(toPaste ? { onBack: toPaste.onClick } : {})}
         frame={frame}
         // Its Download again is the answer's own.
@@ -1265,21 +1269,28 @@ function SpeedLimit({ t, focus }: { t: Task; focus: object | undefined }) {
   const x = useText();
   const s = useStore();
   const [why, setWhy] = useState<Unsaved>();
+  const { away } = useAway({ task: t.ref.id, row: "speedLimit" });
+  const row = useRef<HTMLDivElement>(null);
   const whyId = useId();
   if (endStates.has(t.state._tag) && t.choicesReach !== "entries") return null;
   const own = t.spec.speedLimit;
   const follows = t.followsSpeedLimit;
   const from = own === undefined ? follows?.from : "own";
   const name = x.t("details.speedLimit");
-  // What wasn't saved stays in the field, saying why under it, until the next change.
+  // What wasn't saved stays in the field, saying why under it, until the next change.  Once the
+  // focus has left the field, a toast says it too: the press that left it may have closed the
+  // pane, or the download have ended, which takes the field away.
   const set = (v: number | undefined) => {
     setWhy(undefined);
     void unsaved(
       s.edit([{ ref: t.ref, patch: { speedLimit: v ?? null }, revision: t.revision }]),
-    ).then(setWhy);
+    ).then((no) => {
+      setWhy(no);
+      if (no && !row.current?.contains(document.activeElement)) away(no);
+    });
   };
   return (
-    <div className="flex items-baseline gap-3 py-1.5">
+    <div ref={row} className="flex items-baseline gap-3 py-1.5">
       <dt className="w-36 shrink-0 text-muted-foreground">{name}</dt>
       <dd className="min-w-0 flex-1">
         <SpeedField
@@ -1329,7 +1340,7 @@ function ChoicesEditor({
 }) {
   const x = useText();
   const s = useStore();
-  const go = useGo();
+  const { stands, away } = useAway({ task: t.ref.id });
   const tell = useTellReport();
   const unsavedText = useUnsavedText();
   const [problem, setProblem] = useState<ReactNode>();
@@ -1447,12 +1458,8 @@ function ChoicesEditor({
               // Another row picked meanwhile took this editor away: a toast says why then, and
               // its Show comes back to the change, unless Cancel let it go.
               const refused = (why: Unsaved) => {
-                if (title.current) setProblem(unsavedText(why));
-                else if (keptAt(editKey(t.ref.id)) !== undefined)
-                  s.toast({
-                    ...unsavedToast(why),
-                    show: () => go("queue", { task: t.ref.id }),
-                  });
+                if (stands()) setProblem(unsavedText(why));
+                else if (keptAt(editKey(t.ref.id)) !== undefined) away(why);
               };
               void s.edit([change as never]).then(
                 (r) => {

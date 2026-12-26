@@ -10,6 +10,7 @@
 // list and save offers, and which choices don't act. Rows the question
 // doesn't ask edit the download at once, as everywhere. In the side pane,
 // the answer's buttons sit in the pane's pinned footer.
+import { useAway } from "@/view/away";
 import { usePastePane } from "@/screens/queue/pastePane";
 import { codeKey } from "@arroxy/client/text";
 import { isPlace } from "@arroxy/contract/base";
@@ -18,13 +19,13 @@ import { type MouseEvent, type ReactNode, useEffect, useId, useRef, useState } f
 import { type More, PaneCommand, type PaneFoot, PaneFooter, SplitButton } from "@/components/pane";
 import { keysOf } from "@/commands/dispatch";
 import { useEdit } from "@/view/edit";
-import { clearKept, useKept } from "@/view/kept";
+import { clearKept, keptNow, useKept } from "@/view/kept";
 import { ChevronLeft, ChevronRight, Download, Hand, ListPlus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { PathEnd } from "@/components/coded";
 import { Button } from "@/components/ui/button";
 import { fromAnswer } from "@/view/ticks";
-import { inDownloadsOf } from "@/view/again";
+import { inDownloadsOf, inDownloadsToast } from "@/view/again";
 import { useActionText } from "@/view/action";
 import { useGo } from "@/view/nav";
 import { wholeOver } from "@arroxy/client/question";
@@ -216,6 +217,7 @@ export function QuestionView({
   const isFile = own?.summary?.sort !== undefined;
   const statusText = useStatusText();
   const pasteSide = usePastePane();
+  const { stands, away } = useAway({ task: keep });
   // A link of a paste of several, chosen in the paste's pane: its picks are saved as they are
   // made and wait for the paste's Download, which sends them; it has no Download of its own.
   const paste = usePaste();
@@ -494,19 +496,39 @@ export function QuestionView({
   // Held for the paste: each change is saved as it is made, never what it started from.
   const saving = JSON.stringify(save ? fillsOf(save) : null);
   const savedFrom = useRef(saving);
+  // Puts back the picks as last saved, which the paste's Download sends.
+  const lastSaved = useRef<() => void>(undefined);
+  // The saves sent so far, and whether the last of them was refused.
+  const savesSent = useRef(0);
+  const refused = useRef(false);
   useEffect(() => {
+    lastSaved.current ??= keptNow(kept);
     if (!save || saving === savedFrom.current) return;
     // At once, not after a pause: Back may close the view the next moment.
     savedFrom.current = saving;
+    const picked = keptNow(kept);
+    const nth = ++savesSent.current;
+    refused.current = false;
+    const told = (why: Unsaved | undefined) => {
+      if (why === undefined) lastSaved.current = picked;
+      // A later change carries this one's picks too, so its own answer tells.
+      if (nth !== savesSent.current) return;
+      refused.current = why !== undefined;
+      if (refused.current) lastSaved.current?.();
+      if (why === undefined || stands()) return setProblem(why && unsavedText(why));
+      away(why);
+    };
     void s.send(save, fillsOf(save)).then(
-      (r) => {
-        const why = unsavedIn(r);
-        setProblem(why ? unsavedText(why) : undefined);
-      },
-      (e) => setProblem(unsavedText(unsavedBy(e))),
+      (r) => told(unsavedIn(r)),
+      (e) => told(unsavedBy(e)),
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps -- what is saved is `saving`
   }, [saving]);
+  // Picks not saved stay on screen with why, but aren't what the view opens with next, though the
+  // list keeps them again as it draws more of its entries.
+  useEffect(() => {
+    if (refused.current) lastSaved.current?.();
+  });
   // What the composed answer holds at a prompt's slot: an asked how many's preselection, a number or all.
   const composed = (i: number) => {
     const v = slotValue(
@@ -544,7 +566,7 @@ export function QuestionView({
     // A late failure ends only its own wait, never a later one's, and says why.
     const failed = (why: Unsaved) => {
       setSentAt((t) => (t === looking ? undefined : t));
-      setProblem(unsavedText(why));
+      notSent(why);
     };
     setSentAt(looking);
     setProblem(undefined);
@@ -667,6 +689,7 @@ export function QuestionView({
     refocus.current = false;
     downloadAt.current?.querySelector("button")?.focus();
   }, [asking]);
+  const notSent = (why: Unsaved) => (stands() ? setProblem(unsavedText(why)) : away(why));
   // Sends the answer as picked, with the yes to its size when `yes`. The
   // question closes only once the answer lands; a big or uncounted list's
   // asks the yes first, and one refused or cut off says why in place, under
@@ -679,6 +702,13 @@ export function QuestionView({
     try {
       const f = fillsOf(how);
       const r = await s.send(how, yes && asking ? [...f, ...sizeYes(how, asking)] : f);
+      const no = unsavedIn(r);
+      // The question is still open, so what this would ask here, Download asks again there.
+      if (no && !stands())
+        return away(
+          no,
+          inDownloadsToast(r, (task) => go("queue", { task })),
+        );
       const size = sizeSkipped(r);
       if (size) {
         // A refusal beside the size to confirm says why now, under the ask.
@@ -695,14 +725,13 @@ export function QuestionView({
             .flatMap((k) => k.actions ?? [])
             .find((a) => a.code === "download_again" || a.code === "download_again_paused"),
         });
-      const why = unsavedIn(r);
-      if (why) return setProblem(unsavedText(why));
+      if (no) return setProblem(unsavedText(no));
       if (!goesOn) return done();
       // Answered: only its own pick goes.
       const { missing: _, ...rest } = byName;
       setByName(rest);
     } catch (e) {
-      setProblem(unsavedText(unsavedBy(e)));
+      notSent(unsavedBy(e));
     } finally {
       setSending(false);
     }
@@ -712,10 +741,10 @@ export function QuestionView({
     setCopy(undefined);
     try {
       const why = unsavedIn(await s.send(again));
-      if (why) return setProblem(unsavedText(why));
+      if (why) return notSent(why);
       done();
     } catch (e) {
-      setProblem(unsavedText(unsavedBy(e)));
+      notSent(unsavedBy(e));
     } finally {
       setSending(false);
     }
