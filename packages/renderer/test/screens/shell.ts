@@ -150,7 +150,7 @@ function standInMain() {
     canBack: false,
     canForward: false,
     loading: false,
-    adBlock: true,
+    adBlock: "on",
     pageZoom: 100,
   };
   // The renderer's listeners on a channel the main process sends on.
@@ -249,7 +249,7 @@ function standInMain() {
               : v._tag === "reload"
                 ? { problem: undefined }
                 : v._tag === "adBlock"
-                  ? { adBlock: v.on }
+                  ? { adBlock: v.on ? "on" : "off" }
                   : v._tag === "pageZoom"
                     ? { pageZoom: v.pageZoom }
                     : {},

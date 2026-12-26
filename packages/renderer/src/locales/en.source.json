@@ -6828,6 +6828,10 @@
       "text": "Address, or words to search for",
       "note": "Placeholder of the browser address bar: the person can type a web address or search words."
     },
+    "addressEmpty": {
+      "text": "Search {engine} or enter a web address",
+      "note": "Placeholder of the browser's address bar while it is empty; {engine} is the search engine's name, such as Google."
+    },
     "adBlock": {
       "text": "Block ads",
       "note": "Label of a switch in the browser toolbar that turns ad blocking on or off in Explore."
@@ -6839,6 +6843,14 @@
     "adBlockOff": {
       "text": "Not blocking ads",
       "note": "Tooltip or status text shown when ad blocking is currently off in Explore."
+    },
+    "adBlockStarts": {
+      "text": "Getting the list of ads to block",
+      "note": "Tooltip of the ad blocking button in Explore's toolbar for the moment between turning blocking on and the lists of ads being ready."
+    },
+    "adBlockFails": {
+      "text": "Can't block ads right now",
+      "note": "Tooltip of the ad blocking button in Explore's toolbar when blocking is on but the lists of ads couldn't be downloaded."
     },
     "pageZoom": {
       "text": "Page zoom: {zoom}",
@@ -6855,6 +6867,14 @@
     "zoomReset": {
       "text": "Reset",
       "note": "Menu item or button in Explore's zoom control that sets page zoom back to normal size (100%)."
+    },
+    "zoomPercent": {
+      "text": "Zoom, in percent",
+      "note": "Accessible name of the field in Explore's zoom control where the person types the page's zoom, such as 130."
+    },
+    "linkMenu": {
+      "text": "Tip: right-click a video's link on a page to download it without opening it.",
+      "note": "Line shown once in Explore, after the second download, pointing out the menu a right-click on a link opens."
     },
     "notTaken": {
       "text": "Arroxy can't download from this page",

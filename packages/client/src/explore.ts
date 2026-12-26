@@ -28,6 +28,17 @@ export type ExploreProblem =
   // shell tries again by itself.
   | { readonly code: "ad_lists_failed" };
 
+/** The sizes Explore's Larger and Smaller step through, in percent: Chrome's own, so they feel as in a browser. */
+const zoomSteps = [25, 33, 50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200, 250, 300, 400, 500];
+/** The smallest and the largest size Explore shows a page at, in percent. */
+export const zoomEnds = { least: zoomSteps[0]!, most: zoomSteps.at(-1)! };
+/** `percent` as a size Explore can show: whole, and between its ends. */
+export const zoomOf = (percent: number) =>
+  Math.min(zoomEnds.most, Math.max(zoomEnds.least, Math.round(percent)));
+/** The next step up or down from `zoom`, which may lie between two; at an end, that end. */
+export const zoomStep = (zoom: number, by: -1 | 1) =>
+  (by > 0 ? zoomSteps.find((z) => z > zoom) : zoomSteps.findLast((z) => z < zoom)) ?? zoomOf(zoom);
+
 /** An action done at a site where the person is signed in already. */
 export type AccessAction = typeof AccessAction.Type;
 const AccessAction = Schema.Literals(["get_access", "confirm_at_site"]);
@@ -44,7 +55,12 @@ export type ExploreState = {
   readonly canBack: boolean;
   readonly canForward: boolean;
   readonly loading: boolean;
-  readonly adBlock: boolean;
+  /**
+   * Whether ads are blocked: `starting` until the lists of them are here, and
+   * `failed` while they can't be fetched, when nothing is blocked. The shell
+   * tries again by itself.
+   */
+  readonly adBlock: "off" | "starting" | "on" | "failed";
   /** Page zoom, in percent. */
   readonly pageZoom: number;
   /** The site a sign-in action opened Explore for, until it signs in. */
@@ -95,7 +111,7 @@ export const ExploreVerb = Schema.Union([
   /** The person is done signing in, or gave up; the page stays. */
   Schema.TaggedStruct("endSignIn", {}),
   Schema.TaggedStruct("adBlock", { on: Schema.Boolean }),
-  /** In percent. */
+  /** In percent, taken as `zoomOf` gives it. */
   Schema.TaggedStruct("pageZoom", { pageZoom: Schema.Finite }),
   /**
    * A sign-in action's page (`sign_in`, `sign_in_other_account`,

@@ -9,7 +9,7 @@ const blank: ExploreState = {
   canBack: false,
   canForward: false,
   loading: false,
-  adBlock: false,
+  adBlock: "off",
   pageZoom: 100,
 };
 

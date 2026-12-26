@@ -27,14 +27,16 @@ import {
   Newspaper,
   Plus,
   RefreshCw,
+  RotateCcw,
   Shield,
+  ShieldAlert,
+  ShieldEllipsis,
   ShieldOff,
   Wand2,
   X,
   ZoomIn,
 } from "lucide-react";
 import { ButtonGroup } from "@/components/ui/button-group";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   OverPage,
   Tooltip,
@@ -59,6 +61,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { SidebarToggle } from "@/components/page";
 import type { HomeSite } from "@arroxy/client/names";
+import { zoomEnds, zoomStep } from "@arroxy/client/explore";
 import { useCountsOnce, useOff, usePopular, useStore } from "@/store";
 import { cn } from "@/lib/utils";
 import { useTallRow, useTopRow } from "@/view/topRow";
@@ -102,7 +105,13 @@ const signInLines = {
   get_access: "explore.gettingAccess",
 } as const;
 
-const pageZooms = [50, 67, 80, 90, 100, 110, 125, 150, 175, 200];
+// The shield says what happens to ads, never only what was asked for.
+const shields = {
+  off: { icon: ShieldOff, hint: "explore.adBlockOff" },
+  starting: { icon: ShieldEllipsis, hint: "explore.adBlockStarts" },
+  on: { icon: Shield, hint: "explore.adBlockOn" },
+  failed: { icon: ShieldAlert, hint: "explore.adBlockFails" },
+} as const;
 
 /** An icon-only toolbar button whose hint names what it does. */
 function IconButton({
@@ -110,6 +119,7 @@ function IconButton({
   label,
   pressed,
   disabled,
+  keepsFocus,
   onClick,
   children,
 }: {
@@ -117,6 +127,8 @@ function IconButton({
   label?: string;
   pressed?: boolean;
   disabled?: boolean;
+  /** One its own press can disable keeps the focus then. */
+  keepsFocus?: boolean;
   onClick: () => void;
   children: React.ReactNode;
 }) {
@@ -130,6 +142,9 @@ function IconButton({
           aria-pressed={pressed}
           aria-label={label ?? hint}
           disabled={disabled}
+          focusableWhenDisabled={keepsFocus}
+          // Kept focusable, it is only marked as off, so it is drawn so.
+          className="aria-disabled:opacity-50 aria-disabled:hover:bg-transparent"
           onClick={onClick}
         />
       }
@@ -139,75 +154,140 @@ function IconButton({
   );
 }
 
-/** The page's zoom: a magnifier that opens smaller, the percentage, larger and reset. */
-function PageZoom({ zoom, set }: { zoom: number; set: (z: number) => void }) {
+/**
+ * The page's zoom: a magnifier that opens Smaller, the percentage, Larger and
+ * Reset beside it, in the toolbar itself, since a popup would cover the very
+ * page the zoom changes. They stay until the magnifier is pressed again, or
+ * Escape. A percentage typed counts on Enter or once its field is left; what
+ * is no number, or Escape, puts the page's own back.
+ */
+function PageZoom({
+  zoom,
+  set,
+  open,
+  setOpen,
+}: {
+  zoom: number;
+  set: (z: number) => void;
+  open: boolean;
+  setOpen: (open: boolean) => void;
+}) {
   const x = useText();
-  const i = pageZooms.indexOf(zoom);
-  const step = (d: -1 | 1) => {
-    const at = i < 0 ? pageZooms.findIndex((z) => z > zoom) - (d < 0 ? 1 : 0) : i + d;
-    const z = pageZooms[Math.min(pageZooms.length - 1, Math.max(0, at))];
-    if (z !== undefined) set(z);
-  };
+  const [typed, setTyped] = useState<string>();
+  const magnifier = useRef<HTMLButtonElement>(null);
+  const field = useRef<HTMLInputElement>(null);
+  // While nothing is typed, the field's number is picked whole, for the next to replace it.
+  useEffect(() => {
+    if (typed === undefined && document.activeElement === field.current) field.current?.select();
+  }, [typed, zoom]);
   const label = x.t("explore.pageZoom", { zoom: x.percent(zoom / 100) });
-  const native = useNativeHint(label);
+  const take = () => {
+    // Its first number: "112.5" is 112, and Turkish writes "%112".
+    const percent = Number.parseInt(/\d+/.exec(typed ?? "")?.[0] ?? "", 10);
+    setTyped(undefined);
+    if (!Number.isNaN(percent) && percent !== zoom) set(percent);
+  };
   return (
-    <Popover>
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <PopoverTrigger
-              render={
-                <Button
-                  size="icon-sm"
-                  variant={zoom === 100 ? "ghost" : "secondary"}
-                  aria-label={label}
-                />
-              }
-            />
-          }
-          title={native}
-        >
-          <ZoomIn aria-hidden />
-        </TooltipTrigger>
-        <TooltipContent>{label}</TooltipContent>
-      </Tooltip>
-      <PopoverContent align="end" className="flex w-auto flex-row items-center gap-1 p-1.5">
-        <Button
-          size="icon-sm"
-          variant="ghost"
-          aria-label={x.t("explore.zoomOut")}
-          disabled={zoom <= pageZooms[0]!}
-          onClick={() => step(-1)}
-        >
-          <Minus aria-hidden />
-        </Button>
-        <span className="w-12 text-center text-sm tabular-nums" aria-live="polite">
-          {x.percent(zoom / 100)}
-        </span>
-        <Button
-          size="icon-sm"
-          variant="ghost"
-          aria-label={x.t("explore.zoomIn")}
-          disabled={zoom >= pageZooms[pageZooms.length - 1]!}
-          onClick={() => step(1)}
-        >
-          <Plus aria-hidden />
-        </Button>
-        <Button size="sm" variant="outline" disabled={zoom === 100} onClick={() => set(100)}>
-          {x.t("explore.zoomReset")}
-        </Button>
-      </PopoverContent>
-    </Popover>
+    <div
+      className="flex shrink-0 items-center gap-1"
+      onKeyDown={(ev) => {
+        if (ev.key !== "Escape" || !open) return;
+        // Its own step back: the next Escape is the window's.
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (typed !== undefined) return setTyped(undefined);
+        setOpen(false);
+        magnifier.current?.focus();
+      }}
+    >
+      <Hinted
+        hint={label}
+        render={
+          <Button
+            ref={magnifier}
+            size="icon-sm"
+            variant={open || zoom !== 100 ? "secondary" : "ghost"}
+            aria-expanded={open}
+            aria-label={label}
+            onClick={() => setOpen(!open)}
+          />
+        }
+      >
+        <ZoomIn aria-hidden />
+      </Hinted>
+      {open ? (
+        <div role="group" aria-label={label} className="flex items-center">
+          <IconButton
+            hint={x.t("explore.zoomOut")}
+            keepsFocus
+            disabled={zoom <= zoomEnds.least}
+            onClick={() => set(zoomStep(zoom, -1))}
+          >
+            <Minus aria-hidden />
+          </IconButton>
+          <Input
+            ref={field}
+            className="h-7 w-13 px-1 text-center text-xs tabular-nums md:text-xs"
+            inputMode="numeric"
+            aria-label={x.t("explore.zoomPercent")}
+            value={typed ?? x.percent(zoom / 100)}
+            onMouseDown={(ev) => {
+              if (typed !== undefined) return;
+              ev.preventDefault();
+              ev.currentTarget.focus();
+              ev.currentTarget.select();
+            }}
+            onFocus={(ev) => ev.currentTarget.select()}
+            onChange={(ev) => setTyped(ev.target.value)}
+            onBlur={take}
+            onKeyDown={(ev) => {
+              if (ev.key === "Enter" && !ev.nativeEvent.isComposing) take();
+            }}
+          />
+          <span className="sr-only" aria-live="polite">
+            {x.percent(zoom / 100)}
+          </span>
+          <IconButton
+            hint={x.t("explore.zoomIn")}
+            keepsFocus
+            disabled={zoom >= zoomEnds.most}
+            onClick={() => set(zoomStep(zoom, 1))}
+          >
+            <Plus aria-hidden />
+          </IconButton>
+          <IconButton
+            hint={x.t("explore.zoomReset")}
+            keepsFocus
+            disabled={zoom === 100}
+            onClick={() => set(100)}
+          >
+            <RotateCcw aria-hidden />
+          </IconButton>
+        </div>
+      ) : null}
+    </div>
   );
 }
 
-// Whether the spare-account notice was dismissed: a convenience of this window.
+// What this window remembers of the lines Explore says once: "1" at `spareKey`
+// once the spare-account one was dismissed; at `linkMenuKey` "1" after the first
+// Download pressed over the site's own page, "2" from the second, when the line on
+// the links' own menu shows, which does the same without opening each page, and
+// "3" once that was dismissed.
 const spareKey = "arroxy.explore.spareSeen";
-const spareSeen = () => {
+const linkMenuKey = "arroxy.explore.linkMenu";
+const remembered = (key: string) => {
   try {
-    return localStorage.getItem(spareKey) === "1";
+    return localStorage.getItem(key);
   } catch {
-    return false;
+    return null;
+  }
+};
+const remember = (key: string, value: string) => {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Said again next time.
   }
 };
 
@@ -515,7 +595,7 @@ const blankState: ExploreState = {
   canBack: false,
   canForward: false,
   loading: false,
-  adBlock: false,
+  adBlock: "off",
   pageZoom: 100,
 };
 
@@ -580,7 +660,9 @@ export function ExploreScreen({ downloads }: { downloads: OpenDownload }) {
   const x = useText();
   const go = useGo();
   const act = useAct(); // for a visit's download, tried again
-  const [spare, setSpare] = useState(!spareSeen());
+  const [spare, setSpare] = useState(remembered(spareKey) !== "1");
+  const [linkMenu, setLinkMenu] = useState(remembered(linkMenuKey) === "2");
+  const [zooming, setZooming] = useState(false);
   const explore = s.explore;
   const area = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -607,6 +689,7 @@ export function ExploreScreen({ downloads }: { downloads: OpenDownload }) {
   choiceNow.current = choice;
   // The shell's page is one the view opened, such as a video: Back there returns to the view.
   const returnable = !arroxy && opened !== undefined && e.url === opened;
+  const Shielded = shields[e.adBlock].icon;
   const arroxyNow = useRef(arroxy);
   arroxyNow.current = arroxy;
   // The keys and mouse buttons that move a page back, forward or reload it move the view's own places
@@ -839,6 +922,12 @@ export function ExploreScreen({ downloads }: { downloads: OpenDownload }) {
         s.send(now, anew ? againFills(now) : [], { shows: ["in_downloads"], ...told }),
       );
       const made = r?.added?.[0];
+      // Not over Arroxy's view, whose rows have menus of their own.
+      if (made !== undefined && !arroxyNow.current) {
+        const said = remembered(linkMenuKey);
+        if (said === "1") setLinkMenu(true);
+        if (said === null || said === "1") remember(linkMenuKey, said === null ? "1" : "2");
+      }
       // Choose… asks in the panel at once, unless the person left Explore meanwhile.
       if (made !== undefined && a === ask && shows.current !== undefined) openDownload(made);
       // The toolbar and its changes are another page's by now, or gone: a toast says instead that
@@ -998,7 +1087,13 @@ export function ExploreScreen({ downloads }: { downloads: OpenDownload }) {
           <form
             // At least so wide, and all of it still fits one row in a window as it first opens, also
             // beside the window's own buttons on Windows and Linux.
-            className="relative mx-1 min-w-[min(12rem,calc(100%-0.5rem))] flex-1"
+            className={cn(
+              "relative mx-1 flex-1",
+              // The open zoom takes its room from the address, so the page under them stays put.
+              zooming
+                ? "min-w-[min(5rem,calc(100%-0.5rem))]"
+                : "min-w-[min(12rem,calc(100%-0.5rem))]",
+            )}
             // An address reads left to right in every language, its lock beside its start.
             dir="ltr"
             onSubmit={(ev) => {
@@ -1019,7 +1114,13 @@ export function ExploreScreen({ downloads }: { downloads: OpenDownload }) {
                 aria-hidden
               />
             ) : null}
-            <AddressInput address={address} label={x.t("explore.address")} />
+            <AddressInput
+              address={address}
+              label={x.t("explore.address")}
+              empty={x.t("explore.addressEmpty", {
+                engine: x.t(`settings.engine.${engineOf(s.prefs.searchEngine)}`),
+              })}
+            />
           </form>
           {viewOn ? (
             <ViewSwitch
@@ -1029,14 +1130,19 @@ export function ExploreScreen({ downloads }: { downloads: OpenDownload }) {
             />
           ) : null}
           <IconButton
-            hint={x.t(e.adBlock ? "explore.adBlockOn" : "explore.adBlockOff")}
+            hint={x.t(shields[e.adBlock].hint)}
             label={x.t("explore.adBlock")}
-            pressed={e.adBlock}
-            onClick={() => explore.do({ _tag: "adBlock", on: !e.adBlock })}
+            pressed={e.adBlock !== "off"}
+            onClick={() => explore.do({ _tag: "adBlock", on: e.adBlock === "off" })}
           >
-            {e.adBlock ? <Shield aria-hidden /> : <ShieldOff aria-hidden />}
+            <Shielded className={e.adBlock === "failed" ? "text-warning" : undefined} aria-hidden />
           </IconButton>
-          <PageZoom zoom={e.pageZoom} set={(z) => explore.do({ _tag: "pageZoom", pageZoom: z })} />
+          <PageZoom
+            zoom={e.pageZoom}
+            set={(z) => void explore.do({ _tag: "pageZoom", pageZoom: z })}
+            open={zooming}
+            setOpen={setZooming}
+          />
           {/* On a narrow toolbar the two adds show only their icons (their words stay for readers), so it stays one line. */}
           <ButtonGroup className="ms-1 shrink-0">
             {item && list ? (
@@ -1265,16 +1371,31 @@ export function ExploreScreen({ downloads }: { downloads: OpenDownload }) {
               className="shrink-0"
               onClick={() => {
                 setSpare(false);
-                try {
-                  localStorage.setItem(spareKey, "1");
-                } catch {
-                  /* shown again next time */
-                }
+                remember(spareKey, "1");
               }}
             >
               {x.t("explore.gotIt")}
             </Button>
           </div>
+        ) : linkMenu && !arroxy ? (
+          <Bar
+            look={looks.info}
+            actions={
+              <Button
+                size="xs"
+                variant="outline"
+                className="shrink-0"
+                onClick={() => {
+                  setLinkMenu(false);
+                  remember(linkMenuKey, "3");
+                }}
+              >
+                {x.t("explore.gotIt")}
+              </Button>
+            }
+          >
+            {x.t("explore.linkMenu")}
+          </Bar>
         ) : null}
       </div>
       <PageAndDownloads
@@ -1329,7 +1450,16 @@ export function ExploreScreen({ downloads }: { downloads: OpenDownload }) {
  * changes again.  The click that enters the field picks the whole address,
  * for a paste to replace, and Escape puts the page's address back.
  */
-function AddressInput({ address, label }: { address: string; label: string }) {
+function AddressInput({
+  address,
+  label,
+  empty,
+}: {
+  address: string;
+  label: string;
+  /** What the field says while nothing is in it. */
+  empty: string;
+}) {
   const [typed, setTyped] = useState<string>();
   const field = useRef<HTMLInputElement>(null);
   // The address being typed over, while one is; and whether the text was sent.
@@ -1415,7 +1545,8 @@ function AddressInput({ address, label }: { address: string; label: string }) {
         // The field keeps the focus, so the next click is the one that enters it.
         entering.current = true;
       }}
-      className="h-8 ps-8 font-mono text-xs"
+      className="h-8 ps-8 font-mono text-xs placeholder:font-sans placeholder:[unicode-bidi:plaintext]"
+      placeholder={empty}
       aria-label={label}
     />
   );

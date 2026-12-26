@@ -473,7 +473,7 @@ it("Explore refuses a verb or a place from the page in a shape the bridge doesn'
 
 // A route through an HTTP proxy that asks for an account (407), as a
 // company's does: the account the route's address carries answers it.
-it("behind a proxy that asks for an account, Explore's ad blocker asks for its lists with the route's account, as its pages do", async () => {
+it("behind a proxy that asks for an account, Explore's ad blocker asks for its lists with the route's account, as its pages do, and says it can't block ads when none comes", async () => {
   const { scenario, page } = await open("held-step");
   // Asks every request without an account for one; records the one it then gets.
   const proxy = http.createServer((_req, res) => res.writeHead(502).end());
@@ -517,6 +517,7 @@ it("behind a proxy that asks for an account, Explore's ad blocker asks for its l
   );
   await explore(page, "do", { _tag: "adBlock", on: true });
   expect(await answered).toBe(`Basic ${Buffer.from("ann:s:cret").toString("base64")}`);
+  expect(((await explore(page, "state")) as { readonly adBlock: unknown }).adBlock).toBe("failed");
 });
 
 // Runs `ask` in a page or a frame: what each address gave, "read" or "refused".

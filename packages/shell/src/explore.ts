@@ -51,6 +51,7 @@ import type {
   ExploreToasts,
   ExploreVerb,
 } from "@arroxy/client/explore";
+import { zoomOf, zoomStep } from "@arroxy/client/explore";
 import {
   cookiesToClear,
   cookiesToTake,
@@ -70,7 +71,6 @@ import {
   spaced,
   waitsForExplore,
   withoutPartitioned,
-  zooms,
 } from "./exploreRules.ts";
 import { popupPreferences, popupWindow } from "./explorePopup.ts";
 import { pressesIn } from "./presses.ts";
@@ -269,7 +269,7 @@ export const explore = (opts: {
       }
     | undefined;
   let adBlock = kept.adBlock === true;
-  let pageZoom = zooms.includes(kept.pageZoom ?? 0) ? kept.pageZoom! : 100;
+  let pageZoom = zoomOf(kept.pageZoom ?? 100);
   let fullscreen = false;
   let proxyAuth: { readonly username?: string; readonly password?: string } = {};
   let routeProblem: ExploreProblem | undefined;
@@ -280,17 +280,24 @@ export const explore = (opts: {
     ExploreAsk & { readonly by: string; readonly url: string; readonly call: unknown }
   > = [];
   let lastAsk = 0;
-  let adProblem: ExploreProblem | undefined;
+  // Whether the ad lists stop requests now, or couldn't be fetched.
+  let adsStopped = false;
+  let adsFailed = false;
+  const ads = (): ExploreState["adBlock"] =>
+    !adBlock ? "off" : adsStopped ? "on" : adsFailed ? "failed" : "starting";
 
   const state = (): ExploreState => {
     const wc = view?.webContents;
-    const problem = routeProblem ?? pageProblem ?? (adBlock ? adProblem : undefined);
+    const problem =
+      routeProblem ??
+      pageProblem ??
+      (ads() === "failed" ? ({ code: "ad_lists_failed" } as const) : undefined);
     return {
       url: asked ?? (wc?.getURL() || kept.url || ""),
       canBack: wc?.navigationHistory.canGoBack() ?? false,
       canForward: wc?.navigationHistory.canGoForward() ?? false,
       loading: wc?.isLoading() ?? false,
-      adBlock,
+      adBlock: ads(),
       pageZoom,
       ...(signingIn === undefined
         ? {}
@@ -400,11 +407,15 @@ export const explore = (opts: {
         async (url: string) => {
           const r = await listFetch(url);
           if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`);
-          return r;
+          const text = await r.text();
+          if (text.trimStart().startsWith("<")) throw new Error(`${url}: a web page, no list`);
+          return new Response(text);
         },
         adsAndTrackingLists,
         { loadCosmeticFilters: false, loadNetworkFilters: true },
       );
+      // A page a network answers with in the lists' place reads as a few odd rules.
+      if (b.getFilters().networkFilters.length < 1_000) throw new Error("no list of ads came");
       await fs.promises.writeFile(listsFile, b.serialize()).catch(() => {});
       return b;
     } catch (e) {
@@ -418,26 +429,32 @@ export const explore = (opts: {
   const blockAds = async () => {
     if (!adBlock) {
       look.ads(undefined);
+      adsStopped = false;
       return;
     }
     if (blocker === undefined && Date.now() - failedAt < listsRetry) return;
     blocker ??= lists();
-    const had = adProblem;
+    const had = ads();
     try {
       const b = await blocker;
-      adProblem = undefined;
-      if (adBlock) look.ads(b);
+      adsFailed = false;
+      if (adBlock) {
+        look.ads(b);
+        adsStopped = true;
+      }
     } catch (e) {
       console.error("Explore's ad lists:", e);
       blocker = undefined;
       failedAt = Date.now();
-      adProblem = { code: "ad_lists_failed" };
+      adsFailed = true;
       setTimeout(() => void (adBlock && blockAds()), listsRetry + 1_000);
     }
-    if (adProblem?.code !== had?.code) tell();
+    if (ads() !== had) tell();
   };
   if (adBlock) void blockAds();
   const setAdBlock = (on: boolean) => {
+    // Turned on past the wait, the lists are asked for again at once.
+    if (on && Date.now() - failedAt >= listsRetry) adsFailed = false;
     adBlock = on;
     keep({ adBlock });
     tell();
@@ -478,9 +495,8 @@ export const explore = (opts: {
     tell();
   };
   const step = (d: -1 | 1) => {
-    const i = zooms.indexOf(pageZoom);
-    const z = zooms[Math.min(zooms.length - 1, Math.max(0, i + d))];
-    if (z !== undefined && z !== pageZoom) zoomTo(z);
+    const z = zoomStep(pageZoom, d);
+    if (z !== pageZoom) zoomTo(z);
   };
 
   // ---- Downloads.
@@ -1113,7 +1129,7 @@ export const explore = (opts: {
         case "adBlock":
           return setAdBlock(verb.on);
         case "pageZoom":
-          if (zooms.includes(verb.pageZoom)) zoomTo(verb.pageZoom);
+          zoomTo(zoomOf(verb.pageZoom));
           return;
         case "push":
           return void (await within(5_000, pushes.now()));

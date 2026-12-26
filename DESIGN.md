@@ -895,6 +895,14 @@ The page is a native view, drawn over everything of the window's, so whatever op
 A menu may; a hint may not, since the pointer passes over the toolbar all the time while a video plays.
 So there the pointer gets the computer's own hint (`title`), and the keyboard gets the usual one beside its button, over the toolbar, on one line that is cut where the toolbar ends.
 
+For the same reason the page's zoom opens in the toolbar and not in a popup, which would cover the very page it changes.
+It takes its room from the address, so the page stays where it was, and stays open until it is closed.
+
+**The shield says what happens to ads, not what was asked for**: on, off, getting its lists, or unable to block, in amber; the line under the toolbar says why, unless the page itself has a problem to tell.
+Before, it said it blocked ads while it had no lists and blocked none.
+
+**The links' own menu is told of once**, on the second Download pressed over a site's page: only then has someone done the long way what the menu does without opening each page.
+
 **The Downloads panel stands beside Explore's page**, under the toolbar, so the address keeps its width and the button that shows and hides it stays where it was pressed.
 It holds the filters and the list alone, since the address bar is Explore's way to add, and what a row opens shows in it, with Back, so the site stays in sight.
 It is hidden until the first download is added there, which brings it out, and from then on it stays as the person left it; hidden, its button counts the downloads that run and those that need them.
