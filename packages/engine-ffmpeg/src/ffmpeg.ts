@@ -31,6 +31,7 @@ import type {
 } from "@arroxy/engine/processor";
 import { LOUDNESS_TARGET, replayGain } from "@arroxy/engine/processor";
 import { ARTISTS_TAG, artistsWay, namesOf, packArtists, splitArtists } from "./artists-tag.ts";
+import { asLyricsFrame, isLyricsKey, LYRICS_LANGUAGE, lyricsKey } from "./lyrics-tag.ts";
 import { boxAt, freeformEdit, type FreeformTag, freeformTags, type TopBox } from "./mp4-tags.ts";
 import {
   Spawner,
@@ -113,7 +114,13 @@ interface Probed {
     readonly bit_rate?: string;
     readonly channels?: number;
     readonly tags?: { readonly language?: string; readonly title?: string } & TagsRead;
-    readonly disposition?: { readonly attached_pic?: number };
+    readonly disposition?: {
+      readonly attached_pic?: number;
+      readonly default?: number;
+      readonly comment?: number;
+      readonly visual_impaired?: number;
+      readonly descriptions?: number;
+    };
   }>;
   readonly format?: {
     readonly format_name?: string;
@@ -171,6 +178,16 @@ const songOf = (p: Probed): SongTags | undefined => {
     date: text("date") ?? text("year"),
   });
   return Object.keys(song).length === 0 ? undefined : song;
+};
+
+// The words `p`'s tags hold (`Inspected.lyrics`), a line's end in each as one
+// newline.  Ogg keeps the file's tags on its sound track.
+const lyricsOf = (p: Probed): Inspected["lyrics"] => {
+  for (const t of [p.format?.tags, ...(p.streams ?? []).map((s) => s.tags)])
+    for (const [key, v] of Object.entries(t ?? {}))
+      if (isLyricsKey(key) && typeof v === "string" && v.trim() !== "")
+        return { text: v.replace(/\r\n?/g, "\n"), key };
+  return undefined;
 };
 
 // The tag of Arroxy's own holding its key for the item (`Tags.item`).
@@ -355,6 +372,16 @@ const inspectedOf = (p: Probed): Inspected | undefined => {
         channels: kind === "sound" ? numberOf(s.channels) : undefined,
         language: kind === "cover" ? undefined : languageOf(s.tags?.language),
         title: kind === "subtitle" || kind === "sound" ? s.tags?.title : undefined,
+        plays: kind === "sound" && s.disposition?.default === 1 ? true : undefined,
+        aside:
+          kind === "sound" &&
+          [
+            s.disposition?.comment,
+            s.disposition?.visual_impaired,
+            s.disposition?.descriptions,
+          ].includes(1)
+            ? true
+            : undefined,
       }),
     ];
   });
@@ -376,6 +403,7 @@ const inspectedOf = (p: Probed): Inspected | undefined => {
     streams,
     song: songOf(p),
     artistsApart: hasArtistsApart(p) ? true : undefined,
+    lyrics: lyricsOf(p),
     comment:
       p.format?.format_name === "ogg"
         ? readTag(p.streams?.map((s) => s.tags) ?? [], "comment")
@@ -573,77 +601,201 @@ const subtitleEncoders: Readonly<
 > = { timed_text: "mov_text", vtt: "webvtt", srt: "srt" };
 const lossy: ReadonlySet<AudioCodec> = new Set(["aac", "mp3", "opus", "vorbis", "ac3", "eac3"]);
 
-// ISO 639-2/B codes for the ISO 639-1 languages most sites tag, and the
-// /T codes where they differ.  Matroska's TrackLanguage is ISO 639-2/B,
-// and FFmpeg writes the tag there as given (matroskaenc.c); MP4's `mdhd`
-// takes ISO 639-2/T, packed from exactly three letters, so a two-letter
-// tag there is lost (movenc.c, isom.c).
+// The ISO 639-2/B code of every ISO 639-1 language, and the /T codes where
+// they differ.  Matroska's TrackLanguage is ISO 639-2/B, and FFmpeg writes
+// the tag there as given (matroskaenc.c); MP4's `mdhd` takes ISO 639-2/T,
+// packed from exactly three letters, so a two-letter tag there is lost
+// (movenc.c, isom.c).
 const iso639b: Readonly<Record<string, string>> = {
+  aa: "aar",
+  ab: "abk",
+  ae: "ave",
   af: "afr",
+  ak: "aka",
+  am: "amh",
+  an: "arg",
   ar: "ara",
+  as: "asm",
+  av: "ava",
+  ay: "aym",
   az: "aze",
+  ba: "bak",
   be: "bel",
   bg: "bul",
+  bh: "bih",
+  bi: "bis",
+  bm: "bam",
   bn: "ben",
+  bo: "tib",
+  br: "bre",
+  bs: "bos",
   ca: "cat",
+  ce: "che",
+  ch: "cha",
+  co: "cos",
+  cr: "cre",
   cs: "cze",
+  cu: "chu",
+  cv: "chv",
   cy: "wel",
   da: "dan",
   de: "ger",
+  dv: "div",
+  dz: "dzo",
+  ee: "ewe",
   el: "gre",
   en: "eng",
+  eo: "epo",
   es: "spa",
   et: "est",
   eu: "baq",
   fa: "per",
+  ff: "ful",
   fi: "fin",
+  fj: "fij",
+  fo: "fao",
   fr: "fre",
+  fy: "fry",
   ga: "gle",
+  gd: "gla",
   gl: "glg",
+  gn: "grn",
+  gu: "guj",
+  gv: "glv",
+  ha: "hau",
   he: "heb",
   hi: "hin",
+  ho: "hmo",
   hr: "hrv",
+  ht: "hat",
   hu: "hun",
   hy: "arm",
+  hz: "her",
+  ia: "ina",
   id: "ind",
+  ie: "ile",
+  ig: "ibo",
+  ii: "iii",
+  ik: "ipk",
+  io: "ido",
   is: "ice",
   it: "ita",
+  iu: "iku",
   ja: "jpn",
   jv: "jav",
   ka: "geo",
+  kg: "kon",
+  ki: "kik",
+  kj: "kua",
   kk: "kaz",
+  kl: "kal",
+  km: "khm",
+  kn: "kan",
   ko: "kor",
+  kr: "kau",
+  ks: "kas",
+  ku: "kur",
+  kv: "kom",
+  kw: "cor",
+  ky: "kir",
+  la: "lat",
+  lb: "ltz",
+  lg: "lug",
+  li: "lim",
+  ln: "lin",
+  lo: "lao",
   lt: "lit",
+  lu: "lub",
   lv: "lav",
+  mg: "mlg",
+  mh: "mah",
+  mi: "mao",
   mk: "mac",
+  ml: "mal",
+  mn: "mon",
+  mr: "mar",
   ms: "may",
+  mt: "mlt",
+  my: "bur",
+  na: "nau",
   nb: "nob",
+  nd: "nde",
+  ne: "nep",
+  ng: "ndo",
   nl: "dut",
   nn: "nno",
   no: "nor",
+  nr: "nbl",
+  nv: "nav",
+  ny: "nya",
+  oc: "oci",
+  oj: "oji",
+  om: "orm",
+  or: "ori",
+  os: "oss",
+  pa: "pan",
+  pi: "pli",
   pl: "pol",
+  ps: "pus",
   pt: "por",
+  qu: "que",
+  rm: "roh",
+  rn: "run",
   ro: "rum",
   ru: "rus",
+  rw: "kin",
+  sa: "san",
+  sc: "srd",
+  sd: "snd",
+  se: "sme",
+  sg: "sag",
+  si: "sin",
   sk: "slo",
   sl: "slv",
+  sm: "smo",
+  sn: "sna",
+  so: "som",
   sq: "alb",
   sr: "srp",
+  ss: "ssw",
+  st: "sot",
+  su: "sun",
   sv: "swe",
   sw: "swa",
   ta: "tam",
   te: "tel",
+  tg: "tgk",
   th: "tha",
+  ti: "tir",
+  tk: "tuk",
   tl: "tgl",
+  tn: "tsn",
+  to: "ton",
   tr: "tur",
+  ts: "tso",
+  tt: "tat",
+  tw: "twi",
+  ty: "tah",
+  ug: "uig",
   uk: "ukr",
   ur: "urd",
   uz: "uzb",
+  ve: "ven",
   vi: "vie",
+  vo: "vol",
+  wa: "wln",
+  wo: "wol",
+  xh: "xho",
   yi: "yid",
+  yo: "yor",
+  za: "zha",
   zh: "chi",
+  zu: "zul",
 };
 const iso639t: Readonly<Record<string, string>> = {
+  tib: "bod",
+  mao: "mri",
+  bur: "mya",
   cze: "ces",
   wel: "cym",
   ger: "deu",
@@ -816,9 +968,20 @@ const ownParams: Readonly<Record<Encode["codec"], string>> = {
   av1: "-svtav1-params:v:0",
 };
 
-// The filters of a conversion's picture: even sizes, and SDR when asked.
+// The filters of a conversion's picture: a lower frame rate and SDR when
+// asked, and even sizes.  A lower rate is made here, the frames first put at
+// their own steady rate: `-r` alone keeps two neighbours at the start and ends
+// two frames after the sound, and one `fps` keeps frames at uneven steps where
+// the file rounds its times to the millisecond, as WebM does (measured with
+// FFmpeg 9.0.2).
 const convertFilter = (e: Encode): string =>
-  e.sdr === true ? [evenSize, toSdr, ...dropHdr10].join(",") : evenSize;
+  [
+    ...(e.loweredFrom === undefined || e.frameRate === undefined
+      ? []
+      : [`fps=${e.loweredFrom}`, `fps=${e.frameRate}`]),
+    evenSize,
+    ...(e.sdr === true ? [toSdr, ...dropHdr10] : []),
+  ].join(",");
 
 // The output picture's options for a conversion, each for its first
 // picture stream alone, so a cover stays copied.  `filtered`: the picture
@@ -1212,7 +1375,7 @@ type InputCut = {
 const firstPicture = (m: Pick<Make, "inputs">): number =>
   m.inputs.findIndex((input) => input.streams.some((s) => s.kind === "picture"));
 
-type Tagged = Pick<Make, "tags" | "container" | "cover">;
+type Tagged = Pick<Make, "tags" | "lyrics" | "container" | "cover">;
 // An MP3 with a cover is given ID3v2.3 tags, any other ID3v2.4's.
 const olderId3 = (m: Tagged): boolean => m.cover !== undefined && m.container === "mp3";
 // The artists `m` writes one by one, and how its container holds them; none
@@ -1228,7 +1391,10 @@ const artistsApart = (m: Tagged) => {
 // (movenc.c, id3v2enc.c, vorbiscomment.c, matroskaenc.c).
 const songKeys = new Set(["title", "artist", "album_artist", "album", "track", "date"]);
 const tagPairs = (m: Tagged): ReadonlyArray<readonly [string, string]> => {
-  if (m.tags === undefined || m.tags === "none") return [];
+  const key = lyricsKey(m.container);
+  const text = m.lyrics?.text?.replaceAll("\0", "") ?? "";
+  const words = m.tags === "none" || key === undefined || text === "" ? [] : [[key, text] as const];
+  if (m.tags === undefined || m.tags === "none") return words;
   const t = m.tags;
   const c = m.container;
   const apart = artistsApart(m);
@@ -1257,11 +1423,14 @@ const tagPairs = (m: Tagged): ReadonlyArray<readonly [string, string]> => {
     ...(mp4 ? [] : ([[ITEM_TAG, t.item]] as const)),
   ];
   // No argument and no tag holds a NUL.
-  return pairs.flatMap(([k, v]) => {
-    const text = v === undefined ? "" : String(v).replaceAll("\0", "");
-    const out = v === "" && (k === "artist" || k === "album_artist");
-    return text === "" && !out ? [] : [[k, text] as const];
-  });
+  return [
+    ...pairs.flatMap(([k, v]) => {
+      const text = v === undefined ? "" : String(v).replaceAll("\0", "");
+      const out = v === "" && (k === "artist" || k === "album_artist");
+      return text === "" && !out ? [] : [[k, text] as const];
+    }),
+    ...words,
+  ];
 };
 // The tags that go in the FFMETADATA file, for being too long to be
 // arguments: a Windows command line holds 32,767 characters in all, and an
@@ -1376,6 +1545,8 @@ export const makeArgs = (make: Make, run: ProcessorRun, prepared: Prepared = {})
           ? []
           : ["-ss", micros(firstFrame ?? one.from, Math.ceil)]),
         ...(one?.to === undefined ? [] : ["-to", micros(one.to, Math.floor)]),
+        // Its end is given as well as filtered: without it a lowered frame rate
+        // (`convertFilter`) repeats the last picture kept up to the input's end.
         ...(stretched?.at(-1)?.to === undefined || firstPicture(make) !== i
           ? []
           : ["-to", micros(stretched.at(-1)!.to!, Math.ceil)]),
@@ -1542,7 +1713,15 @@ export const makeArgs = (make: Make, run: ProcessorRun, prepared: Prepared = {})
     if (!long.includes(k)) args.push("-metadata", `${k}=${v}`);
     // Ogg keeps the file's tags on its sound track, and FFmpeg writes those a
     // track brings from its input over the file's.  Its other tags stay.
-    if (isOgg(c) && songKeys.has(k)) args.push("-metadata:s:a:0", `${k}=`);
+    if (isOgg(c) && (songKeys.has(k) || k === lyricsKey(c))) args.push("-metadata:s:a:0", `${k}=`);
+  }
+  // The words the first input's tags hold go where others take their place,
+  // under whatever key it has them, and where they are taken out.
+  const over = make.lyrics?.over;
+  if (over !== undefined && make.tags !== "none") {
+    const written = tagPairs(make).some(([k]) => k.toLowerCase() === over.toLowerCase());
+    if (!written) args.push("-metadata", `${over}=`);
+    if (isOgg(c) && !(written && over === lyricsKey(c))) args.push("-metadata:s:a:0", `${over}=`);
   }
   // FFmpeg reads several artists as one value or as the first alone, so
   // those of the file it copies tags from are left out, never written wrong.
@@ -1620,16 +1799,20 @@ const progressReader = (duration: number | undefined, report: Report) => {
 
 // A full drive, in FFmpeg's words.
 const NO_SPACE = /No space left on device/i;
+// A file past the largest its drive takes, 4 GB on FAT32, in the system's,
+// which end the line: a file may have them in its name.
+const TOO_BIG = /: File too large\s*$/i;
 // What FFmpeg's stderr says went wrong, in order: the first code whose
 // pattern matches any line wins.  Patterns are FFmpeg's own messages:
 // movenc.c, matroskaenc.c (WebM), mp3enc.c, oggenc.c and riffenc.c refuse
 // a codec their container can't hold; demuxers and decoders report a
 // broken input.  None is transient: the same inputs fail the same way.
 export const ffmpegErrors: ReadonlyArray<{
-  readonly code: "no_space" | "container" | "corrupt_input";
+  readonly code: "no_space" | "file_too_big" | "container" | "corrupt_input";
   readonly pattern: RegExp;
 }> = [
   { code: "no_space", pattern: NO_SPACE },
+  { code: "file_too_big", pattern: TOO_BIG },
   {
     code: "container",
     pattern:
@@ -1748,7 +1931,8 @@ export const classify = (
   const line = hit === undefined ? undefined : stderr.find((l) => hit.pattern.test(l));
   switch (hit?.code) {
     case "no_space":
-      return final("no_space");
+    case "file_too_big":
+      return final(hit.code);
     case "container":
       return final("container", {
         params: { container: make.container },
@@ -2431,8 +2615,26 @@ const divideArtists = (fsys: FileSystem.FileSystem, m: Make) => {
   ).pipe(Effect.catch(() => Effect.succeed(false)));
 };
 
+// Makes the words of an MP3 just made its lyrics (`asLyricsFrame`); false
+// when it couldn't.
+const frameLyrics = (fsys: FileSystem.FileSystem, m: Make) =>
+  m.container !== "mp3" || !tagPairs(m).some(([k]) => k === LYRICS_LANGUAGE)
+    ? Effect.succeed(true)
+    : Effect.scoped(
+        Effect.gen(function* () {
+          const f = yield* fsys.open(m.output, { flag: "r+" });
+          const patch = yield* asLyricsFrame((at, n) => readFull(f, at, n));
+          if (patch === undefined) return false;
+          yield* f.seek(BigInt(patch.at), "start");
+          yield* f.writeAll(patch.bytes);
+          yield* f.sync;
+          return true;
+        }),
+      ).pipe(Effect.catch(() => Effect.succeed(false)));
+
 // Makes `m`'s file.  One whose artists can't be written one by one is made
-// again with the line alone, never left with a value no player can read.
+// again with the line alone, and one whose words can't be made its lyrics
+// without them, never left with a value no player can read.
 const make = (
   spawn: Spawn,
   fsys: FileSystem.FileSystem,
@@ -2441,10 +2643,17 @@ const make = (
   report: Report,
 ) =>
   Effect.gen(function* () {
-    const done = yield* makeFile(spawn, fsys, m, run, report);
-    if ((yield* divideArtists(fsys, m)) || m.tags === undefined || m.tags === "none") return done;
-    const { artists: _, ...tags } = m.tags;
-    return yield* makeFile(spawn, fsys, { ...m, tags }, run, report);
+    let making = m;
+    for (;;) {
+      const done = yield* makeFile(spawn, fsys, making, run, report);
+      if (!(yield* divideArtists(fsys, making)) && typeof making.tags === "object") {
+        const { artists: _, ...tags } = making.tags;
+        making = { ...making, tags };
+      } else if (!(yield* frameLyrics(fsys, making)) && making.lyrics !== undefined) {
+        const { text: _, ...lyrics } = making.lyrics;
+        making = { ...making, lyrics };
+      } else return done;
+    }
   });
 
 const makeFile = (

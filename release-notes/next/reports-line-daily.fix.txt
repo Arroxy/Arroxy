@@ -1,0 +1,1 @@
+In a terminal, the reminder about usage reports now comes once a day, not after every download.

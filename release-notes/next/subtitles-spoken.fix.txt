@@ -1,0 +1,1 @@
+Subtitles set to come in your language now come in the language a video is spoken in when it has none in yours, for playlists and followed channels too. A new choice always takes the language it's spoken in.

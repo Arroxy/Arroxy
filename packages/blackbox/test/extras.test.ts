@@ -101,7 +101,7 @@ afterAll(async () => {
 
 describe("subtitles as files of their own", () => {
   it.live(
-    "takes uploaded tracks first, each language once and never machine-translated, as SRT",
+    "takes uploaded tracks first, each language once and never machine-translated, as SRT, and a search finds the video by what they say",
     () =>
       Effect.gen(function* () {
         const { task, out } = yield* add("subs", {
@@ -135,6 +135,10 @@ describe("subtitles as files of their own", () => {
           ["subtitle:en", "en", "delivered"],
           ["subtitle:de", "de", "delivered"],
         ]);
+        const said = yield* call("find", { of: { _tag: "result", where: { text: "cut once" } } });
+        expect(said["records"]).toContainEqual(
+          expect.objectContaining({ ref: rec["result"]["ref"], hits: expect.anything() }),
+        );
       }),
   );
 

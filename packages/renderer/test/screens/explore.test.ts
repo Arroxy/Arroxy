@@ -1,6 +1,6 @@
 // Explore's toolbar as a user downloads the page they are on, on a real core,
 // in a window with a stand-in for the desktop app's shell (`shell.ts`).
-// Shows: explore, profiles, signins.
+// Shows: explore, profiles, queue, signins.
 import type { Browser, Page } from "playwright";
 import { Effect } from "effect";
 import { afterAll, beforeAll, test } from "vitest";
@@ -16,9 +16,6 @@ beforeAll(async () => {
 afterAll(() => browser?.close());
 
 const open = async () => (await journey(browser, "fresh", { shell: true })).page;
-// The downloads the list shows.
-const rows = (p: Page) => p.locator("[role=row][data-key]");
-
 // Waits until the address bar reads `url`.
 const at = (p: Page, url: string) =>
   p.waitForFunction(
@@ -63,7 +60,7 @@ test("Explore's Home and profile menus show over the page though no picture of i
   expect((await asked(p)).places.slice(before)).not.toContain("leave");
 });
 
-test("Download waits until Explore's sign-ins reach the core, adds the page once however often it is pressed, and says what it added in a toast over the page, never in the window beneath it or the toolbar", async () => {
+test("Download waits until Explore's sign-ins reach the core, adds the page once however often it is pressed, and shows it in Downloads, which the first one brings out beside the page; hidden, a toast over the page says it, never one in the window beneath it or the toolbar", async () => {
   const p = await open();
   const bar = await openExplore(p);
   await visit(p, "https://www.youtube.com/watch?v=one00000001");
@@ -77,13 +74,25 @@ test("Download waits until Explore's sign-ins reach the core, adds the page once
   // Nothing is added while the push is on its way.
   expect(await toastsOver(p)).toEqual([]);
   await release(p);
+  // The first one brings out Downloads beside the page, whose new row says it, so no toast does.
+  const panel = p.getByRole("complementary", { name: "Downloads" });
+  await expect(panel.locator("[role=row][data-key]")).toHaveCount(1);
+  expect(await toastsOver(p)).toEqual([]);
+  // What a row opens shows in the panel, and the page stays.
+  await panel.locator("[role=row][data-key]").click();
+  await panel.getByRole("button", { name: /^Back/ }).click();
+  await placedLast(p, "show");
+  // Hidden, it stays so, and a toast over the page says what was added.
+  await bar.getByRole("button", { name: "Hide Downloads" }).click();
+  await visit(p, "https://www.youtube.com/watch?v=two00000002");
+  await at(p, "https://www.youtube.com/watch?v=two00000002");
+  await download.click();
   await toastOver(p, "Added 1 download");
+  await expect(panel).toHaveCount(0);
   // The window's own toasts lie beneath the page. One that says only this leaves after 4 s, so the
   // check gives it less.
   await expect(p.locator("[data-sonner-toast]")).toHaveCount(0, { timeout: 1_000 });
   await expect(bar).not.toContainText("Added", { timeout: 1_000 });
-  await p.getByRole("button", { name: "Downloads" }).first().click();
-  await expect(rows(p)).toHaveCount(1);
 });
 
 // Bug: Download on a page of a video you have ended as a duplicate.

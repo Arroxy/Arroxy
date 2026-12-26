@@ -1,3 +1,4 @@
+import { nothingOff, partsOff } from "@arroxy/contract/areas";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { describe, expect, it } from "@effect/vitest";
@@ -21,6 +22,7 @@ import {
   resolve,
   screen,
   type ScreenRow,
+  transcriptTrack,
 } from "../src/planner.ts";
 import { levelsOf } from "../src/shipped.ts";
 import { builtIns, resolveProfile } from "../src/settings.ts";
@@ -38,7 +40,12 @@ const homes: Homes = {
 type Draft = Omit<Layers, "types"> & { readonly types?: Layers["types"] };
 const layers = (l: Draft = {}): Layers => ({ types: {}, ...l });
 type More = Omit<Partial<Known>, "homes" | "home">;
-const known = (more: More = {}): Known => ({ homes, home: home(), ...more });
+const known = (more: More = {}): Known => ({
+  homes,
+  home: home(),
+  off: nothingOff,
+  ...more,
+});
 
 const offer = (
   parts: ReadonlyArray<Part>,
@@ -104,6 +111,26 @@ const fileOffer = (name: string): Offer => {
 };
 const textOf = (p: Plan) => (p.name ?? []).map((s) => s.text).join("");
 const profile = (values: Layers["types"][string]) => ({ values, builtIn: new Set<string>() });
+
+it("the largest file a download writes is known only from sizes its site gives exactly, a video's picture and sound as one file", () => {
+  const of = (sizes: Partial<Format>, l: Draft = {}) =>
+    plan(
+      l,
+      offer(
+        [picture, en],
+        [f("137", ["picture"], { height: 1080, videoCodec: "h264", ...sizes }), aac],
+      ),
+    ).largest;
+  // Less a little, as a site may have rounded them.
+  expect(of({ size: 900 })).toBe(980);
+  // An estimate may refuse a file that fits.
+  expect(of({ sizeApprox: 900 })).toBe(98);
+  // Which part of it a section takes isn't known.
+  expect(of({ size: 900 }, { task: { "section.range": { to: 60_000 } } })).toBeUndefined();
+  // An action reads the file where it is: its size says nothing of the new one's.
+  const made = offer([picture, en], [f("22", ["picture", "sound:en"], { size: 900 })]);
+  expect(resolve(layers({}), made, known({ beside: { stem: "One" } })).largest).toBeUndefined();
+});
 
 describe("a link that leads straight to a file", () => {
   const video = profile({
@@ -479,6 +506,101 @@ describe("a file name of a download's own", () => {
   });
 });
 
+describe("Convert under a frame-rate cap", () => {
+  // As YouTube serves a 60 fps video: 30 fps only up to 480p.
+  const rate = (
+    id: string,
+    height: number,
+    videoCodec: "vp9" | "h264" | "av1",
+    frameRate: number,
+  ) => f(id, ["picture"], { height, videoCodec, frameRate, size: height });
+  const fast = offer(
+    [picture, en],
+    [
+      rate("v480", 480, "vp9", 30),
+      rate("h1080", 1080, "h264", 60),
+      rate("v1080", 1080, "vp9", 60),
+      aac,
+    ],
+  );
+  const cap = { "quality.frameRate": 30 };
+  const on = { ...cap, "convert.missing": true };
+  const of = (
+    choices: NonNullable<Draft["defaults"]>,
+    o = fast,
+    cards: ReadonlyArray<string> = [],
+  ) => resolve(layers({ defaults: choices }), o, known({ cards }));
+  const unmet = (p: ReturnType<typeof of>) =>
+    (p.notices ?? []).filter((n) => n.code === "not_honored").map((n) => n.params["choice"]);
+
+  it("brings the best picture down to the cap where the site serves none under it at its height, and says so no more as a cap not met", () => {
+    const p = of(on);
+    expect(p.picks?.[0]?.format).toMatch(/1080$/);
+    expect(p.convert).toMatchObject({ frameRate: 30, served: 1080 });
+    expect(unmet(p)).toEqual([]);
+    // Off, the cap is only a preference, as before.
+    expect(of(cap).convert).toBeUndefined();
+    expect(unmet(of(cap))).toEqual(["quality.frameRate"]);
+  });
+  it("takes a served format at the cap as it is, one a little above it too, and says nothing of it", () => {
+    const both = offer(
+      [picture, en],
+      [rate("v30", 1080, "vp9", 30), rate("v60", 1080, "vp9", 60), aac],
+    );
+    const p = of(on, both);
+    expect([p.picks?.[0]?.format, p.converted, p.convert?.served]).toEqual([
+      "v30",
+      undefined,
+      undefined,
+    ]);
+    const film = of(
+      { ...on, "quality.frameRate": 24 },
+      offer([picture, en], [rate("film", 1080, "vp9", 24.2), aac]),
+    );
+    expect([film.converted, unmet(film)]).toEqual([undefined, []]);
+  });
+  it("shows what a format picked by hand above the cap becomes, where the site has one under it too", () => {
+    const both = offer(
+      [picture, en],
+      [rate("v30", 1080, "vp9", 30), rate("v60", 1080, "vp9", 60), aac],
+    );
+    const p = of({ ...on, "quality.formats": [{ format: "v60", parts: ["picture"] }] }, both);
+    expect(p.picks?.[0]?.format).toBe("v60");
+    // Its card, in place of the one the site has at the cap, so the grid shows the pick.
+    expect(
+      p.converted?.cards.map((c) => [c.source, c.codec ?? p.converted?.codec, c.frameRate]),
+    ).toEqual([["v60", "h264", 30]]);
+  });
+  // What the picker shows: each height's file, its codec where it isn't the
+  // others', and the rate it is brought down to.
+  const at480 = [480, "vp9", undefined, false];
+  it.each([
+    ["AV1 on a card that makes it", ["av1", "h264"], {}, ["av1", false]],
+    ["else H.264 on the card", ["h264", "hevc"], {}, ["h264", false]],
+    ["else H.264 by the processor", [], {}, ["h264", true]],
+    ["AV1 where the file type holds no other", [], { "container.video": "webm" }, ["av1", true]],
+    ["the codec picked", ["hevc"], { "quality.codec": "h265" }, ["hevc", false]],
+  ] as const)("makes a VP9 picture %s", (_, using, more, [codec, slow]) => {
+    const only = offer(
+      [picture, en],
+      [rate("v480", 480, "vp9", 30), rate("v1080", 1080, "vp9", 60), aac],
+    );
+    const c = of({ ...on, ...more }, only, using).converted;
+    expect([c?.codec, c?.slow === true, c?.frameRate]).toEqual([codec, slow, 30]);
+    const low = "quality.codec" in more ? [480, undefined, undefined, true] : at480;
+    expect(c?.cards.map((k) => [k.height, k.codec, k.frameRate, k.converts === true])).toEqual([
+      [1080, undefined, 30, true],
+      low,
+    ]);
+  });
+  it("shows its box and its quality wherever a cap is set, whatever the codec", () => {
+    expect(of(cap).choices["convert.missing"]).toBeDefined();
+    expect(of(cap).choices["convert.quality"]).toBeUndefined();
+    expect(of(on).choices["convert.quality"]).toBeDefined();
+    expect(of({}).choices["convert.missing"]).toBeUndefined();
+  });
+});
+
 describe("Convert", () => {
   // As the fixture video serves it: AV1 from 1080p down, with an HDR copy
   // at 1080p, and only VP9 and H.264 at 480p and 240p.
@@ -690,6 +812,46 @@ describe("sound tracks", () => {
     expect(
       taken(of(ko, plainEn), { task: { soundTracks: { _tag: "selected", languages: ["ko"] } } }),
     ).toEqual([["sound:ko"], []]);
+  });
+
+  const missed = [{ code: "not_honored", params: { choice: "soundTracks" } }];
+  it.each([
+    ["one region's alone", ["pt-BR"], ["pt-PT", "pt-BR", "en"], ["pt-BR"], []],
+    ["every region's for the language", ["pt"], ["pt-PT", "pt-BR", "en"], ["pt-PT", "pt-BR"], []],
+    [
+      "another region's, said, where it has no other",
+      ["pt-BR"],
+      ["en", "pt-PT"],
+      ["pt-PT"],
+      missed,
+    ],
+    ["the one that names no region first", ["pt-BR"], ["pt-PT", "pt", "en"], ["pt"], []],
+    [
+      "a plain one before one that describes the picture",
+      ["en-US"],
+      ["en", "en-US-desc"],
+      ["en"],
+      [],
+    ],
+  ] as const)("sound tracks picked by name take %s", (_, languages, served, take, notices) => {
+    const sounds = served.map((l): Part => ({
+      id: `sound:${l}`,
+      kind: "sound",
+      language: l.replace("-desc", ""),
+      ...(l.endsWith("-desc") ? { audioDescription: true as const } : {}),
+    }));
+    const o = offer(
+      [picture, ...sounds],
+      [
+        f("v", ["picture"], { height: 1080 }),
+        ...sounds.map((p) => f(p.id, [p.id], { audioCodec: "opus", audioBitrate: 160_000 })),
+      ],
+    );
+    const p = plan({ task: { soundTracks: { _tag: "selected", languages } } }, o);
+    expect(new Set(p.parts?.filter((x) => x.startsWith("sound")))).toEqual(
+      new Set(take.map((l) => `sound:${l}`)),
+    );
+    expect(p.notices).toEqual(notices);
   });
 
   // yt-dlp 2026.11.23's real probe of a YouTube lecture, an English original
@@ -1189,7 +1351,7 @@ describe("subtitles", () => {
   });
 });
 
-describe("subtitles only with its languages on Automatic", () => {
+describe("subtitles on Automatic", () => {
   // `subtitled` has English and automatic German subtitles.
   const heard = (...sounds: ReadonlyArray<Partial<Part>>): Offer => ({
     ...subtitled,
@@ -1267,14 +1429,33 @@ describe("subtitles only with its languages on Automatic", () => {
     expect(took(spoken, "fr")).toEqual(["en", "en-US"]);
   });
 
-  it("leaves a named language strict, and a video's own subtitles in the computer's language alone", () => {
+  // A video's own subtitles are picked as those downloaded alone are.
+  const beside = (o: Offer, language: string, languages: unknown) => {
+    const video = {
+      ...o,
+      parts: [...o.parts, ...subtitled.parts.filter((p) => p.kind === "picture")],
+    };
+    const p = resolve(
+      layers({
+        add: { kind: "video", "extras.subtitles": true, "subtitles.languages": languages },
+      }),
+      video,
+      known({ language }),
+    );
+    return [p.subtitles?.tracks.map((t) => t.language), p.notices?.map((n) => n.params)];
+  };
+  it.each([
+    ["the computer's language beside a video that has it", "de", "auto", ["de"], []],
+    ["the spoken one beside a video that doesn't", "fr", "auto", ["en", "en-US"], []],
+    ["the spoken one though the video has the computer's", "de", "spoken", ["en", "en-US"], []],
+    ["a language named and no other", "de", ["fr"], undefined, [{ languages: ["fr"] }]],
+  ] as const)("takes %s", (_, language, languages, tracks, missing) => {
+    expect(beside(heard(enUsSound), language, languages)).toEqual([tracks, missing]);
+  });
+
+  it("leaves out a video's subtitles, naming the computer's language, where nothing says which is spoken", () => {
+    expect(beside(heard({}), "ja", "auto")).toEqual([undefined, [{ languages: ["ja"] }]]);
     expect(took(heard(enUsSound), "fr", { "subtitles.languages": ["fr"] })).toEqual(failed);
-    const beside = { kind: "video", "extras.subtitles": true, "subtitles.languages": "auto" };
-    const p = resolve(layers({ add: beside }), subtitled, known({ language: "ja" }));
-    expect([p.subtitles, p.notices]).toEqual([
-      undefined,
-      [{ code: "subtitles_missing", params: { languages: ["ja"] } }],
-    ]);
   });
 });
 
@@ -1708,5 +1889,266 @@ describe("an entry's name on a list that fills no level", () => {
       under: undefined,
     });
     expect(on("channels", day(), catalog, named)).toMatchObject({ unknown: true });
+  });
+
+  // The Internet Archive gives an uploader's email address for a name.
+  it("no file or folder is named by an email address a site gives for a name: an uploader's, an artist's or a list's own", () => {
+    const by = "ana@example.com";
+    const song = { title: "One", artist: by, uploader: by, album: "Hits" };
+    const names = [
+      on("general", { kind: "post" }, song, "{uploader} - {artist} - {title}"),
+      on("music", {}, song),
+      on("channels", { kind: "channel", title: by, catalog: { uploader: by } }, { title: "One" }),
+    ];
+    for (const n of names) {
+      expect(n.name).toContain("One");
+      expect(JSON.stringify(n)).not.toContain(by);
+    }
+  });
+});
+
+describe("the caption track a transcript reads", () => {
+  const sub = (id: string, rest: Partial<Part> = {}): Part => ({
+    id,
+    kind: "subtitle",
+    automatic: false,
+    ...rest,
+  });
+  const served = (part: Part, exts: ReadonlyArray<string>) =>
+    exts.map((e) => f(`${part.id}:${e}`, [part.id], { container: e }));
+  const picked = (parts: ReadonlyArray<Part>, exts = ["vtt", "srv3", "json3"]) => {
+    const p = transcriptTrack(
+      offer(
+        parts,
+        parts.flatMap((x) => served(x, exts)),
+      ),
+    );
+    return p._tag === "none"
+      ? p
+      : { part: p.part.id, format: p.format.container, spoken: p.inSpokenLanguage };
+  };
+
+  it("takes the uploader's track in the spoken language over the site's automatic one, in the format with word times", () => {
+    expect(
+      picked([
+        sub("subtitle:en", { language: "en", inSpokenLanguage: true }),
+        sub("subtitle:en-x-auto", { language: "en", automatic: true, inSpokenLanguage: true }),
+        sub("subtitle:fr-x-auto", { language: "fr", automatic: true, translated: true }),
+      ]),
+    ).toEqual({ part: "subtitle:en", format: "json3", spoken: true });
+  });
+
+  it("takes the spoken language's automatic track over another language's uploaded one, never a translation", () => {
+    expect(
+      picked([
+        sub("subtitle:en", { language: "en" }),
+        sub("subtitle:ja-x-auto", { language: "ja", automatic: true, inSpokenLanguage: true }),
+        sub("subtitle:en-x-auto", { language: "en", automatic: true, translated: true }),
+      ]),
+    ).toEqual({ part: "subtitle:ja-x-auto", format: "json3", spoken: true });
+  });
+
+  it("takes an item's one uploaded track when none is marked, as not confirmed spoken, and none of several", () => {
+    expect(picked([sub("subtitle:x")], ["vtt"])).toEqual({
+      part: "subtitle:x",
+      format: "vtt",
+      spoken: false,
+    });
+    expect(
+      picked([sub("subtitle:en", { language: "en" }), sub("subtitle:de", { language: "de" })]),
+    ).toEqual({ _tag: "none", reason: "no_spoken_captions" });
+  });
+
+  it("has none with no text caption track, or only translations", () => {
+    expect(picked([])).toEqual({ _tag: "none", reason: "no_captions" });
+    expect(picked([sub("subtitle:en", { inSpokenLanguage: true })], ["sup"])).toEqual({
+      _tag: "none",
+      reason: "no_captions",
+    });
+    expect(picked([sub("subtitle:en", { translated: true })])).toEqual({
+      _tag: "none",
+      reason: "no_captions",
+    });
+  });
+});
+
+describe("a transcript, from the caption track in the spoken language", () => {
+  const track = (rest: Partial<Part> = {}): Part => ({
+    id: "subtitle:en",
+    kind: "subtitle",
+    language: "en",
+    automatic: false,
+    inSpokenLanguage: true,
+    ...rest,
+  });
+  const vtt = f("en.vtt", ["subtitle:en"], { container: "vtt" });
+  const withCaptions = (part: Part = track()) =>
+    offer([picture, en, part], [f("v", ["picture"], { height: 720 }), aac, vtt]);
+  const captionsOnly = offer([track()], [vtt]);
+
+  it("makes a transcript alone from the track, with no media: the track is the one fetch and the transcript the required output", () => {
+    const p = plan({ add: { kind: "transcript" } }, withCaptions());
+    expect(p.made).toBe("transcript");
+    expect(p.outputs).toEqual([
+      {
+        output: "transcript",
+        required: true,
+        part: "subtitle:en",
+        language: "en",
+        from: ["subtitles"],
+      },
+    ]);
+    expect(p.steps).toEqual([
+      {
+        step: "subtitles",
+        main: true,
+        wantedBy: [],
+        picks: [{ format: "en.vtt", parts: ["subtitle:en"] }],
+      },
+    ]);
+    // Nothing of the media's acts on it; a section does.
+    expect(p.choices["quality.height"]).toBeUndefined();
+    expect(p.inactive?.["quality.height"]?.why).toEqual({
+      code: "not_for_kind",
+      params: { kind: "transcript" },
+    });
+    expect(p.choices["extras.thumbnail"]).toBeUndefined();
+    expect(
+      plan({ add: { kind: "transcript", "section.range": { from: 60_000 } } }, withCaptions())
+        .section,
+    ).toMatchObject({ from: 60_000 });
+  });
+
+  it("offers a transcript as a kind an item has only when it lists a caption track to read", () => {
+    const wrong = plan({ add: { kind: "transcript" } }, offer([picture, en], [aac]));
+    expect(wrong.wrongKind).toEqual({ kind: "transcript", has: ["video", "audio", "picture"] });
+    expect(plan({ add: { kind: "video" } }, captionsOnly).wrongKind?.has).toEqual([
+      "subtitles",
+      "transcript",
+    ]);
+  });
+
+  it("plans a transcript beside the media for the extra, on the track its subtitles step fetches", () => {
+    const p = plan({ add: { "extras.transcript": true } }, withCaptions());
+    expect(p.outputs).toContainEqual({
+      output: "transcript",
+      required: false,
+      part: "subtitle:en",
+      language: "en",
+      from: ["subtitles"],
+    });
+    expect(p.steps).toContainEqual({
+      step: "subtitles",
+      main: false,
+      wantedBy: ["extras.transcript"],
+      picks: [{ format: "en.vtt", parts: ["subtitle:en"] }],
+    });
+  });
+
+  it("fetches a track the subtitle files take once", () => {
+    const p = plan(
+      {
+        add: { "extras.subtitles": true, "subtitles.languages": ["en"], "extras.transcript": true },
+      },
+      withCaptions(),
+    );
+    const step = p.steps?.find((x) => x.step === "subtitles") as {
+      picks: ReadonlyArray<unknown>;
+      wantedBy: ReadonlyArray<string>;
+    };
+    expect(step.picks).toEqual([{ format: "en.vtt", parts: ["subtitle:en"] }]);
+    expect(step.wantedBy).toEqual(["extras.subtitles", "extras.transcript"]);
+  });
+
+  it("says why an item has no transcript on the extra that asked for one, and keeps it for its result", () => {
+    const none = plan({ add: { "extras.transcript": true } }, offer([picture, en], [aac]));
+    expect(none.transcriptChecked).toBe("no_captions");
+    expect(none.inactive?.["extras.transcript"]?.why).toEqual({ code: "no_captions" });
+    expect(none.outputs?.map((o) => o.output)).toEqual(["media"]);
+    // Tracks nothing says are the spoken language's, among several.
+    expect(plan({ add: { "extras.transcript": true } }, unmarked).transcriptChecked).toBe(
+      "no_spoken_captions",
+    );
+    // Asking for nothing asks the site for nothing, and records nothing.
+    const quiet = plan({}, offer([picture, en], [aac]));
+    expect(quiet.transcriptChecked).toBeUndefined();
+  });
+
+  const unmarked = offer(
+    [
+      picture,
+      { id: "sound", kind: "sound" },
+      { id: "subtitle:en", kind: "subtitle", language: "en", automatic: false },
+      { id: "subtitle:de", kind: "subtitle", language: "de", automatic: false },
+    ],
+    [
+      f("v", ["picture"]),
+      f("a", ["sound"], { audioCodec: "aac" }),
+      vtt,
+      f("de.vtt", ["subtitle:de"], { container: "vtt" }),
+    ],
+  );
+  const inTranscripts = { "extras.subtitles": true, "subtitles.place": "transcripts" };
+  const both = { ...inTranscripts, "subtitles.languages": ["en", "de"] };
+  const made = (p: Plan) => p.outputs?.map((o) => o.output);
+
+  it("keeps the text of every subtitle track a download takes, wherever the subtitles go, asking the site for each once", () => {
+    for (const [add, outputs] of [
+      [{ ...both, "subtitles.place": "beside" }, ["media", "subtitles", "subtitles", "transcript"]],
+      [{ ...both, "extras.subtitles": false, "embed.subtitles": true }, ["media", "transcript"]],
+      [both, ["media", "transcript"]],
+      [{ ...both, "embed.subtitles": true }, ["media", "transcript"]],
+    ] as const) {
+      const p = plan({ add }, unmarked);
+      expect(made(p)).toEqual(outputs);
+      expect(p.texts?.map((t) => t.language)).toEqual(["en", "de"]);
+      expect(p.steps?.filter((x) => x.step === "subtitles")).toMatchObject([
+        { picks: [{ parts: ["subtitle:en"] }, { parts: ["subtitle:de"] }] },
+      ]);
+    }
+  });
+
+  it("subtitles only in Transcripts make no file, so no format acts, and say nothing where the item has none", () => {
+    const p = plan({ add: inTranscripts }, withCaptions());
+    expect(made(p)).toEqual(["media", "transcript"]);
+    expect(p.inactive?.["subtitles.format"]?.why).toEqual({
+      code: "needs_choice",
+      params: { choice: "subtitles.place" },
+    });
+    const none = plan({ add: inTranscripts }, offer([picture, en], [aac]));
+    expect(made(none)).toEqual(["media"]);
+    expect(none.notices).toEqual([]);
+    // The kind Subtitles only is its files, whatever the place.
+    const files = plan({ add: { kind: "subtitles", ...inTranscripts } }, withCaptions());
+    expect(files.made).toBe("subtitles");
+    expect(files.subtitles?.files).toBe(true);
+    expect(files.inactive?.["subtitles.format"]).toBeUndefined();
+  });
+
+  it("sound taken alone keeps its subtitles' text and gets no file of them, but a song asks for none: its words are its lyrics", () => {
+    const sound = { kind: "audio", "extras.subtitles": true };
+    const p = plan({ add: sound }, withCaptions());
+    expect(made(p)).toEqual(["media", "transcript"]);
+    expect(p.texts).toMatchObject([{ language: "en", inSpokenLanguage: true }]);
+    expect(p.inactive?.["subtitles.place"]?.why).toEqual({
+      code: "not_for_kind",
+      params: { kind: "audio" },
+    });
+    const song = plan({ add: { ...sound, libraryType: "music" } }, withCaptions());
+    expect(made(song)).toEqual(["media"]);
+    expect(song.steps?.some((x) => x.step === "subtitles")).toBe(false);
+  });
+
+  it("with Subtitles off, or transcripts off in this Arroxy, no text is kept, and subtitles only in Transcripts come to nothing", () => {
+    const off = (add: NonNullable<Draft["add"]>) =>
+      resolve(layers({ add }), withCaptions(), known({ off: partsOff(["transcripts"]) }));
+    for (const p of [plan({}, withCaptions()), off(inTranscripts)]) {
+      expect(made(p)).toEqual(["media"]);
+      expect(p.steps?.some((x) => x.step === "subtitles")).toBe(false);
+    }
+    expect(made(off({ ...inTranscripts, "subtitles.place": "beside" }))).toEqual([
+      "media",
+      "subtitles",
+    ]);
   });
 });

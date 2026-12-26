@@ -1,0 +1,1 @@
+A file type picked for a paused copy is no longer taken and then ignored when the copy had just been finished.

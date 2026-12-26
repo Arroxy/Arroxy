@@ -238,6 +238,34 @@ it("a line that isn't JSON, or isn't a frame, ends the session as an unreadable 
   }
 });
 
+// What ends the core's work on it (packages/core/test/rpc.test.ts).
+it("a call interrupted while it waits tells the core so", async () => {
+  const [mine, core] = duplexPair();
+  const lines: Array<{ readonly _tag: string; readonly id?: number }> = [];
+  let heard = () => {};
+  core.on("data", (d: Buffer) => {
+    for (const l of d.toString("utf8").split("\n").filter(Boolean)) lines.push(JSON.parse(l));
+    heard();
+  });
+  const comes = (tag: string) =>
+    Effect.promise(async () => {
+      while (!lines.some((l) => l._tag === tag)) await new Promise<void>((r) => (heard = r));
+    });
+  await Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        const rpc = yield* rpcOver(over(mine));
+        const call = yield* Effect.forkChild(rpc.call("plan", {}));
+        yield* comes("Request");
+        yield* Effect.forkChild(Fiber.interrupt(call));
+        yield* comes("Interrupt");
+      }),
+    ),
+  );
+  const asked = lines.find((l) => l._tag === "Request");
+  expect(lines.at(-1)).toMatchObject({ _tag: "Interrupt", requestId: asked?.id });
+});
+
 // Bug: an MCP `wait` open when the user quit the app answered "All fibers
 // interrupted without error": the adapter ends a session's scope once its
 // core closes, and `effect/rpc` resumes each request still waiting with an

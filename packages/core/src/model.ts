@@ -10,7 +10,7 @@ import type { Schema } from "effect";
 import type { Micros } from "./time.ts";
 
 // The probe; the main output's fetch; each extra's own step: its subtitle
-// tracks' fetch, its thumbnail's fetch and SponsorBlock's segments; the
+// tracks' fetch, its thumbnail's fetch, SponsorBlock's segments and its lyrics; the
 // main output's pass (Media's, when its files need one), and its split
 // into chapters (the planner's `split`), which clients see as a pass; one
 // `output` step for each of Media's files of their own (subtitle files, the
@@ -24,9 +24,11 @@ export type StepKind =
   | "subtitles"
   | "thumbnail"
   | "segments"
+  | "lyrics"
   | "pass"
   | "split"
   | "output"
+  | "move"
   | "deliver";
 export const stepKinds: ReadonlyArray<StepKind> = [
   "probe",
@@ -34,25 +36,30 @@ export const stepKinds: ReadonlyArray<StepKind> = [
   "subtitles",
   "thumbnail",
   "segments",
+  "lyrics",
   "pass",
   "split",
   "output",
+  "move",
   "deliver",
 ];
 // How the contract names a step: the extras' fetches are fetches, told
 // apart by the output they get; Media's files of their own, each its output
-// step, and the split into chapters are passes.
+// step, and the split into chapters are passes; and a move of its files to
+// another folder is a part of their delivery.
 export const contractStepOf = (
   k: StepKind,
 ): {
-  readonly kind: "probe" | "fetch" | "segments" | "pass" | "deliver";
+  readonly kind: "probe" | "fetch" | "segments" | "lyrics" | "pass" | "deliver";
   readonly output?: "subtitles" | "thumbnail";
 } =>
   k === "subtitles" || k === "thumbnail"
     ? { kind: "fetch", output: k }
     : k === "output" || k === "split"
       ? { kind: "pass" }
-      : { kind: k };
+      : k === "move"
+        ? { kind: "deliver" }
+        : { kind: k };
 
 // A step is worked out, never stored: its task, the epoch it belongs to
 // and its kind name it (ARCHITECTURE.md, Tasks, "Steps are worked out").
@@ -127,6 +134,13 @@ export type Hold = HoldReason & {
   // changes nothing, as for an item that waited signed out before, which stays
   // so, or where a site other than the one asked blocks.
   readonly followsUse?: true;
+  // Though Try now passes it, a step held on the same keys gets it again
+  // (Dispatcher, `spend`): Try now readies its own steps without their hold.
+  readonly spends?: true;
+  // Its owner wakes its keys at `until`, when one step may go, or, without a
+  // time, once it is over: any other held on the same keys would get it again
+  // (Dispatcher, "a hold that wakes").
+  readonly wakes?: true;
 };
 
 export type Failed = Coded<typeof failures>;

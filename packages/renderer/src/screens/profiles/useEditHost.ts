@@ -9,21 +9,9 @@ import type { EditTarget } from "@/view/editLayer";
 /** What the pane edits now, and the choice it opened at. */
 export type EditShown = { readonly target: EditTarget; readonly at: string | undefined };
 
-// Where the screen beside the pane edits your defaults itself, as
-// Settings' Downloads does: its `data-defaults` section.
-const defaultsInPlace = () => document.querySelector<HTMLElement>("[data-defaults]");
-const rowOf = (choice: string | undefined) =>
-  choice === undefined
-    ? undefined
-    : defaultsInPlace()?.querySelector(`[data-choice="${CSS.escape(choice)}"]`);
-// Focuses the control of `choice`'s row there, else the section's first.
-const focusInPlace = (choice: string | undefined) => {
-  const controls = "button:not(:disabled), input:not(:disabled), [role=combobox]";
-  (
-    rowOf(choice)?.querySelector<HTMLElement>(controls) ??
-    defaultsInPlace()?.querySelector<HTMLElement>(controls)
-  )?.focus();
-};
+// Whether the screen beside the pane edits your defaults itself, as Settings
+// does on its pages: it leads to a choice's row on `reveal`.
+const defaultsInPlace = () => document.querySelector("[data-edits-defaults]") !== null;
 
 const same = (a: EditTarget, b: EditTarget) =>
   a === b || (a !== "defaults" && b !== "defaults" && a.profile === b.profile);
@@ -62,11 +50,10 @@ export function useEditHost(onOpen: () => void) {
     (next: EditTarget, choice?: string) => {
       // Your defaults on a screen that edits them already: no pane, and
       // that screen's row takes the focus, rather than a second editor.
-      if (next === "defaults" && defaultsInPlace() !== null) {
+      if (next === "defaults" && defaultsInPlace()) {
         if (isOpen.current) close();
-        if (choice !== undefined && !rowOf(choice)) reveal(choice);
-        // After the pane's close hands focus back to where it was, and the row's section opened.
-        requestAnimationFrame(() => focusInPlace(choice));
+        // After the pane's close hands focus back to where it was.
+        requestAnimationFrame(() => reveal(choice ?? "kind"));
         return;
       }
       if (!isOpen.current) {

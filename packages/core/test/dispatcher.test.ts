@@ -3,6 +3,7 @@ import { Clock, Deferred, Duration, Effect, Fiber, Queue } from "effect";
 import { TestClock } from "effect/testing";
 import {
   type Answer,
+  ChosenAt,
   type Lane,
   makeDispatcher,
   type Offered,
@@ -105,6 +106,198 @@ it.effect(
     }),
 );
 
+// Bug: Start now on a download the pass had offered before waited until the
+// pass had offered every other one, seconds with thousands waiting.
+it.effect(
+  "a step readied again while a pass runs is offered next, though the pass offered it before",
+  () =>
+    Effect.gen(function* () {
+      const offered: Array<string> = [];
+      const all = yield* Deferred.make<void>();
+      const d: Effect.Success<ReturnType<typeof makeDispatcher>> = yield* makeDispatcher((s) =>
+        Effect.gen(function* () {
+          offered.push(s.task);
+          if (s.task === "3") yield* d.ready(step("1"), { turn: "A", lane: "now" });
+          if (offered.length === 10) yield* Deferred.succeed(all, undefined);
+          return offered.length > 1 ? started : ({ _tag: "hold", hold: keyed("other") } as const);
+        }),
+      );
+      for (let i = 1; i <= 9; i++)
+        yield* d.ready(step(String(i)), { turn: "A", lane: "turn", order: i });
+      yield* Deferred.await(all);
+      expect(offered).toEqual(["1", "2", "3", "1", "4", "5", "6", "7", "8", "9"]);
+    }),
+);
+
+// Bug: a site's turn that came up while a pass ran went to the step the pass
+// had come to, so two playlists no longer took turns.
+it.effect(
+  "the turns of two sites that come up while a pass runs go to each one's steps in order, those the pass offered before first, and don't keep it from the steps behind them",
+  () =>
+    Effect.gen(function* () {
+      const went: Array<string> = [];
+      const all = yield* Deferred.make<number>();
+      let offers = 0;
+      const free: Record<string, number> = { r: 1_300_000, s: 1_000_000 };
+      const d = yield* makeDispatcher((s) =>
+        Effect.gen(function* () {
+          offers++;
+          const site = s.task[0]!;
+          const next = free[site];
+          if (next !== undefined) {
+            // The site's turn comes up while this offer is under way.
+            if (s.task.endsWith("51")) yield* TestClock.adjust("1 second");
+            const at = yield* now;
+            if (Math.min(at, (yield* ChosenAt).at ?? at) < next)
+              return {
+                _tag: "hold",
+                hold: hold(
+                  { code: "pacing", params: { site, cap: false } },
+                  { until: next, keys: [`pacing:${site}`] },
+                ),
+              } as const;
+            free[site] = at + 1_000_000;
+          }
+          // Of no site that spaces its requests, each of which takes a while.
+          else yield* TestClock.adjust("600 millis");
+          went.push(s.task);
+          if (s.task === "last") yield* Deferred.succeed(all, offers);
+          return started;
+        }),
+      );
+      const many = (site: string) => Array.from({ length: 50 }, (_, i) => `${site}${i + 1}`);
+      const steps = [...many("s"), ...many("r"), ..."abcdef", "s51", "r51", "last"];
+      for (const [order, task] of steps.entries())
+        yield* d.ready(step(task), { turn: "A", lane: "turn", order });
+      const made = yield* Deferred.await(all);
+      expect(went).toEqual(
+        ["a", "b", "s1", "c", "r1", "d", "s2", "e", "r2", "f", "s3"].concat(
+          // While s51 is offered, then while r51 is.
+          ["s4", "r3", "s5", "r4", "last"],
+        ),
+      );
+      // Each once, and for each turn the step that took it and the one behind.
+      expect(made).toBeLessThanOrEqual(steps.length + 2 * 9);
+    }),
+);
+
+// Bug: with thousands waiting for a site that spaces its requests, each of its
+// turns asked it about every one, for seconds; and a Start now whose folder was
+// looked at again first lost each turn to a link that needs no look.
+it.effect(
+  "of many steps held for one site's next turn only those at the front are offered at it, the others saying when the next comes, or that the site's cap holds them, and a Start now whose owner answers for it later keeps the turn",
+  () =>
+    Effect.gen(function* () {
+      const went: Array<string> = [];
+      let offers = 0;
+      let next = 1_000_000;
+      let woken = 0;
+      let full = false;
+      const d: Effect.Success<ReturnType<typeof makeDispatcher>> = yield* makeDispatcher(
+        (s, found, reply) =>
+          Effect.gen(function* () {
+            offers++;
+            const at = yield* now;
+            const turn = next;
+            if (full && at >= turn)
+              return {
+                _tag: "hold",
+                hold: hold(
+                  { code: "pacing", params: { site: "s", cap: true } },
+                  { keys: ["pacing:s"] },
+                ),
+              } as const;
+            if (at < turn) {
+              // As the site does, once for each turn.
+              if (woken !== turn)
+                yield* Effect.forkDetach(
+                  Effect.andThen(
+                    Effect.sleep(Duration.micros(BigInt(turn - at))),
+                    d.wake("pacing:s"),
+                  ),
+                );
+              woken = turn;
+              return {
+                _tag: "hold",
+                hold: {
+                  ...hold(
+                    { code: "pacing", params: { site: "s", cap: false } },
+                    { until: turn, keys: ["pacing:s"] },
+                  ),
+                  wakes: true,
+                },
+              } as const;
+            }
+            if (s.task === "now" && found === undefined) {
+              yield* Effect.forkDetach(
+                Effect.andThen(
+                  Effect.sleep("1 second"),
+                  // Another pass begins before it answers.
+                  Effect.andThen(d.wake("other"), reply({ _tag: "again", found: true })),
+                ),
+              );
+              return waitAnswer;
+            }
+            next = at + 3_000_000;
+            went.push(s.task);
+            return started;
+          }),
+      );
+      for (let order = 0; order < 100; order++)
+        yield* d.ready(step(`${order}`), { turn: "A", lane: "turn", order });
+      yield* d.ready(step("now"), { turn: "A", lane: "now" });
+      yield* d.caughtUp([], "1 minute");
+      const before = offers;
+      // Each second's passes are over before the next begins.
+      const pass = (seconds: number) =>
+        Effect.repeat(Effect.andThen(TestClock.adjust("1 second"), d.caughtUp([], "1 minute")), {
+          times: seconds - 1,
+        });
+      yield* pass(12);
+      expect(went).toEqual(["now", "0", "1", "2"]);
+      expect(offers - before).toBeLessThan(20);
+      expect(d.lastHold(step("99"))?.until).toBe(next);
+      full = true;
+      yield* pass(3);
+      for (const behind of ["3", "50", "99"])
+        expect(d.lastHold(step(behind))?.params).toEqual({ site: "s", cap: true });
+    }),
+);
+
+// Bug: a list whose first download waited for its account's hour read
+// Downloading all that time, since only that one was told of the wait.
+it.effect("a site's long wait that its first step in line meets is told to each behind it", () =>
+  Effect.gen(function* () {
+    const turns = [3_000_000, 40 * 60_000_000];
+    const told = new Map<string, number>();
+    const d: Effect.Success<ReturnType<typeof makeDispatcher>> = yield* makeDispatcher(
+      () =>
+        Effect.map(now, (at) => ({
+          _tag: "hold",
+          hold: {
+            ...hold(
+              { code: "pacing", params: { site: "s", cap: false } },
+              { until: turns.find((t) => t > at)!, keys: ["pacing:s"] },
+            ),
+            wakes: true,
+          },
+        })),
+      (s, record) =>
+        Effect.andThen(
+          record,
+          Effect.sync(() => void told.set(s.task, d.lastHold(s)!.until!)),
+        ),
+    );
+    for (let order = 0; order < 20; order++)
+      yield* d.ready(step(`${order}`), { turn: "A", lane: "turn", order });
+    yield* TestClock.adjust("3 seconds");
+    yield* d.wake("pacing:s");
+    yield* d.caughtUp([], "1 minute");
+    expect(new Set(told.values())).toEqual(new Set([turns[1]]));
+    expect(told.size).toBe(20);
+  }),
+);
+
 // Bug: after a route change, a download whose proxy couldn't be used stayed
 // held for good when another site's cooldown on the new route came first.
 it.effect(
@@ -129,6 +322,31 @@ it.effect(
       yield* later.d.wake("route");
       expect(yield* later.next(2)).toEqual(["a", "b"]);
     }),
+);
+
+// Bug: a Resume of thousands let no one in for seconds while it offered them all.
+it.effect("a pass over many steps lets others go on after every few offers", () =>
+  Effect.gen(function* () {
+    let offered = 0;
+    const { readyAll } = yield* harness(() => {
+      offered++;
+      return { _tag: "hold", hold: keyed("never") };
+    });
+    const many = 500;
+    const most = { inARow: 0 };
+    const other = yield* Effect.forkChild(
+      Effect.gen(function* () {
+        for (let seen = 0; seen < many;) {
+          yield* Effect.yieldNow;
+          most.inARow = Math.max(most.inARow, offered - seen);
+          seen = offered;
+        }
+      }),
+    );
+    yield* readyAll(Array.from({ length: many }, (_, i) => [`t${i}`, "A", "turn"] as const));
+    yield* Fiber.join(other);
+    expect(most.inARow).toBeLessThan(20);
+  }),
 );
 
 // A Dispatcher whose offers each answer the next of their task's `answers`,

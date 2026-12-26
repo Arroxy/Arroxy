@@ -28,18 +28,43 @@ import { readDiscovery } from "@arroxy/os/discovery";
 import { lockHeld } from "@arroxy/os/lock";
 import { spawn } from "@arroxy/os/spawn";
 
-// How long a start may say nothing before the app looks at what it does;
-// longer for a runtime the OS translates (`DaemonProgram.translated`): a
-// translated start, its first above all, can be slower than a handshake's
-// time.  Rosetta took 18 s on an x64 app's first start, and over 10 s on
-// later ones on a busy Mac.
-const silenceOf = (translated: boolean) => `${startSeconds(translated)} seconds` as const;
+// How long, in seconds, a start may say nothing before the app looks at what
+// it does, once that long has passed: a handshake's time, or a minute for a
+// runtime the OS translates (`DaemonProgram.translated`), whose start, its first
+// above all, can be slower, and for one nobody waits in front of
+// (`unattended`).  Rosetta took 18 s on an x64 app's first start, and over 10 s
+// on later ones on a busy Mac; at a login, which starts everything at once,
+// a core on the Mac's own processor said nothing for 10 s.
+const silence = (program: DaemonProgram) =>
+  Effect.gen(function* () {
+    const first = startSeconds(program.translated === true);
+    yield* Effect.sleep(`${first} seconds`);
+    const more = startSeconds(true) - first;
+    if (more === 0 || program.unattended === undefined) return first;
+    if (!(yield* Effect.promise(program.unattended))) return first;
+    yield* Effect.sleep(`${more} seconds`);
+    return first + more;
+  });
 // Past this size, a start that may take the data folder moves the log to
 // `daemon.previous.log`, so the log keeps a crash's record and stays small.
-const LOG_LIMIT = 1 << 20;
+// It holds the daemon's lifecycle lines, about 500 bytes a start, and what a
+// crash printed, as the core's own lines have a log of their own
+// (`--own-log`).  So this is about a hundred starts: a larger limit would
+// keep for years what an older Arroxy wrote here, the core's lines included.
+const LOG_LIMIT = 1 << 16;
 
 /** The log the app's daemon writes all its output to, in its data folder. */
 export const daemonLog = (dataFolder: string) => path.join(dataFolder, "daemon.log");
+
+/**
+ * The log of a core that runs but doesn't answer: its own lines
+ * (`--own-log`), this start's or an earlier one's, or `daemonLog` where no
+ * core has written any.
+ */
+export const coreLog = (dataFolder: string) => {
+  const own = path.join(dataFolder, "core.log");
+  return fs.existsSync(own) ? own : daemonLog(dataFolder);
+};
 
 // The log opened for appending, and its size before this start, or
 // undefined when the folder can't hold it, which the daemon then names.
@@ -73,6 +98,9 @@ export interface DaemonProgram {
   // Whether `runtime` runs translated from another processor's code, as an
   // x64 app under Rosetta on an Apple Silicon Mac does.
   readonly translated?: boolean;
+  // Whether nobody waits in front of this start, such as a login's, asked once
+  // it has said nothing for a while: an error then would only disturb.
+  readonly unattended?: () => Promise<boolean>;
 }
 
 /**
@@ -82,7 +110,7 @@ export interface DaemonProgram {
  * `not_started` when the start failed before listening, with the failure its
  * `failed` line names, or the exit code of a daemon that named none.  A
  * start that neither listens nor says why for `startSeconds` (a minute when
- * translated) is left running while any process holds the folder, for
+ * translated or unattended) is left running while any process holds the folder, for
  * `ensure()` to prove or find hung: `own` once its discovery file names it,
  * else `other`, as a start waiting behind a drain or one that took the
  * folder and hangs before it listens.  Once its lifecycle line said it took
@@ -115,7 +143,6 @@ export const startDaemon = (
   );
   const start = (dataFolder: string) =>
     Effect.suspend(() => {
-      const stuckFor = silenceOf(program.translated === true);
       const notStarted = (message: string, failure?: Failure) =>
         Effect.fail(
           new ConnectError({
@@ -130,7 +157,7 @@ export const startDaemon = (
       const log = openLog(dataFolder);
       const child = spawn(
         program.runtime,
-        [program.entry, "--data", dataFolder, ...(program.args ?? [])],
+        [program.entry, "--data", dataFolder, "--own-log", ...(program.args ?? [])],
         {
           detached: true,
           stdio: ["ignore", log?.fd ?? "pipe", log?.fd ?? "ignore"],
@@ -291,22 +318,26 @@ export const startDaemon = (
       // as no stop of its own, and tries again.  A read that fails once is
       // read again (`lockSettled`); a lock that stays unreadable shows no
       // daemon holding it, so this start is ended as one that doesn't.
-      const stuck = Effect.flatMap(lockSettled(dataFolder), (held) =>
-        held === true
-          ? Effect.sync(() => {
-              follow();
-              return readDiscovery(dataFolder)?.pid === child.pid
-                ? ("own" as const)
-                : ("other" as const);
-            })
-          : Effect.andThen(
-              killed,
-              notStarted(
-                `The daemon's start said nothing for ${stuckFor} and never took the data folder${held === undefined ? ", whose lock can't be read" : ""}, so it was ended`,
+      const stuck = (seconds: number) =>
+        Effect.flatMap(lockSettled(dataFolder), (held) =>
+          held === true
+            ? Effect.sync(() => {
+                follow();
+                return readDiscovery(dataFolder)?.pid === child.pid
+                  ? ("own" as const)
+                  : ("other" as const);
+              })
+            : Effect.andThen(
+                killed,
+                notStarted(
+                  `The daemon's start said nothing for ${seconds} seconds and never took the data folder${held === undefined ? ", whose lock can't be read" : ""}, so it was ended`,
+                ),
               ),
-            ),
-      );
-      return Effect.timeoutOrElse(read, { duration: stuckFor, orElse: () => stuck });
+        );
+      return Effect.raceFirst(
+        Effect.map(read, (whose) => ({ whose })),
+        Effect.map(silence(program), (seconds) => ({ seconds })),
+      ).pipe(Effect.flatMap((r) => ("whose" in r ? Effect.succeed(r.whose) : stuck(r.seconds))));
     });
   return Object.assign(start, { holder, ended });
 };

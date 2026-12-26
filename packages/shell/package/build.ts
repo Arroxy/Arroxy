@@ -122,7 +122,7 @@ const make = async (flatpakSigning: ReadonlyArray<string>) => {
   const tools = values.tools === undefined ? path.join(out, "tools") : path.resolve(values.tools);
   if (values.tools === undefined) writeTools(tools);
   const launcher = platform === "win" ? path.join(out, "arroxy.exe") : undefined;
-  if (launcher !== undefined) await buildLauncher(launcher);
+  if (launcher !== undefined) await buildLauncher(launcher, values.version);
   const run = () =>
     build({
       targets: target.createTarget(

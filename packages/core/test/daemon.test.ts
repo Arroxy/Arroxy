@@ -15,11 +15,12 @@ import { DAEMON_EXIT, RENDERER_ORIGIN } from "@arroxy/contract/handshake";
 import { discoveryPath, readDiscovery } from "@arroxy/os/discovery";
 import type { SystemProxy } from "@arroxy/os/systemProxy";
 import { runDaemon } from "../src/daemon.ts";
-import { openDatabase } from "../src/db.ts";
 import { type Mount, pathOps } from "../src/host.ts";
 import { manualTimers } from "./timers.ts";
+import { theDisk } from "./disk.ts";
 import { greet } from "./greet.ts";
 import { ids, requests } from "../../contract/test/rpc-lines.ts";
+import { openFresh } from "./fresh.ts";
 
 // The daemon's own signal handlers, which this process must not keep.
 const snapshotSignals = () => {
@@ -83,6 +84,7 @@ const inProcess = (
   appUpdate?: string,
   script?: string,
   systemProxy: SystemProxy = { _tag: "none" },
+  more: Partial<NonNullable<Parameters<typeof runDaemon>[2]>> = {},
 ) =>
   Effect.gen(function* () {
     const lines: Array<Line> = [];
@@ -118,6 +120,7 @@ const inProcess = (
           ? {}
           : { appUpdate, install: { kind: "installer", winget: false } }),
         ...(script === undefined ? {} : { script }),
+        ...more,
       }),
     );
     const next = (event: string) =>
@@ -149,7 +152,7 @@ const greetIn = (data: string) =>
 // until the test ends, as a program that opened it to change it holds it.
 const heldDatabase = (data: string) =>
   Effect.gen(function* () {
-    yield* Effect.scoped(openDatabase(data, 1, () => Effect.void));
+    yield* Effect.scoped(openFresh(data));
     return yield* Effect.acquireRelease(
       Effect.sync(() => {
         const db = new DatabaseSync(path.join(data, "arroxy.db"));
@@ -394,6 +397,74 @@ it.effect(
     }),
 );
 
+it.effect(
+  "once the disk with Arroxy's data is full, a press says so, and so does the core's record until there is clearly more room, however soon a person makes it: a small write that lands before then doesn't end it",
+  () =>
+    Effect.gen(function* () {
+      const disk = yield* theDisk;
+      let free = 0;
+      const data = yield* folder;
+      const daemon = yield* inProcess(data, undefined, undefined, undefined, undefined, {
+        diskRoom: Effect.sync(() => free),
+      });
+      yield* daemon.next("ready");
+      const c = yield* greetIn(data);
+      c.send({ _tag: "session" });
+      yield* Effect.promise(c.next);
+      type Rec = { readonly [k: string]: any };
+      let id = 10;
+      const call = (method: string, payload: object) =>
+        Effect.promise(async () => {
+          id += 1;
+          const own = id;
+          c.socket.write(
+            `{"_tag":"Request","id":${own},"tag":"call","payload":${JSON.stringify({ method, payload })},${ids},"headers":[]}\n`,
+          );
+          for (;;) {
+            const m = (await c.next()) as Rec;
+            if (m["_tag"] === "Exit" && m["requestId"] === own) return m["exit"] as Rec;
+          }
+        });
+      const press = (want: string) =>
+        call("edit", { batch: [{ ref: { _tag: "queue" }, patch: { want } }] });
+      const told = Effect.map(call("get", { ref: { _tag: "queue" } }), (r) => ({
+        needsYou: r["value"].needsYou as number,
+        notice: r["value"].notices.find((n: Rec) => n["code"] === "disk_full") as Rec | undefined,
+      }));
+      const before = yield* told;
+      expect(before.notice).toBeUndefined();
+
+      disk.fullAt(1);
+      expect(yield* press("paused")).toMatchObject({
+        _tag: "Failure",
+        cause: [{ _tag: "Fail", error: { _tag: "disk_full" } }],
+      });
+      yield* TestClock.adjust("5 seconds");
+      const full = yield* told;
+      expect(full).toMatchObject({
+        needsYou: before.needsYou + 1,
+        notice: { needsPerson: true, params: { path: data, downloads: false }, actions: [] },
+      });
+
+      disk.room();
+      free = 5_000_000;
+      expect(yield* press("paused")).toMatchObject({ _tag: "Success" });
+      yield* TestClock.adjust("10 minutes");
+      expect((yield* told).notice).toEqual(full.notice);
+
+      // Room made right after a press was refused counts as made, and so it
+      // does after two in a row.
+      disk.fullAt(1);
+      expect(yield* press("go")).toMatchObject({ _tag: "Failure" });
+      yield* TestClock.adjust("500 millis");
+      expect(yield* press("go")).toMatchObject({ _tag: "Failure" });
+      disk.room();
+      free = 50_000_000;
+      yield* TestClock.adjust("1 minute");
+      expect(yield* told).toEqual(before);
+    }),
+);
+
 // Bug: a Windows portable's app was killed, its launcher deleted the app
 // the daemon runs from, and the next start adopted the daemon, which then
 // ran on without its files.
@@ -442,7 +513,7 @@ it.effect("looks at its install's update feed when its build ships no tools", ()
     const feed = yield* feedIn(data);
     const daemon = yield* inProcess(data, undefined, feed.file);
     yield* daemon.next("ready");
-    expect(yield* feed.asked).toMatch(/^\/feed\/latest(-mac|-linux)?\.yml$/);
+    expect(yield* feed.asked).toMatch(/^\/feed\/latest(-mac|-linux|-linux-arm64)?\.yml$/);
     const c = yield* greetIn(data);
     c.send({ _tag: "stop" });
     expect(yield* Fiber.join(daemon.fiber)).toBe(0);
@@ -462,7 +533,7 @@ it.effect(
         bypass: [],
       });
       yield* daemon.next("ready");
-      expect(yield* feed.asked).toMatch(/^\/feed\/latest(-mac|-linux)?\.yml$/);
+      expect(yield* feed.asked).toMatch(/^\/feed\/latest(-mac|-linux|-linux-arm64)?\.yml$/);
       const c = yield* greetIn(data);
       c.send({ _tag: "stop" });
       expect(yield* Fiber.join(daemon.fiber)).toBe(0);

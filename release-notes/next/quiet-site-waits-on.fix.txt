@@ -1,0 +1,1 @@
+Downloads waiting for a site that stopped answering no longer sleep on when the one that was to ask next is paused.

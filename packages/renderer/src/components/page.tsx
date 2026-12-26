@@ -3,7 +3,14 @@
 // settings-like screens are made of.
 import { type ReactNode, useState } from "react";
 import { RotateCcw } from "lucide-react";
-import { FindScope, hideWhenEmpty, useFind, useFound } from "@/components/find";
+import {
+  FindScope,
+  type FoundBy,
+  hideWhenEmpty,
+  useFind,
+  useFound,
+  useSearching,
+} from "@/components/find";
 import { Button } from "@/components/ui/button";
 import { SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
 import { Tooltip, TooltipContent, TooltipTrigger, useNativeHint } from "@/components/ui/tooltip";
@@ -179,12 +186,15 @@ export function ResetMark({
  * at the end. `reset`, for a row the user set, shows a
  * reset mark beside the name, whose accessible name is `reset.label`.
  * `icon`, for a row that is about a thing with a mark, goes before them.
+ * `values` and `also`: what a search finds it by, beside what it shows.
  */
 export function Row({
   label,
   hint,
   icon,
   reset,
+  values,
+  also,
   children,
 }: {
   label: ReactNode;
@@ -192,11 +202,18 @@ export function Row({
   icon?: ReactNode;
   reset?: { readonly label: string; readonly onReset: () => void } | undefined;
   children?: ReactNode;
-}) {
-  const found = useFound(label, hint);
+} & Pick<FoundBy, "values" | "also">) {
+  const found = useFound(label, { hint, values, also });
+  const name = typeof label === "string" ? label : "";
+  // Drawn by a search, over every page, a row it hides has no control, which costs the most there.
+  // One that has stood here with no search on keeps its own, with what is typed in it and not saved.
+  const searching = useSearching();
+  const [before, setBefore] = useState(!searching);
+  if (!searching && !before) setBefore(true);
+  if (found.hidden && !before) return <div data-found={name} hidden />;
   return (
     <div
-      data-found={typeof label === "string" ? label : ""}
+      data-found={name}
       {...found}
       className="flex flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 transition-colors"
     >

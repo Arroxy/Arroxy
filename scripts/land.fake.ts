@@ -251,8 +251,12 @@ export interface Fake extends Caller {
     readonly job?: string;
     /** It breaks only this many runs on `queue`, as a loaded runner's slowness does; absent: every run. */
     times?: number;
+    /** Forgejo calls the run on `queue` a success, though the job recorded the failure. */
+    readonly saidSuccess?: true;
     /** A run of its test alone passes, as a flake's does: it fails only runs on `queue`. */
     readonly queueOnly?: true;
+    /** It fails only runs of its file alone, as a flake that hits only a probe does. */
+    readonly aloneOnly?: true;
   }>;
   /**
    * The next `times` runs on `queue` of a tree holding every file of `when` fail in `test`: a
@@ -437,7 +441,10 @@ export const fake = (): Fake => {
       f.flake !== undefined && f.flake.times > 0 && f.flake.when.every((x) => tree.includes(x));
     if (f.flake !== undefined && flaked) f.flake.times -= 1;
     const hit = f.breaks.find(
-      (b) => b.files.every((x) => tree.includes(x)) && (b.times === undefined || b.times > 0),
+      (b) =>
+        b.aloneOnly !== true &&
+        b.files.every((x) => tree.includes(x)) &&
+        (b.times === undefined || b.times > 0),
     );
     if (!flaked && hit?.times !== undefined) hit.times -= 1;
     const broken = flaked ? { files: [], test: f.flake?.test ?? "" } : hit;
@@ -459,7 +466,8 @@ export const fake = (): Fake => {
       created: clock.now,
       ...(waits === undefined ? {} : { waits }),
       ends: how === "hang" ? undefined : (waits?.to ?? clock.now) + RUN_MS,
-      ending: () => ending,
+      ending: () =>
+        ending === "failure" && !flaked && hit?.saidSuccess === true ? "success" : ending,
       test: ending === "failure" && unnamed === undefined ? broken?.test : undefined,
       ...(unnamed === undefined ? {} : { unnamed }),
       ...(ending === "failure" &&
@@ -571,7 +579,13 @@ export const fake = (): Fake => {
             sync();
             return [
               ...runs
-                .filter((r) => r.sha === sha && statusOf(r) === "failure" && r.unnamed !== "outage")
+                .filter(
+                  (r) =>
+                    r.sha === sha &&
+                    (statusOf(r) === "failure" ||
+                      (statusOf(r) === "success" && r.test !== undefined)) &&
+                    r.unnamed !== "outage",
+                )
                 .map((r): Status => ({
                   context: `failures / ${r.job ?? "windows"}`,
                   status: "failure",
@@ -626,7 +640,7 @@ export const fake = (): Fake => {
                 like: inputs?.["like"] ?? "",
               });
               const tree = files(sha);
-              const broken = f.breaks.find(
+              const broken = f.breaks.filter(
                 (b) =>
                   b.queueOnly !== true &&
                   b.test.split(" > ")[0] === file &&
@@ -639,8 +653,8 @@ export const fake = (): Fake => {
                 workflow,
                 created: clock.now,
                 ends: clock.now + (f.aloneMs ?? RUN_MS),
-                ending: () => (broken === undefined ? "success" : "failure"),
-                test: broken?.test,
+                ending: () => (broken.length === 0 ? "success" : "failure"),
+                test: broken.length === 0 ? undefined : broken.map((b) => b.test).join("\n"),
               });
               return;
             }

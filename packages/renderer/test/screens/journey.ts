@@ -363,7 +363,7 @@ export async function openDetails(page: Page, row = page.locator("[role=row][dat
   await expect(row).toBeFocused();
   await page.keyboard.press("Enter");
   const details = page.getByRole("complementary", {
-    name: /^(Download details|Choose from the |Download this video)/,
+    name: /^(Download details|Choose from the |Download this)/,
   });
   await expect(details).toBeVisible();
   return details;
@@ -445,7 +445,8 @@ export type Hold = {
  * request `asks` picks, never sent to the core, with `refusal` as the core
  * refuses a call, in the frame the core sends one (captured from a dev core
  * refusing a relative folder, 2026-11-18); with `always`, every request it picks
- * until `lift`, since a window's reading may ask twice before it settles.
+ * until `lift`, since a window's reading may ask twice before it settles. `answer` answers every
+ * request `asks` picks, never sent to the core either, with what `value` makes of its payload.
  * With `latency`, each ping is answered that much later, as a loaded machine does.
  */
 export async function routeCore(
@@ -484,6 +485,10 @@ export async function routeCore(
   let refusing:
     | { asks: (payload: string) => boolean; refusal: unknown; always: boolean; seen: () => void }
     | undefined;
+  let answering: { asks: (payload: string) => boolean; value: (payload: string) => unknown } = {
+    asks: () => false,
+    value: () => undefined,
+  };
   let toPage: (m: string | Buffer) => void = () => {};
   // The window's pings the core hasn't answered to it yet, and who waits for none.
   let pings = 0;
@@ -527,6 +532,10 @@ export async function routeCore(
         // One line of the core's NDJSON.
         ws.send(`${JSON.stringify({ _tag: "Exit", requestId: f.id, exit })}\n`);
         return seen();
+      }
+      if (f._tag === "Request" && answering.asks(JSON.stringify(f.payload))) {
+        const exit = { _tag: "Success", value: answering.value(JSON.stringify(f.payload)) };
+        return ws.send(`${JSON.stringify({ _tag: "Exit", requestId: f.id, exit })}\n`);
       }
       // The window's ack of a frame `holdRecord` sent late, which the route acked for it.
       const owed = f._tag === "Ack" ? (ackedFor.get(f.requestId!) ?? 0) : 0;
@@ -576,6 +585,9 @@ export async function routeCore(
           refusing = undefined;
         },
       };
+    },
+    answer(asks: (payload: string) => boolean, value: (payload: string) => unknown) {
+      answering = { asks, value };
     },
     /**
      * Resolves once the core has answered every ping the window has sent and the window has

@@ -1,0 +1,1 @@
+A pane beside a list, such as a download's details, keeps its width when the window gets narrower or wider.

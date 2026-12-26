@@ -45,6 +45,7 @@ import {
   SuggestionCode,
   suggestions,
 } from "./codes.ts";
+import { Refused } from "./choices.ts";
 import { Tally } from "./refs.ts";
 import { ChoiceKey } from "./values.ts";
 import { Call, Size } from "./writes.ts";
@@ -168,7 +169,9 @@ export const ChoiceChange = annotate(
 // `confirm`: every client asks the person before it sends the call, since it
 // deletes and reaches more than one task, or a failed one with some of its
 // download kept, or deletes a person's own files for good
-// (`delete_for_good`); so it comes only on an action marked `deletes`.  `deletes`: the call deletes
+// (`delete_for_good`); or since it makes a person's own file run in place of
+// Arroxy's tool.  That one isn't marked `deletes`, and what to ask is the
+// notices its dry run reports.  `deletes`: the call deletes
 // something that can't come back, such as a download's unfinished files,
 // its record or a sign-in's cookies, so a client sets it apart from the
 // other actions and lists it last.  `changes`: what a profile action
@@ -186,12 +189,14 @@ export const Action = annotate(
     deletes: opt(Yes),
     changes: opt(arr(ChoiceChange)),
     // On a result's action: what the core would make of it as listed, a copy
-    // beside the file or the file remade in place; `plan` answers it again
+    // beside the file, the file remade in place, or more of what its link
+    // has, the file left as it is; `plan` answers it again
     // for the choices a dialog adds (plan.ts, `outcome`).
     outcome: opt(
       enumOf("ActionSort", {
         copy: "A copy made beside the file",
         in_place: "The file remade in place, the old one sent to the trash",
+        adds: "More of what the link has, made beside the file",
       }),
     ),
     // On a result's action: the file's state that keeps it from acting now.
@@ -199,6 +204,11 @@ export const Action = annotate(
     // Retry, Check again or Download again, or a fix of its failure that runs it again: `being_made`, while another remake of its
     // result hasn't ended; on a set's one of them, when that leaves it nothing to reach.
     unavailable: opt(ResultState),
+    // On a finished task's Rework: the skip its call would be refused with
+    // now, as when its file was changed by another program since.  Its choices
+    // still ask for the remake, so a client says why it can't be made, with
+    // the task's Download again and its result's Find it as the ways on.
+    refused: opt(Refused),
   }),
   { identifier: "Action" },
 );
@@ -272,7 +282,7 @@ export const Hold = annotate(
     check: opt(struct({ last: Instant, next: opt(Instant), now: opt(Yes) })),
     passes: struct({
       startNow: Schema.Boolean, // Start now passes it
-      tryNow: Schema.Boolean, // Try now passes it (never for a signed-in step)
+      tryNow: Schema.Boolean, // Try now passes it
     }),
     progress: opt(Progress), // a tool or model being set up
     actions: arr(Action),

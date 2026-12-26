@@ -4,7 +4,8 @@
 import { skips } from "@arroxy/contract/codes";
 import type { Action } from "../store.ts";
 
-export const isHeld = (a: Action): boolean => a.unavailable !== undefined;
+export const isHeld = (a: Action): boolean =>
+  a.unavailable !== undefined || a.refused !== undefined;
 
 /** The id of the line that says why (the details pane's), which a held button names as its description. */
 export const heldWhyId = "held-why";

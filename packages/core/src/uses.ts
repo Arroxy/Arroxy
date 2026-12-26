@@ -9,7 +9,9 @@
 // core refused and a client connecting are no use, and a finished download
 // marks a feature only by a value somebody set, a profile they picked included.
 // What came over from an old Arroxy, its Aurora look given back later
-// included, counts as set by the person whose it was there.
+// included, is no change until the person changes it here (`broughtBy`);
+// what came with an answer older than that record can't be told apart, and
+// counts as theirs.
 // Each mark goes out alone and names nothing of the user's.
 //
 // To add a mark:
@@ -19,8 +21,9 @@
 // - Name what was used, never what it held.  Where that could be a user's
 //   own word, the name is fixed: any site's key is `site_key`.
 // - Say what makes it true in one place: `usesOf`, a call that did
-//   something; `usesOfDownload`, a finished download; `usesOfChanged`, what
-//   stands changed; asks.ts, an ask that came up or got a yes.  Where only
+//   something; `usesOfDownload`, a finished download; `usesOfFailure`, one
+//   that failed; `usesOfChanged`, what stands changed; asks.ts, an ask that
+//   came up or got a yes; Host, the first start's end and the import's answer.  Where only
 //   the client knows, it states the fact in its call, as `AddFacts.from`
 //   does, and the core makes the mark.
 // - Put it on the stats server's list, live before the release that sends
@@ -28,15 +31,19 @@
 //   fails until the example, which both sides pin, has it.
 // - Is its name one the question a person answered covers (`usageReportsSend`,
 //   values.ts)?  A feature or a button used, an agent app, a setting changed,
-//   and a request of Arroxy's that came up or got a yes are, so another of
-//   these needs no new answer.  A new sort of thing needs new words there, and
-//   so a new answer (`MarkSort`); what holds a person's own words, a link or
-//   a setting's value is no mark at all.
+//   what sort of thing a download made, the sort of cause one failed for, and
+//   a request of Arroxy's that came up or got a yes are, so another of these
+//   needs no new answer.  A new sort of thing needs new words there, the next
+//   number of `WORDS` (consent.ts) and its own line in `wordsOf`; what holds a
+//   person's own words, a link or a setting's value is no mark at all.
 
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 import type { SqlClient } from "effect/sql";
 import { type Area, partsOff } from "@arroxy/contract/areas";
+import { failures } from "@arroxy/contract/codes";
 import { choiceMessages, settingKeyMessages } from "@arroxy/contract/values";
+import { isLineSetting } from "./link-profiles.ts";
+import type { Made } from "./planner.ts";
 import type { DevicePref } from "./settings.ts";
 import { type Micros, now, utcDay } from "./time.ts";
 
@@ -53,6 +60,11 @@ const things = [
   "counted",
   // Any way in was used that day.
   "used",
+  // A download finished that day, and one failed: what the marks of what was
+  // made and of why are shares of.  Never to be compared: where the place asks,
+  // a yes to earlier words lets out the second alone (`wordsOf`).
+  "download_done",
+  "download_failed",
   "window",
   "cli",
   "mcp",
@@ -60,19 +72,36 @@ const things = [
   "tray",
   "clipboard",
   "explore",
+  // Explore was opened, a download added from it or not.
+  "explore_open",
+  // An add from Explore while Downloads stood open beside its page, as the person left it.
+  "explore_downloads",
   "sign_in",
   "choose_first",
+  // A line of the profiles for links was set, or its offer taken.
+  "link_profiles",
   "own_profile",
   "list",
   "clip",
   "subtitles",
+  "transcript",
   "file_name",
   "audio_only",
   "convert",
   "sponsorblock",
+  "lyrics",
   // A report sent about one download, and one sent with links of downloads.
   "report_download",
   "report_links",
+  // A start time or a speed limit given to downloads of their own, and Sleep
+  // when done turned on.
+  "start_time",
+  "download_limit",
+  "sleep_when_done",
+  // Reset Arroxy carried out, whatever parts it took.
+  "reset",
+  // Settings' Logs opened, which reads the log by itself.
+  "logs",
 ] as const;
 type Thing = (typeof things)[number];
 
@@ -85,10 +114,45 @@ type Thing = (typeof things)[number];
 const askMarks = ["star_ask", "star_ask_yes", "feedback_ask", "feedback_ask_yes"] as const;
 export type AskMark = (typeof askMarks)[number];
 
-/** The sorts of marks, as the question about reports came to name them: what was used, then Arroxy's requests. */
-export type MarkSort = "uses" | "asks";
-export const sortOf = (mark: string): MarkSort =>
-  (askMarks as ReadonlyArray<string>).includes(mark) ? "asks" : "uses";
+/**
+ * The buttons that end the first start and answer what comes over from old
+ * Arroxy: the first start ended on a first device, skipped or walked through,
+ * Bring over with anything ticked, and Start fresh.
+ */
+const firstStartMarks = ["first_start_done", "import_brought", "import_fresh"] as const;
+export type FirstStartMark = (typeof firstStartMarks)[number];
+
+/** What a finished download made, by the core's word for it; a picture without sound is a video's. */
+const madeNames = {
+  video: "video",
+  picture: "video",
+  audio: "audio",
+  images: "images",
+  documents: "documents",
+  files: "files",
+  subtitles: "subtitles",
+  transcript: "transcript",
+} as const satisfies { readonly [M in Made]: string };
+
+/**
+ * The first words about usage reports that named a mark (consent.ts, `WORDS`),
+ * so that no yes to earlier ones lets it out: a use since what was used was
+ * named, Arroxy's requests and buttons since the words after, what was
+ * downloaded since the latest.  A mark others are shares of goes with them.
+ * The sort of cause a download failed for goes with the older "how often
+ * downloads worked on each site", by a decision for it alone: no precedent for
+ * another mark the words only come near.
+ */
+export const wordsOf = (mark: string): number =>
+  mark === "download_done" || mark.startsWith("made.")
+    ? 4
+    : ([...askMarks, ...firstStartMarks] as ReadonlyArray<string>).includes(mark)
+      ? 3
+      : 2;
+
+type FailureCode = keyof typeof failures;
+/** Why a download failed, only by the sort of its cause: never its code, which can tell of an item. */
+const failedMark = (code: FailureCode) => `failed.${failures[code].cause}`;
 
 /**
  * The agent apps told apart, each by how the name it gives itself as it
@@ -102,6 +166,7 @@ const agents: { readonly [app: string]: ReadonlyArray<string> } = {
   codex: ["codex"],
   cursor: ["cursor"],
   vscode: ["visual studio code", "visual-studio-code"],
+  vscodium: ["vscodium"],
   gemini_cli: ["gemini-cli"],
   lm_studio: ["lm studio", "lm-studio"],
   kiro: ["kiro"],
@@ -138,22 +203,53 @@ const deviceNames = {
   hotkeyOn: "hotkey",
   hotkey: "hotkey",
   searchEngine: "search_engine",
+  downloadsSide: "downloads_side",
+  downloadsPosition: "downloads_position",
 } as const satisfies { readonly [K in DevicePref]: string };
 
-/** What stands at a value the user set that isn't Arroxy's own, as Settings holds it. */
-export interface Changed {
-  readonly settings: ReadonlyArray<string>;
-  readonly device: ReadonlyArray<string>;
-  /** Choices the user's defaults set, a library type's own included. */
-  readonly defaults: ReadonlyArray<string>;
-}
+/** One thing's name, and a short fingerprint of the value it stands at, which tells a later value from it and is too short to tell the value by. */
+const Standing = Schema.Struct({ name: Schema.String, as: Schema.String });
+type Standing = typeof Standing.Type;
+/** What stands at a value that isn't Arroxy's own, as Settings holds it. */
+export const Changed = Schema.Struct({
+  settings: Schema.Array(Standing),
+  device: Schema.Array(Standing),
+  // Choices the user's defaults set, a library type's own included.
+  defaults: Schema.Array(Standing),
+});
+export type Changed = typeof Changed.Type;
 
 export const nothingChanged: Changed = { settings: [], device: [], defaults: [] };
+
+const less = (a: Changed, b: Changed): Changed => {
+  const left = (x: ReadonlyArray<Standing>, y: ReadonlyArray<Standing>) =>
+    x.filter((s) => !y.some((t) => t.name === s.name && t.as === s.as));
+  return {
+    settings: left(a.settings, b.settings),
+    device: left(a.device, b.device),
+    defaults: left(a.defaults, b.defaults),
+  };
+};
+/**
+ * What a write between two looks left standing changed: what old Arroxy's
+ * settings brought.  A later version that stores one of them another way, or
+ * ships another value for it, makes it count as the person's change.
+ */
+export const broughtBy = (before: Changed, after: Changed): Changed => less(after, before);
+/** Both, for what came over in two goes. */
+export const together = (a: Changed, b: Changed): Changed => ({
+  settings: [...a.settings, ...b.settings],
+  device: [...a.device, ...b.device],
+  defaults: [...a.defaults, ...b.defaults],
+});
 
 /** Every mark there is: nothing else is ever kept or sent. */
 export const marks: ReadonlySet<string> = new Set([
   ...things,
   ...askMarks,
+  ...firstStartMarks,
+  ...Object.values(madeNames).map((m) => `made.${m}`),
+  ...(Object.keys(failures) as ReadonlyArray<FailureCode>).map(failedMark),
   ...[...Object.keys(agents), "other"].map((a) => `agent.${a}`),
   ...Object.keys(settingKeyMessages).flatMap((k) => {
     const name = settingName(k);
@@ -180,8 +276,18 @@ const objOf = (v: unknown): Obj => (typeof v === "object" && v !== null ? (v as 
 const listOf = (v: unknown): ReadonlyArray<Obj> => (Array.isArray(v) ? v.map(objOf) : []);
 const DID = new Set(["changed", "created", "sent", "adopted", "removed", "hidden"]);
 
-/** Where an add came from, as its client says (`AddFacts.from`), that is a mark. */
-const froms: ReadonlySet<string> = new Set(["hotkey", "tray", "clipboard", "explore"]);
+/**
+ * Where an add came from, as its client says (`AddFacts.from`), and the marks
+ * it is.  A video downloaded on the Watch screen was added by its look-up, so
+ * it is `explore` alone, whatever stood beside it.
+ */
+const froms: ReadonlyMap<string, ReadonlyArray<Thing>> = new Map([
+  ["hotkey", ["hotkey"]],
+  ["tray", ["tray"]],
+  ["clipboard", ["clipboard"]],
+  ["explore", ["explore"]],
+  ["explore_downloads", ["explore", "explore_downloads"]],
+]);
 
 // Choose first: a pick saved on a link of a paste (`savedAnswer`, which only
 // its question takes), or an answer given on the download itself, which
@@ -198,9 +304,27 @@ const choseFirst = (patch: Obj): boolean => {
   );
 };
 
+// What a write gives the downloads it is about, beside their choices: an
+// add's own fields, a Download's (`accept`), or a download's.  Null takes one
+// away, which is no use of it.
+const timingOf = (write: Obj): ReadonlyArray<string> => {
+  const accept = objOf(write["accept"]);
+  return [
+    ...(objOf(write["schedule"])["at"] != null || accept["startAt"] != null ? ["start_time"] : []),
+    ...(write["speedLimit"] != null || accept["speedLimit"] != null ? ["download_limit"] : []),
+    ...(write["whenDone"] === "sleep" ? ["sleep_when_done"] : []),
+  ];
+};
+
 /** The marks a call makes. */
 export const usesOf = (c: Call): ReadonlyArray<string> => {
   const p = objOf(c.payload);
+  // Reading in the window is no use of it, so this marks the page alone.
+  if (c.client === "renderer" && c.method === "get") {
+    const fields = p["fields"];
+    const logs = objOf(p["ref"])["_tag"] === "diagnostics" && Array.isArray(fields);
+    return logs && fields.length === 1 && fields[0] === "log" ? ["logs"] : [];
+  }
   const answer = objOf(c.answer);
   if (p["dryRun"] === true || answer["outcome"] === "refused") return [];
   // A write's items that did something, but a crash the window reports by itself.
@@ -221,22 +345,43 @@ export const usesOf = (c: Call): ReadonlyArray<string> => {
     (c.method === "add" && facts["lookUp"] !== true && objOf(p["choices"])["*"] === "ask")
       ? ["choose_first"]
       : [];
+  const lined = did.some((i) => {
+    const ref = objOf(i["ref"]);
+    const patch = objOf(i["patch"]);
+    return (
+      (ref["_tag"] === "setting" && isLineSetting(ref["key"])) ||
+      (ref["_tag"] === "site" && patch["profile"] !== undefined) ||
+      patch["oneProfile"] !== undefined ||
+      patch["remember"] === true
+    );
+  })
+    ? ["link_profiles"]
+    : [];
   const reports = did.filter((i) => objOf(i["ref"])["_tag"] === "feedback");
   const reported = [
     ...(reports.some((i) => objOf(i["ref"])["about"] !== undefined) ? ["report_download"] : []),
     ...(reports.some((i) => listOf(objOf(i["patch"])["links"]).length > 0) ? ["report_links"] : []),
   ];
-  const features = [...chose, ...reported];
+  const timing = (c.method === "add" ? [p] : did.map((i) => objOf(i["patch"]))).flatMap(timingOf);
+  const reset = did.some((i) => objOf(i["ref"])["_tag"] === "reset_arroxy") ? ["reset"] : [];
+  const features = [...chose, ...lined, ...reported, ...timing, ...reset];
   if (c.client === "cli") return ["used", "cli", ...features];
   if (c.client === "mcp") return ["used", "mcp", `agent.${agentOf(c.agent)}`, ...features];
   const window = c.client === "renderer" ? ["window"] : [];
   if (c.method === "add") {
     const from = String(facts["from"] ?? "");
-    const via = froms.has(from) ? [from] : [];
+    const via = froms.get(from) ?? [];
     return [...window, ...via].length === 0 ? [] : ["used", ...window, ...via, ...features];
   }
-  if (did.length === 0) return [];
-  if (window.length > 0) return ["used", ...window, ...features];
+  // Looking is no use of a way in, so it comes alone.
+  const opened =
+    window.length > 0 &&
+    c.method === "edit" &&
+    listOf(p["batch"]).some((i) => objOf(i["patch"])["opened"] === "explore")
+      ? ["explore_open"]
+      : [];
+  if (did.length === 0) return opened;
+  if (window.length > 0) return ["used", ...window, ...features, ...opened];
   // The shell writes the queue's want only from the tray's Pause and
   // Resume; its other writes, such as Explore's cookies, are its own.
   return c.client === "shell" &&
@@ -247,6 +392,8 @@ export const usesOf = (c: Call): ReadonlyArray<string> => {
 
 /** What a finished download was made with (Tasks). */
 export interface Downloaded {
+  /** What it made, where its plan knows. */
+  readonly made?: Made;
   /** Each resolved choice's value, why it has it, and `automatic` for one nobody set (the planner's `Source`). */
   readonly choices: {
     readonly [key: string]: {
@@ -268,40 +415,65 @@ export const usesOfDownload = (d: Downloaded): ReadonlyArray<string> => {
     return c !== undefined && c.source !== "automatic" && is(c.value);
   };
   const yes = (v: unknown) => v === true;
+  // Subtitles only in Transcripts are text, not subtitle files.
+  const files = d.choices["subtitles.place"]?.value !== "transcripts";
   const uses: { readonly [T in Thing]?: boolean } = {
     own_profile: d.ownProfile,
     list: d.fromList,
     clip: set("section.range", (v) => v !== undefined),
     subtitles:
-      set("extras.subtitles", yes) ||
+      (files &&
+        (set("extras.subtitles", yes) ||
+          // Languages somebody named turn the files on by themselves.
+          (d.choices["extras.subtitles"]?.value === true &&
+            d.choices["extras.subtitles"].reason?.code === "subtitle_languages"))) ||
       set("embed.subtitles", yes) ||
-      // Languages somebody named turn the files on by themselves.
-      (d.choices["extras.subtitles"]?.value === true &&
-        d.choices["extras.subtitles"].reason?.code === "subtitle_languages") ||
       set("kind", (v) => v === "subtitles"),
+    // The text kept of subtitles that are files is no transcript somebody
+    // asked for.
+    transcript:
+      set("extras.transcript", yes) ||
+      set("kind", (v) => v === "transcript") ||
+      (!files && d.choices["extras.subtitles"]?.value === true),
     // That one was given, never the name.
     file_name: set("fileName", (v) => String(objOf(v)["text"] ?? "").trim() !== ""),
     audio_only: set("kind", (v) => v === "audio"),
     convert: set("convert.missing", yes),
     sponsorblock: set("sponsorBlock.mode", (v) => v !== undefined && v !== "off"),
+    lyrics: set("extras.lyrics", yes),
   };
-  return Object.entries(uses).flatMap(([t, is]) => (is === true ? [t] : []));
+  return [
+    "download_done",
+    ...(d.made === undefined ? [] : [`made.${madeNames[d.made]}`]),
+    ...Object.entries(uses).flatMap(([t, is]) => (is === true ? [t] : [])),
+  ];
 };
 
-/** The marks of what stands changed, less what an area this core turns off owns. */
-export const usesOfChanged = (c: Changed, off: ReadonlyArray<Area>): ReadonlyArray<string> => {
+/** The marks a download that failed makes. */
+export const usesOfFailure = (code: FailureCode): ReadonlyArray<string> => [
+  "download_failed",
+  failedMark(code),
+];
+
+/** The marks of what stands changed, less what `came` over from old Arroxy and stands as it came, and what an area this core turns off owns. */
+export const usesOfChanged = (
+  changed: Changed,
+  came: Changed,
+  off: ReadonlyArray<Area>,
+): ReadonlyArray<string> => {
   const parts = partsOff(off);
+  const c = less(changed, came);
   return [
-    ...c.settings.flatMap((k) => {
+    ...c.settings.flatMap(({ name: k }) => {
       const name = parts.settings.has(k) ? undefined : settingName(k);
       return name === undefined ? [] : [`setting.${name}`];
     }),
-    ...c.device.flatMap((k) =>
+    ...c.device.flatMap(({ name: k }) =>
       Object.hasOwn(deviceNames, k)
         ? [`setting.${deviceNames[k as keyof typeof deviceNames]}`]
         : [],
     ),
-    ...c.defaults.flatMap((k) => (parts.choices.has(k) ? [] : [`default.${k}`])),
+    ...c.defaults.flatMap(({ name: k }) => (parts.choices.has(k) ? [] : [`default.${k}`])),
   ].filter((m) => marks.has(m));
 };
 

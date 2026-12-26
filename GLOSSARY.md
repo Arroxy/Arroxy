@@ -45,6 +45,9 @@ The desktop app's native part (Electron): windows, tray, hotkey, clipboard watch
 **Explore**:
 The shell's built-in browser, where a user browses sites and signs in to them.
 
+**Downloads panel**:
+The list of Downloads beside Explore's page, in the same window: the same filters and rows, with a download's details inside it. It stands on the right, or on the left where the device's preference says so; beside the site, which narrows for it, or over it, by another.
+
 **Watch screen**:
 Explore's own page of one video: what its site page says of it, Arroxy's player of its watch look-up, and that look-up's Download.
 
@@ -58,13 +61,16 @@ The desktop UI, a web client of the core, run in the shell's webview or in a bro
 The phone's UI, an installable web app with its own layout, built on the same `client` package as the renderer.
 
 **Coming**:
-The sidebar's group of features Arroxy plans but has not built, each opening a preview page, in stages that say how near it is: Soon (the release after this one), Planned (a later release) and Later (decided, no date).
+The sidebar's group of features Arroxy plans but has not built, each opening a preview page, in stages that say how near it is: Soon (the release after this one), Planned (a later release) and Later (no date; some not decided yet, which their pages say).
 
 **vote**:
 A user's thumb or "I want this" on a coming feature, or "Ask for {language}" for a language Arroxy has no words for: one report to the maintainers that the core sends as feedback, naming the feature or the language alone, once, only after the user's yes, which they may give once for all votes on a device; in the CLI and MCP, running the command is the yes.
 
+**log**:
+The lines of what Arroxy did and what went wrong, such as a download that failed, trouble one waits on or a tool that was set up, which a person can read, copy and post: they name sites, never a title, a link, a file or a folder. The core's own log is another thing, for the people who work on Arroxy, and holds what sites and tools said.
+
 **usage mark**:
-One thing's name in a usage report, saying it was used on a day, never how often: a way in, a feature, a setting changed from what Arroxy ships, or an agent app; or saying that Arroxy asked for a star or for feedback that day, or that the person said yes.
+One thing's name in a usage report, saying it was used on a day, never how often: a way in, a feature, a setting changed from what Arroxy ships, or an agent app; or saying what sort of thing a finished download made, that a download failed and by what sort of cause, that the first start was finished or old Arroxy's settings brought over or left, or that Arroxy asked for a star or for feedback that day, or that the person said yes.
 
 **app**:
 The desktop app as shipped: shell, renderer and the daemon, which it starts or adopts.
@@ -96,7 +102,7 @@ A code and one contract call, with the `revision` of the record it was read from
 A sequenced change the core emits on `watch`.
 
 **area**:
-A part of Arroxy a release can turn off whole: the media library's browsing, transcripts, or the YouTube frontend's Arroxy view. One that is off reaches no client; what it keeps is still stored. _Avoid_: feature, which an area holds several of.
+A part of Arroxy a release can turn off whole: the media library's browsing, transcripts, search in transcripts, or the YouTube frontend's Arroxy view. One that is off reaches no client; what it keeps is still stored. _Avoid_: feature, which an area holds several of.
 
 ## Sites and what they serve
 
@@ -260,13 +266,16 @@ An action on a finished download that changes only how its streams are packaged 
 What Arroxy records beyond the task history: each item's results, every list a task found, and what it learned about each, such as an item's catalog fields or that it was removed at its site.
 
 **transcript**:
-What an item says, as text with the time each line was said, made from the site's captions in the spoken language. The library keeps every transcript Arroxy makes, so a search finds the moment something was said.
+What an item says, as text with the time each line was said, made from the subtitles an item comes with. The library keeps one of every subtitle track a download takes, so a search finds the moment something was said.
 
 **passage**:
 A paragraph of a transcript with when it starts and ends, broken where the speaker pauses: what reading a transcript answers with.
 
+**lyrics**:
+A song's words, timed line by line where they can be, from the song's own site where it serves them, else looked up at a lyrics site by the song's title, artist and length, and kept in its tags and in a file beside it.
+
 **spoken language**:
-The language an item's sound is in, as its downloader knows it; the one language a transcript is made in.
+The language an item's sound is in, as its downloader or its sound tells it; the language a transcript made as a file is in.
 
 **duplicate**:
 A task whose item already has a result of the kind it wants, in a state its duplicates choice or its subscription's rule skips. An action's task is one only of a copy that would be the same file made from the same result.
@@ -315,8 +324,14 @@ How much a device's windows let through of the light behind them, in four steps 
 **profile**:
 A saved, named set of typed choices describing the result the user wants, in Arroxy's terms rather than any engine's, holding only the choices it sets, kept as versions.
 
+**Profiles for links**:
+The list, a page of Settings, of which profile a link gets when no one picks one for it: the first of its lines that fits the link.
+
+**line** (of Profiles for links):
+One entry of that list: what links it is about and the profile they get. A site's; a kind of link's, music or podcasts; Everything else, which is the device's own profile; and, for a link whose profile takes nothing of it, Only pictures and Only sound. A line that is off keeps its profile and passes its links to the next.
+
 **site's profile**:
-The profile a site's links get when an add names none, kept by the site apart from its sign-in, above the device's own profile. Set by Remember for this site beside the add bar's picker, or in Sites.
+The profile in a site's line, kept by the site apart from its sign-in. Set on the list, or by using a picked profile for the site's links under the add bar.
 
 **profile group**:
 A named group the profiles are sorted in, such as Video or For TVs, the same on every client. Each profile is in one: the one the user put it in, else the one it starts in. Arroxy's own groups, the starting groups, always exist, and the user may rename and move them; the user makes, names, moves and removes groups of their own. Never "group" alone where a set's `groupBy` group could be meant.
@@ -325,7 +340,7 @@ A named group the profiles are sorted in, such as Video or For TVs, the same on 
 The version a task reads its profile's and the user's defaults' layers at. What a person pins is a choice (pinned choice).
 
 **pinned choice**:
-A choice that leads every choice editor, on every client. An editor starts with a few, the starting pins, which follow what the download makes; the user pins others and unpins any, and only what they changed is kept, as the setting `pinned_choices`.
+A choice that leads every choice editor, on every client; in Settings the pinned ones have a page of their own. An editor starts with a few, the starting pins, which follow what the download makes; the user pins others and unpins any, and only what they changed is kept, as the setting `pinned_choices`.
 
 **kind**:
 The choice of what a task's main output is and the parts it is made from: video, audio only, picture only (video without sound), images, documents, files, subtitles, a transcript, or everything, which is `as_served` (every media part the item has).
@@ -378,7 +393,7 @@ What the module running a step answers when the step can't start or go on, such 
 The hold on every step at a site on one route after the site turns Arroxy's requests away until it lets up: a cooldown when it asked Arroxy to slow down, a block when it refused the network itself, as many sites refuse a VPN's, a proxy's or a data centre's address. Waiting or Try now's trial may get past either; a block also lifts on another network, and never by signing in.
 
 **new link**:
-Another address of the same file, which the person gives a download whose own link stopped working, so that it goes on from what it has.
+Another address of the same file, which the person gives a download whose own link stopped working, so that it goes on from what it has, or was refused before the file was found.
 _Avoid_: replacing the link, mirror
 
 **start over**:
@@ -416,7 +431,7 @@ Running a task beside the queue rather than in its turn.
 The `retry` intent on an ended task, which restarts it in a new attempt epoch.
 
 **Try now**:
-Letting a step's next attempt through a backoff or a cooldown now.
+Letting a step's next attempt through a backoff or a cooldown now, or past a wait whose end nothing tells Arroxy, as when the site lets an account in that it refused.
 
 **trial**:
 The one step Try now lets through a cooldown at a time, whose end decides for every step the cooldown holds: it succeeding ends the cooldown, the site asking to slow down again or refusing the network again starts it again, longer, and an error or no answer leaves it as long.

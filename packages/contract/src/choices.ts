@@ -168,6 +168,7 @@ export const choiceFields = {
   "extras.thumbnail": Schema.Boolean,
   "extras.description": Schema.Boolean,
   "extras.nfo": Schema.Boolean,
+  "extras.lyrics": Schema.Boolean,
   "extras.transcript": Schema.Boolean,
   "extras.listFiles": Schema.Boolean,
   "extras.playlist": Schema.Boolean,

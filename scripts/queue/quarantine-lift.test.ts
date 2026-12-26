@@ -36,6 +36,14 @@ describe("the quarantines a test file loses", () => {
     ).toEqual([{ file: "a.test.ts", runner: "docker" }]);
   });
 
+  it("are none for a test deleted with its quarantine, where no test left could be it renamed", () => {
+    const other = lifted("other");
+    expect(liftedQuarantines("a.test.ts", `${skipped("old")}${other}`, other)).toEqual([]);
+    expect(
+      liftedQuarantines("a.test.ts", `${skipped("old")}${other}`, `${other}${lifted("new")}`),
+    ).toEqual([{ file: "a.test.ts", runner: "windows" }]);
+  });
+
   it("are none for a quarantine kept or moved in the file, or a file that isn't a test", () => {
     expect(liftedQuarantines("a.test.ts", skipped("y"), `// other\n${skipped("y")}`)).toEqual([]);
     expect(liftedQuarantines("a.test.ts", `const a = 1;\n`, skipped("y"))).toEqual([]);

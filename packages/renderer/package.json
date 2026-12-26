@@ -4,7 +4,7 @@
   "license": "AGPL-3.0-or-later",
   "type": "module",
   "scripts": {
-    "typecheck": "node ../../scripts/heavy.ts run --label typecheck -- tsc -p .",
+    "typecheck": "node ../../scripts/typecheck.ts",
     "dev": "vite",
     "build": "vite build"
   },

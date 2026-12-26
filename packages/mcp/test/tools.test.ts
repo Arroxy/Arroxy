@@ -13,6 +13,7 @@ import { PROGRESS_MS, type Response } from "../src/wait.ts";
 import { unwrap } from "../src/untrusted.ts";
 import { instructions } from "../src/server.ts";
 import { Result } from "effect";
+import { FindQuery } from "@arroxy/contract/calls";
 import { AddPayload } from "@arroxy/contract/writes";
 import { PlanPayload } from "@arroxy/contract/plan";
 import { decodeStrict } from "@arroxy/contract/decode";
@@ -172,10 +173,102 @@ describe("write and delete", () => {
     const wait = await run("wait", { ref: { _tag: "task", id: "t_nope" } }, refusing(none));
     expect(wait.result).toMatchObject({ isError: true, structuredContent: none });
   });
+
+  // Bug: a pause of 5,000 named each of them, and an add of 5,000 links already
+  // in Downloads gave each its skip, up to 850,000 characters for one answer.
+  // Reports modeled on the core's.
+  it("tell what a write of thousands did in one result: every count, some of each kind of what it lists, a refused one among thousands included, and never a part of a set or of an action's call", async () => {
+    const ids = Array.from({ length: 5_000 }, (_, i) => `t_${String(i).padStart(16, "0")}`);
+    const task = (id: string) => ({ _tag: "task", id });
+    const none = { count: 0, of: { _tag: "add", where: { ids: [] } } };
+    const undo = {
+      code: "undo",
+      message: "Undo",
+      call: { _tag: "edit", batch: ids.map((id) => ({ ref: task(id), patch: { want: "go" } })) },
+    };
+    const small = { code: "resume", message: "Resume", call: { _tag: "edit", batch: [] } };
+    const edit = { batch: [{ ref: { _tag: "queue" }, patch: { want: "paused" } }] };
+    const told = async (report: unknown) => {
+      const r = (await run("write", { edit }, recording(() => report).core)).result;
+      expect(r.isError).toBeUndefined();
+      expect(JSON.stringify(r.structuredContent).length).toBeLessThanOrEqual(RESULT_LIMIT);
+      return r.structuredContent;
+    };
+
+    const set = { _tag: "task", where: { ids } };
+    const item = { ref: { _tag: "queue" }, outcome: "changed", changed: [["want"]] };
+    const row = (id: string, outcome = "changed") => ({
+      ref: task(id),
+      outcome,
+      changed: [],
+      skipped: [],
+      reach: { tasks: none, adds: none },
+      notices: [],
+    });
+    const beside = ids.slice(0, 3).map((id) => row(id));
+    const pause = {
+      ...item,
+      skipped: [],
+      reach: { tasks: { count: 5_000, of: set }, adds: none },
+      notices: [],
+      actions: [undo, small],
+    };
+    const paused = await told({ dryRun: false, results: [...beside, pause, pause], notices: [] });
+    const short = {
+      ...pause,
+      reach: { tasks: { count: 5_000 }, adds: none },
+      actions: [small],
+    };
+    expect(paused.results).toEqual([...beside, short, short]);
+    expect(paused.shortened.parts).toEqual(
+      expect.arrayContaining([
+        { part: "results.3.reach.tasks.of", held: 0, of: 5_000 },
+        { part: "results.3.actions", held: 1, of: 2, kinds: { undo: 1, resume: 1 } },
+      ]),
+    );
+
+    const results = ids.map((id, i) => row(id, i === 4_321 ? "refused" : "changed"));
+    const each = await told({ dryRun: false, results, notices: [] });
+    expect(each.results).toContainEqual(results[4_321]);
+    expect(each.shortened.parts).toEqual([
+      {
+        part: "results",
+        held: each.results.length,
+        of: 5_000,
+        kinds: { changed: 4_999, refused: 1 },
+      },
+    ]);
+  });
+
+  it("say of a refusal of thousands told short that the call is to be corrected and sent again, as they never say of one that took effect or of an add that found nothing to add", async () => {
+    const problems = Array.from({ length: 5_000 }, (_, i) => ({
+      path: ["batch", i],
+      code: "invalid",
+      message: "Not a value this core accepts",
+    }));
+    const refusing: Core = {
+      call: async () => {
+        throw new CallFailed({ _tag: "invalid", message: "Some values aren't ones", problems });
+      },
+      calledBy: () => {},
+      close: async () => {},
+    };
+    const refused = (await run("write", { edit: { batch: [] } }, refusing)).result;
+    expect(refused.isError).toBe(true);
+    expect(refused.structuredContent.shortened.message).toContain("then send the call again");
+    const done = (
+      await run("write", { edit: { batch: [] } }, recording(() => ({ notices: problems })).core)
+    ).result.structuredContent;
+    expect(done.shortened.message).toContain("don't send the call again");
+    const had = { outcome: "refused", tasks: [], skipped: problems, notices: [] };
+    const add = (await run("add", { key: "k", inputs: [] }, recording(() => had).core)).result
+      .structuredContent;
+    expect(add.shortened.message).toContain("the same call would add nothing again");
+  });
 });
 
 describe("the reads", () => {
-  it("describe no type a release's core turns off, as the core it ships with serves none", async () => {
+  it("describe no type a release's core turns off, as the core it ships with serves none, nor any word of transcripts, as the server's instructions have none", async () => {
     const index = (await run("describe", {}, recording().core)).result.structuredContent;
     const types = (index.types as ReadonlyArray<{ type: string }>).map((t) => t.type);
     expect(types).toContain("task");
@@ -185,6 +278,10 @@ describe("the reads", () => {
         const one = await run("describe", { type: ref }, recording().core);
         expect(one.result.isError, ref).toBe(true);
       }
+    const told = [index, instructions];
+    for (const type of [...types, "choices"])
+      told.push((await run("describe", { type }, recording().core)).result.structuredContent);
+    expect(JSON.stringify(told)).not.toMatch(/transcript/i);
   });
 
   it("describe a section alone, a type's actions, filters or fields, as all that section holds, as the type's whole view shows it", async () => {
@@ -277,7 +374,7 @@ describe("the reads", () => {
     ]);
   });
 
-  it("name the next call from a wait's answer by its shape: wait again unsettled, else find those on a person, else find the waited tasks", async () => {
+  it("name the next call from a wait's answer by its shape: wait again unsettled, else find those on a person, else none where the answer says what was made, else find the waited tasks", async () => {
     const onPerson = (count: number) => ({
       count,
       of: { _tag: "task", where: { ids: ["t2"] } },
@@ -295,14 +392,75 @@ describe("the reads", () => {
       tool: "find",
       arguments: { of: { _tag: "task", where: { ids: ["t2"] } } },
     });
+    const made = { count: 1, had: 0, size: 1, folders: 1, each: [], lists: [] };
+    expect(await next({ settled: true, groups: [], onPerson: onPerson(0), made }, add)).toBe(
+      undefined,
+    );
     expect(await next({ settled: true, groups: [], onPerson: onPerson(0) }, add)).toEqual({
       tool: "find",
       arguments: { of: { _tag: "task", where: { add: ["a1"] } }, fields: expect.any(Array) },
+    });
+    // One of an add's downloads may be another add's, which went on with a link of it.
+    const groups = [
+      { key: { state: "done" }, count: 1, of: { _tag: "task", id: "t3" } },
+      {
+        key: { state: "cancelled" },
+        count: 2,
+        of: { _tag: "task", where: { ids: ["t4", "t5"] } },
+      },
+    ];
+    expect(await next({ settled: true, groups, onPerson: onPerson(0) }, add)).toEqual({
+      tool: "find",
+      arguments: {
+        of: { _tag: "task", where: { ids: ["t3", "t4", "t5"] } },
+        fields: expect.any(Array),
+      },
     });
     expect(await next({ settled: true, groups: [], onPerson: onPerson(0) }, task)).toEqual({
       tool: "find",
       arguments: { of: { _tag: "task", where: { under: ["t1"] } }, fields: expect.any(Array) },
     });
+  });
+
+  it("a wait on 3,000 downloads answers in no more than one on 30, its failures and what the rest brought whole", async () => {
+    // Hand-written, modeled on the core's wait on a playlist (contract `WaitAnswer`).
+    const of = (n: number, at = 0) => ({
+      _tag: "task",
+      where: { ids: Array.from({ length: n }, (_, i) => `t_${String(at + i).padStart(16, "0")}`) },
+    });
+    const answer = (n: number) => ({
+      settled: true,
+      groups: [
+        { key: { state: "done" }, count: n - 12, of: of(n - 12) },
+        { key: { state: "failed", failure: "gone" }, count: 12, of: of(12, n) },
+      ],
+      onPerson: {
+        count: 12,
+        of: of(12, n),
+        tasks: of(12, n).where.ids.map((id) => ({
+          ref: { _tag: "task", id },
+          title: "A video",
+          message: "A video: Failed: Removed at its site",
+          state: { _tag: "failed", failure: { code: "gone", message: "Removed at its site" } },
+        })),
+      },
+      made: {
+        count: n - 12,
+        had: 0,
+        size: 1_000_000 * n,
+        folder: "/films",
+        folders: 1,
+        notices: { count: 0, of: { _tag: "task", where: { add: ["a1"] } }, most: [] },
+        lists: [],
+      },
+    });
+    const said = async (n: number) =>
+      (await run("wait", { ref: { _tag: "add", key: "a1" } }, recording(() => answer(n)).core))
+        .result.structuredContent as any;
+    const [few, many] = [await said(30), await said(3_000)];
+    expect(JSON.stringify(many).length).toBeLessThanOrEqual(JSON.stringify(few).length + 20);
+    expect(many.made.count).toBe(2_988);
+    expect(many.onPerson.tasks).toHaveLength(12);
   });
 
   // Bug: past one result, the whole answer was replaced with too_big.
@@ -370,7 +528,7 @@ describe("the reads", () => {
     ]);
   });
 
-  it("keep a page of records under the result limit by asking for fewer, never cutting one, and a lone record over it without its biggest fields, each named with the get that reads it, a projection whole or too big", async () => {
+  it("keep a page of records under the result limit by asking for fewer, never cutting one, and saying how one call lists more, and a lone record over it without its biggest fields, each named with the get that reads it, a projection whole or too big", async () => {
     const record = { text: "x".repeat(3_000) };
     const { core, sent } = recording((s) => ({
       records: Array.from({ length: s.payload.page.limit }, () => record),
@@ -379,6 +537,16 @@ describe("the reads", () => {
     const text = (r.result.content[0] as { text: string }).text;
     expect(text.length).toBeLessThanOrEqual(RESULT_LIMIT);
     expect(sent.map((s) => s.payload.page.limit)).toEqual([10, 5]);
+    expect(r.result.structuredContent.fewer).toMatch(
+      /^Only 5 records, .*name the ones to read in fields/,
+    );
+    // A site page's rows are found whole, so nothing tells an agent to name fields.
+    const rows = await run(
+      "find",
+      { of: { _tag: "site_page_row", where: { page: "https://example.com/" } } },
+      core,
+    );
+    expect(rows.result.structuredContent.fewer).toBe("Only 5 records, to fit one result.");
     // A last page holds fewer records than its limit, so asking at half the limit changes nothing until it is below what the page holds.
     const tail = recording((s) => ({
       records: Array.from({ length: Math.min(s.payload.page.limit, 5) }, () => ({
@@ -575,6 +743,16 @@ describe("plan", () => {
       }
     },
   );
+
+  // Bug: the core planned thousands of links, for an answer that then never fit.
+  it("of more links than one result could name is refused before the core plans any", async () => {
+    const w = core();
+    const inputs = Array.from({ length: 5_000 }, (_, i) => link(i));
+    const r = await run("plan", { of: { _tag: "links", inputs }, light: true }, w.core);
+    expect(r.result.structuredContent.code).toBe("too_big");
+    expect(r.result.isError).toBe(true);
+    expect(w.sent).toEqual([]);
+  });
 });
 
 describe("a failed connection", () => {
@@ -1199,9 +1377,9 @@ describe("Reset Arroxy", () => {
 
 describe("what the adapter tells an agent", () => {
   // The add an agent copies from the instructions or describe's jobs, as JSON
-  // after "add ", every one the text shows.
+  // after "add " and up to the sentence's comma or end, every one the text shows.
   const adds = (text: string) => {
-    const shown = [...text.matchAll(/\badd (\{.*?\})(?=,? then\b)/g)];
+    const shown = [...text.matchAll(/\badd (\{.*?\})(?=[,.] )/g)];
     expect(shown).toHaveLength(text.match(/\badd \{/g)?.length ?? 0);
     return shown.map((m) => JSON.parse(m[1]!) as { readonly [k: string]: unknown });
   };
@@ -1282,6 +1460,27 @@ describe("what the adapter tells an agent", () => {
     expect(prop("wait", "timeout").description).toContain(String(WAIT_LIMIT_MS));
     // The tool's own words stand in for the contract's, whose default isn't this tool's.
     expect(prop("wait", "timeout").description).not.toMatch(/only once settled/);
+  });
+
+  it("names, for a record type, the fields its find reads, and shows a find of some, each of which the core takes", async () => {
+    const said = async (args: object) =>
+      (await run("describe", args as never, recording().core)).result.structuredContent;
+    const text = [tool("find").description, ...(await said({})).jobs].join("\n");
+    const shown = [...text.matchAll(/\bfind (\{.*?\})(?=,? then\b| does\b)/g)].map((m) =>
+      JSON.parse(m[1]!),
+    );
+    expect(shown).toHaveLength(2);
+    const names = (await said({ type: "task" })).find.fields as ReadonlyArray<string>;
+    // As a whole download shows them.
+    expect(names).toEqual(
+      expect.arrayContaining(["message", "state", "steps", "outputs", "result", "notices"]),
+    );
+    for (const args of [...shown, { of: { _tag: "task", where: {} }, fields: names }]) {
+      const r = recording(() => ({ _tag: "projected", projected: [] }));
+      await run("find", args, r.core);
+      expect(r.sent[0]!.payload.fields.length).toBeGreaterThan(0);
+      expect(Result.isSuccess(decodeStrict(FindQuery, r.sent[0]!.payload))).toBe(true);
+    }
   });
 
   it("shows an add, in the server's instructions and in describe's jobs, that the core takes once the add tool sends it", async () => {

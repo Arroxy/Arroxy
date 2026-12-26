@@ -10,13 +10,12 @@ import type { AddressInfo } from "node:net";
 import * as path from "node:path";
 import * as tls from "node:tls";
 import { expect, it } from "@effect/vitest";
-import { Deferred, Effect, Exit, Fiber, Queue, Random } from "effect";
+import { Deferred, Effect, Exit, Fiber, Queue, Random, Scope } from "effect";
 import { TestClock } from "effect/testing";
 import type { ToolName } from "@arroxy/engine/values";
 import { type Build, encodeList, type Manifest } from "@arroxy/manifest/manifest";
 import { generateKeys, sign } from "@arroxy/manifest/sign";
 import { packTarBr } from "@arroxy/manifest/tar";
-import { openDatabase } from "../src/db.ts";
 import { makeHost } from "../src/host.ts";
 import { fixedMounts } from "./mounts.ts";
 import { makeRoutes } from "../src/routes.ts";
@@ -32,6 +31,7 @@ import {
   toolOps,
   toolWords,
 } from "../src/tools.ts";
+import { openFresh } from "./fresh.ts";
 import { selfSigned } from "@arroxy/dev/selfSigned";
 import { tempFolder } from "@arroxy/dev/temp";
 
@@ -54,6 +54,22 @@ const refuseNextDelete = (...ps: ReadonlyArray<string>) =>
       return real;
     }),
     (real) => Effect.sync(() => void (toolOps.remove = real)),
+  );
+
+// Watches for the delete of `p`: what it gives waits until it has gone.
+const deleted = (p: string) =>
+  Effect.map(
+    Effect.acquireRelease(
+      Effect.sync(() => {
+        const real = toolOps.remove;
+        const gone = Deferred.makeUnsafe<void>();
+        toolOps.remove = (q) =>
+          q === p ? Effect.tap(real(q), () => Deferred.succeed(gone, undefined)) : real(q);
+        return { real, gone };
+      }),
+      ({ real }) => Effect.sync(() => void (toolOps.remove = real)),
+    ),
+    ({ gone }) => Deferred.await(gone),
   );
 
 const keys = generateKeys();
@@ -840,7 +856,7 @@ it.effect("sets up to its end the tool a read of the browser's cookies asked for
     const data = yield* Effect.acquireRelease(Effect.sync(tmp), (d) =>
       Effect.sync(() => fs.rmSync(d, { recursive: true, force: true })),
     );
-    const db = yield* openDatabase(data, 1, () => Effect.void);
+    const db = yield* openFresh(data);
     if (db._tag !== "open") return yield* Effect.die(db.failure);
     const keyQueue = yield* Queue.unbounded<string>();
     const changes = yield* Queue.unbounded<void>();
@@ -901,7 +917,7 @@ it.effect(
       // Host over a data folder, as the daemon makes it, on a list of `versions`.
       const hostOn = (data: string, versions: Parameters<typeof listOf>[1]) =>
         Effect.gen(function* () {
-          const db = yield* openDatabase(data, 1, () => Effect.void);
+          const db = yield* openFresh(data);
           if (db._tag !== "open") return yield* Effect.die(db.failure);
           return makeHost(
             (k) => Queue.offer(keyQueue, k),
@@ -981,7 +997,7 @@ const ownYtdlpHost = (
   options: Parameters<typeof makeHost>[2] = {},
 ) =>
   Effect.gen(function* () {
-    const db = yield* openDatabase(data, 1, () => Effect.void);
+    const db = yield* openFresh(data);
     if (db._tag !== "open") return yield* Effect.die(db.failure);
     const keyQueue = yield* Queue.unbounded<string>();
     const host = makeHost(
@@ -1320,6 +1336,129 @@ it.effect(
       expect(left()).toEqual(held);
       yield* Effect.scoped(tools.start);
       expect(left()).toEqual([]);
+    }),
+);
+
+// A download may run for hours on the version it started with.
+it.effect(
+  "once a newer version works, the old one is deleted, one a download still runs from only after that ends",
+  () =>
+    Effect.gen(function* () {
+      const srv = yield* server;
+      const a = yield* Effect.promise(() => archive());
+      srv.routes.set("/y.tar.br", serve(a.bytes));
+      const v = (version: string) => ({ version, build: build(`${srv.url}/y.tar.br`, a) });
+      const t = yield* setup(listOf(1, [v("1")]), { host: srv.url });
+      yield* startServing(srv, t, listOf(1, [v("1")]));
+      // The version a step runs from now on, once the one before is set up.
+      const ready = Effect.gen(function* () {
+        for (;;) {
+          const r = yield* t.tools.ensureTool("yt-dlp", 0);
+          if (r._tag === "ready") return r.ref;
+          yield* t.key("yt-dlp");
+        }
+      });
+      const there = () => fs.readdirSync(path.join(t.folder, "yt-dlp")).sort();
+      const lists = (sequence: number, ...vs: ReadonlyArray<string>) =>
+        Effect.gen(function* () {
+          publishList(srv, listOf(sequence, vs.map(v)));
+          expect(yield* t.tools.refreshList).toBe("newer");
+        });
+      const old = yield* ready;
+      const download = yield* Scope.make();
+      yield* Scope.provide(t.tools.inUse([old]), download);
+      yield* lists(2, "2", "1");
+      yield* ready;
+      yield* TestClock.adjust("2 minutes");
+      // Behind the look at what may go, which has its turn first.
+      expect((yield* ready).version).toBe("2");
+      expect(there()).toEqual(["1", "2"]);
+      const gone = yield* deleted(path.join(t.folder, "yt-dlp", "1"));
+      yield* Scope.close(download, Exit.void);
+      yield* TestClock.adjust("2 minutes");
+      yield* gone;
+      expect(there()).toEqual(["2"]);
+      // One nothing runs goes too, however long after its list the newer one
+      // is set up; and so does the newer one once a list takes it back.
+      const next = yield* deleted(path.join(t.folder, "yt-dlp", "2"));
+      yield* t.tools.allowUnasked(false);
+      yield* lists(3, "3", "2");
+      yield* TestClock.adjust("2 minutes");
+      expect((yield* ready).version).toBe("3");
+      yield* TestClock.adjust("2 minutes");
+      yield* next;
+      expect(there()).toEqual(["3"]);
+      fs.cpSync(path.join(t.folder, "yt-dlp", "3"), path.join(t.folder, "yt-dlp", "2"), {
+        recursive: true,
+        preserveTimestamps: true,
+      });
+      const back = yield* deleted(path.join(t.folder, "yt-dlp", "3"));
+      yield* lists(4, "2");
+      yield* TestClock.adjust("2 minutes");
+      yield* back;
+      expect((yield* ready).version).toBe("2");
+    }),
+);
+
+// Bug: each try fetched the whole archive again, and the fifth said it was
+// damaged.
+it.effect(
+  "a tool there is no room for says how much is missing, isn't fetched while it can't fit, leaves nothing on the full drive, and is set up once that much is free",
+  () =>
+    Effect.gen(function* () {
+      const srv = yield* server;
+      const a = yield* Effect.promise(() => archive());
+      const size = a.bytes.length;
+      srv.routes.set("/y.tar.br", serve(a.bytes));
+      const { tools, key, folder } = yield* setup(
+        listOf(1, [{ version: "1", build: build(`${srv.url}/y.tar.br`, a) }]),
+      );
+      const real = { ...toolOps };
+      yield* Effect.addFinalizer(() => Effect.sync(() => void Object.assign(toolOps, real)));
+      let free = size;
+      toolOps.room = () => Effect.sync(() => free);
+      toolOps.unpack = () =>
+        Promise.reject(
+          Object.assign(new Error("ENOSPC: no space left on device, write"), {
+            code: "ENOSPC",
+            syscall: "write",
+          }),
+        );
+      let at = 0;
+      // One try, up to when the next may come: how much its notice says is missing.
+      const lacks = Effect.gen(function* () {
+        expect(tag(yield* tools.ensureTool("yt-dlp", at))).toBe("tool_setup");
+        yield* key("yt-dlp");
+        const r = yield* tools.ensureTool("yt-dlp", at);
+        expect(tag(r)).toBe("tool_retry");
+        const notices = yield* tools.notices;
+        expect(notices).toMatchObject([
+          { code: "tool_no_room", params: { tool: "yt-dlp", path: folder }, needsPerson: true },
+        ]);
+        expect(fs.readdirSync(path.join(folder, ".partial"))).toEqual([]);
+        const until = r._tag === "hold" ? (r.hold.until ?? 0) : 0;
+        yield* TestClock.adjust(`${(until - at) / S} seconds`);
+        at = until;
+        return Number(notices[0]?.params["missing"]);
+      });
+      // Not even twice the archive, the least any takes: not fetched at all.
+      free = Math.floor(1.5 * size);
+      expect(yield* lacks).toBe(2 * size - free);
+      expect(srv.seen).toEqual([]);
+      // Enough for that, but not for what it holds: fetched once, however many
+      // tries come after.
+      free = 2 * size;
+      const missing = yield* lacks;
+      for (let i = 0; i < 5; i++) expect(yield* lacks).toBe(missing);
+      expect(srv.seen).toHaveLength(1);
+      // Freed as the notice says.
+      free += missing;
+      toolOps.unpack = real.unpack;
+      yield* tools.ensureTool("yt-dlp", at);
+      yield* key("yt-dlp");
+      expect(tag(yield* tools.ensureTool("yt-dlp", at))).toBe("ready");
+      expect(yield* tools.notices).toEqual([]);
+      expect(srv.seen).toHaveLength(2);
     }),
 );
 

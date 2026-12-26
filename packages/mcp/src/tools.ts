@@ -12,12 +12,13 @@
 import { forGoodOf } from "@arroxy/client/forGood";
 import { type Names, names, namesQuery, noNames } from "@arroxy/client/names";
 import { readSchema, type SchemaView } from "@arroxy/client/schema";
-import { forward } from "@arroxy/contract/decode";
+import { decodeStrict, forward } from "@arroxy/contract/decode";
 import { catalog } from "@arroxy/contract/codes";
 import { served } from "@arroxy/contract/served";
-import { isPartKey } from "@arroxy/contract/calls";
+import { FindQuery, isPartKey } from "@arroxy/contract/calls";
 import { offInRelease } from "@arroxy/contract/areas";
 import type { CallToolResult, ToolAnnotations } from "@modelcontextprotocol/server";
+import { Result } from "effect";
 import { CallFailed, type Core } from "./core.ts";
 import { describeCode, describeType, index } from "./describe.ts";
 import { sizeSkip, sizeWorded } from "./form.ts";
@@ -26,6 +27,7 @@ import { RESULT_LIMIT, WAIT_LIMIT_MS } from "./limits.ts";
 import { answerOf, unwrap, wrap, wrapPlanPayload } from "./untrusted.ts";
 import { answeredForGood, forGoodForm, noOwnForGood } from "./forGood.ts";
 import { resets, resetWith } from "./reset.ts";
+import { shortened } from "./shortened.ts";
 import { answeredLinks, linksAmongOthers, linksForm, linksSkip, noOwnYes } from "./links.ts";
 import { Ask, type Host, waitRun } from "./wait.ts";
 
@@ -35,6 +37,16 @@ type Obj = { readonly [k: string]: unknown };
 
 /** Records a `find` lists when its call names no page size. */
 const PAGE = 10;
+
+/**
+ * The find that describe's jobs and find's own description show an agent for
+ * listing many records, written as find takes it: a page of the fields it
+ * names, where a page of whole records holds few (a download's is 16 KB).
+ */
+const FIND_EXAMPLE = JSON.stringify({
+  of: { _tag: "task", where: {} },
+  fields: ["message", "state"],
+});
 
 export interface Tool {
   readonly name: string;
@@ -73,6 +85,15 @@ export const ADD_EXAMPLE = JSON.stringify({
   inputs: [{ _tag: "link", url: "https://example.com/watch?v=1" }],
 });
 
+/**
+ * What an agent does once it has added, said the same in the server's
+ * instructions, add's description and describe's jobs.  Waiting in the
+ * foreground is the rule, since no server knows whether its host wakes an
+ * agent whose turn has ended.
+ */
+export const FOLLOW =
+  "Once its answer names tasks, tell the person the download has started, then wait {ref} and make the call each answer's next names, until it settles. Keep waiting in the foreground: they hear that it is done only from you. Only where a background shell command wakes you as it ends, `arroxy task wait --request <key>` there does as well, and leaves you free to talk.";
+
 /** A plan of one link, written as plan takes it. */
 export const PLAN_EXAMPLE = JSON.stringify({
   of: { _tag: "links", inputs: [{ _tag: "link", url: "https://example.com/watch?v=1" }] },
@@ -88,7 +109,7 @@ const FIRST_N_EXAMPLE = JSON.stringify({
 const JOBS = [
   `See what a link would download, without adding it: plan ${PLAN_EXAMPLE}.`,
   "See what a link holds, its title and a list's size, without downloading it: write plan's look_up action, wait on its add, then get its task. The look-up is this session's: a second replaces it, and it goes when the session ends.",
-  `Download a link or a playlist: add ${ADD_EXAMPLE}, then wait {ref} until it settles.`,
+  `Download a link or a playlist: add ${ADD_EXAMPLE}. ${FOLLOW}`,
   `Download a list's first N, or all of it: add ${FIRST_N_EXAMPLE}, then wait as above; howMany takes a number or all; under all, a list no one has seen yet keeps at most 1,000, and its task then offers take_rest, which asks the person past that. For a link that doesn't say whether it is a list (plan's names: unsaid), howMany 1 takes just one item. A paste's Download, its add's accept action, takes it in its howMany slot.`,
   "Answer what a download asks: get its task, then write the question's answer action with its slots filled.",
   "Find out why something is stuck or failed: find tasks, or get one task.",
@@ -96,6 +117,13 @@ const JOBS = [
   "Pause, resume or cancel: get the task, then write the action it offers. A list's task that has ended offers these over its downloads that haven't, each action's reach saying how many; once that task is removed, find tasks by origin, its id, with state queued and active, for them.",
   "Find a file: get a task or find tasks, and read where its files are.",
   "Put the computer to sleep once downloads are done: get the queue, then write its sleep_when_done action, or dont_sleep to cancel; where it isn't offered, the queue's whenDoneUnavailable says why.",
+  ...(offInRelease.includes("transcript_search")
+    ? []
+    : [
+        "Read what a download says: find passages of its result; with none, the result's transcriptChecked says why.",
+        "Search downloads for words said in them: find results by text; those whose transcript says the words come with their hits.",
+      ]),
+  `List many downloads: find ${FIND_EXAMPLE}, then get the one to read whole.`,
 ];
 
 const describeTool: Tool = {
@@ -292,6 +320,20 @@ const fittedPlan = (a: Obj, args: Obj): Obj => {
   };
 };
 
+// Measured with links of 40 and 100 characters: 30 and 20 fit, 60 and 40 read light.
+const NEVER_FITS =
+  "Nothing was planned: one result holds the plan of about 20 to 30 links, or of 40 to 60 with light: true, which reads only what each one is. Plan them in several calls.";
+// Whether a plan of these links passes the limit however little it says of
+// each: its link alone.  Known before the core plans thousands of them.
+const neverFits = (args: Obj): boolean => {
+  const inputs = (args["of"] as Obj | undefined)?.["inputs"];
+  return (
+    Array.isArray(inputs) &&
+    inputs.length > 1 &&
+    size({ planned: inputs.map((input) => ({ input: { input } })) }) > RESULT_LIMIT
+  );
+};
+
 const planRead = read(
   "plan",
   "plan",
@@ -302,7 +344,10 @@ const plan: Tool = {
   ...planRead,
   smaller:
     "plan fewer links, or an edit of fewer records or of one of an add's downloads, in one call. For links, light: true reads only what each one is.",
-  run: async (args, core, { signal }) => fittedPlan(await answer(core, "plan", args, signal), args),
+  run: async (args, core, { signal }) => {
+    if (neverFits(args)) throw new CallFailed({ ...tooBig(plan), message: NEVER_FITS });
+    return fittedPlan(await answer(core, "plan", args, signal), args);
+  },
 };
 
 const getRead = read(
@@ -349,14 +394,36 @@ const fittedPage = (a: Obj): Obj => {
   return { ...a, records: [fittedRecord(records[0] as Obj, room)] };
 };
 
+// Whether the contract's find takes `fields` for these records, asked of the
+// contract itself: a page of a site's rows or comments takes none.
+const takesFields = (of: unknown) =>
+  Result.isSuccess(decodeStrict(FindQuery, { of, fields: [] } as never));
+
+// What a page cut to fit one result says of itself: that it is cut, so its
+// length is no sign of the list's end, and how one call lists more, where
+// the query has a way.
+const fewer = (held: number, projected: boolean, of: unknown) =>
+  `Only ${held} ${held === 1 ? "record" : "records"}, to fit one result.${
+    projected
+      ? " To list more in one call, name fewer fields, or a part of one by a dotted path."
+      : takesFields(of)
+        ? " Whole records are big: to list more in one call, name the ones to read in fields; describe lists a type's."
+        : ""
+  }`;
+
 // A page of records that fits one result, by its size, never cut: when the
 // answer is over the limit, the same page is asked again at half its size,
 // and a page of one record over it has the record fitted as get fits it.
+// A page whose rows the smaller size cut says so in `fewer`, the one field
+// here that is the adapter's own, so that an agent neither takes a short page
+// for the end of the list nor reads whole records one call at a time.  One
+// projected row that fits only without that sentence, which nothing here
+// makes smaller, goes without it.
 const find: Tool = {
   ...read(
     "find",
     "find",
-    "Find a page of records by any filter, with counts by group: which downloads are stuck, failed, done, added since, or from which site; the queue, the library, profiles and settings. A record too big for one result comes as a page of one without its biggest parts, as get's does; read a part of a field by a dotted path in fields, such as state.question.prompts.",
+    `Find a page of records by any filter, with counts by group: which downloads are stuck, failed, done, added since, or from which site; the queue, the library, profiles and settings. Whole records are big, so a result holds few: to list many, name the fields to read, as find ${FIND_EXAMPLE} does; describe lists a type's. A record too big for one result comes as a page of one without its biggest parts, as get's does; read a part of a field by a dotted path in fields, such as state.question.prompts.`,
   ),
   run: async (args, core, { signal }) => {
     // The schema's own query takes no page; every record's does.
@@ -366,14 +433,18 @@ const find: Tool = {
     // A limit that is no number goes to the core as it is, which refuses it.
     if (page["limit"] !== undefined && typeof page["limit"] !== "number")
       return answer(core, "find", args, signal);
-    let limit = typeof page["limit"] === "number" ? Math.min(page["limit"], 50) : PAGE;
+    const asked = typeof page["limit"] === "number" ? Math.min(page["limit"], 50) : PAGE;
+    let limit = asked;
     for (;;) {
       const a = await answer(core, "find", { ...args, page: { ...page, limit } }, signal);
-      if (JSON.stringify(a).length <= RESULT_LIMIT) return a;
+      const rows = a["records"] ?? a["projected"];
+      // A page short of the smaller size it was asked for ended by itself.
+      const cut = limit < asked && Array.isArray(rows) && rows.length === limit;
+      const said = cut ? { ...a, fewer: fewer(rows.length, a["records"] === undefined, of) } : a;
+      if (size(said) <= RESULT_LIMIT) return said;
       // A page may hold fewer records than its limit: halve what it holds.
-      const records = a["records"];
-      const held = Array.isArray(records) ? records.length : limit;
-      if (held <= 1 || limit === 1) return fittedPage(a);
+      const held = Array.isArray(rows) ? rows.length : limit;
+      if (held <= 1 || limit === 1) return a["records"] === undefined ? a : fittedPage(said);
       limit = Math.max(1, Math.floor(Math.min(limit, held) / 2));
     }
   },
@@ -385,7 +456,7 @@ const wait: Tool = {
   ...read(
     "wait",
     "wait",
-    `Wait for a download, or for the downloads of an add, to settle: done, failed, asking you something, or waiting for what may take hours or weeks, such as a newer downloader or a site that refused this connection; that one goes on by itself. Returns within ${WAIT_LIMIT_MS / 1000} seconds, settled or not, naming the next call. When many downloads need someone, onPerson's count says how many, and what it lists and finds may be the first of them: wait again for the rest once those are dealt with.`,
+    `Wait for a download, or for the downloads of an add, to settle: done, failed, asking you something, or waiting for what may take hours or weeks, such as a newer downloader or a site that refused this connection; that one goes on by itself. Returns within ${WAIT_LIMIT_MS / 1000} seconds, settled or not, naming the next call while there is one. Settled, its made is what to tell the person: how many downloads brought files, how many they already had, the folder, each file with its quality where they are few, and what is less than they asked for. When many downloads need someone, onPerson's count says how many, and what it lists and finds may be the first of them: wait again for the rest once those are dealt with.`,
     {
       required: ["ref"],
       // The cap is this tool's own, under a host's tool timeout.
@@ -401,8 +472,7 @@ const wait: Tool = {
 
 const add: Tool = {
   name: "add",
-  description:
-    "Download links: add one or more links, or a playlist or channel, to Arroxy's queue. A key is required, so a retried call never adds twice. A big add answers its first tasks, and made.of lists all of them through find. An action on a downloaded file (a result's trim, extract audio, convert) is an add too: one that would change the file itself, sending the old one to the OS trash, is refused would_delete: send that action's call through delete.",
+  description: `Download links: add one or more links, or a playlist or channel, to Arroxy's queue. A key is required, so a retried call never adds twice. ${FOLLOW} A big add answers its first tasks, and made.of lists all of them through find. An action on a downloaded file (a result's trim, extract audio, convert) is an add too: one that would change the file itself, sending the old one to the OS trash, is refused would_delete: send that action's call through delete.`,
   annotations: {
     readOnlyHint: false,
     destructiveHint: false,
@@ -538,7 +608,7 @@ const namesOf = (core: Core): Promise<Names> =>
 const write: Tool = {
   name: "write",
   description:
-    "Do what a record offers or change what you may change: pause, resume, retry, a fix or a question's answer, settings, profiles, your defaults, a download's choices, a vote to Arroxy's makers for a coming feature or a language Arroxy has no words for (the vote ref). To make a profile or a profile group, give its ref a key of your own and its patch new: true, so a retried call never makes a second. Never deletes: use delete for that.",
+    "Do what a record offers or change what you may change: pause, resume, retry, a fix or a question's answer, settings, profiles, your defaults, a download's choices, a vote to Arroxy's makers for a coming feature or a language Arroxy has no words for (the vote ref). Where a look-up of a video the person has, or has in Downloads, offers download_again beside its Download or its question's answer, only download_again makes another copy: write it when they want one. To make a profile or a profile group, give its ref a key of your own and its patch new: true, so a retried call never makes a second. Never deletes: use delete for that. A report to Arroxy's developers is the feedback record's action. Links of downloads go with it only on the person's yes: write send_report_with_links with the downloads of the record's links in its links slot, and a host with forms then asks the person itself; send_report asks nothing and sends none. Where an answer has askPerson.links, show the person each title and link and ask, and only on their yes send it again with those downloads as links and linksOk.",
   annotations: {
     readOnlyHint: false,
     destructiveHint: false,
@@ -588,6 +658,11 @@ export const tools: ReadonlyArray<Tool> = [describeTool, plan, add, get, find, w
 const RECORD_SMALLER =
   "ask for a narrower record, get the record by its ref, which leaves out its biggest parts, or read a part of it by a dotted path in get's or find's fields, such as state.question.prompts.";
 
+const tooBig = (tool: Tool) => ({
+  code: "too_big",
+  message: `This answer is over ${RESULT_LIMIT} characters, more than one result holds, and can't be made smaller: ${tool.smaller ?? RECORD_SMALLER}`,
+});
+
 const result = (value: Obj, isError: boolean): CallToolResult => ({
   content: [{ type: "text", text: JSON.stringify(value) }],
   structuredContent: value as { [k: string]: unknown },
@@ -629,21 +704,19 @@ export const call = async (
     const answered = await tool.run(given, core, host);
     if (answered instanceof Ask) return { result: answered, outdated: false };
     // A result nothing shrinks (a record with no ref, a projection over the limit) is said, never cut by a host.
-    // Only a read: an add or a write has taken effect, and its answer is the agent's only refs to it.
-    if (tool.annotations.readOnlyHint === true && JSON.stringify(answered).length > RESULT_LIMIT)
+    // Only a read: an add or a write has taken effect, and its answer is the
+    // agent's only refs to it, told short (shortened.ts).
+    if (tool.annotations.readOnlyHint !== true)
       return {
-        result: result(
-          {
-            code: "too_big",
-            message: `This answer is over ${RESULT_LIMIT} characters, more than one result holds, and can't be made smaller: ${tool.smaller ?? RECORD_SMALLER}`,
-          },
-          true,
-        ),
+        result: result(shortened(answered), false),
         outdated: false,
       };
-    return { result: result(answered, false), outdated: false };
+    return JSON.stringify(answered).length > RESULT_LIMIT
+      ? { result: result(tooBig(tool), true), outdated: false }
+      : { result: result(answered, false), outdated: false };
   } catch (e) {
-    if (e instanceof CallFailed) return { result: result(e.body, true), outdated: e.outdated };
+    if (e instanceof CallFailed)
+      return { result: result(shortened(e.body, true), true), outdated: e.outdated };
     if (e instanceof Bad)
       return { result: result({ code: "bad_input", message: e.message }, true), outdated: false };
     throw e;

@@ -62,25 +62,39 @@ export class Ask {
 
 /**
  * The next call, as data: `wait` again while unsettled; else `find` on the
- * tasks that wait on a person when there are any; else `find` on the
- * waited ref's tasks, for their files.  Where that is one task, it is named:
- * an add's one download may be another add's, which went on with its link.
+ * tasks that wait on a person when there are any; else none, since the
+ * answer's `made` says all there is to tell.  Without it, as from an older
+ * core or where it didn't fit, `find` on the waited ref's tasks, for their
+ * files.  An add's are named where they are few: some may be another add's,
+ * which went on with its links, and no filter finds those by this add.
  */
-export const nextOf = (answer: Obj, ref: Obj): Obj => {
+export const nextOf = (answer: Obj, ref: Obj): Obj | undefined => {
   if (answer["settled"] !== true) return { tool: "wait", arguments: { ref } };
   const on = answer["onPerson"] as Obj | undefined;
   if (Number(on?.["count"] ?? 0) > 0) return { tool: "find", arguments: { of: on!["of"] } };
-  const groups = (answer["groups"] as ReadonlyArray<Obj> | undefined) ?? [];
-  const one = ref["_tag"] === "add" && groups.length === 1 && groups[0]!["count"] === 1;
-  const of = one ? (groups[0]!["of"] as Obj) : tasksOf(ref);
+  if (answer["made"] !== undefined) return undefined;
+  const ids = ref["_tag"] === "add" ? idsOf(answer) : [];
+  const of =
+    ids.length === 0 || ids.length > NAMED ? tasksOf(ref) : { _tag: "task", where: { ids } };
   return { tool: "find", arguments: of["_tag"] === "task" ? { of, fields: SETTLED } : { of } };
 };
 
-// What a settled task's find reads: its title, state and files.  A whole
+// Every task `answer`'s groups count, by id; none where a group doesn't say.
+const idsOf = (answer: Obj): ReadonlyArray<unknown> => {
+  const groups = ((answer["groups"] as ReadonlyArray<Obj> | undefined) ?? []).map((g) => {
+    const of = g["of"] as Obj | undefined;
+    const ids = of?.["id"] === undefined ? (of?.["where"] as Obj | undefined)?.["ids"] : [of["id"]];
+    return Array.isArray(ids) && ids.length === g["count"] ? ids : undefined;
+  });
+  return groups.every((g) => g !== undefined) ? groups.flat() : [];
+};
+
+// What a settled task's find reads: its title, its state, its files, how
+// good they are and what they lack.  A whole
 // task record is about 16 KB, so a find of whole records holds one per
 // result; a find of these holds a page.  A task on a person is found
 // whole, its question's prompts kept, since the agent answers from them.
-const SETTLED = ["message", "state", "outputs"];
+const SETTLED = ["message", "state", "outputs", "result", "notices"];
 
 // A waited ref's tasks: a task with every task from its lists, an add's
 // tasks; a set of tasks is itself, and a set of adds lists its adds.
@@ -160,25 +174,48 @@ const firstOf = (of: Obj, room: number): Obj => {
   return past < 0 ? of : { ...of, where: { ...where, ids: ids.slice(0, Math.max(1, past)) } };
 };
 
-// A wait's answer in `room` characters, whole where it fits.  Else its
+// A group of more tasks than this comes without the ref that names each, so
+// that an answer about thousands is no longer than one about a few.
+const NAMED = 20;
+const unnamed = (g: Obj, most: number): Obj => {
+  const ids = ((g["of"] as Obj | undefined)?.["where"] as Obj | undefined)?.["ids"];
+  if (!Array.isArray(ids) || ids.length <= most) return g;
+  const { of: _, ...rest } = g;
+  return rest;
+};
+
+// A wait's answer in `room` characters, whole where it fits, but for the refs
+// of its large groups (`unnamed`).  Else its
 // groups come without the refs that name each task, and what `onPerson`
 // lists and finds, and `next` with it, are the first of the tasks that need
 // someone, `count` still counting them all: the agent deals with those and
 // waits again.  No filter finds just these tasks, so they go by their ids.
-const fitted = (out: Obj, ref: Obj, room: number): Obj => {
+// What the downloads brought, one by one, goes last of all, and `next` finds
+// it then.
+const fitted = (whole: Obj, ref: Obj, room: number): Obj => {
+  const named = (whole["groups"] as ReadonlyArray<Obj> | undefined) ?? [];
+  const out: Obj = { ...whole, groups: named.map((g) => unnamed(g, NAMED)) };
   if (size(out) <= room) return out;
-  const groups = ((out["groups"] as ReadonlyArray<Obj> | undefined) ?? []).map((g) => ({
-    key: g["key"],
-    count: g["count"],
-  }));
+  const groups = named.map((g) => unnamed(g, 0));
+  const bare = { ...out, groups };
+  if (size(bare) <= room) return bare;
+  const { each: _, lists: __, ...sums } = (out["made"] as Obj | undefined) ?? {};
   const on = out["onPerson"] as Obj | undefined;
-  if (on === undefined) return { ...out, groups };
+  if (Number(on?.["count"] ?? 0) === 0) {
+    const next = nextOf({ ...whole, made: undefined }, ref);
+    return { ...bare, ...(out["made"] === undefined ? {} : { made: sums }), next };
+  }
   // The ids go out twice, here and in `next`: half the room for both, and
   // the rest for the tasks as listed.
-  const onPerson: Obj = { ...on, of: firstOf(on["of"] as Obj, room / 4), tasks: [] };
-  const short = { ...out, groups, onPerson, next: nextOf({ ...out, onPerson }, ref) };
+  const onPerson: Obj = { ...on, of: firstOf(on!["of"] as Obj, room / 4), tasks: [] };
+  const short = {
+    ...bare,
+    ...(out["made"] === undefined ? {} : { made: sums }),
+    onPerson,
+    next: nextOf({ ...out, onPerson }, ref),
+  };
   let left = room - size(short);
-  const listed = (on["tasks"] as ReadonlyArray<Obj> | undefined) ?? [];
+  const listed = (on!["tasks"] as ReadonlyArray<Obj> | undefined) ?? [];
   const past = listed.findIndex((task) => (left -= size(task) + 1) < 0);
   return { ...short, onPerson: { ...onPerson, tasks: past < 0 ? listed : listed.slice(0, past) } };
 };
@@ -213,10 +250,11 @@ export const waitRun = async (args: Obj, core: Core, host: Host): Promise<Obj | 
   const asked = typeof args["timeout"] === "number" ? args["timeout"] : WAIT_LIMIT_MS;
   const limit = Math.min(asked, WAIT_LIMIT_MS);
   const answer = await waited(args, core, host, limit);
+  const next = nextOf(answer, ref);
   const whole = {
     ...(wrap(answer, answerOf("wait")) as Obj),
     ...(asked > limit ? { cutTo: limit } : {}),
-    next: nextOf(answer, ref),
+    ...(next === undefined ? {} : { next }),
   };
   const fit = (room: number) => fitted(whole, ref, room);
   const out = fit(RESULT_LIMIT);

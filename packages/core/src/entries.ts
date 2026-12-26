@@ -139,10 +139,15 @@ export interface EntriesDeps {
   // pin it reads them at (its task's, else its list task's).  Add it again
   // carries the add's and the lists' layers and that pin, so the new add
   // reads the profile and defaults versions the entry's task read.
-  readonly entryLayers: (
-    d: DecisionRow,
-  ) => Effect.Effect<
-    { readonly layers: Layers; readonly pin: number; readonly profile: string | null },
+  // `line`: nobody picked that profile and the entry's own link gets it by
+  // its line, so an add of it names none.
+  readonly entryLayers: (d: DecisionRow) => Effect.Effect<
+    {
+      readonly layers: Layers;
+      readonly pin: number;
+      readonly profile: string | null;
+      readonly line?: true;
+    },
     unknown
   >;
   // The add's own facts, for Add it again.
@@ -408,7 +413,7 @@ export const makeEntries = (deps: EntriesDeps) => {
       const removed = d.decision === "kept" && removedWithout(d);
       if (!removed && d.decision !== "turned_away")
         return { row: d, ...v, notices: [], actions: [] };
-      const { layers, pin, profile } = yield* deps.entryLayers(d);
+      const { layers, pin, profile, line } = yield* deps.entryLayers(d);
       const choices = joinLayers(layers);
       const again = [
         {
@@ -417,7 +422,7 @@ export const makeEntries = (deps: EntriesDeps) => {
           call: {
             _tag: "add",
             inputs: [{ _tag: "link", url: d.link }],
-            ...(profile === null ? {} : { profile }),
+            ...(profile === null || line === true ? {} : { profile }),
             pin,
             ...(Object.keys(choices).length === 0 ? {} : { choices }),
             facts: { entry: d.entry },

@@ -19,8 +19,10 @@ export type Also = NonNullable<Plan["planned"][number]["also"]>[number];
  * alone, not the file); and `find`, the ways to say where the file is (Find
  * it, Point at the file), which the core lists while the file is missing,
  * and Point at the file alone once the file was relocated, by Arroxy or by a
- * pick, as it may be the wrong one.  A plain file, such as an archive, has neither
- * copies nor changes; its record's `state` says it is away.
+ * pick, as it may be the wrong one; `adds`, what the link still has for it,
+ * such as its transcript, which asks nothing first and which no state of the
+ * file holds.  A plain file, such as an archive, has neither copies nor
+ * changes; its record's `state` says it is away.
  */
 export const fileActions = (actions: ReadonlyArray<Action>, state: Result["state"] | undefined) => {
   const onFile = actions.filter((a) => a.outcome !== undefined);
@@ -32,9 +34,12 @@ export const fileActions = (actions: ReadonlyArray<Action>, state: Result["state
     copies.find((a) => a.unavailable !== undefined)?.unavailable ??
     remakes.find((a) => a.unavailable !== undefined && a.unavailable !== "being_made")
       ?.unavailable ??
-    (onFile.length === 0 && (state === "not_found" || state === "offline") ? state : undefined);
+    (copies.length + remakes.length === 0 && (state === "not_found" || state === "offline")
+      ? state
+      : undefined);
   const find = actions.filter((a) => a.code === "find_it" || a.code === "pick_result_file");
-  return { copies, remakes, away, find };
+  const adds = onFile.filter((a) => a.outcome === "adds");
+  return { copies, remakes, adds, away, find };
 };
 
 /**

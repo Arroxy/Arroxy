@@ -13,9 +13,9 @@ import * as path from "node:path";
 import { expect, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { TestClock } from "effect/testing";
-import { openDatabase } from "../src/db.ts";
 import { type FeedbackBody, makeFeedback } from "../src/feedback.ts";
 import { makeRoutes } from "../src/routes.ts";
+import { openFresh } from "./fresh.ts";
 import { LOOPBACK, servedRoute } from "./served-route.ts";
 
 const shot = (name: string) =>
@@ -204,7 +204,7 @@ it.effect(
         (d) => Effect.sync(() => fs.rmSync(d, { recursive: true, force: true })),
       );
       const open = Effect.gen(function* () {
-        const db = yield* openDatabase(dir, 1, () => Effect.void);
+        const db = yield* openFresh(dir);
         if (db._tag !== "open") return yield* Effect.die(db.failure);
         return makeFeedback({ url: "http://127.0.0.1:1" }, { route: direct, sql: db.sql });
       });
@@ -225,7 +225,7 @@ it.effect("keeps the votes sent across a restart, each once, in the order they w
       (d) => Effect.sync(() => fs.rmSync(d, { recursive: true, force: true })),
     );
     const open = Effect.gen(function* () {
-      const db = yield* openDatabase(dir, 1, () => Effect.void);
+      const db = yield* openFresh(dir);
       if (db._tag !== "open") return yield* Effect.die(db.failure);
       return makeFeedback({ url: "http://127.0.0.1:1" }, { route: direct, sql: db.sql });
     });

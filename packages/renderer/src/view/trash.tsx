@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/dialog";
 import { Spinner } from "@/components/ui/spinner";
 import { useText } from "@/i18n";
+import { useReadable } from "@/lib/readable";
 import { type Action, type Task, useStore, type WriteReport } from "@/store";
 import { leavesFinished } from "./downloads";
 import { skipsOf, unsavedBy, unsavedToast } from "./refused";
@@ -139,6 +140,7 @@ export function useTrash(
     else if (asking) void sent(asking.asked.payload.batch, asking.report);
   };
   const files = said?._tag === "for_good" ? said.asked.files : [];
+  const readable = useReadable(asking?._tag === "for_good" ? asking : undefined);
   const uncounted = said?._tag === "several" && said.results === undefined;
   // Said of several until it is known.
   const count = said?._tag === "several" ? (said.results?.length ?? 2) : files.length;
@@ -181,7 +183,7 @@ export function useTrash(
           <Button variant="outline" onClick={close}>
             {x.t("confirm.keep", { count })}
           </Button>
-          <Button variant="destructive" disabled={uncounted} onClick={yes}>
+          <Button variant="destructive" disabled={uncounted || !readable} onClick={yes}>
             {x.action(
               said?._tag === "for_good"
                 ? ({ code: "delete_for_good", message: "Delete for good" } as Action)

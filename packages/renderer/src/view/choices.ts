@@ -53,7 +53,7 @@ export type Handed = { readonly choice: string; readonly to: string };
  * How a choice is edited: from a list of values as a menu or as a row of
  * buttons, several of them, on and off, as typed text, as a range's two
  * ends, several languages picked from a searchable list, or the subtitles:
- * off, the download's language or languages picked.
+ * off, a language Arroxy finds (`subtitleModes`) or languages picked.
  */
 export type Control =
   | "select"
@@ -138,11 +138,11 @@ export const shownFor = (r: ChoiceRow, valueOf: (k: Key) => unknown): boolean =>
 
 /**
  * What the subtitles offer beside the languages to tick, by what the download
- * makes: Off, the empty list, and the download's language. Where the subtitles
- * are all it makes, Off would leave nothing to download.
+ * makes: Off, the empty list; the person's language, else the one spoken; and
+ * always the one spoken. Where the subtitles are all it makes, Off would leave nothing to download.
  */
 export const subtitleModes = (kind: unknown): ReadonlyArray<unknown> =>
-  kind === "subtitles" || kind === "transcript" ? ["auto"] : [[], "auto"];
+  kind === "subtitles" || kind === "transcript" ? ["auto", "spoken"] : [[], "auto", "spoken"];
 
 const row = (key: Key): ChoiceRow => {
   const when = under[key];
@@ -295,7 +295,7 @@ export type Below = {
   readonly subtitles?: SubtitlesBelow | undefined;
 };
 
-/** Off (`"off"`), the download's language (`"auto"`), the languages, or `exactTracks`, and whose word that is. */
+/** Off (`"off"`), `"auto"` or `"spoken"` as the contract says them, the languages, or `exactTracks`, and whose word that is. */
 type SubtitlesGot = Pick<Below, "value" | "source" | "name" | "layer">;
 /**
  * What every choice about subtitles comes to together, as the core says it.

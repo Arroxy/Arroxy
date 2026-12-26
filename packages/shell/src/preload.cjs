@@ -94,6 +94,8 @@ const arroxyShell = {
   // network path, which it never looks up).
   pick: (need, title, at) => invoke("arroxy:pick", need, title, at),
   reveal: (file) => invoke("arroxy:reveal", file),
+  // The log's file in the file manager, for Settings' Logs.
+  showLogs: () => invoke("arroxy:show-logs"),
   // Electron's, Chromium's and Node's versions, for About.
   versions: () => invoke("arroxy:versions"),
   // Why no graphics card draws the window, if none does.
@@ -155,7 +157,8 @@ const arroxyShell = {
   // `shot` is a picture of it; `do` sends a toolbar verb; `state` and `on`
   // give its page as the toolbar shows it, `on` answering a function that
   // stops listening; `toasts` shows the window's toasts over its page, and
-  // `onToast` hears what became of each.
+  // `onToast` hears what became of each; `onAdd` hears each add begun on the
+  // page, for the window to send.
   explore: {
     state: () => invoke("arroxy:explore", "state"),
     place: (where) => invoke("arroxy:explore", "place", where),
@@ -165,6 +168,7 @@ const arroxyShell = {
     on: (f) => listen("arroxy:explore-state", f),
     toasts: (t) => invoke("arroxy:explore", "toasts", t),
     onToast: (f) => listen("arroxy:explore-toast", f),
+    onAdd: (f) => listen("arroxy:explore-add", f),
   },
 };
 

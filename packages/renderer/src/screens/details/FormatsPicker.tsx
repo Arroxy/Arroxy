@@ -20,7 +20,8 @@ import { pictureSizeOf } from "@arroxy/client/formats";
 import { ButtonsField } from "@/screens/choices/fields";
 import { buttonWords } from "@/view/value";
 import { ChevronDown } from "lucide-react";
-import type { Profile } from "@/store";
+import { offChoice } from "@arroxy/contract/areas";
+import { type Profile, useOffParts } from "@/store";
 import type { questionOf } from "@/view/task";
 import { useText } from "@/i18n";
 import {
@@ -35,13 +36,13 @@ import {
   isTwin,
   pickTile,
   placed,
+  plannedSize,
   type Places,
   setStable,
   type SoundTile,
   soundOrder,
   soundTilesOf,
   subtitleTracksOf,
-  sizeWord,
   tickedTracks,
   tickSound,
   tickTracks,
@@ -74,22 +75,29 @@ const findSounds = 5;
 const findSubtitles = 8;
 
 /**
- * Video codec as buttons, then the box that converts to it where the site
- * doesn't serve it (shown while the core plans Convert under that codec),
- * and one sentence saying what the file will be.
+ * Video codec as buttons, then the box that converts to it, or down to the
+ * frame-rate cap, where the site doesn't serve it (shown while the core
+ * plans Convert under that codec or cap), and what the file will be.
+ * `slow`: the core says no graphics card here makes it.
  */
 function CodecLead({
   value,
   convert,
   convertActs,
+  frameRate,
+  slow,
   set,
-}: NonNullable<Parameters<typeof FormatsPicker>[0]["codec"]>) {
+}: NonNullable<Parameters<typeof FormatsPicker>[0]["codec"]> & { readonly slow: boolean }) {
   const x = useText();
   const codec = value ?? "any";
   const words = buttonWords(x, "quality.codec", codec);
   const named = buttonWords(x, "quality.codec", codec).short;
   const boxId = useId();
   const on = convertActs && convert === true;
+  const cap = typeof frameRate === "number" ? frameRate : undefined;
+  // Best and VP9 name no codec to convert to, so there the box is the cap's.
+  const makes = cap === undefined ? "codec" : codec === "any" || codec === "vp9" ? "rate" : "both";
+  const said = { codec: named, fps: cap ?? 0, makes };
   return (
     <div className="mb-2 flex flex-col gap-1.5">
       <ButtonsField
@@ -107,14 +115,15 @@ function CodecLead({
             checked={on}
             onCheckedChange={(c) => set({ "convert.missing": c === true })}
           />
-          <Label htmlFor={boxId}>{x.t("picker.convert.box", { codec: named })}</Label>
+          <Label htmlFor={boxId}>{x.t("picker.convert.box", said)}</Label>
         </span>
       ) : null}
       <p id={`${boxId}-said`} className="text-xs text-muted-foreground">
         {words.hint}{" "}
-        {codec === "any"
+        {codec === "any" && !convertActs
           ? x.t("picker.convert.best")
-          : x.t(on ? "picker.convert.on" : "picker.convert.off", { codec: named })}
+          : x.t(on ? "picker.convert.on" : "picker.convert.off", said)}
+        {on && slow ? ` ${x.t("picker.convert.slow")}` : ""}
       </p>
     </div>
   );
@@ -147,13 +156,14 @@ export type FormatsPickerProps = {
   /**
    * Video codec and Convert, which open the Picture section: each one's
    * value as the download's choices resolve it, whether the core plans
-   * Convert under that codec, and their write (the answer where the question
+   * Convert under that codec or the frame-rate cap, that cap, and their write (the answer where the question
    * asks them, the download's own layer otherwise).
    */
   codec?: {
     readonly value: unknown;
     readonly convert: unknown;
     readonly convertActs: boolean;
+    readonly frameRate: unknown;
     readonly set: (c: Readonly<Record<string, unknown>>) => void;
   };
 };
@@ -210,12 +220,14 @@ function answerOf(
   const where = x.lists().format(
     [
       places.inside?.on ? x.t("picker.picked.inside") : undefined,
-      places.files?.on || (places.inside === undefined && places.files === undefined)
-        ? x.t("picker.picked.asFiles", {
-            format: subsFormat,
-            folder: places.files?.on && value("subtitles.place") === "folder" ? "yes" : "no",
-          })
-        : undefined,
+      places.files?.on && value("subtitles.place") === "transcripts"
+        ? x.t("picker.picked.inTranscripts")
+        : places.files?.on || (places.inside === undefined && places.files === undefined)
+          ? x.t("picker.picked.asFiles", {
+              format: subsFormat,
+              folder: places.files?.on && value("subtitles.place") === "folder" ? "yes" : "no",
+            })
+          : undefined,
     ].filter((w): w is string => w !== undefined),
   );
   const said = [
@@ -246,6 +258,7 @@ function answerOf(
     formats,
     parts,
     byId,
+    pictures,
     sounds,
     soundIds,
     tiles,
@@ -266,14 +279,19 @@ function answerOf(
 /**
  * What Download makes with the picker's answer as it stands, in one line, such
  * as "1080p VP9, 1 sound track (Opus) · 57 kB", with the size once the core
- * has it, for the question's footer to say.
+ * has it, for the question's footer to say; none where the site offers nothing to
+ * pick from, as a file served whole, which Download makes all the same.
  */
-export function pickedLine(x: ReturnType<typeof useText>, props: FormatsPickerProps): string {
-  const { said } = answerOf(x, props);
+export function pickedLine(
+  x: ReturnType<typeof useText>,
+  props: FormatsPickerProps,
+): string | undefined {
+  const { said, pictures, sounds } = answerOf(x, props);
+  if (said.length === 0 && pictures.length + sounds.length === 0 && !props.tracks) return undefined;
   return said.length
     ? x.t("picker.picked.line", {
         what: x.joined(said, ", "),
-        size: props.size === undefined ? "" : sizeText(x, props.size),
+        size: props.size === undefined ? "" : plannedSize(x, props.size),
         sized: props.size === undefined ? "no" : "yes",
       })
     : x.t("picker.picked.nothing");
@@ -327,7 +345,11 @@ export function FormatsPicker(props: FormatsPickerProps) {
       value={now}
       preselected={dots}
       vr={offer.vr === true}
-      lead={of === "picture" && codec ? <CodecLead {...codec} /> : undefined}
+      lead={
+        of === "picture" && codec ? (
+          <CodecLead {...codec} slow={(drafted ?? planned)?.converted?.slow === true} />
+        ) : undefined
+      }
       converted={
         of === "picture" && codec?.convertActs && codec.convert === true
           ? (drafted?.converted ?? planned?.converted)
@@ -348,6 +370,15 @@ export function FormatsPicker(props: FormatsPickerProps) {
     />
   );
 
+  // The section with the profile's pick comes first, so the pick is in sight
+  // as the pane opens: a site may have the best file whole and its picture
+  // alone only in a small size.  Told once, as it opens, since the codec
+  // buttons move the dot, and a press on one must not move them.
+  const [wholeFirst] = useState(() => {
+    const suggested = byId(dots["picture"]);
+    return suggested !== undefined && kindOf(parts, suggested) === "both";
+  });
+
   return (
     <div className="flex flex-col gap-4">
       <div>
@@ -361,6 +392,7 @@ export function FormatsPicker(props: FormatsPickerProps) {
           sample={planned?.offer === "sample"}
         />
       </div>
+      {showPicture && wholeFirst ? picturePart("both") : null}
       {showPicture ? picturePart("picture") : null}
       {showSound ? (
         <SoundSection
@@ -384,7 +416,7 @@ export function FormatsPicker(props: FormatsPickerProps) {
           }
         />
       ) : null}
-      {showPicture ? picturePart("both") : null}
+      {showPicture && !wholeFirst ? picturePart("both") : null}
       {showSubs ? (
         <SubtitlesOf
           subtitles={subtitles}
@@ -397,9 +429,6 @@ export function FormatsPicker(props: FormatsPickerProps) {
     </div>
   );
 }
-
-const sizeText = (x: ReturnType<typeof useText>, size: Size) =>
-  x.t(`picker.size.${sizeWord(size)}`, { size: x.bytes(size.bytes) });
 
 const kbps = (f: Format | undefined) =>
   f === undefined ? 0 : Math.round((f.audioBitrate ?? f.bitrate ?? 0) / 1000);
@@ -744,7 +773,7 @@ function SubtitlesSection({
   ticked: ReadonlyArray<string>;
   places: Places;
   nameOf: (language: string | undefined) => string;
-  /** Where subtitle files go, while that acts. */
+  /** Where subtitles that aren't inside the video go, while that acts. */
   place: unknown;
   /** The subtitle files' format, while that acts. */
   format: unknown;
@@ -752,6 +781,7 @@ function SubtitlesSection({
   onChoices: (c: Readonly<Record<string, unknown>>) => void;
 }) {
   const x = useText();
+  const off = useOffParts();
   const [find, setFind] = useState("");
   const match = (t: (typeof tracks)[number]) =>
     `${nameOf(t.language)} ${t.language ?? ""}`.toLowerCase().includes(find.toLowerCase());
@@ -879,7 +909,11 @@ function SubtitlesSection({
                 : null}
               {places.files
                 ? box(
-                    x.t("picker.subtitles.files"),
+                    x.t(
+                      place === "transcripts"
+                        ? "picker.subtitles.inTranscripts"
+                        : "picker.subtitles.files",
+                    ),
                     places.files.on,
                     places.files.on && places.inside?.on !== true,
                     (v) => onChoices({ "extras.subtitles": v }),
@@ -894,6 +928,9 @@ function SubtitlesSection({
                 [
                   ["beside", x.t("picker.subtitles.beside")],
                   ["folder", x.t("picker.subtitles.folder")],
+                  ...(offChoice(off, "subtitles.place", "transcripts")
+                    ? []
+                    : [["transcripts", x.t("picker.subtitles.onlyTranscripts")] as const]),
                 ],
                 (v) => onChoices({ "subtitles.place": v }),
               )

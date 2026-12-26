@@ -4,6 +4,7 @@ import { reportCrash } from "@/store";
 import { createRoot } from "react-dom/client";
 import "./index.css";
 import { App } from "./App";
+import { copiesUnmarked } from "./lib/direction";
 import { showLanguage } from "./lib/i18n";
 import { bridge } from "./live/bridge";
 import { graphicsFrom } from "./view/graphics";
@@ -21,6 +22,7 @@ paintColours(shown)();
 paintText(shown);
 paintZoom(shown.zoom);
 markOverlay();
+copiesUnmarked(document);
 
 // What fails outside drawing, in a handler or a promise no one awaited,
 // reaches the core's diagnostics too, as a guard's crash does.

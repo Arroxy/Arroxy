@@ -131,7 +131,7 @@ it.live(
       const done = yield* call("wait", { ref });
       expect(done["settled"]).toBe(true);
       expect(done["groups"].map((g: Obj) => [g["key"], g["count"]])).toEqual([
-        [{ state: "done" }, 3],
+        [{ state: "done" }, 2],
       ]);
       // The list and the gated item went out signed in; the public one didn't.
       expect(site.signedIn.some((r) => r.startsWith("/list/later "))).toBe(true);

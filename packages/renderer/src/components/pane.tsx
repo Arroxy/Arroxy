@@ -333,9 +333,13 @@ export function SplitButton({
       </span>
     </DropdownMenuItem>
   );
+  // A label with a path in it wraps inside the group rather than push the arrow off the pane.
+  const wraps =
+    "h-auto min-h-7 min-w-0 shrink py-0.5 text-start whitespace-normal [overflow-wrap:anywhere]";
   const main = (
     <Button
       size="sm"
+      className={wraps}
       variant={variant}
       disabled={(disabled ?? false) || busy}
       focusableWhenDisabled={busy}
@@ -346,7 +350,7 @@ export function SplitButton({
     />
   );
   return (
-    <ButtonGroup>
+    <ButtonGroup className="max-w-full shrink-0">
       {hint ? (
         <Hinted hint={hint.text} keys={hint.keys} render={main}>
           {label}
@@ -354,6 +358,7 @@ export function SplitButton({
       ) : (
         <Button
           size="sm"
+          className={wraps}
           variant={variant}
           disabled={(disabled ?? false) || busy}
           focusableWhenDisabled={busy}
@@ -372,7 +377,7 @@ export function SplitButton({
                 size="icon-sm"
                 variant={variant}
                 aria-label={moreLabel}
-                className={quiet ? undefined : "border-s! border-primary-foreground/20"}
+                className={cn("h-auto", !quiet && "border-s! border-primary-foreground/20")}
               />
             }
           >

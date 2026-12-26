@@ -85,9 +85,8 @@ export const choiceGroups: ReadonlyArray<ChoiceGroup> = (
         "embed.tags",
         "embed.cover",
         "cover.shape",
+        "extras.lyrics",
         "loudness",
-        "split.chapters",
-        "split.keepWhole",
         "extras.thumbnail",
         "extras.description",
         "extras.nfo",
@@ -96,7 +95,11 @@ export const choiceGroups: ReadonlyArray<ChoiceGroup> = (
         "extras.transcript",
       ],
     ],
-    ["sponsorBlock", ["sponsorBlock.mode", "sponsorBlock.categories", "cut"]],
+    // What cuts the video, How to cut last, as it decides each of them.
+    [
+      "sponsorBlock",
+      ["sponsorBlock.mode", "sponsorBlock.categories", "split.chapters", "split.keepWhole", "cut"],
+    ],
     ["library", ["libraryType"]],
     ["torrents", ["seedLimit"]],
   ] as const

@@ -1,6 +1,6 @@
 // A paste of several links in the side pane on a real core: its rows, ticks
-// and doors, the links not added, the totals the core counts, and what its
-// Download starts.
+// and doors, the links not added, the totals the core counts, what its
+// Download starts, and what the window asks the core of a long one.
 // Shows: details, queue.
 import type { Browser } from "playwright";
 import { Effect } from "effect";
@@ -115,4 +115,39 @@ test("Download of a paste with a link unticked starts the rest and removes that 
     "http://fixture.test/item/q001",
     "http://fixture.test/item/q002",
   ]);
+});
+
+// The core plans every link of the paste for each, so plans that pile up run it out of memory.
+test("while the links of a long paste arrive and are looked up, the window has one plan of them on its way at a time", async () => {
+  const { page } = await journey(browser, "fresh");
+  const open = new Set<string>();
+  let asked = 0;
+  let most = 0;
+  page.on("websocket", (ws) => {
+    ws.on("framesent", ({ payload }) => {
+      const sent = String(payload);
+      // The bar's plan of the paste; the look-up's own first question is a light one.
+      if (!sent.includes('"method":"plan"') || sent.includes('"light":true')) return;
+      if ((sent.match(/"_tag":"link"/g) ?? []).length < 2) return;
+      const id = /"id":"?(\d+)/.exec(sent)?.[1];
+      if (id === undefined) throw new Error("a request without an id");
+      open.add(id);
+      asked++;
+      most = Math.max(most, open.size);
+    });
+    ws.on("framereceived", ({ payload }) => {
+      for (const [, id] of String(payload).matchAll(/"_tag":"Exit","requestId":"?(\d+)/g))
+        open.delete(id!);
+    });
+  });
+  await page.reload();
+  await expect(page.getByRole("textbox", { name: "Links to download" })).toBeVisible();
+  await pasteLinks(
+    page,
+    Array.from({ length: 120 }, (_, i) => `http://fixture.test/item/many-${i}`).join("\n"),
+  );
+  await expect(page.getByText(/· 120 of 120 looked up/)).toBeVisible();
+  await expect.poll(() => open.size).toBe(0);
+  expect(asked).toBeGreaterThan(0);
+  expect(most).toBe(1);
 });

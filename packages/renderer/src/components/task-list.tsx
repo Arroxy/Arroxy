@@ -16,8 +16,10 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { flushSync } from "react-dom";
 import { sortText } from "@arroxy/client/file";
-import { keptLine, keptOf } from "@arroxy/client/status";
+import { keptLine, keptOf, makesTranscript } from "@arroxy/client/status";
+import { noticeWhy } from "@arroxy/client/text";
 import { ChevronDown, FileX, MoreHorizontal, X, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { WorkingButton } from "@/components/working-button";
@@ -30,6 +32,9 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuShortcut,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
@@ -42,8 +47,9 @@ import {
 } from "@/components/task-bits";
 import { Hinted, isCut } from "@/components/hint";
 import { keysText } from "@/components/shortcut";
-import { keysOf, useArea, useCommand } from "@/commands/dispatch";
+import { keysOf, runCommand, useArea, useCommand } from "@/commands/dispatch";
 import { ariaKeys, type Keys } from "@/commands/keys";
+import { Skeleton } from "@/components/ui/skeleton";
 import { NoticeIcon } from "@/components/notice";
 import {
   ListGrid,
@@ -69,11 +75,13 @@ import {
   useStoreNow,
 } from "@/store";
 import { useText } from "@/i18n";
-import { opensPane, useActionText, useListActions, useOpenFile } from "@/view/action";
+import { actionKey, asksValue, useActionText, useListActions, useOpenFile } from "@/view/action";
 import { placeActions, type Placing, shownActions } from "@/view/bar";
 import { heldWhy, isHeld } from "@/view/held";
+import { takesAway } from "@/view/remake";
 import { escapeIsFree } from "@/components/pane";
 import { columnOfRows } from "@/components/page";
+import { useWaited } from "@/view/plan";
 import { cn } from "@/lib/utils";
 import {
   type How,
@@ -87,6 +95,7 @@ import {
 } from "@/view/selection";
 import {
   byOf,
+  extraNameText,
   fetchParts,
   filesGone,
   hasTitle,
@@ -100,8 +109,9 @@ import {
   troubleFixes,
   troubleStatus,
   untilApart,
+  outputStateText,
 } from "@/view/task";
-import { CodedText, OneLine, pathCut, PathEnd, StatusLine, TaskTitle } from "@/components/coded";
+import { CodedText, folderOf, OneLine, PathEnd, StatusLine, TaskTitle } from "@/components/coded";
 import { siteLinkOf } from "@/view/link";
 import { linkStoppedOf } from "@/view/linkStopped";
 import { useActionPane } from "@/view/nav";
@@ -126,6 +136,7 @@ import { alike, sameRow } from "@/view/sameRow";
 import { bareWords, valueText } from "@/view/value";
 import {
   allAmong,
+  countedOf,
   type DownloadRow,
   type Group,
   isOver,
@@ -193,6 +204,18 @@ const MeasureCtx = createContext<((el: HTMLElement | null) => void) | undefined>
 /** The list's long-press on a row (`useTaskList`'s `press`). */
 const PressCtx = createContext<(key: string) => void>(() => undefined);
 
+/** What the bulk selection `of` was asked to do and hasn't shown done yet (`TaskListState.onSet`). */
+type Work = {
+  /** Its own, whatever its selection has lost since. */
+  readonly key: object;
+  readonly of: Selection;
+  /** What it could do at the first press. */
+  readonly actions: ReadonlyArray<Action>;
+  readonly going: number;
+  /** The codes of those the core refused or that failed, not pressed again since. */
+  readonly refused: ReadonlyArray<string>;
+};
+
 // The troubles open now, kept for the window's life, so a trouble opened
 // stays open as its rows change, Downloads is left and shown again, or a
 // Find unfolds it for a while.
@@ -246,6 +269,13 @@ export function useTaskList({
   onSelect: (id: string | undefined, through?: ReadonlyArray<string>) => void;
 }) {
   const [chosen, setSel] = useState<Selection>(none);
+  const [work, drawWork] = useState<Work>();
+  const nowWork = useRef(work);
+  const setWork = (to: Work) => {
+    nowWork.current = to;
+    drawWork(to);
+  };
+  const working = work?.of === chosen && work.going > 0 ? work : undefined;
   const [opened, setOpened] = useState<ReadonlySet<string>>(() => new Set(openTroubles));
   /** What finished or was cancelled under these lists, of what the filters leave. */
   const finishedIn = (lists: ReadonlyArray<string>) => ({
@@ -257,10 +287,12 @@ export function useTaskList({
   const elsewhere = useNamedTasks({
     ids: [
       ...[...chosen.picked].filter((id) => !read.has(id)),
-      ...all.flatMap((t) => {
-        const head = t.origin.at(-1)?.task;
-        return head !== undefined && !read.has(head) ? [head] : [];
-      }),
+      // A list's one row is its outermost list's, any other its innermost's.
+      ...all.flatMap((t) =>
+        [t.origin[0]?.task, t.origin.at(-1)?.task].flatMap((head) =>
+          head !== undefined && !read.has(head) ? [head] : [],
+        ),
+      ),
     ],
   });
   // What each open list's one row has in the finished part: read from the
@@ -358,7 +390,11 @@ export function useTaskList({
   const kept = prune(chosen, (id) => !elsewhere.complete || there.has(id));
   // A pick the core no longer has goes for good, so a later read can't bring it back.
   useEffect(() => {
-    if (kept !== chosen) setSel(kept);
+    if (kept === chosen) return;
+    setSel(kept);
+    // Work that ends before the next draw finds it.
+    nowChosen.current = kept;
+    if (nowWork.current?.of === chosen) setWork({ ...nowWork.current, of: kept });
   }, [kept, chosen]);
   const own = follow(kept, everyRow);
   // Whether a selection is just what the details show: that task, or the
@@ -400,14 +436,20 @@ export function useTaskList({
     narrowed ? pickedTasks.flatMap((t) => (standsForList(t) && isOver(t) ? [t.ref.id] : [])) : [],
   );
   const unread = narrowed && [...sel.picked].some((id) => !there.has(id));
-  // A download the pick hides isn't in its list's part, which an open list's rows show.
+  // A download the pick hides isn't in its list's part, which an open list's rows show; nor is
+  // one that failed or still goes, whose row is its own.
   const inView = new Set(rows.flatMap((r) => r.ids));
   const others = known.flatMap((t) =>
     sel.picked.has(t.ref.id) &&
     !lists.has(t.ref.id) &&
-    !t.origin.some(
-      ({ task: of }) =>
-        of !== undefined && lists.has(of) && (!expanded.has(`list:${of}`) || inView.has(t.ref.id)),
+    !(
+      t.section === "done" &&
+      t.origin.some(
+        ({ task: of }) =>
+          of !== undefined &&
+          lists.has(of) &&
+          (!expanded.has(`list:${of}`) || inView.has(t.ref.id)),
+      )
     )
       ? [t.ref.id]
       : [],
@@ -430,6 +472,8 @@ export function useTaskList({
             : joined(parts.map((p) => p && (p.actions.find((a) => a.code === "remove") ?? null)))),
         ]
   ).map((a) => asked(a, { tasks: pickedTasks }));
+  const nowOffered = useRef(setActions);
+  nowOffered.current = setActions;
   const [menu, setMenu] = useState<ListMenu>();
   const [removes] = useState(() => new Map<string, Action>());
   // A menu whose row or selection has gone closes for good, so neither brings it back by itself.
@@ -456,7 +500,10 @@ export function useTaskList({
     if (own !== "none") setMenu({ of: at.row, at, open: true });
   };
   const pick = (key: string, how: How, from?: string) => {
-    setSel(pickAmong(sel, rows, key, how, from));
+    // A selection at work has done its part: a pick meanwhile adds nothing to it, though a row
+    // of it can still be taken out.
+    const drops = how === "toggle" && rows.some((r) => r.key === key && isPicked(sel, r));
+    setSel(pickAmong(working && !drops ? none : sel, rows, key, how, from));
     // Adding to a long-press's selection keeps it on; any pick after a right click's is its own.
     if (how === "plain" || begun === "menu") setBegun(undefined);
     const row = rows.find((r) => r.key === key);
@@ -477,7 +524,7 @@ export function useTaskList({
   // A long-press: while a selection is on it adds or removes the row; else it
   // starts one of the row alone, opening nothing.
   const press = (key: string) => {
-    if (bulk) return pick(key, "toggle");
+    if (bulk && !working) return pick(key, "toggle");
     setSel(choose(none, rows, key, "plain"));
     setBegun("press");
   };
@@ -528,8 +575,8 @@ export function useTaskList({
     };
   return {
     selected,
-    /** Whether every list's task still there was read, so one missing is gone. */
-    headsRead: elsewhere.complete,
+    /** Whether the core has answered or refused the read of the lists' tasks: one missing then is gone. */
+    headsRead: !elsewhere.reading,
     run,
     runAsking,
     within,
@@ -542,33 +589,72 @@ export function useTaskList({
     /** Moves the files of these downloads to the trash, those of a finished list's row all of them. */
     trash: files.trash,
     /**
-     * Runs an action from the bulk bar, which closes once the window shows it done; one the
-     * core refused, that failed, or that asks in the side pane first leaves the selection to press
-     * again.
+     * Runs an action from the bulk bar, which closes once the window shows it done, with every
+     * other pressed meanwhile; one the core refused, that failed, or that asks in the side pane
+     * first leaves the selection to press again.
      */
     onSet: (a: Action) => {
-      const sent = run(a, undefined, { tasks: pickedTasks });
-      return sent?.then((r) => {
-        if (r === undefined || unsavedIn(r)) return;
-        // A selection made meanwhile stays; one whose downloads all left still gives its focus back.
-        if (nowChosen.current !== chosen && nowChosen.current.picked.size > 0) return;
-        // A focus that has moved on meanwhile stays where it is.
-        const at = document.activeElement;
-        const here = at === null || at === document.body || at.closest("[role=toolbar]") !== null;
-        // By now the rows may have moved to a long list's end, where it mustn't follow them.
-        if (here) close({ preventScroll: true });
-        else setSel(none);
+      // As the core offers it now: another's work may have changed the downloads since the bar drew it.
+      const live = setActions.find((o) => o.code === a.code) ?? a;
+      const sent = run(live, undefined, {
+        tasks: pickedTasks,
+        latest: () => nowOffered.current.find((o) => o.code === a.code),
       });
+      if (sent === undefined) return undefined;
+      const last = nowWork.current;
+      const at =
+        last?.of === chosen && last.going > 0
+          ? last
+          : { key: {}, of: chosen, actions: setActions, going: 0, refused: [] };
+      const others = at.refused.filter((code) => code !== a.code);
+      setWork({ ...at, going: at.going + 1, refused: others });
+      // One pressed on another selection since has its own.
+      const ended = (saved: boolean) => {
+        const was = nowWork.current;
+        if (was?.key !== at.key) return undefined;
+        const refused = saved ? was.refused : [...was.refused, a.code];
+        const now = { ...was, going: was.going - 1, refused };
+        setWork(now);
+        return now;
+      };
+      return sent.then(
+        (r) => {
+          const now = ended(r !== undefined && unsavedIn(r) === undefined);
+          if (now === undefined || now.going > 0 || now.refused.length > 0) return;
+          // A selection made meanwhile stays; one whose downloads all left still gives its focus back.
+          if (nowChosen.current !== now.of) return;
+          // A focus that has moved on meanwhile stays where it is.
+          const focus = document.activeElement;
+          const here =
+            focus === null || focus === document.body || focus.closest("[role=toolbar]") !== null;
+          // By now the rows may have moved to a long list's end, where it mustn't follow them.
+          if (here) close({ preventScroll: true });
+          else setSel(none);
+        },
+        (e: unknown) => {
+          ended(false);
+          throw e;
+        },
+      );
     },
     groups: shown,
     rows,
     /** The tasks the screen read, and any pick it didn't, by id. */
     known,
     pickedTasks,
+    /** The ids picked, as a person counts them (`countedOf`). */
+    counted: countedOf(sel, rows),
     sel,
     bulk,
     /** What a bulk selection can do; none until the core says. */
     setActions,
+    /**
+     * The same as its bar shows it: while any of it is at work, as it was at the first press, so
+     * no Resume takes the place of the Pause just pressed.
+     */
+    barActions: working?.actions ?? setActions,
+    /** Whether an action of the bulk selection is at work (`onSet`). */
+    working: working !== undefined,
     menus: { menu, setMenu, ask, place, removes },
     hiddenCount: hidden(sel, rows),
     pick,
@@ -591,7 +677,7 @@ export function useTaskList({
     },
     press,
     selectAll: () => {
-      setSel(allAmong(sel, rows));
+      setSel(allAmong(working ? none : sel, rows));
       if (begun === "menu") setBegun(undefined);
     },
     /** Drops what is picked; none while that is just what the details show, which closing them drops. */
@@ -709,12 +795,13 @@ export function TaskGrid({
     "row.remove",
     () => {
       const tasks = list.pickedTasks;
-      const count = sel.picked.size;
+      const count = list.counted.size;
       const hidden = list.hiddenCount;
+      const one = tasks.find((t) => list.counted.has(t.ref.id));
       // What no row shown says: the one download's name, or that a filter hides some.
       const what =
-        count === 1 && tasks[0]
-          ? titleOf(tasks[0])
+        count === 1 && one
+          ? titleOf(one)
           : hidden
             ? x.t("queue.selectedHidden", { count, hidden })
             : undefined;
@@ -730,10 +817,18 @@ export function TaskGrid({
   // The row holding the Tab stop stays drawn wherever the list scrolls.
   const [focusAt, setFocusAt] = useState<string>();
   const onFocusRow = useCallback((k: string | undefined) => setFocusAt(k), []);
+  const kind = table ? "table" : "cards";
+  // How tall a row not drawn yet is taken to be: as most of those drawn are, which the text size
+  // decides (below).
+  const rowHeight = useRef({ cards: 48, table: 32 });
   const v = useVirtualizer({
     count: items.length,
     getScrollElement: () => list.grid.current,
-    estimateSize: (i) => (heads.has(i) ? 28 : table ? 32 : 52),
+    estimateSize: (i) => (heads.has(i) ? 28 : rowHeight.current[kind]),
+    // Never rounded, as its own measuring is: with larger text a row has parts of a pixel, and the
+    // rows drawn would take another room than their places say.
+    measureElement: (el, entry) =>
+      entry?.borderBoxSize[0]?.blockSize ?? el.getBoundingClientRect().height,
     // The table's headings stay over the rows.
     scrollPaddingStart: table ? headsHeight : 0,
     getItemKey: (i) => items[i]!,
@@ -755,9 +850,32 @@ export function TaskGrid({
   // A pane opened beside the list turns the table into cards, whose rows are taller, and closed
   // turns them back: they are measured again, and the row the person was at stays in view, the
   // one with focus, else the first that showed.
-  const kind = table ? "table" : "cards";
   const scrolled = v.scrollOffset ?? 0;
-  const top = v.getVirtualItems().find((it) => !heads.has(it.index) && it.end > scrolled)?.key;
+  // Noted as each view is drawn: while the next one is, the places are already by its heights.
+  const top = useRef<string>(undefined);
+  // Every row drawn is measured anew.  The places are read in between: a height is kept only
+  // where it differs from the one its row's place has, which `measure` leaves as it was.
+  const measureAgain = (el: HTMLElement) => {
+    v.measure();
+    v.getTotalSize();
+    for (const row of el.querySelectorAll<HTMLElement>("[data-index]")) v.measureElement(row);
+  };
+  // Takes the rows not drawn to be as tall as most of those drawn are, and says whether that is
+  // another height than before.
+  const guessAgain = (el: HTMLElement) => {
+    const sizes = v
+      .getVirtualItems()
+      .filter((it) => !heads.has(it.index))
+      .map((it) => it.size)
+      .sort((a, b) => a - b);
+    const usual = sizes[sizes.length >> 1];
+    // None, or no height, as while the list is hidden.
+    if (!usual || Math.abs(usual - rowHeight.current[kind]) < 0.01) return false;
+    if (sizes.filter((h) => Math.abs(h - usual) < 0.01).length * 2 <= sizes.length) return false;
+    rowHeight.current[kind] = usual;
+    measureAgain(el);
+    return true;
+  };
   const was = useRef({ kind, order });
   useLayoutEffect(() => {
     const el = list.grid.current;
@@ -766,16 +884,32 @@ export function TaskGrid({
     if (!el) return;
     if (last.order !== order) return v.scrollToOffset(0);
     if (last.kind === kind) return;
-    v.measure();
-    for (const row of el.querySelectorAll<HTMLElement>("[data-index]")) v.measureElement(row);
+    measureAgain(el);
+    // Before it scrolls: a guess changed after it would leave the row where the old one put it.
+    guessAgain(el);
     if (scrolled === 0 && !el.contains(document.activeElement)) return;
     const focusedRow = document.activeElement && el.contains(document.activeElement);
     const at = items.indexOf(
-      (focusedRow ? rowKeyOf(document.activeElement!) : undefined) ?? String(top),
+      (focusedRow ? rowKeyOf(document.activeElement!) : undefined) ?? top.current ?? "",
     );
     if (at >= 0) v.scrollToIndex(at, { align: focusedRow ? "center" : "start" });
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- runs as the view or the order changes; the rest is read as it is then
   }, [kind, order]);
+  // A wrong guess changes the list's height with each row drawn, and a browser drops the moves of
+  // a pulled scroll bar during which it changed: pulled to its end, the bar left a list of
+  // thousands halfway.  So a wrong guess is put right as soon as rows are drawn, and the first row
+  // in view stays where it is.
+  useLayoutEffect(() => {
+    const el = list.grid.current;
+    if (!el) return;
+    const at = el.scrollTop;
+    const first = v.getVirtualItems().find((it) => !heads.has(it.index) && it.end > at);
+    top.current = first && items[first.index];
+    if (!guessAgain(el) || !first || at === 0) return;
+    v.getTotalSize();
+    const now = v.measurementsCache[first.index]?.start;
+    if (now !== undefined) v.scrollToOffset(now + at - first.start);
+  });
   const drawn = new Map(v.getVirtualItems().map((it) => [it.index, it]));
   let next = 0;
   // The headings are the table's first row.
@@ -790,7 +924,10 @@ export function TaskGrid({
                 <MeasureCtx.Provider value={v.measureElement}>
                   <ListGrid
                     className={cn(
-                      "min-h-0 flex-1 pb-6",
+                      // A place as tall as what it holds counts one row of it, under the headings of a
+                      // table: `flex-1`, whose basis is a percentage, would count them all.
+                      "shrink grow basis-0 pb-6",
+                      table ? "min-h-24" : "min-h-14",
                       table
                         ? "scroll-pt-8 overflow-auto px-2 *:min-w-[var(--cols-min)]"
                         : cn(
@@ -1014,17 +1151,6 @@ function useLongPress(then: () => void) {
   };
 }
 
-/**
- * The folder a file's path is in, as `PathText` cuts a path: its folders,
- * without their last separator unless they are a root (`/`, `C:\`); none
- * for a bare name.
- */
-const folderOf = (path: string): string | undefined => {
-  const { folders } = pathCut(path);
-  if (folders === "") return undefined;
-  return /^([\\/]+|[A-Za-z]:[\\/])$/.test(folders) ? folders : folders.replace(/[\\/]+$/, "");
-};
-
 /** The props every row shares: how it is picked, and whether a bulk selection is on, which shows every checkbox and hides the rows' own buttons. */
 type RowProps = {
   row: DownloadRow;
@@ -1223,7 +1349,9 @@ function useRecordCells() {
       type:
         sort !== undefined
           ? sortText(x.t, sort)
-          : t.kind && valueText(bareWords(x), "kind", t.kind),
+          : makesTranscript(t)
+            ? x.t("queue.transcript")
+            : t.kind && valueText(bareWords(x), "kind", t.kind),
       size: size === undefined ? undefined : <bdi>{x.bytes(size)}</bdi>,
       speed: fetching && <bdi>{fetching.speed}</bdi>,
       left: fetching && typeof until === "string" ? <bdi>{x.left(until)}</bdi> : undefined,
@@ -1253,7 +1381,7 @@ function ListRow({
   ...p
 }: RowProps & {
   head: Task | undefined;
-  /** Whether every list's task still there was read, so one missing is gone. */
+  /** Whether the core has answered or refused the read of the lists' tasks: one missing then is gone. */
   headsRead: boolean;
   kids: ReadonlyArray<Task>;
   whole: ReadonlyArray<Task> | undefined;
@@ -1321,8 +1449,17 @@ function ListRow({
   const ButtonIcon = button ? (actionIcons[button.code] ?? Zap) : Zap;
   // Its list's task removed, its downloads are still that list's, once the
   // read of the heads `all` doesn't hold says it is gone.
-  const named = useListName(head || !headsRead ? undefined : kids[0]?.origin.at(-1)?.list);
-  const title = head ? titleOf(head) : (named ?? x.t("queue.aList"));
+  const list = kids[0]?.origin.find((o) => o.task === p.row.listTask)?.list;
+  const named = useListName(head || !headsRead ? undefined : list);
+  // The heads are read again as another list or pick comes or goes: what was found once, a name
+  // or that there is none, stays through that.
+  const found = useRef<string | null>(undefined);
+  if (named !== undefined) found.current = named;
+  // The generic words show only for a list nothing names any more. Until that is known, a bar
+  // holds the title's place, and a screen reader hears them.
+  const coming = !head && found.current === undefined && (!headsRead || list !== undefined);
+  const cue = useWaited(coming, 100);
+  const title = head ? titleOf(head) : (found.current ?? x.t("queue.aList"));
   const table = useContext(TableCtx) !== undefined;
   const record = useRecordCells();
   const need =
@@ -1330,7 +1467,16 @@ function ListRow({
       ? x.t("done.also", { what: x.t("nav.needYou", { count: whole.length }) })
       : undefined;
   const chevron = <EntriesChevron open={open} onToggle={onToggle} />;
-  const name = head ? <TaskTitle t={head} /> : <OneLine>{title}</OneLine>;
+  const name = head ? (
+    <TaskTitle t={head} />
+  ) : coming ? (
+    <>
+      <span className="sr-only">{title}</span>
+      <Skeleton className={cn("inline-block h-3.5 w-40 align-middle", !cue && "invisible")} />
+    </>
+  ) : (
+    <OneLine>{title}</OneLine>
+  );
   const end = p.bulk ? null : (
     <RowMenu
       rowKey={p.row.key}
@@ -1577,9 +1723,11 @@ function TroubleRow({
   const run = useRun();
   const one = trouble.tasks[0]!;
   // When it tries again goes beside the count, so the words keep still as it counts down.
-  const { status: s, until } = untilApart(troubleStatus(one, trouble.until, trouble.count));
+  const { status: s, until } = untilApart(
+    troubleStatus(one, trouble.until, trouble.count, trouble.why),
+  );
   const words = statusText(s);
-  const lead = troubleFixes(one, trouble.actions);
+  const lead = troubleFixes(one, trouble.actions, trouble.why);
   // The row says how many, so its buttons don't; its menu does, where the catalog words a set's.
   const menuText = (a: Action) => (x.has(`set.${a.code}`) ? label(a) : label(unreached(a)));
   const buttons = !p.bulk || whole;
@@ -1760,6 +1908,8 @@ function TaskRow({
   const file = useOpenFile();
   const s = statusOf(t);
   const title = titleOf(t);
+  // What the row is, where its title alone would read as the video's.
+  const what = makesTranscript(t) ? x.t("queue.transcript") : undefined;
   // A download its add or the queue pauses: the button is the way past that pause, since
   // its own Pause would change nothing the person sees; the menu leads with it, and
   // the download's own Pause says it is only this one.
@@ -1813,6 +1963,14 @@ function TaskRow({
         : x.t("done.images", { count: images, size: x.bytes(imagesSize ?? size) });
   const link = siteLinkOf(t);
   const told = rowNoticeOf(t);
+  // The one thing asked for wasn't made: its line says why, where that is known.
+  const none = told?.code === "extra_not_made";
+  const why = none ? noticeWhy(told) : undefined;
+  const line =
+    // `had` speaks of a download's own extras, not of a transcript asked for by itself.
+    why && "reason" in why && why.reason.code !== "had"
+      ? { kind: why.kind, c: why.reason }
+      : told && { kind: "notice" as const, c: told };
   // What it says of an ended download's files that aren't where it put
   // them; a state a newer core adds reads as its code.
   const gone = filesGone(t);
@@ -1896,23 +2054,26 @@ function TaskRow({
     ) : null;
   // A table's status in few words: its icon and bar say the rest, and so do the columns shown.
   const inShort = () => {
-    if (t.state._tag === "done") return files ?? x.t("table.is.finished");
+    if (t.state._tag === "done") {
+      if (files || !none) return files ?? x.t("table.is.finished");
+      return (
+        <span title={line && x.code(line.kind, line.c)}>{outputStateText(x.t, "not_made")}</span>
+      );
+    }
     if (cancelled) return x.t("table.is.cancelled");
     // Its button and the hand say what it waits for.
     if (questionOf(t)) return null;
-    // So do those of a link that stopped, which leaves the room to how much is kept: that
-    // alone, as the whole phrase, cut in a narrow cell, would show "kept" or the file's size.
-    // With no amount known, the button says it alone, and without the button the phrase does.
-    if (takes && kept === undefined) return p.bulk ? undefined : null;
+    // A stopped link's why comes first, then how much is kept where there is room.
     if (takes)
       return (
-        <>
-          <span className="sr-only">{statusText(s, "relative")} </span>
-          <span title={waits}>
-            <span className="sr-only">{kept}</span>
-            <span aria-hidden>{x.bytes(here)}</span>
+        <span title={waits}>
+          <span className="sr-only">{waits}</span>
+          {/* One line high: an amount without room for the whole of it wraps out of sight. */}
+          <span aria-hidden className="flex h-lh flex-wrap gap-x-1 overflow-hidden">
+            <span className="truncate">{x.t("table.is.linkStopped")}</span>
+            {kept ? <span>· {x.bytes(here)}</span> : null}
           </span>
-        </>
+        </span>
       );
     if (s.ratio === undefined || !s.key.startsWith("status.fetching")) return undefined;
     const until = s.values?.["left"];
@@ -1929,9 +2090,12 @@ function TaskRow({
         <Thumb t={t} small={small} className={cn(box, cancelled && "opacity-50 grayscale")} />
       )}
       name={
-        <span className={cn(rowName, muted)}>
-          <TaskTitle t={t} />
-        </span>
+        <>
+          <span className={cn(rowName, muted)}>
+            <TaskTitle t={t} />
+          </span>
+          {what ? <span className="shrink-0 text-xs text-muted-foreground">{what}</span> : null}
+        </>
       }
       cells={() => ({
         ...record(t, byDay),
@@ -1985,6 +2149,11 @@ function TaskRow({
             />
           )}
           {dated ? <StatusLine s={s} ended="day" className="shrink-0 @lg/list:hidden" /> : null}
+          {what ? (
+            <span className="shrink-0">
+              <bdi dir={x.dir}>{x.t("done.also", { what })}</bdi>
+            </span>
+          ) : null}
           {/* It gives way before the state's words do. */}
           {kept ? (
             <span className="max-w-max min-w-0 grow basis-0 truncate" title={kept}>
@@ -2037,13 +2206,13 @@ function TaskRow({
             </span>
           ) : null}
         </span>
-        {told ? (
+        {told && line ? (
           <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
             <NoticeIcon code={told.code} className="size-3.5" />
             {/* Cut where the row is narrow: whole under the pointer, as the state's words are. */}
-            <span className="truncate" title={x.code("notice", told)}>
+            <span className="truncate" title={x.code(line.kind, line.c)}>
               <bdi dir={x.dir}>
-                <CodedText kind="notice" c={told} />
+                <CodedText kind={line.kind} c={line.c} />
               </bdi>
             </span>
           </span>
@@ -2057,6 +2226,9 @@ function TaskRow({
   );
 }
 
+// The bar's room for two actions and Copy links (`BulkBar`).
+const ALL_FIT = 3;
+
 /**
  * What a bulk selection can do, in its filters' place: ✕ with the count,
  * the two actions that take the most of the selected rows (fewer where the
@@ -2064,8 +2236,9 @@ function TaskRow({
  * apart. An action that takes fewer rows than are selected says how many,
  * and its hint names them. `filter`: the filter shown, when it isn't All.
  * `copyLinks`: offers Copy links, which puts the selected downloads' links
- * on the clipboard, one to a line, a list's row standing for its entries; it sits under More
- * where the bar is narrow.
+ * on the clipboard, one to a line, an open finished list's row standing for its entries and
+ * a closed one's giving the list's own link; it is the first to go under More where the bar
+ * is narrow.
  */
 export function BulkBar({
   list,
@@ -2077,34 +2250,37 @@ export function BulkBar({
   copyLinks?: boolean;
 }) {
   const ids = [...list.sel.picked];
-  const { hiddenCount, deselect: onDeselect, onSet: onRun } = list;
+  const { counted, hiddenCount, deselect: onDeselect, onSet: onRun } = list;
   const s = useStore();
   const x = useText();
   const label = useActionText();
   const { menu, setMenu, place } = list.menus;
   const selection = ids.join(" ");
-  // While one of its buttons is at work the bar stays as it was at the press, so no
-  // Resume takes the place of the Pause just pressed.
-  const [working, setWorking] = useState<{
-    readonly selection: string;
-    readonly actions: ReadonlyArray<Action>;
-  }>();
-  const actions = working?.selection === selection ? working.actions : list.setActions;
-  const kept = actions.filter((a) => !a.deletes);
-  const last = actions.filter((a) => a.deletes);
+  // The bar is in Find's place, and has nothing left to do but show the work.
+  useCommand(
+    "find",
+    () => {
+      flushSync(() => list.clear?.());
+      runCommand("find");
+    },
+    { enabled: () => list.working },
+  );
+  const actions = list.barActions;
+  const kept = actions.filter((a) => !takesAway(a));
+  const last = actions.filter(takesAway);
   // Placed as the core's answer brings them, so a button never moves under the pointer.
   const [ranked, setRanked] = useState<Placing>({ selection: "", codes: [] });
   const placing = placeActions(
     ranked,
     selection,
-    kept.filter((a) => !opensPane(a)),
+    kept.filter((a) => !asksValue(a)),
   );
   if (placing !== ranked) setRanked(placing);
-  // As many of the two as the bar holds, and below none, those that delete go
-  // under More too; a resize tries two again, and measures again even where
-  // it already held two, as when a side pane opens beside the list.
+  // As many of the two as the bar holds, and Copy links while it holds more; below none, those
+  // that delete go under More too. A resize tries all again, and measures again even where the
+  // bar already held them, as when a side pane opens beside the list.
   const bar = useRef<HTMLDivElement>(null);
-  const [room, setRoom] = useState(2);
+  const [room, setRoom] = useState(ALL_FIT);
   const [, setWidth] = useState(0);
   useLayoutEffect(() => {
     const el = bar.current;
@@ -2116,63 +2292,79 @@ export function BulkBar({
     const el = bar.current;
     if (!el) return;
     const watch = new ResizeObserver(([e]) => {
-      setRoom(2);
+      setRoom(ALL_FIT);
       setWidth(e?.contentRect.width ?? 0);
     });
     watch.observe(el);
     return () => watch.disconnect();
   }, [selection]);
-  const most = shownActions(placing, kept, Math.max(room, 0));
+  const most = shownActions(placing, kept, Math.min(Math.max(room, 0), 2));
   const more = kept.filter((a) => !most.has(a.code));
   const apart = room < 0 ? [] : last;
   const under = room < 0 ? last : [];
-  const every = (a: Action) => (a.reach?.count ?? ids.length) >= ids.length;
-  const text = (a: Action) => label(every(a) ? unreached(a) : a);
+  // The row's own `a`, where the bar's takes the row: a Remove leaves a list still going, and,
+  // while the rows are narrowed, a picked list they show nothing of.
+  const shows = new Set(list.rows.flatMap((r) => r.ids));
+  const taken = (t: Task, a: Action) =>
+    a.code === "remove" &&
+    standsForList(t) &&
+    (!isOver(t) || (narrowing(list.within) && !shows.has(t.ref.id)))
+      ? undefined
+      : t.actions.find((b) => b.code === a.code && !isHeld(b) && !overDownloads(t, b));
+  // Only a Remove counts the downloads under a closed list's row, so its count alone can't tell
+  // that it leaves another row.
+  const every = (a: Action) =>
+    (a.reach?.count ?? counted.size) >= counted.size &&
+    !(a.code === "remove" && list.known.some((t) => counted.has(t.ref.id) && !taken(t, a)));
+  // A remake's words name one file, so it says how many even where it takes them all.
+  const text = (a: Action) =>
+    label(every(a) && !(a.code === "rework" && counted.size > 1) ? unreached(a) : a);
   // The rows an action takes, those of the selection whose record offers it, and how many in all.
   const named = (a: Action) => {
     const on = list.known.filter(
       (t) =>
-        list.sel.picked.has(t.ref.id) &&
-        // Its videos are picked with it, and it is they that go.
-        !(
-          a.code === "remove" &&
-          standsForList(t) &&
-          list.pickedTasks.some((o) => o.origin[0]?.task === t.ref.id)
-        ) &&
-        t.actions.some((b) => b.code === a.code && !isHeld(b) && !overDownloads(t, b)),
+        // Where an open list's videos are picked with it, it is they that go.
+        (a.code === "remove" ? counted : list.sel.picked).has(t.ref.id) &&
+        taken(t, a) !== undefined,
     );
     const shown = on.slice(0, 3);
     const names = x.lists({ type: "unit" }).format(shown.map(titleOf));
-    const rest = (a.reach?.count ?? on.length) - shown.length;
-    const reached = isHeld(a)
-      ? undefined
-      : rest > 0
-        ? x.t("queue.reachMore", { names, count: rest })
-        : names;
+    // A list's name stands for every download its own Remove takes.
+    const standing = shown.reduce(
+      (n, t) => n + (standsForList(t) ? (taken(t, a)?.reach?.count ?? 1) : 1),
+      0,
+    );
+    // Never fewer than the picked rows left: a narrowed list's Remove takes less than its own does.
+    const rest = Math.max((a.reach?.count ?? on.length) - standing, on.length - shown.length);
+    const reached =
+      isHeld(a) || shown.length === 0
+        ? undefined
+        : rest > 0
+          ? x.t("queue.reachMore", { names, count: rest })
+          : names;
     // The tasks it leaves out because another remake of their result hasn't ended.
     const left = a.leftOut ? x.t("queue.leftOut", { count: a.leftOut.count }) : undefined;
     return [reached, left].filter((p) => p !== undefined).join(" · ");
   };
+  // Nothing for an action that takes every row, nor where none it takes is read yet.
+  const hintOf = (a: Action) => (every(a) ? "" : named(a));
   const button = (a: Action) => {
     const props = {
       size: "sm" as const,
       variant: "outline" as const,
       // Held, it stays hoverable, so its hint says why; `aria-disabled` only marks it, so it is drawn dim.
-      className: cn(a.deletes && "text-destructive", isHeld(a) && "opacity-50"),
+      className: cn(takesAway(a) && "text-destructive", isHeld(a) && "opacity-50"),
       disabled: isHeld(a),
       focusableWhenDisabled: true,
-      press: () => {
-        const sent = onRun(a);
-        if (sent) setWorking({ selection, actions });
-        return sent?.finally(() => setWorking(undefined));
-      },
+      press: () => onRun(a),
     };
-    return every(a) ? (
+    const hint = hintOf(a);
+    return hint === "" ? (
       <WorkingButton key={a.code} {...props}>
         {text(a)}
       </WorkingButton>
     ) : (
-      <Hinted key={a.code} hint={named(a)} render={<WorkingButton {...props} />}>
+      <Hinted key={a.code} hint={hint} render={<WorkingButton {...props} />}>
         {text(a)}
       </Hinted>
     );
@@ -2180,20 +2372,21 @@ export function BulkBar({
   const item = (a: Action) => (
     <DropdownMenuItem
       key={a.code}
-      variant={a.deletes ? "destructive" : "default"}
+      variant={takesAway(a) ? "destructive" : "default"}
       disabled={isHeld(a)}
       onClick={() => {
         void onRun(a);
         // Its menu closes with the press, so nothing here could show it at work.
-        if (!a.confirm && !opensPane(a)) onDeselect();
+        // While a button is, the bar closes with the last to end.
+        if (!a.confirm && !asksValue(a) && !list.working) onDeselect();
       }}
     >
-      {every(a) ? (
+      {hintOf(a) === "" ? (
         text(a)
       ) : (
         <span className="flex flex-col">
           {text(a)}
-          <span className="text-xs text-muted-foreground">{named(a)}</span>
+          <span className="text-xs text-muted-foreground">{hintOf(a)}</span>
         </span>
       )}
     </DropdownMenuItem>
@@ -2204,7 +2397,7 @@ export function BulkBar({
     ? [
         ...new Map(
           [...list.rows.flatMap((r) => (r.task ? [r.task] : (r.kids ?? []))), ...list.known]
-            .filter((t) => list.sel.picked.has(t.ref.id))
+            .filter((t) => counted.has(t.ref.id))
             .map((t) => [t.ref.id, t] as const),
         ).values(),
       ].flatMap((t) => siteLinkOf(t) ?? [])
@@ -2226,8 +2419,8 @@ export function BulkBar({
       );
   // Their files, whatever the bar has room for: under More, last.
   const filed = withFiles(list.pickedTasks, list.within);
-  const showCopy = links.length > 0 && room >= 0;
-  const underCopy = links.length > 0 && room < 0;
+  const showCopy = links.length > 0 && room === ALL_FIT;
+  const underCopy = links.length > 0 && !showCopy;
   const items = (
     these: ReadonlyArray<Action>,
     copied: boolean,
@@ -2248,7 +2441,7 @@ export function BulkBar({
       ) : null}
     </>
   );
-  const counted = { count: ids.length, hidden: hiddenCount, filter };
+  const said = { count: counted.size, hidden: hiddenCount, filter };
   return (
     <div
       ref={bar}
@@ -2288,7 +2481,7 @@ export function BulkBar({
         <X aria-hidden />
       </Hinted>
       <span className="shrink-0 font-medium" aria-live="polite">
-        {x.t(`queue.selected${filter ? "In" : ""}${hiddenCount ? "Hidden" : ""}`, counted)}
+        {x.t(`queue.selected${filter ? "In" : ""}${hiddenCount ? "Hidden" : ""}`, said)}
       </span>
       {kept.filter((a) => most.has(a.code)).map(button)}
       {showCopy ? (
@@ -2388,6 +2581,8 @@ function RowMenu({
   const { menu, setMenu, place, removes } = useContext(MenuCtx);
   const remove = actions.find((a) => a.code === "remove");
   const asked = useAsked();
+  const offered = useRef(actions);
+  offered.current = actions;
   useEffect(() => {
     if (!remove) return;
     removes.set(rowKey, remove);
@@ -2419,22 +2614,28 @@ function RowMenu({
       setRecord(undefined);
     };
   }, [open, result, now]);
-  const { copies, remakes, away, find } = fileActions(
+  const { copies, remakes, adds, away, find } = fileActions(
     record?.ref.id === result ? (record?.actions ?? []) : [],
     record?.state,
   );
-  const onFile = [...copies, ...remakes];
-  const finds = find.map((a) => (
-    <DropdownMenuItem key={a.code} onClick={() => run(a)}>
+  const onFile = [...copies, ...remakes, ...adds];
+  const drops = actions.filter((a) => a.code === "drop_extra");
+  // One that opens no pane: there is nothing to choose.
+  const atOnce = (a: Action) => (
+    <DropdownMenuItem key={a.code} disabled={a.unavailable !== undefined} onClick={() => run(a)}>
       <ActionIcon code={a.code} />
       {text(a)}
     </DropdownMenuItem>
-  ));
+  );
+  const finds = find.map(atOnce);
   const fileItem = (a: Action) => (
     <DropdownMenuItem
       key={a.code}
       disabled={a.unavailable !== undefined}
-      onClick={() => record && pane.show({ action: a, result: record })}
+      // One that asks for no choice goes as it is.
+      onClick={() =>
+        a.slots === undefined ? run(a) : record && pane.show({ action: a, result: record })
+      }
     >
       <ActionIcon code={a.code} />
       {text(a)}
@@ -2460,38 +2661,67 @@ function RowMenu({
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-52" {...place(at)}>
         {actions
+          // Its details say why a file can't be made again; its ways on are here.
+          .filter((a) => a.refused === undefined)
           .map((a) => asked(a, { tasks }))
-          .map((a) => (
-            <DropdownMenuItem
-              key={a.code}
-              variant={a.deletes ? "destructive" : "default"}
-              disabled={isHeld(a)}
-              title={isHeld(a) ? x.code("skip", heldWhy) : undefined}
-              // Its words and its hint's, as one name.
-              aria-label={
-                hints?.[a.code] === undefined
-                  ? undefined
-                  : `${named?.[a.code] ?? text(a)}: ${hints[a.code]}`
-              }
-              aria-keyshortcuts={keys?.[a.code] === undefined ? undefined : ariaKeys(keys[a.code]!)}
-              onClick={() => run(a, undefined, { tasks })}
-            >
-              <ActionIcon code={a.code} />
-              {hints?.[a.code] === undefined ? (
-                (named?.[a.code] ?? text(a))
-              ) : (
-                <span className="flex flex-col">
-                  <span>{named?.[a.code] ?? text(a)}</span>
-                  <span className="text-xs text-muted-foreground">{hints[a.code]}</span>
-                </span>
-              )}
-              {keys?.[a.code] === undefined ? null : (
-                <DropdownMenuShortcut dir="ltr" aria-hidden>
-                  {keysText(keys[a.code]!)}
-                </DropdownMenuShortcut>
-              )}
-            </DropdownMenuItem>
-          ))}
+          .map((a) =>
+            // Each extra still to come has its Don't make, so with two or
+            // more they sit in one submenu at the first one's place.
+            a.code === "drop_extra" && drops.length > 1 ? (
+              a.params === drops[0]!.params ? (
+                <DropdownMenuSub key={a.code}>
+                  <DropdownMenuSubTrigger>
+                    <ActionIcon code={a.code} />
+                    {x.t("queue.dropExtras")}
+                  </DropdownMenuSubTrigger>
+                  <DropdownMenuSubContent>
+                    {drops.map((d) => (
+                      <DropdownMenuItem key={actionKey(d)} onClick={() => run(d)}>
+                        {extraNameText(x.t, String((d.params as { output?: unknown })?.output))}
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuSubContent>
+                </DropdownMenuSub>
+              ) : null
+            ) : (
+              <DropdownMenuItem
+                key={actionKey(a)}
+                variant={takesAway(a) ? "destructive" : "default"}
+                disabled={isHeld(a)}
+                title={isHeld(a) ? x.code("skip", heldWhy) : undefined}
+                // Its words and its hint's, as one name.
+                aria-label={
+                  hints?.[a.code] === undefined
+                    ? undefined
+                    : `${named?.[a.code] ?? text(a)}: ${hints[a.code]}`
+                }
+                aria-keyshortcuts={
+                  keys?.[a.code] === undefined ? undefined : ariaKeys(keys[a.code]!)
+                }
+                onClick={() =>
+                  run(a, undefined, {
+                    tasks,
+                    latest: () => offered.current.find((o) => o.code === a.code),
+                  })
+                }
+              >
+                <ActionIcon code={a.code} />
+                {hints?.[a.code] === undefined ? (
+                  (named?.[a.code] ?? text(a))
+                ) : (
+                  <span className="flex flex-col">
+                    <span>{named?.[a.code] ?? text(a)}</span>
+                    <span className="text-xs text-muted-foreground">{hints[a.code]}</span>
+                  </span>
+                )}
+                {keys?.[a.code] === undefined ? null : (
+                  <DropdownMenuShortcut dir="ltr" aria-hidden>
+                    {keysText(keys[a.code]!)}
+                  </DropdownMenuShortcut>
+                )}
+              </DropdownMenuItem>
+            ),
+          )}
         {onFile.length || find.length ? (
           <>
             <DropdownMenuSeparator />
@@ -2504,10 +2734,12 @@ function RowMenu({
                 </DropdownMenuLabel>
                 {finds}
                 {copies.map(fileItem)}
+                {adds.map(atOnce)}
               </DropdownMenuGroup>
             ) : (
               <>
                 {copies.map(fileItem)}
+                {adds.map(atOnce)}
                 {finds}
               </>
             )}

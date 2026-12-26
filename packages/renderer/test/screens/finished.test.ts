@@ -113,8 +113,59 @@ test("Downloads shows what needs the person first, then every download that fini
   await expect(page.getByText("No download matches.")).toBeVisible();
 });
 
-test("Clear finished…, confirmed, removes every download the finished part shows, on pages not read yet too, and no other: a failed one stays; and Delete removes the row a right click picked and no other", async () => {
+/**
+ * Moves q002's file to the trash, which its drive doesn't have, and presses Delete for good twice:
+ * as that question comes, as a double click's second would, which answers nothing, then once it
+ * has been there to read, which does.
+ */
+const trashWhereNone = async (page: Page) => {
+  await page.clock.install();
+  const core = await routeCore(page);
+  // No test computer's trash refuses a file, so the core's report is written here, as it says a
+  // drive without a trash (front.ts, a result's removal).
+  const none = { count: 0, of: { _tag: "task", where: { ids: [] } } };
+  const file = "/drive/Fixture q002.mp4";
+  const sent: Array<{ readonly ref: object; readonly forGood?: ReadonlyArray<string> }> = [];
+  core.answer(
+    (payload) => payload.includes(`"method":"remove"`) && payload.includes(`"_tag":"result"`),
+    (payload) => {
+      const [{ ref, ...more }] = JSON.parse(payload).payload.batch;
+      sent.push({ ref, ...more });
+      const report = { ref, changed: [], notices: [], reach: { tasks: none, adds: none } };
+      const params = { path: file, why: "no_trash" };
+      const skip = { code: "goes_for_good", message: file, params, count: 1, of: ref };
+      const call = { _tag: "remove", batch: [{ ref, forGood: [file] }] };
+      const yes = { code: "delete_for_good", message: "Delete for good", call };
+      return {
+        dryRun: false,
+        notices: [],
+        results: more.forGood
+          ? [{ ...report, outcome: "removed", skipped: [] }]
+          : [{ ...report, outcome: "refused", skipped: [skip], actions: [yes] }],
+      };
+    },
+  );
+  await rows(page).filter({ hasText: "Fixture q002" }).click({ button: "right" });
+  const trash = page.getByRole("menuitem", { name: "Move to trash" });
+  await expect(trash).toBeVisible();
+  await page.clock.pauseAt(new Date(Date.now() + 1_000));
+  await trash.click();
+  const question = page.getByRole("dialog", { name: "Delete this file for good?" });
+  const yes = question.getByRole("button", { name: "Delete for good" });
+  await expect(question).toContainText(file);
+  await yes.click({ force: true });
+  await expect(yes).toBeDisabled();
+  expect(sent).toHaveLength(1);
+  // Once it has been there to read, a press is meant for it.
+  await page.clock.resume();
+  await yes.click();
+  await expect(question).toHaveCount(0);
+  expect(sent.map((r) => r.forGood)).toEqual([undefined, [file]]);
+};
+
+test("Clear finished…, confirmed, removes every download the finished part shows, on pages not read yet too, and no other: a failed one stays; Delete removes the row a right click picked and no other; and a file no trash takes goes for good only by a press on a question there to read, never by a double click's second", async () => {
   const { page } = await journeyOnOneDay(browser, "ended-downloads");
+  await trashWhereNone(page);
   await show(page, "Finished");
   await expect(rows(page)).toHaveCount(2);
   let dialog = await clearFinished(page);

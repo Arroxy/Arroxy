@@ -23,6 +23,7 @@ import type { Kept, Processor, ProcessorRun } from "@arroxy/engine/processor";
 import type { Host } from "./host.ts";
 import type { Gated, Made, MediaNotice, PassError, SubtitleFile } from "./media.ts";
 import { convertSubtitles, decodeText, servedOf, type SubtitleFormat } from "./media-subtitles.ts";
+import { linesOf, type Transcribed, transcriptFile } from "./media-transcript.ts";
 import { descriptionText, nfo, type NfoInput, showNfo, type ShowNfoInput } from "./media-text.ts";
 import type { Hold } from "./model.ts";
 
@@ -34,8 +35,10 @@ export type MakeEnv = Layer.Success<typeof NodeFileSystem.layer> | Layer.Success
 // FFmpeg, last.
 export const outputKeys = [
   "subtitles",
+  "transcript",
   "description",
   "metadata",
+  "lyrics",
   "list_nfo",
   "thumbnail",
 ] as const;
@@ -52,8 +55,13 @@ export interface OutputFacts {
     readonly part?: string;
     readonly language?: string;
     readonly automatic?: boolean;
+    // A transcript's track: it is in the language spoken.
+    readonly inSpokenLanguage?: boolean;
   }>;
   readonly subtitleFormat: SubtitleFormat;
+  // The track a transcript's file is written of, beside the text Library
+  // keeps of each; absent where no file is asked for.
+  readonly fileOf?: string;
   // The stretches of the media the pass kept, when the output reads them.
   readonly kept?: ReadonlyArray<Kept>;
   // The offer's data.
@@ -63,6 +71,10 @@ export interface OutputFacts {
     readonly own?: NfoInput["own"];
     readonly description?: string;
     readonly duration?: number;
+    readonly title?: string;
+    readonly link?: string;
+    // Where each of the item's chapters starts (ms).
+    readonly chapters?: ReadonlyArray<number>;
     readonly site: string;
     readonly id: string;
     // A list's own header, when the task is a list's.
@@ -80,9 +92,27 @@ export type OutputInput =
       readonly kept?: ReadonlyArray<Kept>;
       readonly work: string;
     }
+  | {
+      readonly output: "transcript";
+      readonly tracks: ReadonlyArray<{
+        readonly path: string;
+        readonly language?: string;
+        readonly automatic: boolean;
+        readonly inSpokenLanguage: boolean;
+        readonly part: string;
+      }>;
+      readonly kept?: ReadonlyArray<Kept>;
+      readonly fileOf?: string;
+      readonly head: { readonly title: string; readonly link: string };
+      readonly chapters?: ReadonlyArray<number>;
+      readonly site: string;
+      readonly work: string;
+    }
   | { readonly output: "thumbnail"; readonly path: string; readonly work: string }
   | { readonly output: "description"; readonly text: string; readonly work: string }
   | { readonly output: "metadata"; readonly nfo: NfoInput; readonly work: string }
+  // A song's words, the file its look-up left, as it is.
+  | { readonly output: "lyrics"; readonly path: string; readonly work: string }
   // A list's own NFO, a show's `tvshow.nfo`.
   | { readonly output: "list_nfo"; readonly nfo: ShowNfoInput; readonly work: string };
 
@@ -137,11 +167,14 @@ export interface OutputMaker {
   // Whether it waits for the media to be made: every output does but the
   // thumbnail, which only reads a fetched picture.
   readonly afterMedia: boolean;
+  // Whether it waits for the media to be delivered, so the result it adds to
+  // is known: the transcript, whose text Library keeps with the result.
+  readonly afterDelivery?: true;
   // What it reads besides the offer's data, which every output is given:
   // a step's fetched files (the tracks a planned part names, or the one
   // picture) and what the pass kept.
   readonly reads: {
-    readonly fetched?: "subtitles" | "thumbnail";
+    readonly fetched?: "subtitles" | "thumbnail" | "lyrics";
     readonly kept?: true;
   };
   // The make's input from the facts, none when what it reads isn't there
@@ -176,6 +209,31 @@ export const isJpeg = (b: Uint8Array | undefined): boolean =>
   b !== undefined && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff && jpegSize(b).width > 0;
 
 const madeOf = (p: string): Made => ({ files: [{ path: p }], notices: [] });
+
+/** The most bytes of a caption track a maker reads; a larger one is refused unread, so a hostile file can't exhaust the daemon. */
+export const MAX_CAPTION_BYTES = 50 * 1024 * 1024;
+
+// A caption track's text, measured before it is read: `too_large` past
+// `MAX_CAPTION_BYTES`, undefined when nothing is there.
+const captionText = (ctx: MakeContext, p: string) =>
+  Effect.gen(function* () {
+    const size = (yield* ctx.disk(ctx.files.stat(p)))?.size;
+    if (size === undefined) return undefined;
+    if (size > MAX_CAPTION_BYTES) return "too_large" as const;
+    const bytes = yield* ctx.disk(ctx.files.read(p));
+    return bytes === undefined ? undefined : decodeText(bytes);
+  });
+
+// The transcript file's line saying where its text came from.  English: the
+// core keeps no catalog of its own for the words of a file it writes.
+const sourceLine = (t: {
+  readonly source: "uploaded" | "automatic";
+  readonly language?: string | undefined;
+  readonly inSpokenLanguage: boolean;
+}) =>
+  `From the ${t.source === "automatic" ? "site's automatic" : "uploader's"} captions` +
+  `${t.language === undefined ? "" : `, ${t.language}`}` +
+  `${t.inSpokenLanguage ? "" : " (not confirmed as the spoken language)"}`;
 
 type Of<K extends OutputKey> = Extract<OutputInput, { readonly output: K }>;
 
@@ -260,6 +318,85 @@ export const outputMakers: { readonly [K in OutputKey]: OutputMaker } = {
       };
     },
   },
+  transcript: {
+    afterMedia: true,
+    afterDelivery: true,
+    reads: { fetched: "subtitles", kept: true },
+    input: (f) =>
+      f.fetched.length === 0
+        ? undefined
+        : {
+            output: "transcript",
+            tracks: f.fetched.map((x) => ({
+              path: x.path,
+              ...(x.language === undefined ? {} : { language: x.language }),
+              automatic: x.automatic ?? false,
+              inSpokenLanguage: x.inSpokenLanguage ?? false,
+              part: x.part ?? "",
+            })),
+            ...(f.kept === undefined ? {} : { kept: f.kept }),
+            ...(f.fileOf === undefined ? {} : { fileOf: f.fileOf }),
+            head: { title: f.offer.title ?? f.offer.id, link: f.offer.link ?? "" },
+            ...(f.offer.chapters === undefined ? {} : { chapters: f.offer.chapters }),
+            site: f.offer.site,
+            work: f.work,
+          },
+    // A track that can't be read or has no words leaves the others' text.
+    run: (i, ctx) => {
+      const input = i as Of<"transcript">;
+      const work = Effect.gen(function* () {
+        const transcripts: Array<Transcribed> = [];
+        const notices: Array<MediaNotice> = [];
+        const files: Array<Made["files"][number]> = [];
+        for (const track of input.tracks) {
+          const text = yield* captionText(ctx, track.path);
+          if (text === undefined)
+            return yield* Effect.fail({ _tag: "unmade" as const, output: "transcript" });
+          const lines =
+            text === "too_large"
+              ? text
+              : linesOf(servedOf(track.path, text), text, {
+                  automatic: track.automatic,
+                  kept: input.kept,
+                });
+          if (lines === "too_large") {
+            notices.push({
+              code: "subtitle_too_large",
+              params: track.language === undefined ? {} : { language: track.language },
+            });
+            continue;
+          }
+          if (lines === undefined || lines.length === 0) continue;
+          const transcript: Transcribed = {
+            source: track.automatic ? "automatic" : "uploaded",
+            ...(track.language === undefined ? {} : { language: track.language }),
+            inSpokenLanguage: track.inSpokenLanguage,
+            madeBy: {
+              site: input.site,
+              track: track.part,
+              format: path.extname(track.path).slice(1),
+            },
+            lines,
+          };
+          transcripts.push(transcript);
+          if (track.part !== input.fileOf) continue;
+          const file = yield* ctx.writeWhole(
+            input.work,
+            "transcript.txt",
+            transcriptFile(
+              { ...input.head, source: sourceLine(transcript) },
+              lines,
+              input.kept === undefined ? input.chapters : undefined,
+            ),
+          );
+          files.push({ path: file });
+        }
+        return { files, notices, transcripts } satisfies Made;
+      });
+      return ctx.start(input.work, work);
+    },
+    lands: () => ({ suffix: ".transcript", ext: "txt" }),
+  },
   description: {
     afterMedia: true,
     reads: {},
@@ -290,6 +427,21 @@ export const outputMakers: { readonly [K in OutputKey]: OutputMaker } = {
     run: (i, ctx) =>
       textMaker<Of<"metadata">>("item.nfo", (x) => nfo(x.nfo))(i as Of<"metadata">, ctx),
     lands: () => ({ ext: "nfo" }),
+  },
+  lyrics: {
+    afterMedia: true,
+    reads: { fetched: "lyrics" },
+    input: (f) =>
+      f.fetched[0] === undefined
+        ? undefined
+        : { output: "lyrics", path: f.fetched[0].path, work: f.work },
+    run: (i, ctx) => {
+      const { path: from, work } = i as Of<"lyrics">;
+      const to = path.join(work, `words${path.extname(from)}`);
+      return ctx.start(work, Effect.as(ctx.disk(ctx.files.copy(from, to)), madeOf(to)));
+    },
+    // Under the song's own name, where players look for it.
+    lands: () => ({}),
   },
   list_nfo: {
     afterMedia: true,

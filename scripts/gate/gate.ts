@@ -10,7 +10,7 @@
 //
 //   pnpm gate open <commit> --version x.y.z --dry-run [--parent <sha>]
 //   pnpm gate open <commit> --version x.y.z --cut <sha> --parent <sha>
-//       [--without-forgejo] [--branch release-<n>]
+//       [--without-forgejo] [--branch release-<n>] [--despite <why>]
 //       opens the record of a commit `next` held, which has its own run on
 //       `queue`, or of the queue's tip while that run may still pass: its
 //       checks then run beside its landing, which `status` shows as open and
@@ -24,6 +24,15 @@
 //       `release.yml` builds: the record names both and proves their trees
 //       equal, or equal less `.forgejo/` with `--without-forgejo`.  Its
 //       parent, built as the update's source, must be a commit GitHub has.
+//       A release that would ship an Electron or a package that is behind
+//       (`behind.ts`) is refused, unless `--despite` gives a reason that
+//       names each such thing; the record then holds both.  A dry run
+//       says what is behind and goes on.
+//   pnpm gate behind [<commit>]
+//                         says what a release of the commit (`next`'s tip,
+//                         unless named) would be refused for as behind, and
+//                         exits 1 when anything is; asked before the cut,
+//                         and each week.  Reads and writes no record
 //   pnpm gate status      judges the candidate's runs, prints each step
 //   pnpm gate step1 [--repeat]
 //                         starts check.yml at the commit on macOS, and
@@ -368,6 +377,7 @@ import { repoUrl } from "../../packages/shell/package/flatpak.ts";
 import type { Scripts } from "../../packages/shell/package/install.ts";
 import type { ColdReport } from "../../packages/journey/src/cold.ts";
 import type { Report } from "../../packages/journey/src/journey.ts";
+import { type Behind, behind, openBehind } from "./behind.ts";
 import { carriedProblems } from "./carried.ts";
 import { macosProblems } from "./macos.ts";
 import { SIGNED_IN } from "../../packages/journey/src/oldFolder.ts";
@@ -562,8 +572,8 @@ export const runCommand = async (
 ): Promise<void> => {
   const command = commands[name];
   if (command === undefined) throw new Error(`no command ${name}`);
-  // `open` has judged nothing yet, and `published` reads a closed record.
-  if (name !== "open" && name !== "published") goOn(c, reach);
+  // `open` has judged nothing yet, `published` reads a closed record and `behind` none.
+  if (name !== "open" && name !== "published" && name !== "behind") goOn(c, reach);
   const r = openRecord(c);
   const key = args[0] === undefined ? undefined : JUDGES[name]?.(args[0], args[1]);
   if (r === undefined || key === undefined || runningNow(c, r).has(key))
@@ -627,6 +637,8 @@ export interface Reach {
     commit: string,
     folder: string,
   ) => { readonly ok: boolean; readonly said: string };
+  /** What a release of `commit` would ship behind now (`behind.ts`). */
+  readonly behind: (commit: string) => ReadonlyArray<Behind>;
   /** What keeps a release's packages from holding both addresses (`carried.ts`). */
   readonly carriedProblems: typeof carriedProblems;
   /** What keeps the Mac's packages from running on the oldest macOS promised (`macos.ts`). */
@@ -705,6 +717,7 @@ const reach = (): Reach => {
       );
       return { ok: out.status === 0, said: `${out.stdout ?? ""}${out.stderr ?? ""}`.trim() };
     },
+    behind: (commit) => behind(ROOT, commit, Date.now()),
     carriedProblems,
     macosProblems,
     isAncestor: (commit, of) => gitOk(["merge-base", "--is-ancestor", commit, of], ROOT),
@@ -775,7 +788,11 @@ const reach = (): Reach => {
           args,
           process.env[REAL_SITE_SCRIPT],
         );
-        const ran = spawnSync(program, words, { cwd: tree, stdio: ["ignore", out, out] });
+        const ran = spawnSync(program, words, {
+          cwd: tree,
+          stdio: ["ignore", out, out],
+          env: { ...process.env, ARROXY_HEAVY_FIRST: "1" },
+        });
         if (ran.error !== undefined) throw ran.error;
         return ran.status ?? -1;
       } finally {
@@ -2098,7 +2115,7 @@ export const commands: globalThis.Record<
   string,
   (c: Config, reach: Reach, args: ReadonlyArray<string>) => Promise<void>
 > = {
-  open: async (c, { forgejo: f, github, saved }, args) => {
+  open: async (c, { forgejo: f, github, saved, behind }, args) => {
     const given = openOptions(args);
     if ("usage" in given) throw new Usage(given.usage);
     const { dryRun: dry, version } = given;
@@ -2142,6 +2159,9 @@ export const commands: globalThis.Record<
     }
     const ok = admit(commit, version, dry, records(c), saved(commit));
     if ("refused" in ok) throw new Error(ok.refused);
+    const late = openBehind(behind(commit), given.despite, dry);
+    if (late.refused !== undefined) throw new Error(late.refused);
+    for (const line of late.say) console.log(line);
     const runner = git(["rev-parse", "HEAD"], ROOT).trim();
     const clean = git(["status", "--porcelain"], ROOT) === "";
     const io = {
@@ -2165,6 +2185,7 @@ export const commands: globalThis.Record<
       ...(cut === undefined ? {} : { cut }),
       ...(given.branch === undefined ? {} : { branch: given.branch }),
       ...(parentTree === undefined ? {} : { parentTree }),
+      ...(late.record === undefined ? {} : { behind: late.record }),
       number: ok.number,
       dryRun: dry,
       asks: [...ASKS, ...(dry ? [] : Object.keys(ROUNDS).filter(isRoundSystem).map(roundKey))],
@@ -2172,6 +2193,14 @@ export const commands: globalThis.Record<
       opened: now(),
     });
     console.log(`opened ${file}`);
+  },
+
+  behind: async (_c, { behind }, [named]) => {
+    git(["fetch", "-q", "forgejo"], ROOT);
+    const commit = git(["rev-parse", "--verify", `${named ?? "forgejo/next"}^{commit}`], ROOT);
+    const late = behind(commit.trim());
+    if (late.length > 0) throw new Error(late.map((b) => b.said).join("\n"));
+    console.log(`a release of ${commit.trim()} ships nothing behind`);
   },
 
   status: async (c, reach) => {

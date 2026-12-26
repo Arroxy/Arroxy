@@ -62,25 +62,29 @@ import { usePastePane } from "@/screens/queue/pastePane";
 import { SeveralLinksPane } from "@/screens/queue/SeveralLinks";
 import { readFiles, withFiles } from "@/view/several";
 import { QuickSettings } from "@/screens/queue/QuickSettings";
-import type { Covers } from "@/screens/queue/SiteProfile";
+import { type Covers, ProfileWhy, useKeepFor, usePickFor } from "@/screens/queue/SiteProfile";
+import { linesNow } from "@/view/links";
 import { useForget } from "@/screens/signins/SiteProfiles";
 import { type Add, type Plan, type PlanPayload, type Task, useNamedTasks, useStore } from "@/store";
 import { codeKey } from "@arroxy/client/text";
 import { useText } from "@/i18n";
-import { type PlanWait, usePlanWait } from "@/view/plan";
+import { type PlanWait, usePlanWait, useWaited } from "@/view/plan";
 import { resolvedNow } from "@/view/question";
 import { beneathFrom } from "@/view/choices";
-import { titleOf } from "@/view/task";
+import { questionOf, titleOf } from "@/view/task";
 import { startedAny } from "@/view/started";
 import { linkStoppedOf } from "@/view/linkStopped";
 import { TaskTitle } from "@/components/coded";
 import {
+  marksCopy,
+  linksOf,
   pasteActions,
   pasteFigures,
   pasteFolders,
   pasteIsOne,
   pasteNotAdded,
   pasteMixed,
+  pasteVaried,
   pasteNotes,
   pastePlans,
   pasteOffers,
@@ -92,7 +96,13 @@ import { useValueText } from "@/screens/choices/words";
 import { profileUnused } from "@arroxy/client/file";
 import { folderName } from "@/view/value";
 import { activeProfileOf, downloadHint, profileNameOf } from "@/view/profile";
-import { type PasteSite, profileLine, shownProfileOf } from "@/view/siteProfile";
+import {
+  type LineId,
+  type PasteSite,
+  profileLine,
+  profilePicked,
+  shownProfileOf,
+} from "@/view/siteProfile";
 import { SaidLines } from "@/view/said";
 import { useEdit } from "@/view/edit";
 import { column } from "@/components/page";
@@ -142,6 +152,9 @@ export function PasteBar({
   const flow = useDrawn(work, pressing);
   const { text, paste, rows, options, links, cardLink, looking, busy, said } = flow;
   const clear = pasteActions(paste, "clear");
+  // Links read for long can be cleared too; not at once, as the button takes Paste's place, where a
+  // second click may still land.
+  const readLong = useWaited(flow.beingRead !== undefined, 1000);
   const ref = useRef<HTMLTextAreaElement>(null);
   const act = useAct();
   const actionText = useActionText();
@@ -291,7 +304,8 @@ export function PasteBar({
     ? links.map((url) => ({ _tag: "link" as const, url }))
     : flow.awaitedLinks
       ? flow.awaitedLinks.map((url) => ({ _tag: "link" as const, url }))
-      : rows.length
+      : // Planned once all its rows have come: the core plans the whole paste each time.
+        rows.length && flow.known
         ? rows.map((t) => t.input)
         : linksIn(cardLink ?? "").map((url) => ({ _tag: "link" as const, url }));
   // Before any link, only while something shows what the options give: a change of them, the
@@ -314,48 +328,59 @@ export function PasteBar({
           },
         } as PlanPayload)
       : undefined,
-    // Planned again when the device's profile changes, which the core reads,
-    // when a site's does, when a layer it reads does (Make this your
+    // Planned again when a line of the list changes, the device's own profile
+    // among them, when a layer it reads does (Make this your
     // default writes your defaults, an update to a profile its own, and
     // either one changes the offers and Changed from), and when the
     // paste's rows do, which a link may lead to.
     JSON.stringify([
-      s.prefs.activeProfile ?? null,
+      linesNow(s),
       s.profiles.map((q) => q.revision),
-      s.sites.map((q) => [q.ref.site, q.spec.profile ?? null]),
       s.defaults.revision,
-      rows.map((t) => t.ref.id),
+      flow.known ? rows.map((t) => t.ref.id) : [],
       // And when a task joins Downloads or ends, which may change what a
       // link's verdict says.
-      s.tasks.flatMap((t) =>
-        t.state._tag === "queued" || t.state._tag === "active" ? [t.ref.id] : [],
-      ),
+      flow.known
+        ? s.tasks.flatMap((t) =>
+            t.state._tag === "queued" || t.state._tag === "active" ? [t.ref.id] : [],
+          )
+        : [],
     ]),
     true,
   );
   const answer = useHeld(answered, pressing);
   const plans = answer.plan?.planned ?? [];
-  const line = profileLine(plans, s.sites, s.allSignIns);
-  // The box and the Per site popover write the paste's adds and its sites,
-  // each in one call, so neither half-applies.
+  const line = profileLine(plans, links.length ? [] : rows);
   const edit = useEdit();
+  const keepFor = useKeepFor();
+  const pickAgain = usePickFor(
+    [...paste.map((a) => a.ref.key), ...links].join(" "),
+    options.profile,
+  );
   // Forgetting offers the core's Undo, as Sites does.
   const forget = useForget();
+  // Its links' own picks go with the paste's, which leaves them alone.
+  const takeBack = () => {
+    const own = links.length ? [] : rows.filter(profilePicked);
+    if (own.length)
+      void edit(own.map((t) => ({ ref: t.ref, patch: { inheritProfile: true } }) as never));
+    if (named !== undefined) options.back();
+  };
   const siteProfile = {
     line,
     // One pasted page whose media is embedded from another site, while the
     // line is about the paste, not links typed over it.
     embeddedFrom:
       links.length === 0 && rows.length === 1 ? rows[0]!.summary?.embeddedFrom : undefined,
-    // The box writes the paste, so it is off while the line is about
-    // links typed but not pasted.
-    enabled: paste.length > 0 && links.length === 0,
     onPick: options.profile,
-    onRemember: options.remember,
-    onForget: (sites: ReadonlyArray<PasteSite>) => void forget(sites),
+    onBack: takeBack,
+    onKeep: (id: LineId) =>
+      line.kind === "one" &&
+      line.profile !== undefined &&
+      void keepFor(id, line.profile, { back: takeBack, pick: pickAgain }),
     onSite: (q: PasteSite, profile: string | null) =>
       profile === null
-        ? void forget([q])
+        ? void forget([{ key: q.key, host: x.name.site(q.key) }])
         : void edit([{ ref: { _tag: "site", site: q.key }, patch: { profile } } as never]),
   };
   // What the line reads the profile's values and the save offers from: the
@@ -380,13 +405,15 @@ export function PasteBar({
       ? "list"
       : reach;
   // Where the files go, each folder once: a link's from what its task resolved once the look-up
-  // has told its library type, which the plan of the bare link can't know; else its plan's.
+  // has told its library type, which the plan of the bare link can't know; else its plan's. The
+  // plans stand in the rows' places but for links typed or awaited, of which some may have no row.
   const valueText = useValueText();
-  const folders = pasteFolders(
-    plans,
-    (q) => (links.length ? undefined : rows[plans.indexOf(q)]?.resolved["folder"]?.value),
-    { short: (v) => valueText.bare("folder", v as never), full: (v) => v },
-  ).length;
+  const placed = !links.length && !flow.awaitedLinks;
+  const taskOf = new Map(placed ? plans.map((q, i) => [q, rows[i]] as const) : []);
+  const folders = pasteFolders(plans, (q) => taskOf.get(q)?.resolved["folder"]?.value, {
+    short: (v) => valueText.bare("folder", v as never),
+    full: (v) => v,
+  }).length;
   return (
     <AddFrame
       root={{ ...box, ...press }}
@@ -423,7 +450,7 @@ export function PasteBar({
         />
       }
       trailing={
-        typed || clear.length ? (
+        typed || clear.length || readLong ? (
           <Hinted
             hint={x.t(flow.clearsPaste ? "add.clearPaste" : "add.clearBox")}
             render={
@@ -510,12 +537,24 @@ export function PasteBar({
             onChange={options.change}
             // A looked-up link's task knows its library type, which the plan of the bare link can't.
             resolved={!links.length && rows[0] ? resolvedNow(rows[0]) : lined?.choices}
+            varied={pasteVaried(plans, (q) => {
+              const t = taskOf.get(q);
+              return t && resolvedNow(t);
+            })}
             folders={folders}
             saves={saves}
             downloads={covers}
             profile={siteProfile}
             onAllChoices={() => side.show("choices")}
             onPicker={setPicker}
+          />
+        }
+        profileWhy={
+          <ProfileWhy
+            line={line}
+            onKeep={siteProfile.onKeep}
+            onBack={siteProfile.onBack}
+            embeddedFrom={siteProfile.embeddedFrom}
           />
         }
       />
@@ -542,7 +581,7 @@ export function PasteBar({
           <SeveralLinksPane
             draft={several}
             setDraft={setSeveral}
-            waiting={paste.reduce((n, a) => n + a.spec.inputs.length, 0)}
+            waiting={paste.reduce((n, a) => n + a.spec.inputs.length, flow.comingLinks)}
             looking={looking}
             caret={flow.caret}
             onCaret={flow.caretTaken}
@@ -623,14 +662,26 @@ export function LinkField({
   );
 }
 
-/** The bar's Paste button, which reads the clipboard. */
+/**
+ * The bar's Paste button, which reads the clipboard. It takes ✕'s place, so the second click of
+ * a double-click there pastes nothing.
+ */
 export function PasteButton({ disabled, onClick }: { disabled?: boolean; onClick: () => void }) {
   const x = useText();
   return (
     <Hinted
       hint={x.t("add.pasteHint")}
       keys="Mod+V"
-      render={<Button size="sm" variant="ghost" disabled={disabled} onClick={onClick} />}
+      render={
+        <Button
+          size="sm"
+          variant="ghost"
+          disabled={disabled}
+          onClick={(e) => {
+            if (e.detail < 2) onClick();
+          }}
+        />
+      }
     >
       <ClipboardPaste aria-hidden />
       <span className="@max-md/paste:sr-only">{x.t("add.paste")}</span>
@@ -706,8 +757,10 @@ const DRAWN = [
   "copied",
   "cardLink",
   "awaitedLinks",
+  "beingRead",
   "looking",
   "busy",
+  "sending",
   "said",
   "sizing",
   "repeat",
@@ -763,6 +816,7 @@ function Panel({
   onEdit,
   shown,
   profileCard,
+  profileWhy,
 }: {
   /** The window's add work, as the panel draws it (`useDrawn`). */
   flow: AddFlow;
@@ -782,6 +836,8 @@ function Panel({
   shown: string | undefined;
   /** The profile card beside the tiles. */
   profileCard: ReactNode;
+  /** Why the links get the profile it shows, under both. */
+  profileWhy: ReactNode;
 }) {
   const { text, links, copied, mine, paste, rows, reading, options, looking, busy, cardLink } =
     flow;
@@ -795,9 +851,16 @@ function Panel({
   // links that is and its value.
   const notes = pasteNotes(x, options.differs, rows, (key) => profileNameOf(x.t, s.profiles, key));
   const several = paste.length > 0 && !pasteIsOne(paste);
+  // The links being read, from the press on; then the paste's own while it has no row and no
+  // card says so. A few are read before the line would show.
+  const readNow = flow.beingRead ?? (reading && !mine && !several ? linksOf(paste) : undefined);
+  const readLong = useWaited(readNow !== undefined, 300);
+  const readSpin = useWaited(readNow !== undefined, 1000);
   // The paste's one link, while the box stands for it.
   const t = mine && rows.length === 1 ? rows[0] : undefined;
   const offered = (code: string) => mine && pasteActions(paste, code).length > 0;
+  const toList = mine ? pasteActions(paste, "choose_list")[0]?.action : undefined;
+  const actionText = useActionText();
   // What the box's link names before its look-up says, as `plan` reads it: none while the
   // answer standing is still the previous link's.
   const first = plans[0]?.input;
@@ -851,7 +914,8 @@ function Panel({
   const goesOn = waits !== undefined && (t?.continues !== undefined || takes !== undefined);
   // What the Download keeps of a list: the core's count of its accept, else the load limit.
   const accepts = pasteActions(paste, "accept");
-  const kept = mine ? summed(accepts.map((a) => a.action)).count : undefined;
+  const takesNow = mine ? summed(accepts.map((a) => a.action)) : undefined;
+  const kept = takesNow?.count;
   // How many of a list it keeps, as the core says once the box stands for its paste: the load
   // limit unless a how many is set; "all" when it keeps every entry; unknown before.
   const keeps = mine ? pasteFigures(paste)?.keeps : undefined;
@@ -951,27 +1015,44 @@ function Panel({
 
   // The words of the list, its tile and its how many.
   const theList = x.t("add.bar.theList", { kind: listKind ?? "playlist" });
-  // Whether what Download keeps is the list's first: with fewer than its limit, the profile or the
-  // person leaves some out.
-  const itsFirst = kept !== undefined && kept === limit;
-  const keptOf = (n: number | undefined) =>
-    total !== undefined && n !== undefined
-      ? n >= total
+  const listed = pasteFigures(paste)?.lists.find((l) => l.task === t?.ref.id);
+  // Until its first page is listed no one knows which entries Download keeps, so it is told as
+  // before the look-up answered, never as a count that turns into "the first" a moment later.
+  // One video chosen from the list's link is known at once.
+  const oneVideo =
+    listed === undefined && takesNow?.known === true && t?.choicesReach !== "entries";
+  const listing =
+    !oneVideo && (listed === undefined || (t !== undefined && questionOf(t)?.pending === true));
+  // Whether what Download keeps is the list's first, as the core says: else only its count is told.
+  const itsFirst = kept !== undefined && listed?.first === true;
+  const keptOf = (n: number | undefined) => {
+    // What the video asks is still to be answered, so Download leaves it.
+    if (oneVideo && n === 0) return undefined;
+    if (n !== undefined && total !== undefined && n >= total) return undefined;
+    if (n === undefined || listing)
+      // Its limit cuts nothing from a list no longer than it, so it isn't named.
+      return limit === "all" || (limit !== undefined && total !== undefined && total <= limit)
         ? undefined
-        : itsFirst
-          ? x.t("add.does.listFirstOf", { kept: n, total })
-          : x.t("pastePane.door", { all: "no", takes: n, of: total })
-      : n !== undefined && kept !== undefined
-        ? itsFirst
-          ? x.t("add.does.listFirst", { kept: n })
-          : x.number(n)
-        : limit === "all"
-          ? undefined
-          : limit === undefined
-            ? x.t("add.does.listFirstSome", { word })
-            : x.t("add.does.listUpTo", { limit });
+        : limit === undefined
+          ? x.t("add.does.listFirstSome", { word })
+          : x.t("add.does.listUpTo", { limit });
+    if (total === undefined) return itsFirst ? x.t("add.does.listFirst", { kept: n }) : x.number(n);
+    return itsFirst
+      ? x.t("add.does.listFirstOf", { kept: n, total })
+      : x.t("pastePane.door", { all: "no", takes: n, of: total });
+  };
   // Which part of the list Download takes; none when it takes the whole, which goes unsaid.
   const listClause = keptOf(kept);
+  // Of a list the person has whole the core offers no Download, so the line says what does work.
+  const allHad =
+    mine &&
+    !listing &&
+    !offered("accept") &&
+    total !== undefined &&
+    total > 0 &&
+    (t?.summary?.list?.had ?? 0) >= total
+      ? x.t("add.does.allHad")
+      : undefined;
   const pausedOf = (code: PausedCode, hint: string, howMany?: number) =>
     function Paused(close: () => void) {
       return (
@@ -1037,6 +1118,12 @@ function Panel({
       keys={o.keys ? keysOf("add.now") : undefined}
       main={o.main}
       disabled={!can(o.pr)}
+      // With a link typed over a paste of several, only the paste's own Download is on its way.
+      sending={
+        mine &&
+        flow.sending !== undefined &&
+        (flow.sending === o.pr || flow.sending === (o.paused ?? "answer_paused"))
+      }
       onClick={() =>
         press({ code: o.pr, ...(o.howMany === undefined ? {} : { howMany: o.howMany }) })
       }
@@ -1067,6 +1154,7 @@ function Panel({
         keys={keysOf("add.now")}
         main
         disabled={takes === undefined && !can(mainCode)}
+        sending={mine && flow.sending !== undefined}
         onClick={pressMain}
         more={x.t("add.bar.more", { tile: x.t("add.bar.continue") })}
         {...(can("download_again")
@@ -1114,7 +1202,7 @@ function Panel({
         "list",
       ),
     ];
-    does = listClause && x.t("add.does.both", { word, list: theList, does: listClause });
+    does = allHad ?? (listClause && x.t("add.does.both", { list: theList, does: listClause }));
   } else if (kind === "unsaid") {
     const isList = found && isListRow(t);
     const isItem = found && !isList;
@@ -1154,7 +1242,7 @@ function Panel({
       ),
     ];
     does = isList
-      ? listClause && x.t("add.does.unsaidList", { does: listClause })
+      ? (allHad ?? (listClause && x.t("add.does.unsaidList", { does: listClause })))
       : isItem
         ? // Where the copy is, known only once the plan of the link itself says so.
           itemAgain && verdict !== undefined
@@ -1180,7 +1268,7 @@ function Panel({
     );
     does =
       kind === "list"
-        ? listClause && x.t("add.does.list", { does: listClause })
+        ? (allHad ?? (listClause && x.t("add.does.list", { does: listClause })))
         : kind === "item"
           ? again
             ? hadSays
@@ -1275,6 +1363,7 @@ function Panel({
           profile={profileCard}
         />
       )}
+      {profileWhy}
       <AddFoot>
         {kind === "both" ? (
           <ChooseWhich
@@ -1305,15 +1394,27 @@ function Panel({
           pressed={side.shows === "several"}
           onClick={onSeveral}
         />
+        {/* A video taken out of the list it was pasted in: the way back, under Choose first. */}
+        {toList ? (
+          <RowTile
+            icon={ListVideo}
+            title={actionText(toList)}
+            hint={x.t("add.bar.openListHint")}
+            disabled={busy}
+            onClick={() => press({ choose: "back" })}
+          />
+        ) : null}
       </AddFoot>
       {several ? (
         <SeveralPaste
           paste={paste}
           rows={rows}
           reading={reading}
-          plans={links.length ? [] : plans}
+          known={flow.known}
+          plans={links.length || flow.awaitedLinks ? [] : plans}
           shown={shown}
           busy={busy}
+          sending={flow.sending !== undefined}
           run={flow.sendPaste}
           with={flow.with}
           setWith={flow.setWith}
@@ -1324,9 +1425,8 @@ function Panel({
           onEdit={onEdit}
           {...(paneSays ? { said: repeatNote } : {})}
         />
-      ) : reading && mine ? null : reading ? (
-        <ReadingLinks />
       ) : null}
+      {readNow !== undefined && readLong ? <ReadingLinks count={readNow} spin={readSpin} /> : null}
       {/* Last, so its coming moves no button. */}
       <DoesLine>{repeatNote && !paneSays ? repeatNote : sizing ? null : does}</DoesLine>
       {notes.profile ? <p className="px-1 text-xs font-medium">{notes.profile}</p> : null}
@@ -1343,9 +1443,11 @@ function SeveralPaste({
   paste,
   rows,
   reading,
+  known,
   plans,
   shown,
   busy,
+  sending,
   run,
   with: sendWith,
   setWith,
@@ -1359,10 +1461,13 @@ function SeveralPaste({
   paste: ReadonlyArray<Add>;
   rows: ReadonlyArray<Task>;
   reading: boolean;
-  /** The plans of the paste's links, each by its row's place; none while the box holds links of its own. */
+  known: boolean;
+  /** The plans of the paste's links, each by its row's place; none while the box holds links of its own or this paste is awaited. */
   plans: ReadonlyArray<Planned>;
   shown: string | undefined;
   busy: boolean;
+  /** Its Download or Add without starting is on its way. */
+  sending: boolean;
   run: (code: Code) => void;
   with: With;
   setWith: (w: With) => void;
@@ -1381,12 +1486,15 @@ function SeveralPaste({
   const side = usePastePane();
   // What the core says a new add of each row's link would repeat, from its
   // plan, while the answer is for the row's link, not one kept from before.
+  // One the core found so only as it looked the link up is told by its mark.
   const verdicts = new Map(
     rows.flatMap((t, i) => {
       const ip = plans[i]?.input;
       return ip?.verdict && JSON.stringify(ip.input) === JSON.stringify(t.input)
         ? [[t.ref.id, ip.verdict] as const]
-        : [];
+        : marksCopy(t)
+          ? [[t.ref.id, { _tag: "had" } as Verdict] as const]
+          : [];
     }),
   );
   const accepts = pasteActions(paste, "accept");
@@ -1428,6 +1536,7 @@ function SeveralPaste({
       keys={keysOf("add.now")}
       main={!paneAsks}
       disabled={!can}
+      sending={sending}
       onClick={() => run("accept")}
       more={x.t("add.moreWays")}
       note={withText(sendWith)}
@@ -1445,11 +1554,23 @@ function SeveralPaste({
       )}
     />
   );
+  const had = new Set(
+    rows.flatMap((t) => {
+      const l = t.summary?.list;
+      const v = verdicts.get(t.ref.id);
+      const all =
+        l === undefined
+          ? v !== undefined && v._tag !== "continues" && t.continues === undefined
+          : l.total !== undefined && l.total > 0 && (l.had ?? 0) >= l.total;
+      return all ? [t.ref.id] : [];
+    }),
+  );
   return (
     <>
       <PasteSummary
         figures={figures}
         rows={rows}
+        had={had}
         open={pasteOpen || paneHoldsRow}
         onChoose={() => setPasteOpen(!pasteOpen)}
         chooseRef={chooseBtn}
@@ -1461,24 +1582,13 @@ function SeveralPaste({
             paste={paste}
             rows={rows}
             reading={reading}
+            known={known}
             figures={figures}
             notAdded={notAdded}
             kinds={new Map(rows.map((t, i) => [t.ref.id, plans[i]?.input?.list?.kind]))}
             verdicts={verdicts}
             show={onShow}
-            had={
-              new Set(
-                rows.flatMap((t) => {
-                  const l = t.summary?.list;
-                  const total = l?.total;
-                  const all =
-                    l !== undefined
-                      ? total !== undefined && total > 0 && (l.had ?? 0) >= total
-                      : verdicts.has(t.ref.id);
-                  return all ? [t.ref.id] : [];
-                }),
-              )
-            }
+            had={had}
             shown={shown}
             onChoose={onChoose}
             onEdit={onEdit}

@@ -13,9 +13,10 @@
 // `i18n/state/<lang>.json`: per package and dotted key, the hash of the
 // English string the translation answers (its text, note and limit) and the
 // glossary's words for the terms that English uses, whether a review passed
-// it with what the reader understood and noted, or why it failed; and the
-// model ids used (the tokens spent are the checkout's own, `usageFile`).  A
-// note-only edit to English leaves a passed string passed (`hash.ts`).  A key is pending when its English or one of its terms' words differs
+// it with what the reader understood and noted, or why it failed (the tokens
+// spent are the checkout's own, `usageFile`).  The record is public and names
+// no model that wrote or read a text.  A note-only edit to English leaves a
+// passed string passed (`hash.ts`).  A key is pending when its English or one of its terms' words differs
 // from what it answers, when its translation writes a term another way
 // (`wrongRenderings.ts`), or when it is neither translated nor failed for them,
 // so a string that failed is not tried again until its English or its terms
@@ -88,8 +89,6 @@ export type Entry = {
 
 export type State = Record<Pkg, Record<string, Entry>> & {
   usage: { translate: Usage; review: Usage };
-  /** The model ids last used, `default` for claude with no `--model`. */
-  models: { translate?: string; review?: string };
   /**
    * The glossary the strings answer whose entry records no terms, written
    * before terms were recorded: taken from the glossary when a state without
@@ -237,7 +236,6 @@ export const openProject = (base: string, lang: string): Project => {
     translate: { ...none(), ...spent?.translate },
     review: { ...none(), ...spent?.review },
   };
-  state.models = { ...saved?.models };
   const file = loadGlossary(base, lang);
   const glossary = file ?? {};
   // Before the language has a glossary, its strings answer none yet: no baseline.
@@ -258,7 +256,9 @@ export const openProject = (base: string, lang: string): Project => {
       state[pkg][l.path] = { hash: "", meaning: meaningOf(l.leaf), prior: refused, refused };
     }
   const labels: Record<string, Project["labels"][string]> = {};
-  const settings = settingNames(source.client.map((l) => ({ path: l.path, text: l.leaf.text })));
+  const settings = settingNames(
+    PACKAGES.flatMap((pkg) => source[pkg].map((l) => ({ path: l.path, text: l.leaf.text }))),
+  );
   for (const [name, screen] of Object.entries(loadScreens(base))) {
     const [pkg, key] = screen.label.split(":") as [Pkg, string];
     const label = words[pkg]?.get(key);

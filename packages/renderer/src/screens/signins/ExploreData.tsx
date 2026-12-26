@@ -69,7 +69,8 @@ function Buttons({ explore }: { explore: Explore }) {
             <DialogDescription>{x.t("signIns.data.clearHint")}</DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setAsking(false)}>
+            {/* It can't stop a clear that has begun. */}
+            <Button variant="outline" disabled={busy} onClick={() => setAsking(false)}>
               {x.t("common.cancel")}
             </Button>
             <Button variant="destructive" disabled={busy} onClick={() => void clear()}>

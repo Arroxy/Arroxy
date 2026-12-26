@@ -7,6 +7,7 @@
 // those decide which sound tracks a download gets.
 import type { SoundTile } from "@arroxy/client/formats";
 import type { Picks } from "./formats";
+import type { useText } from "../i18n";
 
 export { soundTilesOf, type SoundTile, unusualSound } from "@arroxy/client/formats";
 
@@ -222,8 +223,25 @@ export const tickTracks = (
         ...(placed(places) || places.files === undefined ? {} : { "extras.subtitles": true }),
       };
 
-/** How a planned size reads: exact, the site's estimate counted in ("about"), or a format with none ("at least"). */
-export const sizeWord = (size: {
+type PlannedSize = {
+  readonly bytes: number;
   readonly estimate?: boolean | undefined;
   readonly partial?: boolean | undefined;
-}): "exact" | "about" | "atLeast" => (size.partial ? "atLeast" : size.estimate ? "about" : "exact");
+};
+
+/** Whether a planned size says anything: not one whose picked formats all tell none. */
+export const sizeKnown = (size: PlannedSize) => !size.partial || size.bytes > 0;
+
+/**
+ * A planned size in words: as it is, "about" with the site's estimate
+ * counted in, "at least" where a picked format tells none, and unknown, as
+ * a format's own card says it, where none tells any.
+ */
+export const plannedSize = (
+  x: Pick<ReturnType<typeof useText>, "t" | "bytes">,
+  size: PlannedSize,
+): string => {
+  if (!sizeKnown(size)) return x.t("formats.sizeUnknown");
+  const how = size.partial ? "atLeast" : size.estimate ? "about" : "exact";
+  return x.t(`picker.size.${how}`, { size: x.bytes(size.bytes) });
+};

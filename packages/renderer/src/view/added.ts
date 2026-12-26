@@ -9,6 +9,14 @@ import { unsavedBy } from "./refused";
 
 type Skip = Read<typeof AddReport>["skipped"][number];
 
+// Whether the add is Make a transcript's: of results, asking for nothing else.
+const asksTranscript = (p: AddPayload) => {
+  return (
+    p.inputs.every((i) => i._tag === "result") &&
+    (p.choices?.["extras.transcript"] === true || p.choices?.["subtitles.place"] === "transcripts")
+  );
+};
+
 /**
  * Sends an add through `call`, the core's `add`, and says what it did: the
  * tasks it made, the add, the links it skipped and `addToast`'s words for
@@ -108,8 +116,16 @@ export const addToast = (
     (t) => (t.state as { wait?: { _tag?: string } }).wait?._tag === "paused",
   );
   return {
-    key: paused ? "toast.addedPaused" : "toast.added",
+    key: paused
+      ? "toast.addedPaused"
+      : asksTranscript(p)
+        ? "toast.makingTranscript"
+        : "toast.added",
     values: { count: r.tasks.length },
     ...more,
   };
 };
+
+/** Whether an add's toast says only that it added something, which a list in sight shows by itself. */
+export const onlyAdded = (t: Omit<Toast, "id">) =>
+  (t.key === "toast.added" || t.key === "toast.addedPaused") && !t.lines && !t.actions;

@@ -197,6 +197,7 @@ const program = Effect.gen(function* () {
   const spawner = Layer.succeed(Spawner, makeSpawner(db.sql));
   const minters = yield* makeMinters({
     spawner,
+    inUse: () => Effect.void,
     refused: () => false,
     userAgent: SITE_PROOF_AGENT,
   });

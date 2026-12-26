@@ -274,7 +274,7 @@ function PanelControl({ line, describedBy, name, site }: Props) {
   );
 }
 
-/** Off, the download's language or Ask, over the languages to pick instead. */
+/** Off, the languages Arroxy finds by itself or Ask, over the languages to pick instead. */
 function SubtitlesModes({ line }: { line: Line }) {
   const x = useText();
   const code = (v: unknown) => (v === "off" ? "[]" : JSON.stringify(v));

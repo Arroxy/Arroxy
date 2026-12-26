@@ -1,0 +1,1 @@
+Taking one of several subtitle languages out of a finished video's choices, and making it again, now takes that language's subtitles out of its file.

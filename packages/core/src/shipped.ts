@@ -24,6 +24,21 @@ type Obj = { readonly [key: string]: unknown };
  */
 export const STARTING_PROFILE = `${BUILT_IN_PREFIX}1080p`;
 
+/**
+ * Whether music and podcasts come as sound for a person who never chose what
+ * their links get: the one value that decides it for new installs.  One who
+ * updates or comes from old Arroxy is asked instead (settings.ts,
+ * `offerLines`).
+ */
+const SOUND_BY_ITSELF = true;
+/** The lines that pick a link's profile by themselves, as Arroxy ships them. */
+export const shippedLines = {
+  music_profile: { profile: `${BUILT_IN_PREFIX}audio`, on: SOUND_BY_ITSELF },
+  podcasts_profile: { profile: `${BUILT_IN_PREFIX}audio`, on: SOUND_BY_ITSELF },
+  pictures_profile: { profile: `${BUILT_IN_PREFIX}images`, on: true },
+  sound_profile: { profile: `${BUILT_IN_PREFIX}audio`, on: true },
+} as const;
+
 // The OS's folders by role, as Host reads them (the XDG user folders on
 // Linux): the places a folder choice names.  Absolute paths on the
 // core's machine.
@@ -101,6 +116,7 @@ const general: Obj = {
   "extras.thumbnail": false,
   "extras.description": false,
   "extras.nfo": false,
+  "extras.lyrics": false,
   "extras.transcript": false,
   "extras.listFiles": false,
   "extras.playlist": false,
@@ -415,7 +431,13 @@ const sound: Part = { id: "sound", kind: "sound", original: true };
 // A sample video holds a subtitle track, so the choices that act only on an
 // item with one (`embed.subtitles`) act on the sample a profile's or your
 // defaults' plan reads.
-const subtitle: Part = { id: "subtitle:en", kind: "subtitle", language: "en" };
+// The one a sample is spoken in, so subtitles in the spoken language plan too.
+const subtitle: Part = {
+  id: "subtitle:en",
+  kind: "subtitle",
+  language: "en",
+  inSpokenLanguage: true,
+};
 const video: ReadonlyArray<Format> = [
   { id: "video", carries: ["picture"], height: 1080, frameRate: 30, videoCodec: "h264" },
   { id: "sound", carries: ["sound"], audioCodec: "aac", audioBitrate: 128_000 },

@@ -1,0 +1,1 @@
+On Windows and Linux, quitting Arroxy while a video in Explore fills the screen no longer ends in an error.

@@ -1,6 +1,6 @@
-// A site's profile on a real core and the fixture site: the add bar's
-// Remember box beside its picker, a pick for this download only, and Sites.
-// Shows: profiles, queue, signins.
+// The profile a pasted link gets, on a real core and the fixture site: a pick
+// in the add bar, what it can be used for, and Settings' Profiles for links.
+// Shows: profiles, queue, settings, signins.
 import type { Browser, Page } from "playwright";
 import { Effect } from "effect";
 import { afterAll, beforeAll, test } from "vitest";
@@ -15,7 +15,7 @@ import {
   routeCore,
   settingsLine,
 } from "./journey.ts";
-import { expect, launch, SOON_MS } from "./window.ts";
+import { expect, launch } from "./window.ts";
 
 let browser: Browser;
 beforeAll(async () => {
@@ -30,70 +30,54 @@ async function paste(page: Page, link: string, title: string) {
 }
 const picker = (page: Page) =>
   settingsLine(page).getByRole("button", { name: /^Profile: .*Switch profile$/ });
+/** The Undo of the toast that says `text`. */
+const toast = (page: Page, text: string) =>
+  page.getByRole("listitem").filter({ hasText: text }).getByRole("button", { name: "Undo" });
 
-test("Remember for the site keeps the bar's profile for the site's next links and unticking forgets it, offering Undo, and the box is off, with nothing saying to tick it, while the bar shows links typed but not pasted; a pick is for this download only, and Sites shows the site's profile and forgets it, with an Undo that brings it back", async () => {
+test("a profile picked for a link is that download's alone until Use Audio only for gives it to the site's links, which its Undo takes back to the pick; the site's next link then gets it and says why, a pick over it has a way back, and Change opens the list at that line, where Remove takes it away and its Undo brings it back", async () => {
   const { page, a11y } = await journey(browser, "fresh");
+  const shows = (what: string) =>
+    expect(picker(page)).toHaveAccessibleName(`Profile: ${what}. Switch profile`);
+  const pick = async (name: RegExp) =>
+    (await openPicker(page)).getByRole("button", { name }).click();
   await paste(page, "http://fixture.test/item/q001", "q001");
-  await expect(picker(page)).toHaveAccessibleName(
-    "Profile: 1080p video, your profile. Switch profile",
-  );
-  const remember = page.getByRole("checkbox", { name: "Remember for fixture.test" });
-  await expect(remember).not.toBeChecked();
-  // A link typed over the paste is what the line shows, and the box, which
-  // writes the paste, can't remember for its site.
-  const box = page.getByRole("textbox", { name: "Links to download" });
-  await box.fill("https://www.youtube.com/watch?v=dQw4w9WgXcQ");
-  await expect(page.getByRole("checkbox", { name: "Remember for youtube.com" })).toBeDisabled();
-  await box.fill("");
-  await remember.click();
-  const remembered = page.getByRole("checkbox", { name: "Remembered for fixture.test" });
-  await expect(remembered).toBeChecked();
-  await expect(picker(page)).toHaveAccessibleName(
-    "Profile: 1080p video, fixture.test. Switch profile",
-  );
-  // Unticked, the site forgets it and the paste is back on your profile;
-  // the toast's Undo remembers it again.
-  await remembered.click();
-  await expect(picker(page)).toHaveAccessibleName(
-    "Profile: 1080p video, your profile. Switch profile",
-  );
-  const forgot = page.getByRole("listitem").filter({ hasText: "fixture.test forgot its profile" });
-  await forgot.getByRole("button", { name: "Undo" }).click();
-  await expect(remembered).toBeChecked();
-  await expect(forgot).toHaveCount(0, { timeout: SOON_MS });
-  await a11y("a site's profile remembered from the bar");
+  await shows("1080p video, your profile");
+  await pick(/^Audio only/);
+  await shows("Audio only, this download");
+  const useFor = page.getByRole("group", { name: "Use Audio only for:" });
+  await expect(useFor.getByRole("button")).toHaveText([
+    "This download",
+    "Fixture site links",
+    "All other links",
+  ]);
+  await useFor.getByRole("button", { name: "Fixture site links" }).click();
+  await shows("Audio only, Fixture site");
+  await expect(useFor).toHaveCount(0);
+  await toast(page, "Fixture site links now: Audio only").click();
+  await shows("Audio only, this download");
+  await useFor.getByRole("button", { name: "Fixture site links" }).click();
+  await shows("Audio only, Fixture site");
+  await a11y("a site's line set from the bar");
 
-  // The next paste of the site gets its profile, and the box says so.
+  // The site's next link gets its line, and a pick over it goes back to it.
   await paste(page, "http://fixture.test/item/q002", "q002");
-  await expect(remembered).toBeChecked();
+  await shows("Audio only, Fixture site");
+  await pick(/^720p video/);
+  await shows("720p video, this download");
+  await page.getByRole("button", { name: "Back to Audio only" }).click();
+  await shows("Audio only, Fixture site");
 
-  // A plain pick is for this download only: the site keeps its own.
-  await (await openPicker(page)).getByRole("button", { name: /^Audio only/ }).click();
-  await expect(picker(page)).toHaveAccessibleName(
-    "Profile: Audio only, this download. Switch profile",
-  );
-  await expect(remember).not.toBeChecked();
-  // With a link typed over the paste the box is off, so nothing says to tick it.
-  await box.fill("http://fixture.test/item/q003");
-  await openPicker(page);
-  await expect(page.getByRole("dialog", { name: "Profile for this download" })).not.toContainText(
-    "Tick",
-  );
-  await page.keyboard.press("Escape");
-  await box.fill("");
-
-  // Sites lists the site for its profile, apart from its sign-in, and
-  // Default forgets it, which leaves the site with nothing set off the list.
-  await page.getByRole("button", { name: "Sites" }).first().click();
-  const profile = page.getByRole("combobox", { name: "Profile for Fixture site" });
-  await expect(profile).toHaveText(/^1080p video\W?$/);
-  await profile.click();
-  await page.getByRole("option", { name: "Default (1080p video)" }).click();
-  await expect(profile).toHaveCount(0);
-  // Focus stays on the screen, on what is left of it.
+  await expect(page.getByText("Audio only, your profile for Fixture site.")).toBeVisible();
+  await page.getByRole("button", { name: "Change", exact: true }).click();
+  const line = page.getByRole("combobox", { name: "Profile for Fixture site" });
+  await expect(line).toHaveText(/^Audio only\W?$/);
+  await a11y("Profiles for links, with a site's line");
+  await page.getByRole("button", { name: "Remove the line for Fixture site" }).click();
+  await expect(line).toHaveCount(0);
+  // Focus stays on the page, on what is left of its list.
   await expect(page.getByRole("button", { name: "Give a site a profile…" })).toBeFocused();
-  await forgot.getByRole("button", { name: "Undo" }).click();
-  await expect(profile).toHaveText(/^1080p video\W?$/);
+  await toast(page, "Removed the line for Fixture site").click();
+  await expect(line).toHaveText(/^Audio only\W?$/);
 });
 
 /** What each download the core holds takes, a paste still waiting for its Download left out. */

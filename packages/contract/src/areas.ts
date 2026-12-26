@@ -1,21 +1,30 @@
 // Areas (ARCHITECTURE.md, Contract and handshake, "A release serves the
 // areas it turns on"): the parts of Arroxy a release can turn off whole.
-// Each owns the refs, choices, settings, fields, group keys and actions
-// listed here.  One that is off reaches no client: the served schema leaves
-// out what it owns (`served`), and the core refuses a call that names any
-// of it as `not_built`, as it refuses anything it knows but doesn't serve,
-// and leaves it out of every answer.  What an area keeps is stored
-// whether it is on or off, so turning one on needs no migration.  A ref,
-// choice or setting an area adds goes on its list in the same change.
+// Each owns the refs, choices, single values of a choice, built-in
+// profiles, settings, fields, group keys, actions and codes listed here.
+// One that is off reaches no client: the served schema leaves out what it
+// owns (`served`), and the core refuses a call that names any of it as
+// `not_built`, as it refuses anything it knows but doesn't serve, and
+// leaves it out of every answer.  What an area keeps is stored whether it
+// is on or off, so turning one on needs no migration, and a database
+// written with one on opens with it off: a stored value of it stays stored,
+// and gives nothing, as if its layer didn't set the choice.  A ref, choice
+// or setting an area adds goes on its list in the same change.
+import { BUILT_IN_PREFIX } from "./base.ts";
 import { enumOf } from "./codec.ts";
 import type { actions } from "./codes.ts";
 import type { recordTypes } from "./records.ts";
-import type { choiceMessages, settingKeyMessages } from "./values.ts";
+import type { BuiltInCode, choiceMessages, settingKeyMessages } from "./values.ts";
 
 const areaMessages = {
   library:
     "The media library: browsing results by their library type's levels, and the folders Arroxy looks in for moved files",
-  transcripts: "Transcripts: text made from what an item says, and search inside it",
+  transcripts:
+    "Transcripts: what an item says, kept from the subtitles it comes with and read in Arroxy, or as a text file",
+  transcript_search: "Finding a moment in what downloads say",
+  drop_extras:
+    "Turning one extra off while its download is under way, as an action of the download",
+  file_packing: "Packing images into one comic book file, and documents into a PDF or an EPUB",
   youtube_view:
     "The YouTube frontend's Arroxy view: its pages, its Watch screen and following channels",
 };
@@ -27,21 +36,44 @@ type RefTag = keyof typeof recordTypes;
 export interface Parts {
   readonly refs: ReadonlyArray<RefTag>;
   readonly choices: ReadonlyArray<keyof typeof choiceMessages>;
+  // Values of a choice that stays on without them, by its key (`valuesEnum`).
+  readonly values: { readonly [K in keyof typeof choiceMessages]?: ReadonlyArray<string> };
+  readonly builtIns: ReadonlyArray<(typeof BuiltInCode)["strict"]["Type"]>;
   readonly settings: ReadonlyArray<keyof typeof settingKeyMessages>;
+  // Fields of a record, by its tag.  An answer keeps one that is a list,
+  // empty, since a client may need it to read the record at all.
+  readonly fields: { readonly [tag in RefTag]?: ReadonlyArray<string> };
   // Fields of a ref's `where`, and of its edit's patch, by the ref's tag.
   readonly where: { readonly [tag in RefTag]?: ReadonlyArray<string> };
   readonly patch: { readonly [tag in RefTag]?: ReadonlyArray<string> };
   readonly groupBy: ReadonlyArray<string>;
   readonly actions: ReadonlyArray<keyof typeof actions>;
+  // Codes only it gives, such as a failure's or an output's.  A record made
+  // while the area was on may still name one, which a client words as ever.
+  readonly codes: ReadonlyArray<string>;
+  // Single values of any other enum of the contract, by the enum's name.
+  readonly enums: { readonly [name: string]: ReadonlyArray<string> };
 }
+/** The enum the values an area owns are named in, by their choice's key: `kind`, `Kind`; `container.images`, `ImagesContainer`; `subtitles.place`, `SubtitlePlace`. */
+export const valuesEnum = (key: string) => {
+  const words = key.split(".").map((w) => w.charAt(0).toUpperCase() + w.slice(1));
+  return words[0] === "Subtitles"
+    ? ["Subtitle", ...words.slice(1)].join("")
+    : words.reverse().join("");
+};
 const nothing: Parts = {
   refs: [],
   choices: [],
+  values: {},
+  builtIns: [],
   settings: [],
+  fields: {},
   where: {},
   patch: {},
   groupBy: [],
   actions: [],
+  codes: [],
+  enums: {},
 };
 
 /**
@@ -50,7 +82,29 @@ const nothing: Parts = {
  */
 export const areaParts: { readonly [S in Area]: Parts } = {
   library: { ...nothing, settings: ["library.look_in"], groupBy: ["levels"] },
-  transcripts: { ...nothing, refs: ["passage"], choices: ["extras.transcript"] },
+  transcripts: {
+    ...nothing,
+    refs: ["passage"],
+    choices: ["extras.transcript"],
+    values: { kind: ["transcript"], "subtitles.place": ["transcripts"] },
+    fields: { result: ["transcripts", "transcriptChecked"], task: ["transcript"] },
+    builtIns: ["transcript"],
+    actions: ["make_transcript"],
+    codes: ["transcript", "no_captions", "no_spoken_captions", "no_speech", "subtitle_too_large"],
+    // What an action on a result comes to, which only Make a transcript does.
+    enums: { ActionSort: ["adds"], ActionOutcome: ["adds"] },
+  },
+  transcript_search: {
+    ...nothing,
+    fields: { result: ["hits"] },
+  },
+  drop_extras: { ...nothing, actions: ["drop_extra"] },
+  // No core makes one yet: the planner refuses them by this list, on or off
+  // (`isBuilt`), so whoever builds one gives it a list of its own there.
+  file_packing: {
+    ...nothing,
+    values: { "container.images": ["cbz"], "container.documents": ["pdf", "epub"] },
+  },
   youtube_view: {
     ...nothing,
     refs: ["site_page", "site_page_row", "site_comment", "search_suggestions"],
@@ -61,39 +115,64 @@ export const areaParts: { readonly [S in Area]: Parts } = {
   },
 };
 
-/** The areas a release build's core turns off: every one, in release 1. */
-export const offInRelease: ReadonlyArray<Area> = ["library", "transcripts", "youtube_view"];
+/** The areas a release build's core turns off: every one. */
+export const offInRelease: ReadonlyArray<Area> = [
+  "library",
+  "transcripts",
+  "transcript_search",
+  "drop_extras",
+  "file_packing",
+  "youtube_view",
+];
 
 /** Everything the areas `off` own, as sets. */
 export interface OffParts {
   readonly refs: ReadonlySet<string>;
   readonly choices: ReadonlySet<string>;
+  readonly values: ReadonlyMap<string, ReadonlyArray<string>>;
+  readonly builtIns: ReadonlySet<string>; // their keys, `builtin.<code>`
   readonly settings: ReadonlySet<string>;
+  readonly fields: ReadonlyMap<string, ReadonlyArray<string>>;
   readonly where: ReadonlyMap<string, ReadonlyArray<string>>;
   readonly patch: ReadonlyMap<string, ReadonlyArray<string>>;
   readonly groupBy: ReadonlySet<string>;
   readonly actions: ReadonlySet<string>;
+  readonly codes: ReadonlySet<string>;
+  readonly enums: ReadonlyMap<string, ReadonlyArray<string>>;
   readonly none: boolean;
 }
 export const partsOff = (off: ReadonlyArray<Area>): OffParts => {
   const ps = off.map((s) => areaParts[s]);
   const by = (pick: (p: Parts) => { readonly [tag: string]: ReadonlyArray<string> | undefined }) =>
-    new Map(
-      ps
-        .flatMap((p) => Object.entries(pick(p)))
-        .map(([tag, fields]) => [tag, fields ?? []] as const),
-    );
+    ps
+      .flatMap((p) => Object.entries(pick(p)))
+      .reduce(
+        (all, [key, own]) => all.set(key, [...(all.get(key) ?? []), ...(own ?? [])]),
+        new Map<string, ReadonlyArray<string>>(),
+      );
   return {
     refs: new Set(ps.flatMap((p) => p.refs)),
     choices: new Set(ps.flatMap((p) => p.choices)),
+    values: by((p) => p.values),
+    builtIns: new Set(ps.flatMap((p) => p.builtIns.map((code) => `${BUILT_IN_PREFIX}${code}`))),
     settings: new Set(ps.flatMap((p) => p.settings)),
+    fields: by((p) => p.fields),
     where: by((p) => p.where),
     patch: by((p) => p.patch),
     groupBy: new Set(ps.flatMap((p) => p.groupBy)),
     actions: new Set(ps.flatMap((p) => p.actions)),
+    codes: new Set(ps.flatMap((p) => p.codes)),
+    enums: by((p) => p.enums),
     none: ps.length === 0,
   };
 };
+
+/** Nothing turned off, as in a dev or test core. */
+export const nothingOff: OffParts = partsOff([]);
+
+/** Whether an off area owns the choice `key`, or its value `v`. */
+export const offChoice = (off: OffParts, key: string, v?: unknown): boolean =>
+  off.choices.has(key) || (typeof v === "string" && off.values.get(key)?.includes(v) === true);
 
 type Path = ReadonlyArray<string | number>;
 type Obj = { readonly [k: string]: unknown };
@@ -102,8 +181,8 @@ const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !
 /**
  * The first place in a call's payload, or in an action's call, that names
  * something an off area owns: a ref of one, a setting's ref, a field of
- * a `where` or of an edit's patch, a group key or a choice.  Undefined when
- * it names none.
+ * a `where` or of an edit's patch, a group key, a choice, a value of one or
+ * a built-in profile.  Undefined when it names none.
  */
 export const offIn = (v: unknown, off: OffParts, at: Path = []): Path | undefined => {
   if (off.none) return undefined;
@@ -135,7 +214,11 @@ export const offIn = (v: unknown, off: OffParts, at: Path = []): Path | undefine
     if (i >= 0) return [...at, "groupBy", i];
   }
   for (const [k, x] of Object.entries(v)) {
-    if (off.choices.has(k)) return [...at, k];
+    // A set of values, as a filter takes, names each of them.
+    const named = (Array.isArray(x) ? x : [x]).some(
+      (y) => offChoice(off, k, y) || (typeof y === "string" && off.builtIns.has(y)),
+    );
+    if (named) return [...at, k];
     const found = offIn(x, off, [...at, k]);
     if (found !== undefined) return found;
   }
@@ -147,20 +230,35 @@ const isAction = (v: unknown): v is Obj =>
   isObj(v) && typeof v["code"] === "string" && isObj(v["call"]);
 const offAction = (v: unknown, off: OffParts) =>
   isAction(v) && (off.actions.has(String(v["code"])) || offIn(v["call"], off) !== undefined);
+// A row that names one choice, and its value where it has one, such as what
+// a profile sets over the defaults.
+const offRow = (v: unknown, off: OffParts) =>
+  isObj(v) && typeof v["choice"] === "string" && offChoice(off, v["choice"], v["value"]);
 
 /**
  * `v`, an answer or an event, as the core sends it with `off` turned off:
  * without the actions of an off area, or whose call names what one owns,
- * wherever one is, in a list or alone, and without a choice one owns
- * wherever a record names it.
+ * wherever one is, in a list or alone, and without a choice one owns, or
+ * one that holds a value it owns, wherever a record names it, in a row of
+ * its own too, and without
+ * the record's fields one owns.  `within`:
+ * the key `v` is under, since only a layer's `choices` hold bare values.
  */
-export const withoutOff = (v: unknown, off: OffParts): unknown => {
+export const withoutOff = (v: unknown, off: OffParts, within?: string): unknown => {
   if (off.none) return v;
-  if (Array.isArray(v)) return v.filter((x) => !offAction(x, off)).map((x) => withoutOff(x, off));
+  if (Array.isArray(v))
+    return v.filter((x) => !offAction(x, off) && !offRow(x, off)).map((x) => withoutOff(x, off));
   // The schema record is served without them already (`served`).
   if (!isObj(v) || v["_tag"] === "schema") return v;
   const out: { [k: string]: unknown } = {};
+  const fields = off.fields.get(String(v["_tag"])) ?? [];
   for (const [k, x] of Object.entries(v))
-    if (!off.choices.has(k) && !offAction(x, off)) out[k] = withoutOff(x, off);
+    if (fields.includes(k)) {
+      if (Array.isArray(x)) out[k] = [];
+    } else if (
+      !offChoice(off, k, isObj(x) ? x["value"] : within === "choices" ? x : undefined) &&
+      !offAction(x, off)
+    )
+      out[k] = withoutOff(x, off, k);
   return out;
 };
