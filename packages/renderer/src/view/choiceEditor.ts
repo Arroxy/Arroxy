@@ -4,6 +4,7 @@
 // `screens/choices` draws what this returns and decides nothing.
 import { type Fit, findIn } from "@arroxy/client/find";
 import { offChoice, type OffParts } from "@arroxy/contract/areas";
+import { nothingToPick } from "@arroxy/client/choices";
 import { type Pins, pinnedFor } from "@arroxy/client/pins";
 import { codeKey } from "@arroxy/client/text";
 import type { useText } from "../i18n";
@@ -395,6 +396,14 @@ const rowRules = (x: Text, input: RowInput) => {
     !(d.key === insideSwitch && !apart) &&
     !(isWhereRow(d.key) && noSubtitles && !asked?.[d.key]) &&
     !input.off.choices.has(d.key) &&
+    !(
+      nothingToPick(input.off, d.key) &&
+      !setHere(d.key) &&
+      !waits(d.key) &&
+      !someones(d.key) &&
+      below[d.key]?.askedBy === undefined &&
+      asked?.[d.key]?.own !== true
+    ) &&
     // A choice of a feature this core doesn't ship has no row: the core says it isn't offered.
     below[d.key]?.reason?.code !== "not_built" &&
     !skip?.has(d.key) &&

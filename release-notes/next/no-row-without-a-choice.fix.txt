@@ -1,0 +1,1 @@
+Image file type and Document file type are no longer listed while they have only one value to pick.

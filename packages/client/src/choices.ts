@@ -3,6 +3,7 @@
 // `value.ChoiceKey.<key>` in this package's catalog, so a group's rows, the
 // quick settings and the CLI's prompts all call it the same.
 // How a client edits each row (a menu, buttons, typed text) is the client's.
+import { offChoice, type OffParts } from "@arroxy/contract/areas";
 import { choiceOptions } from "@arroxy/contract/choices";
 import {
   type choiceMessages,
@@ -173,3 +174,12 @@ export const severalOf = (k: string): ReadonlyArray<string> | undefined => sever
  */
 export const offeredValues = (k: Key): ReadonlyArray<unknown> =>
   severalOf(k) ?? presets[k] ?? choiceOptions[k]?.map((o) => o.value) ?? [];
+
+/**
+ * Whether what this Arroxy turns off (`off`) leaves a choice a single value
+ * or none, so there is nothing to pick: a client shows it only where someone
+ * set it, to take that back.
+ */
+export const nothingToPick = (off: OffParts, k: Key): boolean =>
+  off.values.has(k) &&
+  offeredValues(k).filter((v) => v !== "ask" && !offChoice(off, k, v)).length < 2;

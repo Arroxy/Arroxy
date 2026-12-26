@@ -10,7 +10,7 @@ import i18next from "i18next";
 import ICU from "i18next-icu";
 import { catalogs } from "@arroxy/client/catalogs";
 import { withPin } from "@arroxy/client/pins";
-import { nothingOff } from "@arroxy/contract/areas";
+import { nothingOff, offInRelease, partsOff } from "@arroxy/contract/areas";
 import en from "../src/locales/en.json" with { type: "json" };
 import { editorOf } from "../src/view/choiceEditor.ts";
 import {
@@ -514,4 +514,44 @@ describe("typing in Title contains", () => {
     expect(typed("cats, birds", undefined, held)).toEqual({ matches: ["cats", "birds"] });
     expect(typed("Hello, world", { matches: ["Hello"] })).toEqual({ matches: ["Hello, world"] });
   });
+});
+
+// A release turns off the comic books and the PDFs, which leaves each of the two
+// "As the site serves it" alone.
+it("a choice a release leaves nothing to pick for has no row and isn't found, but one someone set keeps its row, so it can be undone", () => {
+  const i18n = i18next.createInstance();
+  void i18n.use(ICU).init({
+    lng: "en",
+    resources: { en: { translation: { ...en, code: catalogs.en } } },
+    initAsync: false,
+  });
+  const x = { t: i18n.t.bind(i18n), lang: "en", number: String } as never;
+  const rows = (values: object, below: object = {}, query?: string, applied?: object) => {
+    const e = editorOf(x, {
+      values: values as Draft,
+      off: partsOff(offInRelease),
+      onChange: () => {},
+      below: below as never,
+      here: "defaults",
+      edit: () => {},
+      query,
+      applied: applied as Draft | undefined,
+    });
+    const lines =
+      query === undefined
+        ? [...e.lead, ...e.sections.flatMap((s) => s.lines)]
+        : (e.found?.lines ?? []);
+    return lines.map((l) => l.key).filter((k) => k.startsWith("container."));
+  };
+  expect(rows({})).toEqual(["container.video", "container.audio"]);
+  expect(rows({}, {}, "Document file type")).not.toContain("container.documents");
+  expect(rows({ "container.images": "ask" })).toContain("container.images");
+  expect(
+    rows(
+      {},
+      { "container.documents": { value: "auto", source: "automatic", askedBy: "defaults" } },
+    ),
+  ).toContain("container.documents");
+  // Taken back, it stays until that is applied.
+  expect(rows({}, {}, undefined, { "container.images": "ask" })).toContain("container.images");
 });

@@ -32,6 +32,7 @@ import { Hinted } from "@/components/hint";
 import { type More, Pane, type PaneFoot, SplitButton } from "@/components/pane";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Bar, StatusBar, ToneIcon, useListLine } from "@/components/task-bits";
+import { nothingToPick } from "@arroxy/client/choices";
 import { isWhole, type Task, type WholeTask } from "@/store";
 import { linksOf, pasteLinkOf } from "@/view/paste";
 import { useAddFlow } from "@/screens/queue/addFlow";
@@ -41,6 +42,7 @@ import {
   useHeldNow,
   useListName,
   useNamedTasks,
+  useOffParts,
   useResultNow,
   useStore,
 } from "@/store";
@@ -1202,6 +1204,7 @@ function Choices({
   const run = useAct();
   const label = useActionText();
   const inheritProfile = t.actions.find(isFollow);
+  const off = useOffParts();
   // Exact formats in the words the format grid gives the offer's; exact
   // subtitle tracks each by its language and who made it, as the offer has it.
   const track = (id: string) => {
@@ -1249,7 +1252,12 @@ function Choices({
     )
     .flatMap((k) => {
       const r = resolved[k];
-      return r && r.value !== undefined && r.inactive === undefined ? [[k, r] as const] : [];
+      return r &&
+        r.value !== undefined &&
+        r.inactive === undefined &&
+        !(r.source === "automatic" && nothingToPick(off, k))
+        ? [[k, r] as const]
+        : [];
     });
   const name = (k: Key) =>
     k === whereRow && isWhere(resolved[k]?.value) ? choiceNames(x, [k])[0]! : choiceName(x, k);
