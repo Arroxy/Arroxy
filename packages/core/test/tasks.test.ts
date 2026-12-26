@@ -22,6 +22,7 @@ import {
   Option,
   Queue,
   Result,
+  Scheduler,
   Stream,
 } from "effect";
 import { TestClock } from "effect/testing";
@@ -6127,6 +6128,77 @@ const readWatch = (next: Effect.Effect<Rec, unknown>, tag = "live") =>
       if (e["_tag"] === tag) return { seen, last: e };
     }
   });
+
+// ARCHITECTURE.md, Daemon, "A record is read as one view", for a read that
+// lets others in between: on a slow disk a long list once held the core past
+// the time a client waits for it.
+const manyPaused = (h: Effect.Success<typeof setup>, many: number) =>
+  h.add({
+    want: "paused",
+    inputs: Array.from({ length: many }, (_, i) => ({
+      _tag: "link",
+      url: `https://fake.test/${many}-${i}`,
+    })),
+  });
+// Every download as a list, its counts and its search read them, by id.
+const everyId = (h: Effect.Success<typeof setup>) =>
+  Effect.map(h.snapshot(h.tasks.select({})), ({ rows }) => rows.map((r) => r.t.id).sort());
+it.effect(
+  "a read of many downloads lets others in after every 64, and finds each once, whenever one goes and another comes meanwhile",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      // What it finds, and the turns others got meanwhile, those alone that it
+      // gives and not Effect by itself, at the `at`th of which the first
+      // download in the file goes and one comes at its end.
+      const read = (at?: number) =>
+        Effect.gen(function* () {
+          const every = yield* Effect.forkChild(
+            Effect.provideService(everyId(h), Scheduler.MaxOpsBeforeYield, Infinity),
+            { startImmediately: true },
+          );
+          let turns = 0;
+          for (; every.pollUnsafe() === undefined; turns++) {
+            if (turns === at)
+              yield* h.sql`UPDATE tasks_tasks SET rowid = (SELECT max(rowid) + 1 FROM tasks_tasks)
+                WHERE rowid = (SELECT min(rowid) FROM tasks_tasks)`;
+            yield* Effect.yieldNow;
+          }
+          return { turns, ids: yield* Fiber.join(every) };
+        });
+      yield* manyPaused(h, 60);
+      const short = yield* read(0);
+      yield* manyPaused(h, 200);
+      const long = yield* read(0);
+      expect([short.ids.length, new Set(long.ids).size]).toEqual([60, 260]);
+      // Five parts of 64 where there was one.
+      expect(long.turns - short.turns).toBe(4);
+      for (let at = 0; at < long.turns; at++) expect((yield* read(at)).ids).toEqual(long.ids);
+    }),
+);
+
+it.effect(
+  "a read of every download comes while another reads the same, at whatever turn that one is broken off",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      yield* manyPaused(h, 2);
+      for (let at = 0, ended = false; !ended; at++) {
+        // So that nothing read before serves these two.
+        yield* h.sql`UPDATE tasks_tasks SET added = added + 1`;
+        // It gives a turn after every few steps, so that `at` comes everywhere.
+        const first = yield* Effect.forkChild(
+          Effect.provideService(everyId(h), Scheduler.MaxOpsBeforeYield, 3),
+          { startImmediately: true },
+        );
+        for (let turn = 0; turn < at; turn++) yield* Effect.yieldNow;
+        const second = yield* Effect.forkChild(everyId(h), { startImmediately: true });
+        ended = first.pollUnsafe() !== undefined;
+        yield* Fiber.interrupt(first);
+        expect((yield* Fiber.join(second)).length).toBe(2);
+      }
+    }),
+);
 
 // Bug: a watch's snapshot was every task ever, so the window loaded the
 // whole history on each start.  ARCHITECTURE.md, Contract and handshake,

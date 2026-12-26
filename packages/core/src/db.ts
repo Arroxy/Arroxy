@@ -65,6 +65,7 @@ import { oldFiles } from "./migrations/old-files.ts";
 import { reportsWords } from "./migrations/reports-words.ts";
 import { second } from "./migrations/second.ts";
 import { speedLimits } from "./migrations/speed-limits.ts";
+import { startScans } from "./migrations/start-scans.ts";
 import { startTimes } from "./migrations/start-times.ts";
 import { unkeyed } from "./migrations/unkeyed.ts";
 import { words } from "./migrations/words.ts";
@@ -106,6 +107,7 @@ export const migrations: ReadonlyArray<ReadonlyArray<string>> = [
   linkProfiles,
   fewOfMany,
   linkItems,
+  startScans,
 ];
 export const SCHEMA = migrations.length;
 const KEEP_BACKUPS = 3;

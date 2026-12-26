@@ -56,6 +56,7 @@ import * as path from "node:path";
 import {
   Cause,
   Context,
+  Deferred,
   Duration,
   Effect,
   Exit,
@@ -2510,6 +2511,10 @@ const START_NOW_EXTRA = 3; // how far past the network's and probe's slots Start
 // dispatcher looks over every step between them.
 const READY_CHUNK = 64;
 const READY_TURNS = 256;
+// How many tasks, or adds, a read of them all takes with the thread held
+// (`everyTask`): from a disk of a hundred reads a second about a third of a
+// second, where a client waits ten for an answer.
+const EVERY_PART = 64;
 // How many turns others get before the first count of the queue works out the
 // place of each task it doesn't know (`queueView`).  With 1,000 waiting, 8
 // took a tenth longer, and 128 gained nothing more.
@@ -2917,38 +2922,102 @@ export const makeTasks = (
   // snapshot, so inside a write transaction, which sees what no one else does
   // yet.  Let go once no one asked for a while, since they hold a few KB of
   // each task.
+  // Read `EVERY_PART` rows at a time, others let in between, since on a
+  // slow disk a long queue takes longer than a client waits for an answer.
+  // All parts are read in the caller's one view: a task changed, added or
+  // removed meanwhile reads as it stood when the view was fixed, once, and
+  // its event brings it after.  Who asks for the same data while it is read
+  // waits for that read, or reads it itself if that one is broken off.  A
+  // set the database narrows (`select`) is still read in one go.
   interface EveryTask {
     readonly rows: ReadonlyArray<LightFacts>;
     readonly byId: ReadonlyMap<string, LightFacts>;
     readonly adds: ReadonlyMap<string, AddRow>;
   }
-  let lastEvery: { readonly data: object; readonly every: EveryTask } | undefined;
+  // By the data read (`sameData`): what was read, or the read under way.
+  interface EveryRead {
+    readonly under: Deferred.Deferred<EveryTask | undefined>;
+    every?: EveryTask;
+  }
+  let everyOf = new WeakMap<object, EveryRead>();
+  // The rows of `table`, a part at a time, in the order they lie in the file.
+  const inParts = <R>(
+    table: "tasks_adds" | "tasks_tasks",
+    read: (after: number, upTo: number) => Effect.Effect<ReadonlyArray<R>, unknown>,
+  ) =>
+    Effect.gen(function* () {
+      const rows: Array<R> = [];
+      for (let after = 0; ;) {
+        const [part] = yield* sql.unsafe<{ upTo: number | null }>(
+          `SELECT max(rowid) AS upTo FROM (
+            SELECT rowid FROM ${table} WHERE rowid > ? ORDER BY rowid LIMIT ${EVERY_PART})`,
+          [after],
+        );
+        const upTo = part?.upTo ?? undefined;
+        if (upTo === undefined) return rows;
+        rows.push(...(yield* read(after, upTo)));
+        after = upTo;
+        yield* Effect.yieldNow;
+      }
+    });
   const letGo = setTimeout(() => {
-    lastEvery = undefined;
+    everyOf = new WeakMap();
     lastFinished = undefined;
     askedOfAdds = new WeakMap();
   }, KEPT_FOR).unref();
-  const everyTask = (kept = false) =>
+  const everyTask = (kept = false): Effect.Effect<EveryTask | undefined, unknown> =>
     Effect.gen(function* () {
       const data = yield* sameData;
       if (data === undefined) return undefined;
-      if (lastEvery?.data === data) {
+      const had = everyOf.get(data);
+      if (had?.every !== undefined) {
         letGo.refresh();
-        return lastEvery.every;
+        return had.every;
       }
       if (kept) return undefined;
-      const rows = asAdded(yield* readLight(withLight));
-      const adds = yield* sql<AddRow>`SELECT * FROM tasks_adds`;
-      const every: EveryTask = {
-        rows,
-        byId: new Map(rows.map((t) => [t.id, t])),
-        adds: new Map(adds.map((a) => [a.key, profileShown(a)])),
-      };
-      lastEvery = { data, every };
-      letGo.refresh();
-      for (const id of keptOffers.keys()) if (!every.byId.has(id)) keptOffers.delete(id);
-      return every;
+      if (had !== undefined) return (yield* Deferred.await(had.under)) ?? (yield* everyTask());
+      // Marked in the step that makes sure of its end, so that no read broken
+      // off leaves a mark the next ones would wait on for good.
+      return yield* Effect.uninterruptibleMask((restore) =>
+        Effect.suspend(() => {
+          if (everyOf.has(data)) return restore(everyTask());
+          const mine: EveryRead = { under: Deferred.makeUnsafe() };
+          everyOf.set(data, mine);
+          return restore(readEvery).pipe(
+            Effect.onExit((exit) => {
+              if (Exit.isSuccess(exit)) {
+                mine.every = exit.value;
+                // Let go of while it was read, it is kept from now on.
+                everyOf.set(data, mine);
+                letGo.refresh();
+              } else if (everyOf.get(data) === mine) everyOf.delete(data);
+              return Deferred.succeed(mine.under, mine.every);
+            }),
+          );
+        }),
+      );
     });
+  const readEvery = Effect.gen(function* () {
+    // The adds first: each task's row looks its add up, by then in memory,
+    // where a look-up of its own would send a hard disk back and forth.
+    const adds = yield* inParts(
+      "tasks_adds",
+      (after, upTo) =>
+        sql<AddRow>`SELECT * FROM tasks_adds WHERE rowid > ${after} AND rowid <= ${upTo}`,
+    );
+    const rows = asAdded(
+      yield* inParts("tasks_tasks", (after, upTo) =>
+        readLight(`${withLight} WHERE t.rowid > ? AND t.rowid <= ?`, [after, upTo]),
+      ),
+    );
+    const every: EveryTask = {
+      rows,
+      byId: new Map(rows.map((t) => [t.id, t])),
+      adds: new Map(adds.map((a) => [a.key, profileShown(a)])),
+    };
+    for (const id of keptOffers.keys()) if (!every.byId.has(id)) keptOffers.delete(id);
+    return every;
+  });
   const asAdded = <T extends LightFacts>(ts: ReadonlyArray<T>) =>
     ts.toSorted(
       (x, y) => x.added - y.added || x.turn_order - y.turn_order || (x.id < y.id ? -1 : 1),
@@ -20675,15 +20744,17 @@ export const makeTasks = (
           unended.set(t.id, waitsLong && w._tag === "unknown" ? { _tag: "unsized" } : w);
         }
       if (endedDone.length > 0) for (const id of yield* endedDuplicates(endedDone)) dropped.add(id);
-      for (const id of sizes.keys()) if (!unended.has(id)) sizes.delete(id);
-      for (const id of beforeRun.keys()) if (!unended.has(id)) beforeRun.delete(id);
-      for (const id of fetchRuns.keys()) if (!unended.has(id)) fetchRuns.delete(id);
-      for (const id of keptDone.keys()) if (!unended.has(id)) keptDone.delete(id);
       // Only a task gone from the database, as this view holds it, and gone
       // in every view still being read: one this view doesn't hold yet may
       // be newer than it, and a read whose view still holds it would keep
       // what it works out under no change.
       const oldest = yield* oldestView;
+      // So with what is kept of one that isn't unended here: one changed
+      // since may have been added, or have begun to fetch, after this view,
+      // and so may one whose change waits for its batch (`readying`).
+      for (const kept of [sizes, beforeRun, fetchRuns, keptDone])
+        for (const id of kept.keys())
+          if (!unended.has(id) && !readying.has(id) && changedAt(id) < oldest) kept.delete(id);
       const there = new Set(rows.map((t) => t.id));
       for (const [id, at] of changes) if (!there.has(id) && at < oldest) changes.delete(id);
       for (const id of gaveWay)
