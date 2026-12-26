@@ -29,6 +29,12 @@ export interface LinkState {
   /** The link it goes on from, once a new one took its own link's place. */
   readonly link?: string;
   /**
+   * No look-up found its file, or nothing is left of it, and its link gives way
+   * to another until one does: its site refused the link, or `link` took its
+   * own link's place so.
+   */
+  readonly first?: true;
+  /**
    * The link before `link`, none for its own, until the first new bytes come
    * through that one: its site's second answer may still refuse it.
    */
@@ -172,6 +178,15 @@ export const newLinkRefused = (
   };
 };
 
+/** It is looked up at `link`, or its own, as one whose file was never found. */
+export const firstLink = (link?: string): LinkState => ({
+  ...(link === undefined ? {} : { link }),
+  first: true,
+});
+
+/** A look-up found its file. */
+export const fileFound = (s: LinkState): LinkState => but(s, "first");
+
 /** A person gave a new link, or asked its own once more (none given). */
 export const personAsks = (s: LinkState, link?: string): LinkState => ({
   // A start over due was its own link's: a new one says for itself whether
@@ -277,6 +292,7 @@ export const restartedLink = (s: LinkState, fresh: boolean): LinkState => {
   const link = (fresh ? s.refused?.link : undefined) ?? s.link;
   return {
     ...(link === undefined ? {} : { link }),
+    ...(s.first === undefined ? {} : { first: true }),
     ...(fresh || s.was === undefined ? {} : { was: s.was }),
     ...(fresh || !hasWaited(s) ? {} : { waited: true }),
     ...(fresh || s.fromLoss === undefined ? {} : { fromLoss: true }),

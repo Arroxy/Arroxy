@@ -210,7 +210,6 @@
     "route_down": "連線路徑無法運作",
     "proxy_unusable": "{why, select, socks4 {Arroxy 不支援 SOCKS4 Proxy} kind {Arroxy 不支援這種類型的 Proxy} unreadable {Arroxy 無法辨識您的 Proxy 位址} other {Arroxy 無法使用您的 Proxy}}",
     "system_proxy_down": "這台電腦的 Proxy 沒有回應",
-    "sign_in": "{why, select, sign_in {正在等待 {site} 的登入} age {年齡限制：請登入 {site}} members {會員專屬：請登入 {site}} premium {Premium 專屬：請登入 {site}} private {私人內容：請登入 {site}} unknown {正在等待 {site} 的登入} connection {正在等待 {site} 的登入} expired {正在等待 {site} 的新登入} chosen {正在等待 {site} 的登入} own_list {正在等待 {site} 的登入} refused {正在等待 {site} 的另一次登入} no_access {正在等待 {site} 的另一個帳戶} account_age {正在等待 {site} 的另一個帳戶} account_members {正在等待 {site} 的另一個帳戶} user_agent {正在等待 {site} 的登入，須來自登入時所用的瀏覽器} other {正在等待 {site} 的登入}}",
     "page_unread": "暫時無法讀取 {site} 頁面",
     "turned_away": "{site} 不讓我們進門",
     "account_check": "{site} 要求您確認是本人",

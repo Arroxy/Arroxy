@@ -210,7 +210,6 @@
     "route_down": "Trasa nie działa",
     "proxy_unusable": "{why, select, socks4 {Arroxy nie obsługuje serwerów proxy SOCKS4} kind {Arroxy nie obsługuje tego typu serwerów proxy} unreadable {Arroxy nie może odczytać adresu Twojego serwera proxy} other {Arroxy nie może użyć Twojego serwera proxy}}",
     "system_proxy_down": "Serwer proxy tego komputera nie odpowiada",
-    "sign_in": "{why, select, sign_in {Oczekiwanie na logowanie do {site}} age {Ograniczenie wiekowe: zaloguj się do {site}} members {Tylko dla członków: zaloguj się do {site}} premium {Tylko z Premium: zaloguj się do {site}} private {Prywatne: zaloguj się do {site}} unknown {Oczekiwanie na logowanie do {site}} connection {Oczekiwanie na logowanie do {site}} expired {Oczekiwanie na ponowne logowanie do {site}} chosen {Oczekiwanie na logowanie do {site}} own_list {Oczekiwanie na logowanie do {site}} refused {Oczekiwanie na inną sesję logowania do {site}} no_access {Oczekiwanie na inne konto w {site}} account_age {Oczekiwanie na inne konto w {site}} account_members {Oczekiwanie na inne konto w {site}} user_agent {Oczekiwanie na logowanie do {site} z tej samej przeglądarki} other {Oczekiwanie na logowanie do {site}}}",
     "page_unread": "Nie można jeszcze odczytać strony {site}",
     "turned_away": "{site} nas nie wpuszcza",
     "account_check": "{site} prosi o potwierdzenie, że to Ty",

@@ -210,7 +210,6 @@
     "route_down": "Il percorso di rete non funziona",
     "proxy_unusable": "{why, select, socks4 {Arroxy non supporta i proxy SOCKS4} kind {Arroxy non supporta questo tipo di proxy} unreadable {Arroxy non riesce a leggere l'indirizzo del tuo proxy} other {Arroxy non può usare il tuo proxy}}",
     "system_proxy_down": "Il proxy di questo computer non risponde",
-    "sign_in": "{why, select, sign_in {In attesa di un accesso a {site}} age {Limiti di età: accedi a {site}} members {Solo per membri: accedi a {site}} premium {Solo con Premium: accedi a {site}} private {Privato: accedi a {site}} unknown {In attesa di un accesso a {site}} connection {In attesa di un accesso a {site}} expired {In attesa di un nuovo accesso a {site}} chosen {In attesa di un accesso a {site}} own_list {In attesa di un accesso a {site}} refused {In attesa di un altro accesso a {site}} no_access {In attesa di un altro account su {site}} account_age {In attesa di un altro account su {site}} account_members {In attesa di un altro account su {site}} user_agent {In attesa di un accesso a {site} da un browser riconosciuto} other {In attesa di un accesso a {site}}}",
     "page_unread": "Non riusciamo ancora a leggere la pagina su {site}",
     "turned_away": "{site} non ci fa entrare",
     "account_check": "{site} chiede di confermare la tua identità",

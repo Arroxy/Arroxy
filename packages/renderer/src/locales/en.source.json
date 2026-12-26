@@ -3602,7 +3602,7 @@
       },
       "paste": {
         "text": "Paste a new link",
-        "note": "Label of the text box for a new link to the same file, where the page the old link came from isn't known."
+        "note": "Label of the text box for a new link to the same file, where it is the first way on: the page the old link came from isn't known, or a sign-in below it is the other way."
       },
       "continue": {
         "text": "Continue",
@@ -3975,7 +3975,7 @@
     },
     "trySameAccount": {
       "text": "Try again",
-      "note": "Button on a download the site refused to the signed-in account, such as a members-only video: once the person has joined, it asks the site once more with the same account."
+      "note": "Button on a download the site refused: to the signed-in account, such as a members-only video, where it asks the site once more with the same account once the person has joined; or a link to a file, which it asks for once more."
     }
   },
   "source": {

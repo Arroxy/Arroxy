@@ -44,7 +44,7 @@ Everyday jobs:
 3. Find out why something is stuck, missing or failed: find tasks, or get one task; its state says why and its actions say what to do.
 4. Pause, resume, retry: get the record, then write the action it offers.
 5. Find a file, and how good it is: get its task. Its outputs name the files, its result's media a video's picture size and codec, its notices what came lower than picked or was left out: no need to probe a video.
-6. A download that waits with link_stopped keeps what it has: ask the person for a new link to the same file, then write the task's new_link action with it. Where the hold then offers start_over, that deletes what it has and downloads the whole file from that link: send it through delete, only on the person's yes.${searched}
+6. A download that waits with link_stopped keeps what it has: ask the person for a new link to the same file, then write the task's new_link action with it. Where the hold then offers start_over, that deletes what it has and downloads the whole file from that link: send it through delete, only on the person's yes. On sign_in with why link_refused or link_refused_signed_in, ask for a new link first, then a sign-in.${searched}
 
 On first start, Arroxy asks a few setup questions, each a notice on get {"ref": {"_tag": "queue"}}: what comes over from an earlier Arroxy (get {"ref": {"_tag": "import"}} shows what would, and its edit brings only what the person picks), where downloads go, and whether it starts at login. Until one is answered, its default holds, so downloads never wait on them. Ask the person, write the action its notice offers, with its folder slot filled where it has one, then get the queue again: the next question may show only after an answer.
 

@@ -393,7 +393,7 @@ What the module running a step answers when the step can't start or go on, such 
 The hold on every step at a site on one route after the site turns Arroxy's requests away until it lets up: a cooldown when it asked Arroxy to slow down, a block when it refused the network itself, as many sites refuse a VPN's, a proxy's or a data centre's address. Waiting or Try now's trial may get past either; a block also lifts on another network, and never by signing in.
 
 **new link**:
-Another address of the same file, which the person gives a download whose own link stopped working, so that it goes on from what it has.
+Another address of the same file, which the person gives a download whose own link stopped working, so that it goes on from what it has, or was refused before the file was found.
 _Avoid_: replacing the link, mirror
 
 **start over**:

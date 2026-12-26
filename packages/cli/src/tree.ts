@@ -1089,7 +1089,10 @@ const reportNewLink = (ref: Obj, answer: unknown, link: string) =>
     // came: begun again, it says so only then.  A hold, or its end, comes first
     // where it doesn't get that far.
     let before: { readonly overs: string; readonly done: number | undefined } | undefined;
+    // Its file wasn't found before this link, so nothing was kept to go on from.
+    let unfound = false;
     const known = (t: Obj) => {
+      if (running(t) && (t["summary"] as Obj | undefined)?.["sort"] === undefined) unfound = true;
       const now = { overs: overs(t), done: keptOf(t as never).done };
       const hold = holdOf(t);
       if (!running(t) || hold?.["movedBy"] === "person") return true;
@@ -1125,6 +1128,7 @@ const reportNewLink = (ref: Obj, answer: unknown, link: string) =>
     const hold = holdOf(task);
     if (hold?.code !== "link_stopped") {
       const goesOn =
+        !unfound &&
         running(task) &&
         hold === undefined &&
         !paused(task) &&

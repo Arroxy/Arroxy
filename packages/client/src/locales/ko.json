@@ -210,7 +210,6 @@
     "route_down": "선택한 네트워크 경로가 작동하지 않습니다",
     "proxy_unusable": "{why, select, socks4 {Arroxy는 SOCKS4 프록시를 지원하지 않습니다} kind {Arroxy는 이 유형의 프록시를 지원하지 않습니다} unreadable {Arroxy에서 프록시 주소를 인식할 수 없습니다} other {Arroxy에서 설정된 프록시를 사용할 수 없습니다}}",
     "system_proxy_down": "이 컴퓨터의 프록시에 연결할 수 없습니다",
-    "sign_in": "{why, select, sign_in {{site} 로그인 대기 중} age {연령 제한: {site} 로그인 필요} members {멤버 전용: {site} 로그인 필요} premium {Premium 전용: {site} 로그인 필요} private {비공개: {site} 로그인 필요} unknown {{site} 로그인 대기 중} connection {{site} 로그인 대기 중} expired {{site} 새 로그인 대기 중} chosen {{site} 로그인 대기 중} own_list {{site} 로그인 대기 중} refused {{site} 다시 로그인 대기 중} no_access {{site}의 다른 계정 대기 중} account_age {{site}의 다른 계정 대기 중} account_members {{site}의 다른 계정 대기 중} user_agent {{site}에서 인식하는 브라우저의 로그인 대기 중} other {{site} 로그인 대기 중}}",
     "page_unread": "아직 {site} 페이지를 읽을 수 없습니다",
     "turned_away": "{site}에서 들여보내 주지 않았습니다",
     "account_check": "{site}에서 본인 확인을 요청합니다",

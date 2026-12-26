@@ -210,7 +210,6 @@
     "route_down": "La route réseau est coupée",
     "proxy_unusable": "{why, select, socks4 {Arroxy ne prend pas en charge les proxys SOCKS4} kind {Arroxy ne prend pas en charge ce type de proxy} unreadable {Arroxy ne parvient pas à lire l'adresse de votre proxy} other {Arroxy ne peut pas utiliser votre proxy}}",
     "system_proxy_down": "Le proxy de cet ordinateur ne répond pas",
-    "sign_in": "{why, select, sign_in {En attente d’une connexion à {site}} age {Limite d’âge : connectez-vous à {site}} members {Réservé aux membres : connectez-vous à {site}} premium {Premium uniquement : connectez-vous à {site}} private {Privé : connectez-vous à {site}} unknown {En attente d’une connexion à {site}} connection {En attente d’une connexion à {site}} expired {En attente d’une nouvelle connexion à {site}} chosen {En attente d’une connexion à {site}} own_list {En attente d’une connexion à {site}} refused {En attente d’une autre connexion à {site}} no_access {En attente d’un autre compte sur {site}} account_age {En attente d’un autre compte sur {site}} account_members {En attente d’un autre compte sur {site}} user_agent {En attente d’une connexion à {site} depuis un navigateur reconnu} other {En attente d’une connexion à {site}}}",
     "page_unread": "Impossible de lire la page {site} pour l’instant",
     "turned_away": "{site} nous a fermé la porte",
     "account_check": "{site} veut que vous confirmiez votre identité",

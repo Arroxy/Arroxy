@@ -174,6 +174,8 @@ import {
   againAfterLoss,
   driveLost,
   linkStopped,
+  fileFound,
+  firstLink,
   newLinkRefused,
   onItsOwn,
   personAsks,
@@ -6754,12 +6756,13 @@ export const makeTasks = (
   // probe gets it.
   const markGone = (t: TaskRow, at: Micros) =>
     Effect.gen(function* () {
-      const r = sites().rules.recognize(inputUrl(t));
+      const link = linkNow(t);
+      const r = sites().rules.recognize(link);
       const item =
         t.item_site !== null && t.item_id !== null
           ? { site: t.item_site, id: t.item_id }
           : ((yield* lists.decisionOf(t.id))?.leadsTo ?? (r._tag === "link" ? r.item : undefined));
-      if (item !== undefined) yield* library.markGone(item, inputUrl(t), at);
+      if (item !== undefined) yield* library.markGone(item, link, at);
     });
 
   // Whether a rework of `t` ends with the file still lacking subtitles it is
@@ -7412,7 +7415,7 @@ export const makeTasks = (
         task: t.id,
         epoch: t.epoch,
         add: t.add_key,
-        link: inputUrl(t),
+        link: linkNow(t),
         ended: t.ended !== null,
         paused: pausedOf(t, a, q, "turn", rest) !== undefined,
         pausedAsking: pausedOf(t, a, q, askingLane, rest) !== undefined,
@@ -8066,12 +8069,15 @@ export const makeTasks = (
       }
     });
 
-  const onProbeEnd = (step: StepRef) =>
+  // `asked`: the link that had taken its own one's place as it was asked: an
+  // answer that a new link overtook says nothing.
+  const onProbeEnd = (step: StepRef, asked: string | undefined) =>
     landing(step, (ended: SiteEnded<Probed>) =>
       Effect.gen(function* () {
         const e = probeEnd(ended);
         const t = yield* current(step);
         if (t === undefined) return;
+        if (linkStateOf(t).link !== asked) return yield* advanceU(t.id);
         if (e._tag === "done") {
           // The library type's Automatic pick is stored once per top-level
           // task, even when a set type beats it, and kept through restarts
@@ -8102,6 +8108,8 @@ export const makeTasks = (
           yield* sql.withTransaction(
             Effect.gen(function* () {
               yield* storeProbed(t, item, offer, e.value.fetchData);
+              const link = linkStateOf(t);
+              if (link.first === true) yield* writeLinkState(t, fileFound(link));
               yield* lineUp(t, as);
               if (offer.list === undefined) yield* copyOnceKnown(as, a, item);
               if (
@@ -8151,8 +8159,12 @@ export const makeTasks = (
           yield* hub.publish({ type: "task", key: t.id });
           return yield* probedTop(t.id);
         }
-        if (e._tag === "hold") return yield* readyHeld(t, step, e.hold);
-        const site = sites().rules.recognize(inputUrl(t));
+        if (e._tag === "hold") {
+          // Paused or failed since, it takes another link as it did here.
+          if (refusesLink(e.hold)) yield* writeLinkState(t, { ...linkStateOf(t), first: true });
+          return yield* readyHeld(t, step, e.hold);
+        }
+        const site = sites().rules.recognize(linkNow(t));
         const failure =
           e._tag === "gone" ? goneAt(site._tag === "link" ? site.site : "") : e.failure;
         // A name not found may be the connection's doing, and come back.
@@ -8221,6 +8233,9 @@ export const makeTasks = (
       yield* advanceU(t.id, step);
     });
 
+  // The waits for a sign-in that a new link gets past too.
+  const refusedLinks: ReadonlySet<unknown> = new Set(["link_refused", "link_refused_signed_in"]);
+  const refusesLink = (h: Hold) => h.code === "sign_in" && refusedLinks.has(h.params.why);
   const needsPerson = (h: Hold) => holds[h.code].fixed?.["movedBy"] === "person";
   // The holds of a site that doesn't answer, or not now, which would keep a
   // person who gave a new link from giving a better one.
@@ -8355,13 +8370,10 @@ export const makeTasks = (
       // Nothing is left to go on with, or nobody knows what fetched it: the
       // link is looked up as any download's is.
       if (by === undefined || !(yield* holdsFiles(t.id))) {
-        const link = s.tries ?? s.link;
         yield* sql.withTransaction(
           Effect.andThen(
             sql`DELETE FROM tasks_offers WHERE task = ${t.id} AND epoch = ${t.epoch}`,
-            sql`UPDATE tasks_tasks
-              SET link_state = ${link === undefined ? null : JSON.stringify({ link })}
-              WHERE id = ${t.id} AND epoch = ${t.epoch}`,
+            writeLinkState(t, firstLink(s.tries ?? s.link)),
           ),
         );
         return yield* goOn;
@@ -10409,7 +10421,7 @@ export const makeTasks = (
               ? { watching: true }
               : {}),
           },
-          onProbeEnd(step),
+          onProbeEnd(step, linkStateOf(t).link),
           extra,
           tryAt,
         );
@@ -13521,7 +13533,8 @@ export const makeTasks = (
           }
         }
       return yield* Effect.forEach(
-        fixes.filter((a) => !verbs.some((v) => v.code === a["code"])),
+        // One new link is one download's.
+        fixes.filter((a) => a["code"] !== "new_link" && !verbs.some((v) => v.code === a["code"])),
         (a) =>
           Effect.gen(function* () {
             const call = a["call"] as Obj | undefined;
@@ -14356,20 +14369,41 @@ export const makeTasks = (
       yield* hub.publish({ type: "task", key: id });
     });
 
+  // Whether no look-up found its file and its link gives way to another: its
+  // site refused the link (`refusesLink`), or nothing is known of it
+  // (`LinkState.first`), whatever became of it since, a failure included.
+  const unfound = (t: TaskFacts) => {
+    if (probed(t) || (t.ended !== null && t.end_state !== "failed")) return false;
+    if (linkStateOf(t).first === true) return true;
+    const h = t.ended === null ? dispatcher().lastHold(stepRef(t, "probe")) : undefined;
+    return h !== undefined && refusesLink(h);
+  };
+  // What becomes of a new link given to it, as of an added one: before its file
+  // is found, only one that names one item, as its own did.
+  const newLinkTaken = (t: TaskFacts, url: string) => {
+    const [k] = takings([{ _tag: "link", url }]);
+    return k?._tag === "kept" && (probed(t) || k.link.names === "item")
+      ? k.link.cleaned
+      : undefined;
+  };
   // "This download takes this link" (ARCHITECTURE.md, Tasks): a file's
   // download that isn't fetching now looks `link` up next, and goes on from
   // what it holds, or stays as it was with the reason
   // (`onLinkLookedUp`).  A failed one is tried again first, and one its own
   // want pauses goes.  Its own link given again is a given one too: where its
-  // site can't go on, it is refused, never started over unasked.
+  // site can't go on, it is refused, never started over unasked.  One whose
+  // file was never found (`unfound`) has nothing to go on from: the link takes
+  // its own one's place.
   const takesLink = (t: TaskFacts) =>
-    !ownFile(t) || t.rework !== null
-      ? Effect.succeed(false)
-      : t.ended === null
-        ? Effect.succeed(!runningStep(stepRef(t, "fetch")) && t.delivered === 0)
-        : t.end_state === "failed"
-          ? holdsFiles(t.id)
-          : Effect.succeed(false);
+    unfound(t)
+      ? Effect.succeed(true)
+      : !ownFile(t) || t.rework !== null
+        ? Effect.succeed(false)
+        : t.ended === null
+          ? Effect.succeed(!runningStep(stepRef(t, "fetch")) && t.delivered === 0)
+          : t.end_state === "failed"
+            ? holdsFiles(t.id)
+            : Effect.succeed(false);
   // `over`: the file begins again from it, by the person's press.
   const takeLink = (id: string, link: string, session: Session, over = false) =>
     Effect.gen(function* () {
@@ -14378,6 +14412,7 @@ export const makeTasks = (
       // Counted though the link is the one it has, as when a stopped download's
       // own link is added again.
       yield* touch({ id });
+      const first = unfound(had);
       if (had.ended !== null && !(yield* restart(id, session, false))) return;
       const t = yield* taskRow(id);
       if (t === undefined) return;
@@ -14386,7 +14421,10 @@ export const makeTasks = (
       yield* dispatcher().withdraw(step);
       if (runningStep(step)) yield* stopStep(step);
       const s = linkStateOf(t);
-      yield* writeLinkState(t, over ? startsOver(s, link) : personAsks(s, link));
+      yield* writeLinkState(
+        t,
+        first ? firstLink(link) : over ? startsOver(s, link) : personAsks(s, link),
+      );
       // As Try now: what holds its site's next request is passed once.
       yield* sql`UPDATE tasks_tasks SET try_at = ${yield* stamp}, revision = revision + 1
         WHERE id = ${id}`;
@@ -15966,7 +16004,7 @@ export const makeTasks = (
             ? t.end_state === "done"
               ? "ended"
               : "not_settable"
-            : takings([{ _tag: "link", url: p.newLink }])[0]?._tag !== "kept"
+            : newLinkTaken(t, p.newLink) === undefined
               ? "ignored_input"
               : "apply",
         );
@@ -16383,7 +16421,11 @@ export const makeTasks = (
               _tag: "skipped",
               code: "ignored_input",
               params: {
-                reason: k?._tag === "ignored" ? { code: k.code, params: k.params } : {},
+                // One that names a list, where only a file's will do, is none too.
+                reason:
+                  k?._tag === "ignored"
+                    ? { code: k.code, params: k.params }
+                    : { code: "not_media", params: {} },
               },
               path: ["newLink"],
             } as const;
@@ -16836,8 +16878,8 @@ export const makeTasks = (
             paths.push(["tryAt"]);
           }
           if (p.newLink !== undefined && next("newLink") === "apply") {
-            const [k] = takings([{ _tag: "link", url: p.newLink }]);
-            if (!dry && k?._tag === "kept") yield* takeLink(m.id, k.link.cleaned, session);
+            const link = newLinkTaken(t, p.newLink);
+            if (!dry && link !== undefined) yield* takeLink(m.id, link, session);
             paths.push(["newLink"]);
           }
           if (p.want !== undefined) {
@@ -17949,11 +17991,11 @@ export const makeTasks = (
     };
   };
 
-  // A new link to the file whose link stopped working, in the call's slot.
   // Whether a download offers a new link beside its wait: one that waits for
   // a link that works, while it is paused or held on what the link last asked
-  // needs, such as a sign-in; and one that went on, once that link's site went
-  // quiet or asked for a sign-in before new bytes came.
+  // needs, such as a sign-in; one that went on, once that link's site went
+  // quiet, blocked it or asked for a sign-in before new bytes came; and one
+  // whose file the last one given didn't lead to either, failed ones included.
   // None where its hold offers one itself.
   const wantsAnotherLink = (
     t: TaskFacts,
@@ -17968,14 +18010,23 @@ export const makeTasks = (
       const s = linkStateOf(t);
       const hold = wait?.hold;
       if (hold?.actions.some((a) => a["code"] === "new_link") === true) return false;
+      const paused = wait?._tag === "paused";
+      const asks =
+        hold !== undefined &&
+        (["sign_in", "blocked", "page_unread"].includes(hold.code) ||
+          siteAway.has(hold.code as Hold["code"]));
       const wants =
-        s.stopped !== undefined
-          ? wait?._tag === "paused" || hold !== undefined
-          : s.waited === true &&
-            hold !== undefined &&
-            (hold.code === "sign_in" || siteAway.has(hold.code as Hold["code"]));
-      return wants && t.ended === null && (yield* takesLink(t));
+        t.ended !== null
+          ? unfound(t)
+          : s.stopped !== undefined
+            ? paused || hold !== undefined
+            : s.waited === true
+              ? asks
+              : s.first === true && (paused || asks);
+      return wants && (yield* takesLink(t));
     });
+  // A new link to the file whose link stopped working, or was refused, in the
+  // call's slot.
   const newLinkAction = (t: TaskRow) => ({
     code: "new_link",
     message: actionMessage("new_link"),
@@ -18469,10 +18520,12 @@ export const makeTasks = (
     // but where only a source that knows its browser helps.
     sign_in: (p, t, c) => {
       const site = String(p["site"]);
-      if (c.off.has(site)) return [turnOnSignIn(p, t, false)];
+      // An expired link is likelier than a file only accounts see.
+      const link = refusedLinks.has(p["why"]) ? [newLinkAction(t)] : [];
+      if (c.off.has(site)) return [...link, turnOnSignIn(p, t, false)];
       if (p["why"] === "user_agent") return [signInAction("sign_in", p, exploreOf)];
       const fixes =
-        p["why"] === "refused"
+        p["why"] === "refused" || p["why"] === "link_refused_signed_in"
           ? [
               signInAction("sign_in", p, c.sources),
               signInAction("sign_in_other_account", p, c.sources),
@@ -18485,7 +18538,7 @@ export const makeTasks = (
                   signInAction("sign_in_other_account", p, c.sources),
                 ]
               : [signInAction("sign_in", p, c.sources)];
-      return [...fixes, ...c.offers(site)];
+      return [...link, ...fixes, ...c.offers(site)];
     },
     // Try now, the task's own action, comes first; a sign-in is the smaller
     // choice.  A user's own downloader is theirs to update or give up.
@@ -20488,7 +20541,11 @@ export const makeTasks = (
                 ...(hadHere === 0 ? {} : { had: hadHere }),
               },
             };
-      const name = taskNameOf(summary, t);
+      // A new link that took its own one's place is its link now, but in an
+      // open paste, whose rows clients tell by the link pasted.
+      const moved = linkStateOf(t).link !== undefined && t.quiet !== 1;
+      const input = moved ? { ...inputShown(t), url: linkNow(t) } : inputShown(t);
+      const name = taskNameOf(summary, moved ? { ...t, input: JSON.stringify(input) } : t);
       const lead = leadOutput(summary);
       // The result a transcript's own task added to, and the file it made
       // there: none where only a later task made one after all.
@@ -20669,7 +20726,7 @@ export const makeTasks = (
         ...(t.want === null || t.want_at === null
           ? {}
           : { wantStamp: stampOf(t.want_at, t.want_device, t.want_client ?? "core") }),
-        input: inputShown(t),
+        input,
         ...(t.input_index === null ? {} : { inputIndex: t.input_index }),
         ...(continues === undefined ? {} : { continues }),
         add: t.add_key,

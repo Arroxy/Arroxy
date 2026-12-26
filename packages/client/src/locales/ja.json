@@ -210,7 +210,6 @@
     "route_down": "経路が使用できません",
     "proxy_unusable": "{why, select, socks4 {Arroxy は SOCKS4 プロキシに対応していません} kind {Arroxy はこの種類のプロキシに対応していません} unreadable {Arroxy でプロキシのアドレスを読み取れません} other {Arroxy で、設定されているプロキシを使用できません}}",
     "system_proxy_down": "このコンピューターのプロキシが応答しません",
-    "sign_in": "{why, select, sign_in {{site} へのログインを待機中} age {年齢制限：{site} にログイン} members {メンバー限定：{site} にログイン} premium {Premium限定：{site} にログイン} private {非公開：{site} にログイン} unknown {{site} へのログインを待機中} connection {{site} へのログインを待機中} expired {{site} への再ログインを待機中} chosen {{site} へのログインを待機中} own_list {{site} へのログインを待機中} refused {{site} への別のログインを待機中} no_access {{site} の別のアカウントを待機中} account_age {{site} の別のアカウントを待機中} account_members {{site} の別のアカウントを待機中} user_agent {{site} が認識するブラウザーからのログインを待機中} other {{site} へのログインを待機中}}",
     "page_unread": "まだ{site}を読み込めません",
     "turned_away": "{site}に入れてもらえませんでした",
     "account_check": "{site}が本人確認を求めています",

@@ -67,7 +67,7 @@ import { siteWaitOf } from "@/view/siteWait";
 import { SiteWaitCard } from "./SiteWaitCard";
 import { SongLyrics } from "./SongLyrics";
 import { LinkStoppedCard, useNewLink, webPage } from "./LinkStoppedCard";
-import { anotherLinkOf, stoppedCardOf } from "@/view/linkStopped";
+import { anotherLinkOf, refusedLinkOf, stoppedCardOf } from "@/view/linkStopped";
 import {
   actionKey,
   ofList,
@@ -283,11 +283,21 @@ export function TaskDetails({
   const hold =
     siteWait?.hold ??
     (held && (asking || (!goesPast && x.holdHelp(held) !== undefined)) ? held : undefined);
-  const holdActions = hold?.actions ?? [];
+  // The card has a field for the new link the hold asks for, not a button to it.
+  const refusedLink = refusedLinkOf(t);
+  const holdActions = (hold?.actions ?? []).filter(
+    (a) => refusedLink === undefined || a.code !== "new_link",
+  );
   const stopped = stoppedCardOf(t);
   const another = anotherLinkOf(t);
   // A link the download went on with leaves the field for the next.
-  const wentOn = stopped === undefined && another === undefined && !checksLink(t);
+  // While a first look-up runs, nothing is known of the link yet.
+  const wentOn =
+    stopped === undefined &&
+    another === undefined &&
+    refusedLink === undefined &&
+    t.summary?.sort !== undefined &&
+    !checksLink(t);
   useEffect(() => {
     if (wentOn) newLinkField.setLink("");
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- once, as it goes on
@@ -660,6 +670,9 @@ export function TaskDetails({
           <div className="flex flex-col gap-2 rounded-lg border p-3 text-sm">
             {stateLine(cardSt)}
             {help ? <p className="text-muted-foreground">{help}</p> : null}
+            {refusedLink ? (
+              <LinkStoppedCard stopped={refusedLink} first field={newLinkField} focus={newLink} />
+            ) : null}
             {triedList}
             {fix ? (
               <div className="flex flex-wrap items-center gap-2">

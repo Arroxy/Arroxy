@@ -96,6 +96,7 @@ export function LinkStoppedCard({
   stopped,
   status,
   restarts,
+  first,
   field: { link, setLink, give, startOver, separately, busy, given, settled },
   focus,
 }: {
@@ -104,6 +105,8 @@ export function LinkStoppedCard({
   status?: React.ReactNode;
   /** Its site can't start in the middle, so a new link there starts it over. */
   restarts?: boolean;
+  /** Under another card's words, the field is the first way on, not the other. */
+  first?: boolean;
   field: NewLinkField;
   focus: object | undefined;
 }) {
@@ -172,7 +175,11 @@ export function LinkStoppedCard({
           }}
         >
           <Label htmlFor={id} className="text-xs font-normal text-muted-foreground">
-            {x.t(from || status === undefined ? "details.link.orPaste" : "details.link.paste")}
+            {x.t(
+              from || (status === undefined && first !== true)
+                ? "details.link.orPaste"
+                : "details.link.paste",
+            )}
           </Label>
           <div className="flex items-center gap-2">
             <Input

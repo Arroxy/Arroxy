@@ -2743,6 +2743,11 @@ const elsewhere = ["pick_cookies_file", "sign_in_in_window"] as const;
 // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
 it.effect.each([
   { why: "refused", off: false, fixes: ["sign_in", "sign_in_other_account", ...elsewhere] },
+  {
+    why: "link_refused_signed_in",
+    off: false,
+    fixes: ["new_link", "sign_in", "sign_in_other_account", ...elsewhere],
+  },
   { why: "no_access", off: false, fixes: ["sign_in_other_account", ...elsewhere] },
   { why: "account_age", off: false, fixes: ["get_access", "sign_in_other_account", ...elsewhere] },
   {
@@ -8054,6 +8059,69 @@ it.effect(
       expect(own.link).toBe("https://fake.test/one");
       yield* f.looked(own, f.offer("os.iso", 10), "yes");
       expect((yield* Queue.take(h.fetches)).more?.own?.fresh).toBe(false);
+    }),
+);
+
+// Bug: an expired link offered only a sign-in, so its download was added anew
+// from a new link, its folder and choices set again.
+it.effect(
+  "a download whose site refuses its link to a file at once takes a new link, before a sign-in, and another where that one leads to nothing, and keeps its folder; a list is no new link; and Try now on all that wait so asks each again",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const folder = path.join(h.dir, "mine");
+      const refused = Effect.gen(function* () {
+        h.probeHolds.next = {
+          code: "sign_in",
+          params: { site: "fake.test", why: "link_refused", tried: [] },
+          since: 0,
+          keys: ["never"],
+          startNow: false,
+          tryNow: true,
+        };
+        const { id } = yield* h.add({ choices: { folder } });
+        const r = yield* h.until(id, (x) => x["state"]["wait"]?.["hold"]?.["code"] === "sign_in");
+        return { id, hold: r["state"]["wait"]["hold"] as Rec };
+      });
+      const a = yield* refused;
+      expect(codesOf(a.hold).slice(0, 2)).toEqual(["new_link", "sign_in"]);
+      const list = "https://www.youtube.com/playlist?list=PLabcdefghijklmnop";
+      const none = yield* h.call("edit", {
+        batch: [{ ref: { _tag: "task", id: a.id }, patch: { newLink: list } }],
+      });
+      expect(none["results"][0]["skipped"]).toMatchObject([
+        { code: "ignored_input", params: { reason: { code: "not_media" } } },
+      ]);
+      yield* h.write(a.id, { newLink: "https://fake.test/wrong" });
+      const wrong = yield* Queue.take(h.probes);
+      expect([wrong.step.task, wrong.link]).toEqual([a.id, "https://fake.test/wrong"]);
+      yield* wrong.end({ _tag: "gone" });
+      const failed = yield* h.until(a.id, (x) => x["state"]["_tag"] === "failed");
+      expect(codesOf(failed)).toContain("new_link");
+      expect(failed["name"]).toBe("https://fake.test/wrong");
+      yield* h.write(a.id, { newLink: "https://fake.test/new" });
+      const look = yield* Queue.take(h.probes);
+      expect([look.step.task, look.link]).toEqual([a.id, "https://fake.test/new"]);
+      yield* h.probed(look, separate, "fake", "new");
+      expect((yield* Queue.take(h.fetches)).step.task).toBe(a.id);
+      const found = yield* h.record(a.id);
+      expect(found["resolved"]["folder"]).toMatchObject({ value: folder });
+      expect(codesOf(found)).not.toContain("new_link");
+
+      const all = [yield* refused, yield* refused].map((x) => x.id);
+      const set = yield* h.call("find", {
+        of: {
+          _tag: "task",
+          where: { trouble: [{ of: "hold", code: "sign_in", about: "fake.test" }] },
+        },
+      });
+      const actions = set["actions"] as ReadonlyArray<Rec>;
+      expect(codesOf(set)).not.toContain("new_link");
+      const tryNow = actions.find((x) => x["code"] === "try_now")!;
+      expect(tryNow["reach"]).toMatchObject({ count: 2 });
+      yield* h.call("edit", { batch: tryNow["call"]["batch"] });
+      const asked = [yield* Queue.take(h.probes), yield* Queue.take(h.probes)];
+      expect(asked.map((c) => c.step.task).sort()).toEqual(all.sort());
     }),
 );
 

@@ -311,6 +311,9 @@ export const TryAnswer = enumOf("TryAnswer", {
 // Why a step goes on signed in, and a sign-in is waited for: the site said
 // so (`sign_in`, `age`, `members`, `premium`, `private`), every downloader had its turn
 // (`unknown`, or `connection` when the site turned the connection away), the
+// site refused a person's link to a file with no more than a status
+// (`link_refused`, or `link_refused_signed_in` where the site has a sign-in,
+// tried or not to be tried now), which a new link gets past as well, the
 // sign-in expired, the user chose signed-in downloads, the item is an
 // account's own list, or the site refused the account it had (`refused`,
 // `no_access`, `account_age`, `account_members`, `user_agent`), which only
@@ -323,6 +326,9 @@ export const SignInWhy = enumOf("SignInWhy", {
   premium: "The site plays this only to its Premium members",
   private: "The site shows this only to accounts its owner lets in",
   unknown: "No downloader got this signed out, and the cause isn't known",
+  link_refused: "The site refused this link to a file and gave no reason: it may have expired",
+  link_refused_signed_in:
+    "The site refused this link to a file though it has a sign-in: it may have expired",
   connection: "The site turned this computer's connection away while it wasn't signed in",
   expired: "The sign-in has expired",
   chosen: "The user chose to download from this site signed in",
@@ -2454,7 +2460,8 @@ export const actions = {
     page: OwnText.annotateKey({ description: "The repository's page" }),
   }),
   pick_folder: a("Pick a folder", {}, "input"),
-  // A new link to the file whose own stopped working, in the edit's `newLink`.
+  // A new link to the file whose own stopped working or was refused, in the
+  // edit's `newLink`.
   new_link: a("New link", {}, "input"),
   sign_in: a("Sign in to {site}", signInParams, "none"),
   sign_in_other_account: a("Sign in to {site} with another account", signInParams, "none"),

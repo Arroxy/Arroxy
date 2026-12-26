@@ -474,7 +474,14 @@ export const statusOf = (t: Task, where: "row" | "pane" = "row"): Status => {
 
 // Why a sign-in is waited for, where that is the one item's own (contract
 // `SignInWhy`): downloads that wait for the same sign-in differ in it.
-const itemWhys: ReadonlySet<unknown> = new Set(["age", "members", "premium", "private"]);
+const itemWhys: ReadonlySet<unknown> = new Set([
+  "age",
+  "members",
+  "premium",
+  "private",
+  "link_refused",
+  "link_refused_signed_in",
+]);
 
 /**
  * A trouble's line (GLOSSARY.md, trouble), as a row that stands for all
@@ -540,17 +547,23 @@ export const triesFirst = (hold: { readonly code: string } | undefined): boolean
   hold?.code === "page_unread" || hold?.code === "turned_away";
 
 /**
- * Whether Try now passes a wait for a sign-in by asking once more with the
- * account the site refused, rather than without one.
+ * Whether Try now passes a wait for a sign-in by asking the same once more, with
+ * the account the site refused or for the link it refused, rather than without
+ * a sign-in the wait was for.
  */
 export const triesSameAccount = (hold: {
   readonly code: string;
   readonly params?: unknown;
 }): boolean =>
   hold.code === "sign_in" &&
-  ["refused", "no_access", "account_age", "account_members"].includes(
-    String((hold.params as { readonly why?: unknown } | undefined)?.why),
-  );
+  [
+    "refused",
+    "no_access",
+    "account_age",
+    "account_members",
+    "link_refused",
+    "link_refused_signed_in",
+  ].includes(String((hold.params as { readonly why?: unknown } | undefined)?.why));
 
 /**
  * A trouble's fixes among the actions on its set: what the details of

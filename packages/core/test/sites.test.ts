@@ -2483,6 +2483,35 @@ it.effect(
     }),
 );
 
+// Bug: an expired link to a file only asked for a sign-in, which no expired
+// link gets past.
+it.effect(
+  "a link to a file that its site refuses with only a status waits as a refused link where a person gave it, and for a sign-in where it is a list's",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const error = failing({ _tag: "cooldown", on: "site", blocked: true, oneFile: true });
+      const waits = (task: string, x: { readonly fromList?: true } = {}) =>
+        Effect.gen(function* () {
+          yield* TestClock.adjust("1 minute");
+          expect(yield* h.probe(task, `https://example.org/${task}.iso`, x)).toEqual({
+            _tag: "started",
+          });
+          const { e } = yield* h.finish(yield* h.call, { error });
+          return (e as { readonly hold: Hold }).hold;
+        });
+      expect(yield* waits("a")).toMatchObject({
+        code: "sign_in",
+        params: { site: "example.org", why: "link_refused" },
+        tryNow: true,
+      });
+      expect(yield* waits("b", { fromList: true })).toMatchObject({
+        code: "sign_in",
+        params: { why: "unknown" },
+      });
+    }),
+);
+
 // Bug: YouTube's refusal of a request it can't verify, for want of a site
 // proof, read only as "YouTube refused this network", whose help sent the
 // person to change networks; yt-dlp's 403 reads the same for both.
@@ -10076,6 +10105,21 @@ const fileSetup = Effect.gen(function* () {
 });
 const started = { _tag: "started" };
 const waitsForPerson = { _tag: "hold", hold: { code: "sign_in", tryNow: true } };
+
+// Bug: with a sign-in at the site, an expired link to a file asked for another
+// sign-in alone.
+it.effect(
+  "a link to a file that its site refuses with the account too waits as a refused link, for a person who is signed in there",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* fileSetup;
+      yield* h.signIn("v");
+      yield* h.refusedOut("a");
+      expect(yield* h.account("a", "refuses")).toMatchObject({
+        hold: { code: "sign_in", params: { why: "link_refused_signed_in" }, tryNow: true },
+      });
+    }),
+);
 
 // Bug: a dead link that tried the account first held up every good one.
 // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each

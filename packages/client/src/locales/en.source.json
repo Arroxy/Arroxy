@@ -825,8 +825,8 @@
       "note": "Queue status: Arroxy follows the computer's own proxy setting (often turned on by a VPN app), and that proxy doesn't accept connections, so downloads wait until it does or the setting changes."
     },
     "sign_in": {
-      "text": "{why, select, sign_in {Waiting for a sign-in to {site}} age {Age-restricted: sign in to {site}} members {Members only: sign in to {site}} premium {Premium only: sign in to {site}} private {Private: sign in to {site}} unknown {Waiting for a sign-in to {site}} connection {Waiting for a sign-in to {site}} expired {Waiting for a new sign-in to {site}} chosen {Waiting for a sign-in to {site}} own_list {Waiting for a sign-in to {site}} refused {Waiting for another sign-in to {site}} no_access {Waiting for another account at {site}} account_age {Waiting for another account at {site}} account_members {Waiting for another account at {site}} user_agent {Waiting for a sign-in to {site} from its browser} other {Waiting for a sign-in to {site}}}",
-      "note": "Queue status: the task waits for the person to sign in. {why} is why: age, members, premium and private name in a word or two what the site said of the video, then what to do, and are kept as short as the English; premium is the site's paid plan, such as YouTube Music Premium; expired means a sign-in that worked has stopped working, so a new one is needed. {site} is the website's name."
+      "text": "{why, select, sign_in {Waiting for a sign-in to {site}} age {Age-restricted: sign in to {site}} members {Members only: sign in to {site}} premium {Premium only: sign in to {site}} private {Private: sign in to {site}} unknown {Waiting for a sign-in to {site}} link_refused {{site} refused this link} link_refused_signed_in {{site} refused this link} connection {Waiting for a sign-in to {site}} expired {Waiting for a new sign-in to {site}} chosen {Waiting for a sign-in to {site}} own_list {Waiting for a sign-in to {site}} refused {Waiting for another sign-in to {site}} no_access {Waiting for another account at {site}} account_age {Waiting for another account at {site}} account_members {Waiting for another account at {site}} user_agent {Waiting for a sign-in to {site} from its browser} other {Waiting for a sign-in to {site}}}",
+      "note": "Queue status: the task waits for the person to sign in. {why} is why: age, members, premium and private name in a word or two what the site said of the video, then what to do, and are kept as short as the English; premium is the site's paid plan, such as YouTube Music Premium; expired means a sign-in that worked has stopped working, so a new one is needed; link_refused and link_refused_signed_in mean the site turned down a link to a file, which has probably expired. {site} is the website's name."
     },
     "page_unread": {
       "text": "Can't read {site} yet",
@@ -3434,6 +3434,14 @@
       "unknown": {
         "text": "Arroxy couldn't get this from {site} without a sign-in. {site} may show it only to signed-in people. Sign in to {site}, and the download goes on by itself.",
         "note": "Help sentence under a paused download: no downloader could read the page while signed out, and the cause is a guess, not the site's own word; signing in may help and the download then continues automatically. {site} is the website's name."
+      },
+      "link_refused": {
+        "text": "The link may have expired: get a new one from the page it came from. If {site} shows this file only to signed-in people, sign in there instead, and the download goes on by itself.",
+        "note": "Help sentences under a waiting download of a file, under '{site} refused this link': the site turned the link down and gave no reason. Links to files often stop working after some hours, so a new link comes first; below is a field to paste it in, then a sign-in button. {site} is the website's name."
+      },
+      "link_refused_signed_in": {
+        "text": "The link may have expired: get a new one from the page it came from. If this file needs another account, sign in with that one instead.",
+        "note": "Help sentences under a waiting download of a file, under '{site} refused this link', for a person who is signed in at that site: the site turned the link down and gave no reason. Links to files often stop working after some hours, so a new link comes first; below is a field to paste it in, then sign-in buttons."
       },
       "connection": {
         "text": "{site} is turning away this computer's connection while it isn't signed in. Sign in to {site}, and the download goes on by itself.",

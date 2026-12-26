@@ -210,7 +210,6 @@
     "route_down": "Die Route ist unterbrochen",
     "proxy_unusable": "{why, select, socks4 {Arroxy unterstützt keine SOCKS4-Proxys} kind {Arroxy unterstützt diese Art von Proxy nicht} unreadable {Arroxy kann die Adresse Ihres Proxys nicht lesen} other {Arroxy kann Ihren Proxy nicht verwenden}}",
     "system_proxy_down": "Der Proxy dieses Computers antwortet nicht",
-    "sign_in": "{why, select, sign_in {Warten auf Anmeldung bei {site}} age {Altersbeschränkt: bei {site} anmelden} members {Nur für Mitglieder: bei {site} anmelden} premium {Nur mit Premium: bei {site} anmelden} private {Privat: bei {site} anmelden} unknown {Warten auf Anmeldung bei {site}} connection {Warten auf Anmeldung bei {site}} expired {Warten auf neue Anmeldung bei {site}} chosen {Warten auf Anmeldung bei {site}} own_list {Warten auf Anmeldung bei {site}} refused {Warten auf eine andere Anmeldung bei {site}} no_access {Warten auf ein anderes Konto bei {site}} account_age {Warten auf ein anderes Konto bei {site}} account_members {Warten auf ein anderes Konto bei {site}} user_agent {Warten auf Anmeldung bei {site} über einen bekannten Browser} other {Warten auf Anmeldung bei {site}}}",
     "page_unread": "Seite auf {site} lässt sich noch nicht lesen",
     "turned_away": "{site} lässt uns nicht rein",
     "account_check": "{site} möchte, dass Sie bestätigen, dass Sie es sind",
