@@ -76,7 +76,7 @@ test("a profile picked for a link is that download's alone until Use Audio only 
   await expect(line).toHaveCount(0);
   // Focus stays on the page, on what is left of its list.
   await expect(page.getByRole("button", { name: "Give a site a profile…" })).toBeFocused();
-  await toast(page, "Fixture site forgot its profile").click();
+  await toast(page, "Removed the line for Fixture site").click();
   await expect(line).toHaveText(/^Audio only\W?$/);
 });
 

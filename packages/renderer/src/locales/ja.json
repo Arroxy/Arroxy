@@ -1631,8 +1631,6 @@
     }
   },
   "sites": {
-    "forgetAll": "{count, plural, other {全#件のサイトのプロファイルを解除}}",
-    "forgetAllTitle": "{count, plural, other {全#件のサイトのプロファイルを解除しますか？}}",
     "forgotToast": "{count, plural, =1 {{sites}のプロファイルを解除しました} other {#件のサイトのプロファイルを解除しました}}",
     "setFor": "サイトにプロファイルを設定…",
     "setTitle": "サイトにプロファイルを設定",

@@ -1631,8 +1631,6 @@
     }
   },
   "sites": {
-    "forgetAll": "{count, plural, one {Profil von # Website vergessen} other {Alle # vergessen}}",
-    "forgetAllTitle": "{count, plural, one {Profil von # Website vergessen?} other {Profile aller # Websites vergessen?}}",
     "forgotToast": "{count, plural, one {{sites} hat ihr Profil vergessen} other {# Websites haben ihre Profile vergessen}}",
     "setFor": "Einer Website ein Profil zuweisen…",
     "setTitle": "Einer Website ein Profil zuweisen",

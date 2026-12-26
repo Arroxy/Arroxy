@@ -1793,10 +1793,10 @@
     "pinnedNone": "Nothing is pinned."
   },
   "sites": {
-    "forgetAll": "{count, plural, one {Forget # site's profile} other {Forget all #}}",
-    "forgetAllTitle": "{count, plural, one {Forget # site's profile?} other {Forget all # sites' profiles?}}",
+    "forgetAll": "{count, plural, one {Remove # site's line} other {Remove all #}}",
+    "forgetAllTitle": "{count, plural, one {Remove # site's line?} other {Remove the lines of all # sites?}}",
     "forgetAllText": "{count, plural, one {{sites} loses its line, and its links go by the lines below.} other {{sites} lose their lines, and their links go by the lines below.}} Downloads already added keep their profiles. Undo brings them back.",
-    "forgotToast": "{count, plural, one {{sites} forgot its profile} other {# sites forgot their profiles}}",
+    "forgotToast": "{count, plural, one {Removed the line for {sites}} other {Removed the lines for # sites}}",
     "setFor": "Give a site a profile…",
     "setTitle": "Give a site a profile",
     "setHint": "A link from the site, or its name, such as instagram.com.",
@@ -2670,7 +2670,7 @@
     "sites": "Sites",
     "noSites": "None yet. Give a site its own profile here, or as you download from it.",
     "kinds": "Kinds of link",
-    "rest": "All the rest",
+    "rest": "Every other link",
     "restHint": "Every link without a line above, added on this device",
     "restHintUsual": "Every link without a line above, added on this device. You mostly pick {profile}.",
     "only": "If that profile finds nothing to take",
@@ -2683,7 +2683,7 @@
     "use": "Use the line for {line}",
     "remove": "Remove the line for {line}",
     "lineOff": "Off: these links go by the lines below",
-    "gone": "{profile} is hidden. Pick another profile.",
+    "gone": "{profile} is hidden or was deleted. Pick another profile.",
     "backTo": "Back to {profile}",
     "change": "Change",
     "changeFor": "Change the profile for {line}",
@@ -2705,8 +2705,8 @@
     "offerSame": "Everything else stays as it is.",
     "offerUsual": "You mostly pick {profile}, so it becomes your usual profile too.{sites, plural, =0 {} one { {site} keeps its own.} other { Your sites keep their own.}}",
     "offerSee": "See the list",
-    "offerNo": "Not now",
+    "offerNo": "No thanks",
     "offerDone": "Arroxy picks the profile by the link now.",
-    "offerDoneUsual": "Everything else now gets {profile} in place of {was}. Arroxy picks the rest by the link."
+    "offerDoneUsual": "Everything else now gets {profile} in place of {was}. For links with a line of their own, Arroxy picks the profile by itself."
   }
 }

@@ -1631,8 +1631,6 @@
     }
   },
   "sites": {
-    "forgetAll": "{count, plural, other {忘記 # 個網站的預設集}}",
-    "forgetAllTitle": "{count, plural, other {要忘記 # 個網站的預設集嗎？}}",
     "forgotToast": "{count, plural, =1 {{sites} 已忘記其預設集} other {# 個網站已忘記其預設集}}",
     "setFor": "為網站指定預設集…",
     "setTitle": "為網站指定預設集",

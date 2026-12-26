@@ -1208,7 +1208,7 @@ export const LyricsState = enumOf("LyricsState", {
   none: "lrclib.net has no lyrics for this song",
   unreachable: "Couldn't get the lyrics",
   refused: "Arroxy doesn't get lyrics from lrclib.net now",
-  unasked: "Not looked up: it has no title or artist to ask by, or is longer than an hour",
+  unasked: "Not looked up: its title, artist or length is missing, or it's longer than an hour",
 });
 export const LyricsSource = enumOf("LyricsSource", {
   lrclib: "lrclib.net",

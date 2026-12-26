@@ -1,7 +1,7 @@
 // The sites' lines of the list of which profile a link gets (view/links.ts):
 // on Sites, in words with the way to the list; on the list's page, "Give a
 // site a profile…", which takes a link or a site's name the core reads
-// through its site rules, and Forget all, which forgets every site's once
+// through its site rules, and Remove all, which forgets every site's once
 // asked.  Forgetting offers the core's Undo, which gives each its line again.
 import { type FormEvent, type RefObject, useRef, useState } from "react";
 import { Plus } from "lucide-react";
@@ -148,7 +148,7 @@ export function SiteProfile({ site }: { site: string }) {
 }
 
 /**
- * "Give a site a profile…" and "Forget all": the first takes a link or
+ * "Give a site a profile…" and "Remove all": the first takes a link or
  * a site's name, as the core's site rules read it, and a profile. `giveRef`:
  * the first's button, for the focus of a row that goes.
  */
@@ -158,7 +158,7 @@ export function SiteProfileActions({ giveRef }: { giveRef?: RefObject<HTMLButton
   const set = useSetSites();
   const forget = useForget();
   const [open, setOpen] = useState(false);
-  // Forget all's question, and the button focus goes to once every site forgot.
+  // Remove all's question, and the button focus goes to once every site forgot.
   const [asking, setAsking] = useState(false);
   const forgot = useRef(false);
   const own = useRef<HTMLButtonElement>(null);

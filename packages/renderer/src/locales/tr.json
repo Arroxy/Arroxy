@@ -1631,8 +1631,6 @@
     }
   },
   "sites": {
-    "forgetAll": "{count, plural, one {# sitenin profilini unut} other {# sitenin de profilini unut}}",
-    "forgetAllTitle": "{count, plural, one {# sitenin profili unutulsun mu?} other {# sitenin de profili unutulsun mu?}}",
     "forgotToast": "{count, plural, one {{sites} profilini unuttu} other {# site profillerini unuttu}}",
     "setFor": "Siteye profil ata…",
     "setTitle": "Siteye profil ata",

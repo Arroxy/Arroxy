@@ -665,7 +665,7 @@ it.effect(
 );
 
 it.effect(
-  "a person who used Arroxy before the lines keeps their links' profiles and is offered the lines: Try it switches them on, its Undo offers them again, and Not now ends the offer",
+  "a person who used Arroxy before the lines keeps their links' profiles and is offered the lines: Try it switches them on, its Undo offers them again, and No thanks ends the offer",
   () =>
     Effect.gen(function* () {
       const { settings, device, run, one } = yield* setup;

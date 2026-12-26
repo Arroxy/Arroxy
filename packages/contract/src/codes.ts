@@ -2316,7 +2316,7 @@ export const actions = {
   use_container: a("Make it as {container}", {
     container: OwnText.annotateKey({ description: "The file format, such as mkv" }),
   }),
-  make_extra: a("Make {output}", {
+  make_extra: a("{output, select, lyrics {Get the lyrics} other {Make {output}}}", {
     output: OutputCode.strict.annotateKey({ description: "The extra to make" }),
   }),
   current_versions: a("Use current versions"),
@@ -2330,7 +2330,7 @@ export const actions = {
     removed: removedParam,
   }),
   start_over: a("Start over"), // discards the downloaded part and restarts in a new epoch
-  rework: a("Make {output} again", {
+  rework: a("{output, select, lyrics {Get the lyrics again} other {Make {output} again}}", {
     output: OutputCode.strict.annotateKey({ description: "The output to make again" }),
   }), // Embed now, Cut again: from the delivered file
   undo: a("Undo"),

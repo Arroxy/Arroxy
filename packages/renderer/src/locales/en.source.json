@@ -6364,20 +6364,20 @@
   },
   "sites": {
     "forgetAll": {
-      "text": "{count, plural, one {Forget # site's profile} other {Forget all #}}",
-      "note": "Button under the Sites list: every website forgets its profile. {count} is how many websites keep one."
+      "text": "{count, plural, one {Remove # site's line} other {Remove all #}}",
+      "note": "Button under the websites in the list Profiles for links, and in the question it opens: removes every website's line there, which says which profile (saved set of download settings) its links get. Only the lines go: the profiles, the sign-ins and the downloads stay. {count} is how many websites have one."
     },
     "forgetAllTitle": {
-      "text": "{count, plural, one {Forget # site's profile?} other {Forget all # sites' profiles?}}",
-      "note": "Title of the dialog that asks before every website forgets the profile it keeps. {count} is how many websites keep one."
+      "text": "{count, plural, one {Remove # site's line?} other {Remove the lines of all # sites?}}",
+      "note": "Title of the question before removing every website's line from the list Profiles for links; the text under it says what follows. {count} is how many websites have one."
     },
     "forgetAllText": {
       "text": "{count, plural, one {{sites} loses its line, and its links go by the lines below.} other {{sites} lose their lines, and their links go by the lines below.}} Downloads already added keep their profiles. Undo brings them back.",
       "note": "Text of the question before removing every website's line from the list Profiles for links. {sites} is a list of websites and {count} how many."
     },
     "forgotToast": {
-      "text": "{count, plural, one {{sites} forgot its profile} other {# sites forgot their profiles}}",
-      "note": "Toast after websites forget the profile they kept, with an Undo action. {sites} names the website when there is one; {count} is how many."
+      "text": "{count, plural, one {Removed the line for {sites}} other {Removed the lines for # sites}}",
+      "note": "Message after websites' lines were removed from the list Profiles for links, with an Undo button. {sites} names the website when there is one; {count} is how many."
     },
     "setFor": {
       "text": "Give a site a profile…",
@@ -9400,8 +9400,8 @@
       "note": "Settings' page Profiles for links: a list of which profile (saved set of download settings) a link gets. Heading of the lines for music and podcasts."
     },
     "rest": {
-      "text": "All the rest",
-      "note": "Settings' page Profiles for links: a list of which profile (saved set of download settings) a link gets. Heading of the line Everything else."
+      "text": "Every other link",
+      "note": "Settings' page Profiles for links: a list of which profile (saved set of download settings) a link gets. Heading over the last line, Everything else: the links that no line above it fits."
     },
     "restHint": {
       "text": "Every link without a line above, added on this device",
@@ -9452,8 +9452,8 @@
       "note": "Settings' page Profiles for links: a list of which profile (saved set of download settings) a link gets. Under a line that is switched off."
     },
     "gone": {
-      "text": "{profile} is hidden. Pick another profile.",
-      "note": "Settings' page Profiles for links: a list of which profile (saved set of download settings) a link gets. Under a line whose profile the person hid or deleted, which switched the line off. {profile} is that profile."
+      "text": "{profile} is hidden or was deleted. Pick another profile.",
+      "note": "Settings' page Profiles for links: a list of which profile (saved set of download settings) a link gets. Under a line whose profile the person hid, as one that comes with the app, or deleted, as one of their own; either switched the line off. {profile} is that profile's name."
     },
     "backTo": {
       "text": "Back to {profile}",
@@ -9540,16 +9540,16 @@
       "note": "Button of that notice: opens Settings' page Profiles for links."
     },
     "offerNo": {
-      "text": "Not now",
-      "note": "Button of that notice: ends it for good."
+      "text": "No thanks",
+      "note": "Button of that notice: ends it for good, on every device; the lines stay in Settings."
     },
     "offerDone": {
       "text": "Arroxy picks the profile by the link now.",
       "note": "Message after Try it on that notice."
     },
     "offerDoneUsual": {
-      "text": "Everything else now gets {profile} in place of {was}. Arroxy picks the rest by the link.",
-      "note": "Message after Try it on that notice, for a person whose usual profile changed with it. {profile} is the new one and {was} the one before."
+      "text": "Everything else now gets {profile} in place of {was}. For links with a line of their own, Arroxy picks the profile by itself.",
+      "note": "Message after Try it on that notice, for a person whose usual profile changed with it. {profile} is the new one and {was} the one before. 'Everything else' is the line of that name in the list Profiles for links; 'a line of their own' is any other line there, such as Music."
     }
   }
 }

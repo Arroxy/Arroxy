@@ -1535,8 +1535,8 @@
       "note": "Button on a failure about the file format; produces the file in another container format. {container} is a file format name such as MP4 or MKV."
     },
     "make_extra": {
-      "text": "Make {output, select, media {the download} subtitles {the subtitles} thumbnail {the thumbnail} description {the description} metadata {the info file} transcript {the transcript} lyrics {the lyrics} list_files {the list's own files} playlist {the playlist file} other {{output}}}",
-      "note": "Button that turns on one optional extra output of a download and makes it. The choice names it: the download, subtitles, thumbnail, description, info file, transcript, list files or playlist file."
+      "text": "{output, select, media {Make the download} subtitles {Make the subtitles} thumbnail {Make the thumbnail} description {Make the description} metadata {Make the info file} transcript {Make the transcript} lyrics {Get the lyrics} list_files {Make the list's own files} playlist {Make the playlist file} other {Make {output}}}",
+      "note": "Button that turns on one optional extra output of a download and makes it; lyrics are looked up on the internet, so they are got, not made. {output} chooses which: the download, subtitles, thumbnail, description, info file, transcript, lyrics, list files or playlist file."
     },
     "current_versions": {
       "text": "Use current versions",
@@ -1555,8 +1555,8 @@
       "note": "Button that discards partial progress and begins the download again from the beginning."
     },
     "rework": {
-      "text": "Make {output, select, media {the download} subtitles {the subtitles} thumbnail {the thumbnail} description {the description} metadata {the info file} transcript {the transcript} lyrics {the lyrics} list_files {the list's own files} playlist {the playlist file} other {{output}}} again",
-      "note": "Button that remakes one output of a finished download from the delivered file. The choice names it: the download, subtitles, thumbnail, description, info file, transcript or list files. Ends 'again'."
+      "text": "{output, select, media {Make the download again} subtitles {Make the subtitles again} thumbnail {Make the thumbnail again} description {Make the description again} metadata {Make the info file again} transcript {Make the transcript again} lyrics {Get the lyrics again} list_files {Make the list's own files again} playlist {Make the playlist file again} other {Make {output} again}}",
+      "note": "Button that makes one output of a finished download again from the delivered file; lyrics are looked up again. {output} chooses which: the download, subtitles, thumbnail, description, info file, transcript, lyrics, list files or playlist file. Each ends 'again'."
     },
     "undo": {
       "text": "Undo",
@@ -3067,12 +3067,12 @@
       "note": "Error title shown when upgrading the database during startup failed. {schema} is the database version number at which the upgrade stopped."
     },
     "no_room": {
-      "text": "There isn't enough room on the disk to update Arroxy's database. Free up about {missing}, then try again. Your downloads and settings are as they were",
-      "note": "Shown under 'Arroxy couldn't start' after an update of the app: converting the app's own database to the new version stopped because the disk is full, and nothing was changed or lost. {missing} is an amount already formatted, such as '630 MB'. Three sentences, no final period."
+      "text": "There isn't enough room on the drive to update Arroxy's database. Free up about {missing}, then try again. Your downloads and settings are as they were",
+      "note": "Shown under 'Arroxy couldn't start' after an update of the app: converting the app's own database to the new version stopped because the drive is full, and nothing was changed or lost. {missing} is an amount already formatted, such as '630 MB'. Three sentences, no final period."
     },
     "disk_full": {
-      "text": "The disk with Arroxy's data is full. Free up some room, then try again. Your downloads and settings are still there",
-      "note": "Shown under 'Arroxy couldn't start' when the disk that holds the app's own data has no free room, so the background service can't start. Nothing is lost. Three sentences, no final period."
+      "text": "The drive with Arroxy's data is full. Free up some room, then try again. Your downloads and settings are still there",
+      "note": "Shown under 'Arroxy couldn't start' when the drive that holds the app's own data has no free room, so the background service can't start. Nothing is lost. Three sentences, no final period."
     },
     "network_filesystem": {
       "text": "The data folder is on a network drive",
@@ -4522,8 +4522,8 @@
         "note": "Shown where a song's lyrics would be, while the app has stopped using the lyrics website lrclib.net. Both are names: keep them as is."
       },
       "unasked": {
-        "text": "Not looked up: it has no title or artist to ask by, or is longer than an hour",
-        "note": "Shown where a song's lyrics would be, when the app had nothing to look the song up by."
+        "text": "Not looked up: its title, artist or length is missing, or it's longer than an hour",
+        "note": "Shown where a song's lyrics would be. The look-up needs the song's title, artist and length, all three, and takes no song longer than an hour, so it wasn't asked."
       }
     },
     "ToolState": {
@@ -8249,7 +8249,7 @@
         "note": "Which profile a link gets, listed by `arroxy links`. Heading of the lines for music and podcasts."
       },
       "rest": {
-        "text": "All the rest",
+        "text": "Every other link",
         "note": "Which profile a link gets, listed by `arroxy links`. Heading of the last line, for every link no line above fits."
       },
       "only": {
@@ -8257,8 +8257,8 @@
         "note": "Which profile a link gets, listed by `arroxy links`. Heading of the lines for a link that holds only pictures or only sound, which act when the profile it got, such as one for video, can take nothing of it."
       },
       "value": {
-        "text": "{profile}{state, select, off {, off} asks {: off, Arroxy asks you} other {}}",
-        "note": "Which profile a link gets, listed by `arroxy links`. One line's value. {profile} is the profile's name; after it, whether the line is switched off, and for the lines about a link with only pictures or only sound that Arroxy asks the person instead."
+        "text": "{state, select, off {{profile}, off} asks {Off: Arroxy asks you instead of using {profile}} other {{profile}}}",
+        "note": "Which profile a link gets, listed by `arroxy links`. One line's value. {profile} is the profile's name; {state} is 'off' for a line that is switched off, whose links go by the next line, 'asks' for a switched-off line about a link with only pictures or only sound, where Arroxy asks the person which profile to use, and anything else for a line that is on."
       },
       "how": {
         "text": "To change a line: {set}, or {off}",

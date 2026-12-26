@@ -1124,7 +1124,7 @@ export const makeSettings = (
         }));
   // `since`: when a person who used Arroxy before was first offered those
   // lines; `null` for one who has them from the first day.  `declined`: 1
-  // once they said Not now.
+  // once they said No thanks.
   const linesStart = Effect.map(
     sql<{ since: Micros | null; declined: number }>`
       SELECT lines_offered_at AS since, lines_declined AS declined FROM host_heartbeat`,
@@ -3292,7 +3292,7 @@ export const makeSettings = (
     });
 
   // The offer of those lines, to a person who used Arroxy before it had them:
-  // on each device's record, until Not now, or while they have set none of
+  // on each device's record, until No thanks, or while they have set none of
   // them and the device doesn't give every link one profile.  An Undo that
   // unsets the lines so brings it back with them.
   const offerOpen = Effect.map(linesStart, (s) => s.since !== null && s.declined === 0);

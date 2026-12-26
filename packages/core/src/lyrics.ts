@@ -22,8 +22,8 @@ export interface Song {
 /**
  * How a look-up ended.  `unreachable`: no answer within the time a song waits
  * for one.  `refused`: Arroxy asks lrclib.net for none now, as the signed
- * list says.  `unasked`: the song has no title or artist to ask by, or is
- * longer than any record.
+ * list says.  `unasked`: the song lacks a title, an artist or a length to ask
+ * by, or is longer than any record.
  */
 export type LyricsState =
   | "timed"

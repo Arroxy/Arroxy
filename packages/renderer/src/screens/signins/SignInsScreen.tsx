@@ -194,7 +194,7 @@ export function SignInsScreen({ at, search }: { at?: string | undefined; search?
     >
       <div ref={body} className="mx-auto flex max-w-3xl flex-col gap-4 p-6">
         {/* Empty or not, Give a site a profile… stays one control in one place,
-            so focus stays on it when Forget all empties the list. */}
+            so focus stays on it when Remove all empties the list. */}
         <div className={cn("flex flex-col gap-4", empty && "items-center gap-3 py-16 text-center")}>
           {empty ? <Mascot pose="hi" className="h-24" /> : null}
           {empty ? <p className="text-sm font-medium">{x.t("signIns.empty")}</p> : null}

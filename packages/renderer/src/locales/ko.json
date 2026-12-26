@@ -1631,8 +1631,6 @@
     }
   },
   "sites": {
-    "forgetAll": "{count, plural, other {사이트 #곳의 프로필 지정 모두 해제}}",
-    "forgetAllTitle": "{count, plural, other {사이트 #곳의 프로필 지정을 모두 해제하시겠습니까?}}",
     "forgotToast": "{count, plural, =1 {{sites}의 프로필 지정을 해제했습니다} other {사이트 #개의 프로필 지정을 해제했습니다}}",
     "setFor": "사이트에 프로필 지정…",
     "setTitle": "사이트에 프로필 지정",

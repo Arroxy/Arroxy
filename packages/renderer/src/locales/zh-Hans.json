@@ -1631,8 +1631,6 @@
     }
   },
   "sites": {
-    "forgetAll": "{count, plural, other {清除这 # 个网站记住的预设}}",
-    "forgetAllTitle": "{count, plural, other {要清除这 # 个网站记住的预设吗？}}",
     "forgotToast": "{count, plural, =1 {{sites} 已不再保留预设} other {# 个网站已不再保留预设}}",
     "setFor": "为网站指定预设…",
     "setTitle": "为网站指定预设",

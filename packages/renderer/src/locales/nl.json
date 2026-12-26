@@ -1631,8 +1631,6 @@
     }
   },
   "sites": {
-    "forgetAll": "{count, plural, one {Profiel van # site vergeten} other {Alle # vergeten}}",
-    "forgetAllTitle": "{count, plural, one {Profiel van # site vergeten?} other {Profielen van alle # sites vergeten?}}",
     "forgotToast": "{count, plural, one {{sites} is het profiel vergeten} other {# sites zijn hun profielen vergeten}}",
     "setFor": "Profiel aan een site toewijzen…",
     "setTitle": "Profiel aan een site toewijzen",

@@ -1631,8 +1631,6 @@
     }
   },
   "sites": {
-    "forgetAll": "{count, plural, one {Zapomnij profil # witryny} few {Zapomnij wszystkie #} many {Zapomnij wszystkie #} other {Zapomnij wszystkie #}}",
-    "forgetAllTitle": "{count, plural, one {Zapomnieć profil # witryny?} few {Zapomnieć profile wszystkich # witryn?} many {Zapomnieć profile wszystkich # witryn?} other {Zapomnieć profile wszystkich # witryn?}}",
     "forgotToast": "{count, plural, one {Zapomniano profil witryny {sites}} few {Zapomniano profile # witryn} many {Zapomniano profile # witryn} other {Zapomniano profile # witryny}}",
     "setFor": "Przypisz profil do witryny…",
     "setTitle": "Przypisz profil do witryny",

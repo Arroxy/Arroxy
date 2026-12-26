@@ -1631,8 +1631,6 @@
     }
   },
   "sites": {
-    "forgetAll": "{count, plural, =1 {Esquecer o perfil de # site} one {Esquecer os perfis de # sites} many {Esquecer todos os #} other {Esquecer todos os #}}",
-    "forgetAllTitle": "{count, plural, =1 {Esquecer o perfil de # site?} one {Esquecer os perfis de todos os # sites?} many {Esquecer os perfis de todos os # de sites?} other {Esquecer os perfis de todos os # sites?}}",
     "forgotToast": "{count, plural, =1 {{sites} esqueceu o perfil} one {# site esqueceu o perfil} many {# de sites esqueceram os perfis} other {# sites esqueceram os perfis}}",
     "setFor": "Definir perfil de um site…",
     "setTitle": "Definir perfil de um site",
