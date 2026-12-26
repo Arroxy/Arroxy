@@ -28,6 +28,7 @@ export type StepKind =
   | "pass"
   | "split"
   | "output"
+  | "move"
   | "deliver";
 export const stepKinds: ReadonlyArray<StepKind> = [
   "probe",
@@ -39,11 +40,13 @@ export const stepKinds: ReadonlyArray<StepKind> = [
   "pass",
   "split",
   "output",
+  "move",
   "deliver",
 ];
 // How the contract names a step: the extras' fetches are fetches, told
 // apart by the output they get; Media's files of their own, each its output
-// step, and the split into chapters are passes.
+// step, and the split into chapters are passes; and a move of its files to
+// another folder is a part of their delivery.
 export const contractStepOf = (
   k: StepKind,
 ): {
@@ -54,7 +57,9 @@ export const contractStepOf = (
     ? { kind: "fetch", output: k }
     : k === "output" || k === "split"
       ? { kind: "pass" }
-      : { kind: k };
+      : k === "move"
+        ? { kind: "deliver" }
+        : { kind: k };
 
 // A step is worked out, never stored: its task, the epoch it belongs to
 // and its kind name it (ARCHITECTURE.md, Tasks, "Steps are worked out").

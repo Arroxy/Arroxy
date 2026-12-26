@@ -893,6 +893,8 @@ const setup = Effect.gen(function* () {
   // fetched file here holds as its text, read as Media does: it makes no file
   // of one, only its notice.
   const noWords = new Set<string>();
+  // What each file a pass was given held, nothing for one that wasn't there.
+  const passRead: Array<string> = [];
   // A pass's output, made at once from its input, and its end.
   const made = (input: PassInput, end: (e: PassEnded) => Effect.Effect<void>) =>
     Effect.suspend(() => {
@@ -904,6 +906,8 @@ const setup = Effect.gen(function* () {
       const sb = input.sponsorBlock;
       const kept = sb?.mode === "cut" && sb.segments.length > 0 ? passKept.next : undefined;
       if (kept !== undefined) delete passKept.next;
+      for (const f of input.files)
+        passRead.push(fs.existsSync(f.path) ? fs.readFileSync(f.path, "utf8") : "");
       fs.writeFileSync(
         out,
         `made from ${input.files.map((f) => path.basename(f.path))}` +
@@ -2109,6 +2113,7 @@ const setup = Effect.gen(function* () {
     offering,
     offered,
     passes,
+    passRead,
     splits,
     passOps,
     passEncoders,
@@ -7431,6 +7436,221 @@ it.effect(
       expect(path.dirname((yield* Queue.take(h.fetches)).work)).toBe(B);
       yield* h.probe(separate, "fake", "part");
       expect(path.dirname((yield* Queue.take(h.fetches)).work)).toBe(B);
+    }),
+);
+
+// A full or read-only folder is just when a person picks another: the whole
+// files go there, to its drive or another one, and nothing is fetched again.
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each([
+  ["on its drive, while its pass waits for room", false, false],
+  ["on another drive, while its pass waits for room", true, false],
+  ["on its drive, once it failed, by the Retry sent with it", false, true],
+  ["on another drive, once it failed, by the Retry sent with it", true, true],
+] as const)(
+  "a download whose files all came goes to the folder picked %s, with nothing downloaded again or deleted",
+  ([, another, failed]) =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const A = path.join(h.dir, "A");
+      fs.mkdirSync(A);
+      const B = another ? h.drive.point : path.join(h.dir, "B");
+      fs.mkdirSync(B, { recursive: true });
+      const { id } = yield* h.add({ choices: { folder: A } });
+      yield* h.probe(separate);
+      const step = { task: id, epoch: 1, kind: "pass" } as const;
+      if (failed) h.gates.failDelivery = true;
+      else h.passRooms.set(stepId(step), { step, room: 2 ** 50 });
+      const f = yield* Queue.take(h.fetches);
+      yield* h.fetched(f);
+      const stopped = yield* h.until(id, (r) =>
+        failed
+          ? r["state"]["_tag"] === "failed"
+          : r["state"]["wait"]?.["hold"]?.["code"] === "folder_full",
+      );
+      if (!failed) {
+        const pick = (stopped["state"]["wait"]["hold"]["actions"] as ReadonlyArray<Rec>).find(
+          (x) => x["code"] === "pick_folder",
+        )!;
+        expect(pick["deletes"]).toBeUndefined();
+      }
+      h.passRooms.clear();
+      const report = yield* h.write(id, {
+        choices: { folder: B },
+        ...(failed ? { retry: true } : {}),
+      });
+      expect(report.skipped).toEqual([]);
+      if (failed) yield* h.probe(separate);
+      const done = yield* h.until(
+        id,
+        (r) => ["done", "failed"].includes(r["state"]["_tag"]) && r["epoch"] === (failed ? 2 : 1),
+      );
+      expect(done["state"]).toMatchObject({ _tag: "done" });
+      expect(path.dirname(done["outputs"][0]["files"][0])).toBe(B);
+      expect(h.passRead.every((held) => held !== "")).toBe(true);
+      expect(yield* Queue.size(h.fetches)).toBe(0);
+      expect(fs.readdirSync(A)).toEqual([]);
+      expect(fs.readdirSync(B)).toHaveLength(1);
+      expect(yield* h.sql`SELECT * FROM tasks_work_folders`).toEqual([]);
+    }),
+);
+
+// A download whose whole file waits for room in one folder, and another folder
+// picked for it: `far`, on another drive.  `cut`: the copy's flush, whose
+// answer the test gives.
+const goesElsewhere = (far: boolean, cut: () => Promise<void> = async () => {}) =>
+  Effect.gen(function* () {
+    const h = yield* setup;
+    const A = path.join(h.dir, "A");
+    const B = far ? h.drive.point : path.join(h.dir, "B");
+    fs.mkdirSync(A);
+    fs.mkdirSync(B, { recursive: true });
+    const real = fileOps.flush;
+    yield* Effect.addFinalizer(() => Effect.sync(() => void (fileOps.flush = real)));
+    fileOps.flush = cut;
+    const { id } = yield* h.add({ choices: { folder: A } });
+    yield* h.probe(separate);
+    const step = { task: id, epoch: 1, kind: "pass" } as const;
+    h.passRooms.set(stepId(step), { step, room: 2 ** 50 });
+    const f = yield* Queue.take(h.fetches);
+    yield* h.fetched(f);
+    yield* h.until(id, (r) => r["state"]["wait"]?.["hold"]?.["code"] === "folder_full");
+    h.passRooms.clear();
+    const landed = Effect.gen(function* () {
+      const done = yield* h.until(id, (r) => ["done", "failed"].includes(r["state"]["_tag"]));
+      expect(done["state"]).toMatchObject({ _tag: "done" });
+      expect(yield* Queue.size(h.fetches)).toBe(0);
+      expect(h.passRead.every((held) => held !== "")).toBe(true);
+      expect(fs.readdirSync(A)).toEqual([]);
+      expect(fs.readdirSync(B)).toEqual([path.basename(done["outputs"][0]["files"][0])]);
+    });
+    return { h, A, B, id, work: f.work, landed };
+  });
+
+// oxlint-disable-next-line vitest/expect-expect -- `goesElsewhere` holds them
+it.effect.each([
+  ["as the core stops is still there at the next start, and goes on", true],
+  ["as another download is delivered is let be, and goes on", false],
+] as const)("a whole file on its way to another drive %s to the folder picked", ([, stops]) =>
+  Effect.gen(function* () {
+    const began = Promise.withResolvers<void>();
+    const go = Promise.withResolvers<void>();
+    const cuts = [() => (began.resolve(), go.promise)];
+    const { h, B, id, landed } = yield* goesElsewhere(true, async () => cuts.pop()?.());
+    yield* h.write(id, { choices: { folder: B } });
+    yield* Effect.promise(() => began.promise);
+    if (stops) {
+      yield* h.restart;
+      yield* landed;
+      // The copy left behind as the core stopped lets go of its file.
+      return go.reject(new Error("stopped"));
+    }
+    // A delivery sweeps the folders no task owns.
+    const other = yield* h.add();
+    yield* h.probe(separate, "fake", "other");
+    yield* h.fetched(yield* Queue.take(h.fetches));
+    yield* h.until(other.id, (r) => r["state"]["_tag"] === "done");
+    go.resolve();
+    yield* landed;
+  }),
+);
+
+it.effect(
+  "a whole file whose folder had moved as the core stopped, before it was written down, is found where it went, though another folder is picked first",
+  () =>
+    Effect.gen(function* () {
+      const { h, B, id, work } = yield* goesElsewhere(false);
+      const C = path.join(h.dir, "C");
+      fs.mkdirSync(C);
+      yield* h.write(id, { want: "paused" });
+      const [row] = yield* h.sql<{ path: string }>`SELECT path FROM tasks_work_folders`;
+      const name = path.basename(work);
+      const above = row!.path.slice(0, -path.join("A", name).length);
+      const moving = JSON.stringify({ folder: B, to: path.join(above, "B", name) });
+      yield* h.sql`UPDATE tasks_work_folders SET moving = ${moving}`;
+      fs.renameSync(work, path.join(B, name));
+      yield* h.write(id, { choices: { folder: C } });
+      yield* h.write(id, { want: "go" });
+      const done = yield* h.until(id, (r) => ["done", "failed"].includes(r["state"]["_tag"]));
+      expect(done["state"]).toMatchObject({ _tag: "done" });
+      expect(yield* Queue.size(h.fetches)).toBe(0);
+      expect(fs.readdirSync(B)).toEqual([]);
+      expect(fs.readdirSync(C)).toEqual([path.basename(done["outputs"][0]["files"][0])]);
+    }),
+);
+
+// A paused download's drive may still take its last file, there at its full
+// length already: only the fetch's own end says that file is whole, which it
+// doesn't here (the wait for that drive is partials.test.ts's).
+it.effect(
+  "a file its drive still saves as the download is paused stays where it is when another folder is picked, and Resume goes on from it there",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const A = path.join(h.dir, "A");
+      const B = path.join(h.dir, "B");
+      for (const d of [A, B]) fs.mkdirSync(d);
+      const { id } = yield* h.add({ choices: { folder: A } });
+      yield* h.probe(separate);
+      const f = yield* Queue.take(h.fetches);
+      const names = (f.picks as ReadonlyArray<Pick>).map((p) => `${p.format}.part-file`);
+      for (const n of names) fs.writeFileSync(path.join(f.work, n), "all of it");
+      yield* h.write(id, { want: "paused" });
+      yield* h.write(id, { choices: { folder: B } });
+      expect(fs.readdirSync(f.work).toSorted()).toEqual(names.toSorted());
+      expect(fs.readdirSync(B)).toEqual([]);
+      yield* h.write(id, { want: "go" });
+      const next = yield* Queue.take(h.fetches);
+      expect(next.work).toBe(f.work);
+      yield* h.fetched(next);
+      const done = yield* h.until(id, (r) => ["done", "failed"].includes(r["state"]["_tag"]));
+      expect(done["state"]).toMatchObject({ _tag: "done" });
+    }),
+);
+
+// One folder mounted twice, once read-only, reads as two drives.
+it.effect(
+  "a whole file sent to the folder it is in, through another mount of it, is never written over",
+  () =>
+    Effect.gen(function* () {
+      const { h, B, id, work } = yield* goesElsewhere(true);
+      const same = path.join(B, path.basename(work));
+      fs.mkdirSync(same);
+      const held = fs.readdirSync(work).map((f) => {
+        fs.linkSync(path.join(work, f), path.join(same, f));
+        return [f, fs.readFileSync(path.join(work, f), "utf8")] as const;
+      });
+      yield* h.write(id, { choices: { folder: B } });
+      yield* h.until(id, (r) => ["done", "failed"].includes(r["state"]["_tag"]));
+      expect(held.length).toBeGreaterThan(0);
+      for (const [f, text] of held) expect(fs.readFileSync(path.join(same, f), "utf8")).toBe(text);
+    }),
+);
+
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each([
+  ["that its drive didn't take", "drive_failed", "flush"],
+  ["whose folder was deleted meanwhile", "drive_failed", "folder"],
+  ["that couldn't be written down", "engine_error", "record"],
+] as const)(
+  "a copy of a whole file to another drive %s never takes its place: the file stays where it was",
+  ([, code, breaks]) =>
+    Effect.gen(function* () {
+      let copy: string | undefined;
+      const { h, B, id, work } = yield* goesElsewhere(true, async () => {
+        if (breaks === "flush") throw Object.assign(new Error("EIO: i/o error"), { code: "EIO" });
+        if (breaks === "folder" && copy !== undefined) fs.rmSync(copy, { recursive: true });
+      });
+      copy = path.join(B, path.basename(work));
+      if (breaks === "record")
+        yield* h.sql`CREATE TEMP TRIGGER refuses BEFORE UPDATE OF task ON tasks_work_folders
+          BEGIN SELECT RAISE(ABORT, 'refused'); END`;
+      const whole = fs.readdirSync(work);
+      yield* h.write(id, { choices: { folder: B } });
+      const failed = yield* h.until(id, (r) => r["state"]["_tag"] === "failed");
+      expect(failed["state"]["failure"]).toMatchObject({ code });
+      expect(whole.length).toBeGreaterThan(0);
+      expect(fs.readdirSync(work)).toEqual(whole);
     }),
 );
 

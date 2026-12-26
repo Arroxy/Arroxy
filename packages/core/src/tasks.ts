@@ -90,7 +90,15 @@ import {
   turnedAway,
   waits as waitCodes,
 } from "@arroxy/contract/codes";
-import { mark, oldestView, refusesWrites, sameData, type Snapshot, startOf } from "./db.ts";
+import {
+  mark,
+  oldestView,
+  putOnDrive,
+  refusesWrites,
+  sameData,
+  type Snapshot,
+  startOf,
+} from "./db.ts";
 import { clearsWords, english, fixWords, said } from "./english.ts";
 import { choiceMessages, kindLines, onlyLines, settingFields } from "@arroxy/contract/values";
 import type { FixSource } from "./signins.ts";
@@ -114,11 +122,12 @@ import {
   type ThumbnailPick,
 } from "@arroxy/engine/values";
 import type { Dispatcher, Lane, Offered, Reply } from "./dispatcher.ts";
-import { type Files, isFull, isOffline, orOffline } from "./files.ts";
+import { codeOf, CopyFailed, type Files, isFull, isOffline, orOffline } from "./files.ts";
 import {
   driveWriting,
   folderFailure,
   type FolderState,
+  folderFull,
   folderOffline,
   type Host,
   joinRecorded,
@@ -840,8 +849,10 @@ const turnOrderOf = (input: number | null, listOrder = 0, entry?: number): numbe
 interface LightFacts extends LightRow {
   readonly wf: string | null; // within its volume
   readonly wf_volume: string | null;
+  // The folder it is fixed to, or goes to.
   readonly wf_folder: string | null;
   readonly wf_type: string | null;
+  readonly wf_moves: number; // 1 while its files go to another folder
   readonly delivered: number; // this epoch's outputs ended, delivered or not made
   readonly media_delivered: number; // 1 once this epoch delivered its main output
   readonly state: TaskState; // `STATE`
@@ -1051,7 +1062,15 @@ interface WorkFolder {
   readonly made_by: string;
   readonly folder: string | null;
   readonly library_type: string | null;
+  readonly moving: string | null; // `Moving`
 }
+// Where a work folder goes (migrations/moved-work.ts).
+interface Moving {
+  readonly folder: string;
+  readonly to?: string;
+}
+const movingOf = (w: { readonly moving: string | null } | undefined) =>
+  parse<Moving>(w?.moving ?? null);
 
 // The orders a task set is listed in (contract `Sort`), the others refused
 // as not built.
@@ -1718,6 +1737,7 @@ const placeOfStep = (k: StepKey): number =>
         probe: 0,
         fetch: 1,
         subtitles: 2,
+        move: 2,
         thumbnail: 2,
         segments: 2,
         lyrics: 2,
@@ -1822,6 +1842,9 @@ const readerKind: Partial<Record<Reader, StepKey>> = {
 interface Ctx {
   readonly steps: StartedSteps;
   readonly files: boolean;
+  // Those of its main output are whole and nothing reads or moves them now
+  // (`movable`), so they go along to a folder picked.
+  readonly movable?: true;
   // A done task's result is one it made, which rework alone remakes; a
   // duplicate's is another task's.
   readonly owns?: boolean;
@@ -1997,8 +2020,9 @@ const ownEditability = (state: TaskState, key: string, ctx: Ctx): Editable | und
   // A remake stays the sort its add gave it: an edit can't turn it into a
   // cut of the whole file, so what isn't packaging is fixed.
   if (ctx.remake === true && state !== "done" && !packagesOnly(key)) return fixed("outcome");
+  const goesAlong = key === "folder" && ctx.movable === true;
   if (state === "failed" || state === "cancelled")
-    return ctx.files && byFiles ? fixed("downloaded_part") : { code: "at_retry" };
+    return ctx.files && byFiles && !goesAlong ? fixed("downloaded_part") : { code: "at_retry" };
   if (state === "done")
     return reworked(key)
       ? ctx.owns === false
@@ -2013,6 +2037,7 @@ const ownEditability = (state: TaskState, key: string, ctx: Ctx): Editable | und
   // answer decided the task, it is the one it is until a Retry.
   if (key === "itemOrList") return ctx.lookUp === true ? { code: "changes_now" } : fixed("started");
   if (ctx.delivered === true && key === "folder") return fixed("delivered");
+  if (goesAlong) return { code: "changes_now" };
   const ends =
     ctx.plan === undefined || ctx.running === undefined
       ? undefined
@@ -2880,7 +2905,9 @@ export const makeTasks = (
   const factsOver = (
     columns: string,
     offer = "LEFT JOIN tasks_offers f ON f.task = t.id AND f.epoch = t.epoch",
-  ) => `SELECT ${lightColumns.map((c) => `t.${c}`).join(", ")}, ${columns}, w.path AS wf, w.volume AS wf_volume, w.folder AS wf_folder, w.library_type AS wf_type,
+  ) => `SELECT ${lightColumns.map((c) => `t.${c}`).join(", ")}, ${columns}, w.path AS wf, w.volume AS wf_volume,
+      coalesce(w.moving ->> '$.folder', w.folder) AS wf_folder, w.library_type AS wf_type,
+      w.moving IS NOT NULL AS wf_moves,
       (SELECT count(*) FROM tasks_outputs o WHERE o.task = t.id AND o.epoch = t.epoch) AS delivered,
       (SELECT count(*) FROM tasks_outputs o WHERE o.task = t.id AND o.epoch = t.epoch
         AND o.output = 'media' AND o.state = 'delivered') AS media_delivered,
@@ -3259,7 +3286,7 @@ export const makeTasks = (
   ) => outs.find((o) => o.output === "media" && o.part === "");
   const workFolderOf = (id: string) =>
     Effect.map(
-      sql<WorkFolder>`SELECT path, volume, made_by, folder, library_type
+      sql<WorkFolder>`SELECT path, volume, made_by, folder, library_type, moving
         FROM tasks_work_folders WHERE task = ${id}`,
       (r) => r[0],
     );
@@ -4065,6 +4092,72 @@ export const makeTasks = (
     r.wf_folder === null &&
     Object.keys(startedSteps(r)).every((k) => k === "tabs" || k === "screen");
 
+  // Whether the task's main files all came whole and nothing reads or moves
+  // them now, so an edit of its folder takes them along (`moveGate`).  A task
+  // with no offer of its own epoch's, as one whose Retry failed as it looked
+  // its link up, is judged by the last one it had.  Never a rework, whose file
+  // is beside the finished one, nor a list's own files.  `work`: a caller's
+  // that has it, since every record asks this.
+  const movable = (t: TaskFacts, a: AddRow | undefined, work?: Work) =>
+    Effect.gen(function* () {
+      const open = t.ended === null || t.end_state === "failed";
+      if (!open || a === undefined || t.wf_folder === null || t.media_delivered > 0) return false;
+      if (t.rework !== null || isListTask(t) || t.failure_code === "short_output") return false;
+      const steps: ReadonlyArray<StepKey> = ["pass", "split", ...outputSteps, "deliver"];
+      if (steps.some((k) => runningStep(stepRef(t, k)))) return false;
+      const w = work ?? (yield* workOf(t));
+      if (w !== undefined && (w.list || !w.mainDone || w.mediaDelivered || w.inputs.length === 0))
+        return false;
+      // One of an epoch before may still land.
+      if (t.epoch > 1 || "deliver" in startedSteps(t))
+        if ((yield* library.moving(t.id)) || (yield* library.delivering(t.id))) return false;
+      if (w !== undefined) return true;
+      const whole = yield* sql<{ step: string; format: string | null }>`
+        SELECT step, format FROM tasks_files WHERE task = ${t.id} AND complete = 1`;
+      const [had] = yield* sql<{ offer: string }>`
+        SELECT offer FROM tasks_offers WHERE task = ${t.id} AND list = 0`;
+      if (had === undefined) return false;
+      const main = (yield* planOf(t, a, JSON.parse(had.offer) as Offer)).steps?.find((s) => s.main);
+      const picks = main !== undefined && "picks" in main ? main.picks : [];
+      return (
+        picks.length > 0 &&
+        picks.every((p) =>
+          whole.some((f) => "format" in p && f.step === main!.step && f.format === p.format),
+        )
+      );
+    });
+  // Has the files of a task whose folder a write changed go to the one its
+  // layers give now, if they may (`movable`): only that records it, so a
+  // default changed in Settings later moves nothing.  One already on its way
+  // elsewhere stops, and starts again from the folder that has the files,
+  // which is also how one picked back is settled.
+  const noteMove = (id: string) =>
+    Effect.gen(function* () {
+      const t = yield* taskRow(id);
+      const a = t === undefined ? undefined : yield* addRow(t.add_key);
+      const wf = t === undefined ? undefined : yield* workFolderOf(id);
+      if (t === undefined || wf === undefined || !(yield* movable(t, a))) return;
+      const begin = startedSteps(t)["begin"] ?? {};
+      const steps = Object.entries({ ...startedSteps(t), begin }).map(([step, v]) => [
+        step,
+        Object.fromEntries(Object.entries(v).filter(([k]) => k !== "folder")),
+      ]);
+      const free = Object.fromEntries(steps) as StartedSteps;
+      const layered: TaskFacts = {
+        ...t,
+        wf_folder: null,
+        started_values: JSON.stringify({
+          [t.epoch]: { ...free, begin: { ...free["begin"], libraryType: t.wf_type } },
+        }),
+      };
+      const folder = (yield* planOf(layered, a!)).folder.value;
+      if (folder === t.wf_folder) return;
+      yield* stopMove(id);
+      lackedRoom.delete(id);
+      // A rename still to be found out about stays known (`settleRename`).
+      yield* writeMoving(wf, { ...movingOf(wf), folder });
+    });
+
   // `alone`: without what the tasks under a list's task make of its choices;
   // `list`: that, already worked out; `have`: its add and plan, when the
   // caller has read them in the same view.
@@ -4073,7 +4166,7 @@ export const makeTasks = (
     only: {
       readonly alone?: true;
       readonly list?: NonNullable<Ctx["list"]>;
-      readonly have?: { readonly a: AddRow; readonly plan: Plan };
+      readonly have?: { readonly a: AddRow; readonly plan: Plan; readonly w?: Work | undefined };
     } = {},
   ): Effect.Effect<Ctx, unknown> =>
     Effect.gen(function* () {
@@ -4089,6 +4182,7 @@ export const makeTasks = (
           ? undefined
           : (only.have?.plan ?? (yield* planOf(t, a)));
       const owns = t.end_state === "done" ? yield* ownsResult(t) : undefined;
+      const goesAlong = yield* movable(t, a, only.have?.w);
       const lookUp =
         t.ended === null && t.started === null
           ? ((yield* sql.unsafe<{ n: number }>(
@@ -4104,6 +4198,7 @@ export const makeTasks = (
       return {
         steps: startedSteps(t),
         files,
+        ...(goesAlong ? { movable: true as const } : {}),
         ...(owns === undefined ? {} : { owns }),
         ...(remakes(t) ? { remake: true as const } : {}),
         ...(t.ended === null && t.media_delivered > 0 ? { delivered: true } : {}),
@@ -5991,6 +6086,8 @@ export const makeTasks = (
       if (makesNothing(w.plan)) return [w.main?.step ?? "fetch"];
       if (w.main !== undefined && !w.mediaDelivered && w.remaining.length > 0)
         out.push(w.main.step);
+      // Before anything reads or adds to what is there.
+      else if (t.wf_moves === 1 && !w.mediaDelivered && w.mainDone) return ["move"];
     }
     // An extra's step runs once the main output's folder is fixed (its
     // work folder made at `begin`, or the video found already had), or in a
@@ -6059,6 +6156,31 @@ export const makeTasks = (
     const ahead = media().convertingOn(on) + queued;
     return ahead > 0 ? { ahead } : {};
   };
+  // The copies of whole downloads on their way to another drive (`copyWork`),
+  // by task: how far each is, and what stops it.
+  interface Move {
+    readonly total: number;
+    done: number;
+    // Its turn came: one copies at a time.
+    begun: boolean;
+    fiber?: Fiber.Fiber<void, unknown>;
+  }
+  const copying = new Map<string, Move>();
+  // None while it waits for the one before it.
+  const moveProgress = (task: string) => {
+    const m = copying.get(task);
+    return m?.begun !== true
+      ? undefined
+      : ({ unit: "bytes", done: m.done, total: m.total } as const);
+  };
+  // Stops one between two pieces, and doesn't wait for it: what it copied goes
+  // by itself, and the files stay where they were.
+  const stopMove = (task: string) =>
+    Effect.suspend(() => {
+      const fiber = copying.get(task)?.fiber;
+      copying.delete(task);
+      return fiber === undefined ? Effect.void : Effect.asVoid(forkFree(Fiber.interrupt(fiber)));
+    });
   // Steps whose end was reported and hasn't landed yet.
   const landingSteps = new Map<string, number>();
   // When each pass this process started began, to say how long a conversion
@@ -6068,15 +6190,19 @@ export const makeTasks = (
     landingSteps.has(stepId(step)) ||
     (step.kind === "deliver"
       ? replacing.has(step.task) || library.carrying(step.task)
-      : step.kind === "pass" || step.kind === "split" || step.kind === "output"
-        ? media().running(step)
-        : sites().running(step));
+      : step.kind === "move"
+        ? copying.has(step.task)
+        : step.kind === "pass" || step.kind === "split" || step.kind === "output"
+          ? media().running(step)
+          : sites().running(step));
   const stopStep = (step: StepRef) =>
     step.kind === "pass" || step.kind === "split" || step.kind === "output"
       ? media().stop(step)
       : step.kind === "deliver"
         ? library.stopDelivery(step.task)
-        : Effect.andThen(sites().stop(step), keepBytes(step));
+        : step.kind === "move"
+          ? stopMove(step.task)
+          : Effect.andThen(sites().stop(step), keepBytes(step));
   // A step held for the room its last run lacked asks for it no more: what
   // it makes may take less now, or a person made what room they could.
   const waitsNoMore = (step: StepRef) =>
@@ -6451,6 +6577,7 @@ export const makeTasks = (
             k === "thumbnail" ||
             k === "segments" ||
             k === "lyrics" ||
+            k === "move" ||
             k.startsWith("output:")) &&
           k !== w?.main?.step &&
           runningStep(step)
@@ -6757,7 +6884,11 @@ export const makeTasks = (
       if (ids.length === 0) return;
       yield* sql`UPDATE tasks_tasks SET revision = revision + 1
         WHERE id IN (SELECT value FROM json_each(${JSON.stringify(ids)}))`;
-      for (const id of ids) yield* locked(id)(reofferU(id));
+      const whole = new Set(yield* holdingWhole(ids));
+      for (const id of ids)
+        yield* locked(id)(
+          whole.has(id) ? Effect.andThen(noteMove(id), reofferU(id)) : reofferU(id),
+        );
     });
 
   const reofferU = (id: string) =>
@@ -6773,6 +6904,17 @@ export const makeTasks = (
       yield* hub.publish({ type: "task", key: id });
     });
 
+  // Those of tasks `ids`, not done, that have a whole file: the ones an edit
+  // of a folder may move (`noteMove`).
+  const holdingWhole = (ids: ReadonlyArray<string>) =>
+    Effect.map(
+      sql<{ task: string }>`
+        SELECT w.task FROM tasks_work_folders w JOIN tasks_tasks t ON t.id = w.task
+        WHERE w.task IN (SELECT value FROM json_each(${JSON.stringify(ids)}))
+          AND t.end_state IS NOT 'done'
+          AND EXISTS (SELECT 1 FROM tasks_files f WHERE f.task = w.task AND f.complete = 1)`,
+      (rows) => rows.map((r) => r.task),
+    );
   // The tasks under a list whose choices were written, of which only those
   // that wait for the room their last run lacked don't read them by themselves.
   const roomUnder = (list: string) =>
@@ -7041,8 +7183,13 @@ export const makeTasks = (
   const disownWorkFolder = (id: string) =>
     Effect.gen(function* () {
       const wf = yield* workFolderOf(id);
+      // First, as a rename a crash cut short may have left the files there.
+      const to = movingOf(wf)?.to;
+      if (wf !== undefined && to !== undefined)
+        yield* sql`INSERT OR IGNORE INTO tasks_work_folders (volume, path, made_by)
+          VALUES (${wf.volume}, ${to}, ${wf.made_by})`;
       if (wf !== undefined)
-        yield* sql`UPDATE tasks_work_folders SET task = NULL
+        yield* sql`UPDATE tasks_work_folders SET task = NULL, moving = NULL
           WHERE volume = ${wf.volume} AND path = ${wf.path}`;
       yield* sql`DELETE FROM tasks_files WHERE task = ${id}`;
       yield* dropKeptBytes(id);
@@ -7052,6 +7199,10 @@ export const makeTasks = (
   // folder no task's never deletes one a task made at its path meanwhile.
   const workFolders = Semaphore.makeUnsafe(1);
   type WorkKey = Pick<WorkFolder, "volume" | "path" | "made_by">;
+  const keyOfWork = (w: Pick<WorkFolder, "volume" | "path">) => `${w.volume}\0${w.path}`;
+  // The folders a copy is being put in, which are no task's until it is whole:
+  // no sweep takes one meanwhile.
+  const filling = new Set<string>();
   // The folders waiting for a drive that gave no answer, by their paths.
   const sweepsWaiting = new Set<string>();
   const sweepWorkFolder = (wf: WorkKey, once = false): Effect.Effect<void, unknown> =>
@@ -7083,6 +7234,7 @@ export const makeTasks = (
       const owner = yield* sql<{ task: string | null }>`
         SELECT task FROM tasks_work_folders WHERE volume = ${wf.volume} AND path = ${wf.path}`;
       if (owner[0] === undefined || owner[0].task !== null) return true;
+      if (filling.has(keyOfWork(wf))) return false;
       if (!(yield* emptyWorkFolder(wf, once))) return false;
       yield* sql`DELETE FROM tasks_work_folders
         WHERE volume = ${wf.volume} AND path = ${wf.path} AND task IS NULL`;
@@ -7121,6 +7273,26 @@ export const makeTasks = (
         SELECT volume, path, made_by FROM tasks_work_folders WHERE task IS NULL`)
         yield* sweepWorkFolder(w, w.made_by !== of);
     });
+  // The first path a new work folder of the task's can take in `where`.  Its
+  // caller holds `workFolders`.  `sure`: only one the drive said is free, and
+  // none where it gives no answer.
+  const freeWorkPath = (task: string, where: string, sure: boolean) =>
+    Effect.gen(function* () {
+      const first = workPathOf(where, task);
+      let wf = first;
+      let v = yield* env.volumeOf(wf);
+      for (let n = 2; ; n++) {
+        const swept = yield* sweepWhileHeld({ volume: v.key, path: v.within, made_by: task });
+        // One no record names here may still be there: through another mount of
+        // its drive, it may be the very one the task's files are in.
+        const there = yield* orOffline(files.exists(wf), undefined);
+        if (there === undefined && sure) return undefined;
+        if (!(there ?? !swept)) break;
+        wf = `${first}-${n}`;
+        v = yield* env.volumeOf(wf);
+      }
+      return { wf, v };
+    });
   // Records a new work folder for a task, in `where`, made on a drive that
   // is there now, and answers its path: one an earlier attempt left at the
   // same path goes first, and where it can't, the new one takes the next
@@ -7131,17 +7303,22 @@ export const makeTasks = (
   // ready, answers its failure and records nothing: Windows tells of a
   // write-protected drive, or of permissions, only as something is made there.
   // A full drive isn't the folder's fault, and is no such refusal.
-  const newWorkFolder = (task: string, where: string, folder: string, libraryType: string) =>
+  // `fills`: a copy of the task's files goes in it first, so it is no task's
+  // yet, and is kept from every sweep (`filling`) from here on; a drive that
+  // doesn't answer then has none recorded.
+  const newWorkFolder = (
+    task: string,
+    where: string,
+    folder: string,
+    libraryType: string,
+    fills = false,
+  ) =>
     Effect.gen(function* () {
-      const first = workPathOf(where, task);
-      let wf = first;
-      let v = yield* env.volumeOf(wf);
-      for (let n = 2; ; n++) {
-        if (yield* sweepWhileHeld({ volume: v.key, path: v.within, made_by: task })) break;
-        if (!(yield* orOffline(files.exists(wf), true))) break;
-        wf = `${first}-${n}`;
-        v = yield* env.volumeOf(wf);
-      }
+      const free = yield* freeWorkPath(task, where, fills);
+      const offline = { _tag: "hold", hold: folderOffline(folder, yield* now) } as const;
+      if (free === undefined) return offline;
+      const { wf, v } = free;
+      const owner = fills ? null : task;
       const made = yield* orOffline(
         files.mkdir(wf).pipe(
           Effect.as("made" as const),
@@ -7161,12 +7338,17 @@ export const makeTasks = (
           _tag: "failed",
           failure: folderFailure({ _tag: "failed", path: folder, state: "invalid" }),
         } as const;
+      if (made === "offline" && fills) return offline;
       yield* sql`INSERT INTO tasks_work_folders (volume, path, task, made_by, folder, library_type)
-        VALUES (${v.key}, ${v.within}, ${task}, ${task}, ${folder}, ${libraryType})
+        VALUES (${v.key}, ${v.within}, ${owner}, ${task}, ${folder}, ${libraryType})
         ON CONFLICT (volume, path) DO UPDATE SET task = excluded.task, made_by = excluded.made_by,
-          folder = excluded.folder, library_type = excluded.library_type`;
-      if (made === "made") return { _tag: "go", work: wf } as const;
-      return { _tag: "hold", hold: folderOffline(folder, yield* now) } as const;
+          folder = excluded.folder, library_type = excluded.library_type, moving = NULL`;
+      if (made === "made") {
+        const key = { volume: v.key, path: v.within, made_by: task };
+        if (fills) filling.add(keyOfWork(key));
+        return { _tag: "go", work: wf, key } as const;
+      }
+      return offline;
     }).pipe(workFolders.withPermits(1));
 
   const current = (step: StepRef) =>
@@ -7265,11 +7447,12 @@ export const makeTasks = (
       const times = had === undefined ? 1 : had.waiting ? had.times : had.times + 1;
       unwritten.set(task, { times, waiting: true, again });
       const after = Math.min(WRITE_AGAIN * 2 ** (times - 1), WRITE_AGAIN_MOST);
+      // Told once it waits, so whoever reads it finds it waiting.
       return Effect.andThen(
+        forkFree(onceWritable(task, after)),
         had?.waiting === true
           ? Effect.void
           : Effect.logWarning(`task ${task} waits for the database to take a write`, cause),
-        forkFree(onceWritable(task, after)),
       );
     });
   // Has a task that waits go on, if the database takes a write now; fails,
@@ -9507,7 +9690,7 @@ export const makeTasks = (
 
   // The room a pass's output takes: about its inputs' size, as far as their
   // drive answers.
-  const passRoom = (inputs: ReadonlyArray<{ readonly path: string }>) =>
+  const bytesOnDisk = (inputs: ReadonlyArray<{ readonly path: string }>) =>
     Effect.map(
       Effect.forEach(inputs, (f) => orOffline(files.stat(f.path), undefined)),
       (stats) => stats.reduce((sum, st) => sum + (st?.size ?? 0), 0),
@@ -9927,11 +10110,12 @@ export const makeTasks = (
           }),
       };
     });
-  const gate = (t: TaskFacts, w: Work, step: StepRef, need: number) =>
+  // `to`: the folder its files go to, judged in place of the one they are in.
+  const gate = (t: TaskFacts, w: Work, step: StepRef, need: number, to?: string) =>
     Effect.gen(function* () {
       const wf = yield* workFolderOf(t.id);
       const libraryType = wf?.library_type ?? w.plan.libraryType.value;
-      const fixed = wf?.folder ?? w.plan.folder.value;
+      const fixed = to ?? wf?.folder ?? w.plan.folder.value;
       const duplicates = w.plan.choices["duplicates"]?.value as Duplicates | undefined;
       const kind = kindOf(w.plan);
       const copy = w.source === undefined ? undefined : yield* copyMadeOf(t, w, w.source);
@@ -9951,7 +10135,9 @@ export const makeTasks = (
           ...(w.plan.largest === undefined ? {} : { largest: w.plan.largest }),
           ...(duplicates === undefined ? {} : { duplicates }),
           name: w.plan.name,
-          work: wf === undefined ? workPathOf(fixed, t.id) : yield* workPathNow(wf),
+          work:
+            wf === undefined || to !== undefined ? workPathOf(fixed, t.id) : yield* workPathNow(wf),
+          ...(t.wf_moves === 1 ? { moves: true as const } : {}),
           ...(w.plan.section === undefined ? {} : { partCopy: true }),
           ...(w.source === undefined || copy === undefined
             ? {}
@@ -10156,6 +10342,7 @@ export const makeTasks = (
       }
       if (begun.notFound !== undefined)
         yield* noticeOnce(t.id, t.epoch, "result_not_found", { kind });
+      if (to !== undefined) return { _tag: "go", work: begun.where, volume: begun.volume } as const;
       // Its work folder (`workPathOf`).
       let folder: string;
       if (wf !== undefined) {
@@ -10184,6 +10371,371 @@ export const makeTasks = (
       return { _tag: "go", work: folder } as const;
     });
 
+  // At most one progress event per task per window, and never the last
+  // one lost: a report inside the window is sent when it closes, so a
+  // download that stalls still shows where it stopped.
+  const tellProgress = (step: StepRef) =>
+    Effect.gen(function* () {
+      // A run that says less than was kept began again.  A row that can't
+      // be dropped, as on a full disk, never stops the download.
+      const kept = step.kind === "fetch" ? keptDone.get(step.task) : undefined;
+      if (kept !== undefined && (sites().progressOf(step)?.done ?? kept) < kept)
+        yield* Effect.ignoreCause(dropKeptBytes(step.task));
+      const at = yield* now;
+      const wait = (lastProgress.get(step.task) ?? 0) + PROGRESS_EVERY - at;
+      if (wait <= 0) {
+        lastProgress.set(step.task, at);
+        return yield* hub.publish({ type: "task", key: step.task, progress: true });
+      }
+      if (progressDue.has(step.task)) return;
+      progressDue.add(step.task);
+      yield* forkFree(
+        Effect.gen(function* () {
+          yield* Effect.sleep(Duration.micros(BigInt(wait)));
+          progressDue.delete(step.task);
+          lastProgress.set(step.task, yield* now);
+          yield* hub.publish({ type: "task", key: step.task, progress: true });
+        }),
+      );
+    });
+
+  // ---- A download whose files all came goes to another folder
+  // (ARCHITECTURE.md, Tasks, "The folder is fixed").
+  //
+  // Its work folder moves there before its pass or its delivery, which then
+  // stay on one drive: on the drive it is on, by a rename; to another, by a
+  // copy into a folder that is no task's until every file of it is whole on
+  // its drive.  At each moment one recorded folder has them all: a crash costs
+  // a copy, which the next start deletes, never a file.  The folder left is
+  // deleted once the record of the new one is on the drive.
+
+  // Copies made one at a time: side by side they would only slow each other
+  // on one drive, and each holds a file thread.
+  const copies = Semaphore.makeUnsafe(1);
+  // How much room the folder picked needs, by task, where it filled as the
+  // copy was made though it had read as roomy enough, as under a quota: more
+  // than it had then.
+  const lackedRoom = new Map<string, number>();
+  // The task's whole files, from its work folder.
+  const wholeFiles = (id: string) =>
+    Effect.map(
+      sql<{ path: string }>`SELECT DISTINCT path FROM tasks_files
+        WHERE task = ${id} AND complete = 1 ORDER BY path`,
+      (rows) => rows.map((r) => r.path),
+    );
+  // Drops the record of a folder no task owns at a path the task's files go
+  // to, or a sweep would delete them there.
+  const forgetUnowned = (volume: string, at: string) => sql`DELETE FROM tasks_work_folders
+    WHERE volume = ${volume} AND path = ${at} AND task IS NULL`;
+  // Records where a rename took the work folder `wf`, both folders' names on
+  // the drive first.  Whether that is the folder picked, which may be another
+  // by now, is the next look's to see.
+  const renamed = (wf: WorkFolder, from: string, dest: string, m: Moving, to: string) =>
+    Effect.gen(function* () {
+      yield* files.syncNames([dest, from]);
+      // Windows flushes no folder: a file's flush after the rename is the
+      // nearest there is.  One that is gone or broken is told of by what reads
+      // it next.
+      const [one] = process.platform === "win32" ? yield* wholeFiles(wf.made_by) : [];
+      if (one !== undefined)
+        yield* files.sync(joinRecorded(dest, one)).pipe(
+          Effect.catchIf(
+            (e) => !isOffline(e),
+            () => Effect.void,
+          ),
+        );
+      yield* putOnDrive(
+        sql,
+        Effect.gen(function* () {
+          yield* forgetUnowned(wf.volume, to);
+          yield* sql`UPDATE tasks_work_folders SET path = ${to},
+              moving = ${JSON.stringify({ folder: m.folder } satisfies Moving)}
+            WHERE volume = ${wf.volume} AND path = ${wf.path}`;
+        }),
+      );
+    });
+  // Finishes a rename of the task's work folder that a crash, or a drive that
+  // gave no answer, cut short: whichever of its two paths has the files is
+  // the one recorded.  Runs before anything looks for them.  The hold of a
+  // drive that doesn't answer now, if it doesn't.
+  const settleRename = (id: string) =>
+    Effect.gen(function* () {
+      const wf = yield* workFolderOf(id);
+      const m = movingOf(wf);
+      if (wf === undefined || m?.to === undefined) return undefined;
+      const offline = folderOffline(m.folder, yield* now);
+      const at = yield* workAt(wf);
+      const dest = yield* workAt({ volume: wf.volume, path: m.to });
+      if (at._tag === "offline" || dest._tag === "offline") return offline;
+      return yield* workFolders
+        .withPermits(1)(
+          Effect.gen(function* () {
+            if ((yield* files.exists(dest.path)) && (yield* files.readdir(at.path)).length === 0)
+              yield* renamed(wf, at.path, dest.path, m, m.to!);
+            else yield* writeMoving(wf, { folder: m.folder });
+            return undefined;
+          }),
+        )
+        .pipe(Effect.catchIf(isOffline, () => Effect.succeed(offline)));
+    });
+  const writeMoving = (wf: WorkFolder, m: Moving | undefined) =>
+    sql`UPDATE tasks_work_folders SET moving = ${m === undefined ? null : JSON.stringify(m)}
+      WHERE volume = ${wf.volume} AND path = ${wf.path}`;
+
+  // The step's look (`lookAt`), which does it: `gate` judges the folder it
+  // goes to first, room included.
+  const moveGate = (t: TaskFacts, w: Work, step: StepRef) =>
+    Effect.gen(function* () {
+      const wf = yield* workFolderOf(t.id);
+      const m = movingOf(wf);
+      if (wf === undefined || m === undefined) return { _tag: "ended" } as const;
+      const from = yield* workAt(wf);
+      if (from._tag === "offline") return { _tag: "hold", hold: from.hold } as const;
+      const its = yield* wholeFiles(t.id);
+      const total = yield* bytesOnDisk(its.map((f) => ({ path: joinRecorded(from.path, f) })));
+      const toPass = w.needsPass && w.pass === undefined ? yield* bytesOnDisk(w.inputs) : 0;
+      const judged = (copied: number) =>
+        gate(t, w, step, Math.max(copied + toPass, lackedRoom.get(t.id) ?? 0), m.folder);
+      const oneDrive = (yield* env.volumeOf(yield* env.follow(m.folder))).key === wf.volume;
+      let g = yield* judged(oneDrive ? 0 : total);
+      if (g._tag !== "go") return g;
+      if (oneDrive) {
+        const r = yield* renameWork(t.id, wf, from.path, g.work, m);
+        if (r === "moved") return yield* movedNow(t.id, step);
+        if (r === "quiet")
+          return { _tag: "hold", hold: folderOffline(m.folder, yield* now) } as const;
+        g = yield* judged(total);
+        if (g._tag !== "go") return g;
+      }
+      const type = wf.library_type ?? w.plan.libraryType.value;
+      const made = yield* newWorkFolder(t.id, g.work, m.folder, type, true);
+      if (made._tag === "hold") return made;
+      if (made._tag === "failed") {
+        yield* end(t.id, "failed", made.failure);
+        return { _tag: "ended" } as const;
+      }
+      const mine: Move = { total, done: 0, begun: false };
+      yield* dispatcher().withdraw(step);
+      yield* markStarted(t);
+      copying.set(t.id, mine);
+      const fiber = yield* forkFree(
+        copyWork(step, mine, wf, from.path, made, m, { folder: g.work, need: total + toPass }),
+      );
+      mine.fiber = fiber;
+      deliveries.add(fiber);
+      fiber.addObserver(() => deliveries.delete(fiber));
+      return { _tag: "ended" } as const;
+    });
+  const movedNow = (id: string, step: StepRef) =>
+    Effect.gen(function* () {
+      lackedRoom.delete(id);
+      yield* dispatcher().withdraw(step);
+      yield* hub.publish({ type: "task", key: id });
+      yield* advanceU(id);
+      return { _tag: "ended" } as const;
+    });
+
+  // The work folder is in the folder picked.
+  const arrived = (wf: Pick<WorkFolder, "volume" | "path">) =>
+    sql`UPDATE tasks_work_folders SET folder = moving ->> '$.folder', moving = NULL
+      WHERE volume = ${wf.volume} AND path = ${wf.path} AND moving IS NOT NULL`;
+  // Moves the work folder, at `from`, into `where` on its own drive.
+  // `refused`: the system wouldn't, as for a folder closed to writing, so it
+  // is copied; `quiet`: it may have moved, which `settleRename` finds out once
+  // its drive answers and the database takes a write.
+  const renameWork = (id: string, wf: WorkFolder, from: string, where: string, m: Moving) =>
+    workFolders.withPermits(1)(
+      Effect.gen(function* () {
+        if (path.dirname(from) === path.resolve(where)) {
+          yield* arrived(wf);
+          return "moved" as const;
+        }
+        const free = yield* freeWorkPath(id, where, true);
+        if (free === undefined) return "quiet" as const;
+        const { wf: dest, v } = free;
+        if (v.key !== wf.volume) return "refused" as const;
+        // On the drive before the rename is, so a power cut between them
+        // leaves both paths known.
+        yield* putOnDrive(
+          sql,
+          Effect.andThen(
+            forgetUnowned(v.key, v.within),
+            writeMoving(wf, { folder: m.folder, to: v.within }),
+          ),
+        );
+        const r = yield* Effect.result(
+          Effect.andThen(files.rename(from, dest), renamed(wf, from, dest, m, v.within)),
+        );
+        if (r._tag === "Success") {
+          yield* arrived({ volume: wf.volume, path: v.within });
+          return "moved" as const;
+        }
+        if (isOffline(r.failure) || (yield* orOffline(files.exists(dest), true)))
+          return "quiet" as const;
+        yield* writeMoving(wf, { folder: m.folder });
+        return "refused" as const;
+      }),
+    );
+
+  // Copies the task's whole files into `made`, outside the task's lock, and
+  // makes that its work folder once each is whole on its drive.  A file that
+  // isn't there is left out: what reads it next finds it gone, as it would
+  // have.
+  const copyWork = (
+    step: StepRef,
+    mine: Move,
+    wf: WorkFolder,
+    from: string,
+    made: { readonly work: string; readonly key: WorkKey },
+    m: Moving,
+    room: { readonly folder: string; readonly need: number },
+  ): Effect.Effect<void> => {
+    const id = step.task;
+    const isMine = () => copying.get(id) === mine;
+    // Each file seen to, and its size, none for one that wasn't there.
+    const copied = new Map<string, number | undefined>();
+    const copyOne = (rel: string) =>
+      Effect.gen(function* () {
+        const [source, dest] = [joinRecorded(from, rel), joinRecorded(made.work, rel)];
+        const st = yield* files.stat(source);
+        if (st === undefined) return undefined;
+        yield* files.mkdir(path.dirname(dest));
+        const before = mine.done;
+        const linked = made.key.volume === wf.volume && (yield* files.link(source, dest));
+        if (linked !== "linked")
+          yield* files.copyWhole(source, dest, (bytes) =>
+            Effect.suspend(() => {
+              mine.done = before + bytes;
+              return Effect.ignoreCause(tellProgress(step));
+            }),
+          );
+        mine.done = before + st.size;
+        return st.size;
+      });
+    // The last look before the first copy goes: the folder may have been
+    // deleted, or its drive changed, since a file was put in it.
+    const allThere = Effect.forEach(
+      copied,
+      ([rel, size]) =>
+        Effect.gen(function* () {
+          if (size === undefined) return;
+          const dest = joinRecorded(made.work, rel);
+          const st = yield* files.stat(dest);
+          if (st?.size !== size)
+            return yield* new CopyFailed({
+              path: dest,
+              cause: new Error(`${st?.size ?? 0} of ${size} bytes are there`),
+            });
+        }),
+      { discard: true },
+    );
+    // Under the task's lock.  Whether it is over: not while a file came since.
+    const land = Effect.gen(function* () {
+      if (!isMine()) return true;
+      if ((yield* wholeFiles(id)).some((f) => !copied.has(f))) return false;
+      yield* putOnDrive(
+        sql,
+        Effect.gen(function* () {
+          yield* sql`UPDATE tasks_work_folders SET task = NULL, moving = NULL
+            WHERE volume = ${wf.volume} AND path = ${wf.path}`;
+          const took = yield* sql`UPDATE tasks_work_folders SET task = ${id}
+            WHERE volume = ${made.key.volume} AND path = ${made.key.path} RETURNING path`;
+          if (took.length !== 1) return yield* Effect.die(new Error("the copy has no record"));
+        }),
+      );
+      copying.delete(id);
+      lackedRoom.delete(id);
+      yield* Effect.ignoreCause(sweepWorkFolder(wf));
+      yield* hub.publish({ type: "task", key: id });
+      yield* advanceU(id).pipe(failOnDefect(id));
+      return true;
+    }).pipe(Effect.uninterruptible);
+    const all = Effect.gen(function* () {
+      // Judged again at its turn: those before it took some.
+      const s = yield* env.folderState(room.folder, yield* now, room.need);
+      if (s._tag === "hold")
+        return yield* locked(id)(
+          Effect.gen(function* () {
+            if (!isMine()) return;
+            copying.delete(id);
+            const t = yield* current(step);
+            if (t !== undefined) yield* readyHeld(t, step, s.hold);
+          }),
+        );
+      mine.begun = true;
+      yield* hub.publish({ type: "task", key: id });
+      do {
+        const left = (yield* wholeFiles(id)).filter((f) => !copied.has(f));
+        for (const f of left) {
+          copied.set(f, yield* copyOne(f));
+        }
+        yield* files.syncNames(left.map((f) => joinRecorded(made.work, f)));
+        yield* allThere;
+      } while (!(yield* locked(id)(land)));
+    });
+    return copies
+      .withPermits(1)(all)
+      .pipe(
+        Effect.catchCause((cause) =>
+          Cause.hasInterruptsOnly(cause)
+            ? Effect.void
+            : locked(id)(
+                Effect.suspend(() =>
+                  isMine() ? moveFailed(step, cause, from, wf, m) : Effect.void,
+                ),
+              ),
+        ),
+        // What it copied goes unless it became the task's.
+        Effect.ensuring(
+          Effect.suspend(() => {
+            if (isMine()) copying.delete(id);
+            filling.delete(keyOfWork(made.key));
+            return Effect.ignoreCause(sweepWorkFolder(made.key));
+          }),
+        ),
+        Effect.ignoreCause,
+      );
+  };
+  // A copy that failed: its files are all still where they were.  A drive
+  // that left or gives no answer, and one that is full, hold the step; what
+  // else a drive refuses ends the task, its files kept.
+  const moveFailed = (
+    step: StepRef,
+    cause: Cause.Cause<unknown>,
+    from: string,
+    wf: WorkFolder,
+    m: Moving,
+  ) =>
+    Effect.gen(function* () {
+      const id = step.task;
+      copying.delete(id);
+      const t = yield* current(step);
+      if (t === undefined) return;
+      const failed = Cause.squash(cause);
+      const e = failed instanceof CopyFailed ? failed.cause : failed;
+      const at =
+        failed instanceof CopyFailed ? failed.path : isOffline(failed) ? failed.path : undefined;
+      if (at === undefined && codeOf(e) === "") return yield* failOrWait(id, cause);
+      const folder =
+        at?.startsWith(from + path.sep) === true ? (wf.folder ?? path.dirname(from)) : m.folder;
+      if (isOffline(e)) return yield* readyHeld(t, step, folderOffline(folder, yield* now));
+      if (isFull(e)) {
+        const s = yield* env.folderState(yield* env.follow(folder), yield* now);
+        const free = s._tag === "ready" ? s.free : 0;
+        lackedRoom.set(id, free + 1);
+        return yield* readyHeld(t, step, folderFull(folder, yield* now, free + 1));
+      }
+      yield* end(
+        id,
+        "failed",
+        codeOf(e) === "EFBIG"
+          ? { code: "file_too_big", params: { path: folder } }
+          : {
+              code: "drive_failed",
+              params: { path: folder, output: e instanceof Error ? e.message : String(e) },
+            },
+      );
+    });
   // A rework's gate: its work folder beside the result's file, on a volume
   // that is mounted, or the folder's hold.
   const reworkGate = (t: TaskFacts, r: ReworkWork, need: number) =>
@@ -10471,6 +11023,9 @@ export const makeTasks = (
       // More than its files say, where its last run found the drive full.
       const more = media().roomFor(step);
       if (w.list) return yield* listGate(t, w, more);
+      const settled = yield* settleRename(t.id);
+      if (settled !== undefined) return { _tag: "hold", hold: settled } as const;
+      if (step.kind === "move") return yield* moveGate(t, w, step);
       if (step.kind === "pass" || step.kind === "split") yield* dropUnfinished(t.id);
       if (w.rework !== undefined) return yield* reworkGate(t, w.rework, more);
       if (
@@ -10489,7 +11044,7 @@ export const makeTasks = (
           const f = w.offer.formats.find((x) => x.id === id);
           return bytesOf(f) ?? 0;
         };
-        const onDisk = yield* passRoom(w.inputs);
+        const onDisk = yield* bytesOnDisk(w.inputs);
         // A part fetches only the pieces that cover it: the planner's size
         // for it, not its formats' whole sizes.
         const range = w.main?.step === "fetch" ? w.main.range : undefined;
@@ -10507,7 +11062,7 @@ export const makeTasks = (
               : step.kind === "pass"
                 ? onDisk
                 : step.kind === "split" && w.pass !== undefined
-                  ? yield* passRoom([w.pass])
+                  ? yield* bytesOnDisk([w.pass])
                   : 0;
         return yield* gate(t, w, step, Math.max(need, more));
       }
@@ -10986,7 +11541,7 @@ export const makeTasks = (
           return { _tag: "ended" } as const;
         }
         yield* recordStarted(t.id, "pass", w.plan);
-        const room = yield* passRoom(input.files);
+        const room = yield* bytesOnDisk(input.files);
         passStarted.set(stepId(step), yield* now);
         const r = yield* media().pass(step, { ...input, room }, onPassEnd(step), tryAt);
         // One that waits read nothing yet, so its choices can still change.
@@ -11002,7 +11557,7 @@ export const makeTasks = (
       if (step.kind === "split") {
         const input = splitInputOf(w, work);
         if (input === undefined) return { _tag: "ended" } as const;
-        const room = yield* passRoom([{ path: input.path }]);
+        const room = yield* bytesOnDisk([{ path: input.path }]);
         const r = yield* media().split(step, { ...input, room }, onSplitEnd(step), tryAt);
         if (r._tag === "started") yield* markStarted(t);
         return r;
@@ -14952,17 +15507,19 @@ export const makeTasks = (
         yield* library.abandon(id);
         yield* dropWorkFolder(id);
       } else {
+        const unsettled = yield* settleRename(id);
         // A pass's output goes with its record; one that is a fetched file
         // as it was stays as that file.  One that can't go now (`removed`)
         // stays with its record, so the folder never holds a file no record
         // names.
-        // A volume that isn't mounted keeps its records too.
+        // A volume that isn't mounted keeps its records too, as does a folder
+        // that may be at either of two paths.
         // After a short output the fetched files go too, and their records
         // below, where their files are missed.
         if (t.failure_code === "short_output") yield* dropFetched(id);
         const kept: Array<string> = [];
         const wf = yield* workFolderOf(id);
-        const at = wf === undefined ? undefined : yield* workAt(wf);
+        const at = wf === undefined || unsettled !== undefined ? undefined : yield* workAt(wf);
         for (const r of yield* sql<{ path: string }>`
           SELECT path FROM tasks_files f WHERE task = ${id} AND step <> 'fetch'
             AND NOT EXISTS (SELECT 1 FROM tasks_files g
@@ -17247,7 +17804,23 @@ export const makeTasks = (
               p.profile !== undefined ||
               p.inheritProfile === true)
           ) {
-            yield* follows(Effect.andThen(reofferU(m.id), roomUnder(m.id)));
+            const picks =
+              p.choices == null ||
+              "folder" in p.choices ||
+              p.versions !== undefined ||
+              p.pick !== undefined ||
+              p.profile !== undefined ||
+              p.inheritProfile === true;
+            yield* follows(
+              Effect.gen(function* () {
+                if (picks) yield* noteMove(m.id);
+                yield* reofferU(m.id);
+                if (picks && isListTask(t))
+                  for (const id of yield* holdingWhole(yield* lists.under([m.id])))
+                    if (id !== m.id) yield* locked(id)(Effect.andThen(noteMove(id), reofferU(id)));
+                yield* roomUnder(m.id);
+              }),
+            );
           }
           if (overtaken !== undefined) {
             // Named as the check's refusal names it.
@@ -18293,6 +18866,8 @@ export const makeTasks = (
         // its look-up went, as a task's own edit may.  `unended` is as read
         // before the write.
         for (const t of unended) yield* lookUpAgain(t, a, session);
+        if (switching || moves.length > 0 || keys.includes("folder"))
+          for (const id of yield* holdingWhole(ts.map((t) => t.id))) yield* noteMove(id);
         for (const t of unended) yield* reofferU(t.id);
         for (const t of ts) if (t.ended !== null) yield* hub.publish({ type: "task", key: t.id });
         yield* hub.publish({ type: "add", key });
@@ -18400,7 +18975,8 @@ export const makeTasks = (
   // again there, by the folder's editability, which a full folder's hold
   // offers as Pick a folder: nothing while it changes now, as while the
   // task holds no file (a step held before its first byte drops what
-  // `begin` fixed); Start over once a downloaded part fixes it; none once
+  // `begin` fixed) or whole ones, which go along (`movable`); Start over once
+  // a downloaded part fixes it; none once
   // it is fixed otherwise, as by delivered media.  Why: a full drive never
   // strands a download only a restart could move.
   const folderRestart = (e: Editable | undefined): Obj | undefined =>
@@ -20268,7 +20844,8 @@ export const makeTasks = (
       const q = yield* queueRow;
       const offerOf = parse<Offer>(t.offer);
       const plan = yield* planOf(t, a, offerOf);
-      const ctx = yield* ctxOf(t, { have: { a, plan } });
+      const w = yield* workOf(t, { a, offer: offerOf, plan });
+      const ctx = yield* ctxOf(t, { have: { a, plan, w } });
       const older = t.ended === null ? (yield* olderOf(t, a)).older : [];
       const pin = yield* settings.currentPin;
       const outs = yield* delivered(t.id, t.epoch);
@@ -20279,7 +20856,6 @@ export const makeTasks = (
           ? undefined
           : yield* library.newestOf((yield* resultsMade([t.id])).get(t.id) ?? []);
       const d = dispatcher();
-      const w = yield* workOf(t, { a, offer: offerOf, plan });
       const next = yield* nextSteps(t, w);
       const kept = yield* lists.decisionOf(t.id);
       const decision = kept === undefined ? undefined : yield* entries.decisionView(kept);
@@ -20350,14 +20926,16 @@ export const makeTasks = (
         const hold = d.lastHold(ref);
         // Sites runs every step but Media's and the delivery.
         const byMedia = kind === "pass" || kind === "split";
-        const bySites = !byMedia && kind !== "output" && kind !== "deliver";
+        const bySites = !byMedia && kind !== "output" && kind !== "move" && kind !== "deliver";
         const progress =
           byMedia || kind === "output"
             ? media().progressOf(ref)
             : bySites
               ? (sites().progressOf(ref) ??
                 (kind === "fetch" ? keptProgress(w?.fetchKept) : undefined))
-              : undefined;
+              : kind === "move"
+                ? moveProgress(t.id)
+                : undefined;
         const attempt = bySites ? sites().attemptOf(ref) : undefined;
         const tried = bySites ? sites().triedOf(ref) : [];
         const again = againOf(ref);
@@ -20438,6 +21016,7 @@ export const makeTasks = (
             name === w?.main?.step ||
             kind === "pass" ||
             kind === "split" ||
+            kind === "move" ||
             kind === "deliver",
         };
       };
@@ -20558,6 +21137,9 @@ export const makeTasks = (
                       ],
                 ),
               ),
+              ...(next.includes("move") || copying.has(t.id)
+                ? [stepView("move", "open", ["media"])]
+                : []),
               ...(w === undefined || w.needsPass
                 ? [stepView("pass", passDone ? "done" : "open", ["media"])]
                 : []),
@@ -25009,33 +25591,7 @@ export const makeTasks = (
       for (const t of failed) yield* hub.publish({ type: "task", key: t.id });
     }).pipe(Effect.orDie),
 
-    // At most one progress event per task per window, and never the last
-    // one lost: a report inside the window is sent when it closes, so a
-    // download that stalls still shows where it stopped.
-    onProgress: (step: StepRef) =>
-      Effect.gen(function* () {
-        // A run that says less than was kept began again.  A row that can't
-        // be dropped, as on a full disk, never stops the download.
-        const kept = step.kind === "fetch" ? keptDone.get(step.task) : undefined;
-        if (kept !== undefined && (sites().progressOf(step)?.done ?? kept) < kept)
-          yield* Effect.ignoreCause(dropKeptBytes(step.task));
-        const at = yield* now;
-        const wait = (lastProgress.get(step.task) ?? 0) + PROGRESS_EVERY - at;
-        if (wait <= 0) {
-          lastProgress.set(step.task, at);
-          return yield* hub.publish({ type: "task", key: step.task, progress: true });
-        }
-        if (progressDue.has(step.task)) return;
-        progressDue.add(step.task);
-        yield* forkFree(
-          Effect.gen(function* () {
-            yield* Effect.sleep(Duration.micros(BigInt(wait)));
-            progressDue.delete(step.task);
-            lastProgress.set(step.task, yield* now);
-            yield* hub.publish({ type: "task", key: step.task, progress: true });
-          }),
-        );
-      }),
+    onProgress: tellProgress,
 
     // Waits, at most `within`, until each ready step of tasks `ids` that
     // shows no hold has been held, started, ended or withdrawn (Dispatcher
@@ -25640,6 +26196,9 @@ export const makeTasks = (
             yield* reworkLanded(t, s.replaced);
           }),
         );
+      for (const m of yield* sql<{ task: string }>`SELECT task FROM tasks_work_folders
+        WHERE task IS NOT NULL AND moving ->> '$.to' IS NOT NULL`)
+        yield* locked(m.task)(Effect.ignoreCause(settleRename(m.task)));
       yield* sweepUnowned();
       yield* endStaleWatches;
       const rows = yield* toResume(false);

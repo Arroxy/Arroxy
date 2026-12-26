@@ -62,6 +62,7 @@ import { linkItems } from "./migrations/link-items.ts";
 import { linkProfiles } from "./migrations/link-profiles.ts";
 import { links } from "./migrations/links.ts";
 import { lookUps } from "./migrations/look-ups.ts";
+import { movedWork } from "./migrations/moved-work.ts";
 import { offers } from "./migrations/offers.ts";
 import { oldFiles } from "./migrations/old-files.ts";
 import { removedShown } from "./migrations/removed-shown.ts";
@@ -116,9 +117,34 @@ export const migrations: ReadonlyArray<ReadonlyArray<string>> = [
   downloadsSide,
   feedbackSent,
   removedShown,
+  movedWork,
 ];
 export const SCHEMA = migrations.length;
 const KEEP_BACKUPS = 3;
+
+const drivePuts = Semaphore.makeUnsafe(1);
+/**
+ * Runs `write` in a transaction of its own whose commit is on the drive once
+ * this answers, which every other commit may not be for a while (`open`): for
+ * a write that says where the only copy of a file is, before the file it
+ * replaces goes.
+ */
+export const putOnDrive = <A, E, R>(sql: SqlClient.SqlClient, write: Effect.Effect<A, E, R>) =>
+  Effect.acquireUseRelease(
+    // macOS keeps a plain flush in the drive's own memory.
+    Effect.andThen(
+      sql`PRAGMA synchronous = FULL`.unprepared,
+      sql`PRAGMA fullfsync = ON`.unprepared,
+    ),
+    () => sql.withTransaction(write),
+    () =>
+      Effect.ignore(
+        Effect.andThen(
+          sql`PRAGMA synchronous = NORMAL`.unprepared,
+          sql`PRAGMA fullfsync = OFF`.unprepared,
+        ),
+      ),
+  ).pipe(drivePuts.withPermits(1));
 
 /**
  * Keeps the database copies in `backups` from the last three migrations,

@@ -58,8 +58,11 @@ A few rules describe features designed but not built yet, such as subscriptions,
 - **The folder is fixed at `begin` and recorded with the work folder, whose files also fix the fetch's choices.**
   A restart keeps both while those files carry, using a file only when the new plan picks its format and never deleting one before what replaces it is whole, except after a short output, whose files may be broken; and a folder edit's report says the change wasn't made for them, with Start over, which starts over in the edited folder.
   A restart delivers new outputs beside the result's present files, and uses an edited folder only when it makes the main output again.
+  Once the main output's files all came whole, and while no pass or delivery runs, an edit of the folder takes them along with nothing downloaded: the work folder moves there first, on its drive by a rename, else by a copy that takes its place only once each file is whole on the other drive (`tasks.ts`, "A download whose files all came goes to another folder").
+  A part of a file stays where it is until Start over: what a downloader goes on from is only as good as its own notes beside it.
   A full folder's hold offers Pick a folder while an edit can still move the task (`tasks.ts`, "What an edit of the folder takes").
-  Why: the work folder, room check and folder hold stay on one drive, and a transcript added later sits next to its video, where media servers pair them.
+  Why: the work folder, room check and folder hold stay on one drive, a full or read-only folder is just when a person picks another, and a transcript added later sits next to its video, where media servers pair them.
+  Ruled out: a pass that reads one drive and writes to another, which still leaves a file with no pass to copy; and a delivery from one drive to another, which is no help to a pass that has no room.
 - Turning an extra or embedding off is the one change to a choice that stops a running step (`tasks.ts`, "Ending early always applies").
 - **Each output is delivered when the last step that writes it ends:** moved from the work folder into its folder and recorded in the library, with a copy kept while a later step still reads it, as a hard link where the drive allows.
   Once every file is hashed, the delivery is Library's (`library.ts`, "Deliveries Library carries out on its own"), which no task's Cancel or Remove stops, so Cancel ends the task at once with the file counting as delivered, Remove goes at once, and the task's work folder stays until the files land.

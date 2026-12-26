@@ -454,7 +454,18 @@ export const statusOf = (t: Task, where: "row" | "pane" = "row"): Status => {
       ratio,
     };
   }
-  if (run?.kind === "deliver") return { tone: "running", key: "status.delivering" };
+  if (run?.kind === "deliver") {
+    // Its files on their way to another drive, which takes a while.
+    const r = run.progress;
+    if (!r?.total) return { tone: "running", key: "status.delivering" };
+    const ratio = Math.min(1, (r.done ?? 0) / r.total);
+    return {
+      tone: "running",
+      key: "status.passing",
+      values: { what: "status.delivering", percent: ratio },
+      ratio,
+    };
+  }
   if (run?.kind === "seed") return { tone: "running", key: "status.seeding" };
   if (run?.kind === "segments") return { tone: "running", key: "status.segments" };
   if (run?.kind === "lyrics") return { tone: "running", key: "status.lyrics" };

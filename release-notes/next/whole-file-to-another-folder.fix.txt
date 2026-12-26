@@ -1,0 +1,1 @@
+When a finished download can't be saved, because its drive is full or its folder is read-only, picking another folder now takes the downloaded files there, to another drive too, instead of deleting them and downloading them again.

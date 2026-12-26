@@ -273,6 +273,9 @@ export interface Making {
   readonly parts: ReadonlyArray<string>;
   readonly libraryType: string;
   readonly folder: string; // the task's fixed folder once it has a work folder
+  // Its files go to another folder, which `folder` is, or went there: it
+  // takes the place of the one `begin` fixed.
+  readonly moves?: true;
   readonly need: number; // bytes the steps will write, when the offer says
   readonly largest?: number; // `Plan.largest`
   // The resolved choice; until Tasks passes it, Arroxy's shipped value.
@@ -7137,7 +7140,7 @@ export const makeLibrary = (
           },
         });
       // The folder is fixed from `begin` (ARCHITECTURE.md, Tasks).
-      const folder = mine[0]?.folder ?? m.folder;
+      const folder = m.moves === true ? m.folder : (mine[0]?.folder ?? m.folder);
       // Where it is now: its drive may be mounted elsewhere.
       const where = yield* looks.follow(folder);
       const under = m.lists?.under;
@@ -7186,11 +7189,16 @@ export const makeLibrary = (
             was.library_type !== m.libraryType ||
             was.epoch !== m.epoch ||
             was.made_from !== madeFrom ||
+            was.folder !== folder ||
             !sameParts(yield* makingParts(m.task), m.parts)
           ) {
             yield* sql`UPDATE library_making SET kind = ${m.kind}, library_type = ${m.libraryType},
                 epoch = ${m.epoch}, part_copy = ${m.partCopy === true ? 1 : 0},
-                made_from = ${madeFrom} WHERE task = ${m.task}`;
+                made_from = ${madeFrom}, folder = ${folder} WHERE task = ${m.task}`;
+            // A name chosen in the folder it left says nothing of this one's.
+            if (was.folder !== folder)
+              yield* sql`UPDATE library_making SET stem = NULL, stem_volume = NULL,
+                stem_number = NULL, stem_shortened = NULL WHERE task = ${m.task}`;
             yield* sql`DELETE FROM library_making_parts WHERE task = ${m.task}`;
             for (const p of m.parts)
               yield* sql`INSERT INTO library_making_parts (task, part) VALUES (${m.task}, ${p})`;

@@ -32,7 +32,7 @@ import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { pipeline } from "node:stream/promises";
-import { Data, Effect, Semaphore } from "effect";
+import { Data, Effect, Exit, Semaphore } from "effect";
 
 type Errno = NodeJS.ErrnoException;
 export const codeOf = (e: unknown) => (e as Errno | undefined)?.code ?? "";
@@ -63,6 +63,11 @@ export class LostBytes extends Error {
     this.id = id;
   }
 }
+/** A copy that didn't come whole (`Files.copyWhole`), and the file whose drive failed it. */
+export class CopyFailed extends Data.TaggedError("CopyFailed")<{
+  readonly path: string;
+  readonly cause: unknown;
+}> {}
 // A call that answers `whenOffline` on a volume that doesn't answer; any
 // other failure is a defect.
 export const orOffline = <A, B>(
@@ -156,6 +161,11 @@ const HIDE_MS = 3_000;
 // lets the next go while its thread is still held.
 const FLUSHES = Math.max(1, Math.floor((Number(process.env["UV_THREADPOOL_SIZE"]) || 4) / 2));
 
+// How much of a file `copyWhole` reads and writes at once, and how much it
+// writes between two flushes.
+const COPY_PIECE = 4 << 20;
+const COPY_FLUSH = 128 << 20;
+
 /** What came of a flush (`Files.sync`). */
 export type Flushed = "flushed" | "unable" | "refused";
 
@@ -214,6 +224,11 @@ export const fileOps = {
     await handle.close();
     return "flushed";
   },
+  // Flushes what was written through `handle`, on a drive that can.
+  flush: (handle: fs.promises.FileHandle): Promise<void> =>
+    handle.sync().catch((e: unknown) => {
+      if (!unsyncable.has(codeOf(e)) && codeOf(e) !== "EISDIR") throw e;
+    }),
   // Flushes a folder's own list of names, which no flush of a file sees to.
   // `unable` wherever that says nothing of the files: a drive or a share that
   // can't, a folder this user may only write in.  Fails only as a drive does
@@ -717,6 +732,99 @@ export const makeFiles = (
           : Effect.void,
     );
 
+  // Puts a whole copy of the file at `from`, on its drive, at `dest`, where
+  // nothing is and which may be on another one.  Each piece is a call of its
+  // own on the drive it is read from or written to, so either going quiet or
+  // leaving is told as that one's; and the pieces are flushed as they go, so a
+  // slow drive isn't left with minutes of them at the end.  `wrote` hears how
+  // many bytes are there.  It stops between pieces, and leaves nothing of a
+  // copy that isn't whole.
+  const copyWhole = (
+    from: string,
+    dest: string,
+    wrote: (bytes: number) => Effect.Effect<void> = () => Effect.void,
+  ): Effect.Effect<void, CopyFailed> => {
+    const at = <A>(p: string, call: Effect.Effect<A, unknown>) =>
+      Effect.mapError(
+        checked([p], noEmptyAnswer, call),
+        (cause) => new CopyFailed({ path: p, cause }),
+      );
+    // Let go of whatever the drive answers: Windows refuses to delete or move
+    // a file still open, and one that is quiet is not waited for.
+    const opened = (p: string, flags: string) =>
+      Effect.acquireRelease(
+        at(
+          p,
+          on(p, () => fs.promises.open(p, flags)),
+        ),
+        (h) =>
+          Effect.suspend(() => {
+            const closed = h.close().catch(() => undefined);
+            return Effect.ignore(on(p, () => closed));
+          }),
+      );
+    return Effect.scoped(
+      Effect.gen(function* () {
+        const source = yield* opened(from, "r");
+        const { size } = yield* at(
+          from,
+          on(from, () => source.stat()),
+        );
+        // Registered before the file is opened, so it runs once it is closed.
+        let made = false;
+        yield* Effect.addFinalizer((exit) =>
+          made && Exit.isFailure(exit)
+            ? Effect.ignore(on(dest, () => fs.promises.rm(dest, { force: true })))
+            : Effect.void,
+        );
+        // Never a file that is there: through another mount it may be `from`.
+        const out = yield* opened(dest, "wx");
+        made = true;
+        const flush = at(
+          dest,
+          flushes.withPermits(1)(
+            on(dest, () => fileOps.flush(out), { within: FLUSH_MS, flush: true }),
+          ),
+        );
+        const piece = Buffer.allocUnsafe(COPY_PIECE);
+        let copied = 0;
+        let flushed = 0;
+        while (true) {
+          const { bytesRead } = yield* at(
+            from,
+            on(from, () => source.read(piece, 0, piece.length, copied)),
+          );
+          if (bytesRead === 0) break;
+          for (let done = 0; done < bytesRead;) {
+            const { bytesWritten } = yield* at(
+              dest,
+              on(dest, () => out.write(piece, done, bytesRead - done, copied + done), {
+                within: FLUSH_MS,
+              }),
+            );
+            done += bytesWritten;
+          }
+          copied += bytesRead;
+          if (copied - flushed >= COPY_FLUSH) {
+            yield* flush;
+            flushed = copied;
+          }
+          yield* wrote(copied);
+        }
+        yield* flush;
+        const there = yield* at(
+          dest,
+          on(dest, () => out.stat()),
+        );
+        if (there.size !== size || copied !== size)
+          return yield* new CopyFailed({
+            path: dest,
+            cause: new Error(`copied ${there.size} of ${size} bytes`),
+          });
+      }),
+    );
+  };
+
   return {
     // A file or folder, or undefined when nothing is there.
     stat,
@@ -1012,6 +1120,7 @@ export const makeFiles = (
         noEmptyAnswer,
         on(from, (alive) => noneLeft(dest, () => fileOps.copy(from, dest, alive))),
       ),
+    copyWhole,
     // A file's SHA-256 in hex, or its SHA-512 in base64, as an update feed
     // lists it.
     hash: (file: string, digest: Digest = "sha256"): Effect.Effect<string, unknown> =>
