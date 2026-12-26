@@ -38,6 +38,7 @@ import {
   useStoreNow,
 } from "@/store";
 import { useText } from "@/i18n";
+import { Missing } from "@/screens/actions/GetSubtitles";
 import { useAct, useActionText, useReveal } from "@/view/action";
 import { windowName } from "@/view/language";
 import { slotOf } from "@/view/slots";
@@ -90,22 +91,34 @@ export const useTranscriptOf = (t: Task): Result | undefined => {
 
 /** A result's transcript, or, with none, the way to get one and why there is none. */
 export function Transcript({ result }: { result: Result }) {
+  const x = useText();
+  const clock = useClock();
   const [picked, setPicked] = useState<string>();
   const kept = result.transcripts ?? [];
   const shown = kept.find((c) => keyOf(c) === picked) ?? kept.find((c) => c.current) ?? kept[0];
+  const checked = result.transcriptChecked;
   return shown === undefined ? (
     <None result={result} />
   ) : (
-    <Words
-      key={keyOf(shown)}
-      result={result}
-      shown={shown}
-      languages={
-        kept.length < 2 ? null : (
-          <LanguageMenu kept={kept} shown={shown} onPick={(c) => setPicked(keyOf(c))} />
-        )
-      }
-    />
+    <>
+      {/* What Get subtitles didn't bring beside those here, once its pane has closed. */}
+      {checked === undefined || checked.reason === "had" ? null : (
+        <p className="mb-3 text-xs text-muted-foreground">
+          <Missing checked={checked} />{" "}
+          {x.t("details.transcript.asked", { when: formatDayTime(x.lang, checked.at, clock) })}
+        </p>
+      )}
+      <Words
+        key={keyOf(shown)}
+        result={result}
+        shown={shown}
+        languages={
+          kept.length < 2 ? null : (
+            <LanguageMenu kept={kept} shown={shown} onPick={(c) => setPicked(keyOf(c))} />
+          )
+        }
+      />
+    </>
   );
 }
 
@@ -115,7 +128,7 @@ function None({ result }: { result: Result }) {
   const label = useActionText();
   const clock = useClock();
   const going = result.transcriptGetting;
-  const stop = actionOf(result, "stop_transcript");
+  const stop = actionOf(result, "stop_text");
   if (going !== undefined) {
     const hold = going.wait?._tag === "held" ? going.wait.hold : undefined;
     return (

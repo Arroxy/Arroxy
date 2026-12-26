@@ -83,7 +83,7 @@ const yours = (own: Obj, draft: Obj, k: string) =>
   (!Object.hasOwn(own, k) || JSON.stringify(draft[k]) !== JSON.stringify(own[k]));
 
 /**
- * The add an action's pane sends and plans: the action's call with the
+ * The call an action's pane sends and plans: the action's own with the
  * person's choices over the call's own at its `choices` slot (client
  * `fillSlots`), so what `plan` sorts is what Make copy or Change file sends;
  * `shown`, the values the pane's rows show as the person's: theirs alone,
@@ -96,7 +96,8 @@ export const actionDraft = (a: Action, choices: Obj) => {
   const { payload } = forward(a.call as never, fills as never);
   const own = ownChoices(a);
   const shown = Object.fromEntries(Object.entries(choices).filter(([k]) => yours(own, choices, k)));
-  return { fills, plan: { of: { _tag: "add", ...payload } }, shown };
+  const { _tag } = a.call as { readonly _tag: string };
+  return { fills, plan: { of: { _tag, ...payload } }, shown };
 };
 
 /**

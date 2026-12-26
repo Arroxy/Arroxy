@@ -123,9 +123,9 @@ export const areaParts: { readonly [S in Area]: Parts } = {
       queue: ["gettingText"],
     },
     where: { result: ["gettingText"] },
-    patch: { result: ["transcript"], queue: ["gettingText"] },
+    patch: { result: ["transcript", "subtitles"], queue: ["gettingText"] },
     builtIns: ["transcript"],
-    actions: ["get_transcript", "stop_transcript", "save_transcript", "stop_text"],
+    actions: ["get_transcript", "get_subtitles", "save_transcript", "stop_text"],
     codes: [
       "transcript",
       "no_captions",

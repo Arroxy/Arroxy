@@ -415,7 +415,6 @@
     "open_file": "既定のアプリで表示",
     "find_it": "ファイルを探す",
     "get_transcript": "文字起こしを取得",
-    "stop_transcript": "文字起こしの取得を停止",
     "stop_text": "文字起こしの取得をすべて停止",
     "save_transcript": "文字起こしをファイルとして保存",
     "pick_result_file": "ファイルを指定",

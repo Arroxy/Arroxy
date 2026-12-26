@@ -1290,8 +1290,10 @@ export const TranscriptMissing = enumOf("TranscriptMissing", {
   no_captions: "The site has no captions for this item",
   no_spoken_captions: "No captions in the language it's spoken in",
   captions_not_sent: "The site didn't send its captions; try again later",
+  no_language: "None in `languages`, which were asked for",
   too_large: "The captions are too large to read",
   failed: "They couldn't be got, as `failure` says",
+  had: "It has all that was asked for already",
 });
 // One transcript a result has.  `current` is the one search and passages
 // read: one in the language spoken before one that isn't, then the
@@ -1391,13 +1393,21 @@ export const ResultRecord = record("result", SiteText, ResultOne, {
   from: opt(struct({ results: arr(ResultOne), set: PlainLayer })),
   // Always sent, empty for none: a client of 1.3.0 fails to read a result without it.
   transcripts: opt(arr(Transcript)),
-  // What asking for one last came to, when that was none, and when; absent
-  // once one is made.  `failure`: what stopped it, for `failed`.
+  // What asking for its transcript or subtitles last came to, when that
+  // brought none, or not in each language asked, and when; absent where all of
+  // it came, and as it was where the person stopped it.  `languages`: those the
+  // site has none in, for `no_language`, or beside another reason.  `failure`:
+  // what stopped it, for `failed`.
   transcriptChecked: opt(
-    struct({ reason: TranscriptMissing, at: Instant, failure: opt(ExtraReason) }),
+    struct({
+      reason: TranscriptMissing,
+      at: Instant,
+      languages: opt(arr(SiteText)),
+      failure: opt(ExtraReason),
+    }),
   ),
-  // One is being got (`get_transcript`), since when, and what it waits for,
-  // if anything; `stop_transcript` ends it.
+  // They are being got (`get_transcript`, `get_subtitles`), since when, and
+  // what that waits for, if anything; `stop_text` ends it.
   transcriptGetting: opt(struct({ since: Instant, wait: opt(Wait) })),
   // On a `find` whose `where.text` its current transcript says.
   hits: opt(Hits),

@@ -43,6 +43,7 @@ import {
   DefaultsLayerPatch,
   Layer,
   LayerPatch,
+  PlainLayer,
   PlainLayerPatch,
   ProfileLayer,
   ProfileLayerPatch,
@@ -526,6 +527,8 @@ export const TaskW = writable(
 
 // A result's writable side: no spec, since what it holds is what Arroxy
 // delivered and relocated, only intents.
+const GettingTextAct = enumOf("GettingTextAct", { stop: "Stop getting them all" });
+
 export const ResultW = writable(
   {},
   {
@@ -548,7 +551,8 @@ export const ResultW = writable(
     // result.  It shows in no list of downloads: the result's
     // `transcriptGetting` says how it goes, and `transcripts` or
     // `transcriptChecked` how it ended.  One goes on at a time, so a second
-    // `get` is `unchanged`, as is a `stop` with none going on.
+    // `get` is `unchanged`, as is a `stop` with none going on.  `stop` ends
+    // Get subtitles too (action `stop_text`).
     //
     // Save writes the kept text beside the result's file, asking no site:
     // `file_saved` says where, and `not_saved` why it couldn't.  The same
@@ -563,6 +567,16 @@ export const ResultW = writable(
         which: optDescribed(WhichTranscript, "Of this transcript; absent: its current one"),
       }),
     ]),
+    // Get subtitles: asks the item's site for subtitles alone, as Get the
+    // transcript does, whose text is kept too, and puts files of them beside
+    // the result's.  `get` holds choices about subtitles only, any other
+    // skipped `not_settable`; what it leaves out is as the profile its
+    // download used and your defaults say, whatever that download chose for
+    // itself.  Where those have subtitles off, or inside the file, they come
+    // as files.  The download's own choices stay as they are.  A file it has
+    // in the format asked isn't got again.  `unchanged` while its file is
+    // away, as the action's `unavailable` says.
+    subtitles: struct({ get: PlainLayer }),
     // Open: the result's media file in its app, as `TaskW`'s `open` opens a
     // done task's, so a result whose task was removed still opens; on the
     // core's own computer only, with `not_opened` and its reason otherwise.
@@ -666,7 +680,7 @@ export const QueueW = writable(
     // goes with the app's session.
     playing: nullOr(Yes),
     // Ends the getting of every finished download's text (action `stop_text`).
-    gettingText: enumOf("GettingTextAct", { stop: "Stop getting them all" }),
+    gettingText: GettingTextAct,
     retryTool: OwnText,
     // Tests a graphics card's encoder again (action `test_encoder`).
     testEncoder: EncoderId,
@@ -1531,8 +1545,8 @@ export const EditCall = tagged("edit", editPayload);
 export const RemoveCall = tagged("remove", removePayload);
 export const Call = annotate(oneOf([AddCall, EditCall, RemoveCall]), { identifier: "Call" });
 
-// `plan`'s drafts: an add, or an edit of a task, an add, a profile or the
-// defaults, as `add` and `edit` take them except that `choices` is any
+// `plan`'s drafts: an add, or an edit of a task, an add, a profile, the
+// defaults or a result's `subtitles`, as `add` and `edit` take them except that `choices` is any
 // object, which the core checks key by key, answering `not_built` and
 // `invalid` per choice, so one bad value never refuses the call.
 const draftChoices = { choices: opt(nullOr(OwnJsonObject)) };
@@ -1549,6 +1563,7 @@ export const EditDraft = tagged("edit", {
       item(ProfileNew, draft(ProfileW)),
       item(DefaultsGlobal, draft(DefaultsW)),
       item(DefaultsTyped, draft(TypeDefaultsW)),
+      item(ResultOne, vstruct({ subtitles: struct({ get: OwnJsonObject }) })),
     ]),
   ),
 });

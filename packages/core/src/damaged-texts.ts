@@ -1,5 +1,5 @@
-// The JSON texts of downloads and their adds, of the Library's items and of its
-// lists' entries, that a drive damaged, given a value an upgrade can read.
+// The JSON texts of downloads and their adds, of the Library's items, of its lists'
+// entries and of why a finished download got no subtitles, that a drive damaged, given a value an upgrade can read.
 // SQLite reads every row's JSON again when a migration adds a column to these
 // tables or an index over such a text, so one text that is no JSON any more
 // would stop the upgrade at every start.  A migration that does so to another
@@ -59,6 +59,13 @@ const MISSING: { readonly [table: string]: { readonly [column: string]: string }
   },
   // Its title is a column of its own.
   library_entries: { catalog: "'{}'" },
+  // The reason it goes with stays, and says so without its details.
+  library_transcript_checks: {
+    failure: "NULL",
+    languages: "NULL",
+    not_sent: "NULL",
+    batch: "NULL",
+  },
 };
 
 /**
@@ -74,7 +81,7 @@ export const replaceDamagedTexts = (sql: SqlClient.SqlClient) =>
       const held = yield* sql.unsafe<{ name: string; pk: number }>(`PRAGMA table_info(${table})`);
       const key = held.filter((c) => c.pk > 0).toSorted((a, b) => a.pk - b.pk);
       const columns = held.map((c) => c.name).filter((c) => c in missing);
-      if (key.length === 0) continue;
+      if (key.length === 0 || columns.length === 0) continue;
       const damaged = (c: string) => `json_valid(${c}) IS 0`;
       const rows = yield* sql.unsafe<{ key: string; columns: string }>(
         `SELECT json_array(${key.map((k) => k.name).join(", ")}) AS key, concat_ws(', ', ${columns

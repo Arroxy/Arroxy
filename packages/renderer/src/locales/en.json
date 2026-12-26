@@ -376,7 +376,7 @@
     "speed": "{speed}/s",
     "pausedBanner": "Downloads are paused. Nothing starts until you resume them.",
     "pausedBannerStay": "{count, plural, one {# is paused separately and stays paused.} other {# are paused separately and stay paused.}}",
-    "gettingText": "{count, plural, one {Getting # transcript} other {Getting # transcripts}}",
+    "gettingText": "{count, plural, one {Getting subtitles for # download} other {Getting subtitles for # downloads}}",
     "gettingTextMore": "{count, plural, one {and # more} other {and # more}}",
     "profileRemoved": "Your profile {profile} was removed, so yours is now {now}",
     "profileHidden": "Your profile {profile} was hidden, so yours is now {now}",
@@ -1195,7 +1195,8 @@
         "no_spoken_captions": "The site has no captions in the language it's spoken in.",
         "captions_not_sent": "The site didn't send its captions. Try again later.",
         "too_large": "The site's captions are too big to read.",
-        "failed": "Couldn't get the transcript."
+        "failed": "Couldn't get the transcript.",
+        "no_language": "The site has no subtitles in a language you asked for."
       },
       "sourceOther": "From another source",
       "unread": "Couldn't read the transcript.",
@@ -3097,5 +3098,14 @@
     "offerNo": "No thanks",
     "offerDone": "Arroxy picks the profile by the link now.",
     "offerDoneUsual": "Everything else now gets {profile} in place of {was}. Links with a line of their own get that line's profile."
+  },
+  "getSubtitles": {
+    "note": "Only subtitles are downloaded, not the video again.",
+    "getting": "Getting the subtitles",
+    "saved": "Saved {name}",
+    "kept": "Their text is kept with this download.",
+    "noLanguage": "The site has no subtitles in {languages}.",
+    "failed": "Couldn't get the subtitles.",
+    "nothing": "You already have these subtitles."
   }
 }

@@ -10356,6 +10356,66 @@ it("transcript reads a download by its id: gets the text from the site when aske
   expect(other.printed).toContain("en, de");
 });
 
+it("subtitles gets them for a finished video in the languages typed, waits, and says which files came and which languages the site has none in, ending as failed for those", async () => {
+  const calls: Array<readonly [string, Obj]> = [];
+  let asked = false;
+  const file = (output: string, path: string) => ({ output, path });
+  const core = (method: string, payload: Obj): unknown => {
+    calls.push([method, payload]);
+    if (method === "edit") {
+      asked = true;
+      return {
+        dryRun: false,
+        results: [refReport({ _tag: "result", id: "r_1" }, "changed")],
+        notices: [],
+      };
+    }
+    if (method === "wait")
+      return {
+        settled: true,
+        groups: [],
+        onPerson: { count: 0, of: { _tag: "result", id: "r_1" }, tasks: [] },
+      };
+    return resultWith({
+      files: [
+        file("media", "/out/One.mp4"),
+        file("subtitles", "/out/One.en.srt"),
+        ...(asked ? [file("subtitles", "/out/One.de.srt")] : []),
+      ],
+      ...(asked
+        ? {
+            transcriptChecked: {
+              reason: "no_language",
+              languages: ["fr"],
+              at: "2026-12-24T10:00:00Z",
+            },
+          }
+        : {}),
+      actions: [{ code: "get_subtitles", message: "Get subtitles", call: {} }],
+    });
+  };
+  const got = await run(["subtitles", "r_1", "--language", "de,fr"], core);
+  expect(got.printed.trim().split("\n").slice(-2)).toEqual([
+    "saved /out/One.de.srt",
+    "the site has none in French",
+  ]);
+  expect(got.code).toBe(1);
+  expect(calls.filter(([m]) => m === "edit" || m === "wait")).toEqual([
+    [
+      "edit",
+      {
+        batch: [
+          {
+            ref: { _tag: "result", id: "r_1" },
+            patch: { subtitles: { get: { "subtitles.languages": ["de", "fr"] } } },
+          },
+        ],
+      },
+    ],
+    ["wait", { ref: { _tag: "result", id: "r_1" } }],
+  ]);
+});
+
 it("lists a result a search found with its hits under it, those past the first few counted, and shows which transcripts a result has or why it has none", async () => {
   const found = await run(["result", "list", "--text", "measure"], () => ({
     _tag: "records",

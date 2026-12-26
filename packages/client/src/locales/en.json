@@ -336,6 +336,7 @@
     "no_speech": "The captions have no spoken words"
   },
   "extra_end": {
+    "subtitles_left_out": "The {language} subtitles were left out: {why, select, no_words {they hold no words} unreadable {they couldn't be read} other {{why}}}",
     "none_found": "No lyrics were found for this song",
     "dropped": "You turned it off before it finished",
     "had": "The main file was already downloaded",
@@ -432,8 +433,8 @@
     "open_with": "Open with…",
     "find_it": "Find it",
     "get_transcript": "Get the transcript",
-    "stop_transcript": "Stop getting the transcript",
-    "stop_text": "Stop getting transcripts",
+    "get_subtitles": "Get subtitles",
+    "stop_text": "Stop getting subtitles and transcripts",
     "save_transcript": "Save the transcript as a file",
     "pick_result_file": "Point at the file",
     "use_this_file": "Use {path}",
@@ -1586,8 +1587,10 @@
       "no_captions": "the site has no captions for this item",
       "no_spoken_captions": "no captions in the language it's spoken in",
       "captions_not_sent": "the site didn't send its captions; try again later",
+      "no_language": "the site has none in a language asked for",
       "too_large": "its captions are too big to read",
-      "failed": "the site's captions couldn't be fetched"
+      "failed": "the site's captions couldn't be fetched",
+      "had": "it has all that was asked for already"
     },
     "RemakeNotBuilt": {
       "untag_loudness": "taking its loudness tags out",
@@ -2101,6 +2104,7 @@
       "hitsMore": "+{count} more: {command}",
       "transcript": "transcript: {from}, made {made}{current, select, yes {} other { (not the one searched)}}",
       "noTranscript": "no transcript: {why} (checked {at})",
+      "notAllSubtitles": "not all subtitles came: {why} (asked {at})",
       "settingValue": "value: {value}",
       "shipped": "what Arroxy ships",
       "setHidden": "set (yours, not shown)",
@@ -2287,6 +2291,13 @@
       "lackingAsked": "language: Arroxy has no {language} words yet. Asked for already",
       "askFor": "To ask Arroxy's makers for {language}: {command}",
       "askedFor": "Asked Arroxy's makers for {language} already"
+    },
+    "subtitles": {
+      "notHere": "{download} is no finished video Arroxy can get subtitles for",
+      "saved": "saved {path}",
+      "kept": "kept their text; read it: {command}",
+      "noLanguage": "the site has none in {languages}",
+      "had": "it has these subtitles already"
     },
     "transcript": {
       "notDone": "{download} has no finished file yet, so nothing it says can be read",

@@ -142,6 +142,9 @@ export interface Layers {
 
 // What the planner knows beyond the layers and the offer.
 export interface Known {
+  // Someone asks for subtitles by itself, so with no word of a layer they come,
+  // as files.
+  readonly wantsSubtitles?: true;
   readonly homes: Homes;
   // The core user's home folder, which `~/` names.
   readonly home: string;
@@ -869,6 +872,63 @@ export const subtitlesWrite = (base: Obj, patch: Obj): Obj => {
   return cleared.length === 0
     ? patch
     : { ...patch, ...Object.fromEntries(cleared.map((k) => [k, null])) };
+};
+/** The choices Get subtitles takes for a finished download. */
+export const subtitleAsks: ReadonlyArray<string> = [
+  "subtitles.languages",
+  "extras.subtitles",
+  "extras.subtitleText",
+  "subtitles.place",
+  "subtitles.format",
+  "subtitles.sources",
+];
+const lessOf = (values: Obj, keys: ReadonlyArray<string>): Obj =>
+  Object.fromEntries(Object.entries(values).filter(([k]) => !keys.includes(k)));
+// The layers beneath a download's own, each one's values as `of` leaves them.
+const overValues = (l: Layers, of: (values: Obj) => Obj): Layers => ({
+  ...(l.profile === undefined
+    ? {}
+    : {
+        profile: {
+          ...l.profile,
+          values: of(l.profile.values),
+          ...(l.profile.builtInValues === undefined
+            ? {}
+            : { builtInValues: of(l.profile.builtInValues) }),
+        },
+      }),
+  ...(l.defaults === undefined ? {} : { defaults: of(l.defaults) }),
+  types: Object.fromEntries(Object.entries(l.types).map(([t, v]) => [t, of(v ?? {})])),
+});
+/**
+ * What Get subtitles comes to with `given`, over the download's profile and
+ * your defaults, `beneath`.  Where those have subtitles off, which says what a
+ * download brings along, they say nothing here, and the subtitles come as files.
+ */
+export const planToAsk = (under: Layers, given: Obj, known: Known): Plan => {
+  // They can't go into the file yet, so no layer's word that they do counts.
+  const beneath = overValues(under, (l) => lessOf(l, ["embed.subtitles"]));
+  // An empty list of languages is none named, never none at all.
+  const add: Obj = {
+    kind: "video",
+    ...Object.fromEntries(
+      Object.entries(given).filter(
+        ([k, v]) => subtitleAsks.includes(k) && !(Array.isArray(v) && v.length === 0),
+      ),
+    ),
+  };
+  // Whether they are off is asked of the layers beneath alone, so what a pick
+  // replaces is never an Off that nobody could go back to.
+  const { choices, inactive } = resolve({ ...beneath, add: { kind: "video" } }, undefined, known);
+  const said = choices["subtitles.languages"] ?? inactive?.["subtitles.languages"]?.choice;
+  if (said?.subtitles?.value !== "off") return resolve({ ...beneath, add }, undefined, known);
+  const silent = overValues(beneath, (l) => lessOf(l, subtitleSays));
+  // Text alone, said by itself, is a place.
+  const wants = add["extras.subtitleText"] !== true || add["extras.subtitles"] !== undefined;
+  return resolve({ ...silent, add }, undefined, {
+    ...known,
+    ...(wants ? { wantsSubtitles: true as const } : {}),
+  });
 };
 // Whether subtitles go beside the file, inside it and in Transcripts by `l`, as
 // `subtitleSwitches` lists the three: under no library type's defaults first,
@@ -3173,7 +3233,10 @@ const resolveAll = (all: Layers, offer: Offer | undefined, known: Known): Plan =
   const typeOf = typeGivers[0] ?? pickedAs;
   const pending = typeOf === undefined;
   const type = typeof typeOf?.value === "string" ? typeOf.value : "general";
-  const shipped = onValues(shippedFor(type), known.off);
+  const shipped = onValues(
+    { ...shippedFor(type), ...(known.wantsSubtitles ? { "extras.subtitles": true } : {}) },
+    known.off,
+  );
   const levels = levelsOf(layers, shipped, type);
   const textKept = !known.off.choices.has("extras.subtitleText");
   const words = textKept && type !== "music";

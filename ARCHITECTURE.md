@@ -191,7 +191,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
 - **No download goes where the computer starts things from:** a folder it reads by itself at sign-in, on a timer or as a shell opens, such as `~/Library/LaunchAgents`, is one no download can use (`start-places.ts`), whichever client chose it and whether by its path, through a link or in the Flatpak's dialog:
   the plan says why and asks for another folder, and a download ends with `folder_starts_things`.
   Arroxy's own folders are barred the same way, as `folder_arroxys_own`: the user's data folder, the tools in any other, and the app's, unless a folder downloads usually go to lies in it, as where the app was unpacked right into Downloads. Of the folder a tar.gz was unpacked into, only the folder itself and its `resources`, which holds the code, are: the user may have made another in it.
-  Get the transcript works in the data folder and is not barred (`stateFor`): Arroxy picked that folder, and no file of it stays there.
+  Arroxy's own work that makes no file, such as Get the transcript, goes on in the data folder and is not barred (`stateFor`): Arroxy picked that folder, and nothing of it stays there. Get subtitles' files beside or inside the video go where the video is, which is barred as for a download.
   A file added to a video an earlier version saved in one ends as not made for the same reason (`library.ts`, `besideResult`).
   A name or a list whose folders would lead into one loses them, and its files go to the folder chosen.
   Why: a site names the files Arroxy saves, so one saved there would run as the person, and Arroxy's next update would take one in the app's folder with it.
@@ -892,6 +892,12 @@ A few rules describe features designed but not built yet, such as subscriptions,
 - **No transcript is an outcome recorded on the result, never an error:**
   a site with no captions, none in the spoken language, or captions it didn't send leave a reason and its time, which a person or a later check can ask again.
   Why: most sites serve no captions, a fresh upload's automatic captions come hours later, and a refused caption request must never cost the download.
+- **Subtitles or a transcript for a finished download are got by its result's own work, which is no download** (`tasks.ts`, "A result's own task"):
+  no list, count or figure of downloads has it, the queue's record says how many go on (`gettingText`), and its result says how one goes and what it came to.
+  It asks the site for the subtitles alone, keeps their text as any download does, and puts files of them beside the result's.
+  Where nothing is picked it does as the profile of its download and your defaults say, read at the press; where those have subtitles off, they come as files.
+  The download's own choices stay as they were, and its result alone records what it has now.
+  Why: a done download that went back to work would read as downloaded again and stand in no finished list meanwhile, and off says what a download brings along, never that someone who asks for subtitles wants none.
 - Arroxy never touches a result's file after delivering it unless the user asks (`library.ts`, "Arroxy never touches a result's file").
 - **Library stores each recorded file's last check, which records read, and checks refresh it, never a timer** (`library.ts`, `check`):
   every check writes what it found, so a record and an act never disagree, and an act on a file checks it first.

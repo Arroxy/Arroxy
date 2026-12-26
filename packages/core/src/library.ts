@@ -82,7 +82,13 @@ import {
   titleOnly,
 } from "./names.ts";
 import { fromRfc3339, type Micros, now, rfc3339 } from "./time.ts";
-import { type Held, makeTranscripts, type Outcome, type Which } from "./transcripts.ts";
+import {
+  type Held,
+  makeTranscripts,
+  type Outcome,
+  type Which,
+  type TranscriptMissing,
+} from "./transcripts.ts";
 import { savedAs, sourceLine, type TranscriptFormat } from "./media-transcript.ts";
 import {
   type Files,
@@ -102,7 +108,7 @@ import { resultActs, timed } from "./kindUses.ts";
 import { hasWords, type LyricsRecord } from "./lyrics.ts";
 import { holdsWhole, keptOf, through } from "./media-cuts.ts";
 import { decodeText } from "./media-subtitles.ts";
-import { type CopyFile, copyThrough, type Made, same } from "./planner.ts";
+import { type CopyFile, copyThrough, type Made, same, subtitleAsks } from "./planner.ts";
 import { pictureSize } from "./ranking.ts";
 import { makeLibraryPage } from "./library-page.ts";
 import { makeShown, type Own, type ShownView } from "./shown.ts";
@@ -10048,6 +10054,30 @@ export const makeLibrary = (
                         },
                       ]
                     : []),
+                  // Subtitles its file came without, in any language, as files
+                  // beside it or their text alone.  Sound alone has none.
+                  ...(v.kind === "video" &&
+                  main !== undefined &&
+                  (yield* stretchesOf(id)) !== undefined
+                    ? [
+                        {
+                          code: "get_subtitles",
+                          message: actions.get_subtitles.message,
+                          call: {
+                            _tag: "edit",
+                            batch: [{ ref, patch: { subtitles: { get: {} } } }],
+                          },
+                          slots: [
+                            {
+                              at: ["batch", 0, "patch", "subtitles", "get"],
+                              need: "choices",
+                              keys: subtitleAsks,
+                            },
+                          ],
+                          ...(v.state === "present" ? {} : { unavailable: v.state }),
+                        },
+                      ]
+                    : []),
                   ...(said.transcripts.length > 0
                     ? [
                         {
@@ -10542,12 +10572,39 @@ export const makeLibrary = (
           return true;
         }),
       ),
-    // Whether, since `at`, a result was told a transcript or why it has none.
+    // What a result was told since `at`: a transcript, or why it has none.
     transcriptTold: (result: string, at: Micros) =>
-      Effect.map(
-        sql`SELECT 1 FROM library_transcripts WHERE result = ${result} AND made >= ${at}
-          UNION SELECT 1 FROM library_transcript_checks WHERE result = ${result} AND at >= ${at}`,
-        (rows) => rows.length > 0,
+      Effect.gen(function* () {
+        const made = yield* sql`
+          SELECT 1 FROM library_transcripts WHERE result = ${result} AND made >= ${at} LIMIT 1`;
+        const [why] = yield* sql<{ reason: string; failure: string | null }>`
+          SELECT reason, failure FROM library_transcript_checks
+          WHERE result = ${result} AND at >= ${at}`;
+        return {
+          made: made.length > 0,
+          ...(why === undefined
+            ? {}
+            : {
+                missing: {
+                  _tag: "missing" as const,
+                  reason: why.reason as TranscriptMissing,
+                  ...(why.failure === null
+                    ? {}
+                    : { failure: JSON.parse(why.failure) as { readonly [k: string]: unknown } }),
+                },
+              }),
+        };
+      }),
+    // Forgets why the last asking brought nothing, once one brought it all.
+    forgetTextCheck: (result: string) =>
+      sql.withTransaction(
+        Effect.gen(function* () {
+          const gone = yield* sql`
+            DELETE FROM library_transcript_checks WHERE result = ${result} RETURNING result`;
+          if (gone.length === 0) return;
+          yield* sql`UPDATE library_results SET revision = revision + 1 WHERE id = ${result}`;
+          yield* changed({ type: "result", key: result });
+        }),
       ),
     // Whether the result keeps a transcript of each of these tracks, which a
     // task that finds it had needn't fetch the captions for again.
@@ -11145,13 +11202,19 @@ export const makeLibrary = (
         const rows = yield* sql<{
           output: string;
           part: string;
+          path: string;
           volume: string;
           not_found: number | null;
-        }>`SELECT output, part, volume, not_found FROM library_files WHERE result = ${result}`;
-        const held: Array<{ readonly output: string; readonly part: string }> = [];
+        }>`SELECT output, part, path, volume, not_found FROM library_files WHERE result = ${result}`;
+        const held: Array<{
+          readonly output: string;
+          readonly part: string;
+          readonly ext: string;
+        }> = [];
         for (const r of rows)
-          if ((yield* fileState(r)) !== "not_found") held.push({ output: r.output, part: r.part });
-        return held as ReadonlyArray<{ readonly output: string; readonly part: string }>;
+          if ((yield* fileState(r)) !== "not_found")
+            held.push({ output: r.output, part: r.part, ext: path.extname(r.path).toLowerCase() });
+        return held;
       }),
 
     // Whether `result`'s media file can be remade where it is now, for

@@ -4,6 +4,7 @@
 // verbs, which the core's task actions don't name.
 import {
   AppWindow,
+  Captions,
   ArrowRightLeft,
   AudioLines,
   Ban,
@@ -80,7 +81,7 @@ export const actionIcons: Readonly<Record<string, LucideIcon>> = {
   find_it: FileSearch,
   pick_result_file: MousePointer2,
   get_transcript: ScrollText,
-  stop_transcript: Square,
+  get_subtitles: Captions,
   stop_text: Square,
 };
 

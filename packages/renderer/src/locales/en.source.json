@@ -1378,12 +1378,12 @@
       "note": "Second sentence of the banner shown while all downloads are paused, beside the Resume downloads button: that button will not continue the downloads the person paused one by one or added paused. {count} is how many of those there are. Plural by count."
     },
     "gettingText": {
-      "text": "{count, plural, one {Getting # transcript} other {Getting # transcripts}}",
-      "note": "Line on top of Downloads, with a spinner and a Stop button, while Arroxy gets the transcripts (what is said, as text) of finished downloads from their sites. A press opens the list of which. {count} is how many are still to come. Plural by count."
+      "text": "{count, plural, one {Getting subtitles for # download} other {Getting subtitles for # downloads}}",
+      "note": "Line on top of Downloads, with a spinner and a Stop button, while Arroxy gets the subtitles of finished downloads from their sites, as files or as a transcript to read. A press opens the list of which. {count} is how many are still to come. Plural by count."
     },
     "gettingTextMore": {
       "text": "{count, plural, one {and # more} other {and # more}}",
-      "note": "Last line of the opened list of finished downloads whose transcripts are being got, when it shows only the first ones. {count} is how many it leaves out."
+      "note": "Last line of the opened list of finished downloads whose subtitles are being got, when it shows only the first ones. {count} is how many it leaves out."
     },
     "profileRemoved": {
       "text": "Your profile {profile} was removed, so yours is now {now}",
@@ -4235,6 +4235,10 @@
         "failed": {
           "text": "Couldn't get the transcript.",
           "note": "Message in a transcript's tab: asking the site for its captions failed. What failed is said in the next sentence."
+        },
+        "no_language": {
+          "text": "The site has no subtitles in a language you asked for.",
+          "note": "In a transcript's tab, on why this download has no transcript."
         }
       },
       "sourceOther": {
@@ -10814,6 +10818,36 @@
     "offerDoneUsual": {
       "text": "Everything else now gets {profile} in place of {was}. Links with a line of their own get that line's profile.",
       "note": "Message after Try it on that notice, for a person whose usual profile changed with it. {profile} is the new one and {was} the one before. 'Everything else' is the line of that name in the list Profiles for links; 'a line of their own' is any other line there, such as Music."
+    }
+  },
+  "getSubtitles": {
+    "note": {
+      "text": "Only subtitles are downloaded, not the video again.",
+      "note": "Line at the foot of the side pane Get subtitles, for a finished video, beside its main button."
+    },
+    "getting": {
+      "text": "Getting the subtitles",
+      "note": "Shown with a spinner in the side pane Get subtitles while Arroxy asks the site for them."
+    },
+    "saved": {
+      "text": "Saved {name}",
+      "note": "Side pane Get subtitles, once a subtitle file was put beside the video; a button after it shows the file in its folder. {name} is the file's name."
+    },
+    "kept": {
+      "text": "Their text is kept with this download.",
+      "note": "Side pane Get subtitles, once subtitles were got as text alone, with no file; the button after it is Show the transcript."
+    },
+    "noLanguage": {
+      "text": "The site has no subtitles in {languages}.",
+      "note": "Side pane Get subtitles, on the languages asked for that the site has none in. {languages} is one language's name or several in a list, such as French and Polish."
+    },
+    "failed": {
+      "text": "Couldn't get the subtitles.",
+      "note": "Side pane Get subtitles; a sentence saying why may follow."
+    },
+    "nothing": {
+      "text": "You already have these subtitles.",
+      "note": "Side pane Get subtitles, when the video already had all that was asked for, so nothing was downloaded."
     }
   }
 }

@@ -80,6 +80,7 @@ import { speedLimits } from "./migrations/speed-limits.ts";
 import { startScans } from "./migrations/start-scans.ts";
 import { startTimes } from "./migrations/start-times.ts";
 import { standing } from "./migrations/standing.ts";
+import { subtitleAsks } from "./migrations/subtitle-asks.ts";
 import { tips } from "./migrations/tips.ts";
 import { transcriptWork } from "./migrations/transcript-work.ts";
 import { unkeyed } from "./migrations/unkeyed.ts";
@@ -140,6 +141,7 @@ export const migrations: ReadonlyArray<ReadonlyArray<string>> = [
   namesSite,
   unsaid,
   tips,
+  subtitleAsks,
 ];
 export const SCHEMA = migrations.length;
 // The last schema of a version that only freed what it deleted

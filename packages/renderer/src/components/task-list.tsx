@@ -3014,6 +3014,7 @@ function RowMenu({
         {text(getIt)}
       </DropdownMenuItem>
     ) : null;
+  const getSubtitles = its?.actions.find((a) => a.code === "get_subtitles");
   const drops = actions.filter((a) => a.code === "drop_extra");
   // One that opens no pane: there is nothing to choose.
   const atOnce = (a: Action) => (
@@ -3123,6 +3124,7 @@ function RowMenu({
           <>
             <DropdownMenuSeparator />
             {transcript}
+            {getSubtitles && its?.state === "present" ? fileItem(getSubtitles) : null}
             {away ? (
               // While the file is away, its state names the group the
               // disabled actions are in, after the way to find the file.

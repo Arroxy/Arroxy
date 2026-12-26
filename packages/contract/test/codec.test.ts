@@ -355,6 +355,7 @@ const byCode: { readonly [codeParam: string]: (r: Rng) => Json } = {
   "mark_not_kept.system": (r) => one(r, ["windows", "macos"]),
   "segments_missing.why": (r) => one(r, ["none_yet", "unreachable"]),
   "subtitle_left_out.why": (r) => one(r, ["no_words", "unreadable"]),
+  "subtitles_left_out.why": (r) => one(r, ["no_words", "unreadable"]),
   "file_relocated.by": (r) => one(r, ["id", "hash", "key", "pick"]),
   "look_in_added.folder": str,
   "subtitle_tracks_gone.tracks": subtitleTracks,

@@ -7,7 +7,7 @@ import { formatDay } from "@arroxy/client/format";
 import { lengthText } from "@arroxy/client/length";
 import { matchPieces } from "@arroxy/client/matches";
 import { language, say } from "./say.ts";
-import type { Wording } from "./words.ts";
+import { reasonWords, type Wording } from "./words.ts";
 
 type Obj = { readonly [k: string]: unknown };
 
@@ -74,7 +74,25 @@ export const passagePageLines = (
 const dayOf = (instant: unknown) =>
   typeof instant === "string" ? formatDay(language(), instant, Date.now()) : "?";
 
-/** The transcripts a result has, or why it has none, for `show`. */
+/** Why the last asking brought no subtitles or transcript, or not in each language asked. */
+export const missingText = (checked: Obj, w: Wording): string => {
+  const languages = checked["languages"] as ReadonlyArray<string> | undefined;
+  const none =
+    languages === undefined
+      ? undefined
+      : say("subtitles.noLanguage", {
+          languages: languages.map((l) => w.name.language(l)).join(", "),
+        });
+  const reason = String(checked["reason"]);
+  if (none !== undefined && reason === "no_language") return none;
+  const why = reasonWords(w, { params: { reason: checked["failure"] } });
+  return [
+    `${w.value("TranscriptMissing", reason, reason)}${why === undefined ? "" : `: ${why}`}`,
+    ...(none === undefined ? [] : [none]),
+  ].join("; ");
+};
+
+/** The transcripts a result has, and what the last asking didn't bring, for `show`. */
 export const transcriptLines = (r: Obj, w: Wording): ReadonlyArray<string> => {
   const has = (r["transcripts"] as ReadonlyArray<Obj> | undefined) ?? [];
   const checked = r["transcriptChecked"] as Obj | undefined;
@@ -88,11 +106,11 @@ export const transcriptLines = (r: Obj, w: Wording): ReadonlyArray<string> => {
         current: t["current"] === true ? "yes" : "no",
       })}`;
     }),
-    ...(checked === undefined || has.length > 0
+    ...(checked === undefined || (checked["reason"] === "had" && has.length > 0)
       ? []
       : [
-          `  ${say("tree.noTranscript", {
-            why: w.value("TranscriptMissing", String(checked["reason"]), String(checked["reason"])),
+          `  ${say(has.length > 0 ? "tree.notAllSubtitles" : "tree.noTranscript", {
+            why: missingText(checked, w),
             at: dayOf(checked["at"]),
           })}`,
         ]),

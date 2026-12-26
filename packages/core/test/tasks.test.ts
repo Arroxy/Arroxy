@@ -5318,6 +5318,7 @@ it.effect(
         "open_with",
         ...onFinishedVideo,
         "get_transcript",
+        "get_subtitles",
         "remove",
       ]);
       fs.rmSync(file);
@@ -5330,6 +5331,7 @@ it.effect(
         "pick_result_file",
         ...onFinishedVideo,
         "get_transcript",
+        "get_subtitles",
         "remove",
       ]);
       // A listed action names the file state that keeps it from acting now.
@@ -5352,6 +5354,7 @@ it.effect(
         "find_it",
         ...onFinishedVideo,
         "get_transcript",
+        "get_subtitles",
         "remove",
       ]);
       const picked = path.join(h.dir, "elsewhere.mp4");
@@ -5476,6 +5479,7 @@ it.effect(
         "pick_result_file",
         ...onFinishedVideo,
         "get_transcript",
+        "get_subtitles",
         "remove",
       ]);
       // The download itself, picked outside every look-in folder: a dry
@@ -14926,6 +14930,7 @@ it.effect(
         ...onFinishedVideo,
         "sponsorblock",
         "get_transcript",
+        "get_subtitles",
         "remove",
       ]);
       // Each listed action is an add of the result with the action's own
@@ -25185,7 +25190,7 @@ it.effect(
 
 // A pass keeps only the parts it is told of, which nobody recorded here.
 it.effect(
-  "an old download's file is never remade: its result offers only to open it, to make its transcript and to remove it, and a remake asked for anyway fails with the file as it was",
+  "an old download's file is never remade: its result offers only to open it, to get its transcript or subtitles and to remove it, and a remake asked for anyway fails with the file as it was",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -25197,6 +25202,7 @@ it.effect(
         "open_file",
         "open_with",
         "get_transcript",
+        "get_subtitles",
         "remove",
       ]);
       const added = yield* h.call("add", {
@@ -27087,7 +27093,9 @@ const withoutTranscript = (h: Effect.Success<typeof setup>, choices: Rec, offer 
   });
 const transcriptAct = (h: Effect.Success<typeof setup>, ref: Rec, act: "get" | "stop") =>
   Effect.map(
-    h.call("edit", { batch: [{ ref, patch: { transcript: act } }] }),
+    h.call("edit", {
+      batch: [{ ref, patch: { transcript: act } }],
+    }),
     (r) => r["results"][0]["outcome"] as string,
   );
 const settledTranscript = (h: Effect.Success<typeof setup>, ref: Rec) =>
@@ -27140,7 +27148,7 @@ it.effect(
       expect(yield* transcriptAct(h, ref, "get")).toBe("unchanged");
       const going = yield* h.call("get", { ref });
       expect(going["transcriptGetting"]).toMatchObject({ since: expect.any(String) });
-      expect(codesOf(going)).toContain("stop_transcript");
+      expect(codesOf(going)).toContain("stop_text");
       expect(codesOf(going)).not.toContain("get_transcript");
       yield* h.probe(captioned());
       const f = yield* Queue.take(h.fetches);
@@ -27175,7 +27183,7 @@ it.effect(
 );
 
 it.effect(
-  "how getting a transcript ended is said by its result, each time anew: no captions, a video gone from its site, one that wants a sign-in, a site whose limit is used up for days; stopped by the person, it says what it said before; and it is offered again",
+  "how getting a transcript ended is said by its result, each time anew: no captions, a video gone from its site, captions it didn't send, one that wants a sign-in, a site whose limit is used up for days; stopped by the person, it says what it said before; and it is offered again",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -27198,6 +27206,17 @@ it.effect(
         failure: { code: "gone" },
       });
       expect(gone["transcriptChecked"]["at"]).not.toBe(none["transcriptChecked"]["at"]);
+
+      yield* TestClock.adjust("1 minute");
+      yield* transcriptAct(h, ref, "get");
+      yield* h.probe(captioned());
+      yield* (yield* Queue.take(h.fetches)).end({
+        _tag: "failed",
+        failure: { code: "engine_error", params: { engine: "x", output: "boom" } },
+      });
+      expect((yield* settledTranscript(h, ref))["transcriptChecked"]).toMatchObject({
+        reason: "captions_not_sent",
+      });
 
       // Nobody would see it wait for either.
       let last = gone;
@@ -27286,6 +27305,84 @@ it.effect(
       yield* fetchedCaptions(yield* Queue.take(h.fetches));
       expect((yield* settledTranscript(h, ref))["transcripts"]).toHaveLength(1);
       expect(tree(folder)).toEqual([]);
+    }),
+);
+
+// A video with captions in two languages, as its downloader says.
+const inTwo = (() => {
+  const one = captioned();
+  const parts = one.parts as ReadonlyArray<object>;
+  const formats = one.formats as ReadonlyArray<object>;
+  return captioned(true, {
+    parts: [...parts, { id: "subtitle:de", kind: "subtitle", language: "de", automatic: false }],
+    formats: [...formats, { id: "de.vtt", carries: ["subtitle:de"], container: "vtt" }],
+  } as never);
+})();
+const getSubtitles = (h: Effect.Success<typeof setup>, ref: Rec, get: Rec) =>
+  Effect.map(h.call("edit", { batch: [{ ref, patch: { subtitles: { get } } }] }), (r) => [
+    r["results"][0]["outcome"],
+    r["results"][0]["skipped"].map((s: Rec) => s["code"]),
+  ]);
+
+it.effect(
+  "Get subtitles puts files in the languages asked beside a finished video, or their text alone in Transcripts, as its profile says where nothing is picked, asking the site for those it lacks and nothing else; the video and its download's choices stay as they were, and a language the site has none in is said",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const folder = path.join(h.dir, "out");
+      const ref = yield* withoutTranscript(h, { folder });
+      const [task] = yield* h.sql<{ id: string }>`SELECT id FROM tasks_tasks`;
+      const own = (yield* h.record(task!.id))["choices"];
+      const video = fs.readFileSync(path.join(folder, "One [one].mp4"));
+      const asked = (get: Rec, picks: ReadonlyArray<string>) =>
+        Effect.gen(function* () {
+          yield* TestClock.adjust("1 minute");
+          expect(yield* getSubtitles(h, ref, get)).toEqual(["changed", []]);
+          yield* h.probe(inTwo);
+          if (picks.length > 0) {
+            const f = yield* Queue.take(h.fetches);
+            expect([f.step.kind, formatsOf(f.picks)]).toEqual(["subtitles", picks]);
+            yield* fetchedCaptions(f);
+          }
+          return yield* settledTranscript(h, ref);
+        });
+      const languages = (r: Rec) =>
+        (r["transcripts"] as ReadonlyArray<Rec>).map((t) => t["language"]).toSorted();
+
+      // Off for downloads: someone who asks gets files.
+      const german = yield* asked({ "subtitles.languages": ["de"] }, ["de.vtt"]);
+      expect(tree(folder)).toEqual(["One [one].de.srt", "One [one].mp4"]);
+      expect(languages(german)).toEqual(["de"]);
+      expect(german["transcriptChecked"]).toBeUndefined();
+
+      // It has the German text, so the site is asked for the English alone.
+      yield* h.defaults({ "extras.subtitleText": true, "subtitles.languages": ["de", "en"] });
+      const english = yield* asked({}, ["en.vtt"]);
+      expect(tree(folder)).toHaveLength(2);
+      expect(languages(english)).toEqual(["de", "en"]);
+
+      const files = { "extras.subtitles": true, "extras.subtitleText": false };
+      const both = yield* asked({ ...files, "subtitles.languages": ["de", "en"] }, ["en.vtt"]);
+      expect(tree(folder)).toHaveLength(3);
+      expect(both["transcriptChecked"]).toBeUndefined();
+
+      // The site has no French.
+      const french = yield* asked({ ...files, "subtitles.languages": ["de", "fr"] }, []);
+      expect(french["transcriptChecked"]).toMatchObject({
+        reason: "no_language",
+        languages: ["fr"],
+      });
+      const again = yield* asked({ ...files, "subtitles.languages": ["de"] }, []);
+      expect(again["transcriptChecked"]).toMatchObject({ reason: "had" });
+      expect(tree(folder)).toHaveLength(3);
+      const other = { ...files, "subtitles.languages": ["de"], "subtitles.format": "vtt" };
+      expect((yield* asked(other, ["de.vtt"]))["transcriptChecked"]).toBeUndefined();
+      expect(tree(folder)).toContain("One [one].de.vtt");
+      expect(yield* Queue.size(h.fetches)).toBe(0);
+
+      expect(fs.readFileSync(path.join(folder, "One [one].mp4")).equals(video)).toBe(true);
+      expect((yield* h.record(task!.id))["choices"]).toEqual(own);
+      expect(yield* h.sql`SELECT id FROM tasks_tasks WHERE of_result IS NOT NULL`).toEqual([]);
     }),
 );
 

@@ -337,6 +337,7 @@ import {
   type PlannedOutput,
   type PlannedStep,
   type SubtitleTrack,
+  type TextTrack,
   type Prompt,
   type Reader,
   walkReaders,
@@ -353,6 +354,8 @@ import {
   subtitlesWrite,
   walkKeys,
   strip,
+  subtitleAsks,
+  planToAsk,
   subtitlesHeld,
   tracksRule,
   canon,
@@ -1135,7 +1138,7 @@ interface WorkFolder {
   readonly folder: string | null;
   readonly library_type: string | null;
   readonly moving: string | null; // `Moving`
-  readonly of_result: string | null; // its task's: set, the folder is in `ownWork`
+  readonly of_result: string | null; // its task's
 }
 // Where a work folder goes (migrations/moved-work.ts).
 interface Moving {
@@ -2575,6 +2578,10 @@ const factsOfAdd = (a: AddRow) => {
   } = parse<Obj>(a.facts) ?? {};
   return facts;
 };
+// The step row that names the subtitle tracks a task's result has already
+// (`gate`), and the text formats a subtitle file can be made in.
+const HAD_TRACKS = "had:subtitles";
+const textFormats: ReadonlySet<string> = new Set([".srt", ".vtt", ".ass", ".lrc"]);
 // The add's layer as its task reads it: of a look-up add, with the look-up's
 // own choices under the stored ones (`lookUpLayer`).  `own`: the layer as
 // a write would leave it, when not the stored one.  Reads that plan, ask or
@@ -5677,6 +5684,11 @@ export const makeTasks = (
           : rework !== undefined && unchanged === true && ends.get("pass")?.state === "done"
             ? { path: rework.path, container: passEnd.container ?? "", arrived: undefined }
             : undefined;
+      // The subtitle tracks the result it adds to needs no more, which its
+      // gate found (`HAD_TRACKS`): they are never asked for again.
+      const hadTracks = new Set(
+        parse<{ parts?: ReadonlyArray<string> }>(ends.get(HAD_TRACKS)?.data ?? null)?.parts,
+      );
       // Whether the task has a subtitle track's file already and nothing else is
       // to read the track, so no step fetches it again: its media is made, and
       // no transcript asked for is still to be made from it.
@@ -5685,17 +5697,18 @@ export const makeTasks = (
           (x) => x.output === output && x.part === (part ?? "") && states.includes(x.state),
         );
       const isHad = (part: string) =>
-        rework === undefined &&
-        mediaRowOf(outs)?.state === "delivered" &&
-        settled("subtitles", part, "delivered") &&
-        !(plan.outputs ?? []).some(
-          (o) =>
-            o.output !== "subtitles" &&
-            (o.output !== "transcript" || textAsked({ plan })) &&
-            o.from.includes("subtitles") &&
-            (o.part ?? part) === part &&
-            !settled(o.output, o.part, "delivered", "not_made"),
-        );
+        hadTracks.has(part) ||
+        (rework === undefined &&
+          mediaRowOf(outs)?.state === "delivered" &&
+          settled("subtitles", part, "delivered") &&
+          !(plan.outputs ?? []).some(
+            (o) =>
+              o.output !== "subtitles" &&
+              (o.output !== "transcript" || textAsked({ plan })) &&
+              o.from.includes("subtitles") &&
+              (o.part ?? part) === part &&
+              !settled(o.output, o.part, "delivered", "not_made"),
+          ));
       // Each extra's own step and how it stands.
       const extras = (
         rework === undefined ? (plan.steps ?? []).filter((s) => !s.main) : (needs?.steps ?? [])
@@ -6867,7 +6880,7 @@ export const makeTasks = (
           if (missing !== "none") {
             yield* setStepEnd(t.id, t.epoch, "transcript", "done", { missing });
             yield* recordTranscriptOf(t, w.mediaResult);
-          } else if (t.of_result !== null)
+          } else if (t.of_result !== null && textAsked(w))
             yield* library.recordTranscript(
               t.of_result,
               { _tag: "missing", reason: "failed", failure: reason },
@@ -7932,6 +7945,10 @@ export const makeTasks = (
         const going = yield* workFolderOf(id);
         if (going !== undefined) yield* workFolders.withPermits(1)(emptyWorkFolder(going));
       }
+      const ownWork =
+        before?.of_result != null && state === "done"
+          ? yield* workOf(before as TaskFacts)
+          : undefined;
       const { wf, t, abandoned } = yield* sql.withTransaction(
         Effect.gen(function* () {
           if (rework) {
@@ -8002,12 +8019,11 @@ export const makeTasks = (
               at,
             );
           // Nor does one end done with its result told nothing.
-          else if (
-            t?.of_result != null &&
-            state === "done" &&
-            !(yield* library.transcriptTold(t.of_result, t.added as Micros))
-          )
-            yield* library.recordTranscript(t.of_result, { _tag: "missing", reason: "failed" }, at);
+          else if (t?.of_result != null && state === "done") {
+            const ended = yield* textEnded(t, ownWork);
+            if (ended === "all") yield* library.forgetTextCheck(t.of_result);
+            else if (ended !== undefined) yield* library.recordTranscript(t.of_result, ended, at);
+          }
           return { wf, t, abandoned };
         }),
       );
@@ -11022,10 +11038,11 @@ export const makeTasks = (
           under: lf.under,
         };
   };
-  // How a task's folder is looked at: a result's own work goes on in
-  // Arroxy's own (`ownWork`), where no download may.
-  const stateFor = (t: { readonly of_result: string | null }) =>
-    t.of_result === null ? env.folderState : env.runFolderState;
+  // How `folder` is looked at for a task that works for it: a result's own
+  // work that makes no file goes on in Arroxy's own (`ownWork`), where no
+  // download may.
+  const stateFor = (t: { readonly of_result: string | null }, folder: string | null) =>
+    t.of_result !== null && folder === env.ownWork ? env.runFolderState : env.folderState;
   // A work folder whose volume isn't mounted holds its step, never read or
   // written at the point it was last mounted at; the same when its
   // drive doesn't answer.  On a drive that is there it is made, should a
@@ -11038,7 +11055,7 @@ export const makeTasks = (
     Effect.gen(function* () {
       const at = yield* workAt(w);
       if (at._tag === "offline") return { _tag: "hold", hold: at.hold } as const;
-      const s = yield* stateFor(w)(at.path, yield* now, need);
+      const s = yield* stateFor(w, w.folder)(at.path, yield* now, need);
       if (s._tag === "hold") return { _tag: "hold", hold: s.hold } as const;
       // One a version that took such a folder left: its files would be lost.
       if (s._tag === "failed" && s.state === "not_shared")
@@ -11243,9 +11260,23 @@ export const makeTasks = (
         const at = yield* now;
         // The extras the result lacks, made beside its files while they
         // are present; otherwise none, each a notice of an extra not made.
-        const has = new Set(
-          (yield* library.outputsOf(begun.result)).map((o) => outKey(o.output, o.part)),
-        );
+        const held = yield* library.outputsOf(begun.result);
+        const has = new Set(held.map((o) => outKey(o.output, o.part)));
+        // Someone who asks for subtitles in a format gets that format, though
+        // the result has them in another; pictures of words stay as served.
+        if (addsTo !== undefined)
+          for (const o of held)
+            if (
+              o.output === "subtitles" &&
+              textFormats.has(o.ext) &&
+              !held.some(
+                (y) =>
+                  y.output === o.output &&
+                  y.part === o.part &&
+                  y.ext === `.${w.plan.subtitles?.format ?? "srt"}`,
+              )
+            )
+              has.delete(outKey(o.output, o.part));
         const lacks = (x: Work["outputs"][number]) =>
           !isMainOutput(w.plan, x.o) &&
           !has.has(outKey(x.o.output, x.o.part)) &&
@@ -11270,6 +11301,27 @@ export const makeTasks = (
             ? lacking.filter((x) => x.o.output === "transcript")
             : [];
         const making = (begun.present && lacking.length > 0) || textAlone.length > 0;
+        // The tracks no lacking output reads.
+        const neededBy = (part: string, text: TextTrack | undefined) =>
+          Effect.gen(function* () {
+            if (lacking.some((x) => x.o.output === "subtitles" && x.o.part === part)) return true;
+            if (text === undefined || !lacking.some((x) => x.o.output === "transcript"))
+              return false;
+            if (transcriptFileAsked(w)) return true;
+            return textAsked(w) && !(yield* library.hasTranscripts(begun.result, [text]));
+          });
+        const tracks = (w.plan.steps ?? []).flatMap((s) =>
+          s.step === "subtitles" && !s.main ? s.picks.flatMap((p) => p.parts) : [],
+        );
+        const unneeded = yield* Effect.filter(tracks, (part) =>
+          Effect.map(
+            neededBy(
+              part,
+              w.plan.texts?.find((x) => x.part === part),
+            ),
+            (needed) => !needed,
+          ),
+        );
         const left = begun.present ? [] : lacking.filter((x) => !textAlone.includes(x));
         // What `begin` read is as fixed as when it starts a fetch: the
         // result it had is the task's media, and so is each extra it has.  So
@@ -11323,15 +11375,15 @@ export const makeTasks = (
           // output doesn't need now.  Made before any notice, so the hold
           // of a drive that doesn't answer repeats none.
           const media = (yield* library.filesOf(begun.result)).find((f) => f.output === "media");
-          // A result's own work makes no file, so it takes Arroxy's folder,
+          // A result's own work that makes no file takes Arroxy's folder,
           // whatever became of the result's.
           const dir =
-            t.of_result !== null
+            t.of_result !== null && lacking.every((x) => x.o.output === "transcript")
               ? env.ownWork
               : media === undefined || !begun.present
                 ? yield* env.follow(fixed)
                 : path.dirname(media.path);
-          const v = yield* stateFor(t)(dir, at, 0);
+          const v = yield* stateFor(t, dir)(dir, at, 0);
           // A folder that isn't ready holds the step, or leaves its extras
           // unmade where it can't be used: they go beside the result's files,
           // so no other folder would do.  It never takes a work folder on no
@@ -11367,11 +11419,30 @@ export const makeTasks = (
             }
           }
         }
+        // Someone who asks is told where the file it would go beside is.
+        const main =
+          addsTo === undefined || left.length === 0
+            ? undefined
+            : yield* library.mainFile(begun.result);
+        const gone: Obj | undefined =
+          main === undefined
+            ? undefined
+            : main.state === "offline" && "path" in main
+              ? { code: "folder_offline", params: { path: path.dirname(main.path) } }
+              : {
+                  code: "source_not_found",
+                  params: { result: begun.result, link: w.offer.link },
+                };
         // In one write: with the media delivered and an extra neither made nor
         // given up, no step would ever go on.
         yield* sql.withTransaction(
           Effect.gen(function* () {
             yield* recordHad;
+            if (unneeded.length > 0)
+              yield* setStepEnd(t.id, t.epoch, HAD_TRACKS, "done", {
+                parts: unneeded,
+                ...(lacking.length === 0 ? { all: true } : {}),
+              });
             // The site's captions had none, which the result says and Get the
             // transcript asks again: no transcript is among what is made.
             const none = w.plan.transcriptChecked;
@@ -11392,7 +11463,8 @@ export const makeTasks = (
             }
             if (unmade !== undefined) yield* notMadeOutputs(t, w, lacking, unmade, "none");
             else {
-              if (left.length > 0) yield* notMadeOutputs(t, w, left, { code: "had" }, "none");
+              if (left.length > 0)
+                yield* notMadeOutputs(t, w, left, gone ?? { code: "had" }, "none");
               // An extra the result records whose file isn't found any more is
               // made again with a notice (ARCHITECTURE.md, Tasks, "A restart").
               const recorded = new Set(
@@ -17121,7 +17193,8 @@ export const makeTasks = (
     });
   // A result's own task (`tasks_tasks.of_result`): Get the transcript, which
   // asks the item's link for its captions alone and adds their text to the
-  // result, had by definition (`addsTo`).  It is no download, so no list,
+  // result, had by definition (`addsTo`), and Get subtitles, which puts files
+  // of them beside it too, in the languages asked.  It is no download, so no list,
   // count, section or figure has it: every read of a set leaves it out
   // (`of_result IS NULL`, `downloadsAdd`), and no pause holds it.  Its result
   // alone tells of it, and how it ended is written there (`recordTranscript`)
@@ -17134,7 +17207,57 @@ export const makeTasks = (
     return undefined;
   };
   const oneAtATime = Semaphore.makeUnsafe(1);
-  const getTranscript = (result: string, session: Session) =>
+  // What Get subtitles comes to for a result with `given`, the person's
+  // choices (planner.ts, `planToAsk`): under the profile its download used,
+  // or the device's where no download of it is left.
+  const subtitlesAsked = (result: string, given: Obj, session: Session) =>
+    Effect.gen(function* () {
+      const [made] = yield* sql<{ task: string | null; library_type: string }>`
+        SELECT task, library_type FROM library_results WHERE id = ${result}`;
+      const t = made?.task == null ? undefined : yield* taskRow(made.task);
+      const a = t === undefined ? undefined : yield* addRow(t.add_key);
+      const pin = yield* settings.currentPin;
+      const own = t === undefined || a === undefined ? undefined : profileOf(t, a);
+      const profile =
+        own !== undefined && (yield* settings.used(own, pin)) !== undefined
+          ? own
+          : yield* settings.activeProfile(session.device);
+      const s = yield* settings.layers(profile, pin);
+      const known: Known = {
+        homes: env.homes,
+        home: env.home,
+        off: offParts,
+        language: (yield* settings.languageOf(session.device)) ?? env.locale,
+        // Its own library type's defaults count, as they did for its download.
+        ...(made === undefined ? {} : { picked: made.library_type }),
+      };
+      const plan = planToAsk(
+        {
+          ...(s.profile === undefined ? {} : { profile: s.profile }),
+          ...(s.defaults === undefined ? {} : { defaults: s.defaults }),
+          types: s.types,
+        },
+        given,
+        known,
+      );
+      return { profile, pin, plan };
+    });
+  // The choices a press stores: each as it comes out now, so a later change of
+  // the profile changes nothing of what was asked.
+  const subtitlesOf = (plan: Plan): Obj => {
+    const said = (k: string) => (plan.choices[k] ?? plan.inactive?.[k]?.choice)?.value;
+    const where = plan.choices["subtitles.languages"]?.subtitles?.where?.value;
+    return {
+      ...Object.fromEntries(
+        subtitleAsks.flatMap((k) => (said(k) === undefined ? [] : [[k, said(k)]])),
+      ),
+      "extras.subtitles": where !== "transcripts",
+      "extras.subtitleText": where === "transcripts",
+      "embed.subtitles": false,
+    };
+  };
+  // `choices`: about subtitles alone, all that is asked for.
+  const getText = (result: string, choices: Obj, session: Session) =>
     oneAtATime.withPermits(1)(
       Effect.gen(function* () {
         if (goingFor(result) !== undefined) return "going" as const;
@@ -17153,7 +17276,7 @@ export const makeTasks = (
               INSERT INTO tasks_adds (key, inputs, profile, language, choices, choices_at, facts,
                 device, client, added)
               VALUES (${key}, ${JSON.stringify([{ _tag: "result", id: result }])}, ${profile},
-                ${language}, ${JSON.stringify({ ...textOnly, kind: src.kind, libraryType: "general" })}, ${at},
+                ${language}, ${JSON.stringify({ ...choices, kind: src.kind, libraryType: "general" })}, ${at},
                 ${JSON.stringify({ ofResult: 1 })}, ${session.device}, ${session.client}, ${at})`;
             yield* sql`
               INSERT INTO tasks_tasks (id, add_key, input, input_index, added, pin, library_type,
@@ -17170,6 +17293,63 @@ export const makeTasks = (
         return "started" as const;
       }),
     );
+  const getTranscript = (result: string, session: Session) => getText(result, textOnly, session);
+  const getSubtitles = (result: string, given: Obj, session: Session) =>
+    Effect.flatMap(subtitlesAsked(result, given, session), (x) =>
+      getText(result, subtitlesOf(x.plan), session),
+    );
+  // What one that ended done tells its result: why it didn't bring all it was
+  // asked for, `all` where it did, or nothing where its text's own step told it.
+  const textEnded = (
+    t: TaskRow,
+    w: Work | undefined,
+  ): Effect.Effect<TranscriptOutcome | "all" | undefined, unknown> =>
+    Effect.gen(function* () {
+      const told = yield* library.transcriptTold(t.of_result!, t.added as Micros);
+      const noticed = (code: string) =>
+        Effect.map(
+          sql<{ params: string }>`SELECT params FROM tasks_notices
+            WHERE task = ${t.id} AND epoch = ${t.epoch} AND code = ${code} ORDER BY at, rowid`,
+          (rows) => rows.map((r) => JSON.parse(r.params) as Obj),
+        );
+      const lacks = (
+        w?.plan.notices?.find((n) => n.code === "subtitles_missing")?.params as
+          | { readonly languages: ReadonlyArray<string> }
+          | undefined
+      )?.languages;
+      const beside = lacks === undefined ? {} : { languages: lacks };
+      // Text asked for by itself: its step said why there is none, better than
+      // the notice of the extra not made does.
+      if (w !== undefined && textAsked(w) && told.missing !== undefined)
+        return { ...told.missing, ...beside };
+      const failed = (failure: Obj) =>
+        ({ _tag: "missing", reason: "failed", failure, ...beside }) as const;
+      const [unmade] = yield* noticed("extra_not_made");
+      if (unmade !== undefined) return failed(unmade["reason"] as Obj);
+      const [leftOut] = yield* noticed("subtitle_left_out");
+      if (leftOut !== undefined) return failed({ code: "subtitles_left_out", params: leftOut });
+      if (lacks !== undefined) return { _tag: "missing", reason: "no_language", languages: lacks };
+      const outputs = yield* sql<{ state: string }>`
+        SELECT state FROM tasks_outputs WHERE task = ${t.id} AND epoch = ${t.epoch}
+          AND output IN ('subtitles', 'transcript')`;
+      if (outputs.some((o) => o.state === "delivered")) {
+        const [had] = yield* sql<{ data: string }>`
+          SELECT data FROM tasks_steps
+          WHERE task = ${t.id} AND epoch = ${t.epoch} AND step = ${HAD_TRACKS}`;
+        return parse<{ all?: true }>(had?.data ?? null)?.all === true
+          ? { _tag: "missing", reason: "had" }
+          : "all";
+      }
+      if (outputs.length > 0) return { _tag: "missing", reason: "failed" };
+      // No track was taken: the site has none, or doesn't say which is in the
+      // language spoken, which was asked for.
+      return {
+        _tag: "missing",
+        reason: w?.offer.parts.some((p) => p.kind === "subtitle")
+          ? "no_spoken_captions"
+          : "no_captions",
+      };
+    });
   // One that comes to wait on a person, or for what may take hours or weeks
   // (`endingHolds`), ends there, with the hold as why: nobody would see it
   // wait, since no list shows it, and asking again is one press.  A sign-in
@@ -27115,6 +27295,25 @@ export const makeTasks = (
       for (const item of of.items) {
         const ref = item.ref;
         const choices = item.patch["choices"] as Obj | null | undefined;
+        // What Get subtitles would ask, over a sample: the site is asked only
+        // once it is pressed.
+        if (ref["_tag"] === "result") {
+          const asked = yield* subtitlesAsked(String(ref["id"]), choices ?? {}, session);
+          planned.push(
+            yield* plannedOf({
+              offer: "sample",
+              profile: asked.profile,
+              pin: asked.pin,
+              plan: asked.plan,
+              checked: item.checked,
+              needsProbe: true,
+              actions: [],
+              at,
+              unknownNames: true,
+            }),
+          );
+          continue;
+        }
         if (ref["_tag"] === "task" || ref["_tag"] === "add") {
           const one = ref["_tag"] === "task" ? yield* taskRow(String(ref["id"])) : undefined;
           const ts =
@@ -29086,6 +29285,7 @@ export const makeTasks = (
     // Get the transcript, its Stop and how it goes (`resultWork`).
     transcript: {
       get: getTranscript,
+      getSubtitles,
       stop: stopTranscript,
       going: transcriptGoing,
       settled: transcriptSettled,

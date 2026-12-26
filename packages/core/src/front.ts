@@ -101,7 +101,7 @@ import {
 } from "./library.ts";
 import { goesForGood, type Held } from "./library-trash.ts";
 import type { EncoderNumbers, EncoderRow } from "./media.ts";
-import { isBuilt, libraryTypes, ofOneLink } from "./planner.ts";
+import { isBuilt, libraryTypes, ofOneLink, subtitleAsks } from "./planner.ts";
 import {
   everyDefaults,
   type Item as SettingsItem,
@@ -193,7 +193,11 @@ import {
 
 type Obj = { readonly [k: string]: unknown };
 // What an edit does with a result's transcript (writes.ts, `ResultW`).
-type TranscriptAct = "get" | "stop" | { readonly save: TranscriptFormat; readonly which?: Which };
+type TranscriptAct =
+  | "get"
+  | "stop"
+  | { readonly subtitles: Obj }
+  | { readonly save: TranscriptFormat; readonly which?: Which };
 
 type Refusal = { readonly _tag: string; readonly message: string; readonly [k: string]: unknown };
 type Path = ReadonlyArray<string | number>;
@@ -849,8 +853,8 @@ export const makeFront = (deps: {
   // remake of it hasn't ended (`being_made`): the core refuses a second
   // remake of the same file (`remake_underway`), so this only tells a client
   // not to offer it.
-  // Beside it, how the getting of its transcript goes, and its Stop in the
-  // place of Get the transcript, which only Tasks knows.
+  // Beside it, how the getting of its transcript or subtitles goes, and its
+  // Stop in the place of the actions that start it, which only Tasks knows.
   const resultRecord = (id: string) =>
     Effect.gen(function* () {
       const rec = yield* deps.results.resultRecord(id);
@@ -863,17 +867,27 @@ export const makeFront = (deps: {
       return {
         ...rec,
         ...(going === undefined ? {} : { transcriptGetting: going }),
-        actions: rec.actions.map((a) =>
-          busy !== undefined && inPlace(a) && !("unavailable" in a)
-            ? { ...a, unavailable: "being_made" as const }
-            : going !== undefined && a.code === "get_transcript"
-              ? {
-                  code: "stop_transcript" as const,
-                  message: english(actions.stop_transcript),
+        actions: [
+          ...(going === undefined
+            ? []
+            : [
+                {
+                  code: "stop_text" as const,
+                  message: actions.stop_text.message,
                   call: { _tag: "edit", batch: [{ ref: rec.ref, patch: { transcript: "stop" } }] },
-                }
-              : a,
-        ),
+                },
+              ]),
+          ...rec.actions
+            .filter(
+              (a) =>
+                going === undefined || (a.code !== "get_transcript" && a.code !== "get_subtitles"),
+            )
+            .map((a) =>
+              busy !== undefined && inPlace(a) && !("unavailable" in a)
+                ? { ...a, unavailable: "being_made" as const }
+                : a,
+            ),
+        ],
       };
     });
 
@@ -2700,6 +2714,13 @@ export const makeFront = (deps: {
         for (const [n, item] of (of["batch"] as ReadonlyArray<Obj>).entries()) {
           const ref = item["ref"] as Obj;
           const patch = (item["patch"] as Obj | undefined) ?? {};
+          // Get subtitles' choices are the draft's of a result.
+          const at =
+            ref["_tag"] === "result" ? (["subtitles", "get"] as const) : (["choices"] as const);
+          const given =
+            ref["_tag"] === "result"
+              ? (patch["subtitles"] as { readonly get: Obj }).get
+              : (patch["choices"] as Obj | null | undefined);
           const def =
             ref["_tag"] === "profile"
               ? ProfileLayerPatch
@@ -2708,13 +2729,7 @@ export const makeFront = (deps: {
                   ? DefaultsLayerPatch
                   : TypeLayerPatch
                 : LayerPatch;
-          const c = yield* checkChoices(patch["choices"] as Obj | null | undefined, def, [
-            "of",
-            "batch",
-            n,
-            "patch",
-            "choices",
-          ]);
+          const c = yield* checkChoices(given, def, ["of", "batch", n, "patch", ...at]);
           if (ref["_tag"] === "task" || ref["_tag"] === "add")
             yield* checkProfile(patch["profile"], ["of", "batch", n, "patch"]);
           items.push({
@@ -2822,7 +2837,8 @@ export const makeFront = (deps: {
         readonly file: string | undefined;
         readonly item: Item;
       }
-    // Get the transcript of a result, or its Stop (`transcript`).
+    // Get the transcript or subtitles of a result, their Stop, or a save of
+    // the transcript (`transcript`, `subtitles`).
     | {
         readonly _tag: "transcript";
         readonly id: string;
@@ -2939,7 +2955,7 @@ export const makeFront = (deps: {
     });
 
   // `transcript`: a second Get while one goes on, and a Stop with none, change
-  // nothing; a result removed, or whose item's link nobody knows, is `not_found`.
+  // nothing, as does Get subtitles while its file is away; a result removed, or whose item's link nobody knows, is `not_found`.
   // Save writes to the result's drive, so its `saving` runs once the edit's
   // lock is let go, and answers the report.
   const transcriptItem = (
@@ -2951,7 +2967,7 @@ export const makeFront = (deps: {
       const report = (outcome: string, skipped: ReadonlyArray<Obj> = []) => ({
         ref: x.item.ref,
         outcome,
-        changed: outcome === "changed" ? [["transcript"]] : [],
+        changed: outcome === "changed" ? Object.keys(x.item.patch ?? {}).map((k) => [k]) : [],
         skipped,
         reach: noReach,
         notices: [],
@@ -2961,7 +2977,7 @@ export const makeFront = (deps: {
         return {
           report: report("refused", [skipEntry("not_found", {}, undefined, 1, x.item.ref)]),
         };
-      if (typeof x.act === "object") {
+      if (typeof x.act === "object" && "save" in x.act) {
         const { save, which } = x.act;
         // A dry run writes nothing, so it can't say where.
         if (dryRun) return { report: report("changed") };
@@ -2989,13 +3005,17 @@ export const makeFront = (deps: {
         });
         return { report: report("unchanged"), saving };
       }
-      const offers = (rec.actions ?? []).some((a) => a.code === `${String(x.act)}_transcript`);
-      if (!offers) return { report: report("unchanged") };
+      const code =
+        x.act === "stop" ? "stop_text" : x.act === "get" ? "get_transcript" : "get_subtitles";
+      const offer = (rec.actions ?? []).find((a) => a.code === code);
+      if (offer === undefined || "unavailable" in offer) return { report: report("unchanged") };
       if (dryRun) return { report: report("changed") };
       const done =
         x.act === "stop"
           ? yield* tasks.transcript.stop(x.id, session)
-          : (yield* tasks.transcript.get(x.id, session)) === "started";
+          : (yield* x.act === "get"
+              ? tasks.transcript.get(x.id, session)
+              : tasks.transcript.getSubtitles(x.id, x.act.subtitles, session)) === "started";
       return { report: report(done ? "changed" : "unchanged") };
     });
 
@@ -3740,8 +3760,23 @@ export const makeFront = (deps: {
             item,
             skips: [],
           } as Planned;
-        const act = patch["transcript"] as TranscriptAct | undefined;
-        if (act !== undefined) return { _tag: "transcript", id, act, item, skips: [] } as Planned;
+        const asks = (patch["subtitles"] as { readonly get: Obj } | undefined)?.get;
+        const act: TranscriptAct | undefined =
+          asks !== undefined
+            ? { subtitles: asks }
+            : (patch["transcript"] as TranscriptAct | undefined);
+        // A choice about anything else is none it takes.
+        const strays = Object.keys(asks ?? {}).filter((k) => !subtitleAsks.includes(k));
+        if (act !== undefined)
+          return {
+            _tag: "transcript",
+            id,
+            act,
+            item,
+            skips: strays.map((k) =>
+              skipEntry("not_settable", {}, ["patch", "subtitles", "get", k], 1, item.ref),
+            ),
+          } as Planned;
         const file = (patch["locate"] as { readonly file?: string } | undefined)?.file;
         return { _tag: "locate", id, file, item, skips: [] } as Planned;
       }
@@ -4583,13 +4618,14 @@ export const makeFront = (deps: {
         );
         // Nor a transcript, got from its site or written to a drive.
         const texts = batch.flatMap((item, n) =>
-          (item.patch as Obj | undefined)?.["transcript"] !== undefined &&
-          (item.ref as Obj | undefined)?.["_tag"] === "result"
-            ? [{ path: ["batch", n, "patch", "transcript"], ...said("transcript_never_atomic") }]
-            : item.ref["_tag"] === "queue" &&
-                "gettingText" in ((item.patch as Obj | undefined) ?? {})
-              ? [{ path: ["batch", n, "patch", "gettingText"], ...said("transcript_never_atomic") }]
-              : [],
+          ["result", "queue"].includes(String(item.ref["_tag"]))
+            ? ["transcript", "subtitles", "gettingText"]
+                .filter((k) => (item.patch as Obj | undefined)?.[k] !== undefined)
+                .map((k) => ({
+                  path: ["batch", n, "patch", k],
+                  ...said("transcript_never_atomic"),
+                }))
+            : [],
         );
         if (texts.length > 0)
           return yield* refuse({

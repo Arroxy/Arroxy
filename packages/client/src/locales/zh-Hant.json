@@ -415,7 +415,6 @@
     "open_file": "開啟",
     "find_it": "找出檔案",
     "get_transcript": "取得轉錄稿",
-    "stop_transcript": "停止取得轉錄稿",
     "stop_text": "停止取得所有轉錄稿",
     "save_transcript": "將轉錄稿另存為檔案",
     "pick_result_file": "指定檔案位置",

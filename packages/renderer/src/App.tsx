@@ -54,6 +54,7 @@ import { UpgradeImport } from "@/screens/upgrade/UpgradeImport";
 import { GoBack } from "@/screens/upgrade/GoBack";
 import { WhatsNew } from "@/screens/upgrade/WhatsNew";
 import { ActionPane } from "@/screens/actions/ActionPane";
+import { GetSubtitles } from "@/screens/actions/GetSubtitles";
 import { SpeedPane } from "@/screens/actions/SpeedPane";
 import { SidebarAsk } from "@/screens/feedback/AskCard";
 import { StartupScreen } from "@/screens/startup/StartupScreen";
@@ -708,6 +709,13 @@ function Frame({
             <GoBack onClose={() => setGoBackOpen(false)} />
           ) : notesOpen ? (
             <WhatsNew onClose={() => setNotesOpen(false)} />
+          ) : actionShown?.result && actionShown.action.code === "get_subtitles" ? (
+            <GetSubtitles
+              key={shownKey(actionShown)}
+              action={actionShown.action}
+              result={actionShown.result}
+              onClose={() => setActionShown(undefined)}
+            />
           ) : actionShown?.result ? (
             <ActionPane
               key={shownKey(actionShown)}

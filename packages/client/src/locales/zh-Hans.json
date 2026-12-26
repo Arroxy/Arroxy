@@ -415,7 +415,6 @@
     "open_file": "打开",
     "find_it": "查找文件",
     "get_transcript": "获取转写文稿",
-    "stop_transcript": "停止获取转写文稿",
     "stop_text": "停止获取所有转写文稿",
     "save_transcript": "将转写文稿另存为文件",
     "pick_result_file": "指定文件位置",

@@ -987,6 +987,11 @@ export type SiteReason = (typeof siteReasons)[number];
 export const HoldCode = enumOf("HoldCode", messagesOf(holds));
 export const FailureCode = enumOf("FailureCode", messagesOf(failures));
 
+const subtitleLeftOut = phrasesOf("SubtitleLeftOut", {
+  no_words: "they hold no words",
+  unreadable: "they couldn't be read",
+}).strict;
+
 // Why an extra wasn't made: the hold or failure that ended it, with that
 // code's own params (a sign-in's site, an engine's raw output), or one of
 // these, which make no extra at all.
@@ -998,6 +1003,12 @@ export const extraEnds = {
   // Get the transcript asked the site for captions it doesn't have.
   no_captions: c("site", "The site has no captions for this item"),
   no_spoken_captions: c("site", "No captions in the language it's spoken in"),
+  // A track the site sent for Get subtitles that gave no file, as the notice
+  // `subtitle_left_out` says it of a download.
+  subtitles_left_out: c("site", "The {language} subtitles were left out: {why}", {
+    language: SiteText,
+    why: subtitleLeftOut,
+  }),
   // What was asked for it has none, as a lyrics site of a song.
   none_found: c("site", "There was none to get"),
 };
@@ -1718,10 +1729,7 @@ export const notices = {
   // The file is made with the other tracks.
   subtitle_left_out: c("site", "The {language} subtitles were left out: {why}", {
     language: SiteText,
-    why: phrasesOf("SubtitleLeftOut", {
-      no_words: "they hold no words",
-      unreadable: "they couldn't be read",
-    }).strict,
+    why: subtitleLeftOut,
   }),
   // A styled track embedded or written as plain text: its words kept, its
   // fonts, colours and positions dropped, where `container` (or the
@@ -2487,11 +2495,14 @@ export const actions = {
   // beside `download_again`.
   find_it: a("Find it"),
   // A result with no transcript: the edit that asks its site for the captions
-  // in the language spoken and keeps their text (writes.ts, `ResultW`), and
-  // the one that stops it.
+  // in the language spoken and keeps their text (writes.ts, `ResultW`).
   get_transcript: a("Get the transcript"),
-  stop_transcript: a("Stop getting the transcript"),
-  stop_text: a("Stop getting transcripts"), // all of them, at once
+  // The edit that asks a finished video's site for subtitles alone, in the
+  // languages and to the places its `choices` slot says, what the slot leaves
+  // out as the download's profile has it.  No picture or sound comes again.
+  get_subtitles: a("Get subtitles"),
+  // Ends either: a result's own, or on the queue's record all that go on.
+  stop_text: a("Stop getting subtitles and transcripts"),
   // The edit that writes a kept transcript beside the result's file, in the
   // format its slot takes, text with times as written.
   save_transcript: a("Save the transcript as a file"),
@@ -3011,8 +3022,8 @@ export const actionOn = {
   open_with: ["task", "result", "listed"],
   find_it: ["result", "task"],
   get_transcript: ["result"],
-  stop_transcript: ["result"],
-  stop_text: ["queue"],
+  get_subtitles: ["result"],
+  stop_text: ["queue", "result"],
   save_transcript: ["result"],
   pick_result_file: ["result"],
   use_this_file: ["result"],

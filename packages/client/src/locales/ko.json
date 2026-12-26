@@ -415,7 +415,6 @@
     "open_file": "열기",
     "find_it": "찾기",
     "get_transcript": "스크립트 가져오기",
-    "stop_transcript": "스크립트 가져오기 중지",
     "stop_text": "모든 스크립트 가져오기 중지",
     "save_transcript": "스크립트를 파일로 저장",
     "pick_result_file": "파일 지정",

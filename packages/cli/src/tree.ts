@@ -518,10 +518,11 @@ const makesNoDownload: ReadonlySet<string> = new Set([
   "open_file",
   "open_with",
   "get_transcript",
-  "stop_transcript",
+  "stop_text",
   "save_transcript",
   "remove",
 ]);
+const aboutSubtitles = /^(subtitles\.(languages|sources|format|place)|extras\.subtitle.*)$/;
 const ownSubcommands = (t: TypeInfo): ReadonlySet<string> =>
   new Set([
     ...(t.gets ? ["show"] : []),
@@ -2268,9 +2269,16 @@ const actionCommand = (
   const flags = actionFlags(t, a.params);
   // A result's action that is an add takes an add's choices, past what the
   // core wrote in its call: a section to trim, a codec to convert to.
+  // Get subtitles takes the choices about them alone.
   const adds = choiceFields.length > 0 && !makesNoDownload.has(a.code);
+  // It makes no download to follow; `arroxy subtitles` waits for it.
+  const follows = adds && a.code !== "get_subtitles";
   const choiceFlags = fieldFlags(
-    adds ? choiceFields : [],
+    !adds
+      ? []
+      : a.code === "get_subtitles"
+        ? choiceFields.filter((f) => aboutSubtitles.test(f.key))
+        : choiceFields,
     [...actionFixed(t), ...flags.own.names, ...flags.filters.names],
     { ask: true },
   );
@@ -2309,7 +2317,7 @@ const actionCommand = (
             ),
           }),
       // An add is followed as `arroxy add` follows one.
-      ...(!adds
+      ...(!follows
         ? {}
         : {
             noWait: Flag.Boolean("no-wait").pipe(
@@ -2451,7 +2459,7 @@ const actionCommand = (
         const o = {
           yes: i["yes"] as boolean,
           forGood: i["forGood"] === true,
-          ...(!adds
+          ...(!follows
             ? {}
             : {
                 noWait: i["noWait"] === true,
@@ -3033,7 +3041,9 @@ const recordText = (
     // The transcripts being got, which are no downloads, and what they wait for.
     const text = r["gettingText"] as Obj | undefined;
     if (text !== undefined) {
-      lines.push(`  getting transcripts: ${String(text["count"])}  ${list(text["of"] as Obj)}`);
+      lines.push(
+        `  getting subtitles or transcripts: ${String(text["count"])}  ${list(text["of"] as Obj)}`,
+      );
       const wait = text["wait"] as Obj | undefined;
       const hold = wait?.["hold"] as Coded | undefined;
       if (wait !== undefined)

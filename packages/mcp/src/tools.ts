@@ -145,6 +145,7 @@ const JOBS = [
     ? []
     : [
         "Read what a download says: find passages of its result, all or those that say some words. With no transcript kept, write the result's get_transcript action, which downloads no video again, then wait on the result; its transcriptChecked says why there is none.",
+        "Get subtitles for a finished video, in more languages or as files beside it, with no video downloaded again: write its result's get_subtitles action, its choices slot holding subtitles.languages such as [\"de\"], then wait on the result; its files and transcripts say what came, its transcriptChecked what didn't.",
       ]),
   ...(offInRelease.includes("transcript_search")
     ? []

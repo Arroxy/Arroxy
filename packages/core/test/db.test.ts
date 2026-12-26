@@ -233,6 +233,27 @@ it.effect(
     }),
 );
 
+it.effect(
+  "the database saved from 1.3.1, a finished download's reason for having no transcript damaged since, takes the upgrade and keeps the reason, without its details",
+  () =>
+    Effect.gen(function* () {
+      const dir = yield* folder;
+      const saved = path.join(import.meta.dirname, "captured/databases/1.3.1.db");
+      fs.copyFileSync(saved, path.join(dir, "arroxy.db"));
+      older(
+        dir,
+        `PRAGMA ignore_check_constraints = ON;
+        INSERT INTO library_transcript_checks (result, reason, at, failure)
+        SELECT min(id), 'failed', 1, '{"co' FROM library_results`,
+      );
+      const opened = yield* Effect.scoped(openDatabase(dir, 1, () => Effect.void));
+      expect(opened._tag).toBe("open");
+      expect(read(dir, "SELECT reason, failure FROM library_transcript_checks")).toEqual([
+        { reason: "failed", failure: null },
+      ]);
+    }),
+);
+
 // An upgrade that adds a column to the items or to the lists' entries has every
 // catalog read again.  The list is hand-written: no saved database holds one.
 describe.each(["1.0.0", "1.2.2", "1.3.0"])("the database saved from %s", (version) => {

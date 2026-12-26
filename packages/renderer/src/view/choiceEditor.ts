@@ -79,6 +79,11 @@ export type EditorInput = {
   readonly here?: Here | undefined;
   /** Leads with these in place of the pinned choices, each shown whatever it does; no row then has a pin. */
   readonly lead?: ReadonlyArray<Key> | undefined;
+  /**
+   * The rows are what an action is about to ask, of the choices it takes: none
+   * can ask first or be turned off, and none offers what it takes no choice for.
+   */
+  readonly acts?: ReadonlySet<Key> | undefined;
   /** The person's pins, and what pins or unpins a choice for good. */
   readonly pins?:
     | {
@@ -565,7 +570,11 @@ export const editorOf = (x: Text, input: EditorInput): Editor => {
   ];
   const valuesOf = (d: ChoiceRow) => d.values.filter((v) => !offChoice(input.off, d.key, v));
   const offeredOf = (d: ChoiceRow): ReadonlyArray<unknown> =>
-    d.key === subtitles ? subtitleModes(kind) : valuesOf(d);
+    d.key === subtitles
+      ? subtitleModes(input.acts ? "subtitles" : kind)
+      : input.acts?.has(insideSwitch) === false && isWhereRow(d.key)
+        ? valuesOf(d).filter((v) => v === "files" || v === "transcripts")
+        : valuesOf(d);
   // What every row says, whatever it writes.
   const common = (d: ChoiceRow) => {
     const inactive = idle(d.key);
@@ -749,7 +758,9 @@ export const editorOf = (x: Text, input: EditorInput): Editor => {
         ...(profileSets ? [x.t("choices.profileSetsRow", { profile: input.profile!.name })] : []),
       ].filter(Boolean),
       acts,
-      options: [...optionsOf(d, offeredOf(d), own(k)), "ask"].map((v) => option(d, v)),
+      options: [...optionsOf(d, offeredOf(d), own(k)), ...(input.acts ? [] : ["ask"])].map((v) =>
+        option(d, v),
+      ),
       unset: {
         label: canUnset
           ? b?.mixed

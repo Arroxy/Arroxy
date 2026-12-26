@@ -24,7 +24,7 @@ type Obj = { readonly [k: string]: unknown };
 // How many paragraphs a call asks for: a whole talk takes a few.
 const PAGE = 200;
 
-const unknown = (noun: string, absent: Obj) =>
+export const unknown = (noun: string, absent: Obj) =>
   Effect.andThen(
     emit("record", absent, () => absentText(noun, absent, true)),
     Effect.fail(new Exit({ code: exitCodes.failed })),
@@ -32,7 +32,7 @@ const unknown = (noun: string, absent: Obj) =>
 
 // The result a word names: a result's own ref, or a download's, by the
 // result it made or was found to have.
-const resultOf = (word: string) =>
+export const resultOf = (word: string) =>
   Effect.gen(function* () {
     const core = yield* Core;
     if (word.startsWith("r_")) return { _tag: "result", id: word };
@@ -42,7 +42,7 @@ const resultOf = (word: string) =>
     return ref ?? (yield* usageSay("transcript.notDone", { download: word }));
   });
 
-const offered = (record: Obj, code: string) =>
+export const offered = (record: Obj, code: string) =>
   ((record["actions"] ?? []) as ReadonlyArray<Obj>).some((a) => a["code"] === code);
 const primary = (tag: unknown) => String(tag).toLowerCase().split("-")[0];
 
@@ -106,7 +106,7 @@ export const transcriptCommand = Command.make(
         if (read(WriteReport, report).results[0]?.outcome === "refused")
           return yield* reportWrite(report);
       }
-      if (i.get && (offered(record, "get_transcript") || offered(record, "stop_transcript"))) {
+      if (i.get && (offered(record, "get_transcript") || offered(record, "stop_text"))) {
         yield* stderr(say("transcript.asking"));
         yield* core.call("wait", { ref });
         record = (yield* core.call("get", { ref })) as Obj;

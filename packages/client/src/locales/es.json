@@ -415,7 +415,6 @@
     "open_file": "Abrirlo",
     "find_it": "Buscarlo",
     "get_transcript": "Obtener la transcripción",
-    "stop_transcript": "Dejar de obtener la transcripción",
     "stop_text": "Dejar de obtener transcripciones",
     "save_transcript": "Guardar la transcripción como archivo",
     "pick_result_file": "Indicar el archivo",

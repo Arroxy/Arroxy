@@ -44,9 +44,11 @@ export type TranscriptSource = "uploaded" | "automatic";
 export type TranscriptMissing =
   | "no_captions"
   | "no_spoken_captions"
+  | "no_language"
   | "captions_not_sent"
   | "too_large"
-  | "failed";
+  | "failed"
+  | "had";
 
 // What making a transcript came to: one, made from its source's lines, or
 // why there is none.  `madeBy` says what made it (for captions: the site,
@@ -65,6 +67,8 @@ export type Outcome =
       readonly reason: TranscriptMissing;
       // What stopped it, for `failed`: a hold's or a failure's code and params.
       readonly failure?: { readonly [k: string]: unknown };
+      // Those asked for that the site has none in, for `no_language`.
+      readonly languages?: ReadonlyArray<string>;
     };
 
 // What of its item a result's file holds: the stretches, absent for the
@@ -277,9 +281,11 @@ export const makeTranscripts = (sql: SqlClient.SqlClient) => {
       sql.withTransaction(
         Effect.gen(function* () {
           if (outcome._tag === "missing") {
-            yield* sql`INSERT OR REPLACE INTO library_transcript_checks (result, reason, at, failure)
+            yield* sql`INSERT OR REPLACE INTO library_transcript_checks
+              (result, reason, at, failure, languages)
               VALUES (${result}, ${outcome.reason}, ${at},
-                ${outcome.failure === undefined ? null : JSON.stringify(outcome.failure)})`;
+                ${outcome.failure === undefined ? null : JSON.stringify(outcome.failure)},
+                ${outcome.languages === undefined ? null : JSON.stringify(outcome.languages)})`;
             return;
           }
           yield* sql`DELETE FROM library_transcripts WHERE result = ${result}
@@ -334,8 +340,12 @@ export const makeTranscripts = (sql: SqlClient.SqlClient) => {
           times: Uint8Array;
         }>`SELECT source, language, in_spoken_language, made, current, times
           FROM library_transcripts WHERE result = ${result} ORDER BY current DESC, made DESC, id DESC`;
-        const check = (yield* sql<{ reason: string; at: number; failure: string | null }>`
-          SELECT reason, at, failure FROM library_transcript_checks WHERE result = ${result}`)[0];
+        const check = (yield* sql<{
+          reason: string;
+          at: number;
+          failure: string | null;
+          languages: string | null;
+        }>`SELECT reason, at, failure, languages FROM library_transcript_checks WHERE result = ${result}`)[0];
         return {
           transcripts: rows.map((r) => {
             const t = new DataView(r.times.buffer, r.times.byteOffset, r.times.byteLength);
@@ -357,6 +367,9 @@ export const makeTranscripts = (sql: SqlClient.SqlClient) => {
                   ...(check.failure === null
                     ? {}
                     : { failure: JSON.parse(check.failure) as object }),
+                  ...(check.languages === null
+                    ? {}
+                    : { languages: JSON.parse(check.languages) as ReadonlyArray<string> }),
                 },
               }),
         };

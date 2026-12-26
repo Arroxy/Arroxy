@@ -593,7 +593,7 @@ export const noticeLines = (w: Wording, notice: Obj): ReadonlyArray<string> => {
     ? [text, `  ${why}`]
     : [text, `  ${say("words.why", { reason: why })}`];
 };
-const reasonWords = (w: Wording, notice: Obj): string | undefined => {
+export const reasonWords = (w: Wording, notice: Obj): string | undefined => {
   const reason = (notice["params"] as Obj | undefined)?.["reason"];
   if (typeof reason === "string") return reason;
   const why = noticeWhy(notice);

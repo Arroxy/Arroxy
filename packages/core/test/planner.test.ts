@@ -7,6 +7,7 @@ import { asEntry, fileOfName, partOfFile } from "@arroxy/engine/files";
 import { offerOf } from "@arroxy/engine-ytdlp/ytdlp";
 import {
   changes,
+  planToAsk,
   forEntry,
   type Homes,
   joinLayers,
@@ -1388,6 +1389,43 @@ describe("naming subtitle languages turns subtitles on", () => {
           }
     },
   );
+
+  it.each<[string, Omit<Draft, "add">, Record<string, unknown>, string]>([
+    ["nothing is said", {}, {}, "files"],
+    ["the profile has them off", { profile: profileOf(off) }, {}, "files"],
+    ["the profile puts them inside", { profile: profileOf(place.inside) }, {}, "files"],
+    [
+      "the profile keeps their text alone",
+      { profile: profileOf(place.transcripts) },
+      {},
+      "transcripts",
+    ],
+    [
+      "text alone is picked over inside",
+      { defaults: place.inside },
+      { ...place.transcripts, "embed.subtitles": undefined },
+      "transcripts",
+    ],
+    [
+      "text alone is said by itself, with them off",
+      { defaults: off },
+      { "extras.subtitleText": true },
+      "transcripts",
+    ],
+    [
+      "the type's defaults keep their text alone",
+      { types: { shows: place.transcripts } },
+      {},
+      "transcripts",
+    ],
+  ])("Get subtitles for a finished video, where %s, brings %s", (_, l, given, where) => {
+    const { add: _add, ...beneath } = layers(l);
+    const p = planToAsk(beneath, given, known({ language: "en-US", picked: "shows" }));
+    expect(p.choices["subtitles.languages"]?.subtitles).toMatchObject({
+      value: "auto",
+      where: { value: where },
+    });
+  });
 
   // Add it again carries a download's own layers as one, where a switch the
   // paste set would beat the languages its list named over it.

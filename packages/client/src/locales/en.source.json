@@ -1254,6 +1254,10 @@
     }
   },
   "extra_end": {
+    "subtitles_left_out": {
+      "text": "The {language} subtitles were left out: {why, select, no_words {they hold no words} unreadable {they couldn't be read} other {{why}}}",
+      "note": "Reason shown after “Couldn't get the subtitles.”, when a finished video's subtitles were asked for and the site's track gave no file. {language} is that track's language, such as German. {why} picks the clause after the colon."
+    },
     "none_found": {
       "text": "No lyrics were found for this song",
       "note": "Reason shown under a notice that a song's lyrics weren't found: the lyrics website has none for this song, or the song's details were too few to look it up by."
@@ -1614,13 +1618,13 @@
       "text": "Get the transcript",
       "note": "Button on a downloaded video or audio file that has no transcript: Arroxy asks the site for its captions and keeps the text of what is said, to read and search in Arroxy, without downloading the file again."
     },
-    "stop_transcript": {
-      "text": "Stop getting the transcript",
-      "note": "Button in place of “Get the transcript” while Arroxy is getting it: stops that, and the downloaded file stays as it is."
+    "get_subtitles": {
+      "text": "Get subtitles",
+      "note": "Button on a downloaded video, and the title of the side pane it opens: the person picks languages and where the subtitles go, and Arroxy asks the site for the subtitles alone, without downloading the video again."
     },
     "stop_text": {
-      "text": "Stop getting transcripts",
-      "note": "Button on the line on top of Downloads that says how many transcripts are being got: stops them all at once. The downloaded files stay as they are."
+      "text": "Stop getting subtitles and transcripts",
+      "note": "Button on a downloaded file whose subtitles or transcript are being got, and on the line on top of Downloads that says how many are: stops that one, or all of them. The downloaded files stay as they are."
     },
     "save_transcript": {
       "text": "Save the transcript as a file",
@@ -5479,6 +5483,10 @@
         "text": "the site didn't send its captions; try again later",
         "note": "Why a result has no transcript, in its details: the site did not send its captions when asked."
       },
+      "no_language": {
+        "text": "the site has none in a language asked for",
+        "note": "Why getting subtitles for a downloaded video did not bring all of them, in its details: the site has no subtitles in one or more of the languages the person asked for."
+      },
       "too_large": {
         "text": "its captions are too big to read",
         "note": "Why a result has no transcript, in its details: the site's caption file is larger than Arroxy reads."
@@ -5486,6 +5494,10 @@
       "failed": {
         "text": "the site's captions couldn't be fetched",
         "note": "Why a result has no transcript, in its details: asking the site for its captions failed. What failed follows after a colon."
+      },
+      "had": {
+        "text": "it has all that was asked for already",
+        "note": "What the last request for subtitles came to, in a downloaded video's details: it already had every subtitle asked for, so nothing was downloaded."
       }
     },
     "RemakeNotBuilt": {
@@ -7126,6 +7138,10 @@
         "text": "no transcript: {why} (checked {at})",
         "note": "One line of a result's details saying why it has no transcript. {why} is a lowercase clause such as \"the site has no captions for this item\"; {at} is the day Arroxy asked the site, such as Dec 7, 2026."
       },
+      "notAllSubtitles": {
+        "text": "not all subtitles came: {why} (asked {at})",
+        "note": "One line of a result's details, under those it has, saying what the last request for subtitles didn't bring. {why} is a lowercase clause such as \"the site has none in French\"; {at} is the day, such as Dec 7, 2026."
+      },
       "settingValue": {
         "text": "value: {value}",
         "note": "Line of a setting's details on the command line (arroxy setting show) giving the setting's value. {value} is that value, in the words Settings shows it in with what the --value flag takes beside it, such as On (true)."
@@ -7785,6 +7801,28 @@
       "askedFor": {
         "text": "Asked Arroxy's makers for {language} already",
         "note": "Line of arroxy import show under a language that has no translation of the app, once a request for it was sent, from this or another device. {language} is that language's name, for example Polish."
+      }
+    },
+    "subtitles": {
+      "notHere": {
+        "text": "{download} is no finished video Arroxy can get subtitles for",
+        "note": "Error of arroxy subtitles, the command that gets subtitles for a finished video. {download} is its id as typed; it may be music, pictures, or a video whose file was removed."
+      },
+      "saved": {
+        "text": "saved {path}",
+        "note": "Output of arroxy subtitles, one line for each subtitle file put beside the video."
+      },
+      "kept": {
+        "text": "kept their text; read it: {command}",
+        "note": "Output of arroxy subtitles when the subtitles were got as text alone, with no file. {command} is the command that prints it."
+      },
+      "noLanguage": {
+        "text": "the site has none in {languages}",
+        "note": "Output of arroxy subtitles for the languages asked for that the site has no subtitles in, and the end of a line in a download's details. {languages} is their names, such as French, Polish."
+      },
+      "had": {
+        "text": "it has these subtitles already",
+        "note": "Output of arroxy subtitles when nothing was missing, so nothing was downloaded."
       }
     },
     "transcript": {
