@@ -8852,6 +8852,10 @@ it.effect(
       const change = yield* plansMade;
       yield* h.write(one, { retry: true });
       const asked = (yield* change(h)).filter((p) => p.asks.includes("tasks_adds_look_ups"));
+      // Only links an older core noted nothing of are read one by one.
+      expect(
+        yield* h.sql`SELECT id FROM tasks_tasks WHERE link_item IS NULL AND input_index IS NOT NULL`,
+      ).toEqual([]);
       // A paste stays a look-up once downloaded, its links then covered.
       expect(asked.filter((p) => !p.asks.includes("i.covered IS NULL"))).toEqual([]);
       const steps = asked.flatMap((p) => p.steps);
@@ -8862,7 +8866,8 @@ it.effect(
       ).toEqual([
         "SCAN a USING INDEX tasks_adds_look_ups",
         "SEARCH i USING COVERING INDEX tasks_tasks_by_item (item_site=? AND item_id=?)",
-        "SEARCH i USING INDEX tasks_tasks_unkeyed_by_add (add_key=?)",
+        "SEARCH i USING INDEX tasks_tasks_by_link_item (link_item=?)",
+        "SEARCH i USING INDEX tasks_tasks_unread_by_add (add_key=?)",
         "SEARCH t USING INTEGER PRIMARY KEY (rowid=?)",
       ]);
     }),

@@ -10372,10 +10372,10 @@ it.effect(
       expect(yield* addAction(h, p.key, "download_again")).toBeUndefined();
       // A link naming both, its look-up taking the list, hears by the
       // video its link names.
-      const video = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
-      const both = yield* paste(h.call, `${video}&list=PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf`);
+      const clip = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
+      const both = yield* paste(h.call, `${clip}&list=PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf`);
       const starting = h.hub.current();
-      const making = (yield* h.call("add", { inputs: [{ _tag: "link", url: video }] }))["tasks"][0][
+      const making = (yield* h.call("add", { inputs: [{ _tag: "link", url: clip }] }))["tasks"][0][
         "ref"
       ]["id"] as string;
       expect(yield* h.changesSince(starting)).toContain(`add:${both.key}`);
@@ -10383,6 +10383,38 @@ it.effect(
       yield* h.write(making, { want: "cancelled" });
       yield* h.until(making, (r) => r["state"]["_tag"] === "cancelled");
       expect(yield* h.changesSince(stopping)).toContain(`add:${both.key}`);
+      // So it does once looked up, when it is known as its list.
+      const listed: ListHeader = {
+        link: "https://fake.test/PL",
+        kind: "playlist",
+        newestFirst: false,
+      };
+      let c = yield* Queue.take(h.probes);
+      while (c.step.task !== both.id) c = yield* Queue.take(h.probes);
+      yield* c.walk!.list({ site: "fake", id: "PL" }, listed);
+      yield* c.walk!.entries(
+        ["v1", "v2"].map((id, i) => ({
+          leadsTo: { site: "fake", id },
+          isList: false,
+          position: i + 1,
+          link: `https://fake.test/${id}`,
+        })),
+        "c1",
+        [],
+        0,
+      );
+      yield* probedAs(
+        c,
+        "PL",
+        video([], { link: listed.link, parts: [], outputs: [], list: listed }),
+      );
+      yield* h.until(
+        both.id,
+        (r) => r["item"]?.["id"] === "PL" && r["state"]["wait"]?.["_tag"] === "looked_up",
+      );
+      const again = h.hub.current();
+      yield* h.call("add", { inputs: [{ _tag: "link", url: clip }] });
+      expect(yield* h.changesSince(again)).toContain(`add:${both.key}`);
     }),
 );
 

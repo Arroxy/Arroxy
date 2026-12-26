@@ -56,6 +56,7 @@ import { first } from "./migrations/first.ts";
 import { reset } from "./migrations/front-reset.ts";
 import { driveErrors } from "./migrations/drive-errors.ts";
 import { glass } from "./migrations/glass.ts";
+import { linkItems } from "./migrations/link-items.ts";
 import { linkProfiles } from "./migrations/link-profiles.ts";
 import { links } from "./migrations/links.ts";
 import { lookUps } from "./migrations/look-ups.ts";
@@ -104,6 +105,7 @@ export const migrations: ReadonlyArray<ReadonlyArray<string>> = [
   lookUps,
   linkProfiles,
   fewOfMany,
+  linkItems,
 ];
 export const SCHEMA = migrations.length;
 const KEEP_BACKUPS = 3;

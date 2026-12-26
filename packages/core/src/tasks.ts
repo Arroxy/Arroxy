@@ -2668,24 +2668,33 @@ export const makeTasks = (
           }),
         ),
     ).pipe(Effect.orDie);
+  const linkItemOf = (i: ItemKey) => JSON.stringify([i.site, i.id]);
+  // What a new task keeps of its link as `link_item` (link-items.ts): the
+  // item it names, and '' where it names none.
+  const linkItemIn = (input: unknown) => {
+    const url = (input as { readonly url?: unknown }).url;
+    const r = typeof url === "string" ? sites().rules.recognize(url) : undefined;
+    return r?._tag === "link" && r.item !== undefined ? linkItemOf(r.item) : "";
+  };
   // The look-up adds whose verdict names one of `items` (keys as
   // `itemKeyOf` gives them), by item, with their task: each quiet
   // top-level task waiting for its add's Download (`waitingTask`, a failed
   // one included) by the item its record's in-Downloads verdict judges, a
   // link naming an item as its probe keyed it and one naming both as its
   // link reads, whether or not it takes its list.  Read through the item
-  // index, and through the look-up adds (`tasks_adds_look_ups`) for their
-  // tasks no probe keyed and no Download covers yet, which hold a link naming
-  // both that takes its list; never a scan of every task, so each index is
-  // named: SQLite can't use the item index for a list of pairs, and reads
-  // every pasted link's task instead.
+  // index and, for the tasks no Download covers yet, through the item their
+  // link names (`link_item`), since no probe may have keyed one, or keyed one
+  // naming both as its list; where an older core noted none, by reading each
+  // unkeyed link of the look-up adds (`tasks_adds_look_ups`).  Never a scan of
+  // every task, so each index is named: SQLite can't use the item index for a
+  // list of pairs, and reads every pasted link's task instead.
   const lookUpsOf = (items: ReadonlySet<string>) =>
     Effect.gen(function* () {
       const by = new Map<string, Array<{ readonly id: string; readonly key: string }>>();
       if (items.size === 0) return by;
       const keys = [...items].map((k) => {
         const i = itemOfKey(k);
-        return [i.site, i.id];
+        return [i.site, i.id, linkItemOf(i)];
       });
       const rows = yield* sql.unsafe<{
         id: string;
@@ -2697,17 +2706,24 @@ export const makeTasks = (
         `WITH named(at) AS (
           SELECT i.rowid FROM json_each(?) k CROSS JOIN tasks_tasks i INDEXED BY tasks_tasks_by_item
             ON i.item_site = k.value ->> '$[0]' AND i.item_id = k.value ->> '$[1]'
-          UNION ALL
+          UNION
+          SELECT i.rowid FROM json_each(?) k
+          CROSS JOIN tasks_tasks i INDEXED BY tasks_tasks_by_link_item
+            ON i.link_item = k.value ->> '$[2]' AND i.link_item <> ''
+              AND i.input_index IS NOT NULL
+              AND i.covered IS NULL AND (i.ended IS NULL OR i.end_state = 'failed')
+          UNION
           SELECT i.rowid FROM tasks_adds a INDEXED BY tasks_adds_look_ups
-          CROSS JOIN tasks_tasks i INDEXED BY tasks_tasks_unkeyed_by_add
-            ON i.add_key = a.key AND i.item_site IS NULL AND i.input_index IS NOT NULL
+          CROSS JOIN tasks_tasks i INDEXED BY tasks_tasks_unread_by_add
+            ON i.add_key = a.key AND i.link_item IS NULL
+              AND i.item_site IS NULL AND i.input_index IS NOT NULL
               AND i.covered IS NULL AND (i.ended IS NULL OR i.end_state = 'failed')
           WHERE ${lookUpAdd})
         SELECT t.id, a.key, t.input, t.item_site, t.item_id FROM named
         CROSS JOIN tasks_tasks t ON t.rowid = named.at JOIN tasks_adds a ON a.key = t.add_key
         WHERE +t.input_index IS NOT NULL AND (t.ended IS NULL OR t.end_state = 'failed')
           AND ${lookUpTop} AND ${quietWhere}`,
-        [JSON.stringify(keys)],
+        [JSON.stringify(keys), JSON.stringify(keys)],
       );
       for (const q of rows) {
         const r = sites().rules.recognize(parse<{ url?: string }>(q.input)?.url ?? "");
@@ -24346,12 +24362,13 @@ export const makeTasks = (
                   const type = picked ?? (yield* pickAtAdd(input));
                   yield* sql`
                   INSERT INTO tasks_tasks (id, add_key, input, input_index, want, want_at, want_device, want_client, added, pin, library_type, turn_order,
-                    profile, profile_own, profile_site, profile_line)
+                    profile, profile_own, profile_site, profile_line, link_item)
                   VALUES (${id}, ${key}, ${JSON.stringify(input)}, ${i},
                     ${now_ ? "now" : null}, ${now_ ? at : null}, ${now_ ? session.device : null},
                     ${now_ ? session.client : null}, ${at}, ${pin}, ${type ?? null},
                     ${turnOrderOf(i)}, ${own ?? null}, ${own === undefined ? 0 : 1},
-                    ${own === undefined ? 0 : 1}, ${own === undefined ? null : resolved.each[j]!.from})`;
+                    ${own === undefined ? 0 : 1}, ${own === undefined ? null : resolved.each[j]!.from},
+                    ${linkItemIn(input)})`;
                   // A link naming both is copied while its task takes its
                   // item or asks which it takes; without Download again,
                   // left out while it copies an item in Downloads, as a link
