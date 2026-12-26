@@ -485,6 +485,15 @@ export const errorTable: ReadonlyArray<ErrorRule> = [
     code: "removed",
     outcome: "gone",
   },
+  // Facebook, where yt-dlp finds no video by the link's id in a post's page,
+  // though the post is there, and an older address it then asks answers 404:
+  // as sure as its "No video found", which a sign-in can mend.
+  {
+    from: /^facebook/,
+    match: /Unable to download webpage: HTTP Error 404/,
+    code: "sign_in",
+    outcome: refused,
+  },
   // Its owner lets it play only on sites they chose (`tiedToSites`).
   {
     from: /^vimeo/,
