@@ -2796,8 +2796,10 @@ export const makeTasks = (
       }
       const log = Effect.gen(function* () {
         for (const k of counted) {
-          const was = changes.get(k) ?? 0;
+          // First, since the fiber may give way before it: a change published
+          // meanwhile must be the one `was` names.
           const at = yield* mark;
+          const was = changes.get(k) ?? 0;
           changes.set(k, at);
           const keep = kept(k);
           const place = keep.place ? places.get(k) : undefined;
