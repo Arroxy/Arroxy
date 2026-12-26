@@ -136,8 +136,6 @@ export const DRAFT = "release-build-";
  * ships on its own neither in a release nor in the gate's files.
  */
 export const SESSION_MODULE = "session.node";
-/** The draft the mutation run (mutants.yml) leaves its report on: `mutants-<run number>`. */
-export const MUTANTS_DRAFT = "mutants-";
 export const SUMS = "SHA256SUMS";
 export const GATE_SUMS = "SHA256SUMS-gate";
 export const JOURNEY = "journey.mjs";
@@ -612,7 +610,7 @@ const draft = async (argv: ReadonlyArray<string>) => {
     name: release ? `${PRODUCT_NAME} ${values.version}` : tag,
     body: release
       ? "Built and waiting for the release gate."
-      : "A CI run's files, waiting for the release gate. Never published.",
+      : "A CI run's files. Never published.",
   });
   if (carried !== undefined) {
     const folder = fs.mkdtempSync(path.join(process.env.RUNNER_TEMP ?? root, "tools-"));

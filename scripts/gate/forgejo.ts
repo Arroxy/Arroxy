@@ -1,7 +1,7 @@
 // The release gate's calls to Forgejo, on the connection the landing
 // scripts use (`forgejoCall`): a commit's runs and every task of them, a
-// workflow dispatched at a commit or a branch, and the drafts the release build and the
-// mutation run leave their files on (`scripts/release-build.ts`).
+// workflow dispatched at a commit or a branch, and the drafts CI runs leave their files
+// on, the release build's above all (`scripts/release-build.ts`).
 
 import * as fs from "node:fs";
 import { Readable } from "node:stream";

@@ -1,11 +1,11 @@
 # Stryker's whole scope (`pnpm mutants`, stryker.config.mjs) on a Linux
-# runner, for the release gate's step 7, the one place the full mutation run
-# happens: read, never gated.  Its report waits as attachments of a draft release,
-# `mutants-<run number>` (`MUTANTS_DRAFT`), the way the release build's files do
-# (scripts/release-build.ts), for the gate runner to download and delete.
-# The gate dispatches it with the candidate's commit as its ref while the
-# landing queue is empty, since it holds a Linux runner for its whole run,
-# about 11 hours.
+# runner, started by hand about once a month, on `next`: it finds tests that
+# check nothing, and gates nothing.  Its report waits as attachments of a draft
+# release, `mutants-<run number>`, the way the release build's files do
+# (scripts/release-build.ts), for whoever started it to download and delete; a
+# run that fails leaves none.  Start it only while `pnpm land --status` shows
+# nothing waiting, since it holds a Linux runner for its whole run, about 11
+# hours.
 # No `uses:` actions, as in check.yml.
 on:
   workflow_dispatch:

@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { reportContext } from "../ci-gate.ts";
 import type { Status } from "../ci-wait.ts";
-import { DRAFT, MUTANTS_DRAFT, sumsText } from "../release-build.ts";
+import { DRAFT, sumsText } from "../release-build.ts";
 import { PACKAGES as SHIPPED } from "../../packages/shell/package/packages.ts";
 import { PARENT_LATER } from "./answer.ts";
 import type { Config } from "./config.ts";
@@ -325,7 +325,6 @@ const gate = async (
   fake: Fake,
   {
     args = [],
-    queueBusy = false,
     ancestor = () => true,
     machine,
     load = () => 0,
@@ -348,7 +347,6 @@ const gate = async (
     saved = [],
   }: {
     args?: ReadonlyArray<string>;
-    queueBusy?: boolean;
     ancestor?: (commit: string, of: string) => boolean;
     machine?: Machine | Readonly<globalThis.Record<string, Machine>>;
     load?: () => number;
@@ -386,7 +384,6 @@ const gate = async (
     behind: () => [],
     carriedProblems,
     macosProblems,
-    queueBusy: () => queueBusy,
     isAncestor: ancestor,
     saved: () => saved,
     hostedCheck: () => HOSTED_WORKFLOW,
@@ -459,7 +456,6 @@ const allButRuns = (header: Header = HEADER) => {
     appendRow(c, file, row(key, "ended", "green"));
   }
   appendRow(c, file, row("5/none-older", "ended", "none_older"));
-  appendRow(c, file, row("7/mutants", "ended", "read"));
   const folder = path.join(c.store, title(header), "candidate");
   fs.mkdirSync(folder, { recursive: true });
   fs.writeFileSync(path.join(folder, "packages.json"), TABLE);
@@ -699,119 +695,11 @@ describe("the gate's commands", () => {
       `${DRAFT}52`,
       `${DRAFT}90`,
       DRAFT,
-      `${MUTANTS_DRAFT}7`,
+      "mutants-7",
     ])
       fake.draft(tag, {});
     await gate("close", fake, { args: ["--abandon"] });
-    expect(fake.tags()).toEqual([`${DRAFT}52`, `${DRAFT}90`, DRAFT, `${MUTANTS_DRAFT}7`]);
-  });
-
-  it("refuses to start Stryker's run while the landing queue is busy", async () => {
-    create(c, HEADER);
-    const fake = fakeForgejo();
-    await expect(gate("step7", fake, { queueBusy: true })).rejects.toThrow(/landing queue/);
-    expect(fake.dispatched).toEqual([]);
-    expect(rowsOf()).toEqual([]);
-  });
-
-  it("starts Stryker's run again only once the last one ended with no report", async () => {
-    create(c, HEADER);
-    const fake = fakeForgejo();
-    await gate("step7", fake);
-    await gate("step7", fake);
-    expect(fake.dispatched).toHaveLength(1);
-    fake.end(fake.dispatched[0]?.number ?? 0, "failure");
-    await gate("step7", fake);
-    expect(fake.dispatched).toHaveLength(2);
-    expect(rowsOf().map((r) => [r.key, r.run])).toEqual([
-      ["dispatch/mutants-1", String(fake.dispatched[0]?.number)],
-      ["dispatch/mutants-2", String(fake.dispatched[1]?.number)],
-    ]);
-  });
-
-  describe("step7 --cite", () => {
-    const EARLIER = "e".repeat(40);
-    // Hand-written, shaped as Stryker's JSON report: files, each with its mutants' statuses.
-    const REPORT = JSON.stringify({
-      files: {
-        "a.ts": { mutants: ["Killed", "Survived", "Killed"].map((status) => ({ status })) },
-      },
-    });
-    const cite = (number: number, at = EARLIER) => ["--cite", String(number), "--at", at];
-    /** A green mutants.yml run of EARLIER, as Forgejo lists it. */
-    const greenRun = (fake: Fake, workflow = "mutants.yml", status = "success") => {
-      const number = fake.add(workflow, EARLIER, []);
-      fake.end(number, status);
-      return number;
-    };
-    /** A closed record whose step 7 recorded `run` and kept its report in the store. */
-    const recordKeeping = (run: number, number = 3, report = REPORT) => {
-      const earlier = create(c, { ...HEADER, version: "0.7.0", number, commit: PARENT });
-      const where = path.join(root, "store", `0.7.0 dry run ${number}`, "mutants");
-      fs.mkdirSync(where, { recursive: true });
-      fs.writeFileSync(path.join(where, "mutants.json"), report);
-      appendRow(c, earlier, { ...row("7/mutants", "ended", "read"), run: String(run), where });
-      appendRow(c, earlier, row("final", "final", "green"));
-      return where;
-    };
-    const folder = () => path.join(root, "store", "0.8.0 dry run 1", "mutants");
-
-    it("records 7/mutants from a green mutants run at an ancestor commit, taking the report from another record's store", async () => {
-      const fake = fakeForgejo();
-      const run = greenRun(fake);
-      // An older record keeping another run's report, listed first: only the cited run's is taken.
-      recordKeeping(
-        run + 100,
-        2,
-        JSON.stringify({ files: { "b.ts": { mutants: [{ status: "Timeout" }] } } }),
-      );
-      recordKeeping(run);
-      create(c, HEADER);
-      await gate("step7", fake, { args: cite(run), queueBusy: true });
-      expect(fake.dispatched).toEqual([]);
-      expect(rowsOf().filter((r) => r.key === "7/mutants")).toEqual([
-        {
-          key: "7/mutants",
-          phase: "ended",
-          where: folder(),
-          run: String(run),
-          start: T,
-          end: expect.any(String),
-          verdict: "read",
-          note: `cited: run ${run} at ${EARLIER}; 2 Killed, 1 Survived; new survivors in changed modules become open items`,
-        },
-      ]);
-      expect(fs.readFileSync(path.join(folder(), "mutants.json"), "utf8")).toBe(REPORT);
-    });
-
-    it("records nothing when no record and no draft has the report", async () => {
-      create(c, HEADER);
-      const fake = fakeForgejo();
-      const run = greenRun(fake);
-      await expect(gate("step7", fake, { args: cite(run) })).rejects.toThrow(/draft/);
-      expect(rowsOf()).toEqual([]);
-    });
-  });
-
-  it("records Stryker's report as read, with its mutants counted, once its run succeeded", async () => {
-    create(c, HEADER);
-    const fake = fakeForgejo();
-    await gate("step7", fake);
-    const run = fake.dispatched[0]?.number ?? 0;
-    fake.end(run, "success");
-    // Hand-written, shaped as Stryker's JSON report: files, each with its mutants' statuses.
-    const report = {
-      files: {
-        "a.ts": { mutants: ["Killed", "Survived", "Killed"].map((status) => ({ status })) },
-      },
-    };
-    fake.draft(`${MUTANTS_DRAFT}${run}`, { "mutants.json": JSON.stringify(report) });
-    await gate("step7", fake);
-    expect(rowsOf().find((r) => r.key === "7/mutants")).toMatchObject({
-      run: String(run),
-      verdict: "read",
-      note: expect.stringMatching(/^2 Killed, 1 Survived;/),
-    });
+    expect(fake.tags()).toEqual([`${DRAFT}52`, `${DRAFT}90`, DRAFT, "mutants-7"]);
   });
 
   it("a dry run built --without-mac asks both builds to leave the Mac out, records the Mac skipped, checks every package but the Mac's against the sums, and closes red naming the skip", async () => {
@@ -923,23 +811,17 @@ describe("the gate's commands", () => {
     });
   });
 
-  it.each([
-    ["step7", "mutants.yml"],
-    ["build", "release.yml"],
-  ])(
-    "%s refuses to start %s at the commit while a dispatch of it there that no record names is going",
-    async (command, workflow) => {
-      create(c, HEADER);
-      const fake = fakeForgejo();
-      fake.add("check.yml", COMMIT, ["check (docker)"]);
-      const orphan = fake.add(workflow, COMMIT, [`${workflow} (docker)`]);
-      await expect(gate(command, fake)).rejects.toThrow(new RegExp(`\\brun ${orphan}\\b.*Forgejo`));
-      expect(fake.dispatched).toEqual([]);
-      fake.end(orphan, "cancelled");
-      await gate(command, fake);
-      expect(fake.dispatched.map((d) => d.workflow)).toContain(workflow);
-    },
-  );
+  it("build refuses to start release.yml at the commit while a dispatch of it there that no record names is going", async () => {
+    create(c, HEADER);
+    const fake = fakeForgejo();
+    fake.add("check.yml", COMMIT, ["check (docker)"]);
+    const orphan = fake.add("release.yml", COMMIT, ["release.yml (docker)"]);
+    await expect(gate("build", fake)).rejects.toThrow(new RegExp(`\\brun ${orphan}\\b.*Forgejo`));
+    expect(fake.dispatched).toEqual([]);
+    fake.end(orphan, "cancelled");
+    await gate("build", fake);
+    expect(fake.dispatched.map((d) => d.workflow)).toContain("release.yml");
+  });
 });
 
 describe("a release's candidate, built on GitHub", () => {
@@ -1546,8 +1428,9 @@ describe("a release's candidate, built on GitHub", () => {
     expect(rowsOf()).toEqual([]);
   });
 
-  it("close checks draft v<version> against the commit and the candidate's folder before its final row, stays open while it fails, and published checks it again", async () => {
+  it("close checks draft v<version> against the commit and the candidate's folder before its final row, stays open while it fails, and published checks it again, in an older record with a step no longer asked for too", async () => {
     const { fake, going } = allButRuns(RELEASE);
+    appendRow(c, openRecord(c)?.file ?? "", row("7/mutants", "ended", "read"));
     fake.end(going, "success");
     const asked: Array<ReadonlyArray<string>> = [];
     const failing = (...a: Array<string>) => {
@@ -3060,7 +2943,6 @@ describe("step 3, an update from the commit's parent", () => {
           behind: () => [],
           carriedProblems: () => [],
           macosProblems: () => [],
-          queueBusy: () => false,
           queueTip: () => undefined,
           hostedCheck: () => HOSTED_WORKFLOW,
           saved: () => [],
