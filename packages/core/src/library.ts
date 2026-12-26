@@ -2988,6 +2988,7 @@ export const makeLibrary = (
         if (aside !== undefined && !(yield* disk.exists(old)) && (yield* disk.exists(aside))) {
           if (j.revoked === 1 || !(yield* disk.exists(source))) {
             yield* disk.rename(aside, old);
+            yield* disk.syncRenamed(old);
             return yield* drop(
               j.revoked === 1 ? ({ _tag: "revoked" } as const) : ({ _tag: "lost" } as const),
             );
@@ -3034,6 +3035,9 @@ export const makeLibrary = (
                 return to;
               }),
             );
+            // On the drive before the new file takes its name, or a drive
+            // pulled out between them has neither.
+            yield* disk.syncRenamed(aside);
             yield* disk.rename(source, old);
             inPlace = true;
           } else {
@@ -3135,7 +3139,9 @@ export const makeLibrary = (
                       !(yield* Effect.orElseSucceed(disk.exists(old), () => true)) &&
                       (yield* Effect.orElseSucceed(disk.exists(aside), () => false))
                     )
-                      yield* Effect.ignore(disk.rename(aside, old));
+                      yield* Effect.ignore(
+                        Effect.andThen(disk.rename(aside, old), disk.syncRenamed(old)),
+                      );
                     return yield* drop(failedBy(c));
                   }),
         ),
@@ -6877,6 +6883,7 @@ export const makeLibrary = (
           within: row.source,
         });
         if (s?.placed === true) {
+          yield* disk.syncNames([s.at]);
           yield* recordPlaylist(list, kind, s.at, stem, s.hash);
           ours = { path: s.at, hash: s.hash };
         } else yield* disk.remove(from);
@@ -6935,6 +6942,7 @@ export const makeLibrary = (
         );
         return false;
       }
+      yield* disk.syncNames([g.at]);
       yield* sql.withTransaction(
         Effect.gen(function* () {
           yield* recordPlaylist(list, kind, g.at, stem, hash);

@@ -625,6 +625,22 @@ export const makeFiles = (
       noEmptyAnswer,
       onceLetGo(platform, Effect.asVoid(on(dest, () => fileOps.rename(from, dest)))),
     );
+  // Flushes a file or folder under the name a rename just gave it, on Linux
+  // alone: FAT keeps where a file's bytes are, and how many, beside its name,
+  // and Linux writes that under a new name up to half a minute later.  Until
+  // then a stick pulled out holds the name with nothing behind it.  Fails as
+  // `syncFolder` does.
+  const syncRenamed = (p: string): Effect.Effect<void, unknown> =>
+    platform !== "linux" ? Effect.void : Effect.asVoid(flushName(p));
+  // `syncFolder`, waiting its turn; a drive that left can answer as one that can't.
+  const flushName = (p: string) =>
+    flushes.withPermits(1)(
+      checked(
+        [p],
+        (flushed) => flushed === "unable",
+        on(p, () => fileOps.syncFolder(p), { within: FLUSH_MS, flush: true }),
+      ),
+    );
   // Whether to ask a drive again that gave no answer: once it answers, or
   // at once, one time in a row, where it did before it could be waited for.
   const askAgain = (p: string) => {
@@ -678,9 +694,10 @@ export const makeFiles = (
       let asked = false;
       yield* Effect.gen(function* () {
         // The rename that got no answer may have happened since.
-        if (asked && !(yield* exists(from)) && (yield* exists(dest))) return;
+        const done = asked && !(yield* exists(from)) && (yield* exists(dest));
         asked = true;
-        yield* rename(from, dest);
+        if (!done) yield* rename(from, dest);
+        yield* syncRenamed(dest);
       }).pipe(telling, Effect.retry({ while: askAgain(from) }));
     });
 
@@ -1198,27 +1215,23 @@ export const makeFiles = (
       const dirs = new Set(files.map((file) => path.dirname(file)));
       for (const dir of tookFolders.keys())
         if ([...dirs].some((d) => d.startsWith(path.join(dir, path.sep)))) dirs.add(dir);
-      const flush = (dir: string) =>
-        flushes.withPermits(1)(
-          checked(
-            [dir],
-            // A drive that left can answer as one that can't.
-            (flushed) => flushed === "unable",
-            on(dir, () => fileOps.syncFolder(dir), { within: FLUSH_MS, flush: true }),
-          ),
-        );
-      return Effect.forEach(
-        dirs,
-        (dir) =>
-          Effect.suspend(() => {
-            const latest = tookFolders.get(dir);
-            return Effect.map(flush(dir), () => {
-              if (tookFolders.get(dir) === latest) tookFolders.delete(dir);
-            });
-          }),
-        { discard: true },
+      return Effect.andThen(
+        Effect.forEach(files, syncRenamed, { discard: true }),
+        Effect.forEach(
+          dirs,
+          (dir) =>
+            Effect.suspend(() => {
+              const latest = tookFolders.get(dir);
+              return Effect.map(flushName(dir), () => {
+                if (tookFolders.get(dir) === latest) tookFolders.delete(dir);
+              });
+            }),
+          { discard: true },
+        ),
       );
     },
+    // `syncNames` for one rename whose folder's list of names can wait.
+    syncRenamed,
     // Whether its drive is known to have lost some of a file (`sync`).
     isLost: (file: string): Effect.Effect<boolean, unknown> =>
       Effect.suspend(() =>

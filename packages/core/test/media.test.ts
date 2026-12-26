@@ -668,17 +668,21 @@ const onSilentDrive = <A, E, R>(
             Effect.sync(() => (made++, fs.writeFileSync(make.output, `file ${made}`), {})),
         })),
     });
-    try {
+    return yield* Effect.gen(function* () {
       const p = yield* passWith(whole);
       yield* Effect.promise(() => began.promise);
       yield* Effect.promise(tick);
       timers.pass(10 * 60_000);
       yield* Effect.promise(tick);
       return yield* body({ p, whole, made: () => made, answers });
-    } finally {
-      answers();
-      timers.restore();
-    }
+    }).pipe(
+      Effect.ensuring(
+        Effect.sync(() => {
+          answers();
+          timers.restore();
+        }),
+      ),
+    );
   }).pipe(Effect.scoped);
 
 // Bug: gigabytes to a slow stick take longer to reach it than a flush is
@@ -787,7 +791,7 @@ it.effect(
 );
 
 // Runs `body` on a drive that answers until `hang`, and then nothing until
-// `back`.  `silent` waits until a call to it was given up on.
+// `back`.  `silent` waits until a call to it, a flush too, was given up on.
 const onHangingDrive = <A, E, R>(
   body: (d: {
     readonly hang: () => void;
@@ -809,18 +813,27 @@ const onHangingDrive = <A, E, R>(
     const silent = Effect.promise(async () => {
       await asked.promise;
       await tick();
-      timers.pass(10_000);
+      timers.pass(10 * 60_000);
       await tick();
     });
-    try {
-      return yield* body({ hang: () => void (hung = true), silent, back });
-    } finally {
-      back();
-      pathOps.call = real;
-      Object.assign(fileOps, realOps);
-      timers.restore();
-    }
+    // Not in a `finally`, which a body that fails never reaches: each later test
+    // would wait for this drive.
+    return yield* body({ hang: () => void (hung = true), silent, back }).pipe(
+      Effect.ensuring(
+        Effect.sync(() => {
+          back();
+          pathOps.call = real;
+          Object.assign(fileOps, realOps);
+          timers.restore();
+        }),
+      ),
+    );
   }).pipe(Effect.scoped);
+
+// What a file waits for whose drive falls silent right after it got its name:
+// on Linux it is flushed under that name first.
+const flushesNames = process.platform === "linux";
+const silentOnceNamed = flushesNames ? "drive_writing" : "folder_offline";
 
 // Bug: a drive busy or asleep for some seconds once chapters were made had them
 // all deleted and made again.
@@ -868,7 +881,7 @@ it.effect("a split whose drive gives no answer for a while makes each chapter on
         (e) => Deferred.succeed(ended, e),
       );
       yield* silent;
-      expect(p.media.waitOf(step)?.code).toBe("folder_offline");
+      expect(p.media.waitOf(step)?.code).toBe(silentOnceNamed);
       back();
       expect(yield* Deferred.await(ended)).toMatchObject({
         _tag: "done",
@@ -2969,9 +2982,11 @@ describe("Convert", () => {
             };
           yield* run;
           yield* silent;
-          // One that has its name waits for nothing more.
-          if (when !== "named") {
-            expect(media.waitOf(step)?.code).toBe("folder_offline");
+          // One that has its name on the drive waits for nothing more.
+          if (when !== "named" || flushesNames) {
+            expect(media.waitOf(step)?.code).toBe(
+              when === "named" ? silentOnceNamed : "folder_offline",
+            );
             // Its slot is another conversion's meanwhile.
             expect(media.convertingOn("cpu")).toBe(0);
             back();

@@ -719,6 +719,31 @@ describe.skipIf(process.platform === "win32")("a finished file's name", () => {
       }),
   );
 
+  // Linux alone flushes a file again under a new name.
+  describe.runIf(process.platform === "linux")("on Linux", () => {
+    it.effect(
+      "that a breaking drive may have lost for the old file a remake sets aside leaves that file under its own name",
+      () =>
+        Effect.gen(function* () {
+          const { library, folder, making, deliver } = yield* setup;
+          yield* library.begin(making("t1"), 1);
+          const d = yield* deliver("t1");
+          const from = path.join(folder, ".arroxy-t1", "media.mp4");
+          fs.mkdirSync(path.dirname(from), { recursive: true });
+          fs.writeFileSync(from, "remade");
+          expect(
+            yield* flushing(
+              path.join(folder, "One (2).mp4"),
+              saying("EIO"),
+              library.replace("t1", d.result, { from, ext: "mp4" }, { container: "mp4" }),
+            ),
+          ).toMatchObject({ _tag: "failed" });
+          expect(fs.existsSync(path.join(folder, "One (2).mp4"))).toBe(false);
+          expect(fs.readFileSync(path.join(folder, "One.mp4"), "utf8")).toBe("fetched");
+        }),
+    );
+  });
+
   it.effect(
     "that a breaking drive may have lost reports an extra not made, never failing its download",
     () =>

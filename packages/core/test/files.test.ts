@@ -251,6 +251,29 @@ it.effect(
     }).pipe(Effect.ensuring(Effect.sync(() => void Object.assign(fileOps, realOps)))),
 );
 
+// Bug: a file finished on a FAT stick on Linux held 0 bytes once the stick was
+// pulled out within half a minute, since what the rename wrote beside its new
+// name was in memory alone (seen on Ubuntu 26.04, kernel 7.0).
+it.effect("on Linux, a file is on its drive under its new name once it is given one", () =>
+  Effect.gen(function* () {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-files-"));
+    const at = (name: string) => path.join(dir, name);
+    const files = makeFiles(undefined, "linux");
+    // What each flush found at its path, in order.
+    const flushed: Array<string> = [];
+    fileOps.syncFolder = async (p) => {
+      flushed.push(`${path.relative(dir, p)}:${fs.existsSync(p)}`);
+      return "flushed";
+    };
+    fs.writeFileSync(at("film.part"), "film");
+    yield* files.finish(at("film.part"), at("film"));
+    expect(flushed.splice(0)).toEqual(["film:true"]);
+    yield* files.rename(at("film"), at("film.mp4"));
+    yield* files.syncNames([at("film.mp4")]);
+    expect(flushed).toEqual(["film.mp4:true", ":true"]);
+  }).pipe(Effect.ensuring(Effect.sync(() => void Object.assign(fileOps, realOps)))),
+);
+
 // Explorer shows a dot name, which other systems hide, so a download's work
 // folder `.arroxy-<task>` would show beside the user's files.
 describe.runIf(process.platform === "win32")("on Windows", () => {
