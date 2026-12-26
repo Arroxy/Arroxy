@@ -1150,26 +1150,32 @@ export const decide = (
   | { readonly _tag: "holds_one"; readonly container: Container }
   | { readonly _tag: "lacks"; readonly has: ReadonlyArray<string> } => {
   const takes: Array<{ file: number; stream: Stream; part: string }> = [];
-  const used = new Map<number, Set<number>>();
   const primary = (l: string) => languageKey(l).split("-")[0];
+  // The stream of each part a file holds, whether or not it is taken: by its
+  // language, two of one language in the file's order, then those left in it.
+  const streamsIn = input.files.map((f, i) => {
+    const found = new Map<string, Stream>();
+    const free = [...(inspected[i]?.streams ?? [])];
+    const match = (fits: (s: Stream, language: string | undefined) => boolean) => {
+      for (const part of f.parts) {
+        const kind = part === "picture" ? "picture" : "sound";
+        if (found.has(part) || !(input.parts.includes(part) || part.startsWith("sound"))) continue;
+        const at = free.findIndex((s) => s.kind === kind && fits(s, input.languages[part]));
+        if (at >= 0) found.set(part, free.splice(at, 1)[0]!);
+      }
+    };
+    match(
+      (s, l) => l !== undefined && s.language !== undefined && primary(s.language) === primary(l),
+    );
+    match(() => true);
+    return found;
+  });
   let lacking = false;
   for (const part of input.parts) {
     const file = input.files.findIndex((f) => f.parts.includes(part));
-    const streams = inspected[file]?.streams ?? [];
-    const kind = part === "picture" ? "picture" : "sound";
-    const free = streams.filter((s) => s.kind === kind && !used.get(file)?.has(s.index));
-    const lang = input.languages[part];
-    const stream =
-      free.find(
-        (s) =>
-          lang !== undefined && s.language !== undefined && primary(s.language) === primary(lang),
-      ) ?? free[0];
-    if (stream === undefined) {
-      lacking = true;
-      continue;
-    }
-    used.set(file, new Set([...(used.get(file) ?? []), stream.index]));
-    takes.push({ file, stream, part });
+    const stream = streamsIn[file]?.get(part);
+    if (stream === undefined) lacking = true;
+    else takes.push({ file, stream, part });
   }
   // A clip with no sound asked for its sound alone holds nothing asked for:
   // the task can then offer what it does hold.
@@ -1232,7 +1238,9 @@ export const decide = (
     heardIn === undefined || input.soundTracks === undefined
       ? []
       : (inspected[heardIn]?.streams ?? []).filter(
-          (s) => s.kind === "sound" && !used.get(heardIn)?.has(s.index),
+          (s) =>
+            s.kind === "sound" &&
+            !takes.some((t) => t.file === heardIn && t.stream.index === s.index),
         );
   const typeOf = (first: Stream) =>
     containerFor(

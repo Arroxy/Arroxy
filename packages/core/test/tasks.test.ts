@@ -54,6 +54,7 @@ import { type Library, makeLibrary } from "../src/library.ts";
 import { oldDownloads } from "../src/old-downloads.ts";
 import {
   type Arrived,
+  decide,
   type EncoderRow,
   encoderSpecs,
   type Made as MediaMade,
@@ -14918,6 +14919,56 @@ it.effect(
         ["sound:en"],
         { container: "mp3", languages: ["de"] },
       ]);
+    }),
+);
+
+// Bug: a file says "pt" of both, and the copy took the first of the two, beside a
+// record and a notice that named the other.
+it.effect(
+  "a copy that picks one of two regions of a language takes that one's track from the file",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const { id } = yield* h.add({
+        choices: { "embed.cover": false, soundTracks: { _tag: "all" } },
+      });
+      const sound = (language: string, more = {}) =>
+        ({ id: `sound:${language}`, kind: "sound", language, ...more }) as const;
+      yield* h.probe(
+        rich({
+          parts: [
+            { id: "picture", kind: "picture" },
+            sound("pt-PT", { original: true }),
+            sound("pt-BR"),
+          ],
+          formats: [
+            { id: "v", carries: ["picture"], height: 720, videoCodec: "h264", size: 10 },
+            { id: "pt", carries: ["sound:pt-PT"], audioCodec: "aac", size: 10 },
+            { id: "br", carries: ["sound:pt-BR"], audioCodec: "aac", size: 10 },
+          ],
+        }),
+      );
+      h.passArrived.next = { videoCodec: "h264", audioCodec: "aac", languages: ["pt", "pt"] };
+      yield* h.fetched(yield* Queue.take(h.fetches));
+      const done = yield* h.until(id, (r) => r["state"]["_tag"] === "done");
+      const added = yield* h.call("add", {
+        inputs: [{ _tag: "result", id: done["result"]["ref"]["id"] as string }],
+        choices: { kind: "audio", "quality.formats": [{ format: "br", parts: ["sound:pt-BR"] }] },
+      });
+      yield* h.until(
+        added["tasks"][0]["ref"]["id"] as string,
+        (r) => r["state"]["_tag"] === "done",
+      );
+      const pass = h.passes.at(-1)!;
+      expect(pass.parts).toEqual(["sound:pt-BR"]);
+      const spoken = (index: number) =>
+        ({ index, kind: "sound", codec: "aac", language: "pt" }) as const;
+      const film = {
+        duration: 60,
+        streams: [{ index: 0, kind: "picture", codec: "h264" } as const, spoken(1), spoken(2)],
+      };
+      const d = decide(pass, [film]);
+      expect(d._tag === "make" && d.make.inputs[0]!.streams.map((s) => s.index)).toEqual([2]);
     }),
 );
 

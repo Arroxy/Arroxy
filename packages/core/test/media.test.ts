@@ -1423,6 +1423,25 @@ describe("even loudness", () => {
     expect(decide(one(), muxed())._tag).toBe("none");
   });
 
+  it("takes the region picked of two of one language, which their file names alike", () => {
+    const files = [{ path: "/w/film.mkv", parts: ["picture", "sound:pt-PT", "sound:pt-BR"] }];
+    const languages = { "sound:pt-PT": "pt-PT", "sound:pt-BR": "pt-BR" };
+    const sound = (index: number) =>
+      ({ index, kind: "sound", codec: "aac", language: "pt" }) as const;
+    const film = [
+      {
+        duration: 60,
+        streams: [{ index: 0, kind: "picture", codec: "h264" } as const, sound(1), sound(2)],
+      },
+    ];
+    const taken = (part: string) =>
+      made(
+        decide(one({ files, parts: [part], languages, made: "audio" }), film),
+      ).make.inputs.flatMap((i) => i.streams.map((s) => s.index));
+    expect(taken("sound:pt-PT")).toEqual([1]);
+    expect(taken("sound:pt-BR")).toEqual([2]);
+  });
+
   it("measures every sound track the pass takes, in the order the file lists them", () => {
     // A French track muxed into the picture's file and an English one in a file
     // of its own: the output's first sound track is the French one, which the

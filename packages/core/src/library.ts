@@ -732,13 +732,22 @@ const soundCodecOf = (arrived: string | null): string | undefined => {
 
 // `parts` with the sound tracks in the order their file holds them, by the
 // languages it said as it arrived (`languages`), the rest where they were: a
-// copy, or a remake in place, starts with the track the file starts with.
-const asOrdered = (parts: ReadonlyArray<string>, languages: unknown): ReadonlyArray<string> => {
+// copy, or a remake in place, starts with the track the file starts with.  A
+// file says no region, so two of one language are in the order of `formats`,
+// what it was made from, which the pass puts into it one after the other.
+const asOrdered = (
+  parts: ReadonlyArray<string>,
+  formats: ReadonlyArray<StoredFormat>,
+  languages: unknown,
+): ReadonlyArray<string> => {
   const sounds = parts.filter((p) => p.startsWith("sound"));
-  if (!Array.isArray(languages) || sounds.length < 2) return parts;
+  if (sounds.length < 2) return parts;
   const spoken = (l: string) => languageKey(l).split("-")[0];
-  const left = [...sounds];
-  const heard = (languages as ReadonlyArray<string>).flatMap((l) => {
+  const made = formats.flatMap((f) => f.parts).filter((p) => sounds.includes(p));
+  const left = [...new Set([...made, ...sounds])];
+  const said = Array.isArray(languages) ? (languages as ReadonlyArray<string>) : [];
+  // Fewer than its tracks don't say which has none.
+  const heard = (said.length < sounds.length ? [] : said).flatMap((l) => {
     const at = left.findIndex((p) => spoken(p.split(":")[1] ?? "und") === spoken(l));
     return at < 0 ? [] : left.splice(at, 1);
   });
@@ -753,16 +762,21 @@ const asOrdered = (parts: ReadonlyArray<string>, languages: unknown): ReadonlyAr
 // parts with what the site offers.  A file nothing was read of, one changed
 // since it was read, or one whose parts nobody recorded, is as recorded.
 const inFile = (
-  r: { readonly kind: string; readonly parts: ReadonlyArray<string> },
+  r: {
+    readonly kind: string;
+    readonly parts: ReadonlyArray<string>;
+    readonly formats: ReadonlyArray<StoredFormat>;
+  },
   file: { readonly arrived?: unknown; readonly changed?: boolean } | undefined,
 ): { readonly kind: string; readonly parts: ReadonlyArray<string> } => {
-  if (file?.changed === true) return r;
+  const { kind } = r;
+  if (file?.changed === true) return { kind, parts: asOrdered(r.parts, r.formats, undefined) };
   const read = (file?.arrived ?? {}) as { readonly [k: string]: unknown };
-  const parts = asOrdered(r.parts, read["languages"]);
+  const parts = asOrdered(r.parts, r.formats, read["languages"]);
   const says = (...keys: ReadonlyArray<string>) => keys.some((k) => read[k] !== undefined);
   const picture = says("videoCodec", "width", "height", "frameRate");
   const sound = says("audioCodec", "audioBitrate", "channels");
-  if (r.kind !== "video" || parts.length === 0 || picture === sound) return { ...r, parts };
+  if (kind !== "video" || parts.length === 0 || picture === sound) return { kind, parts };
   return picture
     ? { kind: "picture", parts: parts.filter((p) => !p.startsWith("sound")) }
     : { kind: "audio", parts: parts.filter((p) => p !== "picture") };
@@ -8551,8 +8565,10 @@ export const makeLibrary = (
           kind: string;
           library_type: string;
           record: string;
+          formats: string;
           made_from: string | null;
-        }>`SELECT kind, library_type, record, made_from FROM library_results WHERE id = ${id}`)[0];
+        }>`SELECT kind, library_type, record, formats, made_from FROM library_results
+          WHERE id = ${id}`)[0];
         if (r === undefined) return undefined;
         const parts = (yield* sql<{ part: string }>`
           SELECT part FROM library_result_parts WHERE result = ${id} ORDER BY part`).map(
@@ -8569,7 +8585,7 @@ export const makeLibrary = (
             ? undefined
             : { arrived: JSON.parse(f.arrived) as unknown, changed: f.changed === 1 };
         return {
-          ...inFile({ kind: r.kind, parts }, file),
+          ...inFile({ kind: r.kind, parts, formats: JSON.parse(r.formats) }, file),
           asFetched: asFetched({ kind: r.kind, parts }, record.container),
           libraryType: r.library_type,
           record,
@@ -9461,9 +9477,10 @@ export const makeLibrary = (
           library_type: string;
           deleted: number | null;
           record: string;
+          formats: string;
           task: string | null;
-        }>`SELECT kind, part_copy, library_type, deleted, record, task FROM library_results
-          WHERE id = ${result}`)[0];
+        }>`SELECT kind, part_copy, library_type, deleted, record, formats, task
+          FROM library_results WHERE id = ${result}`)[0];
         if (r === undefined || r.deleted !== null)
           return { _tag: "refused", why: "deleted" } as const;
         // An action on a result is any task's to remake (`task` undefined).
@@ -9513,7 +9530,7 @@ export const makeLibrary = (
         return {
           _tag: there === "present" ? "ready" : "offline",
           path: file,
-          ...inFile(made, read),
+          ...inFile({ ...made, formats: JSON.parse(r.formats) }, read),
           libraryType: r.library_type,
           partCopy: r.part_copy === 1,
           record: JSON.parse(r.record) as ResultRecord,
