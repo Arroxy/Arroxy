@@ -1151,7 +1151,8 @@ export type RemovedResult =
 /**
  * A file a removal left where it is, and why.  `no_trash` and `too_large`:
  * the trash won't take it, so it goes for good only on the person's yes.
- * `unseen`: a media file neither found nor gone from a folder that is there.
+ * `unseen`: a media file neither found nor gone from a folder that is there;
+ * `folder_gone` where its folder's drive answers that the folder isn't there.
  */
 export interface LeftFile {
   readonly path: string;
@@ -1161,6 +1162,7 @@ export interface LeftFile {
     | "changed"
     | "not_deleted"
     | "unseen"
+    | "folder_gone"
     | Exclude<TrashTakes, "takes">;
 }
 /** What the removals of one call share (`removing`). */
@@ -9910,10 +9912,11 @@ export const makeLibrary = (
           const st = yield* Effect.orElseSucceed(disk.stat(folder), () => undefined);
           return st !== undefined && !(yield* unshared(folder));
         });
-      // Whether a file not found at `at` is gone from a folder that is there:
-      // its own, or the one the result was saved into, whose folders the
-      // person may delete whole.  Never one still recorded by a way round
-      // (`putRight`), which says nothing of the folder its file is in.
+      // What became of a file not found at `at`: `gone` from a folder that is
+      // there, its own, or the one the result was saved into, whose folders the
+      // person may delete whole; else why it can't tell (`LeftFile`).  Never
+      // `gone` for one still recorded by a way round (`putRight`), which says
+      // nothing of the folder its file is in.
       const goneFrom = ({ path: at, volume }: ResultFileView) =>
         Effect.gen(function* () {
           const mount = yield* host.mountOf(volume);
@@ -9926,13 +9929,26 @@ export const makeLibrary = (
               (f) => path.join(mount, f.path) === at && tailsIn(f.stem, f.path).length > 0,
             )
           )
-            return false;
-          if (yield* there(path.dirname(at))) return true;
+            return "unseen" as const;
+          const own = path.dirname(at);
+          if (yield* there(own)) return "gone" as const;
           const r = (yield* sql<{ root: string | null; root_volume: string | null }>`
             SELECT root, root_volume FROM library_results WHERE id = ${id}`)[0];
-          if (r === undefined || r.root === null || r.root_volume === null) return false;
-          const base = yield* host.at(r.root_volume, r.root, 0);
-          return base._tag === "mounted" && isWithin(at, base.path) && (yield* there(base.path));
+          if (r !== undefined && r.root !== null && r.root_volume !== null) {
+            const base = yield* host.at(r.root_volume, r.root, 0);
+            if (base._tag === "mounted" && isWithin(at, base.path) && (yield* there(base.path)))
+              return "gone" as const;
+          }
+          // Only where its drive is there and says so: a look that failed, a
+          // folder the Flatpak doesn't share, or one behind a link to a drive
+          // that isn't there, tells nothing.
+          const looked = yield* Effect.result(disk.stat(own));
+          return mount !== undefined &&
+            looked._tag === "Success" &&
+            looked.success === undefined &&
+            (yield* host.folderState(own, yield* now))._tag === "ready"
+            ? ("folder_gone" as const)
+            : ("unseen" as const);
         });
       const verdict = (revision: string | undefined) =>
         Effect.gen(function* () {
@@ -9954,9 +9970,11 @@ export const makeLibrary = (
               files: offline.map((f) => ({ path: f.path, why: "offline" as const })),
             } as const;
           const unseen: Array<LeftFile> = [];
-          for (const f of v.files)
-            if (f.output === "media" && f.state === "not_found" && !(yield* goneFrom(f)))
-              unseen.push({ path: f.path, why: "unseen" });
+          for (const f of v.files) {
+            if (f.output !== "media" || f.state !== "not_found") continue;
+            const why = yield* goneFrom(f);
+            if (why !== "gone") unseen.push({ path: f.path, why });
+          }
           if (unseen.length > 0) return { _tag: "refused", revision: now, files: unseen } as const;
           return { _tag: "removed", revision: now, view: v } as const;
         });

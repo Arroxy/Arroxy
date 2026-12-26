@@ -3812,10 +3812,10 @@ export const makeFront = (deps: {
                 skipped.push(
                   f.why === "not_deleted"
                     ? skipEntry("not_deleted", { path: f.path }, undefined, 1, its)
-                    : f.why === "unseen"
+                    : f.why === "unseen" || f.why === "folder_gone"
                       ? skipEntry(
                           "not_located",
-                          { path: f.path, why: "not_found" },
+                          { path: f.path, why: f.why === "unseen" ? "not_found" : f.why },
                           undefined,
                           1,
                           its,

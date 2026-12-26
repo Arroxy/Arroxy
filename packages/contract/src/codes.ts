@@ -3293,12 +3293,14 @@ export const skips = {
   // records it, so removing one would take the other's file, or it holds
   // another file of this result, which is in its place.  `path`: the
   // file, as Arroxy recorded it.  Moving a result's files to the trash says
-  // `not_found` too, for one whose folder isn't there either: the file may be
-  // where Arroxy can't look.
+  // `folder_gone` for one whose folder isn't there either, on a drive that is,
+  // and `not_found` where it can't tell: the file may be where Arroxy can't look.
   not_located: e("{path} wasn't found: {why}", {
     path: SitePathText,
     why: phrasesOf("NotLocated", {
       not_found: "none of the folders Arroxy looks in holds it",
+      folder_gone:
+        "its folder isn't there. If you deleted it, remove the download from the list instead",
       offline: "its drive isn't connected",
       folder_offline: "a folder Arroxy looks in didn't answer",
       unreadable: "the picked file couldn't be read",

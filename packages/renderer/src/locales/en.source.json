@@ -3045,7 +3045,7 @@
     },
     "someNotFound": {
       "text": "Some files weren't found",
-      "note": "Brief pop-up heading when a person had Arroxy look for a download's moved files and it found some of them but two or more not. Detail lines under it name each file not found and why."
+      "note": "Brief pop-up heading when a person had Arroxy look for a download's moved files and it found some of them but two or more not, or moved files to the trash that aren't where they were. Detail lines under it name each file not found and why."
     },
     "noFiles": {
       "text": "No files here to move to the trash",

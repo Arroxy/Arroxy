@@ -605,7 +605,6 @@
     "with_add_only": "只能随创建它的那次添加一并移除",
     "cleared_here": "已在 Arroxy 中退出 {site} 的登录：“探索”已清除该网站的 Cookie",
     "token_sign_in_not_supported_yet": "此版本不支持 {site} 登录：它不接受 Arroxy 用于登录的 Cookie",
-    "not_located": "未找到 {path}：{why, select, not_found {Arroxy 查找的文件夹中都没有它} offline {它所在的驱动器未连接} folder_offline {Arroxy 查找的某个文件夹没有响应} unreadable {无法读取 {file}} missing {{file} 处没有文件} taken {{file} 属于另一个下载，或属于此下载的另一个部分} other {{why}}}",
     "not_opened": "未打开：{why, select, not_here {只有运行 Arroxy 的电脑上的客户端才能打开文件} not_done {下载尚未完成} no_file {文件不存在} offline {文件所在的驱动器未连接} refused {此电脑不会打开该路径} shown {已改为显示文件所在的文件夹} no_app {此电脑上没有能打开此类文件的应用，因此显示了文件所在的文件夹} no_display {运行 Arroxy 的电脑没有可用来打开它的屏幕} failed {无法启动电脑上用于打开文件的程序} other {{why}}}",
     "sleep_unavailable": "{why, select, server {无法在完成后睡眠：Arroxy 运行在服务器上，而它从不让服务器进入睡眠} no_app {请在执行下载的电脑上打开 Arroxy 应用，这样电脑就能在完成后睡眠} other {无法在完成后睡眠：{why}}}",
     "not_sleeping": "未让电脑进入睡眠：{why, select, off {“完成后睡眠”已关闭} not_done {下载尚未完成} too_soon {倒计时尚未结束} too_late {倒计时早已结束} other {{why}}}",

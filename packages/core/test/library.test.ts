@@ -2355,6 +2355,25 @@ it.effect(
     }),
 );
 
+it.effect(
+  "a video whose folder isn't there is kept by its removal, and its folder said to be gone only where Arroxy may look, never where the Flatpak's sandbox doesn't share it",
+  () =>
+    Effect.gen(function* () {
+      const { library, folder, making, deliver, sandbox } = yield* setup;
+      yield* library.begin(making("t1"), 1);
+      const { result } = yield* deliver("t1");
+      fs.rmSync(folder, { recursive: true });
+      const why = (word: string) => ({ _tag: "refused", files: [{ why: word }] });
+      expect(yield* library.removeResult(result, undefined, "remove", 10)).toMatchObject(
+        why("folder_gone"),
+      );
+      sandbox.unshared = folder;
+      expect(yield* library.removeResult(result, undefined, "remove", 10)).toMatchObject(
+        why("unseen"),
+      );
+    }),
+);
+
 // Bug: in the Flatpak, a list first downloaded into a folder its sandbox
 // doesn't share had its .m3u written there, in memory, for good.
 it.effect(

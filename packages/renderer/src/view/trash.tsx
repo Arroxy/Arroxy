@@ -80,7 +80,9 @@ export function useTrash(
     const left = skipsOf(report.results.flatMap((r) => r.skipped)).filter(
       (k) => k.code !== "not_found" && k.code !== "goes_for_good",
     );
-    if (left.length > 0) s.toast({ key: "toast.notTrashed", lines: left });
+    const missing = left.every((k) => k.code === "not_located");
+    if (left.length > 0)
+      s.toast({ key: missing ? "toast.someNotFound" : "toast.notTrashed", lines: left });
   };
   const settle = (report: WriteReport) => {
     const asked = forGoodOf(report);

@@ -14693,7 +14693,7 @@ it.effect.each([
 // Bug: a file whose folder Arroxy couldn't see any more, as one the Flatpak
 // is no longer given, was reported removed while it was still there.
 it.effect(
-  "a result's Remove counts a video gone from the folder it was saved into as removed, its own subfolder deleted too, and never one while that folder isn't there: it says the file wasn't found and keeps the result",
+  "a result's Remove counts a video gone from the folder it was saved into as removed, its own subfolder deleted too, and never one while that folder isn't there: it says the folder isn't there and keeps the result",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -14712,7 +14712,7 @@ it.effect(
       const asked = (yield* h.call("remove", { batch }))["results"][0];
       expect(asked).toMatchObject({
         outcome: "refused",
-        skipped: [{ code: "not_located", params: { path: file, why: "not_found" } }],
+        skipped: [{ code: "not_located", params: { path: file, why: "folder_gone" } }],
       });
       const ref = asked["skipped"][0]["of"];
       expect(yield* h.call("get", { ref })).toMatchObject({ state: "not_found" });

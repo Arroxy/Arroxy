@@ -605,7 +605,6 @@
     "with_add_only": "이 항목을 만든 추가 묶음과 함께만 제거됩니다",
     "cleared_here": "“탐색”에서 쿠키를 지워 Arroxy의 {site} 로그인을 해제했습니다",
     "token_sign_in_not_supported_yet": "이 릴리스에서는 {site} 로그인을 지원하지 않습니다: Arroxy가 로그인에 사용하는 쿠키를 받지 않습니다",
-    "not_located": "{path} 파일을 찾을 수 없습니다: {why, select, not_found {Arroxy가 찾는 폴더 어디에도 없습니다} offline {드라이브가 연결되어 있지 않습니다} folder_offline {Arroxy가 찾는 폴더 중 하나가 있는 드라이브가 응답하지 않았습니다} unreadable {{file} 파일을 읽을 수 없습니다} missing {{file} 위치에 파일이 없습니다} taken {{file} 파일은 이미 다른 다운로드 또는 이 다운로드의 다른 부분에 속해 있습니다} other {{why}}}",
     "not_opened": "열리지 않음: {why, select, not_here {Arroxy가 실행 중인 컴퓨터의 클라이언트만 파일을 열 수 있습니다} not_done {다운로드가 완료되지 않았습니다} no_file {파일이 없습니다} offline {드라이브가 연결되어 있지 않습니다} refused {이 컴퓨터는 해당 경로를 열지 않습니다} shown {대신 폴더를 표시했습니다} no_app {이 컴퓨터에 이 종류의 파일을 여는 앱이 없어 폴더를 표시했습니다} no_display {Arroxy가 실행 중인 컴퓨터에 파일을 열 화면이 없습니다} failed {컴퓨터의 파일 열기 프로그램을 시작할 수 없었습니다} other {{why}}}",
     "sleep_unavailable": "{why, select, server {완료 후 절전을 사용할 수 없습니다: Arroxy가 서버에서 실행 중이며, Arroxy는 서버를 절전 모드로 전환하지 않습니다} no_app {다운로드하는 컴퓨터에서 Arroxy 앱을 열면 완료 후 절전을 사용할 수 있습니다} other {완료 후 절전을 사용할 수 없습니다: {why}}}",
     "not_sleeping": "절전 모드로 전환하지 않았습니다: {why, select, off {‘완료 후 절전’이 꺼져 있습니다} not_done {다운로드가 완료되지 않았습니다} too_soon {카운트다운이 끝나지 않았습니다} too_late {카운트다운이 끝난 지 오래되었습니다} other {{why}}}",
