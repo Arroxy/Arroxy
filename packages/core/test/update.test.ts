@@ -86,7 +86,8 @@ const byLink = {
 // app there).  The files are hand-written, modeled on what electron-builder
 // writes: `app-update.yml` for a generic provider, and `latest*.yml`.
 const checking = (o: {
-  readonly listed: string;
+  // The version the feed lists, as it stands when asked.
+  readonly listed: string | (() => string);
   readonly version: string;
   readonly platform: NodeJS.Platform;
   readonly install?: Install;
@@ -97,6 +98,9 @@ const checking = (o: {
   readonly missing?: number;
   // How many first looks get no answer at all, as a route that hangs.
   readonly hang?: number;
+  // GitHub's list of releases, beside the feed: a 404 unless given, and no
+  // answer at all while it is `hangs`.
+  readonly releases?: () => string | undefined;
   // Every answer is a 200 page that is no feed, as a network's own.
   readonly page?: boolean;
 }) =>
@@ -104,6 +108,8 @@ const checking = (o: {
     let missing = o.missing ?? 0;
     let hang = o.hang ?? 0;
     const asked = yield* Deferred.make<void>();
+    // Each ask for the list of releases that gets no answer.
+    const hung = yield* Queue.unbounded<void>();
     const server = http.createServer((req, res) => {
       Deferred.doneUnsafe(asked, Exit.void);
       if (hang > 0) {
@@ -121,13 +127,18 @@ const checking = (o: {
       )
         res.end(
           releaseYml(
-            o.listed,
+            typeof o.listed === "string" ? o.listed : o.listed(),
             ["Arroxy-win-x64-Setup.exe", "Arroxy-linux-x64.AppImage", "Arroxy-mac-x64.zip"].map(
               (name) => ({ name, bytes: Buffer.from(name) }),
             ),
           ),
         );
-      else res.writeHead(404).end();
+      else if (req.url === "/feed/releases.atom") {
+        const list = o.releases?.();
+        if (list === undefined) res.writeHead(404).end();
+        else if (list === "hangs") Queue.offerUnsafe(hung, undefined);
+        else res.end(list);
+      } else res.writeHead(404).end();
     });
     yield* Effect.acquireRelease(
       Effect.promise(() => new Promise<void>((r) => server.listen(0, "127.0.0.1", r))),
@@ -193,6 +204,7 @@ const checking = (o: {
     return {
       check,
       asked: Deferred.await(asked),
+      hung: Queue.take(hung),
       changed: Deferred.await(changed),
       // The next change told; `missing`, the feed's next answers that are 404s.
       next: Queue.take(changes),
@@ -210,6 +222,60 @@ const checked = (o: Parameters<typeof checking>[0]) =>
     if (o.noFile !== true) yield* c.changed;
     return yield* c.outcome;
   });
+
+// What a release brings is its page's own text, which the maintainer may still
+// change after the release, and which a network may keep from the core.
+it.effect(
+  "an offered release brings what its page says is new, as it reads at each look, and is offered all the same when that page isn't there",
+  () =>
+    Effect.gen(function* () {
+      const page = (version: string, news: string) =>
+        `<feed><entry><link rel="alternate" href="https://github.com/o/r/releases/tag/v${version}"/><content type="html">&lt;h2&gt;What's new&lt;/h2&gt;&lt;p&gt;${news}&lt;/p&gt;</content></entry></feed>`;
+      let releases = page("1.2.0", "First words");
+      const install = { listed: "1.2.0", version: "1.1.0", platform: "win32" } as const;
+      const c = yield* checking({ ...install, releases: () => releases });
+      const brought = Effect.map(c.outcome, (o) => [o.current?.version, o.current?.notes]);
+      const says = (text: string) => ["1.2.0", [{ kind: "paragraph", text }]];
+      yield* c.next;
+      expect(yield* brought).toEqual(says("First words"));
+      releases = page("1.2.0", "Better words");
+      yield* TestClock.adjust("1 day");
+      yield* c.next;
+      expect(yield* brought).toEqual(says("Better words"));
+      for (const other of [undefined, page("1.1.0", "An older release's words")]) {
+        const { current } = yield* checked({ ...install, releases: () => other });
+        expect([current?.version, current?.notes]).toEqual(["1.2.0", undefined]);
+      }
+    }),
+);
+
+// An offer told before its look had ended was one whose Install the end of
+// the look then stopped, with nothing said.
+it.effect(
+  "while a new release's page doesn't answer, the offer before it stands whole, and after seconds the new one is offered without notes",
+  () =>
+    Effect.gen(function* () {
+      const page = `<entry><link href="/releases/tag/v1.2.0"/><content type="html">&lt;h2&gt;What's new&lt;/h2&gt;&lt;p&gt;Words&lt;/p&gt;</content></entry>`;
+      let [listed, releases] = ["1.2.0", page];
+      const c = yield* checking({
+        listed: () => listed,
+        version: "1.1.0",
+        platform: "win32",
+        releases: () => releases,
+      });
+      const offered = Effect.map(c.outcome, (o) => [o.current?.version, o.current?.notes]);
+      yield* c.next;
+      const before = yield* offered;
+      expect(before).toEqual(["1.2.0", [{ kind: "paragraph", text: "Words" }]]);
+      [listed, releases] = ["1.3.0", "hangs"];
+      yield* TestClock.adjust("1 day");
+      yield* c.hung;
+      expect(yield* offered).toEqual(before);
+      yield* TestClock.adjust("10 seconds");
+      yield* c.next;
+      expect(yield* offered).toEqual(["1.3.0", undefined]);
+    }),
+);
 
 // How each package takes an update, by what its users can do: the
 // app's updater replaces an installer's, an AppImage and a signed Mac

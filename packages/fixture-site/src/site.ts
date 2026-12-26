@@ -102,8 +102,9 @@
 // which a dev core's `app-update.yml` names: `GET /update/<channel>.yml`
 // for each OS (`latest.yml`, `latest-mac.yml`, `latest-linux.yml`,
 // `latest-linux-arm64.yml`), each listing that OS's release file with its
-// size and SHA-512, and `GET /update/<file>` its bytes, a few made-up ones
-// that install nothing.
+// size and SHA-512, `GET /update/<file>` its bytes, a few made-up ones
+// that install nothing, and `GET /update/releases.atom`, the list of releases
+// as GitHub gives it, with what this one brings.
 //
 // Every file's bytes, an item's or a static one's, carry a strong `ETag`
 // and honor one `Range: bytes=<from>-` (an end it names is ignored), unless
@@ -1535,6 +1536,31 @@ const releaseFiles = [
   `Arroxy-Setup-${UPDATE_VERSION}.exe`,
 ];
 const releaseBytes = (name: string) => new TextEncoder().encode(`fixture release ${name}\n`);
+// GitHub's list of releases, which the core reads beside the feed for what the
+// release brings (packages/core/src/offered-notes.ts).  Hand-written, modeled
+// on github.com/Arroxy/Arroxy/releases.atom: more points than a small card
+// shows at once.
+const page = [
+  "<h2>Download</h2><p>Not news.</p><h2>What's new</h2>",
+  "<p>A release for trying the update.</p><ul>",
+  "<li><strong>Sorts by size:</strong> the largest downloads come first, so you see at once what fills a drive</li>",
+  ...Array.from(
+    { length: 12 },
+    (_, i) =>
+      `<li><strong>Point ${i + 1}:</strong> what it changes, in a sentence long enough to take a second line of the card</li>`,
+  ),
+  "</ul><h2>Fixed</h2><ul><li>A paused download goes on where it stopped</li></ul>",
+  "<details><summary>Full changelog</summary><ul><li>fix: not news</li></ul></details>",
+].join("\n");
+const releasesAtom = `<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xml:lang="en-US">
+  <entry>
+    <link rel="alternate" type="text/html" href="https://github.com/Arroxy/Arroxy/releases/tag/v${UPDATE_VERSION}"/>
+    <title>Arroxy ${UPDATE_VERSION}</title>
+    <content type="html">${page.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")}</content>
+  </entry>
+</feed>
+`;
 // A `latest*.yml` as electron-builder writes it (hand-written, modeled on
 // its generic feed): the `files:` list, then the fields older updaters read.
 const feedOf = (names: ReadonlyArray<string>) => {
@@ -2098,6 +2124,11 @@ export const start = async (items: ReadonlyArray<Item>, folders: Options = {}): 
       const feed = feeds[name];
       if (feed !== undefined) {
         res.writeHead(200, { "content-type": "text/yaml" }).end(feed);
+        return;
+      }
+      if (name === "releases.atom") {
+        res.writeHead(200, { "content-type": "application/atom+xml; charset=utf-8" });
+        res.end(releasesAtom);
         return;
       }
       if (releaseFiles.includes(name)) {

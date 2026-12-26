@@ -85,6 +85,7 @@ import { NoticeLine } from "@/components/notice";
 import { SavedInput } from "@/components/saved-input";
 import { SpeedField } from "@/components/speed-field";
 import { keysText } from "@/components/shortcut";
+import { OfferedRow } from "@/components/offered-notes";
 import { UpdateDetails } from "@/components/update-details";
 import { keysOf, useCommand } from "@/commands/dispatch";
 import {
@@ -1263,6 +1264,7 @@ function Updates() {
             ) : null}
           </span>
         </Row>
+        <OfferedRow />
       </Group>
       <Tools />
     </>

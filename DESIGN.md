@@ -655,6 +655,10 @@ A newer Arroxy shows as a bar under the top row on every screen, over the whole 
 An item in the sidebar's foot, above Settings, stays while there is an update and says where it stands ("Update to 1.2.0", "Updating · 54%", "1.2.0 is ready", in red "Update failed"); it opens Settings, Updates and tools, where the update can always be taken.
 An install that updates by hand, such as by a package manager's command, has How to update in the bar, which opens Settings too, where the steps are.
 Downloads doesn't say it again.
+Under the pointer or with the keyboard's focus, the item and the bar's button show what the update brings in a card beside them, never over them, scrolled within a height, with Full changelog, a link to the release's page, always in sight at its foot; a press shuts it.
+The card holds nothing of its own: Settings, Updates and tools has the same text as a row, for a finger, the keyboard and a screen reader.
+While the update downloads or has failed, they show no card, since then the item says where it stands.
+There is none either where the release's page wasn't read: a button that says it can't tell would only be in the way of the update.
 A window that stays at Starting Arroxy… shows no bar, so after 5 seconds that screen offers the update itself, closed bar or not, and the tray has Download the update and then Restart to update: the newer version may be what mends the start.
 Why: as a grey line on Downloads nobody on another screen saw it, and once dismissed nothing outside Settings said there was an update.
 
@@ -908,7 +912,8 @@ A search over rows forgives a typing slip, but shows a guess only where nothing 
 **Explore's toolbar never freezes the page for a hint.**
 The page is a native view, drawn over everything of the window's, so whatever opens over it first turns it into a still picture.
 A menu may; a hint may not, since the pointer passes over the toolbar all the time while a video plays.
-So there the pointer gets the computer's own hint (`title`), and the keyboard gets the usual one beside its button, over the toolbar, on one line that is cut where the toolbar ends.
+The card on the update's buttons (An update shows twice) may too, since it opens only once the pointer rests on one, and those lie outside the toolbar.
+In the toolbar the pointer gets the computer's own hint (`title`), and the keyboard gets the usual one beside its button, over the toolbar, on one line that is cut where the toolbar ends.
 
 For the same reason the page's zoom opens in the toolbar and not in a popup, which would cover the very page it changes.
 It takes its room from the address, so the page stays where it was, and stays open until it is closed.

@@ -38,7 +38,7 @@
 
 import { execFile } from "node:child_process";
 import * as path from "node:path";
-import { Deferred, Duration, Effect, Fiber, Queue, Scope } from "effect";
+import { Deferred, Duration, Effect, Fiber, Option, Queue, Scope } from "effect";
 import { updateHow } from "@arroxy/contract/codes";
 import { canReplaceFile, FLATPAK_ID, type Install } from "@arroxy/os/installKind";
 import { english } from "./english.ts";
@@ -52,6 +52,7 @@ import {
 } from "./files.ts";
 import { type Agents, fetchFile, type FetchFailure, readBody, type Wanted } from "./http.ts";
 import type { Hold } from "./model.ts";
+import { offeredIn, type OfferedLines, RELEASES_LIMIT, releasesBeside } from "./offered-notes.ts";
 import { now } from "./time.ts";
 
 /** The page of `version`'s release notes, What's new. */
@@ -77,6 +78,8 @@ export type How =
 export interface AppUpdate {
   readonly version: string;
   readonly how: How;
+  /** What it brings, as its release's page says, once a look has read that page. */
+  readonly notes?: OfferedLines | undefined;
 }
 
 /** What the latest look at the feeds found while no newer release is offered. */
@@ -90,6 +93,8 @@ export const byHand: How = { code: "steps", params: { link: DOWNLOAD_LINK } };
 const DAY = "1 day";
 const AFTER_FAILURE = "1 hour";
 const FEED_LIMIT = 1 << 20;
+// The longest a look waits for the offered release's page before it tells of the offer without.
+const NOTES_WAIT = "10 seconds";
 
 /**
  * The install's `app-update.yml`, in the app's resources beside the
@@ -396,17 +401,16 @@ export const makeUpdateCheck = (config: UpdateConfig) =>
     const own = bytes === undefined ? undefined : feedOf(bytes.toString("utf8"), platform, arch);
     const published = (config.feeds ?? RELEASE_FEEDS).map((f) => new URL(f).href);
     // The release file's URL in each feed Host reads, in order.
-    const feeds =
-      own === undefined
-        ? []
-        : (published.includes(own.folder) ? published : [own.folder]).map(
-            (f) => new URL(own.file, f).href,
-          );
+    const folders =
+      own === undefined ? [] : published.includes(own.folder) ? published : [own.folder];
+    const feeds = folders.map((f) => new URL(own!.file, f).href);
     // The newest version a feed listed, its text and the feed, once a
     // check read one.
     let listed: string | undefined;
     let feedText: string | undefined;
     let answered: string | undefined;
+    // What the page of `version` says is new, as last read.
+    let notes: { readonly version: string; readonly lines: OfferedLines } | undefined;
     // Whether a feed answered the latest finished look, with a version or
     // with nothing for this computer; undefined before the first ends.
     let looked: "answered" | "unanswered" | undefined;
@@ -416,7 +420,8 @@ export const makeUpdateCheck = (config: UpdateConfig) =>
       readonly looked: typeof looked;
       readonly listed: string | undefined;
       readonly feedText: string | undefined;
-    } = { looked: undefined, listed: undefined, feedText: undefined };
+      readonly notes: typeof notes;
+    } = { looked: undefined, listed: undefined, feedText: undefined, notes: undefined };
     // Resolved by a route change: a look under way on the old route stops,
     // and the check looks again now. `lookSoon`, by a downloaded copy that
     // failed its check: the check waiting for its next look looks now, and
@@ -739,25 +744,77 @@ export const makeUpdateCheck = (config: UpdateConfig) =>
         const held = yield* deps.route.gate(feeds, at);
         if (held !== undefined) return untilMicros(held.until, at);
         const answer = yield* firstAnswer(deps);
+        const said = yield* notesFor(deps, answer);
         // `took` may wait on the route's probe, which a route change cuts
         // short: until it ends, the look isn't finished.
-        const after = yield* took(deps, answer);
+        const after = yield* took(deps, answer, said);
         looked = answer === undefined ? "unanswered" : "answered";
-        const shown = { looked, listed, feedText };
+        const shown = { looked, listed, feedText, notes };
         if (told.listed !== listed || told.feedText !== feedText) {
           // A settle cut short has changed what clients see all the same, so
           // the next look settles and tells, whatever it lists.
-          told = { looked, listed: undefined, feedText: undefined };
+          told = { looked, listed: undefined, feedText: undefined, notes: undefined };
           yield* settle;
         }
-        if (told.looked !== looked || told.listed !== listed || told.feedText !== feedText)
+        if (
+          told.looked !== looked ||
+          told.listed !== listed ||
+          told.feedText !== feedText ||
+          told.notes !== notes
+        )
           yield* deps.onChange;
         told = shown;
         return after;
       });
+    // What the page of the release `answer` lists says is new, where that is
+    // an update; the notes held where it isn't or the page doesn't answer.
+    // Read at each look, since a page may be edited after its release, and
+    // before anything of the look counts: an offer, its notes and the end of
+    // the download it replaces come at once, so nobody can install one whose
+    // look goes on.
+    const notesFor = (deps: WatchDeps, answer: Effect.Success<ReturnType<typeof firstAnswer>>) =>
+      Effect.gen(function* () {
+        const [folder] = folders;
+        if (
+          answer?._tag !== "listed" ||
+          folder === undefined ||
+          !isNewerVersion(answer.version, config.version)
+        )
+          return notes;
+        const { version } = answer;
+        const url = releasesBeside(folder);
+        if ((yield* deps.route.gate([url], yield* now)) !== undefined) return notes;
+        const read = yield* Effect.result(
+          Effect.flatMap(
+            Effect.mapError(deps.agents.request(url), (f) => f.reason),
+            (res) => readBody(res, RELEASES_LIMIT),
+          ).pipe(Effect.timeoutOption(NOTES_WAIT)),
+        );
+        const without = (why: string) =>
+          Effect.logInfo(`What's new in ${version} wasn't read from ${url}: ${why}`).pipe(
+            Effect.annotateLogs("update", "notes"),
+          );
+        if (read._tag === "Failure") {
+          yield* without(read.failure);
+          return notes;
+        }
+        if (Option.isNone(read.success)) {
+          yield* without("no answer in time");
+          return notes;
+        }
+        const lines = offeredIn(new TextDecoder().decode(read.success.value), version);
+        if (lines === undefined) yield* without("it has none for that version");
+        const said = lines === undefined ? undefined : { version, lines };
+        // The same words are no change to tell of.
+        return JSON.stringify(said) === JSON.stringify(notes) ? notes : said;
+      });
     // What one look's `answer` changes: the listing, from the feed that
     // listed a version; when to look again.
-    const took = (deps: WatchDeps, answer: Effect.Success<ReturnType<typeof firstAnswer>>) =>
+    const took = (
+      deps: WatchDeps,
+      answer: Effect.Success<ReturnType<typeof firstAnswer>>,
+      said: typeof notes,
+    ) =>
       Effect.gen(function* () {
         if (answer === undefined) {
           const later = yield* now;
@@ -779,6 +836,7 @@ export const makeUpdateCheck = (config: UpdateConfig) =>
         answered = answer.url;
         listed = answer.version;
         feedText = answer.text;
+        notes = said;
         return Duration.fromInputUnsafe(DAY);
       });
 
@@ -786,7 +844,7 @@ export const makeUpdateCheck = (config: UpdateConfig) =>
       /** The newer release the feed lists, if any. */
       current: (): AppUpdate | undefined =>
         listed !== undefined && isNewerVersion(listed, config.version)
-          ? { version: listed, how }
+          ? { version: listed, how, ...(notes?.version === listed ? { notes: notes.lines } : {}) }
           : undefined,
       /** The queue record's `updateCheck`, from the latest finished look. */
       checked: (): UpdateCheckState | undefined =>

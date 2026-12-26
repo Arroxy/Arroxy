@@ -2186,7 +2186,8 @@
       "title": "What's new in {version}",
       "otherLanguage": "Arroxy has no notes in {asked}, so they're shown in {shown}.",
       "none": "This Arroxy has no notes of its own for {version}.",
-      "page": "The whole release's page: {page}"
+      "page": "The whole release's page: {page}",
+      "offered": "What {version} brings, once you update:"
     },
     "vote": {
       "showHeading": "votes: what this Arroxy has asked its makers for",

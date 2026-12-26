@@ -117,6 +117,7 @@
     [data-slot="select-content"],
     [data-slot="combobox-content"],
     [data-slot="popover-content"],
+    [data-slot="hover-card-content"],
     [data-slot="tooltip-content"]
   ) {
     outline: 1px solid CanvasText;

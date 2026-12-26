@@ -500,7 +500,7 @@ export const GoBackOne = tagged("rollback", {});
 // found, watched or removed.
 export const ResetOne = tagged("reset_arroxy", {});
 // The release notes of the running version and of those a person has not
-// been told: only `get` takes it.  Never found, watched or written.
+// been told, and of an update on offer: only `get` takes it.  Never found, watched or written.
 // `language`: the language the client shows, as a BCP 47 tag; the notes come
 // in the best of the languages the build has them in, else English.
 export const NotesOne = tagged("notes", { language: opt(OwnText) });

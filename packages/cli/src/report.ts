@@ -62,7 +62,8 @@ export const nounHelp: { readonly [type: string]: string } = {
     "After an earlier Arroxy: see what its settings and profiles would become here, and choose what comes over",
   rollback: "After an earlier Arroxy: the steps to go back to it from this install",
   lyrics: "A downloaded song's lyrics, as its lyrics file has them now",
-  notes: "What's new: what changed in this Arroxy and in each release since the one you last saw",
+  notes:
+    "What's new: what changed in this Arroxy and in each release since the one you last saw, and what an update brings before you take it",
 };
 
 // A `show`'s examples in its help, by type, where naming one record takes

@@ -3147,12 +3147,21 @@ export const makeHost = (
     // The running version's notes and, while What's new stands, those of
     // each release since the version told, or after an upgrade from old
     // Arroxy one list of what is new since it (`unreadNotes`), in the best
-    // language the build has them in for `language`, else English.
+    // language the build has them in for `language`, else English; beside
+    // them what the offered update brings, where its page was read.
     notes: (language?: string) =>
-      Effect.map(toldNow, (t) => ({
-        language: languageOf(notesData, language),
-        releases: unreadNotes(notesData, version, toldRelease(t), language),
-      })),
+      Effect.map(toldNow, (t) => {
+        const u = machine?.update?.current();
+        return {
+          language: languageOf(notesData, language),
+          releases: unreadNotes(notesData, version, toldRelease(t), language),
+          ...(u?.notes === undefined
+            ? {}
+            : {
+                offered: { version: u.version, page: releaseNotesPage(u.version), lines: u.notes },
+              }),
+        };
+      }),
     // The core record's notices Host keeps: the manifest's and the tools',
     // a stuck one's with why no command installs the user's own, then
     // What's new.  While the user's own file of a tool is set, the downloads

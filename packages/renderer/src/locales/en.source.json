@@ -1233,6 +1233,14 @@
       "text": "How to update",
       "note": "Button on that bar where the app can't update itself: opens the Settings page with the steps, such as a command to run."
     },
+    "brings": {
+      "text": "What's new in {version}",
+      "note": "Heading above what a newer version of the app brings, shown before it is installed: in a small card on the update's buttons and in Settings. {version} is the new version, such as 1.2.0. The text under it is always English."
+    },
+    "changelog": {
+      "text": "Full changelog",
+      "note": "Link under what a newer version of the app brings; opens that version's release page in the browser."
+    },
     "item": {
       "offered": {
         "text": "Update to {version}",

@@ -52,7 +52,8 @@ export const tagMessages: { readonly [tag: string]: string } = {
   import: "What old Arroxy's settings and profiles would become here",
   rollback: "How to go back to old Arroxy from this install",
   reset_arroxy: "What Reset Arroxy would put back",
-  notes: "What changed in the running version and in each release since the one last seen",
+  notes:
+    "What changed in the running version and in each release since the one last seen, and what an offered update brings",
   absent: "No record has this key",
   // values
   link: "A link",

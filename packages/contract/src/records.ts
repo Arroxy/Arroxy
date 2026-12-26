@@ -2013,6 +2013,14 @@ export const GoBackRecord = record("rollback", OwnText, GoBackOne, {
 // dismissed only the running version's stay, the way back to them.
 // `page`: the running version's release page.  A client words each kind and
 // shows the text as it is.
+//
+// `offered`: what the newer Arroxy the queue's `update` offers brings, with
+// its release's page: that page's own words as the core last read them there,
+// in English whatever the language asked, a line at a time, each plain text
+// and a `lead` its first words, which stand out, a space between the two.  They come off the network,
+// so they are a site's text.  Absent while nothing is offered, or where the
+// page didn't answer.  They change with no change of the queue's, as when the
+// page is edited, so a client reads them again as it shows them.
 export const NoteKind = enumOf("NoteKind", {
   highlight: "Highlights",
   fix: "Fixes",
@@ -2028,12 +2036,22 @@ export const NotesRelease = struct({
     }),
   ),
 });
+export const OfferedLine = struct({
+  kind: enumOf("OfferedLineKind", {
+    heading: "A heading",
+    point: "A point of a list",
+    paragraph: "A paragraph",
+  }),
+  lead: opt(SiteText),
+  text: SiteText,
+});
 export const NotesRecord = record("notes", OwnText, NotesOne, {
   version: OwnText,
   // The language whose catalog the notes are worded from: the best the build has for the one asked, else English. A note that catalog lacks is English's.
   language: OwnText,
   page: OwnText,
   releases: arr(NotesRelease),
+  offered: opt(struct({ version: OwnText, page: OwnText, lines: arr(OfferedLine) })),
 });
 
 // Reset Arroxy: every part it may put back, in the order it does (codes.ts,

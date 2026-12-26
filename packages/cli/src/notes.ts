@@ -1,7 +1,8 @@
 // `arroxy notes show`: what changed since the version last seen, as the
 // core's record lists it: plain text, each release under its version, each
 // kind under the catalog's heading, a highlight's lead-in before its
-// sentences.
+// sentences; then what a newer Arroxy on offer brings, in the words of its
+// release's page.
 
 import { codeKey } from "@arroxy/client/text";
 import { matchLanguage } from "@arroxy/contract/language";
@@ -22,6 +23,17 @@ export const notesText = (r: Obj) => {
       readonly entries: ReadonlyArray<{ readonly lead?: string; readonly text: string }>;
     }>;
   }>;
+  const offered = r["offered"] as
+    | {
+        readonly version: string;
+        readonly page: string;
+        readonly lines: ReadonlyArray<{
+          readonly kind: string;
+          readonly lead?: string;
+          readonly text: string;
+        }>;
+      }
+    | undefined;
   const t = wordsFor();
   // The language asked for, typed or this terminal's, that the notes aren't in: said, with the one they are in.
   const asked = (r["ref"] as Obj | undefined)?.["language"];
@@ -47,5 +59,17 @@ export const notesText = (r: Obj) => {
     ]),
     "",
     say("notes.page", { page }),
+    ...(offered === undefined
+      ? []
+      : [
+          "",
+          say("notes.offered", { version: offered.version }),
+          ...offered.lines.map(
+            (l) =>
+              `  ${l.kind === "point" ? "  - " : ""}${l.lead === undefined ? "" : `${l.lead} `}${l.text}`,
+          ),
+          "",
+          say("notes.page", { page: offered.page }),
+        ]),
   ].join("\n");
 };

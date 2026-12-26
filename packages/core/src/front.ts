@@ -63,6 +63,7 @@ import {
   AnyRecord,
   GotProjected,
   DiagnosticsRecord,
+  type NotesRecord,
   strayActions,
   withoutActions,
 } from "@arroxy/contract/records";
@@ -513,10 +514,12 @@ export const makeFront = (deps: {
   readonly releaseNotes: { readonly version: string; readonly page: string };
   // The notes a person has not been told (release-notes.ts, `unreadNotes`),
   // worded in the language whose catalog fits the one asked, which the
-  // `notes` record carries with the name of that language.
+  // `notes` record carries with the name of that language; `offered`, what
+  // the update the core offers brings.
   readonly notes: (language?: string) => Effect.Effect<{
     readonly language: string;
     readonly releases: ReadonlyArray<ReleaseNotes>;
+    readonly offered?: typeof NotesRecord.strict.Type.offered;
   }>;
   readonly dismiss: (
     ids: ReadonlyArray<string>,
@@ -2030,16 +2033,16 @@ export const makeFront = (deps: {
 
   // The release notes: the running version's and those since the version
   // last told, as the build ships them, in the language the ref names where
-  // the build has them in it.
+  // the build has them in it, and what an offered update brings.
   const notesRecord = (ref: Obj) =>
     Effect.gen(function* () {
       const language = typeof ref["language"] === "string" ? ref["language"] : undefined;
-      const { language: answered, releases } = yield* deps.notes(language);
+      const { language: answered, releases, offered } = yield* deps.notes(language);
       return {
         _tag: "notes",
         ref: { _tag: "notes", ...(language === undefined ? {} : { language }) },
         revision: createHash("sha256")
-          .update(JSON.stringify([answered, releases]))
+          .update(JSON.stringify([answered, releases, offered]))
           .digest("hex")
           .slice(0, 16),
         message: "What's new",
@@ -2049,6 +2052,7 @@ export const makeFront = (deps: {
         language: answered,
         page: deps.releaseNotes.page,
         releases,
+        ...(offered === undefined ? {} : { offered }),
       };
     });
 

@@ -7403,6 +7403,10 @@
       "page": {
         "text": "The whole release's page: {page}",
         "note": "Last line of `arroxy notes show`, naming where the release's page can be opened. {page} is an address, which stays as given."
+      },
+      "offered": {
+        "text": "What {version} brings, once you update:",
+        "note": "Line of `arroxy notes show` above what a newer version of the app brings, while one is available. {version} is that version, such as 1.3.0. The text under it is always English."
       }
     },
     "vote": {

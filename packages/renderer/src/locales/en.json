@@ -333,6 +333,8 @@
   "update": {
     "label": "Update",
     "how": "How to update",
+    "brings": "What's new in {version}",
+    "changelog": "Full changelog",
     "item": {
       "offered": "Update to {version}",
       "downloading": "Updating · {percent}",

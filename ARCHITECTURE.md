@@ -1848,6 +1848,17 @@ Everyone means the window, on a line at the top of Downloads, under All, unless 
   Why: a person who skipped three releases read none of their changes when What's new only opened the newest release's web page, and a page on the web shows nothing offline or to a phone with no route to it.
   The notes are a record of their own and not carried by the `updated` notice, whose line rides every read of the queue and goes once dismissed, while the notes are several releases of text that a client reads when it shows them and that stay readable as the way back; the notice keeps its `release_notes` action, which leads to them.
   The notes' words are in the core's catalog and not in a client's because the core owns which text a record carries, a CLI, the window and an agent all read it, and the core must word it offline in the language asked.
+- **What an offered update brings is its release page's own What's new, read live from GitHub, in English.**
+  While a newer version is offered, each of Host's looks also reads GitHub's list of the newest releases (`releases.atom`), on the user's route, and takes that version's page from it (`offered-notes.ts`).
+  An install that reads a feed of its own, such as a test build's, reads the list beside that feed, so it never reaches the real one.
+  The page is a network's text: the core makes plain lines of it, a heading, a point or a paragraph, some with first words that stand out, within a size, and follows no link; the page's address it makes from the version.
+  The page is read before anything of the look counts, so an offer and its notes come at once and nobody can install one whose look goes on.
+  A page that doesn't answer in 10 seconds keeps back nothing but these lines: the update is offered, downloaded and installed without them.
+  They are on the `notes` record as `offered`, marked as a site's text, and not on the queue's record, which is sent at every change.
+  The window shows them on the update's buttons and in Settings, the CLI in `arroxy notes show`, and an agent gets them with the notes.
+  Why: the running build can't ship the notes of a release made after it, and read live the maintainer may still mend the page's words after the release.
+  Two ways were ruled out: carrying the text in the feed files, whose bytes are fixed once the release gate has tested them, and GitHub's API, which answers one address only 60 times an hour, so people behind one VPN would use it up for each other.
+  They stay in English, since translating them would hold up each release; once updated, What's new tells the same in the person's language.
 - **On a desktop the app installs an update only when the user picks Install, and relaunches through Quit,** on every OS alike.
   Install is the queue record's `update` action, with which the core downloads the release file the feed lists for this OS on the user's route and checks it (`update.ts`).
   Once the copy is ready, the core's own computer offers `restart_to_update`, and the app installs that copy (`updater.ts`).

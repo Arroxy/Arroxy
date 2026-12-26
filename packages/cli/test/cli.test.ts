@@ -2929,7 +2929,7 @@ it("rollback show numbers the steps to the earlier Arroxy, each file's link and 
 
 // What's new from a terminal: every release the person missed, newest
 // first, each kind under its heading.
-it("notes show lists each release's notes under its version, each kind under its heading with a highlight's lead-in first, and says so where the build ships none", async () => {
+it("notes show lists each release's notes under its version, each kind under its heading with a highlight's lead-in first, says so where the build ships none, and ends with what an offered update brings", async () => {
   // Hand-written, modeled on the core's notes record (records.ts).
   const record = (releases: ReadonlyArray<unknown>) => ({
     _tag: "notes",
@@ -2979,6 +2979,23 @@ it("notes show lists each release's notes under its version, each kind under its
       "    - Know this.",
       "",
       "The whole release's page: https://github.com/Arroxy/arroxy/releases/tag/v1.2.0",
+    ].join("\n"),
+  );
+  const lines = [
+    { kind: "heading", text: "Fixed" },
+    { kind: "point", lead: "Sorting:", text: "it is quick." },
+  ];
+  const newer = await run(["notes", "show"], () => ({
+    ...record([]),
+    offered: { version: "1.3.0", page: "https://example.test/v1.3.0", lines },
+  }));
+  expect(newer.printed).toContain(
+    [
+      "What 1.3.0 brings, once you update:",
+      "  Fixed",
+      "    - Sorting: it is quick.",
+      "",
+      "The whole release's page: https://example.test/v1.3.0",
     ].join("\n"),
   );
   const none = await run(["notes", "show"], () => record([]));
