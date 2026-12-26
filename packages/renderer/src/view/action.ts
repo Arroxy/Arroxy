@@ -18,6 +18,7 @@ import { usePick } from "./pick";
 import { inDownloadsToast } from "./again";
 import {
   notFoundToast,
+  otherFileToast,
   skipsOf,
   type Unsaved,
   unsavedBesideSize,
@@ -206,7 +207,8 @@ export function useTellReport() {
  * through `said`, for a caller that sends many and says them together,
  * except one that would download again a video in Downloads, whose own
  * toast names that copy (`inDownloadsToast`), and Find it's that left a
- * file not found, whose own offers the ways on (`notFoundToast`). A
+ * file not found, whose own offers the ways on (`notFoundToast`). A file
+ * the person pointed at that isn't as Arroxy made it is said too (`otherFileToast`). A
  * write that retried more than one task says how many (`retriedBy`) in a
  * toast. New link… without a link opens the details at its field; Choose sites opens Sites, Sign in on Sites the site's row there, Send feedback the form in the
  * side pane, Report this the same form about its download, and Star on GitHub its page before its call.
@@ -243,7 +245,7 @@ export function useAct(task?: string) {
       const r = await sent;
       // One that would download again a video in Downloads names that copy and offers the core's Download again.
       const copy = reports ? inDownloadsToast(r, (task) => go("queue", { task })) : undefined;
-      const told = copy ?? (reports ? notFoundToast(r) : undefined);
+      const told = copy ?? (reports ? (notFoundToast(r) ?? otherFileToast(r)) : undefined);
       if (told) {
         s.toast(told);
         return r;

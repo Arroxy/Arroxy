@@ -26,7 +26,7 @@ type Skipped = Coded & Pick<Line, "of" | "missing">;
 const byName = (k: Skipped): Skipped => {
   if (k.code !== "not_located") return k;
   const params = k.params as { readonly path: string };
-  return { ...k, params: { ...params, path: params.path.split(/[\\/]/).at(-1)! } };
+  return { ...k, params: { ...params, path: nameIn(params.path) } };
 };
 
 /** A refused write's skips. */
@@ -103,6 +103,30 @@ export const notFoundToast = (r: WriteReport | undefined): Omit<Toast, "id"> | u
     key: one!.outcome === "refused" ? "toast.notSaved" : "toast.someNotFound",
     ...(lines.length === 1 ? { heading: lines[0]! } : { lines }),
     actions,
+  };
+};
+
+const nameIn = (path: string) => path.split(/[\\/]/).at(-1)!;
+
+/**
+ * What to say once a file the person pointed at was taken that isn't as Arroxy
+ * made it, an edited one or simply another: its name, and that of the file it
+ * now stands for, which a download of several may have guessed wrong; undefined
+ * where it is the very file, whose row says enough by showing it.
+ */
+export const otherFileToast = (r: WriteReport | undefined): Omit<Toast, "id"> | undefined => {
+  const said = (r?.results ?? []).flatMap((k) => k.notices ?? []);
+  const differs = said.find((n) => n.code === "file_differs");
+  const taken = said.find(
+    (n) => n.code === "file_relocated" && n.params?.["path"] === differs?.params?.["path"],
+  );
+  if (differs === undefined || taken === undefined) return undefined;
+  const { path, from } = taken.params as { readonly path: string; readonly from: string };
+  const [file, was] = [nameIn(path), nameIn(from)];
+  return {
+    key: "toast.usesFile",
+    values: { file, was, renamed: file === was ? "no" : "yes" },
+    lines: [{ ...differs, kind: "notice" }],
   };
 };
 

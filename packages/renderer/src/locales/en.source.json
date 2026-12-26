@@ -3008,6 +3008,10 @@
     "profileGone": {
       "text": "The profile you picked was removed. Pick another one.",
       "note": "Said when the person downloads a list's videos with a profile, or gives one download a profile, that was removed somewhere else, such as on another device, after they picked it. Stands alone beside the Download button, or as a detail line in a pop-up headed 'Not saved'. A profile is a saved set of download choices."
+    },
+    "usesFile": {
+      "text": "Now uses “{file}”{renamed, select, yes { for “{was}”} other {}}",
+      "note": "Brief pop-up heading after a person showed Arroxy which file on their computer is a finished download's, and Arroxy took it although it isn't the same as the one it made. {file}: the name of the file they picked. {was}: the name of the download's file it now stands for. renamed: yes when the two names differ. A line under it says that the file differs from the one Arroxy made."
     }
   },
   "problem": {
