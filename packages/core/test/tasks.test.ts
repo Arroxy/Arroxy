@@ -14727,7 +14727,7 @@ it.effect(
 );
 
 it.effect(
-  "a finished video of a site SponsorBlock covers lists SponsorBlock, which fetches its segments and cuts them out of the file in place, moving its chapters; a sound, one of a site it doesn't cover, or a file already cut, lists none",
+  "a finished video of a site SponsorBlock covers lists SponsorBlock, which fetches its segments and cuts them out of the file in place, moving its chapters, and says so of an edit meanwhile; a sound, one of a site it doesn't cover, or a file already cut, lists none",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -14764,6 +14764,11 @@ it.effect(
       const seg = yield* Queue.take(h.segmentCalls);
       expect(seg.item).toMatchObject({ site: "fixture", id: "one" });
       expect(seg.categories).toEqual(["sponsor", "selfpromo"]);
+      const edit = { ref: sent["tasks"][0]["ref"], patch: {} };
+      const edited = yield* h.call("plan", { of: { _tag: "edit", batch: [edit] } });
+      const mode = edited["planned"][0]["choices"]["sponsorBlock.mode"];
+      expect(mode).toMatchObject({ value: "cut" });
+      expect(mode).not.toHaveProperty("inactive");
       yield* seg.end({
         _tag: "done",
         value: { segments: [{ start: 10_000, end: 20_000, category: "sponsor" }] },

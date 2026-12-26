@@ -23682,13 +23682,11 @@ export const makeTasks = (
             const layers = yield* layersOf(read, a, { pin, profile, own });
             // Its names read what the task's own plan reads (`planOf`).
             const origin = yield* originLists(t.id);
-            const src = sourceOf(t);
             // A clip without sound is taken as it is only until a profile is
             // picked for it.
             const known = {
               ...knownOf(switched ? { ...read, silent_clip: 0 } : read, a),
               ...(origin.length === 0 ? {} : { origin }),
-              ...(src === undefined ? {} : { beside: { stem: src.stem }, sponsorBlock: false }),
             };
             // A list task's draft is judged as its question's plan is: over
             // its library type's sample, which its entries' tasks resemble,
