@@ -4001,18 +4001,26 @@ export const makeLibrary = (
       Queue.offerUnsafe(asked, r);
     }
   };
-  // The folders tasks began in while the core runs, which `runChecks`
-  // watches beside its results' folders; `rewatch` asks it to watch again
-  // when one isn't under a folder it watches.
+  // The folders tasks began in while the core runs, each also where it lies
+  // (`lyingAt`), which `runChecks` watches beside its results' folders;
+  // `rewatch` asks it to watch again when one isn't under a folder it
+  // watches.
   const begunIn = new Map<string, string>(); // folder → its volume
   let rewatch: ((folder: string) => void) | undefined;
   // Asks it to watch the look-in folders again, as when the user's change.
   let lookAgain: (() => void) | undefined;
-  const begunInFolder = (folder: string, volume: string) => {
-    if (begunIn.has(folder)) return;
-    begunIn.set(folder, volume);
-    rewatch?.(folder);
-  };
+  const begunInFolder = (folder: string, volume: string) =>
+    Effect.gen(function* () {
+      if (begunIn.has(folder)) return;
+      for (const f of [folder, yield* lyingAt(folder)]) {
+        begunIn.set(f, volume);
+        rewatch?.(f);
+      }
+    });
+  // Where a folder lies on its volume, as a record names it: itself, unless a
+  // link leads out of the volume its path is on.
+  const lyingAt = (folder: string) =>
+    Effect.map(host.volumeOf(folder), (v) => path.join(v.mount, v.within));
   // The results not removed with a file at one of `paths` or under it, on
   // the volume mounted deepest above it where `at` says.
   const resultsAt = (at: ReadonlyMap<string, string | undefined>, paths: ReadonlyArray<string>) =>
@@ -5656,7 +5664,7 @@ export const makeLibrary = (
     Effect.gen(function* () {
       const where = yield* host.follow(l.folder);
       const ready = yield* host.ensureFolder(where, at);
-      if (ready._tag === "ready") begunInFolder(where, ready.volume);
+      if (ready._tag === "ready") yield* begunInFolder(where, ready.volume);
       if (ready._tag === "hold") return { _tag: "hold", hold: ready.hold } as const;
       if (ready._tag === "failed")
         return {
@@ -6048,16 +6056,15 @@ export const makeLibrary = (
   const playlistText = (list: ItemKey, kind: string, dir: string) =>
     Effect.gen(function* () {
       const lies = new Map<string, string>();
-      const lyingAt = (folder: string) =>
+      const placed = (folder: string) =>
         Effect.gen(function* () {
           const known = lies.get(folder);
           if (known !== undefined) return known;
-          const v = yield* host.volumeOf(folder);
-          const at = path.join(v.mount, v.within);
+          const at = yield* lyingAt(folder);
           lies.set(folder, at);
           return at;
         });
-      const from = yield* lyingAt(dir);
+      const from = yield* placed(dir);
       const lines = ["#EXTM3U"];
       const looks = playlistLooks();
       const entries = (yield* inNumberOrder(list)).map((e) => ({
@@ -6082,7 +6089,7 @@ export const makeLibrary = (
             lines.push(`#EXTINF:${seconds},${title}`);
             const file = isWithin(l.file, from)
               ? l.file
-              : path.join(yield* lyingAt(path.dirname(l.file)), path.basename(l.file));
+              : path.join(yield* placed(path.dirname(l.file)), path.basename(l.file));
             lines.push(path.relative(from, file).split(path.sep).join("/"));
           }
         }
@@ -6601,7 +6608,7 @@ export const makeLibrary = (
         });
       const lists = m.lists === undefined ? null : JSON.stringify(m.lists);
       const ready = yield* looks.ensureFolder(where, at, m.need, m.largest);
-      if (ready._tag === "ready") begunInFolder(where, ready.volume);
+      if (ready._tag === "ready") yield* begunInFolder(where, ready.volume);
       if (ready._tag === "hold") return answer({ _tag: "hold", hold: ready.hold });
       if (ready._tag === "failed")
         return answer({
@@ -8203,8 +8210,10 @@ export const makeLibrary = (
       // The files nearby a pick that a core which quit hadn't finished.
       for (const a of yield* nearbyAsks()) askSearch(a);
       yield* Effect.forkChild(runSearches(searchQueue));
-      // What the watch tells: paths that changed, or to watch again.
-      const told = yield* Queue.unbounded<ReadonlyArray<string> | "rewatch">();
+      // What the watch tells: paths that changed, or to watch again
+      // (`rewatch`), then to search too, as the look-in folders changed
+      // (`look_in`).
+      const told = yield* Queue.unbounded<ReadonlyArray<string> | "rewatch" | "look_in">();
       const where = Effect.gen(function* () {
         const at = new Map<string, string | undefined>();
         for (const v of yield* volumesHeld) at.set(v, yield* host.mountOf(v));
@@ -8220,13 +8229,13 @@ export const makeLibrary = (
       let watch: { readonly watched: ReadonlyArray<string>; close(): void } | undefined;
       // Every file of a result lies under a look-in folder, but one in a
       // folder `lookInFolders` leaves out, and so does each place a file
-      // moved within one goes.
+      // moved within one goes.  A folder that is a link to another volume is
+      // watched where it leads too: the watch names a path by the folder it
+      // watches, and a record names it by where it lies.
       const watchAgain = (at: ReadonlyMap<string, string | undefined>) =>
         watchFolders === undefined
           ? Effect.void
           : Effect.gen(function* () {
-              watch?.close();
-              watch = undefined;
               // A volume `at` doesn't know holds no file yet: Host says
               // whether its folder is there.
               const folders = new Set(
@@ -8234,7 +8243,11 @@ export const makeLibrary = (
                   .filter(([, volume]) => !at.has(volume) || at.get(volume) !== undefined)
                   .map(([folder]) => folder),
               );
-              for (const f of yield* lookInFolders) folders.add(f);
+              for (const f of yield* lookInFolders) folders.add(f).add(yield* lyingAt(f));
+              // Last, as the looks above can take a while and a change
+              // meanwhile is still told.
+              watch?.close();
+              watch = undefined;
               watch = yield* watchFolders(outermost(folders), (paths) =>
                 Queue.offerUnsafe(told, paths),
               );
@@ -8255,7 +8268,7 @@ export const makeLibrary = (
             if (!(watch?.watched ?? []).some((w) => isWithin(folder, w)))
               Queue.offerUnsafe(told, "rewatch");
           };
-          lookAgain = () => Queue.offerUnsafe(told, "rewatch");
+          lookAgain = () => Queue.offerUnsafe(told, "look_in");
         }
         yield* Effect.ignore(watchAgain(before));
         // Once the watch is set, so a file moved during its walk is told of.
@@ -8282,8 +8295,18 @@ export const makeLibrary = (
             const told_ = next.all;
             yield* Effect.ignoreCause(
               Effect.gen(function* () {
-                if (told_.includes("rewatch")) yield* watchAgain(before);
-                const paths = outermost(told_.flatMap((t) => (t === "rewatch" ? [] : t)));
+                const looksIn = told_.includes("look_in");
+                const had = watch?.watched ?? [];
+                if (looksIn || told_.includes("rewatch"))
+                  yield* Effect.ignoreCause(watchAgain(before), { log: true });
+                // Once the watch is set, as at the start; a folder it is new
+                // to is walked again if a search has walked it meanwhile.
+                if (looksIn) {
+                  const added = (watch?.watched ?? []).filter((f) => !had.includes(f));
+                  askSearch({ _tag: "paths", paths: added });
+                  askSearch({ _tag: "all" });
+                }
+                const paths = outermost(told_.flatMap((t) => (typeof t === "string" ? [] : t)));
                 if (paths.length === 0) return;
                 // Each file not found may have come to one of them, but to
                 // none in a work folder, the trash or a hidden folder.
@@ -8564,8 +8587,8 @@ export const makeLibrary = (
     // are watched again, and every file not found searched for, the new
     // folders indexed first.
     lookInChanged: Effect.sync(() => {
-      lookAgain?.();
-      askSearch({ _tag: "all" });
+      if (lookAgain === undefined) askSearch({ _tag: "all" });
+      else lookAgain();
     }),
 
     // What a result's recorded media was made of, read from the database

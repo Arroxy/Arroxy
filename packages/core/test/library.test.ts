@@ -1879,8 +1879,11 @@ it.effect(
 
 // A folder outside the volume that is a link to one on it, what it held moved
 // there, as a Videos folder moved to a second drive.
-const linkedFolder = (s: Effect.Success<typeof setup>) => {
-  const link = { from: path.join(s.dir, "Videos"), to: path.join(s.folder, "Real") };
+const linkedFolder = (
+  s: Effect.Success<typeof setup>,
+  from: string = path.join(s.dir, "Videos"),
+) => {
+  const link = { from, to: path.join(s.folder, "Real") };
   if (fs.existsSync(link.from)) moveTo(link.from, link.to);
   else fs.mkdirSync(link.to, { recursive: true });
   fs.symlinkSync(link.to, link.from, "junction");
@@ -2556,6 +2559,68 @@ const moveTo = (from: string, to: string) => {
   fs.mkdirSync(path.dirname(to), { recursive: true });
   fs.renameSync(from, to);
 };
+
+// Bug: the watch named it by the link, its record by where it lies, and one
+// in a folder already watched was watched by neither, so it showed as there
+// until its next check.
+it.effect(
+  "a file deleted in a folder that is a link to another drive is found gone by the watch, also where the link is in a folder watched before",
+  () =>
+    Effect.gen(function* () {
+      for (const other of ["Elsewhere", "Movies"]) {
+        const s = yield* setup;
+        const around = path.join(s.dir, other);
+        fs.mkdirSync(path.join(s.dir, "Movies"));
+        const { from } = linkedFolder(s, path.join(s.dir, "Movies", "Videos"));
+        // As macOS tells of a file: by each folder watched that leads to where
+        // it lies, following no link under it.
+        const lose = (file: string) => {
+          const lies = fs.realpathSync(file);
+          fs.rmSync(file);
+          for (const w of s.watches.folders.at(-1)!) {
+            const within = path.relative(fs.realpathSync(w), lies);
+            if (!within.startsWith("..")) s.watches.tell([path.join(w, within)]);
+          }
+        };
+        const told = new Set<string>();
+        const ends = new Map<string, () => void>();
+        s.published.on = (c) => {
+          if (c.type !== "result") return;
+          told.add(c.key);
+          ends.get(c.key)?.();
+        };
+        const loseAndHear = (d: { result: string; files: ReadonlyArray<{ path: string }> }) =>
+          Effect.promise(() => {
+            const gone = new Promise<void>((resolve) => ends.set(d.result, resolve));
+            lose(d.files[0]!.path);
+            return gone;
+          });
+        const armed = [Promise.withResolvers<void>(), Promise.withResolvers<void>()] as const;
+        s.watches.armed.push(armed[0].resolve, armed[1].resolve);
+        yield* Effect.forkChild(s.library.runChecks);
+        yield* Effect.promise(() => armed[0].promise);
+        yield* s.library.begin(s.making("t1", { item: two, folder: around }), 1);
+        yield* Effect.promise(() => armed[1].promise);
+        const others: Array<Effect.Success<ReturnType<typeof s.deliver>>> = [];
+        for (const id of ["a", "b", "c"]) {
+          const item = { site: "fixture", id, link: `https://fixture.test/${id}` };
+          yield* s.library.begin(s.making(id, { item, folder: around }), 1);
+          others.push(yield* s.deliver(id, id, big(id)));
+        }
+        yield* s.library.begin(s.making("t2", { folder: from }), 1);
+        const linked = yield* s.deliver("t2", "One", big("one"));
+        // What is told is taken in turn: once the first's file is known gone, a
+        // watch the begin asked for is set, and once the last's is, all told
+        // with the second's was looked for.
+        yield* loseAndHear(others[0]!);
+        told.clear();
+        lose(path.join(from, "One.mp4"));
+        yield* loseAndHear(others[1]!);
+        yield* loseAndHear(others[2]!);
+        expect(told).toContain(linked.result);
+      }
+    }),
+);
 
 // Bug: what the watch told while the first search walked the folder was
 // dropped, so a file the walk had passed by then stayed not found until the
