@@ -149,6 +149,7 @@
     "container_may_not_play": "Made as {container}, which not every app plays; MP4 plays everywhere",
     "loudness_not_tagged": "Couldn't add the loudness tags to this {container} file; it plays at its own loudness",
     "not_split": "Not split into chapters: the part kept holds fewer than two",
+    "not_split_on_keyframes": "Not split into chapters: this video can't be cut there without re-encoding it. To split it anyway, set “{choice}” to “{value}” and download it again",
     "container_replaced": "Made as {used}: the picture can't go into {asked} without re-encoding",
     "manifest_stale": "Arroxy couldn't check for newer tools",
     "database_held": "Another program is holding Arroxy's database; downloads go on when it lets go",

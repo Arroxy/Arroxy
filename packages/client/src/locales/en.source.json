@@ -530,6 +530,10 @@
       "text": "Not split into chapters: the part kept holds fewer than two",
       "note": "Notice that the file was not split by chapters because the kept part contains fewer than two chapters."
     },
+    "not_split_on_keyframes": {
+      "text": "Not split into chapters: this video can't be cut there without re-encoding it. To split it anyway, set “{choice}” to “{value}” and download it again",
+      "note": "Notice that the file was not split by chapters because its picture has no point near them where it can be cut without re-encoding. “There” is where its chapters begin. {choice} is the name of the choice that says how to cut, “How to cut”, and {value} the value that re-encodes, “At the exact times (slower)”, both as this catalog words them."
+    },
     "container_replaced": {
       "text": "Made as {used}: the picture can't go into {asked} without re-encoding",
       "note": "Notice that a different output file format was used because the video would need re-encoding to fit the requested one. {used} is the format used; {asked} is the format requested."

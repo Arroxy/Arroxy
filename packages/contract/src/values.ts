@@ -1200,7 +1200,7 @@ export const choiceMessages = {
   "subtitles.place": "Where subtitle files go",
   "sponsorBlock.mode": "SponsorBlock: off, mark segments as chapters, or cut them out",
   "sponsorBlock.categories": "Which SponsorBlock categories",
-  cut: "How a section or SponsorBlock's segments are cut: on keyframes or exactly",
+  cut: "How a section, SponsorBlock's segments and a split into chapters are cut: on keyframes or exactly",
   ...namesMessages,
   fileName: "One download's own file name, in place of the name the pattern gives",
   folder: "Where results go, on the core's machine",

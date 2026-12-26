@@ -243,7 +243,7 @@ export const pathsIn = (kind: CodeKind, c: Coded): { readonly [param: string]: s
  * A coded thing's params as words: a param holding a value `value` names
  * read as that name (a list of them as a list of names, each choice's in
  * quotes), a param `namedParams` names as `name` names it, a size in bytes
- * as `name.bytes` shows it, a path as `name.homeShort` does, a file type as its choice names it,
+ * as `name.bytes` shows it, a path as `name.homeShort` does, a file type as its choice names it, a choice's `value` as its picker does,
  * and any other list of words as a list in `name`'s language; the others as the core sent them.
  * Undefined where a param holds a value this client's contract doesn't
  * know, which the catalog has no words for.
@@ -272,6 +272,12 @@ export const wordedParams = (
     if (typeof ps[p] === "number") names.push([p, name.bytes(ps[p])]);
   for (const p of ["container", "asked", "used"])
     if (typeof ps[p] === "string") names.push([p, containerWords(t, ps[p])]);
+  // A choice's value beside the choice it is of, as its picker words it.
+  if (typeof ps["choice"] === "string" && typeof ps["value"] === "string")
+    names.push([
+      "value",
+      t(codeKey("choice", `${ps["choice"]}.${ps["value"]}`), { defaultValue: ps["value"] }),
+    ]);
   for (const [p, path] of Object.entries(pathsIn(kind, c))) names.push([p, name.homeShort(path)]);
   const withNames = { ...ps, ...Object.fromEntries(names) };
   return Object.fromEntries(

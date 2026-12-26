@@ -1,0 +1,1 @@
+Split into chapters now says why a video stays whole when its picture can only be cut at its start, and which choice splits it.

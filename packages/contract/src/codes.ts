@@ -1657,6 +1657,14 @@ export const notices = {
   // Split into chapters acted on the offer's chapters, but what the file
   // kept holds fewer than two: the whole file is the media.
   not_split: c("choice", "Not split into chapters: what was kept holds fewer than two"),
+  // It holds two or more, but its picture has no keyframe to begin the second
+  // on, and the cut was to fall on keyframes: `choice` set to `value`, an exact
+  // cut, splits it.
+  not_split_on_keyframes: c(
+    "choice",
+    "Not split into chapters: this video can't be cut there without re-encoding it. To split it anyway, set “{choice}” to “{value}” and download it again",
+    { choice: ChoiceKey.strict, value: OwnText },
+  ),
   container_replaced: c(
     "choice",
     "Made as {used}: the picture can't go into {asked} without re-encoding",
@@ -1956,6 +1964,7 @@ export const endingNotices = [
   "live_gap",
   "segments_missing",
   "not_split",
+  "not_split_on_keyframes",
   "not_honored",
   "taken_as_served",
   "no_h264",

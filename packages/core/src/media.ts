@@ -331,6 +331,10 @@ export type MediaNotice =
   | { readonly code: "loudness_not_tagged"; readonly params: { readonly container: string } }
   | { readonly code: "not_split"; readonly params: Record<string, never> }
   | {
+      readonly code: "not_split_on_keyframes";
+      readonly params: { readonly choice: "cut"; readonly value: "exact" };
+    }
+  | {
       readonly code: "converted_larger" | "converted_smaller";
       readonly params: {
         readonly to: Encode["codec"];
@@ -406,7 +410,8 @@ export interface SplitInput {
   readonly loudness?: true; // even loudness's tags, each file measured on its own
 }
 // The files a split made in the work folder, in order; none when what the
-// pass kept holds fewer than two chapters, with the notice `not_split`.
+// pass kept holds fewer than two chapters, with the notice `not_split`, or
+// its picture has no keyframe to cut two on, `not_split_on_keyframes`.
 export interface Split {
   readonly files: ReadonlyArray<{
     readonly path: string;
@@ -3344,11 +3349,13 @@ export const makeMedia = Effect.fn(function* (
                   run,
                 })).times.map((k) => k + starts);
           const planned = chapterFiles(shifted, length, keyframes);
-          if (planned.length === 0)
-            return {
-              files: [],
-              notices: [{ code: "not_split", params: {} }],
-            } satisfies Split;
+          if (planned.length === 0) {
+            const exactly = chapterFiles(shifted, length).length > 0;
+            const why: MediaNotice = exactly
+              ? { code: "not_split_on_keyframes", params: { choice: "cut", value: "exact" } }
+              : { code: "not_split", params: {} };
+            return { files: [], notices: [why] } satisfies Split;
+          }
           if (exact) {
             const l = yield* host.lease("cpu", yield* now);
             if ("code" in l) return yield* Effect.fail({ _tag: "slot" as const, hold: l });

@@ -3008,6 +3008,33 @@ describe("Media with the real FFmpeg", () => {
     }),
   );
 
+  // Bug: its notice said that it held fewer than two chapters.
+  it.live(
+    "leaves a video whose one keyframe is its first whole, saying why, and splits it where the cut is exact",
+    () =>
+      Effect.gen(function* () {
+        const one = path.join(tempFolder("one-keyframe"), "one.mp4");
+        run([
+          "-i",
+          s("clip.mp4"),
+          "-c:v",
+          "libx264",
+          "-g",
+          "9999",
+          "-sc_threshold",
+          "0",
+          "-c:a",
+          "copy",
+          one,
+        ]);
+        expect(yield* splitInto({ path: one })).toEqual({
+          files: [],
+          notices: [{ code: "not_split_on_keyframes", params: { choice: "cut", value: "exact" } }],
+        });
+        expect((yield* splitInto({ path: one, cut: "exact" })).files).toHaveLength(3);
+      }),
+  );
+
   // CI's machines have no graphics card, so each card's trial fails there,
   // and conversions run on the processor; a computer with a card passes its own.
   it.live("lists the graphics cards' encoders the shipped FFmpeg has, and tries each once", () =>
