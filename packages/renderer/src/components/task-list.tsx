@@ -2324,6 +2324,8 @@ export function BulkBar({
     const left = a.leftOut ? x.t("queue.leftOut", { count: a.leftOut.count }) : undefined;
     return [reached, left].filter((p) => p !== undefined).join(" · ");
   };
+  // Nothing for an action that takes every row, nor where none it takes is read yet.
+  const hintOf = (a: Action) => (every(a) ? "" : named(a));
   const button = (a: Action) => {
     const props = {
       size: "sm" as const,
@@ -2334,12 +2336,13 @@ export function BulkBar({
       focusableWhenDisabled: true,
       press: () => onRun(a),
     };
-    return every(a) ? (
+    const hint = hintOf(a);
+    return hint === "" ? (
       <WorkingButton key={a.code} {...props}>
         {text(a)}
       </WorkingButton>
     ) : (
-      <Hinted key={a.code} hint={named(a)} render={<WorkingButton {...props} />}>
+      <Hinted key={a.code} hint={hint} render={<WorkingButton {...props} />}>
         {text(a)}
       </Hinted>
     );
@@ -2356,12 +2359,12 @@ export function BulkBar({
         if (!a.confirm && !opensPane(a) && !list.working) onDeselect();
       }}
     >
-      {every(a) ? (
+      {hintOf(a) === "" ? (
         text(a)
       ) : (
         <span className="flex flex-col">
           {text(a)}
-          <span className="text-xs text-muted-foreground">{named(a)}</span>
+          <span className="text-xs text-muted-foreground">{hintOf(a)}</span>
         </span>
       )}
     </DropdownMenuItem>
