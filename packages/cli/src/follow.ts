@@ -1812,12 +1812,38 @@ const unreadLines = (names: Read<typeof PlanAnswer>["planned"][number]["names"])
   ];
 };
 
-// What a look-up found of one task: its title, and for a list its kind,
-// the channel's tab it is and how many entries it holds, as the question
-// the look-up opened says them.
+// Each file a plan names, by what it is and its path.
+const namedLines = (names: Read<typeof PlanAnswer>["planned"][number]["names"]) =>
+  names.map((n) => {
+    // A field the probe hasn't read yet shows as `<field>`.
+    const segment = (x: Obj) =>
+      x["field"] !== undefined && x["state"] !== "present"
+        ? `<${String(x["field"])}>`
+        : String(x["text"]);
+    return say("follow.output", {
+      output: n.output,
+      fallback: n.output.replaceAll("_", " "),
+      path: String(
+        n.path ??
+          (n.cleaned || n.shortened ? n.stem : undefined) ??
+          n.segments.map((x) => segment(x as Obj)).join(""),
+      ),
+    });
+  });
+
+// Whether the link of `task`, looked up, leads straight to a file.
+const isFile = (task: Obj) => (task["summary"] as Obj | undefined)?.["sort"] !== undefined;
+// What a look-up found of one task: its title, for a file what it is and
+// where it goes, as the plan of the question the look-up opened has it, and
+// for a list its kind, the channel's tab it is and how many entries it
+// holds, as that question says them.
 const lookedUpText = (task: Obj, w: Wording): string => {
   const lines = [recordName(task, w)];
   lines.push(...fileLines(task, w).map((l) => `  ${l}`));
+  const plan = (stateOf(task).fields["question"] as Obj | undefined)?.["plan"];
+  if (isFile(task) && plan !== undefined)
+    for (const p of read(PlanAnswer, plan).planned)
+      lines.push(...namedLines(p.names).map((l) => `  ${l}`));
   for (const p of entriesPrompts(task)) {
     const list = (p["list"] as Obj | undefined) ?? {};
     if (typeof list["kind"] === "string")
@@ -1842,25 +1868,39 @@ const lookedUpText = (task: Obj, w: Wording): string => {
 
 // `plan --look-up`: the plan's Look up, which the core holds for this
 // command's session and removes when it ends, waited on until each link
-// is looked up, then what each holds.
-const lookUp = (answer: Read<typeof PlanAnswer>) =>
+// is looked up, then what each holds. `print` says the plan, less the inputs at
+// the indexes it is given. For a person that waits for the look-up, since the
+// plan of a link to a file is a video's until then, and leaves those links out;
+// a program has the plan at once, whole.
+const lookUp = <R>(
+  answer: Read<typeof PlanAnswer>,
+  print: (files: ReadonlySet<number>) => Effect.Effect<void, never, R>,
+) =>
   Effect.gen(function* () {
     const core = yield* Core;
     const w = yield* Wording;
+    const asJson = yield* Json;
+    const all = print(new Set());
     const action = (answer.actions ?? []).find((a) => a.code === "look_up");
+    if (asJson || action === undefined) yield* all;
     if (action === undefined) {
       yield* emit("error", { code: "nothing_to_look_up" }, () => say("follow.nothingToLookUp"));
       return yield* new Exit({ code: exitCodes.failed });
     }
-    const sent = forward(action.call as never, []);
-    const report = read(AddReport, yield* core.call(sent.method, sent.payload));
-    // Refused whole: the plan above says why each link was left out.
-    if (report.add === undefined) return yield* new Exit({ code: exitCodes.failed });
-    const wait = read(WaitAnswer, yield* core.call("wait", { ref: report.add }));
-    for (const t of report.tasks) {
-      const task = (yield* core.call("get", { ref: t.ref })) as Obj;
-      yield* emit("record", task, () => lookedUpText(task, w));
-    }
+    const looked = Effect.gen(function* () {
+      const sent = forward(action.call as never, []);
+      const report = read(AddReport, yield* core.call(sent.method, sent.payload));
+      // Refused whole: the plan says why each link was left out.
+      if (report.add === undefined) return yield* new Exit({ code: exitCodes.failed });
+      const wait = read(WaitAnswer, yield* core.call("wait", { ref: report.add }));
+      const found = yield* Effect.forEach(report.tasks, (t) =>
+        Effect.map(core.call("get", { ref: t.ref }), (r) => ({ input: t.input, task: r as Obj })),
+      );
+      return { report, wait, found };
+    });
+    const { report, wait, found } = yield* asJson ? looked : Effect.tapError(looked, () => all);
+    if (!asJson) yield* print(new Set(found.filter((f) => isFile(f.task)).map((f) => f.input)));
+    for (const { task } of found) yield* emit("record", task, () => lookedUpText(task, w));
     // A looked-up link waits on the person's Download: that is its end here.
     const code = exitOf(wait, report.outcome);
     if (code !== exitCodes.done && code !== exitCodes.onPerson) return yield* new Exit({ code });
@@ -1985,66 +2025,57 @@ export const planCommand = (view: SchemaView) => {
             `  ${say("follow.unsaidAll", { images, command: add("all") })}`,
           ];
         };
-        yield* emit("plan", json, () =>
-          answer.planned
-            .map((p) =>
-              leftOut(p) !== undefined
-                ? [
-                    String((p.input!.input as Obj)["url"] ?? (p.input!.input as Obj)["path"] ?? ""),
-                    `  ${say("report.skipped", { why: leftOut(p)! })}`,
-                  ].join("\n")
-                : [
-                    ...verdictLines(p.input),
-                    ...(lookingUp
-                      ? unsaidLines(p.input)
-                          .slice(1)
-                          .map((l) => l.trimStart())
-                      : unsaidLines(p.input)),
-                    ...(p.profile === null || p.profileFrom === undefined
-                      ? []
-                      : [
-                          say("follow.profile", {
-                            why: profileFromText(wordsFor(), p.profileFrom, {
-                              profile: w.name.profile(p.profile.key),
-                              site: w.name.site(p.line?.site ?? ""),
-                            }),
-                          }),
-                        ]),
-                    ...p.names.map((n) => {
-                      // A field the probe hasn't read yet shows as `<field>`.
-                      const segment = (x: Obj) =>
-                        x["field"] !== undefined && x["state"] !== "present"
-                          ? `<${String(x["field"])}>`
-                          : String(x["text"]);
-                      return say("follow.output", {
-                        output: n.output,
-                        fallback: n.output.replaceAll("_", " "),
-                        path: String(
-                          n.path ??
-                            (n.cleaned || n.shortened ? n.stem : undefined) ??
-                            n.segments.map((x) => segment(x as Obj)).join(""),
-                        ),
-                      });
-                    }),
-                    ...p.names.flatMap((n) =>
-                      (["taken", "cleaned", "shortened"] as const).flatMap((r) =>
-                        n[r]
-                          ? [`  ${wordsFor()(codeKey("fileName", r), { defaultValue: r })}`]
-                          : [],
+        const print = (files: ReadonlySet<number>) =>
+          emit("plan", json, () =>
+            answer.planned
+              .filter((_, n) => !files.has(n))
+              .map((p) =>
+                leftOut(p) !== undefined
+                  ? [
+                      String(
+                        (p.input!.input as Obj)["url"] ?? (p.input!.input as Obj)["path"] ?? "",
                       ),
-                    ),
-                    ...(lookingUp ? [] : unreadLines(p.names)),
-                    ...p.needs.map((x) => `  ${say("follow.needs", { what: w.code("need", x) })}`),
-                    ...p.notices.flatMap((x) =>
-                      noticeLines(w, x as unknown as Obj).map((l) => `  ${l}`),
-                    ),
-                    ...picksText(p.picks as ReadonlyArray<Obj> | undefined, w),
-                    ...decidedLegend(p.picks as ReadonlyArray<Obj> | undefined),
-                  ].join("\n"),
-            )
-            .join("\n"),
-        );
-        if (lookingUp) yield* lookUp(answer);
+                      `  ${say("report.skipped", { why: leftOut(p)! })}`,
+                    ].join("\n")
+                  : [
+                      ...verdictLines(p.input),
+                      ...(lookingUp
+                        ? unsaidLines(p.input)
+                            .slice(1)
+                            .map((l) => l.trimStart())
+                        : unsaidLines(p.input)),
+                      ...(p.profile === null || p.profileFrom === undefined
+                        ? []
+                        : [
+                            say("follow.profile", {
+                              why: profileFromText(wordsFor(), p.profileFrom, {
+                                profile: w.name.profile(p.profile.key),
+                                site: w.name.site(p.line?.site ?? ""),
+                              }),
+                            }),
+                          ]),
+                      ...namedLines(p.names),
+                      ...p.names.flatMap((n) =>
+                        (["taken", "cleaned", "shortened"] as const).flatMap((r) =>
+                          n[r]
+                            ? [`  ${wordsFor()(codeKey("fileName", r), { defaultValue: r })}`]
+                            : [],
+                        ),
+                      ),
+                      ...(lookingUp ? [] : unreadLines(p.names)),
+                      ...p.needs.map(
+                        (x) => `  ${say("follow.needs", { what: w.code("need", x) })}`,
+                      ),
+                      ...p.notices.flatMap((x) =>
+                        noticeLines(w, x as unknown as Obj).map((l) => `  ${l}`),
+                      ),
+                      ...picksText(p.picks as ReadonlyArray<Obj> | undefined, w),
+                      ...decidedLegend(p.picks as ReadonlyArray<Obj> | undefined),
+                    ].join("\n"),
+              )
+              .join("\n"),
+          );
+        yield* lookingUp ? lookUp(answer, print) : print(new Set());
       }).pipe(Effect.catchTag("Refused", (r) => refused(r, { inputs: "link" }))),
   ).pipe(Command.withDescription("Show what adding these would make, without adding them"));
 };

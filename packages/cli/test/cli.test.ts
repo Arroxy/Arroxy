@@ -6410,7 +6410,7 @@ it("task limit-speed sends --speed-limit at its slot, 2M as bytes per second and
 
 // Hand-written, modeled on PlanAnswer (plan.ts) with its Look up, and on a
 // look-up's task (records.ts) waiting on its list question.
-it("plan --look-up sends the plan's Look up, waits for it, and prints what each link holds: its title, and a list's kind, tab and size, its plan saying nothing is known only once looked up; with nothing to look up it says so and fails; the help's example of seeing what a link holds looks it up", async () => {
+it("plan --look-up sends the plan's Look up, waits for it, and prints what each link holds: its title, and a list's kind, tab and size, its plan saying nothing is known only once looked up, and for a link to a file no plan but where the file goes; with nothing to look up it says so and fails; the help's example of seeing what a link holds looks it up", async () => {
   const url = "https://x.test/@channel/shorts";
   const lookUpCall = { _tag: "add", inputs: [{ _tag: "link", url }], facts: { lookUp: true } };
   const plan = (actions: ReadonlyArray<object>) => ({
@@ -6457,23 +6457,25 @@ it("plan --look-up sends the plan's Look up, waits for it, and prints what each 
       },
     ),
   };
+  const added = {
+    outcome: "created",
+    add: { _tag: "add", key: "k" },
+    tasks: [{ ref: task7.ref, input: 0, state: { _tag: "queued" } }],
+    skipped: [],
+    notices: [],
+  };
+  const waited = {
+    settled: true,
+    groups: [],
+    onPerson: { count: 1, of: { _tag: "task", where: {} }, tasks: [] },
+  };
   const r = await run(["plan", "--look-up", url], (m) =>
     m === "plan"
       ? plan([{ code: "look_up", message: "Look up", call: lookUpCall }])
       : m === "add"
-        ? {
-            outcome: "created",
-            add: { _tag: "add", key: "k" },
-            tasks: [{ ref: task7.ref, input: 0, state: { _tag: "queued" } }],
-            skipped: [],
-            notices: [],
-          }
+        ? added
         : m === "wait"
-          ? {
-              settled: true,
-              groups: [],
-              onPerson: { count: 1, of: { _tag: "task", where: {} }, tasks: [] },
-            }
+          ? waited
           : looked,
   );
   expect(r.code).toBe(0);
@@ -6491,6 +6493,46 @@ it("plan --look-up sends the plan's Look up, waits for it, and prints what each 
   expect(text).toContain(
     `the whole list, if it is one: arroxy add --how-many all ${shellWord(url)}`,
   );
+
+  // The plan of a link to a file, made before the look-up, would name a video's.
+  const zip = "https://x.test/setup-9.zip";
+  const plannedOf = (input: object, path?: string) => ({
+    ...plan([]).planned[0],
+    ...(path === undefined ? {} : { names: [{ output: "media", segments: [], path }] }),
+    input: { input, taken: true, actions: [] },
+  });
+  const filed = (m: string) =>
+    m === "plan"
+      ? {
+          planned: [plannedOf({ _tag: "link", url: zip })],
+          actions: [{ code: "look_up", message: "Look up", call: lookUpCall }],
+        }
+      : m === "add"
+        ? added
+        : m === "wait"
+          ? waited
+          : {
+              ...asks(
+                { ...task7, name: "setup-9.zip", message: "setup-9.zip: Looked up" },
+                {
+                  prompts: [],
+                  plan: {
+                    planned: [plannedOf({ _tag: "link", url: zip }, "/d/setup-9.zip")],
+                    actions: [],
+                  },
+                },
+              ),
+              summary: { title: "setup-9.zip", sort: "archive", size: 3_100_000 },
+            };
+  const file = await run(["plan", "--look-up", zip], filed);
+  expect(file.printed).not.toContain("<title>");
+  expect(file.printed).toMatch(/^setup-9\.zip[^]*download: \/d\/setup-9\.zip\n$/);
+  // A look-up that fails still leaves the plan.
+  const cut = await run(["plan", "--look-up", zip], (m) =>
+    m === "add" ? new ConnectError({ code: "none_running", message: "none running" }) : filed(m),
+  );
+  expect(cut.code).not.toBe(0);
+  expect(cut.printed).toContain("<title>");
 
   const none = await run(["plan", "--look-up", url], () => plan([]));
   expect(none.code).toBe(1);
