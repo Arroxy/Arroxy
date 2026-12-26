@@ -388,13 +388,24 @@ it.effect(
 );
 
 it.effect(
-  "a post's download takes the picked pictures by their addresses, asking no page again",
+  "a post's download takes the picked pictures by their addresses, asking no page again, and each is one address to gallery-dl whatever the page wrote",
   () =>
     Effect.gen(function* () {
-      const { data } = yield* looked(post, {
+      // In a file of links, gallery-dl reads a line that begins with `-` as an
+      // option and cuts one at a space before a `#`.
+      const written: Record<string, (url: string) => string> = {
+        "1_n": (url) => `${url}&a=b #c\n-skip=false`,
+        "2_n": () => "-skip=false",
+      };
+      const { data, offer } = yield* looked(post, {
         site: () => ({ body: pageOf(story("12", [album("12", 3, "1")])) }),
-        tool: () => pictures(["1", "2", "3"]),
+        tool: () =>
+          pictures(["1", "2", "3"]).map((m) => {
+            const [type, url, k] = m as [number, string, { readonly filename: string }];
+            return type === 3 ? [type, written[k.filename]?.(url) ?? url, k] : m;
+          }),
       });
+      expect(offer!.skipped).toEqual(["#2"]);
       const folder = fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-fb-files-"));
       const w = yield* running(
         {
@@ -430,6 +441,10 @@ it.effect(
           { parts: ["image:3"], path: path.join(folder, "3_n.jpg") },
         ],
       });
+      expect(w.calls[0]!.input!.trim().split("\n")).toEqual([
+        "https://scontent.example/1_n.jpg?oe=7FFFFFFF&a=b%20#c-skip=false",
+        "https://scontent.example/3_n.jpg?oe=7FFFFFFF",
+      ]);
       expect(w.asked).toEqual([]);
       expect(w.calls.flatMap((c) => c.args).filter((a) => a.includes("facebook.com"))).toEqual([]);
       fs.rmSync(folder, { recursive: true, force: true });

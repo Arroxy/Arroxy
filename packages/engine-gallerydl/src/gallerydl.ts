@@ -1560,6 +1560,15 @@ const facebookPost = (
     }),
   );
 
+// A picture's address as its page wrote it, in the one form a request sends, or
+// undefined for what is no web address.  The download hands it to gallery-dl as
+// a line of a file, where one with a line break would be two lines, a space
+// before a `#` would end it, and a line that begins with `-` is an option.
+const webAddress = (said: string | undefined) => {
+  const url = URL.parse(said ?? "");
+  return url !== null && /^https?:$/.test(url.protocol) ? url.href : undefined;
+};
+
 // Looks up what a Facebook link names.
 const probeFacebook = (
   spawner: Spawner["Service"],
@@ -1602,7 +1611,10 @@ const probeFacebook = (
           `1-${most}`,
           `${FACEBOOK}/${from}`,
         ],
-        (m) => (m.type === 3 && m.url !== "" ? onFile(num(m.kwdict, "num") ?? 1, m) : Effect.void),
+        (m) => {
+          const url = m.type === 3 ? webAddress(m.url) : undefined;
+          return url === undefined ? Effect.void : onFile(num(m.kwdict, "num") ?? 1, { ...m, url });
+        },
       ).pipe(
         // Facebook has one answer for what was removed and what it keeps from
         // this visitor.
