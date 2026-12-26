@@ -57,6 +57,7 @@ import type { SongTags } from "@arroxy/engine/processor";
 import { type Catalog, counted, type ListKind, type PartKind } from "@arroxy/engine/values";
 import { catalogFields, NameField } from "@arroxy/contract/values";
 import {
+  DRIVE_WAITS,
   folderFailure,
   type FolderState,
   joinRecorded,
@@ -80,7 +81,15 @@ import {
 } from "./names.ts";
 import { fromRfc3339, type Micros, now, rfc3339 } from "./time.ts";
 import { makeTranscripts, type Outcome } from "./transcripts.ts";
-import { type Files, type FileStat, isOffline, LostBytes, Offline, saysNothing } from "./files.ts";
+import {
+  type Files,
+  type FileStat,
+  isDriveError,
+  isOffline,
+  LostBytes,
+  Offline,
+  saysNothing,
+} from "./files.ts";
 import { type Change, itemKeyOf, itemOfKey } from "./hub.ts";
 import type { ResultWhere as ResultWhereSchema } from "@arroxy/contract/refs";
 import { Format } from "@arroxy/contract/plan";
@@ -670,7 +679,17 @@ export type Delivered =
   | { readonly _tag: "missing"; readonly from: string }
   // The folder's volume stopped answering: what was moved stays journaled,
   // and the next delivery takes it up.
-  | { readonly _tag: "offline"; readonly folder: string };
+  | { readonly _tag: "offline"; readonly folder: string }
+  // The drive reported an error: the files go back to the work folder where
+  // it lets them, and the delivery is tried again at `until`, or, without it,
+  // was given up after `DRIVE_WAITS`.  `output`: the error's own words; `lost`: the work files,
+  // once given up, that the drive may not have whole, to be made again.
+  | {
+      readonly _tag: "drive_error";
+      readonly until?: Micros;
+      readonly output: string;
+      readonly lost?: ReadonlyArray<string>;
+    };
 // A list's own files delivered into its folder, which make no result.
 export type DeliveredToList =
   | ({ readonly _tag: "delivered" } & Moved)
@@ -2325,6 +2344,11 @@ export const makeLibrary = (
       return yield* Effect.fail(new Offline({ path: r.path }));
     });
 
+  // The members of each task's delivery found at their names already, by work
+  // file, while their rows stand.  Such a file may be the person's own, so it
+  // is never moved back (`takeBack`).
+  const adopted = new Map<string, Set<string>>();
+
   const markMoved = (task: string, f: Src) =>
     Effect.gen(function* () {
       const source = f.within;
@@ -2337,6 +2361,7 @@ export const makeLibrary = (
     Effect.gen(function* () {
       const source = f.within;
       if (was === null) {
+        adopted.get(task)?.delete(source);
         yield* sql`DELETE FROM library_making_files WHERE task = ${task} AND source = ${source}`;
         return;
       }
@@ -2497,9 +2522,13 @@ export const makeLibrary = (
       if (r !== undefined) {
         const from = r.was ?? f.at;
         const st = yield* disk.stat(r.dest);
+        // As FAT leaves a file renamed right before its drive went.
+        const emptied = (x: FileStat | undefined) => x?.size === 0 && r.size > 0;
         const holds =
           st !== undefined &&
-          (r.moved === 1 || (st.size === r.size && (yield* disk.hash(r.dest)) === r.hash));
+          (r.moved === 1
+            ? !emptied(st)
+            : st.size === r.size && (yield* disk.hash(r.dest)) === r.hash);
         if (holds) {
           // The source of a finished link goes; a rename left none.
           yield* disk.remove(from);
@@ -2516,6 +2545,10 @@ export const makeLibrary = (
           yield* markMoved(task, f);
           return { at: r.dest, placed: true, hash: r.hash, size: r.size } as const;
         }
+        // Emptied, where it was moved or back at its work file (`takeBack`),
+        // it goes, to be made again: judged while the row still says so.
+        if (r.moved === 1 && emptied(st)) yield* disk.removeIfEmpty(r.dest);
+        if (r.was === null && emptied(yield* disk.stat(f.at))) yield* disk.remove(f.at);
         // The name now holds something else: the reservation goes.
         yield* unreserve(task, f, r.was);
         if (r.was !== null) return { at: r.was, placed: true, hash: r.hash, size: r.size } as const;
@@ -2552,7 +2585,7 @@ export const makeLibrary = (
         // records, as a delivery given up after its move left it: adopted
         // there, never copied beside it (`deliver`, "Delivery never replaces
         // a file it didn't write").
-        const adopted = new Set<Member>();
+        const found = new Set<Member>();
         const dirs = new Set(want.map((g) => path.dirname(destOf(stem, g.f))));
         if (chapters) dirs.add(path.dirname(stem));
         for (const dir of dirs) {
@@ -2572,7 +2605,7 @@ export const makeLibrary = (
           for (const g of want) {
             const dest = destOf(stem, g.f);
             if (path.dirname(dest) !== dir || !taken.has(clashKey(path.basename(dest)))) continue;
-            if (!g.placed && dest !== g.at && (yield* holdsUnrecorded(dest, g))) adopted.add(g);
+            if (!g.placed && dest !== g.at && (yield* holdsUnrecorded(dest, g))) found.add(g);
             else return false;
           }
         }
@@ -2597,7 +2630,7 @@ export const makeLibrary = (
               stem_number = ${number}, stem_shortened = ${shortened ? 1 : 0} WHERE task = ${task}`;
             for (const g of want) {
               const k = keys.get(g)!;
-              if (adopted.has(g))
+              if (found.has(g))
                 yield* sql`
                   INSERT INTO library_making_files (task, source, volume, dest, hash, size, placeholder, moved)
                   VALUES (${task}, ${k.source}, ${k.volume}, ${k.dest}, ${g.hash}, ${g.size}, 0, 1)`;
@@ -2614,7 +2647,8 @@ export const makeLibrary = (
         );
         // Its own copy goes; a crash before that leaves a row its next try
         // settles the same way.
-        for (const g of adopted) {
+        for (const g of found) {
+          adopted.set(task, (adopted.get(task) ?? new Set()).add(g.f.within));
           yield* disk.remove(g.at);
           g.at = destOf(stem, g.f);
           g.placed = true;
@@ -2687,6 +2721,42 @@ export const makeLibrary = (
       return "moved" as const;
     });
 
+  // The tasks whose drive failed as their files' names were put on it.
+  const unsureNames = new Set<string>();
+  // Moves the members it placed back to their work files, to be named anew:
+  // the drive may have lost the names they have, though a later flush of them
+  // succeeds (`syncNames`).  One found at its name (`adopted`) stays.
+  const takeBack = (task: string, group: ReadonlyArray<Member>) =>
+    Effect.gen(function* () {
+      const back = group.filter((g) => g.placed && !adopted.get(task)?.has(g.f.within));
+      // All of them first: once one can't go back, or a crash comes, each name
+      // is trusted only as far as its file's hash says (`settleMove`).
+      const sources = JSON.stringify(back.map((g) => g.f.within));
+      yield* sql`UPDATE library_making_files SET moved = 0, placeholder = 0
+        WHERE task = ${task} AND source IN (SELECT value FROM json_each(${sources}))`;
+      for (const g of back) {
+        yield* disk.rename(g.at, g.f.at);
+        yield* disk.syncRenamed(g.f.at);
+        yield* sql`DELETE FROM library_making_files
+          WHERE task = ${task} AND source = ${g.f.within}`;
+        g.at = g.f.at;
+        g.placed = false;
+      }
+      unsureNames.delete(task);
+    });
+
+  // The work files whose move back `takeBack` couldn't put on the drive,
+  // which are removed: once the task gives up, no row is left to tell a whole
+  // one from one the drive left empty.  All of them where the rows can't be read.
+  const unsureWork = (task: string, files: ReadonlyArray<WorkFile>) =>
+    Effect.gen(function* () {
+      const rows = yield* sql<{ source: string }>`
+        SELECT source FROM library_making_files WHERE task = ${task} AND moved = 0`;
+      const unsure = files.filter((f) => rows.some((r) => r.source === f.within));
+      for (const f of unsure) yield* Effect.ignore(disk.remove(f.at));
+      return unsure.map((f) => f.at);
+    }).pipe(Effect.orElseSucceed(() => files.map((f) => f.at)));
+
   // The moves a task that gave up left behind: a file that reached its
   // name stays, as delivered files do, and only our own empty placeholder
   // is taken back; the journal rows go, but a replace's still journaled,
@@ -2695,6 +2765,8 @@ export const makeLibrary = (
     Effect.gen(function* () {
       // A delivery Library has taken on settles its own moves.
       if ((yield* sql`SELECT 1 FROM library_delivering WHERE task = ${task}`).length > 0) return;
+      adopted.delete(task);
+      unsureNames.delete(task);
       const rows = yield* sql<{ volume: string; dest: string; placeholder: number; moved: number }>`
         SELECT volume, dest, placeholder, moved FROM library_making_files WHERE task = ${task}
           AND (result IS NULL OR result NOT IN (SELECT result FROM library_replacing WHERE task = ${task}))`;
@@ -7695,6 +7767,52 @@ export const makeLibrary = (
       return { request: { ...request, files } as RequestOf<WorkFile> };
     });
   const runs = new Map<string, Run>();
+  // The errors in a row its drive gave each result's delivery, and when the
+  // last is tried again.  A restart starts them over.
+  const driveErrors = new Map<
+    string,
+    { readonly epoch: number; readonly met: number; readonly until: Micros }
+  >();
+  // How a result's delivery ended, an error of its drive as one to try again
+  // after the next of `DRIVE_WAITS`, or past the last as given up.  One met
+  // before its wait was over, as by Try now, leaves that wait as it was.
+  const orDriveError = <A>(
+    state: Run,
+    task: string,
+    files: ReadonlyArray<WorkFile>,
+    exit: Exit.Exit<A, unknown>,
+  ): Effect.Effect<Exit.Exit<A | Extract<Delivered, { _tag: "drive_error" }>, unknown>> =>
+    Effect.gen(function* () {
+      const e = Exit.isSuccess(exit) ? undefined : Cause.squash(exit.cause);
+      if (!state.result || !isDriveError(e)) {
+        // A drive that leaves and comes back, or a file made again, doesn't
+        // start the waits over.
+        const goesOn =
+          Exit.isSuccess(exit) && ["offline", "missing"].includes((exit.value as Delivered)._tag);
+        if (!goesOn) {
+          driveErrors.delete(task);
+          adopted.delete(task);
+        }
+        return exit;
+      }
+      const output = e instanceof Error ? e.message : String(e);
+      const at = yield* now;
+      const last = driveErrors.get(task);
+      const had = last?.epoch === state.epoch ? last : undefined;
+      if (had !== undefined && at < had.until)
+        return Exit.succeed({ _tag: "drive_error", until: had.until, output } as const);
+      const met = had?.met ?? 0;
+      const wait = DRIVE_WAITS[met];
+      if (wait === undefined) {
+        driveErrors.delete(task);
+        adopted.delete(task);
+        const lost = unsureNames.has(task) ? yield* unsureWork(task, files) : [];
+        unsureNames.delete(task);
+        return Exit.succeed({ _tag: "drive_error", output, lost } as const);
+      }
+      driveErrors.set(task, { epoch: state.epoch, met: met + 1, until: at + wait });
+      return Exit.succeed({ _tag: "drive_error", until: at + wait, output } as const);
+    });
   let landed: (l: Landed) => Effect.Effect<void> = () => Effect.void;
   const run = (
     task: string,
@@ -7706,6 +7824,10 @@ export const makeLibrary = (
       const state: Run = { owned, stopped: false, epoch, result: request.to === "result" };
       runs.set(task, state);
       undropped.delete(task);
+      // Started before its wait was over, which would only try it once more.
+      const wait = parked.get(task)?.fiber;
+      parked.delete(task);
+      if (wait !== undefined) yield* Fiber.interrupt(wait);
       // Before the attempt looks at any volume: a drive that answers again
       // while it runs ends the wait to try it again (`retryLater`).
       const since = host.mountsSeen();
@@ -7743,14 +7865,23 @@ export const makeLibrary = (
             if (runs.get(task) === state) runs.delete(task);
             return;
           }
-          const exit = yield* Effect.exit(body);
+          const exit = yield* Effect.flatMap(Effect.exit(body), (x) =>
+            orDriveError(state, task, r?.files ?? [], x),
+          );
           // Stopped before it was Library's, or by a drain: its record, if
           // any, finishes it at the next start.
           if (Exit.hasInterrupts(exit)) {
             if (runs.get(task) === state) runs.delete(task);
             return;
           }
-          const offline = Exit.isSuccess(exit) && exit.value._tag === "offline";
+          const end = Exit.isSuccess(exit) ? exit.value : undefined;
+          // How long until it is tried again, its record kept meanwhile.
+          const again =
+            end?._tag === "offline"
+              ? RETRY_MS
+              : end?._tag === "drive_error" && end.until !== undefined
+                ? Math.max(0, end.until - (yield* now)) / 1000
+                : undefined;
           // Its own outcome's place, never a later run's the landing started.
           const settle = () => void (concluding.get(task) === state && concluding.delete(task));
           yield* Effect.uninterruptible(
@@ -7758,27 +7889,25 @@ export const makeLibrary = (
               // Until its record goes, no resume takes it up again.
               concluding.set(task, state);
               if (runs.get(task) === state) runs.delete(task);
-              if (!offline) yield* dropRecord(task, epoch);
+              if (again === undefined) yield* dropRecord(task, epoch);
               // An outcome that holds no result for the epoch, a missing file
               // or a failure, leaves nothing in hand: a start its landing
               // causes, as the task makes the file again, runs.  A delivered
               // or held-up one stays in hand until Tasks has heard it, so a
               // start meanwhile runs no second delivery (`startDelivery`).
-              const holds =
-                Exit.isSuccess(exit) &&
-                (exit.value._tag === "delivered" || exit.value._tag === "offline");
-              if (!holds) settle();
+              if (again === undefined && end?._tag !== "delivered") settle();
               yield* landed({ task, epoch, request, exit });
             }).pipe(Effect.ignore, Effect.ensuring(Effect.sync(settle))),
           );
-          // A volume that stopped answering: the record stays, and Library
-          // tries again after a while, whatever became of its task.
-          if (offline) yield* retryLater(task, since);
+          // A volume that stopped answering, or a drive that reported an
+          // error: the record stays, and Library tries again after a while,
+          // whatever became of its task.
+          if (again !== undefined) yield* retryLater(task, since, again);
         }),
       );
     });
-  // The deliveries a quiet volume held up, each waiting in a fiber of its
-  // own (`retryLater`), which a drain interrupts.
+  // The deliveries a quiet or failing drive held up, each waiting in a fiber
+  // of its own (`retryLater`), which a drain interrupts.
   const parked = new Map<string, { fiber?: Fiber.Fiber<void> }>();
   let drained = false;
   // The deliveries whose outcome is landing.
@@ -7820,10 +7949,10 @@ export const makeLibrary = (
         );
       }),
     );
-  // Tries a delivery a quiet volume held up again after a while, or as
+  // Tries a delivery its drive held up again after `within` ms, or as
   // soon as Host has seen a change since `since`, as a drive answering
   // again, unless its task delivered it meanwhile.
-  const retryLater = (task: string, since: number): Effect.Effect<void> =>
+  const retryLater = (task: string, since: number, within = RETRY_MS): Effect.Effect<void> =>
     Effect.gen(function* () {
       if (parked.has(task) || drained) return;
       const wait: { fiber?: Fiber.Fiber<void> } = {};
@@ -7832,7 +7961,7 @@ export const makeLibrary = (
       wait.fiber = yield* Effect.forkDetach(
         Effect.gen(function* () {
           yield* Effect.raceFirst(
-            Effect.sleep(Duration.millis(RETRY_MS)),
+            Effect.sleep(Duration.millis(within)),
             host.untilMountsChange(since),
           );
           yield* done;
@@ -7842,6 +7971,10 @@ export const makeLibrary = (
           const request = r === undefined ? undefined : requestOf(r.request);
           if (r === undefined || request === undefined || drained || inHand(task)) return;
           if ("offline" in (yield* resolveRequest(request))) return yield* retryLater(task, again);
+          // Its task may have begun or finished it while the drive was looked at.
+          const still = yield* sql`
+            SELECT 1 FROM library_delivering WHERE task = ${task} AND epoch = ${r.epoch}`;
+          if (still.length === 0 || drained || inHand(task)) return;
           yield* run(task, r.epoch, request, true);
         }).pipe(Effect.ignore, Effect.ensuring(done)),
       );
@@ -8437,6 +8570,7 @@ export const makeLibrary = (
           if (s === undefined) return { _tag: "missing", from: f.at } as const;
           group.push({ f, ...s });
         }
+        if (unsureNames.has(task)) yield* takeBack(task, group);
         yield* own;
         // Each chapter's name, fitted to the volume's limit as it stands,
         // again whenever a refusal lowers it.
@@ -8628,7 +8762,15 @@ export const makeLibrary = (
         }
         // On the drive before a record says they are there, a delivery a
         // crash cut short included, whose files have their names already.
-        yield* disk.syncNames(group.map((g) => g.at));
+        yield* disk.syncNames(group.map((g) => g.at)).pipe(
+          Effect.tapError((e) => {
+            if (!isDriveError(e)) return Effect.void;
+            unsureNames.add(task);
+            // At once where the drive still does it, so that a Retry finds
+            // the files too; else the next try does.
+            return Effect.ignore(takeBack(task, group));
+          }),
+        );
         const id = randomId("r");
         // Every file sits beside the stem, or in a folder beside it, on its volume.
         const v = yield* host.volumeOf(path.dirname(stem));

@@ -44,6 +44,8 @@ export class Offline extends Data.TaggedError("Offline")<{ readonly path: string
 export const isOffline = (e: unknown): e is Offline => e instanceof Offline;
 /** Whether a write failed for want of room on its drive. */
 export const isFull = (e: unknown): boolean => codeOf(e) === "ENOSPC";
+/** Whether a call failed as one on a drive does that broke, is full or was made read-only for it. */
+export const isDriveError = (e: unknown): boolean => driveFailed.has(codeOf(e));
 /** Whether the OS refused a call its file, as in a folder closed to this user or on a read-only drive. */
 export const refusedByOs = (e: unknown) => ["EPERM", "EACCES", "EROFS"].includes(codeOf(e));
 // What a path itself can't give, whatever its drive does.
@@ -313,8 +315,7 @@ const noLinks = new Set(["EXDEV", "EPERM", "ENOTSUP", "EOPNOTSUPP", "ENOSYS", "E
 // What a drive answers a flush it can't do, and a file one it won't take.
 const unsyncable = new Set(["EINVAL", "ENOTSUP", "EOPNOTSUPP", "ENOSYS"]);
 const closedToFlush = new Set(["EPERM", "EACCES", "EBUSY", "EROFS"]);
-// What a drive that broke, is full or was made read-only for it answers a
-// flush.
+// What a drive that broke, is full or was made read-only for it answers.
 const driveFailed = new Set(["EIO", "ENXIO", "ENODEV", "ENOSPC", "EROFS"]);
 // What Windows answers a call on a file another program holds.
 // A folder whose last file is still going isn't empty yet.

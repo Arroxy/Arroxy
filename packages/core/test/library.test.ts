@@ -685,6 +685,114 @@ describe.skipIf(process.platform === "win32")("a finished file's name", () => {
       }),
   );
 
+  // As FAT leaves a file renamed right before its drive is pulled out: the first
+  // of two went back to the work folder, and the drive took no more.
+  // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+  it.effect.each([
+    ["back in the work folder", "out.mp4"],
+    ["still in the person's folder", "second.mp4"],
+  ] as const)(
+    "that a breaking drive may have lost never finishes a file the drive then left empty, %s, which is made again",
+    ([, emptied]) =>
+      Effect.gen(function* () {
+        const { library, folder, making, db, work } = yield* setup;
+        const from = work("t1");
+        const second = path.join(path.dirname(from), "second.mp4");
+        fs.mkdirSync(path.dirname(from), { recursive: true });
+        fs.writeFileSync(from, "fetched");
+        fs.writeFileSync(second, "fetched too");
+        const both = library.deliver(
+          "t1",
+          [
+            { output: "media", parts: ["picture"], from },
+            { output: "media", parts: ["sound:en"], from: second, suffix: " 2" },
+          ],
+          { engine: "fixture", identity: "anonymous", formats: [] },
+          2,
+          titleOnly("One"),
+          { container: "mp4" },
+        );
+        yield* library.begin(making("t1"), 1);
+        yield* db.sql`CREATE TEMP TRIGGER cut BEFORE DELETE ON library_making_files
+          BEGIN SELECT RAISE(ABORT, 'cut'); END`;
+        yield* Effect.exit(flushing(folder, saying("EIO"), both));
+        yield* db.sql`DROP TRIGGER cut`;
+        expect(filesIn(folder)).toEqual(["One 2.mp4"]);
+        fs.truncateSync(emptied === "out.mp4" ? from : path.join(folder, "One 2.mp4"));
+        expect(yield* both).toEqual({
+          _tag: "missing",
+          from: emptied === "out.mp4" ? from : second,
+        });
+      }),
+  );
+
+  // It may be the person's own, and what is in the work folder goes with it.
+  it.effect(
+    "that a breaking drive may have lost never takes away a file that was there before",
+    () =>
+      Effect.gen(function* () {
+        const { library, folder, making, attempt, work } = yield* setup;
+        fs.mkdirSync(folder, { recursive: true });
+        fs.writeFileSync(path.join(folder, "One.mp4"), "fetched");
+        yield* library.begin(making("t1"), 1);
+        const broke = flushing(folder, saying("EIO"), attempt("t1", "One", ""));
+        fs.mkdirSync(path.dirname(work("t1")), { recursive: true });
+        fs.writeFileSync(work("t1"), "fetched");
+        for (let tries = 0; tries < 2; tries++) {
+          expect(Exit.isSuccess(yield* Effect.exit(broke))).toBe(false);
+          expect(filesIn(folder)).toEqual(["One.mp4"]);
+        }
+      }),
+  );
+
+  it.effect(
+    "that a breaking drive may have lost never takes away a file that was there before, also once another of its download is made again",
+    () =>
+      Effect.gen(function* () {
+        const { folder, making, restart, db } = yield* setup;
+        const library = restart();
+        const landed = yield* Queue.unbounded<string>();
+        library.onLanded((l) =>
+          Queue.offer(landed, Exit.isSuccess(l.exit) ? l.exit.value._tag : "failed"),
+        );
+        const work = path.join(folder, ".arroxy-t1");
+        const make = (name: string, text: string) => {
+          fs.mkdirSync(work, { recursive: true });
+          fs.writeFileSync(path.join(work, name), text);
+        };
+        yield* library.begin(making("t1"), 1);
+        fs.mkdirSync(folder, { recursive: true });
+        fs.writeFileSync(path.join(folder, "One.mp4"), "theirs too");
+        make("out.mp4", "theirs too");
+        make("second.mp4", "fetched");
+        const tried = Effect.gen(function* () {
+          yield* library.startDelivery("t1", 1, {
+            to: "result",
+            work: { volume: "mount:usb", within: ".arroxy-t1" },
+            files: [
+              { output: "media", parts: ["picture"], from: "out.mp4" },
+              { output: "media", parts: ["sound:en"], from: "second.mp4", suffix: " 2" },
+            ],
+            fetched: { engine: "fixture", identity: "anonymous", formats: [] },
+            at: 2,
+            name: titleOnly("One"),
+            record: { container: "mp4" },
+          });
+          return yield* Queue.take(landed);
+        });
+        // The drive leaves the second empty as it goes back to the work folder.
+        yield* db.sql`CREATE TEMP TRIGGER cut BEFORE DELETE ON library_making_files
+          BEGIN SELECT RAISE(ABORT, 'cut'); END`;
+        expect(yield* flushing(folder, saying("EIO"), tried)).toBe("drive_error");
+        yield* db.sql`DROP TRIGGER cut`;
+        fs.truncateSync(path.join(work, "second.mp4"));
+        expect(yield* tried).toBe("missing");
+        make("second.mp4", "fetched");
+        expect(yield* flushing(folder, saying("EIO"), tried)).toBe("drive_error");
+        expect(fs.readFileSync(path.join(folder, "One.mp4"), "utf8")).toBe("theirs too");
+      }),
+  );
+
   // As some network shares answer.
   it.effect("that its folder can't flush still finishes the download", () =>
     Effect.gen(function* () {

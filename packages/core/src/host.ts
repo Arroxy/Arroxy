@@ -404,6 +404,9 @@ export const driveWriting = (folder: string, at: Micros): Hold => ({
   params: { path: folder },
 });
 
+/** The waits after a step's errors in a row of the drive it saves to; past the last, its download fails. */
+export const DRIVE_WAITS: ReadonlyArray<Micros> = [5, 30, 120, 600].map((s) => s * 1_000_000);
+
 // `need`: the bytes the step needs free there.
 export const folderFull = (folder: string, at: Micros, need: number): Hold => ({
   code: "folder_full",

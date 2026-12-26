@@ -9,7 +9,7 @@ import { decodeStrict, forward } from "@arroxy/contract/decode";
 import { AnyRecord, strayActions } from "@arroxy/contract/records";
 import { fileOfName, partOfFile } from "@arroxy/engine/files";
 import type { Fetched, ListHeader, Offer, Part, Pick, VideoCodec } from "@arroxy/engine/values";
-import { expect, it } from "@effect/vitest";
+import { describe, expect, it } from "@effect/vitest";
 import {
   Cause,
   Clock,
@@ -19522,6 +19522,125 @@ it.effect(
       expect(noticeCodes(done)).toEqual([]);
       expect(tree(folder)).toEqual(["One [one].mp4"]);
     }),
+);
+
+// A finished download into `folder`, whose drive reports an error at the first
+// `times` flushes of the folder's names, each once the file has its name there.
+const namedOnBreaking = (times: number, offer: Offer = rich()) =>
+  Effect.gen(function* () {
+    const h = yield* setup;
+    const folder = path.join(h.dir, "out");
+    const real = fileOps.syncFolder;
+    yield* Effect.addFinalizer(() => Effect.sync(() => void (fileOps.syncFolder = real)));
+    let left = times;
+    fileOps.syncFolder = async (at) => {
+      if (at !== folder || left === 0) return real(at);
+      left--;
+      throw Object.assign(new Error("EIO: i/o error, fsync"), { code: "EIO", syscall: "fsync" });
+    };
+    const { id } = yield* h.add({ choices: { folder, "embed.cover": false } });
+    yield* h.probe(offer);
+    const fetch = yield* Queue.take(h.fetches);
+    yield* h.fetched(fetch);
+    // Its record once it is held anew, or has ended, after the hold in `last`.
+    const sinceOf = (r: Rec | undefined) => r?.["state"]["wait"]?.["hold"]?.["since"];
+    const next = (last?: Rec) =>
+      h.until(
+        id,
+        (r) =>
+          ["done", "failed"].includes(r["state"]["_tag"]) ||
+          (sinceOf(r) !== undefined && sinceOf(r) !== sinceOf(last)),
+      );
+    // Its record once it has failed after every wait, `last` run before the last.
+    const givenUp = (last: Effect.Effect<unknown, unknown> = Effect.void) =>
+      Effect.gen(function* () {
+        let r = yield* next();
+        for (const wait of ["5 seconds", "30 seconds", "2 minutes", "10 minutes"] as const) {
+          expect(r["state"]["wait"]?.["hold"]).toMatchObject({ code: "drive_error" });
+          if (wait === "10 minutes") yield* last;
+          yield* TestClock.adjust(wait);
+          r = yield* next(r);
+        }
+        expect(r["state"]["failure"]).toMatchObject({
+          code: "drive_failed",
+          params: { path: folder },
+        });
+      });
+    return { h, folder, id, next, givenUp, work: fetch.work };
+  });
+
+// Windows flushes no folder.
+describe.skipIf(process.platform === "win32")(
+  "a finished file whose drive reports errors as it gets its name",
+  () => {
+    // Bug: the download failed with the core's own error and forgot the file it had
+    // just named, so Retry downloaded it all again.
+    it.effect("waits for it and is finished there, with nothing downloaded again", () =>
+      Effect.gen(function* () {
+        const { h, folder, next } = yield* namedOnBreaking(1);
+        const held = yield* next();
+        expect(held["state"]["wait"]?.["hold"]).toMatchObject({
+          code: "drive_error",
+          params: { path: folder },
+        });
+        yield* TestClock.adjust("5 seconds");
+        const done = yield* next(held);
+        expect(done["state"]).toMatchObject({ _tag: "done" });
+        expect(tree(folder)).toEqual(["One [one].mp4"]);
+        expect(yield* Queue.size(h.fetches)).toBe(0);
+      }),
+    );
+
+    it.effect(
+      "for some minutes fails naming its folder, and its Retry finishes it there with nothing downloaded again",
+      () =>
+        Effect.gen(function* () {
+          const { h, folder, id, givenUp } = yield* namedOnBreaking(5);
+          yield* givenUp();
+          yield* h.write(id, { retry: true });
+          yield* h.probe(rich());
+          const again = yield* Effect.raceFirst(
+            h.until(id, (r) => r["state"]["_tag"] === "done"),
+            Effect.as(Queue.take(h.fetches), "downloaded again"),
+          );
+          expect(again).toMatchObject({ state: { _tag: "done" } });
+          expect(tree(folder)).toEqual(["One [one].mp4"]);
+        }),
+    );
+
+    // As FAT leaves a file renamed right before its drive is pulled out.
+    it.effect(
+      "for some minutes, and which that drive may hold empty by then, is downloaded again by its Retry",
+      () =>
+        Effect.gen(function* () {
+          const part = partOfFile(fileOfName("Report.pdf")!);
+          const offer = {
+            link: "https://fake.test/one",
+            file: { ...fileOfName("Report.pdf")!, restarts: true },
+            catalog: { title: "Report.pdf" },
+            parts: [part],
+            formats: [{ id: "f", carries: [part.id], container: "pdf", size: 10 }],
+            outputs: ["media"],
+          } as const;
+          const { h, folder, id, givenUp, work } = yield* namedOnBreaking(5, offer);
+          // The last move back to the work folder isn't known to be on the drive.
+          yield* givenUp(h.sql`CREATE TEMP TRIGGER cut BEFORE DELETE ON library_making_files
+            WHEN EXISTS (SELECT 1 FROM library_delivering)
+            BEGIN SELECT RAISE(ABORT, 'cut'); END`);
+          yield* h.sql`DROP TRIGGER cut`;
+          fs.mkdirSync(work, { recursive: true });
+          fs.writeFileSync(path.join(work, "f.part-file"), "");
+          yield* h.write(id, { retry: true });
+          yield* h.probe(offer);
+          yield* Effect.raceFirst(
+            Effect.flatMap(Queue.take(h.fetches), h.fetched),
+            Effect.asVoid(h.until(id, (r) => r["state"]["_tag"] === "done")),
+          );
+          yield* h.until(id, (r) => r["state"]["_tag"] === "done");
+          expect(fs.readFileSync(path.join(folder, "Report.pdf"), "utf8")).toBe("f");
+        }),
+    );
+  },
 );
 
 it.effect(

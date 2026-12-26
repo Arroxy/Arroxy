@@ -12392,6 +12392,7 @@ export const makeTasks = (
         t === undefined &&
         main &&
         r?._tag !== "offline" &&
+        !(r?._tag === "drive_error" && r.until !== undefined) &&
         !(yield* library.madeIn(step.task, step.epoch))
       )
         for (const add of yield* lists.removedWithoutResult(step.task))
@@ -12685,6 +12686,29 @@ export const makeTasks = (
           if (t === undefined) return yield* landedAfterEnd(step, main, r);
           if (r._tag === "offline")
             return yield* readyHeld(t, stepRef(t, "deliver"), folderOffline(r.folder, yield* now));
+          if (r._tag === "drive_error") {
+            const wf = yield* workFolderOf(t.id);
+            if (wf === undefined) return yield* Effect.die(`task ${t.id} has no work folder`);
+            const params = { path: yield* driveOf(wf) };
+            if (r.until === undefined) {
+              for (const f of r.lost ?? [])
+                yield* sql`DELETE FROM tasks_files
+                  WHERE task = ${t.id} AND path = ${inWork(t.id, f)}`;
+              return yield* end(t.id, "failed", {
+                code: "drive_failed",
+                params: { ...params, output: r.output },
+              });
+            }
+            return yield* readyHeld(t, stepRef(t, "deliver"), {
+              code: "drive_error",
+              params,
+              since: yield* now,
+              until: r.until,
+              keys: [],
+              startNow: false,
+              tryNow: true,
+            });
+          }
           if (r._tag === "missing") {
             if (t.want === "cancelled") return yield* end(t.id, "cancelled");
             const of = yield* sql<{ step: string }>`SELECT step FROM tasks_files

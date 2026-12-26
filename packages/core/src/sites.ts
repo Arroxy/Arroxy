@@ -128,6 +128,7 @@ import {
   youtubeListKind,
 } from "@arroxy/youtube-links/links";
 import {
+  DRIVE_WAITS,
   folderFailure,
   slotKey,
   type Host,
@@ -4479,9 +4480,6 @@ const backoffHold = (
   };
 };
 
-// The waits after a step's errors in a row of the drive it saves to; past the
-// last, it fails.
-const DRIVE_WAITS = [5, 30, 120, 600].map((s) => s * 1_000_000);
 // A step waiting to try again after an error of its drive's own.  `work`: its
 // work folder.
 const driveHold = (work: string, b: Span, a: Attempt): Hold => ({
