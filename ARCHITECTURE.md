@@ -858,7 +858,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   A search in the background gives way to Find it and starts again after it.
   A file the index holds is read again before it is taken, so one moved away since, with another saved at its path, is never taken for it.
   The file ID within its volume, confirmed by the same size and modified time, relocates a file with no read;
-  else its hash decides, and another hash relocates it as changed, a retag then a move, only for a file of its extension made no later than Arroxy last saw it, since the OS gives a deleted file's ID to new files.
+  else its hash decides, and another hash relocates it as changed, a retag then a move, only for a file of its extension made no later than Arroxy last saw it, since the OS gives a deleted file's ID to new files, and never one whose contents are on record for another.
   While the file its ID names is seen but can't be read, as when another app holds it, that file is a candidate and no copy is taken in its place, not by Find it either, unless it was made after Arroxy last saw the missing one.
   Otherwise the same size and hash relocate it, the copy nearest its old place first.
   Otherwise the item a file's tags name relocates it as changed, a retag then a move, the nearest first: Arroxy's key for the item, which tagging writes only where tags are embedded, and not in MP4 or M4A, where a tag of Arroxy's own would cost a copy of the file;
@@ -870,7 +870,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   the ask is recorded until the pass ends, so a core that quits meanwhile does it at its next start.
   A relocation moves the file's record to its new volume and path with its size and time, keeps its delivered hash as its identity, takes the extras that kept their names beside it, moves its result's stem, and writes its lists' `.m3u` again; rework refuses a file relocated as changed.
   The write itself is refused while another result that wasn't removed records the place or the file, a delivery is placing one there, or the result is being reworked.
-  A file whose ID two results record is the one's it still matches by size and time, while the other's isn't found or is recorded at that very place (`library.ts`, `recordedNow`);
+  A file whose ID two results record is the one's it still matches by size and time, while the other's isn't found or is recorded at that very place, or the one's whose contents it has, while the other's had others and isn't found (`library.ts`, `recordedNow`);
   so a file the user gave the name of one they deleted, or numbered anew, goes to the result whose file it is, and the other loses the place.
   A result that lost its place keeps no file from it.
   A volume that stops answering leaves what wasn't found unknown, never not there.

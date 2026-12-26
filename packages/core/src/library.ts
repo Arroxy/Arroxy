@@ -4845,11 +4845,18 @@ export const makeLibrary = (
   // Whether `o`, which has the ID of the file at `f` on record, keeps it from
   // `own`.  Two can have one ID, since Linux gives a deleted file's ID to the
   // next one made, and a check reads whatever lies at a result's path: the
-  // file is then only `own`'s if it is as it was, and `o` isn't found or
-  // gives the place up.
-  const keepsFile = (own: Holder | undefined, o: Holder, f: Spotted): boolean =>
+  // file is then only `own`'s if it is as it was, or `hash`, its contents, are
+  // `own`'s and not `o`'s, as after a move to another volume, and `o` isn't
+  // found or gives the place up.
+  const keepsFile = (own: Holder | undefined, o: Holder, f: Spotted, hash?: string): boolean =>
     !(o.result === own?.result && o.path === own.path) &&
-    !(own !== undefined && asItWas(own, f) && o.not_found !== null && !unchangedAt(o, f)) &&
+    !(
+      own !== undefined &&
+      o.not_found !== null &&
+      !unchangedAt(o, f) &&
+      (asItWas(own, f) ||
+        (own.hash !== "" && hash === own.hash && o.hash !== "" && o.hash !== hash))
+    ) &&
     !yieldsTo(own, o, f);
   // Every live row that keeps its place, and every place a delivery is
   // putting a file: `at` a file's place, `withId` its file ID.  `moved`
@@ -4894,10 +4901,10 @@ export const makeLibrary = (
       at,
       withId,
       making,
-      keeps: (f: Spotted, own?: Missing) =>
+      keeps: (f: Spotted, own?: Missing, hash?: string) =>
         making(f) ||
         at(f).some((o) => !yieldsTo(own, o, f)) ||
-        withId(f).some((o) => keepsFile(own, o, f)),
+        withId(f).some((o) => keepsFile(own, o, f, hash)),
       moved: (own: Missing, f: Spotted, lost: ReadonlyArray<Holder>) => {
         const was = places.get(placeOf(own))?.find((o) => isSame(o, own));
         for (const h of was === undefined ? lost : [was, ...lost]) drop(h);
@@ -4911,7 +4918,9 @@ export const makeLibrary = (
   // ID there (`keepsFile`); and every place a delivery is putting a file
   // before it records it.  A file's own ID never keeps it from itself, and a
   // removed result keeps nothing.  Without proof whose a file is nobody takes
-  // it, since removing a result that took another's file would trash it.
+  // it, since removing a result that took another's file would trash it.  A
+  // caller that takes the file only once it has read `own`'s contents in it
+  // asks with their hash.
   const recordedNow = Effect.map(holdersNow, (h) => h.keeps);
   // Whether two are one row.
   const isSame = (a: Holder, b: Holder) =>
@@ -5117,6 +5126,13 @@ export const makeLibrary = (
           AND r.deleted IS NULL AND f.output = 'media'`,
       (rows) => rows.filter((f) => groupOf(f.path) === groupOf(m.path)).length > 1,
     );
+  // Whether a result that wasn't removed has a file with these contents on record.
+  const onRecord = (hash: string) =>
+    Effect.map(
+      sql`SELECT 1 FROM library_files f JOIN library_results r ON r.id = f.result
+        WHERE f.hash = ${hash} AND r.deleted IS NULL LIMIT 1`,
+      (rows) => rows.length > 0,
+    );
   // How many folders apart two files lie: up from one to the folder both
   // are under, then down to the other.
   const apart = (a: string, b: string) => {
@@ -5221,7 +5237,8 @@ export const makeLibrary = (
   // so it is likelier the missing one than any copy.
   type Matcher = (
     m: Missing,
-    free: (c: Spotted) => boolean,
+    // `hash`: what the matcher takes the file by alone (`recordedNow`).
+    free: (c: Spotted, hash?: string) => boolean,
     read: Pick<ReturnType<typeof hasher>, "hashOf" | "keyOf"> & {
       readonly looseOf: ReturnType<typeof loose>;
     },
@@ -5237,11 +5254,11 @@ export const makeLibrary = (
     // a file of its extension made no later than Arroxy last saw this one
     // at its place, a file never seen there included: the OS gives a deleted file's ID to the next file made,
     // so a later one, or one whose drive keeps no time it was made, is
-    // only a candidate.
+    // only a candidate, and one with contents on record is the file they are on record for.
     (m, free, { hashOf }) =>
       Effect.gen(function* () {
         if (m.file_id === null) return undefined;
-        const c = index.byIno(m.volume, inoOf(m.file_id)).find(free);
+        const c = index.byIno(m.volume, inoOf(m.file_id)).find((c) => free(c));
         if (c === undefined) return undefined;
         if (c.size === m.size && c.mtime === m.mtime)
           return { m, to: c, by: "id", changed: m.changed === 1 } as const;
@@ -5252,6 +5269,8 @@ export const makeLibrary = (
           c.birth === undefined || m.seen === null ? undefined : c.birth * 1000 <= m.seen;
         if (h === undefined)
           return inTime === false ? { candidate: c.at } : { candidate: c.at, unread: c };
+        // A database that can't say leaves it alone.
+        if (yield* Effect.orElseSucceed(onRecord(h), () => true)) return undefined;
         return inTime === true &&
           path.extname(c.at).toLowerCase() === path.extname(m.path).toLowerCase()
           ? ({ m, to: c, by: "id", changed: true } as const)
@@ -5265,7 +5284,7 @@ export const makeLibrary = (
         const from = m.at ?? m.shown;
         const near = index
           .bySize(m.size)
-          .filter(free)
+          .filter((c) => free(c, m.hash))
           .toSorted((a, b) => apart(from, a.at) - apart(from, b.at) || (a.at < b.at ? -1 : 1));
         // Another copy's that was moved, by its time; a database that can't
         // say leaves it alone.
@@ -5348,8 +5367,8 @@ export const makeLibrary = (
         for (const m of missing) {
           if (found.has(m) || unsure.has(m)) continue;
           if (byId !== "asked" && byId.has(m) && match !== matchers[0]) continue;
-          const free = (c: Spotted) =>
-            c.size >= MIN_MATCH && !taken.has(inoKey(c.volume, c.ino)) && !recorded(c, m);
+          const free = (c: Spotted, hash?: string) =>
+            c.size >= MIN_MATCH && !taken.has(inoKey(c.volume, c.ino)) && !recorded(c, m, hash);
           // Its match, none where a file that may be it gave no answer.
           const matched = Effect.gen(function* () {
             const before = { ...state };
@@ -5536,7 +5555,7 @@ export const makeLibrary = (
           continue;
         const v = yield* host.volumeOf(at);
         const to = spottedAt(at, v, st.success);
-        if ((yield* recorded)(to, e)) continue;
+        if ((yield* recorded)(to, e, e.hash)) continue;
         // Its name follows the media's, and its size is all that is known.
         if (neverRead(e)) {
           if (!(yield* anothers(e, to))) out.push({ m: e, to, by: "pick", changed: false });
@@ -5628,7 +5647,9 @@ export const makeLibrary = (
               if (r.beside !== undefined && !landed.has(r.beside)) continue;
               const there = holders.at(to).filter((o) => !isSame(o, m));
               if (holders.making(to) || there.some((o) => !yieldsTo(m, o, to))) continue;
-              if (holders.withId(to).some((o) => keepsFile(m, o, to))) continue;
+              // `stillMatches` has just read these contents again.
+              const hash = r.by === "hash" ? m.hash : undefined;
+              if (holders.withId(to).some((o) => keepsFile(m, o, to, hash))) continue;
               const rows = yield* sql`UPDATE library_files SET volume = ${to.volume},
                 path = ${to.within}, size = ${to.size}, mtime = ${to.mtime}, relocated = ${at},
                 changed = ${r.changed ? 1 : 0}, seen = ${at}, file_id = ${to.id}, not_found = NULL
@@ -5732,11 +5753,12 @@ export const makeLibrary = (
         if (st._tag === "Failure" || st.success?.file !== true || st.success.size !== e.size)
           continue;
         const to = spottedAt(at, yield* host.volumeOf(at), st.success);
-        if (to.volume !== media.to.volume || (yield* recorded)(to, e)) continue;
+        if (to.volume !== media.to.volume || (yield* recorded)(to, e, e.hash)) continue;
         if (neverRead(e) && (yield* anothers(e, to))) continue;
         if (!neverRead(e) && Option.getOrUndefined(yield* Effect.option(disk.hash(at))) !== e.hash)
           continue;
-        out.push({ m: e, to, by: "pick", changed: false, beside: media });
+        const by = neverRead(e) ? "pick" : "hash";
+        out.push({ m: e, to, by, changed: false, beside: media });
       }
       return out;
     });
@@ -6241,10 +6263,11 @@ export const makeLibrary = (
           (m.file_id !== null && inoOf(m.file_id) === to.ino))
       )
         return { _tag: "own" } as const;
-      if (recorded(to, m)) return not("taken");
+      if (recorded(to, m, m.hash)) return not("taken");
       const h = yield* Effect.result(known === undefined ? disk.hash(file) : Effect.succeed(known));
       if (h._tag === "Failure") return not(isOffline(h.failure) ? "offline" : "unreadable");
       const same = h.success === m.hash;
+      if (!same && recorded(to, m)) return not("taken");
       const keyed =
         !same && host.keyOf !== undefined
           ? yield* Effect.map(
@@ -6291,7 +6314,7 @@ export const makeLibrary = (
         if (st._tag === "Failure" || st.success === undefined || !st.success.file) continue;
         if (st.success.size !== m.size || m.size < MIN_MATCH) continue;
         const spotted = spottedAt(at, yield* host.volumeOf(at), st.success);
-        if (recorded(spotted, m)) continue;
+        if (recorded(spotted, m, m.hash)) continue;
         if (
           m.file_id !== null &&
           spotted.volume === m.volume &&

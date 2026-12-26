@@ -3844,6 +3844,65 @@ it.effect.each([
     }),
 );
 
+// Bug: a file moved to a share whose server had given its number to a deleted
+// download's file was not found, and a pick of it was refused as another
+// download's, since only a file still on its own volume was known by its ID.
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each([
+  ["Find it", false],
+  ["a pick", true],
+] as const)(
+  "a file moved to another drive is found there by %s, though that drive gave it the ID on record for a download whose file was deleted, and is never taken for that one's",
+  ([, picked]) =>
+    Effect.gen(function* () {
+      const s = yield* setup;
+      yield* s.library.begin(s.making("t1", { item: two }), 1);
+      const old = yield* s.deliver("t1", "One", big("older"));
+      fs.rmSync(old.files[0]!.path);
+      yield* s.library.begin(s.making("t2", { folder: path.join(s.dir, "own") }), 1);
+      const d = yield* s.deliver("t2", "Other", big("one"));
+      yield* s.library.check([old.result]);
+      // The move keeps the ID here, as both drives are folders of one disk.
+      yield* s.db.sql`UPDATE library_files SET file_id =
+        (SELECT file_id FROM library_files WHERE result = ${d.result}) WHERE result = ${old.result}`;
+      // The move keeps when the file was made: before the deleted one's was last seen.
+      yield* s.db.sql`UPDATE library_files SET seen = ${(Date.now() + 1000) * 1000}`;
+      const to = path.join(s.folder, "Moved", "Mine.mp4");
+      moveTo(d.files[0]!.path, to);
+      expect(yield* s.library.locate(old.result, undefined, false)).toMatchObject({
+        files: [{ _tag: "not_located" }],
+      });
+      expect(yield* s.library.locate(d.result, picked ? to : undefined, false)).toMatchObject({
+        files: [{ _tag: "relocated", to }],
+      });
+    }),
+);
+
+it.effect(
+  "a file moved and touched is never taken for another download's with the same contents, so removing that one leaves it",
+  () =>
+    Effect.gen(function* () {
+      const s = yield* setup;
+      yield* s.library.begin(s.making("t1", { item: two }), 1);
+      const one = yield* s.deliver("t1", "One", big("same"));
+      yield* s.library.begin(s.making("t2", { folder: path.join(s.dir, "own") }), 1);
+      const lost = yield* s.deliver("t2", "Other", big("same"));
+      fs.rmSync(lost.files[0]!.path);
+      const to = path.join(s.folder, "Moved", "Mine.mp4");
+      moveTo(one.files[0]!.path, to);
+      fs.utimesSync(to, 1, 1);
+      yield* s.library.check([one.result, lost.result]);
+      expect(yield* s.library.locate(lost.result, undefined, false)).toMatchObject({
+        files: [{ _tag: "not_located" }],
+      });
+      expect(yield* removed(s, lost.result)).toBe("removed");
+      expect(fs.existsSync(to)).toBe(true);
+      expect(yield* s.library.locate(one.result, undefined, false)).toMatchObject({
+        files: [{ _tag: "relocated", to }],
+      });
+    }),
+);
+
 // The newer one's file took the older one's place, so only the newer one
 // has its file ID on record once it moved.
 it.effect(
