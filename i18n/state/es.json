@@ -253,7 +253,8 @@
       "meaning": "8106d641678d8996"
     },
     "notice.change_not_made": {
-      "hash": "b36097a5dba33557",
+      "hash": "3a09d1307d4ded3b",
+      "meaning": "6261a310dbff8a30",
       "terms": {
         "download": "descarga",
         "playlist": "lista de reproducción",
@@ -264,7 +265,7 @@
         "description": "descripción"
       },
       "review": "ok",
-      "meaning": "345d220ae34eeab6"
+      "back": "“{choice}” was not changed for the download / subtitles / thumbnail / description / info file / transcript / lyrics / list's own files / playlist's file, which was already delivered"
     },
     "notice.unmanaged": {
       "hash": "c6681573856e46ef",
@@ -302,11 +303,14 @@
       "back": "No subscription remains anymore; Arroxy keeps opening at sign-in"
     },
     "notice.usage_reports_unanswered": {
-      "hash": "d32af46b8c349c37",
-      "meaning": "4993e02866f4fa2c",
+      "hash": "60ce6c7477df301b",
+      "meaning": "cd1dbac653012b64",
       "terms": {
         "download": "descarga",
         "sign-in": "inicio de sesión",
+        "video": "video",
+        "sound": "audio",
+        "picture": "imagen",
         "link": "enlace",
         "tool": "herramienta",
         "language": "idioma",
@@ -316,8 +320,8 @@
         "usage reports": "informes de uso"
       },
       "review": "ok",
-      "back": "Allow anonymous usage reports? Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site and whether you had logged in there, and how preparing Arroxy's tools went. It also sends details about how you use it, using only names for the f",
-      "notes": "«Cómo fue la preparación» reads more smoothly than «cómo resultó la preparación»."
+      "back": "Allow anonymous usage reports? Arroxy sends its version, how and when it was installed, your system and language, how frequently downloads worked on each site, why some failed and whether you had signed in to the site, and how the preparation of Arroxy's tools turned out. It also sends how you use i",
+      "polished": true
     },
     "notice.feedback_ask": {
       "hash": "4e3b3da2d51f69da",
@@ -333,11 +337,14 @@
       "meaning": "015a1b702591fe0c"
     },
     "notice.usage_reports_on": {
-      "hash": "575b84d7bd3f0d6b",
-      "meaning": "8079dc648500f941",
+      "hash": "e7fc14b678973380",
+      "meaning": "be09c1ed4cf93b3d",
       "terms": {
         "download": "descarga",
         "sign-in": "inicio de sesión",
+        "video": "video",
+        "sound": "audio",
+        "picture": "imagen",
         "link": "enlace",
         "tool": "herramienta",
         "language": "idioma",
@@ -346,8 +353,8 @@
         "usage reports": "informes de uso"
       },
       "review": "ok",
-      "back": "Anonymous usage reports are enabled. Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site and whether you had logged in there, and how preparing Arroxy's tools went. It also sends details about how you use it, using only names for",
-      "notes": "«Cómo fue la preparación» reads more smoothly than «cómo resultó la preparación»."
+      "back": "Anonymous usage reports are turned on. Arroxy sends its version, how and when it was installed, your system and language, how frequently downloads worked on each site, why some failed and whether you had signed in to the site, and how the preparation of Arroxy's tools turned out. It also sends how y",
+      "polished": true
     },
     "notice.profile_removed_active": {
       "hash": "16822590e67f945d",
@@ -360,15 +367,13 @@
       "polished": true
     },
     "notice.profile_removed_sites": {
-      "hash": "6d2744cdc2fcabbe",
-      "meaning": "d6444feeafb41ce6",
+      "hash": "781b26e5a7c4ba86",
+      "meaning": "47c4cd42dce96e95",
       "terms": {
         "profile": "perfil"
       },
       "review": "ok",
-      "back": "{count, plural, one {# site used to remember this profile and forgot it} many {# sites used to remember this profile and forgot it} other {# sites used to remember this profile and forgot it}}",
-      "notes": "Use «dejó de recordar este perfil» and «dejaron de recordar este perfil» for a smoother notice.",
-      "polished": true
+      "back": "# site was using this profile, and its line is now turned off / # sites were using this profile, and their lines are now turned off"
     },
     "notice.device_profile_removed": {
       "hash": "28876edbfcc30349",
@@ -458,13 +463,14 @@
       "meaning": "ac2d7dc8734cc118"
     },
     "notice.own_tool": {
-      "hash": "69209d0383d2acf4",
+      "hash": "fdf5f11705771fcb",
+      "meaning": "a1f8100e1abe8dc4",
       "terms": {
         "download": "descarga",
         "update": "actualización"
       },
       "review": "ok",
-      "meaning": "9f0b4b35201da0c8"
+      "back": "Arroxy will neither update nor test your own {tool}. Keeping it current and secure depends on you: an old one can make downloads fail."
     },
     "notice.own_tool_missing": {
       "hash": "2d436779cfa744ce",
@@ -568,20 +574,25 @@
       "meaning": "9646dd26c7267241"
     },
     "hold.route_down": {
-      "hash": "f570a7333d6c4a53",
+      "hash": "4e0966ee3e7333d8",
+      "meaning": "87ffbdaddf45ea93",
+      "terms": {
+        "proxy": "proxy"
+      },
       "review": "ok",
-      "meaning": "f5d3899a7fe88e3a"
+      "back": "The proxy {address} doesn't respond / Your proxy doesn't respond"
     },
     "hold.sign_in": {
-      "hash": "1496862bda99ed34",
-      "meaning": "bf24f594b487bb46",
+      "hash": "055d2d850870927f",
+      "meaning": "f065580aa4bb882e",
       "terms": {
         "sign-in": "inicio de sesión",
+        "link": "enlace",
         "browser": "navegador",
         "account": "cuenta"
       },
       "review": "ok",
-      "back": "{why, select, sign_in {Waiting to log in to {site}} age {Age restriction: log in to {site}} members {Members only: log in to {site}} premium {Premium only: log in to {site}} private {Private: log in to {site}} unknown {Waiting to log in to {site}} connection {Waiting to log in to {site}} expired {Wa"
+      "back": "Waiting for a sign-in at {site} / Age restriction: sign in to {site} / Members only: sign in to {site} / Premium only: sign in to {site} / Private: sign in to {site} / {site} rejected this link / Waiting for a new sign-in at {site} / Waiting for a different sign-in at {site} / Waiting for another ac"
     },
     "hold.account_check": {
       "hash": "e4109a3ddcf9227c",
@@ -1330,7 +1341,8 @@
       "meaning": "4f0117c26ce2c992"
     },
     "notice.extra_not_made": {
-      "hash": "f9eef80bdab26eae",
+      "hash": "db0796560962210a",
+      "meaning": "6ff8087eac18c589",
       "terms": {
         "download": "descarga",
         "playlist": "lista de reproducción",
@@ -1341,7 +1353,7 @@
         "description": "descripción"
       },
       "review": "ok",
-      "meaning": "409000c76bc647c4"
+      "back": "The download / subtitles / thumbnail / description / info file / transcript was not created; the lyrics were not added; the list's own files / the playlist's file were not created"
     },
     "notice.name_taken": {
       "hash": "aa344888d48e171f",
@@ -1349,7 +1361,8 @@
       "meaning": "9f0fc267cf4f7172"
     },
     "notice.output_missing": {
-      "hash": "4ad41e5f5f8171ee",
+      "hash": "3d5d4d2aab66f24d",
+      "meaning": "417dcd545450342d",
       "terms": {
         "download": "descarga",
         "playlist": "lista de reproducción",
@@ -1360,10 +1373,11 @@
         "description": "descripción"
       },
       "review": "ok",
-      "meaning": "8f0df12cafc510fa"
+      "back": "The downloaded file / the subtitles / the thumbnail / the description / the information file / the transcript / the lyrics / the list's own files / the playlist file could not be found and was (were) created again"
     },
     "notice.rework_not_made": {
-      "hash": "31fffb2bd7b7e66e",
+      "hash": "43f6303f95e26364",
+      "meaning": "08b764b5a9aa0dca",
       "terms": {
         "download": "descarga",
         "playlist": "lista de reproducción",
@@ -1374,12 +1388,13 @@
         "description": "descripción"
       },
       "review": "ok",
-      "meaning": "eaabf71d68229bb5"
+      "back": "The downloaded file / the subtitles / the thumbnail / the description / the information file / the transcript / the lyrics / the list's own files / the playlist file was (were) not created again"
     },
     "notice.old_file_kept": {
-      "hash": "280c6e988f6a7cd8",
+      "hash": "c9435c1d7cf8119f",
+      "meaning": "061928db835c7883",
       "review": "ok",
-      "meaning": "a6c332d6464284ba"
+      "back": "Arroxy held on to the old file in {path}. Make sure the new one works before deleting the old one."
     },
     "notice.result_not_found": {
       "hash": "ad4f63276461511e",
@@ -1911,7 +1926,8 @@
       "meaning": "fd4af09221577274"
     },
     "action.drop_extra": {
-      "hash": "b571feab398d456a",
+      "hash": "376eb593c78945ce",
+      "meaning": "d70e502978682eb7",
       "terms": {
         "download": "descarga",
         "playlist": "lista de reproducción",
@@ -1922,7 +1938,7 @@
         "description": "descripción"
       },
       "review": "ok",
-      "meaning": "7b12e10964232850"
+      "back": "Do not create the download / subtitles / thumbnail / description / info file / transcript / lyrics / list's own files / playlist file"
     },
     "action.discard": {
       "hash": "d4aadaa4095c10d9",
@@ -2121,7 +2137,8 @@
       "meaning": "c9a1d493980cf3e2"
     },
     "action.make_extra": {
-      "hash": "d87986b2802eb3b9",
+      "hash": "5f12bbc93d6c71b6",
+      "meaning": "80c0c15964b76eef",
       "terms": {
         "download": "descarga",
         "playlist": "lista de reproducción",
@@ -2132,7 +2149,7 @@
         "description": "descripción"
       },
       "review": "ok",
-      "meaning": "faaa2a4e909490d7"
+      "back": "Create the download / subtitles / thumbnail / description / info file / transcript; Fetch the lyrics; Create the list's own files / playlist file"
     },
     "action.current_versions": {
       "hash": "d8a6c461e60ff479",
@@ -2159,7 +2176,8 @@
       "meaning": "11cb564ce8d5735e"
     },
     "action.rework": {
-      "hash": "17cd2ccedf9c2126",
+      "hash": "a12b1825db1d32f3",
+      "meaning": "280ce5fdfc38872c",
       "terms": {
         "download": "descarga",
         "playlist": "lista de reproducción",
@@ -2170,7 +2188,7 @@
         "description": "descripción"
       },
       "review": "ok",
-      "meaning": "cefa56879d9aa5ac"
+      "back": "Create the downloaded file / the subtitles / the thumbnail / the description / the information file / the transcript again; Obtain the lyrics again; Create the list's own files / the playlist file / {output} again"
     },
     "action.undo": {
       "hash": "f9d43031a886bbc0",
@@ -2878,13 +2896,13 @@
       "polished": true
     },
     "skip.not_trashed": {
-      "hash": "6372a43f876e1766",
-      "meaning": "bfceb4ddadc36ec8",
+      "hash": "a739e5102271c36b",
+      "meaning": "63d828da540f907c",
       "terms": {
         "drive": "unidad"
       },
       "review": "ok",
-      "back": "{path} could not be moved to the trash: {why, select, offline {it is on a drive that is not connected} refused {the trash rejected it} changed {it has changed since Arroxy created it, and the trash on its drive will not accept it} other {{why}}}"
+      "back": "{path} could not be moved to the trash: it's on a drive that isn't connected / the trash rejected it / it changed since Arroxy created it, and the trash doesn't accept it"
     },
     "skip.no_longer_applies": {
       "hash": "b35e1a21d5c43553",
@@ -2929,13 +2947,15 @@
       "back": "If paused and the count is known: It adds {count} downloads in a paused state. If paused and the count is unknown: It adds many paused downloads or an unknown number. If starting and the count is known: It starts {count} downloads. If starting and the count is unknown: It starts many downloads or an"
     },
     "skip.rework_refused": {
-      "hash": "0a68310250ee2131",
+      "hash": "f8c312d720e8a8b4",
+      "meaning": "429ecf394e5e2c75",
       "terms": {
         "download": "descarga",
-        "chapter": "capítulo"
+        "chapter": "capítulo",
+        "sound track": "pista de audio"
       },
       "review": "ok",
-      "meaning": "30f7ea2f6bb18b8a"
+      "back": "It can't be created anew from its file: the file isn't where Arroxy left it / its result was deleted / the file changed since then / Arroxy doesn't know everything it contains, and what it doesn't know would be lost / the file is already trimmed / there's nothing to create anew / another download cr"
     },
     "skip.not_settable": {
       "hash": "f7b748372dd6c2c7",
@@ -3272,8 +3292,9 @@
     },
     "rollback.own_data": {
       "hash": "14aa3da2119c7297",
+      "meaning": "a23ea39562d633af",
       "review": "ok",
-      "meaning": "a23ea39562d633af"
+      "back": "This Arroxy's own settings remain in {folder}, which your previous Arroxy never reads"
     },
     "rollback.turn_off_start_at_login": {
       "hash": "6a9a70425267d008",
@@ -3301,12 +3322,13 @@
     },
     "rollback.run_installer": {
       "hash": "880e93cb0bf521c4",
+      "meaning": "cce6f26025292306",
       "terms": {
         "download": "descarga",
         "folder": "carpeta"
       },
       "review": "ok",
-      "meaning": "cce6f26025292306"
+      "back": "Download {file} and run it: it installs your previous Arroxy on top of this one and keeps both settings folders"
     },
     "rollback.winget_pin": {
       "hash": "7c54388485364dc5",
@@ -3351,13 +3373,14 @@
       "meaning": "309f51168f8a226d"
     },
     "rollback.unpack_tarball": {
-      "hash": "0c26b80b13250f58",
+      "hash": "b3846844d8a8f6e9",
+      "meaning": "ed2febeadeee4335",
       "terms": {
         "download": "descarga",
         "folder": "carpeta"
       },
       "review": "ok",
-      "meaning": "d1fc8b40eae9dc63"
+      "back": "Download {file}, unpack it in a new folder and run your previous Arroxy from there, instead of this one"
     },
     "rollback.flatpak_uninstall": {
       "hash": "cbdaa7b9e27d3c41",
@@ -3399,12 +3422,14 @@
       "polished": true
     },
     "rollback.remove_this": {
-      "hash": "28d1c1b9d02a1334",
+      "hash": "1b6a9ee519bcf2e4",
+      "meaning": "d3afac77fac64ab2",
       "terms": {
-        "download": "descarga"
+        "folder": "carpeta"
       },
       "review": "ok",
-      "meaning": "d4390665f20a7763"
+      "back": "When your previous Arroxy is working, take out of {folder} everything you saved there on your own. After that you can delete that folder: this Arroxy kept its own settings there",
+      "polished": true
     },
     "reason.layer": {
       "hash": "f7971c3d9f9df90d",
@@ -3538,22 +3563,26 @@
       "meaning": "9d58de7b934911c0"
     },
     "inactive.no_cut": {
-      "hash": "70248ff6243c4c50",
+      "hash": "471f9805b8e8d50d",
+      "meaning": "86f01273b021452c",
       "terms": {
+        "chapter": "capítulo",
         "part": "parte",
         "segment": "segmento"
       },
       "review": "ok",
-      "meaning": "848988a46d883c6c"
+      "back": "It is only used when cutting a part or SponsorBlock's segments, or when dividing into chapters"
     },
     "inactive.no_convert_codec": {
-      "hash": "f9b97a31a81847f0",
+      "hash": "a10119de65c83268",
+      "meaning": "13a832cd87c2f300",
       "terms": {
         "video": "video",
+        "limit": "límite",
         "codec": "códec"
       },
       "review": "ok",
-      "meaning": "6715c161d34bd19d"
+      "back": "It is used only with AV1, H.264 or H.265 as the video codec, or with a limit on the frame rate"
     },
     "editable.changes_now": {
       "hash": "298ebc6521cf5fbf",
@@ -3561,8 +3590,8 @@
       "meaning": "1d395279c8a74d65"
     },
     "editable.stops_step": {
-      "hash": "67e7d97b3a12ea74",
-      "meaning": "a25f81f4afda2d17",
+      "hash": "10e94633fd90b43c",
+      "meaning": "83a361380cca62fa",
       "terms": {
         "download": "descarga",
         "item": "elemento",
@@ -3570,10 +3599,7 @@
         "segment": "segmento"
       },
       "review": "ok",
-      "back": "It takes effect now and stops the current step: lookup, item lookup, checking, download, sponsor segment lookup, processing, delivery, sharing, or {step}.",
-      "notes": "Use «compartir» as the label for the sharing stage to avoid the stiff noun «compartición».",
-      "refused": "review: «Compartición» describes sharing in general and loses the specific meaning of torrent seeding. (back: It takes effect now and stops the current lookup, item lookup, check, download, sponsorship segment lookup, processing, delivery, sharing, or {step} step.)",
-      "polished": true
+      "back": "It is applied now and stops the current step of lookup / item lookup / checking / download / sponsor segment lookup / lyrics search / processing / delivery / sharing"
     },
     "editable.at_retry": {
       "hash": "618e1e500175846a",
@@ -3593,9 +3619,10 @@
       "meaning": "92b7da8b3305116e"
     },
     "editable.rework": {
-      "hash": "859421b117a83e69",
+      "hash": "4c3563e379239a38",
+      "meaning": "a200d80044318547",
       "review": "ok",
-      "meaning": "c7d7664289fba17b"
+      "back": "It changes the file when you create it anew"
     },
     "editable.fixed": {
       "hash": "f20fcce8b3557e32",
@@ -3788,7 +3815,7 @@
       "meaning": "dbc79304d1a08a76"
     },
     "kind.transcript.name": {
-      "hash": "6f3bd81f61ca2d8a",
+      "hash": "23e44365a463ac8c",
       "terms": {
         "transcript": "transcripción"
       },
@@ -3796,12 +3823,10 @@
       "meaning": "7f9b0b4b2bc806a0"
     },
     "kind.transcript.makes": {
-      "hash": "0d279913a45ff73e",
-      "terms": {
-        "sound": "audio"
-      },
+      "hash": "7316bb52383f52d2",
+      "meaning": "4efa8d7288f6a2a1",
       "review": "ok",
-      "meaning": "841675385234417a"
+      "back": "What is spoken, in text, based on the site's subtitles"
     },
     "need.probe": {
       "hash": "bb1fd61795da07a8",
@@ -5246,12 +5271,14 @@
       "meaning": "a62761defcfc3a02"
     },
     "value.ChoiceKey.subtitles.place": {
-      "hash": "97559bfda567cbca",
+      "hash": "d100b90dc801b9ab",
+      "meaning": "ab65d04d201ed307",
       "terms": {
-        "subtitles": "subtítulos"
+        "subtitles": "subtítulos",
+        "folder": "carpeta"
       },
       "review": "ok",
-      "meaning": "fddfe449c259cbc2"
+      "back": "Folder of the subtitle files"
     },
     "value.ChoiceKey.subtitles.tracks": {
       "hash": "35ea2ec056b11d4b",
@@ -5353,13 +5380,13 @@
       "meaning": "81a8cbc17c903517"
     },
     "value.ChoiceKey.extras.transcript": {
-      "hash": "0532ef242078b811",
+      "hash": "8bb81ca3e2d04183",
+      "meaning": "1fceb6bcf72215f0",
       "terms": {
-        "sound": "audio",
         "transcript": "transcripción"
       },
       "review": "ok",
-      "meaning": "805bd271d3c8f81d"
+      "back": "Transcript made out of the subtitles"
     },
     "value.ChoiceKey.extras.listFiles": {
       "hash": "e8f7c2afe5ec43d5",
@@ -7416,15 +7443,16 @@
       "meaning": "963dd13edff83945"
     },
     "setting.speed_limitHint": {
-      "hash": "4290e2f57871757b",
-      "meaning": "e64311b77e77b1d5",
+      "hash": "b68104ba680077ca",
+      "meaning": "077fc0ffcff80b2a",
       "terms": {
         "download": "descarga",
+        "tool": "herramienta",
+        "update": "actualización",
         "limit": "límite"
       },
       "review": "ok",
-      "back": "Each download gets the limit divided by “Downloads at once.”",
-      "polished": true
+      "back": "Each download receives the limit divided by «Descargas a la vez». Updates to Arroxy and to its tools have no limit."
     },
     "setting.route": {
       "hash": "26684e811ee1f87f",
@@ -7566,11 +7594,14 @@
       "back": "Send anonymous usage reports"
     },
     "setting.usage_reportsHint": {
-      "hash": "b804e8b1dbd8fd1a",
-      "meaning": "5fdad4b68a6efc11",
+      "hash": "7b5774516be9a043",
+      "meaning": "33438fb926a14a20",
       "terms": {
         "download": "descarga",
         "sign-in": "inicio de sesión",
+        "video": "video",
+        "sound": "audio",
+        "picture": "imagen",
         "link": "enlace",
         "tool": "herramienta",
         "language": "idioma",
@@ -7578,15 +7609,18 @@
         "command line": "línea de comandos"
       },
       "review": "ok",
-      "back": "Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site and whether you had logged in there, and how preparing Arroxy's tools went. It also sends details about how you use it, using only names for the features and buttons you used (i",
-      "notes": "«Cómo fue la preparación» reads more smoothly than «cómo resultó la preparación»."
+      "back": "Arroxy sends its version, how and when it was installed, your system and language, how frequently downloads worked on each site, why some failed and whether you had signed in to the site, and how the preparation of Arroxy's tools turned out. It also sends how you use it, but only the names: the feat",
+      "polished": true
     },
     "setting.usage_reportsUnanswered": {
-      "hash": "33ece0aa7552925a",
-      "meaning": "b3efb91f18fa74f9",
+      "hash": "3b548af11714494c",
+      "meaning": "db7a0be79803b33d",
       "terms": {
         "download": "descarga",
         "sign-in": "inicio de sesión",
+        "video": "video",
+        "sound": "audio",
+        "picture": "imagen",
         "link": "enlace",
         "tool": "herramienta",
         "language": "idioma",
@@ -7594,8 +7628,8 @@
         "command line": "línea de comandos"
       },
       "review": "ok",
-      "back": "You haven't answered yet, so nothing is sent. Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site and whether you had logged in there, and how preparing Arroxy's tools went. It also sends details about how you use it, using only ",
-      "notes": "«Cómo fue la preparación» reads more smoothly than «cómo resultó la preparación»."
+      "back": "You haven't answered yet, so nothing is sent. Arroxy sends its version, how and when it was installed, your system and language, how frequently downloads worked on each site, why some failed and whether you had signed in to the site, and how the preparation of Arroxy's tools turned out. It also send",
+      "polished": true
     },
     "setting.incoming_port": {
       "hash": "a4bc6e17cb7e7d2f",
@@ -7603,12 +7637,14 @@
       "meaning": "093313011c4e377a"
     },
     "setting.cookies_fileHint": {
-      "hash": "de0f46b82cc4bb57",
+      "hash": "3a8bd9fb07fa335a",
+      "meaning": "5bb19fbf2db9176f",
       "terms": {
-        "browser": "navegador"
+        "browser": "navegador",
+        "Explore": "Explorar"
       },
       "review": "ok",
-      "meaning": "931cdb2bf0849dc8"
+      "back": "Exported out of a browser. It is used for the sites configured with it and, after “Explore”, for the sites with “Any that works”."
     },
     "setting.browserHint": {
       "hash": "152923c6cde51871",
@@ -9387,13 +9423,13 @@
       "polished": true
     },
     "cli.follow.profile": {
-      "hash": "bcb82064e0402cc6",
+      "hash": "10595864953cf2a1",
+      "meaning": "40f6af0e6fd6bac1",
       "terms": {
-        "download": "descarga",
         "profile": "perfil"
       },
       "review": "ok",
-      "meaning": "1a128e72e4a79389"
+      "back": "profile: {why}"
     },
     "cli.follow.output": {
       "hash": "a333cf79684ec4ef",
@@ -9964,13 +10000,14 @@
       "back": "Waiting for Arroxy's core to start; it may take a minute."
     },
     "problem.file_not_built": {
-      "hash": "30f3885149006f9c",
-      "meaning": "256b7574062aba23",
+      "hash": "a2e96c54cddfa9b3",
+      "meaning": "407905a503c651c4",
       "terms": {
-        "link": "enlace"
+        "link": "enlace",
+        "computer": "equipo"
       },
       "review": "ok",
-      "back": "Arroxy can't take a file from the disk yet; enter a link"
+      "back": "Arroxy still can't take a file from your computer; enter a link"
     },
     "extra_end.dropped": {
       "hash": "27126c7600cf5876",
@@ -10009,7 +10046,7 @@
       "back": "# video(s)/track(s)/post(s)/item(s) has/have no media/video/audio/picture/image/document/file/subtitles/audio part, so it was/they were not downloaded (also for exact millions)"
     },
     "cli.follow.taskNotice": {
-      "hash": "46e18ecbe7207e0a",
+      "hash": "a6008967882aedbe",
       "meaning": "769864d0203f34a5",
       "terms": {
         "task": "tarea"
@@ -10287,47 +10324,47 @@
       "back": "Waiting while a download tries {site}; this one goes on if that one makes it."
     },
     "hold_help.sign_in.refused": {
-      "hash": "9f1e637542e2872b",
-      "meaning": "efb9ef994db4c6ec",
+      "hash": "f92cfee94c962bec",
+      "meaning": "df5e79780dd76a44",
       "terms": {
         "download": "descarga",
         "sign-in": "inicio de sesión",
         "account": "cuenta"
       },
       "review": "ok",
-      "back": "{site} didn't show this to your account. The account might lack access or its session might have expired. Sign in again or with a different account, and the download will resume automatically.",
+      "back": "{site} did not show this to your account. The account may not have access, or its sign-in may have expired. Sign in again, or with a different account, and the download will continue automatically. If your account already has access, retry it.",
       "polished": true
     },
     "hold_help.sign_in.no_access": {
-      "hash": "1a62f491aed693f6",
-      "meaning": "dbcd0121c41f16fc",
+      "hash": "3fe1fa6d5f8e0de4",
+      "meaning": "cc604024795c431b",
       "terms": {
         "download": "descarga",
         "account": "cuenta"
       },
       "review": "ok",
-      "back": "The account you signed in to {site} with can't see this. Sign in with another account and the download will go on by itself."
+      "back": "The account you signed in to {site} with can't see this. If it now can, retry. Or sign in with a different account and the download will carry on by itself."
     },
     "hold_help.sign_in.account_age": {
-      "hash": "cd53826b6d81d44c",
-      "meaning": "4980abdd5c2724d0",
+      "hash": "1a2de18a78777867",
+      "meaning": "cf207a0eb6ba5e5d",
       "terms": {
         "download": "descarga",
         "account": "cuenta"
       },
       "review": "ok",
-      "back": "{site} only shows this to accounts old enough, and yours isn't. Sign in with one that is and the download will go on by itself."
+      "back": "{site} only shows this to accounts of sufficient age, and yours isn't. Confirm your age on {site} and retry. Or sign in with a different account and the download will carry on by itself."
     },
     "hold_help.sign_in.account_members": {
-      "hash": "9af40721e49defdb",
-      "meaning": "3ec1c4aa6be61263",
+      "hash": "d77c6fde3db9be07",
+      "meaning": "0fc5f6b06d2bbb99",
       "terms": {
         "download": "descarga",
         "channel": "canal",
         "account": "cuenta"
       },
       "review": "ok",
-      "back": "{site} only shows this to the channel's members, and your account isn't a member's. Sign in with one that is and the download will go on by itself."
+      "back": "{site} only shows this to members of the channel, and your account isn't a member's. Join the channel and retry. Or sign in with a member's account and the download will carry on by itself."
     },
     "hold_help.sign_in.user_agent": {
       "hash": "ce03cc5d1f92e2a7",
@@ -10339,7 +10376,7 @@
         "Explore": "Explorar"
       },
       "review": "ok",
-      "back": "{site} asks for a sign-in from a browser it recognizes. Sign in from Explore and the download will go on by itself."
+      "back": "{site} only accepts a sign-in made in a browser that Arroxy knows. Sign in from Explore and the download will carry on by itself."
     },
     "trouble.after_trial": {
       "hash": "d34850a0e0bce88c",
@@ -10750,19 +10787,19 @@
       "back": "Embed"
     },
     "skip.outcome_fixed": {
-      "hash": "e4f0d7a75862d59e",
-      "meaning": "53ce7f4079d3fe34",
+      "hash": "65f606bcdd867b0b",
+      "meaning": "a24792966a308678",
+      "terms": {
+        "download": "descarga"
+      },
       "review": "ok",
-      "back": "This action's effect on the file was set when it was added.",
-      "polished": true
+      "back": "What this download does to the file was settled when it was added"
     },
     "skip.remake_underway": {
-      "hash": "3c299c98bd3adfd0",
-      "meaning": "180089083f0161ed",
+      "hash": "8073f839774d1f71",
+      "meaning": "427b82669912eedc",
       "review": "ok",
-      "back": "Another action that remakes this file still hasn't finished",
-      "notes": "Use «Otra modificación de este archivo aún no termina» to simplify the wording.",
-      "polished": true
+      "back": "Creating this file anew is already planned"
     },
     "reason.beside_source": {
       "hash": "84c0792cdb3083cc",
@@ -10823,10 +10860,10 @@
       "back": "moving it into a container that would encode one of its streams again or discard it"
     },
     "cli.tree.remakeAsk": {
-      "hash": "daf0080f84851dd2",
-      "meaning": "7fc067171159ddad",
+      "hash": "cf1e39731eef2ab8",
+      "meaning": "3dbaf96c6dd1593c",
       "review": "ok",
-      "back": "{label} remakes the file directly and sends the previous one to the trash. Continue?"
+      "back": "{label} creates this file again and sends the previous one to the trash. Continue?"
     },
     "cli.tree.remakeNotBuilt": {
       "hash": "adfdf0333a41ecae",
@@ -10846,19 +10883,19 @@
       "polished": true
     },
     "cli.tree.held": {
-      "hash": "dd50862420818839",
+      "hash": "5b918239faad912b",
       "meaning": "6867fb9e09cbb9cb",
       "review": "ok",
       "back": "(not right now: {why})"
     },
     "cli.tree.leftOut": {
-      "hash": "3f3d66c7e8761406",
-      "meaning": "2b6c15766ebf2e33",
+      "hash": "235a9b8ecc9c9a0d",
+      "meaning": "ccd1b678cadc7fdb",
       "terms": {
         "download": "descarga"
       },
       "review": "ok",
-      "back": "[one: # download skipped because another action remaking its file still hasn't finished; many and other: # downloads skipped because other actions remaking their files still haven't finished]"
+      "back": "(# download omitted: creating its file again is already planned / # downloads omitted: creating their files again is already planned)"
     },
     "cli.tree.reachesNone": {
       "hash": "64ff0ea7cfc0ff06",
@@ -11360,16 +11397,22 @@
       "back": "Arroxy does not have permission to use {path}"
     },
     "call_failure.read_only": {
-      "hash": "cd447f9c6b37188a",
-      "meaning": "3f8c817705659673",
+      "hash": "b93bd3a9055db1d5",
+      "meaning": "6350e8c90891a8f0",
+      "terms": {
+        "drive": "unidad"
+      },
       "review": "ok",
-      "back": "{path} is on a disk you cannot write to"
+      "back": "{path} is on a drive that can't be written on"
     },
     "call_failure.disk_full": {
-      "hash": "650c3c8b5addb2c0",
-      "meaning": "d6a9e38ff245a3f9",
+      "hash": "3a10f37baa32a905",
+      "meaning": "b993e879ddb054f2",
+      "terms": {
+        "drive": "unidad"
+      },
       "review": "ok",
-      "back": "The disk containing {path} is full"
+      "back": "the drive that contains {path} is full"
     },
     "call_failure.not_found": {
       "hash": "9bc057e00821c4c7",
@@ -11426,12 +11469,6 @@
       "meaning": "972135b152f8c131",
       "review": "ok",
       "back": "{count, plural, one {plus # additional file} many {plus # additional files} other {plus # additional files}}"
-    },
-    "cli.follow.allDone": {
-      "hash": "0a00ef42c6ff747d",
-      "meaning": "273cea6b240c2fac",
-      "review": "ok",
-      "back": "{listed, select, yes {{count, plural, one {# finished altogether: {command}} many {# finished altogether: {command}} other {# finished altogether: {command}}}} other {{count, plural, one {# finished altogether} many {# finished altogether} other {# finished altogether}}}}"
     },
     "cli.follow.addedOutcome": {
       "hash": "42b216a8a26965bf",
@@ -11780,12 +11817,13 @@
       "back": "Download it another time: {command}"
     },
     "cli.report.remakeUnderway": {
-      "hash": "90551e7f63090d36",
-      "meaning": "ae8f5fe24d0a4562",
+      "hash": "e0e61c4d032220d0",
+      "meaning": "19654d7b4d30de1d",
+      "terms": {
+        "download": "descarga"
+      },
       "review": "ok",
-      "back": "The action redoing the file, still in progress: {show}",
-      "notes": "Use «todavía se está rehaciendo el archivo» to make the status read naturally.",
-      "polished": true
+      "back": "the download that creates it again: {show}"
     },
     "cli.follow.remakeUnderway": {
       "hash": "c40c60aae9ce1eed",
@@ -11817,16 +11855,15 @@
       "back": "Where should downloads be saved? Until you answer, each one goes to your usual folder for its type, such as the videos one or the music one"
     },
     "notice.start_at_login_unanswered": {
-      "hash": "aa057dc1a018666a",
-      "meaning": "cd21632624a73388",
+      "hash": "9c9b2490cf363301",
+      "meaning": "11b2397d9db0d455",
       "terms": {
         "download": "descarga",
-        "subscription": "suscripción",
         "answer": "respuesta",
         "login": "inicio de sesión"
       },
       "review": "ok",
-      "back": "Open Arroxy when you log in? That way it carries on with downloads and checks subscriptions without you having to open it. Until you reply, it doesn’t open when you log in."
+      "back": "Open Arroxy on logging in? That way your downloads continue without your having to open it. Until you answer, it doesn't open on logging in"
     },
     "action.start_at_login": {
       "hash": "7e7c860260078cdb",
@@ -12058,10 +12095,14 @@
       "polished": true
     },
     "hold.turned_away": {
-      "hash": "0787bfc90d829480",
-      "meaning": "2726ea18651a8ce2",
+      "hash": "b88bb23a092d1cf1",
+      "meaning": "4c06855676935328",
+      "terms": {
+        "limit": "límite",
+        "account": "cuenta"
+      },
       "review": "ok",
-      "back": "{site} didn’t let us in"
+      "back": "{site} limits the number of pages this network can open without an account / {site} didn't let us in"
     },
     "hold_help.page_unread.newer": {
       "hash": "312eae3441322ec1",
@@ -12407,13 +12448,10 @@
       "polished": true
     },
     "cli.feedback.sites": {
-      "hash": "d3a734d69830ae00",
-      "meaning": "ac0169de52a81c64",
-      "terms": {
-        "download": "descarga"
-      },
+      "hash": "c60d19d104923c0c",
+      "meaning": "ea19138289568092",
       "review": "ok",
-      "back": "Your most recent downloads: {sites}"
+      "back": "Sites mentioned in the diagnostic data: {sites}"
     },
     "cli.feedback.anotherSite": {
       "hash": "1f70bbc1498d4dce",
@@ -12554,11 +12592,14 @@
       "back": "(Profile {profiles} sets its own value / # profiles set their own values: {profiles})"
     },
     "notice.usage_reports_uses_unanswered": {
-      "hash": "271547ecece729cf",
-      "meaning": "bc9e2018eeaebf4e",
+      "hash": "9f24625bc0e80c8a",
+      "meaning": "1de8ca2e087d14f7",
       "terms": {
         "download": "descarga",
         "sign-in": "inicio de sesión",
+        "video": "video",
+        "sound": "audio",
+        "picture": "imagen",
         "link": "enlace",
         "tool": "herramienta",
         "language": "idioma",
@@ -12567,8 +12608,8 @@
         "usage reports": "informes de uso"
       },
       "review": "ok",
-      "back": "Usage reports now include more information. Keep allowing them? Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site and whether you had logged in there, and how preparing Arroxy's tools went. It also sends details about how you u",
-      "notes": "«Cómo fue la preparación» reads more smoothly than «cómo resultó la preparación»."
+      "back": "Usage reports now include more information. Keep allowing them? Arroxy sends its version, how and when it was installed, your system and language, how frequently downloads worked on each site, why some failed and whether you had signed in to the site, and how the preparation of Arroxy's tools turned",
+      "polished": true
     },
     "cli.follow.reportsNotice": {
       "hash": "930e282a9340443b",
@@ -12744,7 +12785,7 @@
       "back": "text info information txt"
     },
     "value.ChoiceAlso.extras.transcript": {
-      "hash": "35ba3ae5aa836856",
+      "hash": "25c0c2a446e7419c",
       "meaning": "67b20d133618b75e",
       "review": "ok",
       "back": "text voice transcribe turn into text"
@@ -13557,16 +13598,17 @@
       "back": "Could not delete {path}"
     },
     "skip.goes_for_good": {
-      "hash": "31ed32052d866453",
-      "meaning": "9a77122a4327ea41",
+      "hash": "8c407945334852e9",
+      "meaning": "2d43ae6c09f1a9cd",
       "terms": {
+        "folder": "carpeta",
         "drive": "unidad"
       },
       "review": "ok",
-      "back": "{path} would be deleted permanently: {why, select, no_trash {its drive has no trash} too_large {it's too big for its drive's trash} other {{why}}}"
+      "back": "{path} would be permanently deleted: the trash doesn't accept files from its folder / it's too big for the trash of its drive"
     },
     "cli.tree.forGoodAsk": {
-      "hash": "55a92dbdb2275c13",
+      "hash": "20a6b74768a4b73c",
       "meaning": "cd9ea58393e0bcaa",
       "review": "ok",
       "back": "Permanently delete {count, plural, one {this file} many {these # files} other {these # files}}? {count, plural, one {It won't be recoverable} many {They won't be recoverable} other {They won't be recoverable}}."
@@ -13732,14 +13774,15 @@
       "back": "On Windows: Windows does not let {tool} run. Smart App Control or an antivirus program might be blocking it. Otherwise: This computer does not let {tool} run."
     },
     "boot_failure.no_room": {
-      "hash": "8b1094d82aebeb64",
-      "meaning": "898c55f1d22bb25d",
+      "hash": "517bb5dce803d0e1",
+      "meaning": "a296f7bc81832c06",
       "terms": {
         "download": "descarga",
-        "update": "actualización"
+        "update": "actualización",
+        "drive": "unidad"
       },
       "review": "ok",
-      "back": "The disk doesn't have sufficient space for the Arroxy database update. Free roughly {missing} and give it another try. Your downloads and your configuration are still the way they were"
+      "back": "There is not enough space on the drive to update Arroxy's database. Free around {missing} and try again. Your downloads and your settings remain as they were"
     },
     "shell.notice.notSlept": {
       "hash": "dd3dc5b34d459e54",
@@ -13846,14 +13889,13 @@
       "back": "“Put the computer to sleep once finished” cannot be part of an all-or-nothing (atomic) change"
     },
     "cli.tree.startAtExpected": {
-      "hash": "d347e8bddd5d8138",
-      "meaning": "2f14f6d0e5b9258b",
+      "hash": "9c032516934da3dc",
+      "meaning": "453762eed777b4dd",
       "terms": {
         "computer": "equipo"
       },
       "review": "ok",
-      "back": "a local time on this computer, such as 02:00 or 2026-12-08 02:00, or none to start straight away",
-      "polished": true
+      "back": "a local time of this computer that has not passed yet, like 02:00 or {day} 02:00, or none to begin immediately"
     },
     "cli.tree.speedLimitExpected": {
       "hash": "c867d8db2db32718",
@@ -13890,14 +13932,13 @@
       "back": "finished for now: nothing is running and nothing will start on its own in the next hour"
     },
     "cli.follow.startAtExpected": {
-      "hash": "40509b2e6ab27aef",
-      "meaning": "522df8b33046ac38",
+      "hash": "fb11a07168acb3a6",
+      "meaning": "7f2ba55b16c33039",
       "terms": {
         "computer": "equipo"
       },
       "review": "ok",
-      "back": "a local time on this computer, such as 02:00 or 2026-12-08 02:00",
-      "polished": true
+      "back": "a local time of this computer that has not passed yet, like 02:00 or {day} 02:00"
     },
     "cli.follow.speedExpected": {
       "hash": "b8523dfa9acfe65f",
@@ -14251,14 +14292,13 @@
       "polished": true
     },
     "notice.reset_not_finished": {
-      "hash": "6caf75c0159c82b3",
-      "meaning": "31b5f3edc192638a",
+      "hash": "357c67950bf68958",
+      "meaning": "51817035f9ac2687",
       "terms": {
         "Settings": "Configuración"
       },
       "review": "ok",
-      "back": "Arroxy stopped partway through a reset, leaving these things as they were: {parts}. You can still reset them under Settings › About.",
-      "notes": "Use «quedó pendiente restablecer lo siguiente» to avoid repeating «restablecer»."
+      "back": "Arroxy stopped halfway through a reset and the following was not reset: {parts}. You can still reset it under Settings › Information and privacy"
     },
     "reset.about": {
       "hash": "c9f04f8d0c9e25e6",
@@ -14302,6 +14342,1288 @@
       },
       "review": "ok",
       "back": "Your own profiles"
+    },
+    "notice.frame_rate_converted": {
+      "hash": "ebb8b14ca5cb996a",
+      "meaning": "99ba23bcefbd5cf0",
+      "terms": {
+        "download": "descarga",
+        "picture": "imagen"
+      },
+      "review": "ok",
+      "back": "The picture was converted to {to} fps: the site offers {height}p only at {from} fps / the download was at {from} fps. The movement may look choppy, because {from} is not a multiple of {to}"
+    },
+    "notice.subtitle_too_large": {
+      "hash": "153c1a63bbe38e72",
+      "meaning": "b1c3911492e93d8f",
+      "terms": {
+        "transcript": "transcripción"
+      },
+      "review": "ok",
+      "back": "The subtitles are too big to create a transcript out of them"
+    },
+    "notice.sound_tracks_left_out": {
+      "hash": "3dd4a3fcf1b1a7be",
+      "meaning": "a0e71d55a395de47",
+      "terms": {
+        "download": "descarga",
+        "sound track": "pista de audio"
+      },
+      "review": "ok",
+      "back": "# audio track(s) of this file was (were) omitted: {languages} / , among others: {languages}. {container} accepts only one: to keep them all, choose a type that accepts several, such as M4A / To keep them all, choose 'All the tracks' in 'Audio tracks' and download the file again / To keep them all, c",
+      "polished": true
+    },
+    "notice.profile_removed_lines": {
+      "hash": "1d386f5f5a862f1f",
+      "meaning": "ad9d40236f6eff12",
+      "terms": {
+        "profile": "perfil",
+        "link": "enlace"
+      },
+      "review": "ok",
+      "back": "# line of Profiles for links was using this profile and is now turned off / # lines of Profiles for links were using this profile and are now turned off"
+    },
+    "notice.link_profiles": {
+      "hash": "093af2e6bd2493af",
+      "meaning": "a760b23cef556a49",
+      "terms": {
+        "profile": "perfil"
+      },
+      "review": "ok",
+      "back": "What's new: Arroxy can choose the profile on its own"
+    },
+    "notice.started_over_drive": {
+      "hash": "8b58b234f9e49e89",
+      "meaning": "83a5bcdab5a64aa8",
+      "terms": {
+        "part": "parte",
+        "drive": "unidad"
+      },
+      "review": "ok",
+      "back": "It was begun again: the drive lost part of the file during saving"
+    },
+    "hold.drive_error": {
+      "hash": "7243a78a9d47fe03",
+      "meaning": "41a6b68d345dd767",
+      "terms": {
+        "drive": "unidad"
+      },
+      "review": "ok",
+      "back": "The drive where {path} is reported an error. Another try will be made shortly."
+    },
+    "hold.site_failing": {
+      "hash": "2b6868956f618ea8",
+      "meaning": "566d0812e653d747",
+      "terms": {
+        "download": "descarga"
+      },
+      "review": "ok",
+      "back": "The downloads from {site} go on failing; they'll continue when one works"
+    },
+    "failure.drive_failed": {
+      "hash": "edc598fcfd994005",
+      "meaning": "c198fc12d826d047",
+      "terms": {
+        "folder": "carpeta",
+        "retry": "reintentar",
+        "drive": "unidad"
+      },
+      "review": "ok",
+      "back": "Arroxy was unable to save in {path}. Check the drive and retry, or choose a different folder."
+    },
+    "failure.file_too_big": {
+      "hash": "79502b9a00a9975f",
+      "meaning": "ebd4b30900b4434e",
+      "terms": {
+        "folder": "carpeta",
+        "drive": "unidad"
+      },
+      "review": "ok",
+      "back": "This file is too large for the drive where {path} is. Choose a folder on a different drive."
+    },
+    "failure.embedded_only": {
+      "hash": "fcf72568963b0d4c",
+      "meaning": "b9355403f6fba2d4",
+      "terms": {
+        "video": "video"
+      },
+      "review": "ok",
+      "back": "{site} only plays this video on the page where it is embedded"
+    },
+    "failure.kept_failing": {
+      "hash": "d70880704d684037",
+      "meaning": "da36e42db5728401",
+      "terms": {
+        "download": "descarga"
+      },
+      "review": "ok",
+      "back": "It failed # time(s) in succession, although other downloads from {site} did work / It failed # time(s) in succession"
+    },
+    "failure.no_speech": {
+      "hash": "20edb3eeb5d0c3e1",
+      "meaning": "c606d2452513ab9c",
+      "review": "ok",
+      "back": "The subtitles contain no spoken words"
+    },
+    "extra_end.none_found": {
+      "hash": "fd20ac0dbfcee4af",
+      "meaning": "9a22844264382397",
+      "review": "ok",
+      "back": "The lyrics of this song weren't found"
+    },
+    "extra_end.no_captions": {
+      "hash": "a0d9831804bdd1f8",
+      "meaning": "1e57ed28e2590075",
+      "terms": {
+        "item": "elemento"
+      },
+      "review": "ok",
+      "back": "The site doesn't have subtitles for this item"
+    },
+    "extra_end.no_spoken_captions": {
+      "hash": "3b431c71b1cb0cf7",
+      "meaning": "ee5a42551722ecec",
+      "terms": {
+        "language": "idioma"
+      },
+      "review": "ok",
+      "back": "There are no subtitles in the spoken language"
+    },
+    "action.make_transcript": {
+      "hash": "df329748f4cecc06",
+      "meaning": "6a49dfe0f1b9ab3f",
+      "terms": {
+        "transcript": "transcripción"
+      },
+      "review": "ok",
+      "back": "Create a transcript"
+    },
+    "action.get_lyrics": {
+      "hash": "f82baf86660e78e7",
+      "meaning": "61aeb064c726f8ae",
+      "review": "ok",
+      "back": "Fetch the lyrics from lrclib.net"
+    },
+    "action.look_again": {
+      "hash": "c74746b694f69ebf",
+      "meaning": "c019ed73ed3495f5",
+      "terms": {
+        "look up": "consultar"
+      },
+      "review": "ok",
+      "back": "Search for the lyrics again"
+    },
+    "action.remove_lyrics": {
+      "hash": "6ee5ca150e0170ab",
+      "meaning": "679b3e7cbc930588",
+      "review": "ok",
+      "back": "Take away the lyrics"
+    },
+    "action.turn_on_link_profiles": {
+      "hash": "46c551851fc2b625",
+      "meaning": "1bfc217f2f67c9ec",
+      "review": "ok",
+      "back": "Try"
+    },
+    "reset.cut": {
+      "hash": "73e04ff2d427ce05",
+      "meaning": "90329aba17e3d1a6",
+      "terms": {
+        "notice": "aviso"
+      },
+      "review": "ok",
+      "back": "Arroxy stopped during the reset. If it had already begun, it will continue on its own when Arroxy runs again, and a notice will say what was reset.",
+      "polished": true
+    },
+    "inactive.no_captions": {
+      "hash": "60e911927aef2dfb",
+      "meaning": "1e57ed28e2590075",
+      "terms": {
+        "item": "elemento"
+      },
+      "review": "ok",
+      "back": "The site doesn't have subtitles for this item"
+    },
+    "inactive.no_spoken_captions": {
+      "hash": "6f1b11d08541080a",
+      "meaning": "ee5a42551722ecec",
+      "terms": {
+        "language": "idioma"
+      },
+      "review": "ok",
+      "back": "There are no subtitles in the spoken language"
+    },
+    "folder_state.too_big": {
+      "hash": "67a5eedda7953211",
+      "meaning": "eab8c85c4b48c1b4",
+      "terms": {
+        "drive": "unidad"
+      },
+      "review": "ok",
+      "back": "The file is too large for this drive"
+    },
+    "boot_failure.disk_full": {
+      "hash": "82d1e6773d2dab88",
+      "meaning": "cd28eaefb693b7be",
+      "terms": {
+        "download": "descarga",
+        "drive": "unidad"
+      },
+      "review": "ok",
+      "back": "The drive with Arroxy's data is full. Free some space and try again. Your downloads and your settings are still there"
+    },
+    "hold_help.site_failing": {
+      "hash": "c04113d51e2911f1",
+      "meaning": "cecd7568404354ef",
+      "review": "ok",
+      "back": "Every so often, Arroxy tries one of the downloads on its own.",
+      "polished": true
+    },
+    "failure_help.embedded_only": {
+      "hash": "e03716040b4b7cef",
+      "meaning": "9b3c9510909ebcb8",
+      "terms": {
+        "link": "enlace"
+      },
+      "review": "ok",
+      "back": "Paste the link of that page in its place."
+    },
+    "failure_help.kept_failing": {
+      "hash": "a5f6de7c612d936e",
+      "meaning": "042abfa2b4fe155a",
+      "review": "ok",
+      "back": "Arroxy will retry the download on its own when {tool} gets updated.",
+      "polished": true
+    },
+    "fix_after.access": {
+      "hash": "fe7fbd8529f0c93c",
+      "meaning": "ec37f568aff59513",
+      "terms": {
+        "download": "descarga"
+      },
+      "review": "ok",
+      "back": "Afterwards, retry the download"
+    },
+    "value.BuiltInCode.transcript": {
+      "hash": "3331d9d69ee14d9a",
+      "meaning": "d212a81ad35e2bed",
+      "terms": {
+        "transcript": "transcripción"
+      },
+      "review": "ok",
+      "back": "Transcript"
+    },
+    "value.ChoiceKey.extras.lyrics": {
+      "hash": "0751097b1d56f59f",
+      "meaning": "e06e709ef359ce33",
+      "review": "ok",
+      "back": "Song lyrics"
+    },
+    "value.ChoiceKey.transcript.keep": {
+      "hash": "28086ff7ce400b13",
+      "meaning": "98ab8b9438054eef",
+      "terms": {
+        "transcript": "transcripción"
+      },
+      "review": "ok",
+      "back": "Keep a transcript for searches"
+    },
+    "value.ChoiceAlso.extras.lyrics": {
+      "hash": "c10b950ad0a2d23d",
+      "meaning": "5af4e1a905ce2ec0",
+      "review": "ok",
+      "back": "lyrics songs karaoke lyrics lrc"
+    },
+    "value.LyricsState.timed": {
+      "hash": "ea4b30519fc95752",
+      "meaning": "41bf169bf6b2d943",
+      "review": "ok",
+      "back": "Synchronized"
+    },
+    "value.LyricsState.plain": {
+      "hash": "143e9c3d91bdcab2",
+      "meaning": "1073621faf949dac",
+      "review": "ok",
+      "back": "Not synchronized"
+    },
+    "value.LyricsState.instrumental": {
+      "hash": "f70eb9a0bdcba59a",
+      "meaning": "a14c4c3c2c6c53ba",
+      "review": "ok",
+      "back": "Instrumental"
+    },
+    "value.LyricsState.none": {
+      "hash": "a4eefcdc8cd5d675",
+      "meaning": "1eae149bb5509bf4",
+      "review": "ok",
+      "back": "lrclib.net does not have this song's lyrics"
+    },
+    "value.LyricsState.unreachable": {
+      "hash": "ba3a86d74eb9427d",
+      "meaning": "383b77a43268f4ed",
+      "review": "ok",
+      "back": "The lyrics could not be obtained"
+    },
+    "value.LyricsState.refused": {
+      "hash": "0da051f6be3567dc",
+      "meaning": "f6eeeb07af7e4019",
+      "review": "ok",
+      "back": "For now, Arroxy does not obtain lyrics from lrclib.net"
+    },
+    "value.LyricsState.unasked": {
+      "hash": "d5ba1d91735d03e7",
+      "meaning": "6db5cd94f524a08d",
+      "review": "ok",
+      "back": "Not searched for: the song lacks its title, artist or duration, or lasts over an hour"
+    },
+    "value.TranscriptSource.uploaded": {
+      "hash": "d85b328f3a7b87c5",
+      "meaning": "11b19c1baeb36173",
+      "review": "ok",
+      "back": "the subtitles of whoever uploaded the video"
+    },
+    "value.TranscriptSource.automatic": {
+      "hash": "04dc3a32e2fa2eba",
+      "meaning": "b49e993aa19327e3",
+      "review": "ok",
+      "back": "the site's automatic subtitles"
+    },
+    "value.TranscriptMissing.no_captions": {
+      "hash": "512e4cc500dc4805",
+      "meaning": "c2e1536981598c0b",
+      "terms": {
+        "item": "elemento"
+      },
+      "review": "ok",
+      "back": "the site does not have subtitles for this item"
+    },
+    "value.TranscriptMissing.no_spoken_captions": {
+      "hash": "ea657e0643d1526e",
+      "meaning": "4a031d9c9f16134c",
+      "terms": {
+        "language": "idioma"
+      },
+      "review": "ok",
+      "back": "there are no subtitles in the spoken language"
+    },
+    "value.TranscriptMissing.captions_not_sent": {
+      "hash": "c7f9207032920e20",
+      "meaning": "47146987e075206e",
+      "review": "ok",
+      "back": "the site did not send its subtitles; try again later on"
+    },
+    "choice.give_up_after.hour": {
+      "hash": "f435b2a29950b3d9",
+      "meaning": "6de2d911bbff8e02",
+      "review": "ok",
+      "back": "Stop trying after one hour"
+    },
+    "choice.give_up_after.day": {
+      "hash": "37c1eab0d2102b6e",
+      "meaning": "9d74b3d7f92eadb8",
+      "review": "ok",
+      "back": "Stop trying after one day"
+    },
+    "choice.give_up_after.week": {
+      "hash": "a5a12621336babcc",
+      "meaning": "0fde4aebed0429da",
+      "review": "ok",
+      "back": "Stop trying after one week"
+    },
+    "choice.give_up_after.never": {
+      "hash": "5ec3d1ca493d9396",
+      "meaning": "a9f47171c2998c74",
+      "review": "ok",
+      "back": "Go on trying"
+    },
+    "status.lyrics": {
+      "hash": "5db17247d1b83d0e",
+      "meaning": "df523f5cdef3e160",
+      "review": "ok",
+      "back": "Searching for the lyrics"
+    },
+    "setting.give_up_after": {
+      "hash": "bba50bd194c7fa3b",
+      "meaning": "03b7918ed8dab300",
+      "terms": {
+        "download": "descarga"
+      },
+      "review": "ok",
+      "back": "When a download goes on failing"
+    },
+    "setting.give_up_afterHint": {
+      "hash": "80e06f54a988ee15",
+      "meaning": "8cef0f348aac77b3",
+      "terms": {
+        "download": "descarga",
+        "drive": "unidad"
+      },
+      "review": "ok",
+      "back": "Arroxy stops trying earlier if the site's other downloads work. Lack of connection, a full drive or a site asking to go slower never count.",
+      "polished": true
+    },
+    "setting.music_profile": {
+      "hash": "0531cacb7fe46cf2",
+      "meaning": "c211f4ddc4d120ab",
+      "review": "ok",
+      "back": "Music"
+    },
+    "setting.podcasts_profile": {
+      "hash": "20a4d2a9c3884b2e",
+      "meaning": "59ac71da1d3a0b0e",
+      "review": "ok",
+      "back": "Podcasts"
+    },
+    "setting.pictures_profile": {
+      "hash": "ac7a2e067ef76ba1",
+      "meaning": "0f8e0b820b2d6d2a",
+      "terms": {
+        "picture": "imagen"
+      },
+      "review": "ok",
+      "back": "Images only"
+    },
+    "setting.sound_profile": {
+      "hash": "2f211a8e86e95ecd",
+      "meaning": "5c62f669aec56a90",
+      "terms": {
+        "sound": "audio"
+      },
+      "review": "ok",
+      "back": "Audio only"
+    },
+    "cli.tree.refAlone": {
+      "hash": "a48dda546e62a88b",
+      "meaning": "66a2ab059dcaa641",
+      "review": "ok",
+      "back": "--ref already indicates it: omit {given}"
+    },
+    "cli.tree.passOutput.transcript": {
+      "hash": "79dcf2802638d947",
+      "meaning": "5d38aabd6445b426",
+      "terms": {
+        "transcript": "transcripción"
+      },
+      "review": "ok",
+      "back": "Write the transcript"
+    },
+    "cli.tree.passOutput.lyrics": {
+      "hash": "89868ea8694c6e23",
+      "meaning": "258e39c41ee8ec93",
+      "review": "ok",
+      "back": "Save the lyrics"
+    },
+    "cli.tree.hitsMore": {
+      "hash": "70ff584042681390",
+      "meaning": "1a0402b069338220",
+      "review": "ok",
+      "back": "+{count} more: {command}"
+    },
+    "cli.tree.transcript": {
+      "hash": "99d1b920bff33675",
+      "meaning": "3abe9f58e724e192",
+      "terms": {
+        "transcript": "transcripción"
+      },
+      "review": "ok",
+      "back": "transcript: {from}, created on {made} (it is not the one used in searches)"
+    },
+    "cli.tree.noTranscript": {
+      "hash": "ff13729b6305f630",
+      "meaning": "66263c73b916e3c1",
+      "terms": {
+        "transcript": "transcripción"
+      },
+      "review": "ok",
+      "back": "without transcript: {why} (checked on {at})"
+    },
+    "cli.follow.inFolder": {
+      "hash": "096af358ef5f8bc5",
+      "meaning": "e38b61836293ea7c",
+      "terms": {
+        "folder": "carpeta"
+      },
+      "review": "ok",
+      "back": "{size} in {folder} / {size} in # folders inside {folder} / {size} in one folder / {size} in # folders"
+    },
+    "cli.follow.hadOfThem": {
+      "hash": "838925324003aa97",
+      "meaning": "8689d7bae104b548",
+      "review": "ok",
+      "back": "You already had # of them, so it was not downloaded again / so they were not downloaded again"
+    },
+    "cli.follow.noticeCount": {
+      "hash": "e47448aaf65833ba",
+      "meaning": "4e2ce4b00b01d4ba",
+      "review": "ok",
+      "back": "# of them: {words}"
+    },
+    "cli.signin.maybeVisit": {
+      "hash": "da7a23854d6cc104",
+      "meaning": "424bcdfe6f692d70",
+      "terms": {
+        "cookies": "cookies"
+      },
+      "review": "ok",
+      "back": "Cookies of {source}"
+    },
+    "cli.links.heading": {
+      "hash": "943b4d234364a275",
+      "meaning": "2029e820a7465c37",
+      "terms": {
+        "profile": "perfil",
+        "link": "enlace"
+      },
+      "review": "ok",
+      "back": "Which profile a link receives: that of the first line that applies to it"
+    },
+    "cli.links.oneProfile": {
+      "hash": "38ce21ed3ffc4ab2",
+      "meaning": "854fff00d438c6e8",
+      "terms": {
+        "profile": "perfil",
+        "link": "enlace"
+      },
+      "review": "ok",
+      "back": "All links receive one same profile; the remaining lines are preserved"
+    },
+    "cli.links.sites": {
+      "hash": "a600536da285000c",
+      "meaning": "495361f4ca18f186",
+      "review": "ok",
+      "back": "Sites"
+    },
+    "cli.links.kinds": {
+      "hash": "68fb345f714fe1f9",
+      "meaning": "34b950845fd082fe",
+      "terms": {
+        "link": "enlace"
+      },
+      "review": "ok",
+      "back": "Link types"
+    },
+    "cli.links.rest": {
+      "hash": "5b44052c9095e027",
+      "meaning": "0a92b9fc28daa736",
+      "terms": {
+        "link": "enlace"
+      },
+      "review": "ok",
+      "back": "All the other links"
+    },
+    "cli.links.only": {
+      "hash": "49c6938ad63e33b2",
+      "meaning": "b02593492ad6fbcb",
+      "terms": {
+        "profile": "perfil"
+      },
+      "review": "ok",
+      "back": "If that profile does not find anything to download"
+    },
+    "cli.links.value": {
+      "hash": "0377aae1a10920e9",
+      "meaning": "74ccd0f71e7af59a",
+      "review": "ok",
+      "back": "{profile}, line turned off / Line turned off: Arroxy asks you rather than using {profile} / {profile}"
+    },
+    "cli.links.how": {
+      "hash": "788bb60ece0033de",
+      "meaning": "65caf63862b8c51f",
+      "review": "ok",
+      "back": "To change a line: {set}, or {off}"
+    },
+    "cli.links.howBack": {
+      "hash": "b8e821514e5b194f",
+      "meaning": "25dd617510f65b5a",
+      "review": "ok",
+      "back": "To use the lines again: {all}"
+    },
+    "cli.links.restStays": {
+      "hash": "4700be4f23bcc6b4",
+      "meaning": "2b08f7c64a52f9b0",
+      "terms": {
+        "profile": "perfil"
+      },
+      "review": "ok",
+      "back": "That line is always active. To give it a different profile: {command}"
+    },
+    "cli.links.staysOff": {
+      "hash": "960548e34a114a4d",
+      "meaning": "eaa15eb87453f544",
+      "review": "ok",
+      "back": "Only the line of a site can be taken away; to turn this one off: {command}"
+    },
+    "cli.links.noLine": {
+      "hash": "b3d09c286388a0e9",
+      "meaning": "c4ade0019f23c17e",
+      "review": "ok",
+      "back": "{line} does not have its own line. To give it one: {command}"
+    },
+    "profileFrom.download": {
+      "hash": "827e2fd7b7add546",
+      "meaning": "bbcf9cb8c26b0dc1",
+      "terms": {
+        "download": "descarga"
+      },
+      "review": "ok",
+      "back": "{profile}, chosen for this download"
+    },
+    "profileFrom.site": {
+      "hash": "568525b252706100",
+      "meaning": "47d7db2dc3d44444",
+      "terms": {
+        "profile": "perfil"
+      },
+      "review": "ok",
+      "back": "{profile}, your profile for {site}"
+    },
+    "profileFrom.music": {
+      "hash": "de03830d46d71ff7",
+      "meaning": "b6fd91889dd4ce7a",
+      "review": "ok",
+      "back": "{profile}, because it is music"
+    },
+    "profileFrom.podcasts": {
+      "hash": "27e2029761263193",
+      "meaning": "5bf3110918ceeb0d",
+      "review": "ok",
+      "back": "{profile}, because it is a podcast"
+    },
+    "profileFrom.yours": {
+      "hash": "eb1deaba24e4ae05",
+      "meaning": "bbec1de718f45caa",
+      "terms": {
+        "profile": "perfil"
+      },
+      "review": "ok",
+      "back": "{profile}, your profile for all the rest"
+    },
+    "profileFrom.pictures": {
+      "hash": "50827bbf984bdaae",
+      "meaning": "dfb238d393e5b246",
+      "terms": {
+        "picture": "imagen"
+      },
+      "review": "ok",
+      "back": "{profile}, because there are images only"
+    },
+    "profileFrom.sound": {
+      "hash": "0d5f8aa9f29c585c",
+      "meaning": "9532fd56a6521243",
+      "terms": {
+        "sound": "audio"
+      },
+      "review": "ok",
+      "back": "{profile}, because there is audio only"
+    },
+    "profileFrom.every": {
+      "hash": "2b77a485eb88924f",
+      "meaning": "baaf58f0eb7da3f1",
+      "terms": {
+        "profile": "perfil",
+        "link": "enlace"
+      },
+      "review": "ok",
+      "back": "{profile}, your profile for all links"
+    },
+    "notice.not_split_on_keyframes": {
+      "hash": "c3a50eb46b3e94cf",
+      "meaning": "910b087d7cae95d6",
+      "terms": {
+        "download": "descarga",
+        "video": "video",
+        "chapter": "capítulo"
+      },
+      "review": "ok",
+      "back": "It was not divided into chapters: this video can't be cut at those points without encoding it again. To divide it anyway, choose '{value}' in '{choice}' and download it again",
+      "polished": true
+    },
+    "notice.list_removed_alone": {
+      "hash": "0619edd579dfc100",
+      "meaning": "a61fa2cc1a64386e",
+      "terms": {
+        "download": "descarga",
+        "list": "lista",
+        "Downloads": "Descargas"
+      },
+      "review": "ok",
+      "back": "Just the list was removed. # of its downloads remains / remain in Downloads"
+    },
+    "hold_help.sign_in.link_refused": {
+      "hash": "53f8676e2427fa05",
+      "meaning": "a9b0beb5429f5e35",
+      "terms": {
+        "download": "descarga",
+        "link": "enlace"
+      },
+      "review": "ok",
+      "back": "The link has possibly expired: get a new one on the page it came from. If {site} only shows this file to those who signed in, better sign in there and the download will carry on by itself."
+    },
+    "hold_help.sign_in.link_refused_signed_in": {
+      "hash": "5e7b1660c2aae142",
+      "meaning": "9ec4b599d7cef3bc",
+      "terms": {
+        "link": "enlace",
+        "account": "cuenta"
+      },
+      "review": "ok",
+      "back": "The link has possibly expired: get a new one on the page it came from. If this file needs a different account, better sign in with that one."
+    },
+    "value.DevicePref.downloadsSide": {
+      "hash": "e61c4631fb01e0b4",
+      "meaning": "e0fdec3c88d058d7",
+      "terms": {
+        "download": "descarga",
+        "Downloads": "Descargas"
+      },
+      "review": "ok",
+      "back": "Side of the Descargas panel"
+    },
+    "value.DevicePref.downloadsPosition": {
+      "hash": "8dba3bebacd6cb64",
+      "meaning": "8d48f2121b0cbd5f",
+      "terms": {
+        "download": "descarga",
+        "Downloads": "Descargas"
+      },
+      "review": "ok",
+      "back": "Position of the Descargas panel"
+    },
+    "cli.follow.lastLink": {
+      "hash": "4c068325f5c4c030",
+      "meaning": "947a7b6f7254b2de",
+      "terms": {
+        "download": "descarga",
+        "link": "enlace"
+      },
+      "review": "ok",
+      "back": "The last link tried leads to another file: it weighs {size}; yours, {yours} / The last link tried leads to another file / The last link tried is from a site that does not allow resuming a download / The last link tried did not work"
+    },
+    "cli.follow.startOverTells": {
+      "hash": "3fa6cb4c484d655d",
+      "meaning": "84a7e8efcc049580",
+      "terms": {
+        "download": "descarga",
+        "link": "enlace"
+      },
+      "review": "ok",
+      "back": "deletes the {kept} already downloaded / deletes the part already downloaded, and downloads the complete file from the last link tried"
+    },
+    "notice.copy_had": {
+      "hash": "f03277b9c9cb3fc3",
+      "meaning": "30161a66cb3b6ffe",
+      "terms": {
+        "duplicate": "duplicado"
+      },
+      "review": "ok",
+      "back": "It already existed as {file}: it ended as a duplicate",
+      "polished": true
+    },
+    "notice.disk_full": {
+      "hash": "07020f8906df0da8",
+      "meaning": "8f343eae3bf6cb44",
+      "terms": {
+        "download": "descarga",
+        "drive": "unidad"
+      },
+      "review": "ok",
+      "back": "The drive with Arroxy's data (and your downloads) is full, so nothing new can be saved. Free some space: afterwards the downloads continue on their own."
+    },
+    "hold.drive_writing": {
+      "hash": "6b16922db0b707b4",
+      "meaning": "2822ea49210ff59a",
+      "terms": {
+        "drive": "unidad"
+      },
+      "review": "ok",
+      "back": "Waiting until the drive where {path} is finishes writing. Don't disconnect it."
+    },
+    "trouble.link_refused": {
+      "hash": "c913ef632423ae32",
+      "meaning": "01dfba8e1517fbc8",
+      "terms": {
+        "link": "enlace"
+      },
+      "review": "ok",
+      "back": "{site} rejected this link / {site} rejected these links"
+    },
+    "failure.leads_elsewhere": {
+      "hash": "20fe28b7f66ca95a",
+      "meaning": "258236452579db97",
+      "terms": {
+        "link": "enlace"
+      },
+      "review": "ok",
+      "back": "The link now goes to another thing"
+    },
+    "ignored.names_list": {
+      "hash": "86b27fa2da8daf6c",
+      "meaning": "c9aa652f3f443fcc",
+      "terms": {
+        "list": "lista",
+        "video": "video",
+        "link": "enlace"
+      },
+      "review": "ok",
+      "back": "That link goes to a list. Paste the link of a single file or video."
+    },
+    "failure_help.leads_elsewhere": {
+      "hash": "af3b54940ff75299",
+      "meaning": "185168afbda16149",
+      "terms": {
+        "download": "descarga",
+        "link": "enlace"
+      },
+      "review": "ok",
+      "back": "What you downloaded earlier is preserved. «Empezar de nuevo» deletes it and downloads what is at the link now. To have both, add the link another time as a new download."
+    },
+    "cli.follow.haveItAt": {
+      "hash": "4f34605718a07593",
+      "meaning": "883939946a24c742",
+      "review": "ok",
+      "back": "(you already have it: {path})"
+    },
+    "refusal.disk_full": {
+      "hash": "bb54f945905d559e",
+      "meaning": "6d02e67fc8879be1",
+      "terms": {
+        "drive": "unidad"
+      },
+      "review": "ok",
+      "back": "The drive with Arroxy's data is full, so this could not be saved. Free some space and try again.",
+      "polished": true
+    },
+    "notice.stereo_taken": {
+      "hash": "a94512ae50a73f38",
+      "meaning": "d2ca660dc1a6c7bd",
+      "terms": {
+        "sound": "audio"
+      },
+      "review": "ok",
+      "back": "The surround audio could not be downloaded, so this file has stereo audio"
+    },
+    "notice.tool_no_room": {
+      "hash": "f0e790b118227383",
+      "meaning": "0ec17139b331c73f",
+      "terms": {
+        "drive": "unidad"
+      },
+      "review": "ok",
+      "back": "{tool} can't be installed or updated: the drive where {path} is has no space left. Free some {missing} and Arroxy will do it on its own."
+    },
+    "action.change_folder": {
+      "hash": "a1f612926492ab1b",
+      "meaning": "6175df8232e0fc23",
+      "terms": {
+        "folder": "carpeta"
+      },
+      "review": "ok",
+      "back": "Change the folder…"
+    },
+    "action.extract_all_tracks": {
+      "hash": "152ab0c58fbc5d2e",
+      "meaning": "6140bed985c4b4cd",
+      "terms": {
+        "language": "idioma"
+      },
+      "review": "ok",
+      "back": "Extract all the languages in M4A"
+    },
+    "choice.each": {
+      "hash": "9927f7d6e7cd3de6",
+      "meaning": "eca1755b72a52e57",
+      "terms": {
+        "quality": "calidad",
+        "video": "video",
+        "sound": "audio",
+        "audio": "audio"
+      },
+      "review": "ok",
+      "back": "Only audio / Each video, with no audio: maximum quality or up to {height}p / Each video: maximum quality or up to {height}p"
+    },
+    "status.convertingAgain": {
+      "hash": "83cd3f19d5256f57",
+      "meaning": "d3d231c3ce9becfc",
+      "review": "ok",
+      "back": "Converting again to reduce the file"
+    },
+    "status.secondRun": {
+      "hash": "b04395c1eae9b5dd",
+      "meaning": "c39afb291a9e3112",
+      "review": "ok",
+      "back": "second attempt, for a smaller file"
+    },
+    "notice.files_uncounted": {
+      "hash": "be9217c84a7ec10c",
+      "meaning": "9b67216c14a211fc",
+      "terms": {
+        "post": "publicación"
+      },
+      "review": "ok",
+      "back": "It wasn't possible to check whether these are all the files in this post"
+    },
+    "notice.route_through": {
+      "hash": "77664fcc6d99d113",
+      "meaning": "f8b2aef00d931d71",
+      "terms": {
+        "computer": "equipo"
+      },
+      "review": "ok",
+      "back": "Arroxy now connects by way of {address} for all sites / Arroxy now connects the way this computer does, by way of {address} / Arroxy now connects by way of {address}"
+    },
+    "hold.proxy_refused": {
+      "hash": "68104b1b49d911e6",
+      "meaning": "3faaf49dc9205d9c",
+      "terms": {
+        "proxy": "proxy"
+      },
+      "review": "ok",
+      "back": "The proxy {address} did not accept the user name and password / The proxy {address} asks for a user name and a password"
+    },
+    "failure.whole_page_not_yet": {
+      "hash": "4ac456663bc9b4b9",
+      "meaning": "e33cad119bc98325",
+      "terms": {
+        "download": "descarga",
+        "profile": "perfil"
+      },
+      "review": "ok",
+      "back": "Arroxy still can't download complete albums or profiles from {site}"
+    },
+    "failure.folder_starts_things": {
+      "hash": "8920f1b44a6744ad",
+      "meaning": "59ae921bf397703f",
+      "terms": {
+        "folder": "carpeta",
+        "computer": "equipo"
+      },
+      "review": "ok",
+      "back": "Your computer opens the files of this folder on its own, so Arroxy doesn't save anything there. Choose a different folder"
+    },
+    "failure.folder_arroxys_own": {
+      "hash": "59a0bddf54d0e6b9",
+      "meaning": "074bafb80a613856",
+      "terms": {
+        "download": "descarga",
+        "folder": "carpeta"
+      },
+      "review": "ok",
+      "back": "This folder belongs to Arroxy itself, so no download is saved there. Choose a different folder"
+    },
+    "action.use_proxy": {
+      "hash": "41ac97a88abffd6e",
+      "meaning": "f12d54d3335622ca",
+      "terms": {
+        "proxy": "proxy"
+      },
+      "review": "ok",
+      "back": "Use this proxy"
+    },
+    "action.go_back_route": {
+      "hash": "eaa01307d79f490d",
+      "meaning": "75b0d326fa63ed29",
+      "terms": {
+        "computer": "equipo"
+      },
+      "review": "ok",
+      "back": "Connect the way this computer does / Connect directly / Return to {earlier} / Connect the way it was before"
+    },
+    "skip.route_unconfirmed": {
+      "hash": "6fbb3a4693f25ee5",
+      "meaning": "f1869ab352d5aced",
+      "review": "ok",
+      "back": "It would change the way Arroxy connects to all sites, and only the person can choose that: they can run {command}"
+    },
+    "skip.reports_unconfirmed": {
+      "hash": "acfe07e6df02fea9",
+      "meaning": "38333d4051caf4bf",
+      "terms": {
+        "usage reports": "informes de uso"
+      },
+      "review": "ok",
+      "back": "It could allow usage reports to be sent, and only the person can authorize that: they can run {command}"
+    },
+    "skip.no_answer_through": {
+      "hash": "8e7bc7014b39a2a6",
+      "meaning": "58af6fb7e25d26c1",
+      "terms": {
+        "answer": "respuesta"
+      },
+      "review": "ok",
+      "back": "There was no response from {site} by way of {address} either. Nothing was changed"
+    },
+    "skip.person_sets_tool": {
+      "hash": "b6156c87a340312e",
+      "meaning": "cd2007e7edce6d3c",
+      "terms": {
+        "tool": "herramienta",
+        "update": "actualización",
+        "computer": "equipo",
+        "Settings": "Configuración"
+      },
+      "review": "ok",
+      "back": "If what fails is the person's own {tool}, try 'Use Arroxy's {tool}' first. / Try 'Prepare {tool} again' first. Only the person can choose their own {tool}: ask them to open Settings › Updates and tools in Arroxy, on the computer where it runs, and click 'Use your {tool} at {path}' / 'Use a file of y",
+      "polished": true
+    },
+    "folder_state.starts_things": {
+      "hash": "5e7a98e6eee523c5",
+      "meaning": "bdb1d2248b008dc6",
+      "terms": {
+        "computer": "equipo"
+      },
+      "review": "ok",
+      "back": "Your computer opens the files of this folder on its own"
+    },
+    "folder_state.arroxys_own": {
+      "hash": "7718c85419ebcbf1",
+      "meaning": "b7012b4624c6f335",
+      "terms": {
+        "folder": "carpeta"
+      },
+      "review": "ok",
+      "back": "One of the folders belonging to Arroxy itself"
+    },
+    "hold_help.cooldown": {
+      "hash": "355557f7174ecf36",
+      "meaning": "75159c6fbd81865a",
+      "review": "ok",
+      "back": "Arroxy will wait and continue on its own. If a try is made too early, the wait gets longer."
+    },
+    "hold_help.folder_starts_over": {
+      "hash": "c1a88816fcc2832d",
+      "meaning": "68fb35bf6466644a",
+      "terms": {
+        "download": "descarga",
+        "folder": "carpeta"
+      },
+      "review": "ok",
+      "back": "In a different folder, this download starts again from the beginning."
+    },
+    "hold_help.quota": {
+      "hash": "c2a1f8bf8bb79133",
+      "meaning": "4d0ebb39e836498b",
+      "terms": {
+        "download": "descarga",
+        "limit": "límite",
+        "look up": "consultar"
+      },
+      "review": "ok",
+      "back": "{site} limits how much you can look up or download within a certain time. Arroxy will continue on its own when the site allows more."
+    },
+    "hold_help.not_yet": {
+      "hash": "87513622394b6a37",
+      "meaning": "51a9660c876a8b2a",
+      "terms": {
+        "download": "descarga"
+      },
+      "review": "ok",
+      "back": "It hasn't been published yet. Arroxy will download it on its own when it is published."
+    },
+    "hold_help.not_yet_untimed": {
+      "hash": "b707946a5c56b823",
+      "meaning": "0806fef28a11a603",
+      "terms": {
+        "download": "descarga"
+      },
+      "review": "ok",
+      "back": "Arroxy will check again on its own and download it when it is published."
+    },
+    "hold_help.route_down": {
+      "hash": "1ea43b01ec88b58a",
+      "meaning": "aa1dfe998cd92459",
+      "terms": {
+        "proxy": "proxy"
+      },
+      "review": "ok",
+      "back": "Your proxy does not respond. Arroxy will continue on its own when the proxy responds again or when you specify another one in Arroxy's settings.",
+      "polished": true
+    },
+    "hold_help.system_proxy_down": {
+      "hash": "0e12763e7dd4be73",
+      "meaning": "b0cc520a02ec3d82",
+      "terms": {
+        "proxy": "proxy",
+        "answer": "respuesta",
+        "computer": "equipo"
+      },
+      "review": "ok",
+      "back": "Arroxy will continue on its own when the proxy responds or when this computer's proxy settings change."
+    },
+    "hold_help.live_processing": {
+      "hash": "94eba13be53aac46",
+      "meaning": "cd47f60c35284233",
+      "terms": {
+        "download": "descarga",
+        "recording": "grabación"
+      },
+      "review": "ok",
+      "back": "The live broadcast ended, and the site may take hours to prepare the recording. Arroxy will check again on its own and download it when it's available."
+    },
+    "hold_help.proxy_refused.wrong": {
+      "hash": "6ac871cdec649f3b",
+      "meaning": "b235e08e380034bb",
+      "terms": {
+        "download": "descarga",
+        "proxy": "proxy"
+      },
+      "review": "ok",
+      "back": "Fix the user name and password in the proxy address, in Arroxy's Configuración, and the downloads will continue."
+    },
+    "hold_help.proxy_refused.missing": {
+      "hash": "e7a555916a8d3a7f",
+      "meaning": "98e58e265754fa32",
+      "terms": {
+        "proxy": "proxy"
+      },
+      "review": "ok",
+      "back": "In the proxy address, in Arroxy's Configuración, enter user:password@ just before {address}."
+    },
+    "hold_help.proxy_refused.computer_wrong": {
+      "hash": "1a28a3676b27870a",
+      "meaning": "8d8b076930dbd363",
+      "terms": {
+        "proxy": "proxy",
+        "computer": "equipo"
+      },
+      "review": "ok",
+      "back": "The user name and the password come from this computer's proxy configuration. In Arroxy's Configuración, choose «A través de un proxy» and enter the address with the correct user name and password, as in socks5:// or http://user:password@{address}."
+    },
+    "hold_help.proxy_refused.computer_missing": {
+      "hash": "627ddfb9936567f3",
+      "meaning": "103cb44fb6b34dab",
+      "terms": {
+        "proxy": "proxy",
+        "computer": "equipo"
+      },
+      "review": "ok",
+      "back": "Arroxy cannot read the user name and password that this computer uses. In Arroxy's Configuración, choose «A través de un proxy» and enter the address with those details, as in socks5:// or http://user:password@{address}."
+    },
+    "hold_help.proxy_found.site": {
+      "hash": "5ec5ef56dc7cc064",
+      "meaning": "bf32f654b6ac99c3",
+      "terms": {
+        "proxy": "proxy",
+        "app": "aplicación",
+        "computer": "equipo"
+      },
+      "review": "ok",
+      "back": "This computer uses a proxy ({address}). / There is a proxy app running on this computer ({address}). It may be needed to connect to {site}."
+    },
+    "hold_help.proxy_found.tool": {
+      "hash": "b512a46b5d411f1c",
+      "meaning": "5578d0e9667e9bd8",
+      "terms": {
+        "download": "descarga",
+        "proxy": "proxy",
+        "app": "aplicación",
+        "computer": "equipo"
+      },
+      "review": "ok",
+      "back": "This computer uses a proxy ({address}). / There is a proxy app running on this computer ({address}). It may be needed to connect to {tool}'s download server."
+    },
+    "hold_help.proxy_found.other": {
+      "hash": "707feec762ec9eba",
+      "meaning": "589e9f121ee9d4b5",
+      "terms": {
+        "proxy": "proxy",
+        "app": "aplicación",
+        "computer": "equipo"
+      },
+      "review": "ok",
+      "back": "This computer uses a proxy ({address}). / There is a proxy app running on this computer ({address})."
+    },
+    "value.ChoiceKey.embed.showSubtitles": {
+      "hash": "a3d987f9669b824e",
+      "meaning": "c5c60e284c4abecb",
+      "terms": {
+        "subtitles": "subtítulos"
+      },
+      "review": "ok",
+      "back": "Play with subtitles turned on"
+    },
+    "value.ChoiceAlso.embed.showSubtitles": {
+      "hash": "e1a8d23deaa75443",
+      "meaning": "16f30b584a7267e7",
+      "terms": {
+        "track": "pista"
+      },
+      "review": "ok",
+      "back": "subs cc show automatically default track by default"
+    },
+    "status.readingPost": {
+      "hash": "f9079cbf91f75557",
+      "meaning": "cd7b934dcce09e47",
+      "terms": {
+        "post": "publicación"
+      },
+      "review": "ok",
+      "back": "Reading the post: {done} of {total}"
+    },
+    "cli.tree.firstFix": {
+      "hash": "c3a313de60e42f3c",
+      "meaning": "0141d0ab4c69a8a1",
+      "review": "ok",
+      "back": "first: {fix}"
+    },
+    "cli.notes.offered": {
+      "hash": "29c68a13f2d17083",
+      "meaning": "36dfba7f1b71b189",
+      "terms": {
+        "update": "actualización"
+      },
+      "review": "ok",
+      "back": "News that {version} will bring when you update:"
+    },
+    "cli.follow.waitsToAsk": {
+      "hash": "9e9387cd36e5f6ab",
+      "meaning": "128cccd144d024b9",
+      "terms": {
+        "task": "tarea"
+      },
+      "review": "ok",
+      "back": "task {id} cannot put its question yet: {why}"
+    },
+    "refusal.server_unconfirmed": {
+      "hash": "738a9b0313904092",
+      "meaning": "b70f2a20d8d25fc1",
+      "terms": {
+        "download": "descarga"
+      },
+      "review": "ok",
+      "back": "The call uses a server that this Arroxy never used, and only the person can authorize that: they can run the command indicated. If there is none, the call is too long for a command: the person can save a download on that server from Arroxy's window, and afterwards you can send the call again",
+      "polished": true
+    },
+    "value.SubtitlesWhere.files": {
+      "hash": "a4431acd25b6ec2a",
+      "meaning": "5dcdd83900fea000",
+      "review": "ok",
+      "back": "In separate files"
+    },
+    "value.SubtitlesWhere.inside": {
+      "hash": "baa5df5e674f063d",
+      "meaning": "3eec09ee4c1bf32b",
+      "terms": {
+        "video": "video"
+      },
+      "review": "ok",
+      "back": "Within the video"
+    },
+    "value.SubtitlesWhere.both": {
+      "hash": "373c1372afbfa858",
+      "meaning": "4af41169669579bd",
+      "review": "ok",
+      "back": "In both"
+    },
+    "notice.program_renamed": {
+      "hash": "5d7bb5498c10d288",
+      "meaning": "2387585d136feec4",
+      "terms": {
+        "download": "descarga",
+        "folder": "carpeta",
+        "computer": "equipo"
+      },
+      "review": "ok",
+      "back": "It was saved as {name}: your machine runs programs from this folder. If you trust the file, remove .download from its name"
     }
   },
   "renderer": {
@@ -15796,11 +17118,14 @@
       "meaning": "6d1765c828aa0aa5"
     },
     "firstStart.reportsWhat": {
-      "hash": "c561c7a22305cd22",
-      "meaning": "82e6e3cafd2a31d4",
+      "hash": "90f429e2a50282f5",
+      "meaning": "452117a52afbd750",
       "terms": {
         "download": "descarga",
         "sign-in": "inicio de sesión",
+        "video": "video",
+        "sound": "audio",
+        "picture": "imagen",
         "link": "enlace",
         "tool": "herramienta",
         "language": "idioma",
@@ -15810,8 +17135,8 @@
         "Downloads": "Descargas"
       },
       "review": "ok",
-      "back": "Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site and whether you had logged in there, and how preparing Arroxy's tools went. It also sends details about how you use it, using only names for the features and buttons you used (i",
-      "notes": "«Cómo fue la preparación» reads more smoothly than «cómo resultó la preparación»."
+      "back": "Arroxy sends its version, how and when it was installed, your system and language, how frequently downloads worked on each site, why some failed and whether you had signed in to the site, and how the preparation of Arroxy's tools turned out. It also sends how you use it, but only the names: the feat",
+      "polished": true
     },
     "firstStart.fromEarlier": {
       "hash": "9b158df26fb73734",
@@ -16271,7 +17596,7 @@
       "meaning": "152225f27be74947"
     },
     "queue.aList": {
-      "hash": "59ce619135605cab",
+      "hash": "0a228aa9df4ad203",
       "terms": {
         "list": "lista"
       },
@@ -16392,12 +17717,13 @@
       "polished": true
     },
     "add.lookingUp": {
-      "hash": "47d4fb03cb9fea35",
+      "hash": "be80b6f422cd6eb4",
+      "meaning": "795b346cada10990",
       "terms": {
         "link": "enlace"
       },
       "review": "ok",
-      "meaning": "67940065f751b113"
+      "back": "Reading the link… / Reading # links…"
     },
     "add.repeat": {
       "hash": "47c1642c12c6da76",
@@ -16406,11 +17732,6 @@
       },
       "review": "ok",
       "meaning": "f438db0df9c7a692"
-    },
-    "add.alsoAs": {
-      "hash": "5117c0a8eebf2b6b",
-      "review": "ok",
-      "meaning": "6493c1703859f4d5"
     },
     "add.notTaken": {
       "hash": "07d41af3c584396a",
@@ -16611,16 +17932,6 @@
       "review": "ok",
       "meaning": "e62b0a30a9a446f7"
     },
-    "add.removeLink": {
-      "hash": "ba75655be10408a3",
-      "review": "ok",
-      "meaning": "5822c82e6428413f"
-    },
-    "add.removeHint": {
-      "hash": "26e8561088f78194",
-      "review": "ok",
-      "meaning": "1b59c0ce1e3337c7"
-    },
     "add.differs": {
       "hash": "ce71f2edabb321ea",
       "review": "ok",
@@ -16724,7 +18035,7 @@
       "meaning": "a2f0cd1e230cac56"
     },
     "add.site.chipSites": {
-      "hash": "075183c2f96065ff",
+      "hash": "5640273be00c4b44",
       "meaning": "0819cf38e3bec9a7",
       "review": "ok",
       "back": "# site(s)",
@@ -16742,81 +18053,41 @@
       "notes": "Use «estos» in the many branch to agree with «millones».",
       "polished": true
     },
-    "add.site.scopeNoSite": {
-      "hash": "f9a9c0110386f068",
-      "meaning": "59109ce6f87534eb",
-      "terms": {
-        "download": "descarga"
-      },
+    "add.site.forget": {
+      "hash": "8919079c41ef26d3",
+      "meaning": "5ab83d83e77d1fd9",
       "review": "ok",
-      "back": "{of, select, list {Just these downloads.} other {{count, plural, one {Just this download.} many {Just these # downloads.} other {Just these # downloads.}}}}",
-      "notes": "Use «estos» in the many branch to agree with «millones».",
-      "polished": true
+      "back": "Take away"
     },
-    "add.site.scopeOne": {
-      "hash": "479f3950de5d0fec",
-      "meaning": "ff73cc4e6b2d507d",
+    "add.site.perSite": {
+      "hash": "f2e6ababa8c55cb5",
+      "meaning": "b6a091bfd75bbee3",
       "terms": {
-        "download": "descarga",
         "link": "enlace"
       },
       "review": "ok",
-      "back": "{of, select, list {Just these downloads.} other {{count, plural, one {Just this download.} many {Just these # downloads.} other {Just these # downloads.}}}} Check “Remember for {site}” to use it on all links from {site} going forward.",
-      "notes": "Use «estos» in the many branch to agree with «millones».",
-      "polished": true
-    },
-    "add.site.remember": {
-      "hash": "d731d0c70b77025f",
-      "review": "ok",
-      "meaning": "941b0fbf1f418081"
-    },
-    "add.site.remembered": {
-      "hash": "41d4805cce947dfc",
-      "review": "ok",
-      "meaning": "681ef41b9d1488bd"
-    },
-    "add.site.rememberedShort": {
-      "hash": "04c9af6fbbcac596",
-      "review": "ok",
-      "meaning": "5090c8770f0ed4bf"
-    },
-    "add.site.forget": {
-      "hash": "6a557c1b3384b652",
-      "review": "ok",
-      "meaning": "14bab89659184af3"
-    },
-    "add.site.perSite": {
-      "hash": "98809f9a43fcc9ac",
-      "review": "ok",
-      "meaning": "785e1a43c7a5dc49"
-    },
-    "add.site.keptCount": {
-      "hash": "8a229671d64243c2",
-      "meaning": "2b6a324b5454ff11",
-      "review": "ok",
-      "back": "# site(s) with a saved profile",
-      "polished": true
+      "back": "By link"
     },
     "add.site.perSiteTitle": {
-      "hash": "ac587e95c6c264c8",
+      "hash": "3148a5e42e4892d8",
+      "meaning": "0f79b56b6e600947",
       "terms": {
-        "profile": "perfil"
+        "profile": "perfil",
+        "link": "enlace"
       },
       "review": "ok",
-      "meaning": "62abe84a72d7738c"
+      "back": "Profiles by link"
     },
     "add.site.perSiteScope": {
-      "hash": "b0663fcf7a962d72",
-      "meaning": "ffe79b44307509ac",
+      "hash": "1af347bb46988c76",
+      "meaning": "74efa17d8ea3c082",
       "terms": {
         "download": "descarga",
         "profile": "perfil",
         "link": "enlace"
       },
       "review": "ok",
-      "back": "Every link uses the profile for its own site. Choose a profile below to apply it to {of, select, list {all these downloads} other {{count, plural, one {this download} many {the # downloads} other {the # downloads}}}}, just for what you pasted now.",
-      "notes": "Use «los» before the million count and smooth the ending to «solo para lo que acabas de pegar».",
-      "polished": true
+      "back": "Each link receives its own profile. Choose a profile below to use it in all these downloads / this download / the # downloads, only in what you pasted now."
     },
     "add.site.siteMenu": {
       "hash": "fc653697882cc13a",
@@ -16827,55 +18098,27 @@
       "meaning": "8342ffadd1ed451b"
     },
     "add.site.oneForAll": {
-      "hash": "881593cd24b86305",
+      "hash": "5a4186c3ef73ca1b",
       "terms": {
         "profile": "perfil"
       },
       "review": "ok",
       "meaning": "48e66842f4d4793f"
     },
-    "add.site.whySite": {
-      "hash": "b0c890b71cd49848",
+    "add.once.title": {
+      "hash": "9ec4c0deb28a1d0f",
+      "meaning": "1f1d8f612b44cc17",
       "review": "ok",
-      "meaning": "8ed9f20b536a4081"
+      "back": "Only this time"
     },
-    "add.site.whySiteMany": {
-      "hash": "f0bc51d6d5b84c1a",
-      "meaning": "f2f550b820a8163d",
-      "review": "ok",
-      "back": "{profile}: One site has it saved, or each of the # sites has it saved. Uncheck the box to forget it for that site or for all of them.",
-      "notes": "Use «borrar esa preferencia» in the checkbox instruction so it reads as an app action.",
-      "polished": true
-    },
-    "add.site.whyPerSite": {
-      "hash": "48b60813e72f516a",
-      "terms": {
-        "profile": "perfil",
-        "link": "enlace"
-      },
-      "review": "ok",
-      "meaning": "6b6e54bf78ee7f23"
-    },
-    "add.site.siteGetsYours": {
-      "hash": "040ed8e691577725",
+    "add.once.scope": {
+      "hash": "a3ea19a0475e5a3d",
+      "meaning": "2957e4e52c492c69",
       "terms": {
         "profile": "perfil"
       },
       "review": "ok",
-      "meaning": "c9816f7a394f7021"
-    },
-    "add.once.title": {
-      "hash": "b156ef0113ecead7",
-      "review": "ok",
-      "meaning": "35975b9c544ceb78"
-    },
-    "add.once.scope": {
-      "hash": "8f8a179c7ac056a3",
-      "terms": {
-        "download": "descarga"
-      },
-      "review": "ok",
-      "meaning": "91e7e767ae7ba98c"
+      "back": "Each profile stays the way it is. / The profile stays the way it is."
     },
     "add.once.reset": {
       "hash": "42ece4988e8219f1",
@@ -18299,11 +19542,6 @@
       "review": "ok",
       "meaning": "1f32e5bec5d54398"
     },
-    "details.profileOwn": {
-      "hash": "666292abb4898073",
-      "review": "ok",
-      "meaning": "e770cd4ba51f95bb"
-    },
     "details.own": {
       "hash": "25378be42457ebf1",
       "terms": {
@@ -18352,13 +19590,13 @@
       "meaning": "29cbe38dbca5cf57"
     },
     "details.convertItFoot": {
-      "hash": "a893078779ad1e83",
+      "hash": "8dab17643630a391",
+      "meaning": "97763474b529e9b4",
       "terms": {
-        "download": "descarga",
         "convert": "convertir"
       },
       "review": "ok",
-      "meaning": "4a846af44ef8e2e3"
+      "back": "“Convert it” creates the file again out of the one you already have, without downloading anything."
     },
     "details.took.seconds": {
       "hash": "c6b53a7f3c005566",
@@ -19685,14 +20923,6 @@
       "review": "ok",
       "meaning": "c1876b2aef56ea1a"
     },
-    "profiles.isActive": {
-      "hash": "22f11e83a7d496e4",
-      "terms": {
-        "download": "descarga"
-      },
-      "review": "ok",
-      "meaning": "c1876b2aef56ea1a"
-    },
     "profiles.makeActive": {
       "hash": "a909837bffcca745",
       "terms": {
@@ -20087,11 +21317,6 @@
       "review": "ok",
       "meaning": "5d48e85a971cd9eb"
     },
-    "profiles.sites": {
-      "hash": "772f6938599284fc",
-      "review": "ok",
-      "meaning": "39d6870ce2995950"
-    },
     "profiles.removeSitesTitleDelete": {
       "hash": "fd9a7696d7878510",
       "review": "ok",
@@ -20103,21 +21328,15 @@
       "meaning": "381c3e6e8e31129d"
     },
     "profiles.removeSites": {
-      "hash": "3fd16e9da2a61a73",
-      "meaning": "179d4bb63543d631",
+      "hash": "9a9b05a4c5149242",
+      "meaning": "9c310989cd426df2",
       "terms": {
         "download": "descarga",
-        "profile": "perfil"
+        "profile": "perfil",
+        "link": "enlace"
       },
       "review": "ok",
-      "back": "{count, plural, one {One site has it saved: {sites}. It will forget it and use your profile, {yours}.} many {# sites have it saved: {sites}. They will forget it and use your profile, {yours}.} other {# sites have it saved: {sites}. They will forget it and use your profile, {yours}.}} Downloads that ",
-      "notes": "Use «Deshacer los restaura» for more natural interface wording.",
-      "polished": true
-    },
-    "profiles.yourProfileNext": {
-      "hash": "56bcc2e0fc08628e",
-      "review": "ok",
-      "meaning": "c40e502121f6499f"
+      "back": "Perfiles para enlaces uses it for {sites}, and that line gets turned off / those lines get turned off. The downloads already added keep {name}. Undoing recovers the line / the lines."
     },
     "profiles.devices": {
       "hash": "5552147cbf23e7be",
@@ -20195,14 +21414,17 @@
       "meaning": "6458e49baa5ac97f"
     },
     "settings.findLabel": {
-      "hash": "71762f1c65f11c66",
+      "hash": "5f3a5f8c2171849b",
+      "meaning": "f3c85febad9fb6ca",
       "review": "ok",
-      "meaning": "1b73d06e89dcda63"
+      "back": "Search for a setting by its name, a value or another word that describes it",
+      "polished": true
     },
     "settings.findNone": {
       "hash": "b625639ffa2ccb69",
+      "meaning": "dc30dcf8b3b3bef4",
       "review": "ok",
-      "meaning": "dc30dcf8b3b3bef4"
+      "back": "No setting matches '{find}'."
     },
     "settings.found": {
       "hash": "ee0b32a5e3727454",
@@ -20218,7 +21440,7 @@
       "meaning": "6693f1cbbe5a4cf7"
     },
     "settings.section.downloads": {
-      "hash": "12da5c682d951c76",
+      "hash": "b2f8ea7d8dcffe8c",
       "terms": {
         "download": "descarga"
       },
@@ -20226,7 +21448,7 @@
       "meaning": "13b23177f02d292e"
     },
     "settings.section.network": {
-      "hash": "299ba79ad4a5b4dc",
+      "hash": "569b539a90ee002a",
       "review": "ok",
       "meaning": "3e3741a63a9180d7"
     },
@@ -20240,9 +21462,10 @@
       "meaning": "fbe8c414417f612d"
     },
     "settings.section.about": {
-      "hash": "7d3e268cb9e444bf",
+      "hash": "e8a9bcffbd02b63d",
+      "meaning": "f694818fc417873c",
       "review": "ok",
-      "meaning": "70acc7e9471f5a69"
+      "back": "Information and privacy"
     },
     "settings.themes.system": {
       "hash": "4732dcb32cbbe665",
@@ -20614,14 +21837,6 @@
       "review": "ok",
       "meaning": "4cc67c602039e5cb"
     },
-    "settings.newDownloads": {
-      "hash": "2ad6f34222bcaf79",
-      "terms": {
-        "download": "descarga"
-      },
-      "review": "ok",
-      "meaning": "e034b33d3b246288"
-    },
     "settings.downloadList": {
       "hash": "04dcda985bfc1a73",
       "terms": {
@@ -20630,23 +21845,6 @@
       },
       "review": "ok",
       "meaning": "04281ebba34d756b"
-    },
-    "settings.profile": {
-      "hash": "85ebfadb31e289c6",
-      "terms": {
-        "profile": "perfil"
-      },
-      "review": "ok",
-      "meaning": "1f32e5bec5d54398"
-    },
-    "settings.profileHint": {
-      "hash": "6a5ddb732924b01b",
-      "terms": {
-        "download": "descarga",
-        "computer": "equipo"
-      },
-      "review": "ok",
-      "meaning": "d559a859d9d29894"
     },
     "settings.defaults": {
       "hash": "56d123550edfcfa5",
@@ -20674,16 +21872,6 @@
       "hash": "81f23b0f9c8fed88",
       "review": "ok",
       "meaning": "3ccff4fd207e3e67"
-    },
-    "settings.more": {
-      "hash": "183bc1022603a919",
-      "review": "ok",
-      "meaning": "61db83873cfbcfe9"
-    },
-    "settings.fewer": {
-      "hash": "a3a1fbcd17bff67c",
-      "review": "ok",
-      "meaning": "395cc8628c505d13"
     },
     "settings.advanced": {
       "hash": "82efeece75f16a46",
@@ -20884,8 +22072,8 @@
       "meaning": "3f575b5a57ba823e"
     },
     "settings.diagnosticsHint": {
-      "hash": "8e186c04969e9abb",
-      "meaning": "eb39adf6608a8132",
+      "hash": "102f02cd8fb98441",
+      "meaning": "d830826af36e61d6",
       "terms": {
         "download": "descarga",
         "sign-in": "inicio de sesión",
@@ -20894,8 +22082,7 @@
         "computer": "equipo"
       },
       "review": "ok",
-      "back": "Versions, this computer, the tools, their recent errors and the results of your latest downloads, without titles, links or sign-ins.",
-      "polished": true
+      "back": "Versions, this computer, the tools, their recent errors, the results of your latest downloads and the last lines of Arroxy's log, with no titles, links or sign-ins."
     },
     "settings.other": {
       "hash": "718eb6aaf38c6015",
@@ -21106,61 +22293,35 @@
       "review": "ok",
       "meaning": "903366bedb3e7136"
     },
-    "sites.profileFor": {
-      "hash": "db53716c1a9dbcda",
-      "terms": {
-        "profile": "perfil"
-      },
-      "review": "ok",
-      "meaning": "3a1214778b6f432f"
-    },
-    "sites.forgetFor": {
-      "hash": "000a02fc095ed865",
-      "terms": {
-        "profile": "perfil"
-      },
-      "review": "ok",
-      "meaning": "0f8c2ba828d4d259"
-    },
     "sites.forgetAll": {
-      "hash": "7864c7720c53b5c9",
-      "meaning": "1172286e60abf384",
-      "terms": {
-        "profile": "perfil"
-      },
+      "hash": "eabc2a74b72d65a6",
+      "meaning": "1c2e4427ac1031c5",
       "review": "ok",
-      "back": "{count, plural, one {Forget the profile of # site} many {Forget the profiles of the # sites} other {Forget the profiles of the # sites}}",
-      "polished": true
+      "back": "Remove the line of # site / Remove the # lines"
     },
     "sites.forgetAllTitle": {
-      "hash": "282c424ec1d1205d",
-      "meaning": "6657aae6960bd2da",
-      "terms": {
-        "profile": "perfil"
-      },
+      "hash": "470ff3e166157962",
+      "meaning": "c01676dd9985ce88",
       "review": "ok",
-      "back": "Forget the profile of one site, or the profiles of the stated number of sites?",
-      "polished": true
+      "back": "Remove the line of # site? / Remove the lines of the # sites?"
     },
     "sites.forgetAllText": {
-      "hash": "5aa7872fc47dac55",
+      "hash": "f8a108ed891ba588",
+      "meaning": "1fc65f4c720c3545",
       "terms": {
         "download": "descarga",
         "profile": "perfil",
         "link": "enlace"
       },
       "review": "ok",
-      "meaning": "7af531a78589fe15"
+      "back": "{sites} loses its line, and its links are governed by the lines below. / {sites} lose their lines, and their links are governed by the lines below. Downloads already added keep their profiles. Undo recovers the lines.",
+      "polished": true
     },
     "sites.forgotToast": {
-      "hash": "ad4d450b4f894b71",
-      "meaning": "289580453886bac8",
-      "terms": {
-        "profile": "perfil"
-      },
+      "hash": "d566b6743bef2d30",
+      "meaning": "afd63a7d4f057f65",
       "review": "ok",
-      "back": "{sites} forgot its profile, or the stated number of sites forgot their profiles.",
-      "polished": true
+      "back": "The line «{sites}» was removed / The lines of # sites were removed"
     },
     "sites.setFor": {
       "hash": "1236bd5f9d302963",
@@ -22174,48 +23335,19 @@
       "review": "ok",
       "meaning": "54500298059964cc"
     },
-    "switcher.labelSaves": {
-      "hash": "aadda389ceae81b4",
-      "terms": {
-        "profile": "perfil"
-      },
-      "review": "ok",
-      "meaning": "1165ccfb3f9fbf40"
-    },
-    "switcher.labelSavesMany": {
-      "hash": "a0299354ca8724b8",
-      "terms": {
-        "profile": "perfil",
-        "folder": "carpeta"
-      },
-      "review": "ok",
-      "meaning": "ef500c179a132f9b"
-    },
     "switcher.savesMany": {
       "hash": "7958d2e31a4b0ebc",
+      "meaning": "473faf92b0fcde46",
       "terms": {
         "folder": "carpeta"
       },
       "review": "ok",
-      "meaning": "473faf92b0fcde46"
-    },
-    "switcher.savesTo": {
-      "hash": "dfd0d4e2bf8baa3a",
-      "review": "ok",
-      "meaning": "3d62a84cccc70e86"
+      "back": "Saves in {count} folders"
     },
     "switcher.modified": {
       "hash": "7891528c8cbc3e7a",
       "review": "ok",
       "meaning": "f6769cd2a1b6a65b"
-    },
-    "switcher.savesToMany": {
-      "hash": "b50321c64ea333eb",
-      "terms": {
-        "folder": "carpeta"
-      },
-      "review": "ok",
-      "meaning": "473faf92b0fcde46"
     },
     "switcher.edit": {
       "hash": "1917d4394f76769b",
@@ -22244,16 +23376,6 @@
       },
       "review": "ok",
       "meaning": "737a78e7b7fc4bc4"
-    },
-    "switcher.scope": {
-      "hash": "b0ea0d1ca37519f9",
-      "terms": {
-        "download": "descarga",
-        "shortcut": "atajo",
-        "Explore": "Explorar"
-      },
-      "review": "ok",
-      "meaning": "658e02216ce3af40"
     },
     "switcher.scopeOne": {
       "hash": "eb270b16e3bb2c48",
@@ -23218,12 +24340,13 @@
       "meaning": "19292a4855450668"
     },
     "picker.convert.box": {
-      "hash": "d9f90383efdfa4a5",
+      "hash": "5cfa5ef1b7c45bc3",
+      "meaning": "c2997a86d99045ad",
       "terms": {
         "convert": "convertir"
       },
       "review": "ok",
-      "meaning": "0b22961a4f09b7ec"
+      "back": "Convert to {fps} fps / to {codec} at {fps} fps / to {codec} if the site does not have it"
     },
     "picker.convert.best": {
       "hash": "bfdea0cc5f6da89e",
@@ -23231,22 +24354,25 @@
       "meaning": "bb853e85c31ce0a5"
     },
     "picker.convert.off": {
-      "hash": "b8c208a92384e7e8",
+      "hash": "a8c905bc22fe79fe",
+      "meaning": "d468714ca12b0952",
       "terms": {
         "codec": "códec"
       },
       "review": "ok",
-      "meaning": "144e0c22cfc3041b"
+      "back": "If the site only has a higher frame rate, the file keeps it; nothing gets converted. / If the site does not have {codec}, another codec is taken; nothing gets converted."
     },
     "picker.convert.on": {
-      "hash": "d1b0cab0d780411c",
+      "hash": "bc70feee712a5ff6",
+      "meaning": "9f3e8e9ee4de74b9",
       "terms": {
         "download": "descarga",
         "quality": "calidad",
         "convert": "convertir"
       },
       "review": "ok",
-      "meaning": "d74b95cce2840ebb"
+      "back": "All files end up at {fps} fps or less: if the site only has a higher frame rate, the corresponding option says so and Arroxy converts the file after the download; that takes time and the file loses some quality. / All files end up in {codec} at {fps} fps or less: if the site doesn't have it, the cor",
+      "polished": true
     },
     "codec.av1": {
       "hash": "725ff8d0e9c95b9c",
@@ -23343,13 +24469,13 @@
       "polished": true
     },
     "chooser.paneOfVideo": {
-      "hash": "5949600601cf8e7d",
+      "hash": "50a7d88faee83210",
+      "meaning": "cd7b4a003c6f795b",
       "terms": {
-        "download": "descarga",
-        "video": "video"
+        "download": "descarga"
       },
       "review": "ok",
-      "meaning": "572ae8404e900449"
+      "back": "Download this one"
     },
     "chooser.lookingUpList": {
       "hash": "a826fbb8114c50ae",
@@ -24072,12 +25198,14 @@
       "meaning": "e6b0927835211a88"
     },
     "coming.library.point1": {
-      "hash": "06f9f812202dd3c7",
+      "hash": "5c5dbbf66fece30b",
+      "meaning": "7dc198de4046a4c4",
       "terms": {
+        "download": "descarga",
         "notice": "aviso"
       },
       "review": "ok",
-      "meaning": "06ac3b79086619b5"
+      "back": "Like Downloads, it detects when you move or delete a file outside Arroxy"
     },
     "coming.library.point2": {
       "hash": "e336d9b12261efc3",
@@ -24144,11 +25272,13 @@
       "meaning": "4d29ee958239b54b"
     },
     "coming.live.point1": {
-      "hash": "0212cdbaae1b6599",
-      "meaning": "ae832f6adadd0732",
+      "hash": "479eb469ac0bb721",
+      "meaning": "75d4b8c1e0464605",
+      "terms": {
+        "recording": "grabación"
+      },
       "review": "ok",
-      "back": "If a stream hasn't started yet, the recording waits and Arroxy tells you what it's waiting for.",
-      "refused": "review: «Transmisión» drops «en vivo» from the glossary term for the live stream being recorded. (back: If a stream hasn't started yet, the recording waits, and Arroxy tells you what it's waiting for.)"
+      "back": "If a live stream hasn't started yet, Arroxy waits, and the recording begins when the stream starts"
     },
     "coming.live.point2": {
       "hash": "37f0574ad1e7a623",
@@ -24577,12 +25707,6 @@
       "review": "ok",
       "back": "{name}: {value}"
     },
-    "add.site.siteGets": {
-      "hash": "4a373b06b3df4472",
-      "meaning": "3901cf4274ca4226",
-      "review": "ok",
-      "back": "{site}: {profile}"
-    },
     "add.once.back": {
       "hash": "3bf0f025709c650e",
       "meaning": "01ad0e6f769b0dfc",
@@ -24759,7 +25883,7 @@
       "back": "An AI agent's application, such as Claude Desktop, Grok Build or VS Code, can use Arroxy once Arroxy is among its MCP servers. The application itself starts Arroxy's server."
     },
     "agents.apps": {
-      "hash": "d8b2d251b707d248",
+      "hash": "96c38294b1f6bae2",
       "meaning": "148c8806a3e97b9d",
       "terms": {
         "app": "aplicación"
@@ -25860,10 +26984,10 @@
       "back": "Loading comments…"
     },
     "queue.leftOut": {
-      "hash": "89be24138ea45d6e",
-      "meaning": "b86dc5564fbb6d91",
+      "hash": "585a216be127e50e",
+      "meaning": "02fa3c4f04be3e92",
       "review": "ok",
-      "back": "[one: # skipped because another action remaking its file still hasn't finished; many and other: # skipped because other actions remaking their files still haven't finished]"
+      "back": "1 omitted: creating its file again is already planned / several omitted: creating their files again is already planned"
     },
     "add.inDownloads": {
       "hash": "1c2fc5c651b0330c",
@@ -25890,27 +27014,6 @@
       },
       "review": "ok",
       "back": "Display the copy in Downloads"
-    },
-    "add.site.whyOnce": {
-      "hash": "5c970523ebd6ce2b",
-      "meaning": "83e06c9899c479b2",
-      "terms": {
-        "profile": "perfil"
-      },
-      "review": "ok",
-      "back": "Your profile remains {yours}."
-    },
-    "add.site.whyOnceSite": {
-      "hash": "6435ef27a77f6aeb",
-      "meaning": "78dfa366b285445c",
-      "review": "ok",
-      "back": "{site} keeps {kept}; check the box to assign {profile} to it."
-    },
-    "add.site.whyOnceSiteKept": {
-      "hash": "c43b40b1b49345f3",
-      "meaning": "313c2254f95086a9",
-      "review": "ok",
-      "back": "{site} continues to use {kept}."
     },
     "add.site.embedSameProfile": {
       "hash": "892d0e3cfdf73fe8",
@@ -26590,16 +27693,10 @@
       "back": "up to the first {limit}"
     },
     "add.does.both": {
-      "hash": "87db2f27dbb8eed1",
-      "meaning": "1095aff73d001b4e",
-      "terms": {
-        "item": "elemento",
-        "video": "video",
-        "track": "pista",
-        "post": "publicación"
-      },
+      "hash": "b1afa7abbfb172a7",
+      "meaning": "a395c7444486d016",
       "review": "ok",
-      "back": "This track / post / item / video: only this one · {list}: {does}"
+      "back": "{list}: {does}"
     },
     "add.does.unsaid": {
       "hash": "873af2288fc06c3f",
@@ -26615,7 +27712,7 @@
       "polished": true
     },
     "add.does.unsaidList": {
-      "hash": "9440f89922b13d5f",
+      "hash": "4a914904c4112afc",
       "meaning": "aec19cf47417b6e4",
       "terms": {
         "list": "lista"
@@ -26747,15 +27844,14 @@
       "polished": true
     },
     "toast.inDownloads": {
-      "hash": "8a24a05477382d20",
-      "meaning": "e2b6bc388daa523f",
+      "hash": "36743fcb3ebbbe4c",
+      "meaning": "2dab95d0104ca98f",
       "terms": {
         "download": "descarga",
-        "video": "video",
         "Downloads": "Descargas"
       },
       "review": "ok",
-      "back": "No changes: that video is already in Downloads"
+      "back": "No changes: it is already in Descargas"
     },
     "set.resume_add": {
       "hash": "cbee8b12208b041e",
@@ -26961,12 +28057,6 @@
       },
       "review": "ok",
       "back": "Review the options and click Download."
-    },
-    "sites.default": {
-      "hash": "1f7a50e20b968c20",
-      "meaning": "ac751ff456a541b3",
-      "review": "ok",
-      "back": "Default ({value})"
     },
     "signIns.signInTo": {
       "hash": "4b4d9ae3f82ab881",
@@ -27418,13 +28508,10 @@
       "polished": true
     },
     "feedback.sites": {
-      "hash": "54c947a9220265ef",
-      "meaning": "ac0169de52a81c64",
-      "terms": {
-        "download": "descarga"
-      },
+      "hash": "80b4e96c34c58f3e",
+      "meaning": "ea19138289568092",
       "review": "ok",
-      "back": "Your most recent downloads: {sites}"
+      "back": "Sites mentioned in the diagnostic data: {sites}"
     },
     "feedback.anotherSite": {
       "hash": "ae9b25e87a1c4dd3",
@@ -27830,10 +28917,10 @@
       "back": "Create your own or add one from a file"
     },
     "coming.themes.body": {
-      "hash": "b55a76f0203d709f",
-      "meaning": "3fb6243d5163dd95",
+      "hash": "b17fbabb1cec0d4b",
+      "meaning": "67d1a8ff36340bec",
       "review": "ok",
-      "back": "Choose your theme's colours for light mode and dark mode, or add a theme from a file."
+      "back": "Choose all the colours of a theme, not only the accent one, for light and dark mode, or add a theme from a file."
     },
     "coming.themes.point1": {
       "hash": "20f98ae6f8d84622",
@@ -28442,14 +29529,14 @@
       "back": "Open one of these results to download it or click “Choose…” to select among them"
     },
     "choices.asks": {
-      "hash": "1a8c93ed239a4ee2",
-      "meaning": "73a2a247be55df77",
+      "hash": "1869ff861b7c6e0b",
+      "meaning": "a588dd60feb895d8",
       "terms": {
         "download": "descarga",
         "profile": "perfil"
       },
       "review": "ok",
-      "back": "{by, select, profile {Your profile asks} defaults {Your default values ask} other {It is asked for this download}}"
+      "back": "Your profile asks / Your default values ask / Your profile and your default values ask / It is asked for this download"
     },
     "choices.pinned": {
       "hash": "bd63845e2d9bc4f0",
@@ -28656,14 +29743,16 @@
       "back": "Download from sites where people share files through links"
     },
     "coming.fileHosts.body": {
-      "hash": "9a3f33d79d9ee23f",
-      "meaning": "fee899837246d699",
+      "hash": "279c534b736e146d",
+      "meaning": "389ac68d3ee3e365",
       "terms": {
-        "download": "descarga",
+        "video": "video",
+        "picture": "imagen",
+        "link": "enlace",
         "account": "cuenta"
       },
       "review": "ok",
-      "back": "Arroxy would download the files people share on those sites, with a paid account of yours or without one. It isn't decided yet: your vote helps."
+      "back": "Arroxy can already save a file if the link leads directly to it, and also images and videos from some of these sites. With this feature, Arroxy would save any file from these sites' pages, with or without a paid account. It is not decided yet: your vote helps."
     },
     "coming.fileHosts.point1": {
       "hash": "5f592363d728a002",
@@ -29003,7 +30092,7 @@
       "back": "Or paste a new link"
     },
     "details.link.paste": {
-      "hash": "f672ea186399bd63",
+      "hash": "04ffc4d05833b5b1",
       "meaning": "3e73a819c489d984",
       "terms": {
         "link": "enlace"
@@ -29398,7 +30487,7 @@
       "back": "one: Permanently delete this file?; many: Permanently delete # files?; other: Permanently delete these # files?"
     },
     "confirm.forGood.body": {
-      "hash": "19c815495d9c78ce",
+      "hash": "cd8d25a9ba94e770",
       "meaning": "14bb9a259a637b72",
       "review": "ok",
       "back": "One: This file cannot be moved to the trash, so it cannot be recovered. Many and other: These files cannot be moved to the trash, so they cannot be recovered."
@@ -29714,6 +30803,2061 @@
       "meaning": "153f87afbe6a2841",
       "review": "ok",
       "back": "Reset"
+    },
+    "firstStart.soundByItself": {
+      "hash": "6709dbacb66e9075",
+      "meaning": "c3f5a05849f6bc45",
+      "terms": {
+        "sound": "audio"
+      },
+      "review": "ok",
+      "back": "Music and podcasts are downloaded as audio."
+    },
+    "firstStart.useOne": {
+      "hash": "c532fa7ca57b1859",
+      "meaning": "8ead94b379163e97",
+      "terms": {
+        "profile": "perfil"
+      },
+      "review": "ok",
+      "back": "Always use a single profile"
+    },
+    "firstStart.oneProfile": {
+      "hash": "0498a10e9a95b940",
+      "meaning": "01cba785b01dcb0f",
+      "terms": {
+        "profile": "perfil",
+        "link": "enlace"
+      },
+      "review": "ok",
+      "back": "All links get this profile, those of music and podcasts as well."
+    },
+    "firstStart.byLink": {
+      "hash": "3070cd202c42bfbb",
+      "meaning": "3dfb0d03fceb9bc1",
+      "terms": {
+        "sound": "audio"
+      },
+      "review": "ok",
+      "back": "Music and podcasts as audio"
+    },
+    "common.close": {
+      "hash": "eb76ae64a47d02d9",
+      "meaning": "b539b71b98c3530f",
+      "review": "ok",
+      "back": "Close"
+    },
+    "queue.transcript": {
+      "hash": "57b4ff37723891c8",
+      "meaning": "d212a81ad35e2bed",
+      "terms": {
+        "transcript": "transcripción"
+      },
+      "review": "ok",
+      "back": "Transcript"
+    },
+    "queue.dropExtras": {
+      "hash": "a9000dda60e04545",
+      "meaning": "af72da88b8cf8ba6",
+      "review": "ok",
+      "back": "Do not create"
+    },
+    "add.site.scopeOnly": {
+      "hash": "f9a9c0110386f068",
+      "meaning": "59109ce6f87534eb",
+      "terms": {
+        "download": "descarga"
+      },
+      "review": "ok",
+      "back": "Only these downloads. / Only this download. / Only these # downloads."
+    },
+    "add.site.scope": {
+      "hash": "d6be7bb3d4b04642",
+      "meaning": "4e22267fe111ff06",
+      "terms": {
+        "download": "descarga"
+      },
+      "review": "ok",
+      "back": "Only these downloads. / Only this download. / Only these # downloads. After choosing a profile, you can use it for more links.",
+      "polished": true
+    },
+    "add.site.itsLine": {
+      "hash": "c529efacdea41d75",
+      "meaning": "1b7cfcd8e5470f54",
+      "review": "ok",
+      "back": "its line"
+    },
+    "add.bar.openListHint": {
+      "hash": "a26f700fa8c21db0",
+      "meaning": "dcf67cfa896e9b1f",
+      "terms": {
+        "list": "lista"
+      },
+      "review": "ok",
+      "back": "Return to the list this comes from and choose in it. Nothing is started yet."
+    },
+    "pastePane.nothingNew": {
+      "hash": "7e9944f96f8105e8",
+      "meaning": "4a41fed353a9cb1f",
+      "terms": {
+        "download": "descarga",
+        "Downloads": "Descargas"
+      },
+      "review": "ok",
+      "back": "You already have them or they are in Descargas. To download one again, check it."
+    },
+    "pastePane.nothingNewChoose": {
+      "hash": "5ac741d009d250e5",
+      "meaning": "a4b490c3b2db3e12",
+      "terms": {
+        "download": "descarga",
+        "Downloads": "Descargas"
+      },
+      "review": "ok",
+      "back": "You already have them or they are in Descargas. To download one again, check it in «Elegir…»."
+    },
+    "toast.lookUpFailed": {
+      "hash": "004b9a255512f022",
+      "meaning": "6646466b5cb2a35d",
+      "terms": {
+        "link": "enlace",
+        "look up": "consultar"
+      },
+      "review": "ok",
+      "back": "The link could not be looked up / # links could not be looked up"
+    },
+    "toast.makingTranscript": {
+      "hash": "0054a878a5b5bc67",
+      "meaning": "7578780599540977",
+      "terms": {
+        "transcript": "transcripción"
+      },
+      "review": "ok",
+      "back": "Creating a transcript / Creating # transcripts"
+    },
+    "choices.rowHint.extras.lyrics": {
+      "hash": "61e7d7d0ab855de3",
+      "meaning": "7f83f1f6872283ff",
+      "review": "ok",
+      "back": "Looks for each song on lrclib.net, a free lyrics site. That site receives the song's title, artist and duration, as well as your IP address."
+    },
+    "choices.rowHint.convert.missing": {
+      "hash": "43b7e9dd8013245d",
+      "meaning": "bc259bab728ec806",
+      "terms": {
+        "download": "descarga",
+        "format": "formato",
+        "video": "video",
+        "picture": "imagen",
+        "convert": "convertir",
+        "codec": "códec"
+      },
+      "review": "ok",
+      "back": "If a site has no format in the codec you choose, or only has a frame rate higher than the one you allow, Arroxy converts the picture after the download. The graphics card is quick; the processor may take longer than the video lasts."
+    },
+    "details.startedOver.drive": {
+      "hash": "3881217e47b3c2e5",
+      "meaning": "e0dd4b6df4226b26",
+      "terms": {
+        "part": "parte",
+        "drive": "unidad"
+      },
+      "review": "ok",
+      "back": "The drive lost part of the file while it was being saved. You do not have to do anything."
+    },
+    "details.tab.transcript": {
+      "hash": "e6eb02933d5c9640",
+      "meaning": "d212a81ad35e2bed",
+      "terms": {
+        "transcript": "transcripción"
+      },
+      "review": "ok",
+      "back": "Transcript"
+    },
+    "details.transcript.source.uploaded": {
+      "hash": "a6892ba3dc161750",
+      "meaning": "4f2f13249fbcb198",
+      "review": "ok",
+      "back": "From the subtitles of whoever uploaded the video"
+    },
+    "details.transcript.source.automatic": {
+      "hash": "6d2e0b65298274ad",
+      "meaning": "8b26f9f0760604d5",
+      "review": "ok",
+      "back": "From the site's automatic subtitles"
+    },
+    "details.transcript.made": {
+      "hash": "1cab59b6006be67e",
+      "meaning": "f244b61f4a7f04b5",
+      "review": "ok",
+      "back": "created on {when}"
+    },
+    "details.transcript.find": {
+      "hash": "6990da97c3373b09",
+      "meaning": "521eb145dedcc00b",
+      "terms": {
+        "transcript": "transcripción"
+      },
+      "review": "ok",
+      "back": "Search in the transcript"
+    },
+    "details.transcript.copy": {
+      "hash": "bc5aae67170bfc5b",
+      "meaning": "3a01e3fd83922f29",
+      "review": "ok",
+      "back": "Copy text"
+    },
+    "details.transcript.copied": {
+      "hash": "42e6f5306aeb489f",
+      "meaning": "4880ff2b6febf49c",
+      "terms": {
+        "transcript": "transcripción"
+      },
+      "review": "ok",
+      "back": "Transcript copied"
+    },
+    "details.transcript.notCopied": {
+      "hash": "720de4acd5a0a948",
+      "meaning": "8e1fb8c43bea6f70",
+      "terms": {
+        "transcript": "transcripción"
+      },
+      "review": "ok",
+      "back": "The transcript could not be copied"
+    },
+    "details.transcript.show": {
+      "hash": "2b93328b59d630f5",
+      "meaning": "fc01803087c6b0f3",
+      "terms": {
+        "transcript": "transcripción"
+      },
+      "review": "ok",
+      "back": "Show the file of the transcript"
+    },
+    "details.transcript.noMatch": {
+      "hash": "f312188d05319323",
+      "meaning": "b243dba72da75677",
+      "review": "ok",
+      "back": "Nothing of what is said matches those words."
+    },
+    "details.transcript.unchecked": {
+      "hash": "f723e147febbcf0a",
+      "meaning": "9a4c8225be3f85e8",
+      "terms": {
+        "download": "descarga",
+        "transcript": "transcripción"
+      },
+      "review": "ok",
+      "back": "This download does not have a transcript."
+    },
+    "details.transcript.why.no_captions": {
+      "hash": "c310bbc7113e21eb",
+      "meaning": "3b2b50db07caf529",
+      "terms": {
+        "item": "elemento"
+      },
+      "review": "ok",
+      "back": "The site does not have subtitles for this item."
+    },
+    "details.transcript.why.no_spoken_captions": {
+      "hash": "4e695779ff2071bb",
+      "meaning": "780ed975e5f9c32e",
+      "terms": {
+        "language": "idioma"
+      },
+      "review": "ok",
+      "back": "The site does not have subtitles in the spoken language."
+    },
+    "details.transcript.why.captions_not_sent": {
+      "hash": "19a750b57fa23edc",
+      "meaning": "44cb3f800aff0655",
+      "review": "ok",
+      "back": "The site did not send its subtitles. Try again later on."
+    },
+    "details.transcript.sourceOther": {
+      "hash": "da4246b13fb364a6",
+      "meaning": "f0a6d8a0d9a61c83",
+      "review": "ok",
+      "back": "From a different source"
+    },
+    "details.transcript.unread": {
+      "hash": "d8cfa29183153ab8",
+      "meaning": "a3e22d8c8510b853",
+      "terms": {
+        "transcript": "transcripción"
+      },
+      "review": "ok",
+      "back": "The transcript could not be read."
+    },
+    "details.transcript.empty": {
+      "hash": "c2339e5508328eab",
+      "meaning": "2683a491594c13a0",
+      "terms": {
+        "transcript": "transcripción"
+      },
+      "review": "ok",
+      "back": "This transcript contains no words."
+    },
+    "details.lyrics.title": {
+      "hash": "8427590d21ea923d",
+      "meaning": "e06e709ef359ce33",
+      "review": "ok",
+      "back": "Lyrics"
+    },
+    "details.lyrics.from": {
+      "hash": "4c92c5bf52d91c35",
+      "meaning": "09016eb1ac3d5dc4",
+      "review": "ok",
+      "back": "{state} · from {source}"
+    },
+    "details.lyrics.showAll": {
+      "hash": "2eac9f88fef121e2",
+      "meaning": "9f3052a61fed7025",
+      "review": "ok",
+      "back": "Show the complete line / Show all # lines"
+    },
+    "details.lyrics.showLess": {
+      "hash": "0fdd33b4c8a657db",
+      "meaning": "e94d8c45dd9a38a5",
+      "review": "ok",
+      "back": "Show less"
+    },
+    "details.lyrics.gone": {
+      "hash": "669215d92c2ea173",
+      "meaning": "9ffe624f9bc8692d",
+      "review": "ok",
+      "back": "The file with the lyrics can't be found",
+      "polished": true
+    },
+    "details.trySameAccount": {
+      "hash": "6fbbb42057319d66",
+      "meaning": "b4597e1024ea2cf7",
+      "review": "ok",
+      "back": "Retry"
+    },
+    "output.allSubtitles": {
+      "hash": "e703e5a62c04a524",
+      "meaning": "5a31f7e55c54fec8",
+      "terms": {
+        "subtitles": "subtítulos"
+      },
+      "review": "ok",
+      "back": "Subtitles"
+    },
+    "output.lyrics": {
+      "hash": "4dcc4ad8b30d832b",
+      "meaning": "e06e709ef359ce33",
+      "review": "ok",
+      "back": "Lyrics"
+    },
+    "step.lyrics": {
+      "hash": "2c48bab1fd816cb5",
+      "meaning": "e71311633e47ec61",
+      "terms": {
+        "look up": "consultar"
+      },
+      "review": "ok",
+      "back": "Search for the lyrics"
+    },
+    "step.output.transcript": {
+      "hash": "9de59ff6cc7fb8c6",
+      "meaning": "5d38aabd6445b426",
+      "terms": {
+        "transcript": "transcripción"
+      },
+      "review": "ok",
+      "back": "Write the transcript"
+    },
+    "step.output.lyrics": {
+      "hash": "c9859c2dffe2c7d1",
+      "meaning": "258e39c41ee8ec93",
+      "review": "ok",
+      "back": "Save the lyrics"
+    },
+    "profiles.what.transcript": {
+      "hash": "cf8557e21b099904",
+      "meaning": "907ad57d05bcaa59",
+      "review": "ok",
+      "back": "Only the text of what is said, out of the site's subtitles, with the time of each line."
+    },
+    "settings.section.speed": {
+      "hash": "74891c782ea833fd",
+      "meaning": "a2d5d422c56dea4f",
+      "review": "ok",
+      "back": "Speed"
+    },
+    "settings.section.converting": {
+      "hash": "2c18e3989adbc5f3",
+      "meaning": "35c08a14221f3448",
+      "review": "ok",
+      "back": "Conversion"
+    },
+    "settings.section.pinned": {
+      "hash": "0c361c6e2e7ced88",
+      "meaning": "50b2306a5607fa5f",
+      "review": "ok",
+      "back": "Pinned (ones)"
+    },
+    "settings.section.video": {
+      "hash": "a026971bc3100b19",
+      "meaning": "55873e1ab5ce8bc9",
+      "terms": {
+        "video": "video",
+        "sound": "audio"
+      },
+      "review": "ok",
+      "back": "Video and audio"
+    },
+    "settings.section.subtitles": {
+      "hash": "48cfa9bbb097ce51",
+      "meaning": "5a31f7e55c54fec8",
+      "terms": {
+        "subtitles": "subtítulos"
+      },
+      "review": "ok",
+      "back": "Subtitles"
+    },
+    "settings.section.lists": {
+      "hash": "f2784cf30c594bb5",
+      "meaning": "d3fa86d2b064ae72",
+      "terms": {
+        "playlist": "lista de reproducción",
+        "channel": "canal"
+      },
+      "review": "ok",
+      "back": "Playlists and channels"
+    },
+    "settings.section.extras": {
+      "hash": "1d40437995f9dd19",
+      "meaning": "31456935257de9f0",
+      "review": "ok",
+      "back": "Types of file and extras"
+    },
+    "settings.section.logs": {
+      "hash": "a14e63da8778e1ee",
+      "meaning": "43b0677c6a4deec9",
+      "review": "ok",
+      "back": "Logs"
+    },
+    "settings.section.links": {
+      "hash": "9d82219fb27d49fc",
+      "meaning": "b6609a692f867c1f",
+      "terms": {
+        "profile": "perfil",
+        "link": "enlace"
+      },
+      "review": "ok",
+      "back": "Profiles for links"
+    },
+    "settings.logs.hint": {
+      "hash": "c7645299f3ab391e",
+      "meaning": "0d7d13afaf427f07",
+      "terms": {
+        "link": "enlace"
+      },
+      "review": "ok",
+      "back": "The log mentions sites, but not titles or links. The feedback you send includes the last lines of the log, unless you turn off the diagnostic data.",
+      "polished": true
+    },
+    "settings.logs.problems": {
+      "hash": "1cbec3ad2abbb139",
+      "meaning": "83757453d44d25d5",
+      "review": "ok",
+      "back": "Just problems"
+    },
+    "settings.heading.app": {
+      "hash": "8db7d580a6ef173c",
+      "meaning": "54db721cfcb191a3",
+      "terms": {
+        "app": "aplicación"
+      },
+      "review": "ok",
+      "back": "Application"
+    },
+    "settings.heading.downloading": {
+      "hash": "113d51b62622911f",
+      "meaning": "6a195e2ace0e7be5",
+      "review": "ok",
+      "back": "Download (the activity)"
+    },
+    "settings.heading.defaults": {
+      "hash": "ddaf7b51ae3aac63",
+      "meaning": "452a7bbca1862b4d",
+      "review": "ok",
+      "back": "Default values"
+    },
+    "settings.part.again": {
+      "hash": "0922907612a18d61",
+      "meaning": "68169eecb7fd106c",
+      "terms": {
+        "link": "enlace"
+      },
+      "review": "ok",
+      "back": "Links that you add again"
+    },
+    "settings.part.seeding": {
+      "hash": "40e1ece49d4e0e60",
+      "meaning": "80d550c47d2adc7e",
+      "review": "ok",
+      "back": "Your default value for torrents"
+    },
+    "settings.part.filters": {
+      "hash": "95eb81ec87b7c756",
+      "meaning": "a08d3a0e92fb2d1a",
+      "terms": {
+        "entry": "entrada"
+      },
+      "review": "ok",
+      "back": "Only the entries that meet your criteria",
+      "polished": true
+    },
+    "settings.part.inside": {
+      "hash": "eac02720a782df6d",
+      "meaning": "0d289bec7665367f",
+      "review": "ok",
+      "back": "In the file"
+    },
+    "settings.part.beside": {
+      "hash": "3b93c94ed3f1861c",
+      "meaning": "ad997faad9781fef",
+      "review": "ok",
+      "back": "Next to the file"
+    },
+    "settings.about": {
+      "hash": "1066b9fcdb78e33a",
+      "meaning": "70acc7e9471f5a69",
+      "review": "ok",
+      "back": "About"
+    },
+    "settings.otherFiles": {
+      "hash": "80794307744646dd",
+      "meaning": "74660783f5f38149",
+      "review": "ok",
+      "back": "Files that are not multimedia"
+    },
+    "settings.elsewhere": {
+      "hash": "9f048e1222e18c8d",
+      "meaning": "68ce0d8de494ff94",
+      "terms": {
+        "quality": "calidad"
+      },
+      "review": "ok",
+      "back": "Are you looking for quality? Check"
+    },
+    "settings.also.theme": {
+      "hash": "8c5bcab41ca87785",
+      "meaning": "bf64d486ec68f9b5",
+      "review": "ok",
+      "back": "mode dark light night nocturnal day dark (English word)"
+    },
+    "settings.also.lightTheme": {
+      "hash": "859071a9f874a869",
+      "meaning": "22db43a38ef7f9cd",
+      "review": "ok",
+      "back": "appearance style look background skin"
+    },
+    "settings.also.accent": {
+      "hash": "e2bec12f0e308404",
+      "meaning": "0096297f70c56dec",
+      "review": "ok",
+      "back": "color colors highlight stand out"
+    },
+    "settings.also.contrast": {
+      "hash": "f3123f3e73588ed8",
+      "meaning": "6bcaf476452fad91",
+      "review": "ok",
+      "back": "accessibility legible reading faint"
+    },
+    "settings.also.glass": {
+      "hash": "1cd9574df66260b5",
+      "meaning": "5f93b8e4a84e2224",
+      "review": "ok",
+      "back": "transparent transparency translucent blurring blur effects"
+    },
+    "settings.also.font": {
+      "hash": "f14b2032f9e140a0",
+      "meaning": "1650c5ed2aa783d2",
+      "review": "ok",
+      "back": "typography letter typeface inter"
+    },
+    "settings.also.textSize": {
+      "hash": "e3be6550d9dc4e59",
+      "meaning": "a684cf42e4a59f67",
+      "review": "ok",
+      "back": "letter font bigger enlarge small little size"
+    },
+    "settings.also.zoom": {
+      "hash": "b55370c8c0daa29a",
+      "meaning": "9981d3d69d0aa807",
+      "review": "ok",
+      "back": "scale enlarge bigger smaller magnify reduce"
+    },
+    "settings.also.language": {
+      "hash": "d78be5749c3acfbc",
+      "meaning": "5edab0ab20cdef27",
+      "review": "ok",
+      "back": "translation spanish english region"
+    },
+    "settings.also.closeToTray": {
+      "hash": "cfb16f6e6de84fd6",
+      "meaning": "1880b14fbbeb08ff",
+      "terms": {
+        "tray": "área de notificación"
+      },
+      "review": "ok",
+      "back": "background minimize close exit tray (Spanish and English words)"
+    },
+    "settings.also.notifications": {
+      "hash": "df50d571b7e26f43",
+      "meaning": "130fa06cca0d5096",
+      "terms": {
+        "sound": "audio",
+        "message": "mensaje"
+      },
+      "review": "ok",
+      "back": "alerts notices messages sound pop-up"
+    },
+    "settings.also.clipboardWatch": {
+      "hash": "babbf254c59f50da",
+      "meaning": "0d2d04d1ea61df0a",
+      "review": "ok",
+      "back": "clipboard copy paste automatic automatically"
+    },
+    "settings.also.hotkeyOn": {
+      "hash": "f4dd7bb02a5a69f9",
+      "meaning": "87ff7abc37b5af10",
+      "review": "ok",
+      "back": "shortcut keyboard keys global combination hotkey"
+    },
+    "settings.also.cli": {
+      "hash": "b034013113e4e4a0",
+      "meaning": "00aa636fd2e16ca9",
+      "review": "ok",
+      "back": "terminal console shell powershell cmd path"
+    },
+    "settings.also.asks": {
+      "hash": "35b57e54b83dcadf",
+      "meaning": "d768d28d0377ad76",
+      "review": "ok",
+      "back": "confirm confirmation ask warning"
+    },
+    "settings.also.searchEngine": {
+      "hash": "0fb737920ad4fabb",
+      "meaning": "c497bf27bcae4655",
+      "review": "ok",
+      "back": "search (verb) search (noun) web browser"
+    },
+    "settings.also.profile": {
+      "hash": "617bdcc41ab75a6f",
+      "meaning": "978ccb50dd7ad4f6",
+      "review": "ok",
+      "back": "template default preset"
+    },
+    "settings.also.fileFolder": {
+      "hash": "890177f194f8a2f1",
+      "meaning": "4a7afa90728a2a49",
+      "review": "ok",
+      "back": "path directory location save where destination"
+    },
+    "settings.also.version": {
+      "hash": "41b1a7ab9dcd4894",
+      "meaning": "ae43681384ce7bd3",
+      "terms": {
+        "update": "actualización"
+      },
+      "review": "ok",
+      "back": "update (verb) update (noun) what's new changes"
+    },
+    "settings.also.logs": {
+      "hash": "9d7960ba3fb39409",
+      "meaning": "1ae21f15bba9f87c",
+      "review": "ok",
+      "back": "errors problems history log logs debug"
+    },
+    "settings.also.tools": {
+      "hash": "ef1a6ef48b28546c",
+      "meaning": "588f0a8058999ad5",
+      "terms": {
+        "update": "actualización"
+      },
+      "review": "ok",
+      "back": "update version path binary executable"
+    },
+    "settings.also.goBack": {
+      "hash": "323371d3d6478441",
+      "meaning": "ff11eaefc1a76d5a",
+      "review": "ok",
+      "back": "previous version old older go back uninstall downgrade"
+    },
+    "settings.also.reset": {
+      "hash": "4723fd7330bdfebe",
+      "meaning": "d3ed269b4444abdb",
+      "review": "ok",
+      "back": "reset (colloquial), factory, erase, clean, delete, restart, start from zero",
+      "polished": true
+    },
+    "settings.also.encoders": {
+      "hash": "eb38f98aea2d2891",
+      "meaning": "8f7db5f70d60545d",
+      "terms": {
+        "bitrate": "tasa de bits"
+      },
+      "review": "ok",
+      "back": "crf cq bitrate bit rate encoder (Spanish and English words)"
+    },
+    "settings.also.load_limit": {
+      "hash": "614dc0f62aaf7bdf",
+      "meaning": "3549b7088f6f4d0d",
+      "terms": {
+        "playlist": "lista de reproducción",
+        "batch": "lote"
+      },
+      "review": "ok",
+      "back": "playlist (Spanish and English words) batch"
+    },
+    "settings.also.speed_limit": {
+      "hash": "c5069178cdcb43f8",
+      "meaning": "dd0760cbc72113ad",
+      "review": "ok",
+      "back": "bandwidth limit lower speed slow mbps"
+    },
+    "settings.also.route": {
+      "hash": "d7ccdf68cbdb7ccf",
+      "meaning": "4081489ea0432ee3",
+      "terms": {
+        "proxy": "proxy"
+      },
+      "review": "ok",
+      "back": "vpn proxy socks http tor internet connection"
+    },
+    "settings.also.gentle": {
+      "hash": "2991865ddbcd66c9",
+      "meaning": "20476f8fad3fbacc",
+      "terms": {
+        "limit": "límite"
+      },
+      "review": "ok",
+      "back": "limit blocking block ban (Spanish and English words) captcha wait pause"
+    },
+    "settings.also.sign_in_mode": {
+      "hash": "5aaa6f0facad9f51",
+      "meaning": "ce4db1b0058beb78",
+      "terms": {
+        "cookies": "cookies",
+        "account": "cuenta",
+        "login": "inicio de sesión"
+      },
+      "review": "ok",
+      "back": "login account cookies sign in"
+    },
+    "settings.also.sign_in_use": {
+      "hash": "e2325a680e65d6d4",
+      "meaning": "ce4db1b0058beb78",
+      "terms": {
+        "cookies": "cookies",
+        "account": "cuenta",
+        "login": "inicio de sesión"
+      },
+      "review": "ok",
+      "back": "login account cookies sign in"
+    },
+    "settings.also.cookies_file": {
+      "hash": "a145fe9ce7c98b18",
+      "meaning": "c33fbb793349262e",
+      "terms": {
+        "account": "cuenta",
+        "login": "inicio de sesión"
+      },
+      "review": "ok",
+      "back": "login account netscape txt sign in"
+    },
+    "settings.also.browser": {
+      "hash": "135971188dc6d623",
+      "meaning": "94a8fa24fe3f1c66",
+      "terms": {
+        "cookies": "cookies",
+        "login": "inicio de sesión"
+      },
+      "review": "ok",
+      "back": "chrome firefox edge brave safari cookies login"
+    },
+    "settings.also.connections": {
+      "hash": "fa8db47f360c46ae",
+      "meaning": "53057c8e8bf85dc9",
+      "terms": {
+        "segment": "segmento"
+      },
+      "review": "ok",
+      "back": "threads segments parallel simultaneous faster"
+    },
+    "settings.also.start_at_login": {
+      "hash": "14f7768bc16d89b1",
+      "meaning": "280c025a5fee6ecc",
+      "review": "ok",
+      "back": "start boot switch on automatic start with windows"
+    },
+    "settings.also.app_menu_entry": {
+      "hash": "2b3f167c260eed59",
+      "meaning": "64ec7300b2b8a282",
+      "terms": {
+        "icon": "icono"
+      },
+      "review": "ok",
+      "back": "launcher icon desktop shortcut"
+    },
+    "settings.also.remove_done": {
+      "hash": "d4786ab17b573b16",
+      "meaning": "3390c8ddcd1589f2",
+      "review": "ok",
+      "back": "clean erase remove automatically history"
+    },
+    "settings.also.related_videos": {
+      "hash": "d1b8f9d74a2f1a13",
+      "meaning": "4712c06b99e951a4",
+      "review": "ok",
+      "back": "recommendations recommended suggestions"
+    },
+    "settings.also.usage_reports": {
+      "hash": "6b8ad4bdbb6caea5",
+      "meaning": "b97734d71a3ff4e0",
+      "review": "ok",
+      "back": "telemetry statistics tracking analytics privacy data"
+    },
+    "settings.also.incoming_port": {
+      "hash": "4594f5cf8f30506c",
+      "meaning": "d05886a43886846a",
+      "review": "ok",
+      "back": "bittorrent open ports router firewall (English and Spanish words)"
+    },
+    "settings.also.encoder": {
+      "hash": "0916e46d198cdae9",
+      "meaning": "b1604f88224b4f7f",
+      "review": "ok",
+      "back": "gpu nvidia amd intel nvenc quicksync hardware acceleration faster"
+    },
+    "settings.also.slots.network": {
+      "hash": "02d3c54dab46309a",
+      "meaning": "e7bbdf5c10275aef",
+      "review": "ok",
+      "back": "parallel simultaneous at the same time several"
+    },
+    "settings.also.slots.probe": {
+      "hash": "ea53f81556863295",
+      "meaning": "796885f86e685db6",
+      "review": "ok",
+      "back": "parallel simultaneous at the same time"
+    },
+    "settings.also.slots.cpu": {
+      "hash": "e4f54adddf9c27e1",
+      "meaning": "a73136ac04e461f1",
+      "review": "ok",
+      "back": "cpu processor parallel simultaneous encode"
+    },
+    "settings.also.slots.gpu": {
+      "hash": "645cdd417dbd1853",
+      "meaning": "36e88c0de69bdfc9",
+      "review": "ok",
+      "back": "gpu parallel simultaneous encode"
+    },
+    "settings.also.slots.upload": {
+      "hash": "aa8ca704d34dfb4e",
+      "meaning": "241bc90867c2b595",
+      "review": "ok",
+      "back": "bittorrent seed (English and Spanish words) to seed upload (verb and noun)"
+    },
+    "settings.also.library.look_in": {
+      "hash": "3f9b0c412c4bdbc2",
+      "meaning": "b2d61820b23dea2d",
+      "review": "ok",
+      "back": "lost missing move rename not found"
+    },
+    "settings.also.site_key.tumblr": {
+      "hash": "8f433c3992dfbc43",
+      "meaning": "e373bd9cfa981939",
+      "review": "ok",
+      "back": "api key"
+    },
+    "settings.pinnedHint": {
+      "hash": "7b58302e608b5bba",
+      "meaning": "d7d2d537f246d4bd",
+      "terms": {
+        "download": "descarga",
+        "profile": "perfil",
+        "choice": "opción"
+      },
+      "review": "ok",
+      "back": "The pin button next to an option keeps it on this page, in «Just this time» and at the top of each profile and download."
+    },
+    "settings.pinnedNone": {
+      "hash": "95efa9c691b8b7bb",
+      "meaning": "69f18e52223559d5",
+      "review": "ok",
+      "back": "There is nothing pinned."
+    },
+    "signIns.maybeVisit": {
+      "hash": "da7a23854d6cc104",
+      "meaning": "424bcdfe6f692d70",
+      "terms": {
+        "cookies": "cookies"
+      },
+      "review": "ok",
+      "back": "Cookies from {source}"
+    },
+    "signIns.cookiesRemoved": {
+      "hash": "37c04fdd1ed1bfb3",
+      "meaning": "e8dcda5411b832c7",
+      "terms": {
+        "cookies": "cookies"
+      },
+      "review": "ok",
+      "back": "The cookies of {site} were deleted"
+    },
+    "signIns.removeCookies": {
+      "hash": "f26fb9b3bc43037e",
+      "meaning": "4c2e2a325c48fa2c",
+      "terms": {
+        "cookies": "cookies"
+      },
+      "review": "ok",
+      "back": "Delete cookies"
+    },
+    "explore.tryAgain": {
+      "hash": "f476e8068e4a3065",
+      "meaning": "486e28b6e8b87247",
+      "terms": {
+        "download": "descarga"
+      },
+      "review": "ok",
+      "back": "Retry the download"
+    },
+    "picker.convert.slow": {
+      "hash": "add9e5a61c52f53a",
+      "meaning": "51640e1391c7cac6",
+      "terms": {
+        "video": "video",
+        "convert": "convertir"
+      },
+      "review": "ok",
+      "back": "This conversion is done by the processor, which may take longer than the video lasts."
+    },
+    "links.open": {
+      "hash": "f967d74975dda409",
+      "meaning": "b0b7d334da6418f2",
+      "terms": {
+        "profile": "perfil",
+        "link": "enlace"
+      },
+      "review": "ok",
+      "back": "Profiles for links…"
+    },
+    "links.line.music": {
+      "hash": "16f380a542007510",
+      "meaning": "c211f4ddc4d120ab",
+      "review": "ok",
+      "back": "Music"
+    },
+    "links.line.podcasts": {
+      "hash": "3fa75af5ae4cc296",
+      "meaning": "59ac71da1d3a0b0e",
+      "review": "ok",
+      "back": "Podcasts"
+    },
+    "links.line.yours": {
+      "hash": "8a9039f9a300bf1c",
+      "meaning": "7e6e9e705ca1f015",
+      "review": "ok",
+      "back": "All the rest"
+    },
+    "links.line.pictures": {
+      "hash": "2b2817f6e15594e2",
+      "meaning": "0f8e0b820b2d6d2a",
+      "terms": {
+        "picture": "imagen"
+      },
+      "review": "ok",
+      "back": "Images only"
+    },
+    "links.line.sound": {
+      "hash": "eb0bd94183f3eba0",
+      "meaning": "5c62f669aec56a90",
+      "terms": {
+        "sound": "audio"
+      },
+      "review": "ok",
+      "back": "Audio only"
+    },
+    "links.reach.music": {
+      "hash": "09efe350538a7c23",
+      "meaning": "ba5ffd1f89184dd4",
+      "review": "ok",
+      "back": "All the music"
+    },
+    "links.reach.podcasts": {
+      "hash": "ba1ea40c77d6fc72",
+      "meaning": "2c78ce77f6d5205e",
+      "review": "ok",
+      "back": "All the podcasts"
+    },
+    "links.reach.yours": {
+      "hash": "fe6d0dfe00a3202c",
+      "meaning": "0a92b9fc28daa736",
+      "terms": {
+        "link": "enlace"
+      },
+      "review": "ok",
+      "back": "All the other links"
+    },
+    "links.reach.pictures": {
+      "hash": "fdcfc7dff59c4fbf",
+      "meaning": "57054db4db8a49cc",
+      "terms": {
+        "picture": "imagen",
+        "link": "enlace"
+      },
+      "review": "ok",
+      "back": "Links that only have images"
+    },
+    "links.reach.sound": {
+      "hash": "ecddc5e204c2af0b",
+      "meaning": "b6bf23ed1b391c24",
+      "terms": {
+        "sound": "audio",
+        "link": "enlace"
+      },
+      "review": "ok",
+      "back": "Links that only have audio"
+    },
+    "links.siteLinks": {
+      "hash": "c37bffe21e40724b",
+      "meaning": "a8567a1159e050df",
+      "terms": {
+        "link": "enlace"
+      },
+      "review": "ok",
+      "back": "Links of {site}"
+    },
+    "links.hint.music": {
+      "hash": "de78fd25f790bf57",
+      "meaning": "694acf703aaf60ea",
+      "review": "ok",
+      "back": "Like YouTube Music, SoundCloud and Bandcamp"
+    },
+    "links.hint.podcasts": {
+      "hash": "17da90081c8bca1f",
+      "meaning": "f94551609f76469b",
+      "terms": {
+        "link": "enlace"
+      },
+      "review": "ok",
+      "back": "Links that indicate it, like those of Apple Podcasts and the podcasts of YouTube Music"
+    },
+    "links.hint.pictures": {
+      "hash": "7a92b0f096507529",
+      "meaning": "2cdfb0cf900e97bc",
+      "terms": {
+        "profile": "perfil",
+        "video": "video"
+      },
+      "review": "ok",
+      "back": "Like a photo, when the profile is for video"
+    },
+    "links.hint.sound": {
+      "hash": "f176774ac7942d9c",
+      "meaning": "03a00b08276ffd5b",
+      "terms": {
+        "profile": "perfil",
+        "video": "video"
+      },
+      "review": "ok",
+      "back": "Like an MP3, when the profile is for video"
+    },
+    "links.intro": {
+      "hash": "c01fdffb1d79c4ee",
+      "meaning": "403012d5d0010713",
+      "terms": {
+        "download": "descarga",
+        "profile": "perfil",
+        "link": "enlace"
+      },
+      "review": "ok",
+      "back": "Which profile a link receives: that of the first line here that applies to it. A profile you choose for a download has priority over all of them."
+    },
+    "links.introOne": {
+      "hash": "fa36f18c5b3346d2",
+      "meaning": "7ebe854929dc4e1d",
+      "terms": {
+        "profile": "perfil",
+        "link": "enlace"
+      },
+      "review": "ok",
+      "back": "All links receive the same profile, unless it does not find anything to download. Your lines are preserved for when you want to recover them."
+    },
+    "links.how": {
+      "hash": "ecbad0239947d099",
+      "meaning": "ffa0053013bbd43d",
+      "terms": {
+        "profile": "perfil",
+        "link": "enlace"
+      },
+      "review": "ok",
+      "back": "How a link receives its profile"
+    },
+    "links.byLink": {
+      "hash": "c69352045cb6effe",
+      "meaning": "50c4e4378ae7352b",
+      "terms": {
+        "link": "enlace"
+      },
+      "review": "ok",
+      "back": "According to the link"
+    },
+    "links.oneProfile": {
+      "hash": "764919003813d147",
+      "meaning": "74822940a495e47e",
+      "terms": {
+        "profile": "perfil"
+      },
+      "review": "ok",
+      "back": "Always a single profile"
+    },
+    "links.offTitle": {
+      "hash": "28dbf1120a6d8a51",
+      "meaning": "7bf2461310e18c1f",
+      "review": "ok",
+      "back": "The automatic lines are turned off"
+    },
+    "links.offText": {
+      "hash": "60687bb74718cf8f",
+      "meaning": "356dd104cbf13238",
+      "terms": {
+        "profile": "perfil",
+        "picture": "imagen",
+        "link": "enlace"
+      },
+      "review": "ok",
+      "back": "Your sites receive their own profiles, and all the other links receive {profile}. / All links receive {profile}. With a link that only has images, Arroxy asks you to choose a profile. Turn these lines on and Arroxy will choose by itself a profile for music, podcasts and images."
+    },
+    "links.turnOn": {
+      "hash": "c6a28d79e52092d2",
+      "meaning": "da6b2e77307fe069",
+      "review": "ok",
+      "back": "Turn on"
+    },
+    "links.sites": {
+      "hash": "e9151070caec3b0b",
+      "meaning": "495361f4ca18f186",
+      "review": "ok",
+      "back": "Sites"
+    },
+    "links.noSites": {
+      "hash": "a5b9701826d20193",
+      "meaning": "8322be14fbb30571",
+      "terms": {
+        "download": "descarga",
+        "profile": "perfil"
+      },
+      "review": "ok",
+      "back": "There are none yet. Give a site its own profile here or when you download from it."
+    },
+    "links.kinds": {
+      "hash": "385599654c7c2b25",
+      "meaning": "34b950845fd082fe",
+      "terms": {
+        "link": "enlace"
+      },
+      "review": "ok",
+      "back": "Link types"
+    },
+    "links.rest": {
+      "hash": "8cb7afa82dc37bda",
+      "meaning": "0a92b9fc28daa736",
+      "terms": {
+        "link": "enlace"
+      },
+      "review": "ok",
+      "back": "All the other links"
+    },
+    "links.restHint": {
+      "hash": "b844967b4eb98691",
+      "meaning": "d257b9d91a747d6d",
+      "terms": {
+        "link": "enlace"
+      },
+      "review": "ok",
+      "back": "All links without a line above, added on this device"
+    },
+    "links.restHintUsual": {
+      "hash": "0aaf77ef062bf310",
+      "meaning": "dfa5f3fccb8d3253",
+      "terms": {
+        "link": "enlace"
+      },
+      "review": "ok",
+      "back": "All links without a line above, added on this device. You almost always choose {profile}."
+    },
+    "links.only": {
+      "hash": "a3a2895f71c21304",
+      "meaning": "b02593492ad6fbcb",
+      "terms": {
+        "profile": "perfil"
+      },
+      "review": "ok",
+      "back": "If that profile does not find anything to download"
+    },
+    "links.onlyHint": {
+      "hash": "27b98a1f4a516725",
+      "meaning": "2f7c5d4c0cd79640",
+      "review": "ok",
+      "back": "Then Arroxy downloads the only thing there is."
+    },
+    "links.onlyAsks": {
+      "hash": "49c10c90474da3ab",
+      "meaning": "325716c4a57bb2c8",
+      "terms": {
+        "profile": "perfil"
+      },
+      "review": "ok",
+      "back": "Then Arroxy asks you which profile to use."
+    },
+    "links.files": {
+      "hash": "3bd929cb39e55cc1",
+      "meaning": "337f6ec314ca57bf",
+      "terms": {
+        "app": "aplicación"
+      },
+      "review": "ok",
+      "back": "Files, like apps and PDFs, are saved just as they are."
+    },
+    "links.everyLink": {
+      "hash": "55cf4cabf2f727e8",
+      "meaning": "cbd6d4429811ba2e",
+      "terms": {
+        "link": "enlace"
+      },
+      "review": "ok",
+      "back": "All links"
+    },
+    "links.askMe": {
+      "hash": "45da12c1488a0b8d",
+      "meaning": "7d2519dd767b4315",
+      "review": "ok",
+      "back": "Ask me"
+    },
+    "links.profileFor": {
+      "hash": "6f74c86c2b9d7fe5",
+      "meaning": "2d9daee1574259b2",
+      "terms": {
+        "profile": "perfil"
+      },
+      "review": "ok",
+      "back": "Profile for {line}"
+    },
+    "links.use": {
+      "hash": "95d13784d1a19277",
+      "meaning": "a717d5f808bfcfdd",
+      "review": "ok",
+      "back": "Use the line «{line}»"
+    },
+    "links.remove": {
+      "hash": "1325a8bdd17e7100",
+      "meaning": "a9310c8e97aebc71",
+      "review": "ok",
+      "back": "Take away the line «{line}»"
+    },
+    "links.lineOff": {
+      "hash": "3b731e483aa53a5b",
+      "meaning": "5db7ab538e4b3c55",
+      "terms": {
+        "link": "enlace"
+      },
+      "review": "ok",
+      "back": "Turned off: these links are governed by the lines below"
+    },
+    "links.gone": {
+      "hash": "6a2867781bf88418",
+      "meaning": "4cc89206b42a2ee3",
+      "terms": {
+        "profile": "perfil"
+      },
+      "review": "ok",
+      "back": "{profile} is hidden or was deleted. Choose another profile."
+    },
+    "links.backTo": {
+      "hash": "27cb71e9c47e0491",
+      "meaning": "ad760c3dad1e3ecc",
+      "review": "ok",
+      "back": "Return to {profile}"
+    },
+    "links.change": {
+      "hash": "3e3a1572d732c8bb",
+      "meaning": "f2ec12259676b43c",
+      "review": "ok",
+      "back": "Change"
+    },
+    "links.changeFor": {
+      "hash": "4affe9520b2d88b4",
+      "meaning": "f8fefc022dcd2c02",
+      "terms": {
+        "profile": "perfil"
+      },
+      "review": "ok",
+      "back": "Change the profile for {line}"
+    },
+    "links.profileOff": {
+      "hash": "b61008ec3b8e10b5",
+      "meaning": "baa21c0ab4794689",
+      "review": "ok",
+      "back": "{profile}, line turned off"
+    },
+    "links.useFor": {
+      "hash": "2b2f089ec84a8f0e",
+      "meaning": "6e8819a848c8b330",
+      "review": "ok",
+      "back": "Use {profile} for:"
+    },
+    "links.thisDownload": {
+      "hash": "a326a875a74d381a",
+      "meaning": "6823d3eddd87a103",
+      "terms": {
+        "download": "descarga"
+      },
+      "review": "ok",
+      "back": "This download"
+    },
+    "links.onlyHere": {
+      "hash": "198257b6452f0293",
+      "meaning": "0f0ec39baac99032",
+      "terms": {
+        "download": "descarga"
+      },
+      "review": "ok",
+      "back": "{profile}, only for these downloads"
+    },
+    "links.backToEach": {
+      "hash": "eb803376d869b3cd",
+      "meaning": "d2fbd3b5ef35ad34",
+      "terms": {
+        "link": "enlace"
+      },
+      "review": "ok",
+      "back": "Return to the profile of each link"
+    },
+    "links.whyEach": {
+      "hash": "24d451151204d00f",
+      "meaning": "e6ba4f81766607b9",
+      "terms": {
+        "link": "enlace"
+      },
+      "review": "ok",
+      "back": "Each link receives its own profile: {sites}"
+    },
+    "links.linkGets": {
+      "hash": "2b681c28e774e92d",
+      "meaning": "3901cf4274ca4226",
+      "review": "ok",
+      "back": "{site}: {profile}"
+    },
+    "links.profileCount": {
+      "hash": "66cdb0f242b204ca",
+      "meaning": "194bab496c316878",
+      "review": "ok",
+      "back": "{profile} for {count}"
+    },
+    "links.kept": {
+      "hash": "0975efb2be7d6f27",
+      "meaning": "0566f5004d7c3758",
+      "review": "ok",
+      "back": "{line}, from now on: {profile}"
+    },
+    "links.keptRest": {
+      "hash": "3b0ec029a88762f1",
+      "meaning": "6d07d5a56fc78e1b",
+      "terms": {
+        "link": "enlace"
+      },
+      "review": "ok",
+      "back": "All the rest, from now on: {profile}. Links with their own line keep their profile."
+    },
+    "links.keptEvery": {
+      "hash": "9aace9b502ba5bf6",
+      "meaning": "97b5851fa46db462",
+      "terms": {
+        "link": "enlace"
+      },
+      "review": "ok",
+      "back": "All links, from now on: {profile}"
+    },
+    "links.useForEvery": {
+      "hash": "5e5673c8bb4deff7",
+      "meaning": "daf1e1e0fb3d7b71",
+      "terms": {
+        "link": "enlace"
+      },
+      "review": "ok",
+      "back": "Use it for all links"
+    },
+    "links.usedFor": {
+      "hash": "5feda86eaa9b446e",
+      "meaning": "b02f3e35150e692d",
+      "review": "ok",
+      "back": "It is used for: {lines}"
+    },
+    "links.usedForRest": {
+      "hash": "be2d82f062cf9a9d",
+      "meaning": "5e0de2e8e6a3843b",
+      "terms": {
+        "link": "enlace"
+      },
+      "review": "ok",
+      "back": "It is used for all links / It is used for everything except {lines}"
+    },
+    "links.offerText": {
+      "hash": "9d6147ba8d39cb3e",
+      "meaning": "2eaf606232319621",
+      "terms": {
+        "profile": "perfil"
+      },
+      "review": "ok",
+      "back": "New: Arroxy can choose the profile on its own, like {profile} for a song."
+    },
+    "links.offerSame": {
+      "hash": "34b70369967a6536",
+      "meaning": "1ef151c7d8a7cc16",
+      "review": "ok",
+      "back": "All the rest stays the way it is."
+    },
+    "links.offerUsual": {
+      "hash": "77db558ad46bb1fc",
+      "meaning": "c3bed8c876209e48",
+      "terms": {
+        "profile": "perfil"
+      },
+      "review": "ok",
+      "back": "You almost always choose {profile}, so it will become your profile for all the rest. {site} keeps its own. / Your sites keep their own."
+    },
+    "links.offerSee": {
+      "hash": "fed898a01e6f14a1",
+      "meaning": "1b12863e36a4b4b4",
+      "terms": {
+        "list": "lista"
+      },
+      "review": "ok",
+      "back": "See the list"
+    },
+    "links.offerNo": {
+      "hash": "8d5f9f63bd244b67",
+      "meaning": "6e1c3b17370c7b68",
+      "review": "ok",
+      "back": "No, thank you"
+    },
+    "links.offerDone": {
+      "hash": "40023b2a959babea",
+      "meaning": "19f78fbdbb4aff6e",
+      "terms": {
+        "profile": "perfil",
+        "link": "enlace"
+      },
+      "review": "ok",
+      "back": "Now Arroxy chooses the profile according to the link."
+    },
+    "links.offerDoneUsual": {
+      "hash": "81049e31d9be1e32",
+      "meaning": "13af31d52572d5a8",
+      "terms": {
+        "profile": "perfil",
+        "link": "enlace"
+      },
+      "review": "ok",
+      "back": "All the rest now receives {profile} instead of {was}. Links with their own line receive the profile of that line."
+    },
+    "queue.empty.explore": {
+      "hash": "67256321114549b2",
+      "meaning": "2a9904fbce49940d",
+      "terms": {
+        "download": "descarga",
+        "video": "video",
+        "link": "enlace"
+      },
+      "review": "ok",
+      "back": "Open a video on the page and click Descargar, or right-click on its link."
+    },
+    "table.is.linkStopped": {
+      "hash": "9dbd907be9a0db80",
+      "meaning": "8cc84621293a4b98",
+      "terms": {
+        "link": "enlace"
+      },
+      "review": "ok",
+      "back": "Dead link"
+    },
+    "toast.someNotFound": {
+      "hash": "2d7bdc99bab291bb",
+      "meaning": "392192a6b346ca96",
+      "review": "ok",
+      "back": "Some files were not found"
+    },
+    "choices.group.sponsorBlock": {
+      "hash": "d379eae45095adf8",
+      "meaning": "5fa423452e33f17c",
+      "review": "ok",
+      "back": "SponsorBlock and cuts"
+    },
+    "details.link.changed": {
+      "hash": "b4ad1e9e5a9b8447",
+      "meaning": "07068c23f9c5dc22",
+      "terms": {
+        "link": "enlace"
+      },
+      "review": "ok",
+      "back": "The file of this link changed"
+    },
+    "details.link.orStartOverChanged": {
+      "hash": "cbc12c516add9c9c",
+      "meaning": "70c1c593113c054b",
+      "terms": {
+        "link": "enlace",
+        "part": "parte"
+      },
+      "review": "ok",
+      "back": "Paste a link to the previous file or begin again: the part already downloaded will be deleted and the new file will be downloaded in full."
+    },
+    "settings.downloadsPanel.title": {
+      "hash": "12f2a9bfefecc713",
+      "meaning": "a967380a3bf86161",
+      "terms": {
+        "download": "descarga"
+      },
+      "review": "ok",
+      "back": "Downloads panel"
+    },
+    "settings.downloadsPanel.side": {
+      "hash": "a4374b87c7399966",
+      "meaning": "fe6dd9d31e8d7382",
+      "review": "ok",
+      "back": "Side"
+    },
+    "settings.downloadsPanel.right": {
+      "hash": "0631d1582cfc6f63",
+      "meaning": "bcce310697264103",
+      "review": "ok",
+      "back": "Right"
+    },
+    "settings.downloadsPanel.left": {
+      "hash": "b462781ff3da9bf0",
+      "meaning": "ec02668f89c278e0",
+      "review": "ok",
+      "back": "Left"
+    },
+    "settings.downloadsPanel.position": {
+      "hash": "4f0986c2769c5bde",
+      "meaning": "43c55f2c1e1c6ccc",
+      "review": "ok",
+      "back": "Position"
+    },
+    "settings.downloadsPanel.beside": {
+      "hash": "eb7bb38bcbc654ec",
+      "meaning": "afc27fccc83ee45f",
+      "review": "ok",
+      "back": "Next to the site"
+    },
+    "settings.downloadsPanel.over": {
+      "hash": "7c4b081f65070778",
+      "meaning": "6d43f3ba72ab5ebf",
+      "review": "ok",
+      "back": "On top of the site"
+    },
+    "settings.also.downloadsSide": {
+      "hash": "6961481afd504289",
+      "meaning": "145ae62853c6bf7e",
+      "terms": {
+        "queue": "cola",
+        "list": "lista"
+      },
+      "review": "ok",
+      "back": "queue list sidebar beside location move dock"
+    },
+    "settings.also.downloadsPosition": {
+      "hash": "10f3ae4f80acf115",
+      "meaning": "9c05e82d0457f6e1",
+      "review": "ok",
+      "back": "overlay overlaid hide cover floating width narrow layout"
+    },
+    "explore.downloads.show": {
+      "hash": "3f1316cd9c416483",
+      "meaning": "410b9d6925a4d848",
+      "terms": {
+        "download": "descarga"
+      },
+      "review": "ok",
+      "back": "Show Downloads"
+    },
+    "explore.downloads.showWith": {
+      "hash": "30d6866d9094ded3",
+      "meaning": "22d719c7f60fb3bb",
+      "terms": {
+        "download": "descarga"
+      },
+      "review": "ok",
+      "back": "Show Downloads: {what}"
+    },
+    "explore.downloads.running": {
+      "hash": "dca23c6ec47ad982",
+      "meaning": "4eeba69e0e2fdc7c",
+      "review": "ok",
+      "back": "# being downloaded"
+    },
+    "explore.downloads.needYou": {
+      "hash": "449a69faf46efe73",
+      "meaning": "9b0a3edb883c2da5",
+      "review": "ok",
+      "back": "# needs you / # need you"
+    },
+    "explore.downloads.hide": {
+      "hash": "488d7879f601292b",
+      "meaning": "2254906661840de8",
+      "terms": {
+        "download": "descarga"
+      },
+      "review": "ok",
+      "back": "Hide Downloads"
+    },
+    "explore.downloads.resize": {
+      "hash": "2fbc32c7bc34f1b2",
+      "meaning": "a4ff20a1eb7b18c2",
+      "terms": {
+        "download": "descarga",
+        "Downloads": "Descargas"
+      },
+      "review": "ok",
+      "back": "Change the size of the Downloads panel"
+    },
+    "explore.addressEmpty": {
+      "hash": "2ca0b1ec6bd49e66",
+      "meaning": "c2af544a1e6fadd4",
+      "review": "ok",
+      "back": "Search in {engine} or type in a web address"
+    },
+    "explore.adBlockStarts": {
+      "hash": "0f18da8e700f1764",
+      "meaning": "37275cab82d8994a",
+      "terms": {
+        "list": "lista"
+      },
+      "review": "ok",
+      "back": "Fetching the list of ads to be blocked"
+    },
+    "explore.adBlockFails": {
+      "hash": "031e25840d45a4e6",
+      "meaning": "401105548fdd7548",
+      "review": "ok",
+      "back": "Ads can't be blocked at this moment",
+      "polished": true
+    },
+    "explore.zoomPercent": {
+      "hash": "0cb9a20f61d675f6",
+      "meaning": "3f69c197e4aedf88",
+      "review": "ok",
+      "back": "Zoom, as a percentage"
+    },
+    "explore.linkMenu": {
+      "hash": "1ff6ff468335b1ba",
+      "meaning": "6a7ef7995f527352",
+      "terms": {
+        "download": "descarga",
+        "video": "video",
+        "link": "enlace"
+      },
+      "review": "ok",
+      "back": "Tip: right-click the link of a video on a page to download it without opening it."
+    },
+    "queue.profileRemoved": {
+      "hash": "d11a3c13e7050988",
+      "meaning": "aa5714f93f6f65e8",
+      "terms": {
+        "profile": "perfil"
+      },
+      "review": "ok",
+      "back": "Your profile {profile} was removed; your profile is now {now}"
+    },
+    "queue.profileHidden": {
+      "hash": "ed52263d1b9be5d1",
+      "meaning": "b574cd6cec7bd8bc",
+      "terms": {
+        "profile": "perfil"
+      },
+      "review": "ok",
+      "back": "Your profile {profile} was hidden; your profile is now {now}"
+    },
+    "chooser.haveItIn": {
+      "hash": "2576e09701c028ee",
+      "meaning": "b17fc80e3d0c0910",
+      "review": "ok",
+      "back": "You have it in {folder}"
+    },
+    "coming.subtitleEditor.name": {
+      "hash": "98281dc64579c762",
+      "meaning": "31144896a3efa99f",
+      "terms": {
+        "subtitles": "subtítulos"
+      },
+      "review": "ok",
+      "back": "Subtitle editor"
+    },
+    "coming.subtitleEditor.heading": {
+      "hash": "11a020ba4035d0d6",
+      "meaning": "32ce23649b43e565",
+      "terms": {
+        "download": "descarga",
+        "subtitles": "subtítulos"
+      },
+      "review": "ok",
+      "back": "Correct the subtitles of a download or translate them"
+    },
+    "coming.subtitleEditor.body": {
+      "hash": "dbd8b5f58e3dae64",
+      "meaning": "c8e5183618a4db46",
+      "terms": {
+        "subtitles": "subtítulos",
+        "language": "idioma"
+      },
+      "review": "ok",
+      "back": "You could correct wrong words, move lines that appear too soon or too late, and translate the subtitles into another language. It is not decided yet: your vote helps."
+    },
+    "coming.subtitleEditor.point1": {
+      "hash": "265a194a9a24cf26",
+      "meaning": "ab22b9175c168c8e",
+      "terms": {
+        "subtitles": "subtítulos"
+      },
+      "review": "ok",
+      "back": "The subtitles you downloaded would be preserved, so you could return to them"
+    },
+    "coming.subtitleEditor.point2": {
+      "hash": "8da674c457e4ed1b",
+      "meaning": "d800287999bedd49",
+      "terms": {
+        "computer": "equipo"
+      },
+      "review": "ok",
+      "back": "To translate, an AI model on your computer would be used, or an online one with your own key"
+    },
+    "coming.videoDetails.name": {
+      "hash": "9d93c8c529fe7d98",
+      "meaning": "7eedcbb0001042cc",
+      "terms": {
+        "video": "video",
+        "details": "detalles"
+      },
+      "review": "ok",
+      "back": "Video data"
+    },
+    "coming.videoDetails.heading": {
+      "hash": "4989edea1ad49d97",
+      "meaning": "4b41650c7cf2ec25",
+      "terms": {
+        "video": "video",
+        "description": "descripción"
+      },
+      "review": "ok",
+      "back": "Save the description and comments of a video without the video"
+    },
+    "coming.videoDetails.body": {
+      "hash": "c144ab1857f5b593",
+      "meaning": "c478005193df302b",
+      "terms": {
+        "download": "descarga",
+        "video": "video",
+        "description": "descripción",
+        "details": "detalles"
+      },
+      "review": "ok",
+      "back": "You can already save a video's description, or an information file with its title and its date, next to a download. With this feature you could save them separately, without the video, and its comments as well. It is not decided yet: your vote helps."
+    },
+    "coming.videoDetails.point1": {
+      "hash": "1fdc17260232cbe8",
+      "meaning": "fd95f6f0ebd1e172",
+      "terms": {
+        "video": "video"
+      },
+      "review": "ok",
+      "back": "The video itself would not be downloaded, so it would occupy little space"
+    },
+    "coming.videoDetails.point2": {
+      "hash": "2229262a0bda26a1",
+      "meaning": "da84a2d4dd07cd5d",
+      "terms": {
+        "video": "video"
+      },
+      "review": "ok",
+      "back": "Reading a popular video's comments could take some time"
+    },
+    "coming.editByAsking.name": {
+      "hash": "a9167a8c335d1d35",
+      "meaning": "ba96525853d123f1",
+      "review": "ok",
+      "back": "Edit with words"
+    },
+    "coming.editByAsking.heading": {
+      "hash": "ce8153228674daac",
+      "meaning": "71579f55385db29a",
+      "terms": {
+        "video": "video"
+      },
+      "review": "ok",
+      "back": "Say with your own words what to do with a video"
+    },
+    "coming.editByAsking.body": {
+      "hash": "9398666b60fbe313",
+      "meaning": "a6b5ff3dd1dafd49",
+      "review": "ok",
+      "back": "You would write something like «convert it to MP3, at double speed», and Arroxy would do it, even if you do not have an AI agent. It is not decided yet: your vote helps."
+    },
+    "coming.editByAsking.point1": {
+      "hash": "a24f9bb9908a67c1",
+      "meaning": "9d9bc8d474735b22",
+      "review": "ok",
+      "back": "Arroxy would show what it is about to do before doing it"
+    },
+    "coming.editByAsking.point2": {
+      "hash": "534f85c4dd9ec828",
+      "meaning": "db07eb6ddb07084c",
+      "terms": {
+        "computer": "equipo"
+      },
+      "review": "ok",
+      "back": "It would use an AI model on your computer, or an online one with your own key"
+    },
+    "firstStart.terminalWay": {
+      "hash": "063af7194e397659",
+      "meaning": "f628a7d67f3cce6c",
+      "review": "ok",
+      "back": "Arroxy also runs in a terminal"
+    },
+    "firstStart.terminalWayHint": {
+      "hash": "e900b203ccbcb137",
+      "meaning": "bc1adb83c06bdb72",
+      "terms": {
+        "computer": "equipo",
+        "Settings": "Configuración"
+      },
+      "review": "ok",
+      "back": "The command {arroxy} was added to your PATH: in a new terminal, try out {help}. You can take it away in Configuración › Este equipo."
+    },
+    "toast.usesFile": {
+      "hash": "0355916c98c983c0",
+      "meaning": "11cf6dbe1d353062",
+      "review": "ok",
+      "back": "«{file}» is used now, instead of «{was}» (when the name differs)"
+    },
+    "table.told.better_signed_in": {
+      "hash": "a43602618ffe2ec7",
+      "meaning": "41de6e082fe84857",
+      "review": "ok",
+      "back": "Better with your account (quality, original) / More with your account (other)"
+    },
+    "table.told.taken_as_served": {
+      "hash": "2fef0015eb370854",
+      "meaning": "93cc6242257f6fa4",
+      "terms": {
+        "video": "video",
+        "sound": "audio",
+        "picture": "imagen",
+        "subtitles": "subtítulos",
+        "document": "documento",
+        "image": "imagen"
+      },
+      "review": "ok",
+      "back": "No media / no video / no audio / no image / no images / no documents / no files / no subtitles / no audio (transcript) / no {kind}"
+    },
+    "table.told.nothing_kept": {
+      "hash": "ee37c1e4f75c1f27",
+      "meaning": "5c8187c16849f4d6",
+      "review": "ok",
+      "back": "Nothing passed the filter"
+    },
+    "table.told.entries_wrong_kind": {
+      "hash": "584dd8fce331147b",
+      "meaning": "2e8700e696b6eeb0",
+      "review": "ok",
+      "back": "Omitted: {count}"
+    },
+    "add.once.pin": {
+      "hash": "5a5a9e47ff7be518",
+      "meaning": "570d33049deb6721",
+      "terms": {
+        "choice": "opción"
+      },
+      "review": "ok",
+      "back": "Pin an option in 'All options…' to have it here as well.",
+      "polished": true
+    },
+    "add.does.allHad": {
+      "hash": "93399a1447da6d58",
+      "meaning": "44eeff4419b35207",
+      "terms": {
+        "download": "descarga",
+        "list": "lista"
+      },
+      "review": "ok",
+      "back": "You already have this entire list. To download something of it again, open «Elegir primero…»."
+    },
+    "toast.folderChanged": {
+      "hash": "304a498e20129584",
+      "meaning": "23cebd8a44f3b3b0",
+      "terms": {
+        "download": "descarga"
+      },
+      "review": "ok",
+      "back": "# download will be saved in {folder} / # downloads will be saved in {folder}"
+    },
+    "toast.listFolderChanged": {
+      "hash": "1382a02df3c3636d",
+      "meaning": "be5a4466be03265b",
+      "terms": {
+        "download": "descarga",
+        "list": "lista",
+        "folder": "carpeta"
+      },
+      "review": "ok",
+      "back": "This list is now saved in {folder}. The downloads that already began or that have a folder of their own keep theirs."
+    },
+    "toast.remakeOffered": {
+      "hash": "0181ffaff1d27d10",
+      "meaning": "0815bd0acc214589",
+      "review": "ok",
+      "back": "Saved. The file remains as is until you create it again."
+    },
+    "toast.remakeRefused": {
+      "hash": "2752b31c77278cf9",
+      "meaning": "fc8890fbb240c84f",
+      "review": "ok",
+      "back": "Saved, but the file cannot be changed"
+    },
+    "details.remakeWaits": {
+      "hash": "a6e665b1b9f34d9a",
+      "meaning": "fabf1fb57624f88d",
+      "terms": {
+        "choice": "opción"
+      },
+      "review": "ok",
+      "back": "The file does not yet reflect the last options you chose."
+    },
+    "set.change_folder": {
+      "hash": "2681e5c410caaff0",
+      "meaning": "2fe6b2c0132b55fd",
+      "terms": {
+        "folder": "carpeta"
+      },
+      "review": "ok",
+      "back": "Change the folder of #…"
+    },
+    "set.rework": {
+      "hash": "edf805e48d335ec6",
+      "meaning": "cadf94c417ca8627",
+      "terms": {
+        "download": "descarga"
+      },
+      "review": "ok",
+      "back": "Create # downloaded file again / Create # downloaded files again"
+    },
+    "confirm.rework.title": {
+      "hash": "d2f156612ebe7811",
+      "meaning": "9885e7197589b5a5",
+      "terms": {
+        "download": "descarga"
+      },
+      "review": "ok",
+      "back": "Create # downloaded file again? / Create # downloaded files again?"
+    },
+    "confirm.rework.body": {
+      "hash": "398553bc23ba57cc",
+      "meaning": "040ca1a97ae2a0e4",
+      "terms": {
+        "choice": "opción"
+      },
+      "review": "ok",
+      "back": "The files change according to the latest options you chose; the old files go to the trash."
+    },
+    "update.brings": {
+      "hash": "2ba6da1772913162",
+      "meaning": "e96ff6a3bc1db058",
+      "review": "ok",
+      "back": "News in {version}"
+    },
+    "update.changelog": {
+      "hash": "e3d024cb59b94699",
+      "meaning": "938996687957d44b",
+      "review": "ok",
+      "back": "Complete change log"
+    },
+    "done.sort.site": {
+      "hash": "9ea0236ca1d9e31a",
+      "meaning": "d0da12eeb0d6f652",
+      "review": "ok",
+      "back": "Site"
+    },
+    "done.sort.site_back": {
+      "hash": "aed52d9716f6a587",
+      "meaning": "c19b864114a53aed",
+      "review": "ok",
+      "back": "Site, from Z to A"
+    },
+    "done.sort.channel": {
+      "hash": "005cbc9569205b7e",
+      "meaning": "ef9d3f4c70c343e6",
+      "terms": {
+        "channel": "canal"
+      },
+      "review": "ok",
+      "back": "Channel"
+    },
+    "done.sort.channel_back": {
+      "hash": "609e9b4dcce58bb5",
+      "meaning": "ac4d02942d11e397",
+      "terms": {
+        "channel": "canal"
+      },
+      "review": "ok",
+      "back": "Channel, from Z to A"
+    },
+    "done.sort.best": {
+      "hash": "cc5f217914efeecd",
+      "meaning": "b32ea1ff53530f1d",
+      "terms": {
+        "quality": "calidad"
+      },
+      "review": "ok",
+      "back": "Best quality first"
+    },
+    "done.sort.worst": {
+      "hash": "97365c36c4e74493",
+      "meaning": "bd8c35d5fc526032",
+      "terms": {
+        "quality": "calidad"
+      },
+      "review": "ok",
+      "back": "Lowest quality first"
+    },
+    "choices.rowHint.embed.showSubtitles": {
+      "hash": "4f5edd06062066e0",
+      "meaning": "50e45bfb80b80110",
+      "terms": {
+        "subtitles": "subtítulos",
+        "language": "idioma",
+        "player": "reproductor"
+      },
+      "review": "ok",
+      "back": "Most players then show the first subtitle language on their own. If the option is off, you have to turn on the subtitles in the player.",
+      "polished": true
+    },
+    "choices.whereSubtitlesGo": {
+      "hash": "6767faff837037a2",
+      "meaning": "084f1f6fbe51b8a8",
+      "terms": {
+        "subtitles": "subtítulos"
+      },
+      "review": "ok",
+      "back": "Where the subtitles go"
     }
   },
   "core": {
@@ -29778,13 +32922,14 @@
       "back": "A profile for each site."
     },
     "notes.v1_0_0.site-profile": {
-      "hash": "cd928a74ae1b6c7e",
-      "meaning": "bba20c4fcdebac4e",
+      "hash": "47883bf28bd1bc44",
+      "meaning": "05f61fa3de315b09",
       "terms": {
-        "profile": "perfil"
+        "profile": "perfil",
+        "link": "enlace"
       },
       "review": "ok",
-      "back": "Tick Remember next to the profile and the site will keep it."
+      "back": "Choose a profile when you add a link, and Arroxy can use it from then on for links from that site."
     },
     "notes.v1_0_0.sites_lead": {
       "hash": "12e6627b292888e2",
@@ -30360,8 +33505,8 @@
       "back": "Enable it in the Downloads menu and the computer will suspend when downloads finish. You have a minute to cancel the suspension."
     },
     "notes.v1_2_0.reset-arroxy": {
-      "hash": "995404fbaea21d81",
-      "meaning": "996bd6085da14613",
+      "hash": "2e326ba095bb61bc",
+      "meaning": "f12c31c61d04c7f9",
       "terms": {
         "download": "descarga",
         "profile": "perfil",
@@ -30370,8 +33515,7 @@
         "Settings": "Configuración"
       },
       "review": "ok",
-      "back": "Reset Arroxy, in Settings › About, erases whatever you tick: the settings, your own profiles, the sign-ins or the downloads list. The downloaded files are kept, and Arroxy goes on knowing which ones you have.",
-      "notes": "Put the button's name in quotation marks («Restablecer Arroxy»), since without them the sentence first reads as the act of resetting; the last sentence joins well."
+      "back": "“Reset Arroxy”, in Settings › About and privacy, erases what you mark: the settings, your own profiles, the sign-ins or the downloads list. The downloaded files are kept, and Arroxy still knows which ones you have."
     },
     "notes.v1_2_0.sign-in-once": {
       "hash": "b8d745c5c0bfd9e3",
@@ -30485,6 +33629,420 @@
       },
       "review": "ok",
       "back": "When Arroxy looks for tools on your computer, it only runs the ones you chose."
+    },
+    "notes.v1_3_0.change-folder-of-several": {
+      "hash": "e24bd650b4ba3e65",
+      "meaning": "bd41ce6b14445577",
+      "terms": {
+        "download": "descarga",
+        "playlist": "lista de reproducción",
+        "folder": "carpeta"
+      },
+      "review": "ok",
+      "back": "Downloads that have not begun yet can be sent together to another folder: select them, or open a playlist's menu, and choose 'Change the folder…'."
+    },
+    "notes.v1_3_0.drive-error": {
+      "hash": "a2a3cb955ae723bb",
+      "meaning": "9388b4e1b1dc5682",
+      "terms": {
+        "download": "descarga",
+        "folder": "carpeta",
+        "retry": "reintentar",
+        "drive": "unidad"
+      },
+      "review": "ok",
+      "back": "When a drive gives errors during a download, Arroxy now tells you so rather than blaming the site. It keeps trying for a few minutes; then it stops that download and offers you 'Retry' and 'Choose a folder'."
+    },
+    "notes.v1_3_0.explore-downloads_lead": {
+      "hash": "b490f205392bd7e8",
+      "meaning": "ab717d278fe50a00",
+      "terms": {
+        "download": "descarga"
+      },
+      "review": "ok",
+      "back": "The downloads, next to the site."
+    },
+    "notes.v1_3_0.explore-downloads": {
+      "hash": "457477a9776021ff",
+      "meaning": "13320fe842750db7",
+      "terms": {
+        "download": "descarga",
+        "Explore": "Explorar"
+      },
+      "review": "ok",
+      "back": "In Explore, your downloads now appear in a panel next to the site, so you see what you add without leaving it. In Settings you can move the panel to the left or overlay it on the site."
+    },
+    "notes.v1_3_0.explore-zoom-in-place": {
+      "hash": "4f7f2299d0b2c171",
+      "meaning": "f3276dd7d161df78",
+      "terms": {
+        "Explore": "Explorar"
+      },
+      "review": "ok",
+      "back": "The page zoom in Explore now opens in the toolbar, so the page stays in view, and it ranges from 25 to 500%. You can also type whatever size you want."
+    },
+    "notes.v1_3_0.facebook-pictures_lead": {
+      "hash": "6c8bf7ea9dacfaf2",
+      "meaning": "561837f922aba756",
+      "terms": {
+        "picture": "imagen"
+      },
+      "review": "ok",
+      "back": "Images from Facebook."
+    },
+    "notes.v1_3_0.facebook-pictures": {
+      "hash": "96aba44ea5545683",
+      "meaning": "ab16d6e44efb1329",
+      "terms": {
+        "download": "descarga",
+        "profile": "perfil",
+        "picture": "imagen",
+        "link": "enlace",
+        "post": "publicación"
+      },
+      "review": "ok",
+      "back": "Paste the link of a Facebook post with images, or that of a photo, and Arroxy downloads all the images. If any from the post is missing, it tells you. Complete albums and profiles do not work yet."
+    },
+    "notes.v1_3_0.file-too-big-for-drive": {
+      "hash": "99791a7c079b43bf",
+      "meaning": "205d567f90b696a9",
+      "terms": {
+        "download": "descarga",
+        "folder": "carpeta",
+        "drive": "unidad"
+      },
+      "review": "ok",
+      "back": "A file of more than 4 GB can't be saved on a FAT32 drive, like many USB sticks. On macOS and Linux, Arroxy now tells you, often before downloading anything, and offers you the choice of another folder."
+    },
+    "notes.v1_3_0.flatpak-opens-files": {
+      "hash": "74577ad6367edb20",
+      "meaning": "cc0109fe285c20da",
+      "terms": {
+        "download": "descarga",
+        "folder": "carpeta",
+        "player": "reproductor"
+      },
+      "review": "ok",
+      "back": "In the Flatpak, 'Open' now opens a download in your player, viewer or reader. On the most recent desktops, like those of Ubuntu 25.10 and Debian 13, a folder you chose in the desktop's dialog appears with its own path."
+    },
+    "notes.v1_3_0.frame-rate-cap_lead": {
+      "hash": "a292f4539ef8e4c8",
+      "meaning": "91f79f6f33176ace",
+      "review": "ok",
+      "back": "The frame rate that you want."
+    },
+    "notes.v1_3_0.frame-rate-cap": {
+      "hash": "6470b0d302c834c4",
+      "meaning": "fd172cc3ad125a41",
+      "terms": {
+        "download": "descarga",
+        "convert": "convertir"
+      },
+      "review": "ok",
+      "back": "'Convert if the site doesn't have it' now also lowers the frame rate to the one you chose, in a new download or in one already finished."
+    },
+    "notes.v1_3_0.give-up": {
+      "hash": "367a452ce49d77b1",
+      "meaning": "0006475f9c9347e7",
+      "terms": {
+        "download": "descarga",
+        "Downloads": "Descargas",
+        "Settings": "Configuración"
+      },
+      "review": "ok",
+      "back": "A download that fails over and over for the same reason now stops after one day, or earlier if other downloads from that site work, and tells you why. In Settings › Downloads you choose for how long it tries."
+    },
+    "notes.v1_3_0.just-this-once": {
+      "hash": "4b79626bb2b4ef3e",
+      "meaning": "b251c8ae6c56aa35",
+      "terms": {
+        "profile": "perfil",
+        "choice": "opción"
+      },
+      "review": "ok",
+      "back": "'Only this time', a new button next to the profile, changes an option for what you are adding now and leaves the profile as it is. There you have the options you pinned, and all the rest in 'All options…'."
+    },
+    "notes.v1_3_0.list-quality": {
+      "hash": "3c625c9b37a8fa98",
+      "meaning": "6a0118fc82576526",
+      "terms": {
+        "download": "descarga",
+        "playlist": "lista de reproducción",
+        "channel": "canal",
+        "list": "lista",
+        "video": "video"
+      },
+      "review": "ok",
+      "back": "When you choose what to download from a playlist, a channel or another list, a line next to 'Download' now indicates how each video will be downloaded, for example 'up to 1080p, MP4'."
+    },
+    "notes.v1_3_0.login-agent": {
+      "hash": "1740c46b3fc15b6c",
+      "meaning": "ab649c3d2254f81e",
+      "terms": {
+        "login": "inicio de sesión"
+      },
+      "review": "ok",
+      "back": "On a Mac, if Arroxy opens when you log in, it now always waits in the menu bar, unless macOS opens again the window you had open."
+    },
+    "notes.v1_3_0.logs": {
+      "hash": "c54c7ce147a0a762",
+      "meaning": "987f252372aa08e0",
+      "terms": {
+        "link": "enlace",
+        "tool": "herramienta",
+        "post": "publicación"
+      },
+      "review": "ok",
+      "back": "Settings has a page of logs: what failed, what Arroxy was waiting for and which tools it installed. It contains no titles or links, so you can post a line just as it is."
+    },
+    "notes.v1_3_0.long-lists_lead": {
+      "hash": "e6e5ab8be7b90608",
+      "meaning": "82dc03477eae2ffe",
+      "terms": {
+        "download": "descarga",
+        "link": "enlace"
+      },
+      "review": "ok",
+      "back": "Thousands of links or downloads at the same time."
+    },
+    "notes.v1_3_0.long-lists": {
+      "hash": "82f3a3131117c89d",
+      "meaning": "4a6781423375e41e",
+      "terms": {
+        "resume": "reanudar"
+      },
+      "review": "ok",
+      "back": "Pasting links, checking items and using 'Pause', 'Resume' or 'Remove' is much faster, and Arroxy keeps responding in the meantime."
+    },
+    "notes.v1_3_0.lyrics_lead": {
+      "hash": "2fc3ff551ee1976c",
+      "meaning": "4cc79dcf66a5eb6d",
+      "review": "ok",
+      "back": "The words of your songs."
+    },
+    "notes.v1_3_0.lyrics": {
+      "hash": "f7a23d2d5219e398",
+      "meaning": "582841b5814ca8af",
+      "terms": {
+        "profile": "perfil"
+      },
+      "review": "ok",
+      "back": "Turn on 'Song lyrics' in a profile, or choose 'Get the lyrics from lrclib.net' on a song you already have: the lyrics are saved in the song's tags and in a file next to it, synchronized line by line when possible."
+    },
+    "notes.v1_3_0.moved-file-found-again": {
+      "hash": "154c932d5a017f68",
+      "meaning": "2a564f3397a783d4",
+      "terms": {
+        "drive": "unidad"
+      },
+      "review": "ok",
+      "back": "On Windows, on Linux and on network drives, if you rename a finished file or move it within its drive, Arroxy now finds it on its own every time, not just the first time after opening. If you move it to another drive or to a network folder, you may still have to use 'Find it'."
+    },
+    "notes.v1_3_0.old-files-are-had": {
+      "hash": "3a47c1e48b71439c",
+      "meaning": "d38d7ba9acca4ba5",
+      "terms": {
+        "playlist": "lista de reproducción",
+        "list": "lista",
+        "video": "video",
+        "folder": "carpeta"
+      },
+      "review": "ok",
+      "back": "If you come from an earlier version of Arroxy and add a playlist again, the videos that version had already saved are not downloaded once more, not even those you had removed from its list. Arroxy goes by the names of the files and changes nothing in their folders."
+    },
+    "notes.v1_3_0.own-tool-warning": {
+      "hash": "ca0e1edd8ec9555b",
+      "meaning": "c21337e5874810fc",
+      "terms": {
+        "tool": "herramienta",
+        "update": "actualización",
+        "computer": "equipo"
+      },
+      "review": "ok",
+      "back": "Before moving over to your own yt-dlp, gallery-dl or FFmpeg, Arroxy now warns you that from that moment updates and security depend on you. A script that chooses a tool Arroxy found on your computer needs --yes."
+    },
+    "notes.v1_3_0.profiles-for-links_lead": {
+      "hash": "fe7865b08600fe07",
+      "meaning": "cf3299a5805eecac",
+      "terms": {
+        "profile": "perfil",
+        "link": "enlace"
+      },
+      "review": "ok",
+      "back": "The suitable profile for every link."
+    },
+    "notes.v1_3_0.profiles-for-links": {
+      "hash": "7df9d60d29cf5341",
+      "meaning": "37aac00e71b0bca4",
+      "terms": {
+        "download": "descarga",
+        "profile": "perfil",
+        "sound": "audio",
+        "link": "enlace",
+        "update": "actualización",
+        "image": "imagen",
+        "Downloads": "Descargas",
+        "Settings": "Configuración"
+      },
+      "review": "ok",
+      "back": "Arroxy can choose the profile according to the link: music and podcasts are downloaded as audio, photos as images, and any site can have its own profile. After an update, your links keep the profiles they have until you activate this feature, in Downloads or in Settings › Profiles for links, where y"
+    },
+    "notes.v1_3_0.settings-pages_lead": {
+      "hash": "97e3576dd048a590",
+      "meaning": "27b67db3fda2467c",
+      "review": "ok",
+      "back": "Settings in short pages."
+    },
+    "notes.v1_3_0.settings-pages": {
+      "hash": "9513a3f1205b25ff",
+      "meaning": "ad29060bd8bf9af3",
+      "terms": {
+        "choice": "opción",
+        "proxy": "proxy",
+        "question": "pregunta",
+        "answer": "respuesta",
+        "Settings": "Configuración"
+      },
+      "review": "ok",
+      "back": "Each Settings page now answers a single question, and the options you pin have their own page. The search covers all the pages: type vpn to find the proxy, or the name of an option to go directly to it."
+    },
+    "notes.v1_3_0.surround-gives-way": {
+      "hash": "033359954aa9537d",
+      "meaning": "2d36830b6ca5c1df",
+      "terms": {
+        "download": "descarga",
+        "video": "video",
+        "sound": "audio"
+      },
+      "review": "ok",
+      "back": "When a video's surround audio can't be downloaded, Arroxy now downloads the stereo audio and tells you, rather than the entire download failing."
+    },
+    "notes.v1_3_0.table-more-orders": {
+      "hash": "6e6aeaa506e6213f",
+      "meaning": "8225f6cd90c0009f",
+      "terms": {
+        "download": "descarga",
+        "channel": "canal",
+        "quality": "calidad"
+      },
+      "review": "ok",
+      "back": "The Downloads table can now also be sorted by site, channel and quality. Besides, it shows how much space a download will take before it begins, as long as the site states the exact size."
+    },
+    "notes.v1_3_0.update-says-what-it-brings": {
+      "hash": "e17e294e9ec5d9f2",
+      "meaning": "d756ee5e20621434",
+      "terms": {
+        "tool": "herramienta",
+        "update": "actualización",
+        "Settings": "Configuración"
+      },
+      "review": "ok",
+      "back": "Hover the pointer over the update button, or open Settings › Updates and tools, to read what the next version of Arroxy brings before installing it."
+    },
+    "notes.v1_3_0.usage-reports-say-more": {
+      "hash": "604b61624150fef8",
+      "meaning": "3db68a0fbe12107d",
+      "terms": {
+        "download": "descarga",
+        "video": "video",
+        "sound": "audio",
+        "picture": "imagen",
+        "usage reports": "informes de uso",
+        "Explore": "Explorar",
+        "Settings": "Configuración"
+      },
+      "review": "ok",
+      "back": "Usage reports can now also indicate whether you downloaded videos, audio, images or other files, why some downloads failed and whether Explore was opened. You can switch them off in Settings."
+    },
+    "notes.v1_3_0.wait-counts-downloads": {
+      "hash": "407ef8aecec07481",
+      "meaning": "73f695997a5551d5",
+      "terms": {
+        "download": "descarga",
+        "task": "tarea",
+        "playlist": "lista de reproducción"
+      },
+      "review": "ok",
+      "back": "For scripts and agents: when waiting for downloads, it is now indicated how many arrived, where their files are and which ones fell short of what you asked for. With a playlist, arroxy task wait and arroxy add count only its downloads, no longer the list itself."
+    },
+    "notes.v1_3_0.whole-file-to-another-folder": {
+      "hash": "ce4bd212b413aaae",
+      "meaning": "f71b0a5d1af0fe4b",
+      "terms": {
+        "download": "descarga",
+        "folder": "carpeta",
+        "drive": "unidad"
+      },
+      "review": "ok",
+      "back": "If a finished download can't be saved because the drive is full or the folder is read-only and you choose another folder, the downloaded files are now moved there, even to another drive, instead of being deleted and downloaded anew."
+    },
+    "notes.v1_3_0.fat-stick-whole": {
+      "hash": "0aa7fd2b08da3e86",
+      "meaning": "0d42d04df8762f13",
+      "review": "ok",
+      "back": "On Linux, a finished file on a USB stick with FAT32 is no longer left empty if you remove the stick shortly after."
+    },
+    "notes.v1_3_0.subtitles-show-at-start": {
+      "hash": "655037c33ecd077f",
+      "meaning": "440ae29bcb9d14fb",
+      "terms": {
+        "video": "video",
+        "subtitles": "subtítulos",
+        "player": "reproductor"
+      },
+      "review": "ok",
+      "back": "The subtitles inside a video are shown on starting, also in Matroska and WebM files, where players kept them hidden until you chose them."
+    },
+    "notes.v1_3_0.subtitles-where": {
+      "hash": "a6e8ff8cd4d5750f",
+      "meaning": "d86017e34e4fb9f5",
+      "terms": {
+        "choice": "opción",
+        "video": "video",
+        "subtitles": "subtítulos"
+      },
+      "review": "ok",
+      "back": "“Where subtitles go” is now a single option: in files apart, inside the video, or in both. It replaces two switches, and what you had configured is kept. For subtitles inside the video, “Play with subtitles on” decides whether they are shown from the beginning."
+    },
+    "notes.v1_3_0.waiting-links": {
+      "hash": "96c5cf7d7272fb57",
+      "meaning": "560cfc2e76eea354",
+      "terms": {
+        "link": "enlace"
+      },
+      "review": "ok",
+      "back": "A waiting link indicates on its row what to do, for example “Sign in” or “Try now”, and “See why” tells you the reason."
+    },
+    "notes.v1_3_0.proxy-offer_lead": {
+      "hash": "872fc8aac740a720",
+      "meaning": "03058564a9aa9a17",
+      "terms": {
+        "proxy": "proxy"
+      },
+      "review": "ok",
+      "back": "You can't get into a site? Use the proxy you already have going."
+    },
+    "notes.v1_3_0.proxy-offer": {
+      "hash": "f6bfb3c7d4084945",
+      "meaning": "f6f72defcea1bbd0",
+      "terms": {
+        "download": "descarga",
+        "proxy": "proxy",
+        "app": "aplicación",
+        "answer": "respuesta",
+        "computer": "equipo"
+      },
+      "review": "ok",
+      "back": "When a site doesn't respond and there is a proxy application running on your machine, Arroxy offers it to you on the download. With one click the site is tried through it, and Arroxy only changes over if the site responds."
+    },
+    "notes.v1_3_0.agents-ask-before-proxy": {
+      "hash": "3d54e24f020103f3",
+      "meaning": "ddfeb22bd0def684",
+      "terms": {
+        "proxy": "proxy"
+      },
+      "review": "ok",
+      "back": "An AI agent asks you before changing the way Arroxy connects, for example, by way of a proxy."
     }
   },
   "glossary": {

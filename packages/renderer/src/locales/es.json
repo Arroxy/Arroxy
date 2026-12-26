@@ -87,7 +87,7 @@
     "contact": "Cómo contactarte",
     "contactPlaceholder": "Correo o usuario (opcional)",
     "diagnostics": "Incluir datos de diagnóstico",
-    "sites": "Tus últimas descargas: {sites}",
+    "sites": "Sitios mencionados en los datos de diagnóstico: {sites}",
     "anotherSite": "otro sitio",
     "contains": "Qué contiene un informe",
     "hideContains": "Ocultar qué contiene un informe",
@@ -262,7 +262,7 @@
     "allowed": "Ya lo permití",
     "newLead": "Dos cosas que tu Arroxy anterior no tenía:",
     "newLeadOne": "Una cosa que tu Arroxy anterior no tenía:",
-    "reportsWhat": "Arroxy envía su versión, cómo y cuándo se instaló, tu sistema e idioma, con qué frecuencia funcionaron las descargas en cada sitio y si habías iniciado sesión en él, y cómo resultó la preparación de las herramientas de Arroxy. También envía cómo lo usas, solo por nombre: las funciones y los botones que usaste (también la línea de comandos y las aplicaciones de agentes de IA), las configuraciones que cambiaste y si Arroxy te mostró solicitudes, como la de dar una estrella en GitHub o la de dejar comentarios, y si las aceptaste. Nuestro servidor también contabiliza tu país. Los informes de uso nunca contienen tus enlaces, archivos, datos de inicio de sesión ni el valor de una configuración. Los informes muestran qué sitios dejaron de funcionar, para que se arreglen antes. No se envía nada hasta que respondas, y puedes responder más tarde en Descargas.",
+    "reportsWhat": "Arroxy envía su versión, cómo y cuándo se instaló, tu sistema e idioma, con qué frecuencia funcionaron las descargas en cada sitio, por qué fallaron algunas y si habías iniciado sesión en el sitio, y cómo resultó la preparación de las herramientas de Arroxy. También envía cómo lo usas, pero solo los nombres: las funciones y los botones que usaste (también la línea de comandos y las aplicaciones de agentes de IA), si descargaste videos, audio, imágenes u otros archivos, las configuraciones que cambiaste y si Arroxy te mostró solicitudes, como la de dar una estrella en GitHub o la de dejar comentarios, y si las aceptaste. Nuestro servidor también contabiliza tu país. Los informes de uso nunca contienen tus enlaces, archivos, datos de inicio de sesión ni el valor de una configuración. Los informes muestran en qué sitios dejaron de funcionar las descargas, para que se arreglen antes. No se envía nada hasta que respondas, y puedes responder más tarde en Descargas.",
     "fromEarlier": "De tu Arroxy anterior",
     "reportsWait": "La pregunta sobre los informes de uso espera en Descargas.",
     "inSettings": "Todo lo que elegiste está en Configuración.",
@@ -271,7 +271,13 @@
       "by": "Honeycomb Studio"
     },
     "hotkeyWay": "O presiona {keys} en cualquier aplicación",
-    "hotkeyWayHint": "Arroxy descarga el enlace que copiaste, sin abrir su ventana."
+    "hotkeyWayHint": "Arroxy descarga el enlace que copiaste, sin abrir su ventana.",
+    "terminalWay": "Arroxy también funciona en una terminal",
+    "terminalWayHint": "Se agregó el comando {arroxy} a tu PATH: en una terminal nueva, prueba {help}. Puedes quitarlo en Configuración › Este equipo.",
+    "soundByItself": "La música y los podcasts se descargan como audio.",
+    "useOne": "Usar siempre un solo perfil",
+    "oneProfile": "Todos los enlaces reciben este perfil, también los de música y podcasts.",
+    "byLink": "Música y podcasts como audio"
   },
   "goBack": {
     "title": "Volver a tu Arroxy anterior",
@@ -310,6 +316,7 @@
     "resizeHint": "Arrastra o usa las flechas del teclado; doble clic para restablecer"
   },
   "common": {
+    "close": "Cerrar",
     "asksFirst": "{label}…",
     "clear": "Borrar",
     "loading": "Cargando",
@@ -324,6 +331,8 @@
   "update": {
     "label": "Actualización",
     "how": "Cómo actualizar",
+    "brings": "Novedades de {version}",
+    "changelog": "Registro de cambios completo",
     "item": {
       "offered": "Actualizar a {version}",
       "downloading": "Actualizando · {percent}",
@@ -339,9 +348,12 @@
   },
   "queue": {
     "label": "Descargas",
+    "transcript": "Transcripción",
     "speed": "{speed}/s",
     "pausedBanner": "Las descargas están en pausa. Nada se inicia hasta que las reanudes.",
     "pausedBannerStay": "{count, plural, one {# está en pausa por separado y sigue en pausa.} many {# están en pausa por separado y siguen en pausa.} other {# están en pausa por separado y siguen en pausa.}}",
+    "profileRemoved": "Se quitó tu perfil {profile}; ahora tu perfil es {now}",
+    "profileHidden": "Se ocultó tu perfil {profile}; ahora tu perfil es {now}",
     "find": "Buscar",
     "findLabel": "Buscar una descarga",
     "show": "Mostrar",
@@ -360,6 +372,7 @@
     },
     "empty": {
       "all": "Pega un enlace arriba para descargarlo.",
+      "explore": "Abre un video en la página y haz clic en Descargar, o haz clic derecho en su enlace.",
       "pasted": "Haz clic en Descargar para iniciar lo que pegaste.",
       "find": "Ninguna descarga coincide.",
       "needsYou": "Ninguna descarga requiere tu atención.",
@@ -373,8 +386,9 @@
     "deselect": "Deseleccionar",
     "deselectHint": "Borrar la selección (Escape)",
     "moreActions": "Más",
+    "dropExtras": "No crear",
     "reachMore": "{names} y {count, plural, one {# más} many {# más} other {# más}}",
-    "leftOut": "{count, plural, one {# omitida: otra acción que rehace su archivo todavía no terminó} many {# omitidas: otras acciones que rehacen sus archivos todavía no terminaron} other {# omitidas: otras acciones que rehacen sus archivos todavía no terminaron}}",
+    "leftOut": "{count, plural, one {# omitida: ya está previsto volver a crear su archivo} many {# omitidas: ya está previsto volver a crear sus archivos} other {# omitidas: ya está previsto volver a crear sus archivos}}",
     "showEntries": "Mostrar sus descargas",
     "hideEntries": "Ocultar sus descargas",
     "selectOne": "Seleccionar {title}",
@@ -446,7 +460,14 @@
     "folder": "Carpeta",
     "is": {
       "finished": "Terminada",
-      "cancelled": "Cancelada"
+      "cancelled": "Cancelada",
+      "linkStopped": "Enlace caído"
+    },
+    "told": {
+      "better_signed_in": "{what, select, quality {Mejor con tu cuenta} original {Mejor con tu cuenta} other {Más con tu cuenta}}",
+      "taken_as_served": "Sin {kind, select, as_served {multimedia} video {video} audio {audio} picture {imagen} images {imágenes} documents {documentos} files {archivos} subtitles {subtítulos} transcript {audio} other {{kind}}}",
+      "nothing_kept": "Nada pasó el filtro",
+      "entries_wrong_kind": "Omitidos: {count, number}"
     }
   },
   "done": {
@@ -470,7 +491,13 @@
       "name": "Nombre",
       "name_back": "Nombre, de Z a A",
       "added": "Agregadas hace menos tiempo primero",
-      "added_oldest": "Agregadas hace más tiempo primero"
+      "added_oldest": "Agregadas hace más tiempo primero",
+      "site": "Sitio",
+      "site_back": "Sitio, de Z a A",
+      "channel": "Canal",
+      "channel_back": "Canal, de Z a A",
+      "best": "Mejor calidad primero",
+      "worst": "Menor calidad primero"
     },
     "today": "Hoy",
     "yesterday": "Ayer",
@@ -538,6 +565,7 @@
     "choicesLabel": "Opciones para los enlaces pegados",
     "download": "{count, plural, =0 {Descargar} one {Descargar} many {Descargar #} other {Descargar #}}{changes, plural, =0 {} one { + # cambio} many { + # de cambios} other { + # cambios}}",
     "clearBox": "Vaciar el cuadro",
+    "lookingUp": "{count, plural, one {Leyendo el enlace…} many {Leyendo # de enlaces…} other {Leyendo # enlaces…}}",
     "repeat": "Igual que el enlace {n}",
     "notTaken": "Arroxy no puede descargar este enlace",
     "listKind": "{kind, select, playlist {Lista de reproducción} album {Álbum} mix {Mix} uploads {Canal} liked {Videos que te gustan} watch_later {Ver más tarde} channel {Canal} tab {Canal} search {Resultados de búsqueda} show {Programa} feed {Feed} gallery {Galería} post {Publicación} other {Lista}}",
@@ -600,15 +628,21 @@
       "chipDownload": "esta descarga",
       "chipSites": "{count, plural, one {# sitio} many {# de sitios} other {# sitios}}",
       "title": "{of, select, list {Perfil para estas descargas} other {{count, plural, one {Perfil para esta descarga} many {Perfil para estas # de descargas} other {Perfil para estas # descargas}}}}",
-      "perSite": "Por sitio",
-      "perSiteTitle": "Perfiles por sitio",
-      "perSiteScope": "Cada enlace usa el perfil de su propio sitio. Elige un perfil abajo para usarlo en {of, select, list {todas estas descargas} other {{count, plural, one {esta descarga} many {las # de descargas} other {las # descargas}}}}, solo en lo que pegaste ahora.",
+      "forget": "Quitar",
+      "perSite": "Por enlace",
+      "perSiteTitle": "Perfiles por enlace",
+      "perSiteScope": "Cada enlace recibe su propio perfil. Elige un perfil abajo para usarlo en {of, select, list {todas estas descargas} other {{count, plural, one {esta descarga} many {las # de descargas} other {las # descargas}}}}, solo en lo que pegaste ahora.",
       "siteMenu": "Perfil para {site}: {profile}",
       "oneForAll": "{of, select, list {Usar un perfil para todas} other {{count, plural, one {Usar un perfil para esta} many {Usar un perfil para todas las #} other {Usar un perfil para todas las #}}}}",
-      "embedSameProfile": "La página está en {page}, así que {word, select, videos {el video} tracks {la pista} posts {la publicación} other {el elemento}} que incrusta desde {host} recibe el mismo perfil que la página."
+      "embedSameProfile": "La página está en {page}, así que {word, select, videos {el video} tracks {la pista} posts {la publicación} other {el elemento}} que incrusta desde {host} recibe el mismo perfil que la página.",
+      "scopeOnly": "{of, select, list {Solo estas descargas.} other {{count, plural, one {Solo esta descarga.} many {Solo estas # de descargas.} other {Solo estas # descargas.}}}}",
+      "scope": "{of, select, list {Solo estas descargas.} other {{count, plural, one {Solo esta descarga.} many {Solo estas # de descargas.} other {Solo estas # descargas.}}}} Después de elegir un perfil, puedes usarlo para más enlaces.",
+      "itsLine": "su línea"
     },
     "once": {
-      "title": "Cambios puntuales",
+      "title": "Solo esta vez",
+      "scope": "{of, select, each {Cada perfil se queda como está.} other {El perfil se queda como está.}}",
+      "pin": "Fija una opción en «Todas las opciones…» para tenerla también aquí.",
       "back": "{name}: {back}",
       "reset": "Restablecer todo",
       "all": "Todas las opciones…"
@@ -636,6 +670,7 @@
       "anyNumber": "Cualquier cantidad",
       "howManyLabel": "{word, select, tracks {Cuántas pistas} posts {Cuántas publicaciones} items {Cuántos elementos} other {Cuántos videos}}",
       "chooseFirst": "Elegir primero…",
+      "openListHint": "Vuelve a la lista de la que viene esto y elige en ella. Todavía no se inicia nada.",
       "chooseFirstHint": "Elige qué descargar, sus formatos y archivos, antes de que se inicie la descarga. También se abre al presionar Enter en el cuadro.",
       "itsFormats": "Formatos de {word, select, tracks {esta pista} posts {esta publicación} items {este elemento} other {este video}}",
       "itsFormatsHint": "Su calidad, audio y archivos",
@@ -648,11 +683,13 @@
       "fileNoProfile": "El archivo se guarda tal cual en {folder}. El perfil “{profile}” no se usa para este archivo.",
       "fileRestarts": "Este sitio no permite reanudar una descarga interrumpida, así que una pausa la hace empezar de nuevo.",
       "inDownloads": "Ya está en Descargas: «Descargar de nuevo» agrega otra copia",
+      "allHad": "Ya tienes toda esta lista. Para descargar de nuevo algo de ella, abre «Elegir primero…».",
       "list": "Descargar: {does}",
       "listFirstOf": "los primeros {kept, number} de {total, number} («Todos ({total, number})» en el menú ▾)",
       "listFirst": "los primeros {kept, number}",
       "listFirstSome": "{word, select, tracks {sus primeras pistas} posts {sus primeras publicaciones} items {sus primeros elementos} other {sus primeros videos}}",
       "listUpTo": "hasta los primeros {limit, number}",
+      "both": "{list}: {does}",
       "unsaid": "Todavía no se sabe si es una lista: {images, select, yes {«Un elemento» descarga uno (el primero de una galería) · «Una galería» descarga} other {«Un video» descarga uno (el primero de una lista) · «Una lista de reproducción» descarga}} {all, select, yes {todas sus entradas} no {hasta las primeras {limit, number}} other {sus primeras entradas}}",
       "unsaidList": "Es una lista: el primer botón descarga uno · el segundo, {does}",
       "missing": "«Descargar» lo deja en «Te necesitan» hasta que elijas qué hacer con él",
@@ -716,6 +753,8 @@
     "tick": "Marcar",
     "onlyItems": "Solo videos",
     "onlyLists": "Solo listas de reproducción",
+    "nothingNew": "Ya los tienes o están en Descargas. Para descargar uno de nuevo, márcalo.",
+    "nothingNewChoose": "Ya los tienes o están en Descargas. Para descargar uno de nuevo, márcalo en «Elegir…».",
     "allButHad": "Todo menos lo que ya tienes",
     "onlySite": "Solo {site}",
     "replaced": "{count, plural, one {Se reemplazó el enlace que pegaste, junto con lo que elegiste} many {Se reemplazaron los # de enlaces que pegaste, junto con lo que elegiste} other {Se reemplazaron los # enlaces que pegaste, junto con lo que elegiste}}",
@@ -774,12 +813,16 @@
     "failed": "El selector no se abrió: {reason}"
   },
   "toast": {
-    "inDownloads": "Sin cambios: ese video ya está en Descargas",
+    "inDownloads": "Sin cambios: ya está en Descargas",
     "added": "{count, plural, one {Se agregó # descarga} many {Se agregaron # de descargas} other {Se agregaron # descargas}}",
+    "lookUpFailed": "{count, plural, one {No se pudo consultar el enlace} many {No se pudieron consultar # de enlaces} other {No se pudieron consultar # enlaces}}",
+    "makingTranscript": "{count, plural, one {Creando una transcripción} many {Creando # de transcripciones} other {Creando # transcripciones}}",
     "copiedAdded": "Enlace agregado desde el portapapeles",
     "answered": "Opción guardada",
     "entriesAdded": "{count, plural, one {Se agregó # elemento} many {Se agregaron # de elementos} other {Se agregaron # elementos}}",
     "retrying": "{count, plural, one {Reintentando # descarga} many {Reintentando # de descargas} other {Reintentando # descargas}}",
+    "folderChanged": "{count, plural, one {# descarga se guardará en {folder}} many {# de descargas se guardarán en {folder}} other {# descargas se guardarán en {folder}}}",
+    "listFolderChanged": "Esta lista ahora se guarda en {folder}. Las descargas que ya empezaron o que tienen una carpeta propia conservan la suya.",
     "stayed": "{count, plural, one {# descarga cambió mientras tanto, así que se queda en la lista} many {# de descargas cambiaron mientras tanto, así que se quedan en la lista} other {# descargas cambiaron mientras tanto, así que se quedan en la lista}}",
     "signedIn": "Sesión iniciada en {site}",
     "profileSaved": "Perfil guardado",
@@ -792,9 +835,13 @@
     "notSavedMany": "No se guardó para {count, plural, one {# descarga} many {# de descargas} other {# descargas}}",
     "notOpened": "No se abrió",
     "notTrashed": "Algunos archivos siguen donde estaban",
+    "someNotFound": "No se encontraron algunos archivos",
     "noFiles": "Aquí no hay archivos que mover a la papelera",
     "addUnknown": "Arroxy no pudo saber si estos enlaces se agregaron. Revisa tus descargas antes de volver a agregarlos.",
-    "profileGone": "Se eliminó el perfil que elegiste. Elige otro."
+    "profileGone": "Se eliminó el perfil que elegiste. Elige otro.",
+    "remakeOffered": "Guardado. El archivo queda como está hasta que lo vuelvas a crear.",
+    "remakeRefused": "Guardado, pero el archivo no se puede cambiar",
+    "usesFile": "Ahora se usa «{file}»{renamed, select, yes { en lugar de «{was}»} other {}}"
   },
   "problem": {
     "takes": "{problem} (admite {expected})"
@@ -809,6 +856,7 @@
       "sound": "Audio",
       "fileTypes": "Tipos de archivo",
       "extras": "Extras",
+      "sponsorBlock": "SponsorBlock y cortes",
       "library": "Biblioteca",
       "torrents": "Torrents"
     },
@@ -830,9 +878,16 @@
       "cover": {
         "shape": "Los reproductores muestran la portada de música o pódcast en formato cuadrado; la miniatura de un video es ancha, así que se vería con barras."
       },
+      "embed": {
+        "showSubtitles": "La mayoría de los reproductores muestran entonces por sí solos el primer idioma de subtítulos. Si la opción está desactivada, tienes que activar los subtítulos en el reproductor."
+      },
+      "extras": {
+        "lyrics": "Busca cada canción en lrclib.net, un sitio gratuito de letras. Ese sitio recibe el título, el artista y la duración de la canción, además de tu dirección IP."
+      },
       "convert": {
         "quality": "Arroxy lo convierte en el valor propio de cada codificador, para que signifique lo mismo en la tarjeta gráfica y en el procesador.",
-        "speed": "Una velocidad menor le saca más provecho al procesador; la tarjeta gráfica es rápida de todos modos."
+        "speed": "Una velocidad menor le saca más provecho al procesador; la tarjeta gráfica es rápida de todos modos.",
+        "missing": "Si un sitio no tiene ningún formato en el códec que elijas, o solo tiene una velocidad de fotogramas mayor que la que permites, Arroxy convierte la imagen después de la descarga. La tarjeta gráfica es rápida; el procesador puede tardar más de lo que dura el video."
       }
     },
     "mixed": "Varía según el enlace",
@@ -933,6 +988,7 @@
     "keptHide": "Ocultar",
     "appliesTo": "Se aplica cuando la descarga es de tipo {kinds}",
     "alsoMore": "+{count} más",
+    "asks": "{by, select, profile {Tu perfil pregunta} defaults {Tus valores predeterminados preguntan} both {Tu perfil y tus valores predeterminados preguntan} other {Se pregunta para esta descarga}}",
     "pinned": "Fijadas",
     "pinsBack": "Volver a las opciones fijadas originales",
     "pin": {
@@ -946,6 +1002,7 @@
     "backToSuggestion": "Volver a la sugerencia",
     "exactTracks": "Las pistas elegidas",
     "videosOnly": "Videos, sin Shorts",
+    "whereSubtitlesGo": "Dónde van los subtítulos",
     "bySwitches": "De las opciones de la sección «Subtítulos»",
     "tickInstead": "Ahora: {value}. Marca casillas para elegir aquí en su lugar.",
     "pickLanguages": "O marca idiomas:",
@@ -992,21 +1049,54 @@
       "unchanged": "No se cambió nada.",
       "cannotContinue": "El sitio de ese enlace no permite reanudar una descarga",
       "orStartOver": "No se cambió nada. Pega un enlace de otro sitio o empieza de nuevo con ese enlace: se eliminará la parte ya descargada y el archivo completo se descargará de nuevo.",
+      "changed": "El archivo de este enlace cambió",
+      "orStartOverChanged": "Pega un enlace al archivo anterior o empieza de nuevo: se eliminará la parte ya descargada y el archivo nuevo se descargará completo.",
       "separately": "Descargarlo por separado",
       "from": "Origen: {page}"
     },
     "startedOver": {
       "title": "Se empezó de nuevo desde el principio",
-      "why": "{why, select, cannot_continue {Este sitio no permite reanudar la descarga desde donde se interrumpió.} file_changed {El archivo cambió en el sitio.} other {}} No tienes que hacer nada."
+      "why": "{why, select, cannot_continue {Este sitio no permite reanudar la descarga desde donde se interrumpió.} file_changed {El archivo cambió en el sitio.} other {}} No tienes que hacer nada.",
+      "drive": "La unidad perdió parte del archivo mientras se guardaba. No tienes que hacer nada."
     },
     "tab": {
       "files": "Archivos",
       "choices": "Opciones",
-      "steps": "Pasos"
+      "steps": "Pasos",
+      "transcript": "Transcripción"
+    },
+    "transcript": {
+      "source": {
+        "uploaded": "De los subtítulos de quien subió el video",
+        "automatic": "De los subtítulos automáticos del sitio"
+      },
+      "made": "creada el {when}",
+      "find": "Buscar en la transcripción",
+      "copy": "Copiar texto",
+      "copied": "Transcripción copiada",
+      "notCopied": "No se pudo copiar la transcripción",
+      "show": "Mostrar el archivo de la transcripción",
+      "noMatch": "Nada de lo que se dice coincide con esas palabras.",
+      "unchecked": "Esta descarga no tiene transcripción.",
+      "why": {
+        "no_captions": "El sitio no tiene subtítulos para este elemento.",
+        "no_spoken_captions": "El sitio no tiene subtítulos en el idioma hablado.",
+        "captions_not_sent": "El sitio no envió sus subtítulos. Vuelve a intentarlo más tarde."
+      },
+      "sourceOther": "De otra fuente",
+      "unread": "No se pudo leer la transcripción.",
+      "empty": "Esta transcripción no contiene palabras."
     },
     "listFiles": "Cada video que conserves de la lista se convierte en una descarga independiente.",
     "noFiles": "Nada que mostrar hasta que se consulte el enlace.",
     "rightFile": "¿No es el archivo correcto?",
+    "lyrics": {
+      "title": "Letra",
+      "from": "{state} · de {source}",
+      "showAll": "{count, plural, one {Mostrar la línea completa} many {Mostrar las # de líneas} other {Mostrar las # líneas}}",
+      "showLess": "Mostrar menos",
+      "gone": "No se encuentra el archivo de la letra"
+    },
     "extra": "(extra)",
     "output": {
       "pending": "Aún sin crear",
@@ -1031,7 +1121,7 @@
     "now": "Ahora",
     "bytesOf": "{done} de {total}",
     "attempt": "Intento {n}, con {engine} · {signedIn, select, yes {con sesión iniciada} other {sin sesión iniciada}} · {route, select, proxy {a través de tu proxy} other {conexión directa}}",
-    "convertItFoot": "«Convertir» rehace el archivo a partir del que ya tienes; no se vuelve a descargar nada.",
+    "convertItFoot": "«Convertirlo» vuelve a crear el archivo a partir del que ya tienes, sin descargar nada.",
     "took": {
       "seconds": "{s} s",
       "minutesSeconds": "{m} min {s} s",
@@ -1057,7 +1147,9 @@
       "triesIn": "Próximo intento en {time}"
     },
     "triedHeading": "Lo que probó Arroxy",
-    "tryWithoutSignIn": "Probar sin inicio de sesión"
+    "tryWithoutSignIn": "Probar sin inicio de sesión",
+    "trySameAccount": "Reintentar",
+    "remakeWaits": "El archivo todavía no refleja las últimas opciones que elegiste."
   },
   "source": {
     "set": "Tu opción",
@@ -1067,9 +1159,11 @@
   "output": {
     "media": "La descarga",
     "subtitles": "Subtítulos, {language}",
+    "allSubtitles": "Subtítulos",
     "thumbnail": "Miniatura",
     "description": "Descripción",
     "metadata": "Archivo de información para servidores multimedia",
+    "lyrics": "Letra",
     "transcript": "Transcripción",
     "list_files": "Los archivos propios de la lista",
     "playlist": "Archivo de lista de reproducción",
@@ -1081,6 +1175,7 @@
     "screen": "Elegir los elementos de la lista",
     "fetch": "Descargar",
     "segments": "Obtener los segmentos de SponsorBlock",
+    "lyrics": "Buscar la letra",
     "deliver": "Mover a su carpeta",
     "seed": "Compartir con otras personas que lo descargan",
     "pass": {
@@ -1097,8 +1192,10 @@
     "output": {
       "subtitles": "Escribir los archivos de subtítulos",
       "thumbnail": "Crear la miniatura",
+      "transcript": "Escribir la transcripción",
       "description": "Escribir la descripción",
       "metadata": "Escribir el archivo de información para servidores multimedia",
+      "lyrics": "Guardar la letra",
       "list_files": "Crear los archivos propios de la lista",
       "list_nfo": "Escribir el archivo de información de la lista",
       "list_image": "Crear la imagen de la lista"
@@ -1239,8 +1336,10 @@
     "retry": "{count, plural, one {Reintentar #} many {Reintentar #} other {Reintentar #}}",
     "try_now": "{count, plural, one {Intentar # ahora} many {Intentar # ahora} other {Intentar # ahora}}",
     "limit_speed": "{count, plural, one {Limitar la velocidad de #…} many {Limitar la velocidad de #…} other {Limitar la velocidad de #…}}",
+    "change_folder": "{count, plural, one {Cambiar la carpeta de #…} many {Cambiar la carpeta de #…} other {Cambiar la carpeta de #…}}",
     "cancel": "{count, plural, one {Cancelar #} many {Cancelar #} other {Cancelar #}}",
-    "remove": "{count, plural, one {Quitar # de la lista} many {Quitar # de la lista} other {Quitar # de la lista}}"
+    "remove": "{count, plural, one {Quitar # de la lista} many {Quitar # de la lista} other {Quitar # de la lista}}",
+    "rework": "{count, plural, one {Volver a crear # archivo descargado} many {Volver a crear # de archivos descargados} other {Volver a crear # archivos descargados}}"
   },
   "size": {
     "known": "{count, plural, one {¿Iniciar # descarga?} many {¿Iniciar # de descargas?} other {¿Iniciar # descargas?}}",
@@ -1295,7 +1394,11 @@
       "more": "{count, plural, one {y # más} many {y # más} other {y # más}}"
     },
     "never": "No volver a preguntar",
-    "neverHint": "Puedes volver a activar la pregunta en Configuración › Este equipo."
+    "neverHint": "Puedes volver a activar la pregunta en Configuración › Este equipo.",
+    "rework": {
+      "title": "{count, plural, one {¿Volver a crear # archivo descargado?} many {¿Volver a crear # de archivos descargados?} other {¿Volver a crear # archivos descargados?}}",
+      "body": "Los archivos cambian según las últimas opciones que elegiste; los archivos antiguos van a la papelera."
+    }
   },
   "profiles": {
     "title": "Perfiles",
@@ -1340,6 +1443,7 @@
       "share": "H.264 y AAC en MP4, hasta 720p; se reproduce en cualquier aplicación de chat.",
       "audio": "El mejor audio que ofrece el sitio, sin imagen.",
       "subtitles": "Solo los subtítulos, sin imagen ni audio.",
+      "transcript": "Solo el texto de lo que se dice, a partir de los subtítulos del sitio, con el tiempo de cada línea.",
       "everything": "Cada parte que tiene el enlace: video, audio, imágenes y archivos.",
       "images": "Solo las imágenes, en el mejor tamaño que ofrece el sitio.",
       "documents": "Solo los archivos, como los de un libro o una publicación.",
@@ -1364,6 +1468,7 @@
     },
     "removeSitesTitleDelete": "¿Eliminar {name}?",
     "removeSitesTitleHide": "¿Ocultar {name}?",
+    "removeSites": "Perfiles para enlaces lo usa para {sites}, y {count, plural, one {esa línea se desactiva} many {esas líneas se desactivan} other {esas líneas se desactivan}}. Las descargas ya agregadas conservan {name}. Deshacer {count, plural, one {recupera la línea} many {recupera las líneas} other {recupera las líneas}}.",
     "devices": "{count, plural, one {# dispositivo lo usa para nuevas descargas} many {# de dispositivos lo usan para nuevas descargas} other {# dispositivos lo usan para nuevas descargas}}",
     "versions": "Las descargas ya agregadas conservan sus opciones.",
     "action": {
@@ -1379,18 +1484,27 @@
     "title": "Configuración",
     "sections": "Secciones de Configuración",
     "search": "Buscar",
-    "findLabel": "Buscar un ajuste por su nombre o su texto de ayuda",
-    "findNone": "Ningún ajuste coincide con “{find}”.",
+    "findLabel": "Buscar una opción de configuración por su nombre, un valor u otra palabra que la describa",
+    "findNone": "Ninguna opción de configuración coincide con «{find}».",
     "found": "Opciones encontradas",
     "section": {
       "appearance": "Apariencia",
       "computer": "Este equipo",
-      "downloads": "Descargas",
       "library": "Biblioteca",
-      "network": "Red",
       "explore": "Explorar",
+      "downloads": "Descargas",
+      "speed": "Velocidad",
+      "converting": "Conversión",
+      "network": "Red",
+      "pinned": "Fijadas",
+      "video": "Video y audio",
+      "subtitles": "Subtítulos",
+      "lists": "Listas de reproducción y canales",
+      "extras": "Tipos de archivo y extras",
       "updates": "Actualizaciones y herramientas",
-      "about": "Acerca de"
+      "logs": "Registros",
+      "about": "Información y privacidad",
+      "links": "Perfiles para enlaces"
     },
     "themes": {
       "system": "Como el sistema",
@@ -1560,7 +1674,11 @@
     "toolChooseTitle": "Elige tu propio {tool}",
     "toolTrial": "Antes de usar tu propio {tool}",
     "toolUse": "Usar tu {tool}",
-    "diagnosticsHint": "Versiones, este equipo, las herramientas, sus errores recientes y los resultados de tus últimas descargas, sin títulos, enlaces ni inicios de sesión.",
+    "diagnosticsHint": "Versiones, este equipo, las herramientas, sus errores recientes, los resultados de tus últimas descargas y las últimas líneas del registro de Arroxy, sin títulos, enlaces ni inicios de sesión.",
+    "logs": {
+      "hint": "El registro menciona sitios, pero no títulos ni enlaces. Los comentarios que envías incluyen las últimas líneas del registro, salvo que desactives los datos de diagnóstico.",
+      "problems": "Solo problemas"
+    },
     "other": "Otros",
     "movedFiles": "Archivos movidos",
     "lookInHint": "Si un archivo que creó Arroxy se mueve o se renombra, Arroxy lo busca en estas carpetas y en las carpetas donde guarda las descargas. Si usas «Indicar el archivo» en un archivo movido, su carpeta se agrega aquí.",
@@ -1581,6 +1699,15 @@
     },
     "aboutOpen": "Abrir",
     "runsOn": "Funciona con Electron {electron}, Chromium {chrome} y Node {node}",
+    "downloadsPanel": {
+      "title": "Panel Descargas",
+      "side": "Lado",
+      "right": "Derecha",
+      "left": "Izquierda",
+      "position": "Posición",
+      "beside": "Al lado del sitio",
+      "over": "Encima del sitio"
+    },
     "gentleCustom": "Personalizado: {factor} veces más lento",
     "desktopOnlyComputer": "Abrir al iniciar sesión, el área de notificación, las notificaciones, el atajo de descarga, los enlaces copiados y la línea de comandos son parte de la aplicación de escritorio.",
     "desktopOnlyExplore": "“Explorar” es parte de la aplicación de escritorio.",
@@ -1621,10 +1748,87 @@
       "all": "Volver a activar todas las preguntas",
       "always": "Las preguntas sobre eliminar archivos o enviar tus enlaces no se pueden desactivar.",
       "allButton": "Reactivar todas"
-    }
+    },
+    "heading": {
+      "app": "Aplicación",
+      "downloading": "Descarga",
+      "defaults": "Valores predeterminados"
+    },
+    "part": {
+      "again": "Enlaces que agregas de nuevo",
+      "seeding": "Tu valor predeterminado para torrents",
+      "filters": "Solo las entradas que cumplan tus criterios",
+      "inside": "En el archivo",
+      "beside": "Junto al archivo"
+    },
+    "about": "Acerca de",
+    "otherFiles": "Archivos que no son multimedia",
+    "elsewhere": "¿Buscas la calidad? Consulta",
+    "also": {
+      "theme": "modo oscuro claro noche nocturno día dark",
+      "lightTheme": "apariencia estilo aspecto fondo skin",
+      "accent": "color colores resaltar destacar",
+      "contrast": "accesibilidad legible lectura tenue",
+      "glass": "transparente transparencia translúcido desenfoque blur efectos",
+      "font": "tipografía letra tipo de letra inter",
+      "textSize": "letra fuente más grande agrandar pequeña chica tamaño",
+      "zoom": "escala agrandar más grande más pequeño ampliar reducir",
+      "language": "traducción español inglés región",
+      "closeToTray": "segundo plano minimizar cerrar salir bandeja tray",
+      "notifications": "alertas avisos mensajes sonido emergente",
+      "clipboardWatch": "portapapeles copiar pegar automático automáticamente",
+      "hotkeyOn": "atajo teclado teclas global combinación hotkey",
+      "cli": "terminal consola shell powershell cmd path",
+      "asks": "confirmar confirmación preguntar advertencia",
+      "searchEngine": "buscar búsqueda web navegador",
+      "downloadsSide": "cola lista barra lateral al lado ubicación mover acoplar",
+      "downloadsPosition": "superponer superpuesto tapar cubrir flotante ancho angosto diseño",
+      "profile": "plantilla predeterminado preajuste",
+      "fileFolder": "ruta directorio ubicación guardar dónde destino",
+      "version": "actualizar actualización novedades cambios",
+      "logs": "errores problemas historial log logs depurar",
+      "tools": "actualizar versión ruta binario ejecutable",
+      "goBack": "versión anterior antigua vieja volver desinstalar downgrade",
+      "reset": "resetear fábrica borrar limpiar eliminar reiniciar empezar de cero",
+      "encoders": "crf cq bitrate tasa de bits codificador encoder",
+      "load_limit": "lista de reproducción playlist lote",
+      "speed_limit": "ancho de banda limitar bajar velocidad lento mbps",
+      "route": "vpn proxy socks http tor internet conexión",
+      "gentle": "límite bloqueo bloquear baneo ban captcha espera pausa",
+      "sign_in_mode": "login cuenta cookies iniciar sesión",
+      "sign_in_use": "login cuenta cookies iniciar sesión",
+      "cookies_file": "login cuenta netscape txt iniciar sesión",
+      "browser": "chrome firefox edge brave safari cookies login",
+      "connections": "hilos segmentos paralelo simultáneas más rápido",
+      "start_at_login": "inicio arranque encender automático iniciar con windows",
+      "app_menu_entry": "lanzador icono escritorio acceso directo",
+      "remove_done": "limpiar borrar quitar automáticamente historial",
+      "related_videos": "recomendaciones recomendados sugerencias",
+      "usage_reports": "telemetría estadísticas rastreo analítica privacidad datos",
+      "incoming_port": "bittorrent abrir puertos router firewall cortafuegos",
+      "encoder": "gpu nvidia amd intel nvenc quicksync aceleración por hardware más rápido",
+      "slots": {
+        "network": "paralelo simultáneas al mismo tiempo varias",
+        "probe": "paralelo simultáneos al mismo tiempo",
+        "cpu": "cpu procesador paralelo simultáneas codificar",
+        "gpu": "gpu paralelo simultáneas codificar",
+        "upload": "bittorrent seed semilla sembrar subir subida"
+      },
+      "library": {
+        "look_in": "perdido falta mover renombrar no encontrado"
+      },
+      "site_key": {
+        "tumblr": "api clave"
+      }
+    },
+    "pinnedHint": "El botón de fijar junto a una opción la mantiene en esta página, en «Solo esta vez» y en la parte superior de cada perfil y descarga.",
+    "pinnedNone": "No hay nada fijado."
   },
   "sites": {
-    "forgotToast": "{count, plural, one {{sites} olvidó su perfil} many {# de sitios olvidaron sus perfiles} other {# sitios olvidaron sus perfiles}}",
+    "forgetAll": "{count, plural, one {Quitar la línea de # sitio} many {Quitar las # de líneas} other {Quitar las # líneas}}",
+    "forgetAllTitle": "{count, plural, one {¿Quitar la línea de # sitio?} many {¿Quitar las líneas de los # de sitios?} other {¿Quitar las líneas de los # sitios?}}",
+    "forgetAllText": "{count, plural, one {{sites} pierde su línea, y sus enlaces se rigen por las líneas de abajo.} many {{sites} pierden sus líneas, y sus enlaces se rigen por las líneas de abajo.} other {{sites} pierden sus líneas, y sus enlaces se rigen por las líneas de abajo.}} Las descargas ya agregadas conservan sus perfiles. Deshacer recupera las líneas.",
+    "forgotToast": "{count, plural, one {Se quitó la línea «{sites}»} many {Se quitaron las líneas de # de sitios} other {Se quitaron las líneas de # sitios}}",
     "setFor": "Asignar un perfil a un sitio…",
     "setTitle": "Asignar un perfil a un sitio",
     "setHint": "Un enlace del sitio o su nombre, como instagram.com.",
@@ -1663,10 +1867,13 @@
     "another": "Iniciar sesión en otro sitio…",
     "desktopOnly": "El inicio de sesión en un sitio se hace en Explorar, en la aplicación de escritorio.",
     "signedIn": "Sesión iniciada {when}, desde {source}",
+    "maybeVisit": "Cookies de {source}",
     "expired": "{site} cerró la sesión de Arroxy. Vuelve a iniciar sesión.",
     "notSignedIn": "Sin sesión iniciada",
     "clearing": "Quitando de {sources} las cookies de {site}…",
     "signedOut": "Sesión cerrada en {site}",
+    "cookiesRemoved": "Se eliminaron las cookies de {site}",
+    "removeCookies": "Eliminar cookies",
     "useTitle": "Usar tu inicio de sesión",
     "use": {
       "needed": "Solo cuando un sitio lo exija",
@@ -1719,6 +1926,14 @@
     "ownSource": "inicio de sesión desde {source}"
   },
   "explore": {
+    "downloads": {
+      "show": "Mostrar Descargas",
+      "showWith": "Mostrar Descargas: {what}",
+      "running": "{count, plural, one {# en descarga} many {# en descarga} other {# en descarga}}",
+      "needYou": "{count, plural, one {# te necesita} many {# te necesitan} other {# te necesitan}}",
+      "hide": "Ocultar Descargas",
+      "resize": "Cambiar el tamaño del panel Descargas"
+    },
     "desktopOnly": "Explorar, el navegador para iniciar sesión y encontrar qué descargar, forma parte de la aplicación de escritorio.",
     "back": "Atrás",
     "forward": "Adelante",
@@ -1729,13 +1944,18 @@
     "siteDownloads": "{count, plural, one {# descarga} many {# de descargas} other {# descargas}}",
     "popular": "Populares",
     "address": "Dirección o palabras que buscar",
+    "addressEmpty": "Busca en {engine} o ingresa una dirección web",
     "adBlock": "Bloquear anuncios",
     "adBlockOn": "Bloqueando anuncios en las páginas",
     "adBlockOff": "Sin bloquear anuncios",
+    "adBlockStarts": "Obteniendo la lista de anuncios que bloquear",
+    "adBlockFails": "No se pueden bloquear anuncios en este momento",
     "pageZoom": "Zoom de la página: {zoom}",
     "zoomIn": "Más grande",
     "zoomOut": "Más pequeño",
     "zoomReset": "Restablecer",
+    "zoomPercent": "Zoom, en porcentaje",
+    "linkMenu": "Consejo: haz clic derecho en el enlace de un video en una página para descargarlo sin abrirlo.",
     "notTaken": "Arroxy no puede descargar desde esta página",
     "openOne": "Abre uno de estos resultados para descargarlo o haz clic en «Elegir…» para seleccionar entre ellos",
     "listHint": "{action} en lugar de este video, con {profile}",
@@ -1745,6 +1965,7 @@
     "signingIn": "Inicia sesión en {site} en esta página. Arroxy detecta el inicio de sesión por sí solo.",
     "confirming": "En esta página, confirma ante {site} que eres tú. Arroxy detecta el cambio por sí solo.",
     "gettingAccess": "En esta página, obtén acceso en {site} con la cuenta en la que ya iniciaste sesión.",
+    "tryAgain": "Reintentar la descarga",
     "backToSignIns": "Volver a Sitios",
     "spare": "Arroxy guarda las sesiones que inicies aquí y descarga con ellas. Usa una cuenta secundaria, no la principal.",
     "gotIt": "Entendido",
@@ -1944,7 +2165,8 @@
     "scopeSome": "Solo para estas descargas.",
     "manage": "Gestionar perfiles",
     "openInProfiles": "Abrir en Perfiles",
-    "new": "Nuevo perfil"
+    "new": "Nuevo perfil",
+    "savesMany": "Guarda en {count} carpetas"
   },
   "template": {
     "fields": "Campos que puedes poner en el nombre",
@@ -2100,7 +2322,11 @@
       "atLeast": "al menos {size}"
     },
     "convert": {
-      "best": "No se convierte nada."
+      "box": "Convertir a {makes, select, rate {{fps} fps} both {{codec} a {fps} fps} other {{codec}}} si el sitio no lo tiene",
+      "best": "No se convierte nada.",
+      "off": "{makes, select, rate {Si el sitio solo tiene una velocidad de fotogramas mayor, el archivo la conserva; no se convierte nada.} other {Si el sitio no tiene {codec}, se toma otro códec; no se convierte nada.}}",
+      "on": "{makes, select, rate {Todos los archivos acaban a {fps} fps o menos: si el sitio solo tiene una velocidad de fotogramas mayor, la opción correspondiente lo indica y Arroxy convierte el archivo tras la descarga; eso lleva tiempo y el archivo pierde algo de calidad.} both {Todos los archivos acaban en {codec} a {fps} fps o menos: si el sitio no lo tiene, la opción correspondiente lo indica y Arroxy convierte el archivo tras la descarga; eso lleva tiempo y el archivo pierde algo de calidad.} other {Todos los archivos acaban en {codec}: si el sitio no lo tiene, la opción correspondiente lo indica y Arroxy convierte el archivo tras la descarga; eso lleva tiempo y el archivo pierde algo de calidad.}}",
+      "slow": "Esta conversión la hace el procesador, que puede tardar más de lo que dura el video."
     }
   },
   "codec": {
@@ -2121,7 +2347,7 @@
   },
   "chooser": {
     "paneOfList": "Elegir {kind, select, playlist {de la lista de reproducción} album {del álbum} mix {del Mix} uploads {del canal} liked {de los videos que te gustan} watch_later {de la lista de videos para ver más tarde} channel {del canal} tab {del canal} search {de los resultados de búsqueda} show {del programa} feed {del feed} gallery {de la galería} post {de la publicación} other {de la lista de reproducción}}",
-    "paneOfVideo": "Descargar este video",
+    "paneOfVideo": "Descargar esto",
     "lookingUpList": "Consultando {kind, select, playlist {la lista de reproducción} album {el álbum} mix {el Mix} uploads {el canal} liked {los videos que te gustan} watch_later {la lista de videos para ver más tarde} channel {el canal} tab {el canal} search {los resultados de búsqueda} show {el programa} feed {el feed} gallery {la galería} post {la publicación} other {la lista de reproducción}}…",
     "countingList": "Contando sus {entryWord, select, videos {videos} tracks {pistas} posts {publicaciones} items {elementos} other {elementos}}",
     "facts": "{kind, select, playlist {Lista de reproducción} album {Álbum} mix {Mix} uploads {Canal} liked {Videos que te gustan} watch_later {Ver más tarde} channel {Canal} tab {Canal} search {Resultados de búsqueda} show {Programa} feed {Feed} gallery {Galería} post {Publicación} other {Lista de reproducción}}{tab, select, videos {, pestaña Videos} shorts {, pestaña Shorts} streams {, transmisiones en vivo anteriores} podcasts {, pestaña Podcasts} releases {, pestaña Lanzamientos} playlists {, pestaña Listas de reproducción} other {}}{hasBy, select, yes {{tab, select, videos {, de {by}} shorts {, de {by}} streams {, de {by}} podcasts {, de {by}} releases {, de {by}} playlists {, de {by}} other { de {by}}}} other {}}{hasTotal, select, yes { · {total, plural, one {# {entryWord, select, videos {video} tracks {pista} posts {publicación} items {elemento} other {elemento}}} many {# de {entryWord, select, videos {videos} tracks {pistas} posts {publicaciones} items {elementos} other {elementos}}} other {# {entryWord, select, videos {videos} tracks {pistas} posts {publicaciones} items {elementos} other {elementos}}}}} other {}}",
@@ -2206,7 +2432,8 @@
     "readsProfile": "Estas descargas usan {profile}, salvo las opciones que cambies aquí o fijes en esta descarga.",
     "readsGone": "Estas descargas usan un perfil ya eliminado: asígnales otro.",
     "pastedBy": "El enlace {n, number} lo descarga",
-    "untickedByYou": "Desmarcado por ti"
+    "untickedByYou": "Desmarcado por ti",
+    "haveItIn": "Lo tienes en {folder}"
   },
   "coming": {
     "stage": {
@@ -2244,7 +2471,7 @@
       "name": "Biblioteca",
       "heading": "Todo lo que descargaste, en un solo lugar",
       "body": "Explora tus descargas por categoría, como música, series, películas y pódcasts, mucho después de que hayan salido de la cola.",
-      "point1": "Detecta cuándo mueves o eliminas un archivo fuera de Arroxy",
+      "point1": "Como Descargas, detecta cuándo mueves o eliminas un archivo fuera de Arroxy",
       "point2": "Funciona igual en la aplicación, en la CLI y en tu agente de IA"
     },
     "subscriptions": {
@@ -2258,7 +2485,7 @@
       "name": "En vivo",
       "heading": "Graba una transmisión en vivo",
       "body": "Graba una transmisión desde ahora o desde su inicio, hasta que termine o hasta la hora que elijas.",
-      "point1": "Si una transmisión todavía no empezó, la grabación espera y Arroxy te dice qué está esperando",
+      "point1": "Si una transmisión todavía no empezó, Arroxy espera, y la grabación comienza cuando empieza la transmisión",
       "point2": "El archivo terminado se marca como grabación en vivo"
     },
     "remoteAccess": {
@@ -2341,9 +2568,30 @@
     "themes": {
       "name": "Tus temas de color",
       "heading": "Crea el tuyo o agrega uno desde un archivo",
-      "body": "Elige los colores de tu tema para el modo claro y el oscuro, o agrega un tema desde un archivo.",
+      "body": "Elige todos los colores de un tema, no solo el de énfasis, para el modo claro y el oscuro, o agrega un tema desde un archivo.",
       "point1": "Cada tema es un solo archivo pequeño, fácil de compartir",
       "point2": "Un tema no puede cargar nada de internet y se desactiva con un clic"
+    },
+    "subtitleEditor": {
+      "name": "Editor de subtítulos",
+      "heading": "Corrige los subtítulos de una descarga o tradúcelos",
+      "body": "Podrías corregir palabras equivocadas, mover líneas que aparecen demasiado pronto o demasiado tarde y traducir los subtítulos a otro idioma. Todavía no está decidido: tu voto ayuda.",
+      "point1": "Los subtítulos que descargaste se conservarían, así que podrías volver a ellos",
+      "point2": "Para traducir se usaría un modelo de IA en tu equipo, o uno en línea con tu propia clave"
+    },
+    "videoDetails": {
+      "name": "Datos del video",
+      "heading": "Guarda la descripción y los comentarios de un video sin el video",
+      "body": "Ya puedes guardar la descripción de un video, o un archivo de información con su título y su fecha, junto a una descarga. Con esta función podrías guardarlos por separado, sin el video, y también sus comentarios. Todavía no está decidido: tu voto ayuda.",
+      "point1": "El video en sí no se descargaría, así que ocuparía poco espacio",
+      "point2": "Leer los comentarios de un video popular podría tardar un rato"
+    },
+    "editByAsking": {
+      "name": "Editar con palabras",
+      "heading": "Di con tus propias palabras qué hacer con un video",
+      "body": "Escribirías algo como «conviértelo en MP3, al doble de velocidad», y Arroxy lo haría, aunque no tengas un agente de IA. Todavía no está decidido: tu voto ayuda.",
+      "point1": "Arroxy mostraría lo que va a hacer antes de hacerlo",
+      "point2": "Usaría un modelo de IA en tu equipo, o uno en línea con tu propia clave"
     },
     "telegram": {
       "heading": "Controla Arroxy desde Telegram",
@@ -2354,7 +2602,7 @@
     "fileHosts": {
       "name": "Hosting de archivos",
       "heading": "Descarga desde sitios donde la gente comparte archivos mediante enlaces",
-      "body": "Arroxy descargaría los archivos que la gente comparte en esos sitios, con una cuenta de pago tuya o sin ella. Todavía no está decidido: tu voto ayuda.",
+      "body": "Arroxy ya puede guardar un archivo si el enlace lleva directamente a él, y también imágenes y videos de algunos de estos sitios. Con esta función, Arroxy guardaría cualquier archivo desde las páginas de estos sitios, con o sin una cuenta de pago. Todavía no está decidido: tu voto ayuda.",
       "point1": "Sin una cuenta de pago, seguirían los tiempos de espera y los límites del sitio",
       "point2": "Estos sitios cambian a menudo, así que algunos dejarían de funcionar de vez en cuando"
     },
@@ -2442,5 +2690,78 @@
   "askLanguage": {
     "ask": "¿Decir a los creadores de Arroxy que lo quieres en {language}? Se envía el código de ese idioma, tu versión de Arroxy, tu sistema y el idioma en el que usas Arroxy, y nada más.",
     "asked": "Solicitado"
+  },
+  "links": {
+    "open": "Perfiles para enlaces…",
+    "line": {
+      "music": "Música",
+      "podcasts": "Podcasts",
+      "yours": "Todo lo demás",
+      "pictures": "Solo imágenes",
+      "sound": "Solo audio"
+    },
+    "reach": {
+      "music": "Toda la música",
+      "podcasts": "Todos los podcasts",
+      "yours": "Todos los demás enlaces",
+      "pictures": "Enlaces que solo tienen imágenes",
+      "sound": "Enlaces que solo tienen audio"
+    },
+    "siteLinks": "Enlaces de {site}",
+    "hint": {
+      "music": "Como YouTube Music, SoundCloud y Bandcamp",
+      "podcasts": "Enlaces que lo indican, como los de Apple Podcasts y los podcasts de YouTube Music",
+      "pictures": "Como una foto, cuando el perfil es para video",
+      "sound": "Como un MP3, cuando el perfil es para video"
+    },
+    "intro": "Qué perfil recibe un enlace: el de la primera línea de aquí que le corresponda. Un perfil que elijas para una descarga tiene prioridad sobre todas.",
+    "introOne": "Todos los enlaces reciben el mismo perfil, salvo que este no encuentre nada que descargar. Tus líneas se conservan para cuando quieras recuperarlas.",
+    "how": "Cómo recibe su perfil un enlace",
+    "byLink": "Según el enlace",
+    "oneProfile": "Siempre un solo perfil",
+    "offTitle": "Las líneas automáticas están desactivadas",
+    "offText": "{sites, select, yes {Tus sitios reciben sus propios perfiles, y todos los demás enlaces reciben {profile}.} other {Todos los enlaces reciben {profile}.}} Con un enlace que solo tiene imágenes, Arroxy te pide que elijas un perfil. Activa estas líneas y Arroxy elegirá por sí solo un perfil para la música, los podcasts y las imágenes.",
+    "turnOn": "Activar",
+    "sites": "Sitios",
+    "noSites": "Todavía no hay ninguno. Dale a un sitio su propio perfil aquí o cuando descargues de él.",
+    "kinds": "Tipos de enlace",
+    "rest": "Todos los demás enlaces",
+    "restHint": "Todos los enlaces sin una línea arriba, agregados en este dispositivo",
+    "restHintUsual": "Todos los enlaces sin una línea arriba, agregados en este dispositivo. Casi siempre eliges {profile}.",
+    "only": "Si ese perfil no encuentra nada que descargar",
+    "onlyHint": "Entonces Arroxy descarga lo único que hay.",
+    "onlyAsks": "Entonces Arroxy te pregunta qué perfil usar.",
+    "files": "Los archivos, como aplicaciones y PDF, se guardan tal cual.",
+    "everyLink": "Todos los enlaces",
+    "askMe": "Preguntarme",
+    "profileFor": "Perfil para {line}",
+    "use": "Usar la línea «{line}»",
+    "remove": "Quitar la línea «{line}»",
+    "lineOff": "Desactivada: estos enlaces se rigen por las líneas de abajo",
+    "gone": "{profile} está oculto o se eliminó. Elige otro perfil.",
+    "backTo": "Volver a {profile}",
+    "change": "Cambiar",
+    "changeFor": "Cambiar el perfil para {line}",
+    "profileOff": "{profile}, línea desactivada",
+    "useFor": "Usar {profile} para:",
+    "thisDownload": "Esta descarga",
+    "onlyHere": "{profile}, solo para estas descargas",
+    "backToEach": "Volver al perfil de cada enlace",
+    "whyEach": "Cada enlace recibe su propio perfil: {sites}",
+    "linkGets": "{site}: {profile}",
+    "profileCount": "{profile} para {count, number}",
+    "kept": "{line}, a partir de ahora: {profile}",
+    "keptRest": "Todo lo demás, a partir de ahora: {profile}. Los enlaces con línea propia conservan su perfil.",
+    "keptEvery": "Todos los enlaces, a partir de ahora: {profile}",
+    "useForEvery": "Usarlo para todos los enlaces",
+    "usedFor": "Se usa para: {lines}",
+    "usedForRest": "{others, plural, =0 {Se usa para todos los enlaces} one {Se usa para todo excepto {lines}} many {Se usa para todo excepto {lines}} other {Se usa para todo excepto {lines}}}",
+    "offerText": "Novedad: Arroxy puede elegir el perfil por sí solo, como {profile} para una canción.",
+    "offerSame": "Todo lo demás queda como está.",
+    "offerUsual": "Casi siempre eliges {profile}, así que pasará a ser tu perfil para todo lo demás.{sites, plural, =0 {} one { {site} conserva el suyo.} many { Tus sitios conservan los suyos.} other { Tus sitios conservan los suyos.}}",
+    "offerSee": "Ver la lista",
+    "offerNo": "No, gracias",
+    "offerDone": "Ahora Arroxy elige el perfil según el enlace.",
+    "offerDoneUsual": "Todo lo demás recibe ahora {profile} en lugar de {was}. Los enlaces con línea propia reciben el perfil de esa línea."
   }
 }
