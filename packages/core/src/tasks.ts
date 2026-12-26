@@ -2677,8 +2677,8 @@ export const makeTasks = (
         ),
     ).pipe(Effect.orDie);
   const linkItemOf = (i: ItemKey) => JSON.stringify([i.site, i.id]);
-  // What a new task keeps of its link as `link_item` (link-items.ts): the
-  // item it names, and '' where it names none.
+  // What a new task, an add's or a list's entry's, keeps of its link as
+  // `link_item` (link-items.ts): the item it names, and '' where it names none.
   const linkItemIn = (input: unknown) => {
     const url = (input as { readonly url?: unknown }).url;
     const r = typeof url === "string" ? sites().rules.recognize(url) : undefined;
@@ -7416,7 +7416,8 @@ export const makeTasks = (
       yield* sql`
         INSERT INTO tasks_tasks (id, add_key, input, want, want_at, want_device, want_client, added,
           pin, library_type, turn_order,
-          ended, end_state, failure_code, failure_params, profile, profile_own, choices, choices_at)
+          ended, end_state, failure_code, failure_params, profile, profile_own, choices, choices_at,
+          link_item)
         VALUES (${id}, ${l.add_key}, ${JSON.stringify({ _tag: "link", url: e.link })},
           ${l.want === "cancelled" ? null : l.want}, ${l.want === "cancelled" ? null : l.want_at},
           ${l.want === "cancelled" ? null : l.want_device},
@@ -7424,7 +7425,8 @@ export const makeTasks = (
           ${turnOrderOf(l.input_index, l.turn_order, e.turnOrder)}, ${failed === undefined ? null : at}, ${failed === undefined ? null : "failed"},
           ${failed?.code ?? null}, ${failed === undefined ? null : JSON.stringify(failed.params)},
           ${own ?? null}, ${own === undefined ? 0 : 1},
-          ${e.again === true ? JSON.stringify({ duplicates: "again" }) : null}, ${e.again === true ? at : null})`;
+          ${e.again === true ? JSON.stringify({ duplicates: "again" }) : null}, ${e.again === true ? at : null},
+          ${linkItemIn({ url: e.link })})`;
       const t = yield* taskRow(id);
       if (t === undefined) return yield* Effect.die(new Error(`entry task ${id} went`));
       if (probed !== undefined) yield* storeProbed(t, e.item, probed.offer, probed.fetchData);
@@ -22084,11 +22086,13 @@ export const makeTasks = (
   // own row is, is quiet, and so is one that doesn't take its item yet,
   // `notItsItemYet`),
   // from one read for all of them. A task still waiting on its probe
-  // counts by the item its link names.
+  // counts by the item its link names, as noted when it was made (`link_item`):
+  // one a newer core's rules read otherwise is missed until its probe keys it.
+  // Never a read of every task that waits, which each link added would pay for,
+  // so each index is named.
   const unendedOf = (items: ReadonlyArray<ItemKey>) =>
     Effect.gen(function* () {
-      const keyOf = (i: ItemKey) => JSON.stringify([i.site, i.id]);
-      const wanted = new Set(items.map(keyOf));
+      const wanted = new Set(items.map(linkItemOf));
       const tasks = new Map<
         string,
         Array<{
@@ -22109,25 +22113,37 @@ export const makeTasks = (
           stopped: number | null;
           link: string | null;
         }>(
-          `SELECT t.id, t.add_key, t.input, t.item_site, t.item_id, ${quietWhere} AS quiet,
+          `WITH asked(site, id, link) AS (
+            SELECT k.value ->> '$[0]', k.value ->> '$[1]', k.value ->> '$[2]' FROM json_each(?) k),
+          named(at) AS (
+            SELECT i.rowid FROM asked CROSS JOIN tasks_tasks i INDEXED BY tasks_tasks_by_item
+              ON i.item_site = asked.site AND i.item_id = asked.id
+            UNION
+            SELECT i.rowid FROM asked
+            CROSS JOIN tasks_tasks i INDEXED BY tasks_tasks_waiting_by_link
+              ON i.link_item = asked.link AND i.item_site IS NULL AND i.ended IS NULL
+            UNION
+            SELECT i.rowid FROM tasks_tasks i INDEXED BY tasks_tasks_waiting_by_link
+              WHERE i.link_item IS NULL AND i.item_site IS NULL AND i.ended IS NULL
+            UNION
+            SELECT i.rowid FROM tasks_tasks i INDEXED BY tasks_tasks_link_state
+              WHERE i.link_state IS NOT NULL AND i.ended IS NULL
+                AND json_extract(i.link_state, '$.link') IS NOT NULL)
+          SELECT t.id, t.add_key, t.input, t.item_site, t.item_id, ${quietWhere} AS quiet,
             CASE WHEN t.want IS NOT 'paused' AND json_extract(t.link_state, '$.tries') IS NULL
               THEN json_extract(t.link_state, '$.stopped') END AS stopped,
-            json_extract(t.link_state, '$.link') AS link FROM tasks_tasks t
+            json_extract(t.link_state, '$.link') AS link
+          FROM named CROSS JOIN tasks_tasks t ON t.rowid = named.at
           WHERE t.ended IS NULL
-            AND ((t.item_site, t.item_id) IN (
-                SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]')
-                FROM json_each(?))
-              OR t.item_site IS NULL
-              OR json_extract(t.link_state, '$.link') IS NOT NULL)
-          ORDER BY t.added`,
-          [JSON.stringify(items.map((i) => [i.site, i.id]))],
+          ORDER BY t.added, t.rowid`,
+          [JSON.stringify(items.map((i) => [i.site, i.id, linkItemOf(i)]))],
         )) {
           // A file's download is found by the link that took its own's place
           // too, which leads to the file now.
           const now_ = t.link === null ? undefined : sites().rules.recognize(t.link);
           const keys = new Set(
             [itemOfTaskRow(t), now_?._tag === "link" ? now_.item : undefined].flatMap((k) =>
-              k === undefined ? [] : [keyOf(k)],
+              k === undefined ? [] : [linkItemOf(k)],
             ),
           );
           for (const k of keys) {
@@ -22142,7 +22158,7 @@ export const makeTasks = (
             tasks.set(k, list);
           }
         }
-      return (i: ItemKey) => tasks.get(keyOf(i)) ?? [];
+      return (i: ItemKey) => tasks.get(linkItemOf(i)) ?? [];
     });
 
   /**
@@ -22153,7 +22169,7 @@ export const makeTasks = (
    * item that Downloads shows (`continues`, where that link of it stopped
    * working), else `had`, as a page row's `downloaded`
    * counts it (`hadItems`: "as served", Arroxy's shipped duplicates
-   * choice). Its cost is one read of unended tasks and one of results,
+   * choice). Its cost is one read of their tasks and one of results,
    * then a judgement of each item, not in Downloads, that the library has
    * a result of.  `except`: an add whose tasks don't count, the judged
    * task's own, whose repeats the fold settles.

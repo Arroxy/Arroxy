@@ -8,7 +8,8 @@
 // core's rules may read that link otherwise.  Then a change may miss the
 // look-up, whose buttons stay as they were, but none is found wrongly, since
 // what is found is read again; and only while the look-up asks, a failed one's
-// Retry included: a Download, an answer or a removal ends it.
+// Retry included: a Download, an answer or a removal ends it.  An add of that
+// item may miss it too, while it waits on its probe (tasks.ts, `unendedOf`).
 export const linkItems: ReadonlyArray<string> = [
   "ALTER TABLE tasks_tasks ADD COLUMN link_item TEXT",
   // One keyed too: a link naming a video and its list is keyed as the list,

@@ -8852,10 +8852,9 @@ it.effect(
       const change = yield* plansMade;
       yield* h.write(one, { retry: true });
       const asked = (yield* change(h)).filter((p) => p.asks.includes("tasks_adds_look_ups"));
-      // Only links an older core noted nothing of are read one by one.
-      expect(
-        yield* h.sql`SELECT id FROM tasks_tasks WHERE link_item IS NULL AND input_index IS NOT NULL`,
-      ).toEqual([]);
+      // Only links an older core noted nothing of are read one by one, by a
+      // change and by each link added (`unendedOf`).
+      expect(yield* h.sql`SELECT id FROM tasks_tasks WHERE link_item IS NULL`).toEqual([]);
       // A paste stays a look-up once downloaded, its links then covered.
       expect(asked.filter((p) => !p.asks.includes("i.covered IS NULL"))).toEqual([]);
       const steps = asked.flatMap((p) => p.steps);

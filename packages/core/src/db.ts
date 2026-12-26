@@ -68,6 +68,7 @@ import { speedLimits } from "./migrations/speed-limits.ts";
 import { startScans } from "./migrations/start-scans.ts";
 import { startTimes } from "./migrations/start-times.ts";
 import { unkeyed } from "./migrations/unkeyed.ts";
+import { waitingLinks } from "./migrations/waiting-links.ts";
 import { words } from "./migrations/words.ts";
 import { randomId } from "./ids.ts";
 import { STARTING_PROFILE } from "./shipped.ts";
@@ -108,6 +109,7 @@ export const migrations: ReadonlyArray<ReadonlyArray<string>> = [
   fewOfMany,
   linkItems,
   startScans,
+  waitingLinks,
 ];
 export const SCHEMA = migrations.length;
 const KEEP_BACKUPS = 3;

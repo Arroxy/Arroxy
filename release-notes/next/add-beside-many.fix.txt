@@ -1,0 +1,1 @@
+Adding links no longer slows down with each download that waits, but for those an earlier version added.
