@@ -446,9 +446,10 @@ const FILL = {
   },
 } as const;
 
+const PAYLOADS = ["call", "edit", "remove"] as const;
 /** The one call a write or a delete sends, from what the agent gave. */
 const composed = (args: Obj, destroys: boolean): { method: string; payload: Obj } => {
-  const given = (["call", "edit", "remove"] as const).filter((k) => args[k] !== undefined);
+  const given = PAYLOADS.filter((k) => args[k] !== undefined);
   if (given.length !== 1)
     throw new Bad(
       destroys
@@ -593,6 +594,23 @@ const result = (value: Obj, isError: boolean): CallToolResult => ({
   ...(isError ? { isError: true } : {}),
 });
 
+// Refuses a field `tool`'s schema doesn't name, which a tool that reads only
+// some of its input would drop without a word: a `dryRun` beside a `remove`
+// would delete.  The answer shows the call with the field inside its payload,
+// unless that is long.  A `remove` given to `write` has words of its own (`composed`).
+const onlyNamed = (tool: Tool, args: Obj) => {
+  const takes = Object.keys(tool.inputSchema["properties"] as Obj);
+  const other = Object.keys(args).filter((k) => !takes.includes(k) && k !== "remove");
+  if (other.length === 0) return;
+  const said = `Nothing was sent: ${tool.name} takes ${takes.join(", ")}, not ${other.join(", ")}.`;
+  const payload = PAYLOADS.find((k) => takes.includes(k) && args[k] !== undefined);
+  if (payload === undefined) throw new Bad(said);
+  const beside = Object.fromEntries(other.map((k) => [k, args[k]]));
+  const right = JSON.stringify({ [payload]: { ...object(args[payload], payload), ...beside } });
+  const example = right.length > 300 ? "" : `: ${tool.name} ${right}`;
+  throw new Bad(`${said} What belongs to the ${payload} goes inside it${example}`);
+};
+
 /**
  * Runs `tool`: its answer as JSON in `structuredContent` and in one text
  * block; a core's refusal as the core sent it, and a failure as a code with
@@ -606,7 +624,9 @@ export const call = async (
   host: Host = {},
 ): Promise<{ readonly result: CallToolResult | Ask; readonly outdated: boolean }> => {
   try {
-    const answered = await tool.run(unwrap(args) as Obj, core, host);
+    const given = unwrap(args) as Obj;
+    onlyNamed(tool, given);
+    const answered = await tool.run(given, core, host);
     if (answered instanceof Ask) return { result: answered, outdated: false };
     // A result nothing shrinks (a record with no ref, a projection over the limit) is said, never cut by a host.
     // Only a read: an add or a write has taken effect, and its answer is the agent's only refs to it.

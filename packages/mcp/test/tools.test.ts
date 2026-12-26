@@ -127,6 +127,21 @@ describe("write and delete", () => {
     expect(sent).toEqual([]);
   });
 
+  // Bug: a dryRun beside a remove was dropped, and the remove was real.
+  it("refuse a field beside their payload, as every tool does one it doesn't take, sending nothing and showing the call with it inside", async () => {
+    const { core, sent } = recording();
+    const dry = await run("delete", { remove: { items: [] }, dryRun: true }, core);
+    expect(dry.result.structuredContent.message).toContain(
+      'delete {"remove":{"items":[],"dryRun":true}}',
+    );
+    for (const t of tools) {
+      const r = await run(t.name, { edit: {}, colour: "red" }, core);
+      expect(r.result.isError, t.name).toBe(true);
+      expect(r.result.structuredContent).toMatchObject({ code: "bad_input" });
+    }
+    expect(sent).toEqual([]);
+  });
+
   it("answer the core's refusal as it sent it, marked an error, a get of what the core turns off and a wait on a task it has none of included", async () => {
     const refusing = (refusal: { readonly [k: string]: unknown }): Core => ({
       call: async () => {
