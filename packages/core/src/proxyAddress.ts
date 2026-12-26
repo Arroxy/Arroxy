@@ -50,6 +50,12 @@ const schemes: Record<
 // The longest name DNS holds: a longer one leads nowhere.
 const LONGEST_HOST = 253;
 
+// An account as a URL holds it: what a person typed plain and a URL ends its
+// host at (`p#ss`, `CORP\me`) as its code, and codes typed already kept.  A `+`
+// too, which yt-dlp reads as a space in a SOCKS proxy's account.
+const encoded = (account: string) =>
+  account.replace(/[\s\\/?#@+]|%(?![\da-f]{2})/gi, (c) => encodeURIComponent(c));
+
 const decoded = (s: string) => {
   try {
     return decodeURIComponent(s);
@@ -62,16 +68,20 @@ const decoded = (s: string) => {
  * Reads a proxy address: `host:port`, `localhost:port` and
  * `user:password@host:port` with no scheme are HTTP proxies, and `http`,
  * `https`, `socks5`, `socks5h` and `socks` are taken, in any case, with
- * spaces around it ignored.  Unusable: SOCKS4, another scheme, or text
- * that isn't a proxy's address, as a URL parser reads it (no host, a host
- * no URL holds or longer than any name, port 0, a path, a query): what undici would refuse to go
- * out on.
+ * spaces around it ignored.  An account may be typed plain, a password with
+ * `#`, `/` or `@` included, or with codes such as `%40`.  Unusable: SOCKS4,
+ * another scheme, or text that isn't a proxy's address, as a URL parser reads
+ * it (no host, a host no URL holds or longer than any name, port 0, a path, a
+ * query): what undici would refuse to go out on.
  */
 export const readProxyAddress = (typed: string): ProxyAddress => {
   const text = typed.trim();
   const given = /^([a-z][a-z0-9+.-]*):\/\//i.exec(text)?.[1];
   const named = given?.toLowerCase() ?? "http";
-  const rest = given === undefined ? text : text.slice(given.length + 3);
+  const typedRest = given === undefined ? text : text.slice(given.length + 3);
+  // An account ends at the last `@`; its password may hold anything.
+  const [, account, server] = /^([^:/?#]*:.*)@([^@]*)$/.exec(typedRest) ?? [];
+  const rest = account === undefined ? typedRest : `${encoded(account)}@${server}`;
   const kind = named.startsWith("socks") ? ("socks_proxy" as const) : ("http_proxy" as const);
   const s = schemes[named];
   // The host, account and what follows, as an HTTP URL's are read, which

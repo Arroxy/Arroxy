@@ -10,6 +10,7 @@ import { expect, it } from "@effect/vitest";
 import { Effect, Result, Stream } from "effect";
 import { makeFiles } from "../src/files.ts";
 import { makeHub } from "../src/hub.ts";
+import { toolsRoute } from "../src/routes.ts";
 import { cachedComputerProxy, type ComputerProxy, FRESH } from "../src/computerProxy.ts";
 import type { Micros } from "../src/time.ts";
 import { profileSiteOfWord, siteRules } from "../src/sites.ts";
@@ -1273,7 +1274,7 @@ it.effect(
 // forms work, while every form yt-dlp takes and Arroxy can use is kept as
 // typed.
 it.effect(
-  "refuses saving a proxy address no request can go out on, saying why and the forms that work, and keeps one in any form yt-dlp takes as typed",
+  "refuses saving a proxy address no request can go out on, saying why and the forms that work, and keeps one in any form yt-dlp takes as typed, its password's own #, / or @ included",
   () =>
     Effect.gen(function* () {
       const { settings, write } = yield* setup;
@@ -1281,6 +1282,7 @@ it.effect(
         write([
           { ref: { _tag: "setting", key: "route" }, patch: { value: { _tag: "proxy", url } } },
         ]);
+      const plain = "socks5://CORP\\me:p#a/s?s@w+1%%40@10.0.0.2:1080";
       for (const [url, why, reason] of [
         ["socks4://10.0.0.1:1080", "socks4", "SOCKS4 isn't supported"],
         ["ftp://10.0.0.1:21", "kind", "not a kind of proxy Arroxy uses"],
@@ -1292,7 +1294,6 @@ it.effect(
         ["192.168.1.300:8080", "unreadable", "not an address"],
         // A name longer than any can be.
         [`http://${"a".repeat(250)}.test:80`, "unreadable", "not an address"],
-        ["http://a\\b:pw@10.0.0.2:8080", "unreadable", "not an address"],
       ] as const)
         expect(yield* route(url)).toEqual({
           _tag: "invalid",
@@ -1314,6 +1315,7 @@ it.effect(
         "SOCKS5H://127.0.0.1:1080",
         "http://[::1]:3128",
         "socks://127.0.0.1:1080",
+        plain,
       ]) {
         expect(yield* route(url)).toMatchObject({
           _tag: "done",
@@ -1321,6 +1323,10 @@ it.effect(
         });
         expect(yield* settings.routeTo("https://example.com/")).toEqual({ _tag: "proxy", url });
       }
+      expect(toolsRoute(yield* settings.routeTo("https://example.com/"))).toEqual({
+        _tag: "proxy",
+        url: "socks5h://CORP%5Cme:p%23a%2Fs%3Fs%40w%2B1%25%40@10.0.0.2:1080",
+      });
     }),
 );
 
