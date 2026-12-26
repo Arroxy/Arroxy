@@ -1289,9 +1289,11 @@ export const settingFields = {
   // Pieces of one file fetched at once, capped by the site rules.
   connections: Count,
   start_at_login: Schema.Boolean,
-  // Remove finished downloads: while on, a done download leaves the list 5 s
-  // after it ends.  A notice keeps it, except `site_proof_missing`, which says
-  // only what may be missing and can stand on every download of a site.
+  // Remove finished downloads: while on, a download that ends done leaves the
+  // list 5 s after it ends.  One that ended before it went on stays, and so
+  // does one whose notice tells of a problem, such as a part not made; one
+  // that only confirms the user's choices, such as a picture converted to
+  // H.264, doesn't keep it (core's tasks.ts, `removedAnyway`).
   remove_done: Schema.Boolean,
   // A watch page in the Arroxy view of a site (ARCHITECTURE.md, Site pages)
   // lists the videos the site relates to it.
@@ -1391,7 +1393,7 @@ export const settingKeyMessages = {
   connections: "Download connections: pieces of one file fetched at once",
   start_at_login: "Start Arroxy at login",
   remove_done:
-    "Remove finished downloads from Downloads 5 seconds after they finish; their files stay",
+    "Remove downloads that finish after this is on from Downloads 5 seconds later, unless one ends with a problem; their files stay",
   related_videos: "List the videos a site relates to a video on its page: a watch page's rows",
   incoming_port: "The port torrents listen on",
   usage_reports: `Send anonymous usage reports. ${usageReportsSend}`,

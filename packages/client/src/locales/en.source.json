@@ -6532,8 +6532,8 @@
       "note": "Label of an on/off switch: finished downloads disappear from the Downloads list automatically."
     },
     "remove_doneHint": {
-      "text": "Removes a download from Downloads 5 seconds after it finishes. Its files stay. Not for a playlist's own row, or a download with something to tell you.",
-      "note": "Explanation under that switch. Downloads is the name of the screen that lists them. A finished download leaves the list after 5 seconds; its files stay on disk."
+      "text": "Downloads that finish after you turn this on leave Downloads 5 seconds later; their files stay. A playlist's own row stays, and so does a download that ends with a problem.",
+      "note": "Explanation under that switch. Downloads is the name of the screen that lists them. Only downloads that finish after the switch is turned on leave the list, 5 seconds after they finish. Two kinds stay in the list: the row of a playlist itself, and a download that ends with a problem to see, such as a part not made. Files always stay on disk."
     },
     "related_videos": {
       "text": "Show related videos",

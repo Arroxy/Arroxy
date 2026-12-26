@@ -1944,7 +1944,7 @@
     "app_menu_entry": "Show Arroxy in the app menu",
     "app_menu_entryHint": "Lists Arroxy among your apps, so its notifications show its name and icon.",
     "remove_done": "Remove finished downloads",
-    "remove_doneHint": "Removes a download from Downloads 5 seconds after it finishes. Its files stay. Not for a playlist's own row, or a download with something to tell you.",
+    "remove_doneHint": "Downloads that finish after you turn this on leave Downloads 5 seconds later; their files stay. A playlist's own row stays, and so does a download that ends with a problem.",
     "related_videos": "Show related videos",
     "related_videosHint": "Turn it off to see a video and nothing else beside it.",
     "usage_reports": "Send anonymous usage reports",

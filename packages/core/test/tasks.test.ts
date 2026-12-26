@@ -895,7 +895,7 @@ const setup = Effect.gen(function* () {
     next?: {
       before: number;
       after: number;
-      notices: ReadonlyArray<"made_sdr" | "encoder_fallback">;
+      notices: ReadonlyArray<"picture_converted" | "made_sdr" | "encoder_fallback">;
     };
   } = {};
   const passRuns = yield* Queue.unbounded<{ step: StepRef; finish: Effect.Effect<void> }>();
@@ -1022,7 +1022,9 @@ const setup = Effect.gen(function* () {
             (code) =>
               code === "made_sdr"
                 ? ({ code, params: {} } as const)
-                : ({ code, params: { encoder: "h264_videotoolbox" } } as const),
+                : code === "picture_converted"
+                  ? ({ code, params: { from: "vp9", to: "h264" } } as const)
+                  : ({ code, params: { encoder: "h264_videotoolbox" } } as const),
           ),
           ...(input.convert === undefined || passConverted.next === undefined
             ? {}
@@ -21862,6 +21864,42 @@ it.effect(
       yield* TestClock.adjust("5 seconds");
       yield* h.removed(second);
       expect(yield* stillListed(h, [first, second])).toEqual([first]);
+    }),
+);
+
+// Bug: any notice kept a download, so with Convert to H.264 on, no download
+// of a site that serves VP9 ever left the list.
+it.effect(
+  "Remove finished downloads takes a download whose notices only say what its choices made, such as a picture converted to H.264 and made SDR",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      yield* removeDone(h, true);
+      const url = "https://fake.test/vp9";
+      const { id } = yield* h.add({
+        inputs: [{ _tag: "link", url }],
+        choices: { "quality.codec": "h264", "convert.missing": true },
+      });
+      yield* h.probe(
+        video(
+          [
+            { id: "v1080", carries: ["picture"], height: 1080, videoCodec: "vp9", size: 10 },
+            { id: "a", carries: ["sound"], audioCodec: "opus", size: 10 },
+          ],
+          { link: url },
+        ),
+        "fake",
+        "vp9",
+      );
+      h.passConverted.next = { before: 10, after: 12, notices: ["picture_converted", "made_sdr"] };
+      yield* h.fetched(yield* Queue.take(h.fetches));
+      yield* h.until(id, (r) => r["state"]["_tag"] === "done");
+      const told = (yield* h.record(id))["notices"] as ReadonlyArray<Rec>;
+      expect(told.map((n) => n["code"])).toEqual(
+        expect.arrayContaining(["picture_converted", "made_sdr"]),
+      );
+      yield* TestClock.adjust("5 seconds");
+      yield* h.removed(id);
     }),
 );
 

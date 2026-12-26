@@ -2711,6 +2711,27 @@ const choicesReachOf = (t: TaskFacts, takesItsList: boolean) =>
 const PROGRESS_EVERY = 200_000; // µs between a task's progress events
 const WALK_TOLD_EVERY = 5_000_000; // µs between two tellings that a list's look-ups go on
 const REMOVE_DONE_AFTER = 5_000_000; // µs from a task's done end to its removal
+// The notices that keep no download from Remove finished downloads: each
+// says only what the user's own choices made of the file, or by what way
+// Arroxy got it there, with nothing they asked for missing and nothing left
+// to offer.  `site_proof_missing` says
+// only what may be missing, and can stand on every download of a site.  A
+// code not named here keeps its download, so a new notice stays in sight
+// until someone places it.
+const removedAnyway: ReadonlySet<keyof typeof notices> = new Set([
+  "site_proof_missing",
+  "picture_converted",
+  "picture_made_playable",
+  "converted_larger",
+  "converted_smaller",
+  "made_sdr",
+  "container_forced",
+  "container_may_not_play",
+  "encoder_fallback",
+  "name_taken",
+  "name_shortened",
+  "started_over",
+] as const);
 // The most sets' reaches this start holds, and the keys they may hold in
 // all (`keepReach`).  Beside them, those a live watch last sent are
 // pinned, counting against neither limit (`liveActions`).
@@ -17164,16 +17185,20 @@ export const makeTasks = (
   // REMOVE_DONE_AFTER after it ended, as its Remove would, if it is one
   // Remove takes (the verb table), not a list's, not a rework epoch (which
   // ends done even when it failed, its notice saying so), carries no
-  // notice of its epoch but "site_proof_missing", and isn't seeding; a
-  // failed or cancelled task stays.  No author is recorded, as for any removal.  One remover, owned
-  // by Tasks, sleeps until the earliest one due; the database is its only
-  // queue.  A done end, a setting's write and the start nudge it.  `ended`
-  // and the setting's time are both the wall clock's (`now`), so only a
-  // clock stepped back between turning it on and a task's end could keep
-  // that task.  Why: old Arroxy had this switch; a notice is something the
-  // user should see, which a removal would hide, but that one can stand on
-  // every download of a site and asks nothing; and with the database as
-  // the queue, a stop or a crash loses no removal.
+  // notice of its epoch still shown but those `removedAnyway` names, and
+  // isn't seeding; a failed or cancelled task stays, and so does one that
+  // ended before the switch went on.  No author is recorded, as for any removal.  One
+  // remover, owned by Tasks, sleeps until the earliest one due; the
+  // database is its only queue.  A done end, a setting's write and the
+  // start nudge it.  `ended` and the setting's time are both the wall
+  // clock's (`now`), so only a clock stepped back between turning it on and
+  // a task's end could keep that task.  Why: old Arroxy had this switch,
+  // which took no notice into account and cleared none already finished; a
+  // notice of a problem, such as a part not made, is something the user
+  // should see, which a removal would hide, but one that only confirms
+  // their choice would keep every download of a setup that always makes it,
+  // such as Convert to H.264 on a site that serves VP9; and with the
+  // database as the queue, a stop or a crash loses no removal.
   const removeVerb = verbs.find((v) => v.code === "remove")!;
   // Seeding isn't built: whoever builds it replaces this, so a task that
   // seeds after done stays while it does.
@@ -17184,10 +17209,10 @@ export const makeTasks = (
       if ((t.rework !== null && !remakes(t)) || isListTask(t) || seeding(t)) return false;
       const a = yield* addRow(t.add_key);
       if (a === undefined || !removeVerb.applies(factsOf(t, a, yield* queueRow))) return false;
-      const noted = yield* sql`
-        SELECT 1 FROM tasks_notices WHERE task = ${t.id} AND epoch = ${t.epoch}
-          AND code <> 'site_proof_missing' LIMIT 1`;
-      return noted.length === 0;
+      const noted = yield* sql<{ code: string }>`
+        SELECT DISTINCT code FROM tasks_notices
+        WHERE task = ${t.id} AND epoch = ${t.epoch} AND dismissed IS NULL`;
+      return noted.every((n) => removedAnyway.has(n.code as keyof typeof notices));
     });
   const removeDoneNudge = Latch.makeUnsafe(false);
   const nudgeRemoveDone = Effect.asVoid(removeDoneNudge.open);
