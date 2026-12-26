@@ -22,6 +22,7 @@ import {
   Palette,
   Sparkles,
   Sun,
+  Terminal,
 } from "lucide-react";
 import type { Read } from "@arroxy/contract/codec";
 import type { FirstStartStep } from "@arroxy/contract/codes";
@@ -120,6 +121,7 @@ export function FirstStart({
   const sawImport = useRef(welcome.steps[0] === "import");
   const [leaving, setLeaving] = useState(false);
   const imp = useImportQuestion(key === "import");
+  const command = useCommandAdded(s.shell);
   const listed = welcome.steps;
   // The step the user is on stays in the list while it is open.
   const steps = canon.filter((k) => listed.includes(k) || k === key);
@@ -217,7 +219,7 @@ export function FirstStart({
             ) : key === "privacy" ? (
               <Privacy />
             ) : (
-              <Done upgraded={upgraded} />
+              <Done upgraded={upgraded} command={command} />
             )}
           </div>
         </div>
@@ -698,37 +700,88 @@ function Privacy() {
   );
 }
 
-/** Done's second way to download, shown only while the OS gives Arroxy the keys. */
-function HotkeyWay({ shell, keys }: { shell: Shell; keys: Keys }) {
+// Whether a new terminal runs the command Arroxy itself put on the PATH: not
+// another program's, a link its package made or one the user removed.  False
+// until the shell answers, once the app's start has added the command and the
+// PATH was read, which can take seconds, so it is asked when first start
+// opens, for its last step.
+function useCommandAdded(shell: Shell | undefined) {
+  const [added, setAdded] = useState(false);
+  useEffect(() => {
+    let shown = true;
+    shell?.command.state().then(
+      (c) => shown && setAdded(c._tag === "installed"),
+      // What stands is unknown, so it is not promised; Settings says why.
+      () => undefined,
+    );
+    return () => void (shown = false);
+  }, [shell]);
+  return added;
+}
+
+/**
+ * Done's other ways to use Arroxy, each shown only where it works: the
+ * download shortcut while the OS gives Arroxy the keys, and the terminal
+ * where Arroxy added its command.
+ */
+function OtherWays({
+  shell,
+  keys,
+  command,
+}: {
+  shell: Shell;
+  keys: Keys | undefined;
+  command: boolean;
+}) {
   const x = useText();
   const held = useHotkeyState(shell);
   // Until the shell answers, and while the OS holds the keys or does not offer them, no promise.
-  if (held?._tag !== "registered") return null;
+  const hotkey = held?._tag === "registered" ? keys : undefined;
+  if (hotkey === undefined && !command) return null;
   return (
     <div className="w-full">
       <Card>
-        <Item
-          icon={<Keyboard aria-hidden />}
-          label={x.t("firstStart.hotkeyWay", { keys: keysText(keys) })}
-          hint={x.t("firstStart.hotkeyWayHint")}
-        />
+        {hotkey === undefined ? null : (
+          <Item
+            icon={<Keyboard aria-hidden />}
+            label={x.t("firstStart.hotkeyWay", { keys: keysText(hotkey) })}
+            hint={x.t("firstStart.hotkeyWayHint")}
+          />
+        )}
+        {command ? (
+          <Item
+            icon={<Terminal aria-hidden />}
+            label={x.t("firstStart.terminalWay")}
+            hint={x
+              .t("firstStart.terminalWayHint", { arroxy: "\uE000", help: "\uE001" })
+              .split(/([\uE000\uE001])/)
+              .map((part, i) =>
+                part === "\uE000" || part === "\uE001" ? (
+                  <code key={i} className="font-mono whitespace-nowrap" dir="ltr">
+                    {part === "\uE000" ? "arroxy" : "arroxy --help"}
+                  </code>
+                ) : (
+                  part
+                ),
+              )}
+          />
+        ) : null}
       </Card>
     </div>
   );
 }
 
-function Done({ upgraded }: { upgraded: boolean }) {
+function Done({ upgraded, command }: { upgraded: boolean; command: boolean }) {
   const s = useStore();
   const x = useText();
   const imported = useImported();
   const waits = s.queue.notices.some((n) => n.code === "usage_reports_unanswered");
-  const keys = s.prefs.hotkey === undefined ? undefined : ofHotkey(s.prefs.hotkey);
+  const keys =
+    s.prefs.hotkeyOn && s.prefs.hotkey !== undefined ? ofHotkey(s.prefs.hotkey) : undefined;
   return (
     <div className="flex flex-col items-center gap-4">
       <DoneDemo />
-      {s.shell !== undefined && s.prefs.hotkeyOn && keys !== undefined ? (
-        <HotkeyWay shell={s.shell} keys={keys} />
-      ) : null}
+      {s.shell !== undefined ? <OtherWays shell={s.shell} keys={keys} command={command} /> : null}
       {upgraded && imported !== undefined && toldShort(x, imported).sentences.length > 0 ? (
         <div className="w-full">
           <Card title={x.t("firstStart.fromEarlier")}>

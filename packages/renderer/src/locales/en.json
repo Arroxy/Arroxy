@@ -273,6 +273,8 @@
     },
     "hotkeyWay": "Or press {keys} in any app",
     "hotkeyWayHint": "Arroxy downloads the link you copied, without opening its window.",
+    "terminalWay": "Arroxy works in a terminal too",
+    "terminalWayHint": "Its {arroxy} command was added to your PATH: in a new terminal, try {help}. You can remove it in Settings › This computer.",
     "soundByItself": "Music and podcasts come as sound.",
     "useOne": "Always use one profile",
     "oneProfile": "Every link gets this profile, music and podcasts too.",

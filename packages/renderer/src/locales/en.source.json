@@ -1029,6 +1029,14 @@
       "text": "Arroxy downloads the link you copied, without opening its window.",
       "note": "Hint under the download shortcut row on the last first-start screen."
     },
+    "terminalWay": {
+      "text": "Arroxy works in a terminal too",
+      "note": "Name of a row on the last first-start screen, saying that Arroxy can also be used by typing commands in a terminal."
+    },
+    "terminalWayHint": {
+      "text": "Its {arroxy} command was added to your PATH: in a new terminal, try {help}. You can remove it in Settings › This computer.",
+      "note": "Hint under the terminal row on the last first-start screen. {arroxy} is the command's name, arroxy; {help} is a command to type, arroxy --help. A terminal that was already open may not find it, so a new one. PATH is the system's list of folders where a terminal looks for commands: keep the word as developers write it in your language. This computer is a page of Settings: name it as it is named there."
+    },
     "soundByItself": {
       "text": "Music and podcasts come as sound.",
       "note": "First start, under the choice of the profile new downloads use: links to music and podcasts get the profile Audio only by themselves. A button that says Always use one profile follows."

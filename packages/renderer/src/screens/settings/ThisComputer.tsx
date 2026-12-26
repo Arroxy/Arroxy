@@ -8,8 +8,8 @@
 // as the shell says it stands, with Install or Remove where they change it.
 //
 // **Users learn the CLI exists from the app and the website, never from an
-// installer line:** this row says it exists, with `arroxy --help`, and the
-// website has a page for it.  Why: an installer line is easy to miss, and
+// installer line:** first start's last screen and this row say it exists,
+// with `arroxy --help`, and the website has a page for it.  Why: an installer line is easy to miss, and
 // not every installer can show one.
 import {
   type KeyboardEvent,
