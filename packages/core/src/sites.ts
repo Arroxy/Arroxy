@@ -4878,8 +4878,10 @@ export const makeSites = Effect.fn(function* (deps: {
   // downloader read ends with, whoever answered last.
   // `link`: the one the ladder reads, which a hand-off leaves for another;
   // `nested`: it lists a list inside another.  `refused`: the downloaders whose
-  // tool the system wouldn't run, which had no turn and get none while the
-  // ladder is open.
+  // tool the system wouldn't run, which had no turn and get none in the step's
+  // later ladders either, since Windows shows the person a message at each
+  // start: until a Try now since (`at`, on the stamp clock), or where every
+  // downloader is refused.
   type Trail = {
     link: string;
     nested: boolean;
@@ -4887,11 +4889,7 @@ export const makeSites = Effect.fn(function* (deps: {
     open: boolean;
     named: { [I in Identity["_tag"]]?: Failed };
     fileRefused?: true; // signed out, as a link to a file alone (`judged`)
-    refused: Array<{
-      readonly engine: string;
-      readonly identity: Identity["_tag"];
-      readonly failure: Failed;
-    }>;
+    refused: Array<{ readonly engine: string; readonly failure: Failed; readonly at: Micros }>;
   };
   const trails = new Map<string, Trail>();
   // The step's open ladder's turns, a new ladder's where it has none.
@@ -4904,7 +4902,7 @@ export const makeSites = Effect.fn(function* (deps: {
       turns: [],
       open: true,
       named: {},
-      refused: [],
+      refused: t?.refused ?? [],
     };
     trails.set(id, fresh);
     return fresh;
@@ -7358,7 +7356,9 @@ export const makeSites = Effect.fn(function* (deps: {
         // A downloader the system wouldn't run may have read what the others
         // couldn't, so it is why, unless one brought the site's own word.
         // Stopped at a probe's ceilings alone, the ladder backs off as ever.
-        const refused = trailOf(id).refused.findLast((r) => r.identity === a.identity);
+        const trail = trailOf(id);
+        const rungs = ladderFor(trail.link, a.identity);
+        const refused = trail.refused.findLast((r) => rungs.some((d) => d.id === r.engine));
         const answers = turns.filter((t) => t.identity === a.identity).map((t) => t.answer);
         if (
           refused !== undefined &&
@@ -7731,11 +7731,18 @@ export const makeSites = Effect.fn(function* (deps: {
       const refused = refusedTool(e);
       if (refused === undefined || signed.ladder === undefined || who === undefined)
         return ended(failedWith(e));
-      const trail = trailOf(id);
-      trail.refused.push({ engine, identity: a.identity, failure: refused });
-      return signed.ladder.next
-        ? Effect.succeed({ _tag: "elsewhere", sent: false } satisfies Elsewhere)
-        : ladderEnded(trail.turns, who);
+      const { next } = signed.ladder;
+      return Effect.gen(function* () {
+        const at = yield* stamped;
+        const trail = trailOf(id);
+        trail.refused = [
+          ...trail.refused.filter((r) => r.engine !== engine),
+          { engine, failure: refused, at },
+        ];
+        return next
+          ? ({ _tag: "elsewhere", sent: false } satisfies Elsewhere)
+          : yield* ladderEnded(trail.turns, who);
+      });
     }
     if (answer !== undefined && who !== undefined && signed.ladder !== undefined) {
       const next = signed.ladder.next;
@@ -10722,16 +10729,19 @@ export const makeSites = Effect.fn(function* (deps: {
             // from its top.
             const rungsAs = (as: Who): ReadonlyArray<Downloader> => {
               const every = ladderFor(link, as.identity);
-              const { turns, refused } = trailOf(id);
-              const had = new Set(
-                [...turns, ...refused]
-                  .filter((t) => t.identity === as.identity)
-                  .map((t) => t.engine),
+              const trail = trailOf(id);
+              const runs = every.filter((d) => !trail.refused.some((r) => r.engine === d.id));
+              const left = runs.filter(
+                (d) => !trail.turns.some((t) => t.identity === as.identity && t.engine === d.id),
               );
-              const left = every.filter((d) => !had.has(d.id));
-              if (left.length === 0) trailEnded(id);
-              return left.length === 0 ? every : left;
+              if (left.length > 0) return left;
+              trailEnded(id);
+              return runs.length > 0 ? runs : every;
             };
+            if (tryAt !== undefined) {
+              const trail = trailOf(id);
+              trail.refused = trail.refused.filter((r) => r.at >= tryAt);
+            }
             let rungs = rungsAs(who);
             Object.assign(trailOf(id), {
               link,
@@ -10899,7 +10909,6 @@ export const makeSites = Effect.fn(function* (deps: {
                 const trail = trailOf(id);
                 trail.turns = trail.turns.filter((t) => t.identity !== as.identity);
                 delete trail.named[as.identity];
-                trail.refused = trail.refused.filter((r) => r.identity !== as.identity);
                 return climb(rungsAs(as), 0, as, true);
               });
             // `from`'s offer handed to `to`, as who the step's switches of the

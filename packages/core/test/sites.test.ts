@@ -4507,6 +4507,20 @@ it.effect(
         "yt-dlp",
       );
       expect(yield* h.asked[0]).toBe(0);
+      // Nor when a look-up's limits stopped the next one, until a Try now.
+      const slow = { error: failing({ _tag: "downloader", why: "too_slow" }) };
+      yield* TestClock.adjust("1 minute");
+      expect(yield* ends("e", slow)).toMatchObject(backedOff("e"));
+      yield* TestClock.adjust("10 minutes");
+      expect(yield* h.probe("e", "https://example.org/e")).toEqual({ _tag: "started" });
+      yield* h.finish(yield* h.ytd, slow);
+      expect(yield* h.asked[0]).toBe(0);
+      yield* TestClock.adjust("10 minutes");
+      const tryAt = yield* h.stamp;
+      yield* h.probe("e", "https://example.org/e", { tryAt });
+      expect(servedBy(yield* h.finish(yield* h.gdl, { ok: probed("https://example.org/e") }))).toBe(
+        "gallery-dl",
+      );
     }),
 );
 
