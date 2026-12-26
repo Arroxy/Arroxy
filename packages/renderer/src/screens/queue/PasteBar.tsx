@@ -881,7 +881,8 @@ function Panel({
   const goesOn = waits !== undefined && (t?.continues !== undefined || takes !== undefined);
   // What the Download keeps of a list: the core's count of its accept, else the load limit.
   const accepts = pasteActions(paste, "accept");
-  const kept = mine ? summed(accepts.map((a) => a.action)).count : undefined;
+  const takesNow = mine ? summed(accepts.map((a) => a.action)) : undefined;
+  const kept = takesNow?.count;
   // How many of a list it keeps, as the core says once the box stands for its paste: the load
   // limit unless a how many is set; "all" when it keeps every entry; unknown before.
   const keeps = mine ? pasteFigures(paste)?.keeps : undefined;
@@ -984,7 +985,10 @@ function Panel({
   const listed = pasteFigures(paste)?.lists.find((l) => l.task === t?.ref.id);
   // Until its first page is listed no one knows which entries Download keeps, so it is told as
   // before the look-up answered, never as a count that turns into "the first" a moment later.
-  const listing = listed === undefined || (t !== undefined && questionOf(t)?.pending === true);
+  // One video chosen from the list's link is known at once.
+  const listing =
+    takesNow?.known !== true &&
+    (listed === undefined || (t !== undefined && questionOf(t)?.pending === true));
   // Whether what Download keeps is the list's first, as the core says: else only its count is told.
   const itsFirst = kept !== undefined && listed?.first === true;
   const keptOf = (n: number | undefined) => {
