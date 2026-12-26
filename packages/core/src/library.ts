@@ -4224,7 +4224,8 @@ export const makeLibrary = (
       const v = yield* host.volumeOf(top);
       const added: Array<Spotted> = [];
       const add = (at: string, s: FileStat) => {
-        const f = spottedAt(at, { key: v.key, within: path.relative(v.mount, at) }, s);
+        const within = path.join(v.within, path.relative(top, at));
+        const f = spottedAt(at, { key: v.key, within }, s);
         index.add(f);
         added.push(f);
       };
@@ -6012,8 +6013,22 @@ export const makeLibrary = (
   // in whole seconds (-1 unknown) and title, then its file's path from the
   // playlist's folder with `/` between folders, as players on every OS
   // read it.  UTF-8, which media servers assume for `.m3u`.
+  // Both are taken where they lie on their volumes: the folder as given, or a
+  // file recorded before its folder moved to another drive, may lead there
+  // through a link.
   const playlistText = (list: ItemKey, kind: string, dir: string) =>
     Effect.gen(function* () {
+      const lies = new Map<string, string>();
+      const lyingAt = (folder: string) =>
+        Effect.gen(function* () {
+          const known = lies.get(folder);
+          if (known !== undefined) return known;
+          const v = yield* host.volumeOf(folder);
+          const at = path.join(v.mount, v.within);
+          lies.set(folder, at);
+          return at;
+        });
+      const from = yield* lyingAt(dir);
       const lines = ["#EXTM3U"];
       const looks = playlistLooks();
       const entries = (yield* inNumberOrder(list)).map((e) => ({
@@ -6036,7 +6051,10 @@ export const makeLibrary = (
                 : (e.title ?? path.basename(l.file, path.extname(l.file)))
             ).replace(/[\r\n]+/g, " ");
             lines.push(`#EXTINF:${seconds},${title}`);
-            lines.push(path.relative(dir, l.file).split(path.sep).join("/"));
+            const file = isWithin(l.file, from)
+              ? l.file
+              : path.join(yield* lyingAt(path.dirname(l.file)), path.basename(l.file));
+            lines.push(path.relative(from, file).split(path.sep).join("/"));
           }
         }
       }

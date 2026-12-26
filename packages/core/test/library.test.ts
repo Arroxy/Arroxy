@@ -37,6 +37,8 @@ const usbVolumes = (usb: string) => {
     mounted: true,
     at: usb,
     limit: undefined as number | undefined,
+    // A link outside the volume to a folder on it.
+    link: undefined as { readonly from: string; readonly to: string } | undefined,
   };
   const looked: Array<string> = [];
   const afterFresh: Array<() => void> = [];
@@ -83,13 +85,19 @@ const usbVolumes = (usb: string) => {
   };
   const volumes = {
     follow,
-    volumeOf: (p: string) =>
-      Effect.succeed({
+    volumeOf: (given: string) => {
+      const { link } = state;
+      const p =
+        link !== undefined && `${given}${path.sep}`.startsWith(link.from + path.sep)
+          ? path.join(link.to, path.relative(link.from, given))
+          : given;
+      return Effect.succeed({
         key: on(p) ? "mount:usb" : "mount:/",
         mount: on(p) ? state.at : root,
         within: on(p) ? p.slice(state.at.length + 1) : path.relative(root, p),
         ...(state.limit === undefined ? {} : { nameLimit: state.limit }),
-      }),
+      });
+    },
     // A fresh read that finds the volume mounted runs the next of
     // `afterFresh` once it has answered, as a drive that goes right after.
     mountOf: (key: string, fresh?: boolean) =>
@@ -1863,6 +1871,39 @@ it.effect(
     }),
 );
 
+// A folder outside the volume that is a link to one on it, what it held moved
+// there, as a Videos folder moved to a second drive.
+const linkedFolder = (s: Effect.Success<typeof setup>) => {
+  const link = { from: path.join(s.dir, "Videos"), to: path.join(s.folder, "Real") };
+  if (fs.existsSync(link.from)) moveTo(link.from, link.to);
+  else fs.mkdirSync(link.to, { recursive: true });
+  fs.symlinkSync(link.to, link.from, "junction");
+  s.usb.state.link = link;
+  return link;
+};
+// Bug: a .m3u written there led from the link's own folder out to the drive,
+// so a player found no entry.
+it.effect(
+  "a list whose folder is a link to another drive has a .m3u that names its files beside it, those saved before the folder moved there too",
+  () =>
+    Effect.gen(function* () {
+      const s = yield* setup;
+      const videos = path.join(s.dir, "Videos");
+      yield* listed(s.library, five, "Five", ["a", "b"]);
+      const deliver = (task: string, id: string) =>
+        Effect.andThen(
+          s.library.begin(entryOf(s.making, task, id, five, "Five", { folder: videos }), 1),
+          deliverEntry(s.library, s.work, task, id),
+        );
+      yield* deliver("t1", "a");
+      linkedFolder(s);
+      yield* deliver("t2", "b");
+      expect(fs.readFileSync(path.join(videos, "Five", "Five.m3u"), "utf8")).toBe(
+        m3u([-1, "Title a", "Title a.mp4"], [-1, "Title b", "Title b.mp4"]),
+      );
+    }),
+);
+
 // Bug: it went on naming the old file, which was in the trash.
 it.effect(
   "a list's .m3u names an entry's file by its new name once another container replaces it",
@@ -2629,6 +2670,23 @@ it.effect(
       expect(yield* s.library.locate(d.result, picked, false)).toMatchObject({
         files: [{ _tag: "relocated", to: picked, by: "key" }],
       });
+    }),
+);
+
+it.effect(
+  "a file found again in a look-in folder that is a link to another drive is recorded where it lies on that drive",
+  () =>
+    Effect.gen(function* () {
+      const s = yield* setup;
+      const { from, to } = linkedFolder(s);
+      s.lookIn.folders = [from];
+      yield* s.library.begin(s.making("t1", { folder: path.join(s.folder, "Old") }), 1);
+      const d = yield* s.deliver("t1", "One", big("one"));
+      moveTo(d.files[0]!.path, path.join(to, "Show", "Renamed.mp4"));
+      yield* s.library.locate(d.result, undefined, false);
+      expect(yield* s.db.sql`SELECT volume, path FROM library_files`).toEqual([
+        { volume: "mount:usb", path: path.join("Real", "Show", "Renamed.mp4") },
+      ]);
     }),
 );
 

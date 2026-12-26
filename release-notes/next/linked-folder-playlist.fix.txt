@@ -1,0 +1,1 @@
+In a folder that is a link to another drive, a playlist file names its videos so that players find them.
