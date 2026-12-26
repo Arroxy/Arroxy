@@ -341,8 +341,10 @@ export interface NeedsSeen {
  * and code), so a pause and Resume, which take it out of the
  * set and back, tell nothing new, while a Retry that fails again, or a
  * failure after a question, does; and so does each time a file's link stops
- * working, but not a new link refused, whose giver sees the answer.  Records that come within one `later`
- * are one notification.  The core record's notices that need a person,
+ * working after more of the file came.  A new link refused since the app
+ * started tells nothing, as its giver sees the answer, nor does a Try now that
+ * ends there again, however late.  Records that come within one
+ * `later` are one notification.  The core record's notices that need a person,
  * such as a tool that can't be set up, are told each once, as they come.
  * With notifications off, tasks and notices are still marked told, so
  * turning them on tells none of the old ones; until `notifications` first
@@ -352,8 +354,11 @@ export interface NeedsSeen {
 export const needsYou = (
   notify: (title: string, body: string) => void,
   later: (f: () => void) => void = (f) => void setTimeout(f, 500),
+  started = Date.now(),
 ) => {
   const told = new Set<string>();
+  // How much of its file each task whose link stopped had, as last said.
+  const stoppedAt = new Map<string, number | undefined>();
   const waiting: Array<NeedsSeen> = [];
   let on: boolean | undefined;
   let early: ReadonlyArray<NoticeSeen> = [];
@@ -364,14 +369,18 @@ export const needsYou = (
     const fresh = waiting.splice(0).filter((t) => {
       const w = t.state?.wait;
       const { hold } = w ?? {};
-      const stopped = hold?.code === "link_stopped";
-      if (stopped && (hold.params as { refused?: unknown } | undefined)?.refused !== undefined)
-        return false;
-      const why =
-        t.state?.failure === undefined
-          ? `${w?._tag}:${w?.step}:${hold?.code}${stopped ? `:${hold.since}` : ""}`
-          : "failed";
-      const key = `${JSON.stringify(t.ref)}#${t.epoch}#${why}`;
+      const attempt = `${JSON.stringify(t.ref)}#${t.epoch}`;
+      if (hold?.code === "link_stopped") {
+        // Told apart by what of the file is here, which only a link that works
+        // adds to; nobody can say while its drive is away, and then none comes.
+        const { kept, refused } = (hold.params ?? {}) as { kept?: number; refused?: unknown };
+        const [seen, before] = [stoppedAt.has(attempt), stoppedAt.get(attempt)];
+        stoppedAt.set(attempt, kept ?? before);
+        if (seen && (kept === undefined || before === undefined || kept === before)) return false;
+        return refused === undefined || Date.parse(hold.since ?? "") < started;
+      }
+      const why = t.state?.failure === undefined ? `${w?._tag}:${w?.step}:${hold?.code}` : "failed";
+      const key = `${attempt}#${why}`;
       if (told.has(key)) return false;
       told.add(key);
       return true;

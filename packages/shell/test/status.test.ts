@@ -315,12 +315,13 @@ it.each([
 
 // The notifications `needsYou` sends, each burst told when the test says
 // the moment has come.
-const teller = (notifications: boolean | "unknown" = true) => {
+const teller = (notifications: boolean | "unknown" = true, started?: number) => {
   const sent: Array<{ title: string; body: string }> = [];
   const due: Array<() => void> = [];
   const n = needsYou(
     (title, body) => sent.push({ title, body }),
     (f) => void due.push(f),
+    started,
   );
   if (notifications !== "unknown") n.notifications(notifications);
   const burst = (...tasks: ReadonlyArray<NeedsSeen>) => {
@@ -392,15 +393,22 @@ it("a download that comes to need you is told once per attempt and reason, with 
   useNames(undefined);
 });
 
-// Bug: the second link of one download that stopped, hours after the first, told nobody.
-it("a file's download tells each time its link stops working, by the file's name, and not again for a new link that was refused", () => {
-  const { burst } = teller();
-  const stopped = (since: string, refused?: string): NeedsSeen => {
+// Bugs: the second link of one download that stopped, hours after the first,
+// told nobody, nor did one refused before a restart; Try now on a dead link
+// told the person who had just pressed it.
+it("a file's download tells each time its link stops working after more of the file came, by the file's name, and not again for a new link refused or a Try now, but once at a start", () => {
+  const at = (minute: number) => `2026-12-26T10:0${minute}:00Z`;
+  const { burst } = teller(true, Date.parse(at(0)));
+  const stopped = (minute: number, kept: number | undefined, refused?: string): NeedsSeen => {
     const t = held("link_stopped", "the core's words");
     const hold = {
       ...t.state!.wait!.hold!,
-      since,
-      params: { site: "example", ...(refused === undefined ? {} : { refused: { why: refused } }) },
+      since: at(minute),
+      params: {
+        site: "example",
+        ...(kept === undefined ? {} : { kept }),
+        ...(refused === undefined ? {} : { refused: { why: refused } }),
+      },
     };
     return {
       ...t,
@@ -412,11 +420,26 @@ it("a file's download tells each time its link stops working, by the file's name
     { title: "A download needs you", body: "This link stopped working\nharbor-os.iso" },
   ];
   expect({
-    first: burst(stopped("1")),
-    pausedAndResumed: burst(stopped("1")),
-    refused: burst(stopped("2", "another_file")),
-    again: burst(stopped("3")),
-  }).toEqual({ first: told, pausedAndResumed: [], refused: [], again: told });
+    first: burst(stopped(1, 100)),
+    pausedAndResumed: burst(stopped(1, 100)),
+    triedNow: burst(stopped(2, 100)),
+    refused: burst(stopped(3, 100, "another_file")),
+    driveAway: burst(stopped(3, undefined)),
+    driveBack: burst(stopped(3, 100)),
+    again: burst(stopped(4, 250)),
+    firstRefused: teller(true, Date.parse(at(0))).burst(stopped(3, 100, "another_file")),
+    atAStart: teller(true, Date.parse(at(5))).burst(stopped(3, 100, "another_file")),
+  }).toEqual({
+    first: told,
+    pausedAndResumed: [],
+    triedNow: [],
+    refused: [],
+    driveAway: [],
+    driveBack: [],
+    again: told,
+    firstRefused: [],
+    atAStart: told,
+  });
 });
 
 it("downloads that come to need you at once are one notification, counting only the new ones", () => {

@@ -8422,8 +8422,9 @@ export const makeTasks = (
           : { code: "drive_error", params: { path: yield* driveOf(wf) }, ...wait, ...common }
       ) satisfies Hold;
     });
-  // What a task's work folder holds of its files, by their sizes; none when
-  // its drive is away or the system won't list it.
+  // What a task's work folder holds of its files, by their sizes, without the
+  // notes beside them, which a look at a link rewrites; none when its drive is
+  // away or the system won't list it.
   const keptBytes = (id: string) =>
     Effect.gen(function* () {
       const wf = yield* workFolderOf(id);
@@ -8433,7 +8434,7 @@ export const makeTasks = (
       if (names === undefined) return undefined;
       let sum = 0;
       for (const n of names)
-        if (!isNote(n))
+        if (isDownloaded(n))
           sum +=
             (yield* Effect.orElseSucceed(files.stat(path.join(at.path, n)), () => undefined))
               ?.size ?? 0;

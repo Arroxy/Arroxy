@@ -333,9 +333,9 @@ describe("a file whose link breaks off partway", () => {
         site.misbehave(at, { _tag: "expire", query: "?key=1", ...how });
         site.cut(at);
         const stopped = yield* until(task, held("link_stopped"));
-        // What came before the cut, and Arroxy's own notes beside it.
+        // What came before the cut, which a link that is refused leaves as it was.
         const kept = (r: Obj) => r["state"]["wait"]["hold"]["params"]["kept"] as number;
-        expect(kept(stopped)).toBeGreaterThanOrEqual(2 * PART);
+        expect(kept(stopped)).toBeGreaterThan(PART);
 
         fs.writeFileSync(
           path.join(media, "harbor-os-next.iso"),
@@ -346,7 +346,7 @@ describe("a file whose link breaks off partway", () => {
           task,
           (r) => r["state"]["wait"]?.["hold"]?.["params"]?.["refused"] !== undefined,
         );
-        expect(kept(refused)).toBeGreaterThanOrEqual(2 * PART);
+        expect(kept(refused)).toBe(kept(stopped));
         expect(refused["state"]["wait"]["hold"]["params"]).toMatchObject({
           refused: { why: "another_file", size: SIZE + 9 },
         });
