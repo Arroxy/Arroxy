@@ -1,0 +1,1 @@
+A list's title no longer reads A list for a moment before it shows, in Downloads and in a download's details.

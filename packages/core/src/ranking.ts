@@ -146,6 +146,13 @@ export const pictureSize = (p: {
   return usual ?? frame;
 };
 
+/**
+ * Whether a picture at `rate` is above the frame-rate cap `cap`; never when
+ * either is unknown.  A little above still meets it, since sites round their
+ * rates and a file's average drifts: 24.2 is 24, and 61.5 is 60.
+ */
+export const overCap = (rate: number | undefined, cap: number | undefined): boolean =>
+  rate !== undefined && cap !== undefined && rate > Math.max(cap + 1, cap * 1.03);
 const within = (v: number | undefined, cap: number, unknown: number) =>
   v === undefined ? unknown : v <= cap ? 1 : 0;
 // At or under the cap, the highest; above it, the closest; unknown, last.
@@ -234,7 +241,7 @@ const picture = (rule: Rule, target: Container | undefined): ReadonlyArray<Crite
         {
           code: "frame_rate_cap" as const,
           choice: "quality.frameRate",
-          score: (f: Format) => within(f.frameRate, rule.frameRate!, 1),
+          score: (f: Format) => (overCap(f.frameRate, rule.frameRate) ? 0 : 1),
           reads: (f: Format) => f.frameRate,
           full: 1,
           ...honored(rule, "quality.frameRate", "always"),
@@ -431,36 +438,36 @@ export const orderOf = (
 // The pick, each reason judged, and the notices its unmet requirements and
 // caps make, judged before the tie-breaks that didn't decide are dropped.
 const rank = (fs: ReadonlyArray<Format>, cs: ReadonlyArray<Criterion>) => {
-  const keys = new Map(fs.map((f, i) => [f, cs.map((c) => c.score(f, i))] as const));
-  const sorted = [...fs].sort((a, b) => {
-    const ka = keys.get(a)!;
-    const kb = keys.get(b)!;
-    for (let i = 0; i < cs.length; i++) if (ka[i] !== kb[i]) return kb[i]! - ka[i]!;
-    return 0;
-  });
-  const p = sorted[0];
+  // Offers hold hundreds of formats, so it looks through them once a reason
+  // and never sorts them.
+  const keys = fs.map((f, i) => cs.map((c) => c.score(f, i)));
+  const differAt = (a: ReadonlyArray<number>, b: ReadonlyArray<number>) => {
+    let i = 0;
+    while (i < cs.length && a[i] === b[i]) i++;
+    return i;
+  };
+  // Whether `a` comes before `b` in the rule's order; a tie keeps the offer's.
+  const before = (a: ReadonlyArray<number>, b: ReadonlyArray<number>) => {
+    const i = differAt(a, b);
+    return i < cs.length && a[i]! > b[i]!;
+  };
+  let first = 0;
+  for (let i = 1; i < fs.length; i++) if (before(keys[i]!, keys[first]!)) first = i;
+  const p = fs[first];
   if (p === undefined) return undefined;
-  const kp = keys.get(p)!;
+  const kp = keys[first]!;
+  // The reasons that set the pick apart from a format equal to it on all before.
+  const decides = new Set(keys.map((k) => differAt(k, kp)));
   const judged = cs.map((c, i): RankReason => {
     const head = { code: c.code, ...(c.choice === undefined ? {} : { choice: c.choice }) };
-    const tied = fs.filter(
-      (f) =>
-        f !== p &&
-        keys
-          .get(f)!
-          .slice(0, i)
-          .every((v, j) => v === kp[j]),
-    );
-    const decided = tied.some((f) => keys.get(f)![i]! < kp[i]!) ? { decided: true as const } : {};
+    const decided = decides.has(i) ? { decided: true as const } : {};
     if (c.reads !== undefined && c.reads(p) === undefined)
       return { ...head, verdict: "unknown", ...decided };
-    // The format best on this reason, the sort's order breaking ties: the
+    // The format best on this reason, the rule's order breaking ties: the
     // pick beats it on the first reason where they differ.
-    let better: Format | undefined;
-    for (const f of sorted)
-      if (keys.get(f)![i]! > (better === undefined ? kp[i]! : keys.get(better)![i]!)) better = f;
-    if (better !== undefined) {
-      const kb = keys.get(better)!;
+    let kb = kp;
+    for (const k of keys) if (k[i]! > kb[i]! || (k[i] === kb[i] && before(k, kb))) kb = k;
+    if (kb[i]! > kp[i]!) {
       const j = kp.findIndex((v, n) => v !== kb[n]);
       return { ...head, verdict: "outranked", by: cs[j]!.code, ...decided };
     }

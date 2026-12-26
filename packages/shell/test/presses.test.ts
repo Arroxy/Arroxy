@@ -38,7 +38,7 @@ it("a click opens one window within 5 seconds, also before Chromium knows of the
 it("with no click heard, a window opens on Chromium's word alone, which says nothing after a page Arroxy loaded", () => {
   const page = made();
   expect([page.window(false), page.window(true)]).toEqual([false, true]);
-  page.loads("https://example.com/", false);
+  page.loads("https://example.com/");
   expect(page.window(true)).toBe(false);
 });
 

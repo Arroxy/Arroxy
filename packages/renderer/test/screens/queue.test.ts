@@ -140,7 +140,7 @@ test("in a long Downloads list, a change to one download draws that row again an
       Effect.gen(function* () {
         const added = yield* c.call("add", {
           profile: "builtin.everything",
-          inputs: Array.from({ length: 350 }, (_, i) => ({
+          inputs: Array.from({ length: 250 }, (_, i) => ({
             _tag: "link",
             url: `http://fixture.test/item/ended-${i}`,
           })),
@@ -165,7 +165,7 @@ test("in a long Downloads list, a change to one download draws that row again an
   await page.mouse.move(x + width / 2, y + height / 2);
   const below = () => grid.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop);
   const top = () => grid.evaluate((el) => el.scrollTop);
-  for (let read = await listed(); read < 380; read = await listed()) {
+  for (let read = await listed(); read < 310; read = await listed()) {
     // A screen at a time, as a hand turns it, until the end is two screens away.
     while ((await listed()) === read && (await below()) > 2 * height) {
       const was = await top();

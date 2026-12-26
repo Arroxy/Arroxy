@@ -324,6 +324,7 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
 - **SponsorBlock**: leave sponsor segments, intros and other parts in, mark them as chapters, or cut them out.
 - Part of a video: pick chapters on a timeline or type the times; cut at the nearest keyframe, or exactly.
 - Tags, chapters and the cover written into the file; the thumbnail and description as files if you want them.
+- **Lyrics** for songs, if you turn it on: from the song's own site where it has them, else looked up at [lrclib.net](https://lrclib.net); in the song's tags and as an `.lrc` file beside it.
 - A playlist file (`.m3u`) beside a list's downloads.
 
 </details>
@@ -580,7 +581,7 @@ Your agent can use Arroxy on Windows, macOS and Linux.
   ```
 
   With the Flatpak or an AppImage you downloaded yourself, which don't add the `arroxy` command, click **Copy prompt** in Arroxy's **Agents** instead and paste that.
-- **Claude Desktop** (Windows and macOS), **VS Code**, **LM Studio**, **Grok Build** or **Kiro**: open **Agents** in Arroxy and click its button. The app opens and asks you before it adds Arroxy.
+- **Claude Desktop** (Windows and macOS), **VS Code**, **VSCodium**, **LM Studio**, **Grok Build** or **Kiro**: open **Agents** in Arroxy and click its button. The app opens and asks you before it adds Arroxy.
 
 <p>
 <picture>
@@ -708,7 +709,7 @@ What Arroxy plans, in the order it is likely to arrive, and a few ideas you can 
 
 ### Later
 
-No dates yet. The last three aren't decided yet: a vote in the app helps.
+No dates yet. The last six aren't decided yet: a vote in the app helps.
 
 - **Studio**: Make GIFs, crop and burn in subtitles
 - **Automations**: Do something after a download
@@ -720,13 +721,16 @@ No dates yet. The last three aren't decided yet: a vote in the app helps.
 - **Your own themes**: Make your own, or add one from a file
 - **Torrents**: Download from magnet links and torrent files
 - **Cloud drives**: Download from your own cloud drives
+- **Subtitle editor**: Fix a download's subtitles, or translate them
+- **Video details**: Save a video's description and comments without the video
+- **Edit by asking**: Say in your own words what to do with a video
 - **Telegram**: Control Arroxy from Telegram
 - **File hosting sites**: Download from sites where people share files by link
 - **Usenet**: Download from Usenet with your own account
 
 ## <a id="privacy"></a>🔒 Privacy
 
-Arroxy has no account and keeps your downloads, profiles and sign-ins on your computer. It sends anonymous usage reports: where the law asks, it asks first; elsewhere they are on. You can turn them off at any time. They say its version, how and when it was installed, your system and language, how often downloads worked on each site and whether you were signed in, and how setting up its tools went. They also say how you use it, by name only: the features and buttons you used (command line and agent apps too), the settings you changed, and whether its requests, such as for a star on GitHub or for feedback, came up and got a yes. They never hold your links, files, sign-ins or a setting's value. Our server also counts your country. Feedback is sent only when you press Send, and the form shows exactly what it carries. It asks before it adds any link.
+Arroxy has no account and keeps your downloads, profiles and sign-ins on your computer. It sends anonymous usage reports: where the law asks, it asks first; elsewhere they are on. You can turn them off at any time. They say its version, how and when it was installed, your system and language, how often downloads worked on each site, why some failed and whether you were signed in, and how setting up its tools went. They also say how you use it, by name only: the features and buttons you used (command line and agent apps too), whether you downloaded videos, sound, pictures or other files, the settings you changed, and whether its requests, such as for a star on GitHub or for feedback, came up and got a yes. They never hold your links, files, sign-ins or a setting's value. Our server also counts your country. Feedback is sent only when you press Send, and the form shows exactly what it carries, the last lines of Arroxy's log among it unless you turn diagnostics off. It asks before it adds any link. If you turn on Lyrics or get them for a song, lrclib.net receives that song's title, artist and length, and your IP address.
 
 ## <a id="help"></a>💬 Help and feedback
 

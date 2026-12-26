@@ -6,16 +6,26 @@
 // (openSections.ts). Which rows those are and what each
 // says is `editorOf`'s (view/choiceEditor.ts).
 import { ChevronRight, Info, RotateCcw, Search, X } from "lucide-react";
-import { type ReactNode, useContext, useEffect, useId, useRef, useState } from "react";
+import {
+  type FocusEvent,
+  type ReactNode,
+  type RefObject,
+  useContext,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { Hinted } from "@/components/hint";
-import { useFind } from "@/components/find";
+import { Steady, scrollerOf } from "@/components/steady";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Input } from "@/components/ui/input";
 import { useFittingPlaceholder } from "@/hooks/use-fitting-placeholder";
 import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
-import { useStore } from "@/store";
+import { useOffParts, useStore } from "@/store";
 import { type Editor, type EditorInput, type Line, editorOf, rowOf } from "@/view/choiceEditor";
 import { type Below, type Beneath, type Here, choiceGroups, legendLayers } from "@/view/choices";
 import { EditAtCtx, useEditLayer } from "@/view/editLayer";
@@ -29,7 +39,7 @@ import { kindDot, kindText } from "./layerColors";
 import { SectionIcon, isSection } from "./SectionIcon";
 import type { NamePiece } from "./words";
 
-type Props = Omit<EditorInput, "below" | "edit" | "profile" | "led" | "pins" | "query"> & {
+type Props = Omit<EditorInput, "below" | "edit" | "profile" | "led" | "pins" | "query" | "off"> & {
   /**
    * What the layers beneath give each choice, from `plan` (`beneathFrom`).
    * While `plan` is on its way the editor shows the wait, not rows
@@ -43,7 +53,7 @@ type Props = Omit<EditorInput, "below" | "edit" | "profile" | "led" | "pins" | "
   name?: ReadonlyArray<NamePiece> | undefined;
   /** The languages the link's tracks have, which a list of languages puts after the window's own. */
   site?: ReadonlyArray<string> | undefined;
-  /** False where the place has a search of its own, which finds these rows too. */
+  /** False where the place shows a few choices, which need no search. */
   search?: boolean;
   /** What the place says between the pinned choices and the others. */
   between?: ReactNode;
@@ -63,8 +73,8 @@ export function ChoiceEditor({
 }: Props) {
   const x = useText();
   const s = useStore();
+  const off = useOffParts();
   const edit = useEditLayer();
-  const unsavedText = useUnsavedText();
   const pins = usePins();
   // The choice a link led to, which shows its row until the person closes its section; that keeps nothing.
   const at = useContext(EditAtCtx);
@@ -75,13 +85,11 @@ export function ChoiceEditor({
     setLed(at);
   }
   useReveal(setLed);
-  const [typed, setQuery] = useState("");
-  // The screen's own search, where it has one, such as Settings', finds the rows here too.
-  const screen = useFind();
-  const query = screen || typed;
+  const [query, setQuery] = useState("");
   const id = useId();
   const Heading = `h${level}` as const;
   const root = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLDivElement>(null);
   // Its row has the focus once, when it first shows: one that shows again, as after a change that
   // moves it, takes none from what the person does now.
   const arrived = useRef<string>(undefined);
@@ -96,8 +104,6 @@ export function ChoiceEditor({
     row?.scrollIntoView({ block: "center" });
     row?.querySelector<HTMLElement>("[data-control]")?.focus();
   });
-  // The row that has the focus, by whose section it stood in.
-  const held = useRef<{ row: Element; section: string | undefined }>(undefined);
   // A row pinned or unpinned moves, and the focus goes with it: to its pin where it now stands, or
   // to its section's heading where that is closed. A press brings it into view only from the
   // keyboard, so a pointer that pins one row after another keeps its place.
@@ -117,46 +123,19 @@ export function ChoiceEditor({
       return;
     }
     turned.current = undefined;
-    held.current = undefined;
     if (document.activeElement !== document.body) return;
     const at =
       root.current?.querySelector<HTMLElement>(`[data-choice="${t.choice}"] [data-pin]`) ??
       root.current?.querySelector<HTMLElement>(`[data-choices-section="${t.section}"]`);
     at?.focus({ preventScroll: !t.keyboard });
   });
-  // A row its own action takes away, such as Undo on a value that does nothing now, hands the
-  // focus it had to its section's heading, or to the next one where the section went with it.
-  useEffect(() => {
-    if (!held.current || held.current.row.isConnected) return;
-    const { section } = held.current;
-    held.current = undefined;
-    if (document.activeElement !== document.body) return;
-    const heads = [
-      ...(root.current?.querySelectorAll<HTMLElement>("[data-choices-section]") ?? []),
-    ];
-    (heads.find((h) => h.dataset["choicesSection"] === section) ?? heads[0])?.focus();
-  });
-  const waiting = beneath._tag === "waiting";
-  const cue = useWaited(waiting, 100);
-  if (waiting)
-    // Nothing under 0.1 s, then the placeholders.
-    return (
-      <section
-        aria-label={x.t("choices.loading")}
-        aria-busy
-        hidden={!cue}
-        className="@container/choices flex flex-col gap-3"
-      >
-        <Card>
-          {(input.lead ?? [0, 1, 2, 3]).map((k) => (
-            <WaitLine key={k} />
-          ))}
-        </Card>
-      </section>
-    );
+  // After the effect above, which has moved the focus of a row a pin took away.
+  const keepsFocus = useRowFocus(root);
+  if (beneath._tag === "waiting") return <Waiting rows={input.lead?.length ?? 4} />;
   const { below } = beneath;
   const editor = editorOf(x, {
     ...input,
+    off,
     below,
     edit,
     led,
@@ -186,40 +165,10 @@ export function ChoiceEditor({
         }}
       />
     ));
-  if (screen !== "")
-    return editor.found?.lines.length ? (
-      <div className="@container/choices">
-        <Card>{lines(editor.found.lines)}</Card>
-      </div>
-    ) : null;
   return (
     // A container, so its rows' controls narrow where it is narrow (`choices-narrow`).
-    <div
-      ref={root}
-      className="@container/choices flex flex-col gap-3"
-      onFocus={(e) => {
-        // A menu or panel of a row is drawn outside it.
-        if (!e.currentTarget.contains(e.target)) return;
-        const row = e.target.closest("[data-choice]");
-        const head = row?.closest("section")?.querySelector<HTMLElement>("[data-choices-section]");
-        held.current = row ? { row, section: head?.dataset["choicesSection"] } : undefined;
-      }}
-    >
-      {beneath._tag === "failed" ? (
-        <div role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-          <p className="min-w-0 flex-1 basis-56">
-            {x.t("choices.unknown")}
-            {beneath.problems ? (
-              <span className="block text-xs text-muted-foreground">
-                {unsavedText({ lines: beneath.problems })}
-              </span>
-            ) : null}
-          </p>
-          <Button size="sm" variant="outline" onClick={beneath.retry}>
-            {x.t("choices.askAgain")}
-          </Button>
-        </div>
-      ) : null}
+    <Steady at={root} className="@container/choices flex flex-col gap-3" onFocus={keepsFocus}>
+      {beneath._tag === "failed" ? <Refused beneath={beneath} /> : null}
       {editor.asks.length ? (
         <section aria-labelledby={`${id}-asks`} className="mb-1 flex flex-col gap-1.5">
           <Heading id={`${id}-asks`} className="text-sm font-medium text-warning">
@@ -230,6 +179,7 @@ export function ChoiceEditor({
       ) : null}
       {search ? (
         <SearchBox
+          at={box}
           query={query}
           onQuery={setQuery}
           enter={() =>
@@ -237,21 +187,14 @@ export function ChoiceEditor({
           }
         />
       ) : null}
-      {/* The key to the rows' colours stands over the first of them and stays there while they
-          scroll, at the very top of a page that scrolls inside its own padding (`--page-pad`). */}
-      <div
-        data-sticks
-        className="sticky top-[calc(var(--page-pad,0px)*-1)] z-10 -my-1.5 bg-background py-1.5"
-      >
-        <Layers
-          here={input.here ?? "download"}
-          below={below}
-          givesWay={input.givesWay === true}
-          downloads={input.downloads}
-        />
-      </div>
+      <Layers
+        here={input.here ?? "download"}
+        below={below}
+        givesWay={input.givesWay === true}
+        downloads={input.downloads}
+      />
       {editor.found ? (
-        <Results query={query.trim()} found={editor.found} lines={lines} />
+        <Results box={box} query={query.trim()} found={editor.found} lines={lines} />
       ) : (
         <>
           {input.lead ? (
@@ -279,16 +222,18 @@ export function ChoiceEditor({
           ) : null}
         </>
       )}
-    </div>
+    </Steady>
   );
 }
 
 /** Finds a choice by its name, a value or another word for it; Escape clears it, Enter goes to the first found. */
 function SearchBox({
+  at,
   query,
   onQuery,
   enter,
 }: {
+  at: RefObject<HTMLDivElement | null>;
   query: string;
   onQuery: (to: string) => void;
   enter: () => void;
@@ -298,7 +243,7 @@ function SearchBox({
   const name = x.t("choices.search.name");
   const hint = useFittingPlaceholder(input, x.t("choices.search.hint"), name);
   return (
-    <div className="relative">
+    <div ref={at} className="relative">
       <Search
         className="pointer-events-none absolute inset-y-0 inset-s-2.5 my-auto size-4 text-muted-foreground"
         aria-hidden
@@ -344,19 +289,29 @@ function SearchBox({
   );
 }
 
+// Found rows that would open past the end of what is in view bring their
+// search to the top instead, so they stand right beneath what is typed.
 function Results({
+  box,
   query,
   found,
   lines,
 }: {
+  box: RefObject<HTMLDivElement | null>;
   query: string;
   found: NonNullable<Editor["found"]>;
   lines: (ls: ReadonlyArray<Line>) => ReactNode;
 }) {
   const x = useText();
   const count = found.lines.length;
+  const at = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const end = scrollerOf(at.current!)?.getBoundingClientRect().bottom ?? window.innerHeight;
+    if (at.current!.getBoundingClientRect().bottom > end)
+      box.current?.scrollIntoView({ block: "start" });
+  }, [query, count, box]);
   return (
-    <div data-results className="flex flex-col gap-2">
+    <div ref={at} data-results className="flex flex-col gap-2">
       <p
         role="status"
         className={cn("text-xs text-muted-foreground", count > 0 && !found.guessed && "sr-only")}
@@ -372,20 +327,106 @@ function Results({
   );
 }
 
-const Card = ({ children }: { children: ReactNode }) => (
+/** In place of an editor's rows while its plan is on its way: nothing under 0.1 s, then placeholders. */
+export function Waiting({ rows }: { rows: number }) {
+  const x = useText();
+  const cue = useWaited(true, 100);
+  return (
+    <section
+      aria-label={x.t("choices.loading")}
+      aria-busy
+      hidden={!cue}
+      className="@container/choices flex flex-col gap-3"
+    >
+      <Card>
+        {Array.from({ length: rows }, (_, k) => (
+          <WaitLine key={k} />
+        ))}
+      </Card>
+    </section>
+  );
+}
+
+/** Over an editor's rows: the core refused its plan, why, and a way to ask again. */
+export function Refused({ beneath }: { beneath: Extract<Beneath, { _tag: "failed" }> }) {
+  const x = useText();
+  const unsavedText = useUnsavedText();
+  return (
+    <div role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+      <p className="min-w-0 flex-1 basis-56">
+        {x.t("choices.unknown")}
+        {beneath.problems ? (
+          <span className="block text-xs text-muted-foreground">
+            {unsavedText({ lines: beneath.problems })}
+          </span>
+        ) : null}
+      </p>
+      <Button size="sm" variant="outline" onClick={beneath.retry}>
+        {x.t("choices.askAgain")}
+      </Button>
+    </div>
+  );
+}
+
+/**
+ * Keeps the focus where a row's own action takes the row away, such as Undo
+ * on a value that does nothing now: it goes to the heading of the row's
+ * section under `root` (`data-choices-section`), or to the first one where the
+ * section went with it; the page scrolls there only for someone who works by
+ * the keys. For `onFocus` of the element around the rows.
+ */
+export function useRowFocus(root: RefObject<HTMLElement | null>) {
+  const held = useRef<{ row: Element; section: string | undefined; keys: boolean }>(undefined);
+  useEffect(() => {
+    if (!held.current || held.current.row.isConnected) return;
+    const { section, keys } = held.current;
+    held.current = undefined;
+    if (document.activeElement !== document.body) return;
+    const heads = [
+      ...(root.current?.querySelectorAll<HTMLElement>("[data-choices-section]") ?? []),
+    ];
+    (heads.find((h) => h.dataset["choicesSection"] === section) ?? heads[0])?.focus({
+      preventScroll: !keys,
+    });
+  });
+  return (e: FocusEvent<HTMLElement>) => {
+    // A menu or panel of a row is drawn outside it.
+    if (!e.currentTarget.contains(e.target)) return;
+    const row = e.target.closest("[data-choice]");
+    const head = row?.closest("section")?.querySelector<HTMLElement>("[data-choices-section]");
+    held.current = row
+      ? {
+          row,
+          section: head?.dataset["choicesSection"],
+          keys: e.target.matches(":focus-visible"),
+        }
+      : undefined;
+  };
+}
+
+export const Card = ({ children }: { children: ReactNode }) => (
   <div data-ground="box" className="divide-y overflow-hidden rounded-lg border bg-background">
     {children}
   </div>
 );
 
-/** The pinned choices under their heading, with the way back to the ones Arroxy starts with once the person changed any. */
-function Pinned({
+// Whether a heading stands on a page of its own, as Settings' do, and not in a pane, where they are smaller.
+const onPage = (level: 2 | 3 | 4) => level === 2;
+
+/**
+ * The pinned choices under their heading, with the way back to the ones Arroxy
+ * starts with once the person changed any. `section`: names the heading for
+ * `useRowFocus`, where the pinned ones stand alone.
+ */
+export function Pinned({
   level,
   back,
+  section,
   children,
 }: {
-  level: 3 | 4;
+  level: 2 | 3 | 4;
   back: (() => void) | undefined;
+  section?: string;
   children: ReactNode;
 }) {
   const x = useText();
@@ -398,7 +439,11 @@ function Pinned({
         <Heading
           id={id}
           tabIndex={-1}
-          className="text-xs font-medium text-muted-foreground outline-none"
+          data-choices-section={section}
+          className={cn(
+            "outline-none",
+            onPage(level) ? "text-base font-semibold" : "text-xs font-medium text-muted-foreground",
+          )}
         >
           {x.t("choices.pinned")}
         </Heading>
@@ -424,17 +469,25 @@ function Pinned({
 
 /**
  * A section of the choices past the pinned ones, which folds: closed, its
- * heading names those that are set, by whose value each is.
+ * heading names those that are set, by whose value each is. `starts`: open
+ * where the person never touched it, and so remembered apart from the
+ * sections that start closed: closing one there says nothing of here.
+ * `finding`: what a search shows it whole for, so it is open whatever the
+ * person left it, until they close it for that search.
  */
-function Section({
+export function Section({
   section: s,
   level,
+  starts = false,
+  finding,
   led,
   onLeave,
   lines,
 }: {
   section: Editor["sections"][number];
-  level: 3 | 4;
+  level: 2 | 3 | 4;
+  starts?: boolean;
+  finding?: string | undefined;
   /** A link leads to a row inside, so it is open whatever the person left it. */
   led: boolean;
   onLeave: () => void;
@@ -442,9 +495,10 @@ function Section({
 }) {
   const x = useText();
   const id = useId();
-  const [left, leave] = useSectionLeft(s.id);
-  const open = led || left === true;
-  const Heading = level === 4 ? "h4" : "h3";
+  const [left, leave] = useSectionLeft(starts ? `${s.id}.open` : s.id);
+  const [closedFor, setClosedFor] = useState<string>();
+  const open = finding === undefined ? led || (left ?? starts) : closedFor !== finding;
+  const Heading = `h${level}` as const;
   const named = s.telling.slice(0, 3);
   const by = [...new Set(named.map((l) => l.tag))].map((tag) => ({
     tag,
@@ -455,6 +509,7 @@ function Section({
       <Collapsible
         open={open}
         onOpenChange={(to) => {
+          if (finding !== undefined) return setClosedFor(to ? undefined : finding);
           if (led) onLeave();
           leave(to);
         }}
@@ -465,7 +520,7 @@ function Section({
           data-ground="box"
           className="relative flex min-h-9 flex-wrap items-center gap-x-2.5 gap-y-0.5 rounded-md px-1 py-1 hover:bg-accent"
         >
-          <Heading className="text-sm font-medium">
+          <Heading className={onPage(level) ? "text-base font-semibold" : "text-sm font-medium"}>
             <CollapsibleTrigger
               data-choices-section={s.id}
               aria-describedby={open || !named.length ? undefined : `${id}-inside`}
@@ -545,18 +600,20 @@ function Kept({
 /**
  * The layers' line: the layers the rows' colours name (`legendLayers`),
  * lowest first, and the rule that the highest that sets a choice wins, as a
- * hint.
+ * hint. It stands over the first of the rows and stays there while they
+ * scroll, at the very top of a page that scrolls inside its own padding
+ * (`--page-pad`).
  */
-function Layers({
+export function Layers({
   here,
   below,
-  givesWay,
+  givesWay = false,
   downloads,
 }: {
   here: Here;
   below: Readonly<Record<string, Below>>;
-  givesWay: boolean;
-  downloads: number | "list" | undefined;
+  givesWay?: boolean;
+  downloads?: number | "list" | undefined;
 }) {
   const x = useText();
   const items = legendLayers(here, below, givesWay).map(
@@ -573,7 +630,10 @@ function Layers({
   );
   const rule = x.t("choices.legend.rule");
   return (
-    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-1 text-xs">
+    <div
+      data-sticks
+      className="sticky top-[calc(var(--page-pad,0px)*-1)] z-10 -my-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 bg-background px-1 py-1.5 text-xs"
+    >
       {items.map(([k, text], i) => (
         <span key={k} className="inline-flex items-center gap-1.5">
           {i ? (

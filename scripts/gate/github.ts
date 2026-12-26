@@ -7,6 +7,7 @@
 // which it never starts.
 
 import { execFileSync } from "node:child_process";
+import { everyPage } from "../forgejo-pages.ts";
 import { git } from "../git.ts";
 import { type ReleaseHost, releaseHost } from "../release-host.ts";
 import type { GateRun } from "./forgejo.ts";
@@ -78,7 +79,7 @@ export interface GateGitHub {
   readonly builtOn: (id: number) => Promise<string>;
   /** Whether the repository has commit `sha`, on any branch. */
   readonly has: (sha: string) => Promise<boolean>;
-  /** The dispatches of `release.yml` that haven't ended. */
+  /** The dispatches of `release.yml` that haven't ended, among the newest 1000, all GitHub lists. */
   readonly going: () => Promise<ReadonlyArray<GitHubRun>>;
   /** Every run of `check.yml` that tested a commit whose tree is `tree`, on any branch. */
   readonly checks: (tree: string) => Promise<ReadonlyArray<HostedRun>>;
@@ -243,10 +244,14 @@ export const gateGitHub = (repo: string, token: string, get: typeof fetch = fetc
     },
     going: async () =>
       (
-        await call<{ workflow_runs: ReadonlyArray<GitHubRun> }>(
-          `${WORKFLOW}/runs?event=workflow_dispatch&per_page=100`,
+        await everyPage(
+          (limit, page) =>
+            `${WORKFLOW}/runs?event=workflow_dispatch&per_page=${limit}&page=${page}`,
+          async (path) =>
+            (await call<{ workflow_runs: ReadonlyArray<GitHubRun> }>(path)).workflow_runs,
+          (r) => r.id,
         )
-      ).workflow_runs.filter((r) => r.status !== "completed"),
+      ).filter((r) => r.status !== "completed"),
     checks: async (tree) => {
       const treeOf = async (sha: string): Promise<string | undefined> => {
         try {

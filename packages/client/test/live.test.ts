@@ -192,6 +192,53 @@ it("a set's 40,000 records arriving after its snapshot show without stalling the
   );
 });
 
+it("a long list's first entries show while the rest come, told apart from the whole list until its last one is in", async () => {
+  const a = fakeSession();
+  const l = start([{ _tag: "session", session: a.session }]);
+  await ready(l);
+  const walk = { task: "t", epoch: 1 };
+  l.follow("rows", { _tag: "listed", where: { walk } });
+  const entry = (_: unknown, i: number) => ({
+    _tag: "record",
+    cursor: `c${i}`,
+    view: 1,
+    record: listed(walk, i),
+  });
+  const all = Array.from({ length: 250 }, entry);
+  await a.push({ _tag: "reset", cursor: "s" }, ...all.slice(0, 150));
+  const first = l.get().sets["rows"];
+  expect([...(first?.coming?.values() ?? [])].map((r) => r.message)).toEqual(
+    Array.from({ length: 100 }, (_, i) => `e${i}`),
+  );
+  expect(first?.records.size).toBe(0);
+  await a.push(...all.slice(150), { _tag: "live", cursor: "c" });
+  const whole = l.get().sets["rows"];
+  expect(whole?.records.size).toBe(250);
+  expect(whole?.coming).toBeUndefined();
+});
+
+// Bug: a window opened only once the core had read every link of a paste of
+// thousands left waiting, minutes after a start.
+it("a filling set shows with its first record and says more are coming, until its snapshot is in", async () => {
+  const a = fakeSession();
+  const l = start([{ _tag: "session", session: a.session }]);
+  const walk = { task: "t1", epoch: 1 };
+  l.follow("rows", { _tag: "listed", where: { walk } }, "filling");
+  await ready(l);
+  const record = (i: number) => ({
+    _tag: "record",
+    view: 1,
+    cursor: "s:0",
+    record: listed(walk, i),
+  });
+  await a.push({ _tag: "reset", cursor: "s:0" }, record(0));
+  expect(l.get().sets["rows"]).toMatchObject({ filling: true });
+  expect(l.get().sets["rows"]?.records.size).toBe(1);
+  await a.push(record(1), record(2), { _tag: "live", cursor: "s:1" });
+  expect(l.get().sets["rows"]?.filling).toBeUndefined();
+  expect(l.get().sets["rows"]?.records.size).toBe(3);
+});
+
 it("a set two screens follow stays until both let go, and following it again with the same ref shares its watch", async () => {
   const a = fakeSession();
   const l = start([{ _tag: "session", session: a.session }]);
@@ -335,6 +382,22 @@ it("a watch the core refuses says so on its set, and a call it refuses rejects w
   const s = await until(l, (x) => x.sets["profiles"]?.refused !== undefined);
   expect(s.sets["profiles"]?.refused).toEqual({ code: "not_built", message: refusal.message });
   await expect(l.call("edit", { batch: [] })).rejects.toEqual(new CallRefused(refusal));
+});
+
+it("a call stopped while it waits is cancelled in its session, and rejects", async () => {
+  let cancelled = 0;
+  const a = fakeSession((method) =>
+    method === "plan"
+      ? Effect.never.pipe(Effect.onInterrupt(() => Effect.sync(() => cancelled++)))
+      : Effect.succeed({}),
+  );
+  const l = start([{ _tag: "session", session: a.session }]);
+  await ready(l);
+  const stop = new AbortController();
+  const asked = l.call("plan", {}, stop.signal);
+  stop.abort();
+  await expect(asked).rejects.toBeInstanceOf(ConnectError);
+  expect(cancelled).toBe(1);
 });
 
 // A failure the core didn't map to a refusal reaches the caller as an error

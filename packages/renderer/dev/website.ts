@@ -13,14 +13,13 @@ import * as fs from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { buildRenderer } from "@arroxy/dev/app";
-import { readmeAsked } from "@arroxy/dev/catalog";
+import { readme, readmeAsked } from "@arroxy/dev/catalog";
 import { launch } from "../test/screens/window.ts";
 import {
   AGENTS_SIZE,
   agentsScreen,
   askedAt,
   chaptersPicked,
-  editorGroup,
   explore,
   EXPLORE_WIDTH,
   pasteInList,
@@ -31,9 +30,10 @@ import {
   held,
   languagesNamed,
   pointAway,
+  row,
   schemes,
-  scrolledTo,
   type Shot,
+  sidebar,
   takeAll,
 } from "./shots.ts";
 
@@ -46,16 +46,31 @@ const shots: Record<string, Shot> = {
   // The page's first picture, and the one it has instead on a phone, too
   // narrow for the sidebar.  Each height ends the window between two rows.
   main: {
-    size: { width: 1000, height: 666 },
+    size: { width: 1035, height: 690 },
     alone: true,
     sidebar: true,
     to: pasteInList,
   },
-  "home-screen": { size: { width: 680, height: 526 }, alone: true, to: pasteInList },
+  "home-screen": { size: { width: 680, height: 488 }, alone: true, to: pasteInList },
   "explore-browsing": { size: { width: EXPLORE_WIDTH, height: 851 }, to: explore },
-  "downloading-in-parallel": { size: { width: 640, height: 730 }, to: async () => {} },
+  "downloading-in-parallel": {
+    size: { width: 640, height: 710 },
+    // The finished rows come last, and Feedback in the sidebar once the core says where it goes.
+    to: async (p) => {
+      await row(p, readme.done.at(-1)!.title).waitFor();
+      await sidebar(p).getByRole("button", { name: "Feedback", exact: true }).waitFor();
+    },
+  },
   "profile-editor": { size: { width: 766, height: 800 }, to: profileEditor },
-  "per-item-playlist-profiles": { to: profilePerLesson },
+  "per-item-playlist-profiles": {
+    to: async (p) => {
+      await profilePerLesson(p);
+      // Picking the profiles can scroll the list, or not.
+      await p.evaluate(() => {
+        for (const e of document.querySelectorAll("main *")) e.scrollTop = 0;
+      });
+    },
+  },
   agents: { size: AGENTS_SIZE, to: agentsScreen },
   "8k-hdr-video": {
     scenario: "readme-asks",
@@ -71,22 +86,20 @@ const shots: Record<string, Shot> = {
   // The kinds of file Audio only can save, listed, MP3 picked.
   "audio-only-mp3": {
     alone: true,
-    size: { width: 766, height: 494 },
+    size: { width: 766, height: 696 },
     to: async (p) => {
-      const group = await editorGroup(p, "Audio only", "File types");
+      await profileEditor(p);
+      await p.getByRole("row", { name: /^Audio only/ }).click();
+      // Among the pinned choices, which lead the editor.
       const type = p.getByRole("combobox", { name: "Audio file type" });
       await type.click();
       await p.getByRole("option", { name: "MP3" }).click();
       const field = await held(type);
-      // At the top of the profiles' list, so Audio only is in sight in a window this short.
-      const topRow = await held(p.getByRole("row", { name: /^1080p for TVs/ }));
       const mp3 = p.getByRole("option", { name: "MP3" });
       return async () => {
         // Closed first when the language before left it open.
         if (await mp3.isVisible()) await p.keyboard.press("Escape");
         await mp3.waitFor({ state: "hidden" });
-        await scrolledTo(group);
-        await scrolledTo(topRow);
         // By key, the pointer away: the list opens under a pointer on its
         // field, and moving that off again can clear the picked row's highlight.
         await p.mouse.move(0, 0);

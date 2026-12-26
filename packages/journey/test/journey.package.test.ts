@@ -271,6 +271,7 @@ it.each(ways)(
         "app log": appLog,
         "app stderr": `${appLog}.err`,
         "core log": path.join(s.data, "daemon.log"),
+        "core's own lines": path.join(s.data, "core.log"),
       });
       // A run the test gave up on stops here; the sandbox's own cleanup stops its core.
       if (run.child.exitCode === null && run.child.signalCode === null) run.child.kill("SIGKILL");

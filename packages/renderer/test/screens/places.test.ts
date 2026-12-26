@@ -37,7 +37,7 @@ test("Settings' Folder is one field that opens Save to: the usual places each wi
     .getByRole("listbox", { name: "Settings sections" })
     .getByRole("option", { name: "Downloads" })
     .click();
-  const field = p.locator("[data-defaults]").getByRole("button", { name: /^Folder: / });
+  const field = p.getByRole("button", { name: /^Folder: / });
   // Nothing set here: it reads, muted, the folder the layer below gives.
   await expect(field).toHaveText(served.get("downloads")!);
   await expect(field).toHaveAccessibleName(`Folder: ${served.get("downloads")}. Choose a folder`);

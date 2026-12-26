@@ -108,7 +108,8 @@ const named = (failure: Coded, param: string) =>
 /**
  * A failed boot, for a person: its code's words as `words` word it, then
  * each parameter those words don't already say, such as a failed
- * migration's backup, one per line.
+ * migration's backup, one per line: a path, the failure's own file or folder,
+ * by itself.
  */
 export const bootFailureText = (failure: Coded, words: CodedWords): string => {
   const said = words("boot_failure", failure);
@@ -116,7 +117,7 @@ export const bootFailureText = (failure: Coded, words: CodedWords): string => {
     said,
     ...Object.entries((failure.params ?? {}) as object)
       .filter(([name, value]) => !(named(failure, name) || says(said, String(value))))
-      .map(([name, value]) => `${name}: ${String(value)}`),
+      .map(([name, value]) => (name === "path" ? String(value) : `${name}: ${String(value)}`)),
   ].join("\n");
 };
 

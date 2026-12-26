@@ -21,6 +21,8 @@ import { Hinted } from "@/components/hint";
 import { Shortcut } from "@/components/shortcut";
 import { keysOf } from "@/commands/dispatch";
 import type { Keys } from "@/commands/keys";
+import { Spinner } from "@/components/ui/spinner";
+import { useWaited } from "@/view/plan";
 import { useText } from "@/i18n";
 import { howManyPresets } from "@arroxy/client/choices";
 import { cn } from "@/lib/utils";
@@ -29,7 +31,9 @@ import { cn } from "@/lib/utils";
  * A download tile: its icon, its title and, given a `menu`, its ▾, which
  * opens the menu in a popover. `main`: the filled one, the bar's one primary
  * action; else outlined. Disabled only while there is nothing to download:
- * a late fact changes its title, never whether it is there.
+ * a late fact changes its title, never whether it is there. `sending`: its
+ * press, or its menu's, is on its way, which the core may take seconds over
+ * for thousands of links; a spinner says so, but never for a moment's send.
  */
 export function DownloadTile({
   icon: Icon = Download,
@@ -38,6 +42,7 @@ export function DownloadTile({
   keys,
   main,
   disabled,
+  sending = false,
   onClick,
   menu,
   more,
@@ -52,6 +57,7 @@ export function DownloadTile({
   keys?: Keys | undefined;
   main: boolean;
   disabled: boolean;
+  sending?: boolean;
   onClick: () => void;
   /** What the ▾ opens, given a way to close it; none for a tile with no ▾. */
   menu?: ((close: () => void) => ReactNode) | undefined;
@@ -61,6 +67,7 @@ export function DownloadTile({
 }) {
   const [open, setOpen] = useState(false);
   const look = main ? "default" : "outline";
+  const spins = useWaited(sending, 300);
   return (
     <div className="flex min-w-0 flex-1">
       <Hinted
@@ -70,7 +77,9 @@ export function DownloadTile({
           <Button
             ref={buttonRef}
             variant={look}
-            disabled={disabled}
+            disabled={disabled || sending}
+            focusableWhenDisabled={sending}
+            aria-busy={sending || undefined}
             onClick={onClick}
             className={cn(
               "h-12 min-h-[calc(2lh+0.5rem)] min-w-0 flex-1 justify-start gap-2.5 rounded-md px-3 text-start",
@@ -79,7 +88,7 @@ export function DownloadTile({
           />
         }
       >
-        <Icon aria-hidden />
+        {spins ? <Spinner aria-hidden /> : <Icon aria-hidden />}
         <span className="flex min-w-0 flex-1 flex-col leading-tight">
           <span className={cn("whitespace-normal", note ? "line-clamp-1" : "line-clamp-2")}>
             {title}

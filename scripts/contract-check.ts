@@ -119,7 +119,8 @@ export const breaks = (before: Json, after: Json): ReadonlyArray<string> => {
     const merged = { type: "string", enum: [...new Set(sets.flatMap((m) => values(m)!))] };
     return all.flatMap((m) => (m === sets[0] ? [merged] : sets.includes(m) ? [] : [m]));
   };
-  // A member's key: its tag where it has one, else its code (a notice's, an
+  // A member's key: its tag where it has one, with the key its `ref` names (a
+  // setting's record), else its code (a notice's, an
   // action's, a failure's), else what its `ref` names (an edit's item), else
   // its one type, else its definition's name; members alike count by their
   // order.
@@ -141,7 +142,7 @@ export const breaks = (before: Json, after: Json): ReadonlyArray<string> => {
       const t = typesOf(d);
       const base =
         tag !== undefined
-          ? `tag ${tag}`
+          ? `tag ${[tag, edits?.[1]].filter((e) => e !== undefined).join(" ")}`
           : code !== undefined
             ? `code ${code}`
             : edits?.[0] !== undefined

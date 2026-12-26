@@ -14,7 +14,15 @@ import { Core } from "./fixed.ts";
 import { emit, Exit, exitCodes, Json } from "./out.ts";
 import type { CodeKind, Coded } from "@arroxy/client/text";
 import { say, wordsFor } from "./say.ts";
-import { ChangedLines, Headline, noticeLines, type Wording as Words, Wording } from "./words.ts";
+import {
+  ChangedLines,
+  Headline,
+  noticeLines,
+  Offered,
+  type SetTakes,
+  type Wording as Words,
+  Wording,
+} from "./words.ts";
 
 import { flagName } from "./flags.ts";
 
@@ -53,6 +61,7 @@ export const nounHelp: { readonly [type: string]: string } = {
   import:
     "After an earlier Arroxy: see what its settings and profiles would become here, and choose what comes over",
   rollback: "After an earlier Arroxy: the steps to go back to it from this install",
+  lyrics: "A downloaded song's lyrics, as its lyrics file has them now",
   notes: "What's new: what changed in this Arroxy and in each release since the one you last saw",
 };
 
@@ -64,6 +73,12 @@ export const showExamples: {
     readonly description: string;
   }>;
 } = {
+  lyrics: [
+    {
+      command: "arroxy lyrics show r1",
+      description: "The lyrics of the song that result r1 is, as `arroxy result list` names it",
+    },
+  ],
   search_suggestions: [
     {
       command: "arroxy search-suggestions show veritasium --site youtube",
@@ -119,6 +134,10 @@ export const actionHelp: {
   signin: {
     dismiss: "Dismiss one of its notices",
     use_browser_profile: "Use the sign-ins of one of a browser's profiles",
+  },
+  listed: {
+    show_folder: "Show where the file of one you have is",
+    open_file: "Open the file of one you have",
   },
   result: {
     use_this_file: "Use a file found by its name as this result's file",
@@ -314,8 +333,8 @@ export const named = (noun: string, ref: Obj) => {
   return text === ref["_tag"] ? wordsOf(noun) : `${wordsOf(noun)} ${text}`;
 };
 
-// A ref that names a set of records (`where`), not one.
-const isSet = (ref: Obj) => typeof ref["where"] === "object" && ref["where"] !== null;
+/** Whether `ref` names a set of records (`where`), not one. */
+export const isSet = (ref: Obj) => typeof ref["where"] === "object" && ref["where"] !== null;
 
 // A set a write named, in words: how many downloads it changed, which the
 // report counts for tasks, else the kind alone. The set's own ref is a
@@ -353,34 +372,33 @@ export const reportWrite = (json: unknown) =>
   Effect.gen(function* () {
     const w = yield* Wording;
     const { results, notices } = read(WriteReport, json);
-    // What each record changed is now, read back as `show` heads it: a
-    // report says only which fields changed.  Text alone: --json prints the
-    // report as the core sent it.
+    // Each record read back once, for what the report doesn't say: what one
+    // it changed is now, as `show` heads it, and the commands its notices'
+    // actions are sent with.  Text alone: --json prints the report as the
+    // core sent it.
     const headline = yield* Headline;
     const changedOf = yield* ChangedLines;
-    const core = yield* Core;
-    const nows = (yield* Json)
+    const offered = yield* Offered;
+    const records = (yield* Json)
       ? []
       : yield* Effect.forEach(results, (r) =>
-          r.outcome !== "changed" || isSet(r.ref as Obj)
-            ? Effect.succeed(undefined)
-            : core.call("get", { ref: r.ref }).pipe(
-                Effect.map((got) => {
-                  const g = got as Obj;
-                  return g["_tag"] === (r.ref as Obj)["_tag"]
-                    ? {
-                        headline: headline(g, w),
-                        changed: changedOf(
-                          g,
-                          (r.changed ?? []) as ReadonlyArray<ReadonlyArray<string | number>>,
-                          w,
-                        ),
-                      }
-                    : undefined;
-                }),
-                Effect.orElseSucceed(() => undefined),
-              ),
+          r.outcome === "changed" || offersActions(r.notices as ReadonlyArray<Obj>)
+            ? recordAt((r.created ?? r.ref) as Obj)
+            : Effect.succeed(undefined),
         );
+    const nows = results.map((r, i) => {
+      const g = records[i];
+      return r.outcome !== "changed" || g === undefined
+        ? undefined
+        : {
+            headline: headline(g, w),
+            changed: changedOf(
+              g,
+              (r.changed ?? []) as ReadonlyArray<ReadonlyArray<string | number>>,
+              w,
+            ),
+          };
+    });
     yield* emit("write", json, () =>
       results
         .map((r, i) => {
@@ -429,7 +447,12 @@ export const reportWrite = (json: unknown) =>
                 (s) =>
                   `  ${say((s.params as Obj | undefined)?.["paused"] === true ? "report.addAnyway" : "report.startAnyway")}`,
               ),
-            ...noticesText(w, r.notices as ReadonlyArray<Obj>, "  "),
+            ...noticesText(
+              w,
+              r.notices as ReadonlyArray<Obj>,
+              "  ",
+              offeredOn(offered, records[i]),
+            ),
             // What deletes something comes last.
             ...[...(r.actions ?? [])]
               .sort((x, y) => Number(x.deletes === true) - Number(y.deletes === true))
@@ -442,27 +465,65 @@ export const reportWrite = (json: unknown) =>
     if (results.some((r) => r.outcome === "refused"))
       return yield* new Exit({ code: exitCodes.failed });
   });
-// An action as its words and the command that sends it, or where it is
-// done when the core sends no call for it.
-export const actionText = (w: Words, a: Obj) => {
+/**
+ * An action as its words and the command that sends it: `shown`, the one
+ * `show` writes for the record that offers it, where that is known, else the
+ * one its call makes; or where it is done when only the app does it.
+ */
+export const actionText = (w: Words, a: Obj, shown?: string) => {
   const action = w.code("action", a as Coded);
-  const command = a["call"] === undefined ? reportCommand(a) : callCommand(a["call"] as Obj);
-  if (command !== undefined) return say("report.actionRun", { action, command });
-  return appOnly(a) ? say("report.actionInApp", { action }) : action;
+  if (appOnly(a)) return say("report.actionInApp", { action });
+  const command =
+    shown ??
+    (a["call"] === undefined ? reportCommand(a) : callCommand(a["call"] as Obj, w.setTakes));
+  return command === undefined ? action : say("report.actionRun", { action, command });
 };
+
+const actionsOf = (n: Obj) => (n["actions"] as ReadonlyArray<Obj> | undefined) ?? [];
+/** Whether any of a report's `notices` offers an action, whose command its record tells. */
+export const offersActions = (notices: ReadonlyArray<Obj>) =>
+  notices.some((n) => actionsOf(n).length > 0);
+/** The one record at `ref` as it is now; none for a set, or where the core gives no such record. */
+export const recordAt = (ref: Obj) =>
+  Effect.gen(function* () {
+    if (isSet(ref)) return undefined;
+    const got = (yield* (yield* Core).call("get", { ref })) as Obj;
+    return got["_tag"] === ref["_tag"] ? got : undefined;
+  }).pipe(Effect.orElseSucceed(() => undefined));
+/**
+ * The command `show` writes (`Offered`) for an action of a notice that is on
+ * `record`, found there by the notice's id and the action's code and params;
+ * none where the record no longer offers it, or there is none.
+ */
+export const offeredOn =
+  (offered: ((record: Obj, action: Obj) => string) | undefined, record: Obj | undefined) =>
+  (n: Obj, a: Obj): string | undefined => {
+    if (offered === undefined || record === undefined) return undefined;
+    const its = ((record["notices"] as ReadonlyArray<Obj> | undefined) ?? [])
+      .filter((m) => m["id"] === n["id"])
+      .flatMap(actionsOf)
+      .find(
+        (b) =>
+          b["code"] === a["code"] && JSON.stringify(b["params"]) === JSON.stringify(a["params"]),
+      );
+    return its === undefined ? undefined : offered(record, its);
+  };
 
 /**
  * The notices a report carries, each with why and, under it, its actions
- * with the commands that send them; `indent` puts them under what they
- * are about.
+ * with the commands that send them, `shown`'s where it knows one
+ * (`offeredOn`); `indent` puts them under what they are about.
  */
-export const noticesText = (w: Words, notices: ReadonlyArray<Obj>, indent: string) =>
+export const noticesText = (
+  w: Words,
+  notices: ReadonlyArray<Obj>,
+  indent: string,
+  shown: (n: Obj, a: Obj) => string | undefined = () => undefined,
+) =>
   notices
     .flatMap((n) => [
       ...noticeLines(w, n),
-      ...((n["actions"] as ReadonlyArray<Obj> | undefined) ?? []).map(
-        (a) => `  ${actionText(w, a)}`,
-      ),
+      ...actionsOf(n).map((a) => `  ${actionText(w, a, shown(n, a))}`),
     ])
     .map((l) => `${indent}${l}`);
 
@@ -548,7 +609,7 @@ export const shownInTerminal = (
     source["_tag"] !== "explore" &&
     params["page"] === undefined
   ) {
-    const after = fixAfterText(wordsFor(), params, on);
+    const after = fixAfterText(wordsFor(), { code: String(a["code"]), params }, on);
     return {
       code: "sign_in_source",
       params: { site: params["site"], source },
@@ -608,9 +669,10 @@ export const appOnly = (a: Obj) =>
 // The command that does what a call does: an edit that sets
 // one record's plain fields, unguarded by a revision, as that record's
 // `set` with a flag per field (`arroxy device set d1 --active-profile
-// work`), a setting's unsetting as `arroxy setting unset`, and any other as
-// `arroxy call`, the call whole.
-export const callCommand = (call: Obj) => {
+// work`), where `set` takes them all (`takes`, by record type), a setting's
+// unsetting as `arroxy setting unset`, and any other, such as one that starts
+// a download over, as `arroxy call`, the call whole.
+export const callCommand = (call: Obj, takes: SetTakes) => {
   const batch = call["_tag"] === "edit" ? (call["batch"] as ReadonlyArray<Obj> | undefined) : [];
   const item = batch?.length === 1 ? batch[0] : undefined;
   const ref = item?.["ref"] as Obj | undefined;
@@ -633,7 +695,7 @@ export const callCommand = (call: Obj) => {
     call["atomic"] === undefined &&
     words.length === 1 &&
     Object.keys(patch).length > 0 &&
-    Object.values(patch).every(plain)
+    Object.entries(patch).every(([k, v]) => plain(v) && takes(String(ref["_tag"])).has(k))
   )
     return commandLine([
       "arroxy",

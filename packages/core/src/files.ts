@@ -5,7 +5,7 @@
 // A call that gives no answer for 5 s, not counting a long read that keeps
 // reading, makes its volume offline: it fails `Offline`, and so does every
 // later call on that volume, at once, until the stuck one answers, so
-// calls on a quiet volume don't pile up on libuv's few threads; calls
+// calls on a quiet volume don't pile up on the daemon's file threads; calls
 // already out when it went quiet still hold theirs (Host's guard, host.ts).
 // A flush has `FLUSH_MS` instead, since it says nothing until it is done.
 // Every volume is watched, a local disk too, and a call is keyed by the
@@ -17,19 +17,22 @@
 // (host.ts, `desktopTrash`), and Windows' `attrib`, which hides a dot-named
 // folder `mkdir` made, waited for `HIDE_MS` at most.
 //
-// Windows refuses to rename a file, or over one, that another program has
-// open, and antivirus and the search indexer open files just written or
-// read for a moment; so there a refused rename is tried again for about a
-// second, waiting on the real clock, before it counts.  Why: a plain
-// rename fails now and then on a user's computer and never in a test on
-// POSIX, and one waited out by blocking froze every client and download.
+// Windows refuses to rename or delete a file, or rename over one, that
+// another program has open, and antivirus and the search indexer open files
+// just written or read for a moment; so there a refused rename or delete is
+// tried again for about a second, waiting on the real clock, before it
+// counts.  Why: a plain rename fails now and then on a user's computer and
+// never in a test on POSIX, and one waited out by blocking froze every client
+// and download.  Not by Node's own `maxRetries`: it waits anew at each folder
+// above the file, 3 s, then 12 s, then 50, all inside the guard, which then
+// takes the drive for offline.
 
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { pipeline } from "node:stream/promises";
-import { Data, Effect, Semaphore } from "effect";
+import { Data, Effect, Exit, Semaphore } from "effect";
 
 type Errno = NodeJS.ErrnoException;
 export const codeOf = (e: unknown) => (e as Errno | undefined)?.code ?? "";
@@ -43,6 +46,15 @@ export const isOffline = (e: unknown): e is Offline => e instanceof Offline;
 export const isFull = (e: unknown): boolean => codeOf(e) === "ENOSPC";
 /** Whether the OS refused a call its file, as in a folder closed to this user or on a read-only drive. */
 export const refusedByOs = (e: unknown) => ["EPERM", "EACCES", "EROFS"].includes(codeOf(e));
+// What a path itself can't give, whatever its drive does.
+const ofThePath = new Set(["ENOENT", "ENOTDIR", "ELOOP", "ENAMETOOLONG", "EINVAL"]);
+/**
+ * Whether a read that failed so says nothing of what is there: the drive gave
+ * no answer, or an error of its own or its network's, as a share that dropped
+ * does, not a refusal.
+ */
+export const saysNothing = (e: unknown) =>
+  isOffline(e) || !(refusedByOs(e) || ofThePath.has(codeOf(e)));
 /** Whether `dir` is a drive's own root, such as `F:\` or `\\server\share`. */
 export const isRoot = (dir: string) => path.resolve(dir) === path.parse(path.resolve(dir)).root;
 /**
@@ -60,6 +72,11 @@ export class LostBytes extends Error {
     this.id = id;
   }
 }
+/** A copy that didn't come whole (`Files.copyWhole`), and the file whose drive failed it. */
+export class CopyFailed extends Data.TaggedError("CopyFailed")<{
+  readonly path: string;
+  readonly cause: unknown;
+}> {}
 // A call that answers `whenOffline` on a volume that doesn't answer; any
 // other failure is a defect.
 export const orOffline = <A, B>(
@@ -145,12 +162,18 @@ const flipCase = (name: string) =>
 const FLUSH_MS = 5 * 60_000;
 // How long a new folder waits to be hidden on Windows (`hide`).
 const HIDE_MS = 3_000;
-// How many flushes run at once.  Each holds one of libuv's 4 threads until
-// it is done, and with all of them held every other call would wait past its
-// own limit and make a drive that is there offline.  Two, so one slow flush
-// doesn't hold up the next.  A flush whose caller gave up, as on Cancel,
+// How many flushes run at once: half of the daemon's file threads
+// (`FILE_THREADS`, packages/os/src/environment.ts), or of the 4 Node has where
+// a server's runner set none.  Each holds a thread until it is done, and with
+// all of them held every other call would wait past its own limit and make a
+// drive that is there offline.  A flush whose caller gave up, as on Cancel,
 // lets the next go while its thread is still held.
-const FLUSHES = 2;
+const FLUSHES = Math.max(1, Math.floor((Number(process.env["UV_THREADPOOL_SIZE"]) || 4) / 2));
+
+// How much of a file `copyWhole` reads and writes at once, and how much it
+// writes between two flushes.
+const COPY_PIECE = 4 << 20;
+const COPY_FLUSH = 128 << 20;
 
 /** What came of a flush (`Files.sync`). */
 export type Flushed = "flushed" | "unable" | "refused";
@@ -158,7 +181,7 @@ export type Flushed = "flushed" | "unable" | "refused";
 export const fileOps = {
   link: (from: string, dest: string): unknown => fs.promises.link(from, dest),
   rename: (from: string, dest: string): unknown => fs.promises.rename(from, dest),
-  // The wait before a refused rename's next try.  It runs on the real
+  // The wait before a refused call's next try (`onceLetGo`).  It runs on the real
   // clock, as Host's guard times its calls (`pathOps.timer` in host.ts),
   // because another program lets go of a file in real time; on the core's
   // clock, a test that holds that clock still would never see the rename end.
@@ -209,6 +232,28 @@ export const fileOps = {
     }
     await handle.close();
     return "flushed";
+  },
+  // Flushes what was written through `handle`, on a drive that can.
+  flush: (handle: fs.promises.FileHandle): Promise<void> =>
+    handle.sync().catch((e: unknown) => {
+      if (!unsyncable.has(codeOf(e)) && codeOf(e) !== "EISDIR") throw e;
+    }),
+  // Flushes a folder's own list of names, which no flush of a file sees to.
+  // `unable` wherever that says nothing of the files: a drive or a share that
+  // can't, a folder this user may only write in.  Fails only as a drive does
+  // that broke, is full or was made read-only.
+  syncFolder: async (dir: string): Promise<Flushed> => {
+    let handle: fs.promises.FileHandle | undefined;
+    try {
+      handle = await fs.promises.open(dir, "r");
+      await handle.sync();
+      return "flushed";
+    } catch (e) {
+      if (driveFailed.has(codeOf(e))) throw e;
+      return "unable";
+    } finally {
+      await handle?.close().catch(() => undefined);
+    }
   },
   // Whether two folder paths that differ only in case are one folder, found
   // by asking the drive each folder they differ in is on: both spellings
@@ -268,8 +313,12 @@ const noLinks = new Set(["EXDEV", "EPERM", "ENOTSUP", "EOPNOTSUPP", "ENOSYS", "E
 // What a drive answers a flush it can't do, and a file one it won't take.
 const unsyncable = new Set(["EINVAL", "ENOTSUP", "EOPNOTSUPP", "ENOSYS"]);
 const closedToFlush = new Set(["EPERM", "EACCES", "EBUSY", "EROFS"]);
+// What a drive that broke, is full or was made read-only for it answers a
+// flush.
+const driveFailed = new Set(["EIO", "ENXIO", "ENODEV", "ENOSPC", "EROFS"]);
 // What Windows answers a call on a file another program holds.
-const held = new Set(["EPERM", "EACCES", "EBUSY"]);
+// A folder whose last file is still going isn't empty yet.
+const held = new Set(["EPERM", "EACCES", "EBUSY", "ENOTEMPTY"]);
 /** `call`, tried again for about a second while Windows answers that another program, such as a virus scanner, holds its file. */
 export const onceLetGo = <A>(
   platform: NodeJS.Platform,
@@ -460,11 +509,11 @@ export type WatchTree = typeof watchTree;
 
 // Runs a call on `p`, as Host guards it; the call may say it is still
 // answering, as a long read does, through `alive`.  `within`: how long it
-// may give no answer, in place of the guard's own limit.
+// may give no answer, in place of the guard's own limit; `flush`, that it is one.
 export type Guard = <A>(
   p: string,
   call: (alive: () => void) => Promise<A>,
-  within?: number,
+  o?: { readonly within: number; readonly flush?: true },
 ) => Effect.Effect<A, unknown>;
 const unguarded: Guard = (_p, f) => Effect.tryPromise({ try: () => f(() => {}), catch: (e) => e });
 
@@ -477,14 +526,23 @@ export type Gone = (p: string) => Effect.Effect<boolean>;
 // sees to for a drive that left; false at once when none is out.
 export type Answered = (p: string) => Effect.Effect<boolean>;
 
+// The folders that took a new folder, whose name no flush has put on its
+// drive yet (`syncNames`).  Shared by every service here: Host makes folders
+// through a raw one on a volume that can't leave.  Each with a mark of its
+// latest folder, so a flush forgets none made while it ran.
+const tookFolders = new Map<string, symbol>();
+
 export const makeFiles = (
   guard: Guard = unguarded,
   platform: NodeJS.Platform = process.platform,
   gone?: Gone,
   answered: Answered = () => Effect.succeed(false),
 ) => {
-  const on = <A>(p: string, f: (alive: () => void) => A | Promise<A>, within?: number) =>
-    guard(p, async (alive) => f(alive), within);
+  const on = <A>(
+    p: string,
+    f: (alive: () => void) => A | Promise<A>,
+    o?: { readonly within: number; readonly flush?: true },
+  ) => guard(p, async (alive) => f(alive), o);
   // A call whose errors with these codes come back as values.
   const answering = <A, B>(
     p: string,
@@ -595,7 +653,12 @@ export const makeFiles = (
         [from],
         noEmptyAnswer,
         flushes
-          .withPermits(1)(on(from, () => (flush = Promise.resolve(fileOps.sync(from))), FLUSH_MS))
+          .withPermits(1)(
+            on(from, () => (flush = Promise.resolve(fileOps.sync(from))), {
+              within: FLUSH_MS,
+              flush: true,
+            }),
+          )
           .pipe(
             telling,
             Effect.catchIf(
@@ -655,6 +718,9 @@ export const makeFiles = (
             dir,
             mode === undefined ? { recursive: true } : { recursive: true, mode },
           );
+          if (first !== undefined && platform !== "win32")
+            for (let made = path.resolve(dir); made.startsWith(first); made = path.dirname(made))
+              tookFolders.set(path.dirname(made), Symbol());
           return { first: first === undefined || platform !== "win32" ? first : plainPath(first) };
         } catch (e) {
           if (tooLong(codeOf(e))) return "too_long" as const;
@@ -674,6 +740,99 @@ export const makeFiles = (
           ? hide(dir)
           : Effect.void,
     );
+
+  // Puts a whole copy of the file at `from`, on its drive, at `dest`, where
+  // nothing is and which may be on another one.  Each piece is a call of its
+  // own on the drive it is read from or written to, so either going quiet or
+  // leaving is told as that one's; and the pieces are flushed as they go, so a
+  // slow drive isn't left with minutes of them at the end.  `wrote` hears how
+  // many bytes are there.  It stops between pieces, and leaves nothing of a
+  // copy that isn't whole.
+  const copyWhole = (
+    from: string,
+    dest: string,
+    wrote: (bytes: number) => Effect.Effect<void> = () => Effect.void,
+  ): Effect.Effect<void, CopyFailed> => {
+    const at = <A>(p: string, call: Effect.Effect<A, unknown>) =>
+      Effect.mapError(
+        checked([p], noEmptyAnswer, call),
+        (cause) => new CopyFailed({ path: p, cause }),
+      );
+    // Let go of whatever the drive answers: Windows refuses to delete or move
+    // a file still open, and one that is quiet is not waited for.
+    const opened = (p: string, flags: string) =>
+      Effect.acquireRelease(
+        at(
+          p,
+          on(p, () => fs.promises.open(p, flags)),
+        ),
+        (h) =>
+          Effect.suspend(() => {
+            const closed = h.close().catch(() => undefined);
+            return Effect.ignore(on(p, () => closed));
+          }),
+      );
+    return Effect.scoped(
+      Effect.gen(function* () {
+        const source = yield* opened(from, "r");
+        const { size } = yield* at(
+          from,
+          on(from, () => source.stat()),
+        );
+        // Registered before the file is opened, so it runs once it is closed.
+        let made = false;
+        yield* Effect.addFinalizer((exit) =>
+          made && Exit.isFailure(exit)
+            ? Effect.ignore(on(dest, () => fs.promises.rm(dest, { force: true })))
+            : Effect.void,
+        );
+        // Never a file that is there: through another mount it may be `from`.
+        const out = yield* opened(dest, "wx");
+        made = true;
+        const flush = at(
+          dest,
+          flushes.withPermits(1)(
+            on(dest, () => fileOps.flush(out), { within: FLUSH_MS, flush: true }),
+          ),
+        );
+        const piece = Buffer.allocUnsafe(COPY_PIECE);
+        let copied = 0;
+        let flushed = 0;
+        while (true) {
+          const { bytesRead } = yield* at(
+            from,
+            on(from, () => source.read(piece, 0, piece.length, copied)),
+          );
+          if (bytesRead === 0) break;
+          for (let done = 0; done < bytesRead;) {
+            const { bytesWritten } = yield* at(
+              dest,
+              on(dest, () => out.write(piece, done, bytesRead - done, copied + done), {
+                within: FLUSH_MS,
+              }),
+            );
+            done += bytesWritten;
+          }
+          copied += bytesRead;
+          if (copied - flushed >= COPY_FLUSH) {
+            yield* flush;
+            flushed = copied;
+          }
+          yield* wrote(copied);
+        }
+        yield* flush;
+        const there = yield* at(
+          dest,
+          on(dest, () => out.stat()),
+        );
+        if (there.size !== size || copied !== size)
+          return yield* new CopyFailed({
+            path: dest,
+            cause: new Error(`copied ${there.size} of ${size} bytes`),
+          });
+      }),
+    );
+  };
 
   return {
     // A file or folder, or undefined when nothing is there.
@@ -741,24 +900,29 @@ export const makeFiles = (
       ),
     // The names in a folder, with what each is; none when nothing is
     // there.  A file in its place fails, as something in the way.
-    entries: (dir: string): Effect.Effect<ReadonlyArray<Entry>, unknown> =>
+    // `within`: how long, in ms, it may give no answer before its volume
+    // counts as offline, where the usual 5 s would be too short.
+    entries: (dir: string, within?: number): Effect.Effect<ReadonlyArray<Entry>, unknown> =>
       checked(
         [dir],
         (es) => es.length === 0,
-        on(dir, () =>
-          fs.promises.readdir(dir, { withFileTypes: true }).then(
-            (es) =>
-              es.map((e) => ({
-                name: e.name,
-                dir: e.isDirectory(),
-                file: e.isFile(),
-                link: e.isSymbolicLink(),
-              })),
-            (e: unknown) => {
-              if (codeOf(e) === "ENOENT") return [];
-              throw e;
-            },
-          ),
+        on(
+          dir,
+          () =>
+            fs.promises.readdir(dir, { withFileTypes: true }).then(
+              (es) =>
+                es.map((e) => ({
+                  name: e.name,
+                  dir: e.isDirectory(),
+                  file: e.isFile(),
+                  link: e.isSymbolicLink(),
+                })),
+              (e: unknown) => {
+                if (codeOf(e) === "ENOENT") return [];
+                throw e;
+              },
+            ),
+          within === undefined ? undefined : { within },
         ),
       ),
     // A file's bytes, or its first `bytes` of them; undefined when nothing
@@ -844,30 +1008,23 @@ export const makeFiles = (
       ),
     rename,
     // Gone, with whatever it holds; nothing when it wasn't there, unless
-    // the drive it was on has left.  On Windows, a file another program
-    // holds open a moment is tried again a few times.
-    remove: (p: string): Effect.Effect<void, unknown> =>
-      Effect.asVoid(
-        checked(
-          [p],
-          (found) => !found,
-          on(p, async () => {
-            try {
-              await renewing(p, () =>
-                fs.promises.rm(p, {
-                  recursive: true,
-                  ...(platform === "win32" ? { maxRetries: 3 } : {}),
-                }),
-              );
-              for (const [id, l] of lost) if (l.file.startsWith(p + path.sep)) lost.delete(id);
-              return true;
-            } catch (e) {
-              if (absent.has(codeOf(e))) return false;
-              throw e;
-            }
-          }),
-        ),
-      ),
+    // the drive it was on has left.  `once`: one Windows refuses isn't tried
+    // again, for a caller with many to delete that comes back to them.
+    remove: (p: string, once = false): Effect.Effect<void, unknown> => {
+      const call = on(p, async () => {
+        try {
+          await renewing(p, () => fs.promises.rm(p, { recursive: true }));
+          for (const [id, l] of lost) if (l.file.startsWith(p + path.sep)) lost.delete(id);
+          return true;
+        } catch (e) {
+          if (absent.has(codeOf(e))) return false;
+          throw e;
+        }
+      });
+      return Effect.asVoid(
+        checked([p], (found) => !found, once ? call : onceLetGo(platform, call)),
+      );
+    },
     // A file removed only while it is still empty, as best it can: one the
     // OS won't remove, such as one another program holds open on Windows,
     // stays.  Fails only `Offline`.
@@ -920,6 +1077,29 @@ export const makeFiles = (
         noEmptyAnswer,
         on(p, (alive) => dataEndOf(p, alive)),
       ),
+    // Keeps the system from forgetting a folder until what it answers is run.
+    // An answer that comes once the call was given up on or stopped is let go
+    // of at once.
+    hold: (dir: string): Effect.Effect<Effect.Effect<void>, unknown> =>
+      Effect.suspend(() => {
+        let handle: fs.promises.FileHandle | undefined;
+        let over = false;
+        const close = () => {
+          over = true;
+          void handle?.close().catch(() => undefined);
+        };
+        return checked(
+          [dir],
+          noEmptyAnswer,
+          on(dir, async () => {
+            handle = await fs.promises.open(dir, "r");
+            if (over) close();
+          }),
+        ).pipe(
+          Effect.as(Effect.sync(close)),
+          Effect.onError(() => Effect.sync(close)),
+        );
+      }),
     // A file written a piece at a time: from its start, or after what it
     // holds when `append`.  Each piece is a call of its own.
     writer: (p: string, append: boolean): Effect.Effect<Writer, unknown> =>
@@ -949,6 +1129,7 @@ export const makeFiles = (
         noEmptyAnswer,
         on(from, (alive) => noneLeft(dest, () => fileOps.copy(from, dest, alive))),
       ),
+    copyWhole,
     // A file's SHA-256 in hex, or its SHA-512 in base64, as an update feed
     // lists it.
     hash: (file: string, digest: Digest = "sha256"): Effect.Effect<string, unknown> =>
@@ -989,10 +1170,44 @@ export const makeFiles = (
               if (loss !== undefined) throw loss.error;
               return flushed;
             },
-            FLUSH_MS,
+            { within: FLUSH_MS, flush: true },
           ),
         ),
       ),
+    // Puts the names these files have on their drives, so that a power cut, or
+    // a drive pulled out right after, leaves them there: a rename alone may
+    // stay in memory for half a minute.  Each folder is flushed once, however
+    // many of the files it holds, as one flush takes about as long as a small
+    // file's own; the names of folders this process made on the way to them
+    // are flushed with them.  Does nothing where a folder can't be flushed, as
+    // on Windows.  Fails where the drive does, and `Offline` where it left or
+    // gives no answer: the names may be lost, even where a later flush succeeds.
+    syncNames: (files: ReadonlyArray<string>): Effect.Effect<void, unknown> => {
+      if (platform === "win32") return Effect.void;
+      const dirs = new Set(files.map((file) => path.dirname(file)));
+      for (const dir of tookFolders.keys())
+        if ([...dirs].some((d) => d.startsWith(path.join(dir, path.sep)))) dirs.add(dir);
+      const flush = (dir: string) =>
+        flushes.withPermits(1)(
+          checked(
+            [dir],
+            // A drive that left can answer as one that can't.
+            (flushed) => flushed === "unable",
+            on(dir, () => fileOps.syncFolder(dir), { within: FLUSH_MS, flush: true }),
+          ),
+        );
+      return Effect.forEach(
+        dirs,
+        (dir) =>
+          Effect.suspend(() => {
+            const latest = tookFolders.get(dir);
+            return Effect.map(flush(dir), () => {
+              if (tookFolders.get(dir) === latest) tookFolders.delete(dir);
+            });
+          }),
+        { discard: true },
+      );
+    },
     // Whether its drive is known to have lost some of a file (`sync`).
     isLost: (file: string): Effect.Effect<boolean, unknown> =>
       Effect.suspend(() =>
@@ -1016,6 +1231,48 @@ export const makeFiles = (
 // against a drive that goes mid-make belongs to Host's instance
 // (host.ts), and `dataFolderFiles` is raw.
 export type Files = Omit<ReturnType<typeof makeFiles>, "mkdirFirst">;
+
+// What is under a folder picked in the system's dialog, as a sandboxed app such
+// as the Flatpak reaches it, through the document portal.
+const PICKED = /^\/run\/(?:user\/\d+|flatpak)\/doc\//;
+/** Tells whether a folder's drive was pulled out and put back while something ran there. */
+export interface Mounting {
+  // Whether the folder is on another mounting of a drive than it was; not when
+  // nothing is there.
+  readonly another: Effect.Effect<boolean, unknown>;
+  // Run once nothing asks any more.
+  readonly end: Effect.Effect<void>;
+}
+/**
+ * Which mounting `folder` is on, to be asked again.  By the device number, which
+ * the OS gives no two mounts at once, but the document portal gives one to all
+ * that lies under it, whatever drive that is on.  There it is the folder's own
+ * number, which the portal makes from the real device and folder; since FAT and
+ * exFAT number a folder anew once the system forgot it, the folder is held open;
+ * where the system refuses that, the device number is all there is.
+ */
+export const mountingOf = (
+  files: Pick<Files, "stat" | "hold">,
+  folder: string,
+): Effect.Effect<Mounting, unknown> =>
+  Effect.uninterruptibleMask((restore) =>
+    Effect.gen(function* () {
+      const held = PICKED.test(folder)
+        ? yield* Effect.catchIf(
+            restore(files.hold(folder)),
+            (e) => !isOffline(e),
+            () => Effect.succeed(undefined),
+          )
+        : undefined;
+      const sign = Effect.map(files.stat(folder), (st) => (held === undefined ? st?.dev : st?.id));
+      const end = held ?? Effect.void;
+      const began = yield* Effect.onError(restore(sign), () => end);
+      return {
+        another: Effect.map(sign, (is) => is !== undefined && began !== undefined && is !== began),
+        end,
+      };
+    }),
+  );
 
 // The service with no guard, for the core's own data folder, which is
 // never on a network share (ARCHITECTURE.md, Daemon), the app's install

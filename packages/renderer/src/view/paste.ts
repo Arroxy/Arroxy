@@ -36,6 +36,13 @@ export const pasteRows = (paste: ReadonlyArray<Add>, tasks: ReadonlyArray<Task>)
       .toSorted((p, q) => (p.inputIndex ?? 0) - (q.inputIndex ?? 0)),
   );
 
+/**
+ * Whether the core found that the person has the link's item, or has it in Downloads, and so left
+ * it unticked, its task marked to download again once ticked.
+ */
+export const marksCopy = (t: Task) =>
+  (t.spec.choices as { readonly duplicates?: unknown } | undefined)?.duplicates === "again";
+
 /** Whether the paste is one link, whose buttons its row holds, not several, whose buttons the paste holds. */
 export const pasteIsOne = (paste: ReadonlyArray<Add>) =>
   paste.length === 1 && paste[0]!.spec.inputs.length === 1;
@@ -213,8 +220,8 @@ const standing = (last: Sent | undefined, showing: string | undefined): Sent | u
  * too, and a change is written to every add of the paste
  * (`useLayerWrites`). `profile` writes the adds' profile, which then covers
  * every link of the paste; before a paste it is held, and the next look-up
- * names it. `remember` keeps, for each link's site, the profile its
- * download reads once the writes before it land.
+ * names it. `back` takes the picked one away, so each link gets what its line
+ * gives.
  *
  * `lookUp` runs a look-up, `run`, with the options it sends; `aside`, one
  * from elsewhere than the bar, such as Several links. A change made while
@@ -237,10 +244,13 @@ const standing = (last: Sent | undefined, showing: string | undefined): Sent | u
  * waits for that and says whether every change got there. Where one didn't,
  * a toast has said so and the Download isn't to go. `lost` counts those, for
  * a press that waits for more than the options.
+ *
+ * `inCore`: the adds the core holds, where `paste` leaves out one being cleared.
  */
 export function usePasteOptions(
   paste: ReadonlyArray<Add>,
   s: Pick<Store, "getAdd" | "connection">,
+  inCore: ReadonlyArray<Add> = paste,
 ) {
   const first = paste[0];
   // The paste and the draft now, for what reads them after an await.
@@ -321,8 +331,8 @@ export function usePasteOptions(
     return () => {
       current = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `s` changes each render; only the add, the paste's events and the connection matter
-  }, [awaited, paste, ready]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `s` changes each render; only the add, which adds there are and the connection matter
+  }, [awaited, inCore.map((a) => a.ref.key).join(), ready]);
   // Whether the paste's adds hold what the bar shows: not while it shows the options for links
   // still being looked up, or the paste may be theirs.
   const held = own
@@ -360,13 +370,10 @@ export function usePasteOptions(
       ? layer.onChange
       : (next: Options) => setDraft(last ? { ...draft, ...layerPatch(values, next) } : next),
     profile: own ? writeProfile : (key: string) => setPicked(key),
-    // One picked for links still being looked up is what the box beside it shows.
-    remember: () => {
-      if (own || over)
-        layer.write({
-          ...(over && picked !== undefined ? { profile: picked } : {}),
-          remember: true,
-        });
+    back: () => {
+      if (!own) return setPicked(undefined);
+      wrote.current = undefined;
+      layer.write({ inheritProfile: true });
     },
     named: own
       ? (sincePicked ?? writing ?? pasteNames)
@@ -448,10 +455,16 @@ export const pasteFolders = (
 
 type Row = {
   readonly value?: unknown;
+  /** On the subtitle languages alone: what every choice about subtitles comes to. */
+  readonly subtitles?: {
+    readonly value?: unknown;
+    readonly layer?: string;
+    readonly beneath?: { readonly value?: unknown };
+  };
   readonly layer?: string;
   readonly source?: string;
   readonly own?: object;
-  readonly inactive?: unknown;
+  readonly inactive?: { readonly code?: string };
   readonly beneath?: {
     readonly value?: unknown;
     readonly layer?: string;
@@ -479,6 +492,44 @@ export const pasteMixed = (plans: ReadonlyArray<Planned>): ReadonlySet<string> =
         mixed.add(k);
     }
   return mixed;
+};
+
+/**
+ * What a link's profile gives a choice beneath the paste's own value: the
+ * subtitle languages as every choice about subtitles leaves them, none where
+ * they are off; undefined where the link's `choices` have no value for it.
+ */
+export const profileGives = (key: string, choices: object | undefined): unknown => {
+  const row = (choices as { readonly [k: string]: Row | undefined } | undefined)?.[key];
+  const r = (key === "subtitles.languages" ? row?.subtitles : undefined) ?? givenOf(row);
+  const v = r?.layer === "add" ? r.beneath?.value : r?.value;
+  return v === "off" ? [] : v;
+};
+
+// Whether a link has no use for the choice, whatever is picked, as a song for subtitles.
+const unused = (key: string, choices: object | undefined) =>
+  (choices as { readonly [k: string]: Row | undefined } | undefined)?.[key]?.inactive?.code ===
+  "not_for_kind";
+
+/**
+ * Whether the profiles of the paste's links give a choice different values
+ * (`profileGives`), as where their sites have profiles of their own: a pick
+ * equal to the first link's is then a change for another. A link that has no
+ * use for the choice doesn't count. `resolved` is what
+ * a link's task resolved, once its look-up told its library type; else its
+ * plan's own choices are read.
+ */
+export const pasteVaried = (
+  plans: ReadonlyArray<Planned>,
+  resolved: (plan: Planned) => object | undefined,
+): ((key: string) => boolean) => {
+  // Read at the first question, which few draws of a bar with thousands of links ask.
+  let links: ReadonlyArray<object | undefined> | undefined;
+  return (key) => {
+    links ??= pastePlans(plans).map((q) => resolved(q) ?? q.choices);
+    const first = profileGives(key, links[0]);
+    return links.some((c) => !unused(key, c) && !same(first, profileGives(key, c)));
+  };
 };
 
 // What a link's plan offers to save: each profile action and Make this your default, by what it changes.
@@ -571,6 +622,16 @@ export const pasteFigures = (paste: ReadonlyArray<Add>): Figures | undefined => 
       ? { keeps: fs[0]!.keeps }
       : {}),
   } as Figures;
+};
+
+/** How many links the paste holds, those its adds left out too, whether or not the core has sent its figures. */
+export const linksOf = (paste: ReadonlyArray<Add>): number =>
+  pasteFigures(paste)?.links ?? paste.reduce((n, a) => n + a.spec.inputs.length, 0);
+
+/** How many of the paste's links its adds took, each a row until it is removed; undefined until the core has sent its figures. */
+export const linksTaken = (paste: ReadonlyArray<Add>): number | undefined => {
+  const f = paste.every((a) => a.paste !== undefined) ? pasteFigures(paste) : undefined;
+  return f && f.links - f.notAdded;
 };
 
 /** A pasted link the add left out: its number, its link, and the row it repeats, if it does. */

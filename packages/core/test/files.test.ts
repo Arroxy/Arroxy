@@ -4,7 +4,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { describe, expect, it, vi } from "@effect/vitest";
 import { Effect, Fiber } from "effect";
-import { fileOps, LostBytes, makeFiles, Offline } from "../src/files.ts";
+import { fileOps, type FileStat, LostBytes, makeFiles, mountingOf, Offline } from "../src/files.ts";
 
 // What Windows answers a rename of a file another program holds open, as
 // antivirus and the search indexer do for a moment.  Hand-written, modeled
@@ -305,3 +305,45 @@ describe.skipIf(process.platform === "win32")("on POSIX", () => {
       }).pipe(Effect.scoped),
   );
 });
+
+// Bug: a stick pulled out and put back below a folder picked in the Flatpak's
+// dialog wasn't noticed, since the document portal gives one device number to all
+// that lies under it, so a cut file could be called finished.
+it.effect(
+  "a drive put back is told from the one pulled out by its device number, and in a picked folder by the work folder's own, which stays as long as it is held open",
+  () =>
+    Effect.gen(function* () {
+      const asked = (folder: string, was: string, is: string) =>
+        Effect.gen(function* () {
+          let id = was;
+          let held = 0;
+          const on = yield* mountingOf(
+            {
+              hold: () => Effect.sync(() => (held++, Effect.sync(() => void held--))),
+              stat: () => Effect.sync(() => ({ id, dev: Number(id.split(":")[0]) }) as FileStat),
+            },
+            folder,
+          );
+          const whileAsked = held;
+          id = is;
+          const another = yield* on.another;
+          yield* on.end;
+          return { another, whileAsked, after: held };
+        });
+      const picked = "/run/user/1000/doc/e8c28a4c/Media/STICK/.arroxy-t_1";
+      expect(yield* asked(picked, "63:7", "63:9")).toEqual({
+        another: true,
+        whileAsked: 1,
+        after: 0,
+      });
+      expect(yield* asked(picked, "63:7", "63:7")).toMatchObject({ another: false });
+      const own = "/media/ann/STICK/.arroxy-t_1";
+      expect(yield* asked(own, "40:7", "41:7")).toMatchObject({ another: true });
+      // FAT may number it anew, with nothing to hold it.
+      expect(yield* asked(own, "40:7", "40:9")).toEqual({
+        another: false,
+        whileAsked: 0,
+        after: 0,
+      });
+    }),
+);

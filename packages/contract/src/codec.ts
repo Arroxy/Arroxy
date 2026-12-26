@@ -15,9 +15,10 @@
 //             keeping its code and message, so one newer value never fails
 //             the record, page or event around it, nor blanks a screen.
 //
-// Only enums and unions differ between the two; a struct, array or optional
-// key is the same constructor applied to each side.  A field may be a plain
-// schema when it is the same on both sides (ids, strings, numbers).
+// Only enums, unions and a shortcut's key (writes.ts, `Hotkey`) differ
+// between the two; a struct, array or optional key is the same constructor
+// applied to each side.  A field may be a plain schema when it is the same
+// on both sides (ids, strings, numbers).
 
 import { Schema, SchemaTransformation } from "effect";
 import { tagMessages } from "./tags.ts";

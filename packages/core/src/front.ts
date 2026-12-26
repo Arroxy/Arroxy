@@ -67,7 +67,7 @@ import {
   withoutActions,
 } from "@arroxy/contract/records";
 import { enumInfos, served } from "@arroxy/contract/served";
-import { type Area, offIn, partsOff, withoutOff } from "@arroxy/contract/areas";
+import { type Area, offChoice, offIn, partsOff, withoutOff } from "@arroxy/contract/areas";
 import type { Opened } from "@arroxy/os/opening";
 import { choiceMessages, settingFields } from "@arroxy/contract/values";
 import {
@@ -79,8 +79,11 @@ import {
   type WatchedRef,
   type WatchScope,
 } from "./entries.ts";
+import { isLineSetting } from "./link-profiles.ts";
 import { type Behind, type Change, type Hub, isBehind, type Logged } from "./hub.ts";
 import { madeKinds, uses } from "./kindUses.ts";
+import { type Log, sitesIn } from "./log.ts";
+import { linesOf } from "./lyrics.ts";
 import {
   isResultKey,
   type ItemKey,
@@ -96,6 +99,7 @@ import {
   everyDefaults,
   type Item as SettingsItem,
   notBuiltSettings,
+  ownToolNotice,
   resetToolAction,
   type Settings,
   settingKeys,
@@ -128,6 +132,7 @@ import {
   type Tasks,
   type TaskWhere,
   taskWhereFields,
+  leadOutput,
   listedState,
   type WriteResult,
   isTaskSort,
@@ -148,12 +153,12 @@ import type { InstallCommand } from "./install-commands.ts";
 import { type Audience, isPersonsClient } from "./asks.ts";
 import type { HostNotice, ImportOutcome, ImportQuestion, ImportTicked, SetupLine } from "./host.ts";
 import { SIGN_INS } from "./old-data.ts";
-import { wearAurora, wearOwn } from "./old-look.ts";
+import { lookKeys, wearAurora, wearOwn } from "./old-look.ts";
 import { lengthOf, LONGEST_RECORD, MESSAGE_ROOM } from "./messages.ts";
 import { placeOfToken, tokenOf } from "./page-token.ts";
 import type { GoBackStep } from "./go-back.ts";
 import type { ReleaseNotes } from "./release-notes.ts";
-import { makeRecentDownloads } from "./recentDownloads.ts";
+import { makeRecentDownloads, WEEK } from "./recentDownloads.ts";
 import { makeVotes, type Votes } from "./votes.ts";
 import type { Feedback } from "./feedback.ts";
 import { randomId } from "./ids.ts";
@@ -195,7 +200,8 @@ const notBuilt = (path: Path, what: string, code = "not_built"): Refusal => ({
 
 // An input that is a file on disk, which no release builds: refused at that input, in a code
 // of its own so every client says to give a link, not that something is "not built".
-const fileNotBuilt = (path: Path) => notBuilt(path, "a file on disk as an input", "file_not_built");
+const fileNotBuilt = (path: Path) =>
+  notBuilt(path, "a file on your computer as an input", "file_not_built");
 
 // What `add` refuses of its inputs, at `at`, before it reads anything; the
 // plan of an add refuses the same, as the plan of an add that would be
@@ -239,7 +245,7 @@ const draftNotBuilt = (draft: Obj, at: Path) => {
 export const isRefusal = (e: unknown): e is Refusal =>
   typeof e === "object" &&
   e !== null &&
-  ["unsupported", "invalid", "stale", "not_built"].includes(
+  ["unsupported", "invalid", "stale", "not_built", "disk_full"].includes(
     (e as { _tag?: unknown })._tag as string,
   );
 
@@ -394,19 +400,26 @@ const comparePlaces = (p: RowPlace, q: RowPlace) => {
 const OFFERED_WITHIN = "2 seconds";
 // How often a watch of the queue sends a change that only moved progress.
 const QUEUE_PROGRESS_EVERY = 1_000_000;
-// How long a watch rests after a batch whose work took `took`, both in µs:
-// four times as long, and not at all after a quick one, as nearly every batch
-// is.  Why: what one change moved may take a read of every download there is
-// to tell, a tenth of a second with thousands, and seconds where the disk's
-// reads are dear.  Watches that did it again after each change took the core's
-// whole time: a Pause of 200 took over half a minute, downloads didn't start
-// and small calls waited for seconds.  At most 2 s, which is as old as a count
-// a window shows may get while downloads start and finish.  What a rest is longer than
-// `REST_KEPT` ends with a client's write (`pressed`), whose person waits to see
-// it; so much holds even then, since a client may write once for each of many
-// downloads.  All that changes during a rest is one batch.
+// How long a watch rests after a batch, `took` being its work since the last
+// rest, both in µs: four times as long, and not at all while that is little, as
+// after nearly every batch.  Why: what one change moved may take a read of every
+// download there is to tell, a tenth of a second with thousands, and seconds
+// where the disk's reads are dear.  Watches that did it again after each change
+// took the core's whole time: a Pause of 200 took over half a minute, downloads
+// didn't start and small calls waited for seconds.  Quick batches in a row count
+// together (`unrested`), since a Resume of a thousand logs hundreds of them.  At
+// most 2 s, which is as old as a count a window shows may get while downloads
+// start and finish.  What a rest is longer than `REST_KEPT` ends with a client's
+// write (`pressed`), whose person waits to see it; so much holds even then, since
+// a client may write once for each of many downloads, but only as far as the last
+// batch was long itself.  All that changes during a rest is one batch.
 const restAfter = (took: number) => (took < 50_000 ? 0 : Math.min(4 * took, 2_000_000));
 const REST_KEPT = 500_000;
+// How many tasks a set holds before its count waits for the answers to
+// clients' writes (`answered`), and the turns it gives up for the last one to
+// go out once its write is done.
+const COUNT_WAITS = 500;
+const ANSWER_TURNS = 8;
 // The most tasks one write puts ahead of what its watchers still have to
 // read (`wrote`): more than a person picks one by one.
 const AHEAD = 64;
@@ -438,6 +451,8 @@ export const makeFront = (deps: {
   readonly settings: Settings;
   readonly signIns: SignIns;
   readonly hub: Hub;
+  // What Arroxy did and what went wrong (log.ts), which the diagnostics carry.
+  readonly log: Pick<Log, "tell" | "recent">;
   // The core's database, for the one Reset Arroxy under way (reset.ts).
   readonly resetSql?: SqlClient.SqlClient;
   // What Sites keeps of accounts sites refused goes with a reset's sign-ins.
@@ -552,6 +567,8 @@ export const makeFront = (deps: {
     ) => Effect.Effect<boolean>;
     // Reset Arroxy takes `part`: what was still to come over of it stays behind.
     readonly leave: (part: typeof ResetPart.strict.Type) => Effect.Effect<void>;
+    // Old downloads are being brought over right now, beside the answer.
+    readonly bringing: () => boolean;
   };
   // The newer Arroxy Host's update check found, and how this install takes it.
   readonly update: () => AppUpdate | undefined;
@@ -569,6 +586,8 @@ export const makeFront = (deps: {
   readonly settingsChanged: Effect.Effect<void>;
   // The setting `library.look_in` changed (Library's `lookInChanged`).
   readonly lookInChanged?: Effect.Effect<void>;
+  // A device's look was picked (Host's `lookPicked`).
+  readonly lookPicked?: Effect.Effect<void>;
   // The `browser` or `cookies_file` setting moved where a sign-in comes from.
   readonly signInSourceChanged: Effect.Effect<void>;
   // An item's thumbnail, from Sites' cache or fetched on the route (see docs/adr/0011-every-request-on-the-users-route.md).
@@ -608,6 +627,7 @@ export const makeFront = (deps: {
   readonly results: Pick<
     Library,
     | "resultRecord"
+    | "lyricsText"
     | "selectResults"
     | "pageResults"
     | "groupResults"
@@ -658,8 +678,9 @@ export const makeFront = (deps: {
     (update?.phase === "downloading" && update.hold === undefined) ||
     tools.some((t) => t.progress !== undefined);
   // Sleep when done (whenDone.ts).  What a write leaves for after its
-  // answer's check, such as a removal's trashing or an import, runs inside
-  // `busy`, which counts as going on.
+  // answer's check, such as a removal's trashing or an import, and a Reset
+  // Arroxy a start finishes run inside `busy`, which counts as going on.  Old
+  // downloads come over beside the import's answer, so Host says while they do.
   let filing = 0;
   const busy = <A, E, R>(self: Effect.Effect<A, E, R>) =>
     Effect.acquireUseRelease(
@@ -673,7 +694,7 @@ export const makeFront = (deps: {
     outlook: () => ({
       tasks: tasks.dues(),
       setup: settingUp(deps.tools(), deps.updateState?.()),
-      files: filing > 0,
+      files: filing > 0 || deps.upgradeImport?.bringing() === true,
     }),
   });
   // Sleep when done's offer: Don't sleep while it is on, else itself where
@@ -1256,7 +1277,9 @@ export const makeFront = (deps: {
           Object.entries(shippedFor(t)).filter(([k]) => !offParts.choices.has(k)),
         ),
       })),
-      uses: madeKinds.map((kind) => ({ kind, choices: uses(kind, servedChoices) })),
+      uses: madeKinds
+        .filter((kind) => !offChoice(offParts, "kind", kind))
+        .map((kind) => ({ kind, choices: uses(kind, servedChoices) })),
       notBuilt: {
         choices: servedChoices.filter((k) => !isBuilt(k)),
         settings: [...notBuiltSettings].filter((k) => !offParts.settings.has(k)),
@@ -1273,6 +1296,10 @@ export const makeFront = (deps: {
 
   // Clients' recent crashes, which the diagnostics carry (crashes.ts).
   const crashes = makeCrashes();
+  // The most lines of the log a client reads, and those a report carries, of
+  // the last week alone: what was removed long ago is no one's to send.
+  const LOG_READ = 500;
+  const LOG_SENT = 50;
   // What a person sends to get help, redacted whole.  Its revision
   // is its content's hash, so two answers with one revision say the same.
   const recentDownloads = makeRecentDownloads({
@@ -1285,10 +1312,15 @@ export const makeFront = (deps: {
           (r as { readonly fetched?: { readonly engine: string } } | undefined)?.fetched?.engine,
       ),
   });
-  const diagnosticsBody = (about?: string) =>
+  const diagnosticsBody = (lines: number, since?: Micros, about?: string) =>
     Effect.map(
-      Effect.all([deps.notices("none"), deps.diagnostics, recentDownloads(about)]),
-      ([told, host, recent]) => ({
+      Effect.all([
+        deps.notices("none"),
+        deps.diagnostics,
+        recentDownloads(about),
+        deps.log.recent(lines, since),
+      ]),
+      ([told, host, recent, log]) => ({
         host,
         recent,
         body: deps.redact({
@@ -1329,10 +1361,11 @@ export const makeFront = (deps: {
                   times: c.times,
                 })),
               }),
+          ...(log.length === 0 ? {} : { log }),
         }),
       }),
     );
-  const diagnosticsRecord = Effect.map(diagnosticsBody(), ({ host, body }) => ({
+  const diagnosticsRecord = Effect.map(diagnosticsBody(LOG_READ), ({ host, body }) => ({
     _tag: "diagnostics",
     ref: { _tag: "diagnostics" },
     revision: createHash("sha256").update(JSON.stringify(body)).digest("hex").slice(0, 16),
@@ -1345,8 +1378,8 @@ export const makeFront = (deps: {
   // What a report to the maintainers carries beside the person's words:
   // `get` shows it and a send builds its body from the same record,
   // so what leaves is what was shown.  The diagnostics are the record above
-  // as text, less each tool's download progress, which moves every second
-  // while a tool sets up.  Absent where the core has no address for feedback.
+  // as text, its log cut to the newest lines of the last week, and less each
+  // tool's download progress, which moves every second while a tool sets up.  Absent where the core has no address for feedback.
   //
   // **What was shown is what goes:** the last answers are kept, by the ref
   // and the revision a send names them by, and that one is sent, whatever
@@ -1367,7 +1400,7 @@ export const makeFront = (deps: {
     Effect.gen(function* () {
       if (deps.feedback === undefined) return undefined;
       const ref = { _tag: "feedback", ...(about === undefined ? {} : { about }) };
-      const { host, body, recent } = yield* diagnosticsBody(about);
+      const { host, body, recent } = yield* diagnosticsBody(LOG_SENT, (yield* now) - WEEK, about);
       const language =
         (yield* settings.languageOf(session.device)) ??
         Intl.DateTimeFormat().resolvedOptions().locale;
@@ -1392,9 +1425,17 @@ export const makeFront = (deps: {
         ),
       };
       const rows = body.recent ?? [];
-      const sites = {
-        named: [...new Set(rows.flatMap((r) => (r.site === undefined ? [] : [r.site])))],
-        ...(rows.some((r) => r.site === undefined) ? { others: true as const } : {}),
+      const inLog = sitesIn(body.log ?? []);
+      const sites: { readonly named: ReadonlyArray<string>; readonly others?: true } = {
+        named: [
+          ...new Set([
+            ...rows.flatMap((r) => (r.site === undefined ? [] : [r.site])),
+            ...inLog.named,
+          ]),
+        ],
+        ...(inLog.others || rows.some((r) => r.site === undefined)
+          ? { others: true as const }
+          : {}),
       };
       // What a send's screenshots may be and the contact the last report
       // carried: part of the record, but not of its revision, which only the
@@ -1473,7 +1514,7 @@ export const makeFront = (deps: {
                 link: l.link,
               })),
             }),
-        ...(rows.length === 0 ? {} : { sites }),
+        ...(sites.named.length === 0 && sites.others === undefined ? {} : { sites }),
         ...(contact === undefined ? {} : { contact }),
         images,
       };
@@ -1816,6 +1857,22 @@ export const makeFront = (deps: {
       ? "No thumbnail: it couldn't be fetched"
       : `No thumbnail: the site answered HTTP ${status}`;
   };
+  // A song's words, read from its file outside any snapshot, since its drive
+  // may be slow to answer.
+  const lyricsRecord = (ref: Obj) =>
+    Effect.map(deps.results.lyricsText(String(ref["result"])), (text) =>
+      text === undefined
+        ? absent(ref, "lyrics")
+        : {
+            _tag: "lyrics",
+            ref,
+            revision: createHash("sha256").update(text).digest("hex"),
+            message: "A song's lyrics",
+            notices: [],
+            actions: [],
+            lines: linesOf(text),
+          },
+    );
   // An item's thumbnail, its bytes base64.  None known, or none Sites can
   // fetch now, a hold or a failure, reads as absent with its reason in
   // words, since a picture is never a step a person waits on.
@@ -1869,7 +1926,17 @@ export const makeFront = (deps: {
       ref: { _tag: "import" },
       revision: createHash("sha256").update(JSON.stringify(q)).digest("hex").slice(0, 16),
       message: q.answered === true ? notices.old_data_came.message : actions.preview_import.message,
-      notices: [],
+      // The person's own tools it would bring, told where they pick what comes.
+      notices:
+        q.answered === true
+          ? []
+          : q.groups.flatMap((g) =>
+              g.changes.flatMap((c) =>
+                c.on === "setting" && c.key.startsWith("tools.") && typeof c.value === "string"
+                  ? [{ ...ownToolNotice(c.key.slice("tools.".length), c.value, 0), actions: [] }]
+                  : [],
+              ),
+            ),
       actions:
         q.answered === true
           ? []
@@ -1985,11 +2052,12 @@ export const makeFront = (deps: {
       };
     });
 
-  // A thumbnail, the diagnostics and the schema hold no rows; every other
+  // A thumbnail, a song's lyrics, the diagnostics and the schema hold no rows; every other
   // record is read in one snapshot, as `recordOf` reads it.
   const get = (ref: Obj, session: Session) => {
     const tag = ref["_tag"];
     if (tag === "thumbnail") return thumbnailRecord(ref);
+    if (tag === "lyrics") return lyricsRecord(ref);
     if (tag === "site_page") return sitePageRecord(ref);
     if (tag === "search_suggestions") return suggestionsRecord(ref);
     if (tag === "diagnostics") return diagnosticsRecord;
@@ -2335,6 +2403,24 @@ export const makeFront = (deps: {
       return { choices: kept, checked: checked as Checked };
     });
 
+  // Refuses a draft under a profile there is none of, as the add or the edit
+  // it drafts would skip it, naming those there are.  A hidden one plans.
+  const checkProfile = (key: unknown, at: Path) =>
+    Effect.gen(function* () {
+      if (typeof key !== "string" || (yield* settings.used(key, 0)) !== undefined) return;
+      return yield* refuse({
+        _tag: "invalid",
+        message: refusals.invalid.message,
+        problems: [
+          {
+            path: [...at, "profile"],
+            ...said("not_found"),
+            allowed: yield* settings.profileKeys(),
+          },
+        ],
+      });
+    });
+
   const plan = (p: Obj, session: Session) =>
     Effect.gen(function* () {
       const offer = p["offer"] as Obj | undefined;
@@ -2361,6 +2447,7 @@ export const makeFront = (deps: {
         ]);
         const drafted = draftNotBuilt(of, ["of"]);
         if (drafted !== undefined) return yield* refuse(drafted);
+        yield* checkProfile(of["profile"], ["of"]);
         req = {
           _tag: "add",
           draft: { ...draft, ...(c.choices === undefined ? {} : { choices: c.choices }) },
@@ -2387,6 +2474,8 @@ export const makeFront = (deps: {
             "patch",
             "choices",
           ]);
+          if (ref["_tag"] === "task" || ref["_tag"] === "add")
+            yield* checkProfile(patch["profile"], ["of", "batch", n, "patch"]);
           items.push({
             ref,
             patch: { ...patch, ...(c.choices === undefined ? {} : { choices: c.choices }) },
@@ -2494,8 +2583,8 @@ export const makeFront = (deps: {
     | { readonly _tag: "resultRemove"; readonly target: string | Obj; readonly item: Item }
   );
 
-  // `open`: a done task's main file, the first file of its record's media
-  // output, or a result's (Library's `mainFile`), in its app, on the core's
+  // `open`: a done task's main file, the first file of its record's
+  // `leadOutput`, or a result's (Library's `mainFile`), in its app, on the core's
   // own computer alone.  Opened is a change; the file revealed instead is
   // unchanged, and any other answer refused, each with its reason
   // (`not_opened`); a result never recorded, or removed, is `not_found`.
@@ -2526,12 +2615,17 @@ export const makeFront = (deps: {
         const rec = yield* tasks.taskRecord(x.ref.id, false);
         if (rec === undefined) return notFound;
         if ((rec["state"] as Obj | undefined)?.["_tag"] !== "done") return not("not_done");
-        // Its result's file on a drive unplugged is offline, never gone.
-        if ((rec["result"] as Obj | undefined)?.["state"] === "offline") return not("offline");
-        // A subtitles-only task's media is an output per track, one left out
+        // Its file on a drive unplugged is offline, never gone.
+        const transcript = rec["transcript"] as Obj | undefined;
+        const held = transcript ?? (rec["result"] as Obj | undefined);
+        if (held?.["state"] === "offline") return not("offline");
+        // A transcript's own task lists the download it stands beside too.  A
+        // subtitles-only task's media is an output per track, one left out
         // having no file.
+        const lead = leadOutput(rec["summary"] as Parameters<typeof leadOutput>[0]);
+        if (lead === "transcript" && transcript === undefined) return not("no_file");
         file = (rec["outputs"] as ReadonlyArray<Obj>)
-          .filter((o) => o["output"] === "media")
+          .filter((o) => o["output"] === lead)
           .flatMap((o) => o["files"] as ReadonlyArray<unknown>)[0];
       }
       if (typeof file !== "string") return not("no_file");
@@ -2984,8 +3078,7 @@ export const makeFront = (deps: {
           },
           images,
           about,
-          // A vote goes as feedback, and is none.
-          ref["_tag"] === "vote" ? "none" : audienceOf(session),
+          ref["_tag"] === "vote" ? undefined : audienceOf(session),
         );
         if (sent._tag === "not_sent") {
           const params = { minutes: Math.ceil((sent.seconds ?? 0) / 60) };
@@ -3389,6 +3482,7 @@ export const makeFront = (deps: {
           "clear",
           "restore",
           "remember",
+          "inheritProfile",
           "speedLimit",
           "schedule",
         ];
@@ -3730,9 +3824,10 @@ export const makeFront = (deps: {
   // brings one task after another in line with what is wanted, and those it
   // hadn't reached would never follow.  Only the daemon's stop ends it.
   // What it stored by then stands, and the next start follows it: settings,
-  // a queue's or an add's want whole, a set's as far as it came; a search or
-  // a send it cut isn't taken up again.  It runs in a fiber of its own, so
-  // it wraps the locks it takes, which are a fiber's.
+  // a queue's or an add's want and a set's Pause or Resume whole, a set's
+  // other writes as far as they came; a search or a send it cut isn't taken
+  // up again.  It runs in a fiber of its own, so it wraps the locks it takes,
+  // which are a fiber's.
   const whole = <A, E>(self: Effect.Effect<A, E>) =>
     Effect.uninterruptible(
       Effect.raceFirst(
@@ -3951,13 +4046,7 @@ export const makeFront = (deps: {
       for (const [n, item] of batch.entries()) planned.push(yield* planItem(item, n, removing));
 
       for (const [n, x] of planned.entries())
-        if (
-          x._tag === "task" &&
-          "where" in x.ref &&
-          x.ref.where.reach !== undefined &&
-          (yield* tasks.writeItem(x.ref, x.patch, undefined, session, true)).misfit
-        )
-          return yield* refuse(misfit(n));
+        if (x._tag === "task" && tasks.misfits(x.ref, x.patch)) return yield* refuse(misfit(n));
 
       // From the check to the last write: an atomic call holds every task
       // it reaches, so no engine change lands between them.
@@ -4112,15 +4201,19 @@ export const makeFront = (deps: {
                   const moved = w.results.filter(
                     (r) => r.outcome === "changed" || r.outcome === "created",
                   );
-                  // A site's profile and a device's own move a paste's
-                  // waiting links (tasks.ts, `followProfiles`), and so does
-                  // a profile's removal, which forgets it on its sites.
+                  // A line and a device's own profile move a paste's waiting
+                  // links (tasks.ts, `followProfiles`), and so does a
+                  // profile's removal, which switches its lines off.  A
+                  // device's other settings move none: they are changed
+                  // often, and thousands of links may wait.
                   return Effect.all([
                     moved.some(
                       (r) =>
                         r.layer !== undefined ||
                         r.ref["_tag"] === "site" ||
-                        r.ref["_tag"] === "device",
+                        (r.ref["_tag"] === "device" &&
+                          r.changed.some(([k]) => k === "activeProfile" || k === "oneProfile")) ||
+                        (r.ref["_tag"] === "setting" && isLineSetting(r.ref["key"])),
                     ) || w.results.some((r) => r.outcome === "hidden")
                       ? // Run once an atomic edit's task locks are let go, since
                         // it takes the locks of a paste's waiting tasks itself.
@@ -4135,6 +4228,13 @@ export const makeFront = (deps: {
                       (r) => r.ref["_tag"] === "setting" && r.ref["key"] === "library.look_in",
                     )
                       ? (deps.lookInChanged ?? Effect.void)
+                      : Effect.void,
+                    moved.some(
+                      (r) =>
+                        r.ref["_tag"] === "device" &&
+                        r.changed.some(([k]) => lookKeys.includes(String(k))),
+                    )
+                      ? (deps.lookPicked ?? Effect.void)
                       : Effect.void,
                     moved.some(
                       (r) =>
@@ -4340,7 +4440,10 @@ export const makeFront = (deps: {
             // A crash conflicts with nothing, so the item's revision is
             // never checked; a dry run keeps nothing.
             const crash = (x.item.patch as { readonly crash?: CrashReport } | undefined)?.crash;
-            if (crash !== undefined && !dryRun) crashes.record(crash, session.client, yield* now);
+            if (crash !== undefined && !dryRun) {
+              crashes.record(crash, session.client, yield* now);
+              yield* deps.log.tell({ of: "crash", client: session.client });
+            }
             const after = yield* diagnosticsRecord;
             results.push({
               ref: x.item.ref,
@@ -4554,6 +4657,7 @@ export const makeFront = (deps: {
             });
             return run;
           }),
+        removing,
       );
       if (recheckAfter) yield* tasks.recheckVersions;
       return done;
@@ -4769,13 +4873,24 @@ export const makeFront = (deps: {
         const w = yield* taskWhere(where, ["of"]);
         const got = yield* tasks.page(w, taskSort ?? "added", after, limit, reverse);
         if (got === undefined) return yield* notAPage();
-        const { records, held } = yield* filled(got.rows, (r) => tasks.taskRecord(r.t.id, false));
+        // With none of their fields asked for, the page's downloads are answered
+        // from their rows, no record worked out for them: a client that only asks
+        // which ones the set names.
+        const { records, held } = yield* filled(got.rows, (r) =>
+          fields?.length === 0
+            ? Effect.succeed({
+                _tag: "task",
+                ref: { _tag: "task", id: r.t.id },
+                revision: String(r.t.revision),
+              })
+            : tasks.taskRecord(r.t.id, false),
+        );
         // The set's total and actions come on its first page (`find`).
         return page(records, {}, held < got.rows.length ? got.rows[held - 1]!.token : got.next);
       }
       if (of["_tag"] === "add" && where !== undefined)
         return yield* pageOf(yield* tasks.addPlaces(yield* addSetOf(where, ["of"])), (k) =>
-          tasks.addRecord(k),
+          tasks.addRecord(k, false, fields),
         );
       if (of["_tag"] === "task" || of["_tag"] === "add") {
         const r = yield* recordOf(of as TaskOrAdd, false, session);
@@ -5543,6 +5658,11 @@ export const makeFront = (deps: {
         // What the batch under way has cost (`restAfter`): the watch's own
         // work, never a wait for its client to take what it sends.
         let worked = 0;
+        // The work of the batches before it that neither a rest nor the time
+        // between them, at the rate of a rest, has paid off, and when the last
+        // of them ended.
+        let unrested = 0;
+        let batchEnded = 0;
         // The writes seen as it began: one since may have changed what it
         // didn't read.
         let seen = 0;
@@ -5553,14 +5673,18 @@ export const makeFront = (deps: {
               Effect.map(now, (to) => void (worked += to - from)),
             ),
           );
+        const rest = (us: number) => Effect.sleep(Duration.micros(BigInt(us)));
         // Comes after a batch, never before one, so a change after a quiet
         // moment is sent at once.  The log keeps what comes meanwhile, and a
         // stop ends the rest.
         const restAfterBatch = (es: ReadonlyArray<Logged>) =>
-          Effect.suspend(() => {
-            const pause = restAfter(worked);
+          Effect.flatMap(now, (at) => {
+            const quiet = Math.max(0, at - worked - batchEnded);
+            const took = Math.max(0, unrested - quiet / 4) + worked;
+            const pause = restAfter(took);
+            unrested = pause === 0 ? took : 0;
+            batchEnded = at;
             if (pause === 0) return Effect.void;
-            const rest = (us: number) => Effect.sleep(Duration.micros(BigInt(us)));
             // Once a client's write is done, so that one look tells it, or a
             // while after a long one began, to tell what it did so far.
             const written = Effect.andThen(
@@ -5575,7 +5699,7 @@ export const makeFront = (deps: {
             // wait nearly always while downloads run.
             const kept = es.every((e) => e.change.progress === true)
               ? 0
-              : Math.min(pause, REST_KEPT);
+              : Math.min(restAfter(worked), REST_KEPT);
             return Effect.race(
               Effect.andThen(
                 rest(kept),
@@ -5595,8 +5719,30 @@ export const makeFront = (deps: {
         // (`outsideCounts`), and the whole set's counts only when that moved.
         let lastCounts: string | undefined;
         let lastOutside: string | undefined;
+        // The tasks last counted, sent or not: one that came into the set and
+        // left it again by the time its events are read is in no batch as a
+        // change, though the counts read between the two hold it.
+        let counted: ReadonlySet<string> = new Set();
         const actionsOf = where === undefined ? undefined : yield* tasks.liveActions;
         const outsideOf = where === undefined ? undefined : tasks.outsideCounts(where);
+        // Before a set is counted again: counting thousands takes tens of
+        // milliseconds, all in one turn, so clients' writes under way are
+        // answered first, but for a long one, which holds it `REST_KEPT`.
+        const noneWriting: Effect.Effect<void> = Effect.suspend(() =>
+          pressed.running === 0
+            ? Effect.void
+            : Effect.andThen(Deferred.await(pressed.next), noneWriting),
+        );
+        const answered = Effect.suspend(() =>
+          lastCounts === undefined || counted.size < COUNT_WAITS
+            ? Effect.void
+            : Effect.andThen(
+                pressed.running === 0
+                  ? Effect.void
+                  : Effect.raceAll([noneWriting, rest(REST_KEPT), Deferred.await(stopped)]),
+                Effect.replicateEffect(Effect.yieldNow, ANSWER_TURNS, { discard: true }),
+              ),
+        );
         const actionsEvent = (seq: number, outsideOnly = false) =>
           actionsOf === undefined
             ? Stream.empty
@@ -5621,13 +5767,14 @@ export const makeFront = (deps: {
                       };
                     }),
                   );
+                  counted = c.tasks;
                   lastOutside = c.outside;
                   if (a === undefined) return Stream.empty;
                   lastCounts = c.counts;
                   return Stream.fromEffect(
                     encode(WatchEvent, { _tag: "actions", cursor: cursor(seq), ...a }),
                   );
-                }).pipe(working),
+                }).pipe(working, (counting) => Effect.andThen(answered, counting)),
               );
         // Sends `ms`, each at its event's cursor.  The tasks clients write
         // meanwhile (`wrote`) go before what is left, at the last cursor sent:
@@ -5718,9 +5865,9 @@ export const makeFront = (deps: {
         };
         // A batch of the log's events, those already waiting when the
         // watch takes the next: the records they concern, each once at the
-        // cursor of its newest event, which a resume from any earlier
-        // cursor reads again, then the set's actions, worked out once for
-        // the batch, when a count moved.
+        // cursor of its newest event or an earlier one, from which a resume
+        // reads it again, then the set's actions, worked out once for the
+        // batch, when a count moved.
         const batchOf = (es: ReadonlyArray<Logged>, at: number) =>
           Stream.unwrap(
             Effect.gen(function* () {
@@ -5752,9 +5899,10 @@ export const makeFront = (deps: {
                 const ms = m === undefined ? [] : "ref" in m ? [m] : m;
                 put(ms, e.seq);
                 if (e.change.progress === true) continue;
-                if (ms.length > 0) inside = true;
-                if (ms.length > 0 || (outsideOf !== undefined && e.change.type === "task"))
-                  moved = e.seq;
+                const recount =
+                  ms.length > 0 || (e.change.type === "task" && counted.has(e.change.key));
+                if (recount) inside = true;
+                if (recount || (outsideOf !== undefined && e.change.type === "task")) moved = e.seq;
               }
               if (readBatch !== undefined) {
                 const ms = yield* readBatch(es.map((e) => e.change));
@@ -5768,11 +5916,14 @@ export const makeFront = (deps: {
               // rest is looked at anew.
               batchIn = undefined;
               const xs = [...sent.values()];
+              if (moved === undefined || actionsOf === undefined) return sending(xs);
+              // Until the actions are sent, no record's cursor is past what moved
+              // them: a client cut off before them reads that event again, and
+              // hears them.
+              const before = moved - 1;
               return Stream.concat(
-                sending(xs),
-                moved === undefined
-                  ? Stream.empty
-                  : actionsEvent(Math.max(moved, xs.at(-1)?.seq ?? moved), !inside),
+                sending(xs.map((x) => ({ ...x, seq: Math.min(x.seq, before) }))),
+                actionsEvent(Math.max(moved, xs.at(-1)?.seq ?? moved), !inside),
               );
             }).pipe(working),
           );
@@ -5814,6 +5965,35 @@ export const makeFront = (deps: {
       Stream.catch((e: unknown) => (isRefusal(e) ? Stream.fail(e) : Stream.die(e))),
     ) as Stream.Stream<unknown, { readonly [k: string]: unknown }>;
 
+  // Each session's turns for a plan that may take long, one at a time and the
+  // rest in the order asked: a client that asks for one of thousands of links
+  // again and again, with no wait for the answers, once ran the core out of
+  // memory.  A light plan, which answers in a fraction of the time, waits only
+  // for other light ones, and one of a single link or task for none.  A plan
+  // its client cancels gives its turn on at once.
+  const longPlans = new WeakMap<
+    Session,
+    { readonly light: Semaphore.Semaphore; readonly whole: Semaphore.Semaphore }
+  >();
+  const inTurn = <A, E, R>(p: Obj, session: Session, work: Effect.Effect<A, E, R>) => {
+    const of = p["of"] as {
+      readonly inputs?: ReadonlyArray<unknown>;
+      readonly batch?: ReadonlyArray<{ readonly ref: Obj }>;
+    };
+    // An edit of an add, or of a set, plans each of its tasks.
+    const many =
+      (of.inputs ?? of.batch ?? []).length > 1 ||
+      of.batch?.some(({ ref }) => ref["_tag"] === "add" || "where" in ref) === true;
+    if (!many) return work;
+    let turns = longPlans.get(session);
+    if (turns === undefined)
+      longPlans.set(
+        session,
+        (turns = { light: Semaphore.makeUnsafe(1), whole: Semaphore.makeUnsafe(1) }),
+      );
+    return turns[p["light"] === true ? "light" : "whole"].withPermits(1)(work);
+  };
+
   // One contract call: decoded strictly, answered in the method's strict
   // encoding, or refused.
   const answer = (method: string, json: unknown, session: Session) =>
@@ -5825,7 +6005,11 @@ export const makeFront = (deps: {
       if (off !== undefined) return yield* refuse(notBuilt(off, "an area this core turns off"));
       switch (method) {
         case "plan":
-          return yield* encode(PlanAnswer, yield* plan(p, session));
+          return yield* inTurn(
+            p,
+            session,
+            Effect.flatMap(plan(p, session), (a) => encode(PlanAnswer, a)),
+          );
         case "add":
           return yield* encode(
             AddReport,
@@ -5953,7 +6137,7 @@ export const makeFront = (deps: {
     }),
     methods: Object.keys(methods),
     // Finishes a Reset Arroxy the last run was stopped in the middle of.
-    resumeReset: reset?.resume ?? Effect.void,
+    resumeReset: reset === undefined ? Effect.void : busy(reset.resume),
   };
 };
 export type Front = ReturnType<typeof makeFront>;

@@ -30028,10 +30028,6 @@
       "back": "When Arroxy looks for tools on the computer, it runs only the tools you selected yourself."
     }
   },
-  "models": {
-    "review": "codex",
-    "translate": "default"
-  },
   "glossary": {
     "download": "다운로드",
     "queue": "대기열",

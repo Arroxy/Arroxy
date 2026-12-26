@@ -6,8 +6,9 @@
 // those given, which are the file's own (Library's `recordOf`), each carried by the format the result was made from (the one
 // format of the file where Library recorded none), so the plan picks what the
 // file holds and nothing else, and whatever its quality choices say.  Its
-// picture's and its one sound's codecs are the file's own where Library read
-// them, which Convert may have made others than the formats fetched; of
+// picture's codec and frame rate and its one sound's codec are the file's own
+// where Library read them, which Convert may have made others than the formats
+// fetched; of
 // several sounds Library knows the first's alone, so theirs stay as fetched.  No
 // format is one a part can't be made from (`Format.noPart`): what says so of
 // the site's copy says nothing of the file, which Media cuts as it is.
@@ -66,8 +67,11 @@ export const offerOfResult = (
     }))
     .map((f) => ({
       ...f,
-      ...(a?.videoCodec !== undefined && f.carries.some((p) => kindOfPart(p) === "picture")
-        ? { videoCodec: a.videoCodec }
+      ...(f.carries.some((p) => kindOfPart(p) === "picture")
+        ? {
+            ...(a?.videoCodec === undefined ? {} : { videoCodec: a.videoCodec }),
+            ...(a?.frameRate === undefined ? {} : { frameRate: a.frameRate }),
+          }
         : {}),
       ...(a?.audioCodec !== undefined &&
       sounds.length === 1 &&

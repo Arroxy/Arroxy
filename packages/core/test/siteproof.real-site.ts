@@ -36,10 +36,10 @@ import { HttpClient } from "effect/http";
 import { unpackDevTool } from "@arroxy/dev/tools";
 import { Spawner, type ToolRef } from "@arroxy/engine/values";
 import { ISOLATION, SITE_PROOF, siteProofPlugins } from "@arroxy/engine-ytdlp/ytdlp";
-import { openDatabase } from "../src/db.ts";
 import { makeMinters, type Minters } from "../src/minter.ts";
 import { SITE_PROOF_AGENT } from "../src/sites.ts";
 import { makeSpawner } from "../src/spawner.ts";
+import { openFresh } from "./fresh.ts";
 
 type Obj = { readonly [k: string]: any };
 
@@ -154,10 +154,11 @@ const ytdlpGuarded = (minters: Minters | undefined, more: ReadonlyArray<string>)
 // Sites' minters on the core's own spawner, their requests made directly.
 const withMinters = <A>(f: (m: Minters) => Effect.Effect<A, unknown, HttpClient.HttpClient>) =>
   Effect.gen(function* () {
-    const db = yield* openDatabase(tempFolder("db"), 1, () => Effect.void);
+    const db = yield* openFresh(tempFolder("db"));
     if (db._tag !== "open") return yield* Effect.die(db.failure);
     const minters = yield* makeMinters({
       spawner: Layer.succeed(Spawner, makeSpawner(db.sql)),
+      inUse: () => Effect.void,
       refused: () => false,
       userAgent: SITE_PROOF_AGENT,
     });

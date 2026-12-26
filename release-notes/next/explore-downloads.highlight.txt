@@ -1,0 +1,2 @@
+Downloads beside the site
+In Explore, your downloads now show in a panel beside the site, so you see what you add without leaving it. Settings can move the panel to the left, or lay it over the site.

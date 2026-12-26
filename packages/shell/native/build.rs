@@ -7,4 +7,9 @@ fn main() {
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
         napi_build::setup();
     }
+    // The compiled resource with the file's details, which native/build.ts
+    // makes for the version it builds.
+    if let Ok(details) = std::env::var("ARROXY_FILE_DETAILS") {
+        println!("cargo:rustc-cdylib-link-arg={details}");
+    }
 }

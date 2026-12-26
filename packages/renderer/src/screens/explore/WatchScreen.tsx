@@ -7,7 +7,15 @@
 // which the screen looks the video up again. The look-up starts as soon as
 // the core recognizes the address, and the screen stays through a read of
 // the page that fails, which a bar above it says.
-import { Fragment, type RefObject, useCallback, useEffect, useRef, useState } from "react";
+import {
+  useContext,
+  Fragment,
+  type RefObject,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import {
   ChevronDown,
   CircleAlert,
@@ -53,6 +61,7 @@ import { codeKey } from "@arroxy/client/text";
 import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { useAct, useActionText } from "@/view/action";
+import { useRunner } from "@/view/run";
 import { pasteActions, pasteOffers, usePasteOptions } from "@/view/paste";
 import { usePlanWait } from "@/view/plan";
 import { resolvedNow } from "@/view/question";
@@ -61,11 +70,12 @@ import { type Unsaved, unsavedBy, unsavedIn, unsavedToast } from "@/view/refused
 import { SaidLines, UnsavedLine } from "@/view/said";
 import { againFills, inDownloadsOf } from "@/view/again";
 import { VerdictNote } from "@/screens/queue/PasteRow";
-import { useGo } from "@/view/nav";
-import { showEverything } from "@/view/picked";
-import { type PasteSite, profileLine } from "@/view/siteProfile";
+import { madeBeside, ShowDownload, showsMade } from "@/view/downloadsPanel";
+import { linesNow } from "@/view/links";
+import { type LineId, type PasteSite, profileLine } from "@/view/siteProfile";
 import { statusOf, waitOf } from "@/view/task";
 import { QuickSettings } from "@/screens/queue/QuickSettings";
+import { useKeepFor, usePickFor } from "@/screens/queue/SiteProfile";
 import { useForget } from "@/screens/signins/SiteProfiles";
 import type { ArroxyDoes } from "./ArroxyView";
 import { Rows } from "./ArroxyRows";
@@ -144,16 +154,25 @@ function useWatchLookUp(link: string, ready: boolean, session: number) {
   }, [link, round, ready]);
   const mine = got?.round === round ? got : undefined;
   const task = s.tasks.find((t) => t.ref.id === mine?.task);
-  // A task once shown that is gone: nothing covered it, so it is looked up again.
-  const seen = useRef<string>(undefined);
-  if (task) seen.current = task.ref.id;
-  const gone =
-    ready && mine?.task !== undefined && seen.current === mine.task && task === undefined;
+  // A task once shown that is gone: nothing covered it, so it is looked up again. One a Download
+  // takes may be missing from the window for a moment (live/store.tsx, `tasksOf`), so it stands as
+  // last seen, its video playing on, until the core says it is gone.
+  const seen = useRef<Task>(undefined);
+  if (task) seen.current = task;
+  const last = seen.current?.ref.id === mine?.task ? seen.current : undefined;
+  const gone = ready && last !== undefined && task === undefined;
   useEffect(() => {
-    if (gone) setTries((n) => n + 1);
+    const id = seen.current?.ref.id;
+    if (!gone || id === undefined) return;
+    let live = true;
+    s.getTask(id).catch(() => live && setTries((n) => n + 1));
+    return () => {
+      live = false;
+    };
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- `s` changes with every record; asked once as it goes
   }, [gone]);
   return {
-    task,
+    task: task ?? last,
     said: mine?.said,
     failed: mine?.failed === true,
     retry: () => setTries((n) => n + 1),
@@ -310,6 +329,7 @@ function PlayerArea({
 function Failure({ t, label: area }: { t: Task; label: string }) {
   const x = useText();
   const act = useAct();
+  const { run, dialog } = useRunner(() => {});
   const label = useActionText();
   if (t.state._tag !== "failed") return null;
   const failure = t.state.failure;
@@ -339,13 +359,14 @@ function Failure({ t, label: area }: { t: Task; label: string }) {
               key={a.code}
               size="sm"
               variant="outline"
-              onClick={() => void act(a, [], "failure")}
+              onClick={() => void (a.confirm ? run(a) : act(a, [], "failure"))}
             >
               {label(a)}
             </Button>
           ))}
         </div>
       ) : null}
+      {dialog}
     </div>
   );
 }
@@ -375,18 +396,17 @@ function WatchDownload({ t, add, address }: { t: Task; add: Add; address: string
         ...(named === undefined ? {} : { profile: named as never }),
       },
     } as PlanPayload,
-    JSON.stringify([
-      s.prefs.activeProfile ?? null,
-      s.profiles.map((q) => q.revision),
-      s.sites.map((q) => [q.ref.site, q.spec.profile ?? null]),
-    ]),
+    JSON.stringify([linesNow(s), s.profiles.map((q) => q.revision)]),
     true,
     { follow: true },
   );
   const plans = answer.plan?.planned ?? [];
+  const line = profileLine(plans, [t]);
+  const keepFor = useKeepFor();
+  const pickAgain = usePickFor(t.ref.id, options.profile);
   const forget = useForget();
   const edit = useEdit();
-  const go = useGo();
+  const showDownload = useContext(ShowDownload);
   const [busy, setBusy] = useState(false);
   // Why the core refused the last Download, said under it until the next.
   const [refused, setRefused] = useState<Unsaved>();
@@ -409,18 +429,21 @@ function WatchDownload({ t, add, address }: { t: Task; add: Add; address: string
       const sends = pasteActions([addNow.current], code);
       if (!sends.length) return;
       for (const { action } of sends) {
-        const report = await s.send(action, again ? againFills(action) : []);
+        const report = await s.send(action, again ? againFills(action) : [], {
+          listed: showsMade(),
+        });
         const of = inDownloadsOf(report)[0];
         if (of !== undefined) return setRepeat({ code, of });
         // A Download the core refused, such as a live stream's, says why under it and goes no further.
         const no = unsavedIn(report);
         if (no !== undefined) return setRefused(no);
       }
-      showEverything();
-      s.toast({
-        key: code.endsWith("_paused") ? "toast.addedPaused" : "add.downloading",
-        values: { count: 1 },
-      });
+      if (!showsMade())
+        s.toast({
+          key: code.endsWith("_paused") ? "toast.addedPaused" : "add.downloading",
+          values: { count: 1 },
+        });
+      madeBeside();
     } catch (e) {
       s.toast(unsavedToast(unsavedBy(e)));
     } finally {
@@ -500,7 +523,7 @@ function WatchDownload({ t, add, address }: { t: Task; add: Add; address: string
         <p className="border-t p-2 text-xs text-muted-foreground" role="status">
           <VerdictNote
             v={{ _tag: "in_downloads", task: repeat.of }}
-            show={(task) => go("queue", { task })}
+            show={showDownload}
             again={() => {
               refocus.current = true;
               void run(repeat.code, true);
@@ -528,14 +551,16 @@ function WatchDownload({ t, add, address }: { t: Task; add: Add; address: string
           saves={pasteOffers(plans).plan?.actions ?? []}
           downloads={1}
           profile={{
-            line: profileLine(plans, s.sites, s.allSignIns),
-            enabled: true,
+            line,
             onPick: options.profile,
-            onRemember: options.remember,
-            onForget: (sites: ReadonlyArray<PasteSite>) => void forget(sites),
+            onBack: options.back,
+            onKeep: (id: LineId) =>
+              line.kind === "one" &&
+              line.profile !== undefined &&
+              void keepFor(id, line.profile, { back: options.back, pick: pickAgain }),
             onSite: (q: PasteSite, profile: string | null) =>
               profile === null
-                ? void forget([q])
+                ? void forget([{ key: q.key, host: x.name.site(q.key) }])
                 : void edit([{ ref: { _tag: "site", site: q.key }, patch: { profile } } as never]),
           }}
           onAllChoices={undefined}

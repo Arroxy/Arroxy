@@ -33,13 +33,16 @@ import {
   startSeconds,
 } from "@arroxy/contract/handshake";
 import { encodeFrame, randomToken } from "@arroxy/contract/proof";
-import { offInRelease } from "@arroxy/contract/areas";
+import { offInRelease, partsOff } from "@arroxy/contract/areas";
 import { failureOf, type Failure, reasonOf } from "./boot.ts";
 import { dataFolderFiles as files } from "./files.ts";
 import { openDatabase } from "./db.ts";
 import { randomId } from "./ids.ts";
 import { makeDispatcher } from "./dispatcher.ts";
 import { isRefusal, makeFront, type Front } from "./front.ts";
+import { makeFullDisk } from "./full-disk.ts";
+import { english } from "./english.ts";
+import { refusals } from "@arroxy/contract/codes";
 import { type DaemonState, handshake } from "./handshake.ts";
 import {
   homes,
@@ -53,6 +56,7 @@ import {
 import { itemKeyOf, makeHub } from "./hub.ts";
 import { exploreWasOff, findOldArroxy, oldArroxyQuestion, oldStyle } from "./old-arroxy.ts";
 import { oldDownloads } from "./old-downloads.ts";
+import { makeOldFiles } from "./old-files.ts";
 import { oldLook } from "./old-look.ts";
 import { goBackSteps } from "./go-back.ts";
 import type { NotesData } from "./release-notes.ts";
@@ -72,11 +76,12 @@ import {
 import { thisFlatpak } from "@arroxy/os/flatpak";
 import { runsTranslated } from "@arroxy/os/translated";
 import { inertOpener } from "@arroxy/os/opening";
-import { takeLock } from "@arroxy/os/lock";
+import { isFull, takeLock } from "@arroxy/os/lock";
 import { readOsRegion } from "@arroxy/os/region";
 import { makeSettings } from "./settings.ts";
+import { makeSizedLog } from "./sizedLog.ts";
 import { makeVotes } from "./votes.ts";
-import { readBuiltIn } from "./tools.ts";
+import { readBuiltIn, toolKey } from "./tools.ts";
 import { makeMedia, type Media } from "./media.ts";
 import { oldSignIns } from "./old-sign-ins.ts";
 import { makeSignIns } from "./signins.ts";
@@ -85,11 +90,12 @@ import {
   browserReader,
   makeSites,
   siteKeysOf,
-  siteOfWord,
+  profileSiteOfWord,
   siteRules,
   type Sites,
 } from "./sites.ts";
 import { makeStampClock } from "./clock.ts";
+import { makeLog } from "./log.ts";
 import { machineEnv, makeTasks, type Session } from "./tasks.ts";
 import { now, rfc3339 } from "./time.ts";
 import { cachedComputerProxy } from "./computerProxy.ts";
@@ -99,13 +105,16 @@ import { installUpdateFile, makeUpdateCheck } from "./update.ts";
 import type { Dispatcher } from "./dispatcher.ts";
 
 // One JSON line per lifecycle event, for whatever runs the daemon, and
-// nothing else on stdout: its log lines go to stderr.  Each names the
-// daemon's process, since every start on a folder adds to one log.  A
+// nothing else on stdout: its log lines go elsewhere (`logged`).  Each names
+// the daemon's process, since every start on a folder adds to one log, and its
+// time, so a log shows where a slow start or stop spent it.  A
 // reader that went away never takes the daemon with it.
 process.stdout.on("error", () => {});
 const log = (event: string, fields: object = {}) =>
-  Effect.sync(() =>
-    process.stdout.write(`${JSON.stringify({ event, ...fields, pid: process.pid })}\n`),
+  Effect.map(now, (at) =>
+    process.stdout.write(
+      `${JSON.stringify({ event, ...fields, at: rfc3339(at), pid: process.pid })}\n`,
+    ),
   );
 
 // How many such connections the daemon holds at once; one more is closed.
@@ -113,6 +122,8 @@ const MAX_PROVING = 16;
 
 // How long a stop waits for its sessions to be told.
 const TELL = "1 second";
+// How long a stop waits for each log's last lines to be written.
+const WRITE_OUT = "1 second";
 
 // What the hello reports and the session gate reads (handshake.ts): only
 // a ready daemon holds a core to serve sessions with.
@@ -170,17 +181,25 @@ export const serveRpc = (conn: Duplex, front: RpcFront, session: Session, watche
   });
   type Answer = Schema.Json;
   type Refused = { readonly [k: string]: Schema.Json };
-  // A failure that names no refusal is the core's bug, such as a database
+  const writes: ReadonlySet<string> = new Set(["add", "edit", "remove"]);
+  // A write the full disk refused is a refusal a person can act on.  A read may
+  // meet one too, for its temporary files, and fails as before, since a client
+  // ends a watch that is refused and starts one that failed again.  Any other
+  // failure that names no refusal is the core's bug, such as a database
   // read that fails: it can't cross the wire as the call's error, which only
   // JSON crosses, so the daemon logs it whole and the call ends in a defect
-  // that says why in a line (no stack, which holds the daemon's paths), which
+  // that says why in a line, its deepest cause's, since the outer ones say only
+  // that a statement failed (no stack, which holds the daemon's paths), which
   // the server answers to that call alone.
   const unmapped = (what: string, cause: Cause.Cause<unknown>) => {
-    const e = Cause.squash(cause);
+    let e = Cause.squash(cause);
+    while (e instanceof Error && e.cause instanceof Error) e = e.cause;
     const why = e instanceof Error ? `${e.name}: ${e.message}` : String(e);
     return Effect.andThen(
-      log("call_failed", { what, error: Cause.pretty(cause) }),
-      Effect.die(new Error(why)),
+      Effect.logError(`call_failed: ${what}`, cause),
+      writes.has(what) && isFull(e)
+        ? Effect.fail({ _tag: "disk_full", message: english(refusals.disk_full) })
+        : Effect.die(new Error(why)),
     );
   };
   const named = (cause: Cause.Cause<unknown>) => {
@@ -198,7 +217,7 @@ export const serveRpc = (conn: Duplex, front: RpcFront, session: Session, watche
             ? Effect.void
             : Effect.die(
                 new Error(
-                  ["add", "edit", "remove"].includes(method) &&
+                  writes.has(method) &&
                     (payload as { readonly dryRun?: unknown } | null)?.dryRun !== true
                     ? "This was carried out, but the report of it is too large to send"
                     : "The answer is too large to send; ask for less at a time",
@@ -272,6 +291,9 @@ export const runDaemon = (
     // A dev or test core: Arroxy's fixture site is one of its sites
     // (`siteRules`), as the black-box suite and the dev scenarios run it.
     readonly fixtureSite?: boolean;
+    // A test's daemon: the bytes free on the data folder's disk, in place of
+    // what the OS says.
+    readonly diskRoom?: Effect.Effect<number>;
     // A dev or test core: every area on, as the dev scenarios and the
     // suites run it, where a user's core turns `offInRelease` off
     // (areas.ts).
@@ -284,6 +306,8 @@ export const runDaemon = (
     // A test core's release notes in place of the ones the build ships.
     readonly notes?: NotesData;
     readonly script?: string;
+    // Whether the core's own log lines go to a file of their own (`logged`).
+    readonly ownLog?: boolean;
   } = {},
 ) =>
   Effect.gen(function* () {
@@ -308,12 +332,16 @@ export const runDaemon = (
       toolSearch,
       systemProxy = inAccountHome() ? readSystemProxy : undefined,
       fixtureSite,
+      diskRoom,
       allAreas,
       oldArroxy,
       loginApplies,
       script,
+      ownLog: _ownLog,
       ...osMounts
     } = machine;
+    const areasOff = allAreas === true ? [] : offInRelease;
+    const offParts = partsOff(areasOff);
     // Which package the install is, which says how it updates and,
     // unless the daemon's flags say, how it came, for usage reports.
     const install = given ?? thisInstall();
@@ -601,6 +629,19 @@ export const runDaemon = (
     let drain: Effect.Effect<void> = Effect.void;
     const start = Effect.gen(function* () {
       const hub = yield* makeHub;
+      let dispatcher: Dispatcher | undefined;
+      const fullDisk = makeFullDisk({
+        folder: dataFolder,
+        now,
+        room: diskRoom === undefined ? files.room : () => diskRoom,
+        diskOf: (p) => Effect.map(files.stat(p), (s) => s?.dev),
+        waiting: () =>
+          dispatcher
+            ?.holdsOf("folder_full")
+            .flatMap((h) => ("path" in h.params ? [String(h.params.path)] : [])) ?? [],
+        changed: hub.publish({ type: "queue", key: "" }),
+        over: Effect.suspend(() => (dispatcher === undefined ? Effect.void : tasks.diskHasRoom)),
+      });
       const opened = yield* openDatabase(
         dataFolder,
         startedAt,
@@ -619,14 +660,17 @@ export const runDaemon = (
               }),
           // The record says whether the database is held; in memory.
           heldChanged: hub.publish({ type: "queue", key: "" }),
+          refusedFull: fullDisk.refused,
         },
       ).pipe(Scope.provide(core));
       if (opened._tag === "failed") return opened.failure;
+      yield* Effect.forkIn(fullDisk.watch, core);
       const sql = opened.sql;
-      let dispatcher: Dispatcher | undefined;
       let sites: Sites | undefined;
       let media: Media | undefined;
       const stamp = makeStampClock(sql);
+      const rules = siteRules({ fixture: fixtureSite === true });
+      const activity = yield* makeLog(files, dataFolder, rules.ruled).pipe(Scope.provide(core));
       // The route changed without a write of its setting, as when this
       // computer's proxy does: Host's own downloads, Tasks and Sites go on
       // it.  Set once they are made, below; nothing is held on a route
@@ -643,6 +687,7 @@ export const runDaemon = (
         devicesChanged: Effect.suspend(() => settings.votesChanged),
       });
       const settings = makeSettings(sql, hub, {
+        off: () => offParts,
         // A dev or test core, under a home of its own, follows no proxy of
         // the computer's.
         ...(systemProxy === undefined
@@ -660,17 +705,24 @@ export const runDaemon = (
         // Host is made below; read only once a device's record or write asks.
         firstStartFacts: () => Effect.suspend(() => host.firstStartFacts),
         votes,
+        // Tasks is made below; read only for a device's record.
+        usualProfile: (device, since) => Effect.suspend(() => tasks.usualProfile(device, since)),
         firstStartDone: () => Effect.suspend(() => host.firstStartDone),
         // Sites is made below; a key set before it exists ends no allowance.
         siteKeyChanged: (site) =>
           Effect.suspend(() => (sites === undefined ? Effect.void : sites.siteKeyChanged(site))),
         // Made below; read only once a write or a record names a site.
         sites: {
-          of: (word) => siteOfWord(rules, word),
+          of: (word) => profileSiteOfWord(rules, word),
           hostsOf: (site) => rules.hostsOf(site),
         },
       });
-      const wake = (key: string) => (dispatcher === undefined ? Effect.void : dispatcher.wake(key));
+      const newer = yield* Latch.make(false);
+      const wake = (key: string) =>
+        Effect.andThen(
+          key.startsWith(toolKey("")) ? newer.open : Effect.void,
+          dispatcher === undefined ? Effect.void : dispatcher.wake(key),
+        );
       const host = makeHost(
         wake,
         {
@@ -686,6 +738,7 @@ export const runDaemon = (
           wanted: (tool) => Effect.sync(() => dispatcher?.waitsOn(`tool:${tool}`) === true),
           stamp,
           heldSince: opened.heldSince,
+          fullDisk: fullDisk.now,
           ...(toolSearch === undefined ? {} : { search: toolSearch }),
           onChange: hub.publish({ type: "queue", key: "" }),
           // Each step held on the tool shows its setup's progress.  Before
@@ -708,6 +761,7 @@ export const runDaemon = (
           ),
           // The setting's record shows what it ships as.
           onReportsDefault: hub.publish({ type: "setting", key: "usage_reports" }),
+          tell: activity.tell,
         },
         {
           sql,
@@ -719,7 +773,7 @@ export const runDaemon = (
           ...(fixtureSite === true ? { opener: inertOpener } : {}),
           ...(reports === undefined ? {} : { reports }),
           changed: settings.changed,
-          off: allAreas === true ? [] : offInRelease,
+          off: areasOff,
           // Where the OS says the computer is, which decides whether usage
           // reports ask first; a test names its own.
           region: osMounts.region ?? (() => readOsRegion()),
@@ -768,7 +822,6 @@ export const runDaemon = (
       const reaped = yield* host.start.pipe(Scope.provide(core));
       const watching = yield* Effect.forkIn(host.watch, core);
       yield* log("reaped", { leftovers: reaped.killed, forgotten: reaped.forgotten });
-      const rules = siteRules({ fixture: fixtureSite === true });
       const library = makeLibrary(
         sql,
         {
@@ -793,7 +846,23 @@ export const runDaemon = (
         () => tasks.entries.heldBy,
         // `rules` is made below, before any result is read.
         (site) => rules.sponsorBlockCovers(site),
+        (site) => sites?.lyricsRefused(site) === true,
       );
+      // As with old downloads: only a user's own core looks (`--old-arroxy`).
+      const oldFiles =
+        oldArroxy === undefined
+          ? undefined
+          : yield* makeOldFiles({
+              sql,
+              host,
+              library,
+              from: host.upgradedFrom,
+              typeOf: (link) => {
+                const r = rules.recognize(link);
+                return r._tag === "link" ? r.libraryType : undefined;
+              },
+              platform: process.platform,
+            }).pipe(Scope.provide(core));
       // Host downloads what no step waits for only while the queue goes.
       const queueWant = (want: "go" | "paused") => host.allowUnasked(want === "go");
       const tasks = makeTasks(
@@ -807,21 +876,28 @@ export const runDaemon = (
         () => dispatcher!,
         {
           ...(yield* machineEnv(host, opened.snapshot)),
+          off: areasOff,
           queueWant,
           itemDone: host.itemDone,
+          tell: activity.tell,
+          itemFailed: host.itemFailed,
           playing: () => playing!,
           feedback: host.feedback !== undefined,
+          ...(oldFiles === undefined ? {} : { oldFiles }),
         },
         // Sign-ins is made after Tasks; nothing asks before then.
         {
           signedIn: (site) => Effect.suspend(() => signIns.signedIn(site)),
           isOff: (site) => Effect.suspend(() => signIns.isOff(site)),
           unused: (site) => Effect.suspend(() => signIns.unused(site)),
+          withAccount: (site) => Effect.suspend(() => signIns.withAccount(site)),
           fixSourceOf: (site) => Effect.suspend(() => signIns.fixSourceOf(site)),
           offersOf: (site) => Effect.suspend(() => signIns.offersOf(site)),
         },
       );
-      dispatcher = yield* makeDispatcher(tasks.offer, tasks.held).pipe(Scope.provide(core));
+      dispatcher = yield* makeDispatcher(tasks.offer, tasks.held, tasks.worded).pipe(
+        Scope.provide(core),
+      );
       const signIns = yield* makeSignIns({
         sql,
         hub,
@@ -854,6 +930,8 @@ export const runDaemon = (
         onQuiet: (step) => Effect.asVoid(hub.publish({ type: "task", key: step.task })),
         onNotice: tasks.onNotice,
         onKey: wake,
+        heldOn: (key) => dispatcher!.heldOn(key),
+        reoffer: (step) => dispatcher!.reoffer(step),
         dataFolder,
         sql,
         stamp,
@@ -899,6 +977,7 @@ export const runDaemon = (
           tasks.keepAllBytes,
           media.drain,
           tasks.drainDeliveries,
+          Effect.timeoutOption(activity.written, WRITE_OUT),
         ],
         { discard: true },
       );
@@ -912,6 +991,7 @@ export const runDaemon = (
       const leftOut = new Set<string>();
       const served = yield* host.homes;
       const front = makeFront({
+        log: activity,
         resetSql: sql,
         forgetAccounts: Effect.suspend(() => sites.forgetAccounts),
         unfit: (left) => {
@@ -933,7 +1013,7 @@ export const runDaemon = (
         home: os.homedir(),
         sites: rules.names,
         popular: rules.popular,
-        off: allAreas === true ? [] : offInRelease,
+        off: areasOff,
         recognize: rules.recognize,
         ruled: rules.ruled,
         linkForReport: rules.linkForReport,
@@ -961,7 +1041,7 @@ export const runDaemon = (
               install,
               arch: process.arch,
               data: dataFolder,
-              ...from,
+              ...(from.old === undefined ? {} : { old: from.old }),
               startsAtLogin,
             }),
             startsAtLogin,
@@ -973,6 +1053,7 @@ export const runDaemon = (
           answer: host.answerImport,
           signInsCopied: host.signInsCopied,
           leave: host.leaveOldData,
+          bringing: host.bringingOldData,
         },
         diagnostics: host.diagnostics,
         ...(host.feedback === undefined ? {} : { feedback: host.feedback }),
@@ -986,13 +1067,14 @@ export const runDaemon = (
         cancelUpdate: update.cancel,
         routeChanged,
         settingsChanged: Effect.all(
-          [hostSettings, signIns.settingsChanged, tasks.settingsChanged],
+          [hostSettings, signIns.settingsChanged, media.settingsChanged, tasks.settingsChanged],
           {
             discard: true,
           },
         ),
         signInSourceChanged: Effect.suspend(() => tasks.signInModeChanged(undefined)),
         lookInChanged: library.lookInChanged,
+        lookPicked: host.lookPicked,
         thumbnail: (item) => Effect.suspend(() => sites!.thumbnail(item)),
         page: (address, token, only, limit) =>
           Effect.suspend(() => sites!.page(address, token, only, limit)),
@@ -1016,6 +1098,18 @@ export const runDaemon = (
       yield* tasks.resumeAll.pipe(
         Effect.catchCause((c) => log("resume_failed", { cause: String(c) })),
       );
+      yield* Effect.forkIn(
+        Effect.gen(function* () {
+          for (;;) {
+            yield* newer.close;
+            yield* tasks.downloaderMayBeNewer.pipe(
+              Effect.catchCause((c) => log("retry_failed", { cause: String(c) })),
+            );
+            yield* newer.await;
+          }
+        }),
+        core,
+      );
       // Beside the tasks, never before them: a share's playlist can take
       // seconds.
       yield* Effect.forkIn(library.writeDuePlaylists, core);
@@ -1024,7 +1118,16 @@ export const runDaemon = (
         core,
       );
       become({ code: "ready", front, device });
+      yield* activity.tell({ of: "start", version: APP_VERSION });
       yield* log("ready");
+      // Still the start, which a stop interrupts before it drains.
+      yield* tasks.resumeLookUps.pipe(
+        Effect.catchCause((c) =>
+          Cause.hasInterruptsOnly(c)
+            ? Effect.failCause(c)
+            : log("resume_failed", { cause: String(c) }),
+        ),
+      );
     });
     // A failed start stays up to say why (ARCHITECTURE.md, Daemon, "Startup
     // state"), by the bootFailures code of what failed (`failureOf`).
@@ -1080,5 +1183,23 @@ export const runDaemon = (
     yield* Effect.orDie(removeDiscovery(dataFolder, startId));
     yield* log("stopped");
     return 0;
-    // Its log lines go to stderr: stdout carries only the lifecycle's JSON lines.
-  }).pipe(Effect.provideService(Logger.LogToStderr, true));
+  }).pipe(logged(dataFolder, machine.ownLog === true));
+
+// Where the core's own log lines go, which hold sites', tools' and files'
+// words for its makers, never for a client: stderr, or, with `own`,
+// `core.log` in the data folder, which keeps to a size however long the core
+// runs.  Stderr suits a server, whose container keeps it and limits it.  The
+// app's daemon writes stderr to `daemon.log`, a plain file that only a start
+// may move aside.
+const logged =
+  (dataFolder: string, own: boolean) =>
+  <A, E>(run: Effect.Effect<A, E>): Effect.Effect<A, E> =>
+    own
+      ? Effect.gen(function* () {
+          const file = yield* makeSizedLog(files, dataFolder, "core");
+          return yield* run.pipe(
+            Effect.provide(Logger.layer([Logger.map(Logger.formatLogFmt, file.add)])),
+            Effect.ensuring(Effect.timeoutOption(file.written, WRITE_OUT)),
+          );
+        }).pipe(Effect.scoped)
+      : Effect.provideService(run, Logger.LogToStderr, true);

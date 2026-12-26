@@ -12,10 +12,11 @@
 
 import { Schema } from "effect";
 import { CONTRACT_VERSION, methods, Refusal } from "./calls.ts";
+import { BUILT_IN_PREFIX } from "./base.ts";
 import { Layer } from "./choices.ts";
 import { literalOf, registry } from "./codec.ts";
 import { actionOn, catalog, noticePlaces } from "./codes.ts";
-import { type OffParts, type Area, partsOff } from "./areas.ts";
+import { type OffParts, type Area, partsOff, valuesEnum } from "./areas.ts";
 
 const strictMethods = Object.fromEntries(
   Object.entries(methods).map(([name, m]) => [
@@ -146,7 +147,8 @@ const pascal = (tag: string) =>
     .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
     .join("");
 // The values an enum of the served document loses with `off`, by the enum's
-// name: a ref's tag where records are named, a setting's key, a group key.
+// name: a ref's tag where records are named, a setting's key, a group key, a
+// built-in profile, a choice's value, a record's field, a code.
 const offValues = (name: string, off: OffParts): ReadonlySet<string> =>
   name === "RecordType" || name === "Tag"
     ? off.refs
@@ -156,9 +158,20 @@ const offValues = (name: string, off: OffParts): ReadonlySet<string> =>
         ? off.choices
         : name.endsWith("GroupKey")
           ? off.groupBy
-          : name === "ActionCode"
+          : // A summary names some actions by what they did (`ActionDid`).
+            name === "ActionCode" || name === "ActionDid"
             ? off.actions
-            : new Set();
+            : name === "BuiltInCode"
+              ? new Set([...off.builtIns].map((key) => key.slice(BUILT_IN_PREFIX.length)))
+              : /(?:Code|Reason)$/.test(name)
+                ? off.codes
+                : new Set([
+                    ...(off.enums.get(name) ?? []),
+                    ...[...off.values].flatMap(([key, vs]) => (valuesEnum(key) === name ? vs : [])),
+                    ...[...off.fields].flatMap(([tag, fs]) =>
+                      `${pascal(tag)}Field` === name ? fs : [],
+                    ),
+                  ]);
 // The one value a member's property `prop` takes, as a union member of a
 // tagged union names its tag.
 const only = (m: unknown, prop: string): string | undefined => {
@@ -168,12 +181,14 @@ const only = (m: unknown, prop: string): string | undefined => {
 };
 const onlyTag = (m: unknown) => only(m, "_tag");
 // A union member that is all an off area's: one of its refs or records,
-// a call on one (its `of` or `ref`), a setting's edit or record, or an action.
+// a call on one (its `of` or `ref`), a setting's edit or record, an action,
+// or another of its codes.
 const isOff = (m: unknown, off: OffParts): boolean => {
   if (!isNode(m) || !isNode(m["properties"])) return false;
   const p = m["properties"];
   const tag = onlyTag(m) ?? "";
-  if (off.refs.has(tag) || off.actions.has(only(m, "code") ?? "")) return true;
+  const code = only(m, "code") ?? "";
+  if (off.refs.has(tag) || off.actions.has(code) || off.codes.has(code)) return true;
   return [p["of"], p["ref"]].some(
     (r) =>
       off.refs.has(onlyTag(r) ?? "") ||
@@ -182,7 +197,7 @@ const isOff = (m: unknown, off: OffParts): boolean => {
 };
 // `node` without what `off` owns, within the definition named `name`: each
 // union member of an off ref, each property of an off choice or setting, an
-// off field of a ref's `where` or of its edit's patch, and an off value of
+// off field of a record, of a ref's `where` or of its edit's patch, and an off value of
 // the enums `offValues` names.
 const strip = (node: unknown, off: OffParts, name: string): unknown => {
   if (Array.isArray(node)) return node.map((x) => strip(x, off, name));
@@ -190,7 +205,7 @@ const strip = (node: unknown, off: OffParts, name: string): unknown => {
   const out: Node = {};
   const fields = name.endsWith("Where")
     ? new Set([...off.where].flatMap(([tag, fs]) => (`${pascal(tag)}Where` === name ? fs : [])))
-    : new Set<string>();
+    : new Set(off.fields.get(onlyTag(node) ?? "") ?? []);
   for (const [k, v] of Object.entries(node)) {
     if (k === "anyOf" && Array.isArray(v)) {
       out[k] = v
@@ -259,15 +274,27 @@ const servedSchema = (off: OffParts) => {
   const root = strip({ ...doc, $defs: undefined }, off, "") as Node;
   return { ...root, $defs: reachable(root, defs) };
 };
-// The catalog without an off area's actions, ref tags and enum values.
-const servedCodes = (off: OffParts) =>
-  [...codeInfos(), ...valueInfos()].filter((c) =>
-    c.kind === "action"
-      ? !off.actions.has(c.code)
-      : c.kind === "tag"
-        ? !off.refs.has(c.code)
-        : !("enum" in c && offValues(String(c.enum), off).has(c.code)),
-  );
+// The catalog without an off area's actions, other codes and ref tags, and
+// without the values `schema`, the document served with it, has lost: those
+// `offValues` names, and every value of an enum only an off area used.
+const servedCodes = (off: OffParts, schema: Node) => {
+  const codes = [...codeInfos(), ...valueInfos()];
+  if (off.none) return codes;
+  const defs = schema["$defs"] as Node;
+  const gone = (name: string) =>
+    Object.hasOwn(whole!["$defs"] as Node, name) && !Object.hasOwn(defs, name);
+  return codes
+    .filter((c) =>
+      c.kind === "action"
+        ? !off.actions.has(c.code)
+        : c.kind === "tag"
+          ? !off.refs.has(c.code)
+          : "enum" in c
+            ? !gone(c.enum) && !offValues(c.enum, off).has(c.code)
+            : !off.codes.has(c.code),
+    )
+    .map((c) => ({ ...c, params: strip(c.params, off, "") }));
+};
 
 /**
  * The whole contract as a core serves it with the areas `off` turned
@@ -276,9 +303,6 @@ const servedCodes = (off: OffParts) =>
  */
 export const served = (off: ReadonlyArray<Area> = []) => {
   const parts = partsOff(off);
-  return {
-    contract: CONTRACT_VERSION,
-    jsonSchema: servedSchema(parts),
-    codes: servedCodes(parts),
-  };
+  const jsonSchema = servedSchema(parts);
+  return { contract: CONTRACT_VERSION, jsonSchema, codes: servedCodes(parts, jsonSchema) };
 };

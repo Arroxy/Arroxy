@@ -217,22 +217,24 @@ void i18n
     interpolation: { escapeValue: false },
     returnNull: false,
     // A message that can't be parsed or formatted, such as one given no value
-    // for an argument it selects on, shows the user its ICU source; a dev or
+    // for an argument it selects on, shows the user the caller's default, such
+    // as the core's own English, or else its ICU source; a dev or
     // test build fails instead, naming the key, so the call is fixed before it
     // ships. A default value is data the caller passed, such as a core's name
     // for a thing the catalog lacks, shown as written either way.
-    ...(import.meta.env.DEV && {
-      i18nFormat: {
-        parseErrorHandler: (
-          err: Error,
-          key: string,
-          res: string,
-          options?: { defaultValue?: unknown },
-        ) => {
-          if (options?.defaultValue === res) return res;
+    i18nFormat: {
+      parseErrorHandler: (
+        err: Error,
+        key: string,
+        res: string,
+        options?: { defaultValue?: unknown },
+      ) => {
+        const given = options?.defaultValue;
+        if (given === res) return res;
+        if (import.meta.env.DEV)
           throw new Error(`The message "${key}" ${unformattable}: ${err.message}`);
-        },
+        return typeof given === "string" ? given : res;
       },
-    }),
+    },
   });
 if (import.meta.env.DEV) enablePseudo();

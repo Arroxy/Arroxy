@@ -1,6 +1,6 @@
 // What Explore shows sites of itself.  **Explore shows sites exactly what
 // the stock Chromium this Electron is built on shows;** nothing it sends or
-// a page reads names Electron or Arroxy.  Why: Google refuses a sign-in
+// a page reads names Electron or Arroxy, and it lacks FedCM alone.  Why: Google refuses a sign-in
 // from a browser that claims Chrome but lacks Chromium's `window.chrome`,
 // and passes one that names Electron; any token only some apps send marks
 // their users as a group, which every site could single out, while the
@@ -18,6 +18,10 @@
 // - window.chrome, permission answers and `navigator.share`: the `look/`
 //   extension fills them in every frame.
 // - Blink features stock Chromium lacks are switched off.
+// - FedCM, the browser's own sign-in dialog, is switched off though stock
+//   Chromium has it: Electron has its interface and no dialog, so a site's
+//   Google button that found it (Pinterest's) opened nothing.  Where it finds
+//   none, it opens Google's window.
 // Each Electron update needs a manual Google sign-in in Explore and a
 // comparison of what a page reads against Chrome for Testing of the same
 // version.
@@ -188,9 +192,9 @@ const localNameWaitMs = 2_000;
  * returns what sets a browsing session up.
  */
 export const chromiumLook = (app: App): ((ses: Session, around: Surroundings) => Look) => {
-  app.commandLine.appendSwitch("disable-blink-features", "XSLT");
+  app.commandLine.appendSwitch("disable-blink-features", "XSLT,FedCm");
   // Chromium reads a repeated switch's last value only: every feature the
-  // app turns off goes in this one.
+  // app turns off goes in this one or the one above.
   app.commandLine.appendSwitch("disable-features", "Fledge,AdInterestGroupAPI");
   const major = Number(process.versions.chrome.split(".")[0]);
   const userAgent = stockUserAgent(major, process.platform);

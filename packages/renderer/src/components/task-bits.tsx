@@ -17,11 +17,13 @@ import {
   Music,
   Package,
   Pause,
+  ScrollText,
   Search,
   SearchCheck,
 } from "lucide-react";
 import { type Task, useStoreNow } from "@/store";
 import { type Coded, type CodeKind, useText } from "@/i18n";
+import { makesTranscript } from "@arroxy/client/status";
 import { pathsIn } from "@arroxy/client/text";
 import { cn } from "@/lib/utils";
 import { type Status, statusText, type Tone } from "@/view/task";
@@ -70,13 +72,23 @@ export function useStatusText() {
  * change asks again; a picture once shown is kept for the window's life.
  */
 export function useThumbnail(t: Task): string | undefined {
+  const wait = (t.state as { wait?: { _tag?: string } }).wait?._tag;
+  return usePicture(t.item, `${t.state._tag} ${wait} ${t.steps.length}`);
+}
+
+/**
+ * The picture the core serves for `item`, once it has one; while it has none, it is asked
+ * again whenever `changes` does.
+ */
+export function usePicture(
+  item: { readonly site: string; readonly id: string } | undefined,
+  changes = "",
+): string | undefined {
   const { thumbnail } = useStoreNow()();
   const [url, setUrl] = useState<{ of: string; url: string }>();
-  const item = t.item;
   const key = item ? `${item.site} ${item.id}` : "";
   const shown = url?.of === key ? url.url : undefined;
-  const wait = (t.state as { wait?: { _tag?: string } }).wait?._tag;
-  const cue = shown ? "" : `${t.state._tag} ${wait} ${t.steps.length}`;
+  const cue = shown ? "" : changes;
   useEffect(() => {
     if (!item || shown) return;
     let live = true;
@@ -86,7 +98,7 @@ export function useThumbnail(t: Task): string | undefined {
     return () => {
       live = false;
     };
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- `key` stands for `item`, `cue` for the task's changes
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- `key` stands for `item`, and `cue` asks again
   }, [key, cue, thumbnail]);
   return shown;
 }
@@ -105,7 +117,7 @@ const sortIcons: Readonly<Record<string, LucideIcon>> = {
 // row's checkbox covers the start. `length={false}` leaves the length out
 // where the words beside it say it, and a `small` tile has no room for it.
 // A file has no picture to wait for: its tile is quiet, with the icon of its
-// sort.
+// sort.  So is a transcript's own tile, or its row would read as the video's.
 export function Thumb({
   t,
   small = false,
@@ -124,8 +136,9 @@ export function Thumb({
   const hue = [...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
   const list = t.summary?.list !== undefined;
   const sort = t.summary?.sort;
-  if (sort !== undefined) {
-    const Sort = sortIcons[sort] ?? File;
+  const transcript = makesTranscript(t);
+  if (sort !== undefined || transcript) {
+    const Sort = transcript ? ScrollText : (sortIcons[sort ?? ""] ?? File);
     return (
       <div
         // Small, the icon stands at its end, beside the row's checkbox.

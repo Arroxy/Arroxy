@@ -1,0 +1,1 @@
+Downloads that failed because of one tool, such as an own yt-dlp, show faster when there are thousands.

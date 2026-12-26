@@ -25,9 +25,9 @@ import {
 import { codeKey, importLeftList } from "@arroxy/client/text";
 import { formatBytes } from "@arroxy/client/bytes";
 import { type Hotkey, ofHotkey } from "@/commands/keys";
+import { CodedText } from "@/components/coded";
 import { Pane, SplitButton } from "@/components/pane";
 import { keysText } from "@/components/shortcut";
-import { Mascot } from "@/components/mascot";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -106,13 +106,9 @@ export function UpgradeImport({ onClose }: { onClose: () => void }) {
       }
     >
       <div className="flex flex-col gap-4 p-4">
-        <div className="flex items-center gap-3">
-          {/* Never beside a failure (DESIGN.md). */}
-          {record.failed === undefined ? <Mascot pose="choosing" className="h-12" /> : null}
-          <p className="text-sm text-pretty">
-            {x.t(second ? "upgradeImport.secondLead" : "upgradeImport.lead")}
-          </p>
-        </div>
+        <p className="text-sm text-pretty">
+          {x.t(second ? "upgradeImport.secondLead" : "upgradeImport.lead")}
+        </p>
         <ImportChoices record={record} q={q} />
       </div>
     </Pane>
@@ -163,12 +159,15 @@ function Choice({
   icon: Icon,
   title,
   line,
+  told = [],
   children,
   ...box
 }: {
   icon: LucideIcon;
   title: string;
   line?: string | undefined;
+  /** What the core says it costs, shown without the arrow. */
+  told?: ImportRead["notices"];
   /** What the arrow shows; no arrow without it. */
   children?: React.ReactNode;
 } & Pick<
@@ -197,10 +196,19 @@ function Choice({
         </Label>
         {children ? <Arrow name={x.t("oldData.detailsOf", { what: title })} /> : null}
       </div>
+      {told.map((n) => (
+        <p key={n.id} className="ms-14 pt-1 text-xs text-pretty">
+          <CodedText kind="notice" c={n} />
+        </p>
+      ))}
       {children ? <CollapsibleContent className="ms-14 pt-2">{children}</CollapsibleContent> : null}
     </Collapsible>
   );
 }
+
+// The tool a notice is about.
+const toolOf = (n: { readonly params?: unknown }) =>
+  String((n.params as { readonly tool?: unknown } | undefined)?.tool);
 
 const lineList = "text-xs wrap-anywhere text-muted-foreground";
 
@@ -298,6 +306,9 @@ export function ImportChoices({
                 icon={icons[g.group] ?? Settings2}
                 title={x.t(codeKey("value", `ImportGroup.${g.group}`), { defaultValue: g.group })}
                 line={elsewhere ? x.t("oldData.inTheApp") : offeredLine(x, g)}
+                told={record.notices.filter((n) =>
+                  g.changes.some((c) => c.on === "setting" && c.key === `tools.${toolOf(n)}`),
+                )}
                 checked={groups.has(g.group)}
                 disabled={sending || elsewhere}
                 onCheckedChange={(c) => setGroups(toggle(groups, g.group, c))}

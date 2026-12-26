@@ -88,7 +88,7 @@
     "contact": "How to reach you",
     "contactPlaceholder": "Email or handle (optional)",
     "diagnostics": "Include diagnostics",
-    "sites": "Your last downloads: {sites}",
+    "sites": "Sites the diagnostics name: {sites}",
     "anotherSite": "another site",
     "contains": "What a report contains",
     "hideContains": "Hide what a report contains",
@@ -263,7 +263,7 @@
     "allowed": "I allowed it",
     "newLead": "Two things your earlier Arroxy didn't have:",
     "newLeadOne": "One thing your earlier Arroxy didn't have:",
-    "reportsWhat": "Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site and whether you were signed in, and how setting up its tools went. It also sends how you use it, by name only: the features and buttons you used (command line and agent apps too), the settings you changed, and whether its requests, such as for a star on GitHub or for feedback, came up and got a yes. Our server also counts your country. The reports never hold your links, files, sign-ins or a setting's value. They show which sites broke, so they get fixed sooner. Nothing is sent until you answer, and you can answer later in Downloads.",
+    "reportsWhat": "Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site, why some failed and whether you were signed in, and how setting up its tools went. It also sends how you use it, by name only: the features and buttons you used (command line and agent apps too), whether you downloaded videos, sound, pictures or other files, the settings you changed, and whether its requests, such as for a star on GitHub or for feedback, came up and got a yes. Our server also counts your country. The reports never hold your links, files, sign-ins or a setting's value. They show which sites broke, so they get fixed sooner. Nothing is sent until you answer, and you can answer later in Downloads.",
     "fromEarlier": "From your earlier Arroxy",
     "reportsWait": "The usage reports question waits in Downloads.",
     "inSettings": "Everything you chose is in Settings.",
@@ -272,7 +272,13 @@
       "by": "Honeycomb Studio"
     },
     "hotkeyWay": "Or press {keys} in any app",
-    "hotkeyWayHint": "Arroxy downloads the link you copied, without opening its window."
+    "hotkeyWayHint": "Arroxy downloads the link you copied, without opening its window.",
+    "terminalWay": "Arroxy works in a terminal too",
+    "terminalWayHint": "Its {arroxy} command was added to your PATH: in a new terminal, try {help}. You can remove it in Settings › This computer.",
+    "soundByItself": "Music and podcasts come as sound.",
+    "useOne": "Always use one profile",
+    "oneProfile": "Every link gets this profile, music and podcasts too.",
+    "byLink": "Music and podcasts as sound"
   },
   "goBack": {
     "title": "Go back to your earlier Arroxy",
@@ -312,6 +318,7 @@
     "resizeHint": "Drag, or use the arrow keys; double-click to reset"
   },
   "common": {
+    "close": "Close",
     "asksFirst": "{label}…",
     "clear": "Clear",
     "loading": "Loading",
@@ -341,9 +348,12 @@
   },
   "queue": {
     "label": "Downloads",
+    "transcript": "Transcript",
     "speed": "{speed}/s",
     "pausedBanner": "Downloads are paused. Nothing starts until you resume them.",
     "pausedBannerStay": "{count, plural, one {# is paused separately and stays paused.} other {# are paused separately and stay paused.}}",
+    "profileRemoved": "Your profile {profile} was removed, so yours is now {now}",
+    "profileHidden": "Your profile {profile} was hidden, so yours is now {now}",
     "find": "Find",
     "findLabel": "Find a download",
     "show": "Show",
@@ -362,6 +372,7 @@
     },
     "empty": {
       "all": "Paste a link above to download it.",
+      "explore": "Open a video on the page and press Download, or right-click its link.",
       "pasted": "Press Download to start what you pasted.",
       "find": "No download matches.",
       "needsYou": "No download needs you.",
@@ -375,6 +386,7 @@
     "deselect": "Deselect",
     "deselectHint": "Clear the selection (Escape)",
     "moreActions": "More",
+    "dropExtras": "Don't make",
     "reachMore": "{names} and {count, plural, other {# more}}",
     "leftOut": "{count, plural, one {# left out: another remake of its file hasn't ended yet} other {# left out: other remakes of their files haven't ended yet}}",
     "showEntries": "Show its downloads",
@@ -449,7 +461,8 @@
     "folder": "Folder",
     "is": {
       "finished": "Finished",
-      "cancelled": "Cancelled"
+      "cancelled": "Cancelled",
+      "linkStopped": "Link stopped"
     }
   },
   "done": {
@@ -542,7 +555,7 @@
     "choicesLabel": "Choices for the paste",
     "download": "{count, plural, =0 {Download} one {Download} other {Download #}}{changes, plural, =0 {} one { + # change} other { + # changes}}",
     "clearBox": "Clear the box",
-    "lookingUp": "Reading the links…",
+    "lookingUp": "{count, plural, one {Reading the link…} other {Reading # links…}}",
     "repeat": "Same as link {n}",
     "alsoAs": "Also pasted as {link}",
     "notTaken": "Arroxy can't download this link",
@@ -608,27 +621,16 @@
       "chipDownload": "this download",
       "chipSites": "{count, plural, one {# site} other {# sites}}",
       "title": "{of, select, list {Profile for these downloads} other {{count, plural, one {Profile for this download} other {Profile for these # downloads}}}}",
-      "scopeNoSite": "{of, select, list {Only these downloads.} other {{count, plural, one {Only this download.} other {Only these # downloads.}}}}",
-      "scopeOne": "{of, select, list {Only these downloads.} other {{count, plural, one {Only this download.} other {Only these # downloads.}}}} Tick Remember for {site} to use it for every {site} link from now on.",
-      "remember": "Remember for {site}",
-      "remembered": "Remembered for {site}",
-      "rememberedShort": "remembered",
-      "forget": "Forget",
-      "perSite": "Per site",
-      "keptCount": "{count, plural, one {# remembered} other {# remembered}}",
-      "perSiteTitle": "Profiles per site",
-      "perSiteScope": "Each link takes its own site's profile. Pick one profile below to use it for {of, select, list {all these downloads} other {{count, plural, one {this download} other {all # downloads}}}}, this paste only.",
+      "forget": "Remove",
+      "perSite": "Per link",
+      "perSiteTitle": "Profiles per link",
+      "perSiteScope": "Each link gets its own profile. Pick one profile below to use it for {of, select, list {all these downloads} other {{count, plural, one {this download} other {all # downloads}}}}, this paste only.",
       "siteMenu": "Profile for {site}: {profile}",
       "oneForAll": "{of, select, list {Use one profile for all of them} other {{count, plural, one {Use one profile for it} other {Use one profile for all #}}}}",
-      "whySite": "{profile} because {site} remembers it. Untick to forget it.",
-      "whySiteMany": "{profile}: each of the {count, plural, one {# site} other {# sites}} remembers it. Untick to forget it for all of them.",
-      "whyPerSite": "Each link takes its own site's profile: {sites}.",
-      "siteGets": "{site}: {profile}",
-      "siteGetsYours": "{site}: {profile} (your profile)",
-      "whyOnce": "Your profile stays {yours}.",
-      "whyOnceSite": "{site} keeps {kept}; tick the box to give it {profile}.",
-      "whyOnceSiteKept": "{site} keeps {kept}.",
-      "embedSameProfile": "The page is on {page}, so the {word, select, videos {video} tracks {track} posts {post} other {item}} it embeds from {host} gets the same profile as the page."
+      "embedSameProfile": "The page is on {page}, so the {word, select, videos {video} tracks {track} posts {post} other {item}} it embeds from {host} gets the same profile as the page.",
+      "scopeOnly": "{of, select, list {Only these downloads.} other {{count, plural, one {Only this download.} other {Only these # downloads.}}}}",
+      "scope": "{of, select, list {Only these downloads.} other {{count, plural, one {Only this download.} other {Only these # downloads.}}}} Once picked, you can use it for more.",
+      "itsLine": "its line"
     },
     "once": {
       "title": "One-time changes",
@@ -660,6 +662,7 @@
       "anyNumber": "Any number",
       "howManyLabel": "How many {word, select, tracks {tracks} posts {posts} items {items} other {videos}}",
       "chooseFirst": "Choose first…",
+      "openListHint": "Go back to the list this was pasted from, and choose from it. Nothing starts yet.",
       "chooseFirstHint": "Pick what to download, its formats and files, before anything starts. Enter in the box does it too.",
       "itsFormats": "This {word, select, tracks {track} posts {post} items {item} other {video}}'s formats",
       "itsFormatsHint": "Its quality, sound and files",
@@ -672,12 +675,13 @@
       "fileNoProfile": "A file is saved as it is, in {folder}. The profile “{profile}” isn't used for it.",
       "fileRestarts": "This site can't continue a stopped download, so a pause starts it over.",
       "inDownloads": "Already in Downloads: Download again adds another copy",
+      "allHad": "You already have this whole list. To download any of it again, open “Choose first…”",
       "list": "Download: {does}",
       "listFirstOf": "the first {kept, number} of {total, number} (All {total, number} in its ▾)",
       "listFirst": "the first {kept, number}",
       "listFirstSome": "its first {word, select, tracks {tracks} posts {posts} items {items} other {videos}}",
       "listUpTo": "up to the first {limit, number}",
-      "both": "This {word, select, tracks {track} posts {post} items {item} other {video}}: just this one · {list}: {does}",
+      "both": "{list}: {does}",
       "unsaid": "Not known yet if it's a list: {images, select, yes {One item takes one (a gallery's first) · A gallery takes} other {One video takes one (a list's first) · A playlist takes}} {all, select, yes {all of it} no {up to the first {limit, number}} other {its first ones}}",
       "unsaidList": "It's a list: the first tile takes one · the second {does}",
       "missing": "Download leaves it in Needs you until you pick what to make of it",
@@ -741,6 +745,8 @@
     "tick": "Tick",
     "onlyItems": "Videos only",
     "onlyLists": "Playlists only",
+    "nothingNew": "You have these already, or they are in Downloads. To download one again, tick it.",
+    "nothingNewChoose": "You have these already, or they are in Downloads. To download one again, tick it under Choose…",
     "allButHad": "All but those you have",
     "onlySite": "Only {site}",
     "replaced": "{count, plural, one {Replaced the link you pasted, with your picks} other {Replaced the # links you pasted, with your picks}}",
@@ -799,12 +805,16 @@
     "failed": "The chooser didn't open: {reason}"
   },
   "toast": {
-    "inDownloads": "Not changed: that video is already in Downloads",
+    "inDownloads": "Not changed: it's already in Downloads",
     "added": "{count, plural, one {Added # download} other {Added # downloads}}",
+    "lookUpFailed": "{count, plural, one {Couldn't look up the link} other {Couldn't look up # links}}",
+    "makingTranscript": "{count, plural, one {Making a transcript} other {Making # transcripts}}",
     "copiedAdded": "Link added from clipboard",
     "answered": "Choice saved",
     "entriesAdded": "{count, plural, one {Added # item} other {Added # items}}",
     "retrying": "{count, plural, one {Retrying # download} other {Retrying # downloads}}",
+    "folderChanged": "{count, plural, one {# download will be saved to {folder}} other {# downloads will be saved to {folder}}}",
+    "listFolderChanged": "This list now saves to {folder}. Downloads that started or got a folder of their own keep it.",
     "stayed": "{count, plural, one {# download changed meanwhile, so it stays in the list} other {# downloads changed meanwhile, so they stay in the list}}",
     "signedIn": "Signed in to {site}",
     "profileSaved": "Profile saved",
@@ -817,9 +827,13 @@
     "notSavedMany": "Not saved for {count, plural, one {# download} other {# downloads}}",
     "notOpened": "Not opened",
     "notTrashed": "Some files are still there",
+    "someNotFound": "Some files weren't found",
     "noFiles": "No files here to move to the trash",
     "addUnknown": "Arroxy couldn't tell whether these links were added. Check your downloads before adding them again.",
-    "profileGone": "The profile you picked was removed. Pick another one."
+    "profileGone": "The profile you picked was removed. Pick another one.",
+    "remakeOffered": "Saved. The file stays as it is until you make it again.",
+    "remakeRefused": "Saved, but the file can't be changed",
+    "usesFile": "Now uses “{file}”{renamed, select, yes { for “{was}”} other {}}"
   },
   "problem": {
     "takes": "{problem} (takes {expected})"
@@ -834,7 +848,7 @@
       "sound": "Sound",
       "fileTypes": "File types",
       "extras": "Extras",
-      "sponsorBlock": "SponsorBlock",
+      "sponsorBlock": "SponsorBlock and cutting",
       "library": "Library",
       "torrents": "Torrents"
     },
@@ -852,8 +866,10 @@
       "loudness": "Evens out the sound of the files Arroxy saves. Stable volume, where you pick a download's sound, gets the site's own version with loud parts quieter.",
       "split.chapters": "Copies each chapter into its own numbered file, named and tagged by the chapter's title. No quality lost.",
       "cover.shape": "Players show a music or podcast cover square; a video thumbnail is wide, so it would show with bars.",
+      "extras.lyrics": "Looks each song up at lrclib.net, a free lyrics site. It gets the song's title, artist and length, and your IP address.",
       "convert.quality": "Arroxy turns this into each encoder's own setting, so it means the same on the graphics card and on the processor.",
-      "convert.speed": "Slower squeezes more out of the processor; the graphics card is fast either way."
+      "convert.speed": "Slower squeezes more out of the processor; the graphics card is fast either way.",
+      "convert.missing": "Where a site has no format in the codec you pick, or only a higher frame rate than you allow, Arroxy converts the picture after the download. The graphics card is fast; the processor can take longer than the video itself."
     },
     "mixed": "Differs by link",
     "automaticPending": "Automatic: decided once Arroxy has looked the link up",
@@ -957,7 +973,7 @@
     "keptHide": "Hide",
     "appliesTo": "Acts when a download is {kinds}",
     "alsoMore": "+{count} more",
-    "asks": "{by, select, profile {Your profile asks} defaults {Your defaults ask} other {Asked for this download}}",
+    "asks": "{by, select, profile {Your profile asks} defaults {Your defaults ask} both {Your profile and defaults ask} other {Asked for this download}}",
     "pinned": "Pinned",
     "pinsBack": "Back to the starting pins",
     "pin": {
@@ -1017,21 +1033,54 @@
       "unchanged": "Nothing was changed.",
       "cannotContinue": "That link's site can't continue a download",
       "orStartOver": "Nothing was changed. Paste a link from another site, or start over with that link: the part already downloaded is deleted, and the whole file is downloaded again.",
+      "changed": "The file at this link has changed",
+      "orStartOverChanged": "Paste a link to the earlier file, or start over: the part already downloaded is deleted, and the new file is downloaded whole.",
       "separately": "Download it separately",
       "from": "From {page}"
     },
     "startedOver": {
       "title": "Started over from the beginning",
-      "why": "{why, select, cannot_continue {This site can't continue a file from the middle.} file_changed {The file changed at its site.} other {}} You don't need to do anything."
+      "why": "{why, select, cannot_continue {This site can't continue a file from the middle.} file_changed {The file changed at its site.} other {}} You don't need to do anything.",
+      "drive": "The drive lost part of the file while it was being saved. You don't need to do anything."
     },
     "tab": {
       "files": "Files",
       "choices": "Choices",
-      "steps": "Steps"
+      "steps": "Steps",
+      "transcript": "Transcript"
+    },
+    "transcript": {
+      "source": {
+        "uploaded": "From the uploader's captions",
+        "automatic": "From the site's automatic captions"
+      },
+      "made": "made {when}",
+      "find": "Find in the transcript",
+      "copy": "Copy text",
+      "copied": "Copied the transcript",
+      "notCopied": "Couldn't copy the transcript",
+      "show": "Show the transcript file",
+      "noMatch": "Nothing said matches those words.",
+      "unchecked": "This download has no transcript.",
+      "why": {
+        "no_captions": "The site has no captions for this video.",
+        "no_spoken_captions": "The site has no captions in the language this video is spoken in.",
+        "captions_not_sent": "The site didn't send its captions. Try again later."
+      },
+      "sourceOther": "From another source",
+      "unread": "Couldn't read the transcript.",
+      "empty": "This transcript has no words."
     },
     "listFiles": "Each video you keep from the list becomes a download of its own.",
     "noFiles": "Nothing to show until the link is looked up.",
     "rightFile": "Not the right file?",
+    "lyrics": {
+      "title": "Lyrics",
+      "from": "{state} · from {source}",
+      "showAll": "{count, plural, one {Show the whole line} other {Show all # lines}}",
+      "showLess": "Show less",
+      "gone": "The lyrics file isn't there now"
+    },
     "extra": "(extra)",
     "output": {
       "pending": "Not made yet",
@@ -1043,7 +1092,6 @@
     "changeTitle": "Choices for this download",
     "profileStays": "Its profile stays as it is.",
     "profile": "Profile",
-    "profileOwn": "Not the one it was added with",
     "own": "{reach, select, entries {Set for this list} other {Set for this download}}",
     "speedLimit": "Speed limit",
     "startTime": "Start time",
@@ -1084,7 +1132,9 @@
       "triesIn": "Tries again in {time}"
     },
     "triedHeading": "What Arroxy tried",
-    "tryWithoutSignIn": "Try without a sign-in"
+    "tryWithoutSignIn": "Try without a sign-in",
+    "trySameAccount": "Try again",
+    "remakeWaits": "The file doesn't have your latest choices yet."
   },
   "source": {
     "set": "Your choice",
@@ -1094,9 +1144,11 @@
   "output": {
     "media": "The download",
     "subtitles": "Subtitles, {language}",
+    "allSubtitles": "Subtitles",
     "thumbnail": "Thumbnail",
     "description": "Description",
     "metadata": "Info file for media servers",
+    "lyrics": "Lyrics",
     "transcript": "Transcript",
     "list_files": "The list's own files",
     "playlist": "Playlist file",
@@ -1108,6 +1160,7 @@
     "screen": "Choose the list's items",
     "fetch": "Download",
     "segments": "Get SponsorBlock's segments",
+    "lyrics": "Look up the lyrics",
     "deliver": "Move into its folder",
     "seed": "Share with other downloaders",
     "pass": {
@@ -1124,8 +1177,10 @@
     "output": {
       "subtitles": "Write the subtitle files",
       "thumbnail": "Make the thumbnail",
+      "transcript": "Write the transcript",
       "description": "Write the description",
       "metadata": "Write the info file for media servers",
+      "lyrics": "Save the lyrics",
       "list_files": "Make the list's own files",
       "list_nfo": "Write the list's info file",
       "list_image": "Make the list's image"
@@ -1266,8 +1321,10 @@
     "retry": "{count, plural, other {Retry #}}",
     "try_now": "{count, plural, other {Try # now}}",
     "limit_speed": "{count, plural, other {Limit speed of #…}}",
+    "change_folder": "{count, plural, other {Change folder of #…}}",
     "cancel": "{count, plural, other {Cancel #}}",
-    "remove": "{count, plural, other {Remove # from list}}"
+    "remove": "{count, plural, other {Remove # from list}}",
+    "rework": "{count, plural, one {Make # download again} other {Make # downloads again}}"
   },
   "size": {
     "known": "{count, plural, one {Start # download?} other {Start # downloads?}}",
@@ -1322,7 +1379,11 @@
       "more": "{count, plural, one {and # more} other {and # more}}"
     },
     "never": "Don't ask again",
-    "neverHint": "Turn it back on in Settings › This computer."
+    "neverHint": "Turn it back on in Settings › This computer.",
+    "rework": {
+      "title": "{count, plural, one {Make # download again?} other {Make # downloads again?}}",
+      "body": "Their files change to your latest choices; the old files go to the trash."
+    }
   },
   "profiles": {
     "title": "Profiles",
@@ -1330,7 +1391,6 @@
     "newName": "New profile",
     "none": "No profiles yet.",
     "active": "Used for new downloads",
-    "isActive": "Used for new downloads",
     "makeActive": "Use for new downloads",
     "modified": "Has your changes to Arroxy's own profile",
     "hidden": "Hidden",
@@ -1368,6 +1428,7 @@
       "share": "H.264 and AAC in MP4, up to 720p, plays in every chat app.",
       "audio": "The best sound the site serves, with no picture.",
       "subtitles": "Only the subtitles, no picture or sound.",
+      "transcript": "Only the text of what's said, from the site's captions, with the time of each line.",
       "everything": "Every part the link has: video, sound, images and files.",
       "images": "The images only, at the best size the site serves.",
       "documents": "The files only, such as a book's or a post's.",
@@ -1393,8 +1454,7 @@
     "sites": "{count, plural, one {Remembered for # site: {sites}} other {Remembered for # sites: {sites}}}",
     "removeSitesTitleDelete": "Delete {name}?",
     "removeSitesTitleHide": "Hide {name}?",
-    "removeSites": "{count, plural, one {A site remembers it: {sites}. It forgets it and uses your profile, {yours}.} other {# sites remember it: {sites}. They forget it and use your profile, {yours}.}} Downloads already added keep {name}. Undo brings them back.",
-    "yourProfileNext": "the one that takes its place",
+    "removeSites": "Profiles for links uses it for {sites}, and {count, plural, one {that line is switched off} other {those lines are switched off}}. Downloads already added keep {name}. Undo brings {count, plural, one {it} other {them}} back.",
     "devices": "{count, plural, one {# device uses it for new downloads} other {# devices use it for new downloads}}",
     "versions": "Downloads already added keep their choices.",
     "action": {
@@ -1410,18 +1470,27 @@
     "title": "Settings",
     "sections": "Settings sections",
     "search": "Search",
-    "findLabel": "Find a setting by its name or hint",
+    "findLabel": "Find a setting by its name, a value or another word for it",
     "findNone": "No setting matches “{find}”.",
     "found": "Found settings",
     "section": {
       "appearance": "Appearance",
       "computer": "This computer",
-      "downloads": "Downloads",
       "library": "Library",
-      "network": "Network",
       "explore": "Explore",
+      "downloads": "Downloads",
+      "speed": "Speed",
+      "converting": "Converting",
+      "network": "Network",
+      "pinned": "Pinned",
+      "video": "Video and sound",
+      "subtitles": "Subtitles",
+      "lists": "Playlists and channels",
+      "extras": "File types and extras",
       "updates": "Updates and tools",
-      "about": "About"
+      "logs": "Logs",
+      "about": "About and privacy",
+      "links": "Profiles for links"
     },
     "themes": {
       "system": "Like the system",
@@ -1548,18 +1617,13 @@
     "cliAgentsUse": "Agent apps added from Agents start Arroxy through this command, so removing it stops them until it is installed again.",
     "cliInstall": "Install",
     "cliInstallName": "Install the command line",
-    "newDownloads": "New downloads",
     "downloadList": "Download list",
-    "profile": "Profile",
-    "profileHint": "What new downloads use on this computer.",
     "defaults": "Your defaults",
     "fileFolder": "Folder for files",
     "fileFolderHint": "Where disk images, apps, archives, documents and other files go. A profile made for video or music doesn't change it.",
     "defaultsHint": "What every profile uses for the choices it leaves unset.",
     "profileFolder": "{profile} saves to its own folder: {folder}",
     "speed": "Speed",
-    "more": "More settings",
-    "fewer": "Fewer settings",
     "advanced": "Advanced",
     "connection": "Connection",
     "connectionHint": "For downloads, sign-ins and updates.",
@@ -1598,7 +1662,11 @@
     "toolChooseTitle": "Choose your own {tool}",
     "toolTrial": "Before using your own {tool}",
     "toolUse": "Use your {tool}",
-    "diagnosticsHint": "Versions, this computer, the tools, their recent errors and how your last downloads went, without titles, links or sign-ins.",
+    "diagnosticsHint": "Versions, this computer, the tools, their recent errors, how your last downloads went and the last lines of Arroxy's log, without titles, links or sign-ins.",
+    "logs": {
+      "hint": "The log names sites, but no titles or links. A feedback report carries its last lines, unless you turn diagnostics off.",
+      "problems": "Problems only"
+    },
     "other": "Other",
     "movedFiles": "Moved files",
     "lookInHint": "When a file Arroxy made is moved or renamed, Arroxy looks for it in these folders and in the folders it downloads into. When you use Point at the file on a moved file, its folder is added here.",
@@ -1621,6 +1689,15 @@
     "aboutOpen": "Open",
     "aboutVersion": "Arroxy {version}",
     "runsOn": "Runs on Electron {electron}, Chromium {chrome} and Node {node}",
+    "downloadsPanel": {
+      "title": "Downloads panel",
+      "side": "Side",
+      "right": "Right",
+      "left": "Left",
+      "position": "Position",
+      "beside": "Beside the site",
+      "over": "Over the site"
+    },
     "engine": {
       "duckduckgo": "DuckDuckGo",
       "google": "Google",
@@ -1668,23 +1745,95 @@
       "all": "Turn every question back on",
       "always": "Questions about deleting files or sending your links can't be turned off.",
       "allButton": "Ask all again"
-    }
+    },
+    "heading": {
+      "app": "App",
+      "downloading": "Downloading",
+      "defaults": "Your defaults",
+      "arroxy": "Arroxy"
+    },
+    "part": {
+      "again": "Links you add again",
+      "seeding": "Your default for torrents",
+      "filters": "Only entries that fit",
+      "inside": "In the file",
+      "beside": "Beside the file"
+    },
+    "about": "About",
+    "otherFiles": "Files that aren't media",
+    "elsewhere": "Looking for quality? See",
+    "also": {
+      "theme": "dark mode night day bright",
+      "lightTheme": "skin style look background",
+      "accent": "color highlight",
+      "contrast": "accessibility readable faint",
+      "glass": "transparent transparency translucent blur effects",
+      "font": "typeface letters inter",
+      "textSize": "font bigger larger smaller letters",
+      "zoom": "scale bigger larger smaller",
+      "language": "translation locale",
+      "closeToTray": "background minimize exit quit tray",
+      "notifications": "alerts messages sound popup",
+      "clipboardWatch": "clipboard paste copy automatically",
+      "hotkeyOn": "hotkey keyboard keys global",
+      "cli": "terminal console shell powershell path",
+      "asks": "confirm confirmation ask warning",
+      "searchEngine": "search web",
+      "downloadsSide": "queue list sidebar beside dock position",
+      "downloadsPosition": "overlay cover float squeeze width layout",
+      "profile": "template",
+      "fileFolder": "path directory location save where",
+      "version": "update upgrade release changelog",
+      "logs": "errors problems history journal debug",
+      "tools": "update version path binary",
+      "goBack": "downgrade previous old version uninstall",
+      "reset": "factory clear erase delete start over",
+      "encoders": "crf cq bitrate encoder",
+      "load_limit": "playlist batch",
+      "speed_limit": "bandwidth throttle slow down mbps",
+      "route": "vpn proxy socks http tor internet",
+      "gentle": "rate limit ban banned block captcha throttle pause",
+      "sign_in_mode": "login account cookies",
+      "sign_in_use": "login account cookies",
+      "cookies_file": "login account netscape",
+      "browser": "chrome firefox edge brave safari cookies login",
+      "connections": "threads segments parallel faster",
+      "start_at_login": "startup boot autostart launch",
+      "app_menu_entry": "launcher icon desktop",
+      "remove_done": "clear clean automatically history",
+      "related_videos": "recommendations suggestions",
+      "usage_reports": "telemetry analytics tracking statistics privacy data",
+      "incoming_port": "bittorrent forwarding router firewall",
+      "encoder": "gpu nvidia amd intel nvenc quicksync hardware acceleration faster",
+      "slots": {
+        "network": "parallel simultaneous concurrent",
+        "probe": "parallel simultaneous",
+        "cpu": "processor parallel simultaneous encode",
+        "gpu": "gpu parallel simultaneous encode",
+        "upload": "bittorrent seed upload"
+      },
+      "library": {
+        "look_in": "lost missing move rename"
+      },
+      "site_key": {
+        "tumblr": "api"
+      }
+    },
+    "pinnedHint": "The pin beside a choice keeps it here, and at the top of every profile and download.",
+    "pinnedNone": "Nothing is pinned."
   },
   "sites": {
-    "profileFor": "Profile for {site}",
-    "forgetFor": "Forget the profile for {site}",
-    "forgetAll": "{count, plural, one {Forget # site's profile} other {Forget all #}}",
-    "forgetAllTitle": "{count, plural, one {Forget # site's profile?} other {Forget all # sites' profiles?}}",
-    "forgetAllText": "{count, plural, one {{sites} forgets its profile, and its links get your profile, {yours}.} other {{sites} forget their profiles, and their links get your profile, {yours}.}} Downloads already added keep theirs. Undo brings them back.",
-    "forgotToast": "{count, plural, one {{sites} forgot its profile} other {# sites forgot their profiles}}",
+    "forgetAll": "{count, plural, one {Remove the line of # site} other {Remove all #}}",
+    "forgetAllTitle": "{count, plural, one {Remove the line of # site?} other {Remove the lines of all # sites?}}",
+    "forgetAllText": "{count, plural, one {{sites} loses its line, and its links go by the lines below.} other {{sites} lose their lines, and their links go by the lines below.}} Downloads already added keep their profiles. Undo brings them back.",
+    "forgotToast": "{count, plural, one {Removed the line for {sites}} other {Removed the lines for # sites}}",
     "setFor": "Give a site a profile…",
     "setTitle": "Give a site a profile",
     "setHint": "A link from the site, or its name, such as instagram.com.",
     "setPlaceholder": "A link or a site's name",
     "setProfile": "Profile",
     "set": "Set",
-    "notASite": "No site Arroxy knows by that name or link.",
-    "default": "Default ({value})"
+    "notASite": "No site Arroxy knows by that name or link."
   },
   "signIns": {
     "title": "Sites",
@@ -1716,10 +1865,13 @@
     "another": "Sign in to another site…",
     "desktopOnly": "Signing in to a site happens in the desktop app's Explore.",
     "signedIn": "Signed in {when}, from {source}",
+    "maybeVisit": "Cookies from {source}",
     "expired": "{site} signed Arroxy out. Sign in again.",
     "notSignedIn": "Not signed in",
     "clearing": "Removing {site}'s cookies from {sources}…",
     "signedOut": "Signed out of {site}",
+    "cookiesRemoved": "Removed {site}'s cookies",
+    "removeCookies": "Remove cookies",
     "useTitle": "Use your sign-in",
     "use": {
       "needed": "Only when a site requires it",
@@ -1772,6 +1924,14 @@
     "ownSource": "sign-in from {source}"
   },
   "explore": {
+    "downloads": {
+      "show": "Show Downloads",
+      "showWith": "Show Downloads: {what}",
+      "running": "{count, plural, one {# downloading} other {# downloading}}",
+      "needYou": "{count, plural, one {# needs you} other {# need you}}",
+      "hide": "Hide Downloads",
+      "resize": "Resize the Downloads panel"
+    },
     "desktopOnly": "Explore, the browser for signing in and finding things to download, is part of the desktop app.",
     "back": "Back",
     "forward": "Forward",
@@ -1782,13 +1942,18 @@
     "siteDownloads": "{count, plural, one {# download} other {# downloads}}",
     "popular": "Popular",
     "address": "Address, or words to search for",
+    "addressEmpty": "Search {engine} or enter a web address",
     "adBlock": "Block ads",
     "adBlockOn": "Blocking ads on pages",
     "adBlockOff": "Not blocking ads",
+    "adBlockStarts": "Getting the list of ads to block",
+    "adBlockFails": "Can't block ads right now",
     "pageZoom": "Page zoom: {zoom}",
     "zoomIn": "Larger",
     "zoomOut": "Smaller",
     "zoomReset": "Reset",
+    "zoomPercent": "Zoom, in percent",
+    "linkMenu": "Tip: right-click a video's link on a page to download it without opening it.",
     "notTaken": "Arroxy can't download from this page",
     "openOne": "Open one of these results to download it, or press Choose… to pick from them",
     "listHint": "{action} rather than this video, with {profile}",
@@ -1798,6 +1963,7 @@
     "signingIn": "Sign in to {site} on this page. Arroxy picks up the sign-in by itself.",
     "confirming": "Confirm it's you at {site} on this page. Arroxy picks up the change by itself.",
     "gettingAccess": "Get access at {site} on this page, with the account you are signed in with there.",
+    "tryAgain": "Try the download again",
     "backToSignIns": "Back to Sites",
     "spare": "Arroxy keeps what you sign in to here and downloads with it. Use a spare account, not your main one.",
     "gotIt": "Got it",
@@ -1990,23 +2156,18 @@
     "label": "Profile: {profile}. Switch profile",
     "labelNone": "Switch profile",
     "labelFrom": "Profile: {profile}, {from}. Switch profile",
-    "labelSaves": "Profile: {profile}, saves to {folder}. Switch profile",
-    "labelSavesMany": "Profile: {profile}, saves to {count} folders. Switch profile",
-    "savesMany": "Saves to {count} folders",
-    "savesTo": "Saves to",
     "modified": "Modified",
-    "savesToMany": "Saves to {count} folders",
     "edit": "Edit {profile}",
     "restDefaults": "Everything else: your defaults",
     "setsNothing": "Sets nothing: just your defaults",
     "editDefaults": "Edit your defaults",
     "title": "Switch profile",
-    "scope": "New downloads on this device use it: here, in Explore and from the shortcut.",
     "scopeOne": "{count, plural, one {Only for this download.} other {Only for these # downloads.}}",
     "scopeSome": "Only for these downloads.",
     "manage": "Manage profiles",
     "openInProfiles": "Open in Profiles",
-    "new": "New profile"
+    "new": "New profile",
+    "savesMany": "Saves to {count} folders"
   },
   "template": {
     "fields": "Fields you can put in the name",
@@ -2168,10 +2329,11 @@
       "atLeast": "at least {size}"
     },
     "convert": {
-      "box": "Convert to {codec} when the site doesn't have it",
+      "box": "Convert to {makes, select, rate {{fps} fps} both {{codec} at {fps} fps} other {{codec}}} when the site doesn't have it",
       "best": "Nothing is converted.",
-      "off": "Where the site has no {codec}, another codec is taken; nothing is converted.",
-      "on": "Every file ends up in {codec}: where the site has none, the card says so and Arroxy converts after the download, which takes time and loses a little quality."
+      "off": "{makes, select, rate {Where the site has only a higher frame rate, the file keeps it; nothing is converted.} other {Where the site has no {codec}, another codec is taken; nothing is converted.}}",
+      "on": "{makes, select, rate {Every file ends up at {fps} fps or less: where the site has only a higher frame rate, the card says so and Arroxy converts after the download, which takes time and loses a little quality.} both {Every file ends up in {codec} at {fps} fps or less: where the site has none, the card says so and Arroxy converts after the download, which takes time and loses a little quality.} other {Every file ends up in {codec}: where the site has none, the card says so and Arroxy converts after the download, which takes time and loses a little quality.}}",
+      "slow": "The processor makes this one, which can take longer than the video itself."
     }
   },
   "codec": {
@@ -2192,7 +2354,7 @@
   },
   "chooser": {
     "paneOfList": "Choose from the {kind, select, playlist {playlist} album {album} mix {Mix} uploads {channel} liked {liked videos} watch_later {list of videos to watch later} channel {channel} tab {channel} search {search results} show {show} feed {feed} gallery {gallery} post {post} other {playlist}}",
-    "paneOfVideo": "Download this video",
+    "paneOfVideo": "Download this",
     "lookingUpList": "Looking up the {kind, select, playlist {playlist} album {album} mix {Mix} uploads {channel} liked {liked videos} watch_later {list of videos to watch later} channel {channel} tab {channel} search {search results} show {show} feed {feed} gallery {gallery} post {post} other {playlist}}…",
     "countingList": "Counting its {entryWord, select, videos {videos} tracks {tracks} posts {posts} items {items} other {items}}",
     "facts": "{kind, select, playlist {Playlist} album {Album} mix {Mix} uploads {Channel} liked {Liked videos} watch_later {Watch later} channel {Channel} tab {Channel} search {Search results} show {Show} feed {Feed} gallery {Gallery} post {Post} other {Playlist}}{tab, select, videos {, Videos tab} shorts {, Shorts tab} streams {, past live streams} podcasts {, Podcasts tab} releases {, Releases tab} playlists {, Playlists tab} other {}}{hasBy, select, yes {{tab, select, videos {, by {by}} shorts {, by {by}} streams {, by {by}} podcasts {, by {by}} releases {, by {by}} playlists {, by {by}} other { by {by}}}} other {}}{hasTotal, select, yes { · {total, plural, one {# {entryWord, select, videos {video} tracks {track} posts {post} items {item} other {item}}} other {# {entryWord, select, videos {videos} tracks {tracks} posts {posts} items {items} other {items}}}}} other {}}",
@@ -2278,7 +2440,8 @@
     "readsProfile": "These downloads read {profile}, except for the choices you change here or set on this download.",
     "readsGone": "These downloads read a profile since removed: give them another.",
     "pastedBy": "Link {n, number} downloads it",
-    "untickedByYou": "Unticked by you"
+    "untickedByYou": "Unticked by you",
+    "haveItIn": "You have it in {folder}"
   },
   "coming": {
     "stage": {
@@ -2417,6 +2580,27 @@
       "point1": "Themes are one small file, easy to share",
       "point2": "A theme can't load anything from the internet, and one click turns it off"
     },
+    "subtitleEditor": {
+      "name": "Subtitle editor",
+      "heading": "Fix a download's subtitles, or translate them",
+      "body": "Correct wrong words, move lines that show too early or too late, and get the subtitles in another language. It isn't decided yet: your vote helps.",
+      "point1": "The subtitles you downloaded would be kept, so you could go back to them",
+      "point2": "Translating would use an AI model on your computer, or your own key for an online one"
+    },
+    "videoDetails": {
+      "name": "Video details",
+      "heading": "Save a video's description and comments without the video",
+      "body": "Arroxy would save what a site shows about a video: its description, its comments, and facts such as its title, channel and date. It isn't decided yet: your vote helps.",
+      "point1": "The video itself wouldn't be downloaded, so it would take little space",
+      "point2": "Reading the comments of a popular video could take a while"
+    },
+    "editByAsking": {
+      "name": "Edit by asking",
+      "heading": "Say in your own words what to do with a video",
+      "body": "Write something like “make it an MP3, twice as fast”, and Arroxy would do it, even if you have no AI agent. It isn't decided yet: your vote helps.",
+      "point1": "Arroxy would show what it's going to do before it does it",
+      "point2": "It would use an AI model on your computer, or your own key for an online one"
+    },
     "telegram": {
       "name": "Telegram",
       "heading": "Control Arroxy from Telegram",
@@ -2516,5 +2700,78 @@
   "askLanguage": {
     "ask": "Tell Arroxy's makers you want Arroxy in {language}? It sends {language}'s code, your Arroxy version, your system and the language you use Arroxy in, and nothing else.",
     "asked": "Asked"
+  },
+  "links": {
+    "open": "Profiles for links…",
+    "line": {
+      "music": "Music",
+      "podcasts": "Podcasts",
+      "yours": "Everything else",
+      "pictures": "Only pictures",
+      "sound": "Only sound"
+    },
+    "reach": {
+      "music": "All music",
+      "podcasts": "All podcasts",
+      "yours": "All other links",
+      "pictures": "Links with only pictures",
+      "sound": "Links with only sound"
+    },
+    "siteLinks": "{site} links",
+    "hint": {
+      "music": "Such as YouTube Music, SoundCloud and Bandcamp",
+      "podcasts": "Links that say so, such as Apple Podcasts and podcasts on YouTube Music",
+      "pictures": "Such as a photo, when the profile makes video",
+      "sound": "Such as an MP3, when the profile makes video"
+    },
+    "intro": "Which profile a link gets: the first line here that fits it. A profile you pick for a download goes before them all.",
+    "introOne": "Every link gets the same profile, unless it finds nothing to take. Your lines are kept for when you want them back.",
+    "how": "How a link gets its profile",
+    "byLink": "By the link",
+    "oneProfile": "Always one profile",
+    "offTitle": "The automatic lines are off",
+    "offText": "{sites, select, yes {Your sites get their own profiles, and every other link gets {profile}.} other {Every link gets {profile}.}} A link with only a photo asks you for a profile. Turn them on, and Arroxy picks a profile for music, podcasts and photos by itself.",
+    "turnOn": "Turn on",
+    "sites": "Sites",
+    "noSites": "None yet. Give a site its own profile here, or as you download from it.",
+    "kinds": "Kinds of link",
+    "rest": "All other links",
+    "restHint": "Every link without a line above, added on this device",
+    "restHintUsual": "Every link without a line above, added on this device. You mostly pick {profile}.",
+    "only": "If that profile finds nothing to take",
+    "onlyHint": "Then Arroxy takes the one thing there is.",
+    "onlyAsks": "Then Arroxy asks you which profile to use.",
+    "files": "Files such as apps and PDFs are saved as they are.",
+    "everyLink": "Every link",
+    "askMe": "Ask me",
+    "profileFor": "Profile for {line}",
+    "use": "Use the line for {line}",
+    "remove": "Remove the line for {line}",
+    "lineOff": "Off: these links go by the lines below",
+    "gone": "{profile} is hidden or was deleted. Pick another profile.",
+    "backTo": "Back to {profile}",
+    "change": "Change",
+    "changeFor": "Change the profile for {line}",
+    "profileOff": "{profile}, off",
+    "useFor": "Use {profile} for:",
+    "thisDownload": "This download",
+    "onlyHere": "{profile}, for these downloads only",
+    "backToEach": "Back to each link's own",
+    "whyEach": "Each link gets its own: {sites}",
+    "linkGets": "{site}: {profile}",
+    "profileCount": "{profile} for {count, number}",
+    "kept": "{line} now: {profile}",
+    "keptRest": "Everything else now: {profile}. Links with a line of their own keep theirs.",
+    "keptEvery": "Every link now: {profile}",
+    "useForEvery": "Use it for every link",
+    "usedFor": "Used for: {lines}",
+    "usedForRest": "{others, plural, =0 {Used for every link} other {Used for everything but {lines}}}",
+    "offerText": "New: Arroxy can pick the profile by itself, such as {profile} for a song.",
+    "offerSame": "Everything else stays as it is.",
+    "offerUsual": "You mostly pick {profile}, so it becomes your usual profile too.{sites, plural, =0 {} one { {site} keeps its own.} other { Your sites keep their own.}}",
+    "offerSee": "See the list",
+    "offerNo": "No thanks",
+    "offerDone": "Arroxy picks the profile by the link now.",
+    "offerDoneUsual": "Everything else now gets {profile} in place of {was}. Links with a line of their own get that line's profile."
   }
 }

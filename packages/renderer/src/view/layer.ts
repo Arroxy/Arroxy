@@ -11,11 +11,11 @@ import { problemsOf, skipsOf, unsavedBy, unsavedToast } from "./refused";
 type Values = { readonly [k: string]: unknown };
 /** A record the layer writes, as last shown. */
 export type Target = { readonly ref: EditItem["ref"]; readonly revision: string };
-/** What one write sets: choices, and for an add its profile, or Remember for its sites. */
+/** What one write sets: choices, and for an add its profile, or no profile of its own (`inheritProfile`). */
 type Patch = {
   readonly choices?: Values;
   readonly profile?: string;
-  readonly remember?: true;
+  readonly inheritProfile?: true;
 };
 // `targets`: the records as shown when the change was made, written unless
 // the layer still shows the same first record, whose records now are written.
@@ -146,10 +146,10 @@ export function useLayerWrites<V extends Values>(
     const l = line.current;
     if (l.now) {
       const last = l.next.at(-1);
-      // Remember keeps what the downloads read once the writes before it
-      // land, so a later write never folds into it, nor it into one.
-      const remember = last?.patch.remember === true || w.patch.remember === true;
-      if (last?.at === w.at && !remember)
+      // Going back to no profile of its own never folds with a write that
+      // names one, which the core refuses beside it.
+      const back = last?.patch.inheritProfile === true || w.patch.inheritProfile === true;
+      if (last?.at === w.at && !back)
         l.next[l.next.length - 1] = {
           ...w,
           patch: {

@@ -50,7 +50,7 @@ import { holdQuitDuringStart } from "./startQuit.ts";
 import { windowButtons } from "./buttons.ts";
 import { captureWindow } from "./capture.ts";
 import { chromiumLook } from "./chromiumLook.ts";
-import { daemonLog, startDaemon } from "./daemon.ts";
+import { coreLog, daemonLog, startDaemon } from "./daemon.ts";
 import { installOnceDrained, stopHeld } from "./drain.ts";
 import { askedMemory, ozoneOf } from "./hotkey.ts";
 import { openNotificationSettings } from "./notifications.ts";
@@ -156,6 +156,8 @@ const dataFolder = path.resolve(flag("--data") ?? defaultDataFolder(checkout));
 const start = startDaemon({
   runtime: process.execPath,
   translated: runsTranslated(),
+  // A login's own start, never the Restart a person asked for since.
+  unattended: async () => restarting === undefined && (await startsHidden),
   entry: entryOf("core", "@arroxy/core/main"),
   // Run from a checkout, the daemon's Automatic folders stay beside its
   // data folder, as the dev daemon's do (scripts/dev.ts).  Whether this is
@@ -660,7 +662,13 @@ const session = Effect.scoped(
         ? undefined
         : oldSignIns({
             call: core.call,
-            explore: { push: b.push, spared: b.spared, spare: b.spare, take: b.takeOld },
+            explore: {
+              copying: b.copying,
+              push: b.push,
+              spared: b.spared,
+              spare: b.spare,
+              take: b.takeOld,
+            },
           });
     yield* Effect.addFinalizer(() =>
       Effect.sync(() => {
@@ -943,7 +951,7 @@ const main = async () => {
   answerCommand();
   answerUpdate();
   answerApp();
-  answerDialogs(() => window);
+  answerDialogs(() => window, dataFolder);
   answerInstallTool();
   answerRenderer("arroxy:tray", showsTray);
   answerRenderer("arroxy:capture", () => captureWindow(window));
@@ -983,6 +991,7 @@ const main = async () => {
     errorBox: (title, text) => dialog.showErrorBox(title, text),
     quitting: () => quitting,
     log: daemonLog(dataFolder),
+    hungLog: () => coreLog(dataFolder),
   });
   if (end === "gave_up") return giveUp();
   // The app stays until its Quit has stopped the core, and one that installs

@@ -2,7 +2,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { afterEach, beforeEach, expect, it } from "vitest";
-import { type FileHandOff, reveal, webPage } from "../src/opening.ts";
+import { type FileHandOff, reveal, showLogs, webPage } from "../src/opening.ts";
 
 // Hand-written, modeled on Electron's `shell`: what it was asked to show.
 const handOff = () => {
@@ -48,6 +48,17 @@ it("a path at home is shown; one not there is missing; a relative or network pat
   ])
     expect(reveal(given, h.to)).toBe("refused");
   expect(h.shown).toEqual([]);
+});
+
+it("the log is shown while it is there, and what is left of its folder once a person deleted it", () => {
+  const h = handOff();
+  showLogs(folder, h.to);
+  const logs = path.join(folder, "logs");
+  fs.mkdirSync(logs);
+  showLogs(folder, h.to);
+  const log = file(path.join("logs", "arroxy.log"));
+  showLogs(folder, h.to);
+  expect(h.shown).toEqual([folder, logs, log]);
 });
 
 it.each([

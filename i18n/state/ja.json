@@ -29875,10 +29875,6 @@
       "back": "What Arroxy starts when it looks for tools on the computer is only the tools you chose yourself."
     }
   },
-  "models": {
-    "review": "codex",
-    "translate": "default"
-  },
   "glossary": {
     "download": "ダウンロード",
     "queue": "キュー",

@@ -46,7 +46,7 @@ import { sleepWaitsText } from "@arroxy/client/status";
 import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { type Action, type Queue, type Task, useCountsOnce, useWhole } from "@/store";
-import { opensPane, useAct, useActionText } from "@/view/action";
+import { asksValue, useAct, useActionText } from "@/view/action";
 import { type DoneSort, menuSorts } from "@/view/doneSort";
 import { rowsBy, type WholeList } from "@/view/downloadRows";
 import {
@@ -60,6 +60,7 @@ import {
   withSpan,
 } from "@/view/downloads";
 import { showEverything } from "@/view/picked";
+import { takesAway } from "@/view/remake";
 import { type Span, spans } from "@/view/span";
 import type { View } from "@/view/tableColumns";
 import { bareWords, valueText } from "@/view/value";
@@ -149,7 +150,7 @@ export function DownloadsBar({
       ref={ref}
       className={cn(
         bulk === undefined ? "min-h-9" : "min-h-(--tall)",
-        "@container/bar relative flex flex-wrap content-end items-center gap-2 pt-2 pb-3 @max-lg/bar:has-data-open:[&>:not(:has([data-slot=find-box]))]:invisible",
+        "@container/bar relative flex shrink-0 flex-wrap content-end items-center gap-2 pt-2 pb-3 @max-lg/bar:has-data-open:[&>:not(:has([data-slot=find-box]))]:invisible",
         shows === "table" ? "px-4" : column,
       )}
     >
@@ -248,10 +249,9 @@ export function DownloadsBar({
             </ToggleGroup>
           ) : null}
           {found?.map((a) => {
-            // Those that take downloads away are a selection's; a Retry that remakes a file is no such one.
+            // Those that take downloads away are a selection's.
             // One that asks for a value first is a menu's.
-            if ((a.deletes && a.code !== "retry") || (a.reach?.count ?? 0) === 0 || opensPane(a))
-              return null;
+            if (takesAway(a) || (a.reach?.count ?? 0) === 0 || asksValue(a)) return null;
             const Icon = actionIcons[a.code];
             return (
               <Hinted

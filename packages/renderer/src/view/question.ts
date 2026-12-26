@@ -97,15 +97,16 @@ export const savedChoices = (q: Question): Drafted =>
   });
 
 /**
- * A task's resolved choices under its open question's answer as it stands,
- * its saved answer where it has one, else its preselections, read by the
- * question's own terms (`acts`, `actsUnasked`), never a plan of the answer:
- * an asked choice holds its saved pick, as the person's; a choice the
- * question asks or its terms name acts as that answer says, so the core's
- * `inactive`, which it gives under the preselection, goes where the answer
- * makes it act, and Arroxy's own value that it doesn't make act leaves, as a plan leaves a choice that doesn't
- * act, while a value someone set stays theirs (`arroxys`). With no question
- * open, the task's own.
+ * A task's resolved choices under its open question's answer as it stands: its
+ * saved answer, else its preselections; with no question open, the task's own.
+ * It is read by the question's own terms (`acts`, `actsUnasked`), never by a
+ * plan of the answer.
+ *
+ * An asked choice holds its saved pick, as the person's. The core gives its
+ * `inactive` under the preselection, so a choice the answer makes act loses
+ * it. One the answer leaves no use for goes where its value is Arroxy's own
+ * (`arroxys`), as a plan leaves it out; a value someone set stays theirs, and
+ * the subtitles stay to say they are off, as in a plan.
  */
 export const resolvedNow = (t: Task): Task["resolved"] => {
   const q = questionOf(t);
@@ -139,7 +140,8 @@ export const resolvedNow = (t: Task): Task["resolved"] => {
       const { inactive: _, ...acting } = row;
       return come(acting, true);
     }
-    return arroxys(row) ? undefined : come(row, false);
+    // The subtitles' row stays, as in a plan: it says they are off.
+    return arroxys(row) && row.subtitles === undefined ? undefined : come(row, false);
   };
   return Object.fromEntries(
     Object.entries(t.resolved).flatMap(([k, r]) => {

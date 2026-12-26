@@ -9,6 +9,7 @@
 // this. Under `as_served` the output is the item's own, so nothing narrows.
 
 import type { PartKind } from "@arroxy/engine/values";
+import { hasWords, type LyricsRecord } from "./lyrics.ts";
 import type { Made } from "./planner.ts";
 
 /** The part kinds each output takes. */
@@ -20,6 +21,9 @@ export const partKindsOf: Readonly<Record<Made, ReadonlyArray<PartKind>>> = {
   documents: ["document"],
   files: ["file"],
   subtitles: ["subtitle"],
+  // Its parts are the item's one caption track; whether the item has one
+  // is the planner's (`transcriptTrack`), not a part kind.
+  transcript: ["subtitle"],
 };
 
 /** The kinds an explicit `kind` makes, in the order a menu lists them. */
@@ -31,6 +35,7 @@ export const madeKinds: ReadonlyArray<Made> = [
   "documents",
   "files",
   "subtitles",
+  "transcript",
 ];
 
 // Outputs with a picture that moves or stays, with a sound, and with a timeline
@@ -68,6 +73,21 @@ export const kindActs = (
 ): boolean => {
   // A file is saved as it is, with nothing made beside it.
   if (made === "files" && (key.startsWith("extras.") || key === "quality.formats")) return false;
+  // A transcript's file is all it makes: a section cuts its lines, and the
+  // names choices name it; no file of the media's and no extra besides it
+  // acts, and the transcript choices ask for a transcript to be made
+  // beside something else.
+  if (made === "transcript")
+    return !(
+      pictureKeys.has(key) ||
+      soundKeys.has(key) ||
+      /^(quality|container|convert|split|sponsorBlock|embed|subtitles|transcript)\./.test(key) ||
+      /^extras\.(subtitles|thumbnail|description|nfo|transcript)$/.test(key) ||
+      key === "cover.shape" ||
+      key === "loudness" ||
+      key === "cut"
+    );
+  if (key === "transcript.keep" || key === "extras.transcript") return sounding(made);
   if (pictureKeys.has(key)) return moving(made);
   if (soundKeys.has(key)) return sounding(made);
   // SponsorBlock cuts a picture's timeline, never audio's or a subtitle's.
@@ -78,6 +98,8 @@ export const kindActs = (
   switch (key) {
     case "cover.shape":
     case "container.audio":
+    // Words are a song's: a film's score or a video of a concert has none here.
+    case "extras.lyrics":
       return made === "audio";
     case "loudness":
       return sounding(made);
@@ -139,7 +161,12 @@ export const effectOf = (key: string, value?: unknown): ChoiceEffect | undefined
     case "split.chapters":
       return value === true ? "rewrites" : undefined;
   }
-  if (packagingKeys.has(key) || key.startsWith("embed.") || key.startsWith("sponsorBlock."))
+  if (
+    packagingKeys.has(key) ||
+    key.startsWith("embed.") ||
+    key.startsWith("sponsorBlock.") ||
+    key === "extras.lyrics"
+  )
     return "packages";
   return undefined;
 };
@@ -170,6 +197,14 @@ export const outcomeOf = (
   return out;
 };
 
+/**
+ * Whether an action's choices add to a result what its link has, changing
+ * no file of it: a transcript kept for search or made as a file beside it.
+ */
+export const addsOnly = (choices: { readonly [key: string]: unknown }): boolean =>
+  outcomeOf(Object.entries(choices).map(([key, value]) => ({ key, value }))) === undefined &&
+  (choices["extras.transcript"] === true || choices["transcript.keep"] === true);
+
 /** What an action's choices do to a file's streams, as a task's summary names it (`TaskSummary.did`), in the order a title says it. */
 export const didOf = (
   choices: Iterable<readonly [string, unknown]>,
@@ -197,12 +232,16 @@ export interface ResultAct {
     | "loudness"
     | "change_container"
     | "embed"
-    | "sponsorblock";
+    | "sponsorblock"
+    | "get_lyrics"
+    | "look_again"
+    | "remove_lyrics";
   // As listed: Loudness as tags, which a dialog may turn into an adjustment
   // that makes a copy, and `plan` says which.
   readonly outcome: "copy" | "in_place";
   readonly set?: Readonly<Record<string, unknown>>;
-  // The choices the action is about, which a client offers first.
+  // The choices the action is about, which a client offers first; none for one
+  // that asks nothing, so a click sends it as it is.
   readonly keys: ReadonlyArray<string>;
 }
 
@@ -211,7 +250,8 @@ export interface ResultAct {
  * so a page of results reads no file: its kind, the part kinds it holds, its
  * media file's container, and whether its loudness is tags (`loudnessTags`):
  * the file holds them, or its pass was asked for them and wrote none.
- * SponsorBlock is listed for a video or sound of a site SponsorBlock covers
+ * SponsorBlock is listed for a video of a site SponsorBlock covers, never
+ * for a sound, on which it doesn't act (`kindActs`), and only for one
  * whose file no cut has touched (`sponsorBlock`), since segments are times
  * of the whole item: it fetches them and cuts them out, or marks them.  Whether one would change anything is `plan`'s, which
  * reads the file.  An action named for a change to this file (Loudness,
@@ -220,6 +260,10 @@ export interface ResultAct {
  * changes this file unless the person adds such a pass to it.  None for a
  * file whose parts nobody recorded, an old download's: a pass keeps only
  * the parts it is told of, so it would drop the rest of the person's file.
+ * A song's lyrics are looked up on the person's click alone, whatever the
+ * choice says, and never for a part of a song or a podcast's episode
+ * (`noSong`).  One with words its own site served has only Remove: another
+ * look-up would ask lrclib.net, and put its answer in their place.
  * For the same reason none that remakes a file no pass made
  * (`asFetched`), whose other streams nobody recorded.
  */
@@ -230,6 +274,9 @@ export const resultActs = (r: {
   readonly loudnessTags?: boolean;
   readonly sponsorBlock?: boolean;
   readonly asFetched?: boolean;
+  readonly lyrics?: Pick<LyricsRecord, "state" | "source">; // how its last look-up ended
+  readonly lyricsRefused?: boolean; // the manifest refuses lrclib.net now
+  readonly noSong?: boolean; // a part of its item, whose words are timed to the whole, or an episode
 }): ReadonlyArray<ResultAct> => {
   if (!timed(r.kind) || r.parts.length === 0) return [];
   const picture = r.parts.some((p) => p.startsWith("picture"));
@@ -285,13 +332,31 @@ export const resultActs = (r: {
       set: keep,
       keys: ["embed.subtitles", "embed.chapters", "embed.tags", "embed.cover"],
     });
-  if (r.sponsorBlock === true && (r.kind === "video" || r.kind === "audio"))
+  if (r.sponsorBlock === true && r.kind === "video")
     acts.push({
       code: "sponsorblock",
       outcome: "in_place",
       set: { ...keep, "sponsorBlock.mode": "cut" },
       keys: ["sponsorBlock.mode", "sponsorBlock.categories"],
     });
+  if (r.kind === "audio" && r.noSong !== true) {
+    const words = hasWords(r.lyrics?.state);
+    const fromSite = r.lyrics?.source === "site";
+    if (r.lyricsRefused !== true && !(words && fromSite))
+      acts.push({
+        code: r.lyrics === undefined || fromSite ? "get_lyrics" : "look_again",
+        outcome: "in_place",
+        set: { ...keep, "extras.lyrics": true },
+        keys: [],
+      });
+    if (words)
+      acts.push({
+        code: "remove_lyrics",
+        outcome: "in_place",
+        set: { ...keep, "extras.lyrics": false },
+        keys: [],
+      });
+  }
   return r.asFetched === true ? acts.filter((a) => a.outcome === "copy") : acts;
 };
 

@@ -6,7 +6,7 @@ import { Clock, Deferred, Effect, Fiber, Option, Queue } from "effect";
 import { TestClock } from "effect/testing";
 import type { Report } from "@arroxy/engine/downloader";
 import type { About, Inspected, Make, MakeDone, Processor, Tags } from "@arroxy/engine/processor";
-import type { Catalog, ProcessorError, ToolName } from "@arroxy/engine/values";
+import type { Catalog, ProcessorError, ToolName, ToolRef } from "@arroxy/engine/values";
 import { fileOps, type Flushed, makeFiles as filesWith, Offline } from "../src/files.ts";
 import { folderFull, type FolderState, makeHost, pathOps } from "../src/host.ts";
 import {
@@ -22,7 +22,9 @@ import {
   type TagSource,
   tagsOf,
 } from "../src/media.ts";
-import type { OutputInput } from "../src/media-outputs.ts";
+import { asksOf } from "../src/lyrics.ts";
+import type { SoundTracks } from "../src/planner.ts";
+import { MAX_CAPTION_BYTES, type OutputInput } from "../src/media-outputs.ts";
 import type { Ended, Hold } from "../src/model.ts";
 import { now } from "../src/time.ts";
 import { fixedMounts } from "./mounts.ts";
@@ -81,6 +83,49 @@ it.effect(
       expect(yield* media.keyOf("/m/linked.mp3", byLink)).toEqual({ site: "example", id: "v/2" });
       expect(yield* media.keyOf("/m/bare.opus", byLink)).toBeUndefined();
     }).pipe(Effect.scoped),
+);
+
+it.effect("a song's lyrics are asked for by the artist its site names, never its uploader", () =>
+  Effect.gen(function* () {
+    let tagged: string | undefined;
+    const processor: Processor = {
+      ...breaking,
+      open: () =>
+        Effect.map(breaking.open(), (inst) => ({
+          ...inst,
+          inspect: () =>
+            Effect.succeed({
+              duration: 200,
+              ...(tagged === undefined ? {} : { song: { artist: tagged } }),
+              streams: [{ index: 0, kind: "sound" as const, codec: "aac" as const }],
+            }),
+        })),
+    };
+    const ffmpeg = { tool: "ffmpeg" as const, version: "8.0", dir: "/t", files: {} };
+    const media = yield* makeMedia(
+      { ...hostOf(), readyTool: () => Effect.succeed(ffmpeg) },
+      quiet,
+      processor,
+    );
+    const asks = (catalog: object) =>
+      Effect.map(
+        media.songOf(
+          {
+            files: [{ path: "/m/song.m4a", parts: ["sound"] }],
+            ...(tagged === undefined ? {} : { own: "unrecorded" as const }),
+          },
+          { catalog: { title: "A Song", ...catalog }, link: "https://example.test/v/1" },
+        ),
+        (song) => asksOf(song!),
+      );
+    expect(yield* asks({ artist: "Someone", uploader: "A Channel" })).toEqual([
+      { title: "A Song", artist: "Someone", seconds: 200 },
+    ]);
+    expect(yield* asks({ uploader: "A Channel" })).toEqual([]);
+    // A file Arroxy tagged with the uploader, before it kept what a file said.
+    tagged = "A Channel";
+    expect(yield* asks({ uploader: "A Channel" })).toEqual([]);
+  }).pipe(Effect.scoped),
 );
 
 // A processor whose make writes part of its output, then fails, as FFmpeg
@@ -181,7 +226,7 @@ const passWith = (
 // are the keys Media wakes; `disk.full` fills the work folder's disk;
 // `inspecting.busy` fails the next inspect as `backoff`;
 // `inspecting.refused`: the system won't run FFmpeg outside a merge either;
-// `ready`: the FFmpeg to run.
+// `ready`: the FFmpeg to run; `inUse`: those held for a run now.
 const flaky = (
   script: Array<
     "backoff" | "later" | "final" | "ok" | "wait" | "lag" | "slow" | "missing" | "refused"
@@ -257,6 +302,7 @@ const flaky = (
     const ready = { tool: "ffmpeg" as const, version: "1", dir: work, files: {} };
     const base = hostOf();
     const disk = { full: false };
+    const inUse: Array<string> = [];
     const host = {
       ...base,
       folderState: (folder: string, at: number, need = 0): Effect.Effect<FolderState> =>
@@ -275,6 +321,11 @@ const flaky = (
         }),
       readyTool: () => Effect.succeed({ ...ready }),
       versionSetUp: () => Effect.succeed(ready.version),
+      inUse: (refs: ReadonlyArray<ToolRef>) =>
+        Effect.acquireRelease(
+          Effect.sync(() => void inUse.push(...refs.map((r) => `${r.tool} ${r.version}`))),
+          () => Effect.sync(() => void inUse.pop()),
+        ),
     };
     const keys = yield* Queue.unbounded<string>();
     const media = yield* makeMedia(
@@ -306,7 +357,7 @@ const flaky = (
           yield* Effect.raceFirst(Queue.take(making), Effect.asVoid(Deferred.await(ended)));
         return { r, step, ended: Deferred.await(ended) };
       });
-    return { media, pass, keys, release, lagging, disk, inspecting, ready };
+    return { media, pass, keys, release, lagging, disk, inspecting, ready, inUse };
   });
 const S = 1_000_000; // a second, in the core's microseconds
 // The hold a pass ended with.
@@ -316,6 +367,18 @@ const holdOf = (e: PassEnded): Hold => {
 };
 const lengthOf = (h: Hold) => h.until! - h.since;
 const after = (h: Hold) => TestClock.adjust(`${lengthOf(h) / 1000} millis`);
+
+// A newer version set up meanwhile deletes the older once nothing holds it.
+it.effect("a pass holds the version of FFmpeg it runs until it ends", () =>
+  Effect.gen(function* () {
+    const { pass, release, inUse } = yield* flaky(["wait"]);
+    const { ended } = yield* pass("t1");
+    expect(inUse).toEqual(["ffmpeg 1"]);
+    yield* Deferred.succeed(release, undefined);
+    yield* ended;
+    expect(inUse).toEqual([]);
+  }).pipe(Effect.scoped),
+);
 
 // FFmpeg exits 0 on a source cut short, so a file shorter than the pass was
 // asked to keep is the only sign: the pass fails, never delivering it.
@@ -480,7 +543,10 @@ it.effect(
   () =>
     Effect.gen(function* () {
       const { media, pass, inspecting, ready } = yield* flaky(["refused", "refused", "refused"]);
-      const told = { code: "tool_refused", params: { tool: "ffmpeg" } };
+      const told = {
+        _tag: "failed",
+        failure: { code: "tool_refused", params: { tool: "ffmpeg" } },
+      };
       const asks = Effect.flatMap(Clock.currentTimeMillis, (ms) => media.refused(ms * 1000));
       expect(yield* asks).toBeUndefined();
       yield* (yield* pass("t1")).ended;
@@ -491,7 +557,11 @@ it.effect(
       const before = (yield* Clock.currentTimeMillis) * 1000;
       expect(yield* asks).toMatchObject(told);
       inspecting.refused = false;
-      yield* TestClock.adjust("1 minute");
+      // A Retry a moment later waits its turn, where it failed untried.
+      yield* TestClock.adjust("1 second");
+      const soon = yield* asks;
+      expect(soon).toMatchObject({ _tag: "hold", hold: { code: "processor_backoff" } });
+      yield* after(holdOf(soon as never));
       // Windows shows a message at each start, so nothing asked before starts it.
       expect(yield* media.refused(before)).toMatchObject(told);
       expect(yield* asks).toBeUndefined();
@@ -619,7 +689,7 @@ it.effect(
   () =>
     onSilentDrive(({ p, made, answers }) =>
       Effect.gen(function* () {
-        expect(p.media.waitOf(p.step)?.code).toBe("folder_offline");
+        expect(p.media.waitOf(p.step)?.code).toBe("drive_writing");
         answers();
         expect(yield* Deferred.await(p.ended)).toMatchObject({ _tag: "done" });
         expect(made()).toBe(1);
@@ -642,6 +712,7 @@ it.effect(
         return Object.assign(st, { dev: typeof st.dev === "bigint" ? mount : Number(mount) });
       }) as typeof real);
       let made = 0;
+      let pictures = 0;
       const pulled = (): Processor => ({
         ...breaking,
         open: () =>
@@ -653,6 +724,11 @@ it.effect(
                 fs.writeFileSync(make.output, `file ${made}`);
                 return {};
               }),
+            still: ({ still }) =>
+              Effect.sync(() => {
+                if (++pictures === 1) mount = 3n;
+                fs.writeFileSync(still.output, `picture ${pictures}`);
+              }),
           })),
       });
       yield* Effect.gen(function* () {
@@ -662,6 +738,20 @@ it.effect(
         const next = yield* passWith(pulled, () => ({}), p.work);
         expect(yield* Deferred.await(next.ended)).toMatchObject({ _tag: "done" });
         expect(fs.readFileSync(path.join(p.work, "media.mp4"), "utf8")).toBe("file 2");
+        // Nor is a file beside it, such as a thumbnail made a JPEG.
+        fs.writeFileSync(path.join(p.work, "thumbnail.webp"), "RIFF");
+        const thumbnail = Effect.gen(function* () {
+          const ended = yield* Deferred.make<Ended<Made>>();
+          yield* p.media.makeOutput(
+            { ...p.step, kind: "output", output: "thumbnail" },
+            { output: "thumbnail", path: path.join(p.work, "thumbnail.webp"), work: p.work },
+            (e) => Deferred.succeed(ended, e),
+          );
+          return yield* Deferred.await(ended);
+        });
+        expect(yield* thumbnail).toMatchObject({ hold: { code: "folder_offline" } });
+        expect(yield* thumbnail).toMatchObject({ _tag: "done" });
+        expect(fs.readFileSync(path.join(p.work, "thumbnail.jpg"), "utf8")).toBe("picture 2");
       }).pipe(Effect.ensuring(Effect.sync(() => stat.mockRestore())));
     }).pipe(Effect.scoped),
 );
@@ -866,7 +956,7 @@ it.effect("a pass that fails while its folder is held or unusable ends as the fo
 // so a drive with room for its inputs, but not for its pieces too, failed it,
 // and Retry failed the same way.
 it.effect(
-  "a cut that runs out of room waits for more than it had written, and longer each time where that much is free already",
+  "a cut that runs out of room waits for more than it had written, and longer each time where that much is free already, and one whose file is past the largest its drive takes fails, naming the folder the work folder is in",
   () =>
     Effect.gen(function* () {
       const work = yield* Effect.acquireRelease(
@@ -874,7 +964,7 @@ it.effect(
         (d) => Effect.sync(() => fs.rmSync(d, { recursive: true, force: true })),
       );
       for (const f of ["picture.mp4", "sound.m4a"]) fs.writeFileSync(path.join(work, f), "x");
-      const disk = { free: 150, fills: true };
+      const disk: { free: number; fails?: string } = { free: 150, fails: "no_space" };
       const processor: Processor = {
         ...breaking,
         open: () =>
@@ -885,10 +975,10 @@ it.effect(
                 const piece = `${make.output}.piece0.mkv`;
                 yield* Effect.addFinalizer(() => Effect.sync(() => fs.rmSync(piece)));
                 for (const f of [piece, make.output]) fs.writeFileSync(f, "x".repeat(100));
-                if (!disk.fills) return {};
+                if (disk.fails === undefined) return {};
                 return yield* Effect.fail({
                   _tag: "engine_error",
-                  code: "no_space",
+                  code: disk.fails,
                   class: { _tag: "final" },
                 } as const);
               }),
@@ -936,7 +1026,13 @@ it.effect(
       expect(lengthOf((again as { hold: Hold }).hold)).toBe(
         2 * lengthOf((first as { hold: Hold }).hold),
       );
-      disk.fills = false;
+      disk.fails = "file_too_big";
+      yield* offered;
+      expect(yield* Queue.take(ends)).toMatchObject({
+        _tag: "failed",
+        failure: { code: "file_too_big", params: { path: path.dirname(work) } },
+      });
+      delete disk.fails;
       yield* offered;
       expect(yield* Queue.take(ends)).toMatchObject({ _tag: "done" });
       expect(media.roomFor(step)).toBe(0);
@@ -990,9 +1086,196 @@ it("a clip that lacks the sound its site offered is cut and tagged with its pict
     { streams: [{ kind: "picture" }], keep: [{ from: 10_000, to: 20_000 }] },
   ]);
   expect(cut.make.tags).toMatchObject({ title: "Clip" });
-  expect(cut.notices).toContainEqual({ code: "taken_as_served", params: { kind: "video" } });
+  expect(cut.notices).toContainEqual({ code: "taken_as_served", params: { kind: "audio" } });
   // A second sound track, which no part names.
   expect(decide(asked, holding("sound", "sound"))._tag).toBe("lacks");
+});
+
+// Bug: the first file alone was delivered, untouched, so a film came silent
+// though one of its sound tracks was here.
+it("a film whose files are its picture and its sound tracks is made without one that came empty, saying which, and is made again later without it; its picture alone says it has no sound; a file's stream is never dropped for it", () => {
+  const parts = ["picture", "sound:en", "sound:fr"];
+  const asked = input({
+    files: parts.map((part) => ({ path: `/w/${part}`, parts: [part] })),
+    parts,
+    languages: { "sound:en": "en", "sound:fr": "fr" },
+    leavesOut: true,
+  });
+  const holding = (...files: ReadonlyArray<ReadonlyArray<"picture" | "sound">>) =>
+    files.map((kinds) => ({ streams: kinds.map((kind, index) => ({ index, kind })) }));
+  const film = made(decide(asked, holding(["picture"], [], ["sound"])));
+  expect(film.make.inputs).toMatchObject([
+    { path: "/w/picture", streams: [{ kind: "picture" }] },
+    { path: "/w/sound:fr", streams: [{ kind: "sound" }] },
+  ]);
+  expect(film.notices).toEqual([
+    {
+      code: "sound_tracks_left_out",
+      params: { count: 1, languages: ["en"], named: "all", why: "empty" },
+    },
+  ]);
+  const { leavesOut: _, ...rest } = asked;
+  const again = { ...rest, files: [{ path: "/w/film.mkv", parts }], own: "unrecorded" as const };
+  const later = decide(
+    { ...again, section: { from: 1_000, cut: "exact" } },
+    holding(["picture", "sound"]),
+  );
+  expect(made(later).make.inputs[0]?.streams).toMatchObject([
+    { kind: "picture" },
+    { kind: "sound" },
+  ]);
+  expect(decide(again, holding(["picture"]))._tag).toBe("lacks");
+
+  const silent = made(decide(asked, holding(["picture"], [], [])));
+  expect(silent.notices).toEqual([{ code: "taken_as_served", params: { kind: "audio" } }]);
+  expect(decide(asked, holding(["picture", "sound"], [], ["sound"]))._tag).toBe("lacks");
+});
+
+// Bug: a direct link's offer names one sound track, since its site tells of no
+// other, and the pass took that one alone, so a film's second track was lost
+// and nothing said so.
+describe("a file that holds more sound tracks than its site told of", () => {
+  type Heard = {
+    readonly language?: string;
+    readonly plays?: true;
+    readonly aside?: true;
+    readonly codec?: "aac" | "mp3";
+  };
+  const pass = (
+    choice: SoundTracks,
+    sounds: ReadonlyArray<Heard>,
+    more: Partial<PassInput> = {},
+  ) => {
+    const language = "de";
+    const d = decide(one({ soundTracks: { choice, language }, ...more }), [
+      {
+        duration: 60,
+        streams: [
+          { index: 0, kind: "picture", codec: "h264" },
+          ...sounds.map((s, i) => ({
+            index: i + 1,
+            kind: "sound" as const,
+            codec: "aac" as const,
+            ...s,
+          })),
+        ],
+      },
+    ]);
+    if (d._tag !== "make" && d._tag !== "none") throw new Error("expected a pass");
+    return {
+      took: d._tag === "none" ? "as sent" : d.make.inputs[0]?.streams.map((s) => s.index),
+      said: d.notices,
+    };
+  };
+  const left = (count: number, languages: ReadonlyArray<string>, named: string, more = {}) => ({
+    code: "sound_tracks_left_out",
+    params: { count, languages, named, why: "choice", ...more },
+  });
+  const all = { _tag: "all" } as const;
+  const auto = { _tag: "auto" } as const;
+  const en = { language: "en" };
+  const fr = { language: "fr" };
+  const de = { language: "de" };
+
+  it("is left as its site sent it where every track is asked for", () => {
+    expect(pass(all, [en, fr, {}])).toEqual({ took: "as sent", said: [] });
+  });
+  it("keeps every track asked for through a pass, the one it plays first in front", () => {
+    const mkv = { container: { video: "mkv" } };
+    expect(pass(all, [en, { ...fr, plays: true }], mkv)).toEqual({ took: [0, 2, 1], said: [] });
+  });
+  it.each([
+    ["the add's language's", [en, fr, de], 3, left(2, ["en", "fr"], "all")],
+    ["else the one the file plays first", [en, { ...fr, plays: true }], 2, left(1, ["en"], "all")],
+    ["else its first", [en, fr], 1, left(1, ["fr"], "all")],
+    [
+      "never a commentary or a description",
+      [{ ...de, aside: true }, { ...en, plays: true, aside: true }, fr],
+      3,
+      left(2, ["de", "en"], "all"),
+    ],
+    ["one of several with no language", [{}, {}, en], 1, left(2, ["en"], "some")],
+  ] as const)("gives Automatic %s, and says what it leaves out", (_, sounds, took, said) => {
+    expect(pass(auto, sounds)).toEqual({ took: [0, took], said: [said] });
+  });
+  it("gives the languages picked, and says when one isn't there", () => {
+    const picked = { _tag: "selected", languages: ["fr", "it"] } as const;
+    expect(pass(picked, [en, fr, de])).toEqual({
+      took: [0, 2],
+      said: [
+        { code: "not_honored", params: { choice: "soundTracks" } },
+        left(2, ["en", "de"], "all"),
+      ],
+    });
+  });
+  const audio = (type: string) =>
+    ({ made: "audio", parts: ["sound"], container: { audio: type } }) as const;
+  it.each([
+    [
+      "the add's language's, for all asked for",
+      all,
+      "mp3",
+      [en, fr, de],
+      [3],
+      ["en", "fr"],
+      "type",
+    ],
+    [
+      "one that comes in the type its first makes",
+      all,
+      "auto",
+      [{ ...en, codec: "mp3" }, de],
+      [1],
+      ["de"],
+      "type",
+    ],
+    [
+      "the one Automatic takes, which leaves out the rest too",
+      auto,
+      "mp3",
+      [en, fr],
+      [1],
+      ["fr"],
+      "both",
+    ],
+  ] as const)(
+    "gives a type that holds one track %s, and says what limits it",
+    (_, choice, type, sounds, took, languages, why) => {
+      expect(pass(choice, sounds, audio(type))).toEqual({
+        took,
+        said: [left(languages.length, languages, "all", { why, container: "mp3" })],
+      });
+    },
+  );
+  it("keeps every track in a type that holds several", () => {
+    expect(pass(all, [en, fr, de], audio("m4a"))).toEqual({ took: [1, 2, 3], said: [] });
+  });
+  it("is never replaced by a type that holds one track, and keeps each track's own language", () => {
+    const finished = (type: string, sounds: ReadonlyArray<Heard>) =>
+      decide(
+        one({
+          ...audio(type),
+          own: {},
+          languages: { sound: "en" },
+          soundTracks: { replaces: true },
+        }),
+        [
+          {
+            duration: 60,
+            streams: sounds.map((s, index) => ({
+              index,
+              kind: "sound" as const,
+              codec: "aac" as const,
+              ...s,
+            })),
+          },
+        ],
+      );
+    expect(finished("mp3", [en, de])).toEqual({ _tag: "holds_one", container: "mp3" });
+    expect(made(finished("mp3", [de])).make.inputs[0]?.streams).toEqual([
+      { index: 0, kind: "sound", language: "de" },
+    ]);
+  });
 });
 
 describe("embedding subtitles", () => {
@@ -1016,7 +1299,7 @@ describe("embedding subtitles", () => {
         params: { kind: "bitmap", container: "mp4", language: "fr" },
       },
     ]);
-    expect(d.embedded.subtitles).toEqual([{ language: "ja", automatic: false }]);
+    expect(d.embedded.subtitles).toEqual([{ language: "ja", automatic: false, site: true }]);
   });
 
   it("leaves out a track with no words, or one it can't read, and says so, embedding the rest", () => {
@@ -1058,7 +1341,104 @@ describe("embedding subtitles", () => {
       { code: "subtitle_left_out", params: { language: "fr", why: "unreadable" } },
       { code: "subtitle_left_out", params: { language: "ja", why: "unreadable" } },
     ]);
-    expect(d.embedded.subtitles).toEqual([{ language: "de", automatic: false }]);
+    expect(d.embedded.subtitles).toEqual([{ language: "de", automatic: false, site: true }]);
+  });
+
+  // Bug: subtitles embedded after a cut kept the times of the whole video.
+  it("subtitles embedded into a file cut before stand by what it holds, a line across a cut shortened", () => {
+    const at = (from: string, to: string, words: string) => `${from} --> ${to}\n${words}\n`;
+    const d = made(
+      decide(
+        one({
+          container: { video: "mp4" },
+          // Two sponsored parts out: 5 to 9 s, and 20 to 30 s.
+          embed: {
+            subtitles: [sub("en", false, "srt")],
+            held: [{ from: 0, to: 5_000 }, { from: 9_000, to: 20_000 }, { from: 30_000 }],
+          },
+        }),
+        muxed(),
+        {
+          served: ["srt"],
+          texts: [
+            [
+              at("00:00:04,000", "00:00:10,000", "Across a cut"),
+              at("00:00:06,000", "00:00:08,000", "Cut out"),
+              at("00:00:12,000", "00:00:13,000", "Between"),
+              at("00:00:31,000", "00:00:32,000", "After"),
+            ]
+              .map((x, i) => `${i + 1}\n${x}`)
+              .join("\n"),
+          ],
+        },
+      ),
+    );
+    expect(d.writes[0]?.text?.match(/\d\d:\d\d:.*|[A-Z][a-z].*/g)).toEqual([
+      "00:00:04,000 --> 00:00:06,000",
+      "Across a cut",
+      "00:00:08,000 --> 00:00:09,000",
+      "Between",
+      "00:00:17,000 --> 00:00:18,000",
+      "After",
+    ]);
+  });
+
+  // Bug: a site's subtitle file with no words took the video's own subtitles
+  // in its language with it, so the finished video had none.
+  it("keeps the video's own track, styles and all, where the file in its language is left out, and only there", () => {
+    const own = (index: number, language: string) => ({
+      index,
+      kind: "subtitle" as const,
+      codec: "ass" as const,
+      language,
+    });
+    const d = made(
+      decide(
+        one({
+          files: [{ path: "/w/clip.mkv", parts: ["picture", "sound"] }],
+          embed: { subtitles: [sub("en", false, "srt"), sub("de", false, "srt")] },
+        }),
+        [{ streams: [...muxed()[0]!.streams, own(2, "en"), own(3, "de")] }],
+        {
+          served: ["srt", "srt"],
+          texts: [
+            "1\n00:00:01,000 --> 00:00:03,000\n \n\n",
+            "1\n00:00:01,000 --> 00:00:03,000\nHallo\n",
+          ],
+        },
+      ),
+    );
+    expect(d.make.container).toBe("mkv");
+    expect(
+      d.make.inputs[0]?.streams.filter((x) => x.kind === "subtitle").map((x) => x.index),
+    ).toEqual([2]);
+    expect(d.writes.map((w) => w.from.language)).toEqual(["de"]);
+    expect(d.embedded.subtitles.map((x) => x.language).sort()).toEqual(["de", "en"]);
+    const codes = d.notices.map((n) => n.code);
+    expect(codes).toContain("subtitle_left_out");
+    expect(codes).not.toContain("styles_dropped");
+  });
+
+  // Bug: a language taken out of a finished video stayed in its file.
+  it("leaves out the video's own tracks in the languages a pass is told to, every region of each, and no others", () => {
+    const own = (index: number, language: string) => ({
+      index,
+      kind: "subtitle" as const,
+      codec: "srt" as const,
+      language,
+    });
+    const d = made(
+      decide(
+        one({
+          files: [{ path: "/w/clip.mkv", parts: ["picture", "sound"] }],
+          embed: { subtitles: [], without: ["pt-BR", "pt-PT"] },
+        }),
+        [{ streams: [...muxed()[0]!.streams, own(2, "en"), own(3, "pt"), own(4, "pt")] }],
+      ),
+    );
+    expect(
+      d.make.inputs[0]?.streams.filter((x) => x.kind === "subtitle").map((x) => x.index),
+    ).toEqual([2]);
   });
 
   // Matroska can't hold MP4's own text format, so a delivered MP4 made
@@ -1128,6 +1508,25 @@ describe("even loudness", () => {
     ).toEqual({ tracks: [{ path: "/w/song.webm", stream: 0 }], adjust: true });
     // Off: nothing to measure, and no pass of its own.
     expect(decide(one(), muxed())._tag).toBe("none");
+  });
+
+  it("takes the region picked of two of one language, which their file names alike", () => {
+    const files = [{ path: "/w/film.mkv", parts: ["picture", "sound:pt-PT", "sound:pt-BR"] }];
+    const languages = { "sound:pt-PT": "pt-PT", "sound:pt-BR": "pt-BR" };
+    const sound = (index: number) =>
+      ({ index, kind: "sound", codec: "aac", language: "pt" }) as const;
+    const film = [
+      {
+        duration: 60,
+        streams: [{ index: 0, kind: "picture", codec: "h264" } as const, sound(1), sound(2)],
+      },
+    ];
+    const taken = (part: string) =>
+      made(
+        decide(one({ files, parts: [part], languages, made: "audio" }), film),
+      ).make.inputs.flatMap((i) => i.streams.map((s) => s.index));
+    expect(taken("sound:pt-PT")).toEqual([1]);
+    expect(taken("sound:pt-BR")).toEqual([2]);
   });
 
   it("measures every sound track the pass takes, in the order the file lists them", () => {
@@ -1705,6 +2104,46 @@ describe("SponsorBlock and sections", () => {
     const none = made(decide(asked, muxed(), { keyframes: [8_000, 14_000] }));
     expect(none.make.inputs[0]?.keep).toEqual([{ from: 5_000, to: 14_000 }]);
   });
+
+  // Bug: a file's own end is no keyframe, so a section up to it went back to
+  // the last keyframe and lost what comes after that one, unsaid.
+  it.each([
+    ["the video's own end", {}, 60_000, undefined],
+    ["nearer to the video's end than to its last keyframe", {}, 57_500, undefined],
+    ["nearer to the last keyframe", {}, 56_000, 55_000],
+    ["the picture's end, before the sound's", { sound: 75 }, 60_000, 60_000],
+    ["the end of the stretch its files hold", { starts: 100_000 }, 160_000, 160_000],
+    [
+      "the end of the sound's stretch, before the picture's",
+      { starts: 100_000, sound: 58.0004 },
+      157_500,
+      158_000,
+    ],
+  ] as const)(
+    "a section cut on keyframes that ends at %s ends at the nearest place a copy can",
+    (_, file: { readonly starts?: number; readonly sound?: number }, to, ends) => {
+      const { starts, sound = 60 } = file;
+      const from = (starts ?? 0) + 50_000;
+      const at = starts === undefined ? {} : { starts };
+      const d = made(
+        decide(
+          one({
+            files: [
+              { path: "/w/picture.mp4", parts: ["picture"], ...at },
+              { path: "/w/sound.m4a", parts: ["sound"], ...at },
+            ],
+            section: { from, to, cut: "keyframes" },
+          }),
+          [
+            { duration: 60, streams: [{ index: 0, kind: "picture", codec: "h264" }] },
+            { duration: sound, streams: [{ index: 0, kind: "sound", codec: "aac" }] },
+          ],
+          { keyframes: [40_000, 45_000, 50_000, 55_000] },
+        ),
+      );
+      expect(d.cut.kept).toEqual([{ from, ...(ends === undefined ? {} : { to: ends }) }]);
+    },
+  );
 });
 
 // ---- files of their own, made with no tool but for a thumbnail
@@ -1814,6 +2253,102 @@ describe("files of their own", () => {
             ),
           ).toMatchObject(held);
         expect(fs.readdirSync(work)).toEqual([]);
+      }).pipe(Effect.scoped),
+  );
+
+  it.effect(
+    "makes a transcript's lines from a caption track cut as the media is, and its file only when one is asked for",
+    () =>
+      Effect.gen(function* () {
+        const work = yield* folder;
+        const track = path.join(work, "in.en.vtt");
+        fs.writeFileSync(
+          track,
+          "WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nOne\n\n00:00:03.000 --> 00:00:04.000\n[Music]\n\n00:00:12.000 --> 00:00:13.000\nIn 2024\n",
+        );
+        const media = yield* toolless;
+        const input = (file: boolean) =>
+          ({
+            output: "transcript",
+            track: {
+              path: track,
+              language: "en",
+              automatic: true,
+              inSpokenLanguage: true,
+              part: "subtitle:en",
+            },
+            kept: [{ from: 10_000 }],
+            file,
+            head: { title: "A talk", link: "https://fixture.test/a" },
+            site: "fixture",
+            work,
+          }) as const;
+        // Kept for search alone: the lines and what made them, no file.
+        const text = yield* makeFiles(media, input(false));
+        expect(text).toEqual({
+          _tag: "done",
+          value: {
+            files: [],
+            notices: [],
+            transcript: {
+              source: "automatic",
+              language: "en",
+              inSpokenLanguage: true,
+              madeBy: { site: "fixture", track: "subtitle:en", format: "vtt" },
+              lines: [{ at: 2_000, end: 3_000, text: "In 2024" }],
+            },
+          },
+        });
+        expect(fs.readdirSync(work)).toEqual(["in.en.vtt"]);
+        // Asked as a file: the same lines, written beside the title, link and source.
+        const file = yield* makeFiles(media, input(true));
+        expect(file).toMatchObject({
+          _tag: "done",
+          value: { files: [{ path: path.join(work, "transcript.txt") }] },
+        });
+        expect(fs.readFileSync(path.join(work, "transcript.txt"), "utf8")).toBe(
+          "A talk\nhttps://fixture.test/a\nFrom the site's automatic captions, en\n\n[0:02] In 2024\n",
+        );
+      }).pipe(Effect.scoped),
+  );
+
+  it.effect(
+    "makes no transcript from a track with no speech, too many cues or more than 50 MB, saying so for the last two",
+    () =>
+      Effect.gen(function* () {
+        const work = yield* folder;
+        const quiet = path.join(work, "quiet.en.vtt");
+        fs.writeFileSync(quiet, "WEBVTT\n\n00:00:01.000 --> 00:00:02.000\n[Music]\n");
+        const big = path.join(work, "big.en.vtt");
+        fs.writeFileSync(
+          big,
+          `WEBVTT\n\n${Array.from({ length: 200_001 }, (_, i) => `00:00:00.000 --> 00:00:00.500\ncue ${i}\n`).join("\n")}`,
+        );
+        // Over 50 MB in bytes though under it in characters: two bytes each.
+        const heavy = path.join(work, "heavy.en.srt");
+        fs.writeFileSync(
+          heavy,
+          `1\n00:00:00,000 --> 00:00:01,000\n${"é".repeat(MAX_CAPTION_BYTES / 2 + 1)}\n`,
+        );
+        const media = yield* toolless;
+        const of = (p: string) =>
+          ({
+            output: "transcript",
+            track: { path: p, automatic: false, inSpokenLanguage: false },
+            file: true,
+            head: { title: "T", link: "" },
+            site: "fixture",
+            work,
+          }) as const;
+        expect(yield* makeFiles(media, of(quiet))).toEqual({
+          _tag: "done",
+          value: { files: [], notices: [] },
+        });
+        for (const p of [big, heavy])
+          expect(yield* makeFiles(media, of(p))).toEqual({
+            _tag: "done",
+            value: { files: [], notices: [{ code: "subtitle_too_large", params: {} }] },
+          });
       }).pipe(Effect.scoped),
   );
 
@@ -2036,6 +2571,47 @@ describe("Convert", () => {
     const made = encodeOf(convert, source);
     expect(made?.encode).toEqual(encode);
     expect(made?.notices ?? []).toEqual(notices);
+  });
+
+  const slowed = (to: number, from: number, motion: string, why: object = { why: "download" }) => ({
+    code: "frame_rate_converted",
+    params: { to, from, motion, ...why },
+  });
+  const NTSC = 60_000 / 1001;
+  it.each([
+    ["60 to 30: every second picture", 60, 30, 30, slowed(30, 60, "even")],
+    // Exactly 30 would now and then keep two neighbouring pictures.
+    ["59.94 to 30: 29.97, which reads as 30", NTSC, 30, 30_000 / 1001, slowed(30, 60, "even")],
+    ["119.88 to 60: 59.94", 2 * NTSC, 60, NTSC, slowed(60, 120, "even")],
+    ["60 to 24: unevenly, said", 60, 24, 24, slowed(24, 60, "uneven")],
+    ["30.5 to 30: as it is", 30.5, 30, undefined, undefined],
+    ["61.2, a drifting 60, to 60: as it is", 61.2, 60, undefined, undefined],
+    ["24 to 30: never up", 24, 30, undefined, undefined],
+    ["a rate the file doesn't say: as it is", undefined, 30, undefined, undefined],
+  ] as const)("under a frame-rate cap, converts %s", (_, from, cap, made, notice) => {
+    const { frameRate: _rate, ...still } = pic({ codec: "h264", ...sdr });
+    const e = encodeOf(
+      { ...words, frameRate: cap },
+      from === undefined ? still : { ...still, frameRate: from },
+    );
+    expect(e?.encode.frameRate).toBe(made);
+    expect(e?.notices ?? []).toEqual(notice === undefined ? [] : [notice]);
+  });
+  it.each([
+    ["H.265 with its HDR", { codec: "hevc", ...hdr }, [], "hevc", 10],
+    ["VP9 into a card's AV1", { codec: "vp9", ...sdr }, ["av1"], "av1", 8],
+    ["VP9 into H.264 where no card makes AV1", { codec: "vp9", ...sdr }, ["h264"], "h264", 8],
+    ["HDR VP9 into H.265, which keeps it", { codec: "vp9", ...hdr }, ["h264"], "hevc", 10],
+  ] as const)("lowers the frame rate of %s", (_, source, cards, codec, depth) => {
+    const e = encodeOf(
+      { ...words, frameRate: 30, served: 1080 },
+      pic({ ...source, frameRate: 60 }),
+      undefined,
+      { cards },
+    );
+    expect(e?.encode).toMatchObject({ codec, depth, frameRate: 30 });
+    // The codec wasn't asked for, so it isn't given as the reason.
+    expect(e?.notices).toEqual([slowed(30, 60, "even", { why: "site", height: 1080 })]);
   });
 
   // Bug: "AV1 video", whose line promises smaller files, made a 2.5 MB
@@ -2456,7 +3032,7 @@ describe("Convert on the graphics card", () => {
   // picture at 250 kbit/s a byte.
   const cardMedia = (o: {
     readonly cards: ReadonlyArray<Card>;
-    readonly to?: "h264" | "av1";
+    readonly to?: "h264" | "av1" | "frame rate";
     readonly failsTrial?: ReadonlyArray<string>;
     readonly make?: (m: Make) => Effect.Effect<void, ProcessorError>;
     readonly settings?: { readonly encoder: "auto" | "cpu"; readonly numbers: EncoderNumbers };
@@ -2576,7 +3152,11 @@ describe("Convert on the graphics card", () => {
                 { path: path.join(work, "sound.m4a"), parts: ["sound"] },
               ],
               container: { video: "auto" },
-              convert: { to: o.to ?? "h264", quality: "auto", speed: "auto" },
+              convert: {
+                ...(o.to === "frame rate" ? { frameRate: 24 } : { to: o.to ?? "h264" }),
+                quality: "auto",
+                speed: "auto",
+              },
               soundCodec: "aac",
               work: own,
             }),
@@ -2615,6 +3195,41 @@ describe("Convert on the graphics card", () => {
       ]);
       expect(ended._tag === "done" && fs.readFileSync(ended.value.path, "utf8")).toBe("123");
     }).pipe(Effect.scoped),
+  );
+
+  // The processor's AV1 is the slowest of all, and nobody asked for AV1.
+  // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.effect.each's Effect.gen
+  it.effect.each([
+    ["its trial", { failsTrial: ["av1_nvenc"] }, []],
+    ["the picture", {}, ["av1_nvenc"]],
+  ] as const)(
+    "under a frame-rate cap alone, a card that fails %s leaves the processor H.264, never its own AV1",
+    ([, fails, first]) =>
+      Effect.gen(function* () {
+        const m = yield* cardMedia({
+          cards: [{ encoder: "av1_nvenc", codec: "av1" }],
+          to: "frame rate",
+          ...fails,
+          make: (x) =>
+            x.picture?.encoder === "av1_nvenc"
+              ? Effect.fail({
+                  _tag: "engine_error",
+                  code: "ffmpeg",
+                  class: { _tag: "final" },
+                } as const)
+              : Effect.sync(() => fs.writeFileSync(x.output, "1")),
+        });
+        // The first conversion finds the card, still to be tested.
+        yield* m.pass("t0");
+        m.made.length = 0;
+        const { ended, step } = yield* m.pass("t1");
+        expect(m.made.map((x) => x.picture?.encoder ?? x.picture?.codec)).toEqual([
+          ...first,
+          "h264",
+        ]);
+        expect(ended).toMatchObject({ _tag: "done" });
+        expect(m.media.codecOf(step)).toBe("h264");
+      }).pipe(Effect.scoped),
   );
 
   it.effect(

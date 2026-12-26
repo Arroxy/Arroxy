@@ -21,6 +21,7 @@ export {
   listRowStatusOf,
   listStatusOf,
   questionOf,
+  rowNoticeOf,
   type Status,
   statusOf,
   statusText,
@@ -56,22 +57,10 @@ export const sections: ReadonlyArray<Section> = TaskSection.strict.literals.filt
  * it recorded them, such as `not_found`, `offline` or `deleted`; none while
  * they are there.
  */
-export const filesGone = (t: Task): string | undefined =>
-  t.result && t.result.state !== "present" ? t.result.state : undefined;
-// The notices a row says beside its state, since a plain Finished would hide
-// them: a list that kept nothing, a download whose link lacked what was
-// asked, which took what the link had, and that a signed-in account gets more
-// at the site, which one download says for all of them.  Other notices stay in the details, since many repeat on every
-// download of a profile or only matter while it runs.
-const rowNotices: ReadonlySet<string> = new Set([
-  "nothing_kept",
-  "entries_wrong_kind",
-  "taken_as_served",
-  "better_signed_in",
-]);
-/** The notice a finished task's row says under its state, if it has one. */
-export const rowNoticeOf = (t: Task) =>
-  t.state._tag === "done" ? t.notices.find((n) => rowNotices.has(n.code)) : undefined;
+export const filesGone = (t: Task): string | undefined => {
+  const at = (t.transcript ?? t.result)?.state;
+  return at === "present" ? undefined : at;
+};
 /** An input as it reads: a link, a file's path, a result's id, or a newer core's own message for a kind this client doesn't know. */
 export const inputText = (i: Task["input"]): string =>
   i._tag === "link"
@@ -83,7 +72,22 @@ export const inputText = (i: Task["input"]): string =>
         : (i.message ?? i.tag);
 /** The title a row shows: the core's name for the download. */
 export const titleOf = (t: Task) => t.name;
-export const hasTitle = (t: Task) => t.summary?.title !== undefined;
+/** Whether its site gave it a title, which names it; an empty one is none, as for the core's name. */
+export const hasTitle = (t: Task) => (t.summary?.title ?? "") !== "";
+/** The list a video's link names beside it, with its size and how many of it the person has; a Mix's title says Mix already. */
+export const inListText = (t: TFunction, task: Task | undefined) => {
+  const list = task?.summary?.list;
+  const total = list?.total;
+  return t(list?.kind === "mix" ? "add.card.inMix" : "add.card.inList", {
+    kind: list?.kind ?? "playlist",
+    title: task?.summary?.title ?? "",
+    hasTotal: total === undefined ? "no" : "yes",
+    total: total ?? 0,
+    word: list?.entryWord ?? "videos",
+    had: list?.had ?? 0,
+    all: total !== undefined && total > 0 && (list?.had ?? 0) >= total ? "yes" : "no",
+  });
+};
 /** Who made it, as the site names them; a link's own file names no one, so the site it is from. */
 export const byOf = (t: Task) =>
   t.summary?.by ?? (t.summary?.sort === undefined ? undefined : hostOf(t.summary.link));
@@ -123,7 +127,15 @@ export const stepText = (
   if (own !== undefined) return t(`step.output.${own}`);
   return t(`step.pass.${s.op ?? "other"}`, { defaultValue: t("step.pass.other") });
 };
-const ownOutputs = ["subtitles", "thumbnail", "description", "metadata", "list_files"];
+const ownOutputs = [
+  "subtitles",
+  "thumbnail",
+  "transcript",
+  "description",
+  "metadata",
+  "lyrics",
+  "list_files",
+];
 // The key of the words for a pass that makes one file of its own: a list's
 // two files read apart by their part, and a subtitles-only task's tracks,
 // whose output is its media, by theirs.
@@ -196,7 +208,10 @@ export const fetchParts = (
  */
 export const stepLine = (
   x: Words,
-  s: Pick<Task["steps"][number], "kind" | "state" | "progress" | "encoder" | "converted">,
+  s: Pick<
+    Task["steps"][number],
+    "kind" | "state" | "progress" | "encoder" | "converted" | "secondRun"
+  >,
   failure?: { readonly code: string; readonly params?: unknown },
 ): ReadonlyArray<string> => {
   const p = s.progress;
@@ -220,6 +235,7 @@ export const stepLine = (
           }),
         ]
       : []),
+    ...(running && s.secondRun ? [x.t("code.status.secondRun")] : []),
     ...(c?.sdr ? [x.t("details.madeSdr")] : []),
     ...(where === undefined
       ? took === undefined
@@ -264,13 +280,19 @@ export const outputText = (t: TFunction, output: string, language: string) =>
     defaultValue: t("output.unknown"),
   });
 
+/** An extra's own name, as one of several in a menu: subtitles in all their languages, with none named. */
+export const extraNameText = (t: TFunction, output: string) =>
+  output === "subtitles" ? t("output.allSubtitles") : outputText(t, output, "");
+
 /** An output's state in words. */
 export const outputStateText = (t: TFunction, state: string) =>
   t(`details.output.${state}`, { defaultValue: t("details.output.unknown") });
 
 /**
- * Whether `a`, on `t`'s record, is over the downloads of its list, not its
- * own: an ended task has nothing of its own left to pause, resume or cancel.
+ * Whether `a`, on `t`'s record, reaches only the downloads of its list: an
+ * ended task has nothing of its own left to pause, resume, cancel, slow down or
+ * save to another folder.
  */
 export const overDownloads = (t: Task, a: Action) =>
-  "ended" in t.state && (a.code === "pause" || a.code === "resume" || a.code === "cancel");
+  "ended" in t.state &&
+  ["pause", "resume", "cancel", "limit_speed", "change_folder"].includes(a.code);

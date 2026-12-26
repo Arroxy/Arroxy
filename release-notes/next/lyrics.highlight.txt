@@ -1,0 +1,2 @@
+Lyrics for your songs
+Turn on Lyrics in a profile, or pick Get lyrics from lrclib.net on a song you have: its words go into the song's tags and a file beside it, timed line by line where they can be.

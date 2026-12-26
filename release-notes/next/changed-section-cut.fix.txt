@@ -1,0 +1,1 @@
+A copy whose section you change while it waits to convert is cut where you set it now, not near its old end.

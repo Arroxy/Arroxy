@@ -42,6 +42,7 @@ import { readSchema, type SchemaView, SchemaUnreadable } from "@arroxy/client/sc
 import { APP_VERSION } from "@arroxy/contract/handshake";
 import { Core, daemon, raw, refused } from "./fixed.ts";
 import { addCommand, planCommand } from "./follow.ts";
+import { linksCommand } from "./links.ts";
 import { answerCommand } from "./questions.ts";
 import { changedLines, fromSchema, headline, offeredCommand } from "./tree.ts";
 import {
@@ -97,12 +98,31 @@ const everyday = [
     description: "See what it holds, without downloading",
   },
   { command: "arroxy task list", description: "Your downloads" },
-  { command: "arroxy task pause <id>", description: "Pause one; resume, cancel and retry alike" },
+  {
+    command: "arroxy task pause <id>",
+    description: "Pause it, or several by their ids; resume, cancel and retry alike",
+  },
   {
     command: "arroxy task list --count-by trouble",
     description: "What holds or failed many downloads at once, each with the command that fixes it",
   },
   { command: "arroxy answer <id>", description: "Answer a download's question" },
+];
+// Those of a core that keeps what videos say, which `view` says it does.
+const everydayOf = (view: SchemaView) => [
+  ...everyday,
+  ...(view.types.some((t) => t.type === "passage")
+    ? [
+        {
+          command: "arroxy result list --text <words>",
+          description: "Find what's said in your downloads, and when it's said",
+        },
+        {
+          command: "arroxy passage list --result <result>",
+          description: "Read one result's transcript, with times; result list shows each result",
+        },
+      ]
+    : []),
 ];
 
 // A mistyped command gets its errors first, one line each, then the
@@ -293,15 +313,14 @@ const asksJson = (argv: ReadonlyArray<string>) =>
     return json;
   });
 
-// Runs `argv` against one core's commands, which its schema serves, worded
-// as that core names its sites and tools, reading the core's text as
-// printable unless the run prints JSON.
-export const online = (view: SchemaView, argv: ReadonlyArray<string>) => {
-  const root = make(
+// One core's commands, which its schema serves.
+export const commandsOf = (view: SchemaView) =>
+  make(
     [
       addCommand(view),
       planCommand(view),
       answerCommand(view),
+      linksCommand,
       daemon,
       agents(),
       mcpListed(),
@@ -309,8 +328,13 @@ export const online = (view: SchemaView, argv: ReadonlyArray<string>) => {
       ...fromSchema(view),
     ],
     about,
-    everyday,
+    everydayOf(view),
   );
+
+// Runs `argv` against one core's commands, worded as that core names its
+// sites and tools, reading the core's text as printable unless the run
+// prints JSON.  `root`: those commands, where the caller has built them.
+export const online = (view: SchemaView, argv: ReadonlyArray<string>, root = commandsOf(view)) => {
   return Command.runWith(root, { version: APP_VERSION })(argv).pipe(
     // A command that refused what it was given ends with the command that
     // shows everything it takes, as a mistyped one does (`presenterFor`).
@@ -325,7 +349,7 @@ export const online = (view: SchemaView, argv: ReadonlyArray<string>) => {
           )
         : Effect.void,
     ),
-    Effect.provideService(Wording, wordingOf(view.names, view.choices)),
+    Effect.provideService(Wording, wordingOf(view.names, view.choices, view.types)),
     Effect.provideService(Offered, (record, action) => offeredCommand(view, record, action)),
     Effect.provideService(Headline, headline),
     Effect.provideService(ChangedLines, (r, changed, w) => changedLines(view, r, changed, w)),

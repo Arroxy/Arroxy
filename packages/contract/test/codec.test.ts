@@ -32,6 +32,7 @@ import {
   SignedInGives,
   SubtitleKind,
   VideoCodec,
+  lineSettings,
 } from "../src/values.ts";
 import { Failure, Hold, Notice, Wait } from "../src/outcomes.ts";
 
@@ -200,6 +201,7 @@ const byName: { readonly [name: string]: (r: Rng) => Json } = {
   known: (r) => r() < 0.5,
   leftOut: (r) => int(r, 0, 1000),
   milestone: (r) => int(r, 10, 1000),
+  missing: (r) => int(r, 0, 1e12),
   need: (r) => int(r, 0, 1e12),
   kept: (r) => int(r, 0, 1e12),
   size: (r) => int(r, 0, 1e12),
@@ -317,6 +319,9 @@ const imported = (r: Rng): Json => ({
 const byCode: { readonly [codeParam: string]: (r: Rng) => Json } = {
   "proxy_unusable.why": (r) => one(r, ["socks4", "kind", "unreadable"]),
   "better_signed_in.what": (r) => one(r, signedInGives),
+  "not_split_on_keyframes.value": str,
+  "disk_full.downloads": (r) => r() < 0.5,
+  "copy_had.file": str,
   "container_forced.kind": (r) => one(r, subtitleKinds),
   "track_dropped.kind": (r) => one(r, subtitleKinds),
   "kept_first.of": (r) => int(r, 0, 1000),
@@ -370,6 +375,8 @@ const byCode: { readonly [codeParam: string]: (r: Rng) => Json } = {
     Array.from({ length: int(r, 0, 2) }, () => one(r, FirstStartAsk.strict.literals)),
   "section_no_part.reason": (r) => one(r, ["no_index", "unsupported"]),
   "failing.times": (r) => int(r, 2, 1000),
+  "kept_failing.times": (r) => int(r, 1, 1000),
+  "kept_failing.others": (r) => r() < 0.5,
   "short_output.asked": (r) => int(r, 1, 86_400),
   "short_output.got": (r) => int(r, 0, 86_400),
   "source_not_found.result": (r) => str(r),
@@ -386,10 +393,26 @@ const byCode: { readonly [codeParam: string]: (r: Rng) => Json } = {
     why: one(r, ["another_file", "not_working", "cannot_continue"]),
     ...(r() < 0.5 ? {} : { size: int(r, 0, 1e12) }),
   }),
+  "reset_finished.parts": (r) => some(r, 3, (x) => one(x, ["downloads", "sign_ins", "profiles"])),
+  "reset_not_finished.parts": (r) =>
+    some(r, 3, (x) => one(x, ["downloads", "sign_ins", "profiles"])),
+  "sound_tracks_left_out.named": (r) => one(r, ["all", "some", "none"]),
+  "link_profiles.sites": (r) => int(r, 0, 1000),
+  "profile_removed_lines.lines": (r) => some(r, 4, (x) => one(x, Object.values(lineSettings))),
+  "frame_rate_converted.to": (r) => int(r, 1, 240),
+  "frame_rate_converted.from": (r) => int(r, 1, 240),
+  "frame_rate_converted.height": (r) => int(r, 1, 4320),
+  "frame_rate_converted.why": (r) => one(r, ["site", "download"]),
+  "frame_rate_converted.motion": (r) => one(r, ["even", "uneven"]),
+  "sound_tracks_left_out.why": (r) => one(r, ["choice", "type", "both", "empty"]),
   "started_over.why": (r) => one(r, ["cannot_continue", "file_changed"]),
   "started_over_often.why": (r) => one(r, ["cannot_continue", "file_changed"]),
   "extra_not_made.reason": (r) => {
     const { cause: _, ...reason } = reasonOf(r, [holds, failures, extraEnds]);
+    return reason as Json;
+  },
+  "failed_before.reason": (r) => {
+    const { cause: _, ...reason } = reasonOf(r, [holds, failures]);
     return reason as Json;
   },
   "rework_not_made.reason": (r) => {
@@ -408,12 +431,20 @@ const paramsOf = (r: Rng, table: Table, code: string): { params?: Obj } => {
   const params: Obj = {};
   for (const k of names) {
     if (isOptional(table, code, k) && r() < 0.5) continue;
-    const g = byCode[`${code}.${k}`] ?? byName[k];
-    if (g === undefined) throw new Error(`no generator for ${code}.${k}`);
-    params[k] = g(r);
+    params[k] = (byCode[`${code}.${k}`] ?? byName[k]!)(r);
   }
   return { params };
 };
+// Every param has a generator: one forgotten fails here, with the code that
+// brings it, not later, with whatever first has a seed pick it.
+const ungenerated = [notices, failures, holds, actions, extraEnds, reworkEnds].flatMap((table) =>
+  Object.entries(table as Table).flatMap(([code, { params }]) =>
+    Object.keys(params)
+      .filter((k) => byCode[`${code}.${k}`] === undefined && byName[k] === undefined)
+      .map((k) => `${code}.${k}`),
+  ),
+);
+if (ungenerated.length > 0) throw new Error(`no generator for ${ungenerated.join(", ")}`);
 // A notice that reports another code takes that code's cause.
 const causeOf = (code: string, params: Obj | undefined) => {
   const entry = notices[code as keyof typeof notices] as Entry;
@@ -619,7 +650,7 @@ describe("coded things, by property", () => {
         }
         const tag = problem === "unsupported" ? "unsupported" : "invalid";
         if (d.failure._tag !== tag) why(`refused ${d.failure._tag}, expected ${tag}`);
-        const ps = d.failure._tag === "stale" ? [] : d.failure.problems;
+        const ps = "problems" in d.failure ? d.failure.problems : [];
         if (path !== undefined && !ps.some((p) => same(p.path, path) && p.code === problem))
           why(`no ${problem} at ${JSON.stringify(path)}: ${JSON.stringify(ps)}`);
       }
@@ -851,7 +882,7 @@ describe("a layer of choices, by property", () => {
       const d = decodeStrict(Layer, x);
       const why = (m: string) => wrong(`${JSON.stringify(x)}: ${m}`);
       if (Result.isSuccess(d)) return why("accepted");
-      const ps = d.failure._tag === "stale" ? [] : d.failure.problems;
+      const ps = "problems" in d.failure ? d.failure.problems : [];
       if (d.failure._tag !== code) why(`refused ${d.failure._tag}, expected ${code}`);
       // A name template says why it was refused, in a code of its own.
       const reasoned = names !== undefined && ps[0]?.code.startsWith("template_") === true;
