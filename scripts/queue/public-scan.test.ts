@@ -99,9 +99,8 @@ describe("a stack bound for GitHub", () => {
 
   it("is refused for a line it adds in any file, whatever its path's characters, and never for a line it removes", () => {
     const r = repo();
-    // Git quotes a path with a quote mark, a tab or a non-ASCII letter in it;
-    // Windows forbids the first two in a file name, so it checks the third.
-    const quoted = process.platform === "win32" ? "ünï code.txt" : 'quo"te\tx.txt';
+    // Git quotes a path with a quote mark, a tab or a non-ASCII letter in it.
+    const quoted = 'quo"te\tx.txt';
     r.commit("chore: one", {
       "kept.txt": "gone\n",
       "with space.txt": "at /Users/someone/x\n",

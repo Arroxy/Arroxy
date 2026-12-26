@@ -24,6 +24,15 @@
 // so it counts in nothing but this: while any task has a pass still to
 // run, the share stops at 99%, so a queue whose downloads are in never
 // reads finished while their merges run.  `share` is sent only then.
+// `finishing` says that the downloads are in: each one the figure counts has
+// its bytes, a paused one too, and none without a size in bytes, such as
+// subtitles or a list still walked, has something to fetch.  What is left is
+// work on the files, such as a merge, a conversion or the move into their
+// folder, and what a pass still takes along, such as a cover.  One without a
+// size that waits on a person, on a hold that may last or for its start time
+// doesn't keep it from being said.  An estimated size
+// can't show it, since a download that passes its estimate raises the total
+// to what it has.
 // The time left is the bytes left over the downloads' speed, and absent
 // while a download is left out for its size (`unsized`).  While
 // any unended task has no size, as before its probe answers or while a
@@ -77,12 +86,13 @@ import { rfc3339 } from "./time.ts";
 export type Weighed =
   // The bytes it downloads in all, with those downloaded so far and its
   // download's speed while one runs; `passLeft` while a pass of it is
-  // still to run or running.
+  // still to run or running; `fetched` once its download ended.
   | {
       readonly _tag: "known";
       readonly total: number;
       readonly done: number;
       readonly passLeft?: true;
+      readonly fetched?: true;
       readonly rate?: number;
       // The total is an estimate, a part's or an approximate size's.
       readonly estimate?: true;
@@ -91,8 +101,9 @@ export type Weighed =
   // size the site never said.
   | { readonly _tag: "unknown" }
   // Left out: a list's task, whose walk isn't counted while the tasks it
-  // adds are, or one whose main step has no size in bytes.
-  | { readonly _tag: "out" }
+  // adds are, or one whose main step has no size in bytes; `fetches` while
+  // it has something to fetch and doesn't wait as an `unsized` one does.
+  | { readonly _tag: "out"; readonly fetches?: true }
   // Left out and counted (`unsizedOf`): a download with no size yet that
   // waits on a person or on a hold that may last.
   | { readonly _tag: "unsized" };
@@ -105,6 +116,7 @@ export interface Figure {
   readonly eta?: string;
   readonly estimate?: true;
   readonly share?: number;
+  readonly finishing?: true;
 }
 
 /** Why an unended task goes nowhere until a person acts: it is paused, by its own want, its add's or the queue's, or it needs them (Needs you). */
@@ -227,11 +239,17 @@ export const makeBatch = () => {
       }
       if (unknown) return { unit: "bytes" };
       const whole = [...unended.values()].every((w) => w._tag !== "unsized");
+      const allIn = [...unended.values()].every((w) =>
+        w._tag === "known"
+          ? w.fetched === true || (w.estimate !== true && w.done >= w.total)
+          : w._tag !== "out" || w.fetches !== true,
+      );
       return {
         done,
         total,
         // Absent, a client reads `done` over `total` (contract `Progress`).
         ...(passLeft && total > 0 ? { share: Math.min(done / total, PASS_LEFT_SHARE) } : {}),
+        ...(allIn && total > 0 ? { finishing: true as const } : {}),
         unit: "bytes",
         ...(estimate ? { estimate: true as const } : {}),
         ...(rate > 0 ? { rate } : {}),

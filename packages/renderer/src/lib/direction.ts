@@ -30,12 +30,36 @@ const whole = (lang: string) => (part: string) =>
 export const filledIn = <P extends object>(params: P, lang: string): P =>
   dirOf(lang) === "rtl"
     ? (Object.fromEntries(
-        Object.entries(params).map(([k, v]) => [k, typeof v === "string" ? led(v) : v]),
+        Object.entries(params).map(([k, v]) => [
+          k,
+          typeof v === "string" && !copied.has(k) ? led(v) : v,
+        ]),
       ) as P)
     : params;
 
-/** A text as it is without the marks above, to copy it, compare it or find it by its first letters. */
+/** A text as it is without the marks above, to compare it or find it by its first letters. */
 export const unmarked = (text: string): string => text.replace(/[\u2068\u2069\u200f]/gu, "");
+
+/**
+ * Lets text a person selects in `page` and copies go without the marks, which
+ * another program would take for a part of a path or a command: the isolates,
+ * U+2066 too, by which a path reads left to right in any line, and U+200F
+ * where `led` put it.  Any other U+200F is the text's own, as in the name of a
+ * file.  What they copy out of a field they typed in stays as it is there.  A
+ * copy that had marks is plain text, without its links and looks.
+ */
+export const copiesUnmarked = (page: Document) =>
+  page.addEventListener("copy", (e) => {
+    const field = page.activeElement;
+    if (e.defaultPrevented || field?.matches(typedIn)) return;
+    const text = page.getSelection()?.toString() ?? "";
+    const plain = text.replace(/\u2068\u200f?|[\u2066\u2069]/gu, "");
+    if (plain === text) return;
+    e.preventDefault();
+    e.clipboardData?.setData("text/plain", plain);
+  });
+
+const typedIn = "input:not([type=checkbox], [type=radio]), textarea, [contenteditable]";
 
 /** The parts there are on one line of `lang`'s, `between` them. */
 export const joined = (

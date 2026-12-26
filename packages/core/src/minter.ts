@@ -76,6 +76,8 @@ export interface Minters {
 
 export const makeMinters = Effect.fn(function* (deps: {
   readonly spawner: Layer.Layer<Spawner>;
+  // Host's: keeps the minter's files on disk while it runs.
+  readonly inUse: (refs: ReadonlyArray<ToolRef>) => Effect.Effect<void, never, Scope.Scope>;
   readonly refused: (url: string) => boolean;
   readonly userAgent: string;
 }) {
@@ -189,6 +191,7 @@ export const makeMinters = Effect.fn(function* (deps: {
         });
 
       const run = Effect.gen(function* () {
+        yield* deps.inUse([tools.bgutils]);
         const p = yield* Spawner.use((s) =>
           s.spawn({
             tool: tools.js,

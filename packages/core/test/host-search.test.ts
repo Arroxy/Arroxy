@@ -11,8 +11,8 @@ import { Effect, Fiber, Queue } from "effect";
 import { TestClock } from "effect/testing";
 import { encodeList } from "@arroxy/manifest/manifest";
 import { generateKeys, sign } from "@arroxy/manifest/sign";
-import { openDatabase } from "../src/db.ts";
 import { makeHost } from "../src/host.ts";
+import { openFresh } from "./fresh.ts";
 import { fixedMounts } from "./mounts.ts";
 
 const win = process.platform === "win32";
@@ -62,7 +62,7 @@ it.effect(
         : node(managed, "brew");
 
       fs.mkdirSync(path.join(dir, "data"));
-      const db = yield* openDatabase(path.join(dir, "data"), 1, () => Effect.void);
+      const db = yield* openFresh(path.join(dir, "data"));
       if (db._tag !== "open") return yield* Effect.die(db.failure);
       const keys = generateKeys();
       const list = encodeList({
@@ -214,7 +214,7 @@ it.effect(
       }
 
       fs.mkdirSync(path.join(dir, "data"));
-      const db = yield* openDatabase(path.join(dir, "data"), 1, () => Effect.void);
+      const db = yield* openFresh(path.join(dir, "data"));
       if (db._tag !== "open") return yield* Effect.die(db.failure);
       const changes = yield* Queue.unbounded<void>();
       let founds = 0;

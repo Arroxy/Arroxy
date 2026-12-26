@@ -32,7 +32,9 @@ it("writes each screen's label unchanged wherever a shipped language names the s
     .filter((f) => f.endsWith(".json") && !f.includes(".source.") && f !== "en.json")
     .map((f) => f.slice(0, -".json".length));
   expect(langs.length).toBeGreaterThan(0);
-  const settings = settingNames([...read("client", "en")].map(([path, text]) => ({ path, text })));
+  const settings = settingNames(
+    PACKAGES.flatMap((pkg) => [...read(pkg, "en")].map(([path, text]) => ({ path, text }))),
+  );
   const found = langs.flatMap((lang) => {
     const labels = Object.fromEntries(
       Object.entries(screens).flatMap(([name, screen]) => {

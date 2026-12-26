@@ -195,6 +195,7 @@ describe("the queue's switch", () => {
           "start_now",
           "cancel",
           "limit_speed",
+          "change_folder",
           "resume_downloads",
         ]);
 

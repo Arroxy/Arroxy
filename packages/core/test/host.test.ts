@@ -5,12 +5,12 @@ import * as http from "node:http";
 import type { AddressInfo } from "node:net";
 import * as path from "node:path";
 import { describe, expect, it } from "@effect/vitest";
-import { onTestFinished } from "vitest";
+import { onTestFinished, vi } from "vitest";
 import { Effect, Fiber, Queue } from "effect";
 import { TestClock } from "effect/testing";
 import { decodeList, encodeList } from "@arroxy/manifest/manifest";
 import { generateKeys, sign } from "@arroxy/manifest/sign";
-import type { ReportsAnswer } from "../src/consent.ts";
+import { type ReportsAnswer, WORDS } from "../src/consent.ts";
 import { openDatabase } from "../src/db.ts";
 import {
   fileOps,
@@ -30,7 +30,6 @@ import {
   lettersLook,
   makeHost,
   type Mount,
-  pacer,
   pathOps,
   parseMountOutput,
   parseWholeMounts,
@@ -53,36 +52,13 @@ import {
 import { plainNotes } from "../src/release-notes.ts";
 import { toolKey } from "../src/tools.ts";
 import type { UpdateCheck } from "../src/update.ts";
+import { openFresh } from "./fresh.ts";
 import { tempFolder } from "@arroxy/dev/temp";
 
 const recorder = () => {
   const keys: Array<string> = [];
   return { keys, onKey: (k: string) => Effect.sync(() => void keys.push(k)) };
 };
-
-describe("the speed limit", () => {
-  it.effect("paces Host's own downloads to the share, read as each chunk comes", () =>
-    Effect.gen(function* () {
-      const rate = { now: 1000 as number | undefined };
-      yield* TestClock.setTime(3_600_000);
-      const pace = pacer(() => rate.now);
-      yield* pace(1000);
-      const second = yield* Effect.forkChild(pace(500));
-      yield* TestClock.adjust("999 millis");
-      expect(second.pollUnsafe()).toBeUndefined();
-      yield* TestClock.adjust("1 millis");
-      yield* Fiber.join(second);
-      // A clock set back an hour takes the wait with it.
-      yield* TestClock.setTime(0);
-      const third = yield* Effect.forkChild(pace(1));
-      yield* TestClock.adjust("2 seconds");
-      yield* Fiber.join(third);
-      // With no limit, the next chunk goes at once.
-      rate.now = undefined;
-      yield* pace(1_000_000);
-    }),
-  );
-});
 
 describe("a resource's slots", () => {
   // ARCHITECTURE.md, Waits, "Start now jumps the queue": Start now runs up
@@ -413,6 +389,57 @@ describe.skipIf(process.platform === "win32")("volumes", () => {
       }),
   );
 
+  // Bug: a file of 4 GB or more was fetched up to the most a FAT32 stick takes
+  // before the download said that it can't go there.
+  it.effect(
+    "a file larger than a FAT32 drive takes is refused there before anything is written, however much room is free, and one that fits, or on another drive, isn't",
+    () =>
+      Effect.gen(function* () {
+        const home = tmp();
+        const at = (name: string, type: string): Mount => {
+          const point = path.join(home, name);
+          fs.mkdirSync(point);
+          return { point, type, source: `/dev/${name}` };
+        };
+        const mounts = Effect.succeed([at("linux", "vfat"), at("mac", "msdos"), at("ex", "exfat")]);
+        const host = makeHost(() => Effect.void, undefined, {
+          mounts,
+          fsId: () => Effect.succeed(undefined),
+        });
+        const took = (name: string, largest: number) => {
+          const folder = path.join(home, name, "New");
+          return Effect.map(host.ensureFolder(folder, 0, 0, largest), (s) => [
+            s._tag === "failed" ? folderFailure(s).code : s._tag,
+            fs.existsSync(folder),
+          ]);
+        };
+        const most = 4 * 1024 ** 3 - 1;
+        for (const name of ["linux", "mac"]) {
+          expect(yield* took(name, most + 1)).toEqual(["file_too_big", false]);
+          expect(yield* took(name, most)).toEqual(["ready", true]);
+        }
+        expect(yield* took("ex", most + 1)).toEqual(["ready", true]);
+      }),
+  );
+
+  // Bug: a removal whose folder was closed to the person took the file the trash
+  // had refused for gone, and recorded its result as deleted.
+  it.effect("a file in a folder closed to the person is never taken for one that is gone", () =>
+    Effect.gen(function* () {
+      const host = makeHost(() => Effect.void, undefined, { mounts: Effect.succeed([]) });
+      const file = path.join(tmp(), "One.mp4");
+      expect(yield* host.present(file)).toBe("absent");
+      // As the OS answers there, whoever runs the tests.
+      const closed = Object.assign(new Error("closed"), { code: "EACCES" });
+      const calls = [
+        vi.spyOn(fs.promises, "stat").mockRejectedValue(closed),
+        vi.spyOn(fs.promises, "access").mockRejectedValue(closed),
+      ];
+      onTestFinished(() => calls.forEach((c) => c.mockRestore()));
+      expect(yield* host.present(file)).toBe("present");
+    }),
+  );
+
   // Bug: a folder on a network share or under an automounter was read with
   // synchronous calls, so a share that stopped answering hung the core.
   // Bug: only a path Host knew to be on a share was watched, so a drive
@@ -491,7 +518,7 @@ describe.skipIf(process.platform === "win32")("volumes", () => {
   // longer than 5 s to flush (18 s for 1 GB at 40 MB/s), and its drive was
   // offline until it was done, for every download on it.
   it.effect(
-    "a flush that takes a minute leaves its drive answering and so do the calls beside it; one that gives no answer for minutes, or whose drive leaves meanwhile, is offline",
+    "a flush that takes a minute leaves its drive answering and so do the calls beside it; one that gives no answer for minutes, or whose drive leaves meanwhile, is offline, and reads as still writing until then: for some hours at most to other files' steps, and to its own until the OS lists it no more",
     () =>
       Effect.gen(function* () {
         const t = machine();
@@ -523,12 +550,27 @@ describe.skipIf(process.platform === "win32")("volumes", () => {
           timers.pass(10 * 60_000);
           expect(yield* Fiber.join(never)).toMatchObject({ failure: { _tag: "Offline" } });
           expect(yield* host.present(file)).toBe("offline");
+          const beside = path.join(drive, "other");
+          expect(yield* host.driveIs(beside)).toBe("writing");
+          // It may be dead by then.
+          yield* TestClock.adjust("3 hours");
+          expect(yield* host.driveIs(beside)).toBe("silent");
           flush.resolve("flushed");
           yield* Effect.promise(() => new Promise((r) => setImmediate(r)));
           expect(yield* host.present(file)).toBe("present");
+          expect(yield* host.driveIs(file)).toBe("answers");
 
           const left = yield* flushing;
+          const told: Array<string | undefined> = [];
+          const wait = host.driveWait(drive, drive, (h) =>
+            Effect.sync(() => void told.push(h?.code)),
+          );
+          yield* wait.begin;
+          yield* TestClock.adjust("10 seconds");
           t.unplug(drive);
+          yield* TestClock.adjust("5 seconds");
+          expect(told).toEqual(["drive_writing", "folder_offline"]);
+          yield* wait.over;
           flush.reject(Object.assign(new Error("EIO: i/o error, fsync"), { code: "EIO" }));
           expect(yield* Fiber.join(left)).toMatchObject({ failure: { _tag: "Offline" } });
         } finally {
@@ -574,7 +616,7 @@ describe.skipIf(process.platform === "win32")("volumes", () => {
   it.effect("keeps the volumes it saw, and the name limits it learned, in the database", () =>
     Effect.gen(function* () {
       const dir = tmp();
-      const db = yield* openDatabase(dir, 1, () => Effect.void);
+      const db = yield* openFresh(dir);
       if (db._tag !== "open") return yield* Effect.die(db.failure);
       const t = machine();
       const [drive, elsewhere] = [t.at("drive"), t.at("drive 1")];
@@ -616,7 +658,7 @@ describe.skipIf(process.platform === "win32")("volumes", () => {
     "a file recorded on %s Host never saw, not mounted now, is on that drive once it is mounted, after a restart too, and never on the system disk",
     ([, mount]) =>
       Effect.gen(function* () {
-        const db = yield* openDatabase(tmp(), 1, () => Effect.void);
+        const db = yield* openFresh(tmp());
         if (db._tag !== "open") return yield* Effect.die(db.failure);
         const t = machine();
         const more = { sql: db.sql, mountParents: [t.at("")] };
@@ -1534,7 +1576,7 @@ describe("usage reports", () => {
   const machine = (url: string, published?: Map<string, Uint8Array>) =>
     Effect.gen(function* () {
       const dir = tmp();
-      const db = yield* openDatabase(dir, 1, () => Effect.void);
+      const db = yield* openFresh(dir);
       if (db._tag !== "open") return yield* Effect.die(db.failure);
       const keys = generateKeys();
       const list = encodeList({
@@ -1669,7 +1711,7 @@ describe("usage reports", () => {
             // The answer, as the setting's value, takes the question off,
             // and tells the clients watching the record.
             const before = changes.n;
-            yield* asking.useSettings({ usageReports: { allow: true } });
+            yield* asking.useSettings({ usageReports: { allow: true, words: WORDS } });
             expect(changes.n).toBeGreaterThan(before);
             expect(yield* asking.notices("none")).toEqual([]);
             expect(yield* Queue.take(srv.hits)).toMatchObject({ sid: "arroxy", by: "answer" });
@@ -1686,7 +1728,7 @@ describe("usage reports", () => {
     () =>
       Effect.gen(function* () {
         const srv = yield* collector;
-        const older = { allow: true, older: "uses" } as const;
+        const older = { allow: true, words: 1 } as const;
         for (const [place, notice] of [
           ["DE", { code: "usage_reports_uses_unanswered", usageReports: "ask_uses" }],
           ["GB", { code: "usage_reports_on", usageReports: "notice" }],
@@ -1712,7 +1754,7 @@ describe("usage reports", () => {
               expect(yield* noted, place).toBe(place === "DE" ? 0 : 1);
               // The same yes again is the new answer, which ends it for every client.
               const before = changes.n;
-              yield* core.useSettings({ usageReports: { allow: true } });
+              yield* core.useSettings({ usageReports: { allow: true, words: WORDS } });
               expect(changes.n).toBeGreaterThan(before);
               expect(yield* core.notices("none"), place).toEqual([]);
               expect(yield* noted, place).toBe(1);
@@ -1725,7 +1767,7 @@ describe("usage reports", () => {
   // The share who say yes is what these marks are for, so a yes to the words
   // before them lets out neither half where the place asks.
   it.effect(
-    "what came of an ask is noted from the person's own window, never an agent's, and in a place that asks only from a yes to the words that name it",
+    "what came of an ask is noted from the person's own window, never an agent's, and with the first start's end in a place that asks only from a yes to the words that name it",
     () =>
       Effect.gen(function* () {
         const srv = yield* collector;
@@ -1735,24 +1777,27 @@ describe("usage reports", () => {
           answer: { results: [{ outcome: "changed" }] },
           client,
         });
-        const before = { allow: true, older: "asks" } as const;
+        const before = { allow: true, words: 2 } as const;
         for (const [place, answer, asked] of [
           ["DE", before, []],
-          ["DE", { allow: true }, ["star_ask"]],
+          ["DE", { allow: true, words: WORDS }, ["star_ask"]],
           ["US", before, ["star_ask"]],
-          ["US", { allow: false }, undefined],
+          ["US", { allow: false, words: WORDS }, undefined],
         ] as const) {
           const { host, db } = yield* machine(srv.url);
           const core = host(answer, [place]);
           const noted = Effect.map(
             db.sql<{ mark: string }>`SELECT mark FROM host_uses
-              WHERE mark = 'window' OR mark LIKE '%_ask%' ORDER BY mark`,
+              WHERE mark = 'window' OR mark LIKE '%_ask%' OR mark LIKE 'first%' ORDER BY mark`,
             (rows) => rows.map((r) => r.mark),
           );
           const said = `${place}, ${JSON.stringify(answer)}`;
           yield* Effect.scoped(
             Effect.gen(function* () {
               yield* core.start;
+              yield* core.firstStartDone;
+              expect(yield* noted, said).toEqual(asked?.length === 1 ? ["first_start_done"] : []);
+              yield* db.sql`DELETE FROM host_uses WHERE mark = 'first_start_done'`;
               yield* db.sql`UPDATE asks SET finished = 25, feedback_answered = 10`;
               yield* core.called(did("mcp"));
               expect(yield* noted, said).toEqual([]);
@@ -1834,7 +1879,7 @@ describe("usage reports", () => {
               ]);
               expect(yield* Queue.take(srv.hits)).toMatchObject({ sid: "arroxy", by: "default" });
               // Turning it off, which is an answer, drops the notice.
-              yield* uk.useSettings({ usageReports: { allow: false } });
+              yield* uk.useSettings({ usageReports: { allow: false, words: WORDS } });
               expect(yield* uk.notices("none")).toEqual([]);
             }),
           );
@@ -1958,12 +2003,17 @@ describe("What's new", () => {
             yield* h.start;
             yield* tenth(h);
             expect(yield* askIds(h)).toEqual(["feedback_ask:10"]);
-            const sent = yield* h.feedback!.send({
-              message: "Works",
-              app: "1.0.0",
-              platform: { os: "linux", release: "6", arch: "x64" },
-              language: "en-US",
-            });
+            const sent = yield* h.feedback!.send(
+              {
+                message: "Works",
+                app: "1.0.0",
+                platform: { os: "linux", release: "6", arch: "x64" },
+                language: "en-US",
+              },
+              [],
+              undefined,
+              "person",
+            );
             expect(sent._tag).toBe("sent");
             expect(yield* askIds(h)).toEqual([]);
           }),

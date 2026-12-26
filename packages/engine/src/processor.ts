@@ -45,6 +45,10 @@ export interface Stream {
   readonly channels?: number;
   readonly language?: string; // BCP 47; absent when the file says none or und
   readonly title?: string;
+  // A sound's marks: the one its file says to play first, and one that is no
+  // plain sound of the picture, as a commentary or a description of it.
+  readonly plays?: true;
+  readonly aside?: true;
 }
 // What a file's own tags say of a song: its artist as the one line they
 // hold.  A blank one is absent, and so is one whose text can't be read; a
@@ -70,6 +74,8 @@ export interface Inspected {
   readonly song?: SongTags; // absent when its tags say none of it
   // Its tags name several artists each by itself, which a copy joins into one.
   readonly artistsApart?: true;
+  // The song's words its tags hold, and the tool's own key for the tag.
+  readonly lyrics?: { readonly text: string; readonly key: string };
   // The comment its sound track brings into an Ogg copy, a description Arroxy
   // wrote included, which Ogg keeps there; set only for an Ogg file.
   readonly comment?: string;
@@ -142,7 +148,8 @@ export interface Kept {
 // bits, which every player decodes; 10 is 4:2:0 at 10 bits, which keeps an
 // HDR picture's range.  `sdr`: an HDR picture tone-mapped to SDR (BT.709).
 // `frameRate`: every frame at this constant rate, frames dropped or
-// repeated as the timing asks.
+// repeated as the timing asks; `loweredFrom`: the picture's own steady rate,
+// which `frameRate` is under, so the frames kept are spread evenly.
 export interface Encode {
   readonly codec: "h264" | "hevc" | "av1";
   // A graphics card's encoder by the tool's own name, such as
@@ -159,6 +166,7 @@ export interface Encode {
   readonly depth: 8 | 10;
   readonly sdr?: true;
   readonly frameRate?: number;
+  readonly loweredFrom?: number;
 }
 
 // What one pass makes: the given streams of its inputs, in order, in one
@@ -214,6 +222,13 @@ export interface Make {
   // The list of artists a sound track brings with it stays behind.  Always so
   // where `tags` isn't `none`.
   readonly artists?: "left_out";
+  // The song's words, written into the file's tags as players look for them
+  // there: over the first input's own, whose key as `inspect` gave it is
+  // `over`.  No `text`: the first input's are taken out.  Absent, they stay
+  // where the container holds them, but from or into an MP3, where they are
+  // lost.  Nothing is written where `tags` is `none` or the container holds
+  // none (Matroska, WebM, WAV).
+  readonly lyrics?: { readonly text?: string; readonly over?: string };
   // Even loudness from each sound track's measured loudness, `measured` in
   // the order the output's sound tracks come out, none for a track too
   // quiet or too odd to measure, which is left as it is.  Each track's

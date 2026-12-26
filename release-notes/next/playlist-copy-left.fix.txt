@@ -1,0 +1,1 @@
+A pause or a crash while Arroxy writes a list's playlist file no longer leaves a second file, such as .arroxy-m_….m3u, in the list's folder for good. One an earlier version left there can be deleted.

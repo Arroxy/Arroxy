@@ -3,9 +3,8 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { describe, expect, it } from "@effect/vitest";
-import { Deferred, Effect, Exit, Fiber, Stream } from "effect";
+import { Deferred, Effect, Exit, Fiber, Logger, Stream } from "effect";
 import { TestClock } from "effect/testing";
-import { openDatabase } from "../src/db.ts";
 import { type Change, makeHub } from "../src/hub.ts";
 import {
   type BrowserRead,
@@ -17,6 +16,7 @@ import {
   type Mode,
 } from "../src/signins.ts";
 import { makeFiles, Offline } from "../src/files.ts";
+import { openFresh } from "./fresh.ts";
 import type { BrowserProfile } from "@arroxy/engine-ytdlp/ytdlp";
 import { rules } from "./rules.ts";
 
@@ -28,7 +28,7 @@ const setup = Effect.gen(function* () {
     Effect.sync(() => fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-signins-"))),
     (d) => Effect.sync(() => fs.rmSync(d, { recursive: true, force: true })),
   );
-  const db = yield* openDatabase(dir, 1, () => Effect.void);
+  const db = yield* openFresh(dir);
   if (db._tag !== "open") return yield* Effect.die(db.failure);
   const set: {
     mode?: Mode;
@@ -259,6 +259,43 @@ const sourceOf = (s: {
   readonly _tag: string;
   readonly credential?: { readonly source: string };
 }) => (s._tag === "signed_in" ? s.credential?.source : s._tag);
+
+// Bug: one look that failed ended the looks until the next start, and what
+// it couldn't store was never told.
+it.effect(
+  "a new sign-in the database couldn't store at one look, as on a full disk, is told at a look after it",
+  () => {
+    const refused = Deferred.makeUnsafe<void>();
+    return Effect.gen(function* () {
+      const { dir, sql, set, signIns, hub, published } = yield* setup;
+      const file = path.join(dir, "cookies.txt");
+      fs.writeFileSync(file, cookiesTxt([]));
+      set.cookiesFile = file;
+      yield* signIns.settingsChanged;
+      yield* sql`CREATE TRIGGER full BEFORE INSERT ON signins_sites
+        BEGIN SELECT RAISE(ABORT, 'disk full'); END`;
+      fs.writeFileSync(file, cookiesTxt([yt("SID", "from-file")]));
+      yield* TestClock.adjust("1 minute");
+      yield* Deferred.await(refused);
+      yield* sql`DROP TRIGGER full`;
+      const from = hub.current();
+      const told = yield* Effect.forkChild(published(from));
+      yield* TestClock.adjust("1 minute");
+      expect(yield* Fiber.join(told)).toMatchObject({
+        value: { change: { type: "signin", key: "youtube" } },
+      });
+    }).pipe(
+      Effect.provide(
+        Logger.layer([
+          Logger.make((o) => {
+            if (String(o.message).includes("looking at the sign-ins"))
+              Deferred.doneUnsafe(refused, Exit.void);
+          }),
+        ]),
+      ),
+    );
+  },
+);
 
 it.effect("keeps a cookies.txt file's sign-in while its drive doesn't answer", () =>
   Effect.gen(function* () {
@@ -773,6 +810,21 @@ it.effect(
       expect(yield* w("nas")).toMatchObject({ outcome: "changed", ref: { site: "nas" } });
       yield* sql`INSERT INTO signins_cleared (site, source, at) VALUES ('oldsite', 'explore', 0)`;
       expect(yield* w("oldsite")).toMatchObject({ outcome: "changed" });
+    }),
+);
+
+it.effect(
+  "a site whose session cookies Arroxy doesn't know says its cookies may be a visit's alone, calling no one signed in, and offers Sign in and Remove",
+  () =>
+    Effect.gen(function* () {
+      const { signIns, pushSet } = yield* setup;
+      yield* pushSet({}, "explore", [yt("SID", "v"), cookie("sid", ".example.org")]);
+      expect(yield* signIns.record("youtube")).not.toHaveProperty("maybeVisit");
+      const visited = yield* signIns.record("example.org");
+      expect(visited).toMatchObject({ state: "signed_in", source: "explore", maybeVisit: true });
+      expect(visited.message).not.toMatch(/^Signed in/);
+      const offers = (visited.actions as ReadonlyArray<{ code: string }>).map((a) => a.code);
+      expect([offers[0], offers.at(-1)]).toEqual(["sign_in", "remove"]);
     }),
 );
 

@@ -17,10 +17,13 @@ import type {
   ResetRecord,
   NotesRecord,
   ListedRecord,
+  PassageRecord,
+  LogLine as LogLineDef,
   ProfileGroupRecord,
   ProfileRecord,
   ItemRecord,
   QueueRecord,
+  LyricsRecord,
   ResultRecord,
   SettingRecords,
   SignInRecord,
@@ -64,9 +67,14 @@ export type GoBackRead = Read<typeof GoBackRecord>;
 export type ResetRead = Read<typeof ResetRecord>;
 /** What changed in the running version and in each release since the one last seen. */
 export type NotesRead = Read<typeof NotesRecord>;
+/** One line of what Arroxy did and what went wrong. */
+export type LogLine = Read<typeof LogLineDef>;
 export type Add = Read<typeof AddRecord>;
 /** A file the library records, with the actions that fit it. */
 export type Result = Read<typeof ResultRecord>;
+export type Lyrics = Read<typeof LyricsRecord>;
+/** A paragraph of a result's current transcript. */
+export type Passage = Read<typeof PassageRecord>;
 /** One entry a list's question lists, as its walk listed it. */
 export type Listed = Read<typeof ListedRecord>;
 export type Queue = Read<typeof QueueRecord>;
@@ -123,8 +131,9 @@ export type WriteReport = Read<typeof ReportDef>;
 /**
  * What this window plays of a watch look-up, as the core's `play` answers it,
  * each path made a URL this window reads: a DASH manifest, else the one file
- * that plays whole; its length (ms); and its captions, WebVTT, each labelled
- * by the core, which tells the video's own from automatic ones.
+ * that plays whole; its length (ms); the picture size that names each of its
+ * pictures, by its own height; and its captions, WebVTT, each labelled by the
+ * core, which tells the video's own from automatic ones.
  */
 export type Playback = {
   readonly manifest?: string;
@@ -132,6 +141,7 @@ export type Playback = {
   readonly duration: number;
   /** A live stream: no length, and a manifest that moves as it goes on. */
   readonly live?: true;
+  readonly pictures?: ReadonlyArray<{ readonly height: number; readonly pictureSize: number }>;
   readonly captions: ReadonlyArray<{
     readonly language: string;
     readonly label: string;
@@ -196,6 +206,10 @@ export type Prefs = {
   readonly hotkeyOn: boolean;
   readonly hotkey: Hotkey | undefined;
   readonly searchEngine: string;
+  /** Which side of Explore's page its Downloads stand on. */
+  readonly downloadsSide: "right" | "left";
+  /** Whether they stand beside that page or over it. */
+  readonly downloadsPosition: "beside" | "over";
   /** The preferences the user set, which null puts back to what Arroxy ships. */
   readonly userSet: ReadonlySet<Pref>;
 };
@@ -246,6 +260,7 @@ export type Shell = {
   readonly hotkey: ShellBridge["hotkey"];
   readonly notifications: ShellBridge["notifications"];
   readonly versions: ShellBridge["versions"];
+  readonly showLogs: ShellBridge["showLogs"];
 };
 export type { AppResult, CommandState, CommandUnsupported, HotkeyState };
 
@@ -270,6 +285,8 @@ export type Explore = {
   readonly toasts: (t: ExploreToasts) => Promise<void>;
   /** Hears what became of each toast `toasts` showed; answers a function that stops it. */
   readonly onToast: (f: (e: ExploreToastEvent) => void) => () => void;
+  /** Hears each add the person began on the page itself (`ExploreBridge`'s `onAdd`). */
+  readonly onAdd: (f: (call: unknown) => void) => () => void;
 };
 export type { Bounds, ExplorePlace, ExploreProblem, ExploreState, ExploreVerb };
 /** What a person picks on the core's computer: a folder or a file. */
@@ -278,11 +295,13 @@ export type Need = "folder" | "file";
 /**
  * A coded line the core gave, by its catalog kind and what it is about, such
  * as a link; a problem carries what its field takes, and a skip the record it
- * is about (`of`) and the one it says isn't there (`missing`).
+ * is about (`of`) and the one it says isn't there (`missing`).  `names`: the
+ * downloads it is about, by their titles, as the window says them.
  */
 export type Line = Problem & {
   readonly kind: CodeKind;
   readonly about?: string;
+  readonly names?: string;
   readonly of?: { readonly [field: string]: unknown };
   readonly missing?: { readonly [field: string]: unknown };
 };
@@ -335,6 +354,8 @@ export type Toast = {
   readonly adds?: ReadonlyArray<string>;
   /** Puts back what the toast reports, which only this window can: shown as Undo. */
   readonly undo?: () => void;
+  /** A next step only this window can take, by its button's catalog key. */
+  readonly also?: { readonly key: string; readonly run: () => void };
   /** Shows where what the toast reports waits, in this window: shown as Show. */
   readonly show?: () => void;
   /** When what it offers ends, such as a paste's Undo: it shows until then. */
@@ -343,6 +364,8 @@ export type Toast = {
 
 export type Store = {
   readonly tasks: ReadonlyArray<Task>;
+  /** Links of a paste still waiting are still to come into `tasks`, as after a start with thousands; every download is there. */
+  readonly tasksComing?: true;
   readonly queue: Queue;
   readonly profiles: ReadonlyArray<Profile>;
   /** The groups the profiles sort into, in no order: `order` gives it. */
@@ -385,7 +408,8 @@ export type Store = {
    * would have said when something was skipped, noticed or refused, for it
    * to show; `shows`, the skips an add's caller says itself, such as
    * `in_downloads` under its Download, which its toast leaves out; `from`,
-   * an add made on the Explore screen. An add
+   * an add made on the Explore screen, and whether Downloads stood open there; `listed`, a list in sight shows what an add made, so its
+   * toast says only what else there is to say. An add
    * settles with no write results or notices, `added`, the tasks it made,
    * and `add`, the add, none when it added nothing, and `skipped`, the
    * links it left out, each with the core's reason; `unknown` when no answer
@@ -399,7 +423,8 @@ export type Store = {
       readonly dryRun?: boolean;
       readonly quiet?: boolean;
       readonly shows?: ReadonlyArray<string>;
-      readonly from?: "explore";
+      readonly from?: "explore" | "explore_downloads";
+      readonly listed?: boolean;
     },
   ) => Promise<
     | (WriteReport & {
@@ -422,6 +447,8 @@ export type Store = {
   getAdd: (key: string) => Promise<Add>;
   /** Reads one result as `get` does, its actions as they stand now. */
   getResult: (id: string) => Promise<Result>;
+  /** The words of result `id`'s song, from its lyrics file as it is now; undefined where the file isn't there. */
+  getLyrics: (id: string) => Promise<Lyrics | undefined>;
   /** The results whose files are there, by id, of the finished downloads these lists' tasks have under them that `narrowed`, filters of the core, leaves. */
   resultsUnder: (lists: ReadonlyArray<string>, narrowed: object) => Promise<ReadonlyArray<string>>;
   /** What a feedback report, about the task `about` when given, would carry, as the core shows it; undefined where this core offers no feedback. */
@@ -434,6 +461,8 @@ export type Store = {
   resetArroxy: () => Promise<ResetRead>;
   /** What's new in `language`, as the window shows it: what changed since the version last seen. */
   notes: (language: string) => Promise<NotesRead>;
+  /** The log's newest lines, the newest first; none once its file was deleted. */
+  logs: () => Promise<ReadonlyArray<LogLine>>;
   /** An item's picture as the core serves it, as a URL; undefined while it has none. */
   thumbnail: (item: { readonly site: string; readonly id: string }) => Promise<string | undefined>;
   /**
@@ -442,6 +471,8 @@ export type Store = {
    * A page is not watched: it is read again when asked for.
    */
   sitePage: (address: string, o?: { readonly recognize?: boolean }) => Promise<SitePage>;
+  /** Tells the core that the person opened Explore, for usage reports; once a day is enough. */
+  exploreOpened: () => void;
   /** Rows of a page, or of Following, after the token an earlier read gave. */
   pageRows: (of: RowsOf, after?: string) => Promise<PageRows>;
   /**
@@ -464,8 +495,8 @@ export type Store = {
    * `play`); rejects when the call fails.
    */
   play: (task: string) => Promise<Played>;
-  /** `plan`: what the core says the links, draft or edit would make, asking no site. */
-  plan: (p: PlanPayload) => Promise<Plan>;
+  /** `plan`: what the core says the links, draft or edit would make, asking no site; `stop`, aborted, ends the core's work on it. */
+  plan: (p: PlanPayload, stop?: AbortSignal) => Promise<Plan>;
   /**
    * Sends `edit`: profiles, settings, the defaults and sign-ins change
    * through it. `dryRun`: reports what it would do and changes nothing.
@@ -528,9 +559,13 @@ export {
   usePaged,
   useWhole,
   useCountsOnce,
+  useRead,
   usePaste,
+  usePasteComing,
+  usePasteRead,
   usePopular,
   useOff,
+  useOffParts,
   useKindUses,
   useEnumMessages,
   useFollowed,

@@ -2,7 +2,7 @@
 // is land.fake.ts.
 
 import { describe, expect, it } from "vitest";
-import { writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { git } from "./git.ts";
 import { land, LANDED, REFUSED, reviewTrailers, status } from "./land.ts";
@@ -91,6 +91,59 @@ describe("pnpm land: the review gate", () => {
     git(["push", "-q", "forgejo", "moved"], moved);
     expect(await land("moved", { hold: true, keep: false }, moved, f.deps)).toBe(REFUSED);
     expect(f.errors.join("\n")).toContain('no commit of moved has a "Reviewed: <the review>"');
+  });
+
+  it("a branch built on a parent that has landed as a copy needs a review of its own: the parent's doesn't pass for it, its own does with its translations and release note committed after it, and docs alone need none", async () => {
+    const f = fake();
+    f.reviews = reviewTrailers;
+    const parent = branchOf("p", "fix: p\n\nReviewed: a fresh review of p", "fix: p, more");
+    const childOf = (name: string, file: string, message: string) => {
+      const dir = join(root, name);
+      git(["worktree", "add", "-q", "-b", name, dir, "p"], main);
+      writeFileSync(join(dir, file), name);
+      git(["add", "."], dir);
+      git(["commit", "-qm", message], dir);
+      git(["push", "-q", "forgejo", name], dir);
+      return dir;
+    };
+    const bare = childOf("bare", "bare.ts", "fix: bare");
+    const docs = childOf("docs", "docs.md", "docs: docs");
+    const reviewed = childOf("own", "own.ts", "fix: own\n\nReviewed: a fresh review of own");
+    mkdirSync(join(reviewed, "locales"));
+    writeFileSync(join(reviewed, "locales", "pt-BR.json"), "{}");
+    git(["add", "."], reviewed);
+    git(["commit", "-qm", "chore(i18n): own"], reviewed);
+    mkdirSync(join(reviewed, "release-notes"));
+    writeFileSync(join(reviewed, "release-notes", "own.fix.txt"), "own");
+    git(["add", "."], reviewed);
+    git(["commit", "-qm", "docs(release): own"], reviewed);
+    git(["push", "-q", "forgejo", "own"], reviewed);
+    // So the parent lands as a copy.
+    commitOnNext("n.txt", "n");
+    expect(await land("p", { hold: true, keep: true }, parent, f.deps)).toBe(LANDED);
+
+    expect(await land("bare", { hold: true, keep: true }, bare, f.deps)).toBe(REFUSED);
+    expect(f.errors.join("\n")).toContain('no commit of bare has a "Reviewed: <the review>"');
+    expect(await land("docs", { hold: true, keep: true }, docs, f.deps)).toBe(LANDED);
+    expect(await land("own", { hold: true, keep: true }, reviewed, f.deps)).toBe(LANDED);
+  });
+
+  it("code amended into a commit that landed without needing a review needs one", async () => {
+    const f = fake();
+    f.reviews = reviewTrailers;
+    const dir = branchWithFiles("words", { "words.md": "words" });
+    commitOnNext("n.txt", "n");
+    expect(await land("words", { hold: true, keep: false }, dir, f.deps)).toBe(LANDED);
+    const again = join(root, "again");
+    git(["worktree", "add", "-q", "-b", "words", again, "forgejo/next~1"], main);
+    writeFileSync(join(again, "words.md"), "words");
+    writeFileSync(join(again, "more.ts"), "more");
+    git(["add", "."], again);
+    git(["commit", "-q", "-C", "forgejo/next"], again);
+    git(["push", "-q", "-f", "forgejo", "words"], again);
+
+    expect(await land("words", { hold: true, keep: false }, again, f.deps)).toBe(REFUSED);
+    expect(f.errors.join("\n")).toContain('no commit of words has a "Reviewed: <the review>"');
   });
 
   it("--status lists each branch that joined without a review in the last day, with its reason", async () => {

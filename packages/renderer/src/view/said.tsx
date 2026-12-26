@@ -15,7 +15,11 @@ export function SaidLines({ lines }: { lines: NonNullable<Toast["lines"]> }) {
   const { homeShort } = useText().name;
   return (
     <ToastLines
-      lines={lines.map((l) => ({ text: line(l), about: l.about && homeShort(l.about) }))}
+      lines={lines.map((l) => ({
+        text: line(l),
+        names: l.names,
+        about: l.about && homeShort(l.about),
+      }))}
     />
   );
 }
@@ -28,7 +32,7 @@ export function SaidLines({ lines }: { lines: NonNullable<Toast["lines"]> }) {
 export const toastDuration = (t: Toast) =>
   t.until !== undefined
     ? Math.max(1000, Date.parse(t.until) - Date.now())
-    : t.actions?.length || t.lines?.length || t.heading || t.undo || t.show
+    : t.actions?.length || t.lines?.length || t.heading || t.undo || t.show || t.also
       ? 12000
       : 4000;
 

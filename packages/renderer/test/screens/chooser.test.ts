@@ -111,24 +111,24 @@ const decided = (
   );
 
 test("Download keeps every video but the one unticked, once more are listed, the ones still not listed included", async () => {
-  const { page, scenario } = await journey(browser, "big-list-short-pages");
+  const { page, scenario } = await journey(browser, "list-short-pages");
   const details = await openDetails(page);
   await listOf(details)
-    .getByRole("row", { name: /Fixture b001/ })
+    .getByRole("row", { name: /Fixture p001/ })
     .click();
-  await expect(details.getByText("299 of 300 ticked")).toBeVisible();
+  await expect(details.getByText("4 of 5 ticked")).toBeVisible();
   await restOf(details)
     .getByRole("button", { name: /^List \d+ more$/ })
     .click();
-  await expect(await entryOf(details, "Fixture b015")).toBeVisible();
-  await details.getByRole("button", { name: "Download 299 videos" }).click();
+  await expect(await entryOf(details, "Fixture p003")).toBeVisible();
+  await details.getByRole("button", { name: "Download 4 videos" }).click();
   await showsDetails(details);
   // The walk lists the rest after the answer, deciding each entry it lists:
-  // b021 wasn't listed when the answer was sent, the pane having listed to b020.
-  expect(await decided(scenario, ["b001", "b002", "b021"])).toEqual({
-    b001: "not_picked",
-    b002: "kept",
-    b021: "kept",
+  // p005 wasn't listed when the answer was sent, the pane having listed to p004.
+  expect(await decided(scenario, ["p001", "p002", "p005"])).toEqual({
+    p001: "not_picked",
+    p002: "kept",
+    p005: "kept",
   });
 });
 

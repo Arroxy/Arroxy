@@ -151,9 +151,10 @@ export const appExecutable: string | undefined =
     : appExecutableOf(thisInstall(), process.execPath);
 
 // How long a client waits for the app it opened to start a core: the app's
-// own launch plus the longest its daemon's start may stay silent, a minute
-// when the OS translates the app (`startSeconds`), as Rosetta does an x64 app on an Apple Silicon Mac,
-// whose first start took about 20 s to launch and 18 s more for its daemon.
+// own launch plus the longest its daemon's start may stay silent, a minute in
+// an app opened hidden, as here.  An x64 app on an Apple Silicon Mac, which
+// Rosetta translates, took about 20 s to launch at its first start and 18 s
+// more for its daemon.
 const OPEN_WAIT = "2 minutes";
 
 /**

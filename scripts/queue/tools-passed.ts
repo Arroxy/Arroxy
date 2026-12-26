@@ -1,8 +1,8 @@
-// What a branch's last passed real-tool check covered on each runner kind,
-// so a rejoin skips the tests nothing changed since reaches.  A branch the
-// queue ejects for a conflict, or one pushed again, joins again, and its
-// check ran the same files in full each time, minutes on Linux and more on
-// Windows, though the rebase that forced the rejoin seldom reaches them.
+// What a branch's last passed real-tool check covered, so a rejoin skips the
+// tests nothing changed since reaches.  A branch the queue ejects for a
+// conflict, or one pushed again, joins again, and its check ran the same files
+// in full each time, for minutes, though the rebase that forced the rejoin
+// seldom reaches them.
 //
 // A pass is the commit the check ran at (the branch merged onto `next`, or
 // the branch) and the test files it ran.  A rejoin's check keeps a file of
@@ -30,7 +30,6 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "
 import { join, resolve } from "node:path";
 import { git } from "../git.ts";
 import { traced } from "./join-tests.ts";
-import type { ToolsRunner } from "./tools-check.ts";
 
 /** A passed check: the commit it ran at, the test files it covered, and when (ms). */
 export interface Pass {
@@ -39,7 +38,8 @@ export interface Pass {
   readonly at: number;
 }
 
-type Records = Record<string, Partial<Record<ToolsRunner, Pass>>>;
+// By branch, under the runner kind the check runs on.
+type Records = Record<string, { readonly docker?: Pass }>;
 
 /** How long a record is kept: one older is dropped when the next pass is written. */
 export const KEPT_MS = 7 * 24 * 3600_000;
@@ -59,23 +59,19 @@ const read = (file: string): Records => {
   }
 };
 
-/** The last pass of `branch`'s check on `runner` recorded in the clone at `main`. */
-export const lastPass = (main: string, branch: string, runner: ToolsRunner): Pass | undefined =>
-  read(recordsFile(main))[branch]?.[runner];
+/** The last pass of `branch`'s check recorded in the clone at `main`. */
+export const lastPass = (main: string, branch: string): Pass | undefined =>
+  read(recordsFile(main))[branch]?.docker;
 
-/** Records `pass` as `branch`'s last on `runner`, dropping records older than `KEPT_MS`; never throws. */
-export const recordPass = (main: string, branch: string, runner: ToolsRunner, pass: Pass) => {
+/** Records `pass` as `branch`'s last, dropping records older than `KEPT_MS`; never throws. */
+export const recordPass = (main: string, branch: string, pass: Pass) => {
   try {
     const file = recordsFile(main);
     const all = read(file);
     const kept: Records = {};
-    for (const [b, r] of Object.entries(all)) {
-      const fresh = Object.fromEntries(
-        Object.entries(r).filter(([, p]) => p !== undefined && pass.at - p.at < KEPT_MS),
-      );
-      if (Object.keys(fresh).length > 0) kept[b] = fresh;
-    }
-    kept[branch] = { ...kept[branch], [runner]: pass };
+    for (const [b, { docker }] of Object.entries(all))
+      if (docker !== undefined && pass.at - docker.at < KEPT_MS) kept[b] = { docker };
+    kept[branch] = { docker: pass };
     mkdirSync(join(file, ".."), { recursive: true });
     const part = `${file}.${process.pid}`;
     writeFileSync(part, `${JSON.stringify(kept, null, 2)}\n`);

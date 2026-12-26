@@ -87,6 +87,8 @@ export interface TypeInfo {
   readonly groupKeys: ReadonlyArray<string>;
   readonly gets: boolean; // `get` takes one by its ref
   readonly watches: boolean; // `watch` takes it, a set or one record
+  /** The names its `find` reads one by one, which its `fields` takes; none where its find takes no `fields`. */
+  readonly reads: ReadonlyArray<string>;
   readonly actions: ReadonlyArray<ActionInfo>;
   readonly creates: boolean; // an edit can create one from scratch
 }
@@ -383,6 +385,17 @@ export const readSchema = (record: Node): SchemaView => {
     const g = (queryOf(type)?.["properties"] as Node | undefined)?.["groupBy"] as Node | undefined;
     return g === undefined ? [] : (words(resolve((resolve(g)["items"] as Node) ?? {})) ?? []);
   };
+  // What a type's query takes in `fields`: one of these names, or a part of
+  // one by a dotted path, which no list here names.
+  const readsOf = (type: string) => {
+    const fields = (queryOf(type)?.["properties"] as Node | undefined)?.["fields"] as
+      | Node
+      | undefined;
+    if (fields === undefined) return [];
+    const items = resolve((resolve(fields)["items"] as Node) ?? {});
+    const alts = (items["anyOf"] as ReadonlyArray<Node> | undefined) ?? [items];
+    return alts.flatMap((a) => words(resolve(a)) ?? []);
+  };
 
   const order: Array<string> = [];
   const variants = new Map<string, Array<Variant>>();
@@ -446,6 +459,7 @@ export const readSchema = (record: Node): SchemaView => {
       groupKeys: groupKeysOf(type),
       gets: gettable?.has(type) ?? true,
       watches: watchable?.has(type) ?? true,
+      reads: readsOf(type),
       actions: actionsOn(type),
       creates: creating.has(type),
     })),

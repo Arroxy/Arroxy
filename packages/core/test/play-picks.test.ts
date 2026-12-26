@@ -58,6 +58,32 @@ it("a ladder takes one picture per height, H.264 first, and the sound of the pic
   ]);
 });
 
+it("a player's pictures go by picture size: a wide film at 1920 by 804 and a Short at 1080 by 1920 are 1080p, and a wide film's smallest is offered as 144p", () => {
+  const at = (id: string, width: number, height: number) => ({
+    ...video(id, height, "h264"),
+    width,
+  });
+  const audio = sound("a", "sound:en", "aac", 128_000);
+  const named = (...pictures: ReadonlyArray<Format>) => {
+    const r = playPicks(offerOf([...pictures, audio]));
+    return r._tag === "ladder" && [r.picks.map((p) => p.format), r.pictures];
+  };
+  expect(named(at("film", 1920, 804), at("small", 256, 106), at("tiny", 128, 54))).toEqual([
+    ["small", "film", "a"],
+    [
+      { height: 106, pictureSize: 144 },
+      { height: 804, pictureSize: 1080 },
+    ],
+  ]);
+  expect(named(at("short", 1080, 1920), at("short-720", 720, 1280))).toEqual([
+    ["short-720", "short", "a"],
+    [
+      { height: 1280, pictureSize: 720 },
+      { height: 1920, pictureSize: 1080 },
+    ],
+  ]);
+});
+
 it("an offer with no separate pictures plays its muxed file nearest 360p whole, and one with none can only be downloaded", () => {
   const muxed = (id: string, height: number): Format => ({
     id,

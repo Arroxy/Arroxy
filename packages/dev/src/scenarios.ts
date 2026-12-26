@@ -23,7 +23,7 @@ import type { Context, Obj, Reached, Scenario } from "./build.ts";
 import { daemonSource, type Started, type Stopped, startDaemon, stopDaemon } from "./daemon.ts";
 import { endSite, type RunningSite, siteEnded, siteSource, startSite } from "./site.ts";
 import { feedbackAsked, starAsked } from "./scenarios/asked.ts";
-import { bigList, bigListShortPages, bigClipListShortPages } from "./scenarios/bigList.ts";
+import { bigList, listShortPages, bigClipListShortPages } from "./scenarios/bigList.ts";
 import { busyQueue } from "./scenarios/busyQueue.ts";
 import { channelHowMany } from "./scenarios/channelHowMany.ts";
 import {
@@ -137,7 +137,7 @@ export const scenarios: Readonly<Record<string, Scenario>> = {
   "list-downloading": listDownloading,
   "list-two-downloading": listTwoDownloading,
   "big-list": bigList,
-  "big-list-short-pages": bigListShortPages,
+  "list-short-pages": listShortPages,
   "big-clip-list-short-pages": bigClipListShortPages,
   "uncounted-question": uncountedQuestion,
   "uploads-question": uploadsQuestion,
@@ -250,7 +250,7 @@ export const areas: ReadonlyArray<readonly [area: string, names: ReadonlyArray<s
       "uncounted-question",
       "uploads-question",
       "big-list",
-      "big-list-short-pages",
+      "list-short-pages",
       "big-clip-list-short-pages",
       "list-downloading",
       "list-two-downloading",

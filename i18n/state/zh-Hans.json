@@ -30298,10 +30298,6 @@
       "back": "When looking for tools on your computer, Arroxy will only start the tools you chose yourself."
     }
   },
-  "models": {
-    "review": "codex",
-    "translate": "default"
-  },
   "glossary": {
     "download": "下载",
     "queue": "队列",

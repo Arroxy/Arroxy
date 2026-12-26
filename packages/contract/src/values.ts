@@ -19,6 +19,7 @@ import {
   PartId,
   Path,
   Port,
+  ProfileKey,
   ResultId,
   Revision,
 } from "./base.ts";
@@ -53,7 +54,7 @@ export const LibraryType = annotate(
       shows: "Series, seasons and episodes",
       films: "One film per folder",
       courses: "Lessons in order",
-      manga: "Series and chapters of images, packed as .cbz",
+      manga: "Series and chapters of images",
       books: "Books and audiobooks",
       pictures: "Images, by gallery or creator",
       files: "A link's own file, such as a disk image or an app, under its own name",
@@ -107,7 +108,7 @@ export const Kind = annotate(
       documents: "Documents: a book's or a post's files",
       files: "Files: a disk image, an app, an archive or any other file, as it is",
       subtitles: "Subtitles only: the subtitles, no video",
-      transcript: "A transcript: text made from the sound",
+      transcript: "A transcript: text of what's said, from the site's captions",
     },
     {
       as_served: "media",
@@ -397,6 +398,9 @@ export const DocumentsContainer = enumOf("DocumentsContainer", {
 });
 
 // Which sound tracks a video or audio output takes, when an item has several.
+// Of `selected`, a base code (`pt`) takes every region's track, and a full tag
+// (`pt-BR`) that region's alone, else one that names no region, else other
+// regions', with a notice.
 export const SoundTracks = oneOf([
   vtagged("auto", {}), // the add's language when served, the original otherwise
   vtagged("single", {}), // the original track
@@ -866,6 +870,7 @@ export const OutputCode = annotate(
       thumbnail: "The thumbnail",
       description: "The description",
       metadata: "An NFO file for media servers",
+      lyrics: "The song's lyrics, as LRC when they are timed",
       transcript: "A transcript",
       list_files: "A list's own files, such as tvshow.nfo or an album's cover",
       playlist: "A list's .m3u",
@@ -876,6 +881,7 @@ export const OutputCode = annotate(
       thumbnail: "the thumbnail",
       description: "the description",
       metadata: "the info file",
+      lyrics: "the lyrics",
       transcript: "the transcript",
       list_files: "the list's own files",
       playlist: "the playlist file",
@@ -925,6 +931,7 @@ export const BuiltInCode = annotate(
     share: "For sharing",
     audio: "Audio only",
     subtitles: "Subtitles only",
+    transcript: "Transcript",
     everything: "Everything",
     images: "Images",
     documents: "Documents",
@@ -1100,6 +1107,14 @@ export const Gentle = anyOf([
     factor: Schema.Finite.check(Schema.isGreaterThanOrEqualTo(1, takesNote("number_one_or_more"))),
   }),
 ]);
+// For how long a download that fails the same way every time is tried
+// (ARCHITECTURE.md, Failures, "A download that keeps failing gives up").
+export const GiveUpAfter = enumOf("GiveUpAfter", {
+  hour: "Stop after an hour of trying",
+  day: "Stop after a day of trying",
+  week: "Stop after a week of trying",
+  never: "Keep trying until it works",
+});
 // Every level a library type names (ARCHITECTURE.md, Library types, "Each
 // level a library type names"): the choice `names.<level>`, its value the
 // level's name template.  Adding one is a contract change.
@@ -1136,11 +1151,12 @@ export const choiceMessages = {
   kind: "What the main output is and the parts it is made from",
   "quality.height":
     "The cap on a picture's size, the height of the smallest 16:9 frame that holds it (1920x804 is 1080, and cinema's 4096x2160 is 2160), or any",
-  "quality.frameRate": "The frame rate cap, or any",
+  "quality.frameRate":
+    "The frame rate cap, or any; the height goes first, so only `convert.missing` keeps to it everywhere; an action on a finished download leaves the rate as it is, and an edit of the download brings it down with `convert.missing` on",
   "quality.hdr": "HDR: auto, prefer or avoid",
   "quality.codec": "Which video codec to pick from what the site serves; never converts by itself",
   "convert.missing":
-    "Convert the picture to the codec picked when the site doesn't serve it; for H.264 the sound becomes AAC too",
+    "Convert the picture to the codec picked when the site doesn't serve it, and down to the frame rate cap when it serves none under it at the height picked; a cap alone keeps H.264 and H.265, and makes any other codec AV1, H.264 or H.265; for H.264 the sound becomes AAC too",
   "convert.quality": "How good a converted picture looks, in words each encoder maps",
   "convert.speed": "How long a picture conversion may take for a smaller file",
   "quality.sound": "The sound: best, smallest or lossless",
@@ -1171,7 +1187,11 @@ export const choiceMessages = {
   "extras.thumbnail": "The thumbnail, as JPEG",
   "extras.description": "The description, as text",
   "extras.nfo": "An NFO file for media servers",
-  "extras.transcript": "A transcript made from the sound",
+  "extras.lyrics":
+    "A song's lyrics, in a file beside it and in its tags: sends its title, artist and length to lrclib.net, so ask the person before turning it on",
+  "extras.transcript": "A transcript: text of what's said, from the site's captions",
+  "transcript.keep":
+    "Keep a transcript of what's said for the library's search, from the site's captions; no file unless a transcript is asked for",
   "extras.listFiles": "A list's own files, such as tvshow.nfo or an album's cover",
   "extras.playlist": "A list's .m3u",
   "subtitles.tracks":
@@ -1183,7 +1203,7 @@ export const choiceMessages = {
   "subtitles.place": "Where subtitle files go",
   "sponsorBlock.mode": "SponsorBlock: off, mark segments as chapters, or cut them out",
   "sponsorBlock.categories": "Which SponsorBlock categories",
-  cut: "How a section or SponsorBlock's segments are cut: on keyframes or exactly",
+  cut: "How a section, SponsorBlock's segments and a split into chapters are cut: on keyframes or exactly",
   ...namesMessages,
   fileName: "One download's own file name, in place of the name the pattern gives",
   folder: "Where results go, on the core's machine",
@@ -1213,6 +1233,20 @@ export const choiceMessages = {
 // takes.
 export const ChoiceKey = enumOf("ChoiceKey", choiceMessages);
 
+/** The kinds of link with a line of their own in the list of which profile a link gets, each a `ProfileFrom`. */
+export const kindLines = ["music", "podcasts"] as const;
+/** What a link may hold alone that has a line of its own there, each a `ProfileFrom`. */
+export const onlyLines = ["pictures", "sound"] as const;
+/** The setting that holds each of those lines. */
+export const lineSettings = {
+  music: "music_profile",
+  podcasts: "podcasts_profile",
+  pictures: "pictures_profile",
+  sound: "sound_profile",
+} as const;
+// A line that picks a profile, and whether it does.
+const LinkProfile = vstruct({ profile: ProfileKey, on: Schema.Boolean });
+
 // Unset means Arroxy's own value: what the machine can take for a
 // resource's slots, no speed limit, this computer's proxy.
 export const settingFields = {
@@ -1223,6 +1257,7 @@ export const settingFields = {
   speed_limit: ByteRate,
   route: Route, // for every site and Host's own downloads
   gentle: Gentle,
+  give_up_after: GiveUpAfter,
   sign_in_mode: GlobalSignInMode, // each site's sign-in spec may pick its own
   // When a site's downloads go out signed in; each site's sign-in spec may
   // pick its own.
@@ -1289,6 +1324,14 @@ export const settingFields = {
   // user's XDG data folder so the desktop lists Arroxy and names its
   // notifications; a package or installer adds its own instead.
   app_menu_entry: Schema.Boolean,
+  // The lines that pick a link's profile by themselves (ARCHITECTURE.md, Adds
+  // and subscriptions, "Which profile a link gets"): for a kind of link, off
+  // it goes on to the next line; for a link that holds one thing the profile
+  // it got takes nothing of, off it asks the person.
+  music_profile: LinkProfile,
+  podcasts_profile: LinkProfile,
+  pictures_profile: LinkProfile,
+  sound_profile: LinkProfile,
 } as const;
 // The tools a user may run their own file of, each the `tools.<tool>`
 // setting's, by their name for people: the core's tools table names them
@@ -1311,12 +1354,14 @@ const ownToolMessage = (tool: keyof typeof ownToolWords) =>
  * a yes is asked again is in consent.ts, when each part goes in reports.ts.
  */
 export const usageReportsSend =
-  "Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site and whether you were signed in, and how setting up its tools went. It also sends how you use it, by name only: the features and buttons you used (command line and agent apps too), the settings you changed, and whether its requests, such as for a star on GitHub or for feedback, came up and got a yes. Our server also counts your country. The reports never hold your links, files, sign-ins or a setting's value";
+  "Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site, why some failed and whether you were signed in, and how setting up its tools went. It also sends how you use it, by name only: the features and buttons you used (command line and agent apps too), whether you downloaded videos, sound, pictures or other files, the settings you changed, and whether its requests, such as for a star on GitHub or for feedback, came up and got a yes. Our server also counts your country. The reports never hold your links, files, sign-ins or a setting's value";
 export const settingKeyMessages = {
   load_limit: "How many entries a list's walk or question takes at a time",
   speed_limit: "The download speed limit, in bytes per second",
   route: "The route every site goes out on",
   gentle: "Go easy on sites: how much slower than the site rules requests go",
+  give_up_after:
+    "When a download that keeps failing the same way gives up; sooner where the site's other downloads work, but with never",
   sign_in_mode: "Which sign-in source sites use",
   sign_in_use:
     "When downloads use the sign-in: only when a site requires it, also for a better file, or always",
@@ -1344,6 +1389,12 @@ export const settingKeyMessages = {
   pinned_choices:
     "The choices pinned to the top of every choice editor, and the starting ones unpinned",
   app_menu_entry: "Show Arroxy in the app menu",
+  music_profile: "The profile links to music get, unless their site has one",
+  podcasts_profile: "The profile links to podcasts get, unless their site has one",
+  pictures_profile:
+    "The profile a link with only pictures gets, where its own takes none; off, Arroxy asks",
+  sound_profile:
+    "The profile a link with only sound gets, where its own takes none; off, Arroxy asks",
 } as const satisfies { readonly [K in keyof typeof settingFields]: string };
 export const SettingKey = enumOf("SettingKey", settingKeyMessages);
 

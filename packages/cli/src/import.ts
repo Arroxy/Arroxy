@@ -20,7 +20,7 @@ import { reportWrite } from "./report.ts";
 import { language, say, wordsFor } from "./say.ts";
 import { askCommand } from "./vote.ts";
 import { usageSay } from "./values.ts";
-import type { Wording } from "./words.ts";
+import { noticeLines, type Wording } from "./words.ts";
 
 // The group `--all` leaves out unless `--group` names it.
 const SIGN_INS = "explore_sign_ins";
@@ -170,6 +170,7 @@ export const importText = (r: Obj, w: Wording) => {
     readonly over?: ReadonlyArray<{ readonly key: string; readonly value: unknown }>;
     readonly left: ReadonlyArray<Line>;
   }>;
+  const notices = (r["notices"] ?? []) as ReadonlyArray<Obj>;
   const always = (r["left"] ?? []) as ReadonlyArray<Line>;
   const failed = r["failed"] as string | undefined;
   const second = r["second"] === true;
@@ -194,6 +195,10 @@ export const importText = (r: Obj, w: Wording) => {
         const { lacking, asked } = c as { readonly lacking?: string; readonly asked?: true };
         return [
           `      ${c.key}: ${valueWords(w, c.key, c.value)}`,
+          // What the person's own tool costs, under its line.
+          ...notices
+            .filter((n) => `tools.${String((n["params"] as Obj | undefined)?.["tool"])}` === c.key)
+            .flatMap((n) => noticeLines(w, n).map((l) => `        ${l}`)),
           ...(lacking === undefined
             ? []
             : [

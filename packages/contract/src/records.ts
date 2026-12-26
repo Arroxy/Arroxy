@@ -106,7 +106,7 @@ import {
   TryAnswer,
 } from "./codes.ts";
 import { Action, Failure, Hold, Notice, Wait } from "./outcomes.ts";
-import { EntryNumbers, Format, Offer, PartPick } from "./plan.ts";
+import { EntryNumbers, Format, LinkLine, Offer, PartPick } from "./plan.ts";
 import { Question } from "./questions.ts";
 import {
   AddOne,
@@ -124,6 +124,7 @@ import {
   ResultOne,
   SchemaOne,
   ThumbnailOne,
+  LyricsOne,
   DiagnosticsOne,
   FeedbackOne,
   ImportOne,
@@ -379,6 +380,10 @@ export const Step = struct({
   // for a video, the file format it puts the picture and the sound into.
   to: opt(ConvertTarget),
   into: opt(PassFile),
+  // While a pass converts the picture a second time, for a smaller file, as
+  // the first came out above the download's picture rate: its progress starts
+  // again from nothing.
+  secondRun: opt(Yes),
   // The attempt running or last ended: whether it went out signed in, on
   // which route, with which engine and the engine's own strategy, and
   // whether the site proof it asked for went with it (absent: it asked for
@@ -406,9 +411,9 @@ export const Step = struct({
   // The hold the step is trying to get past now, from when it leaves that
   // hold to the end of its try, whatever it runs or waits on meanwhile, its
   // turn included: a page no downloader could read, or a site that turned
-  // Arroxy away.  Failed, the try brings it back.  Of a running pass, its
-  // folder's hold (`folder_offline`): its file is made and kept, and waits for
-  // a drive that gives no answer.
+  // Arroxy away.  Failed, the try brings it back.  Of a running fetch or pass, its
+  // folder's hold: its file is made and kept, and waits for a drive still
+  // writing it (`drive_writing`) or one that gives no answer (`folder_offline`).
   again: opt(Hold),
 });
 
@@ -578,6 +583,7 @@ export const TaskSummary = annotate(
           convert: "Converts the picture to another codec",
           loudness: "Evens the loudness by adjusting the sound",
           split: "Splits it into a file for each chapter",
+          make_transcript: "Adds the transcript of what is said, changing no file",
         }),
       ),
     ),
@@ -597,6 +603,36 @@ export const ChoicesReach = enumOf("ChoicesReach", {
 // takes the current versions or a Retry; its row is its own until then.
 export const Handed = struct({ choice: ChoiceKey, to: SavedLayer, waits: opt(Yes) });
 
+// A result as its task shows it: its state, its files' sizes and how good its
+// media file is.  `size`: the bytes of the result's files as Library records
+// them, extras included (a later task's too), kept after the files are deleted
+// or removed.  `images`: how many of its main output's files are each one
+// image, as a post's are, its attached files and videos aside, which a client
+// says with `imagesSize`, their bytes, not `size`'s; absent below two, where
+// the size alone says it.
+export const MadeResult = struct({
+  ref: ResultOne,
+  state: RecordedState,
+  size: opt(Bytes),
+  images: opt(Count),
+  imagesSize: opt(Bytes),
+  // The one media file the result holds, as it arrived, read from the
+  // file itself: its bytes and its codec, and as `height` its picture
+  // size, what `1080p` names, beside the picture's own `width` and
+  // `lines`, its height in pixels: a wide film at 1920 by 804 says 1080,
+  // 1920 and 804.  Absent for a result of several files, such as a
+  // post's images or a split's chapters.
+  media: opt(
+    struct({
+      size: Bytes,
+      height: opt(Schema.Int),
+      width: opt(Schema.Int),
+      lines: opt(Schema.Int),
+      codec: opt(VideoCodec),
+    }),
+  ),
+});
+
 export const TaskRecord = record("task", SiteText, TaskOne, {
   // `choices`: the layer this task's own answers, actions and edits write,
   // as stored, which is its add's when it is its add's only task
@@ -607,6 +643,12 @@ export const TaskRecord = record("task", SiteText, TaskOne, {
   // list's, else its add's (never none).  A client names it by this, never
   // by guessing it from the add.
   readsProfile: ProfileKey,
+  // Which line gave it that profile, or that it was picked for this download;
+  // absent from a core older than the lines.
+  profileFrom: opt(ProfileFrom),
+  // What its link's line gave it, or while it hasn't started, gives it with
+  // no pick; absent for a list's entry and for what is no link.
+  line: opt(LinkLine),
   // The speed limit it follows: its own (`spec.speedLimit`), else that of the
   // nearest list task above it that has one (`task`), else its add's; absent
   // with none, and once a download has ended.  A download goes at the lower of
@@ -719,39 +761,14 @@ export const TaskRecord = record("task", SiteText, TaskOne, {
   epoch: Schema.Int,
   steps: arr(Step),
   outputs: arr(Output),
+  // Where the file is of a done task that only added a transcript to a
+  // result, as `result` says it of what a task downloaded; absent when it
+  // has no file of its own, and for every other task.
+  transcript: opt(struct({ state: RecordedState })),
   // The newest result it made, once it has ended, with that result's state,
   // which may change after it ended; absent for a task that made none, such
-  // as one that ended as a duplicate.  `size`: the bytes of the result's
-  // files as Library records them, extras included (a later task's too),
-  // kept after the files are deleted or removed.
-  // `images`: how many of its main output's files are each one image, as
-  // a post's are, its attached files and videos aside, which a client says
-  // with `imagesSize`, their bytes, not `size`'s; absent below two, where
-  // the size alone says it.
-  result: opt(
-    struct({
-      ref: ResultOne,
-      state: RecordedState,
-      size: opt(Bytes),
-      images: opt(Count),
-      imagesSize: opt(Bytes),
-      // The one media file the result holds, as it arrived, read from the
-      // file itself: its bytes and its codec, and as `height` its picture
-      // size, what `1080p` names, beside the picture's own `width` and
-      // `lines`, its height in pixels: a wide film at 1920 by 804 says 1080,
-      // 1920 and 804.  Absent for a result of several files, such as a
-      // post's images or a split's chapters.
-      media: opt(
-        struct({
-          size: Bytes,
-          height: opt(Schema.Int),
-          width: opt(Schema.Int),
-          lines: opt(Schema.Int),
-          codec: opt(VideoCodec),
-        }),
-      ),
-    }),
-  ),
+  // as one that ended as a duplicate.
+  result: opt(MadeResult),
   // Every choice resolved, the library type the planner picked included.
   resolved: ResolvedChoices,
   // The pin it reads every layer at, and the layers newer versions would
@@ -829,8 +846,12 @@ export const SubscriptionStatus = struct({
 // its Download starts, as that action's size says; `biggest`, the list that
 // gives the most of them; `word`, what they are, for "videos and tracks".
 // `lists`: per link that is a list, what Download takes of it (`takes`) of
-// how many it has (`of`, when known), for its row's "20 of 24" or "All 312".
-// `keeps`: how many of each list its Download keeps, its first, the same
+// how many it has (`of`, when known), for its row's "20 of 24" or "All 312";
+// `first`: those are exactly the list's first `takes.count` entries.  Absent,
+// they may be any of its entries, as where a filter leaves some out or the
+// person ticked others, or the core can't tell yet, so of `takes` a client
+// says only the counts, never "the first".
+// `keeps`: how many of each list its Download keeps at most, the same
 // for every link: the load limit unless a how many was set; absent when it
 // keeps every entry, or its links keep different numbers.
 export const PasteFigures = struct({
@@ -848,7 +869,7 @@ export const PasteFigures = struct({
     videos_and_tracks: "Videos and tracks",
     downloads: "Downloads of any other kind",
   }),
-  lists: arr(struct({ task: TaskId, takes: Size, of: opt(Tallied) })),
+  lists: arr(struct({ task: TaskId, takes: Size, of: opt(Tallied), first: opt(Yes) })),
   keeps: opt(Tallied),
 });
 
@@ -862,10 +883,10 @@ export const AddRecord = record("add", OwnText, AddOne, {
   added: Stamp,
   facts: AddFacts,
   // Where its profile came from: `download`, picked for it by the add or an
-  // edit of it, unless the add named what each link would get anyway, or
-  // every one of its links' sites remembers it; else `site` when its one
-  // link's site gave it, else `yours`.  A link of several whose site gave it a profile of its own
-  // is its task's.
+  // edit of it, unless one site's or kind's line gives it to every one of
+  // its links; else the line its one link came
+  // by, else `yours`.  A link of several that came by a line of its own has it
+  // on its task.
   profileFrom: ProfileFrom,
   // The add, or an edit of it, named its profile, which then stays whatever
   // its sites' and the device's profiles do; a client planning the add's
@@ -980,8 +1001,8 @@ export const QueueRecord = record("queue", OwnText, QueueOne, {
   // downloads it counts.
   waiting: opt(enumOf("QueueWaiting", { paused: "All paused", you: "Waiting for you" })),
   // Each section's held and failed tasks counted by trouble, keyed
-  // `{section, trouble}`, with when the soonest lifts and the ref that
-  // lists them, so hundreds held by one site's cooldown read as one line:
+  // `{section, trouble}`, with when the soonest lifts, the reason all of them
+  // share (`why`) and the ref that lists them, so hundreds held by one site's cooldown read as one line:
   // sections in `sections`' order, the larger count first within one.
   troubles: arr(Group),
   tools: arr(ToolRow),
@@ -1059,7 +1080,9 @@ export const EntryRecord = record("entry", SiteText, EntryOne, {
 // listing, which changes as the list does; what its listing or its entry
 // probe told of it; `result`, what the library holds of its item for the
 // kind the task makes, absent on a list entry; `had`, that result is one
-// the add's duplicates choice skips, a prediction until its task begins;
+// the add's duplicates choice skips, a prediction until its task begins,
+// and while its file is there `actions` are a finished download's, Open and
+// Show in folder, whose path says where;
 // `out`, why the add's filters, as they stand now, would leave it out, so
 // a client shows it unticked with why: an answer that keeps it anyway
 // screens it under the choices it gives it (its own profile, else the
@@ -1182,6 +1205,22 @@ export const Hit = struct({
 // core chooses them, so every client shows the same.
 export const Hits = struct({ count: Tallied, top: arr(Hit) });
 
+// How a song's lyrics were last looked up: at its own site, where that serves
+// them, else at lrclib.net by its title, artist and length.
+export const LyricsState = enumOf("LyricsState", {
+  timed: "Lyrics timed line by line",
+  plain: "Lyrics without times",
+  instrumental: "Instrumental: it has no lyrics",
+  none: "lrclib.net has no lyrics for this song",
+  unreachable: "Couldn't get the lyrics",
+  refused: "Arroxy doesn't get lyrics from lrclib.net now",
+  unasked: "Not looked up: its title, artist or length is missing, or it's longer than an hour",
+});
+export const LyricsSource = enumOf("LyricsSource", {
+  lrclib: "lrclib.net",
+  site: "The song's own site",
+});
+
 export const ResultRecord = record("result", SiteText, ResultOne, {
   item: ItemKey,
   kind: opt(Kind), // absent until it holds a main output
@@ -1219,6 +1258,10 @@ export const ResultRecord = record("result", SiteText, ResultOne, {
   // shape, which Trim offers as parts.  Absent for an item with none and
   // for a result delivered before they were kept.
   chapters: opt(arr(struct({ title: opt(SiteText), start: Offset, end: Offset }))),
+  // A song's look-up for its lyrics, whose words are `get` on the `lyrics` ref
+  // of this result; absent for one never looked up, or whose lyrics the person
+  // removed.
+  lyrics: opt(struct({ state: LyricsState, source: LyricsSource, at: Instant })),
   fetched: opt(struct({ engine: OwnText, identity: Identity })), // absent: a file on disk needing no pass
   leftOut: arr(PartId),
   made: Instant,
@@ -1383,10 +1426,16 @@ export const SignInRecord = record("signin", OwnText, SignInOne, {
   managedBy: opt(Owner),
   state: SignInState,
   source: opt(SignInMode), // the source in use
+  // Signed in by cookies that any visitor of the site may have, since Arroxy
+  // doesn't know which of them are its session's: downloads use them as a
+  // sign-in, but whether they are one can't be told, so a client says they
+  // are the source's cookies.
+  maybeVisit: opt(Yes),
   // What this site's mode may be set to, in the order a client lists them.
   modes: arr(SignInMode),
   // When the state, its source or the site's session cookies last changed:
-  // a fresh sign-in, another account's included, moves it.
+  // a fresh sign-in, another account's included, moves it, but not where
+  // `maybeVisit`, whose session cookies Arroxy doesn't know.
   changed: opt(Instant),
   // The pushed sources asked to clear the site's cookies, after its
   // sign-in was removed or turned Off, whose pushes keep none for it until
@@ -1499,6 +1548,14 @@ export const ThumbnailRecord = record("thumbnail", OwnText, ThumbnailOne, {
     "image/avif": "An AVIF image",
   }),
   bytes: OwnText,
+});
+
+// A song's words from its lyrics file, which another app may have changed
+// since, line by line in the order they are sung: `at`, when a line is, in ms
+// from the song's start, absent for one with no time.  A line sung several
+// times is there once for each.
+export const LyricsRecord = record("lyrics", OwnText, LyricsOne, {
+  lines: arr(struct({ at: opt(Offset), text: SiteText })),
 });
 
 // ---- Site pages (ARCHITECTURE.md, Site pages).
@@ -1690,6 +1747,26 @@ export const SearchSuggestionsRecord = record("search_suggestions", OwnText, Sea
 // `setups`: Host's recent tool setups, oldest first, each as it started and
 // as it ended, with the last error its downloads met; kept in memory, so a
 // restart starts them afresh.  `recent`: how the last downloads went.
+// `log`: the newest lines of what Arroxy did and what went wrong, the newest
+// first, from a file of limited size that anyone may delete, so it may hold
+// little or nothing.  A line never holds a title, a link, a file's name or a
+// folder: its words put "…" where they'd name one.  While the core runs, the
+// same trouble is told once an hour at most.  A line a client has no words for reads as its
+// `message`.
+export const LogLine = struct({
+  at: Instant,
+  of: enumOf("LogKind", {
+    failure: "A download or a part of one failed, by its failure's code",
+    hold: "A download waits on trouble, by its hold's code",
+    tool: "A tool was set up or updated, or couldn't be",
+    crash: "A part of a client crashed",
+    start: "Arroxy started",
+  }),
+  problem: opt(Yes),
+  code: opt(OwnText),
+  params: opt(OwnJsonObject),
+  message: OwnText,
+});
 const RecentDownload = struct({
   at: Instant, // when it ended, or began to wait for the person
   // Only a site Arroxy or a downloader names itself; none for any other,
@@ -1767,6 +1844,7 @@ export const DiagnosticsRecord = record("diagnostics", OwnText, DiagnosticsOne, 
   // The last ten downloads that ended or wait for the person, of the last
   // week, newest first: never a title, a link, a file's name or a folder.
   recent: opt(arr(RecentDownload)),
+  log: opt(arr(LogLine)),
   // What the upgrade from old Arroxy brought over and left behind,
   // as codes and counts: no profile's name and no path.
   imported: opt(
@@ -1784,7 +1862,8 @@ export const DiagnosticsRecord = record("diagnostics", OwnText, DiagnosticsOne, 
 // What a report to Arroxy's maintainers carries beside the person's own
 // words: the app and the machine, the language of the device that
 // asks, and, when sent with the diagnostics, `diagnostics`, the redacted
-// diagnostics record as the exact text that leaves.  A send names its
+// diagnostics record, with only the last lines of its log, as the exact text
+// that leaves.  A send names its
 // revision and sends the record as it was then, whatever changed since, so
 // what was shown is what goes (writes.ts, `FeedbackSend`).  `lineRevision`
 // is the same revision, which clients of 1.0.1 name.
@@ -1792,8 +1871,9 @@ export const DiagnosticsRecord = record("diagnostics", OwnText, DiagnosticsOne, 
 // `bytes` at the most and `side` pixels on its long side at the most.
 // `sites`: the sites the diagnostics name, which every client shows where the
 // person sends, since a site beside a contact can say what they'd rather
-// not: each once, the newest download's first, and `others` when a download
-// is from a site it doesn't name; absent when it tells of no download.
+// not: each once, the newest download's first and then the log's, and
+// `others` when either tells of a site it doesn't name; absent when they tell
+// of none.
 // `links`: the downloads the diagnostics tell of whose link a report may
 // carry, of a report about one that one alone, each with the link as it
 // would go, without what could be a key; a
@@ -1954,7 +2034,7 @@ export const ResetRecord = record("reset_arroxy", OwnText, ResetOne, {
 });
 
 export const Absent = tagged("absent", {
-  ref: oneOf([Ref, ThumbnailOne]),
+  ref: oneOf([Ref, ThumbnailOne, LyricsOne]),
   message: OwnText,
   nearest: arr(CoreRef),
 });
@@ -1981,6 +2061,7 @@ const known = [
   DeviceRecord,
   SchemaRecord,
   ThumbnailRecord,
+  LyricsRecord,
   SitePageRecord,
   SitePageRowRecord,
   SiteCommentRecord,
@@ -2029,6 +2110,7 @@ export const PassageField = fieldsOf("PassageField", PassageRecord);
 export const SitePageField = fieldsOf("SitePageField", SitePageRecord);
 export const SearchSuggestionsField = fieldsOf("SearchSuggestionsField", SearchSuggestionsRecord);
 export const ThumbnailField = fieldsOf("ThumbnailField", ThumbnailRecord);
+export const LyricsField = fieldsOf("LyricsField", LyricsRecord);
 export const DiagnosticsField = fieldsOf("DiagnosticsField", DiagnosticsRecord);
 export const FeedbackField = fieldsOf("FeedbackField", FeedbackRecord);
 export const VoteField = fieldsOf("VoteField", VoteRecord);
@@ -2059,6 +2141,7 @@ export const recordTypes = {
   site_comment: [SiteCommentRecord],
   search_suggestions: [SearchSuggestionsRecord],
   thumbnail: [ThumbnailRecord],
+  lyrics: [LyricsRecord],
   diagnostics: [DiagnosticsRecord],
   feedback: [FeedbackRecord],
   vote: [VoteRecord],
@@ -2089,6 +2172,7 @@ export const RecordType = enumOf("RecordType", {
   site_comment: "A comment on a video's page",
   search_suggestions: "What a site's search box suggests",
   thumbnail: "An item's thumbnail",
+  lyrics: "A song's lyrics",
   diagnostics: "What a person sends to get help",
   feedback: "What a feedback report may carry",
   vote: "The votes this core sent",

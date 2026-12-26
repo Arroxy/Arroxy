@@ -1,6 +1,6 @@
 // The last minute before Sleep when done puts the computer to sleep, on
 // every screen: how long is left, and Cancel.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Moon } from "lucide-react";
 import { TopBar } from "@/components/top-bar";
 import { Button } from "@/components/ui/button";
@@ -32,6 +32,17 @@ export function SleepBar({ at }: { at: string }) {
     return () => clearTimeout(t);
   }, [soon]);
   const cancel = queue.actions.find((a) => a.code === "dont_sleep");
+  // Cancel takes the keyboard where nothing in the window has it, as when the
+  // notification's click opened it: Enter then keeps the computer awake.
+  const button = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const take = () => {
+      if (document.activeElement === document.body) button.current?.focus();
+    };
+    take();
+    window.addEventListener("focus", take);
+    return () => window.removeEventListener("focus", take);
+  }, []);
   return (
     <TopBar label={x.t("sleep.label")} slot="sleep-bar" next="[data-sidebar=menu-button]">
       <Moon className="size-4 shrink-0 text-primary" aria-hidden />
@@ -45,7 +56,12 @@ export function SleepBar({ at }: { at: string }) {
         </span>
       </span>
       {cancel ? (
-        <Button size="sm" className="ms-auto shrink-0" onClick={() => void act(cancel)}>
+        <Button
+          ref={button}
+          size="sm"
+          className="ms-auto shrink-0"
+          onClick={() => void act(cancel)}
+        >
           {x.t("sleep.cancel")}
         </Button>
       ) : null}

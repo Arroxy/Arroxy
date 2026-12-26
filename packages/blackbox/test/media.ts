@@ -46,6 +46,7 @@ const wholeFiles = (seconds: number, width: number, height: number) =>
 export const SPLIT = [
   "paused",
   "killed",
+  "ended",
   "dropped",
   "ignored",
   "changed",

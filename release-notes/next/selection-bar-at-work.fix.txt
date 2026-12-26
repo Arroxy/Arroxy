@@ -1,0 +1,1 @@
+While a Pause of many selected downloads is at work, Find opens again and a click on a row starts a new selection.

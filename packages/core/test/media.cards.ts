@@ -14,11 +14,11 @@ import { Deferred, Effect, Layer } from "effect";
 import { Spawner, type ToolRef } from "@arroxy/engine/values";
 import { tempFolder } from "@arroxy/dev/temp";
 import { unpackDevTool } from "@arroxy/dev/tools";
-import { openDatabase } from "../src/db.ts";
 import { makeHost } from "../src/host.ts";
 import { makeMedia, type PassEnded, type PassInput } from "../src/media.ts";
 import { makeSpawner } from "../src/spawner.ts";
 import { now } from "../src/time.ts";
+import { openFresh } from "./fresh.ts";
 import { fixedMounts } from "./mounts.ts";
 
 type Obj = { readonly [k: string]: any };
@@ -94,7 +94,7 @@ const media = Effect.gen(function* () {
     Effect.sync(() => tempFolder("cards-db")),
     (d) => Effect.sync(() => fs.rmSync(d, { recursive: true, force: true })),
   );
-  const db = yield* openDatabase(dir, 1, () => Effect.void);
+  const db = yield* openFresh(dir);
   if (db._tag !== "open") return yield* Effect.die(db.failure);
   const host = {
     ...makeHost(() => Effect.void, undefined, { mounts: fixedMounts }),

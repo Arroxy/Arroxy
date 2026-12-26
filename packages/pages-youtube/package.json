@@ -7,7 +7,7 @@
     "./*": "./src/*.ts"
   },
   "scripts": {
-    "typecheck": "node ../../scripts/heavy.ts run --label typecheck -- tsc -p ."
+    "typecheck": "node ../../scripts/typecheck.ts"
   },
   "dependencies": {
     "@arroxy/pages": "workspace:*",

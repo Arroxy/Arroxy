@@ -457,7 +457,7 @@ describe("errors", () => {
         ],
         4,
       ),
-    ).toMatchObject({ code: "gallery_dl", class: { why: "unreadable" } });
+    ).toMatchObject({ code: "no_space", class: { _tag: "backoff" } });
     expect(
       classifyLog(["[twitter][error] HttpError: '429 Too Many Requests' for 'https://x'"], 4),
     ).toMatchObject({ class: { _tag: "cooldown" } });
@@ -1054,6 +1054,97 @@ describe("a probe's requests", () => {
           raw: error,
         });
       }),
+  );
+});
+
+// Hand-written from extractor/common.py's `request`, pinterest.py and tumblr.py
+// at the pinned commit; Pinterest's answers as gallery-dl's issues 6513 and 9920
+// quote them.
+describe("a refusal or a silence gallery-dl leaves out of its last words", () => {
+  const pin = "https://www.pinterest.com/pin/1/";
+  const failed = ["AbortExtraction", "API request failed"] as const;
+  const asked = (status: number, host = "www.pinterest.com") =>
+    `[urllib3.connectionpool][debug] https://${host}:443 "GET /resource/PinResource/get/?data=secret HTTP/1.1" ${status} None`;
+  const says = (body: string) => `[pinterest][debug] Server response: ${body}`;
+  const blog = "https://jo.tumblr.com/";
+  const tumblr = (status: number) =>
+    `[urllib3.connectionpool][debug] https://api.tumblr.com:443 "GET /v2/blog/jo/info?api_key=secret HTTP/1.1" ${status} None`;
+  const turnedAway = { class: { _tag: "downloader", why: "turned_away" } };
+  const noAnswer = { class: { _tag: "backoff", noAnswer: true } };
+  // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.effect.each's Effect.gen
+  it.effect.each([
+    ["Pinterest's 403 turns this network away", pin, failed, [asked(403), says("")], turnedAway],
+    [
+      "so does another country's Pinterest",
+      "https://pinterest.de/pin/1/",
+      failed,
+      [asked(403, "pinterest.de"), says("<html>")],
+      turnedAway,
+    ],
+    [
+      "Pinterest's 403 for a private account is private",
+      pin,
+      failed,
+      [asked(403), says('{"resource_response":{"error":{"message":"This account is private"}}}')],
+      { class: { _tag: "wall", reason: "private" } },
+    ],
+    [
+      "Pinterest's 403 for a request it no longer takes waits for a newer gallery-dl",
+      pin,
+      failed,
+      [asked(403), says("Invalid Resource Request")],
+      { class: { _tag: "downloader", why: "unreadable" } },
+    ],
+    [
+      "Pinterest's 403 with another reason is Pinterest's words",
+      pin,
+      failed,
+      [asked(403), says('{"resource_response":{"error":{"message":"Only for its owner"}}}')],
+      { class: { _tag: "downloader", why: "answered" }, said: "Only for its owner" },
+    ],
+    [
+      "a blog Tumblr gave once asked again isn't turned away",
+      blog,
+      ["KeyError", "'offset'"],
+      [tumblr(403), tumblr(200)],
+      { class: { _tag: "downloader", why: "unreadable" } },
+    ],
+    [
+      "Pinterest not reached is no answer",
+      pin,
+      failed,
+      ["[pinterest][warning]  NewConnectionError: Failed to establish a new connection: refused"],
+      noAnswer,
+    ],
+    [
+      "Tumblr's 403 with a page turns this network away",
+      blog,
+      ["AttributeError", "'str' object has no attribute 'get'"],
+      [tumblr(403)],
+      turnedAway,
+    ],
+    [
+      "Tumblr cutting the connection is no answer",
+      blog,
+      ["KeyError", "'meta'"],
+      ["[tumblr][warning] ('Connection aborted.', ConnectionResetError(104, 'reset by peer'))"],
+      noAnswer,
+    ],
+  ] as const)("%s", ([, link, [error, message], stderr, expected]) =>
+    Effect.gen(function* () {
+      const e = yield* Effect.flip(
+        walked(
+          link,
+          (_, args) => dataJob([[-1, { error, message }]])(args),
+          undefined,
+          undefined,
+          undefined,
+          { walk: false, stderr },
+        ),
+      );
+      expect(e).toMatchObject(expected);
+      expect(JSON.stringify(e)).not.toContain("secret");
+    }),
   );
 });
 

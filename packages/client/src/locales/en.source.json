@@ -314,6 +314,10 @@
       "text": "Already had: ended as a duplicate",
       "note": "Short note on a task that ended because the same file already existed from an earlier download, so nothing new was downloaded."
     },
+    "copy_had": {
+      "text": "Already had as {file}: ended as a duplicate",
+      "note": "Short note on an action on a finished file, such as Extract audio, that ended because the same copy already existed, so nothing new was made. {file} is that copy's path."
+    },
     "paste_downloading": {
       "text": "{known, select, true {Downloading {count, number}} other {Downloading}}{leftOut, plural, =0 {} one { · # link left out} other { · # links left out}}",
       "note": "Status after pasting links. {known} is true when the number of items is known; {count} is the number of items being downloaded; {leftOut} is the number of pasted links skipped."
@@ -379,7 +383,7 @@
       "note": "Notice that the list's own item (its cover or description file, for example) has no part of the requested kind. {kind} selects what it lacks (sound for a video with no sound): media, video, sound, picture, image, document, subtitle."
     },
     "extra_not_made": {
-      "text": "{output, select, media {The download wasn't made} subtitles {The subtitles weren't made} thumbnail {The thumbnail wasn't made} description {The description wasn't made} metadata {The info file wasn't made} transcript {The transcript wasn't made} list_files {The list's own files weren't made} playlist {The playlist file wasn't made} other {{output}}}",
+      "text": "{output, select, media {The download wasn't made} subtitles {The subtitles weren't made} thumbnail {The thumbnail wasn't made} description {The description wasn't made} metadata {The info file wasn't made} transcript {The transcript wasn't made} lyrics {No lyrics added} list_files {The list's own files weren't made} playlist {The playlist file wasn't made} other {{output}}}",
       "note": "Notice that one requested output could not be produced for the task. {output} selects which: download, subtitles, thumbnail, description, info file, transcript, list's files, playlist file."
     },
     "name_taken": {
@@ -387,7 +391,7 @@
       "note": "Notice that the file was saved under a different name because the wanted name already existed. {name} is the file name actually used."
     },
     "output_missing": {
-      "text": "{output, select, media {The download wasn't found and was made again} subtitles {The subtitles weren't found and were made again} thumbnail {The thumbnail wasn't found and was made again} description {The description wasn't found and was made again} metadata {The info file wasn't found and was made again} transcript {The transcript wasn't found and was made again} list_files {The list's own files weren't found and were made again} playlist {The playlist file wasn't found and was made again} other {{output}}}",
+      "text": "{output, select, media {The download wasn't found and was made again} subtitles {The subtitles weren't found and were made again} thumbnail {The thumbnail wasn't found and was made again} description {The description wasn't found and was made again} metadata {The info file wasn't found and was made again} transcript {The transcript wasn't found and was made again} lyrics {The lyrics weren't found and were made again} list_files {The list's own files weren't found and were made again} playlist {The playlist file wasn't found and was made again} other {{output}}}",
       "note": "Notice that a previously made output had disappeared and was created again. {output} selects which: download, subtitles, thumbnail, description, info file, transcript, list's files, playlist file."
     },
     "file_relocated": {
@@ -403,12 +407,12 @@
       "note": "Notice after the person pointed Find it at a file in a folder Arroxy didn't search before: the folder was added to the folders Arroxy searches for moved or renamed files. {folder} is that folder's path."
     },
     "rework_not_made": {
-      "text": "{output, select, media {The download wasn't made again} subtitles {The subtitles weren't made again} thumbnail {The thumbnail wasn't made again} description {The description wasn't made again} metadata {The info file wasn't made again} transcript {The transcript wasn't made again} list_files {The list's own files weren't made again} playlist {The playlist file wasn't made again} other {{output}}}",
+      "text": "{output, select, media {The download wasn't made again} subtitles {The subtitles weren't made again} thumbnail {The thumbnail wasn't made again} description {The description wasn't made again} metadata {The info file wasn't made again} transcript {The transcript wasn't made again} lyrics {The lyrics weren't made again} list_files {The list's own files weren't made again} playlist {The playlist file wasn't made again} other {{output}}}",
       "note": "Notice that redoing an output failed. {output} selects which: download, subtitles, thumbnail, description, info file, transcript, list's files, playlist file. Names the output only."
     },
     "old_file_kept": {
-      "text": "The old file stays at {path}: it couldn't go to the trash",
-      "note": "Notice that replacing a file left the old copy in place because moving it to the trash failed. {path} is the old file's location."
+      "text": "Arroxy kept the old file at {path}. Check that the new one works before you delete it.",
+      "note": "Notice that a file was made again and the old one was kept beside the new one, since it couldn't go to the trash or the drive failed while the new one was saved. The new file may be damaged or missing, so the person should try it before deleting the old one. {path} is where the old file is now; its name may have changed."
     },
     "result_not_found": {
       "text": "The files of the earlier result weren't found; downloading",
@@ -474,9 +478,17 @@
       "text": "Arrived at {arrived}, below the {picked} picked",
       "note": "Notice that the downloaded quality was lower than the chosen one. {arrived} is the quality received; {picked} is the quality the person selected, such as 1080p."
     },
+    "stereo_taken": {
+      "text": "The surround sound couldn't be downloaded, so this has stereo sound",
+      "note": "Notice on a finished download. The site offers the video with surround sound (Dolby 5.1), but that sound track couldn't be downloaded, so the file has the site's stereo sound track instead."
+    },
     "picture_converted": {
       "text": "Converted the picture to {to, select, h264 {H.264 so it plays everywhere} hevc {H.265} av1 {AV1} other {{to}}}: the site serves this video only as {from}",
       "note": "Notice that the video picture was re-encoded to another codec. {to} selects the new codec (H.264, H.265, AV1); {from} is the original codec the site provides."
+    },
+    "frame_rate_converted": {
+      "text": "Converted the picture to {to} fps: {why, select, site {the site serves {height}p only at {from} fps} download {the download was at {from} fps} other {}}{motion, select, uneven {. Motion may stutter, as {from} pictures a second don't divide evenly into {to}} even {} other {}}",
+      "note": "Notice on a finished video whose frame rate Arroxy lowered to the limit the user set. {to} is that limit and {from} the download's own frame rate, both in frames per second; {height} is the video's height, such as 1080. Either the site has that height only at the higher rate (site), or the user picked the faster format (download). When {from} isn't a multiple of {to} (uneven), movement on screen may look jerky."
     },
     "encoder_fallback": {
       "text": "The graphics card couldn't convert this video, so the processor did; it took longer",
@@ -526,6 +538,10 @@
       "text": "Not split into chapters: the part kept holds fewer than two",
       "note": "Notice that the file was not split by chapters because the kept part contains fewer than two chapters."
     },
+    "not_split_on_keyframes": {
+      "text": "Not split into chapters: this video can't be cut there without re-encoding it. To split it anyway, set “{choice}” to “{value}” and download it again",
+      "note": "Notice that the file was not split by chapters because its picture has no point near them where it can be cut without re-encoding. “There” is where its chapters begin. {choice} is the name of the choice that says how to cut, “How to cut”, and {value} the value that re-encodes, “At the exact times (slower)”, both as this catalog words them."
+    },
     "container_replaced": {
       "text": "Made as {used}: the picture can't go into {asked} without re-encoding",
       "note": "Notice that a different output file format was used because the video would need re-encoding to fit the requested one. {used} is the format used; {asked} is the format requested."
@@ -538,13 +554,17 @@
       "text": "Another program is holding Arroxy's database; downloads go on when it lets go",
       "note": "Notice that another program locks Arroxy's internal database file; downloads resume automatically when it is released."
     },
+    "disk_full": {
+      "text": "The drive with Arroxy's data {downloads, select, true {and your downloads } other {}}is full, so nothing new can be saved. Free up some room: downloads then go on by themselves.",
+      "note": "Notice at the top of the downloads: the drive that holds Arroxy's own files (its settings and the list of downloads) has no room left. {downloads} is 'true' when the person's downloads go to that same drive and wait for room there too. The notice goes away by itself once there is room."
+    },
     "reset_finished": {
       "text": "Arroxy stopped in the middle of a reset and has finished it: {parts}",
       "note": "Notice after a restart: the app was closed or crashed while it reset itself, and has now finished. {parts} is a list of what was reset, such as \"downloads list and sign-ins\"."
     },
     "reset_not_finished": {
-      "text": "Arroxy stopped in the middle of a reset, and this wasn't reset: {parts}. You can still reset it in Settings › About",
-      "note": "Notice after a restart: the app was closed or crashed while it reset itself, and these parts stayed as they were. {parts} is a list, such as \"sign-ins\". Settings and About are the names of a screen and its section."
+      "text": "Arroxy stopped in the middle of a reset, and this wasn't reset: {parts}. You can still reset it in Settings › About and privacy",
+      "note": "Notice after a restart: the app was closed or crashed while it reset itself, and these parts stayed as they were. {parts} is a list, such as \"sign-ins\". Settings and About and privacy are the names of a screen and its page."
     },
     "tool_blocked": {
       "text": "Something on this computer removes {tool} from {path}",
@@ -575,7 +595,7 @@
       "note": "Notice that deleting a torrent download's result also stopped sharing (seeding) it."
     },
     "change_not_made": {
-      "text": "“{choice}” wasn't changed for {output, select, media {the download} subtitles {the subtitles} thumbnail {the thumbnail} description {the description} metadata {the info file} transcript {the transcript} list_files {the list's own files} playlist {the playlist file} other {{output}}}, already delivered",
+      "text": "“{choice}” wasn't changed for {output, select, media {the download} subtitles {the subtitles} thumbnail {the thumbnail} description {the description} metadata {the info file} transcript {the transcript} lyrics {the lyrics} list_files {the list's own files} playlist {the playlist file} other {{output}}}, already delivered",
       "note": "Notice that a changed setting did not affect an already delivered output. {choice} is the setting's name in quotes; {output} selects which: download, subtitles, thumbnail, info file, etc."
     },
     "unmanaged": {
@@ -595,11 +615,11 @@
       "note": "Notice after the last subscription was removed: Arroxy still launches at login because that setting stays on."
     },
     "usage_reports_unanswered": {
-      "text": "Allow anonymous usage reports? Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site and whether you were signed in, and how setting up its tools went. It also sends how you use it, by name only: the features and buttons you used (command line and agent apps too), the settings you changed, and whether its requests, such as for a star on GitHub or for feedback, came up and got a yes. Our server also counts your country. The reports never hold your links, files, sign-ins or a setting's value. Nothing is sent until you answer",
-      "note": "Prompt asking permission to send anonymous usage reports. It says what is sent: the version; how and when Arroxy was installed (the way, such as an installer or a package manager, and roughly how long ago); the system and language; for each site roughly how often downloads worked there, and whether the person was signed in there; and how setting up Arroxy's own tools (the programs it runs, such as yt-dlp) went. Then how the person uses Arroxy, where \"by name only\" covers all that follows: only names are sent, of the features and buttons they used (the command line and AI agent apps such as Claude or Cursor count as features), of the settings they changed, and of the requests Arroxy itself makes of the person: whether one came up in the window, and whether the person said yes to it (\"got a yes\"). The server the reports reach also counts countries, from the connection. Keep it short. The reports never hold links, files, sign-ins or a setting's value: say it of the reports, not of Arroxy, since feedback can carry links. Nothing is sent until the person answers. Answer buttons are separate."
+      "text": "Allow anonymous usage reports? Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site, why some failed and whether you were signed in, and how setting up its tools went. It also sends how you use it, by name only: the features and buttons you used (command line and agent apps too), whether you downloaded videos, sound, pictures or other files, the settings you changed, and whether its requests, such as for a star on GitHub or for feedback, came up and got a yes. Our server also counts your country. The reports never hold your links, files, sign-ins or a setting's value. Nothing is sent until you answer",
+      "note": "Prompt asking permission to send anonymous usage reports. It says what is sent: the version; how and when Arroxy was installed (the way, such as an installer or a package manager, and roughly how long ago); the system and language; for each site roughly how often downloads worked there, why some of them failed (only the sort of reason, such as the connection or a needed sign-in), and whether the person was signed in there; and how setting up Arroxy's own tools (the programs it runs, such as yt-dlp) went. Then how the person uses Arroxy, where \"by name only\" covers all that follows: only names are sent, of the features and buttons they used (the command line and AI agent apps such as Claude or Cursor count as features), of the sorts of things they downloaded (video, sound, pictures, or any other files, never which ones), of the settings they changed, and of the requests Arroxy itself makes of the person: whether one came up in the window, and whether the person said yes to it (\"got a yes\"). The server the reports reach also counts countries, from the connection. Keep it short. The reports never hold links, files, sign-ins or a setting's value: say it of the reports, not of Arroxy, since feedback can carry links. Nothing is sent until the person answers. Answer buttons are separate."
     },
     "usage_reports_uses_unanswered": {
-      "text": "Usage reports now say more. Still allow them? Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site and whether you were signed in, and how setting up its tools went. It also sends how you use it, by name only: the features and buttons you used (command line and agent apps too), the settings you changed, and whether its requests, such as for a star on GitHub or for feedback, came up and got a yes. Our server also counts your country. The reports never hold your links, files, sign-ins or a setting's value",
+      "text": "Usage reports now say more. Still allow them? Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site, why some failed and whether you were signed in, and how setting up its tools went. It also sends how you use it, by name only: the features and buttons you used (command line and agent apps too), whether you downloaded videos, sound, pictures or other files, the settings you changed, and whether its requests, such as for a star on GitHub or for feedback, came up and got a yes. Our server also counts your country. The reports never hold your links, files, sign-ins or a setting's value",
       "note": "Second question for a person who allowed usage reports before they said this much: do they still allow them, now that they say more? What follows is the same text, in the same words, as usage_reports_unanswered, without its last sentence. Answer buttons are separate: Allow usage reports, and Don't allow, which turns all reports off."
     },
     "feedback_ask": {
@@ -611,8 +631,8 @@
       "note": "Friendly prompt suggesting the person star the project on GitHub. GitHub is the site and star its rating feature."
     },
     "usage_reports_on": {
-      "text": "Anonymous usage reports are on. Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site and whether you were signed in, and how setting up its tools went. It also sends how you use it, by name only: the features and buttons you used (command line and agent apps too), the settings you changed, and whether its requests, such as for a star on GitHub or for feedback, came up and got a yes. Our server also counts your country. The reports never hold your links, files, sign-ins or a setting's value",
-      "note": "Notice confirming anonymous usage reports are on. It says what is sent: the version; how and when Arroxy was installed (the way, such as an installer or a package manager, and roughly how long ago); the system and language; for each site roughly how often downloads worked there, and whether the person was signed in there; and how setting up Arroxy's own tools (the programs it runs, such as yt-dlp) went. Then how the person uses Arroxy, where \"by name only\" covers all that follows: only names are sent, of the features and buttons they used (the command line and AI agent apps such as Claude or Cursor count as features), of the settings they changed, and of the requests Arroxy itself makes of the person: whether one came up in the window, and whether the person said yes to it (\"got a yes\"). The server the reports reach also counts countries, from the connection. Keep it short. The reports never hold links, files, sign-ins or a setting's value: say it of the reports, not of Arroxy, since feedback can carry links."
+      "text": "Anonymous usage reports are on. Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site, why some failed and whether you were signed in, and how setting up its tools went. It also sends how you use it, by name only: the features and buttons you used (command line and agent apps too), whether you downloaded videos, sound, pictures or other files, the settings you changed, and whether its requests, such as for a star on GitHub or for feedback, came up and got a yes. Our server also counts your country. The reports never hold your links, files, sign-ins or a setting's value",
+      "note": "Notice confirming anonymous usage reports are on. It says what is sent: the version; how and when Arroxy was installed (the way, such as an installer or a package manager, and roughly how long ago); the system and language; for each site roughly how often downloads worked there, why some of them failed (only the sort of reason, such as the connection or a needed sign-in), and whether the person was signed in there; and how setting up Arroxy's own tools (the programs it runs, such as yt-dlp) went. Then how the person uses Arroxy, where \"by name only\" covers all that follows: only names are sent, of the features and buttons they used (the command line and AI agent apps such as Claude or Cursor count as features), of the sorts of things they downloaded (video, sound, pictures, or any other files, never which ones), of the settings they changed, and of the requests Arroxy itself makes of the person: whether one came up in the window, and whether the person said yes to it (\"got a yes\"). The server the reports reach also counts countries, from the connection. Keep it short. The reports never hold links, files, sign-ins or a setting's value: say it of the reports, not of Arroxy, since feedback can carry links."
     },
     "download_folder_unanswered": {
       "text": "Where should downloads go? Until you answer, each goes to your usual folder for its kind, such as your videos or music folder",
@@ -627,8 +647,8 @@
       "note": "Notice after deleting a profile (a saved set of download settings) that devices were using. {count} is the number of devices; {profile} is the replacement profile name."
     },
     "profile_removed_sites": {
-      "text": "{count, plural, one {# site remembered this profile and forgot it} other {# sites remembered this profile and forgot it}}",
-      "note": "Notice after deleting a profile (a saved set of download settings) that some websites were set to use. {count} is the number of websites; they now use the person's own profile."
+      "text": "{count, plural, one {# site used this profile, and its line is off now} other {# sites used this profile, and their lines are off now}}",
+      "note": "Notice after hiding or deleting a profile (a saved set of download settings) that some websites had a line for in the list Profiles for links. {count} is the number of websites; the lines stay in the list, switched off, and those links go by the lines below."
     },
     "device_profile_removed": {
       "text": "Its profile {profile} was removed, so it uses {now}",
@@ -645,6 +665,10 @@
     "filter_edited": {
       "text": "Items already decided stay so; the list can be added again",
       "note": "Notice after editing a subscription's filter: items already accepted or rejected stay that way, and the list can be added again."
+    },
+    "list_removed_alone": {
+      "text": "Only the list was removed. {count, plural, one {# of its downloads is} other {# of its downloads are}} still in Downloads",
+      "note": "Said on the command line, and to an AI agent, after a playlist or another list was removed from Arroxy's downloads by itself while videos of it were still waiting or downloading: the list's own row is gone, and those videos stay in Downloads, each with a row of its own. {count} is how many. Downloads is the name of that page."
     },
     "choice_retired": {
       "text": "“{choice}” is no longer honored",
@@ -707,8 +731,8 @@
       "note": "Notice that an update download failed. {version} is the version; {why} selects the reason: fetch failed, file corrupt, could not be saved."
     },
     "own_tool": {
-      "text": "Arroxy runs your own {tool}, which it didn't test and doesn't update: a site's change may break downloads until you update it",
-      "note": "Warning that the person's own copy of a helper tool is used, untested and not updated by Arroxy. {tool} is the tool's name, such as yt-dlp."
+      "text": "Arroxy won't update or test your own {tool}. Keeping it up to date and safe is up to you: an old one can break downloads.",
+      "note": "Warning shown before a person's own copy of a helper tool is used, and while it is: updates and safety are then up to the person, not to Arroxy. {tool} is the tool's name, such as yt-dlp."
     },
     "own_tool_missing": {
       "text": "Your own {tool} isn't at {path}",
@@ -718,6 +742,10 @@
       "text": "{tool} can't be set up: Arroxy can't download it and keeps trying. If you're online, a VPN or proxy may be needed: turn on its system proxy or TUN mode, or set a proxy in Arroxy's settings.",
       "note": "Notice that a helper tool could not be downloaded and set up; Arroxy keeps retrying. {tool} is the tool's name. The second sentence is a hint for people whose network blocks the download server (as in some countries): Arroxy can't tell that from being offline, so keep it conditional and never say anything is blocked. 'its system proxy or TUN mode' are the two ways a VPN app can carry other apps' traffic; keep 'TUN' as is. A Settings button sits beside it in the app."
     },
+    "tool_no_room": {
+      "text": "{tool} can't be set up or updated: the drive with {path} is full. Free up about {missing}, and Arroxy does it by itself.",
+      "note": "Notice that a helper tool, such as FFmpeg, could not be set up or updated because the drive holding Arroxy's tools has no free space. {tool} is the tool's name, {path} the folder, {missing} how much more must be free, such as 430 MB. Arroxy tries again by itself once there is room."
+    },
     "subtitle_tracks_gone": {
       "text": "Some subtitle tracks you picked are gone at the site: {tracks}",
       "note": "Notice that subtitle tracks the person selected no longer exist on the website. {tracks} is a list of the track or language names."
@@ -726,13 +754,33 @@
       "text": "Every sound track is dubbed by AI or describes the picture, so Arroxy took the first",
       "note": "Notice that every audio track is an AI dubbing or a picture-description track, so the first one was taken."
     },
+    "subtitle_too_large": {
+      "text": "The captions are too large to make a transcript from",
+      "note": "Notice that a video's caption file was too big for Arroxy to read, so no transcript was made from it."
+    },
     "one_sound_track": {
       "text": "{container} holds one sound track, so these were left out: {languages}",
       "note": "Notice that the file type picked can hold only one audio track, so the video's other audio tracks aren't in the file. {container} is the file type, such as MP3; {languages} is a list of the names of the languages left out."
     },
+    "sound_tracks_left_out": {
+      "text": "{count, plural, one {# sound track of this file was left out} other {# sound tracks of this file were left out}}{named, select, all {: {languages}} some {, among them {languages}} none {} other {}}. {why, select, type {{container} holds one: to keep them, pick a type that holds several, such as M4A} choice {To keep them, set Sound tracks to All of them and download it again} both {To keep them, set Sound tracks to All of them, pick a type that holds several, such as M4A, as {container} holds one, and download it again} empty {The site sent {count, plural, one {it} other {them}} empty} other {}}",
+      "note": "Notice on a finished download whose file came with several audio tracks, not all of which were kept. {count} is how many were left out; {languages} is a list of names of their languages, shown whole (all), in part (some) or not at all. Then how to keep them: either {container}, the file type, such as MP3, can hold only one audio track (type), or the choice named Sound tracks left them out, whose value All of them keeps every track (choice), or both. Or nothing keeps them, since the files the site sent for them hold no sound (empty). Use the same words for that choice and that value as elsewhere in the app."
+    },
     "started_over": {
       "text": "{why, select, cannot_continue {Started over: the site can't continue a file from the middle} file_changed {Started over: the file changed at its site} other {Started over}}",
       "note": "Note on a download of a file that Arroxy began again from the beginning by itself. {why}: cannot_continue when the site only sends a file whole; file_changed when the file at the site is no longer the one the download began with; other when the reason isn't known."
+    },
+    "profile_removed_lines": {
+      "text": "{count, plural, one {# line of Profiles for links used this profile, and is off now} other {# lines of Profiles for links used this profile, and are off now}}",
+      "note": "Notice after hiding or deleting a profile that lines of the list Profiles for links used which aren't about a website, such as Music. {count} is the number of lines; they stay in the list, switched off. Profiles for links is that list's name, as translated in Settings."
+    },
+    "link_profiles": {
+      "text": "New: Arroxy can pick the profile by itself",
+      "note": "Notice in Downloads, for a person who used the app before it could choose a profile (a saved set of download settings) by what a link is, such as a song. A sentence saying what would change follows; its buttons are Try it, See the list and Not now."
+    },
+    "started_over_drive": {
+      "text": "Started over: the drive lost part of the file while it was being saved",
+      "note": "Note on a download of a file that Arroxy began again from the beginning by itself, as started_over: here because the drive (a memory stick, disk or network share) it saved to was pulled out and put back, or failed for a moment, so part of the file never reached it."
     }
   },
   "hold": {
@@ -759,6 +807,14 @@
     "folder_full": {
       "text": "No room in {path}",
       "note": "Queue status: the destination folder's disk has too little free space for the download. {path} is the folder, such as /Volumes/Media/Downloads. The cause comes first, before the path, so it still shows where a long path is cut off at the end."
+    },
+    "drive_error": {
+      "text": "The drive with {path} reported an error. Trying again soon.",
+      "note": "Queue status: the drive (disk, memory stick or network share) that holds the download folder gave an error while Arroxy saved to it, and Arroxy will try again by itself; the time of the next try may follow. {path} is the folder, such as /Volumes/Media/Downloads."
+    },
+    "drive_writing": {
+      "text": "Waiting for the drive with {path} to finish writing. Keep it connected.",
+      "note": "Queue status: Arroxy gave the drive (a slow USB stick, a memory card or a network share) a finished file, and waits until the drive says it has all of it, which can take minutes. The second sentence asks the person not to unplug the drive meanwhile, since that would cut the file. {path} is the download folder, such as /Volumes/Media/Downloads."
     },
     "same_parts": {
       "text": "Another task is making the same result",
@@ -789,8 +845,8 @@
       "note": "Queue status: Arroxy follows the computer's own proxy setting (often turned on by a VPN app), and that proxy doesn't accept connections, so downloads wait until it does or the setting changes."
     },
     "sign_in": {
-      "text": "{why, select, sign_in {Waiting for a sign-in to {site}} age {Age-restricted: sign in to {site}} members {Members only: sign in to {site}} premium {Premium only: sign in to {site}} private {Private: sign in to {site}} unknown {Waiting for a sign-in to {site}} connection {Waiting for a sign-in to {site}} expired {Waiting for a new sign-in to {site}} chosen {Waiting for a sign-in to {site}} own_list {Waiting for a sign-in to {site}} refused {Waiting for another sign-in to {site}} no_access {Waiting for another account at {site}} account_age {Waiting for another account at {site}} account_members {Waiting for another account at {site}} user_agent {Waiting for a sign-in to {site} from its browser} other {Waiting for a sign-in to {site}}}",
-      "note": "Queue status: the task waits for the person to sign in. {why} is why: age, members, premium and private name in a word or two what the site said of the video, then what to do, and are kept as short as the English; premium is the site's paid plan, such as YouTube Music Premium; expired means a sign-in that worked has stopped working, so a new one is needed. {site} is the website's name."
+      "text": "{why, select, sign_in {Waiting for a sign-in to {site}} age {Age-restricted: sign in to {site}} members {Members only: sign in to {site}} premium {Premium only: sign in to {site}} private {Private: sign in to {site}} unknown {Waiting for a sign-in to {site}} link_refused {{site} refused this link} link_refused_signed_in {{site} refused this link} connection {Waiting for a sign-in to {site}} expired {Waiting for a new sign-in to {site}} chosen {Waiting for a sign-in to {site}} own_list {Waiting for a sign-in to {site}} refused {Waiting for another sign-in to {site}} no_access {Waiting for another account at {site}} account_age {Waiting for another account at {site}} account_members {Waiting for another account at {site}} user_agent {Waiting for a sign-in to {site} from its browser} other {Waiting for a sign-in to {site}}}",
+      "note": "Queue status: the task waits for the person to sign in. {why} is why: age, members, premium and private name in a word or two what the site said of the video, then what to do, and are kept as short as the English; premium is the site's paid plan, such as YouTube Music Premium; expired means a sign-in that worked has stopped working, so a new one is needed; link_refused and link_refused_signed_in mean the site turned down a link to a file, which has probably expired. {site} is the website's name."
     },
     "page_unread": {
       "text": "Can't read {site} yet",
@@ -848,6 +904,10 @@
       "text": "Failed {times, plural, one {# time} other {# times}} in a row; trying {site} again",
       "note": "Queue status of a waiting download: each of the last {times} attempts (two or more) ended with an error, and Arroxy goes on trying by itself; the time of the next try may follow. {site} is the website's name."
     },
+    "site_failing": {
+      "text": "Downloads from {site} keep failing; they go on once one works",
+      "note": "Queue status of a waiting download: many downloads from this website failed one after another, so Arroxy tries only one of them by itself now and then, and the rest go on as soon as one works. {site} is the website's name."
+    },
     "backoff": {
       "text": "Trying {site} again shortly",
       "note": "Queue status: a request to the site failed and Arroxy will retry shortly. {site} is the website's name."
@@ -878,6 +938,10 @@
       "text": "{count, plural, one {One download is trying {site}; the other one follows if it gets through} other {One download is trying {site}; the other # follow if it gets through}}",
       "note": "Queue status of one row that stands for many downloads held by a site's slow-down request after the person pressed Try now: one download goes ahead as a test, and these wait for its result. {site} is the website's name. {count} is how many downloads wait, not counting the one being tried. Plural by count."
     },
+    "link_refused": {
+      "text": "{count, plural, one {{site} refused this link} other {{site} refused these links}}",
+      "note": "Queue status of one row that stands for several downloads of files, each of whose links the site turned down, probably because they expired. 'one' has the same wording as such a download's own status. {site} is the website's name. {count} is how many, which the row shows elsewhere."
+    },
     "link_stopped": {
       "text": "{count, plural, one {A link stopped working} other {# links stopped working}}",
       "note": "Queue status of one row that stands for several downloads of files whose links lead to them no more, each of which needs a new link. {count} is how many."
@@ -895,6 +959,10 @@
     "gone": {
       "text": "Removed at {site}",
       "note": "Error: the item was deleted from the website. {site} is the website's name."
+    },
+    "leads_elsewhere": {
+      "text": "The link leads to something else now",
+      "note": "Error: the person's link led to one video (or post) when it was downloaded, and leads to another one now, as the link of a page that always shows its latest episode does."
     },
     "unsupported_link": {
       "text": "No downloader found anything at this link",
@@ -927,6 +995,14 @@
     "folder_never_shared": {
       "text": "Arroxy's Flatpak can't reach this folder, and Flatpak can't share it. Pick another",
       "note": "Why a download failed, on Linux: Arroxy was installed as a Flatpak, which may use only the folders shared with it. This one can't be shared: it is the Flatpak's own, such as /tmp, or its name holds a character Flatpak's settings can't. So the person has to pick another folder."
+    },
+    "drive_failed": {
+      "text": "Arroxy couldn't save to {path}. Check the drive and retry, or pick another folder.",
+      "note": "Why a download failed: the drive that holds the folder went on giving errors for some minutes, or the system refused the file there, as on a read-only drive. The person checks the drive and presses Retry, or picks another folder. {path} is the folder, such as /Volumes/Media/Downloads."
+    },
+    "file_too_big": {
+      "text": "This file is too big for the drive with {path}. Pick a folder on another drive.",
+      "note": "Why a download failed: drives with an older format (FAT32) hold no file over 4 GB, and this one is larger, however much room is free. {path} is the folder, such as /Volumes/Stick/Downloads."
     },
     "no_downloader_on_route": {
       "text": "No downloader can go out on {route}",
@@ -999,6 +1075,10 @@
     "password_needed": {
       "text": "Its owner protected this with a password, which Arroxy can't enter yet",
       "note": "Error: the owner of the video or album protected it with a password of its own, not an account's; Arroxy has no place to type one in this release."
+    },
+    "embedded_only": {
+      "text": "{site} plays this video only on the page it's embedded in",
+      "note": "Error: the video's owner lets it play only inside certain web pages, not at its own link. The help under it says to paste that page's link. {site} is the video website's name, such as Vimeo."
     },
     "token_sign_in_not_supported_yet": {
       "text": "{site} sign-in isn't supported in this release: it doesn't take the cookies Arroxy signs in with",
@@ -1080,6 +1160,10 @@
       "text": "{engine} failed",
       "note": "Error: a download engine failed. {engine} is the engine or tool name, such as yt-dlp."
     },
+    "kept_failing": {
+      "text": "{others, select, true {Failed {times, plural, one {# time} other {# times}} in a row, though other downloads from {site} worked} other {Failed {times, plural, one {# time} other {# times}} in a row}}",
+      "note": "Why a download failed for good: it met the same error {times} times in a row (five or more). 'true': meanwhile other downloads from the same website ({site}) worked, so the trouble is this one's own."
+    },
     "own_tool_missing": {
       "text": "Your own {tool} isn't at {path}",
       "note": "Error: the helper tool the person configured is not at the given location. {tool} is the tool's name; {path} is the file location. Same as the notice."
@@ -1091,9 +1175,17 @@
     "started_over_often": {
       "text": "{why, select, cannot_continue {The download broke off, and {site} can't continue a file from the middle} file_changed {The file at {site} keeps changing} other {The download broke off too often}}",
       "note": "Error: a download of a file began again from the beginning several times and still didn't finish, so Arroxy stopped. {why}: cannot_continue when the connection broke each time and the site only sends a file whole; file_changed when the file at the site changed each time; other when the reason isn't known. {site} is the website's name."
+    },
+    "no_speech": {
+      "text": "The captions have no words said",
+      "note": "Error: a transcript was asked for, but the captions the site gave hold no spoken words, only sound labels such as music, or nothing."
     }
   },
   "extra_end": {
+    "none_found": {
+      "text": "There were none to get",
+      "note": "Reason shown under a notice that a song's lyrics weren't found: the lyrics website has none for this song. ‘None’ means lyrics."
+    },
     "dropped": {
       "text": "You turned it off before it finished",
       "note": "Reason shown under a notice that an extra (subtitles, thumbnail, description…) wasn't made: the person turned that extra off in the download's choices before Arroxy finished making it. 'It' is the extra."
@@ -1105,6 +1197,14 @@
     "deleted": {
       "text": "The main file was deleted",
       "note": "Reason shown under a notice that an extra (subtitles, thumbnail, description…) wasn't made: the main file it belongs to (the video, sound or picture) was deleted before the extra could be delivered."
+    },
+    "no_captions": {
+      "text": "The site has no captions for this video",
+      "note": "Reason shown under a notice that a transcript wasn't made: the site offers no captions."
+    },
+    "no_spoken_captions": {
+      "text": "No captions in the language it's spoken in",
+      "note": "Reason shown under a notice that a transcript wasn't made: the site has captions, but none in the language spoken."
     }
   },
   "turned_away": {
@@ -1210,6 +1310,10 @@
       "text": "Limit speed…",
       "note": "Button or menu item on downloads; asks for a speed limit, then sets it as each download's own. The ellipsis says it asks first."
     },
+    "change_folder": {
+      "text": "Change folder…",
+      "note": "Button or menu item on downloads that haven't started; asks for a folder, and they are then saved there instead of the folder set before. Moves no file. The ellipsis says it asks first."
+    },
     "new_link": {
       "text": "New link…",
       "note": "Button on a download whose link stopped working; opens the place to paste a new link to the same file, which the download then continues with. The three dots say something opens first."
@@ -1279,7 +1383,7 @@
       "note": "Button on a live stream being recorded with no known end; stops the recording now and keeps what was captured so far."
     },
     "drop_extra": {
-      "text": "Don't make {output, select, media {the download} subtitles {the subtitles} thumbnail {the thumbnail} description {the description} metadata {the info file} transcript {the transcript} list_files {the list's own files} playlist {the playlist file} other {{output}}}",
+      "text": "Don't make {output, select, media {the download} subtitles {the subtitles} thumbnail {the thumbnail} description {the description} metadata {the info file} transcript {the transcript} lyrics {the lyrics} list_files {the list's own files} playlist {the playlist file} other {{output}}}",
       "note": "Button that turns off one optional extra output of a download. The choice names it: the download, subtitles, thumbnail, description, info file, transcript, list files or playlist file."
     },
     "discard": {
@@ -1394,6 +1498,10 @@
       "text": "Find it",
       "note": "Button on a downloaded file Arroxy can't find where it saved it, and on a download made from that file that failed because the file is gone: Arroxy searches the folders it knows for the file, which may have been moved or renamed."
     },
+    "make_transcript": {
+      "text": "Make a transcript",
+      "note": "Button on a downloaded video or audio file that has no transcript: Arroxy asks the site for its captions and saves the text of what is said beside the file, without downloading the file again."
+    },
     "pick_result_file": {
       "text": "Point at the file",
       "note": "Button on a downloaded file Arroxy can't find where it saved it: opens a file chooser so the person selects where the file is now. Only on the computer Arroxy runs on."
@@ -1405,6 +1513,10 @@
     "convert_it": {
       "text": "Convert it",
       "note": "Button on a notice saying a finished video may not play on some TVs: remakes the file with an H.264 picture, from the file already downloaded."
+    },
+    "extract_all_tracks": {
+      "text": "Extract every language as M4A",
+      "note": "Button on a notice of a finished sound file made from a video with several languages: the file's type holds one, so the others were left out. Makes another sound file from the same video, in the M4A type, with all of them; the first file stays."
     },
     "trim": {
       "text": "Trim",
@@ -1434,6 +1546,18 @@
       "text": "SponsorBlock",
       "note": "Menu item on a downloaded video or sound: opens a dialog that looks up the parts viewers marked as sponsor reads and the like (the SponsorBlock service, a product name: keep it as is) and cuts them out of the file or marks them as chapters. The old file goes to the trash."
     },
+    "get_lyrics": {
+      "text": "Get lyrics from lrclib.net",
+      "note": "Menu item on a downloaded song: looks up the song's words at the website lrclib.net (a name: keep it as is) and puts them into the song and into a file beside it."
+    },
+    "look_again": {
+      "text": "Look for lyrics again",
+      "note": "Menu item on a downloaded song whose words were looked up before, found or not: asks the lyrics website once more."
+    },
+    "remove_lyrics": {
+      "text": "Remove lyrics",
+      "note": "Menu item on a downloaded song that has lyrics: takes the song's words out of the song file and moves the lyrics file beside it to the trash. The song itself stays."
+    },
     "show_setting": {
       "text": "Settings",
       "note": "Button on a notice that opens Settings where the setting it names is kept; it carries which setting. Short, one word like the Settings screen's own name."
@@ -1447,8 +1571,8 @@
       "note": "Button on a failure about the file format; produces the file in another container format. {container} is a file format name such as MP4 or MKV."
     },
     "make_extra": {
-      "text": "Make {output, select, media {the download} subtitles {the subtitles} thumbnail {the thumbnail} description {the description} metadata {the info file} transcript {the transcript} list_files {the list's own files} playlist {the playlist file} other {{output}}}",
-      "note": "Button that turns on one optional extra output of a download and makes it. The choice names it: the download, subtitles, thumbnail, description, info file, transcript, list files or playlist file."
+      "text": "{output, select, media {Make the download} subtitles {Make the subtitles} thumbnail {Make the thumbnail} description {Make the description} metadata {Make the info file} transcript {Make the transcript} lyrics {Get the lyrics} list_files {Make the list's own files} playlist {Make the playlist file} other {Make {output}}}",
+      "note": "Button that turns on one optional extra output of a download and makes it; lyrics are looked up on the internet, so they are got, not made. {output} chooses which: the download, subtitles, thumbnail, description, info file, transcript, lyrics, list files or playlist file."
     },
     "current_versions": {
       "text": "Use current versions",
@@ -1467,8 +1591,8 @@
       "note": "Button that discards partial progress and begins the download again from the beginning."
     },
     "rework": {
-      "text": "Make {output, select, media {the download} subtitles {the subtitles} thumbnail {the thumbnail} description {the description} metadata {the info file} transcript {the transcript} list_files {the list's own files} playlist {the playlist file} other {{output}}} again",
-      "note": "Button that remakes one output of a finished download from the delivered file. The choice names it: the download, subtitles, thumbnail, description, info file, transcript or list files. Ends 'again'."
+      "text": "{output, select, media {Make the download again} subtitles {Make the subtitles again} thumbnail {Make the thumbnail again} description {Make the description again} metadata {Make the info file again} transcript {Make the transcript again} lyrics {Get the lyrics again} list_files {Make the list's own files again} playlist {Make the playlist file again} other {Make {output} again}}",
+      "note": "Button that makes one output of a finished download again from the delivered file; lyrics are looked up again. {output} chooses which: the download, subtitles, thumbnail, description, info file, transcript, lyrics, list files or playlist file. Each ends 'again'."
     },
     "undo": {
       "text": "Undo",
@@ -1798,6 +1922,10 @@
     "use_own_key": {
       "text": "Use your own {site} key",
       "note": "Button on a paused download whose shared downloader key is used up: it opens the setting where the person adds their own key for the website. {site} is the website's name."
+    },
+    "turn_on_link_profiles": {
+      "text": "Try it",
+      "note": "Button of the notice that the app can pick a profile by itself: switches that on. A message with Undo follows."
     }
   },
   "action_on": {
@@ -2066,8 +2194,8 @@
       "note": "Warning that an action would start a large batch of downloads, or add them waiting paused without starting, and needs confirmation. {paused} is true when they would be added paused; {known} says whether the count is known; {count} is the number of downloads."
     },
     "rework_refused": {
-      "text": "Can't remake it from the delivered file: {why, select, not_found {the file isn't where Arroxy put it} deleted {its result was removed} changed {the file has changed since} cut {the file is already cut} nothing {there's nothing to remake} other_task {another download made that file} split {it was split into chapters} other {{why}}}",
-      "note": "Reason remaking an output from the downloaded file is impossible. {why}: file moved, removed, changed, already cut, nothing to remake, made by another download, or split into chapters."
+      "text": "Can't remake it from the delivered file: {why, select, not_found {the file isn't where Arroxy put it} deleted {its result was removed} changed {the file has changed since} unread {Arroxy doesn't know all that is in it, and would lose the rest} cut {the file is already cut} nothing {there's nothing to remake} other_task {another download made that file} split {it was split into chapters} one_track {the file type picked holds one sound track and this file has several, so pick one that holds them all, such as M4A} other {{why}}}",
+      "note": "Reason remaking an output from the downloaded file is impossible. {why}: file moved, removed, changed, holding parts Arroxy never read (so a new file would lack them), already cut, nothing to remake, made by another download, split into chapters, or the file type picked (such as MP3) can hold only one audio track while the file has several."
     },
     "not_settable": {
       "text": "Not settable here",
@@ -2156,7 +2284,7 @@
       "note": "Validation message that a feature or option is recognised but not yet implemented."
     },
     "file_not_built": {
-      "text": "Arroxy can't take a file from disk yet; give it a link",
+      "text": "Arroxy can't take a file from your computer yet; give it a link",
       "note": "Validation message shown after the name of an input the person typed, when that input is a file on their computer: this version of Arroxy takes only links to add or plan, so they should give a link instead."
     },
     "hotkey_os_keys": {
@@ -2309,6 +2437,10 @@
       "text": "No downloader Arroxy has takes this link",
       "note": "Message about a pasted link ignored because none of the app's downloaders accepts it."
     },
+    "names_list": {
+      "text": "That link leads to a list. Paste the link of one file or video.",
+      "note": "Message about a new link given to a download of one file, which was turned down because it leads to a playlist or another list."
+    },
     "nothing_to_change": {
       "text": "These choices leave the file as it is; pick other choices to change it",
       "note": "Message about an action on a finished download (such as trimming it) that was ignored because none of the choices given changes the file."
@@ -2421,6 +2553,10 @@
     "stayed": {
       "text": "Not reset, since something changed meanwhile: {what}.",
       "note": "Said after a reset, when the person has left the settings screen: these parts stayed as they were, since something was added to them, or started again, after the person saw the numbers. {what} is a list of parts, as in \"settings and sign-ins\"."
+    },
+    "cut": {
+      "text": "Arroxy stopped during the reset. If the reset had begun, it goes on by itself once Arroxy runs again, and a notice says what was reset.",
+      "note": "Brief pop-up said when Arroxy's background service ended, as in a crash, while it was resetting what the person picked. It isn't known here whether the reset had begun. One that had is finished by itself at the next start, and a notice then lists what was reset; one that hadn't is gone, and the person may press Reset again."
     }
   },
   "rollback": {
@@ -2477,8 +2613,8 @@
       "note": "Instruction in the go-back guide for the Linux AppImage: download the earlier version's file and use it instead of the current file. {file} is a file name."
     },
     "unpack_tarball": {
-      "text": "Download {file}, delete this Arroxy's folder, and unpack the file where it was",
-      "note": "Instruction in the go-back guide for the Linux archive (tarball) install: download it, delete the current app folder, and unpack the archive in its place. {file} is a file name."
+      "text": "Download {file}, unpack it into a new folder and run your earlier Arroxy from there, in place of this one",
+      "note": "Instruction in the go-back guide for the Linux archive (tarball) install: download it, unpack it into a folder of its own, not over the current one, and start the earlier version from that folder instead of this version. {file} is a file name."
     },
     "flatpak_uninstall": {
       "text": "Run {command}: it removes this Arroxy's Flatpak and keeps everything it saved",
@@ -2501,8 +2637,8 @@
       "note": "Warning in the go-back guide: the earlier version shows an update banner at each start. Close it and don't press the Install button, or this newer version returns."
     },
     "remove_this": {
-      "text": "Once your earlier Arroxy runs, you can delete {folder}, where this Arroxy kept its own settings; your downloads stay",
-      "note": "Final step in the go-back guide: once the earlier version works, the person may delete the newer version's settings folder; downloads stay. {folder} is a folder path."
+      "text": "Once your earlier Arroxy runs, move out anything you saved in {folder} yourself. Then you can delete the folder: this Arroxy kept its own settings in it",
+      "note": "Final step in the go-back guide: once the earlier version works, the person may delete the newer version's settings folder, but first moves any files of their own out of it, which deleting it would lose; the warning must come before the deletion. {folder} is a folder path."
     }
   },
   "reason": {
@@ -2589,12 +2725,20 @@
       "note": "Note beside a setting explaining it doesn't apply when downloading only a part (time range) of a video."
     },
     "no_cut": {
-      "text": "Used only to cut a part or SponsorBlock's segments",
-      "note": "Note beside a setting explaining it applies only when the app cuts out a time range or SponsorBlock-marked segments from the video."
+      "text": "Used only to cut out a part or SponsorBlock's segments, or to split into chapters",
+      "note": "Note beside a setting explaining it applies only when the app cuts a video or sound: a time range out of it, the segments SponsorBlock marks, or the whole of it into one file per chapter."
     },
     "no_convert_codec": {
-      "text": "Used only with AV1, H.264 or H.265 as the video codec",
+      "text": "Used only with AV1, H.264 or H.265 as the video codec, or with a frame rate cap",
       "note": "Note beside a setting explaining it applies only when the video codec is AV1, H.264 or H.265 (video compression formats). Keep codec names."
+    },
+    "no_captions": {
+      "text": "The site has no captions for this video",
+      "note": "Note beside a transcript setting explaining it does nothing because the site offers no captions for the video being downloaded."
+    },
+    "no_spoken_captions": {
+      "text": "No captions in the language it's spoken in",
+      "note": "Note beside a transcript setting explaining it does nothing because the site offers no captions in the language the video is spoken in."
     },
     "list_has_files": {
       "text": "Not used for a list, whose files each need a name of their own",
@@ -2611,7 +2755,7 @@
       "note": "Status beside a setting on a task that is already in progress: changing it takes effect immediately. Short phrase."
     },
     "stops_step": {
-      "text": "Changes now, stopping its {step, select, probe {lookup} entry_probe {item lookup} screen {screening} fetch {download} segments {sponsor segment lookup} pass {processing} deliver {delivery} seed {seeding} other {{step}}} step",
+      "text": "Changes now, stopping its {step, select, probe {lookup} entry_probe {item lookup} screen {screening} fetch {download} segments {sponsor segment lookup} lyrics {lyrics lookup} pass {processing} deliver {delivery} seed {seeding} other {{step}}} step",
       "note": "Status beside a setting on an active task: the change applies now but interrupts the current stage. {step} is the stage (lookup, screening, download, processing, delivery, seeding...)."
     },
     "at_retry": {
@@ -2623,8 +2767,8 @@
       "note": "Status beside a setting on a task: the change applies at the next Retry, and the partially downloaded data is thrown away and fetched again."
     },
     "rework": {
-      "text": "Remakes the delivered file",
-      "note": "Status beside a setting on a finished task: changing it makes the app produce the already delivered file again."
+      "text": "Changes the file when you make it again",
+      "note": "Status beside a setting on a finished download: saving it leaves the downloaded file as it is, until the person presses Make the download again. Short phrase."
     },
     "fixed": {
       "text": "Fixed: {why, select, started {it has started} downloaded_part {part of it is downloaded} delivered {it's delivered} outcome {what it does to the file was decided when it was added} other {{why}}}",
@@ -2715,11 +2859,11 @@
     "transcript": {
       "name": {
         "text": "A transcript",
-        "note": "Option name in the 'what to make' choice: a written text of what is spoken, produced from the audio."
+        "note": "Option name in the 'what to make' choice: a written text of what is said, made from the captions the site has for the video."
       },
       "makes": {
-        "text": "Text made from the sound",
-        "note": "Short description under the transcript option: text generated by recognizing the speech in the sound."
+        "text": "What is said, as text, from the site's captions",
+        "note": "Short description under the transcript option: Arroxy writes the captions the site has for the video as plain text. It does not listen to the sound."
       }
     }
   },
@@ -2769,6 +2913,10 @@
     "not_shared": {
       "text": "Arroxy's Flatpak can't reach it",
       "note": "Status of a download folder ('it'), on Linux: Arroxy was installed as a Flatpak, which may use only the folders shared with it, and not this one."
+    },
+    "too_big": {
+      "text": "The file is too big for its drive",
+      "note": "Status of a download folder in the plan of a download that hasn't started: the folder's drive has an older format (FAT32) that holds no file over 4 GB, and this file is larger, however much room is free. 'Its' is the folder's."
     }
   },
   "if_stopped": {
@@ -2959,8 +3107,12 @@
       "note": "Error title shown when upgrading the database during startup failed. {schema} is the database version number at which the upgrade stopped."
     },
     "no_room": {
-      "text": "There isn't enough room on the disk to update Arroxy's database. Free up about {missing}, then try again. Your downloads and settings are as they were",
-      "note": "Shown under 'Arroxy couldn't start' after an update of the app: converting the app's own database to the new version stopped because the disk is full, and nothing was changed or lost. {missing} is an amount already formatted, such as '630 MB'. Three sentences, no final period."
+      "text": "There isn't enough room on the drive to update Arroxy's database. Free up about {missing}, then try again. Your downloads and settings are as they were",
+      "note": "Shown under 'Arroxy couldn't start' after an update of the app: converting the app's own database to the new version stopped because the drive is full, and nothing was changed or lost. {missing} is an amount already formatted, such as '630 MB'. Three sentences, no final period."
+    },
+    "disk_full": {
+      "text": "The drive with Arroxy's data is full. Free up some room, then try again. Your downloads and settings are still there",
+      "note": "Shown under 'Arroxy couldn't start' when the drive that holds the app's own data has no free room, so the background service can't start. Nothing is lost. Three sentences, no final period."
     },
     "network_filesystem": {
       "text": "The data folder is on a network drive",
@@ -3057,11 +3209,11 @@
       "note": "Why something failed: the computer didn't let Arroxy read, change or run a file or folder. {path} is its path. Shown after a heading such as 'Not saved:' or 'Couldn't change the command:'. A sentence, no final period."
     },
     "read_only": {
-      "text": "{path} is on a disk that can't be written to",
-      "note": "Why something failed: the file or folder is on a read-only disk. {path} is its path. Shown after a heading such as 'Not saved:' or 'Couldn't change the command:'. A sentence, no final period."
+      "text": "{path} is on a drive that can't be written to",
+      "note": "Why something failed: the file or folder is on a read-only drive. {path} is its path. Shown after a heading such as 'Not saved:' or 'Couldn't change the command:'. A sentence, no final period."
     },
     "disk_full": {
-      "text": "The disk that holds {path} is full",
+      "text": "The drive that holds {path} is full",
       "note": "Why something failed: no free space left. {path} is the file or folder Arroxy tried to write. Shown after a heading such as 'Not saved:' or 'Couldn't change the command:'. A sentence, no final period."
     },
     "not_found": {
@@ -3323,6 +3475,14 @@
         "text": "Arroxy couldn't get this from {site} without a sign-in. {site} may show it only to signed-in people. Sign in to {site}, and the download goes on by itself.",
         "note": "Help sentence under a paused download: no downloader could read the page while signed out, and the cause is a guess, not the site's own word; signing in may help and the download then continues automatically. {site} is the website's name."
       },
+      "link_refused": {
+        "text": "The link may have expired: get a new one from the page it came from. If {site} shows this file only to signed-in people, sign in there instead, and the download goes on by itself.",
+        "note": "Help sentences under a waiting download of a file, under '{site} refused this link': the site turned the link down and gave no reason. Links to files often stop working after some hours, so a new link comes first; below is a field to paste it in, then a sign-in button. {site} is the website's name."
+      },
+      "link_refused_signed_in": {
+        "text": "The link may have expired: get a new one from the page it came from. If this file needs another account, sign in with that one instead.",
+        "note": "Help sentences under a waiting download of a file, under '{site} refused this link', for a person who is signed in at that site: the site turned the link down and gave no reason. Links to files often stop working after some hours, so a new link comes first; below is a field to paste it in, then sign-in buttons."
+      },
       "connection": {
         "text": "{site} is turning away this computer's connection while it isn't signed in. Sign in to {site}, and the download goes on by itself.",
         "note": "Help sentence under a paused download: the site blocks this computer's network connection for signed-out visitors, which a sign-in gets past; the download then continues automatically. {site} is the website's name."
@@ -3340,20 +3500,20 @@
         "note": "Help sentence under a paused download: the link is the person's own list (such as their saved items), which only their signed-in account can see; the download continues automatically after signing in. {site} is the website's name."
       },
       "refused": {
-        "text": "{site} didn't show this to your account. It may not have access, or its sign-in may have ended. Sign in again, or with another account, and the download goes on by itself.",
-        "note": "Help sentence under a download waiting for a sign-in: the site turned the signed-in person away without a reason Arroxy can tell. Their account may not be allowed to see this item, or the saved sign-in may have stopped working. {site} is the website's name."
+        "text": "{site} didn't show this to your account. It may not have access, or its sign-in may have ended. Sign in again, or with another account, and the download goes on by itself. If your account has access now, try again.",
+        "note": "Help sentence under a download waiting for a sign-in: the site turned the signed-in person away without a reason Arroxy can tell. Their account may not be allowed to see this item, or the saved sign-in may have stopped working. {site} is the website's name. \"Try again\" is the button beside it, which asks the site once more with the same account."
       },
       "no_access": {
-        "text": "The account you're signed in to {site} with can't see this. Sign in with another account, and the download goes on by itself.",
-        "note": "Help sentence under a download waiting for a sign-in: the signed-in account can't see this item; another account may. {site} is the website's name."
+        "text": "The account you're signed in to {site} with can't see this. If it can by now, try again. Or sign in with another account, and the download goes on by itself.",
+        "note": "Help sentence under a download waiting for a sign-in: the signed-in account can't see this item; another account may. {site} is the website's name. \"Try again\" is the button beside it, which asks the site once more with the same account."
       },
       "account_age": {
-        "text": "{site} shows this only to accounts old enough to see it, and yours isn't one. Sign in with one that is, and the download goes on by itself.",
-        "note": "Help sentence under a download waiting for a sign-in: the signed-in account is too young for this item. {site} is the website's name."
+        "text": "{site} shows this only to accounts old enough to see it, and yours isn't one. Confirm your age at {site} and try again. Or sign in with another account, and the download goes on by itself.",
+        "note": "Help sentence under a download waiting for a sign-in: the signed-in account is too young for this item. {site} is the website's name. \"Try again\" is the button beside it, which asks the site once more with the same account."
       },
       "account_members": {
-        "text": "{site} shows this only to the channel's members, and your account isn't one. Sign in with one that is, and the download goes on by itself.",
-        "note": "Help sentence under a download waiting for a sign-in: the item is for a channel's paying members, and the signed-in account isn't one. {site} is the website's name."
+        "text": "{site} shows this only to the channel's members, and your account isn't one. Join the channel and try again. Or sign in with a member's account, and the download goes on by itself.",
+        "note": "Help sentence under a download waiting for a sign-in: the item is for a channel's paying members, and the signed-in account isn't one. {site} is the website's name. \"Try again\" is the button beside it, which asks the site once more with the same account."
       },
       "user_agent": {
         "text": "{site} wants a sign-in from a source that knows its browser. Sign in through Explore, and the download goes on by itself.",
@@ -3395,6 +3555,10 @@
     "failing": {
       "text": "Arroxy goes on trying by itself.",
       "note": "Help sentence under a waiting download whose status says it failed several times in a row. The downloader's own words for the error follow it, as in: yt-dlp said: “…”."
+    },
+    "site_failing": {
+      "text": "Arroxy tries one from time to time by itself.",
+      "note": "Help sentence under a waiting download whose status says that downloads from its website keep failing and go on once one works."
     },
     "blocked_signed_out": {
       "text": "Arroxy tries again by itself. If you're signed in at {site} and it shows this only to signed-in people, choose to always use your sign-in: the next try goes with it. If the site refuses this network, try another one, or turn your VPN off or change its location.",
@@ -3438,6 +3602,10 @@
     }
   },
   "failure_help": {
+    "leads_elsewhere": {
+      "text": "What you downloaded before is kept. Start over deletes it and downloads what the link leads to now. To have both, add the link again as a new download.",
+      "note": "Help sentence under a download that failed because its link leads to something else now (\"The link leads to something else now\"). Start over is the button beside it (action.start_over)."
+    },
     "preview_only": {
       "text": "{signedIn, select, true {The account you're signed in with gets only the preview. Sign in with another account, then press Retry.} other {The full version is for paying members. If you have a membership, sign in with that account, then press Retry.}}",
       "note": "Help sentence under a failed download of which the site gave only a preview (\"{site} gave only a preview of this\"). true: an account was tried and got only the preview too. Retry is the button beside it (action.retry)."
@@ -3445,6 +3613,14 @@
     "not_read": {
       "text": "The page may have changed. Arroxy gets newer downloaders as they come out.",
       "note": "Help sentence under a failed download that no downloader could read: the site's page may have changed, and later Arroxy updates may fix it. Retry is offered beside it."
+    },
+    "embedded_only": {
+      "text": "Paste that page's link instead.",
+      "note": "Help sentence under a failed download whose video plays only inside the web page it's embedded in (\"{site} plays this video only on the page it's embedded in\"): the person pastes the link of that web page into Arroxy instead of the video's own."
+    },
+    "kept_failing": {
+      "text": "Arroxy tries it again by itself when {tool} is updated.",
+      "note": "Help sentence under a failed download that met the same error of the downloader many times. {tool} is the downloader's name, such as yt-dlp. The downloader's own words for the error follow it, as in: yt-dlp said: “…”."
     },
     "started_over_often": {
       "text": "{count, plural, one {Arroxy started it over once. Retry starts it from the beginning again.} other {Arroxy started it over # times. Retry starts it from the beginning again.}}",
@@ -3553,6 +3729,10 @@
     "hold": {
       "text": "Arroxy checks again by itself",
       "note": "Note under a sign-in fix done in the browser, for a paused download: after the person signs in, Arroxy rechecks automatically without action."
+    },
+    "access": {
+      "text": "Then try the download again",
+      "note": "Note under Get access for a paused download, done in the person's own browser: once they have joined the channel or confirmed their age there, they press Try now on the download."
     },
     "failure": {
       "text": "Then retry the download",
@@ -3754,6 +3934,10 @@
       "subtitles": {
         "text": "Subtitles only",
         "note": "Name of a ready-made profile that downloads only the subtitle files and no video or audio."
+      },
+      "transcript": {
+        "text": "Transcript",
+        "note": "Name of a ready-made profile that saves only the text of what is said in a video, taken from the site's captions, with no video or sound."
       },
       "everything": {
         "text": "Everything",
@@ -3984,13 +4168,17 @@
           "text": "Info file for media servers (.nfo)",
           "note": "Name of a yes/no setting: save a small information file that media-server programs read to show titles and details. The .nfo extension stays."
         },
+        "lyrics": {
+          "text": "Lyrics",
+          "note": "Name of a yes/no setting: get a song's words and save them with the song. Row label in download or profile settings."
+        },
         "playlist": {
           "text": "Playlist file (.m3u)",
           "note": "Name of a yes/no setting: save a playlist file listing the downloaded items for media players. The .m3u extension stays."
         },
         "transcript": {
-          "text": "Transcript made from the sound",
-          "note": "Name of a yes/no setting: produce a written transcript by recognising the speech in the audio, on the person's computer. Row label under the extra files."
+          "text": "Transcript from the captions",
+          "note": "Name of a yes/no setting: save a text file of what is said, made from the captions the site has for the video. Row label under the extra files."
         },
         "listFiles": {
           "text": "The list's own files",
@@ -4158,6 +4346,12 @@
       "seedLimit": {
         "text": "How long to share",
         "note": "Name of a setting for torrents: how long to keep uploading (seeding) to others after the download finishes. Row label."
+      },
+      "transcript": {
+        "keep": {
+          "text": "Keep a transcript for search",
+          "note": "Name of a yes/no setting: keep the text of what is said in each download, taken from the site's captions, so the library can search it. No file is saved by this setting. Row label in download or profile settings."
+        }
       }
     },
     "ChoiceAlso": {
@@ -4246,9 +4440,13 @@
           "text": "text info",
           "note": "Never shown: words people type in the search to find the option “Description as a file” (saves the description under the video as a text file) when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep codes such as mp3, h265 or fps."
         },
+        "lyrics": {
+          "text": "words karaoke lrc",
+          "note": "Never shown: words people type in the search to find the option “Lyrics” (saves a song's words with the song) when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, with spaces between them."
+        },
         "transcript": {
           "text": "text speech",
-          "note": "Never shown: words people type in the search to find the option “Transcript made from the sound” (writes down what is said, as a text file) when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep codes such as mp3, h265 or fps."
+          "note": "Never shown: words people type in the search to find the option “Transcript from the captions” (writes down what is said, as a text file) when they don't know its name. Don't translate word for word: give what people of your language type for that idea, as many or as few words as are useful, in small letters, separated by spaces. Where people often type without accents or special letters, no second spelling is needed. Keep codes such as mp3, h265 or fps."
         }
       },
       "folder": {
@@ -4348,6 +4546,36 @@
       "unanswered": {
         "text": "Couldn't check for updates: no update server answered. If you're online, a VPN or proxy may be needed; Arroxy tries again by itself.",
         "note": "What Arroxy's last check for a newer version of itself found: none of its update servers answered, as on a network that blocks them, so Arroxy can't tell whether a newer version is out. Arroxy can't tell being offline from a network that blocks the servers, so the hint stays conditional. It checks again by itself; there is no command to check now."
+      }
+    },
+    "LyricsState": {
+      "timed": {
+        "text": "Timed",
+        "note": "How a song's lyrics are: each line has the time it is sung at. Shown before where they came from, as in “Timed · from lrclib.net”."
+      },
+      "plain": {
+        "text": "Without times",
+        "note": "How a song's lyrics are: only the words, not when each line is sung. Shown before where they came from, as in “Without times · from lrclib.net”."
+      },
+      "instrumental": {
+        "text": "Instrumental",
+        "note": "A song with no singing, so it has no words. Shown where its lyrics would be."
+      },
+      "none": {
+        "text": "lrclib.net has no lyrics for this song",
+        "note": "Shown where a song's lyrics would be, when the lyrics website lrclib.net (a name: keep it as is) doesn't have them."
+      },
+      "unreachable": {
+        "text": "Couldn't get the lyrics",
+        "note": "Shown where a song's lyrics would be, when the website that has them couldn't be reached."
+      },
+      "refused": {
+        "text": "Arroxy doesn't get lyrics from lrclib.net now",
+        "note": "Shown where a song's lyrics would be, while the app has stopped using the lyrics website lrclib.net. Both are names: keep them as is."
+      },
+      "unasked": {
+        "text": "Not looked up: its title, artist or length is missing, or it's longer than an hour",
+        "note": "Shown where a song's lyrics would be. The look-up needs the song's title, artist and length, all three, and takes no song longer than an hour, so it wasn't asked."
       }
     },
     "ToolState": {
@@ -4883,6 +5111,14 @@
         "text": "Search engine",
         "note": "Label of the option that picks which search engine the app's search uses when the person looks for videos."
       },
+      "downloadsSide": {
+        "text": "Side of the Downloads panel",
+        "note": "Name of the option that says on which side of the built-in browser's page, right or left, the list of downloads stands. Shown in a list of settings to put back, and in a button's hint."
+      },
+      "downloadsPosition": {
+        "text": "Position of the Downloads panel",
+        "note": "Name of the option that says whether the list of downloads stands beside the site shown in the built-in browser or over it. Shown in a list of settings to put back, and in a button's hint."
+      },
       "notifications": {
         "text": "Tell me when Arroxy needs me",
         "note": "Label of an on/off switch: show system notifications when the app needs the person's attention."
@@ -4902,6 +5138,30 @@
       "activeProfile": {
         "text": "Profile for new downloads",
         "note": "Name of the setting that says which profile new downloads use on this computer: the title of its card of choices on the first-start screen, and its name in a list of what from the earlier Arroxy was not carried over because the person had already set it here."
+      }
+    },
+    "TranscriptSource": {
+      "uploaded": {
+        "text": "the uploader's captions",
+        "note": "Where a transcript's text came from, in the line of a result's details naming its transcripts: the captions the uploader wrote."
+      },
+      "automatic": {
+        "text": "the site's automatic captions",
+        "note": "Where a transcript's text came from, in the line of a result's details naming its transcripts: captions the site made by itself, which may have mistakes."
+      }
+    },
+    "TranscriptMissing": {
+      "no_captions": {
+        "text": "the site has no captions for this item",
+        "note": "Why a result has no transcript, in its details: the site offers no captions."
+      },
+      "no_spoken_captions": {
+        "text": "no captions in the language it's spoken in",
+        "note": "Why a result has no transcript, in its details: the site has captions, but none in the language spoken."
+      },
+      "captions_not_sent": {
+        "text": "the site didn't send its captions; try again later",
+        "note": "Why a result has no transcript, in its details: the site did not send its captions when asked."
       }
     },
     "RemakeNotBuilt": {
@@ -5516,6 +5776,24 @@
         "note": "Option for how gently to treat sites: wait much longer between requests. A stronger step than 'Gently'. Segmented button; short."
       }
     },
+    "give_up_after": {
+      "hour": {
+        "text": "Stop after an hour",
+        "note": "Option of the setting 'When a download keeps failing': Arroxy gives up after an hour of trying."
+      },
+      "day": {
+        "text": "Stop after a day",
+        "note": "Option of the setting 'When a download keeps failing': Arroxy gives up after a day of trying."
+      },
+      "week": {
+        "text": "Stop after a week",
+        "note": "Option of the setting 'When a download keeps failing': Arroxy gives up after a week of trying."
+      },
+      "never": {
+        "text": "Keep trying",
+        "note": "Option of the setting 'When a download keeps failing': Arroxy never gives up."
+      }
+    },
     "inherit": {
       "text": "As the layers below give it",
       "note": "Value of a setting that is not set at this level, so it takes whatever the more general settings (such as the app-wide or site settings) say."
@@ -5821,6 +6099,14 @@
       "text": "Converting the picture to {to}",
       "note": "Status line while a video's picture is re-encoded. {to} is the video codec it is converted to, such as H.264 or AV1."
     },
+    "convertingAgain": {
+      "text": "Converting again for a smaller file",
+      "note": "Status line while a video's picture is converted a second time by itself, because the first try made a larger file than wanted; the progress starts again from 0%. It stands where Converting the picture stood, so keep it short."
+    },
+    "secondRun": {
+      "text": "second run, for a smaller file",
+      "note": "Fragment in the line of a conversion step, after its percentage or state: the picture is being converted a second time by itself, because the first try made a larger file than wanted. It follows another phrase, so it starts with a small letter."
+    },
     "passing": {
       "text": "{what} · {percent}",
       "note": "Status line joining what a download is doing with its progress. {what} is one of the processing phrases (merging, cutting...), or 'Downloading' or 'Paused' for a post's images; {percent} is a percentage such as '45%'."
@@ -5844,6 +6130,10 @@
     "segments": {
       "text": "Finding the sponsor segments",
       "note": "Status line while the app looks up the sponsor segments (ads inside a video) to skip or mark."
+    },
+    "lyrics": {
+      "text": "Looking up the lyrics",
+      "note": "Status line while the app looks up a song's words at a lyrics website."
     },
     "lookingUp": {
       "text": "Looking up the link",
@@ -5944,8 +6234,8 @@
       "note": "Label of the setting capping download speed. A number box with MB/s follows."
     },
     "speed_limitHint": {
-      "text": "Each download gets the limit divided by Downloads at once.",
-      "note": "Explanation under the speed limit: each running download is capped at the limit divided by the 'Downloads at once' setting (keep that setting's name as translated there), so one download alone doesn't get the whole limit."
+      "text": "Each download gets the limit divided by Downloads at once. Updates of Arroxy and its tools aren't limited.",
+      "note": "Explanation under the speed limit: each running download is capped at the limit divided by the 'Downloads at once' setting (keep that setting's name as translated there), so one download alone doesn't get the whole limit. Its tools are the programs Arroxy fetches and updates by itself, such as yt-dlp and FFmpeg."
     },
     "route": {
       "text": "Connect",
@@ -5958,6 +6248,14 @@
     "gentleHint": {
       "text": "Longer waits between requests make a site less likely to block you.",
       "note": "Explanation under that setting: the app waits longer between requests, so sites are less likely to block the person."
+    },
+    "give_up_after": {
+      "text": "When a download keeps failing",
+      "note": "Label of a setting: what Arroxy does with a download that fails with the same error every time. The options follow it, such as 'Stop after a day'."
+    },
+    "give_up_afterHint": {
+      "text": "It stops sooner if the site's other downloads work. Being offline, a full drive or a site asking to slow down never counts.",
+      "note": "Explanation under the setting 'When a download keeps failing'."
     },
     "sign_in_mode": {
       "text": "Where sign-ins come from",
@@ -6042,11 +6340,11 @@
       "note": "Label of an on/off switch: send anonymous usage statistics to the developers."
     },
     "usage_reportsHint": {
-      "text": "Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site and whether you were signed in, and how setting up its tools went. It also sends how you use it, by name only: the features and buttons you used (command line and agent apps too), the settings you changed, and whether its requests, such as for a star on GitHub or for feedback, came up and got a yes. Our server also counts your country. The reports never hold your links, files, sign-ins or a setting's value.",
-      "note": "Explanation under the usage reports switch. It says what is sent: the version; how and when Arroxy was installed (the way, such as an installer or a package manager, and roughly how long ago); the system and language; for each site roughly how often downloads worked there, and whether the person was signed in there; and how setting up Arroxy's own tools (the programs it runs, such as yt-dlp) went. Then how the person uses Arroxy, where \"by name only\" covers all that follows: only names are sent, of the features and buttons they used (the command line and AI agent apps such as Claude or Cursor count as features), of the settings they changed, and of the requests Arroxy itself makes of the person: whether one came up in the window, and whether the person said yes to it (\"got a yes\"). The server the reports reach also counts countries, from the connection. Keep it short. The reports never hold links, files, sign-ins or a setting's value: say it of the reports, not of Arroxy, since feedback can carry links."
+      "text": "Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site, why some failed and whether you were signed in, and how setting up its tools went. It also sends how you use it, by name only: the features and buttons you used (command line and agent apps too), whether you downloaded videos, sound, pictures or other files, the settings you changed, and whether its requests, such as for a star on GitHub or for feedback, came up and got a yes. Our server also counts your country. The reports never hold your links, files, sign-ins or a setting's value.",
+      "note": "Explanation under the usage reports switch. It says what is sent: the version; how and when Arroxy was installed (the way, such as an installer or a package manager, and roughly how long ago); the system and language; for each site roughly how often downloads worked there, why some of them failed (only the sort of reason, such as the connection or a needed sign-in), and whether the person was signed in there; and how setting up Arroxy's own tools (the programs it runs, such as yt-dlp) went. Then how the person uses Arroxy, where \"by name only\" covers all that follows: only names are sent, of the features and buttons they used (the command line and AI agent apps such as Claude or Cursor count as features), of the sorts of things they downloaded (video, sound, pictures, or any other files, never which ones), of the settings they changed, and of the requests Arroxy itself makes of the person: whether one came up in the window, and whether the person said yes to it (\"got a yes\"). The server the reports reach also counts countries, from the connection. Keep it short. The reports never hold links, files, sign-ins or a setting's value: say it of the reports, not of Arroxy, since feedback can carry links."
     },
     "usage_reportsUnanswered": {
-      "text": "Not answered yet, so nothing is sent. Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site and whether you were signed in, and how setting up its tools went. It also sends how you use it, by name only: the features and buttons you used (command line and agent apps too), the settings you changed, and whether its requests, such as for a star on GitHub or for feedback, came up and got a yes. Our server also counts your country. The reports never hold your links, files, sign-ins or a setting's value.",
+      "text": "Not answered yet, so nothing is sent. Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site, why some failed and whether you were signed in, and how setting up its tools went. It also sends how you use it, by name only: the features and buttons you used (command line and agent apps too), whether you downloaded videos, sound, pictures or other files, the settings you changed, and whether its requests, such as for a star on GitHub or for feedback, came up and got a yes. Our server also counts your country. The reports never hold your links, files, sign-ins or a setting's value.",
       "note": "Same explanation as the usage reports hint, shown when the person has not yet decided. It starts by saying nothing is sent until they answer."
     },
     "incoming_port": {
@@ -6106,6 +6404,22 @@
         "text": "Folders Arroxy looks in for moved files",
         "note": "Name of a setting: folders on this computer where Arroxy looks for a downloaded file that was moved or renamed, besides the folders it downloads into. Shown by the command line and in Settings."
       }
+    },
+    "music_profile": {
+      "text": "Music",
+      "note": "Name of a line in the list Profiles for links: which profile links to music get."
+    },
+    "podcasts_profile": {
+      "text": "Podcasts",
+      "note": "Name of a line in the list Profiles for links: which profile links to podcasts get."
+    },
+    "pictures_profile": {
+      "text": "Only pictures",
+      "note": "Name of a line in the list Profiles for links: which profile a link gets that holds only pictures, where its own profile, such as one for video, takes none."
+    },
+    "sound_profile": {
+      "text": "Only sound",
+      "note": "Name of a line in the list Profiles for links: which profile a link gets that holds only sound, where its own profile, such as one for video, takes none."
     }
   },
   "cli": {
@@ -6133,6 +6447,10 @@
       "entryOneOf": {
         "text": "Name the entry with one of --at, --id or --item",
         "note": "Usage error when none or several of the flags that name an entry are given. The three flags stay as typed."
+      },
+      "refAlone": {
+        "text": "--ref names it already: leave out {given}",
+        "note": "Usage error when a command got both --ref and names. --ref stays as typed; {given} is the names as typed."
       },
       "refJson": {
         "text": "--ref takes the contract's ref as JSON",
@@ -6223,8 +6541,8 @@
         "note": "Usage error when flags given to an action on a downloaded file name choices that only --set can write there. {action} is the action's subcommand as typed, such as extract-audio; {flags} lists the flags as typed; {first} is the first one's name; --set and <JSON value> stay as typed; the quotes keep < and > as they are."
       },
       "startAtExpected": {
-        "text": "a time on this computer, such as 02:00 or 2026-12-08 02:00, or none for at once",
-        "note": "What the --start-at flag of an action takes, shown in the error when its value is not one. Keep the examples' digits and form, and none, as they are typed."
+        "text": "a time still to come on this computer, such as 02:00 or {day} 02:00, or none for at once",
+        "note": "What the --start-at flag of an action takes, shown in the error when its value is not one or is already past. {day} is tomorrow's day, such as 2026-12-08. Keep the examples' digits and form, and none, as they are typed."
       },
       "speedLimitExpected": {
         "text": "a speed above 0, such as 5M or 500K, or none for no limit",
@@ -6307,6 +6625,10 @@
           "text": "Make the thumbnail",
           "note": "Name of one step in the lines of a download's steps, shown by `task show`: the download's cover picture is made as a JPEG file beside the media."
         },
+        "transcript": {
+          "text": "Write the transcript",
+          "note": "Name of one step in the lines of a download's steps, shown by `task show`: the text of what is said, made from the site's captions, is written."
+        },
         "description": {
           "text": "Write the description",
           "note": "Name of one step in the lines of a download's steps, shown by `task show`: the item's description is written as a text file beside the media."
@@ -6314,6 +6636,10 @@
         "metadata": {
           "text": "Write the info file for media servers",
           "note": "Name of one step in the lines of a download's steps, shown by `task show`: an NFO file with the item's details, which media servers read, is written beside the media."
+        },
+        "lyrics": {
+          "text": "Save the lyrics",
+          "note": "Name of one step in the lines of a download's steps, shown by `task show`: the song's words are written to a file beside the song."
         },
         "list_files": {
           "text": "Make the list's own files",
@@ -6427,6 +6753,18 @@
       "ownKey": {
         "text": "or use a key of your own: {command}",
         "note": "Line under a download waiting for a shared key's allowance on the command line: the command that sets the person's own key, which is then piped in. {command} is a command to copy."
+      },
+      "hitsMore": {
+        "text": "+{count} more: {command}",
+        "note": "Line under a library result's matching moments in a search of what was said, saying how many more moments match than are shown, then the command that lists them all. {count} is that number; {command} is a command line, never translated."
+      },
+      "transcript": {
+        "text": "transcript: {from}, made {made}{current, select, yes {} other { (not the one searched)}}",
+        "note": "One line of a result's details naming a transcript it has: where its text came from and its language when known (such as the uploader's captions, English), the day it was made, and a note when it is not the transcript searches read. {from} is that text; {current} is yes or no."
+      },
+      "noTranscript": {
+        "text": "no transcript: {why} (checked {at})",
+        "note": "One line of a result's details saying why it has no transcript. {why} is a lowercase clause such as \"the site has no captions for this item\"; {at} is the day Arroxy asked the site, such as Dec 7, 2026."
       },
       "settingValue": {
         "text": "value: {value}",
@@ -6789,8 +7127,8 @@
         "note": "Line of arroxy feedback show listing the facts every report carries. {app} is the Arroxy version, {os}, {release} and {arch} the operating system, its release and its processor type, and {language} the language code in use."
       },
       "sites": {
-        "text": "Your last downloads: {sites}",
-        "note": "Line of arroxy feedback, shown before a report is sent. {sites} is the list of the sites the person's last downloads were from, which the report names, such as: YouTube, moewalls.com, another site."
+        "text": "Sites the diagnostics name: {sites}",
+        "note": "Line of arroxy feedback, shown before a report is sent. {sites} is the list of the sites that the diagnostics sent with a report name, from the person's last downloads and from Arroxy's log, such as: YouTube, moewalls.com, another site."
       },
       "anotherSite": {
         "text": "another site",
@@ -7450,7 +7788,7 @@
       },
       "taskNotice": {
         "text": "task {id}{titled, select, true { \"{title}\"} other {}}: {words}",
-        "note": "Line of the summary printed when waiting for downloads ends, for a download that ended with a notice saying why it made nothing, or left some items out. {id} is the task's number, {titled} is true when it has a title, {title} its title and {words} the notice already in the user's language."
+        "note": "Line of the summary printed when waiting for downloads ends, for a download that ended with a notice saying why it made nothing, or left some items out. {id} is the task's number, {titled} is true when it has a name, {title} its name (the site's title, else its link or file path) and {words} the notice already in the user's language."
       },
       "stillGoing": {
         "text": "Still going: timed out waiting",
@@ -7464,9 +7802,17 @@
         "text": "{count, plural, one {and # more file} other {and # more files}}",
         "note": "Line under the first few file paths of one finished download, when it made more files than are listed. {count} is how many are not listed."
       },
-      "allDone": {
-        "text": "{listed, select, yes {{count, plural, one {# done in all: {command}} other {# done in all: {command}}}} other {{count, plural, one {# done in all} other {# done in all}}}}",
-        "note": "Line after the first few finished downloads printed when waiting for downloads ends, when more finished than are listed. {count} is how many finished in all, those listed included; {listed} is yes when {command} follows, the command that lists them all, kept as written."
+      "inFolder": {
+        "text": "{known, select, yes {{count, plural, one {{size} in {folder}} other {{size} in # folders in {folder}}}} other {{count, plural, one {{size} in one folder} other {{size} in # folders}}}}",
+        "note": "Line printed when waiting for many downloads ends: how much they brought and where it is. {size} is their size together, such as 38.2 MB; {count} is how many folders the files are in; {known} is yes when {folder} is given, the path of the one folder they are in or, with more, the folder that holds them all, kept as written."
+      },
+      "hadOfThem": {
+        "text": "{count, plural, one {# of them you already had, so it wasn't downloaded again} other {# of them you already had, so they weren't downloaded again}}",
+        "note": "Line under it: {count} of the links led to something already downloaded before, so Arroxy downloaded nothing for them."
+      },
+      "noticeCount": {
+        "text": "{count, plural, one {# of them: {words}} other {# of them: {words}}}",
+        "note": "Line under it: {count} is how many of the finished downloads the same thing holds for, {words} what it is, a sentence of its own, such as: Arrived at 720p, below the 1080p picked."
       },
       "taskRef": {
         "text": "task {id}",
@@ -7495,6 +7841,14 @@
       "startOverWith": {
         "text": "to delete what is kept and download the whole file from that link: {command}",
         "note": "Line under the previous one. {command} is the command, left in English, that starts the download over."
+      },
+      "lastLink": {
+        "text": "{why, select, another_file {{sized, select, yes {The link tried last leads to another file: it is {size}, yours is {yours}} other {The link tried last leads to another file}}} cannot_continue {The link tried last is from a site that can't continue a download} other {The link tried last didn't work}}",
+        "note": "Terminal line under a download of one file whose link stopped working: why the link asked most recently, a new one or its own again, didn't get it going. {size} is that link's file, {yours} the size of the file being downloaded. No final period."
+      },
+      "startOverTells": {
+        "text": "{known, select, yes {deletes the {kept} kept} other {deletes what is kept}} and downloads the whole file from the link tried last",
+        "note": "Terminal line under the command Start over, in small letters, saying what it does: it deletes the part already downloaded ({kept}, a size) and downloads the file again from the start, from the link asked most recently. No final period."
       },
       "sameItemAs": {
         "text": "{why}, as entry {entry} was",
@@ -7619,6 +7973,10 @@
       "haveIt": {
         "text": "(have it)",
         "note": "Mark after an entry of a list, meaning the user already has it downloaded."
+      },
+      "haveItAt": {
+        "text": "(have it: {path})",
+        "note": "Mark after an entry of a list, meaning the user already has it downloaded. {path} is where its file is on the computer."
       },
       "preselectedMark": {
         "text": "(preselected)",
@@ -7797,8 +8155,8 @@
         "note": "End of a short list of sites whose links were left out, when there are more than can be named. {hosts} is the list of the sites with the most links, each with its count; {count} is how many more sites there are."
       },
       "startAtExpected": {
-        "text": "a time on this computer, such as 02:00 or 2026-12-08 02:00",
-        "note": "What the --start-at flag of `arroxy add` takes, shown in the error when its value is not a time. Keep the examples' digits and form as they are typed."
+        "text": "a time still to come on this computer, such as 02:00 or {day} 02:00",
+        "note": "What the --start-at flag of `arroxy add` takes, shown in the error when its value is not a time or is already past. {day} is tomorrow's day, such as 2026-12-08. Keep the examples' digits and form as they are typed."
       },
       "speedExpected": {
         "text": "a speed in bytes a second, such as 5M, 500K or 1.5G",
@@ -7849,8 +8207,8 @@
         "note": "First line printed after `arroxy add`, saying how the add went. {outcome} is a code: partial (some links were added and the rest skipped, each listed below), existing (the link was already a subscription, which keeps it and takes the new choices), refused (nothing was added; the reasons are listed below), or anything else for all added. {count} is how many downloads it started."
       },
       "profile": {
-        "text": "profile: {profile} ({from, select, download {picked for this download} site {{site}'s profile} other {your profile}})",
-        "note": "Line of `arroxy plan` naming the profile a link would get and why. {profile} is the profile's name; {from} says where it came from: picked for this add, the profile the link's website remembers ({site} is the website, such as instagram.com), or the person's own profile."
+        "text": "profile: {why}",
+        "note": "Line of `arroxy plan` and `arroxy task show` naming the profile a link gets. {why} is its name and why, such as 'Audio only, because this is music'."
       },
       "output": {
         "text": "{output, select, media {download} metadata {info file} list_files {list's own files} playlist {playlist file} other {{fallback}}}: {path}",
@@ -7928,6 +8286,10 @@
         "text": "Signed in {when}, from {source}",
         "note": "Why a website is listed by `arroxy signin list`: it is signed in. {when} is a relative time like '2 days ago'; {source} is where the sign-in came from, e.g. Explore or cookies.txt file. Same words as the Sites screen's row."
       },
+      "maybeVisit": {
+        "text": "Cookies from {source}",
+        "note": "Status of a website on the Sites screen: Arroxy holds cookies for the site and can't tell whether the person signed in or only visited it, so it doesn't say \"signed in\". {source} is where the cookies come from, as the list of sources names it: \"Explore\" (Arroxy's built-in browser), \"cookies.txt file\" or \"Browser profile\"."
+      },
       "expired": {
         "text": "{site} signed Arroxy out. Sign in again.",
         "note": "Why a website is listed by `arroxy signin list`: the website ended the saved sign-in. {site} is the website's name. Same words as the Sites screen's row."
@@ -7948,6 +8310,56 @@
         "text": "profile {profile}",
         "note": "Lowercase part of a website's line in `arroxy signin list`, after a middle dot: the website has its own profile, the set of download choices its links get. {profile} is that profile's name."
       }
+    },
+    "links": {
+      "heading": {
+        "text": "Which profile a link gets: the first line that fits it",
+        "note": "Which profile a link gets, listed by `arroxy links`. Its heading; the lines follow."
+      },
+      "oneProfile": {
+        "text": "Every link gets one profile; the other lines are kept",
+        "note": "Which profile a link gets, listed by `arroxy links`. Its heading when the person chose one profile for every link: the lines for websites and kinds of link stay stored but do nothing."
+      },
+      "sites": {
+        "text": "Sites",
+        "note": "Which profile a link gets, listed by `arroxy links`. Heading of the lines for websites."
+      },
+      "kinds": {
+        "text": "Kinds of link",
+        "note": "Which profile a link gets, listed by `arroxy links`. Heading of the lines for music and podcasts."
+      },
+      "rest": {
+        "text": "All other links",
+        "note": "Which profile a link gets, listed by `arroxy links`. Heading of the last line, for every link no line above fits."
+      },
+      "only": {
+        "text": "If that profile finds nothing to take",
+        "note": "Which profile a link gets, listed by `arroxy links`. Heading of the lines for a link that holds only pictures or only sound, which act when the profile it got, such as one for video, can take nothing of it."
+      },
+      "value": {
+        "text": "{state, select, off {{profile}, off} asks {Off: Arroxy asks you instead of using {profile}} other {{profile}}}",
+        "note": "Which profile a link gets, listed by `arroxy links`. One line's value. {profile} is the profile's name; {state} is 'off' for a line that is switched off, whose links go by the next line, 'asks' for a switched-off line about a link with only pictures or only sound, where Arroxy asks the person which profile to use, and anything else for a line that is on."
+      },
+      "how": {
+        "text": "To change a line: {set}, or {off}",
+        "note": "Which profile a link gets, listed by `arroxy links`. Last row, how to change it. {set} and {off} are commands, which stay as they are."
+      },
+      "howBack": {
+        "text": "To go by the lines again: {all}",
+        "note": "Which profile a link gets, listed by `arroxy links`. Last row while every link gets one profile. {all} is a command, which stays as it is."
+      },
+      "restStays": {
+        "text": "That line is always on. To give it another profile: {command}",
+        "note": "Refusal of `arroxy links off everything-else`: that line is for every link nothing else fits, so it can't be switched off. {command} is a command, which stays as it is."
+      },
+      "staysOff": {
+        "text": "Only a site's line can be removed; switch this one off: {command}",
+        "note": "Refusal of `arroxy links remove` for a line that isn't a website's. {command} is a command, which stays as it is."
+      },
+      "noLine": {
+        "text": "{line} has no line of its own. To give it one: {command}",
+        "note": "Refusal of `arroxy links on`, `off` and `remove` for a website that has no line in the list. {line} is what the person typed, such as vimeo. {command} is a command, which stays as it is."
+      }
     }
   },
   "refusal": {
@@ -7966,6 +8378,10 @@
     "stale": {
       "text": "Changed since you last saw it; look again",
       "note": "The first line of a refusal, a short statement: nothing was saved, since what it would change has changed since the person last saw it. It may have been changed in another window, by a command or an agent, or by the app itself, as when a download finished. 'Look again' asks the person to check how it is now, then try again if they still want to."
+    },
+    "disk_full": {
+      "text": "The drive with Arroxy's data is full, so this couldn't be saved. Free up some room, then try again.",
+      "note": "Why something the person just pressed or typed did not work: the drive that holds Arroxy's own files has no room left. Nothing says how much of it was saved, so don't say that nothing changed."
     }
   },
   "takes": {
@@ -8144,6 +8560,40 @@
     "exactly_one_of": {
       "text": "exactly one of {names}",
       "note": "What a field takes, said after the word takes in a refusal that lists the field (for example a value sent to Arroxy that left out a part it needs). A phrase, no capital, no final period; several can be joined as alternatives. {names} is the names, which stay as they are, of which one must be given: the value gave none of them."
+    }
+  },
+  "profileFrom": {
+    "download": {
+      "text": "{profile}, picked for this download",
+      "note": "Why a link or a download has the profile (saved set of download settings) it has. {profile} is the profile's name, such as Audio only. The person picked it for this download alone."
+    },
+    "site": {
+      "text": "{profile}, your profile for {site}",
+      "note": "Why a link or a download has the profile (saved set of download settings) it has. {profile} is the profile's name, such as Audio only. The person gave a website a line in the list Profiles for links. {site} is the website, such as Instagram."
+    },
+    "music": {
+      "text": "{profile}, because this is music",
+      "note": "Why a link or a download has the profile (saved set of download settings) it has. {profile} is the profile's name, such as Audio only. The link is to music, and links to music have a line of their own in that list."
+    },
+    "podcasts": {
+      "text": "{profile}, because this is a podcast",
+      "note": "Why a link or a download has the profile (saved set of download settings) it has. {profile} is the profile's name, such as Audio only. The link is to a podcast, and podcasts have a line of their own in that list."
+    },
+    "yours": {
+      "text": "{profile}, your profile for everything else",
+      "note": "Why a link or a download has the profile (saved set of download settings) it has. {profile} is the profile's name, such as Audio only. No line of that list fits the link, so it gets the person's own profile."
+    },
+    "pictures": {
+      "text": "{profile}, because there are only pictures",
+      "note": "Why a link or a download has the profile (saved set of download settings) it has. {profile} is the profile's name, such as Audio only. The link holds only pictures, and the profile it would get, such as one for video, takes none."
+    },
+    "sound": {
+      "text": "{profile}, because there is only sound",
+      "note": "Why a link or a download has the profile (saved set of download settings) it has. {profile} is the profile's name, such as Audio only. The link holds only sound, and the profile it would get, such as one for video, takes none."
+    },
+    "every": {
+      "text": "{profile}, your profile for every link",
+      "note": "Why a link or a download has the profile (saved set of download settings) it has. {profile} is the profile's name, such as Audio only. The person chose one profile for every link."
     }
   }
 }

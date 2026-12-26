@@ -11,6 +11,7 @@
 // Home offers, which only Explore needs, `popularQuery` asks for on its
 // own.  Browser-safe.
 
+import { type Area, areaParts, type OffParts, partsOff } from "@arroxy/contract/areas";
 import { BUILT_IN_PREFIX } from "@arroxy/contract/base";
 import { Effect } from "effect";
 import { formatBytes } from "./bytes.ts";
@@ -49,6 +50,10 @@ export type Names = {
    */
   readonly profiles: ReadonlyMap<string, ProfileNaming>;
 };
+
+/** What the areas a core turns off own, so a client offers none of it; every area's until a core answers. */
+export const offParts = ({ off }: Pick<Names, "off">): OffParts =>
+  partsOff((Object.keys(areaParts) as ReadonlyArray<Area>).filter((a) => off?.has(a) !== false));
 
 /** What a client knows before the core answers, or from a core too old to serve names: keys. */
 export const noNames: Names = {
@@ -359,8 +364,8 @@ export const homeShortIn = (served: string | undefined): Namer["homeShort"] => {
   };
 };
 
-/** `n`'s names through `t`, whose words are in `lang`, the language lists and languages read in. */
-export const namer = (t: Translate, n: Names, lang = "en"): Namer => {
+/** `n`'s names through `t`, whose words are in `lang`, the language sizes, lists and languages read in. */
+export const namer = (t: Translate, n: Names, lang = t.lang ?? "en"): Namer => {
   const site = (key: string) => t(`code.site.${key}`, { defaultValue: n.sites.get(key) ?? key });
   // A brand needs no entry, but a name in words, such as the JavaScript
   // runtime's, a translation gives.

@@ -56,6 +56,7 @@ import * as path from "node:path";
 import {
   Cause,
   Context,
+  Deferred,
   Duration,
   Effect,
   Exit,
@@ -80,21 +81,35 @@ import {
   ignored as ignoredCodes,
   needs,
   notices,
+  duplicateNotices,
+  endingNotices,
+  listEndingNotices,
   reasons,
   inactive as inactiveCodes,
   skips,
   turnedAway,
   waits as waitCodes,
 } from "@arroxy/contract/codes";
-import { mark, oldestView, sameData, type Snapshot, startOf } from "./db.ts";
+import {
+  mark,
+  oldestView,
+  putOnDrive,
+  refusesWrites,
+  sameData,
+  type Snapshot,
+  startOf,
+} from "./db.ts";
 import { clearsWords, english, fixWords, said } from "./english.ts";
-import { choiceMessages, settingFields } from "@arroxy/contract/values";
+import { choiceMessages, kindLines, onlyLines, settingFields } from "@arroxy/contract/values";
 import type { FixSource } from "./signins.ts";
+import { type Area, partsOff } from "@arroxy/contract/areas";
 import { BUILT_IN_PREFIX, TaskSection as TaskSectionSchema } from "@arroxy/contract/base";
 import { choiceOptions, noneKeys, profileHolds } from "@arroxy/contract/choices";
 import { compareNames } from "@arroxy/contract/order";
 import type { remakeNotBuilt } from "@arroxy/contract/plan";
+import { MADE_FILES, MADE_LISTED, MADE_NOTICES } from "@arroxy/contract/calls";
 import { asEntry } from "@arroxy/engine/files";
+import { languageKey, takesLanguage } from "@arroxy/engine/media";
 import type { Chapter, Container, Kept as KeptStretch } from "@arroxy/engine/processor";
 import {
   bytesOf,
@@ -107,10 +122,12 @@ import {
   type ThumbnailPick,
 } from "@arroxy/engine/values";
 import type { Dispatcher, Lane, Offered, Reply } from "./dispatcher.ts";
-import { type Files, isFull, isOffline, orOffline } from "./files.ts";
+import { codeOf, CopyFailed, type Files, isFull, isOffline, orOffline } from "./files.ts";
 import {
+  driveWriting,
   folderFailure,
   type FolderState,
+  folderFull,
   folderOffline,
   type Host,
   joinRecorded,
@@ -162,16 +179,20 @@ import {
   cannotGoOn,
   givenLink,
   goesOn,
+  hasWaited,
   linkRefused,
   type LinkState,
+  againAfterLoss,
+  driveLost,
   linkStopped,
+  fileFound,
+  firstLink,
   newLinkRefused,
   onItsOwn,
   personAsks,
   type RefusedLink,
   restartedLink,
   startsOver,
-  type StartOverWhy,
 } from "./link-state.ts";
 import { offerOfResult } from "./actions.ts";
 import {
@@ -181,11 +202,30 @@ import {
   holdsLoudnessTags,
   videoContainers,
 } from "./containers.ts";
-import { alsoOf, didOf, offAlsoOf, outcomeOf, packagesOnly, rewritesSound } from "./kindUses.ts";
+import {
+  addsOnly,
+  alsoOf,
+  didOf,
+  offAlsoOf,
+  outcomeOf,
+  packagesOnly,
+  rewritesSound,
+} from "./kindUses.ts";
+import {
+  hasWords,
+  type Lyrics,
+  type LyricsRecord,
+  lyricsExtension,
+  lyricsServed,
+  type LyricsSource,
+  tagsHold,
+} from "./lyrics.ts";
+import { decodeText } from "./media-subtitles.ts";
 import {
   albumArtistOf,
   type Made as MadeFiles,
   madeByPass,
+  type EmbeddedSubtitle,
   type Media,
   type PassEnded,
   type PassInput,
@@ -194,6 +234,8 @@ import {
   type SplitInput,
 } from "./media.ts";
 import { artistLine } from "./media-text.ts";
+import type { Transcribed } from "./media-transcript.ts";
+import type { Outcome as TranscriptOutcome, TranscriptMissing } from "./transcripts.ts";
 import {
   type NamingPlan,
   type OutputFacts,
@@ -217,6 +259,7 @@ import {
   type Hold,
   type Progress,
   nameOf,
+  ownProbe,
   refOf,
   type ReworkRefused,
   type StepKey,
@@ -226,7 +269,9 @@ import {
   stepId,
   taskOfStepId,
 } from "./model.ts";
+import type { Log } from "./log.ts";
 import { numbered, type Segment } from "./names.ts";
+import type { OldFiles } from "./old-files.ts";
 import { placeOfToken, tokenOf } from "./page-token.ts";
 import {
   type Homes,
@@ -313,6 +358,13 @@ import {
   shippedSettings,
   typesDiffer,
 } from "./settings.ts";
+import {
+  type LineName,
+  lineFor,
+  type LinkAt,
+  type LinkLines,
+  onlyLineFor,
+} from "./link-profiles.ts";
 import { STARTING_PROFILE } from "./shipped.ts";
 import { isOwnTool } from "./tools.ts";
 import {
@@ -328,6 +380,7 @@ import {
   resourceOf,
   siteName,
   siteKeysOf,
+  savedKey,
   siteKeyOfWord,
 } from "./sites.ts";
 import type { PlayRefusal, PlayTask, PlaybackPaths, Playing } from "./playing.ts";
@@ -401,7 +454,7 @@ interface Placed {
   // The lane its pause is read in (`pausedOf`).
   readonly lane: Lane;
   // The question it waits on, before any pause: a person's to answer, or one
-  // that asks no one now, as a look-up's or one its add's Download answers.
+  // that asks no one now, as a look-up's.
   readonly asks: "person" | "no one" | undefined;
   // What holds it while no pause does, or how it failed.
   readonly held:
@@ -455,7 +508,8 @@ export const addSetFields: ReadonlySet<string> = new Set<keyof AddSet>([
 // interactive marks nothing, so no task waits for an answer that never
 // comes.  Never NULL, so its negation holds for every other add.  The
 // add's own layer need not set `"*"`: a look-up asks unless an answer wrote
-// another value there (`lookUpLayer`).
+// another value there (`lookUpLayer`).  The index `tasks_adds_look_ups` has
+// this very condition, so a change here takes a migration that makes it anew.
 const lookUpAdd = `json_extract(a.facts, '$.lookUp') IS 1
   AND coalesce(json_extract(a.choices, '$."*"'), 'ask') = 'ask'`;
 // The choices a look-up add (`facts.lookUp`) reads as its own layer: what
@@ -538,6 +592,8 @@ const offersDownloadWhere = `${livePasteAdd} AND ${pasteAdd}
 // section: its Remove clears the row.
 const quietWhere = `t.covered IS NULL
   AND EXISTS (SELECT 1 FROM tasks_adds a WHERE a.key = t.add_key AND ${lookingUpWhere})`;
+// A notice `n` the record of task `t` shows (SQL).
+const noticeShown = `n.task = t.id AND n.epoch = t.epoch AND n.dismissed IS NULL`;
 // A list's task done or cancelled whose walk kept an entry as a task, `t`
 // (SQL): those tasks stand for it in Downloads, from its own entry decisions,
 // which are final, so removing the tasks never brings it back.
@@ -624,7 +680,18 @@ export interface TasksEnv {
   readonly home: string; // the core user's home folder, which `~/` names
   readonly homes: Homes;
   readonly locale: string;
-  readonly folderState: (folder: string, at: Micros, need?: number) => Effect.Effect<FolderState>;
+  // The areas this core turns off, whose choices act on nothing; none, as
+  // in a dev or test core.
+  readonly off?: ReadonlyArray<Area>;
+  // The most a plain add keeps of a list no one has seen, 1,000 by default;
+  // a test sets its own.
+  readonly unseenKeeps?: number;
+  readonly folderState: (
+    folder: string,
+    at: Micros,
+    need?: number,
+    largest?: number,
+  ) => Effect.Effect<FolderState>;
   readonly follow: (folder: string) => Effect.Effect<string>;
   // A work folder is kept as its volume and its path within it, which `at`
   // puts where the volume is mounted now, and `volumeOf` takes apart.
@@ -638,15 +705,25 @@ export interface TasksEnv {
   readonly playing?: () => Playing;
   // Whether this core can send feedback, which a failed task then offers.
   readonly feedback?: boolean;
+  // Files old Arroxy downloaded, for each list's entries (`ListsDeps`).
+  readonly oldFiles?: OldFiles;
   // The queue's want, as it stands at start and after each change.
   readonly queueWant?: (want: "go" | "paused") => Effect.Effect<void>;
   // An item task's end, called inside its end transaction when the task made
   // a finished download, which Asks counts once toward its milestones; what
   // it was made with is read only if `made` is run.
   readonly itemDone?: (made: Effect.Effect<Downloaded | undefined, unknown>) => Effect.Effect<void>;
+  // Tells the log (log.ts) that a task failed, or that a step got a hold.
+  readonly tell?: Log["tell"];
+  // A download's end that failed, in the same transaction, for usage reports
+  // (uses.ts): an entry's, a list's own and an action's on a finished file
+  // included, but no look-up still waiting for its Download, which nobody
+  // asked to have yet.
+  readonly itemFailed?: (code: Failed["code"]) => Effect.Effect<void>;
   // How far a hold has come where its owner shows any, as a tool being
   // set up does, read each time the task's view is built.
   readonly holdProgress?: (hold: Hold) => Progress | undefined;
+  readonly driveIs?: Host["driveIs"];
   // The tools found on the core's computer of each tool the user has
   // set no file of their own for, which a task that failed for want of one
   // offers.
@@ -665,6 +742,7 @@ export const machineEnv = (
     | "takeBack"
     | "files"
     | "holdProgress"
+    | "driveIs"
     | "foundUnset"
   >,
   snapshot: Snapshot,
@@ -680,6 +758,7 @@ export const machineEnv = (
     takeBack: host.takeBack,
     files: host.files,
     holdProgress: host.holdProgress,
+    driveIs: host.driveIs,
     found: host.foundUnset,
     snapshot,
   }));
@@ -726,9 +805,15 @@ interface LightRow {
   // list task above it that has one of its own (`Follow`), else its add's.
   readonly profile: string | null;
   readonly profile_own: number;
-  // 1 when its own profile is its link's site's, which its add gave it
-  // ("Which profile a link gets"), so a profile its add names takes it back.
+  // 1 when its own profile is one a line gave its link ("Which profile a
+  // link gets"), so a profile its add names takes it back.
   readonly profile_site: number;
+  // That line; `null` for one a site's gave before others could.
+  readonly profile_line: Exclude<LineName, "yours"> | null;
+  // 1 when its item is a picture without the sound its profile's kind takes
+  // too, which it is downloaded as while no one picked that profile
+  // (`Known.silent`).
+  readonly silent_clip: number;
   // Its add's Download covered it (`Covered`, as JSON), until its own
   // answer decides it.
   readonly covered: string | null;
@@ -764,10 +849,15 @@ const turnOrderOf = (input: number | null, listOrder = 0, entry?: number): numbe
 interface LightFacts extends LightRow {
   readonly wf: string | null; // within its volume
   readonly wf_volume: string | null;
+  // The folder it is fixed to, or goes to.
   readonly wf_folder: string | null;
   readonly wf_type: string | null;
+  readonly wf_moves: number; // 1 while its files go to another folder
   readonly delivered: number; // this epoch's outputs ended, delivered or not made
   readonly media_delivered: number; // 1 once this epoch delivered its main output
+  // While it runs again, 1 when an epoch before made its main output, beside
+  // which this one puts what it still makes.
+  readonly made_before: number;
   readonly state: TaskState; // `STATE`
   readonly quiet: number; // 1 while it waits quietly as a look-up's (`quietWhere`)
   readonly headed: number; // 1 once its entries' tasks stand for it (`headedWhere`)
@@ -798,8 +888,8 @@ type Stored<R extends LightFacts> = Omit<R, "listed" | "follow"> & {
 // How long every task's facts, read for a set (`everyTask`), stay after the
 // last read that used them, in ms: past the pauses of someone typing.
 const KEPT_FOR = 60_000;
-// How many waiting downloads a press on Pause or Resume brings in line before
-// it tells of them.
+// How many waiting downloads a press on Pause or Resume, or a paste's edit,
+// brings in line before it tells of them.
 const TOLD_TOGETHER = 64;
 // `LightRow`'s columns, by name, so a set's read names each.
 const lightColumns = Object.keys({
@@ -836,6 +926,8 @@ const lightColumns = Object.keys({
   profile: 0,
   profile_own: 0,
   profile_site: 0,
+  profile_line: 0,
+  silent_clip: 0,
   covered: 0,
   unticked: 0,
 } satisfies Record<keyof LightRow, 0>);
@@ -893,7 +985,8 @@ export const toldOf = (shown: ReadonlyArray<Removable>, now: ReadonlyArray<Remov
 interface Follow {
   readonly id: string;
   readonly profile: string;
-  readonly site: 0 | 1; // its profile is its link's site's (`profile_site`)
+  readonly site: 0 | 1; // its profile is one a line gave its link (`profile_site`)
+  readonly line: LightRow["profile_line"];
 }
 // What the pause rule reads of a task (`heldIn`).
 interface WantRow {
@@ -901,6 +994,12 @@ interface WantRow {
   readonly want: string | null;
   readonly want_at: number | null;
   readonly ended: number | null;
+}
+// The downloads an add's pause holds by the one pause rule, and which of
+// them have a walk that may list through it (`stampedOf`).
+interface HeldByAdd {
+  readonly ids: ReadonlyArray<string>;
+  readonly stamped: ReadonlySet<string>;
 }
 // Inside `toldOnce`: the adds whose pause its writes moved a download into or
 // out of, the pastes whose links are told of another's change, and the lists
@@ -913,6 +1012,10 @@ interface ToTell {
 const ToldOnce = Context.Reference<ToTell | undefined>("arroxy/tasks/ToldOnce", {
   defaultValue: () => undefined,
 });
+// Of how many of a person's latest adds a profile they mostly pick is worked
+// out, and how few say nothing yet (`usualProfile`).
+const PICKS = 20;
+const ENOUGH = 10;
 // The client an add names that no client made: the core's own, which only
 // a download brought over from old Arroxy has (`addEarlier`).
 const BROUGHT = "core";
@@ -924,6 +1027,7 @@ interface AddRow {
   readonly profile_named: number; // 1 when the add or an edit of it named its profile
   readonly language: string | null;
   readonly choices: string | null;
+  readonly choices_at: number | null; // when they were last written
   readonly saved: string | null; // `Saved`, the add layer's
   readonly facts: string;
   readonly device: string | null;
@@ -962,7 +1066,15 @@ interface WorkFolder {
   readonly made_by: string;
   readonly folder: string | null;
   readonly library_type: string | null;
+  readonly moving: string | null; // `Moving`
 }
+// Where a work folder goes (migrations/moved-work.ts).
+interface Moving {
+  readonly folder: string;
+  readonly to?: string;
+}
+const movingOf = (w: { readonly moving: string | null } | undefined) =>
+  parse<Moving>(w?.moving ?? null);
 
 // The orders a task set is listed in (contract `Sort`), the others refused
 // as not built.
@@ -1019,7 +1131,12 @@ export interface Trouble {
 export interface Troubled {
   readonly trouble: Trouble;
   readonly until?: string;
+  readonly why?: string; // a `sign_in` hold's
 }
+// The reason all of a trouble's tasks give so far (`Group.why`): `had` of the
+// `count` before `next`, none once two differ.
+const sharedWhy = (had: string | undefined, count: number, next: string | undefined) =>
+  count === 0 || had === next ? next : undefined;
 const troubleAbout = ["site", "tool", "path", "route", "resource", "engine"] as const;
 // A start time is what its hold is about, so adds with different times wait
 // under rows of their own.
@@ -1049,7 +1166,15 @@ export const troubleOf = (state: {
   return {
     trouble: { of: "hold", code: hold.code, ...holdAbout(hold) },
     ...(hold.until === undefined ? {} : { until: hold.until }),
+    ...(hold.code === "sign_in" ? whyOf(hold.params) : {}),
   };
+};
+// A refused link's is one reason, whether or not its site has a sign-in.
+const whyOf = (params: unknown) => {
+  const why = (params as { readonly why?: unknown } | undefined)?.why;
+  return typeof why !== "string"
+    ? {}
+    : { why: why === "link_refused_signed_in" ? "link_refused" : why };
 };
 // Whether a hold's fixes sign in to a site, so follow where its sign-in comes from.
 const offersSignIn = (h: Hold) =>
@@ -1116,6 +1241,7 @@ export interface TaskWhere {
   readonly quietLookUp?: boolean;
   readonly listTask?: boolean;
   readonly failure?: ReadonlyArray<string>;
+  readonly notice?: ReadonlyArray<string>;
   readonly profile?: ReadonlyArray<string>;
   readonly versions?: "older";
   readonly reach?: string;
@@ -1161,6 +1287,7 @@ export const taskWhereFields = new Set([
   "quietLookUp",
   "listTask",
   "failure",
+  "notice",
   "profile",
   "versions",
   "reach",
@@ -1267,6 +1394,7 @@ export interface AddPatch {
   readonly restore?: true;
   // Remember for its sites (contract, `AddW`).
   readonly remember?: true;
+  readonly inheritProfile?: true;
   // Its tasks' speed limit, null to clear it (contract, `AddW`).
   readonly speedLimit?: number | null;
   // Its schedule, of which the core acts on `once` and its start time
@@ -1324,9 +1452,15 @@ type Outcome =
       readonly playback?: PlaybackPaths;
       // Back on a list's task: the entries under it that keep their values.
       readonly readersNotMade?: ReadonlyArray<readonly [string, ReadonlyArray<NotMade>]>;
+      readonly anew?: true; // Download again makes what `notMade` names
       readonly startedFixed?: boolean; // use current: a choice it moved is fixed here
       readonly kept?: boolean; // use current: its old names kept, the new ones too long
-      readonly rework?: boolean; // a done task's change that rework makes, offered, not run
+      // A done task's change that rework makes, offered, not run: the choices
+      // it says again, since a rework fetches subtitles only for an edit
+      // about them.
+      readonly rework?: Obj;
+      // The result whose missing file keeps that remake from being offered.
+      readonly lostFile?: string;
       // Parts of the patch skipped while others applied, such as Try now
       // beside a want on a task no hold of which Try now passes.
       readonly partSkips?: ReadonlyArray<{
@@ -1501,7 +1635,7 @@ export const splitChoices = (patch: Obj | null) => {
 // or is replaced leaving no file in it (`settleEmpty`; a hold that lifts
 // sooner keeps them, `offerIn`), and when the task ends other than done with no files to
 // carry; a restart keeps only the fetch's, while its files carry, but for a
-// choice it read as off.  An action's copy, which fetches nothing, loses what its pass read when that
+// choice it read as off, and the stereo that came (`KEPT`).  An action's copy, which fetches nothing, loses what its pass read when that
 // pass stops or holds with no complete file (`unreadByPass`).
 // Why: a fetch held in a cooldown before its first byte can still change
 // its quality.
@@ -1512,8 +1646,25 @@ const startedSteps = (t: TaskRow): StartedSteps =>
   {};
 // Names a change couldn't fit past `begin` keep what they were, as the
 // core's started value under `kept`, with the source they had: by choice,
-// `{value, source}`.
+// `{value, source}`.  So does the stereo a download takes once its surround
+// sound won't come (`takeStereo`), which holds with no file here too; a restart
+// drops it, but where the stereo came whole.
 const KEPT = "kept";
+const CHANNELS = "quality.channels";
+// Whether `files` hold stereo of a sound track `offer` has in surround too.
+const holdsStereo = (
+  offer: Offer,
+  files: ReadonlyArray<{ readonly format: string; readonly parts: ReadonlyArray<string> }>,
+): boolean => {
+  const surround = offer.formats.filter((f) => (f.channels ?? 0) > 2);
+  const sounds = offer.parts.filter(
+    (p) => p.kind === "sound" && surround.some((f) => f.carries.includes(p.id)),
+  );
+  return files.some(
+    (file) =>
+      !surround.some((f) => f.id === file.format) && sounds.some((p) => file.parts.includes(p.id)),
+  );
+};
 type Kept = { readonly [key: string]: { readonly value: unknown; readonly source: Source } };
 const keptOf = (t: TaskRow) => (startedSteps(t)[KEPT] ?? {}) as Kept;
 // The started values; `kept: false` leaves the kept names out, as a fit of
@@ -1540,6 +1691,7 @@ const stepOfReader: Partial<Record<Reader, string>> = {
   subtitles: "subtitles",
   thumbnail: "thumbnail",
   segments: "segments",
+  lyrics: "lyrics",
   pass: "pass",
   deliver: "deliver",
 };
@@ -1585,6 +1737,7 @@ const readerSteps: Readonly<Record<Reader, StepKind | "main">> = {
   subtitles: "subtitles",
   thumbnail: "thumbnail",
   segments: "segments",
+  lyrics: "lyrics",
   pass: "pass",
   own: "output",
   deliver: "deliver",
@@ -1608,8 +1761,10 @@ const placeOfStep = (k: StepKey): number =>
         probe: 0,
         fetch: 1,
         subtitles: 2,
+        move: 2,
         thumbnail: 2,
         segments: 2,
+        lyrics: 2,
         pass: 3,
         split: 4,
         deliver: 5,
@@ -1624,9 +1779,16 @@ const ownStepsOf = (plan: Plan): ReadonlyArray<StepKey> => {
   return [...new Set([...made, ...outputKeys])].map((k) => `output:${k}` as const);
 };
 
+// Whether `o` is the task's main output, which Library records as its
+// media: the media's own, or a transcript task's transcript.  What decides it
+// is the output's required flag, never what it is made from.
+const isMainOutput = (plan: Plan, o: PlannedOutput): boolean =>
+  o.output === "media" || (plan.made === "transcript" && o.required);
+
 // The main output's step: its fetch, or a subtitles-only task's subtitles.
 export const mainStepOf = (plan: Plan): StepKey =>
-  plan.steps?.find((x) => x.main)?.step ?? (plan.made === "subtitles" ? "subtitles" : "fetch");
+  plan.steps?.find((x) => x.main)?.step ??
+  (plan.made === "subtitles" || plan.made === "transcript" ? "subtitles" : "fetch");
 // The slot role a step's request takes (sites.ts, `resourceOf`): the main
 // output's step fetches as the main one, whatever the epoch, a rework's or
 // an action's included, so its hold and its record's `resource` agree.
@@ -1692,6 +1854,7 @@ const readerKind: Partial<Record<Reader, StepKey>> = {
   subtitles: "subtitles",
   thumbnail: "thumbnail",
   segments: "segments",
+  lyrics: "lyrics",
   pass: "pass",
   deliver: "deliver",
   probe: "probe",
@@ -1703,6 +1866,9 @@ const readerKind: Partial<Record<Reader, StepKey>> = {
 interface Ctx {
   readonly steps: StartedSteps;
   readonly files: boolean;
+  // Those of its main output are whole and nothing reads or moves them now
+  // (`movable`), so they go along to a folder picked.
+  readonly movable?: true;
   // A done task's result is one it made, which rework alone remakes; a
   // duplicate's is another task's.
   readonly owns?: boolean;
@@ -1712,7 +1878,9 @@ interface Ctx {
   // Its media was delivered this epoch: what is left goes beside its files.
   readonly delivered?: boolean;
   readonly plan?: Plan;
-  readonly running?: (step: "fetch" | "subtitles" | "thumbnail" | "segments" | "pass") => boolean;
+  readonly running?: (
+    step: "fetch" | "subtitles" | "thumbnail" | "segments" | "lyrics" | "pass",
+  ) => boolean;
   // Unended, still looking up what its input is: nothing has started and no
   // answer beyond item or list decided it, so item or list may still move
   // the look-up (`lookUpAgain`). Past that it is fixed.
@@ -1760,18 +1928,33 @@ const switches = (key: string) => key.startsWith("extras.") || key === "sponsorB
 // open; an archive's files take its mark on as it is unpacked.
 const checkedOnOpening: ReadonlySet<string | undefined> = new Set(["app", "disk_image", "archive"]);
 
-// The site's chapters as a result's file holds them: shifted and trimmed to
-// the stretches its cut kept (a part's included), else, for a record from
-// before they were recorded, to the ones its segments asked for.  Every end
-// known, since a ranged file's own length says none.
-const chaptersHeld = (offer: Offer, record: ResultRecord | undefined): ReadonlyArray<Chapter> => {
-  if (offer.chapters === undefined) return [];
+// The choices a finished file's subtitles follow, whose edit fetches those it lacks.
+const aboutSubtitles = (key: string) => key === "embed.subtitles" || key.startsWith("subtitles.");
+// Whether a remake takes a finished file's subtitles out: Embed subtitles is
+// off, or the edit that asks for it set their languages to none (`none`).  A
+// plan's `embed.subtitles` is false too where the site offers no track to put
+// in: the file then keeps what it has.  So it does under a list or a profile
+// that names no languages for what comes next, whose edit offers no remake.
+const takesSubtitlesOut = (plan: Plan, none: boolean | undefined) =>
+  none === true ||
+  (plan.choices["embed.subtitles"] ?? plan.inactive?.["embed.subtitles"]?.choice)?.value === false;
+
+// The stretches of the item a result's file holds, where it was cut: those
+// its cut kept (a part's included), else, for a record from before they were
+// recorded, the ones its segments asked for.
+const stretchesHeld = (offer: Offer, record: ResultRecord | undefined) => {
   const cutBefore = record?.cut?.segments;
-  const keptBefore =
+  return (
     record?.cut?.kept ??
-    (cutBefore === undefined ? undefined : keptStretches({ segments: cutBefore }, offer.duration));
-  return shiftChapters(filledChapters(offer.chapters, offer.duration), keptBefore);
+    (cutBefore === undefined ? undefined : keptStretches({ segments: cutBefore }, offer.duration))
+  );
 };
+// The site's chapters as a result's file holds them.  Every end known, since
+// a ranged file's own length says none.
+const chaptersHeld = (offer: Offer, record: ResultRecord | undefined): ReadonlyArray<Chapter> =>
+  offer.chapters === undefined
+    ? []
+    : shiftChapters(filledChapters(offer.chapters, offer.duration), stretchesHeld(offer, record));
 // A pass's record with the shape its cover was cropped to, which a pass
 // reports only as embedded.
 const withShape = (record: ResultRecord, square: boolean | undefined): ResultRecord =>
@@ -1779,15 +1962,32 @@ const withShape = (record: ResultRecord, square: boolean | undefined): ResultRec
     ? { ...record, embedded: { ...record.embedded, square: true } }
     : record;
 // What a done task's rework remakes: its container, embedding, SponsorBlock,
-// and the picture's codec, which Convert makes from the delivered file.
+// and the picture's codec and frame rate, which Convert makes from the
+// delivered file.
 const reworked = (key: string) =>
   key === "container.video" ||
   key === "container.audio" ||
   key === "quality.codec" ||
+  key === "quality.frameRate" ||
   key === "convert.missing" ||
   key.startsWith("embed.") ||
   key === "cover.shape" ||
   key.startsWith("sponsorBlock.");
+
+// The choices a file that is had was made by, which only making it anew
+// changes: what `begin`, the fetch, its pass and the delivery first read.
+const byMedia: ReadonlySet<Reader | undefined> = new Set([
+  "begin",
+  "fetch",
+  "segments",
+  "pass",
+  "deliver",
+]);
+const madeByMedia = (key: string) => key !== "duplicates" && byMedia.has(readerOf(key));
+
+// The choices a downloaded part fixes until Start over.
+const fixedByFiles = (key: string) =>
+  readerOf(key) === "fetch" || key === "folder" || key === "libraryType";
 
 // Whether an edit to `key` changes it on the task now, and how
 // (ARCHITECTURE.md, Tasks, "Whether a choice can still change"): before
@@ -1852,29 +2052,70 @@ export const editabilityOf = (state: TaskState, key: string, ctx: Ctx): Editable
     return { code: "at_retry" };
   return ended && !(l.files && listFileChoice(key)) ? { code: "at_retry" } : own;
 };
+// The choices of which subtitles a video with them inside holds.
+const picksSubtitles = (key: string) =>
+  key === "subtitles.languages" || key === "subtitles.tracks" || key === "subtitles.sources";
+// Whether a file can't be remade since what it holds is not, or can't be told
+// to be, what was delivered: an action on it fails with one code for both.
+const notDelivered = (why: string) => why === "changed" || why === "unread";
+// Those that only Convert carries out on a finished file.
+const byConvert = (key: string) =>
+  key === "quality.codec" || key === "quality.frameRate" || key === "convert.missing";
+// A choice's value, undefined where it is set to nothing.
+const setTo = (key: string, v: unknown) =>
+  v == null || isNone(key, v) || (Array.isArray(v) && v.length === 0) ? undefined : v;
+// What a finished file was made with, of the choices a rework remakes it by
+// (Library's `ResultRecord`, `made`): as its run read them, never a value set
+// once their step had started; and which of them the download's own choices
+// (`own`) give.
+const fileMadeWith = (
+  t: TaskRow,
+  plan: Plan,
+  own: ReadonlyArray<string>,
+): Pick<ResultRecord, "made" | "madeOwn"> => {
+  const steps = startedSteps(t);
+  const started: Obj = Object.assign({}, ...Object.values(steps));
+  const made = Object.fromEntries(
+    Object.entries(plan.choices).flatMap(([k, c]) => {
+      const tooLate = !switches(k) && !(k in started) && (readerStep(k) ?? "") in steps;
+      return (reworked(k) || picksSubtitles(k)) && !tooLate && setTo(k, c.value) !== undefined
+        ? [[k, c.value] as const]
+        : [];
+    }),
+  );
+  return nonEmpty(made) === undefined
+    ? {}
+    : { made, madeOwn: own.filter((k) => reworked(k) || picksSubtitles(k)) };
+};
+// Whether a run's steps started to make a video with its subtitles inside.
+const embedsSubtitles = (steps: StartedSteps) =>
+  Object.values(steps).some((s) => (s as Obj | undefined)?.["embed.subtitles"] === true);
 const ownEditability = (state: TaskState, key: string, ctx: Ctx): Editable | undefined => {
-  const reader = readerOf(key);
   const fixed = (why: Why): Editable => ({ code: "fixed", params: { why } });
-  const byFiles = reader === "fetch" || key === "folder" || key === "libraryType";
+  const byFiles = fixedByFiles(key);
   // A remake stays the sort its add gave it: an edit can't turn it into a
   // cut of the whole file, so what isn't packaging is fixed.
   if (ctx.remake === true && state !== "done" && !packagesOnly(key)) return fixed("outcome");
+  const goesAlong = key === "folder" && ctx.movable === true;
   if (state === "failed" || state === "cancelled")
-    return ctx.files && byFiles ? fixed("downloaded_part") : { code: "at_retry" };
+    return ctx.files && byFiles && !goesAlong ? fixed("downloaded_part") : { code: "at_retry" };
   if (state === "done")
     return reworked(key)
       ? ctx.owns === false
         ? fixed("delivered")
         : { code: "rework" }
-      : key.startsWith("extras.") || key.startsWith("subtitles.")
-        ? { code: "at_retry" }
-        : fixed("delivered");
+      : picksSubtitles(key) && ctx.owns !== false && embedsSubtitles(ctx.steps)
+        ? { code: "rework" }
+        : key.startsWith("extras.") || key.startsWith("subtitles.")
+          ? { code: "at_retry" }
+          : fixed("delivered");
   // Names kept past `begin` hold until a restart.
   if (key in ((ctx.steps[KEPT] ?? {}) as Kept)) return fixed("started");
   // Item or list is read by the look-up alone: once a step has started or an
   // answer decided the task, it is the one it is until a Retry.
   if (key === "itemOrList") return ctx.lookUp === true ? { code: "changes_now" } : fixed("started");
   if (ctx.delivered === true && key === "folder") return fixed("delivered");
+  if (goesAlong) return { code: "changes_now" };
   const ends =
     ctx.plan === undefined || ctx.running === undefined
       ? undefined
@@ -1888,10 +2129,28 @@ const ownEditability = (state: TaskState, key: string, ctx: Ctx): Editable | und
     };
   }
   if (ends?.code === "changes_now" || switches(key)) return { code: "changes_now" };
+  // The folder and the library type are its work folder's while that holds
+  // files, as after a Retry that keeps them, before its own `begin`.  Not a
+  // list's, whose edit is for the downloads under it.
+  const kept = ctx.files && ctx.list === undefined && (key === "folder" || key === "libraryType");
   const step = readerStep(key);
-  if (step === undefined || !(step in ctx.steps)) return { code: "changes_now" };
-  return ctx.files && byFiles ? fixed("downloaded_part") : fixed("started");
+  if (step === undefined || !(step in ctx.steps || kept)) return { code: "changes_now" };
+  // Its media delivered, what it holds are its extras', which starting over
+  // would drop for nothing.
+  return ctx.files && byFiles && ctx.delivered !== true
+    ? fixed("downloaded_part")
+    : fixed("started");
 };
+
+// A result as its task shows it (contract `MadeResult`), from Library's `newestOf`.
+const madeResultView = (made: NonNullable<Effect.Success<ReturnType<Library["newestOf"]>>>) => ({
+  ref: { _tag: "result", id: made.id },
+  state: made.state,
+  ...(made.size === undefined ? {} : { size: made.size }),
+  ...(made.images === undefined ? {} : { images: made.images }),
+  ...(made.imagesSize === undefined ? {} : { imagesSize: made.imagesSize }),
+  ...(made.media === undefined ? {} : { media: made.media }),
+});
 
 // A task's state as an answer that lists tasks (`add`'s, `wait`'s) shows
 // it, the contract's ListedTaskState (records.ts): an unended one's wait
@@ -2002,9 +2261,16 @@ const factsOf = (
   pausedBy: pausedOf(t, a, q),
   failure: t.failure_code ?? undefined,
   ...(isListTask(t) ? { list: true } : {}),
+  ...(t.wf === null &&
+  t.rework === null &&
+  t.media_delivered === 0 &&
+  t.made_before === 0 &&
+  addsToOf(t) === undefined
+    ? { unstarted: true }
+    : {}),
   ...(t.quiet === 1 ? { quiet: true } : {}),
   ...(t.quiet === 1 && t.unticked === 1 ? { unticked: true } : {}),
-  // A profile its link's site gave it is no one's pick.
+  // A profile a line gave its link is no one's pick.
   ...(t.profile_own === 1 && t.profile_site === 0 ? { ownProfile: true } : {}),
   ...more,
 });
@@ -2032,12 +2298,13 @@ const speedLimitOf = (
 };
 
 // Which profile a link gets (ARCHITECTURE.md, Adds and subscriptions,
-// "Which profile a link gets"): the add's own pick, else its link's site's,
-// else the device's, resolved per link when the add is made and kept on
-// it (`profilesFor`).  Where it came from is what was stored, but a pick
-// equal to what the link's site remembers is the site's, since the site's
-// profile is then the one that shows.
-type ProfileFrom = "download" | "site" | "yours";
+// "Which profile a link gets"): the add's own pick, else the one its line
+// gives (link-profiles.ts), resolved per link when the add is made and kept
+// on it (`profilesFor`).  Where it came from is what was stored: a profile
+// an add names is always a pick, which no line replaces, though a record
+// says it by its line where a site's or a kind's gives the same one
+// (`fromOf`).
+type ProfileFrom = "download" | LineName;
 // An add's Remember met a removed profile, which no site keeps: the add's
 // transaction rolls back.
 class RememberRemoved {
@@ -2240,6 +2507,25 @@ const resultOf = (t: { readonly input: string }): string | undefined => {
   const i = parse<{ _tag?: string; id?: string }>(t.input);
   return i?._tag === "result" ? i.id : undefined;
 };
+// The result a task only adds what its item's link has to.  Its add's input
+// is that result, its own the link, which it asks the site about, with the
+// result noted beside it (`addsTo`), which no client is shown.
+const addsToOf = (t: { readonly input: string }): string | undefined =>
+  parse<{ addsTo?: string }>(t.input)?.addsTo;
+/**
+ * The output a finished task's Open and Show in folder are about, by its
+ * record's summary: what it made, so for one that only adds a transcript to a
+ * result, the transcript, never the file it stands beside.
+ */
+export const leadOutput = (
+  summary: { readonly link: string; readonly did?: ReadonlyArray<string> | undefined } | undefined,
+): "media" | "transcript" =>
+  summary?.did?.includes("make_transcript") === true ? "transcript" : "media";
+const inputShown = (t: { readonly input: string }): Obj | undefined => {
+  const { addsTo: _, ...shown } = parse<Obj>(t.input) ?? {};
+  return shown;
+};
+const isDuplicate = (code: unknown) => (duplicateNotices as ReadonlyArray<unknown>).includes(code);
 // Whether a task's rework is an action's remake of its result: a task of its
 // own, ending as any, not a done task's rework epoch.  `remakesWhere` asks
 // the same in SQL.
@@ -2300,6 +2586,9 @@ const linkStateOf = (t: TaskRow): LinkState => parse<LinkState>(t.link_state) ??
 const asksLink = (t: TaskRow) => linkStateOf(t).asks === true;
 // The link it goes on from: its own, or the new one that took its place.
 const linkNow = (t: TaskRow) => linkStateOf(t).link ?? inputUrl(t);
+// The link that is its own whatever becomes of one on trial (`givenLink`).
+const ownLinkOf = (t: TaskRow, s: LinkState) =>
+  (s.tries === undefined && s.was !== undefined ? s.was.link : s.link) ?? inputUrl(t);
 // The size an offer of one file says it has.
 const fileSize = (o: Offer | undefined) => o?.formats[0]?.size;
 // The task's first probe, while it runs this epoch.
@@ -2353,25 +2642,45 @@ const choicesReachOf = (t: TaskFacts, takesItsList: boolean) =>
   isListTask(t) || (!probed(t) && takesItsList) ? "entries" : !probed(t) ? "unknown" : "task";
 
 const PROGRESS_EVERY = 200_000; // µs between a task's progress events
+const WALK_TOLD_EVERY = 5_000_000; // µs between two tellings that a list's look-ups go on
 const REMOVE_DONE_AFTER = 5_000_000; // µs from a task's done end to its removal
 // The most sets' reaches this start holds, and the keys they may hold in
 // all (`keepReach`).  Beside them, those a live watch last sent are
 // pinned, counting against neither limit (`liveActions`).
 const KEEP_REACHES = 1_000;
-// How often a task whose end couldn't be written looks whether the database
-// takes a write again (`failOrWait`), and the longest it waits, in ms.
+// How often a task something couldn't be written of, such as its end or an
+// answer, looks whether the database takes a write again (`waitToWrite`),
+// and the longest it waits, in ms.
 const WRITE_AGAIN = 30_000;
 const WRITE_AGAIN_MOST = 3_600_000;
 const KEEP_KEYS = 200_000;
 const FOUND_FOR = 60_000_000; // µs a hold may last for its step to keep the folder its look found (`offer`)
+// How a list with more than `LONG_WALK` entries to look up catches up with
+// its look-ups that ended (`advanceOwed`): it waits `CATCH_UP_SHARE` times as
+// long as it took the last time, at most `CATCH_UP_WITHIN` ms.
+const LONG_WALK = 256;
+const CATCH_UP_SHARE = 3;
+const CATCH_UP_WITHIN = 500;
 const START_NOW_EXTRA = 3; // how far past the network's and probe's slots Start now and the question lane run
-// How many new tasks are readied with the thread held (`readiedTogether`),
-// and how many turns others then get before the next ones: one read of a long
-// queue takes hundreds, so with a turn a chunk it would wait out the list.
+// How many plans of links not looked up yet are kept (`keptBlind`): those of
+// a few pastes, each with a few sorts of link.
+const BLIND_KEPT = 64;
+// How many new tasks are readied with the thread held (`readiedTogether`), or
+// told of, and how many turns others then get before the next ones: one read of
+// a long queue takes hundreds, so with a turn a chunk it would wait out the
+// list.
 // Smaller chunks answer no sooner and ready a long list later, since the
 // dispatcher looks over every step between them.
 const READY_CHUNK = 64;
 const READY_TURNS = 256;
+// How many tasks, or adds, a read of them all takes with the thread held
+// (`everyTask`): from a disk of a hundred reads a second about a third of a
+// second, where a client waits ten for an answer.
+const EVERY_PART = 64;
+// How many turns others get before the first count of the queue works out the
+// place of each task it doesn't know (`queueView`).  With 1,000 waiting, 8
+// took a tenth longer, and 128 gained nothing more.
+const COUNT_TURNS = 32;
 
 // A task's work folder, hidden inside the folder it delivers to, which no
 // other task touches.  Why: the folder hold and the room check watch one
@@ -2391,6 +2700,21 @@ const READY_TURNS = 256;
 // run again, makes its next one under this name and a number
 // (`newWorkFolder`).
 const workPathOf = (folder: string, task: string) => path.join(folder, `.arroxy-${task}`);
+
+// A made file's tracks, each one its pass kept as the record before said it
+// was, but for those the pass left out (`without`).
+const stillKnown = (
+  made: ReadonlyArray<EmbeddedSubtitle>,
+  before: ReadonlyArray<EmbeddedSubtitle>,
+  without: ReadonlyArray<string>,
+): ReadonlyArray<EmbeddedSubtitle> => {
+  const left = before.filter((h) => !without.includes(h.language));
+  return made.map((s) => {
+    if (s.site === true) return s;
+    const i = left.findIndex((h) => takesLanguage(s.language, h.language));
+    return i < 0 ? s : left.splice(i, 1)[0]!;
+  });
+};
 
 export const makeTasks = (
   sql: SqlClient.SqlClient,
@@ -2412,11 +2736,15 @@ export const makeTasks = (
     readonly unused: (site: string) => Effect.Effect<boolean>;
     // Where its sign-in comes from, which a fix for it follows.
     readonly fixSourceOf: (site: string) => Effect.Effect<FixSource>;
+    // Whether it works and names an account.
+    readonly withAccount: (site: string) => Effect.Effect<boolean>;
     // The ways in beside its fix that need no Explore.
     readonly offersOf: (site: string) => Effect.Effect<ReadonlyArray<Obj>>;
   },
 ) => {
   const files = env.files;
+  const toLog: Log["tell"] = env.tell ?? (() => Effect.void);
+  const offParts = partsOff(env.off ?? []);
   // A task held on another shows that task's moves and who moves it next.
   // `waiting`: by task, the tasks whose step got such a hold on
   // it, while that is its last hold; `shown`: what their holds last showed
@@ -2432,6 +2760,8 @@ export const makeTasks = (
   // New tasks being readied (`readiedTogether`): a change of one waits
   // for their batch, which logs it.
   const readying = new Set<string>();
+  // Tasks a Pause takes out of line before it tells of them (`outOfLine`).
+  const leaving = new Set<string>();
   const tell = (k: string, told: ReadonlySet<string>): Effect.Effect<void> =>
     Effect.gen(function* () {
       const waiters = waiting.get(k);
@@ -2482,6 +2812,8 @@ export const makeTasks = (
   // dropped and that changes again never gets back a number it had.  It is
   // on db.ts' `mark` order, so a read tells whether its view holds a change.
   const changes = new Map<string, number>();
+  // Marks a change of the task stored but told of later (`changes`).
+  const changedNow = (id: string) => Effect.map(mark, (at) => void changes.set(id, at));
   // Whether a value worked out now may be kept under `at`, the task's change
   // number read before working it out: what it read holds every change
   // marked up to `at`, and nothing that may roll back.  A snapshot's view
@@ -2522,23 +2854,33 @@ export const makeTasks = (
           }),
         ),
     ).pipe(Effect.orDie);
+  const linkItemOf = (i: ItemKey) => JSON.stringify([i.site, i.id]);
+  // What a new task, an add's or a list's entry's, keeps of its link as
+  // `link_item` (link-items.ts): the item it names, and '' where it names none.
+  const linkItemIn = (input: unknown) => {
+    const url = (input as { readonly url?: unknown }).url;
+    const r = typeof url === "string" ? sites().rules.recognize(url) : undefined;
+    return r?._tag === "link" && r.item !== undefined ? linkItemOf(r.item) : "";
+  };
   // The look-up adds whose verdict names one of `items` (keys as
   // `itemKeyOf` gives them), by item, with their task: each quiet
   // top-level task waiting for its add's Download (`waitingTask`, a failed
   // one included) by the item its record's in-Downloads verdict judges, a
   // link naming an item as its probe keyed it and one naming both as its
   // link reads, whether or not it takes its list.  Read through the item
-  // index, and `tasks_tasks_unkeyed` for the tasks no probe keyed yet, which
-  // hold a link naming both that takes its list; never a scan of every task,
-  // so each index is named: SQLite can't use the item index for a list of
-  // pairs, and reads every pasted link's task instead.
+  // index and, for the tasks no Download covers yet, through the item their
+  // link names (`link_item`), since no probe may have keyed one, or keyed one
+  // naming both as its list; where an older core noted none, by reading each
+  // unkeyed link of the look-up adds (`tasks_adds_look_ups`).  Never a scan of
+  // every task, so each index is named: SQLite can't use the item index for a
+  // list of pairs, and reads every pasted link's task instead.
   const lookUpsOf = (items: ReadonlySet<string>) =>
     Effect.gen(function* () {
       const by = new Map<string, Array<{ readonly id: string; readonly key: string }>>();
       if (items.size === 0) return by;
       const keys = [...items].map((k) => {
         const i = itemOfKey(k);
-        return [i.site, i.id];
+        return [i.site, i.id, linkItemOf(i)];
       });
       const rows = yield* sql.unsafe<{
         id: string;
@@ -2550,15 +2892,24 @@ export const makeTasks = (
         `WITH named(at) AS (
           SELECT i.rowid FROM json_each(?) k CROSS JOIN tasks_tasks i INDEXED BY tasks_tasks_by_item
             ON i.item_site = k.value ->> '$[0]' AND i.item_id = k.value ->> '$[1]'
-          UNION ALL
-          SELECT rowid FROM tasks_tasks INDEXED BY tasks_tasks_unkeyed
-          WHERE item_site IS NULL AND input_index IS NOT NULL
-            AND (ended IS NULL OR end_state = 'failed'))
+          UNION
+          SELECT i.rowid FROM json_each(?) k
+          CROSS JOIN tasks_tasks i INDEXED BY tasks_tasks_by_link_item
+            ON i.link_item = k.value ->> '$[2]' AND i.link_item <> ''
+              AND i.input_index IS NOT NULL
+              AND i.covered IS NULL AND (i.ended IS NULL OR i.end_state = 'failed')
+          UNION
+          SELECT i.rowid FROM tasks_adds a INDEXED BY tasks_adds_look_ups
+          CROSS JOIN tasks_tasks i INDEXED BY tasks_tasks_unread_by_add
+            ON i.add_key = a.key AND i.link_item IS NULL
+              AND i.item_site IS NULL AND i.input_index IS NOT NULL
+              AND i.covered IS NULL AND (i.ended IS NULL OR i.end_state = 'failed')
+          WHERE ${lookUpAdd})
         SELECT t.id, a.key, t.input, t.item_site, t.item_id FROM named
         CROSS JOIN tasks_tasks t ON t.rowid = named.at JOIN tasks_adds a ON a.key = t.add_key
         WHERE +t.input_index IS NOT NULL AND (t.ended IS NULL OR t.end_state = 'failed')
           AND ${lookUpTop} AND ${quietWhere}`,
-        [JSON.stringify(keys)],
+        [JSON.stringify(keys), JSON.stringify(keys)],
       );
       for (const q of rows) {
         const r = sites().rules.recognize(parse<{ url?: string }>(q.input)?.url ?? "");
@@ -2576,8 +2927,8 @@ export const makeTasks = (
   // A look-up's top-level task's change is its add's too: the add's
   // Download sums their questions.  So is another task's of the item a
   // look-up's quiet task names (`lookUpsOf`): whether that item is in
-  // Downloads is part of the look-up's add's record, so its start or end is
-  // the add's change.
+  // Downloads is part of the look-up's add's record and of its task's, their
+  // Download again, so its start or end is a change of both.
   const publishAll = (cs: Iterable<Change>) =>
     Effect.gen(function* () {
       const { log, counted } = yield* changesOf(cs);
@@ -2603,6 +2954,7 @@ export const makeTasks = (
       const counted: Array<string> = [];
       const given = [...cs].filter((c) => c.type !== "task" || !readying.has(c.key));
       const adds = new Set(given.filter((c) => c.type === "add").map((c) => c.key));
+      const lookedUp = new Set<string>(); // the quiet tasks another task's change is one of
       for (const c of given) {
         all.push(c);
         if (c.type !== "task" || c.progress === true) continue;
@@ -2614,17 +2966,24 @@ export const makeTasks = (
       const lookUps = counted.length === 0 ? none : yield* lookUpAddsOf(counted);
       const quiet = yield* lookUpsOf(new Set([...itemsOf.values()].flat()));
       for (const k of counted) {
-        const same = (itemsOf.get(k) ?? []).flatMap((i) => quiet.get(i) ?? []);
-        for (const add of [lookUps.get(k), ...same.filter((q) => q.id !== k).map((q) => q.key)])
+        const same = (itemsOf.get(k) ?? [])
+          .flatMap((i) => quiet.get(i) ?? [])
+          .filter((q) => q.id !== k);
+        for (const q of same) if (!readying.has(q.id)) lookedUp.add(q.id);
+        for (const add of [lookUps.get(k), ...same.map((q) => q.key)])
           if (add !== undefined && !adds.has(add)) {
             adds.add(add);
             all.push({ type: "add", key: add });
           }
       }
+      for (const k of counted) lookedUp.delete(k);
+      for (const key of lookedUp) all.push({ type: "task", key });
       const log = Effect.gen(function* () {
-        for (const k of counted) {
-          const was = changes.get(k) ?? 0;
+        for (const k of [...counted, ...lookedUp]) {
+          // First, since the fiber may give way before it: a change published
+          // meanwhile must be the one `was` names.
           const at = yield* mark;
+          const was = changes.get(k) ?? 0;
           changes.set(k, at);
           const keep = kept(k);
           const place = keep.place ? places.get(k) : undefined;
@@ -2646,10 +3005,15 @@ export const makeTasks = (
   const factsOver = (
     columns: string,
     offer = "LEFT JOIN tasks_offers f ON f.task = t.id AND f.epoch = t.epoch",
-  ) => `SELECT ${lightColumns.map((c) => `t.${c}`).join(", ")}, ${columns}, w.path AS wf, w.volume AS wf_volume, w.folder AS wf_folder, w.library_type AS wf_type,
+  ) => `SELECT ${lightColumns.map((c) => `t.${c}`).join(", ")}, ${columns}, w.path AS wf, w.volume AS wf_volume,
+      coalesce(w.moving ->> '$.folder', w.folder) AS wf_folder, w.library_type AS wf_type,
+      w.moving IS NOT NULL AS wf_moves,
       (SELECT count(*) FROM tasks_outputs o WHERE o.task = t.id AND o.epoch = t.epoch) AS delivered,
       (SELECT count(*) FROM tasks_outputs o WHERE o.task = t.id AND o.epoch = t.epoch
         AND o.output = 'media' AND o.state = 'delivered') AS media_delivered,
+      CASE WHEN t.ended IS NULL AND t.epoch > t.own_from THEN EXISTS (SELECT 1 FROM tasks_outputs o
+        WHERE o.task = t.id AND o.epoch BETWEEN t.own_from AND t.epoch - 1
+          AND o.output = 'media' AND o.state = 'delivered') ELSE 0 END AS made_before,
       ${STATE} AS state, ${quietWhere} AS quiet, ${headedWhere} AS headed,
       f.size IS NOT NULL AS offered, coalesce(f.list, 0) AS found_list,
       (
@@ -2662,7 +3026,8 @@ export const makeTasks = (
           FROM up WHERE up.task IS NOT NULL AND up.depth < 64
             AND NOT EXISTS (SELECT 1 FROM tasks_tasks o WHERE o.id = up.task AND o.profile_own = 1)
         )
-        SELECT json_object('id', p.id, 'profile', p.profile, 'site', p.profile_site)
+        SELECT json_object('id', p.id, 'profile', p.profile, 'site', p.profile_site,
+          'line', p.profile_line)
         FROM up JOIN tasks_tasks p ON p.id = up.task
         WHERE p.profile_own = 1 ORDER BY up.depth LIMIT 1
       ) AS follows
@@ -2694,6 +3059,20 @@ export const makeTasks = (
   // listed its own list is Lists' to say, for those not probed yet.
   const readFacts = (query: string, params: ReadonlyArray<string | number> = []) =>
     Effect.flatMap(sql.unsafe<Stored<TaskFacts>>(query, params), withLists);
+  // A profile this core turns off reads as `settings.profileRead` says, in
+  // place, on every add and task as it is read; what is stored stays.
+  const profileShown = <
+    R extends { readonly profile: string | null; readonly follow?: Follow | undefined },
+  >(
+    r: R,
+  ): R => {
+    if (offParts.builtIns.size === 0) return r;
+    const row = r as { profile: string | null; follow?: Follow | undefined };
+    if (row.profile !== null) row.profile = settings.profileRead(row.profile);
+    if (row.follow !== undefined)
+      row.follow = { ...row.follow, profile: settings.profileRead(row.follow.profile) };
+    return r;
+  };
   // The parts of a stored row the database doesn't say.
   const withLists = <R extends LightFacts>(rows: ReadonlyArray<Stored<R>>) =>
     Effect.map(
@@ -2706,7 +3085,7 @@ export const makeTasks = (
           const row = r as unknown as { listed: boolean; follow: Follow | undefined };
           row.listed = listed.has(r.id);
           row.follow = r.follows === null ? undefined : parse<Follow>(r.follows);
-          return row as unknown as R;
+          return profileShown(row as unknown as R);
         }),
     );
 
@@ -2737,37 +3116,103 @@ export const makeTasks = (
   // snapshot, so inside a write transaction, which sees what no one else does
   // yet.  Let go once no one asked for a while, since they hold a few KB of
   // each task.
+  // Read `EVERY_PART` rows at a time, others let in between, since on a
+  // slow disk a long queue takes longer than a client waits for an answer.
+  // All parts are read in the caller's one view: a task changed, added or
+  // removed meanwhile reads as it stood when the view was fixed, once, and
+  // its event brings it after.  Who asks for the same data while it is read
+  // waits for that read, or reads it itself if that one is broken off.  A
+  // set the database narrows (`select`) is still read in one go.
   interface EveryTask {
     readonly rows: ReadonlyArray<LightFacts>;
     readonly byId: ReadonlyMap<string, LightFacts>;
     readonly adds: ReadonlyMap<string, AddRow>;
   }
-  let lastEvery: { readonly data: object; readonly every: EveryTask } | undefined;
+  // By the data read (`sameData`): what was read, or the read under way.
+  interface EveryRead {
+    readonly under: Deferred.Deferred<EveryTask | undefined>;
+    every?: EveryTask;
+  }
+  let everyOf = new WeakMap<object, EveryRead>();
+  // The rows of `table`, a part at a time, in the order they lie in the file.
+  const inParts = <R>(
+    table: "tasks_adds" | "tasks_tasks",
+    read: (after: number, upTo: number) => Effect.Effect<ReadonlyArray<R>, unknown>,
+  ) =>
+    Effect.gen(function* () {
+      const rows: Array<R> = [];
+      for (let after = 0; ;) {
+        const [part] = yield* sql.unsafe<{ upTo: number | null }>(
+          `SELECT max(rowid) AS upTo FROM (
+            SELECT rowid FROM ${table} WHERE rowid > ? ORDER BY rowid LIMIT ${EVERY_PART})`,
+          [after],
+        );
+        const upTo = part?.upTo ?? undefined;
+        if (upTo === undefined) return rows;
+        rows.push(...(yield* read(after, upTo)));
+        after = upTo;
+        yield* Effect.yieldNow;
+      }
+    });
   const letGo = setTimeout(() => {
-    lastEvery = undefined;
+    everyOf = new WeakMap();
     lastFinished = undefined;
+    selectedOf = new WeakMap();
+    askedOfAdds = new WeakMap();
   }, KEPT_FOR).unref();
-  const everyTask = (kept = false) =>
+  const everyTask = (kept = false): Effect.Effect<EveryTask | undefined, unknown> =>
     Effect.gen(function* () {
       const data = yield* sameData;
       if (data === undefined) return undefined;
-      if (lastEvery?.data === data) {
+      const had = everyOf.get(data);
+      if (had?.every !== undefined) {
         letGo.refresh();
-        return lastEvery.every;
+        return had.every;
       }
       if (kept) return undefined;
-      const rows = asAdded(yield* readLight(withLight));
-      const adds = yield* sql<AddRow>`SELECT * FROM tasks_adds`;
-      const every: EveryTask = {
-        rows,
-        byId: new Map(rows.map((t) => [t.id, t])),
-        adds: new Map(adds.map((a) => [a.key, a])),
-      };
-      lastEvery = { data, every };
-      letGo.refresh();
-      for (const id of keptOffers.keys()) if (!every.byId.has(id)) keptOffers.delete(id);
-      return every;
+      if (had !== undefined) return (yield* Deferred.await(had.under)) ?? (yield* everyTask());
+      // Marked in the step that makes sure of its end, so that no read broken
+      // off leaves a mark the next ones would wait on for good.
+      return yield* Effect.uninterruptibleMask((restore) =>
+        Effect.suspend(() => {
+          if (everyOf.has(data)) return restore(everyTask());
+          const mine: EveryRead = { under: Deferred.makeUnsafe() };
+          everyOf.set(data, mine);
+          return restore(readEvery).pipe(
+            Effect.onExit((exit) => {
+              if (Exit.isSuccess(exit)) {
+                mine.every = exit.value;
+                // Let go of while it was read, it is kept from now on.
+                everyOf.set(data, mine);
+                letGo.refresh();
+              } else if (everyOf.get(data) === mine) everyOf.delete(data);
+              return Deferred.succeed(mine.under, mine.every);
+            }),
+          );
+        }),
+      );
     });
+  const readEvery = Effect.gen(function* () {
+    // The adds first: each task's row looks its add up, by then in memory,
+    // where a look-up of its own would send a hard disk back and forth.
+    const adds = yield* inParts(
+      "tasks_adds",
+      (after, upTo) =>
+        sql<AddRow>`SELECT * FROM tasks_adds WHERE rowid > ${after} AND rowid <= ${upTo}`,
+    );
+    const rows = asAdded(
+      yield* inParts("tasks_tasks", (after, upTo) =>
+        readLight(`${withLight} WHERE t.rowid > ? AND t.rowid <= ?`, [after, upTo]),
+      ),
+    );
+    const every: EveryTask = {
+      rows,
+      byId: new Map(rows.map((t) => [t.id, t])),
+      adds: new Map(adds.map((a) => [a.key, profileShown(a)])),
+    };
+    for (const id of keptOffers.keys()) if (!every.byId.has(id)) keptOffers.delete(id);
+    return every;
+  });
   const asAdded = <T extends LightFacts>(ts: ReadonlyArray<T>) =>
     ts.toSorted(
       (x, y) => x.added - y.added || x.turn_order - y.turn_order || (x.id < y.id ? -1 : 1),
@@ -2876,13 +3321,56 @@ export const makeTasks = (
       return by;
     },
   );
+  // What snapshots have asked of adds, by the data they hold (`sameData`), so
+  // two that hold different data each keep their own.  Each download's record
+  // asks the same of its add, whose row holds every link it was given and
+  // whose pause may hold every one of its downloads, so a paste of thousands
+  // read a record at a time would cost their square.  So is it with a tool's
+  // failures (`failedBy`), which each of them names in its own fixes.
+  interface AskedOfAdds {
+    readonly rows: Map<string, AddRow | undefined>;
+    readonly held: Map<string, HeldByAdd>;
+    readonly failedBy: Map<string, ToolFailures>;
+  }
+  let askedOfAdds = new WeakMap<object, AskedOfAdds>();
+  // `ask`'s answer about add or tool `key`, kept in `kept` for every snapshot of the
+  // same data.  Outside a snapshot it asks each time, since a write's own
+  // transaction may have changed it.  `ask` reads the database alone, and
+  // `key` alone says what it asks.
+  const keptPerData = <A, E>(
+    kept: (asked: AskedOfAdds) => Map<string, A>,
+    key: string,
+    ask: Effect.Effect<A, E>,
+  ) =>
+    Effect.gen(function* () {
+      const data = yield* sameData;
+      if (data === undefined) return yield* ask;
+      let asked = askedOfAdds.get(data);
+      if (asked === undefined) {
+        asked = { rows: new Map(), held: new Map(), failedBy: new Map() };
+        askedOfAdds.set(data, asked);
+      }
+      letGo.refresh();
+      const answers = kept(asked);
+      if (answers.has(key)) return answers.get(key)!;
+      const answer = yield* ask;
+      answers.set(key, answer);
+      return answer;
+    });
   const addRow = (key: string) =>
-    Effect.map(sql<AddRow>`SELECT * FROM tasks_adds WHERE key = ${key}`, (r) => r[0]);
+    keptPerData(
+      (asked) => asked.rows,
+      key,
+      Effect.map(
+        sql<AddRow>`SELECT * FROM tasks_adds WHERE key = ${key}`,
+        (r) => r[0] && profileShown(r[0]),
+      ),
+    );
   const addsOf = (keys: ReadonlyArray<string>) =>
     Effect.map(
       sql<AddRow>`SELECT * FROM tasks_adds
         WHERE key IN (SELECT value FROM json_each(${JSON.stringify([...new Set(keys)])}))`,
-      (rows): ReadonlyMap<string, AddRow> => new Map(rows.map((a) => [a.key, a])),
+      (rows): ReadonlyMap<string, AddRow> => new Map(rows.map((a) => [a.key, profileShown(a)])),
     );
   const queueRow = Effect.map(
     sql<QueueRow>`SELECT want, want_at, want_device, want_client, revision FROM tasks_queue WHERE one = 1`,
@@ -2901,7 +3389,7 @@ export const makeTasks = (
   ) => outs.find((o) => o.output === "media" && o.part === "");
   const workFolderOf = (id: string) =>
     Effect.map(
-      sql<WorkFolder>`SELECT path, volume, made_by, folder, library_type
+      sql<WorkFolder>`SELECT path, volume, made_by, folder, library_type, moving
         FROM tasks_work_folders WHERE task = ${id}`,
       (r) => r[0],
     );
@@ -2945,6 +3433,8 @@ export const makeTasks = (
       if (f === undefined) return yield* Effect.die(`result ${result} has no media file to rework`);
       return yield* workPathNow(f);
     });
+  // Whether a drive is still saving what a fetch of this task left it.
+  const savesOwn = (task: string) => sites().savesIn(workPathOf("", task));
   // A task's work folder as its facts name it, for a read.
   const workPathOfFacts = (t: TaskFacts) =>
     t.wf === null || t.wf_volume === null
@@ -2971,20 +3461,24 @@ export const makeTasks = (
   // Retry still restarts the task.  Worked out from the inputs the add was
   // given, which never change, so removing a task never moves where
   // another's go.
-  const oneInput = (a: AddRow) => (JSON.parse(a.inputs) as ReadonlyArray<unknown>).length === 1;
+  // The last answer is kept by the inputs' text, not by the row: a write that
+  // goes through a paste of thousands reads the add's row afresh for each
+  // link, and would parse every link again each time.
+  const oneInput = (a: AddRow) => {
+    if (a.inputs !== lastInputs.text)
+      lastInputs = {
+        text: a.inputs,
+        one: (JSON.parse(a.inputs) as ReadonlyArray<unknown>).length === 1,
+      };
+    return lastInputs.one;
+  };
+  let lastInputs = { text: "", one: false };
   // Where a task's own edits and answers land: its add's layer when the add
   // has one input and no list added the task, else its own (ARCHITECTURE.md,
   // Lists, "An entry's task").
   const landsOnAdd = (t: TaskRow, a: AddRow) =>
     oneInput(a) ? Effect.map(lists.parentOf(t.id), (p) => p === undefined) : Effect.succeed(false);
 
-  // The profile each of an add's links gets ("Which profile a link gets"),
-  // given the add's own pick (`named`), each link's site (none for an input
-  // that names none) and the device whose profile is the last resort.  The
-  // add's own profile is the pick, else, for an add of one input, its
-  // link's; else the device's, each link whose site remembers one taking
-  // it as its task's own (`own`), so a profile the add names later covers
-  // them all.  `remembered`: what each site remembers.
   // The site an input's link is at, as the site rules read it; none for an
   // input that names no site.
   const siteOfInput = (input: Obj | undefined): string | undefined => {
@@ -2995,49 +3489,188 @@ export const makeTasks = (
   // A task's site: its item's once a probe knows it, else its link's, as its
   // holds name it; none for a task added from a file.
   const siteOfTask = (t: LightRow) => t.item_site ?? siteOfInput(parse<Obj>(t.input));
+  // What an input's link says that a line picks its profile by; none for an
+  // input that is no link.
+  const linkAtOf = (input: Obj | undefined): LinkAt | undefined => {
+    if (input?.["_tag"] !== "link" || typeof input["url"] !== "string") return undefined;
+    const r = sites().rules.recognize(input["url"]);
+    return r._tag !== "link"
+      ? undefined
+      : {
+          site: r.profileSite,
+          ...(r.libraryType === undefined ? {} : { libraryType: r.libraryType }),
+        };
+  };
+  // The profile each of an add's links gets ("Which profile a link gets"),
+  // given the add's own pick (`named`), each link (none for an input that is
+  // no link) and the device whose profile is the last resort.  The add's own
+  // profile is the pick, else, for an add of one input, its link's; else the
+  // device's, each link that another line gives one taking it as its task's
+  // own (`own`), so a profile the add names later covers them all.  `line`:
+  // what each gets with no pick.
   const profilesFor = (
     named: string | undefined,
-    sitesOf: ReadonlyArray<string | undefined>,
+    links: ReadonlyArray<LinkAt | undefined>,
     device: string | undefined,
     oneInputAdd: boolean,
   ) =>
     Effect.gen(function* () {
-      const remembered = yield* settings.siteProfiles(
-        sitesOf.filter((s): s is string => s !== undefined),
-      );
-      const siteOf = (s: string | undefined) => (s === undefined ? undefined : remembered.get(s));
-      const yours = device === undefined ? STARTING_PROFILE : yield* settings.activeProfile(device);
-      const one = oneInputAdd ? siteOf(sitesOf[0]) : undefined;
-      const unnamed =
-        one !== undefined
-          ? {
-              add: one,
-              from: "site" as ProfileFrom,
-              each: [{ profile: one, from: "site" as ProfileFrom, own: false }],
-            }
-          : {
-              add: yours,
-              from: "yours" as ProfileFrom,
-              each: sitesOf.map((s) => {
-                const r = siteOf(s);
-                return r === undefined
-                  ? { profile: yours, from: "yours" as ProfileFrom, own: false }
-                  : { profile: r, from: "site" as ProfileFrom, own: !oneInputAdd };
-              }),
-            };
-      if (named === undefined) return { ...unnamed, remembered };
-      // A pick is the download's own unless it is what each link would get
-      // anyway, as a link's Download names the profile its plan showed: a
-      // link then keeps where its profile came from.
-      const each = unnamed.each.map((e) => ({
+      const lines = yield* settings.linkLines(device);
+      const given = links.map((l) => lineFor(lines, l));
+      const one = oneInputAdd ? given[0] : undefined;
+      const whole = one ?? { profile: lines.yours, from: "yours" as const };
+      if (named === undefined)
+        return {
+          add: whole.profile,
+          from: whole.from as ProfileFrom,
+          each: given.map((g) => ({
+            profile: g.profile,
+            from: g.from as ProfileFrom,
+            line: g,
+            own: !oneInputAdd && g.from !== "yours",
+          })),
+        };
+      // As `fromOf` says it of the add once made.
+      const each = given.map((g) => ({
         profile: named,
-        from: e.profile === named ? e.from : ("download" as ProfileFrom),
+        from: g.profile === named && g.from !== "yours" ? g.from : ("download" as const),
+        line: g,
         own: false,
       }));
-      const froms = new Set(each.map((e) => e.from));
-      const from: ProfileFrom = froms.size === 1 ? [...froms][0]! : "download";
-      return { add: named, from, remembered, each };
+      return { add: named, from: "download" as const, each };
     });
+  // Where an add's profile came from, as its record says it: a pick is a
+  // line's when that line gives it to every one of its links, but for the
+  // device's, which a person picked in place of.
+  const fromOf = (a: AddRow) =>
+    Effect.gen(function* () {
+      if (a.profile_from !== "download") return a.profile_from;
+      const lines = yield* settings.linkLines(a.device ?? undefined);
+      const given = parse<Array<Obj>>(a.inputs)!.map((i) => lineFor(lines, linkAtOf(i)));
+      const froms = new Set(given.map((g) => (g.profile === a.profile ? g.from : undefined)));
+      const [from] = froms;
+      return froms.size !== 1 || from === undefined || from === "yours" ? "download" : from;
+    });
+  // Where the profile a task reads came from.
+  const taskFrom = (
+    t: LightFacts,
+    a: AddRow,
+    known?: LinkLines,
+  ): Effect.Effect<ProfileFrom, unknown> => {
+    const own = t.profile_own === 1 ? { site: t.profile_site, line: t.profile_line } : t.follow;
+    if (own !== undefined)
+      return Effect.succeed(own.site === 1 ? (own.line ?? "site") : "download");
+    // A pick's is worked out from this link alone, as its plan did: never from
+    // every link of a paste, which each of its tasks would then read again.
+    const at =
+      a.profile_from !== "download" || t.input_index === null
+        ? undefined
+        : linkAtOf(parse<Obj>(t.input));
+    if (at === undefined)
+      return a.profile_from === "download" && !oneInput(a) ? Effect.succeed("download") : fromOf(a);
+    const reads =
+      known === undefined
+        ? settings.linkLines(a.device ?? undefined)
+        : Effect.succeed<LinkLines>(known);
+    return Effect.map(reads, (lines) => {
+      const given = lineFor(lines, at);
+      return given.profile === a.profile && given.from !== "yours" ? given.from : "download";
+    });
+  };
+  // Whether a person picked the profile a link's task reads, for this
+  // download alone, which no line then replaces.
+  const picked = (t: LightFacts, a: AddRow) =>
+    t.profile_own === 1 ? t.profile_site === 0 : a.profile_from === "download";
+
+  // What the lines say of a link's task once its look-up found `offer`: its
+  // row as the lines leave it, given as it stands.  Where the profile its
+  // link got takes nothing of an item that holds one kind alone, the line for
+  // that kind gives it another, unless a person picked the profile, or the
+  // line's makes nothing of the item either: its question then stays.  A
+  // picture without sound has no line, and is taken as it is while the one for
+  // pictures is on.  None for a list, an entry, or an action's file, nor once
+  // it started, since files are made under the profile it reads.
+  // `known`: the lines, where the caller has read them for a whole paste.
+  const lined = (t: TaskFacts, a: AddRow, offer: Offer, known?: LinkLines) =>
+    Effect.gen(function* () {
+      if (
+        t.input_index === null ||
+        t.follow !== undefined ||
+        t.started !== null ||
+        offer.list !== undefined ||
+        sourceOf(t) !== undefined ||
+        picked(t, a)
+      )
+        return undefined;
+      const only = onlyLines.some((l) => l === t.profile_line);
+      const base = {
+        ...t,
+        ...(only ? yield* followedOwn(t, a) : {}),
+        silent_clip: 0,
+      };
+      const plan = yield* planOf(base, a, offer);
+      const wrong = plan.wrongKind;
+      // A kind this download's own choices ask for is a pick as well.
+      if (wrong === undefined || plan.kind.layer === "add" || plan.kind.layer === "task")
+        return base;
+      // Looked up again, as on Retry, it keeps the line it was given while
+      // that still takes something, whatever the list says by now.
+      if (only && (yield* planOf(t, a, offer)).wrongKind === undefined) return undefined;
+      const lines = known ?? (yield* settings.linkLines(a.device ?? undefined));
+      const line = onlyLineFor(wrong.kind, wrong.has);
+      const profile = line && lines[line];
+      const to =
+        line !== undefined && profile !== undefined
+          ? {
+              ...base,
+              profile,
+              profile_own: 1,
+              profile_site: 1,
+              profile_line: line,
+              // It may be newer than the versions the task reads.
+              pin: Math.max(t.pin, yield* settings.currentPin),
+            }
+          : lines.pictures !== undefined
+            ? { ...base, silent_clip: 1 }
+            : undefined;
+      return to === undefined || (yield* planOf(to, a, offer)).wrongKind !== undefined ? base : to;
+    });
+  // What the lines give a link's task (`LinkLine`): what they gave it, or
+  // while it hasn't started, what they give in place of a person's pick.
+  const lineOfTask = (t: TaskFacts, a: AddRow, known?: LinkLines) =>
+    Effect.gen(function* () {
+      if (t.input_index === null) return undefined;
+      const at = linkAtOf(parse<Obj>(t.input));
+      if (at === undefined) return undefined;
+      if (!picked(t, a))
+        return { site: at.site, profile: profileOf(t, a), from: yield* taskFrom(t, a, known) };
+      if (t.started !== null || t.ended !== null) return undefined;
+      const lines = known ?? (yield* settings.linkLines(a.device ?? undefined));
+      const given = lineFor(lines, at);
+      const offer = parse<Offer>(t.offer);
+      const line = given.from === "yours" ? null : given.from;
+      const as = { ...t, profile_own: 1, profile_site: 1, profile_line: line };
+      const to = offer && (yield* lined({ ...as, profile: given.profile }, a, offer, lines));
+      return {
+        site: at.site,
+        profile: to?.profile ?? given.profile,
+        from: to?.profile_line ?? given.from,
+      };
+    });
+  // Writes what `lined` made of a task's row, where it differs; says whether it did.
+  const lineUp = (t: TaskFacts, to: TaskFacts) =>
+    to.profile === t.profile &&
+    to.profile_own === t.profile_own &&
+    to.profile_line === t.profile_line &&
+    to.silent_clip === t.silent_clip
+      ? Effect.succeed(false)
+      : Effect.as(
+          sql`UPDATE tasks_tasks SET profile = ${to.profile}, profile_own = ${to.profile_own},
+            profile_site = ${to.profile_site}, profile_line = ${to.profile_line},
+            silent_clip = ${to.silent_clip}, pin = ${to.pin}, revision = revision + 1
+            WHERE id = ${t.id}`,
+          true,
+        );
 
   // ---- The layers a task reads and what the planner knows of it.
 
@@ -3072,7 +3705,9 @@ export const makeTasks = (
   // Settings' layers at the task's pin (or `at`), its add's and its own,
   // and the started values on top, kept names included unless `noKept`.
   // An entry's task reads its list task's layers through `forEntry`
-  // (ARCHITECTURE.md, Lists, "An entry's task").
+  // (ARCHITECTURE.md, Lists, "An entry's task").  A task that only adds to a
+  // result reads its add's choices and its own alone: a profile or the
+  // defaults say how to download, and it asks or leaves out nothing for them.
   const layersOf = (
     t: TaskFacts,
     a: AddRow,
@@ -3105,7 +3740,12 @@ export const makeTasks = (
         list: chain.map((c) => c.own),
         task: at.own?.task ?? (yield* storedLayerOf(t.id, t)),
       });
-      const mine = layersFrom(s, t, read, at.noKept !== true);
+      const mine = layersFrom(
+        addsToOf(t) === undefined ? s : { types: {} },
+        t,
+        read,
+        at.noKept !== true,
+      );
       if (parent === undefined) return mine;
       const theirs = listedLayers(s, read.add, chain, read.list);
       const listed = forEntry(theirs, parent);
@@ -3168,6 +3808,18 @@ export const makeTasks = (
       const at = (yield* landsOnAdd(t, a)) ? ("add" as const) : ("task" as const);
       return { at, layer: at === "add" ? addLayerOf(a) : yield* storedLayerOf(t.id, t) };
     });
+  // The choices that layer decides: none left as suggested or saved to a profile.
+  const ownChoicesOf = (t: TaskRow) =>
+    Effect.gen(function* () {
+      const a = yield* addRow(t.add_key);
+      if (a === undefined) return [];
+      const { values, saved } = (yield* ownLayerOf(t, a)).layer;
+      return Object.entries(values ?? {}).flatMap(([k, v]) =>
+        decides(k, v) && saved?.[k] === undefined ? [k] : [],
+      );
+    });
+  // Whether the task's own layer makes it a copy (`markCopy`).
+  const copyMarked = (t: TaskRow) => parse<Obj>(t.choices)?.["duplicates"] === "again";
   // Download again's copy: task `t`'s own layer (`ownLayerOf`) with the
   // duplicates choice `again`, so it makes another copy of what it repeats
   // and its record says so; `at`, where that layer is.
@@ -3297,7 +3949,7 @@ export const makeTasks = (
   // itself, which the entry follows (`Follow`) rather than copies; none when
   // neither has one; `null` is Your defaults.
   const entryProfileOf = (l: TaskFacts, given?: string): string | null | undefined => {
-    if (given !== undefined) return given;
+    if (given !== undefined) return settings.profileRead(given);
     return l.profile_own === 1 ? l.profile : l.follow?.profile;
   };
   // What a kept entry's task of list task `id` would make (lists.ts,
@@ -3343,6 +3995,10 @@ export const makeTasks = (
     );
   // The home folders, the add's language, the site rules' library type for
   // the link, the stored pick and the item's key, which names read.
+  const cardsKnown = (): Pick<Known, "cards"> => {
+    const cards = media().cards();
+    return cards === undefined ? {} : { cards };
+  };
   const knownOf = (t: TaskFacts, a: AddRow): Known => {
     const r = sites().rules.recognize(inputUrl(t));
     const siteType = r._tag === "link" ? r.libraryType : undefined;
@@ -3350,14 +4006,17 @@ export const makeTasks = (
     return {
       homes: env.homes,
       home: env.home,
+      off: offParts,
       ...(isListTask(t) ? { list: true as const } : {}),
       ...(sourceOf(t) === undefined || remakes(t) ? {} : { copies: true as const }),
       language: a.language ?? env.locale,
+      ...cardsKnown(),
       ...(siteType === undefined ? {} : { siteType }),
       ...(r._tag === "link" ? { names: r.names } : {}),
       ...(r._tag === "link" && r.guessed ? { guessed: true as const } : {}),
       ...(t.library_type === null ? {} : { picked: t.library_type }),
       ...(a.client === BROUGHT ? { brought: true } : {}),
+      ...(t.silent_clip === 1 && !picked(t, a) ? { silent: true } : {}),
       // Whether SponsorBlock covers the item's site, or the link's before the
       // probe.  A copy an action makes fetches no segments; a remake does.
       sponsorBlock:
@@ -3380,6 +4039,31 @@ export const makeTasks = (
   // as served's picture and sound, else its plan's.
   const kindOf = (plan: { readonly made?: string; readonly kind: { readonly value: string } }) =>
     plan.made ?? plan.kind.value;
+  // Keeps what `work` makes of a link nobody has looked up yet, by all that it
+  // rests on: every link of a paste of thousands has the same layers and says
+  // the same of itself, and each is planned several times before its look-up.
+  // What it makes is shared, so it is never changed.
+  const keptBlind = <A>(work: (layers: Layers, known: Known, sample?: string) => A) => {
+    const made = new Map<string, A>();
+    return (layers: Layers, known: Known, sample?: string): A => {
+      // An entry's place in its list and an item's key are each their own.
+      if (known.origin !== undefined || known.item !== undefined)
+        return work(layers, known, sample);
+      // Neither changes while this core runs.
+      const { homes: _homes, off: _off, ...said } = known;
+      // A set, as of a profile's values that are built in, is `{}` in JSON.
+      const key = JSON.stringify([layers, said, sample], (_, v: unknown) =>
+        v instanceof Set ? [...v] : v,
+      );
+      const had = made.get(key);
+      if (had !== undefined) return had;
+      const plan = work(layers, known, sample);
+      if (made.size >= BLIND_KEPT) made.clear();
+      made.set(key, plan);
+      return plan;
+    };
+  };
+  const blindPlan = keptBlind((layers, known) => resolve(layers, undefined, known));
   const planOf = (t: TaskFacts, a: AddRow, offer: Offer | undefined = parse<Offer>(t.offer)) =>
     Effect.gen(function* () {
       const l = yield* layersOf(t, a);
@@ -3397,10 +4081,8 @@ export const makeTasks = (
           { ...knownOf(t, a), beside: { stem: sourceOf(t)?.stem ?? "" } },
         );
       const origin = yield* originLists(t.id);
-      return resolve(l, offer, {
-        ...knownOf(t, a),
-        ...(origin.length === 0 ? {} : { origin }),
-      });
+      const known = { ...knownOf(t, a), ...(origin.length === 0 ? {} : { origin }) };
+      return offer === undefined ? blindPlan(l, known) : resolve(l, offer, known);
     });
   // The kind of each done task of `ts` that made its file, as its result
   // has it from the plan that made it (`library.begin`), in one read: planning
@@ -3432,8 +4114,10 @@ export const makeTasks = (
       const a = yield* addRow(t.add_key);
       if (a === undefined) return undefined;
       const profile = profileOf(t, a);
+      const { made, choices } = yield* planOf(t, a);
       return {
-        choices: (yield* planOf(t, a)).choices,
+        ...(made === undefined ? {} : { made }),
+        choices,
         ownProfile: profile !== "" && !profile.startsWith(BUILT_IN_PREFIX),
         fromList: (yield* lists.originOf(t.id)).length > 0,
       };
@@ -3464,7 +4148,8 @@ export const makeTasks = (
 
   // Whether the task's work folder holds files: one a step recorded, from
   // any epoch, or a partial one a running or stopped step left in it.  One
-  // on a drive that is offline may hold any, so it counts as holding some.
+  // on a drive that is offline, or that the system won't list, may hold any,
+  // so it counts as holding some.
   const holdsFiles = (id: string) =>
     Effect.gen(function* () {
       const rows = yield* sql<{
@@ -3476,23 +4161,16 @@ export const makeTasks = (
       // A volume that isn't mounted may hold any.
       const at = yield* workAt(wf);
       if (at._tag === "offline") return true;
-      const names = yield* orOffline(files.readdir(at.path), undefined);
+      const names = yield* Effect.orElseSucceed(files.readdir(at.path), () => undefined);
       return names === undefined || names.some((n) => !isNote(n));
     });
-  // Whether Remove of the task, which failed, deletes some of its download: a
-  // file a step recorded, or one a downloader left with bytes in it.  One that
-  // can't be looked at may hold any.  `holds`: what `holdsFiles` said.
-  const losesFiles = (t: { readonly id: string; readonly state: TaskState }, holds: boolean) =>
+  // Whether a work folder holds a file a downloader left with bytes in it.
+  // One that can't be looked at, for whatever reason, may hold any.
+  const holdsBytes = (wf: Pick<WorkFolder, "volume" | "path">, fresh = true) =>
     Effect.gen(function* () {
-      if (t.state !== "failed" || !holds) return false;
-      const rows = yield* sql<{
-        n: number;
-      }>`SELECT count(*) AS n FROM tasks_files WHERE task = ${t.id}`;
-      if ((rows[0]?.n ?? 0) > 0) return true;
-      const wf = yield* workFolderOf(t.id);
-      const at = wf === undefined ? undefined : yield* workAt(wf);
-      if (at === undefined || at._tag === "offline") return true;
-      const names = yield* orOffline(files.readdir(at.path), undefined);
+      const at = yield* workAt(wf, fresh);
+      if (at._tag === "offline") return true;
+      const names = yield* Effect.orElseSucceed(files.readdir(at.path), () => undefined);
       if (names === undefined) return true;
       for (const name of names) {
         if (!isDownloaded(name)) continue;
@@ -3504,6 +4182,21 @@ export const makeTasks = (
       }
       return false;
     });
+  // Whether the task keeps some of its download: a file a step recorded, or
+  // one left in its work folder.
+  const keepsDownload = (id: string) =>
+    Effect.gen(function* () {
+      const rows = yield* sql<{
+        n: number;
+      }>`SELECT count(*) AS n FROM tasks_files WHERE task = ${id}`;
+      if ((rows[0]?.n ?? 0) > 0) return true;
+      const wf = yield* workFolderOf(id);
+      return wf !== undefined && (yield* holdsBytes(wf));
+    });
+  // Whether Remove of the task, which failed, deletes some of its download.
+  // `holds`: what `holdsFiles` said.
+  const losesFiles = (t: { readonly id: string; readonly state: TaskState }, holds: boolean) =>
+    t.state === "failed" && holds ? keepsDownload(t.id) : Effect.succeed(false);
   // A queued task none of whose making steps started: the choices it reads
   // from its layers are all still its to take.  Its first probe, which
   // records the walk's steps when its link may name a list, starts none.
@@ -3514,19 +4207,114 @@ export const makeTasks = (
     r.wf_folder === null &&
     Object.keys(startedSteps(r)).every((k) => k === "tabs" || k === "screen");
 
+  // Whether the task's main files all came whole and nothing reads or moves
+  // them now, so an edit of its folder takes them along (`moveGate`).  A task
+  // with no offer of its own epoch's, as one whose Retry failed as it looked
+  // its link up, is judged by the last one it had.  Never a rework, whose file
+  // is beside the finished one, nor a list's own files.  Nor while the drive
+  // they are on is away or gives no answer, which may be for good: then only
+  // starting over in the other folder gets the download, so that is what an
+  // edit of the folder takes (`folderRestart`), and a move already recorded
+  // goes on if the drive comes back.  `work`: a caller's that has it, since
+  // every record asks this.
+  const movable = (t: TaskFacts, a: AddRow | undefined, work?: Work) =>
+    Effect.gen(function* () {
+      const open = t.ended === null || t.end_state === "failed";
+      if (!open || a === undefined || t.wf_folder === null || t.media_delivered > 0) return false;
+      if (t.rework !== null || isListTask(t) || t.failure_code === "short_output") return false;
+      const steps: ReadonlyArray<StepKey> = ["pass", "split", ...outputSteps, "deliver"];
+      if (steps.some((k) => runningStep(stepRef(t, k)))) return false;
+      const w = work ?? (yield* workOf(t));
+      if (w !== undefined && (w.list || !w.mainDone || w.mediaDelivered || w.inputs.length === 0))
+        return false;
+      // One of an epoch before may still land.
+      if (t.epoch > 1 || "deliver" in startedSteps(t))
+        if ((yield* library.moving(t.id)) || (yield* library.delivering(t.id))) return false;
+      if (t.wf === null || t.wf_volume === null) return false;
+      const at = yield* workAt({ volume: t.wf_volume, path: t.wf }, false);
+      if (at._tag === "offline") return false;
+      if (env.driveIs !== undefined && (yield* env.driveIs(at.path)) === "silent") return false;
+      if (w !== undefined) return true;
+      const whole = yield* sql<{ step: string; format: string | null }>`
+        SELECT step, format FROM tasks_files WHERE task = ${t.id} AND complete = 1`;
+      const [had] = yield* sql<{ offer: string }>`
+        SELECT offer FROM tasks_offers WHERE task = ${t.id} AND list = 0`;
+      if (had === undefined) return false;
+      const main = (yield* planOf(t, a, JSON.parse(had.offer) as Offer)).steps?.find((s) => s.main);
+      const picks = main !== undefined && "picks" in main ? main.picks : [];
+      return (
+        picks.length > 0 &&
+        picks.every((p) =>
+          whole.some((f) => "format" in p && f.step === main!.step && f.format === p.format),
+        )
+      );
+    });
+  // Has the files of a task whose folder a write changed go to the one its
+  // layers give now, if they may (`movable`): only that records it, so a
+  // default changed in Settings later moves nothing.  One already on its way
+  // elsewhere stops, and starts again from the folder that has the files,
+  // which is also how one picked back is settled.  `may`: a caller's that
+  // judged it under the lock it still holds.
+  const noteMove = (id: string, may = false) =>
+    Effect.gen(function* () {
+      const t = yield* taskRow(id);
+      const a = t === undefined ? undefined : yield* addRow(t.add_key);
+      const wf = t === undefined ? undefined : yield* workFolderOf(id);
+      if (t === undefined || wf === undefined || !(may || (yield* movable(t, a)))) return;
+      const begin = startedSteps(t)["begin"] ?? {};
+      const steps = Object.entries({ ...startedSteps(t), begin }).map(([step, v]) => [
+        step,
+        Object.fromEntries(Object.entries(v).filter(([k]) => k !== "folder")),
+      ]);
+      const free = Object.fromEntries(steps) as StartedSteps;
+      const layered: TaskFacts = {
+        ...t,
+        wf_folder: null,
+        started_values: JSON.stringify({
+          [t.epoch]: { ...free, begin: { ...free["begin"], libraryType: t.wf_type } },
+        }),
+      };
+      const folder = (yield* planOf(layered, a!)).folder.value;
+      if (folder === t.wf_folder) return;
+      yield* stopMove(id);
+      lackedRoom.delete(id);
+      // A rename still to be found out about stays known (`settleRename`).
+      yield* writeMoving(wf, { ...movingOf(wf), folder });
+    });
+
   // `alone`: without what the tasks under a list's task make of its choices;
-  // `list`: that, already worked out.
+  // `list`: that, already worked out; `have`: its add and plan, when the
+  // caller has read them in the same view; `keys`: the only choices the
+  // caller asks about, which spares reading what the others' answers need.
   const ctxOf = (
     t: TaskFacts,
-    only: { readonly alone?: true; readonly list?: NonNullable<Ctx["list"]> } = {},
+    only: {
+      readonly keys?: ReadonlyArray<string>;
+      readonly alone?: true;
+      readonly list?: NonNullable<Ctx["list"]>;
+      readonly have?: { readonly a: AddRow; readonly plan: Plan; readonly w?: Work | undefined };
+    } = {},
   ): Effect.Effect<Ctx, unknown> =>
     Effect.gen(function* () {
-      const files = yield* holdsFiles(t.id);
-      const a = yield* addRow(t.add_key);
-      const plan = a === undefined || t.ended !== null ? undefined : yield* planOf(t, a);
+      const asks = (about: (key: string) => boolean) =>
+        only.keys === undefined || only.keys.some(about);
+      const fetch = stepRef(t, "fetch");
+      // A running fetch that has some of its file holds one: asking its drive
+      // would wait behind what the fetch writes, for seconds on a slow one.
+      const files =
+        asks(fixedByFiles) &&
+        ((runningStep(fetch) && (sites().progressOf(fetch)?.done ?? 0) > 0) ||
+          (yield* holdsFiles(t.id)));
+      const a = only.have === undefined ? yield* addRow(t.add_key) : only.have.a;
+      // Only a running step's end asks it (`endsEarly`).
+      const plan =
+        a === undefined || t.ended !== null || !stepKeys.some((k) => runningStep(stepRef(t, k)))
+          ? undefined
+          : (only.have?.plan ?? (yield* planOf(t, a)));
       const owns = t.end_state === "done" ? yield* ownsResult(t) : undefined;
+      const goesAlong = asks((k) => k === "folder") && (yield* movable(t, a, only.have?.w));
       const lookUp =
-        t.ended === null && t.started === null
+        asks((k) => k === "itemOrList") && t.ended === null && t.started === null
           ? ((yield* sql.unsafe<{ n: number }>(
               `SELECT count(*) AS n FROM tasks_tasks t WHERE t.id = ? AND ${undecidedTop}`,
               [t.id],
@@ -3536,10 +4324,11 @@ export const makeTasks = (
         only.list ??
         (only.alone === true || a === undefined || !isListTask(t)
           ? undefined
-          : yield* listCtxOf(t, a));
+          : yield* listCtxOf(t, a, only.keys));
       return {
         steps: startedSteps(t),
         files,
+        ...(goesAlong ? { movable: true as const } : {}),
         ...(owns === undefined ? {} : { owns }),
         ...(remakes(t) ? { remake: true as const } : {}),
         ...(t.ended === null && t.media_delivered > 0 ? { delivered: true } : {}),
@@ -3673,13 +4462,14 @@ export const makeTasks = (
 
   // Whether the task made the result its media was delivered as, which
   // rework alone may remake (ARCHITECTURE.md, Library, "Rework remakes").
-  const ownsResult = (t: TaskFacts) =>
+  const ownResult = (t: TaskFacts) =>
     Effect.gen(function* () {
       const result = (yield* delivered(t.id, t.epoch)).find(
         (o) => o.output === "media" && o.state === "delivered",
       )?.result;
-      return result != null && (yield* library.madeBy(result)) === t.id;
+      return result != null && (yield* library.madeBy(result)) === t.id ? result : undefined;
     });
+  const ownsResult = (t: TaskFacts) => Effect.map(ownResult(t), (r) => r !== undefined);
 
   const writeStarted = (id: string, epoch: number, steps: StartedSteps | undefined) =>
     sql`UPDATE tasks_tasks SET started_values = ${
@@ -3749,7 +4539,9 @@ export const makeTasks = (
 
   // One task's changes run one at a time: a want write, an offer and a
   // step's end never interleave, so a Cancel can't land between an offer's
-  // check and its fetch starting.  Internal steps call the unlocked forms.
+  // check and its fetch starting.  Only a press on the queue or a set stores
+  // its wants without the locks, then takes each task's (`bringInLine`).
+  // Internal steps call the unlocked forms.
   // A change logs its event before its lock goes, and the task is marked
   // changing while its lock is held (`Hub.changing`).
   // The fiber holding a lock takes it again at once, as an atomic call's
@@ -3814,6 +4606,43 @@ export const makeTasks = (
             }),
         );
       });
+  // `self`, given those of `ids` whose lock was free, under all their locks: it
+  // waits for none, so it holds many without a deadlock.  For a write of
+  // many short enough that what comes to one of them meanwhile can wait.
+  const lockedFree = <A, E, R>(
+    ids: ReadonlyArray<string>,
+    self: (free: ReadonlySet<string>) => Effect.Effect<A, E, R>,
+  ): Effect.Effect<A, E, R> =>
+    Effect.flatMap(Effect.fiberId, (fiber) =>
+      Effect.acquireUseRelease(
+        Effect.sync(() => {
+          const free = new Map(
+            ids
+              .filter((id) => !locks.has(id))
+              .map((id): [string, { readonly lock: Semaphore.Semaphore; users: number }] => [
+                id,
+                { lock: Semaphore.makeUnsafe(0), users: 1 },
+              ]),
+          );
+          for (const [id, l] of free) {
+            locks.set(id, l);
+            holders.set(id, fiber);
+          }
+          return free;
+        }),
+        (free) => hub.changing({ type: "task" }, self(new Set(free.keys()))),
+        (free) =>
+          Effect.forEach(
+            free,
+            ([id, l]) => {
+              holders.delete(id);
+              if (--l.users === 0) locks.delete(id);
+              return l.lock.resize(1);
+            },
+            { discard: true },
+          ),
+      ),
+    );
   // `self` under the task's lock, or `busyAnswer` at once while a look at a
   // work folder (`lookAt`) holds or waits for it; the task's last look to
   // end then wakes its lock key, for an offer to answer `wait` on.  Behind
@@ -3877,6 +4706,11 @@ export const makeTasks = (
     sql`INSERT OR REPLACE INTO tasks_steps (task, epoch, step, state, data)
       VALUES (${id}, ${epoch}, ${step}, ${state}, ${data === undefined ? null : JSON.stringify(data)})`;
 
+  // The subtitle languages and tracks a plan's choices give, null for none.
+  interface ChosenSubtitles {
+    readonly languages: unknown;
+    readonly tracks: unknown;
+  }
   // A rework epoch's target: the result and what it records, as the
   // `rework` write found them (ARCHITECTURE.md, Library, "Rework remakes").
   interface ReworkOf {
@@ -3884,14 +4718,23 @@ export const makeTasks = (
     readonly result: string;
     readonly parts: ReadonlyArray<string>;
     readonly record: ResultRecord;
-    // The delivered picture's codec, as the file arrived.
+    // The delivered picture's codec and frame rate, as the file arrived.
     readonly codec?: string;
+    readonly frameRate?: number;
     readonly soundCodec?: string;
     // The kind its file holds, which it is remade as; absent in a target
     // stored before it was kept.
     readonly kind?: string;
     // An action's remake, which the add fixed (`actionSort`).
     readonly action?: true;
+    // Whether the edit that sent it was about subtitles; absent in a target
+    // stored before it was kept.
+    readonly subtitles?: boolean;
+    // That edit set the subtitle languages to none.
+    readonly noSubtitles?: boolean;
+    // The subtitle languages and tracks as that edit left them; absent for
+    // one that chose neither.
+    readonly choseSubtitles?: ChosenSubtitles;
     // The hash Library recorded for the media file when the target was
     // read: at an action's probe, or at the edit that sends a rework.  A
     // replace refuses the remade file once another replace has changed it
@@ -3900,9 +4743,12 @@ export const makeTasks = (
     // hash.
     readonly hash?: string;
   }
-  // The target with its media file as the work reads it (`reworkMediaOf`).
+  // The target with its media file as the work reads it (`reworkMediaOf`),
+  // and the file its song's words are in, which its tags are written from
+  // again: a tag may hold them without their times.
   interface ReworkWork extends ReworkOf {
     readonly path: string;
+    readonly lyrics?: string;
   }
   // What a rework must do to the result's media file to reach what the
   // task's container, embedding and SponsorBlock choices give now: the
@@ -3914,20 +4760,54 @@ export const makeTasks = (
     const cutDone = rec.cut?.segments !== undefined || rec.cut?.section !== undefined;
     const sb = plan.sponsorBlock;
     const made = r.kind ?? plan.made;
-    const subtitles =
-      made !== "audio" &&
-      emb?.subtitles === true &&
-      (had?.subtitles.length ?? 0) === 0 &&
-      (plan.subtitles?.tracks.length ?? 0) > 0;
+    // The tracks in a language the file holds none in.  A file keeps a
+    // language without its region, so either may be the fuller tag.
+    const lacks =
+      made === "audio" || emb?.subtitles !== true
+        ? []
+        : (plan.subtitles?.tracks ?? []).filter(
+            (x) =>
+              had?.subtitles.some(
+                (h) =>
+                  takesLanguage(h.language, x.language) || takesLanguage(x.language, h.language),
+              ) !== true,
+          );
     // A square cover turned back to as served is the thumbnail again.
+    const set = made === "audio" ? plan.container.audio : plan.container.video;
+    const into = set === undefined || set === "auto" ? rec.container : set;
     const thumbnail =
       emb?.cover === true &&
       (had?.cover !== true || (had.square === true && emb.square !== true)) &&
-      plan.thumbnail !== undefined;
+      plan.thumbnail !== undefined &&
+      (into === undefined || holdsCover(into as Container));
     const segments =
       sb !== undefined && !cutDone && (sb.mode === "cut" || rec.cut?.marked === undefined);
-    const set = made === "audio" ? plan.container.audio : plan.container.video;
     const container = set !== undefined && set !== "auto" && set !== rec.container;
+    // The site's tracks in the file whose languages the edit no longer
+    // chooses.  One the video came with, or whose record doesn't say, stays:
+    // the site may not serve it apart, so it couldn't be put back.
+    const chosen =
+      r.choseSubtitles === undefined || emb?.subtitles !== true
+        ? undefined
+        : [
+            ...(plan.subtitles?.tracks ?? []).map((x) => x.language),
+            ...[plan.choices["subtitles.languages"]?.value]
+              .flat()
+              .filter((l): l is string => typeof l === "string" && l !== "auto"),
+          ];
+    const stays = (h: EmbeddedSubtitle) =>
+      h.site !== true ||
+      chosen?.some((l) => takesLanguage(l, h.language) || takesLanguage(h.language, l)) !== false;
+    // Nor does one go of a language another region of which stays: the
+    // file's tags don't tell the two apart.
+    const base = (h: EmbeddedSubtitle) => languageKey(h.language).split("-")[0];
+    const staying = new Set((had?.subtitles ?? []).filter(stays).map(base));
+    const without = (had?.subtitles ?? [])
+      .filter((h) => !staying.has(base(h)))
+      .map((h) => h.language);
+    const dropped =
+      without.length > 0 ||
+      (takesSubtitlesOut(plan, r.noSubtitles) && (had?.subtitles.length ?? 0) > 0);
     const toggles =
       emb !== undefined &&
       ((emb.chapters && rec.cut?.marked === undefined && chaptersHeld(offer, rec).length > 0) !==
@@ -3935,20 +4815,40 @@ export const makeTasks = (
         emb.tags !== (had?.tags === true) ||
         (emb.cover && had?.cover === true && (emb.square === true) !== (had.square === true)) ||
         (!emb.cover && had?.cover === true) ||
-        (!emb.subtitles && (had?.subtitles.length ?? 0) > 0));
+        dropped);
     const unmark = sb === undefined && rec.cut?.marked !== undefined;
-    const steps = (plan.steps ?? []).filter(
-      (s) =>
-        (s.step === "subtitles" && subtitles) ||
-        (s.step === "thumbnail" && thumbnail) ||
-        (s.step === "segments" && segments),
+    // Convert's codec, where the delivered picture isn't in it, or its cap,
+    // where that is above it.
+    const convert = convertsPicture(plan.choices, plan.made, r);
+    const others = thumbnail || segments || container || toggles || unmark || convert;
+    // A change of something else never waits for the site's subtitles.
+    // One that takes a language out puts in the one chosen in its place.
+    const subtitles = lacks.length > 0 && (r.subtitles === true || without.length > 0 || !others);
+    const steps = (plan.steps ?? []).flatMap((s): ReadonlyArray<PlannedStep> =>
+      s.step === "subtitles"
+        ? subtitles
+          ? // Those the file holds stay as they are in it.
+            [
+              {
+                ...s,
+                picks: s.picks.filter((p) => p.parts.some((x) => lacks.some((l) => l.part === x))),
+              },
+            ]
+          : []
+        : (s.step === "thumbnail" && thumbnail) || (s.step === "segments" && segments)
+          ? [s]
+          : [],
     );
-    // Convert's codec, where the delivered picture isn't in it.
-    const convert = convertsPicture(plan.choices, plan.made, r.codec);
     return {
       steps,
       convert,
-      changes: subtitles || thumbnail || segments || container || toggles || unmark || convert,
+      changes: subtitles || others,
+      // The subtitle languages the choices ask for that the file lacks.
+      lacks: lacks.map((x) => x.language),
+      // Whether the file's subtitles are what changes, or some of it.
+      ofSubtitles: subtitles || dropped,
+      // The languages of the file's tracks that go, of those it keeps else.
+      without,
       // A cut asked of a result already cut, and nothing else.
       cutAgain: sb?.mode === "cut" && cutDone,
     };
@@ -3977,7 +4877,11 @@ export const makeTasks = (
     readonly cover: boolean;
     readonly square: boolean;
     readonly loudness: boolean;
+    // The song's words: looked up, or taken out, by the person's click.
+    readonly lyrics?: "look_up" | "left_out";
   }
+  // The step of an action that looks a song's lyrics up, whatever the choice says.
+  const lyricsStep: PlannedStep = { step: "lyrics", main: false, wantedBy: ["extras.lyrics"] };
   const remakeOf = (
     plan: Plan,
     rec: ResultRecord,
@@ -4031,6 +4935,16 @@ export const makeTasks = (
       square !== (had?.square === true) ||
       chapters !== hadChapters ||
       loudness !== hadLoudness;
+    // A part of a song and a podcast's episode have none to look up, whoever asks.
+    const lyrics =
+      own["extras.lyrics"] === false && hasWords(rec.lyrics?.state)
+        ? ("left_out" as const)
+        : own["extras.lyrics"] === true &&
+            plan.made === "audio" &&
+            rec.cut?.section === undefined &&
+            plan.libraryType.value !== "podcasts"
+          ? ("look_up" as const)
+          : undefined;
     const notBuilt =
       hadLoudness && own["loudness"] === "off"
         ? "untag_loudness"
@@ -4053,6 +4967,7 @@ export const makeTasks = (
       cover,
       square,
       loudness,
+      ...(lyrics === undefined ? {} : { lyrics }),
     };
   };
   // What a remake reads of the layers: the container the file has, where it
@@ -4139,11 +5054,21 @@ export const makeTasks = (
       const known = {
         homes: env.homes,
         home: env.home,
+        off: offParts,
         language,
         sponsorBlock: false,
         beside: place.beside,
         item: rec.item,
+        ...cardsKnown(),
       };
+      // More of what its item's link has, made beside the result and changing
+      // no file, planned over its own choices alone (`layersOf`).  A part of
+      // the item has none: the site has the whole item's.
+      if (addsOnly(asked ?? {})) {
+        const plan = resolve({ types: {}, ...(add === undefined ? {} : { add }) }, offer, known);
+        const outcome = rec.partCopy === true ? "nothing" : "adds";
+        return { src, rec, plan, remade: plan, choices, lacks: [], outcome } as const;
+      }
       const plan = resolve(layers, offer, { ...known, copies: true });
       // A remake is planned over the file's own record and the add alone,
       // its segments fetched where SponsorBlock covers the site.
@@ -4172,14 +5097,17 @@ export const makeTasks = (
           ? [{ code: "loudness_not_tagged" as const, params: { container: made.container } }]
           : []),
       ];
-      return { src, plan, remade, choices, lacks, ...sorted };
+      return { src, rec, plan, remade, choices, lacks, ...sorted };
     });
 
   // Whether `plan` would only even out the loudness of `src` where it is an
   // action's copy that is evened already, or a file no evening reaches, as an
   // MP4 of several sound tracks: the copy it would make is that file again.
   // Why: an action sent over every finished file meets the copies it made the
-  // last time, and would make one more of each at every round.
+  // last time, and would make one more of each at every round.  An action that
+  // itself says to make it again is asked for that copy, as after the person
+  // changed it outside Arroxy, which no record tells; not for a file no
+  // evening reaches, whose copy would be no more even.
   const evenedAlready = (
     plan: Plan,
     offer: Offer,
@@ -4200,6 +5128,7 @@ export const makeTasks = (
     // One that converts, or encodes the sound, makes another file.
     if (next === undefined || next.convert !== undefined || next.loudness === "adjust")
       return false;
+    if (own["duplicates"] === "again" && next.loudness !== "off") return false;
     // Packaging the action sets of its own still changes a download's file, but
     // for what is compared below.
     const compared = ["loudness", "container.video", "container.audio", "embed.tags"];
@@ -4301,7 +5230,7 @@ export const makeTasks = (
                   convertsPicture(
                     { ...plan.choices, "convert.missing": { value: true } },
                     plan.made,
-                    src.codec,
+                    { codec: src.codec },
                   )),
             ),
           ),
@@ -4327,7 +5256,7 @@ export const makeTasks = (
       parts: src.parts,
       record: src.record,
     }).steps.some((x) => x.step === "segments");
-    return remake.changes || segments
+    return remake.changes || segments || remake.lyrics !== undefined
       ? ({ outcome: "in_place" } as const)
       : ({ outcome: "nothing" } as const);
   };
@@ -4351,12 +5280,17 @@ export const makeTasks = (
   // A list's task (`list`) has its list's own files as its extras, and its
   // walk stands in for the main output: made and delivered once complete,
   // which its epoch records as the step end `walk`.
-  const workOf = (t: TaskFacts) =>
+  // `known`: the task's add, offer and plan, when the caller has read them in
+  // the same view, since planning is most of what a record costs.
+  const workOf = (
+    t: TaskFacts,
+    known?: { readonly a: AddRow; readonly offer: Offer | undefined; readonly plan: Plan },
+  ) =>
     Effect.gen(function* () {
-      const a = yield* addRow(t.add_key);
-      const offer = parse<Offer>(t.offer);
+      const a = known === undefined ? yield* addRow(t.add_key) : known.a;
+      const offer = known === undefined ? parse<Offer>(t.offer) : known.offer;
       if (a === undefined || offer === undefined) return undefined;
-      const plan = yield* planOf(t, a, offer);
+      const plan = known?.plan ?? (yield* planOf(t, a, offer));
       // The files as paths where the work folder is now.
       const base = yield* workDirOf(t.id);
       const files = (yield* filesOf(t.id, t.epoch)).map((f) => ({
@@ -4367,7 +5301,18 @@ export const makeTasks = (
       const outs = yield* delivered(t.id, t.epoch);
       const target = parse<ReworkOf>(t.rework);
       const rework: ReworkWork | undefined =
-        target === undefined ? undefined : { ...target, path: yield* reworkMediaOf(target.result) };
+        target === undefined
+          ? undefined
+          : yield* Effect.gen(function* () {
+              const lyrics = hasWords(target.record.lyrics?.state)
+                ? yield* library.lyricsFile(target.result)
+                : undefined;
+              return {
+                ...target,
+                path: yield* reworkMediaOf(target.result),
+                ...(lyrics === undefined ? {} : { lyrics }),
+              };
+            });
       // An action's remake asks no site and converts nothing: it does what
       // `remakeOf` says of the file.
       const remake =
@@ -4384,13 +5329,17 @@ export const makeTasks = (
           : remake === undefined
             ? reworkNeeds(plan, offer, rework)
             : ((n) => {
-                // An action's remake fetches SponsorBlock's segments alone.
-                const steps = n.steps.filter((x) => x.step === "segments");
+                // An action's remake fetches SponsorBlock's segments and the
+                // song's lyrics alone.
+                const steps: ReadonlyArray<PlannedStep> = [
+                  ...n.steps.filter((x) => x.step === "segments"),
+                  ...(remake.lyrics === "look_up" ? [lyricsStep] : []),
+                ];
                 return {
                   ...n,
                   steps,
                   convert: false,
-                  changes: remake.changes || steps.length > 0,
+                  changes: remake.changes || steps.length > 0 || remake.lyrics !== undefined,
                   cutAgain: false,
                 };
               })(reworkNeeds(plan, offer, rework));
@@ -4437,6 +5386,7 @@ export const makeTasks = (
       const passShown = parse<{
         op?: string;
         encoder?: { readonly on: "cpu" | "gpu"; readonly name: string };
+        codec?: string;
         converted?: Converted;
       }>(ends.get("pass:shown")?.data ?? null);
       // The bytes its stopped download had (`keepBytes`), while the picks
@@ -4449,7 +5399,7 @@ export const makeTasks = (
         ) ?? {};
       // A rework pass that changed nothing returns the result's own file,
       // outside the work folder: its end records it as unchanged.
-      const pass =
+      const passed =
         passRow !== undefined
           ? {
               path: passRow.path,
@@ -4473,7 +5423,7 @@ export const makeTasks = (
         const state: "pending" | "done" | "not_made" =
           end?.state === "not_made"
             ? "not_made"
-            : s.step === "segments"
+            : s.step === "segments" || s.step === "lyrics"
               ? end?.state === "done"
                 ? "done"
                 : "pending"
@@ -4494,14 +5444,47 @@ export const makeTasks = (
         };
       });
       const extraOf = (name: StepKey) => extras.find((e) => e.step.step === name);
+      // What the lyrics step found, once it ended.
+      const lookedUp = extraOf("lyrics");
+      const { own: ownWords, ...found } = (
+        lookedUp?.state === "done" ? (lookedUp.data ?? {}) : {}
+      ) as { readonly own?: true } & Partial<LyricsRecord>;
+      const lyrics =
+        ownWords === true || found.state === undefined ? undefined : (found as LyricsRecord);
+      // What a remake writes of the words in its file's tags, as the file has
+      // them there: what a new look-up found takes the place of those it has,
+      // and one that found none leaves them.
+      const wordsChange =
+        rework !== undefined &&
+        rework.record.embedded?.tags === true &&
+        tagsHold(rework.record.container) &&
+        (remake?.lyrics === "left_out" || hasWords(lyrics?.state));
+      // A click for a song's lyrics that changes nothing in its file, as one
+      // that found none, writes the file no new time and runs no pass.
+      const pass =
+        passed ??
+        (remake?.lyrics !== undefined &&
+        !remake.changes &&
+        !wordsChange &&
+        extras.every((e) => e.step.step === "lyrics" && e.state !== "pending")
+          ? { path: rework!.path, container: rework!.record.container ?? "", arrived: undefined }
+          : undefined);
       const mainDone = list
         ? walked
         : source !== undefined || (main !== undefined && remaining.length === 0);
       // The outputs of their own: files Media makes beside the media, and a
       // subtitles-only task's media, its tracks as files.
-      const own = (rework === undefined ? (plan.outputs ?? []) : []).flatMap(
-        (o): ReadonlyArray<PlannedOutput> =>
-          o.output !== "media"
+      const own = (
+        rework === undefined
+          ? (plan.outputs ?? [])
+          : remake?.lyrics === "look_up"
+            ? [{ output: "lyrics", required: false, from: ["lyrics"] } as const]
+            : []
+      ).flatMap((o): ReadonlyArray<PlannedOutput> =>
+        // A song whose look-up found no words makes no file of them.
+        o.output === "lyrics" && lookedUp?.state === "done" && !hasWords(lyrics?.state)
+          ? []
+          : o.output !== "media"
             ? [o]
             : plan.made !== "subtitles"
               ? []
@@ -4549,10 +5532,17 @@ export const makeTasks = (
               ? own
                   .filter((o) => o.output === "media")
                   .every((o) => ownMade(o) !== undefined || rowOf(o)?.state === "not_made")
-              : (!needsPass || passRow !== undefined) && (!splitting || split !== undefined)));
-      const outputs = own.map((o) => {
+              : plan.made === "transcript"
+                ? own.filter((o) => o.required).every((o) => ownMade(o) !== undefined)
+                : (!needsPass || passRow !== undefined) && (!splitting || split !== undefined)));
+      const outputs = own.flatMap((o) => {
         const row = rowOf(o);
         const made = ownMade(o);
+        // Its media delivered, a subtitles-only task fetches no more of it: a
+        // track the plan came to want since is none of it, and nothing would
+        // end a wait for it.
+        if (o.output === "media" && mediaDelivered && row === undefined && made === undefined)
+          return [];
         const source = o.from[0] === undefined ? undefined : extraOf(o.from[0]);
         const state: "delivered" | "not_made" | "made" | "ready" | "waiting" | "blocked" =
           row?.state === "delivered"
@@ -4561,17 +5551,18 @@ export const makeTasks = (
               ? "not_made"
               : made !== undefined
                 ? "made"
-                : o.output === "media"
+                : isMainOutput(plan, o)
                   ? mainDone
                     ? "ready"
                     : "waiting"
                   : source?.state === "not_made"
                     ? "blocked"
                     : (source === undefined || source.state === "done") &&
-                        (!outputMakers[outputKeyOf(o)].afterMedia || mediaMade)
+                        (!outputMakers[outputKeyOf(o)].afterMedia || mediaMade) &&
+                        (outputMakers[outputKeyOf(o)].afterDelivery !== true || mediaDelivered)
                       ? "ready"
                       : "waiting";
-        return { o, state, made };
+        return [{ o, state, made }];
       });
       return {
         a,
@@ -4592,6 +5583,8 @@ export const makeTasks = (
         mediaResult: mediaOut?.result ?? undefined,
         extras,
         extraOf,
+        lyrics,
+        wordsChange,
         outputs,
         passEnd,
         passShown,
@@ -4619,6 +5612,8 @@ export const makeTasks = (
     "slot",
     "pacing",
     "backoff",
+    "drive_error",
+    "drive_writing",
     "processor_backoff",
     "tool_setup",
     "tool_retry",
@@ -4629,10 +5624,11 @@ export const makeTasks = (
   const stepRef = (t: LightRow, name: StepKey): StepRef => refOf(t.id, t.epoch, name);
   // Whether an extra's step stands where the pass, or the task's end,
   // waits for it: running, ready and not held yet, or held on what lifts by
-  // itself soon.  SponsorBlock's segments are always waited for: Sites
-  // bounds their outage.  In a rework every step it needs is waited for.
+  // itself soon.  SponsorBlock's segments and a song's lyrics are always
+  // waited for: Sites gives up on them in time (`upTo`).  In a rework every step it needs is waited for.
   const worthWaiting = (t: TaskRow, w: Work, e: Work["extras"][number]) => {
-    if (w.rework !== undefined || e.step.step === "segments") return true;
+    if (w.rework !== undefined || e.step.step === "segments" || e.step.step === "lyrics")
+      return true;
     const ref = stepRef(t, e.step.step);
     if (runningStep(ref)) return true;
     const hold = dispatcher().lastHold(ref);
@@ -4646,6 +5642,7 @@ export const makeTasks = (
         w.rework !== undefined ||
         (e.step.step === "subtitles" && w.plan.embed?.subtitles === true) ||
         (e.step.step === "thumbnail" && w.plan.embed?.cover === true) ||
+        (e.step.step === "lyrics" && w.plan.embed?.tags === true) ||
         e.step.step === "segments",
     );
   // Whether an extra's step is still wanted: an output of its own waits on
@@ -4889,7 +5886,12 @@ export const makeTasks = (
   // holds and the prompts it asks (ARCHITECTURE.md, Questions; lists.ts).
   interface TaskQuestion {
     readonly asked: Asked;
-    readonly list?: { readonly q: ListQuestion; readonly prompts: ReadonlyArray<Prompt> };
+    readonly list?: {
+      readonly q: ListQuestion;
+      readonly prompts: ReadonlyArray<Prompt>;
+      // Its Accept, where counted, takes exactly its list's first entries.
+      readonly first?: true;
+    };
   }
   const questionOfTask = (
     t: TaskFacts,
@@ -4906,14 +5908,17 @@ export const makeTasks = (
       // picks, Discard, Save and List more refused as for any pending one.
       if (tq === undefined || tq.asked.pending || (yield* rounds.open(t.id, t.epoch)) !== undefined)
         return tq;
-      const { holds, discard, declined, declinedPick } = tq.asked;
-      return {
-        asked: { pending: true, prompts: [], holds, discard, declined, declinedPick },
-        ...(tq.list === undefined
-          ? {}
-          : { list: { ...tq.list, q: { ...tq.list.q, pending: true } } }),
-      };
+      return asPending(tq);
     });
+  // The question as one no answer can be given to: its prompts, offer and
+  // answer left out.
+  const asPending = ({ asked, list }: TaskQuestion): TaskQuestion => {
+    const { holds, discard, declined, declinedPick } = asked;
+    return {
+      asked: { pending: true, prompts: [], holds, discard, declined, declinedPick },
+      ...(list === undefined ? {} : { list: { ...list, q: { ...list.q, pending: true } } }),
+    };
+  };
   const questionOfTaskU = (
     t: TaskFacts,
     a: AddRow,
@@ -4933,6 +5938,18 @@ export const makeTasks = (
       const saving = yield* savedFacts(t);
       // What the composed answer keeps: the preselection, or what was saved.
       const saved = savedAnswerOf(saving.saved, prompts);
+      // Counted only where the record shows it.
+      const takes =
+        !sized || q.pending
+          ? undefined
+          : saved === undefined
+            ? yield* lists.answerSize(c, q, {})
+            : yield* lists.answerSize(
+                c,
+                q,
+                foldMissing(q, (saved.pick ?? {}) as ListPick),
+                yield* answerDraft(t, saved.choices),
+              );
       return {
         asked: listQuestionOf({
           task: t.id,
@@ -4946,23 +5963,11 @@ export const makeTasks = (
           entriesOwn: c.asks.entriesOwn,
           ...(q.kindless === undefined ? {} : { kindless: true }),
           ...(addsPaused(t, a, false) ? { held: true } : {}),
-          // The composed answer's size, only where the record shows it.
-          ...(sized && !q.pending
-            ? {
-                size:
-                  saved === undefined
-                    ? yield* lists.answerSize(c, q, {})
-                    : yield* lists.answerSize(
-                        c,
-                        q,
-                        foldMissing(q, (saved.pick ?? {}) as ListPick),
-                        yield* answerDraft(t, saved.choices),
-                      ),
-              }
-            : {}),
+          // The composed answer's size.
+          ...(takes === undefined ? {} : { size: takes.size }),
           ...saving,
         }),
-        list: { q, prompts },
+        list: { q, prompts, ...(takes?.first ? { first: true as const } : {}) },
       };
     });
 
@@ -4981,7 +5986,19 @@ export const makeTasks = (
   // Accept of item or list alone leaves the mark, so the question that
   // opens next, in that write's advance or a later one, is accepted too;
   // the next answer decides the task and clears it, which ends the chain.
-  const runCovered = (id: string): Effect.Effect<Outcome | undefined, unknown> =>
+  // `waits`: cut short, as by a full disk, it runs again with the task's
+  // next advance, once the database takes a write; the mark stands.
+  const runCovered = (id: string): Effect.Effect<Outcome | "waits" | undefined, unknown> =>
+    Effect.suspend(() =>
+      waitsToWrite(id)
+        ? Effect.succeed("waits")
+        : orOnceWritable(
+            id,
+            sendCovered(id),
+            Effect.suspend(() => advanceU(id)),
+          ),
+    );
+  const sendCovered = (id: string): Effect.Effect<Outcome | undefined, unknown> =>
     Effect.gen(function* () {
       const t = yield* taskRow(id);
       const mark = t === undefined ? undefined : parse<Covered>(t.covered);
@@ -5031,21 +6048,30 @@ export const makeTasks = (
       return undefined;
     });
   // What the add's Download covers (`coverableWhere`), with each task's
-  // question if one is shown, for the size; a failed one's Retry is
+  // size (`taskSize`) and what the add's record tells of it; a failed one's Retry is
   // accepted when its question opens.  An add that isn't a look-up has
   // none: each of its questions waits in Needs you for its own answer.
   // `howMany`: the how many the Download sets (`AddAccept.howMany`), which
   // each task's size is counted under in its place.
   const coverableOf = (a: AddRow, howMany?: number | "all") =>
     Effect.gen(function* () {
+      // Before the rows are read: a change marked later may be missing from them.
+      const from = yield* mark;
       const ts = yield* readFacts(
         `${withFacts} JOIN tasks_adds a ON a.key = t.add_key
         WHERE t.add_key = ? AND ${coverableWhere}
         ORDER BY t.added`,
         [a.key],
       );
+      const limit = yield* loadLimit;
+      const may = yield* keepsHere;
       return yield* Effect.forEach(ts, (t) =>
         Effect.gen(function* () {
+          const at = changes.get(t.id) ?? 0;
+          const keeping = howMany === undefined && at < from && may(at);
+          const of = `${at} ${t.epoch} ${t.revision} ${a.revision} ${limit}`;
+          const kept = keeping ? itemCovers.get(t.id) : undefined;
+          if (kept?.of === of) return { t, ...kept.cover };
           const plan = yield* planOf(t, a);
           const r = sites().rules.recognize(inputUrl(t));
           // A link naming both that item or list leads to its list counts the
@@ -5072,21 +6098,48 @@ export const makeTasks = (
             c === undefined || tq?.list === undefined
               ? undefined
               : yield* lists.answerSize(c, tq.list.q, {}, yield* answerDraft(t, { howMany }));
-          return {
-            t,
-            tq,
-            answersHowMany,
-            remembered: remembered === undefined ? undefined : sized(remembered, true),
-            // Read with no offer: an item's drops what a walk reads, and a
-            // link taken as its item still counts its list by it.
-            cap:
-              howMany ??
-              budgetOf(resolve(l, undefined, knownOf(t, a)).choices, yield* loadLimit, false),
-            ...(under === undefined ? {} : { under }),
+          // Read with no offer: an item's drops what a walk reads, and a
+          // link taken as its item still counts its list by it.
+          const cap = howMany ?? budgetOf(blindPlan(l, knownOf(t, a)).choices, limit, false);
+          const cover: Cover = {
+            size: taskSize({
+              t,
+              tq,
+              answersHowMany,
+              remembered: remembered === undefined ? undefined : sized(remembered, true),
+              cap,
+              ...(under === undefined ? {} : { under: under.size }),
+            }),
+            cap,
+            made: plan.made,
+            list: tq?.list?.q,
+            // Whether a list's Download takes exactly its first entries.
+            first: (under ?? tq?.list)?.first === true,
           };
+          // A list's rests on what its walk and Library hold too.
+          const item = probed(t) && !isListTask(t) && tq?.list === undefined;
+          if (keeping && item && remembered === undefined) itemCovers.set(t.id, { of, cover });
+          return { t, ...cover };
         }),
       );
     });
+  interface Cover {
+    readonly size: Size;
+    // How many its list keeps (`taskSize`'s `cap`).
+    readonly cap: number | "all";
+    // What an item's plan makes.
+    readonly made: Plan["made"];
+    // The list question it shows.
+    readonly list: ListQuestion | undefined;
+    readonly first: boolean;
+  }
+  type Coverable = Cover & { readonly t: TaskFacts };
+  // Each looked-up item's `Cover`, kept until the task changes: an add's record covers each of its
+  // links, thousands in a long paste, and is read again whenever one of them changes. `of`: the
+  // task's change number, epoch and revision, the load limit, and the add's revision, which an edit
+  // of the whole add moves before it tells of each task. The queue's record drops those of tasks
+  // gone since.
+  const itemCovers = new Map<string, { readonly of: string; readonly cover: Cover }>();
   // How many downloads the add's Download starts of a task it covers: a
   // shown list question's own Accept's size, or while it lists its page
   // at most its site's count (`atMost`); one for a video, or a link not
@@ -5131,16 +6184,13 @@ export const makeTasks = (
     const r = sites().rules.recognize(inputUrl(t));
     return r._tag === "link" && r.item !== undefined ? sized(1, true) : sized(undefined, false);
   };
-  const coveredSize = (
-    covered: ReadonlyArray<{
-      readonly t: TaskFacts;
-      readonly tq: TaskQuestion | undefined;
-      readonly answersHowMany?: boolean;
-      readonly remembered?: Size | undefined;
-      readonly cap: number | "all";
-      readonly under?: Size;
-    }>,
-  ) => sumSizes(covered.map(taskSize));
+  const coveredSize = (covered: ReadonlyArray<Cover>) => sumSizes(covered.map((c) => c.size));
+
+  // Whether it is a list its Download takes whole and would skip whole, since
+  // the library has each entry.  One a how many cuts short isn't: another how
+  // many may take what is new.
+  const hasWhole = ({ size: { known, count = 0, skipped = 0 }, list: q }: Cover): boolean =>
+    known && count > 0 && skipped >= count && q?.total !== undefined && count >= q.total;
 
   // The lane a step is readied in (ARCHITECTURE.md, Waits, "Start now
   // jumps the queue", and Questions, "A question holds back only the step
@@ -5236,13 +6286,20 @@ export const makeTasks = (
       if (makesNothing(w.plan)) return [w.main?.step ?? "fetch"];
       if (w.main !== undefined && !w.mediaDelivered && w.remaining.length > 0)
         out.push(w.main.step);
+      // Before anything reads or adds to what is there.
+      else if (t.wf_moves === 1 && !w.mediaDelivered && w.mainDone) return ["move"];
     }
     // An extra's step runs once the main output's folder is fixed (its
     // work folder made at `begin`, or the video found already had), or in a
     // rework; a list's, once its walk is complete, the folder it keeps placed
     // by its first own step.
     const begun = w.list ? w.mainDone : t.wf !== null || w.mediaDelivered || w.rework !== undefined;
-    if (begun) for (const e of w.extras) if (extraWanted(w, e)) out.push(e.step.step);
+    // A song's look-up asks by its file's own title, artist and length, so it
+    // waits for the file.  So do words its own site serves: begun sooner, they
+    // could be given up on while the song itself still waits for its site.
+    const has = (e: Work["extras"][number]) =>
+      e.step.step !== "lyrics" || w.mainDone || w.mediaDelivered || w.rework !== undefined;
+    if (begun) for (const e of w.extras) if (has(e) && extraWanted(w, e)) out.push(e.step.step);
     const passReady =
       w.needsPass &&
       w.pass === undefined &&
@@ -5254,7 +6311,10 @@ export const makeTasks = (
       out.push("split");
     const toMake = w.outputs.some((x) => x.state === "ready");
     // A subtitles-only task's media is its tracks as files of their own.
-    if (w.mediaMade || (w.plan.made === "subtitles" && w.mainDone))
+    if (
+      w.mediaMade ||
+      ((w.plan.made === "subtitles" || w.plan.made === "transcript") && w.mainDone)
+    )
       for (const key of outputKeys)
         if (w.outputs.some((x) => x.state === "ready" && outputKeyOf(x.o) === key))
           out.push(`output:${key}`);
@@ -5270,8 +6330,9 @@ export const makeTasks = (
   // Tasks removed while their rework's replace ran, removed once it ends.
   const removing = new Set<string>();
   const removeLater = (id: string) => (removing.delete(id) ? removeNow(id) : Effect.void);
-  // Deliveries' fibers, and those of work folders whose drive is waited for,
-  // which a drain interrupts.
+  // Deliveries' fibers, those of work folders whose drive is waited for, and
+  // those of walks to be brought in line (`advanceOwed`), which a drain
+  // interrupts.
   const deliveries = new Set<Fiber.Fiber<void, unknown>>();
   // For a step held for a free slot of the processor or the graphics card:
   // how many conversions run on it, and how many steps of any kind wait for
@@ -5296,6 +6357,31 @@ export const makeTasks = (
     const ahead = media().convertingOn(on) + queued;
     return ahead > 0 ? { ahead } : {};
   };
+  // The copies of whole downloads on their way to another drive (`copyWork`),
+  // by task: how far each is, and what stops it.
+  interface Move {
+    readonly total: number;
+    done: number;
+    // Its turn came: one copies at a time.
+    begun: boolean;
+    fiber?: Fiber.Fiber<void, unknown>;
+  }
+  const copying = new Map<string, Move>();
+  // None while it waits for the one before it.
+  const moveProgress = (task: string) => {
+    const m = copying.get(task);
+    return m?.begun !== true
+      ? undefined
+      : ({ unit: "bytes", done: m.done, total: m.total } as const);
+  };
+  // Stops one between two pieces, and doesn't wait for it: what it copied goes
+  // by itself, and the files stay where they were.
+  const stopMove = (task: string) =>
+    Effect.suspend(() => {
+      const fiber = copying.get(task)?.fiber;
+      copying.delete(task);
+      return fiber === undefined ? Effect.void : Effect.asVoid(forkFree(Fiber.interrupt(fiber)));
+    });
   // Steps whose end was reported and hasn't landed yet.
   const landingSteps = new Map<string, number>();
   // When each pass this process started began, to say how long a conversion
@@ -5305,21 +6391,29 @@ export const makeTasks = (
     landingSteps.has(stepId(step)) ||
     (step.kind === "deliver"
       ? replacing.has(step.task) || library.carrying(step.task)
-      : step.kind === "pass" || step.kind === "split" || step.kind === "output"
-        ? media().running(step)
-        : sites().running(step));
+      : step.kind === "move"
+        ? copying.has(step.task)
+        : step.kind === "pass" || step.kind === "split" || step.kind === "output"
+          ? media().running(step)
+          : sites().running(step));
   const stopStep = (step: StepRef) =>
     step.kind === "pass" || step.kind === "split" || step.kind === "output"
       ? media().stop(step)
       : step.kind === "deliver"
         ? library.stopDelivery(step.task)
-        : Effect.andThen(sites().stop(step), keepBytes(step));
+        : step.kind === "move"
+          ? stopMove(step.task)
+          : Effect.andThen(sites().stop(step), keepBytes(step));
   // A step held for the room its last run lacked asks for it no more: what
   // it makes may take less now, or a person made what room they could.
   const waitsNoMore = (step: StepRef) =>
     Effect.suspend(() =>
       !runningStep(step) && media().roomFor(step) > 0 ? media().stop(step) : Effect.void,
     );
+  // Whether `takeBack` would do anything for the step.
+  const inLine = (step: StepRef) =>
+    dispatcher().isReady(step) ||
+    (!runningStep(step) && (sites().othersWaitOn(step) || media().roomFor(step) > 0));
   // Takes a step out of line, as a pause does.  A try held between its
   // requests, as on its site's spacing, gives its turn up, as a running one
   // does when stopped.
@@ -5331,7 +6425,7 @@ export const makeTasks = (
     });
   // The wait a step is trying to get past (contract `Step.again`): from when
   // it leaves its hold, in line for its turn, and then as its try says; or the
-  // folder's, while a pass waits out a silent drive with the file it made.
+  // folder's, while a fetch or a pass waits for its drive to take its file.
   const againOf = (step: StepRef): Hold | undefined => {
     const past = dispatcher().pastHold(step);
     return (
@@ -5413,7 +6507,12 @@ export const makeTasks = (
       if (w !== undefined && w.main?.step !== step.kind) return;
       yield* dropWorkFolder(t.id);
       if (Object.keys(startedSteps(t)).length === 0) return;
-      yield* writeStarted(t.id, t.epoch, undefined);
+      const { [CHANNELS]: channels } = keptOf(t);
+      yield* writeStarted(
+        t.id,
+        t.epoch,
+        channels === undefined ? undefined : { [KEPT]: { [CHANNELS]: channels } },
+      );
       yield* hub.publish({ type: "task", key: t.id });
       yield* listsAbove(t.id);
     });
@@ -5426,6 +6525,9 @@ export const makeTasks = (
     w: Work,
     which: ReadonlyArray<Work["outputs"][number]>,
     reason: Obj,
+    // Why a transcript among them has none, for its result to record, or
+    // `none` to record nothing (`captionsMissing`).
+    missing: TranscriptMissing | "none",
   ) =>
     Effect.gen(function* () {
       const at = yield* now;
@@ -5433,6 +6535,16 @@ export const makeTasks = (
         yield* sql`
           INSERT OR REPLACE INTO tasks_outputs (task, epoch, output, part, required, state, result, at)
           VALUES (${t.id}, ${t.epoch}, ${x.o.output}, ${x.o.part ?? ""}, 0, 'not_made', NULL, ${at})`;
+        if (x.o.output === "transcript") {
+          // Recorded on the result, for it to say why it has none and for
+          // Make a transcript to ask again; a transcript kept for search
+          // alone is quiet.
+          if (missing !== "none") {
+            yield* setStepEnd(t.id, t.epoch, "transcript", "done", { missing });
+            yield* recordTranscriptOf(t, w.mediaResult, undefined, w);
+          }
+          if (!transcriptFileAsked(w)) continue;
+        }
         yield* notice(t.id, t.epoch, "extra_not_made", {
           output: x.o.output,
           ...(x.o.part === undefined ? {} : { part: x.o.part }),
@@ -5441,6 +6553,20 @@ export const makeTasks = (
         });
       }
     });
+  // What a result records of a transcript not made because `step` ended
+  // for `reason`: that the site didn't send its captions only when their
+  // fetch ended on the site's side (a site's refusal, no answer from it, or
+  // the downloader failing to fetch them), which asking again later may
+  // change.  Anything else, such as a full folder, a tool missing on this
+  // computer or a sign-in, records nothing: the notice of the extra not
+  // made says why.  The step is checked so that an output read from
+  // another step never claims the site's side.
+  const captionsMissing = (step: StepKey | undefined, reason: Obj): "captions_not_sent" | "none" =>
+    step === "subtitles" &&
+    (causeOfReason(reason) === "site" || siteFetchEnds.has(String(reason["code"])))
+      ? "captions_not_sent"
+      : "none";
+  const siteFetchEnds: ReadonlySet<string> = new Set(["engine_error", "no_answer"]);
   // An extra's step that ended without its file, or that the task stops
   // waiting for: its outputs not made, its own record kept for the epoch.
   const extraEnded = (t: TaskRow, step: StepKey, reason: Obj) =>
@@ -5456,6 +6582,7 @@ export const makeTasks = (
             x.o.from.includes(step as never) && x.state !== "delivered" && x.state !== "not_made",
         ),
         reason,
+        captionsMissing(step, reason),
       );
     });
   const reasonOf = (h: { readonly code: string; readonly params: Obj }): Obj =>
@@ -5482,7 +6609,7 @@ export const makeTasks = (
             return yield* Effect.die(
               `task ${t.id}: ${x.o.output} is blocked on a step that ended with no reason`,
             );
-          yield* notMadeOutputs(t, w, [x], r.reason);
+          yield* notMadeOutputs(t, w, [x], r.reason, captionsMissing(e?.step.step, r.reason));
         }
         changed = true;
       }
@@ -5512,7 +6639,7 @@ export const makeTasks = (
         if (hold === undefined || runningStep(ref) || extraWaitsOut.has(hold.code)) continue;
         if (which.length === 0) continue;
         yield* dispatcher().withdraw(ref);
-        yield* notMadeOutputs(t, w, which, reasonOf(hold));
+        yield* notMadeOutputs(t, w, which, reasonOf(hold), "none");
         changed = true;
       }
       return changed;
@@ -5530,9 +6657,65 @@ export const makeTasks = (
       if (w.outputs.some((x) => x.state !== "delivered" && x.state !== "not_made")) return false;
       if (stepKeys.some((k) => runningStep(stepRef(t, k)))) return false;
       if ((yield* askOf(t, w.a, w.plan)) !== undefined) return false;
+      yield* settleLyrics(t, w);
+      // Asked for by a click, a song's lyrics that weren't found are told of.
+      const found = w.remake?.lyrics === "look_up" ? w.lyrics?.state : undefined;
+      if (found !== undefined && !hasWords(found))
+        yield* noticeOnce(t.id, t.epoch, "extra_not_made", {
+          output: "lyrics",
+          reason:
+            found === "unreachable"
+              ? { code: "no_answer", params: { site: "lrclib" } }
+              : { code: "none_found" },
+        });
       yield* end(t.id, "done");
       return true;
     });
+  // Makes what the task's look-up found the result's own (`setLyrics`), once
+  // its media is delivered: before the file of the words goes beside it, or
+  // as the task ends with none.  A look-up that found no words leaves those
+  // the song has.
+  const settleLyrics = (t: TaskRow, w: Work) =>
+    Effect.gen(function* () {
+      const result = w.mediaResult;
+      if (result === undefined) return;
+      const out = w.remake?.lyrics === "left_out";
+      if (!out) {
+        if (w.lyrics === undefined) return;
+        const had = (yield* library.recordOf(result))?.record.lyrics;
+        if (hasWords(had?.state) && !hasWords(w.lyrics.state)) return;
+      }
+      const kept = yield* library.setLyrics(result, out ? undefined : w.lyrics);
+      if (kept !== undefined) yield* notice(t.id, t.epoch, "old_file_kept", { path: kept });
+    }).pipe(
+      // Its drive went meanwhile: the song is whole, and Look again sets it right.
+      Effect.catch((e) => Effect.logWarning("a song's lyrics weren't recorded", e)),
+    );
+
+  // What each fetch of extras is for, by the outputs a person knows it by, as
+  // the last `advanceU` found the plan wanting it: once an edit turned one
+  // off, the plan no longer says a running fetch was for it too.  Keeping a
+  // transcript for search is quiet, so names none.  Held in memory, for the
+  // tasks that have such a step: a restart runs none until `advanceU` does.
+  const fetchedFor: { readonly [choice: string]: string } = {
+    "extras.subtitles": "subtitles",
+    "embed.subtitles": "subtitles",
+    "extras.transcript": "transcript",
+    "extras.lyrics": "lyrics",
+    "extras.thumbnail": "thumbnail",
+    "embed.cover": "thumbnail",
+  };
+  const feeds = new Map<string, ReadonlyMap<StepKey, ReadonlySet<string>>>();
+  const feedsOf = (w: Work) =>
+    new Map(
+      (w.plan.steps ?? []).flatMap((s) => {
+        const outputs = s.step === "fetch" || s.main ? [] : s.wantedBy.map((c) => fetchedFor[c]);
+        const named = new Set(outputs.filter((o) => o !== undefined));
+        return named.size === 0 ? [] : [[s.step as StepKey, named] as const];
+      }),
+    );
+  const stillComes = (w: Work, x: Work["outputs"][number]) =>
+    !isMainOutput(w.plan, x.o) && x.state !== "delivered" && x.state !== "not_made";
 
   // Brings a task's steps in line with its wants: a cancelled task is
   // cancelled; a paused task's steps go as `pausedOf` says; otherwise each
@@ -5544,11 +6727,13 @@ export const makeTasks = (
   const advanceU = (id: string, redoes?: StepRef): Effect.Effect<void, unknown> =>
     Effect.gen(function* () {
       let t = yield* taskRow(id);
+      const fed = feeds.get(id);
+      feeds.delete(id);
       if (t === undefined || t.ended !== null) return;
       if (t.want === "cancelled") return yield* cancel(id);
       if (isListTask(t)) return yield* advanceList(t);
       let w = probed(t) ? yield* workOf(t) : undefined;
-      if (w !== undefined && (yield* settleCarried(t, w))) {
+      while (w !== undefined && (yield* settleCarried(t, w))) {
         t = (yield* taskRow(id))!;
         w = yield* workOf(t);
       }
@@ -5571,31 +6756,43 @@ export const makeTasks = (
         yield* hub.publish({ type: "task", key: id });
       // One the add's Download covered is answered as it opens; that
       // answer's write advanced it.
-      if (
-        asked?.pending === false &&
-        t.covered !== null &&
-        (yield* runCovered(id))?._tag === "changed"
-      )
-        return;
+      if (asked?.pending === false && t.covered !== null) {
+        const sent = yield* runCovered(id);
+        if (sent === "waits" || sent?._tag === "changed") return;
+      }
       const d = dispatcher();
+      // What a running fetch is no longer for ends as a notice naming it
+      // ("Ending early always applies"), whether the fetch goes on for another
+      // or stops below; none while the task is looked up again, which works
+      // its plan out anew.
+      if (w !== undefined) {
+        const feeding = feedsOf(w);
+        for (const [k, was] of fed ?? [])
+          for (const output of runningStep(stepRef(t, k)) ? was : [])
+            if (feeding.get(k)?.has(output) !== true)
+              yield* notice(t.id, t.epoch, "extra_not_made", {
+                output,
+                reason: { code: "dropped" },
+              });
+        const wanted = new Map([...feeding].filter(([k]) => kinds.includes(k)));
+        if (wanted.size > 0) feeds.set(id, wanted);
+      }
       for (const k of stepKeys) {
         if (kinds.includes(k)) continue;
         const step = stepRef(t, k);
         yield* d.withdraw(step);
         // An extra nothing wants any more, as after an edit turned it off.
         if (
-          (k === "subtitles" || k === "thumbnail" || k === "segments" || k.startsWith("output:")) &&
+          (k === "subtitles" ||
+            k === "thumbnail" ||
+            k === "segments" ||
+            k === "lyrics" ||
+            k === "move" ||
+            k.startsWith("output:")) &&
           k !== w?.main?.step &&
           runningStep(step)
         ) {
           yield* stopStep(step);
-          // A dropped extra ends as a notice ("Ending early always
-          // applies").
-          if (k === "subtitles" || k === "thumbnail")
-            yield* notice(t.id, t.epoch, "extra_not_made", {
-              output: k,
-              reason: { code: "dropped" },
-            });
         }
       }
       if (kinds.length === 0) {
@@ -5614,7 +6811,9 @@ export const makeTasks = (
           yield* takeBack(step);
           if (runningStep(step) && kind !== "deliver") {
             yield* stopStep(step);
-            yield* releaseIfEmpty(id, t.epoch);
+            // One that ended just before the stop still lands, with its file:
+            // what it started with stays as its file has it.
+            if (!landingSteps.has(stepId(step))) yield* releaseIfEmpty(id, t.epoch);
             yield* hub.publish({ type: "task", key: id });
           } else if (w?.main?.step === kind) yield* settleEmpty(step);
           // An action's copy has no main step: its pass, stopped as Arroxy
@@ -5634,6 +6833,30 @@ export const makeTasks = (
       }
     });
   const advance = (id: string) => locked(id)(advanceU(id));
+  // The look-ups waiting in a paste that this start has yet to go on with.
+  let lookUpsLeft: ReadonlyArray<{ readonly id: string }> = [];
+  // For a start: the tasks not ended that wait quietly in a paste, or the others.
+  const toResume = (quiet: boolean) =>
+    sql.unsafe<{ id: string }>(
+      `SELECT t.id FROM tasks_tasks t
+        WHERE t.ended IS NULL AND ${quiet ? "" : "NOT "}(${quietWhere}) ORDER BY t.added`,
+    );
+  // Each on its own: one that can't be resumed fails, where its user
+  // sees it, and every task after it still goes on.  A drain's interrupt
+  // ends this loop before any handler here runs, failing none.  A task's
+  // own interrupt is that task's alone: it stays unended for the next
+  // start, not failed, and the rest go on.
+  const resumeEach = (rows: ReadonlyArray<{ readonly id: string }>) =>
+    Effect.forEach(
+      rows,
+      ({ id }) =>
+        advance(id).pipe(
+          Effect.catchCause((c) =>
+            Cause.hasInterruptsOnly(c) ? Effect.void : locked(id)(failOrWait(id, c)),
+          ),
+        ),
+      { discard: true },
+    );
 
   // A list task's steps are its walk's (lists.ts): what it carried over or a
   // budget left room for is screened first, then its probe steps are readied,
@@ -5686,6 +6909,7 @@ export const makeTasks = (
     Effect.gen(function* () {
       const c = yield* walkContext(t.id);
       if (c === undefined) return;
+      const began = performance.now();
       const walk = yield* lists.steps(c);
       // Its shown rows' verdicts, judged after the walk's write.
       if (walk.judged) yield* hub.publish({ type: "task", key: t.id });
@@ -5698,12 +6922,10 @@ export const makeTasks = (
         yield* hub.publish({ type: "task", key: t.id });
       // One the add's Download covered is answered as it opens; that
       // answer's write advanced it.
-      if (
-        asked?.pending === false &&
-        t.covered !== null &&
-        (yield* runCovered(t.id))?._tag === "changed"
-      )
-        return;
+      if (asked?.pending === false && t.covered !== null) {
+        const sent = yield* runCovered(t.id);
+        if (sent === "waits" || sent?._tag === "changed") return;
+      }
       if (walk.complete && (yield* stepEnds(t.id, t.epoch)).get("walk") === undefined) {
         // One transaction: a crash between them would give the notice twice.
         yield* sql.withTransaction(
@@ -5731,10 +6953,21 @@ export const makeTasks = (
           .map((k) => stepRef(t, k))
           .filter((s) => !walk.all.some((x) => stepId(x) === stepId(s))),
       ].filter(runningStep);
-      const lanes = new Map<string, Readied>();
       const walked = byStep(walk.steps);
-      for (const s of steps) lanes.set(stepId(s.step), yield* walkReadied(t, a, s.step, walked));
-      for (const s of d.readyOf(t.id)) if (!lanes.has(stepId(s))) yield* takeBack(s);
+      const mayRun = byStep(steps);
+      const lanes = new Map<string, Readied>();
+      // How a step that may run is readied, worked out once it is asked for: a
+      // long list has thousands, of which only the first few run.
+      const readiedAs = (s: StepRef) =>
+        Effect.gen(function* () {
+          const id = stepId(s);
+          const known = lanes.get(id);
+          if (known !== undefined || !mayRun.has(id)) return known;
+          const as = yield* walkReadied(t, a, s, walked);
+          lanes.set(id, as);
+          return as;
+        });
+      for (const s of d.readyOf(t.id)) if (!mayRun.has(stepId(s))) yield* takeBack(s);
       // Paused by its own want, it stays paused until Resume, as a task
       // whose step a pause stopped does, so that Resume reaches the tasks
       // that copied its pause.
@@ -5749,23 +6982,25 @@ export const makeTasks = (
       const q = yield* queueRow;
       // A pause holds the rest of the walk, not the probes of the entries an
       // answer kept, which only decide them: nothing downloads until Resume.
-      const answeredIds = new Set(
-        steps.filter((x) => x.answered === true).map((x) => stepId(x.step)),
-      );
       // A probe of a list asked Download the rest lists through its add's
       // pause asked before (`WalkStep.restAt`); the list's own other steps
       // stay held (`pausedOf`).
-      const restAts = new Map(steps.map((x) => [stepId(x.step), x.restAt ?? -1]));
       const paused = (s: StepRef) =>
-        !answeredIds.has(stepId(s)) &&
-        pausedOf(
-          t,
-          a,
-          q,
-          lanes.get(stepId(s))?.lane ?? "turn",
-          s.kind === "probe" ? Math.max(t.rest_at ?? -1, restAts.get(stepId(s)) ?? -1) : undefined,
-        ) !== undefined;
-      const stopped = running.filter(paused);
+        Effect.gen(function* () {
+          const may = mayRun.get(stepId(s));
+          if (may?.answered === true) return false;
+          const as = yield* readiedAs(s);
+          return (
+            pausedOf(
+              t,
+              a,
+              q,
+              as?.lane ?? "turn",
+              s.kind === "probe" ? Math.max(t.rest_at ?? -1, may?.restAt ?? -1) : undefined,
+            ) !== undefined
+          );
+        });
+      const stopped = yield* Effect.filter(running, paused);
       for (const s of stopped) yield* stopStep(s);
       if (stopped.length > 0) yield* hub.publish({ type: "task", key: t.id });
       // At most the probe slots, plus Start now's extra, ready or running;
@@ -5774,20 +7009,24 @@ export const makeTasks = (
       const cap = (yield* probeSlots) + START_NOW_EXTRA;
       let n = running.length - stopped.length;
       for (const { step: s } of steps) {
-        if (paused(s)) {
+        const full = n >= cap && !firstProbe(t, s);
+        if (full && !inLine(s)) continue;
+        if (yield* paused(s)) {
           yield* takeBack(s);
           continue;
         }
         if (runningStep(s)) continue;
-        if (n >= cap && !firstProbe(t, s)) {
+        if (full) {
           yield* takeBack(s);
           continue;
         }
         n++;
-        const as = lanes.get(stepId(s))!;
+        const as = (yield* readiedAs(s))!;
         if (d.isReady(s) && d.laneOf(s) === as.lane) continue;
         yield* d.ready(s, { turn: t.add_key, ...as });
       }
+      if (walk.all.length > LONG_WALK) longWalks.set(t.id, performance.now() - began);
+      else longWalks.delete(t.id);
     });
 
   // A list task's offer, probed again for its own picture: its fetch data
@@ -5873,22 +7112,42 @@ export const makeTasks = (
       if (ids.length === 0) return;
       yield* sql`UPDATE tasks_tasks SET revision = revision + 1
         WHERE id IN (SELECT value FROM json_each(${JSON.stringify(ids)}))`;
-      for (const id of ids) yield* locked(id)(reofferU(id));
+      const whole = new Set(yield* holdingWhole(ids));
+      for (const id of ids)
+        yield* locked(id)(
+          whole.has(id) ? Effect.andThen(noteMove(id), reofferU(id)) : reofferU(id),
+        );
     });
 
   const reofferU = (id: string) =>
     Effect.gen(function* () {
       const t = yield* taskRow(id);
       if (t === undefined) return;
-      if (t.ended !== null) return yield* hub.publish({ type: "task", key: id });
-      for (const step of dispatcher().readyOf(id)) {
-        yield* waitsNoMore(step);
-        yield* dispatcher().reoffer(step);
+      if (t.ended === null) {
+        yield* offeredAgain(id);
+        yield* advanceU(id);
       }
-      yield* advanceU(id);
       yield* hub.publish({ type: "task", key: id });
     });
+  // Its held steps alone, which reads nothing.
+  const offeredAgain = (id: string) =>
+    Effect.forEach(
+      dispatcher().readyOf(id),
+      (step) => Effect.andThen(waitsNoMore(step), dispatcher().reoffer(step)),
+      { discard: true },
+    );
 
+  // Those of tasks `ids`, not done, that have a whole file: the ones an edit
+  // of a folder may move (`noteMove`).
+  const holdingWhole = (ids: ReadonlyArray<string>) =>
+    Effect.map(
+      sql<{ task: string }>`
+        SELECT w.task FROM tasks_work_folders w JOIN tasks_tasks t ON t.id = w.task
+        WHERE w.task IN (SELECT value FROM json_each(${JSON.stringify(ids)}))
+          AND t.end_state IS NOT 'done'
+          AND EXISTS (SELECT 1 FROM tasks_files f WHERE f.task = w.task AND f.complete = 1)`,
+      (rows) => rows.map((r) => r.task),
+    );
   // The tasks under a list whose choices were written, of which only those
   // that wait for the room their last run lacked don't read them by themselves.
   const roomUnder = (list: string) =>
@@ -5981,13 +7240,39 @@ export const makeTasks = (
   // probe gets it.
   const markGone = (t: TaskRow, at: Micros) =>
     Effect.gen(function* () {
-      const r = sites().rules.recognize(inputUrl(t));
+      const link = linkNow(t);
+      const r = sites().rules.recognize(link);
       const item =
         t.item_site !== null && t.item_id !== null
           ? { site: t.item_site, id: t.item_id }
           : ((yield* lists.decisionOf(t.id))?.leadsTo ?? (r._tag === "link" ? r.item : undefined));
-      if (item !== undefined) yield* library.markGone(item, inputUrl(t), at);
+      if (item !== undefined) yield* library.markGone(item, link, at);
     });
+
+  // Whether a rework of `t` ends with the file still lacking subtitles it is
+  // to have, which its notice says and Embed now adds: not where the pass
+  // took them, which says itself what it went without (`made`), nor, unless
+  // the rework was about them, for a language an earlier pass left out and
+  // said so, or once the person dismissed the notice.
+  const stillLacksSubtitles = (t: TaskFacts, made: boolean) =>
+    Effect.gen(function* () {
+      const a = yield* addRow(t.add_key);
+      const offer = parse<Offer>(t.offer);
+      const target = parse<ReworkOf>(t.rework);
+      if (a === undefined || offer === undefined || target === undefined) return false;
+      const needs = reworkNeeds(yield* planOf(t, a, offer), offer, target);
+      if (needs.lacks.length === 0) return false;
+      if (made && needs.steps.some((s) => s.step === "subtitles")) return false;
+      if (target.subtitles === true) return true;
+      const said = yield* sql<{ code: string; language: string | null; dismissed: number | null }>`
+        SELECT code, params ->> '$.language' AS language, dismissed FROM tasks_notices
+        WHERE task = ${t.id}
+          AND code IN ('subtitles_not_embedded', 'subtitle_left_out', 'track_dropped')
+        ORDER BY at DESC, epoch DESC`;
+      if (said.find((n) => n.code === "subtitles_not_embedded")?.dismissed != null) return false;
+      return needs.lacks.some((l) => !said.some((n) => n.language === l));
+      // A plan that can't be made may be what ends the task: it ends all the same.
+    }).pipe(Effect.catchCause(() => Effect.succeed(false)));
 
   // Ends the task as `ending` says, but a task whose want is cancelled ends
   // cancelled however its last step ended, as one cancelled while its files
@@ -6034,6 +7319,7 @@ export const makeTasks = (
             ? "cancelled"
             : ending;
       const failure = state === "failed" ? failed : undefined;
+      const lacksSubtitles = rework && (yield* stillLacksSubtitles(before, ending === "done"));
       // Its work folder goes as `workPathOf` says, a failed task's carrying
       // what its fetch wrote and with it what those files fix.  Ended, it
       // makes nothing any more for another task to wait on.  A done task
@@ -6055,6 +7341,7 @@ export const makeTasks = (
                 output: "media",
                 reason: reasonOf(failed),
               });
+            if (lacksSubtitles) yield* noticeOnce(id, before.epoch, "subtitles_not_embedded", {});
             yield* sql`
               INSERT OR IGNORE INTO tasks_outputs (task, epoch, output, part, required, state, result, at)
               SELECT task, ${before.epoch}, output, part, required, state, result, at
@@ -6081,18 +7368,22 @@ export const makeTasks = (
           // a duplicate made nothing, so it isn't one.
           if (state === "done" && !rework && t !== undefined && !isListTask(t)) {
             const [dup] = yield* sql`SELECT 1 FROM tasks_notices
-              WHERE task = ${id} AND epoch = ${t.epoch} AND code = 'duplicate' LIMIT 1`;
+              WHERE task = ${id} AND epoch = ${t.epoch} AND code IN (${DUPLICATE}) LIMIT 1`;
             if (dup === undefined) {
               const counted = yield* sql`UPDATE tasks_tasks SET counted = 1
                 WHERE id = ${id} AND counted = 0 RETURNING id`;
               if (counted.length > 0) yield* env.itemDone?.(madeWith(t)) ?? Effect.void;
             }
           }
+          // A rework that was refused ends done, so only a failure's own code comes here.
+          if (failure !== undefined && t?.quiet === 0 && Object.hasOwn(failures, failure.code))
+            yield* env.itemFailed?.(failure.code as Failed["code"]) ?? Effect.void;
           if (t !== undefined && state !== "done" && !carries)
             yield* writeStarted(id, t.epoch, undefined);
           return { wf, t, abandoned };
         }),
       );
+      if (failure !== undefined) yield* toLog({ of: "failure", ...failure });
       yield* abandoned;
       yield* sites().taskEnded(id);
       if (wf !== undefined) yield* sweepWorkFolder(wf);
@@ -6125,8 +7416,13 @@ export const makeTasks = (
   const disownWorkFolder = (id: string) =>
     Effect.gen(function* () {
       const wf = yield* workFolderOf(id);
+      // First, as a rename a crash cut short may have left the files there.
+      const to = movingOf(wf)?.to;
+      if (wf !== undefined && to !== undefined)
+        yield* sql`INSERT OR IGNORE INTO tasks_work_folders (volume, path, made_by)
+          VALUES (${wf.volume}, ${to}, ${wf.made_by})`;
       if (wf !== undefined)
-        yield* sql`UPDATE tasks_work_folders SET task = NULL
+        yield* sql`UPDATE tasks_work_folders SET task = NULL, moving = NULL
           WHERE volume = ${wf.volume} AND path = ${wf.path}`;
       yield* sql`DELETE FROM tasks_files WHERE task = ${id}`;
       yield* dropKeptBytes(id);
@@ -6136,11 +7432,15 @@ export const makeTasks = (
   // folder no task's never deletes one a task made at its path meanwhile.
   const workFolders = Semaphore.makeUnsafe(1);
   type WorkKey = Pick<WorkFolder, "volume" | "path" | "made_by">;
+  const keyOfWork = (w: Pick<WorkFolder, "volume" | "path">) => `${w.volume}\0${w.path}`;
+  // The folders a copy is being put in, which are no task's until it is whole:
+  // no sweep takes one meanwhile.
+  const filling = new Set<string>();
   // The folders waiting for a drive that gave no answer, by their paths.
   const sweepsWaiting = new Set<string>();
-  const sweepWorkFolder = (wf: WorkKey): Effect.Effect<void, unknown> =>
+  const sweepWorkFolder = (wf: WorkKey, once = false): Effect.Effect<void, unknown> =>
     Effect.gen(function* () {
-      if (yield* workFolders.withPermits(1)(sweepWhileHeld(wf))) return;
+      if (yield* workFolders.withPermits(1)(sweepWhileHeld(wf, once))) return;
       const at = yield* workAt(wf, false);
       if (sweepsWaiting.has(at.path)) return;
       sweepsWaiting.add(at.path);
@@ -6160,13 +7460,15 @@ export const makeTasks = (
   // (`sweepWorkFolder`), else at the next sweep, at the next start, after a
   // delivery lands or before its path is reused (`workPathOf`), never on the
   // return of a drive that left, which keeps no watch going for it.  Whether
-  // no such folder is left there.  Its caller holds `workFolders`.
-  const sweepWhileHeld = (wf: WorkKey) =>
+  // no such folder is left there.  Its caller holds `workFolders`.  `once`:
+  // a file in use isn't waited for (`files.remove`).
+  const sweepWhileHeld = (wf: WorkKey, once = false) =>
     Effect.gen(function* () {
       const owner = yield* sql<{ task: string | null }>`
         SELECT task FROM tasks_work_folders WHERE volume = ${wf.volume} AND path = ${wf.path}`;
       if (owner[0] === undefined || owner[0].task !== null) return true;
-      if (!(yield* emptyWorkFolder(wf))) return false;
+      if (filling.has(keyOfWork(wf))) return false;
+      if (!(yield* emptyWorkFolder(wf, once))) return false;
       yield* sql`DELETE FROM tasks_work_folders
         WHERE volume = ${wf.volume} AND path = ${wf.path} AND task IS NULL`;
       return true;
@@ -6176,19 +7478,19 @@ export const makeTasks = (
   // the task that made it), which it goes once they land, or the system
   // refuses (`removed`).  Whether it is gone.  Its caller holds
   // `workFolders`.
-  const emptyWorkFolder = (wf: WorkKey) =>
+  const emptyWorkFolder = (wf: WorkKey, once = false) =>
     Effect.gen(function* () {
       const at = yield* workAt(wf);
       if (at._tag === "offline") return false;
       if (yield* library.delivering(wf.made_by)) return false;
-      return yield* removed(at.path);
+      return yield* removed(at.path, once);
     });
   // Deletes something of a work folder's.  Whether it is gone: false on a
   // drive that doesn't answer, or when the system refuses, as Windows does
   // while another program holds a file open, and then its record must stay
   // too.  Never a failure: what is left over stops no task and no start.
-  const removed = (p: string) =>
-    files.remove(p).pipe(
+  const removed = (p: string, once = false) =>
+    files.remove(p, once).pipe(
       Effect.as(true),
       Effect.catch((e) =>
         isOffline(e)
@@ -6196,11 +7498,34 @@ export const makeTasks = (
           : Effect.as(Effect.logWarning("a work folder's files can't be deleted yet", e), false),
       ),
     );
-  const sweepUnowned = Effect.gen(function* () {
-    for (const w of yield* sql<WorkKey>`
-      SELECT volume, path, made_by FROM tasks_work_folders WHERE task IS NULL`)
-      yield* sweepWorkFolder(w);
-  });
+  // Each once, since a start waits for this and many may hold a file in use;
+  // but the folder task `of` made, which goes only now, is waited for.
+  const sweepUnowned = (of?: string) =>
+    Effect.gen(function* () {
+      for (const w of yield* sql<WorkKey>`
+        SELECT volume, path, made_by FROM tasks_work_folders WHERE task IS NULL`)
+        yield* sweepWorkFolder(w, w.made_by !== of);
+    });
+  // The first path a new work folder of the task's can take in `where`.  Its
+  // caller holds `workFolders`.  `sure`: only one the drive said is free, and
+  // none where it gives no answer.
+  const freeWorkPath = (task: string, where: string, sure: boolean) =>
+    Effect.gen(function* () {
+      const first = workPathOf(where, task);
+      let wf = first;
+      let v = yield* env.volumeOf(wf);
+      for (let n = 2; ; n++) {
+        const swept = yield* sweepWhileHeld({ volume: v.key, path: v.within, made_by: task });
+        // One no record names here may still be there: through another mount of
+        // its drive, it may be the very one the task's files are in.
+        const there = yield* orOffline(files.exists(wf), undefined);
+        if (there === undefined && sure) return undefined;
+        if (!(there ?? !swept)) break;
+        wf = `${first}-${n}`;
+        v = yield* env.volumeOf(wf);
+      }
+      return { wf, v };
+    });
   // Records a new work folder for a task, in `where`, made on a drive that
   // is there now, and answers its path: one an earlier attempt left at the
   // same path goes first, and where it can't, the new one takes the next
@@ -6211,17 +7536,22 @@ export const makeTasks = (
   // ready, answers its failure and records nothing: Windows tells of a
   // write-protected drive, or of permissions, only as something is made there.
   // A full drive isn't the folder's fault, and is no such refusal.
-  const newWorkFolder = (task: string, where: string, folder: string, libraryType: string) =>
+  // `fills`: a copy of the task's files goes in it first, so it is no task's
+  // yet, and is kept from every sweep (`filling`) from here on; a drive that
+  // doesn't answer then has none recorded.
+  const newWorkFolder = (
+    task: string,
+    where: string,
+    folder: string,
+    libraryType: string,
+    fills = false,
+  ) =>
     Effect.gen(function* () {
-      const first = workPathOf(where, task);
-      let wf = first;
-      let v = yield* env.volumeOf(wf);
-      for (let n = 2; ; n++) {
-        if (yield* sweepWhileHeld({ volume: v.key, path: v.within, made_by: task })) break;
-        if (!(yield* orOffline(files.exists(wf), true))) break;
-        wf = `${first}-${n}`;
-        v = yield* env.volumeOf(wf);
-      }
+      const free = yield* freeWorkPath(task, where, fills);
+      const offline = { _tag: "hold", hold: folderOffline(folder, yield* now) } as const;
+      if (free === undefined) return offline;
+      const { wf, v } = free;
+      const owner = fills ? null : task;
       const made = yield* orOffline(
         files.mkdir(wf).pipe(
           Effect.as("made" as const),
@@ -6241,12 +7571,17 @@ export const makeTasks = (
           _tag: "failed",
           failure: folderFailure({ _tag: "failed", path: folder, state: "invalid" }),
         } as const;
+      if (made === "offline" && fills) return offline;
       yield* sql`INSERT INTO tasks_work_folders (volume, path, task, made_by, folder, library_type)
-        VALUES (${v.key}, ${v.within}, ${task}, ${task}, ${folder}, ${libraryType})
+        VALUES (${v.key}, ${v.within}, ${owner}, ${task}, ${folder}, ${libraryType})
         ON CONFLICT (volume, path) DO UPDATE SET task = excluded.task, made_by = excluded.made_by,
-          folder = excluded.folder, library_type = excluded.library_type`;
-      if (made === "made") return { _tag: "go", work: wf } as const;
-      return { _tag: "hold", hold: folderOffline(folder, yield* now) } as const;
+          folder = excluded.folder, library_type = excluded.library_type, moving = NULL`;
+      if (made === "made") {
+        const key = { volume: v.key, path: v.within, made_by: task };
+        if (fills) filling.add(keyOfWork(key));
+        return { _tag: "go", work: wf, key } as const;
+      }
+      return offline;
     }).pipe(workFolders.withPermits(1));
 
   const current = (step: StepRef) =>
@@ -6259,6 +7594,12 @@ export const makeTasks = (
       yield* sql`
         INSERT INTO tasks_notices (id, task, epoch, code, params, at)
         VALUES (${randomId("n")}, ${task}, ${epoch}, ${code}, ${JSON.stringify(params)}, ${yield* now})`;
+      // What an extra, a rework or a list inside failed with, though its task goes on.
+      const reason = params["reason"] as
+        | { readonly code?: unknown; readonly params?: Obj }
+        | undefined;
+      if (typeof reason?.code === "string")
+        yield* toLog({ of: "failure", code: reason.code, params: reason.params });
     });
   // Dismisses the task's notices of `code` in `epoch` whose params hold
   // `match`'s.
@@ -6296,61 +7637,123 @@ export const makeTasks = (
   // full disk: once it does again, the task goes on from what it holds, so
   // the step whose end was lost runs again, and never before, which would
   // download the same file again and again.  `again` does what was lost
-  // instead, for a replace whose file is in place: made again, it would cut
-  // the remade file a second time; until then the replace counts as running.
-  // Should it fail again though the database writes, each next time waits
-  // twice as long.  Under the task's lock.
+  // instead.  Under the task's lock.
   const failOrWait = (
     task: string,
     cause: Cause.Cause<unknown>,
-    again?: Effect.Effect<unknown, unknown>,
+    again?: Again,
   ): Effect.Effect<void> =>
     failWith(task, cause).pipe(
       Effect.asVoid,
-      Effect.catchCause((c) => {
-        if (Cause.hasInterruptsOnly(c)) return Effect.interrupt;
-        const had = unwritten.get(task);
-        const next = again ?? (had?.waiting === true ? had.again : undefined);
-        if (next !== undefined) replacing.add(task);
-        const times = had === undefined ? 1 : had.waiting ? had.times : had.times + 1;
-        unwritten.set(task, { times, waiting: true, again: next });
-        if (had?.waiting === true) return Effect.void;
-        return Effect.andThen(
-          Effect.logWarning(`task ${task} waits for the database to take a write`, c),
-          forkFree(
-            Effect.andThen(
-              Effect.sleep(Math.min(WRITE_AGAIN * 2 ** (times - 1), WRITE_AGAIN_MOST)),
-              onceWritable(task),
-            ),
+      Effect.catchCause((c) =>
+        Cause.hasInterruptsOnly(c)
+          ? Effect.interrupt
+          : waitToWrite(task, c, again ?? waitsFor(task)),
+      ),
+    );
+  // What a task that waits for the database does once it takes a write.
+  interface Again {
+    readonly run: Effect.Effect<unknown, unknown>;
+    // A replace whose file is in place: made again, it would cut the remade
+    // file a second time; until then the replace counts as running.
+    readonly replaces?: true;
+  }
+  // The tasks something couldn't be written of since the core started: how
+  // often, whether one waits now, and what it does then, going on from what
+  // it holds when that isn't said.
+  const unwritten = new Map<
+    string,
+    { readonly times: number; readonly waiting: boolean; readonly again: Again | undefined }
+  >();
+  const waitsToWrite = (task: string) => unwritten.get(task)?.waiting === true;
+  const waitsFor = (task: string) => (waitsToWrite(task) ? unwritten.get(task)?.again : undefined);
+  // Has the task wait for the database to take a write.  Should it fail
+  // again though the database writes, each next time waits twice as long.
+  const waitToWrite = (
+    task: string,
+    cause: Cause.Cause<unknown>,
+    again: Again | undefined,
+  ): Effect.Effect<void> =>
+    Effect.suspend(() => {
+      const had = unwritten.get(task);
+      if (again?.replaces === true) replacing.add(task);
+      const times = had === undefined ? 1 : had.waiting ? had.times : had.times + 1;
+      unwritten.set(task, { times, waiting: true, again });
+      const after = Math.min(WRITE_AGAIN * 2 ** (times - 1), WRITE_AGAIN_MOST);
+      // Told once it waits, so whoever reads it finds it waiting.
+      return Effect.andThen(
+        forkFree(onceWritable(task, after)),
+        had?.waiting === true
+          ? Effect.void
+          : Effect.logWarning(`task ${task} waits for the database to take a write`, cause),
+      );
+    });
+  // Has a task that waits go on, if the database takes a write now; fails,
+  // the task still waiting, if it doesn't.
+  const writeNow = (task: string): Effect.Effect<void, unknown> =>
+    locked(task)(
+      Effect.gen(function* () {
+        if (!waitsToWrite(task)) return;
+        yield* sql`UPDATE tasks_tasks SET want = want WHERE id = ${task}`;
+        const { times, again } = unwritten.get(task)!;
+        unwritten.set(task, { times, waiting: false, again: undefined });
+        yield* Effect.asVoid(again?.run ?? advanceU(task)).pipe(
+          Effect.catchCause((c) =>
+            // A disk with room for a small write alone: what a person
+            // pressed still stands, so it never ends the task as failed.
+            again !== undefined && again.replaces !== true && refusesWrites(c)
+              ? waitToWrite(task, c, { run: afterWaits(task, again.run) })
+              : failOrWait(task, c, again),
           ),
         );
       }),
     );
-  // The tasks whose end couldn't be written since the core started: how
-  // often, whether one waits now, and what it does then (`failOrWait`).
-  const unwritten = new Map<
-    string,
-    {
-      readonly times: number;
-      readonly waiting: boolean;
-      readonly again: Effect.Effect<unknown, unknown> | undefined;
-    }
-  >();
-  const onceWritable = (task: string): Effect.Effect<void> =>
-    locked(task)(
-      Effect.gen(function* () {
-        yield* sql`UPDATE tasks_tasks SET want = want WHERE id = ${task}`;
-        const w = unwritten.get(task);
-        unwritten.set(task, { times: w?.times ?? 1, waiting: false, again: undefined });
-        yield* Effect.asVoid(w?.again ?? advanceU(task)).pipe(
-          Effect.catchCause((c) => failOrWait(task, c, w?.again)),
-        );
-      }),
-    ).pipe(
+  // Tries `task` in `after` ms, and then every so often until the database
+  // takes a write.  One fiber sleeps for each task (`sleeping`), so a press
+  // that tries at once and fails adds none.
+  // Each fiber's latch ends its sleep early (`diskHasRoom`).
+  const sleeping = new Map<string, Latch.Latch>();
+  const onceWritable = (task: string, after: number): Effect.Effect<void> =>
+    Effect.suspend(() => {
+      if (sleeping.has(task)) return Effect.void;
+      const early = Latch.makeUnsafe(false);
+      sleeping.set(task, early);
+      return Effect.timeoutOption(early.await, after).pipe(
+        Effect.ensuring(Effect.sync(() => void sleeping.delete(task))),
+        Effect.andThen(writeNow(task)),
+        Effect.catchCause((c) =>
+          Cause.hasInterruptsOnly(c) ? Effect.interrupt : onceWritable(task, WRITE_AGAIN),
+        ),
+      );
+    });
+  // `run`, after what the task waits to do already.
+  const afterWaits = (task: string, run: Effect.Effect<unknown, unknown>) => {
+    const before = waitsFor(task);
+    return before === undefined ? run : Effect.andThen(before.run, run);
+  };
+  // Runs `self`, the rest of what a person pressed once the press itself is
+  // stored.  Cut short, as by a full disk, it answers `waits`, so nobody is
+  // told that the press failed, and `later` runs once the database takes a
+  // write: `self` again, or what does the same by then.  A task that waited
+  // before and now fails for another reason than its drive fails here, since
+  // waiting won't mend that.  Under the task's lock, as `later` is.
+  const orOnceWritable = <A>(
+    task: string,
+    self: Effect.Effect<A, unknown>,
+    later: Effect.Effect<unknown, unknown> = self,
+  ): Effect.Effect<A | "waits", unknown> =>
+    self.pipe(
       Effect.catchCause((c) =>
-        Cause.hasInterruptsOnly(c)
-          ? Effect.interrupt
-          : Effect.andThen(Effect.sleep(WRITE_AGAIN), onceWritable(task)),
+        Cause.hasInterruptsOnly(c) || (unwritten.has(task) && !refusesWrites(c))
+          ? Effect.failCause(c)
+          : Effect.suspend(() =>
+              waitToWrite(task, c, { ...waitsFor(task), run: afterWaits(task, later) }),
+            ).pipe(
+              // Its record may show the press already, as a link that left its paste.
+              Effect.andThen(hub.publish({ type: "task", key: task })),
+              Effect.catchCause(() => Effect.void),
+              Effect.as("waits" as const),
+            ),
       ),
     );
   const failOnDefect =
@@ -6543,7 +7946,7 @@ export const makeTasks = (
         task: t.id,
         epoch: t.epoch,
         add: t.add_key,
-        link: inputUrl(t),
+        link: linkNow(t),
         ended: t.ended !== null,
         paused: pausedOf(t, a, q, "turn", rest) !== undefined,
         pausedAsking: pausedOf(t, a, q, askingLane, rest) !== undefined,
@@ -6647,7 +8050,8 @@ export const makeTasks = (
       yield* sql`
         INSERT INTO tasks_tasks (id, add_key, input, want, want_at, want_device, want_client, added,
           pin, library_type, turn_order,
-          ended, end_state, failure_code, failure_params, profile, profile_own, choices, choices_at)
+          ended, end_state, failure_code, failure_params, profile, profile_own, choices, choices_at,
+          link_item)
         VALUES (${id}, ${l.add_key}, ${JSON.stringify({ _tag: "link", url: e.link })},
           ${l.want === "cancelled" ? null : l.want}, ${l.want === "cancelled" ? null : l.want_at},
           ${l.want === "cancelled" ? null : l.want_device},
@@ -6655,12 +8059,13 @@ export const makeTasks = (
           ${turnOrderOf(l.input_index, l.turn_order, e.turnOrder)}, ${failed === undefined ? null : at}, ${failed === undefined ? null : "failed"},
           ${failed?.code ?? null}, ${failed === undefined ? null : JSON.stringify(failed.params)},
           ${own ?? null}, ${own === undefined ? 0 : 1},
-          ${e.again === true ? JSON.stringify({ duplicates: "again" }) : null}, ${e.again === true ? at : null})`;
+          ${e.again === true ? JSON.stringify({ duplicates: "again" }) : null}, ${e.again === true ? at : null},
+          ${linkItemIn({ url: e.link })})`;
       const t = yield* taskRow(id);
       if (t === undefined) return yield* Effect.die(new Error(`entry task ${id} went`));
       if (probed !== undefined) yield* storeProbed(t, e.item, probed.offer, probed.fetchData);
       if (e.probe?._tag === "gone") yield* markGone(t, at);
-      if (e.probe?._tag === "hold") yield* sites().waitMoves(e.list, id, t.epoch, e.item);
+      if (e.probe !== undefined) yield* sites().itemMoves(e.list, id, t.epoch, e.item);
       return id;
     });
   // Each task a walk added, once its transaction committed: readied, its
@@ -6701,10 +8106,24 @@ export const makeTasks = (
             [JSON.stringify(ids)],
           )
           .pipe(Effect.orDie),
-        toolSetChanged,
+        (failed) =>
+          Effect.andThen(
+            Effect.forEach(
+              failed,
+              (t) =>
+                toLog({
+                  of: "failure",
+                  code: t.failure_code!,
+                  params: JSON.parse(t.failure_params ?? "{}"),
+                }),
+              { discard: true },
+            ),
+            toolSetChanged(failed),
+          ),
       ),
     );
   };
+  const letOthers = Effect.replicateEffect(Effect.yieldNow, READY_TURNS, { discard: true });
   // New tasks, once the transaction that wrote them committed: each
   // readied by `ready`, then all logged at once, after their add's change,
   // which `add` reads, so a watch reads them in one batch rather than each
@@ -6715,7 +8134,9 @@ export const makeTasks = (
   // about a millisecond a task, and others run between chunks, when a
   // dispatcher pass may start or hold the steps readied so far; a fiber
   // forked meanwhile turns yielding back on (`forkFree`).  They are logged
-  // however readying ends, so a watch never misses a task committed.
+  // however readying ends, so a watch never misses a task committed.  Only
+  // then are others told what they show of each (`tellOthers`), a chunk at a
+  // time too: that may read its whole record, seconds for thousands.
   // `also`: other adds whose records the new one changed, told in the
   // same batch.
   const readiedTogether = <E>(
@@ -6729,23 +8150,41 @@ export const makeTasks = (
     Effect.uninterruptible(
       Effect.suspend(() => {
         let logged = false;
+        let untold: ReadonlyArray<string> = [];
         const log = Effect.suspend(() => {
           if (logged) return Effect.void;
           logged = true;
           for (const id of ids) readying.delete(id);
           return Effect.flatMap(Effect.exit(Effect.orDie(add)), (key) =>
             Effect.andThen(
-              hub.publishAll([
-                ...(Exit.isSuccess(key) && key.value !== undefined
-                  ? [{ type: "add", key: key.value } as const]
-                  : []),
-                ...also.map((k) => ({ type: "add", key: k }) as const),
-                ...ids.map((id) => ({ type: "task", key: id }) as const),
-              ]),
+              Effect.flatMap(
+                changesOf([
+                  ...(Exit.isSuccess(key) && key.value !== undefined
+                    ? [{ type: "add", key: key.value } as const]
+                    : []),
+                  ...also.map((k) => ({ type: "add", key: k }) as const),
+                  ...ids.map((id) => ({ type: "task", key: id }) as const),
+                ]),
+                (c) => {
+                  untold = c.counted;
+                  return sql.afterCommit(c.log);
+                },
+              ),
               Exit.isFailure(key) ? Effect.failCause(key.cause) : Effect.void,
             ),
           );
         });
+        const tellAll = Effect.suspend(() =>
+          Effect.forEach(
+            untold,
+            (id, i) =>
+              Effect.andThen(
+                i > 0 && i % READY_CHUNK === 0 ? letOthers : Effect.void,
+                orLogged(tellOthers(id)),
+              ),
+            { discard: true },
+          ),
+        );
         for (const id of ids) {
           olderKnown.set(id, false);
           readying.add(id);
@@ -6765,8 +8204,7 @@ export const makeTasks = (
                   )
                   .pipe(Effect.orDie)).map((r) => r.id);
           for (let at = 0; at < turns.length; at += READY_CHUNK) {
-            if (at > 0)
-              yield* Effect.replicateEffect(Effect.yieldNow, READY_TURNS, { discard: true });
+            if (at > 0) yield* letOthers;
             const last = at + READY_CHUNK >= turns.length;
             // The last chunk logs them all before its thread is let go.
             yield* Effect.forEach(turns.slice(at, at + READY_CHUNK), ready, { discard: true }).pipe(
@@ -6774,19 +8212,23 @@ export const makeTasks = (
               Effect.provideService(References.PreventSchedulerYield, true),
             );
           }
-        }).pipe(Effect.ensuring(log));
+        }).pipe(Effect.ensuring(Effect.ensuring(log, tellAll)));
       }),
     );
   // `Effect.forkDetach`, its fiber yielding as any other though forked
   // where yielding is off (`readiedTogether`), which a child inherits, and
   // telling at once, since it may outlive `toldOnce`.
-  const forkFree = <A, E, R>(self: Effect.Effect<A, E, R>) =>
+  const forkFree = <A, E, R>(
+    self: Effect.Effect<A, E, R>,
+    options?: { readonly startImmediately?: boolean },
+  ) =>
     Effect.forkDetach(
       Effect.provideService(
         Effect.provideService(self, ToldOnce, undefined),
         References.PreventSchedulerYield,
         false,
       ),
+      options,
     );
   // The library type a list's task picks, and its entries with it: the type
   // the list was first delivered under, else what the site says, by the
@@ -6840,6 +8282,8 @@ export const makeTasks = (
     sql,
     library,
     sites,
+    off: offParts,
+    ...(env.unseenKeeps === undefined ? {} : { unseenKeeps: env.unseenKeeps }),
     // A paste's links, the add's top-level tasks, read by the index on
     // them, so a walk that screens many entries reads only those few.
     pastedAs: (add) =>
@@ -6890,10 +8334,62 @@ export const makeTasks = (
     dismiss,
     locked,
     advance: (id) => Effect.andThen(advanceU(id), hub.publish({ type: "task", key: id })),
+    advanceLanded: (id) =>
+      Effect.sync(() => {
+        owedAdvance.add(id);
+      }),
     entryMaker: (id, profile) => entryMakerOf(id, profile),
+    ...(env.oldFiles === undefined ? {} : { oldFiles: env.oldFiles }),
   });
 
   // ---- How each step's end lands.
+
+  // The tasks whose ended steps wrote their walk and left bringing its steps
+  // in line to be done once for them all (lists.ts, `advanceLanded`): by the
+  // last of them waiting to land, or, on a long walk (`longWalks`), which
+  // reads thousands of rows for it, after a wait a few times as long as the
+  // last time took, in which others get their turn and more look-ups land.
+  // `catchingUp`: the tasks that wait so.  Each time measures the next
+  // (`advanceList`).  Until its event is out the record stays marked
+  // changing, as the lock marks it.
+  const owedAdvance = new Set<string>();
+  const longWalks = new Map<string, number>();
+  const catchingUp = new Set<string>();
+  const advanceOwed = (task: string): Effect.Effect<void> => {
+    const owed = Effect.suspend(() =>
+      owedAdvance.has(task)
+        ? Effect.andThen(advanceU(task), hub.publish({ type: "task", key: task }))
+        : Effect.void,
+    ).pipe(
+      failOnDefect(task),
+      Effect.ensuring(Effect.sync(() => owedAdvance.delete(task))),
+      Effect.asVoid,
+    );
+    return Effect.gen(function* () {
+      if (!owedAdvance.has(task) || catchingUp.has(task)) return;
+      const took = longWalks.get(task);
+      longWalks.delete(task);
+      if (took === undefined) {
+        for (const id of landingSteps.keys())
+          if (taskOfStepId(id) === task) return yield* hub.publish({ type: "task", key: task });
+        return yield* owed;
+      }
+      catchingUp.add(task);
+      const later = Effect.sleep(Math.min(took * CATCH_UP_SHARE, CATCH_UP_WITHIN)).pipe(
+        Effect.ensuring(Effect.sync(() => catchingUp.delete(task))),
+        Effect.andThen(locked(task)(owed)),
+      );
+      const add = locks.get(task)?.add;
+      const marked = hub.changing(
+        { type: "task", key: task },
+        add === undefined ? later : hub.changing({ type: "add", key: add }, later),
+      );
+      // Marked before the lock gives its own mark back.
+      const fiber = yield* forkFree(marked, { startImmediately: true });
+      deliveries.add(fiber);
+      fiber.addObserver(() => deliveries.delete(fiber));
+    });
+  };
 
   // A step's end lands under its task's lock, after the offer that started
   // it, which may still hold the lock when an engine ends at once.  Until
@@ -6912,24 +8408,31 @@ export const makeTasks = (
           if (n <= 0) landingSteps.delete(id);
           else landingSteps.set(id, n);
         });
-        const land = locked(step.task)(Effect.andThen(landed, body(e)));
+        const land = locked(step.task)(
+          Effect.andThen(landed, Effect.andThen(body(e), advanceOwed(step.task))),
+        );
         return detach ? Effect.asVoid(forkFree(land)) : Effect.asVoid(land);
       });
 
   // Files an earlier epoch's fetch finished carry into a restart only when
   // the new plan picks their format: within one epoch a complete file serves
   // its parts whatever a reprobe offers, but a restart makes what its plan
-  // picks.  With none left, nothing the files fixed stays fixed.  Settled
-  // before the epoch's own fetch begins, and only by a plan that picks: while
-  // a question holds that fetch, or where the plan makes nothing, they wait,
-  // since the answer or an edit may still take them.  Says whether any moved
-  // or went.
+  // picks.  One it doesn't pick stays in the work folder and goes with that,
+  // never before what replaces it is whole.  With none of use, what the fetch
+  // read is free again, but where a part was fetched, since a file says its
+  // format and not its times.  Settled before the epoch's own fetch
+  // begins, and only by a plan that picks: while a question holds that fetch
+  // they wait for the answer, which can take any the site offers, and where
+  // the plan makes nothing, for an edit.  Says whether that changed the plan.
   const settleCarried = (t: TaskFacts, w: Work) =>
     Effect.gen(function* () {
       if (t.epoch === 1 || w.rework !== undefined || w.list || "begin" in startedSteps(t))
         return false;
       if (makesNothing(w.plan)) return false;
-      if ((yield* askOf(t, w.a, w.plan))?.holds.includes(mainStepOf(w.plan)) === true) return false;
+      const before = yield* sql`
+        SELECT 1 FROM tasks_files WHERE task = ${t.id} AND epoch < ${t.epoch} LIMIT 1`;
+      if (before.length === 0) return false;
+      const asks = (yield* askOf(t, w.a, w.plan))?.holds.includes(mainStepOf(w.plan)) === true;
       // One that stayed on a drive that was away may be noted by a later epoch
       // too: the last one's word of it counts.
       yield* sql`DELETE FROM tasks_files AS f WHERE task = ${t.id} AND EXISTS (
@@ -6937,10 +8440,9 @@ export const makeTasks = (
           AND g.path = f.path AND g.epoch > f.epoch)`;
       const carried = yield* sql<{ path: string; format: string | null }>`
         SELECT path, format FROM tasks_files WHERE task = ${t.id} AND epoch < ${t.epoch}`;
-      if (carried.length === 0) return false;
       const offer = parse<Offer>(t.offer);
+      if (carried.length === 0 || (asks && offer?.file !== undefined)) return false;
       const picks = w.plan.picks ?? [];
-      const picked = new Set(picks.map((p) => p.format));
       // A link straight to one file has one format of one part, which another
       // downloader may have named otherwise, as an older core's did.
       const [pick, ...others] = picks;
@@ -6955,26 +8457,26 @@ export const makeTasks = (
           parts = ${JSON.stringify(pick.parts)} WHERE task = ${t.id} AND path = ${only!.path}`;
         return true;
       }
-      const wf = yield* workFolderOf(t.id);
-      const at = wf === undefined ? undefined : yield* workAt(wf);
-      let settled = false;
-      for (const c of carried)
-        if (c.format !== null && picked.has(c.format)) {
+      const takes = new Set(asks ? offer?.formats.map((f) => f.id) : picks.map((p) => p.format));
+      const useful = carried.filter((c) => c.format !== null && takes.has(c.format));
+      if (useful.length > 0) {
+        if (asks) return false;
+        for (const c of useful)
           yield* sql`UPDATE tasks_files SET epoch = ${t.epoch} WHERE task = ${t.id} AND path = ${c.path}`;
-          settled = true;
-        }
-        // On a drive that doesn't answer or isn't mounted, or while the
-        // system refuses, it and its record stay to be settled later.
-        else if (at?._tag === "mounted" && (yield* removed(path.join(at.path, c.path)))) {
-          yield* sql`DELETE FROM tasks_files WHERE task = ${t.id} AND path = ${c.path}`;
-          settled = true;
-        }
-      // An extra's step may be at work in the folder already.
-      if (!stepKeys.some((k) => runningStep(stepRef(t, k))) && !(yield* holdsFiles(t.id))) {
-        yield* dropWorkFolder(t.id);
-        yield* writeStarted(t.id, t.epoch, undefined);
+        return true;
       }
-      return settled;
+      const { fetch, [KEPT]: _kept, ...rest } = startedSteps(t);
+      if (fetch === undefined || fetch["section.range"] !== undefined) return false;
+      const taken = yield* sql`SELECT 1 FROM tasks_files
+        WHERE task = ${t.id} AND epoch = ${t.epoch} AND step = 'fetch' LIMIT 1`;
+      if (taken.length > 0) return false;
+      // The stereo a restart kept for its file goes with that, never a name.
+      const { [CHANNELS]: _stereo, ...names } = keptOf(t);
+      yield* writeStarted(t.id, t.epoch, {
+        ...rest,
+        ...(Object.keys(names).length === 0 ? {} : { [KEPT]: names }),
+      });
+      return true;
     });
 
   // ---- Two inputs that turn out to lead to the same download: two of one
@@ -7124,8 +8626,13 @@ export const makeTasks = (
         if (goes === undefined) continue;
         const stays = goes === late ? early : late;
         // The one that stays takes the tick of either: what was ticked
-        // is still downloaded.
-        if (goes.unticked === null && stays.unticked === 1)
+        // is still downloaded, but one that would make a copy only by the
+        // tick of one that would too (`untickHad`).
+        if (
+          goes.unticked === null &&
+          stays.unticked === 1 &&
+          (copyMarked(goes) || !copyMarked(stays))
+        )
           yield* sql`UPDATE tasks_tasks SET unticked = NULL, revision = revision + 1
             WHERE id = ${stays.id}`;
         // Recorded before the removal, which a running step may defer.
@@ -7174,12 +8681,98 @@ export const makeTasks = (
       }
     });
 
-  const onProbeEnd = (step: StepRef) =>
+  // A Retry whose files all came whole delivers them, whatever its look-up
+  // offers now: `offer`, just found, with the media of the last look-up's
+  // offer in place of its own, where only that one's plan is answered by
+  // them.  A kind chosen since plans otherwise and is followed; what the fetch
+  // read is as fixed as while its files carry (`startedSteps`), and Start over
+  // takes what the site has now.  So does the first look-up made signed in
+  // where the site gives an account more, which a person asks for to get that.
+  // Why: only their folder stood in the way, and the look-up may lack a
+  // format for a while, as when a site proof failed.
+  const keepingWhole = (
+    t: TaskFacts,
+    a: AddRow,
+    item: ItemKey,
+    offer: Offer,
+    identity: FetchData["identity"],
+  ) =>
+    Effect.gen(function* () {
+      if (t.epoch === 1) return undefined;
+      const [had] = yield* sql<{ offer: string; identity: string | null }>`
+        SELECT offer, fetch_data ->> '$.identity' AS identity FROM tasks_offers
+        WHERE task = ${t.id} AND epoch < ${t.epoch} AND list = 0`;
+      const here = new Set(
+        (yield* sql<{ format: string }>`SELECT format FROM tasks_files
+          WHERE task = ${t.id} AND epoch < ${t.epoch} AND step = 'fetch' AND complete = 1`).map(
+          (f) => f.format,
+        ),
+      );
+      // A link straight to a file has its own way (`settleCarried`).
+      const ruled = offer.list !== undefined || offer.file !== undefined;
+      const same = item.site === t.item_site && item.id === t.item_id;
+      if (had === undefined || here.size === 0 || ruled || !same) return undefined;
+      const from = JSON.parse(had.offer) as Offer;
+      const better = identity === "signed_in" && had.identity === "anonymous";
+      if (from.file !== undefined || (better && from.signedInGives !== undefined)) return undefined;
+      const answered = (p: Plan) =>
+        (p.picks ?? []).length > 0 && p.picks!.every((x) => here.has(x.format));
+      const plan = yield* planOf(t, a, offer);
+      if (answered(plan)) return { offer, plan };
+      const subtitles = new Set(
+        [...from.parts, ...offer.parts].flatMap((p) => (p.kind === "subtitle" ? [p.id] : [])),
+      );
+      const media = (f: Offer["formats"][number]) => !f.carries.every((c) => subtitles.has(c));
+      const { lost, streamedOnly: _, ...rest } = offer;
+      const kept: Offer = {
+        ...rest,
+        ...(lost?.includes("captions") === true ? { lost: ["captions"] as const } : {}),
+        parts: [
+          ...from.parts.filter((p) => !subtitles.has(p.id)),
+          ...offer.parts.filter((p) => subtitles.has(p.id)),
+        ],
+        formats: [...from.formats.filter(media), ...offer.formats.filter((f) => !media(f))],
+      };
+      const its = yield* planOf(t, a, kept);
+      // While the kind is asked, its answer may take any of them.
+      const asked =
+        its.prompts?.some((p) => p.key === "kind") === true &&
+        [...here].every((f) => from.formats.some((x) => x.id === f));
+      return mainStepOf(its) === "fetch" && (answered(its) || asked)
+        ? { offer: kept, plan: its }
+        : undefined;
+    });
+
+  // Whether the task holds files of another item than `item`, which its link
+  // was just found to lead to: they are never delivered as that one's, nor
+  // deleted unasked.  A rework's file is the finished one.  At a site with no
+  // rule, an item is known by its link alone, which a redirect may write anew
+  // each time, so none is another there.
+  const filesOfAnother = (t: TaskFacts, item: ItemKey, offer: Offer) =>
+    Effect.gen(function* () {
+      const same = (k: ItemKey | undefined) => k?.site === item.site && k.id === item.id;
+      if (t.item_site === null || t.item_id === null || offer.list !== undefined) return false;
+      if (same({ site: t.item_site, id: t.item_id })) return false;
+      const { ruled, itemKeyOf } = sites().rules;
+      if (!ruled(t.item_site) || !ruled(item.site)) return false;
+      const [had] = yield* sql<{ offer: string }>`
+        SELECT offer FROM tasks_offers WHERE task = ${t.id} AND list = 0`;
+      if (had === undefined) return false;
+      // The key it was given then may be one today's rules write anew.
+      const { link, siteId } = JSON.parse(had.offer) as Offer;
+      if (same(itemKeyOf(link, siteId))) return false;
+      return t.rework !== null || (yield* keepsDownload(t.id));
+    });
+
+  // `asked`: the link that had taken its own one's place as it was asked: an
+  // answer that a new link overtook says nothing.
+  const onProbeEnd = (step: StepRef, asked: string | undefined) =>
     landing(step, (ended: SiteEnded<Probed>) =>
       Effect.gen(function* () {
         const e = probeEnd(ended);
         const t = yield* current(step);
         if (t === undefined) return;
+        if (linkStateOf(t).link !== asked) return yield* advanceU(t.id);
         if (e._tag === "done") {
           // The library type's Automatic pick is stored once per top-level
           // task, even when a set type beats it, and kept through restarts
@@ -7191,12 +8784,21 @@ export const makeTasks = (
           // (ARCHITECTURE.md, Lists).
           const decision = yield* lists.decisionOf(t.id);
           const found = decision === undefined ? e.value.offer : asEntry(e.value.offer);
-          const offer = (yield* lists.isSelf(t.id)) ? itemOffer(found) : found;
-          const plan = yield* planOf(t, a, offer);
+          const served = (yield* lists.isSelf(t.id)) ? itemOffer(found) : found;
           // An entry's task knows its item by what its entry leads to (see docs/adr/0010-items-keyed-by-site-id.md),
           // a list it finds by its probe's key.
-          const entry = offer.list === undefined ? decision : undefined;
+          const entry = served.list === undefined ? decision : undefined;
           const item = entry?.leadsTo ?? e.value.item;
+          if (yield* filesOfAnother(t, item, served)) {
+            const why = { code: "leads_elsewhere", params: {} } as const;
+            if (!(yield* goesOnWithout(t, why))) yield* end(t.id, "failed", why);
+            return;
+          }
+          const kept = yield* keepingWhole(t, a, item, served, e.value.fetchData.identity);
+          const offer = kept?.offer ?? served;
+          // Files that are here keep the line they came by.
+          const as = kept === undefined ? ((yield* lined(t, a, offer)) ?? t) : t;
+          const plan = kept?.plan ?? (yield* planOf(as, a, offer));
           // A list's offer and its walk's start are written together, so a
           // crash between them leaves the probe to run again.
           const added: Array<Added> = [];
@@ -7209,7 +8811,21 @@ export const makeTasks = (
           yield* sql.withTransaction(
             Effect.gen(function* () {
               yield* storeProbed(t, item, offer, e.value.fetchData);
-              if (offer.list === undefined) yield* copyOnceKnown(t, a, item);
+              const link = linkStateOf(t);
+              if (link.first === true) yield* writeLinkState(t, fileFound(link));
+              yield* lineUp(t, as);
+              if (offer.list === undefined) yield* copyOnceKnown(as, a, item);
+              if (
+                offer.list === undefined &&
+                t.input_index !== null &&
+                t.item_site === null &&
+                named._tag === "link" &&
+                // Of a link naming both, the list it took was just its video.
+                (named.names === "both"
+                  ? took === true
+                  : named.item?.site !== item.site || named.item.id !== item.id)
+              )
+                yield* untickHad([(yield* taskRow(t.id))!], a);
               // Of a link naming both, which way its probe went: a list it
               // found to be just its video reads as an item's offer, yet a
               // switch to the video and back to the list leads where it went
@@ -7246,15 +8862,61 @@ export const makeTasks = (
           yield* hub.publish({ type: "task", key: t.id });
           return yield* probedTop(t.id);
         }
-        if (e._tag === "hold") return yield* readyHeld(t, step, e.hold);
-        const site = sites().rules.recognize(inputUrl(t));
-        yield* end(
-          t.id,
-          "failed",
-          e._tag === "gone" ? goneAt(site._tag === "link" ? site.site : "") : e.failure,
-        );
+        if (e._tag === "hold") {
+          // Paused or failed since, it takes another link as it did here.
+          if (refusesLink(e.hold)) yield* writeLinkState(t, { ...linkStateOf(t), first: true });
+          return yield* readyHeld(t, step, e.hold);
+        }
+        const site = sites().rules.recognize(linkNow(t));
+        const failure =
+          e._tag === "gone" ? goneAt(site._tag === "link" ? site.site : "") : e.failure;
+        // A name not found may be the connection's doing, and come back.
+        const refused =
+          failure.code === "preview_only" ||
+          (failure.code !== "host_not_found" && causeOfReason(failure) === "site");
+        if (refused && (yield* goesOnWithout(t, failure))) return;
+        yield* end(t.id, "failed", failure);
       }).pipe(failOnDefect(step.task), Effect.asVoid),
     );
+
+  // A task whose own probe the site refused, or that waits for a sign-in,
+  // the item gone or private since, or whose link leads to another item now
+  // (`filesOfAnother`), goes on from the offer an earlier probe
+  // found (`tasks_offers` keeps it until a probe finds another) when that
+  // still answers what the task asks for and its main output's files were
+  // all fetched: the rest is this computer's work, and an extra still to
+  // fetch ends as a notice, as one does that its site refuses
+  // (ARCHITECTURE.md, Tasks, "A restart").  Whether it went on; if not,
+  // nothing changed.
+  const goesOnWithout = (t: TaskFacts, why: { readonly code: string; readonly params: Obj }) =>
+    Effect.gen(function* () {
+      const a = yield* addRow(t.add_key);
+      const [kept] = yield* sql<{ offer: string }>`SELECT offer FROM tasks_offers
+        WHERE task = ${t.id} AND epoch < ${t.epoch} AND list = 0`;
+      if (a === undefined || kept === undefined || t.offer !== null) return false;
+      const plan = yield* planOf(t, a, JSON.parse(kept.offer) as Offer);
+      const named = sites().rules.recognize(inputUrl(t));
+      if (named._tag === "link" && takesList(plan.choices, named.names)) return false;
+      const fetched = new Set(
+        (yield* sql<{ format: string }>`SELECT format FROM tasks_files
+          WHERE task = ${t.id} AND step = 'fetch' AND complete = 1`).map((f) => f.format),
+      );
+      const picks = plan.picks ?? [];
+      if (mainStepOf(plan) !== "fetch" || picks.length === 0) return false;
+      if (!picks.every((p) => fetched.has(p.format))) return false;
+      yield* sql`UPDATE tasks_offers SET epoch = ${t.epoch} WHERE task = ${t.id}`;
+      const back = yield* taskRow(t.id);
+      const w = back === undefined ? undefined : yield* workOf(back);
+      if (back === undefined || w === undefined) return false;
+      // SponsorBlock's segments aren't the site's to refuse.
+      for (const e of w.extras)
+        if (e.state === "pending" && e.step.step !== "segments")
+          yield* extraEnded(back, e.step.step, reasonOf(why));
+      if (why.code === "gone") yield* markGone(t, yield* now);
+      yield* hub.publish({ type: "task", key: t.id });
+      yield* probedTop(t.id);
+      return true;
+    });
 
   // The probe's data went stale or the site changed the formats: probe
   // again, keeping every complete file.  A list task keeps its offer, which
@@ -7267,11 +8929,17 @@ export const makeTasks = (
         yield* writeLinkState(t, { ...linkStateOf(t), asks: true });
       else if (listOffer(t) !== undefined)
         yield* sql`UPDATE tasks_offers SET fetch_data = NULL WHERE task = ${t.id} AND epoch = ${t.epoch}`;
-      else yield* sql`DELETE FROM tasks_offers WHERE task = ${t.id} AND epoch = ${t.epoch}`;
+      // No epoch's now, but kept for `goesOnWithout`.
+      else
+        yield* sql`UPDATE tasks_offers SET epoch = epoch - 1
+          WHERE task = ${t.id} AND epoch = ${t.epoch}`;
       yield* hub.publish({ type: "task", key: t.id });
       yield* advanceU(t.id, step);
     });
 
+  // The waits for a sign-in that a new link gets past too.
+  const refusedLinks: ReadonlySet<unknown> = new Set(["link_refused", "link_refused_signed_in"]);
+  const refusesLink = (h: Hold) => h.code === "sign_in" && refusedLinks.has(h.params.why);
   const needsPerson = (h: Hold) => holds[h.code].fixed?.["movedBy"] === "person";
   // The holds of a site that doesn't answer, or not now, which would keep a
   // person who gave a new link from giving a better one.
@@ -7281,6 +8949,7 @@ export const makeTasks = (
     "failing",
     "no_answer",
     "quota",
+    "site_failing",
     "turned_away",
   ]);
   // Whether such a hold refuses the new link of `s`: a long one, or a second.
@@ -7293,25 +8962,44 @@ export const makeTasks = (
       SET link_state = ${Object.keys(s).length === 0 ? null : JSON.stringify(s)}
       WHERE id = ${t.id} AND epoch = ${t.epoch}`;
   // New bytes of a file came: it goes on, or, begun again, has started over,
-  // which is said only now, its old bytes gone.
-  const newBytes = (step: StepRef, begunAgain: boolean) =>
+  // which is said only now, its old bytes gone.  `bySite`: its site had it
+  // begun again unasked, for this.
+  const newBytes = (step: StepRef, begunAgain: boolean, bySite?: "another" | "cannot") =>
     Effect.gen(function* () {
       const t = yield* current(step);
-      if (t === undefined || t.link_state === null) return;
+      if (t === undefined) return;
       const s = linkStateOf(t);
       const next = bytesCame(s);
-      if (Object.keys(next).length === Object.keys(s).length) return;
-      yield* writeLinkState(t, next);
-      if (s.fresh !== undefined && s.fresh !== "asked" && begunAgain) {
+      const why = bySite === undefined ? s.fresh : whyNot(s, bySite);
+      const says = begunAgain && why !== undefined && why !== "asked" ? why : undefined;
+      const same = Object.keys(next).length === Object.keys(s).length;
+      if (same && says === undefined) return;
+      if (!same) yield* writeLinkState(t, next);
+      if (says !== undefined) {
         yield* dismiss(t.id, t.epoch, "started_over", {});
-        yield* notice(t.id, t.epoch, "started_over", { why: s.fresh });
+        yield* dismiss(t.id, t.epoch, "started_over_drive", {});
+        yield* says === "drive_lost"
+          ? notice(t.id, t.epoch, "started_over_drive", {})
+          : notice(t.id, t.epoch, "started_over", { why: says });
       }
       yield* hub.publish({ type: "task", key: t.id });
     });
+  // Why its file can't go on, by what its downloader says of what is here.
+  const whyNot = (s: LinkState, is: Exclude<LookedAgain["continues"], "yes">) =>
+    is === "another" || is === "mixed"
+      ? "file_changed"
+      : is === "unnoted" && s.fromLoss === true
+        ? "drive_lost"
+        : "cannot_continue";
   // A file that can't go on from what is here is asked for a second time a
   // little later, then starts over; past the limit it fails, keeping both.
-  const notGoingOn = (t: TaskRow, s: LinkState, why: StartOverWhy) =>
+  const notGoingOn = (t: TaskRow, s: LinkState, why: ReturnType<typeof whyNot>) =>
     Effect.gen(function* () {
+      if (why === "drive_lost") {
+        const next = againAfterLoss(s, yield* now);
+        yield* writeLinkState(t, next);
+        return next;
+      }
       const next = cannotGoOn(s, why, yield* now);
       if (next !== "too_often") {
         yield* writeLinkState(t, next);
@@ -7323,11 +9011,12 @@ export const makeTasks = (
       });
       return undefined;
     });
-  // The link a person gave changes nothing, and the download holds again on
-  // the one before it, which its record shows.
+  // The link a person gave, or the download's own they asked again, changes
+  // nothing, and the download holds again, on the link before a given one, which
+  // its record shows.
   const refuseLink = (t: TaskRow, s: LinkState, refused: Omit<RefusedLink, "link">) =>
     Effect.gen(function* () {
-      const next = newLinkRefused(s, refused, yield* stamp);
+      const next = newLinkRefused(s, refused, yield* stamp, ownLinkOf(t, s));
       yield* writeLinkState(t, next);
       if (s.tries === undefined)
         yield* sql`UPDATE tasks_offers
@@ -7372,6 +9061,7 @@ export const makeTasks = (
             picks: uw.remaining,
             folder: kept.path,
             newLink: true,
+            readSignedIn: false,
           },
           onLinkLookedUp(step, t.link_state),
           extra,
@@ -7379,17 +9069,15 @@ export const makeTasks = (
         );
         return r._tag === "hold" && needsPerson(r.hold) ? yield* alone : r;
       }
-      const by = parse<FetchData>(t.fetch_data)?.downloader;
+      const data = parse<FetchData>(t.fetch_data);
+      const by = data?.downloader;
       // Nothing is left to go on with, or nobody knows what fetched it: the
       // link is looked up as any download's is.
       if (by === undefined || !(yield* holdsFiles(t.id))) {
-        const link = s.tries ?? s.link;
         yield* sql.withTransaction(
           Effect.andThen(
             sql`DELETE FROM tasks_offers WHERE task = ${t.id} AND epoch = ${t.epoch}`,
-            sql`UPDATE tasks_tasks
-              SET link_state = ${link === undefined ? null : JSON.stringify({ link })}
-              WHERE id = ${t.id} AND epoch = ${t.epoch}`,
+            writeLinkState(t, firstLink(s.tries ?? s.link)),
           ),
         );
         return yield* goOn;
@@ -7403,6 +9091,7 @@ export const makeTasks = (
           picks: w.remaining,
           folder: work,
           newLink: givenLink(s) !== undefined,
+          readSignedIn: givenLink(s) === undefined && data?.identity === "signed_in",
         },
         onLinkLookedUp(step, t.link_state),
         extra,
@@ -7412,8 +9101,12 @@ export const makeTasks = (
       yield* refuseLink(t, s, { why: "not_working" });
       return yield* goOn;
     });
+  // The folder a drive's error names, as Sites does: the one the hidden work
+  // folder is in, where its drive is mounted now or was last.
+  const driveOf = (wf: WorkFolder) => Effect.map(workPathNow(wf), path.dirname);
   // The hold of a file's link: until a person acts, once it stopped working,
-  // or for the wait before its site is asked again.
+  // or for the wait before its site is asked again, or before it starts over
+  // for its drive's sake.
   const linkHold = (t: TaskFacts, tryAt: Micros | undefined) =>
     Effect.gen(function* () {
       const s = linkStateOf(t);
@@ -7440,21 +9133,33 @@ export const makeTasks = (
         } satisfies Hold;
       }
       const { wait } = s;
-      return wait !== undefined && wait.until > (yield* now) && !passed(wait.since)
-        ? ({ code: "backoff", params: { site }, ...wait, ...common } satisfies Hold)
-        : undefined;
+      if (wait === undefined || wait.until <= (yield* now) || passed(wait.since)) return undefined;
+      const wf = s.fresh === "drive_lost" ? yield* workFolderOf(t.id) : undefined;
+      return (
+        wf === undefined
+          ? { code: "backoff", params: { site }, ...wait, ...common }
+          : { code: "drive_error", params: { path: yield* driveOf(wf) }, ...wait, ...common }
+      ) satisfies Hold;
     });
-  // What a task's work folder holds of its files, by their sizes; none when
-  // its drive is away.
-  const keptBytes = (id: string) =>
+  // What a task's work folder holds of its files, by their sizes, without the
+  // notes beside them, which a look at a link rewrites; none when its drive is
+  // away or the system won't list it.  `of`: only those of its names.
+  const keptBytes = (
+    id: string,
+    of: (names: ReadonlyArray<string>) => ReadonlyArray<string> = (names) => names,
+  ) =>
     Effect.gen(function* () {
       const wf = yield* workFolderOf(id);
       const at = wf === undefined ? undefined : yield* workAt(wf);
       if (at?._tag !== "mounted") return undefined;
+      const names = yield* Effect.orElseSucceed(files.readdir(at.path), () => undefined);
+      if (names === undefined) return undefined;
       let sum = 0;
-      for (const n of (yield* orOffline(files.readdir(at.path), undefined)) ?? [])
-        if (!isNote(n))
-          sum += (yield* orOffline(files.stat(path.join(at.path, n)), undefined))?.size ?? 0;
+      for (const n of of(names))
+        if (isDownloaded(n))
+          sum +=
+            (yield* Effect.orElseSucceed(files.stat(path.join(at.path, n)), () => undefined))
+              ?.size ?? 0;
       return sum;
     });
   // What a second look-up of a file's link said (`Sites.lookAgain`), judged
@@ -7498,10 +9203,23 @@ export const makeTasks = (
             continues === "another" ||
             (size !== undefined && was !== undefined && size !== was) ||
             offer.file?.name !== had?.file?.name;
+          // By a person's Start over: from here on as any, with the choices it
+          // has now.  A given link that leads to another file by now is none
+          // they agreed to.
+          if (s.fresh === "asked" && (!differs || s.tries === ownLinkOf(t, s))) {
+            yield* writeLinkState(t, goesOn(s));
+            yield* restart(t.id, { device: "", client: "core" }, true);
+            return;
+          }
           if (
             continues !== "yes" &&
-            givenLink(s) !== undefined &&
-            (s.fresh === undefined || differs)
+            (givenLink(s) !== undefined || hasWaited(s)) &&
+            (s.fresh === undefined || differs) &&
+            // No link can go on from a mix, or from what its drive left, so one
+            // to the same file is taken: for what a drive left, one known to be.
+            (differs ||
+              (continues !== "mixed" &&
+                (whyNot(s, continues) !== "drive_lost" || size === undefined || size !== was)))
           )
             yield* refuseLink(
               t,
@@ -7514,10 +9232,11 @@ export const makeTasks = (
             const next =
               continues === "yes" || s.fresh !== undefined
                 ? goesOn(s)
-                : yield* notGoingOn(
+                : // Of a mix the site needs no second word.
+                  yield* notGoingOn(
                     t,
-                    s,
-                    continues === "another" ? "file_changed" : "cannot_continue",
+                    continues === "mixed" ? { ...s, odd: true } : s,
+                    whyNot(s, continues),
                   );
             if (next === undefined) return;
             yield* writeLinkState(t, next);
@@ -7544,6 +9263,50 @@ export const makeTasks = (
       }).pipe(failOnDefect(step.task), Effect.asVoid),
     );
 
+  // A tool makes its own output folders, so with its work folder's drive gone
+  // it made them on the disk beneath the drive's mount point: what it wrote
+  // there goes, and its step waits for the drive, whatever the tool said.
+  const driveGone = (t: TaskRow) =>
+    Effect.gen(function* () {
+      const wf = yield* workFolderOf(t.id);
+      const there = wf === undefined ? undefined : yield* workAt(wf);
+      if (wf === undefined || there?._tag !== "offline") return undefined;
+      yield* env.takeBack(wf.volume, wf.path);
+      return there.hold;
+    });
+
+  // Has a download whose surround sound won't come, `format` the one that
+  // carries it, take the stereo its site serves for the same parts, and says
+  // whether it does: not where the site serves none, nor where the format is
+  // the person's own pick.  Whoever asks for surround asks for it where it is
+  // offered, so it is never what fails a download.  Every sound track takes
+  // stereo then, where it has it: it is one choice.
+  const takeStereo = (id: string, format: string) =>
+    Effect.gen(function* () {
+      const t = yield* taskRow(id);
+      const w = t === undefined ? undefined : yield* workOf(t);
+      if (t === undefined || w === undefined) return false;
+      const channelsOf = (f: string) => w.offer.formats.find((x) => x.id === f)?.channels ?? 0;
+      if (channelsOf(format) <= 2) return false;
+      const steps: StartedSteps = {
+        ...startedSteps(t),
+        [KEPT]: {
+          ...keptOf(t),
+          [CHANNELS]: { value: "stereo", source: w.plan.choices[CHANNELS]?.source ?? "automatic" },
+        },
+      };
+      const parts = w.remaining.find((p) => p.format === format)?.parts ?? [];
+      const plan = yield* planOf(
+        { ...t, started_values: JSON.stringify({ [String(t.epoch)]: steps }) },
+        w.a,
+        w.offer,
+      );
+      const instead = (plan.picks ?? []).filter((p) => p.parts.some((x) => parts.includes(x)));
+      if (instead.length === 0 || instead.some((p) => channelsOf(p.format) > 2)) return false;
+      yield* writeStarted(id, t.epoch, steps);
+      return true;
+    });
+
   // A fetch's end: the main output's, or an extra's subtitle tracks or
   // thumbnail.  An extra's failure, or a removal at its site, is the
   // extra's alone: a notice, never the task's failure.
@@ -7554,20 +9317,29 @@ export const makeTasks = (
         if (t === undefined) return;
         const w = yield* workOf(t);
         const isMain = w?.main?.step === step.kind;
-        // A tool makes its own output folders, so with its work folder's
-        // drive gone it made them on the disk beneath the drive's mount
-        // point: what it wrote there goes, and the step waits for the
-        // drive, whatever the tool said.
         const wf = yield* workFolderOf(t.id);
-        const there = wf === undefined ? undefined : yield* workAt(wf);
-        if (wf !== undefined && there?._tag === "offline") {
-          yield* env.takeBack(wf.volume, wf.path);
+        const lost =
+          e.lost !== undefined && isMain && wf !== undefined
+            ? driveLost(linkStateOf(t), wf.volume)
+            : undefined;
+        if (lost !== undefined) yield* writeLinkState(t, lost.next);
+        const away = yield* driveGone(t);
+        if (away !== undefined && lost?.tooOften !== true) {
           if (isMain) yield* settleEmpty(step);
-          yield* readyHeld(t, step, there.hold);
+          yield* readyHeld(t, step, away);
           return isMain ? undefined : yield* advanceU(t.id);
+        }
+        if (wf !== undefined && lost?.tooOften === true) {
+          yield* dropKeptBytes(t.id);
+          return yield* end(t.id, "failed", {
+            code: "drive_failed",
+            params: { path: yield* driveOf(wf), output: e.lost! },
+          });
         }
         if (e._tag === "hold") {
           if (isMain) yield* settleEmpty(step);
+          // The wait stands: its next try is the stereo's.
+          if (isMain && e.stuck !== undefined) yield* takeStereo(t.id, e.stuck);
           yield* readyHeld(t, step, e.hold);
           // The pass may stop waiting for an extra held on what won't lift soon.
           return isMain ? undefined : yield* advanceU(t.id);
@@ -7580,15 +9352,11 @@ export const makeTasks = (
         if (e._tag === "stopped" || e._tag === "start_over") {
           const s = linkStateOf(t);
           if (e._tag === "stopped") yield* writeLinkState(t, linkRefused(s, yield* stamp));
-          else if (givenLink(s) !== undefined)
+          else if (givenLink(s) !== undefined || hasWaited(s))
             yield* refuseLink(t, s, {
               why: e.why === "another" ? "another_file" : "cannot_continue",
             });
-          else if (
-            (yield* notGoingOn(t, s, e.why === "another" ? "file_changed" : "cannot_continue")) ===
-            undefined
-          )
-            return;
+          else if ((yield* notGoingOn(t, s, whyNot(s, e.why))) === undefined) return;
           yield* hub.publish({ type: "task", key: t.id });
           return yield* advanceU(t.id, step);
         }
@@ -7608,7 +9376,12 @@ export const makeTasks = (
           const site = t.item_site ?? "";
           return yield* end(t.id, "failed", { code: "gone", params: { site } });
         }
-        if (e._tag === "failed") return yield* end(t.id, "failed", e.failure);
+        if (e._tag === "failed") {
+          if (e.stuck === undefined || !(yield* takeStereo(t.id, e.stuck)))
+            return yield* end(t.id, "failed", e.failure);
+          yield* hub.publish({ type: "task", key: t.id });
+          return yield* advanceU(t.id, step);
+        }
         yield* newBytes(step, linkStateOf(t).fresh !== undefined);
         for (const f of e.value)
           yield* sql`
@@ -7647,6 +9420,99 @@ export const makeTasks = (
       }).pipe(failOnDefect(step.task), Effect.asVoid),
     );
 
+  // A song's lyrics: the words in a file of the work folder, which the pass
+  // and the output read, and what the look-up found as the step's end.  One
+  // that got no answer, or that the manifest refuses, ends the step as well:
+  // a song never waits for its words, nor fails for them.
+  const keepLyrics = (
+    t: TaskRow,
+    got: Lyrics,
+    at: Micros,
+    source: LyricsSource = "lrclib",
+    own = false,
+  ) =>
+    Effect.gen(function* () {
+      const work = yield* workDirOf(t.id);
+      let state = got.state;
+      if (hasWords(state)) {
+        const file =
+          work === undefined ? undefined : path.join(work, `lyrics.${lyricsExtension(state)}`);
+        const kept =
+          file !== undefined &&
+          (yield* files.write(file, got.text ?? "").pipe(
+            Effect.as(true),
+            Effect.catch(() => Effect.succeed(false)),
+          ));
+        if (kept)
+          yield* sql`
+            INSERT INTO tasks_files (task, epoch, step, path, parts, complete)
+            VALUES (${t.id}, ${t.epoch}, 'lyrics', ${inWork(t.id, file)}, '[]', 1)
+            ON CONFLICT (task, epoch, step, path) DO UPDATE SET complete = 1`;
+        else state = "unreachable";
+      }
+      yield* setStepEnd(t.id, t.epoch, "lyrics", "done", {
+        state,
+        source,
+        ...(got.id === undefined ? {} : { id: got.id }),
+        at,
+        ...(own ? { own } : {}),
+      });
+      yield* hub.publish({ type: "task", key: t.id });
+      yield* advanceU(t.id);
+    });
+  // The look-ups that weren't sent since the song's own file has words.
+  const ownWords = new Set<string>();
+  const onLyricsEnd = (step: StepRef) =>
+    landing(step, (e: SiteEnded<Lyrics>) =>
+      Effect.gen(function* () {
+        const own = ownWords.delete(stepId(step));
+        const t = yield* current(step);
+        if (t === undefined) return;
+        if (e._tag === "hold") {
+          yield* readyHeld(t, step, e.hold);
+          return yield* advanceU(t.id);
+        }
+        const refused = e._tag === "failed" && e.failure.code === "site_refused";
+        const got: Lyrics =
+          e._tag === "done" ? e.value : { state: refused ? "refused" : "unreachable" };
+        yield* keepLyrics(t, got, yield* now, "lrclib", own);
+      }).pipe(failOnDefect(step.task), Effect.asVoid),
+    );
+  // More of a served file than any song's words fill, so no more is read.
+  const SERVED_MOST = 1024 * 1024;
+  // The file the song's own site serves its words in.  One with none Arroxy
+  // can use says nothing of the song, so Get lyrics stays offered.
+  const onLyricsServed = (step: StepRef) =>
+    landing(step, (e: OwnEnded<ReadonlyArray<Fetched>>) =>
+      Effect.gen(function* () {
+        const t = yield* current(step);
+        if (t === undefined) return;
+        const file = e._tag === "done" ? e.value[0]?.path : undefined;
+        const bytes =
+          file === undefined
+            ? undefined
+            : yield* files
+                .read(file, SERVED_MOST)
+                .pipe(Effect.catch(() => Effect.succeed<Uint8Array | undefined>(undefined)));
+        const hold =
+          bytes === undefined
+            ? ((yield* driveGone(t)) ?? (e._tag === "hold" ? e.hold : undefined))
+            : undefined;
+        if (hold !== undefined) {
+          yield* readyHeld(t, step, hold);
+          return yield* advanceU(t.id);
+        }
+        const at = yield* now;
+        if (bytes === undefined) return yield* keepLyrics(t, { state: "unreachable" }, at, "site");
+        const length = (yield* workOf(t))?.offer.duration;
+        const got = lyricsServed(
+          decodeText(bytes),
+          length === undefined ? undefined : length / 1000,
+        );
+        yield* keepLyrics(t, got ?? { state: "none" }, at, "site", got === undefined);
+      }).pipe(failOnDefect(step.task), Effect.asVoid),
+    );
+
   const onPassEnd = (step: StepRef) =>
     landing(step, (e: PassEnded) =>
       Effect.gen(function* () {
@@ -7654,9 +9520,18 @@ export const makeTasks = (
         if (t === undefined) return;
         if (e._tag === "hold") {
           yield* unreadByPass(t.id);
-          return yield* readyHeld(t, step, e.hold);
+          yield* readyHeld(t, step, e.hold);
+          return yield* advanceU(t.id);
         }
         const rework = t.rework !== null;
+        // The finished file stays, and an edit's rework says why; an action's
+        // remake is a task of its own, which only a failure ends.
+        if (e._tag === "one_track")
+          return yield* end(
+            t.id,
+            "failed",
+            remakes(t) ? e.failure : { code: "rework_refused", params: { why: "one_track" } },
+          );
         if (e._tag === "lacks") {
           // The file holds less than the offer said, as a direct link's
           // whose codecs its downloader couldn't name, and the pass couldn't
@@ -7823,6 +9698,7 @@ export const makeTasks = (
             // records.
             const op = media().opOf(step);
             const encoder = media().encoderOf(step);
+            const codec = media().codecOf(step);
             const began = passStarted.get(stepId(step));
             passStarted.delete(stepId(step));
             const sizes = e.value.converted;
@@ -7845,6 +9721,7 @@ export const makeTasks = (
               yield* setStepEnd(t.id, t.epoch, "pass:shown", "done", {
                 ...(op === undefined ? {} : { op }),
                 ...(encoder === undefined ? {} : { encoder }),
+                ...(codec === undefined ? {} : { codec }),
                 ...(converted === undefined ? {} : { converted }),
               });
             if (e.value.replaced !== undefined)
@@ -7875,7 +9752,7 @@ export const makeTasks = (
     return (
       w.source === undefined &&
       w.plan.made === "video" &&
-      w.plan.convert === undefined &&
+      w.plan.convert?.to === undefined &&
       (codec === "any" || codec === "h264") &&
       delivered !== undefined &&
       delivered !== "h264" &&
@@ -7889,7 +9766,11 @@ export const makeTasks = (
   const onSplitEnd = (step: StepRef) =>
     landing(
       step,
-      (e: Ended<Split> | { readonly _tag: "corrupt" | "lacks"; readonly failure: Failed }) =>
+      (
+        e:
+          | Ended<Split>
+          | { readonly _tag: "corrupt" | "lacks" | "one_track"; readonly failure: Failed },
+      ) =>
         Effect.gen(function* () {
           const t = yield* current(step);
           if (t === undefined) return;
@@ -7926,6 +9807,89 @@ export const makeTasks = (
         }).pipe(failOnDefect(step.task), Effect.asVoid),
     );
 
+  // The stretches of the media the pass kept, when it cut.
+  const passKept = (w: Work): ReadonlyArray<KeptStretch> | undefined =>
+    (w.passEnd?.cut as { readonly kept?: ReadonlyArray<KeptStretch> } | undefined)?.kept;
+  // Whether the task asked for a transcript as a file: the kind or the extra,
+  // not keeping one for search alone.
+  const transcriptFileAsked = (w: Work) =>
+    w.plan.made === "transcript" || w.plan.choices["extras.transcript"]?.value === true;
+
+  // What a transcript's step came to, held until its result exists: the
+  // text made, or why there is none.  Library keeps it with the result
+  // (`recordTranscript`), the one write that gives a result a transcript.
+  // `checked`: the planner's reason there is none, recorded once, when the
+  // media is delivered.
+  // A transcript cut as the media was follows the delivered file's timeline,
+  // which it records (`timedTo`); one made of the whole item, or of a section
+  // by itself, follows the site's.
+  const recordTranscriptOf = (
+    t: TaskRow,
+    result: string | undefined,
+    checked?: TranscriptMissing,
+    w?: Work,
+  ) =>
+    Effect.gen(function* () {
+      if (result === undefined) return;
+      const rows = yield* sql<{ data: string | null }>`
+        SELECT data FROM tasks_steps WHERE task = ${t.id} AND epoch = ${t.epoch} AND step = 'transcript'`;
+      const data = parse<{ made?: Transcribed; missing?: TranscriptMissing }>(
+        rows[0]?.data ?? null,
+      );
+      const cut = w !== undefined && w.plan.made !== "transcript" && passKept(w) !== undefined;
+      const timedTo = cut
+        ? (yield* library.filesOf(result)).find((f) => f.output === "media")?.path
+        : undefined;
+      const outcome: TranscriptOutcome | undefined =
+        data?.made !== undefined
+          ? { _tag: "made", ...data.made, ...(timedTo === undefined ? {} : { timedTo }) }
+          : data?.missing !== undefined
+            ? { _tag: "missing", reason: data.missing }
+            : checked === undefined
+              ? undefined
+              : { _tag: "missing", reason: checked };
+      if (outcome === undefined) return;
+      yield* library.recordTranscript(result, outcome, yield* now);
+      yield* sql`DELETE FROM tasks_steps
+        WHERE task = ${t.id} AND epoch = ${t.epoch} AND step = 'transcript'`;
+    });
+
+  // The transcript step made its text, or nothing.  The text waits for its
+  // result; a transcript no file of which is asked for ends there, as
+  // delivered, since nothing moves.  Its failure, when nothing was made of a
+  // transcript the task is for.
+  const onTranscriptMade = (t: TaskRow, w: Work, x: Work["outputs"][number], made: MadeFiles) =>
+    Effect.gen(function* () {
+      if (made.transcript === undefined) {
+        const reason: Failed = {
+          code: "pass_failed",
+          params: { tool: "arroxy", output: "transcript" },
+        };
+        // A track too large to read says nothing of the site's captions; one
+        // with no line of speech in it is none.
+        const tooLarge = made.notices.some((n) => n.code === "subtitle_too_large");
+        if (x.o.required)
+          return tooLarge ? reason : ({ code: "no_speech", params: {} } satisfies Failed);
+        yield* notMadeOutputs(t, w, [x], reason, tooLarge ? "none" : "no_captions");
+        return undefined;
+      }
+      yield* setStepEnd(t.id, t.epoch, "transcript", "done", { made: made.transcript });
+      const file = made.files[0];
+      if (file !== undefined)
+        yield* sql`
+          INSERT INTO tasks_files (task, epoch, step, path, parts, output, complete)
+          VALUES (${t.id}, ${t.epoch}, 'output', ${inWork(t.id, file.path)},
+            ${JSON.stringify(x.o.part === undefined ? [] : [x.o.part])}, 'transcript', 1)
+          ON CONFLICT (task, epoch, step, path) DO UPDATE SET complete = 1`;
+      else
+        yield* sql`
+          INSERT OR REPLACE INTO tasks_outputs (task, epoch, output, part, required, state, result, at)
+          VALUES (${t.id}, ${t.epoch}, 'transcript', ${x.o.part ?? ""}, 0, 'delivered',
+            ${w.mediaResult ?? null}, ${yield* now})`;
+      yield* recordTranscriptOf(t, w.mediaResult, undefined, w);
+      return undefined;
+    }).pipe(sql.withTransaction);
+
   // The step of one of Media's outputs ended, for the planned outputs it
   // makes (`outputKeyOf`).  A required output failing, such as a
   // subtitles-only task's media, fails the task; an extra's failure is its
@@ -7952,7 +9916,18 @@ export const makeTasks = (
             w,
             of.filter((x) => x.state !== "delivered" && x.state !== "not_made"),
             reasonOf(failure),
+            "none",
           );
+          return yield* advanceU(t.id);
+        }
+        if (key === "transcript") {
+          const x = of[0];
+          if (x === undefined) return;
+          if (transcriptFileAsked(w))
+            for (const n of e.value.notices) yield* notice(t.id, t.epoch, n.code, n.params);
+          const failure = yield* onTranscriptMade(t, w, x, e.value);
+          if (failure !== undefined) return yield* end(t.id, "failed", failure);
+          yield* hub.publish({ type: "task", key: t.id });
           return yield* advanceU(t.id);
         }
         // Each subtitle file is its track's; any other file is its one
@@ -8029,7 +10004,8 @@ export const makeTasks = (
     return named === undefined
       ? undefined
       : {
-          output: x.o.output,
+          // A transcript task's transcript is its media, as Library records it.
+          output: isMainOutput(w.plan, x.o) ? "media" : x.o.output,
           parts,
           from: x.made.path,
           ...(part === undefined ? {} : { part }),
@@ -8051,7 +10027,7 @@ export const makeTasks = (
 
   // The room a pass's output takes: about its inputs' size, as far as their
   // drive answers.
-  const passRoom = (inputs: ReadonlyArray<{ readonly path: string }>) =>
+  const bytesOnDisk = (inputs: ReadonlyArray<{ readonly path: string }>) =>
     Effect.map(
       Effect.forEach(inputs, (f) => orOffline(files.stat(f.path), undefined)),
       (stats) => stats.reduce((sum, st) => sum + (st?.size ?? 0), 0),
@@ -8138,7 +10114,8 @@ export const makeTasks = (
           }>)
         : undefined;
     const rec = w.rework?.record;
-    // In a rework the site's chapters follow the cut the file already had.
+    // In a rework what the site gives follows the cut the file already had.
+    const held = stretchesHeld(offer, rec);
     const chapters =
       emb?.chapters === true && offer.chapters !== undefined ? chaptersHeld(offer, rec) : undefined;
     const sb = w.plan.sponsorBlock;
@@ -8149,6 +10126,17 @@ export const makeTasks = (
           ? { mode: sb.mode, segments, ...(sb.cut === undefined ? {} : { cut: sb.cut }) }
           : rec?.cut?.marked !== undefined && sb.mode === "mark"
             ? { mode: "mark" as const, segments: rec.cut.marked }
+            : undefined;
+    // The words the tags are written with: those just looked up, else those the
+    // file being remade came with.
+    const lookedUp = w.extraOf("lyrics")?.files[0]?.path;
+    const words =
+      rm?.lyrics === "left_out"
+        ? ("left_out" as const)
+        : lookedUp !== undefined
+          ? { path: lookedUp }
+          : w.rework?.lyrics !== undefined
+            ? { path: w.rework.lyrics }
             : undefined;
     const picked = (w.plan.picks ?? []).flatMap((p) => p.parts);
     const partsFrom = w.rework === undefined ? picked : w.rework.parts;
@@ -8174,6 +10162,18 @@ export const makeTasks = (
       // Only a finished file that has a cover has one to lose.
       ...(w.rework?.record.embedded?.cover === true ? {} : { coverOptional: true as const }),
       languages,
+      // A file tells of more sound tracks than its offer did only where that
+      // knew of one.  A finished file made again keeps all it holds.
+      ...(w.rework !== undefined
+        ? { soundTracks: { replaces: true as const } }
+        : offer.parts.filter((p) => p.kind === "sound").length === 1
+          ? {
+              soundTracks: {
+                choice: w.plan.soundTracks.value,
+                language: w.a.language ?? env.locale,
+              },
+            }
+          : {}),
       container: w.plan.container,
       bitrate: Number(w.plan.audioBitrate.value) * 1000,
       // A rework converts only to remake the picture in Convert's codec.
@@ -8201,6 +10201,7 @@ export const makeTasks = (
               ? {}
               : { loudness: "tags" as const }),
       work,
+      ...(words === undefined ? {} : { lyrics: words }),
       ...(rm !== undefined
         ? {
             embed: {
@@ -8239,9 +10240,13 @@ export const makeTasks = (
           ? {}
           : {
               embed: {
-                ...(emb.subtitles || (rec?.embedded?.subtitles.length ?? 0) > 0
+                ...(emb.subtitles ||
+                ((rec?.embedded?.subtitles.length ?? 0) > 0 &&
+                  !takesSubtitlesOut(w.plan, w.rework?.noSubtitles))
                   ? { subtitles: emb.subtitles ? tracks : [] }
                   : {}),
+                ...((w.needs?.without.length ?? 0) === 0 ? {} : { without: w.needs!.without }),
+                ...(held === undefined ? {} : { held }),
                 ...(chapters === undefined ? {} : { chapters }),
                 ...(emb.tags
                   ? {
@@ -8361,6 +10366,7 @@ export const makeTasks = (
           w,
           w.outputs.filter((x) => x.state !== "delivered" && x.state !== "not_made"),
           g.failure,
+          "none",
         );
         yield* advanceU(t.id);
         return { _tag: "ended" } as const;
@@ -8441,14 +10447,27 @@ export const makeTasks = (
           }),
       };
     });
-  const gate = (t: TaskFacts, w: Work, need: number, delivers: boolean) =>
+  // The hold of a fetch stopped while its drive still took what it had: it waits
+  // for that at its gate, where it holds no slot and no turn at its site.  None
+  // once the drive has been silent too long to be only slow, or is silent with
+  // nothing left to save (`Host.driveIs`).
+  const saveHold = (folder: string) =>
+    Effect.gen(function* () {
+      if (!(yield* sites().savingIn(folder))) return undefined;
+      if (env.driveIs !== undefined && (yield* env.driveIs(folder)) === "silent") return undefined;
+      const hold = driveWriting(path.dirname(folder), yield* now);
+      return { ...hold, keys: [...hold.keys, savedKey(folder)] } satisfies Hold;
+    });
+  // `to`: the folder its files go to, judged in place of the one they are in.
+  const gate = (t: TaskFacts, w: Work, step: StepRef, need: number, to?: string) =>
     Effect.gen(function* () {
       const wf = yield* workFolderOf(t.id);
       const libraryType = wf?.library_type ?? w.plan.libraryType.value;
-      const fixed = wf?.folder ?? w.plan.folder.value;
+      const fixed = to ?? wf?.folder ?? w.plan.folder.value;
       const duplicates = w.plan.choices["duplicates"]?.value as Duplicates | undefined;
       const kind = kindOf(w.plan);
       const copy = w.source === undefined ? undefined : yield* copyMadeOf(t, w, w.source);
+      const addsTo = addsToOf(t);
       const begun = yield* library.begin(
         {
           task: t.id,
@@ -8461,9 +10480,12 @@ export const makeTasks = (
           libraryType,
           folder: fixed,
           need,
+          ...(w.plan.largest === undefined ? {} : { largest: w.plan.largest }),
           ...(duplicates === undefined ? {} : { duplicates }),
           name: w.plan.name,
-          work: wf === undefined ? workPathOf(fixed, t.id) : yield* workPathNow(wf),
+          work:
+            wf === undefined || to !== undefined ? workPathOf(fixed, t.id) : yield* workPathNow(wf),
+          ...(t.wf_moves === 1 ? { moves: true as const } : {}),
           ...(w.plan.section === undefined ? {} : { partCopy: true }),
           ...(w.source === undefined || copy === undefined
             ? {}
@@ -8475,10 +10497,12 @@ export const makeTasks = (
                 },
                 madeBefore: copy.before,
               }),
+          ...(addsTo === undefined ? {} : { addsTo }),
           ...(w.plan.split === undefined ? {} : { split: true as const }),
-          ...(w.plan.convert === undefined ? {} : { codec: w.plan.convert.to }),
+          // A cap alone makes nothing not had: a file above it stays had.
+          ...(w.plan.convert?.to === undefined ? {} : { codec: w.plan.convert.to }),
           ...(yield* listsOfPlan(t.id, w.plan)),
-          ...(delivers ? { delivers } : {}),
+          ...(step.kind === "deliver" ? { delivers: true } : {}),
         },
         yield* now,
       );
@@ -8496,21 +10520,46 @@ export const makeTasks = (
         const has = new Set(
           (yield* library.outputsOf(begun.result)).map((o) => outKey(o.output, o.part)),
         );
+        // A transcript kept for search has no file among them: the result
+        // has it when it keeps one and no file of it is asked for.
+        const keptText = !transcriptFileAsked(w) && (yield* library.hasTranscript(begun.result));
+        const hadOutput = (x: Work["outputs"][number]) =>
+          has.has(outKey(x.o.output, x.o.part)) || (x.o.output === "transcript" && keptText);
         const lacking = w.outputs.filter(
           (x) =>
-            x.o.output !== "media" &&
-            !has.has(outKey(x.o.output, x.o.part)) &&
+            !isMainOutput(w.plan, x.o) &&
+            !hadOutput(x) &&
             x.state !== "delivered" &&
             x.state !== "not_made",
         );
-        const making = lacking.length > 0 && begun.present;
+        // A transcript kept for search alone writes no file, so a result
+        // whose files are gone still takes it, and no other extra, which
+        // would land beside files that aren't there.
+        const textAlone =
+          !begun.present && !transcriptFileAsked(w)
+            ? lacking.filter((x) => x.o.output === "transcript")
+            : [];
+        const making = (begun.present && lacking.length > 0) || textAlone.length > 0;
+        const left = begun.present ? [] : lacking.filter((x) => !textAlone.includes(x));
         // What `begin` read is as fixed as when it starts a fetch: the
-        // result it had is the task's media, and so is each extra it has.
+        // result it had is the task's media, and so is each extra it has.  So
+        // is what its main step and its pass read, which never run: nothing
+        // would make what a change of it asks for.
         const recordHad = Effect.gen(function* () {
           yield* recordStarted(t.id, "begin", w.plan);
+          const main = mainStepOf(w.plan);
+          for (const s of main === "fetch" ? [main, "pass"] : [main])
+            yield* recordStarted(t.id, s, w.plan);
           yield* sql`
             INSERT OR IGNORE INTO tasks_outputs (task, epoch, output, part, required, state, result, at)
             VALUES (${t.id}, ${t.epoch}, 'media', '', 1, 'delivered', ${begun.result}, ${at})`;
+          // A transcript task's transcript is its media, which the result has.
+          for (const x of w.outputs)
+            if (isMainOutput(w.plan, x.o) && x.o.output !== "media")
+              yield* sql`
+                INSERT OR IGNORE INTO tasks_outputs (task, epoch, output, part, required, state, result, at)
+                VALUES (${t.id}, ${t.epoch}, ${x.o.output}, ${x.o.part ?? ""}, 1, 'delivered',
+                  ${begun.result}, ${at})`;
           // A subtitles-only task's media is its tracks: those the result
           // records are delivered, and one it was made without stays not made.
           const own = w.outputs.filter((x) => x.o.output === "media");
@@ -8527,7 +10576,7 @@ export const makeTasks = (
                 ${made ? "delivered" : "not_made"}, ${made ? begun.result : null}, ${at})`;
           }
           for (const x of w.outputs)
-            if (x.o.output !== "media" && has.has(outKey(x.o.output, x.o.part)))
+            if (!isMainOutput(w.plan, x.o) && hadOutput(x))
               yield* sql`
                 INSERT OR IGNORE INTO tasks_outputs (task, epoch, output, part, required, state, result, at)
                 VALUES (${t.id}, ${t.epoch}, ${x.o.output}, ${x.o.part ?? ""}, 0, 'delivered',
@@ -8544,7 +10593,10 @@ export const makeTasks = (
           // output doesn't need now.  Made before any notice, so the hold
           // of a drive that doesn't answer repeats none.
           const media = (yield* library.filesOf(begun.result)).find((f) => f.output === "media");
-          const dir = media === undefined ? yield* env.follow(fixed) : path.dirname(media.path);
+          const dir =
+            media === undefined || !begun.present
+              ? yield* env.follow(fixed)
+              : path.dirname(media.path);
           const v = yield* env.folderState(dir, at);
           // A folder that isn't ready holds the step, or leaves its extras
           // unmade where it can't be used: they go beside the result's files,
@@ -8585,9 +10637,33 @@ export const makeTasks = (
         yield* sql.withTransaction(
           Effect.gen(function* () {
             yield* recordHad;
-            if (!begun.own) yield* notice(t.id, t.epoch, "duplicate", { kind });
-            if (unmade !== undefined) yield* notMadeOutputs(t, w, lacking, unmade);
+            // The site's captions had none, which the result says and Make a
+            // transcript asks again: no transcript is among what is made.  A
+            // person who asked for it is told what the site answered.
+            const none = w.plan.transcriptChecked;
+            if (none !== undefined) {
+              yield* recordTranscriptOf(t, begun.result, none, w);
+              if (addsTo !== undefined)
+                yield* notice(t.id, t.epoch, "extra_not_made", {
+                  output: "transcript",
+                  reason: { code: none },
+                });
+            }
+            // One that adds to its result had it on purpose: no duplicate.
+            // An action's copy may be one of a file its own source was copied
+            // from, so it names the file, while that is there.
+            if (!begun.own && addsTo === undefined) {
+              const there =
+                w.source === undefined || !begun.present
+                  ? undefined
+                  : (yield* library.filesOf(begun.result)).find((f) => f.output === "media");
+              yield* there === undefined
+                ? notice(t.id, t.epoch, "duplicate", { kind })
+                : notice(t.id, t.epoch, "copy_had", { kind, file: there.path });
+            }
+            if (unmade !== undefined) yield* notMadeOutputs(t, w, lacking, unmade, "none");
             else {
+              if (left.length > 0) yield* notMadeOutputs(t, w, left, { code: "had" }, "none");
               // An extra the result records whose file isn't found any more is
               // made again with a notice (ARCHITECTURE.md, Tasks, "A restart").
               const recorded = new Set(
@@ -8606,11 +10682,15 @@ export const makeTasks = (
         // The media is delivered now, though a question may keep the task
         // from ending, which would have told a watch.
         yield* hub.publish({ type: "task", key: t.id });
+        // This step may still have an extra to deliver: withdrawn, it is
+        // readied again below for that one.
+        yield* dispatcher().withdraw(step);
         yield* advanceU(t.id);
         return { _tag: "ended" } as const;
       }
       if (begun.notFound !== undefined)
         yield* noticeOnce(t.id, t.epoch, "result_not_found", { kind });
+      if (to !== undefined) return { _tag: "go", work: begun.where, volume: begun.volume } as const;
       // Its work folder (`workPathOf`).
       let folder: string;
       if (wf !== undefined) {
@@ -8627,9 +10707,377 @@ export const makeTasks = (
         folder = made.work;
       }
       yield* recordStarted(t.id, "begin", w.plan);
+      // Begun again in the folder it left while that is still being saved.
+      const saves = step.kind === "fetch" ? yield* saveHold(folder) : undefined;
+      if (saves !== undefined) return { _tag: "hold", hold: saves } as const;
       return { _tag: "go", work: folder } as const;
     });
 
+  // At most one progress event per task per window, and never the last
+  // one lost: a report inside the window is sent when it closes, so a
+  // download that stalls still shows where it stopped.
+  const tellProgress = (step: StepRef) =>
+    Effect.gen(function* () {
+      // A run that says less than was kept began again.  A row that can't
+      // be dropped, as on a full disk, never stops the download.
+      const kept = step.kind === "fetch" ? keptDone.get(step.task) : undefined;
+      if (kept !== undefined && (sites().progressOf(step)?.done ?? kept) < kept)
+        yield* Effect.ignoreCause(dropKeptBytes(step.task));
+      const at = yield* now;
+      const wait = (lastProgress.get(step.task) ?? 0) + PROGRESS_EVERY - at;
+      if (wait <= 0) {
+        lastProgress.set(step.task, at);
+        return yield* hub.publish({ type: "task", key: step.task, progress: true });
+      }
+      if (progressDue.has(step.task)) return;
+      progressDue.add(step.task);
+      yield* forkFree(
+        Effect.gen(function* () {
+          yield* Effect.sleep(Duration.micros(BigInt(wait)));
+          progressDue.delete(step.task);
+          lastProgress.set(step.task, yield* now);
+          yield* hub.publish({ type: "task", key: step.task, progress: true });
+        }),
+      );
+    });
+
+  // ---- A download whose files all came goes to another folder
+  // (ARCHITECTURE.md, Tasks, "The folder is fixed").
+  //
+  // Its work folder moves there before its pass or its delivery, which then
+  // stay on one drive: on the drive it is on, by a rename; to another, by a
+  // copy into a folder that is no task's until every file of it is whole on
+  // its drive.  At each moment one recorded folder has them all: a crash costs
+  // a copy, which the next start deletes, never a file.  The folder left is
+  // deleted once the record of the new one is on the drive.
+
+  // Copies made one at a time: side by side they would only slow each other
+  // on one drive, and each holds a file thread.
+  const copies = Semaphore.makeUnsafe(1);
+  // How much room the folder picked needs, by task, where it filled as the
+  // copy was made though it had read as roomy enough, as under a quota: more
+  // than it had then.
+  const lackedRoom = new Map<string, number>();
+  // The task's whole files, from its work folder.
+  const wholeFiles = (id: string) =>
+    Effect.map(
+      sql<{ path: string }>`SELECT DISTINCT path FROM tasks_files
+        WHERE task = ${id} AND complete = 1 ORDER BY path`,
+      (rows) => rows.map((r) => r.path),
+    );
+  // Drops the record of a folder no task owns at a path the task's files go
+  // to, or a sweep would delete them there.
+  const forgetUnowned = (volume: string, at: string) => sql`DELETE FROM tasks_work_folders
+    WHERE volume = ${volume} AND path = ${at} AND task IS NULL`;
+  // Records where a rename took the work folder `wf`, both folders' names on
+  // the drive first.  Whether that is the folder picked, which may be another
+  // by now, is the next look's to see.
+  const renamed = (wf: WorkFolder, from: string, dest: string, m: Moving, to: string) =>
+    Effect.gen(function* () {
+      yield* files.syncNames([dest, from]);
+      // Windows flushes no folder: a file's flush after the rename is the
+      // nearest there is.  One that is gone or broken is told of by what reads
+      // it next.
+      const [one] = process.platform === "win32" ? yield* wholeFiles(wf.made_by) : [];
+      if (one !== undefined)
+        yield* files.sync(joinRecorded(dest, one)).pipe(
+          Effect.catchIf(
+            (e) => !isOffline(e),
+            () => Effect.void,
+          ),
+        );
+      yield* putOnDrive(
+        sql,
+        Effect.gen(function* () {
+          yield* forgetUnowned(wf.volume, to);
+          yield* sql`UPDATE tasks_work_folders SET path = ${to},
+              moving = ${JSON.stringify({ folder: m.folder } satisfies Moving)}
+            WHERE volume = ${wf.volume} AND path = ${wf.path}`;
+        }),
+      );
+    });
+  // Finishes a rename of the task's work folder that a crash, or a drive that
+  // gave no answer, cut short: whichever of its two paths has the files is
+  // the one recorded.  Runs before anything looks for them.  The hold of a
+  // drive that doesn't answer now, if it doesn't.
+  const settleRename = (id: string) =>
+    Effect.gen(function* () {
+      const wf = yield* workFolderOf(id);
+      const m = movingOf(wf);
+      if (wf === undefined || m?.to === undefined) return undefined;
+      const offline = folderOffline(m.folder, yield* now);
+      const at = yield* workAt(wf);
+      const dest = yield* workAt({ volume: wf.volume, path: m.to });
+      if (at._tag === "offline" || dest._tag === "offline") return offline;
+      return yield* workFolders
+        .withPermits(1)(
+          Effect.gen(function* () {
+            if ((yield* files.exists(dest.path)) && (yield* files.readdir(at.path)).length === 0)
+              yield* renamed(wf, at.path, dest.path, m, m.to!);
+            else yield* writeMoving(wf, { folder: m.folder });
+            return undefined;
+          }),
+        )
+        .pipe(Effect.catchIf(isOffline, () => Effect.succeed(offline)));
+    });
+  const writeMoving = (wf: WorkFolder, m: Moving | undefined) =>
+    sql`UPDATE tasks_work_folders SET moving = ${m === undefined ? null : JSON.stringify(m)}
+      WHERE volume = ${wf.volume} AND path = ${wf.path}`;
+
+  // The step's look (`lookAt`), which does it: `gate` judges the folder it
+  // goes to first, room included.
+  const moveGate = (t: TaskFacts, w: Work, step: StepRef) =>
+    Effect.gen(function* () {
+      const wf = yield* workFolderOf(t.id);
+      const m = movingOf(wf);
+      if (wf === undefined || m === undefined) return { _tag: "ended" } as const;
+      const from = yield* workAt(wf);
+      if (from._tag === "offline") return { _tag: "hold", hold: from.hold } as const;
+      const its = yield* wholeFiles(t.id);
+      const total = yield* bytesOnDisk(its.map((f) => ({ path: joinRecorded(from.path, f) })));
+      const toPass = w.needsPass && w.pass === undefined ? yield* bytesOnDisk(w.inputs) : 0;
+      const judged = (copied: number) =>
+        gate(t, w, step, Math.max(copied + toPass, lackedRoom.get(t.id) ?? 0), m.folder);
+      const oneDrive = (yield* env.volumeOf(yield* env.follow(m.folder))).key === wf.volume;
+      let g = yield* judged(oneDrive ? 0 : total);
+      if (g._tag !== "go") return g;
+      if (oneDrive) {
+        const r = yield* renameWork(t.id, wf, from.path, g.work, m);
+        if (r === "moved") return yield* movedNow(t.id, step);
+        if (r === "quiet")
+          return { _tag: "hold", hold: folderOffline(m.folder, yield* now) } as const;
+        g = yield* judged(total);
+        if (g._tag !== "go") return g;
+      }
+      const type = wf.library_type ?? w.plan.libraryType.value;
+      const made = yield* newWorkFolder(t.id, g.work, m.folder, type, true);
+      if (made._tag === "hold") return made;
+      if (made._tag === "failed") {
+        yield* end(t.id, "failed", made.failure);
+        return { _tag: "ended" } as const;
+      }
+      const mine: Move = { total, done: 0, begun: false };
+      yield* dispatcher().withdraw(step);
+      yield* markStarted(t);
+      copying.set(t.id, mine);
+      const fiber = yield* forkFree(
+        copyWork(step, mine, wf, from.path, made, m, { folder: g.work, need: total + toPass }),
+      );
+      mine.fiber = fiber;
+      deliveries.add(fiber);
+      fiber.addObserver(() => deliveries.delete(fiber));
+      return { _tag: "ended" } as const;
+    });
+  const movedNow = (id: string, step: StepRef) =>
+    Effect.gen(function* () {
+      lackedRoom.delete(id);
+      yield* dispatcher().withdraw(step);
+      yield* hub.publish({ type: "task", key: id });
+      yield* advanceU(id);
+      return { _tag: "ended" } as const;
+    });
+
+  // The work folder is in the folder picked.
+  const arrived = (wf: Pick<WorkFolder, "volume" | "path">) =>
+    sql`UPDATE tasks_work_folders SET folder = moving ->> '$.folder', moving = NULL
+      WHERE volume = ${wf.volume} AND path = ${wf.path} AND moving IS NOT NULL`;
+  // Moves the work folder, at `from`, into `where` on its own drive.
+  // `refused`: the system wouldn't, as for a folder closed to writing, so it
+  // is copied; `quiet`: it may have moved, which `settleRename` finds out once
+  // its drive answers and the database takes a write.
+  const renameWork = (id: string, wf: WorkFolder, from: string, where: string, m: Moving) =>
+    workFolders.withPermits(1)(
+      Effect.gen(function* () {
+        if (path.dirname(from) === path.resolve(where)) {
+          yield* arrived(wf);
+          return "moved" as const;
+        }
+        const free = yield* freeWorkPath(id, where, true);
+        if (free === undefined) return "quiet" as const;
+        const { wf: dest, v } = free;
+        if (v.key !== wf.volume) return "refused" as const;
+        // On the drive before the rename is, so a power cut between them
+        // leaves both paths known.
+        yield* putOnDrive(
+          sql,
+          Effect.andThen(
+            forgetUnowned(v.key, v.within),
+            writeMoving(wf, { folder: m.folder, to: v.within }),
+          ),
+        );
+        const r = yield* Effect.result(
+          Effect.andThen(files.rename(from, dest), renamed(wf, from, dest, m, v.within)),
+        );
+        if (r._tag === "Success") {
+          yield* arrived({ volume: wf.volume, path: v.within });
+          return "moved" as const;
+        }
+        if (isOffline(r.failure) || (yield* orOffline(files.exists(dest), true)))
+          return "quiet" as const;
+        yield* writeMoving(wf, { folder: m.folder });
+        return "refused" as const;
+      }),
+    );
+
+  // Copies the task's whole files into `made`, outside the task's lock, and
+  // makes that its work folder once each is whole on its drive.  A file that
+  // isn't there is left out: what reads it next finds it gone, as it would
+  // have.
+  const copyWork = (
+    step: StepRef,
+    mine: Move,
+    wf: WorkFolder,
+    from: string,
+    made: { readonly work: string; readonly key: WorkKey },
+    m: Moving,
+    room: { readonly folder: string; readonly need: number },
+  ): Effect.Effect<void> => {
+    const id = step.task;
+    const isMine = () => copying.get(id) === mine;
+    // Each file seen to, and its size, none for one that wasn't there.
+    const copied = new Map<string, number | undefined>();
+    const copyOne = (rel: string) =>
+      Effect.gen(function* () {
+        const [source, dest] = [joinRecorded(from, rel), joinRecorded(made.work, rel)];
+        const st = yield* files.stat(source);
+        if (st === undefined) return undefined;
+        yield* files.mkdir(path.dirname(dest));
+        const before = mine.done;
+        const linked = made.key.volume === wf.volume && (yield* files.link(source, dest));
+        if (linked !== "linked")
+          yield* files.copyWhole(source, dest, (bytes) =>
+            Effect.suspend(() => {
+              mine.done = before + bytes;
+              return Effect.ignoreCause(tellProgress(step));
+            }),
+          );
+        mine.done = before + st.size;
+        return st.size;
+      });
+    // The last look before the first copy goes: the folder may have been
+    // deleted, or its drive changed, since a file was put in it.
+    const allThere = Effect.forEach(
+      copied,
+      ([rel, size]) =>
+        Effect.gen(function* () {
+          if (size === undefined) return;
+          const dest = joinRecorded(made.work, rel);
+          const st = yield* files.stat(dest);
+          if (st?.size !== size)
+            return yield* new CopyFailed({
+              path: dest,
+              cause: new Error(`${st?.size ?? 0} of ${size} bytes are there`),
+            });
+        }),
+      { discard: true },
+    );
+    // Under the task's lock.  Whether it is over: not while a file came since.
+    const land = Effect.gen(function* () {
+      if (!isMine()) return true;
+      if ((yield* wholeFiles(id)).some((f) => !copied.has(f))) return false;
+      yield* putOnDrive(
+        sql,
+        Effect.gen(function* () {
+          yield* sql`UPDATE tasks_work_folders SET task = NULL, moving = NULL
+            WHERE volume = ${wf.volume} AND path = ${wf.path}`;
+          const took = yield* sql`UPDATE tasks_work_folders SET task = ${id}
+            WHERE volume = ${made.key.volume} AND path = ${made.key.path} RETURNING path`;
+          if (took.length !== 1) return yield* Effect.die(new Error("the copy has no record"));
+        }),
+      );
+      copying.delete(id);
+      lackedRoom.delete(id);
+      yield* Effect.ignoreCause(sweepWorkFolder(wf));
+      yield* hub.publish({ type: "task", key: id });
+      yield* advanceU(id).pipe(failOnDefect(id));
+      return true;
+    }).pipe(Effect.uninterruptible);
+    const all = Effect.gen(function* () {
+      // Judged again at its turn: those before it took some.
+      const s = yield* env.folderState(room.folder, yield* now, room.need);
+      if (s._tag === "hold")
+        return yield* locked(id)(
+          Effect.gen(function* () {
+            if (!isMine()) return;
+            copying.delete(id);
+            const t = yield* current(step);
+            if (t !== undefined) yield* readyHeld(t, step, s.hold);
+          }),
+        );
+      mine.begun = true;
+      yield* hub.publish({ type: "task", key: id });
+      do {
+        const left = (yield* wholeFiles(id)).filter((f) => !copied.has(f));
+        for (const f of left) {
+          copied.set(f, yield* copyOne(f));
+        }
+        yield* files.syncNames(left.map((f) => joinRecorded(made.work, f)));
+        yield* allThere;
+      } while (!(yield* locked(id)(land)));
+    });
+    return copies
+      .withPermits(1)(all)
+      .pipe(
+        Effect.catchCause((cause) =>
+          Cause.hasInterruptsOnly(cause)
+            ? Effect.void
+            : locked(id)(
+                Effect.suspend(() =>
+                  isMine() ? moveFailed(step, cause, from, wf, m) : Effect.void,
+                ),
+              ),
+        ),
+        // What it copied goes unless it became the task's.
+        Effect.ensuring(
+          Effect.suspend(() => {
+            if (isMine()) copying.delete(id);
+            filling.delete(keyOfWork(made.key));
+            return Effect.ignoreCause(sweepWorkFolder(made.key));
+          }),
+        ),
+        Effect.ignoreCause,
+      );
+  };
+  // A copy that failed: its files are all still where they were.  A drive
+  // that left or gives no answer, and one that is full, hold the step; what
+  // else a drive refuses ends the task, its files kept.
+  const moveFailed = (
+    step: StepRef,
+    cause: Cause.Cause<unknown>,
+    from: string,
+    wf: WorkFolder,
+    m: Moving,
+  ) =>
+    Effect.gen(function* () {
+      const id = step.task;
+      copying.delete(id);
+      const t = yield* current(step);
+      if (t === undefined) return;
+      const failed = Cause.squash(cause);
+      const e = failed instanceof CopyFailed ? failed.cause : failed;
+      const at =
+        failed instanceof CopyFailed ? failed.path : isOffline(failed) ? failed.path : undefined;
+      if (at === undefined && codeOf(e) === "") return yield* failOrWait(id, cause);
+      const folder =
+        at?.startsWith(from + path.sep) === true ? (wf.folder ?? path.dirname(from)) : m.folder;
+      if (isOffline(e)) return yield* readyHeld(t, step, folderOffline(folder, yield* now));
+      if (isFull(e)) {
+        const s = yield* env.folderState(yield* env.follow(folder), yield* now);
+        const free = s._tag === "ready" ? s.free : 0;
+        lackedRoom.set(id, free + 1);
+        return yield* readyHeld(t, step, folderFull(folder, yield* now, free + 1));
+      }
+      yield* end(
+        id,
+        "failed",
+        codeOf(e) === "EFBIG"
+          ? { code: "file_too_big", params: { path: folder } }
+          : {
+              code: "drive_failed",
+              params: { path: folder, output: e instanceof Error ? e.message : String(e) },
+            },
+      );
+    });
   // A rework's gate: its work folder beside the result's file, on a volume
   // that is mounted, or the folder's hold.
   const reworkGate = (t: TaskFacts, r: ReworkWork, need: number) =>
@@ -8717,11 +11165,12 @@ export const makeTasks = (
             kind: v.kind,
             hash: v.hash,
             ...(v.codec === undefined ? {} : { codec: v.codec }),
+            ...(v.frameRate === undefined ? {} : { frameRate: v.frameRate }),
             ...(v.soundCodec === undefined ? {} : { soundCodec: v.soundCodec }),
           })} WHERE id = ${t.id}`;
         }
         if (v._tag === "refused") {
-          if (v.why === "changed")
+          if (notDelivered(v.why))
             yield* end(t.id, "failed", { code: "source_changed", params: { result: id } });
           else if (v.why === "split")
             yield* end(t.id, "failed", { code: "result_split", params: {} });
@@ -8782,6 +11231,12 @@ export const makeTasks = (
     Effect.map(addRow(t.add_key), (a) =>
       Math.max(a?.added ?? 0, a?.want_at ?? 0, t.want_at ?? 0, t.try_at ?? 0),
     );
+  // When a person last sent a task again, as with Retry: one stamp for all it
+  // reached.  None for a task the core sent again by itself.
+  const retriedAt = (t: TaskFacts): Micros | undefined =>
+    t.epoch > 1 && t.want === "go" && t.want_client !== "core"
+      ? (t.want_at ?? undefined)
+      : undefined;
   const lookAt = (step: StepRef, reply: Reply): Effect.Effect<Offered> =>
     Effect.gen(function* () {
       looksOn.set(step.task, (looksOn.get(step.task) ?? 0) + 1);
@@ -8794,8 +11249,9 @@ export const makeTasks = (
               isMain && step.kind === "fetch" && w.needsPass
                 ? yield* media().refused(yield* askedAt(t))
                 : undefined;
+            if (refused?._tag === "hold") return refused;
             if (refused !== undefined) {
-              yield* end(t.id, "failed", refused);
+              yield* end(t.id, "failed", refused.failure);
               return { _tag: "ended" } as const;
             }
             const g = yield* workFolderFor(t, w, step, isMain);
@@ -8879,7 +11335,7 @@ export const makeTasks = (
           if (made._tag !== "failed") return made;
           reason = made.failure;
         }
-        yield* sql.withTransaction(notMadeOutputs(t, w, open, reason));
+        yield* sql.withTransaction(notMadeOutputs(t, w, open, reason, "none"));
       }
       yield* hub.publish({ type: "task", key: t.id });
       yield* advanceU(t.id);
@@ -8916,6 +11372,9 @@ export const makeTasks = (
       // More than its files say, where its last run found the drive full.
       const more = media().roomFor(step);
       if (w.list) return yield* listGate(t, w, more);
+      const settled = yield* settleRename(t.id);
+      if (settled !== undefined) return { _tag: "hold", hold: settled } as const;
+      if (step.kind === "move") return yield* moveGate(t, w, step);
       if (step.kind === "pass" || step.kind === "split") yield* dropUnfinished(t.id);
       if (w.rework !== undefined) return yield* reworkGate(t, w.rework, more);
       if (
@@ -8924,6 +11383,11 @@ export const makeTasks = (
         step.kind === "split" ||
         (step.kind === "deliver" && !w.mediaDelivered)
       ) {
+        // First of all: a drive busy with the save may seem silent, or lack the room.
+        const wf = step.kind === "fetch" ? yield* workFolderOf(t.id) : undefined;
+        const at = wf === undefined ? undefined : yield* workAt(wf);
+        const saved = at?._tag === "mounted" ? yield* saveHold(at.path) : undefined;
+        if (saved !== undefined) return { _tag: "hold", hold: saved } as const;
         // Room for what the step at hand writes: the fetch its files and
         // the pass's copy of them, the pass its output, the split a copy
         // of the pass's file, the delivery nothing (a rename on the same
@@ -8934,7 +11398,7 @@ export const makeTasks = (
           const f = w.offer.formats.find((x) => x.id === id);
           return bytesOf(f) ?? 0;
         };
-        const onDisk = yield* passRoom(w.inputs);
+        const onDisk = yield* bytesOnDisk(w.inputs);
         // A part fetches only the pieces that cover it: the planner's size
         // for it, not its formats' whole sizes.
         const range = w.main?.step === "fetch" ? w.main.range : undefined;
@@ -8942,8 +11406,15 @@ export const makeTasks = (
           range === undefined
             ? w.remaining.reduce((sum, p) => sum + sizeOf(p.format), 0)
             : planSize(w.offer, w.remaining, [], range).bytes;
-        // A person's own file goes on from what is here of it, or takes its place.
-        const here = isMain && ownFile(t) ? ((yield* keptBytes(t.id)) ?? 0) : 0;
+        // A download goes on from what is here of it, or takes its place.
+        const goesOnFrom = (names: ReadonlyArray<string>) => {
+          const data = parse<FetchData>(t.fetch_data);
+          return data === undefined ? [] : sites().goesOnFrom(data, w.remaining, names);
+        };
+        const here =
+          !isMain || (step.kind !== "fetch" && !ownFile(t))
+            ? 0
+            : ((yield* keptBytes(t.id, ownFile(t) ? undefined : goesOnFrom)) ?? 0);
         const need =
           step.kind === "probe"
             ? 0
@@ -8952,9 +11423,9 @@ export const makeTasks = (
               : step.kind === "pass"
                 ? onDisk
                 : step.kind === "split" && w.pass !== undefined
-                  ? yield* passRoom([w.pass])
+                  ? yield* bytesOnDisk([w.pass])
                   : 0;
-        return yield* gate(t, w, Math.max(need, more), step.kind === "deliver");
+        return yield* gate(t, w, step, Math.max(need, more));
       }
       const wf = yield* workFolderOf(t.id);
       if (wf !== undefined) return yield* workFolderGate(wf, more);
@@ -9017,6 +11488,24 @@ export const makeTasks = (
         tryNow: false,
       } satisfies Hold;
     });
+  // When each list was last told, or is to be, that its look-ups go on.
+  const walkTold = new Map<string, Micros>();
+  // A list's look-up begins while none of its others runs: told, or its
+  // record would read as in line until that one ends.  Every few seconds at
+  // most, since a long list looked up one by one begins thousands, and each
+  // telling has every open window read its record again; one that begins
+  // sooner is told once they are over.
+  const walkGoesOn = (id: string) =>
+    Effect.gen(function* () {
+      const at = yield* now;
+      const next = Math.max(at, (walkTold.get(id) ?? -Infinity) + WALK_TOLD_EVERY);
+      // One is to be told already.
+      if (next > at + WALK_TOLD_EVERY) return;
+      walkTold.set(id, next);
+      const tell = hub.publish({ type: "task", key: id });
+      if (next === at) return yield* tell;
+      yield* forkFree(Effect.andThen(Effect.sleep(Duration.micros(BigInt(next - at))), tell));
+    });
   // What `offer` does under the lock, which a look does too (`lookAt`):
   // its reading of the task, with `folder` for its step's work folder,
   // whose answer other than `go` it answers.
@@ -9062,7 +11551,13 @@ export const makeTasks = (
         if (acting !== undefined) return yield* actionProbe(t, acting);
         if (step.on === undefined && listOffer(t) !== undefined && t.fetch_data === null)
           return yield* probeListAgain(t, step, extra, tryAt);
-        if (walking) return yield* lists.offer(step, extra, tryAt);
+        if (walking) {
+          const others = sites().runningTasks().includes(t.id);
+          const begun = yield* lists.offer(step, extra, tryAt, retriedAt(t));
+          if (begun._tag === "started" && !others && dispatcher().lastHold(step) === undefined)
+            yield* walkGoesOn(t.id);
+          return begun;
+        }
         if (probed(t)) {
           if (!asksLink(t)) return { _tag: "ended" } as const;
           const hold = yield* linkHold(t, tryAt);
@@ -9096,13 +11591,20 @@ export const makeTasks = (
             : undefined;
         const own = found === undefined ? undefined : (yield* library.known(found))?.link;
         const item = own === undefined ? yield* lists.itemOfTask(t.id) : found;
+        const list = yield* lists.parentOf(t.id);
+        const of = list === undefined ? undefined : yield* taskRow(list);
+        // A Retry of its list asks for each of its entries again.
+        const retried = [retriedAt(t), of === undefined ? undefined : retriedAt(of)]
+          .filter((at) => at !== undefined)
+          .toSorted((x, y) => y - x)[0];
         const begun = yield* sites().probe(
           step,
           {
             link: linkStateOf(t).link ?? own ?? inputUrl(t),
             ...(walk === undefined ? {} : { walk }),
             ...(item === undefined ? {} : { item }),
-            ...((yield* lists.parentOf(t.id)) === undefined ? {} : { fromList: true }),
+            ...(list === undefined ? {} : { fromList: list }),
+            ...(retried === undefined ? {} : { retriedAt: retried }),
             // Only while a person waits on it: answered or downloaded, a
             // look-up's task is paced as any other.
             ...(t.covered === null && (yield* lookingUp(t.id)) ? { lookUp: true } : {}),
@@ -9114,7 +11616,7 @@ export const makeTasks = (
               ? { watching: true }
               : {}),
           },
-          onProbeEnd(step),
+          onProbeEnd(step, linkStateOf(t).link),
           extra,
           tryAt,
         );
@@ -9189,7 +11691,8 @@ export const makeTasks = (
 
       if (step.kind === "fetch" || step.kind === "subtitles" || step.kind === "thumbnail") {
         const planned = isMain ? w.main : w.extraOf(step.kind)?.step;
-        if (planned === undefined || planned.step === "segments") return { _tag: "ended" } as const;
+        if (planned === undefined || planned.step === "segments" || planned.step === "lyrics")
+          return { _tag: "ended" } as const;
         // A list's own steps fix none of the choices its entries read.
         if (!w.list) yield* recordStarted(t.id, step.kind, w.plan);
         // What its picks already complete weigh, noted before the download
@@ -9231,8 +11734,8 @@ export const makeTasks = (
                   own: {
                     kept: holdsFiles(t.id).pipe(Effect.orElseSucceed(() => true)),
                     fresh: linkStateOf(t).fresh !== undefined,
-                    came: (begunAgain: boolean) =>
-                      locked(t.id)(newBytes(step, begunAgain)).pipe(Effect.orDie),
+                    came: (begunAgain, bySite) =>
+                      locked(t.id)(newBytes(step, begunAgain, bySite)).pipe(Effect.orDie),
                   },
                 }
               : {}),
@@ -9277,12 +11780,97 @@ export const makeTasks = (
         return r;
       }
 
+      if (step.kind === "lyrics") {
+        if (w.extraOf("lyrics") === undefined) return { _tag: "ended" } as const;
+        const asked = w.remake?.lyrics === "look_up";
+        // Words the song's own site serves are the song's, and tell nobody
+        // else of it.  A click asks lrclib.net, as it says.
+        const served = w.offer.lyrics;
+        if (served !== undefined && !asked) {
+          yield* recordStarted(t.id, "lyrics", w.plan);
+          const site = t.item_site;
+          const r = yield* sites().lyricsServed(step, onLyricsServed(step), (ended) =>
+            sites().fetch(
+              step,
+              site,
+              fetchData,
+              [{ format: served, parts: [] }],
+              work,
+              ended,
+              extra,
+              tryAt,
+              { request: "subtitles", role: "extra", stale: true },
+            ),
+          );
+          if (r._tag === "started") yield* hub.publish({ type: "task", key: t.id });
+          return r;
+        }
+        const planned = passInputOf(w, work);
+        if (planned === undefined) return { _tag: "ended" } as const;
+        // Asked for by a click, it is looked up again whatever was found before.
+        const known = asked
+          ? undefined
+          : yield* library.lyricsKnown({ site: t.item_site, id: t.item_id });
+        if (known !== undefined) {
+          const { state, source, id, at } = known.record;
+          yield* keepLyrics(
+            t,
+            {
+              state,
+              ...(id === undefined ? {} : { id }),
+              ...(known.text === undefined ? {} : { text: known.text }),
+            },
+            at,
+            source,
+          );
+          return { _tag: "ended" } as const;
+        }
+        // Its title and artist are those its tags are written with, which its
+        // own file may give: FFmpeg reads them.
+        const held = yield* media().toolHold(tryAt);
+        if (held !== undefined) return { _tag: "hold", hold: held } as const;
+        // Delivered before its lyrics were asked for, the song is where it went.
+        const input =
+          w.rework !== undefined || !w.mediaDelivered || w.mediaResult === undefined
+            ? planned
+            : {
+                ...planned,
+                own:
+                  (yield* library.recordOf(w.mediaResult))?.record.own ?? ("unrecorded" as const),
+                files: (yield* library.filesOf(w.mediaResult))
+                  .filter((x) => x.output === "media")
+                  .map((x) => ({ path: x.path, parts: planned.parts })),
+              };
+        yield* recordStarted(t.id, "lyrics", w.plan);
+        const song = media()
+          .songOf(input, { catalog: w.offer.catalog, link: w.offer.link })
+          .pipe(
+            Effect.map((s) => {
+              if (s?.own !== true || asked) return s;
+              ownWords.add(stepId(step));
+              return undefined;
+            }),
+          );
+        const r = yield* sites().lyrics(
+          step,
+          t.item_site,
+          song,
+          asked,
+          onLyricsEnd(step),
+          extra,
+          tryAt,
+        );
+        if (r._tag === "started") yield* hub.publish({ type: "task", key: t.id });
+        return r;
+      }
+
       if (step.kind === "pass") {
         // Each embedded extra the pass goes without, which it never waits
         // for again this epoch: subtitles with Embed now, a cover with its
         // rework (`extraWaitsOut`).
         for (const e of embeddedOf(w)) {
-          if (e.state === "done" || e.without || e.step.step === "segments") continue;
+          if (e.state === "done" || e.without) continue;
+          if (e.step.step === "segments" || e.step.step === "lyrics") continue;
           yield* setStepEnd(t.id, t.epoch, `without:${e.step.step}`, "without");
           if (e.step.step === "subtitles")
             yield* noticeOnce(t.id, t.epoch, "subtitles_not_embedded", {});
@@ -9345,12 +11933,16 @@ export const makeTasks = (
           return { _tag: "ended" } as const;
         }
         yield* recordStarted(t.id, "pass", w.plan);
-        const room = yield* passRoom(input.files);
+        const room = yield* bytesOnDisk(input.files);
         passStarted.set(stepId(step), yield* now);
         const r = yield* media().pass(step, { ...input, room }, onPassEnd(step), tryAt);
-        // An action's copy has no fetch step: its pass is what reads the
-        // fetch's choices, such as the file type, once it runs.
-        if (r._tag === "started" && w.source !== undefined && w.rework === undefined)
+        // One that waits read nothing yet, so its choices can still change.
+        if (r._tag === "hold") yield* unreadByPass(t.id);
+        // Where no fetch step read the fetch's choices, such as the file type
+        // and the section, the pass does once it runs: an action's copy has
+        // none, and a file fetched before a question its pass asked was read
+        // for the plan the answer replaced.
+        if (r._tag === "started" && w.rework === undefined)
           yield* recordStarted(t.id, "fetch", w.plan);
         if (r._tag === "started") yield* markStarted(t);
         return r;
@@ -9359,7 +11951,7 @@ export const makeTasks = (
       if (step.kind === "split") {
         const input = splitInputOf(w, work);
         if (input === undefined) return { _tag: "ended" } as const;
-        const room = yield* passRoom([{ path: input.path }]);
+        const room = yield* bytesOnDisk([{ path: input.path }]);
         const r = yield* media().split(step, { ...input, room }, onSplitEnd(step), tryAt);
         if (r._tag === "started") yield* markStarted(t);
         return r;
@@ -9373,8 +11965,9 @@ export const makeTasks = (
         // files by their place in it, and cores before 1.0.0 could record a
         // track's file as another's, which left a track ready for ever.
         const of = mine.filter((x) => x.state === "ready" || x.state === "made");
-        // A subtitles-only task's own subtitle tracks are its media.
-        const asMedia = of.some((x) => x.o.output === "media");
+        // A subtitles-only task's own subtitle tracks are its media, and a
+        // transcript task's transcript is.
+        const asMedia = of.some((x) => isMainOutput(w.plan, x.o));
         // What the output reads, as its entry declares: the files a fetch
         // left (each subtitle track by the part the plan names), the
         // stretches the pass kept, and the offer.
@@ -9390,26 +11983,51 @@ export const makeTasks = (
                   }))
               : (w.extraOf(maker.reads.fetched)?.files ?? []);
         const fetched =
-          maker.reads.fetched === "subtitles"
-            ? of.flatMap((x) => {
-                const tr = w.plan.subtitles?.tracks.find((s) => s.part === x.o.part);
+          step.output === "transcript"
+            ? // The track by the part the plan names, as the offer describes it.
+              of.flatMap((x) => {
+                const part = w.offer.parts.find((p) => p.id === x.o.part);
                 const f = got.find((g) => g.parts.includes(x.o.part ?? ""));
-                return tr === undefined || f === undefined
+                return part === undefined || f === undefined
                   ? []
                   : [
                       {
                         path: f.path,
-                        part: tr.part,
-                        language: tr.language,
-                        automatic: tr.automatic,
+                        ...(part.language === undefined ? {} : { language: part.language }),
+                        automatic: part.automatic === true,
+                        inSpokenLanguage: part.inSpokenLanguage === true,
+                        part: part.id,
                       },
                     ];
               })
-            : got.slice(0, 1).map((f) => ({ path: f.path }));
+            : maker.reads.fetched === "subtitles"
+              ? of.flatMap((x) => {
+                  const tr = w.plan.subtitles?.tracks.find((s) => s.part === x.o.part);
+                  const f = got.find((g) => g.parts.includes(x.o.part ?? ""));
+                  return tr === undefined || f === undefined
+                    ? []
+                    : [
+                        {
+                          path: f.path,
+                          part: tr.part,
+                          language: tr.language,
+                          automatic: tr.automatic,
+                        },
+                      ];
+                })
+              : got.slice(0, 1).map((f) => ({ path: f.path }));
         // Subtitle files are cut by the stretches the pass kept, which the
         // picture's keyframes moved, never by the stretches asked.
-        const kept = (w.passEnd?.cut as { readonly kept?: ReadonlyArray<KeptStretch> } | undefined)
-          ?.kept;
+        // A transcript alone is cut by the section asked, as no pass cut it.
+        const kept =
+          w.plan.made === "transcript" && w.plan.section !== undefined
+            ? [
+                {
+                  from: w.plan.section.from ?? 0,
+                  ...(w.plan.section.to === undefined ? {} : { to: w.plan.section.to }),
+                },
+              ]
+            : (w.passEnd?.cut as { readonly kept?: ReadonlyArray<KeptStretch> } | undefined)?.kept;
         const header = w.offer.list;
         // One made for a file delivered before asks the file's record.
         const own =
@@ -9422,13 +12040,28 @@ export const makeTasks = (
           work,
           fetched,
           subtitleFormat: w.plan.subtitles?.format ?? "srt",
-          ...(maker.reads.kept === undefined || kept === undefined || asMedia ? {} : { kept }),
+          // The transcript's file is asked by the kind and the extra; keeping
+          // one for search alone writes none.
+          file:
+            asMedia ||
+            (w.plan.choices["extras.transcript"]?.value === true &&
+              of.some((x) => x.o.output === "transcript")),
+          ...(maker.reads.kept === undefined ||
+          kept === undefined ||
+          (asMedia && w.plan.made !== "transcript")
+            ? {}
+            : { kept }),
           offer: {
             libraryType: t.wf_type ?? w.plan.libraryType.value,
             catalog: w.offer.catalog,
             ...(own === undefined ? {} : { own }),
             ...(w.offer.description === undefined ? {} : { description: w.offer.description }),
             ...(w.offer.duration === undefined ? {} : { duration: w.offer.duration }),
+            ...(w.offer.catalog.title === undefined ? {} : { title: w.offer.catalog.title }),
+            link: w.offer.link,
+            ...(w.offer.chapters === undefined
+              ? {}
+              : { chapters: w.offer.chapters.map((c) => c.start) }),
             site: t.item_site,
             id: t.item_id,
             // A list's NFO, from the list's own offer.
@@ -9473,12 +12106,12 @@ export const makeTasks = (
           ? yield* library.filesOf(w.mediaResult)
           : [];
       const extras = w.outputs
-        .filter((x) => x.state === "made" && x.o.output !== "media")
+        .filter((x) => x.state === "made" && !isMainOutput(w.plan, x.o))
         .flatMap((x) => {
           const d = ownDelivering(w, x, beside);
           return d === undefined ? [] : [d];
         });
-      if (w.rework !== undefined) return yield* deliverRework(t, w, step);
+      if (w.rework !== undefined && !w.mediaDelivered) return yield* deliverRework(t, w, step);
       if (w.list) {
         const target = listTarget(t, w);
         if (target === undefined || extras.length === 0) return { _tag: "ended" } as const;
@@ -9492,12 +12125,13 @@ export const makeTasks = (
           const state = yield* env.folderState(path.dirname(media_.path), yield* now);
           if (state._tag === "hold") return { _tag: "hold", hold: state.hold } as const;
         }
+        if (extras.some((x) => x.output === "lyrics")) yield* settleLyrics(t, w);
         return yield* startDelivery(t, { to: "beside", result, files: extras });
       }
       const mediaFiles: ReadonlyArray<DeliveryFile> =
-        w.plan.made === "subtitles"
+        w.plan.made === "subtitles" || w.plan.made === "transcript"
           ? w.outputs
-              .filter((x) => x.o.output === "media")
+              .filter((x) => isMainOutput(w.plan, x.o))
               .flatMap((x) => {
                 const d = ownDelivering(w, x, beside);
                 return d === undefined ? [] : [d];
@@ -9557,6 +12191,7 @@ export const makeTasks = (
           ...passed,
           ...(w.offer.file === undefined ? {} : { sort: w.offer.file.sort }),
           ...(held.length === 0 ? {} : { chapters: held }),
+          ...(w.lyrics === undefined ? {} : { lyrics: w.lyrics }),
           ...((w.split ?? []).length > 0
             ? {
                 split: {
@@ -9565,13 +12200,14 @@ export const makeTasks = (
                 },
               }
             : {}),
+          ...(w.source === undefined ? fileMadeWith(t, w.plan, yield* ownChoicesOf(t)) : {}),
         } as ResultRecord,
         w.plan.embed?.square,
       );
       return yield* startDelivery(t, {
         to: "result",
         files: [...mediaFiles, ...extras],
-        fetched: { ...sites().madeBy(fetchData), formats },
+        fetched: { ...(yield* sites().madeBy(step, t.item_site ?? "", fetchData)), formats },
         at: yield* now,
         name: w.plan.name,
         ...(w.plan.label === undefined ? {} : { label: w.plan.label }),
@@ -9666,7 +12302,7 @@ export const makeTasks = (
           INSERT OR IGNORE INTO tasks_outputs (task, epoch, output, part, required, state, result, at)
           VALUES (${t.id}, ${t.epoch}, 'media', '', 1, 'delivered', ${r.result}, ${yield* now})`;
       yield* library.abandon(step.task);
-      yield* sweepUnowned;
+      yield* sweepUnowned(step.task);
       if (t !== undefined) yield* hub.publish({ type: "task", key: t.id });
       yield* removeLater(step.task);
     });
@@ -9745,6 +12381,26 @@ export const makeTasks = (
               ...now_.embedded,
               ...(measuredNone ? { loudness: false } : {}),
               ...(notTagged ? { loudnessNotTagged: true as const } : {}),
+              subtitles: stillKnown(
+                now_.embedded.subtitles,
+                r.record.embedded?.subtitles ?? [],
+                w.needs?.without ?? [],
+              ),
+            };
+      const made =
+        w.remake === undefined ? fileMadeWith(t, w.plan, yield* ownChoicesOf(t)) : undefined;
+      // Subtitles chosen earlier, which this remake wasn't asked for, may still
+      // have to be put in or taken out: the record keeps those the file was
+      // made with, or none from an older core that never said.
+      const madeNow =
+        made?.made === undefined || r.choseSubtitles !== undefined
+          ? made
+          : {
+              ...made,
+              made: Object.fromEntries([
+                ...Object.entries(made.made).filter(([k]) => !picksSubtitles(k)),
+                ...Object.entries(r.record.made ?? {}).filter(([k]) => picksSubtitles(k)),
+              ]),
             };
       const record = withShape(
         {
@@ -9752,6 +12408,7 @@ export const makeTasks = (
           ...now_,
           ...(embedded === undefined ? {} : { embedded }),
           ...(held === undefined ? {} : { chapters: held }),
+          ...madeNow,
           cut: {
             ...(before?.section === undefined ? {} : { section: before.section }),
             ...(before?.segments === undefined ? {} : { segments: before.segments }),
@@ -9771,7 +12428,11 @@ export const makeTasks = (
         return yield* runDelivery(
           t,
           step,
-          Effect.succeed<ReplaceAnswer>({ _tag: "replaced", path: r.path }),
+          // The file already was what its choices ask for, or can't become it.
+          Effect.as(library.recordMade(r.result, madeNow ?? {}), {
+            _tag: "replaced",
+            path: r.path,
+          } satisfies ReplaceAnswer as ReplaceAnswer),
           onReworkEnd(step),
         );
       const wf = yield* workFolderOf(t.id);
@@ -9826,7 +12487,9 @@ export const makeTasks = (
         yield* reworkLanded(t, r);
         yield* removeLater(t.id);
       });
-      return land.pipe(Effect.catchCause((cause) => failOrWait(step.task, cause, land)));
+      return land.pipe(
+        Effect.catchCause((cause) => failOrWait(step.task, cause, { run: land, replaces: true })),
+      );
     });
   const reworkLanded = (t: TaskFacts, r: ReplaceAnswer) =>
     Effect.gen(function* () {
@@ -9838,6 +12501,11 @@ export const makeTasks = (
             INSERT OR IGNORE INTO tasks_outputs (task, epoch, output, part, required, state, result, at)
             VALUES (${t.id}, ${t.epoch}, 'media', '', 1, 'delivered', ${target?.result ?? null},
               ${yield* now})`;
+          // Words taken out of it take their file along, whatever the task's want
+          // is now; new ones are recorded as their file goes beside it.
+          const w = yield* workOf(t);
+          if (w?.remake?.lyrics === "look_up") return yield* advanceU(t.id);
+          if (w?.remake?.lyrics === "left_out") yield* settleLyrics(t, w);
           return yield* end(t.id, "done");
         }
         case "refused": {
@@ -9845,7 +12513,7 @@ export const makeTasks = (
           // An action's remake fails as its probe does: the file changed
           // since, or is gone.
           if (target?.action === true)
-            return r.why === "changed"
+            return notDelivered(r.why)
               ? yield* end(t.id, "failed", {
                   code: "source_changed",
                   params: { result: target.result },
@@ -9908,7 +12576,7 @@ export const makeTasks = (
               );
               if (w === undefined || extra === undefined)
                 return yield* end(t.id, "failed", failure);
-              yield* notMadeOutputs(t, w, [extra], failure);
+              yield* notMadeOutputs(t, w, [extra], failure, "none");
               return yield* advanceU(t.id);
             }
             // A chapter's file gone: the split makes them all again, from
@@ -9947,6 +12615,9 @@ export const makeTasks = (
                 INSERT OR REPLACE INTO tasks_outputs (task, epoch, output, part, required, state, result, at)
                 VALUES (${t.id}, ${t.epoch}, ${x.o.output}, ${x.o.part ?? ""}, ${x.o.required ? 1 : 0},
                   'delivered', ${"result" in r ? r.result : null}, ${at})`;
+          // The result's transcript, or why it has none, now that it exists.
+          if (w !== undefined && first && "result" in r)
+            yield* recordTranscriptOf(t, r.result, w.plan.transcriptChecked, w);
           // What couldn't move beside the result ends as an extra not made.
           if (w !== undefined)
             for (const n of r.notMade ?? []) {
@@ -9955,7 +12626,7 @@ export const makeTasks = (
                   o.state === "made" &&
                   relInWork(t.id, o.made?.path ?? "") === relInWork(t.id, n.from),
               );
-              if (x !== undefined) yield* notMadeOutputs(t, w, [x], reasonOf(n.reason));
+              if (x !== undefined) yield* notMadeOutputs(t, w, [x], reasonOf(n.reason), "none");
             }
           for (const f of r.files)
             if (f.renamed)
@@ -9981,6 +12652,8 @@ export const makeTasks = (
                     w.pass.arrived as { width?: number; height?: number; frameRate?: number },
                   );
             if (below !== undefined) yield* notice(t.id, t.epoch, "quality_below", below);
+            if (CHANNELS in keptOf(t) && holdsStereo(w.offer, w.inputs))
+              yield* notice(t.id, t.epoch, "stereo_taken", {});
           }
           // A Cancel that landed during the move ends the task cancelled; the
           // delivered files stay.
@@ -10105,6 +12778,8 @@ export const makeTasks = (
         return { inheritProfile: true };
       case "ticked":
         return { ticked: v.write.ticked };
+      case "folder":
+        return { choices: {} };
       case "speedLimit":
       case "remove":
         return {};
@@ -10191,11 +12866,13 @@ export const makeTasks = (
   // or that switch alone (`choose_item`), or the list kept (`keep_list`).
   // Once switched, it offers the way back the same way: its list, as
   // `download_list`, `download_list_paused` and `choose_list`.
-  const acceptActions = (a: AddRow, ts: ReadonlyArray<TaskFacts>) =>
+  const acceptActions = (
+    a: AddRow,
+    ts: ReadonlyArray<TaskFacts>,
+    covered: ReadonlyArray<Coverable>,
+  ) =>
     Effect.gen(function* () {
-      if (a.removing === 1 || a.shelved_until !== null) return [];
-      const covered = yield* coverableOf(a);
-      if (covered.length === 0) return [];
+      if (a.removing === 1 || a.shelved_until !== null || covered.length === 0) return [];
       const size = coveredSize(covered);
       const only = ts.length === 1 && covered.length === 1 ? covered[0]!.t : undefined;
       const way = only === undefined ? undefined : yield* switchOf(only);
@@ -10304,7 +12981,12 @@ export const makeTasks = (
           ],
           size: pausedSize(size, coverAddsPaused(covered, a, code.endsWith("_paused"))),
         }));
-      const accepts = downloads(["accept", "answer_paused"], {});
+      // Not where all it covers is lists the person has whole: it would only
+      // add an empty row of each.  Their questions still take entries picked
+      // to be downloaded again.
+      const accepts = covered.every((c) => hasWhole(c))
+        ? []
+        : downloads(["accept", "answer_paused"], {});
       // Download again: the same Download with `again`, which makes another
       // copy, offered on a look-up of one link whose item Downloads already
       // makes or the library has (`verdictOfLookUp`), so a client's Download
@@ -10458,8 +13140,8 @@ export const makeTasks = (
 
   // ---- A paste set aside (ARCHITECTURE.md, Adds and subscriptions, "A
   // paste is one look-up add").  A paste the person changed, a link of it
-  // unticked or an answer saved, isn't removed when a new paste or its
-  // Clear replaces it: it is set aside, out of the device's paste and
+  // unticked, one they have ticked or an answer saved, isn't removed when a
+  // new paste or its Clear replaces it: it is set aside, out of the device's paste and
   // offering nothing, its links' look-ups going on as they were, until its
   // Undo brings it back or `UNDO_FOR` passes and its links still looked up
   // go as Clear removes them, after a restart too.  One level: setting a
@@ -10468,13 +13150,16 @@ export const makeTasks = (
   // every client offers it exactly as long.
 
   const UNDO_FOR: Micros = 15_000_000;
-  // Whether the person changed the add's paste.
+  // Whether the person changed the add's paste: a link they have starts
+  // unticked, marked a copy (`untickHad`), so only one ticked again counts.
   const changedPaste = (key: string) =>
     Effect.map(
       sql.unsafe<{ n: number }>(
         `SELECT EXISTS (SELECT 1 FROM tasks_tasks t WHERE t.add_key = ? AND ${quietWhere}
-          AND (t.unticked = 1 OR EXISTS (SELECT 1 FROM tasks_questions q WHERE q.task = t.id
-            AND q.epoch = t.epoch AND q.closed IS NULL AND q.draft IS NOT NULL))) AS n`,
+          AND (coalesce(t.unticked, 0)
+              <> coalesce(json_extract(t.choices, '$.duplicates') = 'again', 0)
+            OR EXISTS (SELECT 1 FROM tasks_questions q WHERE q.task = t.id
+              AND q.epoch = t.epoch AND q.closed IS NULL AND q.draft IS NOT NULL))) AS n`,
         [key],
       ),
       (r) => r[0]?.n === 1,
@@ -10576,7 +13261,7 @@ export const makeTasks = (
     dry: boolean,
   ): Effect.Effect<WriteResult, unknown> =>
     Effect.gen(function* () {
-      const refused = (code: string, path?: Path, revision?: number): WriteResult => ({
+      const refused = (code: SkipCode, path?: Path, revision?: number): WriteResult => ({
         outcome: "refused",
         ...(revision === undefined ? {} : { revision: String(revision) }),
         changed: [],
@@ -10585,8 +13270,8 @@ export const makeTasks = (
       });
       const a0 = yield* addRow(key);
       if (a0 === undefined) return refused("not_found");
-      if (Object.keys(p).length !== 1) return refused("conflict", ["patch"]);
-      if (!(yield* isPaste(key))) return refused("conflict", ["patch"]);
+      if (Object.keys(p).length !== 1) return refused("not_settable", ["patch"]);
+      if (!(yield* isPaste(key))) return refused("not_settable", ["patch"]);
       return yield* lockingAll(
         [...(yield* pasteTasksOf(a0.device)), ...(yield* tasksOfAdd(key)).map((t) => t.id)],
         Effect.gen(function* () {
@@ -10654,21 +13339,28 @@ export const makeTasks = (
   // link still looked up, from its tasks and what its Download covers
   // (`coverableOf`, `taskSize`), so a client shows them and sums nothing.
   // A list's word is what its site calls its entries; an item's, its kind.
-  const pasteFigures = (a: AddRow, ts: ReadonlyArray<TaskFacts>) =>
+  const pasteFigures = (
+    a: AddRow,
+    ts: ReadonlyArray<TaskFacts>,
+    covered: ReadonlyArray<Coverable>,
+  ) =>
     Effect.gen(function* () {
       if (a.removing === 1 || !(yield* isPaste(a.key))) return undefined;
       const top = ts.filter((t) => t.input_index !== null);
       const quiet = top.filter((t) => t.quiet === 1);
       if (quiet.length === 0) return undefined;
-      const covered = yield* coverableOf(a);
-      const lists: Array<{ task: string; takes: Size; of?: number }> = [];
+      const lists: Array<{ task: string; takes: Size; of?: number; first?: true }> = [];
       const words = new Set<"video" | "track" | "other">();
       for (const c of covered) {
-        const size = taskSize(c);
-        const q = c.tq?.list?.q;
+        const { size, list: q } = c;
         if (q !== undefined) {
           const of = q.total ?? (q.more ? undefined : q.shown.length);
-          lists.push({ task: c.t.id, takes: size, ...(of === undefined ? {} : { of }) });
+          lists.push({
+            task: c.t.id,
+            takes: size,
+            ...(of === undefined ? {} : { of }),
+            ...(c.first && (size.count ?? 0) > 0 ? { first: true } : {}),
+          });
           const word =
             q.list === undefined
               ? undefined
@@ -10679,7 +13371,7 @@ export const makeTasks = (
                 );
           words.add(word === "videos" ? "video" : word === "tracks" ? "track" : "other");
         } else if (probed(c.t) && !isListTask(c.t)) {
-          const made = (yield* planOf(c.t, a)).made;
+          const { made } = c;
           words.add(made === "audio" ? "track" : made === "video" ? "video" : "other");
         }
       }
@@ -10730,10 +13422,12 @@ export const makeTasks = (
         ...(typeof keeps === "number" ? { keeps } : {}),
       };
     });
-  // Each other link of `t`'s paste is told, so a question of it, whose
-  // preselection the links' ticks and items move (lists.ts,
-  // `overlapsOf`), and its listed entries are read again: at once, or,
-  // inside `toldOnce`, every link once its writes are done.
+  // Each other link of `t`'s paste that lists anything is told, so a
+  // question of it, whose preselection the links' ticks and items move
+  // (lists.ts, `overlapsOf`), and its listed entries are read again: at
+  // once, or, inside `toldOnce`, every such link once its writes are done.
+  // A link to an item says nothing of the others: telling thousands of
+  // them of each tick, and of each look-up's end, had them all read again.
   const toldPaste = (t: TaskRow) =>
     Effect.gen(function* () {
       if (t.input_index === null || !(yield* isLookUpAdd(t.add_key))) return;
@@ -10744,7 +13438,8 @@ export const makeTasks = (
   const publishLinks = (add: string, except?: string) =>
     Effect.gen(function* () {
       const links = yield* sql<{ id: string }>`SELECT id FROM tasks_tasks
-        WHERE add_key = ${add} AND input_index IS NOT NULL AND id IS NOT ${except ?? null}`;
+        WHERE id IN (SELECT value FROM json_each(${JSON.stringify(yield* lists.walkersOf(add))}))
+          AND input_index IS NOT NULL AND id IS NOT ${except ?? null}`;
       yield* hub.publishAll(links.map((u) => ({ type: "task" as const, key: u.id })));
     });
   // Whether the add is a look-up's, a paste.
@@ -10768,6 +13463,50 @@ export const makeTasks = (
       return (yield* Effect.forEach(ids, (r) => taskRow(r.id))).filter(
         (t): t is TaskFacts => t !== undefined,
       );
+    });
+  // Of `ts`, look-ups of add `a`, those whose link leads to an item you have
+  // or have in Downloads, which their Download would only repeat.  None that
+  // goes on with a download whose link stopped working, one whose duplicates
+  // choice makes a copy anyway, or one that takes its link's list.
+  const hadAmong = (ts: ReadonlyArray<TaskFacts>, a: AddRow) =>
+    Effect.gen(function* () {
+      const items = ts.flatMap((t) => {
+        const r = sites().rules.recognize(inputUrl(t));
+        if (r._tag !== "link") return [];
+        const item = takenItem(r, false, itemOfTaskRow(t));
+        return item === undefined ? [] : [{ t, r, item }];
+      });
+      const { verdict } = yield* verdictsOf(
+        items.map((i) => i.item),
+        a.key,
+      );
+      const had: Array<TaskFacts> = [];
+      for (const { t, r, item } of items) {
+        const v = verdict(item);
+        if (v === undefined || v._tag === "continues") continue;
+        const c = (yield* planOf(t, a)).choices;
+        if (c["duplicates"]?.value === "again" || takesItsList(t, c, r.names)) continue;
+        if (r.names === "both" && c["itemOrList"]?.asked !== undefined) continue;
+        if ((yield* continuedBy(t)) === undefined) had.push(t);
+      }
+      return had;
+    });
+  // **A link you have starts unticked in a paste of several,** as a
+  // playlist's entry does, so the paste's Download makes only what is new.
+  // It is marked a copy at once, so ticked, it downloads again.  Judged
+  // once, when its item is first known: as the paste is made where the link
+  // names it, else, or where the link leads to another, as its look-up
+  // ends.  What you come to have later moves no tick, and one a Download
+  // covers by then, or the person unticked, stays as it is: it never
+  // becomes a copy nobody asked for.
+  const untickHad = (ts: ReadonlyArray<TaskFacts>, a: AddRow) =>
+    Effect.gen(function* () {
+      if (ts.length === 0 || oneInput(a) || !(yield* isPaste(a.key))) return;
+      const open = ts.filter((t) => t.quiet === 1 && t.unticked !== 1);
+      for (const t of yield* hadAmong(open, a)) {
+        yield* markCopy(t, a);
+        yield* sql`UPDATE tasks_tasks SET unticked = 1 WHERE id = ${t.id}`;
+      }
     });
   // A new paste, look-up add `kept`, replaces its device's paste still
   // waiting (ARCHITECTURE.md, Adds and subscriptions, "A paste is one
@@ -11105,7 +13844,7 @@ export const makeTasks = (
   ];
   // Whether a task is among the downloads its add's pause holds, by the
   // one pause rule.
-  const heldIn = (t: WantRow | undefined, a: AddRow) =>
+  const heldIn = (t: WantRow | undefined, a: Pick<AddRow, "want" | "want_at">) =>
     t !== undefined &&
     t.ended === null &&
     pausedBy({ want: t.want, at: t.want_at }, { want: a.want, at: a.want_at }) === "add";
@@ -11114,32 +13853,40 @@ export const makeTasks = (
       sql<WantRow>`SELECT add_key, want, want_at, ended FROM tasks_tasks WHERE id = ${id}`,
       (r) => r[0],
     );
-  // The ids of the downloads an add's pause holds, as each shows it
-  // (`pauseShown`); `heldByAdd`, how many.
-  const heldIdsOf = (a: AddRow) =>
+  // The ids of the downloads add `key`'s pause holds, as each shows it
+  // (`pauseShown`); `heldCount`, how many.
+  const heldIdsOf = (key: string) =>
     Effect.gen(function* () {
-      const held = (yield* sql<WantRow & { id: string; epoch: number; rest_at: number | null }>`
-        SELECT id, add_key, want, want_at, ended, epoch, rest_at FROM tasks_tasks
-        WHERE add_key = ${a.key} AND ended IS NULL`).filter((r) => heldIn(r, a));
-      const stamped = yield* stampedOf(held);
-      if (stamped.size === 0) return held.map((r) => r.id);
+      const { ids, stamped } = yield* keptPerData((asked) => asked.held, key, heldByAdd(key));
+      if (stamped.size === 0) return ids;
+      const a = (yield* addRow(key))!;
       const q = yield* queueRow;
       const out: Array<string> = [];
-      for (const r of held) {
-        const t = stamped.has(r.id) ? yield* taskRow(r.id) : undefined;
-        if (t === undefined || (yield* pauseShown(t, a, q, true))("add") === "add") out.push(r.id);
+      for (const id of ids) {
+        const t = stamped.has(id) ? yield* taskRow(id) : undefined;
+        if (t === undefined || (yield* pauseShown(t, a, q, true))("add") === "add") out.push(id);
       }
       return out;
     });
-  const heldByAdd = (a: AddRow) => Effect.map(heldIdsOf(a), (ids) => ids.length);
-  // Each download an add's pause holds counts them all (`heldByAdd`), so a
+  const heldByAdd = (key: string) =>
+    Effect.gen(function* () {
+      const a = yield* addRow(key);
+      if (a === undefined) return { ids: [], stamped: new Set<string>() };
+      const held = (yield* sql<WantRow & { id: string; epoch: number; rest_at: number | null }>`
+        SELECT id, add_key, want, want_at, ended, epoch, rest_at FROM tasks_tasks
+        WHERE add_key = ${key} AND ended IS NULL`).filter((r) => heldIn(r, a));
+      return { ids: held.map((r) => r.id), stamped: yield* stampedOf(held) } satisfies HeldByAdd;
+    });
+  const heldCount = (key: string) => Effect.map(heldIdsOf(key), (ids) => ids.length);
+  // Each download an add's pause holds counts them all (`heldCount`), so a
   // write that moves task `id`, as `was` read before it, into that pause or
   // out of it publishes them again: at once, or, inside `toldOnce`,
   // once its writes are done.
   const heldMoved = (was: WantRow | undefined, id: string) =>
     Effect.gen(function* () {
       if (was === undefined) return;
-      const a = yield* addRow(was.add_key);
+      const [a] = yield* sql<Pick<AddRow, "key" | "want" | "want_at">>`
+        SELECT key, want, want_at FROM tasks_adds WHERE key = ${was.add_key}`;
       if (a === undefined || heldIn(was, a) === heldIn(yield* wantRow(id), a)) return;
       yield* heldChanged(a.key);
     });
@@ -11168,9 +13915,7 @@ export const makeTasks = (
   // would have its whole record read again, which counts them all.
   const publishHeld = (add: string) =>
     Effect.gen(function* () {
-      const a = yield* addRow(add);
-      if (a === undefined) return;
-      const held = (yield* heldIdsOf(a)).filter((id) => !readying.has(id));
+      const held = (yield* heldIdsOf(add)).filter((id) => !readying.has(id));
       yield* sql.afterCommit(events.publishAll(held.map((key) => ({ type: "task", key }))));
     });
   // Runs a write of many tasks so that what sums them is told once, at its
@@ -11213,27 +13958,27 @@ export const makeTasks = (
       };
     });
   // The profile a link of an add of several gets with no pick of its own,
-  // where its add named none: its site's, where the site remembers one, as
-  // the add gave it when made and a waiting paste's follow gives it
+  // where its add named none: its line's, but for the device's own, as the add
+  // gave it when made and a waiting paste's follow gives it
   // (`followProfiles`); none where the link reads its list's or its add's.
-  const sitePickOf = (
+  const linePickOf = (
     t: { readonly input: string | null; readonly input_index: number | null },
     a: AddRow,
   ) =>
     Effect.gen(function* () {
       if (t.input_index === null || a.profile_named === 1 || oneInput(a)) return undefined;
-      const site = siteOfInput(parse<Obj>(t.input));
-      return site === undefined ? undefined : (yield* settings.siteProfiles([site])).get(site);
+      const lines = yield* settings.linkLines(a.device ?? undefined);
+      const { profile, from } = lineFor(lines, linkAtOf(parse<Obj>(t.input)));
+      return from === "yours" ? undefined : { profile, from };
     });
   // Whether Follow changes a task: only one that reads a pick of its own;
-  // one reading its list's, its site's or its add's already is left as it
+  // one reading its list's, its line's or its add's already is left as it
   // is.  Its write and `plan`'s preview of it both ask.
   const followChanges = (t: { readonly profile_own: number; readonly profile_site: number }) =>
     t.profile_own === 1 && t.profile_site === 0;
   // What Follow leaves a task with, which its write and `plan`'s preview of
-  // it both read: its site's profile as one the site gave it
-  // (`sitePickOf`), else none of its own, so it reads its list's or its
-  // add's.
+  // it both read: its line's profile as one the line gave it (`linePickOf`),
+  // else none of its own, so it reads its list's or its add's.
   const followedOwn = (
     t: {
       readonly input: string | null;
@@ -11242,13 +13987,35 @@ export const makeTasks = (
     },
     a: AddRow,
   ) =>
-    Effect.map(t.follow === undefined ? sitePickOf(t, a) : Effect.succeed(undefined), (site) =>
-      site === undefined
-        ? ({ profile: null, profile_own: 0, profile_site: 0 } as const)
-        : ({ profile: site, profile_own: 1, profile_site: 1 } as const),
+    Effect.map(t.follow === undefined ? linePickOf(t, a) : Effect.succeed(undefined), (line) =>
+      line === undefined
+        ? ({ profile: null, profile_own: 0, profile_site: 0, profile_line: null } as const)
+        : ({
+            profile: line.profile,
+            profile_own: 1,
+            profile_site: 1,
+            profile_line: line.from,
+          } as const),
     );
+  // The same once its look-up found what it holds: the line for a link that
+  // holds only pictures or only sound may give it another (`lined`).
+  const followedRow = (t: TaskFacts, a: AddRow) =>
+    Effect.gen(function* () {
+      const own = yield* followedOwn(t, a);
+      const offer = parse<Offer>(t.offer);
+      const to = offer && (yield* lined({ ...t, ...own }, a, offer));
+      return to === undefined
+        ? { ...own, silent_clip: t.silent_clip }
+        : {
+            profile: to.profile,
+            profile_own: to.profile_own === 1 ? (1 as const) : (0 as const),
+            profile_site: to.profile_site,
+            profile_line: to.profile_line,
+            silent_clip: to.silent_clip,
+          };
+    });
   // Follow names where it goes back to, which the profile its list reads,
-  // else its site's (`sitePickOf`), else its add's, says, so what a person
+  // else its line's (`followedRow`), else its add's, says, so what a person
   // picks is what the link then reads: one a set of tasks that disagree
   // about keeps no name.
   const followNamed = (t: TaskFacts, acts: ReadonlyArray<Obj>) =>
@@ -11261,12 +14028,12 @@ export const makeTasks = (
           ? t.follow.profile
           : a === undefined
             ? undefined
-            : ((yield* sitePickOf(t, a)) ?? a.profile);
+            : ((yield* followedRow(t, a)).profile ?? a.profile);
       if (to === undefined || to === null) return acts;
       const named = { ...f, ...(yield* profileNamed("follow_profile", to)) };
       return acts.map((x) => (x === f ? named : x));
     });
-  // `resumes`: how many downloads the add's Resume lets go, which a task's record says (`heldByAdd`).
+  // `resumes`: how many downloads the add's Resume lets go, which a task's record says (`heldCount`).
   const waysPast = (a: AddRow, q: QueueRow, f: Facts, resumes?: number) => [
     ...(f.pausedBy === "add"
       ? [
@@ -11417,7 +14184,7 @@ export const makeTasks = (
       const may = yield* keepsHere;
       for (const t of ts) {
         const settled = t.ended !== null || t.started !== null || t.covered !== null;
-        if (!settled || (t.offered === 1 && resultOf(t) !== undefined)) {
+        if (!settled || (t.offered === 1 ? resultOf(t) : addsToOf(t)) !== undefined) {
           others.push(t.id);
           continue;
         }
@@ -11499,7 +14266,31 @@ export const makeTasks = (
   // the pause rule, text and kind, each with its one rule here, and
   // `versions` over the rows it leaves.  As one view, so a watch that asks
   // outside a snapshot never reads a task between two changes.
-  const selectTasks = (w: Omit<TaskWhere, "finishedRow">) => env.snapshot(readTasks(w));
+  const selectTasks = (w: Omit<TaskWhere, "finishedRow">) => env.snapshot(tasksHere(w));
+  const tasksHere = (w: Omit<TaskWhere, "finishedRow">) =>
+    Effect.gen(function* () {
+      // One snapshot asks for the same set again: a first page for its actions,
+      // a watch for its actions after their counts.  Kept for that snapshot
+      // alone, since where a task stands may move in the next though its data
+      // stays, and by the data, as `everyOf`, so it goes when that does.
+      const read = yield* startOf;
+      const data = yield* sameData;
+      const of = JSON.stringify(w);
+      const had = data === undefined ? undefined : selectedOf.get(data);
+      if (had !== undefined && had.read === read && had.of === of) return had.got;
+      const got = yield* readTasks(w);
+      if (read !== undefined && data !== undefined) {
+        selectedOf.set(data, { read, of, got });
+        letGo.refresh();
+      }
+      return got;
+    });
+  interface Selected {
+    readonly read: number;
+    readonly of: string;
+    readonly got: Effect.Success<ReturnType<typeof readTasks>>;
+  }
+  let selectedOf = new WeakMap<object, Selected>();
   const readTasks = (w: Omit<TaskWhere, "finishedRow">) =>
     Effect.gen(function* () {
       const q = yield* queueRow;
@@ -11542,6 +14333,11 @@ export const makeTasks = (
       if (w.add !== undefined) among("t.add_key", w.add);
       if (w.state !== undefined) among(`(${STATE})`, w.state);
       if (w.failure !== undefined) among("t.failure_code", w.failure);
+      if (w.notice !== undefined) {
+        where.push(`EXISTS (SELECT 1 FROM tasks_notices n WHERE ${noticeShown}
+          AND n.code IN (SELECT value FROM json_each(?)))`);
+        params.push(JSON.stringify(w.notice));
+      }
       if (w.item !== undefined) {
         where.push(`t.item_site IS NOT NULL AND (t.item_site, t.item_id) IN (
           SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]') FROM json_each(?))`);
@@ -11559,6 +14355,9 @@ export const makeTasks = (
       }));
       if (w.quietLookUp !== undefined)
         where.push(w.quietLookUp ? `(${quietWhere})` : `NOT (${quietWhere})`);
+      // A waiting look-up is in no section and never needs a person: left out here, since telling
+      // it from its record would read thousands of them.
+      if (w.section !== undefined || w.needsPerson === true) where.push(`NOT (${quietWhere})`);
       between("t.added", w.added);
       // The shown end is never before the stored one (`shownEndsOf`), so
       // the stored one rules out what it can here, and the rows read below.
@@ -11826,47 +14625,154 @@ export const makeTasks = (
   // `removed`: what its Remove reaches, for a list named by its id what the
   // list's own Remove takes (`finishedStanding`), so it never drops a list and
   // leaves its downloads; the other verbs reach that list itself, whose Retry
-  // looks it up again.
-  const rowsReached = (w: TaskWhere) =>
+  // looks it up again.  `going`: the lists it leaves, since a download under
+  // them is still to come: read for the set's button; or for its `write`,
+  // which takes what still runs too, so such a list stays only for one that
+  // the set doesn't name.
+  const rowsReached = (w: TaskWhere, write = false) =>
     Effect.gen(function* () {
       if (w.finishedRow !== true) {
         const { rows } = yield* selectTasks(w);
+        const going = new Set(
+          yield* lists.goingOf(
+            rows.flatMap(({ t }) =>
+              t.headed === 1 || (write && t.ended === null && isListTask(t)) ? [t.id] : [],
+            ),
+            write ? rows.map((r) => r.t.id) : [],
+          ),
+        );
         const heads = w.ids === undefined ? [] : rows.filter((r) => r.t.headed === 1);
         const under = new Map<string, ReadonlyArray<string>>();
         for (const { t } of heads) {
           const ids = (yield* finishedStanding(t.id)).map((x) => x.id);
-          if (ids.length > 0) under.set(t.id, ids);
+          if (ids.length === 0) continue;
+          under.set(t.id, ids);
+          going.delete(t.id);
         }
         const named = yield* withOlder(rows);
-        if (under.size === 0) return { total: rows.length, rows: named, removed: named };
+        const total = rows.length;
+        if (under.size === 0)
+          return { total, rows: named, removed: named.filter((r) => !going.has(r.t.id)), going };
         const reached = yield* selectTasks({
-          ids: [...new Set(rows.flatMap((r) => under.get(r.t.id) ?? [r.t.id]))],
+          ids: [
+            ...new Set(
+              rows.flatMap((r) => under.get(r.t.id) ?? (going.has(r.t.id) ? [] : [r.t.id])),
+            ),
+          ],
         });
-        return { total: rows.length, rows: named, removed: yield* withOlder(reached.rows) };
+        return { total, rows: named, removed: yield* withOlder(reached.rows), going };
       }
       const named = yield* finishedRows(w);
       const ids = [...new Set(named.flatMap((r) => r.finished))];
       const rows = yield* withOlder((yield* selectTasks({ ids })).rows);
-      return { total: named.length, rows, removed: rows };
+      return { total: named.length, rows, removed: rows, going: new Set<string>() };
     });
 
   // A set's actions: per verb, the tasks it applies to now, kept as a reach
-  // whose ref its call writes to.  `counts` alone keeps none, for a watch
-  // that sends actions only when a count changes.
+  // whose ref its call writes to.  `setCounts` keeps none: it gives the counts
+  // and the `tasks` counted, for a watch that sends actions only when a count
+  // changes.
   // The rows a verb would reach but for another remake of their result that
   // hasn't ended (`withOlder`'s `held`): only a verb that reads `held` leaves any.
   const leftOutBy = (rows: ReadonlyArray<{ readonly t: LightFacts; readonly f: Facts }>, v: Verb) =>
     rows.filter((r) => r.f.held === true && !v.applies(r.f) && v.applies({ ...r.f, held: false }));
+  // Of a set's finished tasks, those whose record offers the Rework their
+  // choices ask for (`remakeAsked`), with the subtitle choices it says again,
+  // but one whose file another remake is making.  Each is worked out once per
+  // revision, and only where it may be asked (`asksRemake`), since that plans
+  // it and reads its file: a file moved since is told when the call is sent.
+  // One read works out `LOOKS` of them, so a set's answer stays quick when
+  // thousands of downloads' choices were changed.  Those past it count on their
+  // choices' word alone until a later read gets to them (sent, one with nothing
+  // to remake is skipped), but for one that chose subtitles, which waits for
+  // it, since its call must say them.  Refused ones, whose files may be back
+  // since, are looked at again in turn, `LOOKS_AGAIN` a read.
+  const LOOKS = 200;
+  const LOOKS_AGAIN = 20;
+  const remakesKnown = new Map<
+    string,
+    {
+      readonly revision: number;
+      readonly asked: { readonly says: Obj; readonly result: string } | undefined;
+      readonly refused: boolean;
+      readonly look: number; // its place among the looks
+    }
+  >();
+  let looksTaken = 0;
+  const remakesIn = (rows: ReadonlyArray<{ readonly t: LightFacts; readonly f: Facts }>) =>
+    Effect.gen(function* () {
+      const done = rows.flatMap(({ t }) => (t.end_state === "done" ? [t] : []));
+      const out: Array<{ readonly id: string; readonly revision: number; readonly says: Obj }> = [];
+      if (done.length === 0) return out;
+      const first = done.reduce((x, t) => Math.min(x, t.added), Infinity);
+      const chosen = new Map(
+        (yield* sql<Pick<AddRow, "key" | "choices" | "choices_at">>`
+          SELECT key, choices, choices_at FROM tasks_adds
+          WHERE choices_at > ${first} AND json_array_length(inputs) = 1`).map((a) => [a.key, a]),
+      );
+      const known = (t: LightFacts) => {
+        const k = remakesKnown.get(t.id);
+        return k?.revision === t.revision ? k : undefined;
+      };
+      const look = (t: LightFacts) =>
+        Effect.gen(function* () {
+          const whole = yield* taskRow(t.id);
+          const a = whole === undefined ? undefined : yield* addRow(whole.add_key);
+          const asked =
+            whole === undefined || a === undefined ? undefined : yield* remakeAsked(whole, a);
+          const refused = asked?.refused !== undefined;
+          remakesKnown.set(t.id, {
+            revision: t.revision,
+            asked: refused ? undefined : asked,
+            refused,
+            look: ++looksTaken,
+          });
+        });
+      const asking = done.filter((t) => asksRemake(t, chosen.get(t.add_key)));
+      const again = asking
+        .filter((t) => known(t)?.refused === true)
+        .toSorted((x, y) => known(x)!.look - known(y)!.look)
+        .slice(0, LOOKS_AGAIN);
+      const fresh = asking.filter((t) => known(t) === undefined);
+      yield* Effect.forEach([...fresh.slice(0, LOOKS), ...again], look, { discard: true });
+      const making = asking.length === 0 ? undefined : yield* unendedRemakes;
+      for (const t of asking) {
+        const { id, revision } = t;
+        const k = known(t);
+        if (k !== undefined) {
+          if (k.asked !== undefined && making?.has(k.asked.result) !== true)
+            out.push({ id, revision, says: k.asked.says });
+          continue;
+        }
+        const own = Object.keys(
+          parse<Obj>(
+            t.choices ?? (t.input_index === null ? null : (chosen.get(t.add_key)?.choices ?? null)),
+          ) ?? {},
+        );
+        if (
+          t.media_delivered === 1 &&
+          choseAt(t, chosen.get(t.add_key)) >= (t.ended ?? 0) &&
+          own.some(reworked) &&
+          !own.some(aboutSubtitles) &&
+          !remakes(t)
+        )
+          out.push({ id, revision, says: {} });
+      }
+      return out;
+    });
   const setCounts = (w: TaskWhere) =>
     Effect.gen(function* () {
       const { total, rows, removed } = yield* rowsReached(w);
+      const toRemake = (yield* remakesIn(rows)).length;
       const read = outsideCounts(w);
       const outside = read === undefined ? undefined : yield* read;
       return {
         total,
+        tasks: new Set([...rows, ...removed].map((r) => r.t.id)),
         counts:
           [
             `total:${total}`,
+            `rework:${toRemake}`,
             ...verbs.map((v) => {
               const of = v.code === "remove" ? removed : rows;
               const left = leftOutBy(of, v).length;
@@ -11890,8 +14796,8 @@ export const makeTasks = (
     )
       return undefined;
     return Effect.map(
-      toolFailedBy(first.about),
-      (set) => `${first.about}:${set.length}${set.some(remakes) ? "+remake" : ""}`,
+      failuresOf(first.about),
+      (set) => `${first.about}:${set.ids.size}${set.remakes ? "+remake" : ""}`,
     );
   };
   // A set named by one trouble (`where.trouble`), as a trouble's count on
@@ -11919,24 +14825,30 @@ export const makeTasks = (
     "allowance",
     "folder_full",
     "folder_offline",
+    "drive_writing",
     "no_connection",
     "no_answer",
     "pick_folder",
     "folder_not_shared",
     "folder_never_shared",
+    "drive_failed",
+    "file_too_big",
     "path_too_long",
     "no_downloader_on_route",
     ...toolFailures,
   ]);
   const setFixes = (
     w: TaskWhere,
-    rows: ReadonlyArray<{ readonly t: LightFacts; readonly f: Facts }>,
+    all: ReadonlyArray<{ readonly t: LightFacts; readonly f: Facts }>,
     keep: (r: Reach) => string,
   ) =>
     Effect.gen(function* () {
       const first = w.trouble?.length === 1 ? w.trouble[0] : undefined;
+      if (first === undefined || !setFixable.has(first.code)) return [];
+      // Those the fix isn't for, as their own record says (`holdFixes`).
+      const rows = first.code === "drive_writing" ? all.filter((r) => !savesOwn(r.t.id)) : all;
+      if (rows.length === 0) return [];
       const reached = rows.filter((r) => r.f.held !== true);
-      if (first === undefined || rows.length === 0 || !setFixable.has(first.code)) return [];
       type Fixed = { readonly actions?: ReadonlyArray<Obj> } | undefined;
       const state = (yield* taskRecord(rows[0]!.t.id, false))?.state as
         | { readonly failure?: Fixed; readonly wait?: { readonly hold?: Fixed } }
@@ -11976,7 +14888,8 @@ export const makeTasks = (
           }
         }
       return yield* Effect.forEach(
-        fixes.filter((a) => !verbs.some((v) => v.code === a["code"])),
+        // One new link is one download's.
+        fixes.filter((a) => a["code"] !== "new_link" && !verbs.some((v) => v.code === a["code"])),
         (a) =>
           Effect.gen(function* () {
             const call = a["call"] as Obj | undefined;
@@ -11996,7 +14909,7 @@ export const makeTasks = (
                       };
                     }),
                   };
-            const { deletes: _, confirm: __, unavailable: ___, ...offered } = a;
+            const { deletes, confirm, unavailable: _, ...offered } = a;
             // Its Retry runs again a remake the group holds, or one a set of
             // a tool's failures in its batch holds.
             const fix =
@@ -12023,6 +14936,8 @@ export const makeTasks = (
                 : { count: reached.length, of: setRef() };
             return {
               ...offered,
+              // A question about what the fix deletes is the set's own to ask.
+              ...(confirm !== undefined && deletes === undefined ? { confirm } : {}),
               ...fix?.marks,
               reach,
               // Nothing to reach, every task held by another remake of its
@@ -12043,9 +14958,18 @@ export const makeTasks = (
       const out: Array<Obj> = [];
       for (const v of verbs) {
         const members = v.code === "remove" ? removed : rows;
-        const keys = new Map(
-          members.filter((r) => v.applies(r.f)).map((r) => [r.t.id, r.t.revision]),
-        );
+        const reached = members.filter((r) => v.applies(r.f));
+        // Written in this order.  A list's own folder is written after those of
+        // the tasks under it, the outermost last: one that lands on its add
+        // moves all the add's revisions, and theirs would no longer match.
+        const inTurn =
+          v.write._tag === "folder"
+            ? [
+                ...reached.filter((r) => r.f.list !== true),
+                ...reached.filter((r) => r.f.list === true).toReversed(),
+              ]
+            : reached;
+        const keys = new Map(inTurn.map((r) => [r.t.id, r.t.revision]));
         // The tasks it would reach but for another remake of their result
         // that hasn't ended (`withOlder`'s `held`).
         const left = new Map(leftOutBy(members, v).map((r) => [r.t.id, r.t.revision]));
@@ -12096,8 +15020,41 @@ export const makeTasks = (
         }
         return id;
       };
-      return { total, actions: [...(yield* setFixes(w, rows, keep)), ...out] };
+      const asking = yield* remakesIn(rows);
+      const remake: Array<Obj> = [];
+      if (asking.length > 0) {
+        const refOf = (of: typeof asking) => ({
+          _tag: "task",
+          where: {
+            reach: keep({ verb: "fix", keys: new Map(of.map((x) => [x.id, x.revision])) }),
+          },
+        });
+        // One item for each choice of subtitles said again.
+        const groups = Map.groupBy(asking, (x) => canon(x.says));
+        const call = {
+          _tag: "edit",
+          batch: [...groups.values()].map((of) => ({
+            ref: refOf(of),
+            patch: reworkPatch(of[0]!.says),
+          })),
+        };
+        remake.push({
+          code: "rework",
+          params: { output: "media" },
+          message: english(actionEntry("rework"), { output: "media" }),
+          reach: { count: asking.length, of: refOf(asking) },
+          call,
+          ...deletesMarkOver(call, asking.length),
+        });
+      }
+      return { total, actions: [...(yield* setFixes(w, rows, keep)), ...remake, ...out] };
     });
+  // The list's own speed limit, which a download under it without a nearer
+  // one follows: its record offers it once ended too, beside `actionsUnder`,
+  // while any goes on.
+  const limitsSpeed = verbOf("limit_speed")!;
+  // Its folder too, while one of them can still go to another.
+  const changesFolder = verbOf("change_folder")!;
   // What an ended list's record offers over the tasks under it, at any
   // depth, that haven't ended, lists still walked included: Pause, Resume
   // and Cancel, each where it applies to some, counted now.  An ended task
@@ -12189,11 +15146,14 @@ export const makeTasks = (
   // it: Pause to each not paused already, Cancel to all, and a want lifting
   // its pause to those that copied that pause (`pausedOf`).
   // `pressed`: the stamp of the set's write it is part of (`wantOver`).
+  // `write` writes it on each of them, by default at once, under its lock.
   const writeWant = (
     id: string,
     want: TaskWant,
     session: Session,
     pressed?: Effect.Effect<Micros, unknown>,
+    write: (id: string, by: Stamped) => Effect.Effect<void, unknown> = (u, by) =>
+      u === id ? setWant(u, want, by) : locked(u)(setWant(u, want, by)),
   ) =>
     Effect.gen(function* () {
       const was = yield* taskRow(id);
@@ -12215,12 +15175,11 @@ export const makeTasks = (
         press,
         pressed !== undefined,
       );
-      if (!keeps) yield* setWant(id, want, by);
+      if (!keeps) yield* write(id, by);
       for (const u of under.filter(reaches)) {
         // Read again: the writes before it may have ended or changed it.
         const t = yield* taskRow(u.id);
-        if (t !== undefined && t.ended === null && reaches(t))
-          yield* locked(u.id)(setWant(u.id, want, by));
+        if (t !== undefined && t.ended === null && reaches(t)) yield* write(u.id, by);
       }
     });
   type Wanted = Pick<TaskRow, "id" | "epoch" | "rest_at" | "ended"> &
@@ -12292,6 +15251,10 @@ export const makeTasks = (
       return false;
     });
   const setWant = (id: string, want: TaskWant, by: Stamped) =>
+    Effect.flatMap(storeWant(id, want, by), (was) => wantStored(id, want, was));
+  // Its two halves, for a write that stores more beside it (`writeItem`'s
+  // answer): what is stored, answering the want there was, and what follows.
+  const storeWant = (id: string, want: TaskWant, by: Stamped) =>
     Effect.gen(function* () {
       const was = yield* wantRow(id);
       yield* sql`
@@ -12301,6 +15264,10 @@ export const makeTasks = (
       // Going, it no longer waits because it had failed (`addEarlier`).
       if (want === "go" || want === "now")
         yield* sql`DELETE FROM tasks_notices WHERE task = ${id} AND code = 'failed_before'`;
+      return was;
+    });
+  const wantStored = (id: string, want: TaskWant, was: WantRow | undefined) =>
+    Effect.gen(function* () {
       if (want === "cancelled") yield* cancel(id);
       else {
         const t = was?.want === "now" && want === "go" ? yield* taskRow(id) : undefined;
@@ -12339,9 +15306,10 @@ export const makeTasks = (
   // writes it, but all judged and stored in one transaction and logged
   // together before any is brought in line, which goes on after the answer
   // (`bringInLine`).  So the answer says the wants are stored: a download
-  // that runs stops within moments of it, and one whose want is stored
-  // starts nothing meanwhile (`offerIn`).  A crash after the answer loses
-  // none of them, since the start brings every task in line (`resumeAll`).
+  // that runs stops within moments of it, as does a step whose offer read the
+  // want before, and no other starts meanwhile (`offerIn`).  A crash after
+  // the answer loses none of them, since the start brings every task in line
+  // (`resumeAll`).
   // `named`: the one the write names by its id, brought in line before the
   // answer, as the contract has it (writes.ts, `editPayload`).
   // `byItself`: as `writeItem`'s.
@@ -12491,7 +15459,7 @@ export const makeTasks = (
             before.get(id)?.want === "now" && want === "go" ? yield* taskRow(id) : undefined;
           if (t !== undefined && t.want === "go") yield* sendBack(t);
           yield* advanceU(id);
-          if (!readying.has(id)) yield* tellOthers(id);
+          if (!readying.has(id)) yield* orLogged(tellOthers(id));
         });
       yield* bringInLine(
         want,
@@ -12506,18 +15474,50 @@ export const makeTasks = (
       );
       return outcomes;
     }).pipe((write) => hub.changing({ type: "task" }, write));
+  // A telling that fails is logged, and the work goes on: a client reads
+  // the row again at its next change, but a download this never came to
+  // would run on under its pause, or wait until a restart.
+  const orLogged = (e: Effect.Effect<void, unknown>) =>
+    Effect.catchCause(e, (c) =>
+      Cause.hasInterruptsOnly(c)
+        ? Effect.void
+        : Effect.logError("a press's downloads couldn't be told of", c),
+    );
+  // Takes every step of `tasks` that a pause holds now out of line, as
+  // `advance` does of each in its turn, telling no one: the caller tells of
+  // the pause next.  Why: each was told twice, for the press and as its hold
+  // went, which took a client twice as long to read.
+  const outOfLine = (tasks: ReadonlyArray<LightFacts>) =>
+    Effect.gen(function* () {
+      const d = dispatcher();
+      const q = yield* queueRow;
+      const adds = yield* addsOf(tasks.map((t) => t.add_key));
+      for (const t of tasks) {
+        const a = adds.get(t.add_key);
+        if (a === undefined) continue;
+        leaving.add(t.id);
+        yield* Effect.forEach(
+          d.readyOf(t.id).filter((step) => {
+            const rest = step.kind === "probe" ? (t.rest_at ?? undefined) : undefined;
+            return pausedOf(t, a, q, d.laneOf(step), rest) !== undefined;
+          }),
+          takeBack,
+          { discard: true },
+        ).pipe(Effect.ensuring(Effect.sync(() => leaving.delete(t.id))));
+      }
+    });
   // By task, the newest `bringInLine` that has yet to come to it, and whether
   // it lets it go on.
   const inLineBy = new Map<string, { readonly goes: boolean }>();
-  // Brings each of `tasks` in line with the wants stored now, in a fiber of
-  // its own, so the write that stored them answers meanwhile.  Those that
+  // Brings each of `tasks` in line with the wants, or a paste's choices,
+  // stored now, in a fiber of its own, so the write that stored them answers meanwhile.  Those that
   // run go first and beside each other, before `tell` tells anyone of the
   // write, whose watches then read thousands of rows: how long a paused one
   // still runs is how long its tool takes to stop, however many wait and
-  // whoever watches.  The others follow, then `last`.  One written again
-  // meanwhile is brought in line with its newest want, whichever fiber comes
-  // to it last, and one that waits is left to the newest fiber alone, whose
-  // write tells of it too.
+  // whoever watches.  The others follow, a Pause's out of line already before
+  // `tell` (`outOfLine`), then `last`.  One written again meanwhile is brought
+  // in line with its newest want, whichever fiber comes to it last, and one
+  // that waits is left to the newest fiber alone, whose write tells of it too.
   // `each` tells of those just brought in line, the waiting ones a group at a
   // time.  Why: every watch wakes at each telling, whatever it watches, so
   // with a thousand waiting, told one by one, and an earlier press's still
@@ -12541,21 +15541,19 @@ export const makeTasks = (
           Cause.hasInterruptsOnly(c) ? Effect.void : locked(t.id)(failOrWait(t.id, c)),
         ),
       );
-    // A list's walk may run a look-up on any of its lists.
-    const runs = (t: LightFacts) =>
-      isListTask(t) || stepKeys.some((k) => runningStep(stepRef(t, k)));
-    const running = tasks.filter(runs);
-    const rest = tasks.filter((t) => !runs(t));
-    // A telling that fails is logged, and the work goes on: a client reads
-    // the row again at its next change, but a download this never came to
-    // would run on under its pause, or wait until a restart.
-    const goesOn = (e: Effect.Effect<void, unknown>) =>
-      Effect.catchCause(e, (c) =>
-        Cause.hasInterruptsOnly(c)
-          ? Effect.void
-          : Effect.logError("a press's downloads couldn't be told of", c),
-      );
     return Effect.gen(function* () {
+      const me = yield* Effect.fiberId;
+      // A step whose offer read the wants before a Pause was stored may start
+      // yet, and holds its task's lock until it has.  A lock this write holds
+      // itself, as an add's does, it got once any such offer was over; one a
+      // look at a work folder holds starts nothing, and may be held for long.
+      const mayStart = (t: LightFacts) =>
+        want === "paused" && locks.has(t.id) && !looksOn.has(t.id) && holders.get(t.id) !== me;
+      // A list's walk may run a look-up on any of its lists.
+      const runs = (t: LightFacts) =>
+        isListTask(t) || mayStart(t) || stepKeys.some((k) => runningStep(stepRef(t, k)));
+      const running = tasks.filter(runs);
+      const rest = tasks.filter((t) => !runs(t));
       const told = Latch.makeUnsafe(false);
       const marked = Latch.makeUnsafe(false);
       const inLine = toldOnce(
@@ -12563,7 +15561,7 @@ export const makeTasks = (
           yield* marked.open;
           yield* Effect.forEach(
             running,
-            (t) => goesOn(one(t).pipe(Effect.andThen(cameTo(t)), Effect.andThen(each([t.id])))),
+            (t) => orLogged(one(t).pipe(Effect.andThen(cameTo(t)), Effect.andThen(each([t.id])))),
             {
               concurrency: "unbounded",
               discard: true,
@@ -12579,9 +15577,9 @@ export const makeTasks = (
                 if (yield* cameTo(t)) came.push(t.id);
               }
             const ids = came.filter((id) => !inLineBy.has(id));
-            if (ids.length > 0) yield* goesOn(each(ids));
+            if (ids.length > 0) yield* orLogged(each(ids));
           }
-          yield* goesOn(last);
+          yield* orLogged(last);
         }),
       );
       // Every task is changing until the last is told, since a watch resumed
@@ -12596,7 +15594,8 @@ export const makeTasks = (
         for (const t of tasks) if (inLineBy.get(t.id) === mine) inLineBy.delete(t.id);
       });
       yield* marked.await;
-      yield* Effect.ensuring(tell, told.open);
+      const quietly = want === "paused" ? orLogged(toldOnce(outOfLine(rest))) : Effect.void;
+      yield* Effect.ensuring(Effect.andThen(quietly, tell), told.open);
     });
   };
 
@@ -12742,9 +15741,10 @@ export const makeTasks = (
   // still looked up has its download ahead of it.
   const ownStepRuns = (t: LightFacts) =>
     stateOf(t) === "active" && stepKeys.some((k) => runningStep(stepRef(t, k)));
-  const tryNow = (id: string) =>
+  // `at`: when the person pressed it, one for all it reaches, so a site that
+  // refuses the first few of them isn't asked again for each of the rest.
+  const tryNow = (id: string, at: Micros) =>
     Effect.gen(function* () {
-      const at = yield* stamp;
       yield* sql`UPDATE tasks_tasks SET try_at = ${at}, revision = revision + 1 WHERE id = ${id}`;
       const t = yield* taskRow(id);
       if (t === undefined) return;
@@ -12764,20 +15764,41 @@ export const makeTasks = (
       yield* hub.publish({ type: "task", key: id });
     });
 
+  // Whether no look-up found its file and its link gives way to another: its
+  // site refused the link (`refusesLink`), or nothing is known of it
+  // (`LinkState.first`), whatever became of it since, a failure included.
+  const unfound = (t: TaskFacts) => {
+    if (probed(t) || (t.ended !== null && t.end_state !== "failed")) return false;
+    if (linkStateOf(t).first === true) return true;
+    const h = t.ended === null ? dispatcher().lastHold(stepRef(t, "probe")) : undefined;
+    return h !== undefined && refusesLink(h);
+  };
+  // What becomes of a new link given to it, as of an added one: before its file
+  // is found, only one that names one item, as its own did.
+  const newLinkTaken = (t: TaskFacts, url: string) => {
+    const [k] = takings([{ _tag: "link", url }]);
+    return k?._tag === "kept" && (probed(t) || k.link.names === "item")
+      ? k.link.cleaned
+      : undefined;
+  };
   // "This download takes this link" (ARCHITECTURE.md, Tasks): a file's
   // download that isn't fetching now looks `link` up next, and goes on from
   // what it holds, or stays as it was with the reason
   // (`onLinkLookedUp`).  A failed one is tried again first, and one its own
   // want pauses goes.  Its own link given again is a given one too: where its
-  // site can't go on, it is refused, never started over unasked.
+  // site can't go on, it is refused, never started over unasked.  One whose
+  // file was never found (`unfound`) has nothing to go on from: the link takes
+  // its own one's place.
   const takesLink = (t: TaskFacts) =>
-    !ownFile(t) || t.rework !== null
-      ? Effect.succeed(false)
-      : t.ended === null
-        ? Effect.succeed(!runningStep(stepRef(t, "fetch")) && t.delivered === 0)
-        : t.end_state === "failed"
-          ? holdsFiles(t.id)
-          : Effect.succeed(false);
+    unfound(t)
+      ? Effect.succeed(true)
+      : !ownFile(t) || t.rework !== null
+        ? Effect.succeed(false)
+        : t.ended === null
+          ? Effect.succeed(!runningStep(stepRef(t, "fetch")) && t.delivered === 0)
+          : t.end_state === "failed"
+            ? holdsFiles(t.id)
+            : Effect.succeed(false);
   // `over`: the file begins again from it, by the person's press.
   const takeLink = (id: string, link: string, session: Session, over = false) =>
     Effect.gen(function* () {
@@ -12786,6 +15807,7 @@ export const makeTasks = (
       // Counted though the link is the one it has, as when a stopped download's
       // own link is added again.
       yield* touch({ id });
+      const first = unfound(had);
       if (had.ended !== null && !(yield* restart(id, session, false))) return;
       const t = yield* taskRow(id);
       if (t === undefined) return;
@@ -12794,7 +15816,10 @@ export const makeTasks = (
       yield* dispatcher().withdraw(step);
       if (runningStep(step)) yield* stopStep(step);
       const s = linkStateOf(t);
-      yield* writeLinkState(t, over ? startsOver(s, link) : personAsks(s, link));
+      yield* writeLinkState(
+        t,
+        first ? firstLink(link) : over ? startsOver(s, link) : personAsks(s, link),
+      );
       // As Try now: what holds its site's next request is passed once.
       yield* sql`UPDATE tasks_tasks SET try_at = ${yield* stamp}, revision = revision + 1
         WHERE id = ${id}`;
@@ -12973,8 +15998,10 @@ export const makeTasks = (
     result: string,
     except: string,
     also: ReadonlyArray<Parameters<typeof toolSetChanged>[0][number]> = [],
-  ) =>
-    Effect.flatMap(
+  ) => {
+    // The remake may have made the change the result's own task asks for.
+    for (const [id, k] of remakesKnown) if (k.asked?.result === result) remakesKnown.delete(id);
+    return Effect.flatMap(
       sql<{
         id: string;
         failure_code: string | null;
@@ -12985,6 +16012,7 @@ export const makeTasks = (
           AND json_extract(rework, '$.result') = ${result}`,
       (held) => toolSetChanged([...also, ...held]),
     );
+  };
 
   // Deletes the files the task's fetches finished, for a restart that must
   // fetch them again; one that can't go now stays, and is carried.
@@ -13024,30 +16052,39 @@ export const makeTasks = (
   // the next epoch.  It doesn't when the task is gone, or when the task is
   // an action's remake and another remake of its result began while its
   // files were cleared (the guarded write is the check): the task stays
-  // ended, and what it stopped and cleared stays gone.
-  const restart = (id: string, session: Session, fresh: boolean, again = false) =>
+  // ended, and what it stopped and cleared stays gone.  `pressed`: the one
+  // stamp of a press that reaches a whole set (`retriedAt`).
+  const restart = (
+    id: string,
+    session: Session,
+    fresh: boolean,
+    again = false,
+    pressed: Effect.Effect<Micros, unknown> = stamp,
+  ) =>
     Effect.gen(function* () {
       const t = yield* taskRow(id);
       if (t === undefined) return false;
       const was = yield* wantRow(id);
-      const at = yield* stamp;
+      const at = yield* pressed;
       const pin = Math.max(t.pin, yield* settings.currentPin);
       if (fresh) {
         yield* stopAll(id, t.epoch);
         yield* library.abandon(id);
         yield* dropWorkFolder(id);
       } else {
+        const unsettled = yield* settleRename(id);
         // A pass's output goes with its record; one that is a fetched file
         // as it was stays as that file.  One that can't go now (`removed`)
         // stays with its record, so the folder never holds a file no record
         // names.
-        // A volume that isn't mounted keeps its records too.
+        // A volume that isn't mounted keeps its records too, as does a folder
+        // that may be at either of two paths.
         // After a short output the fetched files go too, and their records
         // below, where their files are missed.
         if (t.failure_code === "short_output") yield* dropFetched(id);
         const kept: Array<string> = [];
         const wf = yield* workFolderOf(id);
-        const at = wf === undefined ? undefined : yield* workAt(wf);
+        const at = wf === undefined || unsettled !== undefined ? undefined : yield* workAt(wf);
         for (const r of yield* sql<{ path: string }>`
           SELECT path FROM tasks_files f WHERE task = ${id} AND step <> 'fetch'
             AND NOT EXISTS (SELECT 1 FROM tasks_files g
@@ -13068,12 +16105,44 @@ export const makeTasks = (
         if (!(yield* holdsFiles(id))) yield* dropWorkFolder(id);
       }
       // A choice it read as off takes what was set since: no file carried says it.
+      // Surround that gave way to stereo is tried again, but where the stereo
+      // came: it stays the download's.
       const read = startedSteps(t)["fetch"];
+      const { [CHANNELS]: stereo } = keptOf(t);
+      // The last one it had: its epoch's own look-up may have failed.
+      const [had] =
+        stereo === undefined
+          ? []
+          : yield* sql<{ offer: string }>`
+              SELECT offer FROM tasks_offers WHERE task = ${id} AND list = 0`;
+      const came =
+        had !== undefined &&
+        holdsStereo(
+          JSON.parse(had.offer) as Offer,
+          (yield* sql<{
+            format: string | null;
+            parts: string;
+          }>`SELECT format, parts FROM tasks_files
+            WHERE task = ${id} AND step = 'fetch'`).map((f) => ({
+            format: f.format ?? "",
+            parts: JSON.parse(f.parts) as ReadonlyArray<string>,
+          })),
+        );
       const fetchValues =
-        read && Object.fromEntries(Object.entries(read).filter(([k, v]) => !isNone(k, v)));
+        read &&
+        Object.fromEntries(
+          Object.entries(read).filter(
+            ([k, v]) => !isNone(k, v) && !(stereo !== undefined && k === CHANNELS),
+          ),
+        );
       const started =
         !fresh && fetchValues !== undefined && (yield* holdsFiles(id))
-          ? JSON.stringify({ [String(t.epoch + 1)]: { fetch: fetchValues } })
+          ? JSON.stringify({
+              [String(t.epoch + 1)]: {
+                fetch: fetchValues,
+                ...(came ? { [KEPT]: { [CHANNELS]: stereo } } : {}),
+              },
+            })
           : null;
       // A file whose bytes are carried keeps what says how to go on with them
       // too: its link is looked up again, not as a new download's.
@@ -13129,6 +16198,59 @@ export const makeTasks = (
       return true;
     });
 
+  // The downloads that gave up on a downloader (`kept_failing`) which has
+  // another version since, each retried once for it: failing again, one keeps
+  // the new version.  One at a time, so thousands hold up nothing.  Looked at
+  // again with each version and at each start.
+  const retryKeptFailing = Effect.gen(function* () {
+    const rows = yield* sql<{ id: string; ended: number; tool: string; version: string | null }>`
+      SELECT id, ended, json_extract(failure_params, '$.tool') AS tool,
+        json_extract(failure_params, '$.version') AS version
+      FROM tasks_tasks WHERE failure_code = 'kept_failing' AND end_state = 'failed'
+      ORDER BY added, rowid`;
+    const versions = new Map<string, string | undefined>();
+    for (const tool of new Set(rows.map((r) => r.tool)))
+      versions.set(tool, yield* sites().versionOf(tool));
+    // A list whose downloads the user paused, all that are left of them,
+    // keeps this one too until they go on; one they cancelled since this one
+    // failed, all that were left, keeps it for good.
+    const rests = new Map<string, { readonly paused: boolean; readonly cancelled: number }>();
+    const listRests = (list: string) =>
+      Effect.gen(function* () {
+        const known = rests.get(list);
+        if (known !== undefined) return known;
+        const [r] = yield* sql<{ left: number; resting: number; cancelled: number | null }>`
+          SELECT count(*) FILTER (WHERE t.ended IS NULL) AS left,
+            count(*) FILTER (WHERE t.ended IS NULL AND t.want IN ('paused', 'cancelled')) AS resting,
+            max(t.ended) FILTER (WHERE t.end_state = 'cancelled') AS cancelled
+          FROM tasks_decisions d JOIN tasks_tasks t ON t.id = d.task
+          WHERE d.walk_task = ${list}`;
+        const { left = 0, resting = 0, cancelled = null } = r ?? {};
+        const it = {
+          paused: left > 0 && resting === left,
+          cancelled: left === 0 ? (cancelled ?? -Infinity) : -Infinity,
+        };
+        rests.set(list, it);
+        return it;
+      });
+    for (const { id, ended, tool, version } of rows) {
+      yield* Effect.yieldNow;
+      const now_ = versions.get(tool);
+      if (now_ === undefined || version === null || now_ === version) continue;
+      const list = yield* lists.parentOf(id);
+      if (list !== undefined) {
+        const rest = yield* listRests(list);
+        if (rest.paused || rest.cancelled >= ended) continue;
+      }
+      yield* locked(id)(
+        Effect.gen(function* () {
+          const t = yield* taskRow(id);
+          if (t?.end_state === "failed" && t.failure_code === "kept_failing")
+            yield* restart(id, { device: "", client: "core" }, false);
+        }),
+      );
+    }
+  });
   // Rework: a new epoch on a done task that remakes its result's media
   // file where it is, from what the result records plus what its choices
   // change, keeping the offer and moving no pin (ARCHITECTURE.md, Library,
@@ -13184,8 +16306,14 @@ export const makeTasks = (
         ) || (yield* library.deliveringResult(id));
       const up = yield* ancestorsOf(id);
       // Its list's layer stays for the entries under it; so does the profile
-      // they read through it, each taking it as its own once it goes.
-      const reads = entryProfileOf(t);
+      // they read through it, each taking it as its own once it goes: the one
+      // stored, also where this core turns it off (`profileShown`).
+      const owner = t.profile_own === 1 ? t.id : t.follow?.id;
+      const reads =
+        owner === undefined
+          ? undefined
+          : (yield* sql<{ profile: string | null }>`
+              SELECT profile FROM tasks_tasks WHERE id = ${owner}`)[0]?.profile;
       if (reads !== undefined) {
         const kept = yield* sql<{ id: string }>`
           UPDATE tasks_tasks SET profile = ${reads}, profile_own = 1, revision = revision + 1
@@ -13212,12 +16340,16 @@ export const makeTasks = (
       if (t.ended === null || t.quiet === 1)
         yield* sql`DELETE FROM tasks_better_told WHERE task = ${id}`;
       yield* sql`DELETE FROM tasks_tasks WHERE id = ${id}`;
+      yield* sites().taskRemoved(id);
       lastProgress.delete(id);
+      walkTold.delete(id);
       olderKnown.delete(id);
+      remakesKnown.delete(id);
       media().forget(id);
       // The add a removal of it is under way for goes with its last task,
       // before either's watchers hear of it.
       yield* dropAddIfDone(t.add_key);
+      if (t.quiet !== 1) yield* startFresh(t.add_key);
       yield* hub.publish({ type: "task", key: id });
       yield* tellLists(up);
       // With no list left above them, what ended under it has rows of its own,
@@ -13333,7 +16465,9 @@ export const makeTasks = (
   // stored on the add, so a start after a crash finishes it (`resumeAll`).
   const dropAddIfDone = (key: string) =>
     Effect.gen(function* () {
-      const a = yield* addRow(key);
+      // Not its whole row, which holds each link of a paste of thousands.
+      const [a] = yield* sql<{ removing: number }>`
+        SELECT removing FROM tasks_adds WHERE key = ${key}`;
       if (
         a?.removing !== 1 ||
         (yield* sql`SELECT 1 FROM tasks_tasks WHERE add_key = ${key} LIMIT 1`).length > 0
@@ -13341,6 +16475,49 @@ export const makeTasks = (
         return;
       yield* sql`DELETE FROM tasks_adds WHERE key = ${key}`;
       yield* hub.publish({ type: "add", key });
+    });
+  // A paste's start time and speed limit are its downloads', so they go with the
+  // last of those: a link still looked up in it is downloaded later under none
+  // of what the person set for others.  Another look-up's stay, set for each of
+  // its links.  On its own, once the removal is over, under the locks a Download
+  // of the paste takes: one pressed meanwhile keeps the time and limit it set.
+  const startFresh = (key: string) =>
+    Effect.gen(function* () {
+      const own = sql<{ start_at: number | null; speed_limit: number | null }>`
+        SELECT start_at, speed_limit FROM tasks_adds WHERE key = ${key}`;
+      const [set] = yield* own;
+      if (set === undefined || (set.start_at === null && set.speed_limit === null)) return;
+      if (!(yield* isPaste(key))) return;
+      const none = Effect.map(
+        sql.unsafe(
+          `SELECT 1 FROM tasks_tasks t WHERE t.add_key = ? AND NOT (${quietWhere}) LIMIT 1`,
+          [key],
+        ),
+        (r) => r.length === 0,
+      );
+      if (!(yield* none)) return;
+      const clear = Effect.gen(function* () {
+        const [still] = yield* own;
+        if (still?.start_at !== set.start_at || still.speed_limit !== set.speed_limit) return;
+        const a = (yield* none) ? yield* addRow(key) : undefined;
+        if (a === undefined) return;
+        if (a.speed_limit !== null) yield* writeSpeedLimit(a, undefined, null);
+        if (a.start_at === null) return;
+        yield* sql`UPDATE tasks_adds SET start_at = NULL, revision = revision + 1
+          WHERE key = ${key}`;
+        yield* hub.publish({ type: "add", key });
+      });
+      yield* forkFree(
+        Effect.flatMap(idsOfAdd(key), (ids) =>
+          lockingAll(
+            ids.map((t) => t.id),
+            clear,
+          ),
+        ).pipe(
+          // Not a task's failure: the paste keeps them, as before.
+          Effect.catchCause((cause) => Effect.logError("a paste kept its start time", cause)),
+        ),
+      );
     });
   // A task's removal that takes its add along once no task of the add is
   // left: what a question's Discard before any answer beyond item or list
@@ -13356,17 +16533,17 @@ export const makeTasks = (
   // `t`'s add goes once `t`, being removed, is its last task.
   const addGoesWithLast = (t: TaskRow) =>
     Effect.gen(function* () {
-      const left = yield* sql<{
-        id: string;
-      }>`SELECT id FROM tasks_tasks WHERE add_key = ${t.add_key}`;
-      if (left.some((u) => u.id !== t.id)) return;
+      // One is enough to know: a list's thousands go one by one.
+      const left = yield* sql`
+        SELECT 1 FROM tasks_tasks WHERE add_key = ${t.add_key} AND id <> ${t.id} LIMIT 1`;
+      if (left.length > 0) return;
       yield* sql`UPDATE tasks_adds SET removing = 1 WHERE key = ${t.add_key}`;
       yield* dropAddIfDone(t.add_key);
     });
   const removeAdd = (key: string, expected: string | undefined, session: Session, dry: boolean) =>
     Effect.gen(function* () {
       const a = yield* addRow(key);
-      const refused = (code: string, revision?: number): WriteResult => ({
+      const refused = (code: SkipCode, revision?: number): WriteResult => ({
         outcome: "refused",
         ...(revision === undefined ? {} : { revision: String(revision) }),
         changed: [],
@@ -13410,15 +16587,12 @@ export const makeTasks = (
         link_state: string | null;
         origin: string | null;
         counts: number;
-        unfinished: number;
       }>(
         `
         SELECT t.id, t.epoch, t.touched, ifnull(a.want_at, 0) AS paused, t.link_state,
           (SELECT json_object('task', d.walk_task, 'epoch', d.walk_epoch) FROM tasks_decisions d
             WHERE d.task = t.id ORDER BY d.at LIMIT 1) AS origin,
-          NOT ${headedWhere} AS counts,
-          t.end_state IS NOT 'done' AND EXISTS (
-            SELECT 1 FROM tasks_work_folders w WHERE w.task = t.id) AS unfinished
+          NOT ${headedWhere} AS counts
         FROM tasks_tasks t JOIN tasks_adds a ON a.key = t.add_key
         WHERE ${id === undefined ? "" : "t.id = ? AND "}${resetWhere} ORDER BY t.id`,
         id === undefined ? [] : [id],
@@ -13430,7 +16604,6 @@ export const makeTasks = (
         const link = state?.tries ?? state?.link;
         return {
           counts: t.counts === 1,
-          unfinished: t.unfinished === 1,
           row: {
             id: t.id,
             epoch: t.epoch,
@@ -13522,8 +16695,7 @@ export const makeTasks = (
     });
   // What `removeAll` would take, as Reset Arroxy says it: `rows`, and of them
   // `count`, a list its own downloads stand for not counted beside them, as
-  // Downloads counts them; `running`, those with a step running now; and
-  // `unfinished`, those with files so far.
+  // Downloads counts them; and `running`, those with a step running now.
   const removable = Effect.gen(function* () {
     const rows = yield* removables();
     const begun = yield* readFacts(
@@ -13533,9 +16705,88 @@ export const makeTasks = (
       rows: rows.map((t) => t.row),
       count: rows.filter((t) => t.counts).length,
       running: begun.filter(ownStepRuns).length,
-      unfinished: rows.filter((t) => t.unfinished).length,
     };
   });
+  // The looks into work folders `removableUnfinished` may have out at once,
+  // however often it is asked: a drive that hangs holds a file thread for each.
+  const looksInside = Semaphore.makeUnsafe(2);
+  // How many of those keep some of their download (`keepsDownload`), which
+  // goes with them.  It looks into the work folder of each with no file on
+  // record, so only the question asks for it, and for a moment only, those not
+  // looked at by then counted as keeping some.  A look already out is left to
+  // end by itself: interrupted, it would keep its file thread all the same,
+  // and Host would never learn that its drive hangs.
+  const removableUnfinished = Effect.gen(function* () {
+    const begun = yield* sql.unsafe<{ volume: string; path: string; files: number }>(
+      `SELECT w.volume, w.path,
+          EXISTS (SELECT 1 FROM tasks_files f WHERE f.task = t.id) AS files
+        FROM tasks_tasks t JOIN tasks_work_folders w ON w.task = t.id
+        WHERE t.end_state IS NOT 'done' AND ${resetWhere}`,
+    );
+    let empty = 0;
+    let over = false;
+    const looking = yield* Effect.forkDetach(
+      Effect.forEach(
+        begun.filter((w) => w.files !== 1),
+        (w) =>
+          Effect.suspend(() =>
+            over
+              ? Effect.void
+              : Effect.map(holdsBytes(w, false), (holds) => {
+                  if (!holds) empty += 1;
+                }),
+          ).pipe(looksInside.withPermits(1)),
+        { concurrency: 2, discard: true },
+      ),
+    );
+    yield* Effect.ensuring(
+      Effect.timeoutOption(Fiber.join(looking), "2 seconds"),
+      Effect.sync(() => (over = true)),
+    );
+    return begun.length - empty;
+  });
+
+  // Whether a Retry of the ended task `t`, its choices as `own` leaves them,
+  // would find its media had (Library, `begin`) and so make none, whatever
+  // quality, bitrate or trim it asks for.  Never of a list, which has no
+  // media, a remake in place or one that only adds to a result; an action's
+  // copy is had by its own file alone, since its source is no copy of it.
+  const retryHas = (t: TaskFacts, a: AddRow, own: OwnLayers | undefined, dry: boolean) =>
+    Effect.gen(function* () {
+      const { item_site: site, item_id: id } = t;
+      if (isListTask(t) || remakes(t) || addsToOf(t) !== undefined) return false;
+      if (site === null || id === null) return false;
+      // What its last look-up that found it said, an earlier attempt's included.
+      const [kept] = yield* sql<{ offer: string }>`
+        SELECT offer FROM tasks_offers WHERE task = ${t.id} AND list = 0`;
+      const offer = parse<Offer>(kept?.offer ?? null);
+      if (offer === undefined) return false;
+      // As its next epoch reads them, which no started step fixes.
+      const next = {
+        ...t,
+        pin: Math.max(t.pin, yield* settings.currentPin),
+        started_values: null,
+      };
+      const layers = yield* layersOf(next, a, own === undefined ? {} : { own });
+      const plan = resolve(layers, offer, knownOf(next, a));
+      const duplicates =
+        resultOf(t) !== undefined
+          ? "again"
+          : (plan.choices["duplicates"]?.value as Duplicates | undefined);
+      return yield* library.wouldHave(
+        {
+          task: t.id,
+          ownFrom: t.own_from,
+          item: { site, id },
+          kind: kindOf(plan),
+          parts: plan.parts ?? [],
+          ...(duplicates === undefined ? {} : { duplicates }),
+          ...(plan.section === undefined ? {} : { partCopy: true }),
+          ...(plan.convert?.to === undefined ? {} : { codec: plan.convert.to }),
+        },
+        dry,
+      );
+    });
 
   // The choices an edit changed that a task can't take now: fixed by a
   // started step, by its downloaded part, or by what it delivered.
@@ -13557,11 +16808,18 @@ export const makeTasks = (
   const writeLayer = (to: LayerAt, after: Obj, saved: Saved | undefined) =>
     Effect.gen(function* () {
       const at = yield* stamp;
-      const json = Object.keys(after).length === 0 ? null : JSON.stringify(after);
+      // None is stored for an empty layer, but a finished download's stays,
+      // for its stamp: what was cleared may ask for a remake (`asksRemake`).
+      const finished = yield* "add" in to
+        ? sql`SELECT 1 FROM tasks_tasks WHERE add_key = ${to.add} AND end_state = 'done' LIMIT 1`
+        : sql`SELECT 1 FROM tasks_tasks WHERE id = ${to.task} AND end_state = 'done'`;
+      const empty = Object.keys(after).length === 0 && finished.length === 0;
+      const json = empty ? null : JSON.stringify(after);
       const when = json === null ? null : at;
       const marks = saved === undefined ? null : JSON.stringify(saved);
       if ("add" in to) {
-        yield* sql`UPDATE tasks_adds SET choices = ${json}, choices_at = ${when}, saved = ${marks},
+        yield* sql`UPDATE tasks_adds SET choices = ${json},
+          choices_at = ${when}, saved = ${marks},
           revision = revision + 1 WHERE key = ${to.add}`;
         // Each of its tasks reads this layer, so each moves on with it: a
         // question's answer read before this write is stale, and a client
@@ -13569,7 +16827,7 @@ export const makeTasks = (
         yield* sql`UPDATE tasks_tasks SET revision = revision + 1 WHERE add_key = ${to.add}`;
         yield* hub.publish({ type: "add", key: to.add });
       } else if ((yield* lists.layerOf(to.task)).home) {
-        yield* lists.setLayer(to.task, json === null ? undefined : after, marks, at);
+        yield* lists.setLayer(to.task, nonEmpty(after), marks, at);
         yield* sql`UPDATE tasks_tasks SET revision = revision + 1 WHERE id = ${to.task}`;
         yield* listsAbove(to.task);
       } else {
@@ -13658,6 +16916,8 @@ export const makeTasks = (
     stateOf(t) !== "done" &&
     (notMade.some((n) => n.why === "outcome") ||
       (keys.includes("loudness") && rewritesSound(loudness)));
+  // What a write of `write` changes on task `t`, and `store`, which writes
+  // it: run here unless `dry`, else the caller's to run.
   const writeTaskChoices = (
     t: TaskFacts,
     a: AddRow,
@@ -13691,6 +16951,7 @@ export const makeTasks = (
           own,
           notMade: [] as Array<NotMade>,
           readers: [],
+          store: Effect.void,
         };
       // A none written over layers that set nothing is stored, and leaves
       // what the choice resolves to as it was: no value.
@@ -13711,10 +16972,18 @@ export const makeTasks = (
             : { list: yield* listCtxOf(t, a, [...new Set([...keys, ...reading])], under.takes) },
         ),
       );
-      if (!dry) {
-        yield* writeLayer(layer === "add" ? { add: a.key } : { task: t.id }, after, w.saved);
-      }
-      return { applied: true, layer, keys, moved, own, notMade, readers: under?.keeps ?? [] };
+      const store = writeLayer(layer === "add" ? { add: a.key } : { task: t.id }, after, w.saved);
+      if (!dry) yield* store;
+      return {
+        applied: true,
+        layer,
+        keys,
+        moved,
+        own,
+        notMade,
+        readers: under?.keeps ?? [],
+        store,
+      };
     });
 
   // ---- Names after `begin` (ARCHITECTURE.md, Library, "Library owns every
@@ -13771,28 +17040,26 @@ export const makeTasks = (
       // Every level's names, which together make the path.
       if (Object.keys(keptOf(t)).some(namesPath) || (yield* namesFit(at.moved ?? t, a, at)))
         return "fits" as const;
-      if (!dry) {
-        const names: Array<readonly [string, Kept[string]]> = pathChoices(yield* planOf(t, a)).map(
-          ([k, c]) => [k, { value: c.value, source: c.source }] as const,
-        );
-        // No name typed before: an empty one keeps the pattern's.
-        if (
-          at.own?.add?.values?.["fileName"] !== undefined &&
-          !names.some(([k]) => k === "fileName")
-        )
-          names.push(["fileName", { value: { text: "" }, source: "automatic" }]);
-        if (names.length > 0) {
-          const steps = startedSteps(t);
-          yield* writeStarted(t.id, t.epoch, {
-            ...steps,
-            [KEPT]: {
-              ...keptOf(t),
-              ...Object.fromEntries(names),
-            },
-          });
-        }
-      }
+      if (!dry) yield* storeNames(t, a, at.own);
       return "kept" as const;
+    });
+  // What keeping them stores: the names the task has as it is read.
+  const storeNames = (t: TaskFacts, a: AddRow, own?: OwnLayers) =>
+    Effect.gen(function* () {
+      const names: Array<readonly [string, Kept[string]]> = pathChoices(yield* planOf(t, a)).map(
+        ([k, c]) => [k, { value: c.value, source: c.source }] as const,
+      );
+      // No name typed before: an empty one keeps the pattern's.
+      if (own?.add?.values?.["fileName"] !== undefined && !names.some(([k]) => k === "fileName"))
+        names.push(["fileName", { value: { text: "" }, source: "automatic" }]);
+      if (names.length === 0) return;
+      yield* writeStarted(t.id, t.epoch, {
+        ...startedSteps(t),
+        [KEPT]: {
+          ...keptOf(t),
+          ...Object.fromEntries(names),
+        },
+      });
     });
   const tooLong = (t: TaskFacts): Outcome => ({
     _tag: "skipped",
@@ -13834,12 +17101,31 @@ export const makeTasks = (
   // Whether a rework can run on a done task: its result's media file there
   // and unchanged, and something for it to remake once the patch's choices
   // apply; a cut asked of a result already cut is refused.
-  const reworkCheck = (p: TaskPatch, t: TaskFacts, a: AddRow, state: TaskState) =>
+  // `asked`: the choices that ask for it, none of which remakes anything where
+  // only Convert could.  `look`: `Library.reworkable`'s.
+  const reworkCheck = (
+    p: TaskPatch,
+    t: TaskFacts,
+    a: AddRow,
+    state: TaskState,
+    asked?: ReadonlyArray<string>,
+    look = true,
+  ) =>
     Effect.gen(function* () {
       type Check =
         | { readonly verdict: "not_settable" | "not_ended" }
-        | { readonly verdict: "rework_refused"; readonly why: string }
-        | { readonly verdict: "apply"; readonly target: ReworkOf };
+        | {
+            readonly verdict: "rework_refused";
+            readonly why: string;
+            // Whether the subtitles in the file are what it would change, or
+            // some of it.
+            readonly ofSubtitles?: boolean;
+          }
+        | {
+            readonly verdict: "apply";
+            readonly target: ReworkOf;
+            readonly ofSubtitles: boolean;
+          };
       if (state !== "done")
         return {
           verdict: isEnded(state) ? ("not_settable" as const) : ("not_ended" as const),
@@ -13852,9 +17138,45 @@ export const makeTasks = (
         (o) => o.output === "media" && o.state === "delivered",
       )?.result;
       const offer = parse<Offer>(t.offer);
-      if (result == null || offer === undefined) return refused("not_found");
-      const r = yield* library.reworkable(result, t.id);
-      if (r._tag === "refused") return refused(r.why);
+      if (result == null) return refused("not_found");
+      const found = yield* library.reworkable(result, t.id, look);
+      // A download brought over has no offer.
+      if (offer === undefined) return refused(found._tag === "refused" ? found.why : "unread");
+      // A file that can't be remade is still judged by its record, so what
+      // would change nothing is refused as that.
+      const recorded = found._tag === "refused" ? yield* library.recordOf(result) : undefined;
+      if (found._tag === "refused" && recorded === undefined) return refused(found.why);
+      const r = recorded ?? (found as Exclude<typeof found, { readonly _tag: "refused" }>);
+      // Subtitles alone, images and documents have no pass to make them again.
+      if (!passes(r.kind)) return refused("nothing");
+      const c =
+        p.choices === undefined
+          ? undefined
+          : yield* writeTaskChoices(t, a, splitChoices(p.choices).write, true);
+      // What the done epoch's steps started with gives way: a rework
+      // makes the change the task's choices ask for now.
+      const {
+        started: _started,
+        startedSources: _sources,
+        ...layers
+      } = yield* layersOf(t, a, c === undefined ? {} : { own: c.own });
+      const plan = resolve(layers, offer, knownOf(t, a));
+      const picks = ["subtitles.languages", "subtitles.tracks"].some((k) => k in (p.choices ?? {}));
+      const given = (key: string) =>
+        (plan.choices[key] ?? plan.inactive?.[key]?.choice)?.value ?? null;
+      const chose: ChosenSubtitles = {
+        languages: given("subtitles.languages"),
+        tracks: given("subtitles.tracks"),
+      };
+      // A remake asked again after one that left the file as it was, by a
+      // failure or a cancel, still makes what the first one's edit chose,
+      // unless other subtitles were chosen since.
+      const last = parse<ReworkOf>(t.rework);
+      const hash = found._tag === "refused" ? undefined : found.hash;
+      const unmade =
+        !picks && last?.hash !== undefined && last.hash === hash && same(last.choseSubtitles, chose)
+          ? last
+          : undefined;
       const target: ReworkOf = {
         outputs: p.rework ?? ["media"],
         result,
@@ -13862,25 +17184,97 @@ export const makeTasks = (
         record: r.record,
         kind: r.kind,
         ...(r.codec === undefined ? {} : { codec: r.codec }),
-        hash: r.hash,
+        ...(r.frameRate === undefined ? {} : { frameRate: r.frameRate }),
+        subtitles: Object.keys(p.choices ?? {}).some(aboutSubtitles),
+        noSubtitles: picks
+          ? same(p.choices?.["subtitles.languages"], []) && p.choices?.["subtitles.tracks"] == null
+          : unmade?.noSubtitles === true && p.choices?.["embed.subtitles"] !== true,
+        ...(picks || unmade !== undefined ? { choseSubtitles: chose } : {}),
+        ...(hash === undefined ? {} : { hash }),
       };
-      {
-        const c =
-          p.choices === undefined
-            ? undefined
-            : yield* writeTaskChoices(t, a, splitChoices(p.choices).write, true);
-        // What the done epoch's steps started with gives way: a rework
-        // makes the change the task's choices ask for now.
-        const {
-          started: _started,
-          startedSources: _sources,
-          ...layers
-        } = yield* layersOf(t, a, c === undefined ? {} : { own: c.own });
-        const plan = resolve(layers, offer, knownOf(t, a));
-        const needs = reworkNeeds(plan, offer, target);
-        if (!needs.changes) return refused(needs.cutAgain ? "cut" : "nothing");
-      }
-      return { verdict: "apply" as const, target } satisfies Check as Check;
+      const needs = reworkNeeds(plan, offer, target);
+      if (!needs.changes) return refused(needs.cutAgain ? "cut" : "nothing");
+      if (asked?.every(byConvert) === true && !needs.convert) return refused("nothing");
+      const { ofSubtitles } = needs;
+      if (found._tag === "refused")
+        return {
+          verdict: "rework_refused" as const,
+          why: found.why,
+          ofSubtitles,
+        } satisfies Check as Check;
+      return { verdict: "apply" as const, target, ofSubtitles } satisfies Check as Check;
+    });
+  // When a download's own choices were last written, those of its add included
+  // where they are its own (`landsOnAdd`); `one`: its add's, if it has one input.
+  const choseAt = (
+    t: Pick<LightRow, "choices_at" | "input_index">,
+    one: Pick<AddRow, "choices_at"> | undefined,
+  ) => Math.max(t.choices_at ?? -1, (t.input_index === null ? null : one?.choices_at) ?? -1);
+  // Whether a finished download's choices may ask for a remake (`remakeAsked`),
+  // told without working it out: written since its one run began, or, run more
+  // than once, since it was added.
+  const asksRemake = (
+    t: Pick<LightRow, "added" | "started" | "ended" | "epoch" | "choices_at" | "input_index">,
+    one: Pick<AddRow, "choices_at"> | undefined,
+  ) => (t.epoch === 1 ? choseAt(t, one) >= (t.started ?? t.ended ?? 0) : choseAt(t, one) > t.added);
+  // What remake of its own file a finished download's choices ask for:
+  // `result`, which its file is; `says`, the subtitle choices its Rework says
+  // again, since one takes subtitles in or out only for an edit that chose
+  // them; `refused`, why its file can't be remade.  None while the file is what
+  // they ask for: they are judged by what they give now beside what the file
+  // was made with (`fileMadeWith`; for one from an older core, what its last run
+  // read), never by what it holds, which may lack for good what the site or
+  // its container couldn't give.  Only its own choices count, and those that
+  // were its own when the file was made and are since taken back: those of a
+  // list above it, of an add of several, of its profile or your defaults are
+  // for what comes next, though a Retry reads them as they are now.
+  const remakeAsked = (t: TaskFacts, a: AddRow) =>
+    Effect.gen(function* () {
+      const one = oneInput(a) ? a : undefined;
+      if (t.end_state !== "done" || !asksRemake(t, one) || remakes(t) || isListTask(t))
+        return undefined;
+      const result = yield* ownResult(t);
+      if (result === undefined) return undefined;
+      const own = yield* ownLayerOf(t, a);
+      const { started: _started, startedSources: _sources, ...layers } = yield* layersOf(t, a);
+      const plan = resolve(layers, parse<Offer>(t.offer), knownOf(t, a));
+      const { made, madeOwn } = (yield* library.recordOf(result))?.record ?? {};
+      const read = made ?? startedLayer(t) ?? {};
+      const differs = (k: string) => {
+        const c = plan.choices[k];
+        const mine = c?.layer === "task" || (c?.layer === "add" && own.at === "add");
+        if (!mine && madeOwn?.includes(k) !== true) return false;
+        const v = setTo(k, c?.value);
+        if (k in read) return !same(setTo(k, read[k]), v);
+        // An older core's record doesn't name every choice it read.
+        const chosen = choseAt(t, one) >= (t.ended ?? 0) && k in (own.layer.values ?? {});
+        return v !== undefined && (made !== undefined || chosen);
+      };
+      const asked = [...new Set([...Object.keys(plan.choices), ...Object.keys(read)])].filter(
+        (k) => (reworked(k) || picksSubtitles(k)) && differs(k),
+      );
+      if (asked.length === 0) return undefined;
+      const says = Object.fromEntries(
+        Object.entries(own.layer.values ?? {}).filter(
+          ([k, v]) =>
+            aboutSubtitles(k) &&
+            asked.includes(k) &&
+            own.layer.saved?.[k] === undefined &&
+            decides(k, v),
+        ),
+      );
+      const v = yield* reworkCheck(
+        { rework: ["media"], ...(Object.keys(says).length === 0 ? {} : { choices: says }) },
+        t,
+        a,
+        "done",
+        asked,
+        false,
+      );
+      if (v.verdict === "apply") return { says, result };
+      return v.verdict === "rework_refused" && v.why !== "nothing" && v.why !== "cut"
+        ? { says, result, refused: v.why }
+        : undefined;
     });
   // `reworkCheck`, recording why it refused and the target it found for the
   // edit that runs under the task's lock; a plan, which holds none, calls
@@ -13898,9 +17292,10 @@ export const makeTasks = (
   // it set of what the walk reads is the walk's from now on, as if read when
   // it started, and a walk whose screen read live while its question asked
   // which entries takes every value as it stands now (`fixScreen`); its walk
-  // decides the page (lists.ts), and the probes the answer made needless
-  // stop.  `setsHowMany`: a how-many answer, whose count the choices carry;
-  // `asked`: what its question asked of the entries before the write.
+  // decides the page (lists.ts).  In the answer's transaction; what it
+  // answers is for `listAnswered`.  `setsHowMany`: a how-many answer, whose
+  // count the choices carry; `asked`: what its question asked of the entries
+  // before the write.
   const answerList = (
     id: string,
     keys: ReadonlyArray<string>,
@@ -13911,7 +17306,7 @@ export const makeTasks = (
     Effect.gen(function* () {
       const t = yield* taskRow(id);
       const a = t === undefined ? undefined : yield* addRow(t.add_key);
-      if (t === undefined || a === undefined) return;
+      if (t === undefined || a === undefined) return undefined;
       const steps = startedSteps(t);
       if (Object.keys(steps).some((k) => walkReaders.has(k as Reader))) {
         const plan = yield* answeredPlan(t, a, keys);
@@ -13927,9 +17322,28 @@ export const makeTasks = (
           }
         yield* writeStarted(t.id, t.epoch, { ...steps, screen: read });
       }
-      const stop = yield* lists.answer(id, pick as ListPick, setsHowMany, asked);
-      for (const s of stop) if (runningStep(s)) yield* stopStep(s);
+      return yield* lists.answer(id, pick as ListPick, setsHowMany, asked);
     });
+  // Once a list's answer is stored: its entries' tasks are readied, its walk
+  // goes on, and the probes it made needless stop, however readying ends.
+  // Readied later, once the database takes a write, an entry no longer waits
+  // for what its probe met.
+  const listAnswered = (
+    id: string,
+    { added, stop }: Effect.Success<ReturnType<typeof lists.answer>>,
+  ) =>
+    orOnceWritable(
+      id,
+      Effect.gen(function* () {
+        const readied = yield* Effect.exit(lists.answered(id, added));
+        for (const s of stop) if (runningStep(s)) yield* stopStep(s);
+        yield* readied;
+      }),
+      lists.answered(
+        id,
+        added.map((a) => ({ id: a.id })),
+      ),
+    );
   // Task `t`'s plan once an answer that writes `keys` is written, its own
   // layers being `own` (as stored when not given): the screen's started
   // values of those keys give way to what the layers now say.
@@ -14027,7 +17441,7 @@ export const makeTasks = (
         c === undefined
           ? { known: false, ask: true }
           : "pick" in w
-            ? yield* lists.answerSize(c, w.q, w.pick, yield* answerDraft(t, w.choices))
+            ? (yield* lists.answerSize(c, w.q, w.pick, yield* answerDraft(t, w.choices))).size
             : yield* lists.restSize(c, w.rest.entry);
       return size.ask === true && !sizeCovered(ok, size) ? size : undefined;
     });
@@ -14243,7 +17657,7 @@ export const makeTasks = (
             ? t.end_state === "done"
               ? "ended"
               : "not_settable"
-            : takings([{ _tag: "link", url: p.newLink }])[0]?._tag !== "kept"
+            : newLinkTaken(t, p.newLink) === undefined
               ? "ignored_input"
               : "apply",
         );
@@ -14352,13 +17766,141 @@ export const makeTasks = (
         : Effect.asVoid(
             sql`UPDATE tasks_tasks SET touched = touched + 1 WHERE add_key = ${of.add}`,
           );
+  // Change folder over `members`, each written as `writeItem` writes it, but
+  // all judged and stored in one transaction: what came of each, less those left
+  // to be written by themselves: a list, whose folder others read; one whose
+  // question the folder may answer; and one whose lock someone holds, which may
+  // be beginning.  Only those the verb applies to, so no file moves.
+  // Why: each written, told and offered again before the next, thousands of
+  // downloads took a minute.
+  const foldersTogether = (
+    members: ReadonlyArray<{ readonly id: string; readonly revision?: number }>,
+    folder: string,
+    verb: Verb,
+  ) =>
+    lockedFree(
+      members.map((m) => m.id),
+      (free) =>
+        Effect.gen(function* () {
+          const outcomes = new Map<string, Outcome>();
+          const d = dispatcher();
+          const some = members.filter(
+            (m) => free.has(m.id) && !d.readyOf(m.id).some((step) => d.laneOf(step) === askingLane),
+          );
+          const ids = JSON.stringify(some.map((m) => m.id));
+          const { written, adds } = yield* sql.withTransaction(
+            Effect.gen(function* () {
+              const q = yield* queueRow;
+              const rows = new Map(
+                (yield* readLight(`${withLight} WHERE t.id IN (SELECT value FROM json_each(?))`, [
+                  ids,
+                ])).map((t) => [t.id, t] as const),
+              );
+              const adds = yield* addsOf([...rows.values()].map((t) => t.add_key));
+              const parents = yield* lists.parentsOf([...rows.keys()]);
+              const alone = new Set(
+                (yield* sql<{ task: string }>`SELECT task FROM tasks_list_layers
+                WHERE task IN (SELECT value FROM json_each(${ids}))
+              UNION SELECT task FROM tasks_questions
+                WHERE task IN (SELECT value FROM json_each(${ids})) AND closed IS NULL`).map(
+                  (r) => r.task,
+                ),
+              );
+              const layers: Record<
+                "add" | "task",
+                Array<readonly [string, string, string | null]>
+              > = {
+                add: [],
+                task: [],
+              };
+              const written: Array<string> = [];
+              const judged: Array<string> = [];
+              for (const m of some) {
+                const t = rows.get(m.id);
+                const a = t === undefined ? undefined : adds.get(t.add_key);
+                if (t !== undefined && (isListTask(t) || alone.has(t.id))) continue;
+                judged.push(m.id);
+                if (t === undefined || a === undefined) {
+                  outcomes.set(m.id, { _tag: "skipped", code: "changed_since" });
+                  continue;
+                }
+                const layer = oneInput(a) && !parents.has(t.id) ? "add" : "task";
+                const own = layer === "add" ? a : t;
+                const w = writeOf(parse<Obj>(own.choices) ?? {}, { folder }, savedOf(own.saved));
+                if (m.revision !== undefined && m.revision !== t.revision)
+                  outcomes.set(
+                    m.id,
+                    w.keys.length === 0
+                      ? { _tag: "unchanged" }
+                      : { _tag: "skipped", code: "changed_since" },
+                  );
+                else if (!verb.applies(factsOf(t, a, q)))
+                  outcomes.set(m.id, { _tag: "skipped", code: "no_longer_applies" });
+                else if (w.keys.length === 0) outcomes.set(m.id, { _tag: "unchanged" });
+                else {
+                  layers[layer].push([
+                    layer === "add" ? a.key : t.id,
+                    JSON.stringify(w.after),
+                    w.saved === undefined ? null : JSON.stringify(w.saved),
+                  ]);
+                  written.push(t.id);
+                  outcomes.set(m.id, { _tag: "changed", paths: [["choices", "folder"]], layer });
+                }
+              }
+              yield* touch({ ids: judged });
+              const at = yield* stamp;
+              for (const [table, key, rows] of [
+                ["tasks_tasks", "id", layers.task],
+                ["tasks_adds", "key", layers.add],
+              ] as const)
+                if (rows.length > 0)
+                  yield* sql.unsafe(
+                    `UPDATE ${table} SET choices = w.choices, choices_at = ?, saved = w.saved,
+                     revision = revision + 1
+                   FROM (SELECT value ->> '$[0]' AS at, value ->> '$[1]' AS choices,
+                     value ->> '$[2]' AS saved FROM json_each(?)) w WHERE ${table}.${key} = w.at`,
+                    [at, JSON.stringify(rows)],
+                  );
+              // Its tasks read an add's layer, so each moves on with it (`writeLayer`).
+              const moved = layers.add.map(([key]) => key);
+              if (moved.length > 0)
+                yield* sql`UPDATE tasks_tasks SET revision = revision + 1
+                WHERE add_key IN (SELECT value FROM json_each(${JSON.stringify(moved)}))`;
+              return { written, adds: moved };
+            }),
+          );
+          // The folder is no part of a waiting download's place or its size.
+          yield* (yield* changesOf(
+            [
+              ...adds.map((key) => ({ type: "add" as const, key })),
+              ...written.map((key) => ({ type: "task" as const, key })),
+            ],
+            (id) => ({ place: places.get(id)?.held === undefined, size: true }),
+          )).log;
+          for (const id of new Map(
+            [...(yield* lists.parentsOf(written))].map(([id, list]) => [list, id]),
+          ).values())
+            yield* listsAbove(id);
+          // One that its old folder held, whose hold names it, is offered again;
+          // the rest read their folder when they begin.
+          for (const step of written.flatMap((id) => d.readyOf(id)))
+            if ("path" in (d.lastHold(step)?.params ?? {})) {
+              yield* waitsNoMore(step);
+              yield* d.reoffer(step);
+            }
+          return outcomes;
+        }),
+    );
   // One item of a write: a task, or a set's tasks.  `expected` is the
   // revision the item was read at, for a single task.  Nothing changes when
   // `dry`; the outcomes say what would.  `notBuilt`: the patch's choices
   // this core doesn't act on, skipped once for the item whatever it reached.
   // `byItself`: a Download pressed before, which no person writes now.
+  // `takes`: what a Remove of a set takes, found already (`atomically`), and
+  // when each had ended then: one that ended, or began again, since stays.
+  type Taken = { readonly id: string; readonly ended: Micros | null };
   const writeItem = (
-    ref: TaskRef,
+    ref: TaskRef & { readonly takes?: ReadonlyArray<Taken> },
     p: TaskPatch,
     expected: string | undefined,
     session: Session,
@@ -14366,8 +17908,9 @@ export const makeTasks = (
     byItself = false,
   ) =>
     Effect.gen(function* () {
+      let pressedAt: Micros | undefined; // Try now's, once it applies
       // `ended`: when a member of a `where` had ended as the set was read.
-      type Member = { readonly id: string; readonly revision?: number; readonly ended?: number };
+      type Member = Partial<Taken> & { readonly id: string; readonly revision?: number };
       let members: ReadonlyArray<Member>;
       let verb: Verb | undefined;
       const outcomes = new Map<string, Outcome>();
@@ -14382,10 +17925,18 @@ export const makeTasks = (
           return {
             outcomes: new Map([["", { _tag: "skipped", code: "expired" } as Outcome]]),
             notBuilt,
-            misfit: false,
           };
         verb = verbOf(reach.verb);
         members = [...reach.keys].map(([id, revision]) => ({ id, revision }));
+      } else if (ref.takes !== undefined) members = ref.takes;
+      else if (p.remove === true) {
+        // As the set's own Remove, but that it takes what still runs too.
+        const { removed, going } = yield* rowsReached(ref.where, true);
+        members = removed.map((r) => ({
+          id: r.t.id,
+          ...(r.t.ended === null ? {} : { ended: r.t.ended }),
+        }));
+        for (const id of going) outcomes.set(id, { _tag: "skipped", code: "no_longer_applies" });
       } else
         members = (yield* select(ref.where)).rows.map((r) => ({
           id: r.t.id,
@@ -14393,7 +17944,7 @@ export const makeTasks = (
         }));
 
       // A reach's call writes its own verb, and only that.
-      if (verb !== undefined && !fits(verb, p)) return { outcomes, notBuilt, misfit: true };
+      if (verb !== undefined && !fits(verb, p)) return { outcomes, notBuilt };
 
       if (!dry && Object.keys(p).length === 1 && (p.want === "go" || p.want === "paused")) {
         const [only, ...more] = members;
@@ -14410,7 +17961,6 @@ export const makeTasks = (
               byItself,
             ),
             notBuilt,
-            misfit: false,
           };
       }
 
@@ -14647,7 +18197,10 @@ export const makeTasks = (
               _tag: "skipped",
               code: "ignored_input",
               params: {
-                reason: k?._tag === "ignored" ? { code: k.code, params: k.params } : {},
+                reason:
+                  k?._tag === "ignored"
+                    ? { code: k.code, params: k.params }
+                    : { code: "names_list", params: {} },
               },
               path: ["newLink"],
             } as const;
@@ -14702,8 +18255,18 @@ export const makeTasks = (
             return { _tag: "unchanged" } as const;
           }
           if (p.remove === true) {
+            // Named by itself, a list goes alone, and what it added goes on.
+            const left =
+              "id" in ref && (t.headed === 1 || isListTask(t))
+                ? (yield* lists.readersUnder(m.id, false)).filter((r) => r.lists === 0).length
+                : 0;
             if (!dry) yield* t.quiet === 1 ? removeWithAdd(t, session) : removeTask(m.id, session);
-            return { _tag: "changed" } as const;
+            return {
+              _tag: "changed",
+              ...(left === 0
+                ? {}
+                : { notices: [noticeOf("list_removed_alone", { count: left }, yield* now)] }),
+            } as const;
           }
           const paths: Array<Path> = [];
           let layer: "add" | "task" | undefined;
@@ -14723,14 +18286,36 @@ export const makeTasks = (
             return v;
           };
           let rework = false;
+          let lostFile: string | undefined;
           // A restart its check let through and its write found another
           // remake of the result begun since (`restart`).
           let overtaken: "retry" | "startOver" | undefined;
           const refiltered: Array<Obj> = [];
           // An answer to its walk's question (`walksList`).
           const answering = p.pick !== undefined && (yield* walksList(t, a));
+          // Beside an answer, what the edit stores and what follows that wait:
+          // the first for the answer's transaction, the second for its end, so
+          // no download starts on half an edit.
+          const answers = !dry && parts.get("pick") === "apply";
+          const toStore: Array<Effect.Effect<unknown, unknown>> = [];
+          const toFollow: Array<Effect.Effect<unknown, unknown>> = [];
+          let answered: OwnLayers | undefined;
+          let drafted: OwnLayers | undefined;
+          let moved: ReadonlyArray<string> = [];
           if (p.choices !== undefined && next("choices") === "apply") {
-            const c = yield* writeTaskChoices(t, a, splitChoices(p.choices).write, dry, !answering);
+            const c = yield* writeTaskChoices(
+              t,
+              a,
+              splitChoices(p.choices).write,
+              dry || answers,
+              !answering,
+            );
+            drafted = c.own;
+            moved = c.moved;
+            if (answers) {
+              answered = c.own;
+              toStore.push(c.store);
+            }
             // A list's answer sets what its walk asked, which it reads at
             // once: no filter edited, nothing left for a Retry.
             if (isListTask(t) && !answering && c.keys.some(refilters(t)))
@@ -14743,14 +18328,33 @@ export const makeTasks = (
             rework =
               stateOf(t) === "done" &&
               p.rework === undefined &&
-              c.keys.some(reworked) &&
+              c.keys.some((k) => reworked(k) || aboutSubtitles(k)) &&
               (yield* ownsResult(t));
             // Where the change would remake nothing, such as a codec with
             // Convert off or an audio download's, it is fixed as delivered
             // rather than offered and then refused.
             if (rework) {
-              const v = yield* reworkCheck({ choices: p.choices, rework: ["media"] }, t, a, "done");
-              if (v.verdict === "rework_refused" && v.why === "nothing") {
+              const v = yield* reworkCheck(
+                { choices: p.choices, rework: ["media"] },
+                t,
+                a,
+                "done",
+                c.keys.filter((k) => reworked(k) || aboutSubtitles(k)),
+              );
+              // Which subtitles come is about their files too, made at Retry:
+              // it offers a remake only where those in the video would change.
+              const changes = v.verdict === "apply" || v.verdict === "rework_refused";
+              if (!c.keys.some(reworked) && !(changes && v.ofSubtitles === true)) rework = false;
+              else if (v.verdict === "rework_refused" && v.why !== "nothing") {
+                // Stored all the same, for its Download again.
+                rework = false;
+                if (v.why === "not_found") lostFile = yield* ownResult(t);
+                partSkips.push({
+                  code: "rework_refused",
+                  params: { why: v.why },
+                  path: ["patch", "choices"],
+                });
+              } else if (v.verdict === "rework_refused") {
                 rework = false;
                 notMade = [
                   ...notMade,
@@ -14767,7 +18371,14 @@ export const makeTasks = (
               const now_ = (yield* taskRow(m.id)) ?? t;
               const pin = Math.max(now_.pin, yield* settings.currentPin);
               const moved = { ...now_, profile: profile.profile, profile_own: profile.own };
-              if ((yield* keepNames(now_, a, { pin, moved }, dry)) === "kept") kept = true;
+              const own = answered === undefined ? {} : { own: answered };
+              if ((yield* keepNames(now_, a, { pin, moved, ...own }, dry || answers)) === "kept") {
+                kept = true;
+                // Judged here, since that asks the folder's drive, which no
+                // transaction waits on; the names are those of the row by then.
+                if (answers)
+                  toStore.push(Effect.flatMap(taskRow(m.id), (row) => storeNames(row ?? now_, a)));
+              }
             });
           // Its own profile.
           if (p.profile !== undefined && next("profile") === "apply") {
@@ -14776,27 +18387,36 @@ export const makeTasks = (
               const reached = yield* followersOf(t);
               // Which profile a task reads moves its pin forward, as its add's does.
               const current = yield* settings.currentPin;
-              yield* sql`UPDATE tasks_tasks SET profile = ${p.profile}, profile_own = 1,
-                profile_site = 0, pin = max(pin, ${current}), revision = revision + 1
+              const store = sql`UPDATE tasks_tasks SET profile = ${p.profile}, profile_own = 1,
+                profile_site = 0, profile_line = NULL, pin = max(pin, ${current}),
+                revision = revision + 1
                 WHERE id = ${t.id}`;
-              yield* reachedBy(reached);
+              if (answers) {
+                toStore.push(store);
+                toFollow.push(orOnceWritable(m.id, reachedBy(reached)));
+              } else yield* Effect.andThen(store, reachedBy(reached));
             }
             paths.push(["profile"]);
           }
           if (p.inheritProfile === true && next("inheritProfile") === "apply") {
-            // A link with no pick of its own reads its site's profile at once
-            // where one applies (`sitePickOf`), as Follow named it, so no
+            // A link with no pick of its own reads its line's profile at once
+            // where one applies (`followedRow`), as Follow named it, so no
             // later follow moves it.
-            const to = yield* followedOwn(t, a);
+            const to = yield* followedRow(t, a);
             yield* keepUnder({ profile: to.profile, own: to.profile_own });
             if (!dry) {
               const reached = yield* followersOf(t);
               // Which profile a task reads moves its pin forward, as its add's does.
               const current = yield* settings.currentPin;
-              yield* sql`UPDATE tasks_tasks SET profile = ${to.profile}, profile_own = ${to.profile_own},
-                profile_site = ${to.profile_site}, pin = max(pin, ${current}), revision = revision + 1
+              const store = sql`UPDATE tasks_tasks SET profile = ${to.profile}, profile_own = ${to.profile_own},
+                profile_site = ${to.profile_site}, profile_line = ${to.profile_line},
+                silent_clip = ${to.silent_clip}, pin = max(pin, ${current}),
+                revision = revision + 1
                 WHERE id = ${t.id}`;
-              yield* reachedBy(reached);
+              if (answers) {
+                toStore.push(store);
+                toFollow.push(orOnceWritable(m.id, reachedBy(reached)));
+              } else yield* Effect.andThen(store, reachedBy(reached));
             }
             paths.push(["inheritProfile"]);
           }
@@ -14848,47 +18468,83 @@ export const makeTasks = (
           }
           // Every answer counts in the task's revision, one that changes no
           // choice too, so a Discard or another answer read before it is stale.
-          // A want beside an answer is written first, so the entries' tasks
-          // the answer adds copy it: Add without starting.
+          // It is stored in one transaction, with what the edit holds beside
+          // it, so a write that fails, as on a full disk, leaves none of it and
+          // its question open; steps stop and start only once it is stored.  A
+          // want beside it is stored first, so the entries' tasks the answer
+          // adds copy it: Add without starting.
           let wanted = false;
+          let stored = false;
           if (p.pick !== undefined && next("pick") === "apply") {
             if (!dry) {
               // Only a want its own verdict lets through; a Cancel beside an
               // answer is written after it, as any want is.
               const w = parts.get("want");
-              if (
-                p.want !== undefined &&
-                p.want !== "cancelled" &&
-                (w === "apply" || w === "unchanged")
-              ) {
-                yield* writeWant(m.id, p.want, session, pressed);
-                wanted = true;
-              }
+              const want =
+                p.want !== "cancelled" && (w === "apply" || w === "unchanged") ? p.want : undefined;
+              wanted = want !== undefined;
               const keys = answerKeys;
               const undecided = yield* lookingUp(t.id);
-              const decided = yield* rounds.answer(t.id, t.epoch, yield* now, keys);
-              // An answer that decides the task is the one its add's
-              // Download waited for; after item or list alone the
-              // Download still covers what that answer asks next.
-              yield* sql`UPDATE tasks_tasks SET revision = revision + 1,
-                covered = ${decided ? null : t.covered},
-                unticked = ${decided ? null : t.unticked} WHERE id = ${t.id}`;
-              if (decided && t.unticked === 1) yield* toldPaste(t);
-              // Its Discard may remove the add, by the add's revision.
-              yield* sql`UPDATE tasks_adds SET revision = revision + 1 WHERE key = ${a.key}`;
               // Item or list alone leaves the walk's own question open.
               const walks = answering && !keepsWalk(keys, p.pick);
-              // The how many it answered, whose size it asked: the walk
-              // bounds the list no further while that is the how many in
-              // force (lists.ts, `planned`).
-              if (howMany !== undefined)
-                yield* sql`UPDATE tasks_adds SET facts = json_set(facts,
-                  '$.howManyAnswered.' || ${t.id}, json(${JSON.stringify(howMany)}))
-                  WHERE key = ${a.key}`;
-              if (walks)
-                yield* answerList(t.id, keys, p.pick, howMany !== undefined, tq?.list?.q.entries);
-              // A look-up's walk listed while it waited queued: it starts now.
-              if (undecided && walks) yield* markStarted(t);
+              const pick = p.pick;
+              const store = sql.withTransaction(
+                Effect.gen(function* () {
+                  for (const store of toStore) yield* store;
+                  // No lock is taken here: one who holds it may wait to write.
+                  if (want !== undefined)
+                    yield* writeWant(m.id, want, session, pressed, (u, by) =>
+                      Effect.map(
+                        storeWant(u, want, by),
+                        (was) =>
+                          void toFollow.push(
+                            locked(u)(orOnceWritable(u, wantStored(u, want, was))),
+                          ),
+                      ),
+                    );
+                  const decided = yield* rounds.answer(t.id, t.epoch, yield* now, keys);
+                  // An answer that decides the task is the one its add's
+                  // Download waited for; after item or list alone the
+                  // Download still covers what that answer asks next.
+                  yield* sql`UPDATE tasks_tasks SET revision = revision + 1,
+                    covered = ${decided ? null : t.covered},
+                    unticked = ${decided ? null : t.unticked} WHERE id = ${t.id}`;
+                  if (decided && t.unticked === 1) yield* toldPaste(t);
+                  // Its Discard may remove the add, by the add's revision.
+                  yield* sql`UPDATE tasks_adds SET revision = revision + 1 WHERE key = ${a.key}`;
+                  // The how many it answered, whose size it asked: the walk
+                  // bounds the list no further while that is the how many in
+                  // force (lists.ts, `planned`).
+                  if (howMany !== undefined)
+                    yield* sql`UPDATE tasks_adds SET facts = json_set(facts,
+                      '$.howManyAnswered.' || ${t.id}, json(${JSON.stringify(howMany)}))
+                      WHERE key = ${a.key}`;
+                  if (!walks) return undefined;
+                  const out = yield* answerList(
+                    t.id,
+                    keys,
+                    pick,
+                    howMany !== undefined,
+                    tq?.list?.q.entries,
+                  );
+                  // A look-up's walk listed while it waited queued: it starts now.
+                  if (undecided) yield* markStarted(t);
+                  return out;
+                }),
+              );
+              // Each runs, however the others end.
+              const whole = Effect.gen(function* () {
+                const listAnswer = yield* store;
+                return { listAnswer, followed: yield* Effect.forEach(toFollow, Effect.exit) };
+              });
+              // A want is stored on the list's downloads without their locks,
+              // which would mark them changing, so this does.
+              const { listAnswer, followed } = yield* want === undefined
+                ? whole
+                : hub.changing({ type: "task" }, whole);
+              stored = true;
+              if (listAnswer !== undefined) yield* listAnswered(t.id, listAnswer);
+              for (const end of followed) yield* end;
               // Item or list alone can bring a probed link naming both into
               // the fold, which `switchOf` kept it out of while its add
               // offered the video alone: its probe ended, so the fold
@@ -14905,6 +18561,11 @@ export const makeTasks = (
             }
             paths.push(["pick"]);
           }
+          // Brings the task's steps in line with the edit.  After an answer,
+          // which is stored whole by now, a write that fails in this fails no
+          // edit.
+          const follows = (self: Effect.Effect<unknown, unknown>) =>
+            stored ? orOnceWritable(m.id, self) : self;
           // Download the rest stamps the list it asks, whose walk then lists
           // through its add's pause (`WalkStep.restAt`); with a Retry, the
           // Retry stamps the whole walk too.
@@ -14945,7 +18606,7 @@ export const makeTasks = (
               movedToCurrent ||
               paths.some(([k]) => k === "profile" || k === "inheritProfile"))
           )
-            yield* lookUpAgain(t, a, session);
+            yield* follows(lookUpAgain(t, a, session));
           // Before a restart, whose first call goes at it.
           if (p.speedLimit !== undefined && next("speedLimit") === "apply") {
             const written = dry ? undefined : yield* taskRow(m.id);
@@ -14965,31 +18626,55 @@ export const makeTasks = (
               // list send, is the person's ask to list it, as Download the
               // rest is (`rest_at`): stamped first, so the restart readies its
               // walk through its add's pause.
-              if (!dry && (yield* walksAgain(t, a, p.choices?.["itemOrList"]))) {
+              const walks = yield* walksAgain(t, a, p.choices?.["itemOrList"]);
+              if (!dry && walks) {
                 yield* sql`UPDATE tasks_tasks SET rest_at = ${yield* stamp} WHERE id = ${m.id}`;
               }
-              if (
-                dry ||
-                (yield* restart(m.id, session, false, p.choices?.["duplicates"] === "again"))
-              ) {
+              const again = p.choices?.["duplicates"] === "again";
+              const asked = moved.filter(madeByMedia);
+              const refused = partSkips.findIndex((x) => x.code === "rework_refused");
+              // One that walks a list leaves its item's file, and one that
+              // carries a part has that to give up first (Start over).
+              const has =
+                !again &&
+                !walks &&
+                (asked.length > 0 || refused >= 0) &&
+                !notMade.some((n) => n.why === "downloaded_part") &&
+                (yield* retryHas((yield* taskRow(m.id)) ?? t, a, drafted, dry));
+              if (dry || (yield* restart(m.id, session, false, again, pressed))) {
                 paths.push(["retry"]);
                 // The restart makes what the edit changed, but what carried
-                // files fix (Download again is this with `duplicates: again`).
-                notMade = notMade.filter((n) => n.why === "downloaded_part");
+                // files fix, and what made a file it finds had (Download
+                // again is this with `duplicates: again`).
+                notMade = [
+                  ...notMade.filter((n) => n.why === "downloaded_part"),
+                  ...(has ? asked.map((key) => ({ key, why: "delivered" as const })) : []),
+                ];
+                // One whose file can't be remade, as it is gone or was changed,
+                // is made anew by the Retry, so there is nothing to say of that.
+                if (!has && refused >= 0 && moved.some((k) => reworked(k) || aboutSubtitles(k))) {
+                  partSkips.splice(refused, 1);
+                  lostFile = undefined;
+                }
               } else overtaken = "retry";
             }
           }
           if (p.startOver === true && next("startOver") === "apply") {
-            // From a refused link, with nothing else changed, what is kept goes
-            // only once that link answered, as with any start over of a file.
+            // Once it waited for a new link, what is kept goes only after a link
+            // answered: the refused one it is offered from, else its own.  Where
+            // its folder can't be used, such as on a drive that is away, no link
+            // is asked, and the person may be giving that folder up.
+            const s = linkStateOf(t);
+            const wf = hasWaited(s) ? yield* workFolderOf(m.id) : undefined;
             const link =
-              t.ended === null && p.choices === undefined && p.versions === undefined
-                ? linkStateOf(t).refused?.link
+              wf !== undefined && (yield* workFolderGate(wf))._tag === "go" && (yield* takesLink(t))
+                ? (s.refused?.link ?? linkNow(t))
                 : undefined;
             if (!dry && link !== undefined) {
               yield* takeLink(m.id, link, session, true);
               paths.push(["startOver"]);
-            } else if (dry || (yield* restart(m.id, session, true))) {
+              notMade = [];
+            } else if (dry || (yield* restart(m.id, session, true, false, pressed))) {
               paths.push(["startOver"]);
               notMade = [];
             } else overtaken = "startOver";
@@ -15004,12 +18689,12 @@ export const makeTasks = (
             paths.push(["signedIn"]);
           }
           if (p.tryAt === true && next("tryAt") === "apply") {
-            if (!dry) yield* tryNow(m.id);
+            if (!dry) yield* tryNow(m.id, (pressedAt ??= yield* stamp));
             paths.push(["tryAt"]);
           }
           if (p.newLink !== undefined && next("newLink") === "apply") {
-            const [k] = takings([{ _tag: "link", url: p.newLink }]);
-            if (!dry && k?._tag === "kept") yield* takeLink(m.id, k.link.cleaned, session);
+            const link = newLinkTaken(t, p.newLink);
+            if (!dry && link !== undefined) yield* takeLink(m.id, link, session);
             paths.push(["newLink"]);
           }
           if (p.want !== undefined) {
@@ -15028,8 +18713,23 @@ export const makeTasks = (
               p.profile !== undefined ||
               p.inheritProfile === true)
           ) {
-            yield* reofferU(m.id);
-            yield* roomUnder(m.id);
+            const picks =
+              p.choices == null ||
+              "folder" in p.choices ||
+              p.versions !== undefined ||
+              p.pick !== undefined ||
+              p.profile !== undefined ||
+              p.inheritProfile === true;
+            yield* follows(
+              Effect.gen(function* () {
+                if (picks) yield* noteMove(m.id);
+                yield* reofferU(m.id);
+                if (picks && isListTask(t))
+                  for (const id of yield* holdingWhole(yield* lists.under([m.id])))
+                    if (id !== m.id) yield* locked(id)(Effect.andThen(noteMove(id), reofferU(id)));
+                yield* roomUnder(m.id);
+              }),
+            );
           }
           if (overtaken !== undefined) {
             // Named as the check's refusal names it.
@@ -15050,9 +18750,29 @@ export const makeTasks = (
             ...(layer === undefined ? {} : { layer }),
             notMade,
             ...(readersNotMade.length === 0 ? {} : { readersNotMade }),
+            // Only of one that ended, since no other can start again, and that
+            // makes a file, for a change that remaking the file (`rework`) wouldn't make.  Not of a remake in place, whose Download again
+            // deletes the old file: its own record offers it so marked.
+            ...(!dry &&
+            isEnded(stateOf(t)) &&
+            !isListTask(t) &&
+            !remakes(t) &&
+            addsToOf(t) === undefined &&
+            notMade.some(
+              (n) => n.why === "delivered" && madeByMedia(n.key) && !(rework && reworked(n.key)),
+            )
+              ? { anew: true as const }
+              : {}),
             startedFixed,
             kept,
-            rework,
+            ...(rework
+              ? {
+                  rework: Object.fromEntries(
+                    Object.entries(p.choices ?? {}).filter(([k]) => aboutSubtitles(k)),
+                  ),
+                }
+              : {}),
+            ...(lostFile === undefined ? {} : { lostFile }),
             partSkips: partSkips.map((s) => (s.code === "not_found" ? { ...s, ...newProfile } : s)),
             ...(refiltered.length === 0 ? {} : { notices: refiltered }),
           } as const;
@@ -15064,10 +18784,21 @@ export const makeTasks = (
         ).pipe(locked(m.id));
       yield* toldOnce(
         Effect.gen(function* () {
-          for (const m of members) outcomes.set(m.id, yield* one(m));
+          const folder = p.choices?.["folder"];
+          const together =
+            !dry &&
+            verb?.write._tag === "folder" &&
+            members.length > 1 &&
+            Object.keys(p).length === 1 &&
+            // Being asked for one opens a question on each, the ordinary way's to do.
+            typeof folder === "string" &&
+            folder !== "ask"
+              ? yield* foldersTogether(members, folder, verb)
+              : undefined;
+          for (const m of members) outcomes.set(m.id, together?.get(m.id) ?? (yield* one(m)));
         }),
       );
-      return { outcomes, notBuilt, misfit: false };
+      return { outcomes, notBuilt };
     });
 
   const fits = (v: Verb, p: TaskPatch): boolean => {
@@ -15090,7 +18821,19 @@ export const makeTasks = (
         return p.ticked === v.write.ticked;
       case "speedLimit":
         return p.speedLimit !== undefined;
+      case "folder":
+        return Object.keys(p.choices ?? {}).join() === "folder";
     }
+  };
+
+  // Whether a call on a set's reach writes anything but the verb the reach was
+  // offered for, which the front refuses before the batch writes anything; it
+  // reads none of the tasks, however many they are.
+  const misfits = (ref: TaskRef, p: TaskPatch): boolean => {
+    if ("id" in ref || ref.where.reach === undefined) return false;
+    const reach = reachOf(ref.where.reach);
+    const verb = reach === undefined ? undefined : verbOf(reach.verb);
+    return verb !== undefined && !fits(verb, p);
   };
 
   const noticeOf = (code: string, params: Obj, at: Micros, acts: ReadonlyArray<Obj> = []) => {
@@ -15159,6 +18902,42 @@ export const makeTasks = (
       again: true,
     };
   };
+  // Another copy of the file the ended action `t` copied, by its own choices
+  // (`againLayers`), in a type that holds every sound track: none where the
+  // person picked the type, which left the rest out as they chose, or where
+  // that file is gone.
+  const everyTrackCall = (t: TaskFacts, a: AddRow, plan: Plan) =>
+    Effect.gen(function* () {
+      const source = resultOf(t);
+      const type = plan.choices["container.audio"];
+      if (source === undefined || remakes(t) || t.ended === null) return undefined;
+      if (type !== undefined && type.source !== "automatic") return undefined;
+      const file = (yield* library.resultRecord(source))?.files.find((f) => f.output === "media");
+      if (file === undefined || file.state === "not_found" || file.state === "deleted")
+        return undefined;
+      const own = joinLayers(
+        yield* againLayers(t, a, {
+          add: addLayerRead(a),
+          task: yield* storedLayerOf(t.id, t),
+        }),
+      );
+      const { duplicates: _, ...choices } = own;
+      return {
+        _tag: "add",
+        inputs: [{ _tag: "result", id: source }],
+        profile: profileOf(t, a),
+        choices: { ...choices, "container.audio": "m4a" },
+      };
+    });
+  // Find it on a result's missing file.
+  const findIt = (result: string) => ({
+    code: "find_it",
+    message: actionMessage("find_it"),
+    call: {
+      _tag: "edit",
+      batch: [{ ref: { _tag: "result", id: result }, patch: { locate: {} } }],
+    },
+  });
   const idsRef = (ids: ReadonlyArray<string>) => ({ _tag: "task", where: { ids } });
   // Start over on the tasks whose downloaded part fixes a change.
   const startOverAction = (ids: ReadonlyArray<string>) => {
@@ -15170,6 +18949,15 @@ export const makeTasks = (
       call,
     };
   };
+  // Download again on done tasks, under the choices each has by now.
+  const downloadAgainAction = (ids: ReadonlyArray<string>) => ({
+    code: "download_again",
+    message: actionMessage("download_again"),
+    call: {
+      _tag: "edit",
+      batch: [{ ref: idsRef(ids), patch: { choices: { duplicates: "again" }, retry: true } }],
+    },
+  });
   // The choices not made, by choice and why: fixed by a started step or a
   // downloaded part (skipped `started`, Start over offered for the part),
   // or delivered (a notice that the change wasn't made for the media).
@@ -15234,13 +19022,18 @@ export const makeTasks = (
     const kept = new Set<string>();
     const own: Array<Obj> = [];
     const reworks: Array<string> = [];
-    const refused: Array<string> = [];
+    const reworkSays: Obj = {}; // one edit's, so the same of each
+    const anew: Array<string> = [];
+    const lost: Array<string> = [];
     let playback: PlaybackPaths | undefined;
     let skippedWhole = 0;
     const partCodes: Array<{ readonly code: string }> = [];
     for (const [id, o] of w.outcomes) {
-      if (o._tag === "skipped" && o.code === "rework_refused" && id !== "") refused.push(id);
-      if (o._tag !== "skipped" && o.rework === true) reworks.push(id);
+      if (o._tag === "skipped" && o.code === "rework_refused" && id !== "") anew.push(id);
+      if (o._tag !== "skipped" && o.rework !== undefined) {
+        reworks.push(id);
+        Object.assign(reworkSays, o.rework);
+      }
       if (o._tag === "skipped") {
         skippedWhole += 1;
         const k = `${o.code} ${canon(o.params ?? {})} ${canon(o.path ?? [])} ${canon(o.about ?? {})}`;
@@ -15266,10 +19059,13 @@ export const makeTasks = (
       layer ??= o.layer;
       if ((o.notMade ?? []).length > 0) notMade.push([id, o.notMade!]);
       notMade.push(...(o.readersNotMade ?? []));
+      if (o.anew === true) anew.push(id);
       if (o.startedFixed === true) fixedMoved.push(id);
       if (o.kept === true) kept.add(id);
+      if (o.lostFile !== undefined) lost.push(o.lostFile);
       for (const x of o.partSkips ?? []) {
         partCodes.push(x);
+        if (x.code === "rework_refused") anew.push(id);
         const k = `${x.code} ${canon(x.params ?? {})} ${canon(x.path)} ${canon(x.about ?? {})}`;
         const g = by.get(k) ?? {
           code: x.code,
@@ -15324,34 +19120,23 @@ export const makeTasks = (
               (() => {
                 const call = {
                   _tag: "edit",
-                  batch: [{ ref: idsRef(reworks), patch: { retry: true, rework: ["media"] } }],
+                  batch: [{ ref: idsRef(reworks), patch: reworkPatch(reworkSays) }],
                 };
                 return {
                   code: "rework",
                   params: { output: "media" },
                   message: english(actionEntry("rework"), { output: "media" }),
+                  ...(reworks.length === 1
+                    ? {}
+                    : { reach: { count: reworks.length, of: idsRef(reworks) } }),
                   ...deletesMarkOver(call, reworks.length),
                   call,
                 };
               })(),
             ]),
-        ...(refused.length === 0
-          ? []
-          : [
-              {
-                code: "download_again",
-                message: actionMessage("download_again"),
-                call: {
-                  _tag: "edit",
-                  batch: [
-                    {
-                      ref: idsRef(refused),
-                      patch: { choices: { duplicates: "again" }, retry: true },
-                    },
-                  ],
-                },
-              },
-            ]),
+        // Several missing files are each found from their own record.
+        ...(lost.length === 1 ? [findIt(lost[0]!)] : []),
+        ...(anew.length === 0 ? [] : [downloadAgainAction([...new Set(anew)])]),
       ],
     };
   };
@@ -15484,7 +19269,7 @@ export const makeTasks = (
       let p0 = patch;
       const at = yield* now;
       const a = yield* addRow(key);
-      const refused = (code: string, path?: Path, revision?: number): WriteResult => ({
+      const refused = (code: SkipCode, path?: Path, revision?: number): WriteResult => ({
         outcome: "refused",
         ...(revision === undefined ? {} : { revision: String(revision) }),
         changed: [],
@@ -15505,7 +19290,12 @@ export const makeTasks = (
           p0.versions !== undefined ||
           p0.back !== undefined)
       )
-        return refused("conflict", ["patch", "accept"]);
+        return refused("not_settable", ["patch", "accept"]);
+      if (
+        p0.inheritProfile === true &&
+        (p0.profile !== undefined || p0.remember === true || p0.accept !== undefined)
+      )
+        return refused("not_settable", ["patch", "inheritProfile"]);
       // An add of several links holds no choice of one download's own.
       const own1 = oneInput(a) ? undefined : ofOneLink(p0.choices);
       if (own1 !== undefined)
@@ -15574,7 +19364,7 @@ export const makeTasks = (
       const after: Record<string, unknown> = { ...w.after };
       const { saved, keys } = w;
       // A profile the add names covers each of its links: also the one it
-      // has already, while it came from the device or a link's site took
+      // has already, while it came from the device or a link's line took
       // another ("Which profile a link gets").
       let switching =
         p.profile != null &&
@@ -15599,6 +19389,10 @@ export const makeTasks = (
       if (p.inputs !== undefined && !same(p.inputs, parse(a.inputs)))
         skipped.push({ code: "inputs_fixed", ids: [], path: ["patch", "inputs"] });
       const unended = ts.filter((t) => t.ended === null);
+      if (p.inheritProfile === true && ts.some((t) => t.quiet !== 1))
+        skipped.push({ code: "not_settable", ids: [], path: ["patch", "inheritProfile"] });
+      const inheriting =
+        p.inheritProfile === true && a.profile_named === 1 && ts.every((t) => t.quiet === 1);
       let moves =
         p.versions === undefined
           ? []
@@ -15646,14 +19440,12 @@ export const makeTasks = (
         });
       else if (p.remember === true) {
         const tops = ts.filter((t) => t.input_index !== null);
-        const sitesNow = yield* settings.siteProfiles(
-          tops.flatMap((t) => siteOfInput(parse<Obj>(t.input)) ?? []),
-        );
+        const sitesNow = (yield* settings.linkLines(a.device ?? undefined)).sites;
         const gone = new Set<string>();
         // Each profile's state, read once.
         const states = new Map<string, string | undefined>();
         for (const t of tops) {
-          const site = siteOfInput(parse<Obj>(t.input));
+          const site = linkAtOf(parse<Obj>(t.input))?.site;
           const profile =
             switching && p.profile != null
               ? p.profile
@@ -15691,6 +19483,7 @@ export const makeTasks = (
       const changes =
         keys.length > 0 ||
         switching ||
+        inheriting ||
         moves.length > 0 ||
         wanting ||
         limiting ||
@@ -15702,7 +19495,7 @@ export const makeTasks = (
       // Its choices, profile or Use current versions making a task start
       // copying a video in Downloads ask first, as the task's own write
       // does: nothing is written.  A switch moves each task's pin forward
-      // and takes back the profile a link's site gave it, and Use current
+      // and takes back the profile a link's line gave it, and Use current
       // versions moves the pins of the tasks it names, as written below.
       const choices = p.choices;
       const movedTo = new Map(moves.map(([t, o]) => [t.id, o.target]));
@@ -15713,7 +19506,9 @@ export const makeTasks = (
             ? {
                 ...t,
                 pin,
-                ...(t.profile_site === 1 ? { profile: null, profile_own: 0, profile_site: 0 } : {}),
+                ...(t.profile_site === 1
+                  ? { profile: null, profile_own: 0, profile_site: 0, profile_line: null }
+                  : {}),
               }
             : { ...t, pin };
           const copying = yield* copyStarted(t, a, {
@@ -15790,17 +19585,18 @@ export const makeTasks = (
 
       const paths: Array<Path> = [];
       const reach = new Set<string>();
+      // Those whose files go along to the folder it sets (`movable`).
+      const along = new Set<string>();
       const acts: Array<Obj> = [];
       if (keys.length > 0) {
         const notMade: Array<readonly [string, ReadonlyArray<NotMade>]> = [];
         const fixedOutcome: Array<string> = [];
         for (const t of ts) {
           reach.add(t.id);
-          const n = notMadeOf(
-            stateOf(t),
-            w.readingFor({ profile: profileOf(t, a), pin: t.pin }),
-            yield* ctxOf(t),
-          );
+          const reading = w.readingFor({ profile: profileOf(t, a), pin: t.pin });
+          const ctx = yield* ctxOf(t, { keys: reading });
+          if (ctx.movable === true) along.add(t.id);
+          const n = notMadeOf(stateOf(t), reading, ctx);
           if (n.length > 0) notMade.push([t.id, n]);
           if (movesOutcome(t, n, keys, after["loudness"])) fixedOutcome.push(t.id);
         }
@@ -15862,11 +19658,20 @@ export const makeTasks = (
           yield* sql`UPDATE tasks_adds SET profile = ${p.profile ?? null},
             profile_from = 'download', profile_named = 1, revision = revision + 1
             WHERE key = ${key}`;
-          yield* sql`UPDATE tasks_tasks SET profile = NULL, profile_own = 0, profile_site = 0
+          yield* sql`UPDATE tasks_tasks SET profile = NULL, profile_own = 0, profile_site = 0,
+            profile_line = NULL
             WHERE add_key = ${key} AND profile_site = 1`;
           yield* sql`UPDATE tasks_tasks SET pin = max(pin, ${current}), revision = revision + 1
             WHERE add_key = ${key}`;
         }
+      }
+      if (inheriting) {
+        if (!dry) {
+          yield* sql`UPDATE tasks_adds SET profile_named = 0 WHERE key = ${key}`;
+          yield* followAddU(key);
+        }
+        for (const t of ts) reach.add(t.id);
+        paths.push(["inheritProfile"]);
       }
       if (remembering.length > 0) {
         if (!dry) {
@@ -15940,8 +19745,24 @@ export const makeTasks = (
       // for that task (`taskSize`; ARCHITECTURE.md, Contract and handshake,
       // "A write that takes a list past").  An Accept refused now is that
       // task's skip, out of the write's reach.
-      if (p.accept !== undefined && coverable.length === 0)
-        skipped.push({ code: "no_question", ids: [], path: ["patch", "accept"] });
+      if (p.accept !== undefined) {
+        // Pressed again, one that waits for the database goes on now if it
+        // can: its answer is on its way or stored, so none is given twice, and
+        // one it leaves out is on its way out.
+        const waiting = ts.filter((t) => waitsToWrite(t.id));
+        for (const t of waiting) {
+          reach.add(t.id);
+          if (!dry)
+            yield* writeNow(t.id).pipe(
+              Effect.catchCause((c) =>
+                Cause.hasInterruptsOnly(c) ? Effect.failCause(c) : Effect.void,
+              ),
+            );
+        }
+        if (waiting.length > 0 && covered.length === 0) paths.push(["accept"]);
+        if (coverable.length === 0 && waiting.length === 0)
+          skipped.push({ code: "no_question", ids: [], path: ["patch", "accept"] });
+      }
       if (covered.length > 0) {
         const yes = p.accept?.sizeOk;
         const by = { device: session.device, client: session.client };
@@ -15954,7 +19775,7 @@ export const makeTasks = (
           }
           const again = p.accept?.again === true;
           const mark: Covered = {
-            ...(yes === undefined ? {} : { sizeOk: yes === true ? true : taskSize(c) }),
+            ...(yes === undefined ? {} : { sizeOk: yes === true ? true : c.size }),
             ...(again
               ? { copies: { duplicates: yield* ownDuplicates(t, (yield* addRow(key)) ?? a) } }
               : {}),
@@ -15970,9 +19791,9 @@ export const makeTasks = (
           }
           yield* sql`UPDATE tasks_tasks SET covered = ${JSON.stringify(mark)},
             revision = revision + 1 WHERE id = ${t.id}`;
-          const o = yield* runCovered(t.id);
-          if (o === undefined) yield* reofferU(t.id);
-          if (o?._tag === "skipped")
+          const o = yield* runCovered(t.id).pipe(failOnDefect(t.id));
+          if (o === undefined) yield* orOnceWritable(t.id, reofferU(t.id)).pipe(failOnDefect(t.id));
+          if (o !== undefined && o !== "waits" && o._tag === "skipped")
             skipped.push({
               code: o.code,
               ids: [t.id],
@@ -15988,14 +19809,22 @@ export const makeTasks = (
           Effect.gen(function* () {
             for (const u of left) {
               reach.add(u.id);
-              if (!dry) yield* removeWithAdd(u, session);
+              if (dry) continue;
+              // Cut short, it goes later, if it is unticked still.
+              yield* orOnceWritable(
+                u.id,
+                removeWithAdd(u, session),
+                Effect.flatMap(taskRow(u.id), (now_) =>
+                  now_?.unticked === 1 ? removeWithAdd(now_, session) : Effect.void,
+                ),
+              );
             }
           }),
         );
         // What it started and left out, for the paste's toast: the sizes of
         // the tasks it reached, an Accept refused now leaving its task out.
         if (yield* isPaste(key)) {
-          const started = sumSizes(covered.filter((c) => reach.has(c.t.id)).map(taskSize));
+          const started = sumSizes(covered.filter((c) => reach.has(c.t.id)).map((c) => c.size));
           notes.push(
             noticeOf(
               "paste_downloading",
@@ -16020,9 +19849,30 @@ export const makeTasks = (
         // its look-up went, as a task's own edit may.  `unended` is as read
         // before the write.
         for (const t of unended) yield* lookUpAgain(t, a, session);
-        for (const t of unended) yield* reofferU(t.id);
+        // Beside another choice, which may change what counts as whole, each
+        // is judged again by the choices as they are now.
+        if (switching || moves.length > 0 || (keys.length > 1 && keys.includes("folder")))
+          for (const id of yield* holdingWhole(ts.map((t) => t.id))) yield* noteMove(id);
+        else for (const id of along) yield* noteMove(id, true);
         for (const t of ts) if (t.ended !== null) yield* hub.publish({ type: "task", key: t.id });
-        yield* hub.publish({ type: "add", key });
+        // What a paste's edit stored is the answer: with thousands under it,
+        // bringing each in line takes seconds, so that goes on after it.  Not
+        // the held steps' offers, which a wait sent next goes by, nor the
+        // mark of their change, without which a Pause that overtakes the rest
+        // would keep the sizes known before it.
+        const told = hub.publish({ type: "add", key });
+        if (unended.length <= TOLD_TOGETHER) {
+          for (const t of unended) yield* reofferU(t.id);
+          yield* told;
+        } else {
+          for (const t of unended) {
+            yield* changedNow(t.id);
+            yield* offeredAgain(t.id);
+          }
+          yield* bringInLine("go", unended, advanceU, told, told, (ids) =>
+            hub.publishAll(ids.map((id) => ({ type: "task", key: id }))),
+          );
+        }
       }
       const now_ = (yield* addRow(key)) ?? a;
       return {
@@ -16067,7 +19917,42 @@ export const makeTasks = (
     };
   };
 
-  // A new link to the file whose link stopped working, in the call's slot.
+  // Whether a download offers a new link beside its wait: one that waits for
+  // a link that works, while it is paused or held on what the link last asked
+  // needs, such as a sign-in; one that went on, once that link's site went
+  // quiet, blocked it or asked for a sign-in before new bytes came; and one
+  // whose file the last one given didn't lead to either, failed ones included.
+  // None where its hold offers one itself.
+  const wantsAnotherLink = (
+    t: TaskFacts,
+    wait:
+      | {
+          readonly _tag: string;
+          readonly hold?: { readonly code: string; readonly actions: ReadonlyArray<Obj> };
+        }
+      | undefined,
+  ) =>
+    Effect.gen(function* () {
+      const s = linkStateOf(t);
+      const hold = wait?.hold;
+      if (hold?.actions.some((a) => a["code"] === "new_link") === true) return false;
+      const paused = wait?._tag === "paused";
+      const asks =
+        hold !== undefined &&
+        (["sign_in", "blocked", "page_unread"].includes(hold.code) ||
+          siteAway.has(hold.code as Hold["code"]));
+      const wants =
+        t.ended !== null
+          ? unfound(t)
+          : s.stopped !== undefined
+            ? paused || hold !== undefined
+            : s.waited === true
+              ? asks
+              : s.first === true && (paused || asks);
+      return wants && (yield* takesLink(t));
+    });
+  // A new link to the file whose link stopped working, or was refused, in the
+  // call's slot.
   const newLinkAction = (t: TaskRow) => ({
     code: "new_link",
     message: actionMessage("new_link"),
@@ -16075,8 +19960,9 @@ export const makeTasks = (
     slots: [{ at: ["batch", 0, "patch", "newLink"], need: "link" }],
   });
 
-  // Start over from the new link last refused because its site can't continue
-  // the file (`restartedLink`): what is kept goes, by the person's own press.
+  // Start over from the link last refused, a new one whose site can't continue
+  // the file or its own (`RefusedLink.link`), or from one that leads to another
+  // item now: what is kept goes, by the person's own press.
   const startOverLink = (t: TaskRow) => {
     const call = taskCall(t, { startOver: true });
     return {
@@ -16091,7 +19977,8 @@ export const makeTasks = (
   // again there, by the folder's editability, which a full folder's hold
   // offers as Pick a folder: nothing while it changes now, as while the
   // task holds no file (a step held before its first byte drops what
-  // `begin` fixed); Start over once a downloaded part fixes it; none once
+  // `begin` fixed) or whole ones, which go along (`movable`); Start over once
+  // a downloaded part fixes it; none once
   // it is fixed otherwise, as by delivered media.  Why: a full drive never
   // strands a download only a restart could move.
   const folderRestart = (e: Editable | undefined): Obj | undefined =>
@@ -16102,8 +19989,9 @@ export const makeTasks = (
         : undefined;
 
   // Where each site's sign-in comes from, as the view being built read it.
-  type SourcesOf = (site: string) => FixSource;
-  const exploreOf: SourcesOf = () => ({ _tag: "explore" });
+  // `account`: whether that sign-in works and names an account.
+  type SourcesOf = (site: string) => { readonly source: FixSource; readonly account: boolean };
+  const exploreOf: SourcesOf = () => ({ source: { _tag: "explore" }, account: false });
   // The ways in beside a sign-in's fix that need no Explore, by site
   // (Sign-ins' `offersOf`), as the view being built read them.
   type OffersOf = (site: string) => ReadonlyArray<Obj>;
@@ -16120,7 +20008,7 @@ export const makeTasks = (
     sources: SourcesOf,
   ) => {
     const site = String(params["site"]);
-    const source = sources(site);
+    const { source } = sources(site);
     const other =
       code === "sign_in_other_account" && source._tag === "explore"
         ? sites().rules.otherAccountOf(site)
@@ -16231,12 +20119,14 @@ export const makeTasks = (
   // Rework of the media from the delivered file: Embed now sets the
   // subtitles to be embedded; Cut again and a done task's edit need nothing
   // set (ARCHITECTURE.md, Library, "Rework remakes").
+  // `choices`: those it says with it, a Rework's own subtitle choices.
+  const reworkPatch = (choices: Obj = {}) => ({
+    ...(Object.keys(choices).length === 0 ? {} : { choices }),
+    retry: true,
+    rework: ["media"],
+  });
   const reworkAction = (t: TaskRow, choices?: Obj) => {
-    const call = taskCall(t, {
-      ...(choices === undefined ? {} : { choices }),
-      retry: true,
-      rework: ["media"],
-    });
+    const call = taskCall(t, reworkPatch(choices));
     return {
       code: "rework",
       params: { output: "media" },
@@ -16245,14 +20135,57 @@ export const makeTasks = (
       call,
     };
   };
-  // The choice that turns each extra on.
+  // The choice that turns each extra on, in the order Don't make lists them.
   const extraChoice: { readonly [output: string]: string } = {
     subtitles: "extras.subtitles",
     thumbnail: "extras.thumbnail",
     description: "extras.description",
     metadata: "extras.nfo",
+    lyrics: "extras.lyrics",
+    transcript: "extras.transcript",
     list_files: "extras.listFiles",
   };
+  // Don't make {output}: one for each extra a task still makes whose choice
+  // is on, the edit that turns that choice off, offered while the edit
+  // changes it now.  A subtitle track of each language is one output, so one
+  // action drops them all.  A task whose end is decided takes none, nor a
+  // look-up's task still waiting quietly, whose paste's Download decides its
+  // extras; nor an extra the task's result already has, which a Retry finds
+  // had.
+  const dropExtras = (
+    t: TaskFacts,
+    f: Facts,
+    w: Work | undefined,
+    editable: (key: string) => Editable | undefined,
+  ) =>
+    Effect.gen(function* () {
+      if (offParts.actions.has("drop_extra")) return [];
+      if (w === undefined || !live(f) || f.quiet === true) return [];
+      const coming = w.outputs.filter((x) => stillComes(w, x));
+      const had = new Set<string>();
+      if (coming.length > 0 && t.epoch > 1)
+        for (const r of yield* sql<{ result: string }>`
+          SELECT DISTINCT result FROM tasks_outputs
+          WHERE task = ${t.id} AND output = 'media' AND result IS NOT NULL`)
+          for (const o of yield* library.outputsOf(r.result, false))
+            had.add(outKey(o.output, o.part));
+      const outputs = new Set<string>(
+        coming.filter((x) => !had.has(outKey(x.o.output, x.o.part))).map((x) => x.o.output),
+      );
+      return Object.entries(extraChoice).flatMap(([output, key]): ReadonlyArray<Obj> => {
+        if (!outputs.has(output) || w.plan.choices[key]?.value !== true) return [];
+        const now = editable(key)?.code;
+        if (now !== "stops_step" && now !== "changes_now") return [];
+        return [
+          {
+            code: "drop_extra",
+            params: { output },
+            message: english(actionEntry("drop_extra"), { output }),
+            call: taskCall(t, { choices: { [key]: false } }),
+          },
+        ];
+      });
+    });
   // A notice's fixes: Download again for a duplicate; rework for what the
   // pass went without or SponsorBlock lacked, and for a rework that failed,
   // or Download again for one the delivered file refused; for an extra not
@@ -16273,9 +20206,20 @@ export const makeTasks = (
     plan: Plan,
     size?: Size,
     again?: (over: Obj) => Obj,
+    everyTrack?: Obj,
   ): ReadonlyArray<Obj> => {
     const ended = t.ended !== null;
     switch (code) {
+      case "one_sound_track":
+        return everyTrack === undefined
+          ? []
+          : [
+              {
+                code: "extract_all_tracks",
+                message: actionMessage("extract_all_tracks"),
+                call: everyTrack,
+              },
+            ];
       // Add the channel's videos: a channel never falls back to its Videos
       // tab by itself.  When the tab filter alone turned its entries away,
       // and that filter is not the user's but Music's Automatic Releases or
@@ -16397,6 +20341,7 @@ export const makeTasks = (
             ]
           : [];
       case "duplicate":
+      case "copy_had":
         return [verbAction("download_again", t)];
       case "rework_not_made":
         return (params["reason"] as Obj | undefined)?.["code"] === "rework_refused"
@@ -16433,9 +20378,21 @@ export const makeTasks = (
       case "extra_not_made": {
         const output = String(params["output"] ?? "");
         const key = extraChoice[output];
-        // Nothing makes an extra for a result the user deleted.
-        if (key === undefined || (params["reason"] as Obj | undefined)?.["code"] === "deleted")
+        const reason = (params["reason"] as Obj | undefined)?.["code"];
+        // Nothing makes an extra for a result the user deleted.  A site that
+        // had no captions to make a transcript from is asked again by the
+        // result's Make a transcript.
+        if (
+          key === undefined ||
+          reason === "deleted" ||
+          reason === "no_captions" ||
+          reason === "no_spoken_captions" ||
+          // Its Retry would ask for the other item's.
+          reason === "leads_elsewhere"
+        )
           return [];
+        // The song itself offers to look its lyrics up again.
+        if (output === "lyrics" && t.rework !== null) return [];
         // A cover the pass went without is made again by rework.
         if (output === "thumbnail" && plan.choices[key]?.value !== true)
           return plan.choices["embed.cover"]?.value === true ? [reworkAction(t)] : [];
@@ -16489,15 +20446,28 @@ export const makeTasks = (
     readonly folder?: { readonly value: string; readonly restart: Obj };
     readonly add: AddRow;
   }
-  const pickHeld = (t: TaskRow, c: HoldCtx) =>
-    c.folder === undefined ? [] : [pickFolder(t, c.folder.value, c.folder.restart)];
+  // Beside a Start over it says Retry, which takes the files along instead
+  // where they can go by the time it is pressed, as once their drive is back.
+  const pickHeld = (t: TaskRow, c: HoldCtx) => {
+    if (c.folder === undefined) return [];
+    const { value, restart } = c.folder;
+    return [pickFolder(t, value, restart["startOver"] === true ? { retry: true, ...restart } : {})];
+  };
   // The sign-in a wait offers where one may get past it too.
+  // One signed in already is offered another account's instead: Try now and
+  // Retry go on with the one there is.
+  const signInAnew = (p: Obj, sources: SourcesOf) =>
+    signInAction(
+      sources(String(p["site"])).account ? "sign_in_other_account" : "sign_in",
+      p,
+      sources,
+    );
   const signInToo = (p: Obj, t: TaskRow, c: HoldCtx) =>
     p["signIn"] !== true
       ? []
       : c.off.has(String(p["site"]))
         ? [turnOnSignIn(p, t, false)]
-        : [signInAction("sign_in", p, c.sources), ...c.offers(String(p["site"]))];
+        : [signInAnew(p, c.sources), ...c.offers(String(p["site"]))];
   const holdFixes: {
     readonly [code in keyof typeof holds]: (p: Obj, t: TaskRow, c: HoldCtx) => ReadonlyArray<Obj>;
   } = {
@@ -16507,10 +20477,12 @@ export const makeTasks = (
     // but where only a source that knows its browser helps.
     sign_in: (p, t, c) => {
       const site = String(p["site"]);
-      if (c.off.has(site)) return [turnOnSignIn(p, t, false)];
+      // An expired link is likelier than a file only accounts see.
+      const link = refusedLinks.has(p["why"]) ? [newLinkAction(t)] : [];
+      if (c.off.has(site)) return [...link, turnOnSignIn(p, t, false)];
       if (p["why"] === "user_agent") return [signInAction("sign_in", p, exploreOf)];
       const fixes =
-        p["why"] === "refused"
+        p["why"] === "refused" || p["why"] === "link_refused_signed_in"
           ? [
               signInAction("sign_in", p, c.sources),
               signInAction("sign_in_other_account", p, c.sources),
@@ -16523,7 +20495,7 @@ export const makeTasks = (
                   signInAction("sign_in_other_account", p, c.sources),
                 ]
               : [signInAction("sign_in", p, c.sources)];
-      return [...fixes, ...c.offers(site)];
+      return [...link, ...fixes, ...c.offers(site)];
     },
     // Try now, the task's own action, comes first; a sign-in is the smaller
     // choice.  A user's own downloader is theirs to update or give up.
@@ -16579,8 +20551,14 @@ export const makeTasks = (
     pacing: none,
     looking_up: none,
     backoff: none,
+    drive_error: none,
+    // For one that never ends another download's write, as a share that died
+    // may not.  While it writes this one's own file, another folder would throw
+    // that file away.
+    drive_writing: (_p, t, c) => (savesOwn(t.id) ? [] : pickHeld(t, c)),
     no_answer: showRoute,
     failing: none,
+    site_failing: none,
     // A site that refuses whoever isn't signed in may read as one that
     // refuses the network.  Whether Sites tried the account by itself or not
     // (ARCHITECTURE.md, Failures, "A bare refusal tries the sign-in once"),
@@ -16657,6 +20635,20 @@ export const makeTasks = (
         .pipe(Effect.orDie),
       (rows) => rows.filter((t) => aboutOf(parse(t.failure_params)).about === tool),
     );
+  // Their ids, and whether an action's remake is among them.
+  interface ToolFailures {
+    readonly ids: ReadonlySet<string>;
+    readonly remakes: boolean;
+  }
+  const failuresOf = (tool: string) =>
+    keptPerData(
+      (asked) => asked.failedBy,
+      tool,
+      Effect.map(toolFailedBy(tool), (held): ToolFailures => ({
+        ids: new Set(held.map((t) => t.id)),
+        remakes: held.some(remakes),
+      })),
+    );
   // Fix `a`'s set of a tool's failures, for a tool fix: the tasks it holds,
   // and the positions in `a`'s batch whose set holds an action's remake,
   // which its Retry runs again (`DeleteFacts`): its second, when the tool
@@ -16664,12 +20656,9 @@ export const makeTasks = (
   const toolSetOf = (a: Obj) =>
     Effect.gen(function* () {
       if (!toolFixes.has(String(a["code"])))
-        return { ids: new Set<string>(), remaking: new Set<number>() };
-      const held = yield* toolFailedBy(String((a["params"] as Obj | undefined)?.["tool"]));
-      return {
-        ids: new Set(held.map((t) => t.id)),
-        remaking: new Set(held.some(remakes) ? [toolSetAt] : []),
-      };
+        return { ids: new Set<string>() as ReadonlySet<string>, remaking: new Set<number>() };
+      const held = yield* failuresOf(String((a["params"] as Obj | undefined)?.["tool"]));
+      return { ids: held.ids, remaking: new Set(held.remakes ? [toolSetAt] : []) };
     });
   // Fix `a` sent as `call`: its marks (`deletesMarkOver`) and `count`,
   // how many tasks it reaches: `named`, the tasks its batch names apart
@@ -16678,7 +20667,8 @@ export const makeTasks = (
   // a remake again.
   const fixMarks = (a: Obj, call: Obj, named: Iterable<string>, remaking: Iterable<number>) =>
     Effect.map(toolSetOf(a), (set) => {
-      const count = new Set([...named, ...set.ids]).size;
+      const apart = new Set([...named].filter((id) => !set.ids.has(id)));
+      const count = set.ids.size + apart.size;
       return {
         count,
         marks: deletesMarkOver(call, count, {
@@ -16752,6 +20742,7 @@ export const makeTasks = (
           { ref: { _tag: "setting", key: `tools.${f.tool}` }, patch: { value: f.path } },
           f.tool,
         ),
+        confirm: true,
       }));
   // A site's sign-in mode to Auto and the task's Retry, in one edit.
   // A failed task's retries it too; a waiting one goes on by itself once
@@ -16781,7 +20772,7 @@ export const makeTasks = (
   // An answer a sign-in may change, where none was tried: Retry, the task's
   // own verb, goes on signed in once there is one.
   const signInHere: Fixes = (p, t, _plan, off, src, offers) =>
-    off ? [turnOnSignIn(p, t)] : [signInAction("sign_in", p, src), ...offers(String(p["site"]))];
+    off ? [turnOnSignIn(p, t)] : [signInAnew(p, src), ...offers(String(p["site"]))];
   // The failures whose fixes are sign-in fixes, which follow the site's mode
   // and where its sign-in comes from: each is read with both, and told when
   // either changes (`fixesChanged`).
@@ -16806,6 +20797,7 @@ export const makeTasks = (
     wrong_kind: none, // take_kind: not built
     filtered_out: (p, t) => [unsetFilters(t, (p["filters"] ?? []) as ReadonlyArray<string>)],
     gone: none, // check_again: the task's own verb (verbs.ts)
+    leads_elsewhere: (_p, t) => [startOverLink(t)],
     not_read: none, // retry is the task's verb
     host_not_found: none, // retry is the task's verb
     unsupported_link: none,
@@ -16813,6 +20805,8 @@ export const makeTasks = (
     pick_folder: folderPick,
     folder_not_shared: folderPick,
     folder_never_shared: folderPick,
+    drive_failed: folderPick,
+    file_too_big: folderPick,
     no_downloader_on_route: none,
     // The tools folder too, for an antivirus exclusion.
     tool_blocked: setUpAgainOrShow,
@@ -16832,6 +20826,7 @@ export const makeTasks = (
     streamed_only: none, // retry is the task's verb
     token_sign_in_not_supported_yet: none,
     password_needed: none, // a choice that takes one: not built
+    embedded_only: none, // that page's link is a new download
     reddit_list_refused: none,
     share_not_followed: none,
     no_files: none,
@@ -16849,21 +20844,16 @@ export const makeTasks = (
     section_no_part: (_p, t) => [downloadWhole(t)],
     link_not_recognized: none,
     engine_error: none,
+    kept_failing: none, // retry is the task's verb
     conversion_failed: (_p, t) => [keepUnconverted(t)],
     short_output: none, // retry is the task's verb
     action_no_change: none,
+    no_speech: none,
     source_changed: none,
     result_split: none,
     // Find it on the result the action reads, then Retry; or the item again.
     source_not_found: (p) => [
-      {
-        code: "find_it",
-        message: actionMessage("find_it"),
-        call: {
-          _tag: "edit",
-          batch: [{ ref: { _tag: "result", id: String(p["result"]) }, patch: { locate: {} } }],
-        },
-      },
+      findIt(String(p["result"])),
       {
         code: "download_again",
         message: actionMessage("download_again"),
@@ -16893,6 +20883,12 @@ export const makeTasks = (
       actions: on !== undefined ? (h.tryNow ? [] : on.actions) : holdFixes[h.code](h.params, t, c),
     };
   };
+
+  // Another folder would throw away the file a running step's drive is writing.
+  const againView = (h: Hold, t: TaskRow, c: HoldCtx) => ({
+    ...holdView(h, t, c),
+    ...(h.code === "drive_writing" ? { actions: [] } : {}),
+  });
 
   const editableView = (e: Editable) => ({
     ...e,
@@ -17077,14 +21073,32 @@ export const makeTasks = (
     });
   const ownSummaryOf = (t: TaskRow, o: SiteOffer | undefined) =>
     Effect.gen(function* () {
-      // An action on a result says which, and what it does to it.
-      const acting = resultOf(t);
-      if (acting !== undefined && o !== undefined) {
+      // An action on a result says which, and what it does to it; so does a
+      // task that only adds to its result what its link has.
+      const adding = addsToOf(t);
+      const acting = resultOf(t) ?? adding;
+      // One that adds asks its link first, and until that answers is known by
+      // what the library has of its item.
+      const about =
+        o ??
+        (adding === undefined
+          ? undefined
+          : yield* Effect.flatMap(library.itemOfResult(adding), (item) =>
+              item === undefined ? Effect.succeed(undefined) : library.known(item),
+            ));
+      if (acting !== undefined && about !== undefined) {
         const a = yield* addRow(t.add_key);
-        // A remake in place rewrites no stream, whatever its choices ask for.
-        const did = remakes(t) ? [] : didOf(Object.entries(parse<Obj>(a?.choices ?? null) ?? {}));
+        // A remake in place rewrites no stream, whatever its choices ask for;
+        // one that adds makes the transcript, the one thing a link has that a
+        // result may lack (`addsOnly`), its pinned kind no extraction.
+        const did =
+          adding !== undefined
+            ? ["make_transcript"]
+            : remakes(t)
+              ? []
+              : didOf(Object.entries(parse<Obj>(a?.choices ?? null) ?? {}));
         return {
-          ...summaryOf(o.link, o.catalog, undefined, t.item_site ?? ""),
+          ...summaryOf(about.link, about.catalog, undefined, t.item_site ?? ""),
           of: [{ _tag: "result" as const, id: acting }],
           ...(did.length === 0 ? {} : { did }),
         };
@@ -17216,7 +21230,9 @@ export const makeTasks = (
         x === "subtitles" ||
         x === "thumbnail" ||
         x === "description" ||
-        x === "metadata",
+        x === "metadata" ||
+        x === "transcript" ||
+        x === "lyrics",
     ),
     ...(o.vr === undefined ? {} : { vr: o.vr }),
     ...offerTimeline(o),
@@ -17533,7 +21549,12 @@ export const makeTasks = (
         const t = c === undefined ? undefined : yield* taskRow(c.task);
         if (c === undefined || t === undefined) return [];
         const es = yield* lists.listedEntries(c, entries && new Set(entries));
+        // An entry the person has offers a done download's own actions on its file.
+        const pathOf = yield* library.pathsOf(es.flatMap((e) => e.hadBy ?? []));
+        const open = english(actionEntry("open_file"), {});
         return es.map((e) => {
+          const has = e.hadBy;
+          const at = has && pathOf(has);
           const by = makerOf({ ...e.catalog, title: e.catalog?.title ?? e.title });
           return {
             _tag: "listed",
@@ -17541,7 +21562,30 @@ export const makeTasks = (
             revision: String(t.revision),
             message: e.title ?? e.leadsTo.id,
             notices: [],
-            actions: [],
+            actions:
+              has === undefined || at === undefined
+                ? []
+                : [
+                    ...(has.opens
+                      ? [
+                          {
+                            code: "open_file",
+                            message: open,
+                            call: {
+                              _tag: "edit",
+                              batch: [
+                                { ref: { _tag: "result", id: has.result }, patch: { open: true } },
+                              ],
+                            },
+                          },
+                        ]
+                      : []),
+                    {
+                      code: "show_folder",
+                      params: { path: at },
+                      message: english(actionEntry("show_folder"), { path: at }),
+                    },
+                  ],
             list: e.list,
             numbers: numbersView(e.numbers),
             position: e.position,
@@ -17649,7 +21693,16 @@ export const makeTasks = (
         const r: LayerReader = { profile, pin };
         const s = yield* settings.layers(r.profile, pin);
         const layers = forEntry(yield* entryListLayers(d.walk.task, s, a, r), d.walk.task);
-        return { layers, pin, profile };
+        const reads = own ?? walker;
+        const line =
+          a !== undefined &&
+          reads !== undefined &&
+          !picked(reads, a) &&
+          lineFor(
+            yield* settings.linkLines(a.device ?? undefined),
+            linkAtOf({ _tag: "link", url: d.link }),
+          ).profile === profile;
+        return { layers, pin, profile, ...(line ? { line } : {}) };
       }),
     addOf: (key) =>
       Effect.map(addRow(key), (a) =>
@@ -17657,7 +21710,9 @@ export const makeTasks = (
           ? undefined
           : {
               profile: a.profile,
-              ...(a.choices === null ? {} : { choices: parse<Obj>(a.choices)! }),
+              ...(nonEmpty(parse<Obj>(a.choices)) === undefined
+                ? {}
+                : { choices: parse<Obj>(a.choices)! }),
             },
       ),
     duplicatesOf: (walkTask, add, kept) =>
@@ -17683,7 +21738,7 @@ export const makeTasks = (
                   pin,
                 }),
                 undefined,
-                { homes: env.homes, home: env.home },
+                { homes: env.homes, home: env.home, off: offParts },
               )
             : yield* planOf(t, a);
         const duplicates = plan.choices["duplicates"]?.value as Duplicates | undefined;
@@ -17703,7 +21758,7 @@ export const makeTasks = (
         const s = r.state;
         if (s._tag === "queued" || s._tag === "active") return { _tag: s._tag };
         if (s._tag !== "done") return s;
-        const duplicate = (r.notices as ReadonlyArray<Obj>).find((n) => n["code"] === "duplicate");
+        const duplicate = (r.notices as ReadonlyArray<Obj>).find((n) => isDuplicate(n["code"]));
         return duplicate === undefined ? s : { ...s, duplicate };
       }),
     duplicates: (ids) => endedDuplicates(ids),
@@ -17758,21 +21813,28 @@ export const makeTasks = (
         return out;
       },
     );
-  // The size each finished task's record gives its result (`result.size`); one with none is absent.
-  const sizesMade = (tasks: ReadonlyArray<Pick<TaskFacts, "id" | "state">>) =>
+  // The result each of these tasks' records shows, the newest it made, and its
+  // size; a task that made none is absent.
+  const newestMade = (tasks: ReadonlyArray<string>) =>
     Effect.gen(function* () {
-      const made = yield* resultsMade(tasks.filter((t) => t.state === "done").map((t) => t.id));
+      const made = yield* resultsMade(tasks);
       const sizes = yield* library.sizesOf([...made.values()].flat());
-      const out = new Map<string, number>();
+      const out = new Map<string, { readonly result: string; readonly size: number | null }>();
       // `sizesOf` gives them newest first.
       const newest = new Map([...sizes.keys()].map((id, i) => [id, i]));
       for (const [task, results] of made) {
         const first = results.toSorted((a, b) => newest.get(a)! - newest.get(b)!)[0]!;
-        const size = sizes.get(first);
-        if (size != null) out.set(task, size);
+        out.set(task, { result: first, size: sizes.get(first) ?? null });
       }
-      return out as ReadonlyMap<string, number>;
+      return out as ReadonlyMap<string, { readonly result: string; readonly size: number | null }>;
     });
+  // The size each finished task's record gives its result (`result.size`); one with none is absent.
+  const sizesMade = (tasks: ReadonlyArray<Pick<TaskFacts, "id" | "state">>) =>
+    Effect.map(
+      newestMade(tasks.filter((t) => t.state === "done").map((t) => t.id)),
+      (made): ReadonlyMap<string, number> =>
+        new Map([...made].flatMap(([id, { size }]) => (size === null ? [] : [[id, size]]))),
+    );
   // The size of what each row's finished tasks made, added up; none for a row that made nothing.
   const sizesTogether = (rows: ReadonlyArray<Pick<FinishedRow, "id" | "whole">>) =>
     Effect.map(sizesMade(rows.flatMap((r) => r.whole)), (sizes) => {
@@ -17809,7 +21871,8 @@ export const makeTasks = (
       const q = yield* queueRow;
       const offerOf = parse<Offer>(t.offer);
       const plan = yield* planOf(t, a, offerOf);
-      const ctx = yield* ctxOf(t);
+      const w = yield* workOf(t, { a, offer: offerOf, plan });
+      const ctx = yield* ctxOf(t, { have: { a, plan, w } });
       const older = t.ended === null ? (yield* olderOf(t, a)).older : [];
       const pin = yield* settings.currentPin;
       const outs = yield* delivered(t.id, t.epoch);
@@ -17820,7 +21883,6 @@ export const makeTasks = (
           ? undefined
           : yield* library.newestOf((yield* resultsMade([t.id])).get(t.id) ?? []);
       const d = dispatcher();
-      const w = yield* workOf(t);
       const next = yield* nextSteps(t, w);
       const kept = yield* lists.decisionOf(t.id);
       const decision = kept === undefined ? undefined : yield* entries.decisionView(kept);
@@ -17837,14 +21899,14 @@ export const makeTasks = (
       }
       const restart =
         t.ended === null ? folderRestart(editabilityOf(stateOf(t), "folder", ctx)) : undefined;
-      // The plan's folder, not the hold's path, which may be the work folder.
+      // The plan's folder, not the hold's path, which may be another step's.
       // Where each site a sign-in fix below is about gets its sign-in,
       // looked at only for a task that has such a fix.
       const holds = refs.flatMap((ref) => [d.lastHold(ref), againOf(ref)]);
       const signInFixes =
         holds.some((h) => h !== undefined && offersSignIn(h)) ||
         (t.failure_code !== null && signInFailures.has(t.failure_code));
-      const fixSources = new Map<string, FixSource>();
+      const fixSources = new Map<string, ReturnType<SourcesOf>>();
       const fixOffers = new Map<string, ReadonlyArray<Obj>>();
       if (signInFixes)
         for (const site of new Set(
@@ -17854,10 +21916,13 @@ export const makeTasks = (
             ...holds.map((h) => (h?.params as Obj | undefined)?.["site"]),
           ].filter((x): x is string => typeof x === "string"),
         )) {
-          fixSources.set(site, yield* signIns.fixSourceOf(site));
+          fixSources.set(site, {
+            source: yield* signIns.fixSourceOf(site),
+            account: yield* signIns.withAccount(site),
+          });
           fixOffers.set(site, yield* signIns.offersOf(site));
         }
-      const sources: SourcesOf = (site) => fixSources.get(site) ?? { _tag: "explore" };
+      const sources: SourcesOf = (site) => fixSources.get(site) ?? exploreOf(site);
       const offers: OffersOf = (site) => fixOffers.get(site) ?? [];
       const off = new Set<string>();
       for (const h of holds)
@@ -17891,14 +21956,16 @@ export const makeTasks = (
         const hold = d.lastHold(ref);
         // Sites runs every step but Media's and the delivery.
         const byMedia = kind === "pass" || kind === "split";
-        const bySites = !byMedia && kind !== "output" && kind !== "deliver";
+        const bySites = !byMedia && kind !== "output" && kind !== "move" && kind !== "deliver";
         const progress =
           byMedia || kind === "output"
             ? media().progressOf(ref)
             : bySites
               ? (sites().progressOf(ref) ??
                 (kind === "fetch" ? keptProgress(w?.fetchKept) : undefined))
-              : undefined;
+              : kind === "move"
+                ? moveProgress(t.id)
+                : undefined;
         const attempt = bySites ? sites().attemptOf(ref) : undefined;
         const tried = bySites ? sites().triedOf(ref) : [];
         const again = againOf(ref);
@@ -17907,17 +21974,21 @@ export const makeTasks = (
           : undefined;
         const encoder =
           kind === "pass" ? (media().encoderOf(ref) ?? w?.passShown?.encoder) : undefined;
-        // A conversion names what it makes: the plan's codec and, for a
+        // A conversion names what it makes: the plan's codec, or for a cap
+        // alone the one Media chose, and, for a
         // video, the file its end recorded, else the one Media chose for the
         // running pass (it may replace an Automatic choice), else the one the
         // plan expects.
         const into = w?.passEnd?.container ?? media().containerOf(ref) ?? plan.expected;
+        const makes =
+          plan.convert?.to ?? media().codecOf(ref) ?? w?.passShown?.codec ?? plan.converted?.codec;
         const converts =
-          kind !== "pass" || op !== "convert_picture" || plan.convert === undefined
+          kind !== "pass" || op !== "convert_picture" || makes === undefined
             ? {}
             : {
-                to: plan.convert.to,
+                to: makes,
                 ...(plan.made === "video" && into !== undefined ? { into } : {}),
+                ...(media().secondRunOf(ref) ? { secondRun: true as const } : {}),
               };
         const state =
           status === "done"
@@ -17949,6 +22020,7 @@ export const makeTasks = (
           ...(part === undefined ? {} : { part }),
           ...(kind === "probe" ||
           kind === "segments" ||
+          kind === "lyrics" ||
           kind === "fetch" ||
           kind === "subtitles" ||
           kind === "thumbnail"
@@ -17966,7 +22038,7 @@ export const makeTasks = (
           ...(attempt === undefined ? {} : { attempt }),
           ...(tried.length === 0 ? {} : { tried }),
           ...(hold === undefined || running ? {} : { hold: holdView(hold, t, held) }),
-          ...(again === undefined ? {} : { again: holdView(again, t, held) }),
+          ...(again === undefined ? {} : { again: againView(again, t, held) }),
           ref,
           // A rework's steps all feed the media.
           main:
@@ -17975,6 +22047,7 @@ export const makeTasks = (
             name === w?.main?.step ||
             kind === "pass" ||
             kind === "split" ||
+            kind === "move" ||
             kind === "deliver",
         };
       };
@@ -17991,7 +22064,8 @@ export const makeTasks = (
       const allDelivered = deliveredDone && allOwnDelivered;
       // Where a failed task stopped: the first step not done.
       const mainKind: StepKey =
-        w?.main?.step ?? (plan.made === "subtitles" ? "subtitles" : "fetch");
+        w?.main?.step ??
+        (plan.made === "subtitles" || plan.made === "transcript" ? "subtitles" : "fetch");
       const failedAt: StepKey = !probeDone
         ? "probe"
         : !mainDone
@@ -18032,7 +22106,7 @@ export const makeTasks = (
           ...(attempt === undefined ? {} : { attempt }),
           ...(tried.length === 0 ? {} : { tried }),
           ...(hold === undefined || running ? {} : { hold: holdView(hold, t, held) }),
-          ...(again === undefined ? {} : { again: holdView(again, t, held) }),
+          ...(again === undefined ? {} : { again: againView(again, t, held) }),
           ref: x.ref,
           main: true,
         };
@@ -18094,6 +22168,9 @@ export const makeTasks = (
                       ],
                 ),
               ),
+              ...(next.includes("move") || copying.has(t.id)
+                ? [stepView("move", "open", ["media"])]
+                : []),
               ...(w === undefined || w.needsPass
                 ? [stepView("pass", passDone ? "done" : "open", ["media"])]
                 : []),
@@ -18110,7 +22187,12 @@ export const makeTasks = (
       const state = stateOf(t);
       // A probe in the question lane passes the queue's pause, as does a
       // walk while its question holds it.
-      const tq = yield* questionOfTask(t, a, plan, true);
+      const open = yield* questionOfTask(t, a, plan, true);
+      // One its add's Download has answered stays pending until that answer is
+      // written (`runCovered`), which takes it away or is refused: shown open
+      // in between, it would ask a person or an agent what is decided already.
+      const answered = coveredAccept(t.covered, open?.asked) !== undefined;
+      const tq = answered ? asPending(open!) : open;
       const shown = yield* pauseShown(t, a, q);
       const lane: Lane =
         tq?.list !== undefined && t.want !== "now"
@@ -18329,12 +22411,7 @@ export const makeTasks = (
         headed: t.headed === 1,
         started: state === "active",
         lane,
-        // A question its add's Download answers asks no one (`coveredAccept`).
-        asks: !asks
-          ? undefined
-          : wait._tag === "question" && coveredAccept(t.covered, asked) === undefined
-            ? "person"
-            : "no one",
+        asks: !asks ? undefined : wait._tag === "question" ? "person" : "no one",
         held:
           state === "failed"
             ? { needsPerson: true, troubled: troubleOf(stateForm as Obj) }
@@ -18466,7 +22543,35 @@ export const makeTasks = (
                 ...(hadHere === 0 ? {} : { had: hadHere }),
               },
             };
-      const name = taskNameOf(summary, t);
+      // A new link that took its own one's place is its link now, but in an
+      // open paste, whose rows clients tell by the link pasted.
+      const moved = linkStateOf(t).link !== undefined && t.quiet !== 1;
+      const input = moved ? { ...inputShown(t), url: linkNow(t) } : inputShown(t);
+      const name = taskNameOf(summary, moved ? { ...t, input: JSON.stringify(input) } : t);
+      const lead = leadOutput(summary);
+      // The result a transcript's own task added to, and the file it made
+      // there: none where only a later task made one after all.
+      const beside = lead === "transcript" && state === "done" ? addsToOf(t) : undefined;
+      const text =
+        beside !== undefined &&
+        outs.some((o) => o.output === "transcript" && o.state === "delivered")
+          ? yield* library.transcriptFile(beside)
+          : undefined;
+      // Its Download again makes the text again beside the download, so only
+      // while that is there and the text isn't.
+      const remakable =
+        beside !== undefined &&
+        (text === undefined || text.state === "not_found") &&
+        (yield* library.newestOf([beside]))?.state === "present";
+      // The file it made, while it is there.
+      const leads =
+        lead === "transcript"
+          ? text?.state === "present"
+            ? text.path
+            : undefined
+          : made?.state === "present"
+            ? resultFiles.find((f) => f.output === "media")?.path
+            : undefined;
       // A done list's own downloads may still go on.
       const said =
         state === "failed"
@@ -18482,113 +22587,153 @@ export const makeTasks = (
       const ownLimit = onAdd ? a.speed_limit : t.speed_limit;
       const followed = speedLimitOf(t, a);
       const limitedLater = sites().limitedLater(stepRef(t, "fetch"), followed?.limit);
+      const lines = picked(t, a) ? yield* settings.linkLines(a.device ?? undefined) : undefined;
+      const line = yield* lineOfTask(t, a, lines);
       const facts = factsOf(t, a, q, {
         older: older.length > 0,
         tryable: t.ended === null && tryable(t),
         ownStepRuns: ownStepRuns(t),
       });
       const taskFacts = { ...facts, pausedBy: shown(facts.pausedBy) };
-      const resumes = taskFacts.pausedBy === "add" ? yield* heldByAdd(a) : undefined;
-      const offered = yield* followNamed(
-        t,
-        actionsOfTask(
+      const resumes = taskFacts.pausedBy === "add" ? yield* heldCount(a.key) : undefined;
+      const offered = [
+        ...(yield* followNamed(
           t,
-          a,
-          q,
-          taskFacts,
-          pin,
-          resumes,
-          heldRemake,
-          yield* losesFiles(t, ctx.files),
-        ),
-      );
+          actionsOfTask(
+            t,
+            a,
+            q,
+            taskFacts,
+            pin,
+            resumes,
+            heldRemake,
+            yield* losesFiles(t, ctx.files),
+          ),
+        )),
+        ...(yield* dropExtras(t, taskFacts, w, (k) => editabilityOf(state, k, ctx))),
+      ];
       // Once nothing of a list its downloads stand for is to come, its Remove
       // takes the finished ones it stands for, as its row's does (`finishedRow`),
       // rather than leave each a row of its own.
       const listRemove = ofRow.length === 0 ? undefined : removeFinishedUnder(t.id, ofRow.length);
       const ownActs =
-        listRemove === undefined
-          ? offered
-          : offered.map((x) => (x["code"] === "remove" ? listRemove : x));
-      const underActs = adds && t.ended !== null ? yield* actionsUnder(t.id, pin) : [];
+        listRemove !== undefined
+          ? offered.map((x) => (x["code"] === "remove" ? listRemove : x))
+          : lead === "transcript" && state === "done" && !remakable
+            ? offered.filter((x) => x["code"] !== "download_again")
+            : offered;
+      const goingUnder = adds && t.ended !== null ? yield* actionsUnder(t.id, pin) : [];
+      const toRemake = yield* remakeAsked(t, a);
+      const heldRemakeOf =
+        toRemake !== undefined && (yield* remakingOf(toRemake.result, t.id)) !== undefined;
+      // A notice's own Rework makes what its choices ask for too, so it says
+      // the subtitles they chose.
+      const withAsked = <A extends object>(x: A): A => {
+        const says = toRemake?.refused === undefined ? toRemake?.says : undefined;
+        if (says === undefined) return x;
+        const patch = (x as Obj as { call: { batch: ReadonlyArray<{ patch: Obj }> } }).call
+          .batch[0]!.patch;
+        return { ...x, ...reworkAction(t, { ...(patch["choices"] as Obj | undefined), ...says }) };
+      };
+      const noticed = yield* Effect.forEach(ns, (n) =>
+        Effect.gen(function* () {
+          const params = JSON.parse(n.params) as Obj;
+          // Download the rest's size, read from the list's walk; unknown
+          // where the walk can't be read, so the client asks.
+          const size =
+            n.code !== "kept_first"
+              ? undefined
+              : pausedSize(
+                  walk === undefined
+                    ? ({ known: false, ask: true } as const)
+                    : yield* lists.restSize(walk, params["entry"] as string | undefined),
+                  addsPaused(t, a, false),
+                );
+          const layers =
+            n.code !== "nothing_kept"
+              ? undefined
+              : yield* againLayers(t, a, {
+                  add: addLayerRead(a),
+                  task: yield* storedLayerOf(t.id, t),
+                });
+          const again =
+            layers === undefined
+              ? undefined
+              : (over: Obj) => listAgainCall(t, a, layers, plan.libraryType, over);
+          const everyTrack =
+            n.code === "one_sound_track" ? yield* everyTrackCall(t, a, plan) : undefined;
+          return {
+            ...coded(notices, n.code, params),
+            id: n.id,
+            cause: noticeCause(n.code, params),
+            at: rfc3339(n.at),
+            actions: noticeActions(n.code, params, t, plan, size, again, everyTrack)
+              .map(holdRestart)
+              .map((x) => (x.code === "rework" ? withAsked(x) : x)),
+          };
+        }),
+      );
+      // Beside such a notice, it is offered there alone.
+      const noticeRemakes =
+        toRemake?.refused === undefined &&
+        noticed.some((n) => n.actions.some((x) => x.code === "rework"));
+      const underActs =
+        // One tried again, that failed before its list was heard, takes no limit.
+        goingUnder.length > 0 && isListTask(t)
+          ? [
+              ...goingUnder,
+              taskAction(limitsSpeed, t, pin),
+              ...(editabilityOf(state, "folder", ctx)?.code === "changes_now"
+                ? [taskAction(changesFolder, t, pin)]
+                : []),
+            ]
+          : goingUnder;
       return {
         _tag: "task",
         ref: { _tag: "task", id: t.id },
         revision: String(t.revision),
-        message: `${name === "" ? "A task" : name}: ${said}`,
+        message: `${lead === "transcript" ? "Transcript of " : ""}${name === "" ? "A task" : name}: ${said}`,
         name,
-        notices: yield* Effect.forEach(ns, (n) =>
-          Effect.gen(function* () {
-            const params = JSON.parse(n.params) as Obj;
-            // Download the rest's size, read from the list's walk; unknown
-            // where the walk can't be read, so the client asks.
-            const size =
-              n.code !== "kept_first"
-                ? undefined
-                : pausedSize(
-                    walk === undefined
-                      ? ({ known: false, ask: true } as const)
-                      : yield* lists.restSize(walk, params["entry"] as string | undefined),
-                    addsPaused(t, a, false),
-                  );
-            const layers =
-              n.code !== "nothing_kept"
-                ? undefined
-                : yield* againLayers(t, a, {
-                    add: addLayerRead(a),
-                    task: yield* storedLayerOf(t.id, t),
-                  });
-            const again =
-              layers === undefined
-                ? undefined
-                : (over: Obj) => listAgainCall(t, a, layers, plan.libraryType, over);
-            return {
-              ...coded(notices, n.code, params),
-              id: n.id,
-              cause: noticeCause(n.code, params),
-              at: rfc3339(n.at),
-              actions: noticeActions(n.code, params, t, plan, size, again).map(holdRestart),
-            };
-          }),
-        ),
-        // A done download leads with its main file, shown in its folder, while
-        // its result is where the core put it: finding the file is the job after it.
+        notices: noticed,
+        // A done download leads with the file it made, shown in its folder,
+        // while it is where the core put it: finding the file is the job after it.
         actions: [
-          ...(state === "done" && made?.state === "present"
-            ? resultFiles
-                .filter((f) => f.output === "media")
-                .slice(0, 1)
-                .flatMap((f) => [
-                  ...(mayOpen(made.sort)
-                    ? [
-                        {
-                          code: "open_file",
-                          message: english(actionEntry("open_file"), {}),
-                          call: {
-                            _tag: "edit",
-                            batch: [{ ref: { _tag: "task", id: t.id }, patch: { open: true } }],
-                          },
+          ...(state === "done" && leads !== undefined
+            ? [
+                ...(lead === "transcript" || mayOpen(made?.sort)
+                  ? [
+                      {
+                        code: "open_file",
+                        message: english(actionEntry("open_file"), {}),
+                        call: {
+                          _tag: "edit",
+                          batch: [{ ref: { _tag: "task", id: t.id }, patch: { open: true } }],
                         },
-                      ]
-                    : []),
-                  {
-                    code: "show_folder",
-                    params: { path: f.path },
-                    message: english(actionEntry("show_folder"), { path: f.path }),
-                  },
-                ])
+                      },
+                    ]
+                  : []),
+                {
+                  code: "show_folder",
+                  params: { path: leads },
+                  message: english(actionEntry("show_folder"), { path: leads }),
+                },
+              ]
             : []),
+          ...(toRemake === undefined || noticeRemakes
+            ? []
+            : [
+                {
+                  ...reworkAction(t, toRemake.says),
+                  ...(heldRemakeOf ? { unavailable: "being_made" as const } : {}),
+                  ...(toRemake.refused === undefined
+                    ? {}
+                    : { refused: coded(skips, "rework_refused", { why: toRemake.refused }) }),
+                },
+              ]),
           // Those over its downloads lead, as on its rows, since its own Remove
           // keeps them; a failed list leads with what mends it.
           ...(state === "failed" ? [...ownActs, ...underActs] : [...underActs, ...ownActs]),
-          // Paused, or held on what the new link last given asks for, such as
-          // a sign-in, its wait for one that works has no hold to offer it.
-          ...(t.ended === null &&
-          linkStateOf(t).stopped !== undefined &&
-          (wait?._tag === "paused" ||
-            (wait !== undefined && "hold" in wait && wait.hold.code !== "link_stopped"))
-            ? [newLinkAction(t)]
-            : []),
+          ...((yield* wantsAnotherLink(t, wait)) ? [newLinkAction(t)] : []),
           ...(tq?.list === undefined ? yield* answerAgain(t, a, asked) : []),
           // Last, after each way to get the file: most failures need no report.
           ...(state === "failed" && env.feedback === true
@@ -18602,12 +22747,14 @@ export const makeTasks = (
             : []),
         ],
         spec: {
-          ...(mine.values === undefined ? {} : { choices: mine.values }),
+          ...(nonEmpty(mine.values) === undefined ? {} : { choices: mine.values }),
           ...(t.profile_own === 0 ? {} : { profile: t.profile }),
           ...(ownLimit === null ? {} : { speedLimit: ownLimit }),
         },
         choicesReach: choicesReachOf(t, takesList(plan.choices, knownOf(t, a).names)),
         readsProfile: profileOf(t, a),
+        profileFrom: yield* taskFrom(t, a, lines),
+        ...(line === undefined ? {} : { line }),
         ...(followed === undefined
           ? {}
           : { followsSpeedLimit: onAdd ? { limit: followed.limit, from: "own" } : followed }),
@@ -18619,7 +22766,7 @@ export const makeTasks = (
         ...(t.want === null || t.want_at === null
           ? {}
           : { wantStamp: stampOf(t.want_at, t.want_device, t.want_client ?? "core") }),
-        input: parse<Obj>(t.input),
+        input,
         ...(t.input_index === null ? {} : { inputIndex: t.input_index }),
         ...(continues === undefined ? {} : { continues }),
         add: t.add_key,
@@ -18690,17 +22837,11 @@ export const makeTasks = (
               .map((f) => f.path),
           })),
         ],
+        ...(text === undefined ? {} : { transcript: { state: text.state } }),
         ...(made === undefined
           ? {}
           : {
-              result: {
-                ref: { _tag: "result", id: made.id },
-                state: made.state,
-                ...(made.size === undefined ? {} : { size: made.size }),
-                ...(made.images === undefined ? {} : { images: made.images }),
-                ...(made.imagesSize === undefined ? {} : { imagesSize: made.imagesSize }),
-                ...(made.media === undefined ? {} : { media: made.media }),
-              },
+              result: madeResultView(made),
             }),
         resolved: resolvedView(plan, {
           editable: (k) => editabilityOf(state, k, ctx),
@@ -18791,12 +22932,20 @@ export const makeTasks = (
     });
 
   // `full`: as `get` shows it, with the add's completeness, worked out now.
-  const addRecord = (key: string, full = false) =>
+  // `fields`: those asked for, each a field or a part of one by a dotted path.
+  // What none of them needs is left out where it is costly: its actions and
+  // its figures as a paste read every link's plan, seconds for thousands.
+  const addRecord = (key: string, full = false, fields?: ReadonlyArray<string>) =>
     Effect.gen(function* () {
       const a = yield* addRow(key);
       if (a === undefined) return undefined;
+      const asks = (field: string) =>
+        fields?.some((f) => f === field || f.startsWith(`${field}.`)) ?? true;
       const ts = yield* tasksOfAdd(key);
-      const choices = parse<Obj>(a.choices);
+      // Its Download's size and a paste's figures read it: most of what the record costs.
+      const covered =
+        a.removing === 1 || !(asks("actions") || asks("paste")) ? [] : yield* coverableOf(a);
+      const choices = nonEmpty(parse<Obj>(a.choices));
       const lt = oneInput(a) ? (yield* listTasksOf(key))[0] : undefined;
       const completeness = full ? yield* entries.ofAdd(key) : undefined;
       // Offered while a task reading the layer can still take one of its rows.
@@ -18806,35 +22955,21 @@ export const makeTasks = (
         back === undefined || !open
           ? []
           : yield* backOffer({ _tag: "add", key }, back.profile, back.rows);
-      // A pick is the sites' when every one of its links' sites remembers
-      // it; only a pick's links are read through the site rules.
-      const linkSites =
-        a.profile_from === "download"
-          ? parse<Array<Obj>>(a.inputs)!.map((i) => siteOfInput(i))
-          : undefined;
-      const remembered =
-        linkSites === undefined
-          ? undefined
-          : yield* settings.siteProfiles(linkSites.flatMap((s) => s ?? []));
-      const profileFrom =
-        linkSites !== undefined &&
-        remembered !== undefined &&
-        linkSites.every((s) => s !== undefined && remembered.get(s) === a.profile)
-          ? "site"
-          : a.profile_from;
       return {
         _tag: "add",
         ref: { _tag: "add", key },
         revision: String(a.revision),
         message: `${ts.length} task${ts.length === 1 ? "" : "s"}`,
         notices: [],
-        actions: [
-          ...addActions(a, ts),
-          ...startTimeActions(a, ts),
-          ...(yield* acceptActions(a, ts)),
-          ...(yield* clearActions(a)),
-          ...(yield* restoreActions(a)),
-        ],
+        actions: !asks("actions")
+          ? []
+          : [
+              ...addActions(a, ts),
+              ...startTimeActions(a, ts),
+              ...(yield* acceptActions(a, ts, covered)),
+              ...(yield* clearActions(a)),
+              ...(yield* restoreActions(a)),
+            ],
         spec: {
           inputs: parse<Array<Obj>>(a.inputs),
           profile: a.profile,
@@ -18850,7 +22985,7 @@ export const makeTasks = (
         // The session a watch look-up is bound to is the core's, not a fact
         // a client reads or writes back.
         facts: (({ session: _session, ...rest }) => rest)(factsOfAdd(a)),
-        profileFrom,
+        profileFrom: yield* fromOf(a),
         ...(a.profile_named === 1 ? { profileNamed: true } : {}),
         ...(a.language === null ? {} : { language: a.language }),
         repeats: parse<ReadonlyArray<Repeat>>(a.repeats) ?? [],
@@ -18858,9 +22993,11 @@ export const makeTasks = (
         ...(lt === undefined ? {} : { list: lt.list, listTask: { _tag: "task", id: lt.t.id } }),
         ...(completeness === undefined ? {} : { completeness }),
         ...nonEmptyActions("profileActions", backs),
-        ...(yield* Effect.map(pasteFigures(a, ts), (paste) =>
-          paste === undefined ? {} : { paste },
-        )),
+        ...(!asks("paste")
+          ? {}
+          : yield* Effect.map(pasteFigures(a, ts, covered), (paste) =>
+              paste === undefined ? {} : { paste },
+            )),
       };
     });
 
@@ -18913,14 +23050,17 @@ export const makeTasks = (
   const fetchRuns = new Map<string, string>();
   const sizeOf = (t: TaskFacts) =>
     Effect.gen(function* () {
-      if (isListTask(t)) return { _tag: "out" } as const;
-      if (!probed(t)) return { _tag: "unknown" } as const;
+      if (isListTask(t)) return { _tag: "out", fetches: true } as Sized;
+      if (!probed(t)) return { _tag: "unknown" } as Sized;
       const w = yield* workOf(t);
       // A rework, or a main step other than a fetch, such as a subtitles
       // task's, has no size in bytes, which would hold the figure unknown
       // for its whole life: left out, as a list's walk is.
       if (w?.main === undefined || w.main.step !== "fetch" || !("picks" in w.main))
-        return { _tag: "out" } as const;
+        return {
+          _tag: "out",
+          ...(w?.mainDone === true || w?.rework !== undefined ? {} : { fetches: true as const }),
+        } as Sized;
       const bytes = (picks: ReadonlyArray<{ readonly format: string }>) => {
         let sum = 0;
         for (const p of picks) {
@@ -18960,19 +23100,29 @@ export const makeTasks = (
         mainDone: w.mainDone,
         needsPass: w.needsPass,
         mediaMade: w.mediaMade,
-      } as const;
+      } as Sized;
     });
+  // What one read of the queue has worked out itself.  A task that changed
+  // since the read's view was fixed has neither kept (`keeps`), so its count,
+  // which gives no one else a turn, would work both out again, for thousands
+  // after a press on them; its next change has it counted anew.
+  interface QueueFound {
+    readonly places: Map<string, Placed>;
+    readonly sizes: Map<string, Sized>;
+  }
   // What a task weighs now: its sizes, with its running steps' progress.
-  const weigh = (t: LightFacts) =>
+  const weigh = (t: LightFacts, found?: QueueFound) =>
     Effect.gen(function* () {
       const at = changes.get(t.id) ?? 0;
       const cached = sizes.get(t.id);
       const s =
         cached !== undefined && cached.at === at && cached.epoch === t.epoch
           ? cached.s
-          : yield* Effect.flatMap(taskRow(t.id), (whole) =>
-              whole === undefined ? Effect.succeed({ _tag: "out" } as const) : sizeOf(whole),
-            );
+          : (found?.sizes.get(t.id) ??
+            (yield* Effect.flatMap(taskRow(t.id), (whole) =>
+              whole === undefined ? Effect.succeed({ _tag: "out" } as Sized) : sizeOf(whole),
+            )));
+      found?.sizes.set(t.id, s);
       // Kept only when this read's view holds the task's last change.
       if (yield* keeps(at)) {
         sizes.set(t.id, { at, epoch: t.epoch, s });
@@ -19031,6 +23181,7 @@ export const makeTasks = (
         total,
         done,
         ...(s.needsPass && !s.mediaMade ? { passLeft: true } : {}),
+        ...(s.mainDone ? { fetched: true } : {}),
         ...(estimate ? { estimate: true } : {}),
         ...(fetching && bytes?.rate !== undefined ? { rate: bytes.rate } : {}),
       } as Weighed;
@@ -19038,12 +23189,13 @@ export const makeTasks = (
   // A quiet look-up (`quietWhere`) is no download until its Download, so
   // the queue's figures leave it out: its paste row shows it.
   const isDownload = (t: LightFacts) => t.quiet !== 1;
+  const DUPLICATE = sql.literal(duplicateNotices.map((c) => `'${c}'`).join(", "));
   // Which of these tasks ended as a duplicate, fetching nothing.
   const endedDuplicates = (ids: ReadonlyArray<string>) =>
     Effect.map(
       sql<{ task: string }>`SELECT n.task FROM tasks_notices n
         JOIN tasks_tasks t ON t.id = n.task AND t.epoch = n.epoch
-        WHERE n.code = 'duplicate' AND t.ended IS NOT NULL
+        WHERE n.code IN (${DUPLICATE}) AND t.ended IS NOT NULL
           AND n.task IN (SELECT value FROM json_each(${JSON.stringify(ids)}))`,
       (r): ReadonlySet<string> => new Set(r.map((x) => x.task)),
     );
@@ -19058,10 +23210,12 @@ export const makeTasks = (
     "after_trial",
     "backoff",
     "failing",
+    "drive_error",
+    "drive_writing",
     "tool_setup",
     "tool_retry",
   ]);
-  const figureOf = (rows: ReadonlyArray<LightFacts>, pauses: Pauses) =>
+  const figureOf = (rows: ReadonlyArray<LightFacts>, pauses: Pauses, found: QueueFound) =>
     Effect.gen(function* () {
       const unended = new Map<string, Weighed>();
       const waits = new Map<string, Waits>();
@@ -19076,11 +23230,11 @@ export const makeTasks = (
           endedDone.push(t.id);
         else if (t.ended === null && isDownload(t) && (yield* resting(t.id))) dropped.add(t.id);
         else if (t.ended === null && isDownload(t)) {
-          const w = yield* weigh(t);
+          const w = yield* weigh(t, found);
           // One that waits on a person, paused or in Needs you, says so, and
           // with no size it is left out until it goes on, as is one held on
           // a hold that may last (progress.ts).
-          const { section, troubled } = yield* standingOf(t, pauses);
+          const { section, troubled } = yield* standingOf(t, pauses, found);
           const why = section === "paused" ? "paused" : section === "needsYou" ? "you" : undefined;
           if (why !== undefined) waits.set(t.id, why);
           const held = why === undefined ? troubled?.trouble : undefined;
@@ -19091,18 +23245,22 @@ export const makeTasks = (
           }
           const waitsLong =
             why !== undefined || (held?.of === "hold" && !passingHolds.has(held.code));
-          unended.set(t.id, waitsLong && w._tag === "unknown" ? { _tag: "unsized" } : w);
+          const waited: Weighed =
+            w._tag === "unknown" ? { _tag: "unsized" } : w._tag === "out" ? { _tag: "out" } : w;
+          unended.set(t.id, waitsLong ? waited : w);
         }
       if (endedDone.length > 0) for (const id of yield* endedDuplicates(endedDone)) dropped.add(id);
-      for (const id of sizes.keys()) if (!unended.has(id)) sizes.delete(id);
-      for (const id of beforeRun.keys()) if (!unended.has(id)) beforeRun.delete(id);
-      for (const id of fetchRuns.keys()) if (!unended.has(id)) fetchRuns.delete(id);
-      for (const id of keptDone.keys()) if (!unended.has(id)) keptDone.delete(id);
       // Only a task gone from the database, as this view holds it, and gone
       // in every view still being read: one this view doesn't hold yet may
       // be newer than it, and a read whose view still holds it would keep
       // what it works out under no change.
       const oldest = yield* oldestView;
+      // So with what is kept of one that isn't unended here: one changed
+      // since may have been added, or have begun to fetch, after this view,
+      // and so may one whose change waits for its batch (`readying`).
+      for (const kept of [sizes, beforeRun, fetchRuns, keptDone])
+        for (const id of kept.keys())
+          if (!unended.has(id) && !readying.has(id) && changedAt(id) < oldest) kept.delete(id);
       const there = new Set(rows.map((t) => t.id));
       for (const [id, at] of changes) if (!there.has(id) && at < oldest) changes.delete(id);
       for (const id of gaveWay)
@@ -19142,11 +23300,14 @@ export const makeTasks = (
     const p = places.get(id);
     return p !== undefined && p.at === (changes.get(id) ?? 0) && p.epoch === epoch ? p : undefined;
   };
-  const placeOfFacts = (t: LightFacts) =>
+  const placeOfFacts = (t: LightFacts, found?: QueueFound) =>
     Effect.gen(function* () {
-      let place: Placed | undefined = placed(t.id, t.epoch);
+      let place: Placed | undefined = placed(t.id, t.epoch) ?? found?.places.get(t.id);
       if (place === undefined)
-        yield* recordOf(t.id, false, false, new Set(), (p) => void (place = p));
+        yield* recordOf(t.id, false, false, new Set(), (p) => {
+          place = p;
+          found?.places.set(t.id, p);
+        });
       return place;
     });
   // The pause shown on each of `ts`, in the lane its place names, all read
@@ -19174,13 +23335,13 @@ export const makeTasks = (
   const standsNowhere: Standing = { section: undefined, needsPerson: false, troubled: undefined };
   // Where a task stands, as its record says.  `pauses`: read for it, when
   // the caller reads many.
-  const standingOf = (t: LightFacts, pauses?: Pauses) =>
+  const standingOf = (t: LightFacts, pauses?: Pauses, found?: QueueFound) =>
     Effect.gen(function* () {
       if (t.ended !== null && stateOf(t) !== "failed") {
         places.delete(t.id);
         return { ...standsNowhere, section: endedSection(t) };
       }
-      const place = yield* placeOfFacts(t);
+      const place = yield* placeOfFacts(t, found);
       if (place === undefined) return standsNowhere;
       return standing(place, yield* (pauses ?? (yield* pausesOf([t])))(t, place.lane));
     });
@@ -19235,13 +23396,15 @@ export const makeTasks = (
   // Sleep when done (whenDone.ts), read from memory alone.  A step running
   // counts whatever its task's record says, such as a file still being moved
   // for a paused download, and so does a task a Resume has yet to bring in
-  // line, since one of thousands readies their steps over half a minute.  A
-  // step held on another task goes on when that one does, so one behind a
-  // paused download waits on a person.
+  // line, since one of thousands readies their steps over half a minute.  The
+  // look-ups a start has yet to go on with (`resumeLookUps`) count as one, as
+  // most may have nothing left to do.  A step held on another task goes on
+  // when that one does, so one behind a paused download waits on a person.
   const dues = (): ReadonlyArray<Due> => {
     const d = dispatcher();
     const running = new Set([
       ...[...landingSteps.keys()].map(taskOfStepId),
+      ...owedAdvance,
       ...replacing,
       ...[...inLineBy].flatMap(([id, by]) => (by.goes ? [id] : [])),
       ...library.carriedTasks(),
@@ -19271,23 +23434,46 @@ export const makeTasks = (
         ? "never"
         : (h.until ?? "now");
     };
-    return [...new Set([...running, ...d.readyTasks()])].map(dueOf);
+    const all = [...new Set([...running, ...d.readyTasks()])].map(dueOf);
+    return lookUpsLeft.length > 0 ? [...all, "now"] : all;
   };
 
   // `queueView`'s record from what it read.  It keeps its turn: giving way
   // at each step count, it waited through everyone else's work as often, half
   // a minute after a press with a thousand waiting.
-  const queueCounts = (q: QueueRow, rows: ReadonlyArray<LightFacts>, pauses: Pauses) =>
+  const queueCounts = (
+    q: QueueRow,
+    rows: ReadonlyArray<LightFacts>,
+    pauses: Pauses,
+    found: QueueFound,
+  ) =>
     Effect.gen(function* () {
       const sections = new Map<TaskSection, number>(sectionOrder.map((s) => [s, 0]));
+      const at = (yield* now) / 1000;
+      const soonest = (ms: number) => (ms < at ? Infinity : ms);
+      // When the trouble its place tells of lifts: where that time has passed
+      // and the first in line has since got another for all (`lastHold`), that.
+      const liftsAt = (id: string, code: string, told: string) => {
+        if (Date.parse(told) >= at) return told;
+        const next = dispatcher()
+          .readyOf(id)
+          .map((step) => dispatcher().lastHold(step))
+          .find((h) => h?.wakes === true && h.code === code && (h.until ?? 0) / 1000 >= at)?.until;
+        return next === undefined ? told : rfc3339(next);
+      };
       // Each section's tasks by trouble, with when the soonest lifts.
       const troubles = new Map<
         string,
-        { key: { section: TaskSection; trouble: Trouble }; count: number; until?: string }
+        {
+          key: { section: TaskSection; trouble: Trouble };
+          count: number;
+          until?: string;
+          why?: string | undefined;
+        }
       >();
       const idle = new Set<string>();
-      for (const t of rows) {
-        const { section: s, troubled: tr } = yield* standingOf(t, pauses);
+      for (const t of rows.filter(isDownload)) {
+        const { section: s, troubled: tr } = yield* standingOf(t, pauses, found);
         if (s === undefined) continue;
         sections.set(s, sections.get(s)! + 1);
         if (s === "needsYou" && !ownStepRuns(t)) idle.add(t.id);
@@ -19295,15 +23481,18 @@ export const makeTasks = (
         const key = { section: s, trouble: tr.trouble };
         const id = JSON.stringify(key);
         const g = troubles.get(id) ?? troubles.set(id, { key, count: 0 }).get(id)!;
+        g.why = sharedWhy(g.why, g.count, tr.why);
         g.count++;
-        if (
-          tr.until !== undefined &&
-          (g.until === undefined || Date.parse(tr.until) < Date.parse(g.until))
-        )
-          g.until = tr.until;
+        // One whose time has passed waits behind another, so it counts only
+        // where none is ahead.
+        if (tr.until === undefined) continue;
+        const until = liftsAt(t.id, tr.trouble.code, tr.until);
+        if (g.until === undefined || soonest(Date.parse(until)) < soonest(Date.parse(g.until)))
+          g.until = until;
       }
       const ids = new Set(rows.map((t) => t.id));
       for (const id of places.keys()) if (!ids.has(id)) places.delete(id);
+      for (const id of itemCovers.keys()) if (!ids.has(id)) itemCovers.delete(id);
       const started = rows.filter((t) => t.state === "active");
       const adds = new Map<string, AddRow | undefined>();
       for (const t of started)
@@ -19314,7 +23503,7 @@ export const makeTasks = (
         if (a === undefined || pausedOf(t, a, q) !== undefined || idle.has(t.id)) continue;
         if (!(yield* resting(t.id))) running.push(t.id);
       }
-      const { figure: progress, waiting, unsized } = yield* figureOf(rows, pauses);
+      const { figure: progress, waiting, unsized } = yield* figureOf(rows, pauses, found);
       return {
         revision: String(q.revision),
         want: q.want ?? "go",
@@ -19345,6 +23534,7 @@ export const makeTasks = (
               where: { section: [g.key.section], trouble: [g.key.trouble] },
             },
             ...(g.until === undefined ? {} : { until: g.until }),
+            ...(g.why === undefined ? {} : { why: g.why }),
           })),
         running,
         ...(progress === undefined ? {} : { progress }),
@@ -19359,19 +23549,33 @@ export const makeTasks = (
   // start resumes, but one that waits on a person with no step of its own
   // running, as a list asking which entries does: a look-up its walk runs is
   // made again at the next start and loses nothing.  The front adds the rest.
+  //
+  // The first after a start knows no place, and clients then ask for every
+  // task too, whose records leave each its place (`places`).  So it begins at
+  // the end those reads reach last and lets them go first; with none under
+  // way it costs nothing.  Later ones don't wait: they know most places, and
+  // after a press on thousands the counts would come last of all its work.
+  let everCounted = false;
   const queueView = Effect.gen(function* () {
     const q = yield* queueRow;
     const rows = (yield* everyTask())?.rows ?? (yield* readLight(withLight));
     const pauses = yield* pausesOf(rows);
+    const found: QueueFound = { places: new Map(), sizes: new Map() };
     // The places and the sizes it doesn't know take a record's reading and a
     // plan, some milliseconds each, and give way to others as any work does.
     // The rest, quick however many tasks there are, keeps its turn
     // (`queueCounts`).
-    for (const t of rows) {
-      if (t.ended === null || stateOf(t) === "failed") yield* placeOfFacts(t);
-      if (t.ended === null && isDownload(t)) yield* weigh(t);
+    // A waiting look-up stands in no section and in no figure, whatever its record says.
+    for (const t of (everCounted ? rows : rows.toReversed()).filter(isDownload)) {
+      if (t.ended === null || stateOf(t) === "failed") {
+        if (!everCounted && placed(t.id, t.epoch) === undefined)
+          yield* Effect.replicateEffect(Effect.yieldNow, COUNT_TURNS, { discard: true });
+        yield* placeOfFacts(t, found);
+      }
+      if (t.ended === null) yield* weigh(t, found);
     }
-    return yield* queueCounts(q, rows, pauses);
+    everCounted = true;
+    return yield* queueCounts(q, rows, pauses, found);
   });
 
   type TaskRead = NonNullable<Effect.Success<ReturnType<typeof taskRecord>>>;
@@ -19395,6 +23599,11 @@ export const makeTasks = (
   // A `wait` whose tasks were never more than this reads them all at each
   // change of one.
   const fewWaited = 20;
+  // How long a `wait` that covers held steps gives the dispatcher to act on
+  // what just lifted a hold before it reads them: a pass over a long queue
+  // or a look at a slow drive may take longer, and then it reads them as
+  // they stand.
+  const LIFTED_WITHIN = "2 seconds";
   // A task a `wait` goes on for, among the first of `ids` that haven't
   // ended.  Only a few are looked at: nearly always the first one goes on,
   // and where none of these does, `waitLook` reads them all anyway.  A list
@@ -19409,85 +23618,252 @@ export const makeTasks = (
       for (const { id } of unended) if (yield* waitedFor(id)) return id;
       return undefined;
     });
+  // Those of a wait's tasks `ids` its answer counts, in their order: all but
+  // a done list's own that its entries' tasks stand for (`headedWhere`).  A
+  // cancelled list's own still counts, since its entries don't say it was cut
+  // short.  The ids of removed tasks stay in, for the caller to leave out.
+  const countedOf = (ids: ReadonlyArray<string>) =>
+    Effect.map(
+      sql.unsafe<{ id: string }>(
+        `SELECT t.id FROM tasks_tasks t
+          WHERE t.id IN (SELECT value FROM json_each(?)) AND t.end_state = 'done' AND ${headedWhere}`,
+        [JSON.stringify(ids)],
+      ),
+      (rows) => {
+        const stoodFor = new Set(rows.map((t) => t.id));
+        return ids.filter((id) => !stoodFor.has(id));
+      },
+    );
+  // What a settled wait's done downloads brought (`WaitAnswer`'s `made`):
+  // `counted`, the tasks its answer counts, less every list's own; `all`, all of
+  // the wait's that are done, whose lists say what they left out.  `within`: a
+  // filter that names the wait's tasks whatever their number, where it has one.
+  const madeOf = (
+    all: ReadonlyArray<string>,
+    counted: ReadonlySet<string>,
+    limit: number,
+    within: TaskWhere | undefined,
+  ) =>
+    Effect.gen(function* () {
+      // Every notice read below, in one query, as a wait may hold thousands.
+      const codes = [...duplicateNotices, ...endingNotices, ...listEndingNotices];
+      const told = yield* sql<{
+        task: string;
+        epoch: number;
+        code: string;
+        params: string;
+        dismissed: number | null;
+      }>`SELECT n.task, n.epoch, n.code, n.params, n.dismissed FROM tasks_notices n
+            JOIN tasks_tasks t ON t.id = n.task AND t.epoch = n.epoch
+            WHERE n.task IN (SELECT value FROM json_each(${JSON.stringify(all)}))
+              AND n.code IN (SELECT value FROM json_each(${JSON.stringify(codes)}))`;
+      const shown = (which: ReadonlyArray<string>, of: ReadonlySet<string>) =>
+        told.filter((n) => n.dismissed === null && which.includes(n.code) && of.has(n.task));
+      const ended = all.filter((id) => counted.has(id));
+      // Those that ended as a duplicate (`endedDuplicates`), by their epoch.
+      const had = new Map(
+        told.flatMap((n) =>
+          isDuplicate(n.code) && counted.has(n.task) ? [[n.task, n.epoch] as const] : [],
+        ),
+      );
+      const results = yield* newestMade(ended.filter((id) => !had.has(id)));
+      // The lists' own tasks among some, whose rows are read whole: few, as a
+      // download with a result needs no look.
+      const listsAmong = (some: ReadonlyArray<string>) =>
+        Effect.map(
+          readLight(`${withLight} WHERE t.id IN (SELECT value FROM json_each(?))`, [
+            JSON.stringify(some),
+          ]),
+          (rows): ReadonlySet<string> => new Set(rows.filter(isListTask).map((t) => t.id)),
+        );
+      const own = yield* listsAmong(ended.filter((id) => !results.has(id) && !had.has(id)));
+      const done = ended.filter((id) => !own.has(id));
+      const brought = done.filter((id) => !had.has(id));
+      const at = yield* library.foldersOf([...results.values()].map((r) => r.result));
+      const few = done.length <= MADE_LISTED;
+      const among = (r: TaskRead, codes: ReadonlyArray<string>) =>
+        (r.notices as ReadonlyArray<Obj>).filter((n) => codes.includes(String(n["code"])));
+      const eachOf = (id: string) =>
+        Effect.gen(function* () {
+          const r = yield* taskRecord(id, false);
+          if (r === undefined) return [];
+          // One already had shows the result it was had as, its record none.
+          const epoch = had.get(id);
+          const theirs =
+            epoch === undefined ? undefined : mediaRowOf(yield* delivered(id, epoch))?.result;
+          const kept = theirs == null ? undefined : yield* library.newestOf([theirs]);
+          const result = r.result ?? (kept === undefined ? undefined : madeResultView(kept));
+          const outputs = r.outputs as ReadonlyArray<{
+            readonly output: string;
+            readonly state: string;
+            readonly files: ReadonlyArray<string>;
+          }>;
+          // One that only adds a transcript made that file alone, though its
+          // record lists the download's own too.
+          const adds = leadOutput(r.summary) === "transcript";
+          const files =
+            (adds ? r.transcript : result)?.state !== "present"
+              ? []
+              : [
+                  ...outputs.filter((o) => o.output === "media" && !adds),
+                  ...outputs.filter((o) => o.output !== "media"),
+                ].flatMap((o) => (o.state === "delivered" ? o.files : []));
+          return [
+            {
+              ref: r.ref,
+              title: r.name,
+              ...(had.has(id) ? { had: true } : {}),
+              files: files.slice(0, MADE_FILES),
+              ...(files.length > MADE_FILES ? { moreFiles: files.length - MADE_FILES } : {}),
+              ...(r.summary !== undefined && "sort" in r.summary ? { sort: r.summary.sort } : {}),
+              ...(result === undefined ? {} : { result }),
+              notices: among(r, endingNotices),
+            },
+          ];
+        });
+      // Past a few, by notice: those of the same words counted together.
+      const summed = () => {
+        const lacks = shown(endingNotices, new Set(done));
+        const tasks = [...new Set(lacks.map((n) => n.task))];
+        const same = new Map<string, { code: string; params: string; tasks: Set<string> }>();
+        for (const n of lacks) {
+          const k = `${n.code} ${n.params}`;
+          const g = same.get(k) ?? { code: n.code, params: n.params, tasks: new Set<string>() };
+          g.tasks.add(n.task);
+          same.set(k, g);
+        }
+        return {
+          count: tasks.length,
+          of: {
+            _tag: "task",
+            where:
+              within === undefined
+                ? { ids: tasks }
+                : {
+                    ...within,
+                    state: ["done"],
+                    listTask: false,
+                    notice: [...new Set(lacks.map((n) => n.code))],
+                  },
+          },
+          most: [...same.values()]
+            .sort((a, b) => b.tasks.size - a.tasks.size)
+            .slice(0, MADE_NOTICES)
+            .map((g) => ({
+              ...coded(notices, g.code, JSON.parse(g.params) as Obj),
+              count: g.tasks.size,
+            })),
+        };
+      };
+      const saying = new Set(shown(listEndingNotices, new Set(all)).map((n) => n.task));
+      const listed = yield* listsAmong([...saying]);
+      const lists = yield* Effect.forEach(
+        all.filter((id) => listed.has(id)).slice(0, limit),
+        (id) => taskRecord(id, false),
+      );
+      return {
+        count: brought.length,
+        had: had.size,
+        size: [...results.values()].reduce((n, r) => n + (r.size ?? 0), 0),
+        ...(at.folder === undefined ? {} : { folder: at.folder }),
+        folders: at.count,
+        ...(few ? { each: (yield* Effect.forEach(done, eachOf)).flat() } : { notices: summed() }),
+        lists: lists.flatMap((r) =>
+          r === undefined
+            ? []
+            : [{ ref: r.ref, title: r.name, notices: among(r, listEndingNotices) }],
+        ),
+      };
+    });
   // Settled once each task has ended, waits on a person or waits for long
   // (`settlingHolds`; `WaitAnswer`, contract calls.ts).  `goesOn`: the first
   // task it isn't settled for.
-  const waitLook = (ids: ReadonlyArray<string>, limit: number) =>
-    Effect.gen(function* () {
-      // Read in one snapshot, as the front reads its records.  A done or
-      // cancelled task is only counted, which its row alone tells, so its
-      // record isn't built.
-      const { over, recs } = yield* env.snapshot(
-        Effect.gen(function* () {
-          const over = new Map(
-            (yield* sql<{ id: string; state: "done" | "cancelled" }>`
+  const waitLook = (ids: ReadonlyArray<string>, limit: number, within?: TaskWhere) =>
+    // Read in one snapshot, as the front reads its records, so that what the
+    // downloads brought is told of those it counts.
+    env.snapshot(
+      Effect.gen(function* () {
+        // A done or cancelled task is only counted, which its row alone tells,
+        // so its record isn't built.
+        const over = new Map(
+          (yield* sql<{ id: string; state: "done" | "cancelled" }>`
               SELECT id, end_state AS state FROM tasks_tasks
               WHERE id IN (SELECT value FROM json_each(${JSON.stringify(ids)}))
                 AND end_state IN ('done', 'cancelled')`).map((t) => [t.id, t.state] as const),
-          );
-          const read = yield* Effect.forEach(
-            ids.filter((id) => !over.has(id)),
-            (id) => taskRecord(id, false),
-          );
-          return { over, recs: read.filter((r) => r !== undefined) };
-        }),
-      );
-      // The tasks that need a person (ARCHITECTURE.md, Waits): those waiting on one, then the
-      // failed, which have no wait to say what for and whose failure does. The failed go last, so
-      // that the first `limit` always hold the questions a client asks before it settles.
-      const onPerson = [
-        ...recs.filter(waitsOnPerson),
-        ...recs.filter((r) => r.state._tag === "failed" && r.needsPerson),
-      ];
-      // Keyed by state and, where it has one, the failure's or hold's code,
-      // else what it waits on.
-      const groups = new Map<string, { key: Obj; of: Array<string> }>();
-      const byId = new Map(recs.map((r) => [r.ref.id, r]));
-      for (const id of ids) {
-        const s = byId.get(id)?.state ?? (over.has(id) ? { _tag: over.get(id)! } : undefined);
-        if (s === undefined) continue;
-        const w = s._tag === "queued" || s._tag === "active" ? s.wait : undefined;
-        const key =
-          s._tag === "failed"
-            ? { state: s._tag, failure: s.failure.code }
-            : w === undefined
-              ? { state: s._tag }
-              : "hold" in w
-                ? { state: s._tag, hold: w.hold.code }
-                : { state: s._tag, wait: w._tag };
-        const k = JSON.stringify(key);
-        const g = groups.get(k) ?? { key, of: [] as Array<string> };
-        g.of.push(id);
-        groups.set(k, g);
-      }
-      let goesOn: string | undefined;
-      for (const r of recs)
-        if (yield* keepsWaiting(r)) {
-          goesOn = r.ref.id;
-          break;
+        );
+        const read = yield* Effect.forEach(
+          ids.filter((id) => !over.has(id)),
+          (id) => taskRecord(id, false),
+        );
+        const recs = read.filter((r) => r !== undefined);
+        const counted = yield* countedOf(ids);
+        // The tasks that need a person (ARCHITECTURE.md, Waits): those waiting on one, then the
+        // failed, which have no wait to say what for and whose failure does. The failed go last, so
+        // that the first `limit` always hold the questions a client asks before it settles.
+        const onPerson = [
+          ...recs.filter(waitsOnPerson),
+          ...recs.filter((r) => r.state._tag === "failed" && r.needsPerson),
+        ];
+        // Keyed by state and, where it has one, the failure's or hold's code,
+        // else what it waits on.
+        const groups = new Map<string, { key: Obj; of: Array<string> }>();
+        const byId = new Map(recs.map((r) => [r.ref.id, r]));
+        for (const id of counted) {
+          const s = byId.get(id)?.state ?? (over.has(id) ? { _tag: over.get(id)! } : undefined);
+          if (s === undefined) continue;
+          const w = s._tag === "queued" || s._tag === "active" ? s.wait : undefined;
+          const key =
+            s._tag === "failed"
+              ? { state: s._tag, failure: s.failure.code }
+              : w === undefined
+                ? { state: s._tag }
+                : "hold" in w
+                  ? { state: s._tag, hold: w.hold.code }
+                  : { state: s._tag, wait: w._tag };
+          const k = JSON.stringify(key);
+          const g = groups.get(k) ?? { key, of: [] as Array<string> };
+          g.of.push(id);
+          groups.set(k, g);
         }
-      const answer = {
-        settled: goesOn === undefined,
-        groups: [...groups.values()].map((g) => ({
-          key: g.key,
-          count: g.of.length,
-          of: { _tag: "task", where: { ids: g.of } },
-        })),
-        onPerson: {
-          count: onPerson.length,
-          of: { _tag: "task", where: { ids: onPerson.map((r) => r.ref.id) } },
-          tasks: onPerson.slice(0, limit).map((r) => ({
-            ref: r.ref,
-            title: r.name,
-            message: r.message,
-            state: listedState(r.state),
+        let goesOn: string | undefined;
+        for (const r of recs)
+          if (yield* keepsWaiting(r)) {
+            goesOn = r.ref.id;
+            break;
+          }
+        const answer = {
+          settled: goesOn === undefined,
+          groups: [...groups.values()].map((g) => ({
+            key: g.key,
+            count: g.of.length,
+            of: { _tag: "task", where: { ids: g.of } },
           })),
-        },
-      };
-      return { answer, goesOn };
-    });
-  const waitAnswer = (ids: ReadonlyArray<string>, limit: number) =>
-    Effect.map(waitLook(ids, limit), (l) => l.answer);
+          onPerson: {
+            count: onPerson.length,
+            of: { _tag: "task", where: { ids: onPerson.map((r) => r.ref.id) } },
+            tasks: onPerson.slice(0, limit).map((r) => ({
+              ref: r.ref,
+              title: r.name,
+              message: r.message,
+              state: listedState(r.state),
+            })),
+          },
+          ...(goesOn === undefined
+            ? {
+                made: yield* madeOf(
+                  ids.filter((id) => over.get(id) === "done"),
+                  new Set(counted),
+                  limit,
+                  within,
+                ),
+              }
+            : {}),
+        };
+        return { answer, goesOn };
+      }),
+    );
+  const waitAnswer = (ids: ReadonlyArray<string>, limit: number, within?: TaskWhere) =>
+    Effect.map(waitLook(ids, limit, within), (l) => l.answer);
 
   // ---- `plan` (ARCHITECTURE.md, Choices, profiles and settings, "The
   // preview is the contract's `plan`"): the same layers and `resolve` as
@@ -19594,9 +23970,9 @@ export const makeTasks = (
 
   // The folder's state as `plan` shows it, read only: the folder is never
   // made until `begin`.
-  const folderView = (folder: string, at: Micros, need: number) =>
+  const folderView = (folder: string, at: Micros, need: number, largest: number) =>
     Effect.map(
-      env.follow(folder).pipe(Effect.flatMap((f) => env.folderState(f, at, need))),
+      env.follow(folder).pipe(Effect.flatMap((f) => env.folderState(f, at, need, largest))),
       (f) => ({
         path: folder,
         ...(f._tag === "ready"
@@ -19616,8 +23992,8 @@ export const makeTasks = (
 
   // A plan over a sample: the type the layers give (the sample's, when
   // asked), its sample offer, and what the blind resolve leaves pending.
-  const sampled = (layers: Layers, known: Known, sample?: string) => {
-    const blind = resolve(layers, undefined, known);
+  const sampled = keptBlind((layers, known, sample) => {
+    const blind = blindPlan(layers, known);
     const type = sample ?? blind.libraryType.value;
     // Subtitle tracks in the languages the plan asks, whichever they are.
     const asked = blind.choices["subtitles.languages"]?.value;
@@ -19646,7 +24022,7 @@ export const makeTasks = (
         if (walks !== undefined) choices[k] = walks;
       }
     return { plan: { ...plan, choices }, offer, type };
-  };
+  });
 
   // A list task's sample plan, which is an item's and reads none of a walk's
   // choices, with those the list's own plan reads under the same layers.
@@ -19753,6 +24129,7 @@ export const makeTasks = (
         known = {
           homes: env.homes,
           home: env.home,
+          off: offParts,
           language:
             (session === undefined ? undefined : yield* settings.languageOf(session.device)) ??
             env.locale,
@@ -20102,6 +24479,7 @@ export const makeTasks = (
     readonly profile?: string; // none for a draft of your defaults
     // For a link of an add's draft: where its profile came from.
     readonly profileFrom?: ProfileFrom;
+    readonly line?: { readonly site: string; readonly profile: string; readonly from: ProfileFrom };
     readonly pin: number;
     readonly plan: Plan;
     readonly editable?: (key: string) => Editable | undefined;
@@ -20128,10 +24506,12 @@ export const makeTasks = (
         o.plan.folder.value,
         o.at,
         o.offer === "task" ? (o.plan.need ?? 0) : 0,
+        o.offer === "task" ? (o.plan.largest ?? 0) : 0,
       );
       // A folder this machine can't use, or one its names can't fit, needs another.
       const usable =
-        !["invalid", "never_seen", "not_shared"].includes(folder.state.code) && names.fits;
+        !["invalid", "never_seen", "not_shared", "too_big"].includes(folder.state.code) &&
+        names.fits;
       return {
         ...(o.input === undefined ? {} : { input: o.input }),
         ...(o.task === undefined ? {} : { task: { _tag: "task", id: o.task } }),
@@ -20139,6 +24519,7 @@ export const makeTasks = (
         ...(o.sample === undefined ? {} : { sample: o.sample }),
         profile: used ?? null,
         ...(o.profileFrom === undefined ? {} : { profileFrom: o.profileFrom }),
+        ...(o.line === undefined ? {} : { line: o.line }),
         pin: o.pin,
         choices: resolvedView(o.plan, {
           ...(o.editable === undefined ? {} : { editable: o.editable }),
@@ -20206,11 +24587,13 @@ export const makeTasks = (
   // own row is, is quiet, and so is one that doesn't take its item yet,
   // `notItsItemYet`),
   // from one read for all of them. A task still waiting on its probe
-  // counts by the item its link names.
+  // counts by the item its link names, as noted when it was made (`link_item`):
+  // one a newer core's rules read otherwise is missed until its probe keys it.
+  // Never a read of every task that waits, which each link added would pay for,
+  // so each index is named.
   const unendedOf = (items: ReadonlyArray<ItemKey>) =>
     Effect.gen(function* () {
-      const keyOf = (i: ItemKey) => JSON.stringify([i.site, i.id]);
-      const wanted = new Set(items.map(keyOf));
+      const wanted = new Set(items.map(linkItemOf));
       const tasks = new Map<
         string,
         Array<{
@@ -20231,25 +24614,37 @@ export const makeTasks = (
           stopped: number | null;
           link: string | null;
         }>(
-          `SELECT t.id, t.add_key, t.input, t.item_site, t.item_id, ${quietWhere} AS quiet,
+          `WITH asked(site, id, link) AS (
+            SELECT k.value ->> '$[0]', k.value ->> '$[1]', k.value ->> '$[2]' FROM json_each(?) k),
+          named(at) AS (
+            SELECT i.rowid FROM asked CROSS JOIN tasks_tasks i INDEXED BY tasks_tasks_by_item
+              ON i.item_site = asked.site AND i.item_id = asked.id
+            UNION
+            SELECT i.rowid FROM asked
+            CROSS JOIN tasks_tasks i INDEXED BY tasks_tasks_waiting_by_link
+              ON i.link_item = asked.link AND i.item_site IS NULL AND i.ended IS NULL
+            UNION
+            SELECT i.rowid FROM tasks_tasks i INDEXED BY tasks_tasks_waiting_by_link
+              WHERE i.link_item IS NULL AND i.item_site IS NULL AND i.ended IS NULL
+            UNION
+            SELECT i.rowid FROM tasks_tasks i INDEXED BY tasks_tasks_link_state
+              WHERE i.link_state IS NOT NULL AND i.ended IS NULL
+                AND json_extract(i.link_state, '$.link') IS NOT NULL)
+          SELECT t.id, t.add_key, t.input, t.item_site, t.item_id, ${quietWhere} AS quiet,
             CASE WHEN t.want IS NOT 'paused' AND json_extract(t.link_state, '$.tries') IS NULL
               THEN json_extract(t.link_state, '$.stopped') END AS stopped,
-            json_extract(t.link_state, '$.link') AS link FROM tasks_tasks t
+            json_extract(t.link_state, '$.link') AS link
+          FROM named CROSS JOIN tasks_tasks t ON t.rowid = named.at
           WHERE t.ended IS NULL
-            AND ((t.item_site, t.item_id) IN (
-                SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]')
-                FROM json_each(?))
-              OR t.item_site IS NULL
-              OR json_extract(t.link_state, '$.link') IS NOT NULL)
-          ORDER BY t.added`,
-          [JSON.stringify(items.map((i) => [i.site, i.id]))],
+          ORDER BY t.added, t.rowid`,
+          [JSON.stringify(items.map((i) => [i.site, i.id, linkItemOf(i)]))],
         )) {
           // A file's download is found by the link that took its own's place
           // too, which leads to the file now.
           const now_ = t.link === null ? undefined : sites().rules.recognize(t.link);
           const keys = new Set(
             [itemOfTaskRow(t), now_?._tag === "link" ? now_.item : undefined].flatMap((k) =>
-              k === undefined ? [] : [keyOf(k)],
+              k === undefined ? [] : [linkItemOf(k)],
             ),
           );
           for (const k of keys) {
@@ -20264,7 +24659,7 @@ export const makeTasks = (
             tasks.set(k, list);
           }
         }
-      return (i: ItemKey) => tasks.get(keyOf(i)) ?? [];
+      return (i: ItemKey) => tasks.get(linkItemOf(i)) ?? [];
     });
 
   /**
@@ -20275,7 +24670,7 @@ export const makeTasks = (
    * item that Downloads shows (`continues`, where that link of it stopped
    * working), else `had`, as a page row's `downloaded`
    * counts it (`hadItems`: "as served", Arroxy's shipped duplicates
-   * choice). Its cost is one read of unended tasks and one of results,
+   * choice). Its cost is one read of their tasks and one of results,
    * then a judgement of each item, not in Downloads, that the library has
    * a result of.  `except`: an add whose tasks don't count, the judged
    * task's own, whose repeats the fold settles.
@@ -20524,9 +24919,16 @@ export const makeTasks = (
         : t;
       const again = restarts ? restarted(t, pin) : versioned;
       const moved: TaskFacts = profile
-        ? { ...again, profile: p.profile!, profile_own: 1, profile_site: 0, pin }
+        ? {
+            ...again,
+            profile: p.profile!,
+            profile_own: 1,
+            profile_site: 0,
+            profile_line: null,
+            pin,
+          }
         : inherit
-          ? { ...again, ...(yield* followedOwn(t, a)), pin }
+          ? { ...again, ...(yield* followedRow(t, a)), pin }
           : again;
       const own =
         p.choices !== undefined && applies("choices")
@@ -20607,10 +25009,13 @@ export const makeTasks = (
     });
   // Each input's plan, with what a new add of it would repeat; `light`
   // leaves out what else the library and the queue hold for its item, which
-  // reads the database per link.
+  // reads the database per link.  `at` and `libraryType` are the core's own,
+  // for the link's profile and names, and never go out.
   const inputPlans = (inputs: ReadonlyArray<Obj>, light = false) =>
     Effect.gen(function* () {
-      const out: Array<Obj & { readonly taken: boolean; readonly libraryType?: string }> = [];
+      const out: Array<
+        Obj & { readonly taken: boolean; readonly libraryType?: string; readonly at?: LinkAt }
+      > = [];
       const taken = takings(inputs);
       const verdicts = yield* verdictsOf(
         taken.flatMap((t) => ("link" in t && t.link?.item !== undefined ? [t.link.item] : [])),
@@ -20651,6 +25056,10 @@ export const makeTasks = (
           ...(t._tag === "repeat" ? { repeatOf: t.of } : {}),
           ...(r.unclaimed === true ? { unclaimed: true } : {}),
           ...(r.libraryType === undefined ? {} : { libraryType: r.libraryType }),
+          at: {
+            site: r.profileSite,
+            ...(r.libraryType === undefined ? {} : { libraryType: r.libraryType }),
+          },
         });
       }
       return out;
@@ -20658,8 +25067,9 @@ export const makeTasks = (
 
   // A link's adds (codes.ts, `download`…), each an add of that link alone
   // as the draft describes it, its choices under the add's own; the plan
-  // passes a draft that names its profile and pin. None for a link no
-  // downloader takes.
+  // passes a draft that names its pin, and its profile only where someone
+  // picked it, since an add that names one holds it over the link's line.
+  // None for a link no downloader takes.
   const downloadsOf = (ip: Obj, draft: Obj) => {
     if (ip["taken"] !== true) return [];
     // Each is its own add, under a key of its own.
@@ -20807,18 +25217,23 @@ export const makeTasks = (
         // Each link's profile, as its add would resolve it.
         const resolved = yield* profilesFor(
           named,
-          ips.map((ip) => ip["site"] as string | undefined),
+          ips.map((ip) => ip.at),
           session.device,
           inputs.length === 1,
         );
         for (const [j, ip] of ips.entries()) {
-          const { libraryType, ...seen } = ip as typeof ip & { libraryType?: string };
+          const { libraryType, at: _at, ...seen } = ip;
           const mine = resolved.each[j]!;
           const { layers, pinned, acts } = yield* underOf(mine.profile);
-          const input: Obj = { ...seen, actions: downloadsOf(seen, pinned) };
+          const { profile: _shown, ...unpicked } = pinned;
+          const input: Obj = {
+            ...seen,
+            actions: downloadsOf(seen, named === undefined ? unpicked : pinned),
+          };
           const known: Known = {
             homes: env.homes,
             home: env.home,
+            off: offParts,
             language,
             sponsorBlock: sites().rules.sponsorBlockCovers(String(input["site"] ?? "")),
             ...(libraryType === undefined ? {} : { siteType: libraryType }),
@@ -20849,6 +25264,7 @@ export const makeTasks = (
             sample: p.type,
             profile: mine.profile,
             profileFrom: mine.from,
+            ...(ip.at === undefined ? {} : { line: { site: ip.at.site, ...mine.line } }),
             pin,
             plan: p.plan,
             ...(of._tag === "add" ? { checked: of.checked } : {}),
@@ -20868,6 +25284,7 @@ export const makeTasks = (
                   outcome:
                     sorted?.outcome === "copy" ||
                     sorted?.outcome === "in_place" ||
+                    sorted?.outcome === "adds" ||
                     sorted?.outcome === "not_built"
                       ? sorted.outcome
                       : "nothing",
@@ -20882,7 +25299,11 @@ export const makeTasks = (
         // before any link is given.
         if (of._tag === "add" && inputs.length === 0) {
           const { layers, acts } = yield* underOf(profile);
-          const p = sampled(layers, { homes: env.homes, home: env.home, language }, sample);
+          const p = sampled(
+            layers,
+            { homes: env.homes, home: env.home, off: offParts, language },
+            sample,
+          );
           planned.push(
             yield* plannedOf({
               offer: "sample",
@@ -20935,7 +25356,7 @@ export const makeTasks = (
                 : Object.fromEntries(Object.entries(choices ?? {}).filter(([k]) => k !== own1.key)),
             );
             // As the add's write switches it (`writeAddU`): a named profile
-            // also takes back the one a link's site gave its task.
+            // also takes back the one a link's line gave its task.
             const switched =
               ref["_tag"] === "add" &&
               item.patch["profile"] != null &&
@@ -20948,14 +25369,14 @@ export const makeTasks = (
               ref["_tag"] !== "task" || onAdd
                 ? undefined
                 : item.patch["profile"] !== undefined
-                  ? { profile: item.patch["profile"] as string, profile_own: 1 }
+                  ? { profile: item.patch["profile"] as string, profile_own: 1, profile_site: 0 }
                   : item.patch["inheritProfile"] === true && followChanges(t)
-                    ? yield* followedOwn(t, a)
+                    ? yield* followedRow(t, a)
                     : undefined;
             const read = ownWrite === undefined ? t : { ...t, ...ownWrite };
             // A task with a profile of its own keeps it whatever its add's,
             // and one that follows its list's does too.
-            // What the switch takes back: a profile its link's site gave
+            // What the switch takes back: a profile its link's line gave
             // this task, or the list task it follows.
             const sited =
               switched && (read.profile_own === 1 ? t.profile_site === 1 : read.follow?.site === 1);
@@ -20975,11 +25396,11 @@ export const makeTasks = (
             const layers = yield* layersOf(read, a, { pin, profile, own });
             // Its names read what the task's own plan reads (`planOf`).
             const origin = yield* originLists(t.id);
-            const src = sourceOf(t);
+            // A clip without sound is taken as it is only until a profile is
+            // picked for it.
             const known = {
-              ...knownOf(t, a),
+              ...knownOf(switched ? { ...read, silent_clip: 0 } : read, a),
               ...(origin.length === 0 ? {} : { origin }),
-              ...(src === undefined ? {} : { beside: { stem: src.stem }, sponsorBlock: false }),
             };
             // A list task's draft is judged as its question's plan is: over
             // its library type's sample, which its entries' tasks resemble,
@@ -20999,17 +25420,27 @@ export const makeTasks = (
             const drafted: Drafted =
               ref["_tag"] === "task" ? yield* draftAnswer(t, item.patch) : { actions: [] };
             // A done task's change that rework would remake nothing of is shown
-            // fixed as delivered, as the edit will report it, not as a remake.
+            // fixed as delivered, as the edit will report it, not as a remake;
+            // one of which subtitles come, by whether those in its file change.
             const remakes =
               ref["_tag"] === "task" &&
               state === "done" &&
               ctx.owns !== false &&
               choices !== undefined &&
               choices !== null &&
-              Object.keys(choices).some(reworked)
-                ? yield* reworkCheck({ choices, rework: ["media"] }, t, a, "done")
+              Object.keys(choices).some((k) => reworked(k) || picksSubtitles(k))
+                ? yield* reworkCheck(
+                    { choices, rework: ["media"] },
+                    t,
+                    a,
+                    "done",
+                    Object.keys(choices).filter((k) => reworked(k) || picksSubtitles(k)),
+                  )
                 : undefined;
             const none = remakes?.verdict === "rework_refused" && remakes.why === "nothing";
+            const inFile =
+              (remakes?.verdict === "apply" || remakes?.verdict === "rework_refused") &&
+              remakes.ofSubtitles === true;
             planned.push(
               yield* plannedOf({
                 task: t.id,
@@ -21021,7 +25452,9 @@ export const makeTasks = (
                 editable: (k) =>
                   none && reworked(k) && k in (choices ?? {})
                     ? ({ code: "fixed", params: { why: "delivered" } } satisfies Editable)
-                    : editabilityOf(state, k, ctx),
+                    : remakes !== undefined && picksSubtitles(k) && k in (choices ?? {})
+                      ? ({ code: inFile ? "rework" : "at_retry" } satisfies Editable)
+                      : editabilityOf(state, k, ctx),
                 step: taskStep(t),
                 ...(ref["_tag"] === "task"
                   ? { own: ownOf(onAdd ? own.add : own.task!, { profile, pin }, p.plan) }
@@ -21068,6 +25501,7 @@ export const makeTasks = (
           {
             homes: env.homes,
             home: env.home,
+            off: offParts,
             language,
             ...(typed === undefined ? {} : { picked: typed }),
           },
@@ -21454,63 +25888,149 @@ export const makeTasks = (
       return yield* lists.under(own);
     });
 
-  // A paste waiting quietly for its Download follows its links' sites'
-  // profiles and its device's own, as it follows new versions
+  // A paste waiting quietly for its Download follows the lines its links get
+  // their profile by, its device's own among them, as it follows new versions
   // (`recheckVersions`), so what its rows show is what its Download
   // starts: each link gets what an add made now would give it ("Which
-  // profile a link gets").  A profile its add named stays, as does one a
+  // profile a link gets"), one looked up already what `lined` says of what
+  // it holds.  A profile its add named stays, as does one a
   // person gave a task of its own, and an add any of whose tasks is no
   // longer quiet is left as it is.
   const followProfiles = Effect.gen(function* () {
     const keys = new Set((yield* select({ quietLookUp: true })).rows.map(({ t }) => t.add_key));
+    const changed = new Map<string, boolean>();
     for (const key of keys) {
-      const seen = yield* tasksOfAdd(key);
+      const device = (yield* addRow(key))?.device ?? "";
+      if (!changed.has(device)) {
+        const lines = yield* settings.linkLines(device === "" ? undefined : device);
+        const now_ = JSON.stringify([lines, ...lines.sites]);
+        changed.set(device, linesTold.get(device) !== now_);
+        linesTold.set(device, now_);
+      }
       yield* lockingAll(
-        seen.map((t) => t.id),
-        Effect.gen(function* () {
-          const a = yield* addRow(key);
-          const ts = yield* tasksOfAdd(key);
-          if (a === undefined || a.profile_named === 1) return;
-          if (ts.length === 0 || ts.some((t) => t.quiet !== 1)) return;
-          const tops = ts.filter((t) => t.input_index !== null);
-          const one = oneInput(a);
-          const r = yield* profilesFor(
-            undefined,
-            tops.map((t) => siteOfInput(parse<Obj>(t.input))),
-            a.device ?? undefined,
-            one,
-          );
-          const current = yield* settings.currentPin;
-          const moved = new Set<string>();
-          // The add's record changes with where its profile came from
-          // alone, so its watchers hear it whatever moved below.
-          const added = r.add !== a.profile || r.from !== a.profile_from;
-          if (added) {
-            yield* sql`UPDATE tasks_adds SET profile = ${r.add}, profile_from = ${r.from},
-              revision = revision + 1 WHERE key = ${key}`;
-            if (r.add !== a.profile) for (const t of ts) moved.add(t.id);
-          }
-          for (const [j, t] of tops.entries()) {
-            if (t.profile_own === 1 && t.profile_site === 0) continue;
-            const e = r.each[j]!;
-            const own = e.own ? e.profile : null;
-            const had = t.profile_site === 1 ? t.profile : null;
-            if (own === had) continue;
-            yield* sql`UPDATE tasks_tasks SET profile = ${own}, profile_own = ${own === null ? 0 : 1},
-              profile_site = ${own === null ? 0 : 1} WHERE id = ${t.id}`;
-            moved.add(t.id);
-          }
-          if (!added && moved.size === 0) return;
-          for (const id of moved) {
-            yield* sql`UPDATE tasks_tasks SET pin = max(pin, ${current}), revision = revision + 1
-              WHERE id = ${id}`;
-            yield* reofferU(id);
-          }
-          yield* hub.publish({ type: "add", key });
-        }),
+        (yield* tasksOfAdd(key)).map((t) => t.id),
+        followAddU(key, changed.get(device)),
       );
     }
+    for (const device of linesTold.keys()) if (!changed.has(device)) linesTold.delete(device);
   });
+  // The lines each device's waiting pastes were last told of: this also runs
+  // for a new version of any profile, which moves no line.  None for a device
+  // with no paste waiting, whose lines move untold.
+  const linesTold = new Map<string, string>();
+  // One paste's, its caller holding its tasks' locks.  `linesMoved`: the lines
+  // changed, so the links whose profile a person picked are told too: it
+  // stays, but their records say what they would get without it (`line`).
+  const followAddU = (key: string, linesMoved = false) =>
+    Effect.gen(function* () {
+      const a = yield* addRow(key);
+      const ts = yield* tasksOfAdd(key);
+      if (a === undefined) return;
+      const own = (t: TaskFacts) => t.profile_own === 1 && t.profile_site === 0;
+      if (linesMoved)
+        yield* hub.publishAll(
+          ts
+            .filter((t) => t.quiet === 1 && (a.profile_named === 1 || own(t)))
+            .map((t) => ({ type: "task", key: t.id }) as const),
+        );
+      if (ts.length === 0 || a.profile_named === 1 || ts.some((t) => t.quiet !== 1)) return;
+      const tops = ts.filter((t) => t.input_index !== null);
+      const one = oneInput(a);
+      const r = yield* profilesFor(
+        undefined,
+        tops.map((t) => linkAtOf(parse<Obj>(t.input))),
+        a.device ?? undefined,
+        one,
+      );
+      const current = yield* settings.currentPin;
+      const moved = new Set<string>();
+      // The add's record changes with where its profile came from
+      // alone, so its watchers hear it whatever moved below.
+      const added = r.add !== a.profile || r.from !== a.profile_from;
+      if (added) {
+        yield* sql`UPDATE tasks_adds SET profile = ${r.add}, profile_from = ${r.from},
+          revision = revision + 1 WHERE key = ${key}`;
+        if (r.add !== a.profile) for (const t of ts) moved.add(t.id);
+      }
+      const now_ = { ...a, profile: r.add, profile_from: r.from };
+      const lines = yield* settings.linkLines(a.device ?? undefined);
+      for (const [j, t] of tops.entries()) {
+        if (own(t)) continue;
+        const e = r.each[j]!;
+        const line = e.own ? (e.from as LightRow["profile_line"]) : null;
+        const given = {
+          ...t,
+          profile: e.own ? e.profile : null,
+          profile_own: e.own ? 1 : 0,
+          profile_site: e.own ? 1 : 0,
+          profile_line: line,
+        };
+        const offer = parse<Offer>(t.offer);
+        const to = (offer && (yield* lined(given, now_, offer, lines))) ?? given;
+        if (yield* lineUp(t, to)) moved.add(t.id);
+      }
+      if (!added && moved.size === 0) return;
+      for (const id of moved) {
+        yield* sql`UPDATE tasks_tasks SET pin = max(pin, ${current}), revision = revision + 1
+          WHERE id = ${id}`;
+        yield* reofferU(id);
+      }
+      // The others say why they have their profile too, which moved with the add's.
+      const told = added ? ts.filter((t) => !moved.has(t.id)) : [];
+      for (const t of told)
+        yield* sql`UPDATE tasks_tasks SET revision = revision + 1 WHERE id = ${t.id}`;
+      yield* hub.publishAll([
+        ...told.map((t) => ({ type: "task", key: t.id }) as const),
+        { type: "add", key },
+      ]);
+    });
+  // The profile the person at `device` mostly picks by hand for the links
+  // that would get its own, which the offer of the lines proposes in its place
+  // (settings.ts, `linesNotices`): one of the last `PICKS` such adds since
+  // `since`, when the device's own was set, counts once each, and more than
+  // half of at least `ENOUGH` name it.  One that makes videos alone, since a
+  // person who picks sound for songs wants no lecture as sound.
+  const usualProfile = (device: string, since: Micros | undefined) =>
+    Effect.gen(function* () {
+      const lines = yield* settings.linkLines(device);
+      const rows = yield* sql<{ inputs: string; profile: string; profile_from: ProfileFrom }>`
+        SELECT a.inputs, a.profile, a.profile_from FROM tasks_adds a
+        WHERE a.device = ${device} AND a.client NOT IN (${BROUGHT}, 'mcp')
+          AND a.profile_from IN ('yours', 'download') AND a.added >= ${since ?? 0}
+          AND EXISTS (SELECT 1 FROM tasks_tasks t
+            WHERE t.add_key = a.key AND NOT (${sql.literal(quietWhere)}))
+        ORDER BY a.added DESC LIMIT ${PICKS * 5}`;
+      const counted = rows
+        .filter((a) =>
+          parse<ReadonlyArray<Obj>>(a.inputs)!.some((i) => {
+            const at = linkAtOf(i);
+            return (
+              at !== undefined &&
+              !lines.sites.has(at.site) &&
+              !kindLines.some((k) => k === at.libraryType)
+            );
+          }),
+        )
+        .slice(0, PICKS);
+      if (counted.length < ENOUGH) return undefined;
+      const votes = new Map<string, number>();
+      for (const a of counted)
+        if (a.profile_from === "download" && a.profile !== lines.yours)
+          votes.set(a.profile, (votes.get(a.profile) ?? 0) + 1);
+      const most = [...votes].find(([, n]) => n * 2 > counted.length)?.[0];
+      if (most === undefined) return undefined;
+      const s = yield* settings.layers(most, yield* settings.currentPin);
+      const kind = resolve(
+        {
+          ...(s.profile === undefined ? {} : { profile: s.profile }),
+          ...(s.defaults === undefined ? {} : { defaults: s.defaults }),
+          types: s.types,
+        },
+        undefined,
+        { homes: env.homes, home: env.home, off: offParts },
+      ).kind.value;
+      return kind === "video" ? most : undefined;
+    });
   const recheckVersions = Effect.gen(function* () {
     yield* followProfiles;
     // A paste's task waiting quietly for its Download (`quietWhere`)
@@ -21597,6 +26117,7 @@ export const makeTasks = (
             rows: Set<string>;
             of: { _tag: "task"; where: TaskWhere };
             latest?: { task: string; ended: number };
+            why?: string | undefined;
           }
         >();
         // The rows each finished task stands in, where the set is of rows.
@@ -21614,6 +26135,7 @@ export const makeTasks = (
         const pauses = keys.includes("trouble") ? yield* pausesOf(all.map((r) => r.t)) : undefined;
         rows: for (const { t, a, f } of all) {
           const key: Record<string, unknown> = {};
+          let why: string | undefined;
           for (const k of keys) {
             const site = k === "site" ? siteOfTask(t) : undefined;
             if (k === "site" && site === undefined) continue rows;
@@ -21621,9 +26143,10 @@ export const makeTasks = (
             if (k === "origin" && list === undefined) continue rows;
             if (k === "trouble") {
               // A task with none, as one in line for its turn, is in no group.
-              const tr = (yield* standingOf(t, pauses)).troubled?.trouble;
-              if (tr === undefined) continue rows;
-              key[k] = tr;
+              const troubled = (yield* standingOf(t, pauses)).troubled;
+              if (troubled === undefined) continue rows;
+              key[k] = troubled.trouble;
+              why = troubled.why;
               continue;
             }
             key[k] =
@@ -21652,12 +26175,13 @@ export const makeTasks = (
                 },
               })
               .get(id)!;
+          group.why = sharedWhy(group.why, group.rows.size, why);
           for (const row of standsIn.get(t.id) ?? [t.id]) group.rows.add(row);
           const ended = ends.get(t.id);
           if (ended !== undefined && (group.latest === undefined || ended > group.latest.ended))
             group.latest = { task: t.id, ended };
         }
-        return [...out.values()].map(({ latest, rows, key, of: { where } }) => {
+        return [...out.values()].map(({ latest, rows, key, of: { where }, why }) => {
           const { origin } = key;
           // A list above the ones `w` names holds more than was counted.
           const wider = w.origin !== undefined && !w.origin.includes(origin as string);
@@ -21668,14 +26192,15 @@ export const makeTasks = (
                 ? { ...where, origin: w.origin, ids: [...rows] }
                 : where,
           };
-          return latest === undefined
-            ? { key, count: rows.size, of }
-            : {
-                key,
-                count: rows.size,
-                of,
-                latest: { task: latest.task, ended: rfc3339(latest.ended as Micros) },
-              };
+          return {
+            key,
+            count: rows.size,
+            of,
+            ...(latest === undefined
+              ? {}
+              : { latest: { task: latest.task, ended: rfc3339(latest.ended as Micros) } }),
+            ...(why === undefined ? {} : { why }),
+          };
         });
       }),
     // A page of a set's tasks in the order `sort` names, after the place a
@@ -21760,8 +26285,9 @@ export const makeTasks = (
     // changed, by result: the task that made it, whose record names it
     // (records.ts, TaskRecord's `result`), and each remake of it, whose
     // Retry and Download again are held while another remake of the result
-    // hasn't ended.  Asked of a whole batch at once, since it looks through
-    // every task.
+    // hasn't ended, and each task that only added a transcript to it, whose
+    // record says whether that file is there.  Asked of a whole batch at
+    // once, since it looks through every task.
     touchedBy: (
       cs: ReadonlyArray<Change>,
     ): Effect.Effect<ReadonlyMap<string, ReadonlySet<string>>, unknown> =>
@@ -21779,7 +26305,12 @@ export const makeTasks = (
           SELECT id, json_extract(rework, '$.result') AS result FROM tasks_tasks
           WHERE ${remakesWhere()} AND json_extract(rework, '$.result')
             IN (SELECT value FROM json_each(${JSON.stringify(results)}))`;
-        for (const { id, result } of remakes) by.set(result, (by.get(result) ?? new Set()).add(id));
+        const adds = yield* sql<{ id: string; result: string }>`
+          SELECT id, json_extract(input, '$.addsTo') AS result FROM tasks_tasks
+          WHERE instr(input, '"addsTo"') > 0 AND json_extract(input, '$.addsTo')
+            IN (SELECT value FROM json_each(${JSON.stringify(results)}))`;
+        for (const { id, result } of [...remakes, ...adds])
+          by.set(result, (by.get(result) ?? new Set()).add(id));
         return by;
       }),
     addRecord,
@@ -21810,21 +26341,26 @@ export const makeTasks = (
     outsideCounts,
     summarize,
     writeItem,
+    misfits,
     writeGroupWant,
     writeAdd,
     removeAdd,
     removeAll,
     removable,
+    removableUnfinished,
     preview,
     copyOf,
     recheckVersions,
+    usualProfile,
     // Runs `self` holding the lock of every task the refs reach now, taken
     // parents first (`lockingAll`), with the refs narrowed to those tasks, so no engine
     // change lands between an atomic call's check and its writes, and its
-    // writes reach no task added since (the front's atomic `edit`).
+    // writes reach no task added since (the front's atomic `edit`).  `removing`:
+    // what a Remove of a set takes, so a list it leaves, unsaid, refuses no such call.
     atomically: <A, E, R>(
       refs: ReadonlyArray<TaskRef>,
       self: (narrowed: ReadonlyArray<TaskRef>) => Effect.Effect<A, E, R>,
+      removing = false,
     ) =>
       Effect.gen(function* () {
         const ids = new Set<string>();
@@ -21837,9 +26373,16 @@ export const makeTasks = (
             for (const id of reachOf(ref.where.reach)?.keys.keys() ?? []) ids.add(id);
             narrowed.push(ref);
           } else {
-            const found = (yield* select(ref.where)).rows.map((r) => r.t.id);
+            const rows = removing
+              ? (yield* rowsReached(ref.where, true)).removed
+              : (yield* select(ref.where)).rows;
+            const found = rows.map((r) => r.t.id);
             for (const id of found) ids.add(id);
-            narrowed.push({ _tag: "task", where: { ...ref.where, ids: found } });
+            narrowed.push({
+              _tag: "task",
+              where: { ...ref.where, ids: found },
+              ...(removing ? { takes: rows.map((r) => ({ id: r.t.id, ended: r.t.ended })) } : {}),
+            } as TaskRef);
           }
         }
         return yield* lockingAll(ids, self(narrowed));
@@ -21848,10 +26391,40 @@ export const makeTasks = (
     // without one of its own: the tasks whose sign-in fixes follow it show
     // them again.
     signInModeChanged: (site?: string) => fixesChanged(site),
+    // A downloader may have another version, as at the start or once one is
+    // set up: what gave up on the last one is tried again.
+    downloaderMayBeNewer: retryKeptFailing,
+    // The disk with the database has clearly more room than when it was full:
+    // each task that waits to write tries now, once, and then as before.  Only
+    // those that wait as it begins, since one refused again sleeps anew at
+    // once, and one at a time, so others get their turn between.
+    diskHasRoom: Effect.suspend(() =>
+      Effect.forEach(
+        [...sleeping.values()],
+        (early) => Effect.andThen(early.open, Effect.yieldNow),
+        { discard: true },
+      ),
+    ),
+    // A hold as the Dispatcher keeps it: it names the folder a person knows,
+    // never the work folder in it, and one for an offline folder says so only of
+    // a drive that isn't still writing what Arroxy gave it, whoever found it silent.
+    worded: (h: Hold): Effect.Effect<Hold> =>
+      Effect.gen(function* () {
+        if (!("path" in h.params) || "tool" in h.params) return h;
+        const at = h.params.path;
+        const to = /^(.*?[\\/])\.arroxy-/.exec(at)?.[1];
+        const params =
+          to === undefined ? h.params : { ...h.params, path: path.dirname(path.join(to, "work")) };
+        const writes =
+          h.code === "folder_offline" &&
+          env.driveIs !== undefined &&
+          (yield* env.driveIs(at)) === "writing";
+        return { ...h, params, ...(writes ? { code: "drive_writing" } : {}) } as Hold;
+      }),
     // A step got a hold, or its hold lifted, which `record` records: its
     // record shows it, so the task is marked changing until that is logged,
     // and an extra's hold may let the pass, or the task's end, stop waiting
-    // for it.
+    // for it, and a restart's look-up go on without the site (`goesOnWithout`).
     // The lists above count it in or out of what still goes on as it starts
     // or stops resting (`resting`).
     held: (step: StepRef, record: Effect.Effect<void>) =>
@@ -21863,14 +26436,39 @@ export const makeTasks = (
             Effect.suspend(() => {
               const on = heldOn(dispatcher().lastHold(step));
               if (on !== undefined) waiting.set(on, (waiting.get(on) ?? new Set()).add(step.task));
-              return hub.publish({ type: "task", key: step.task });
+              return leaving.has(step.task)
+                ? Effect.void
+                : hub.publish({ type: "task", key: step.task });
             }),
           ),
         );
         yield* restingTold(step.task);
+        const hold = dispatcher().lastHold(step);
+        if (hold !== undefined) yield* toLog({ of: "hold", code: hold.code, params: hold.params });
+        // A look-up that waits for a sign-in, or on a page no downloader can
+        // read, as a private one may be, may not be needed.  One the person
+        // chose to make signed in is, since what is here may have been fetched
+        // without; so is one whose sign-in expired, which hides that choice.
+        const refused = (h: Hold | undefined) =>
+          h?.code === "page_unread" ||
+          (h?.code === "sign_in" && h.params.why !== "chosen" && h.params.why !== "expired");
+        if (ownProbe(step) && refused(hold))
+          yield* forkFree(
+            locked(step.task)(
+              Effect.gen(function* () {
+                // Read again under the lock: a sign-in or Try now may have let
+                // the look-up start meanwhile, whose end then decides.
+                const still = dispatcher().lastHold(step);
+                const t = yield* current(step);
+                if (t === undefined || still === undefined || runningStep(step)) return;
+                if (!refused(still)) return;
+                yield* goesOnWithout(t, still);
+              }),
+            ).pipe(Effect.ignore),
+          );
         // An extra held may end as a notice (`settleExtras`).
         if (
-          dispatcher().lastHold(step) !== undefined &&
+          hold !== undefined &&
           (step.kind === "subtitles" ||
             step.kind === "thumbnail" ||
             step.kind === "output" ||
@@ -21917,6 +26515,11 @@ export const makeTasks = (
       timeout?: number,
     ) =>
       Effect.gen(function* () {
+        // A filter that names every task of the wait, however many: none for a
+        // set, whose lists' tasks its own filter may not match, nor for an add
+        // whose link went on with another's download.
+        let within: TaskWhere | undefined =
+          "where" in ref ? undefined : "key" in ref ? { add: [ref.key] } : { under: [ref.id] };
         const idsOf = Effect.gen(function* () {
           const own = yield* waitIds(ref);
           if (!("key" in ref)) return own;
@@ -21925,6 +26528,7 @@ export const makeTasks = (
           const on = (
             parse<ReadonlyArray<Repeat>>((yield* addRow(ref.key))?.repeats ?? null) ?? []
           ).flatMap((r) => (r.of === undefined ? [r.task] : []));
+          if (on.length > 0) within = undefined;
           return [...new Set([...own.filter((id) => !gaveWay.has(id)), ...on])];
         });
         let one: string | undefined;
@@ -21958,7 +26562,7 @@ export const makeTasks = (
             xs = yield* idsOf;
           }
           ids = new Set(xs);
-          const all = yield* waitLook(xs, limit);
+          const all = yield* waitLook(xs, limit, within);
           one = all.goesOn;
           return all.answer;
         });
@@ -21969,10 +26573,19 @@ export const makeTasks = (
               ? yield* look
               : undefined;
           });
+        // An edit that lets a held download go answers before its step is
+        // offered again, still showing the old hold, which would settle a
+        // wait sent right behind it: so the first look comes after that.
+        const lifted = Effect.gen(function* () {
+          const held = (yield* idsOf)
+            .flatMap((id) => dispatcher().readyOf(id))
+            .filter((s) => dispatcher().lastHold(s) !== undefined);
+          if (held.length > 0) yield* dispatcher().caughtUp(held, LIFTED_WITHIN);
+        });
         // Subscribed before the first look, so no change between them is missed.
         const changes = (yield* hub.since(hub.current())) ?? Stream.empty;
         const settled = Stream.concat(
-          Stream.make(undefined),
+          Stream.fromEffect(Effect.as(lifted, undefined)),
           changes.pipe(
             // Fallen behind the log, it looks again.
             Stream.filter((e) => isBehind(e) || e.change.type === "task"),
@@ -21989,7 +26602,7 @@ export const makeTasks = (
             : yield* Effect.map(Effect.timeoutOption(settled, `${timeout} millis`), Option.flatten);
         return Option.isSome(got) && got.value !== undefined
           ? got.value
-          : yield* Effect.flatMap(idsOf, (xs) => waitAnswer(xs, limit));
+          : yield* Effect.flatMap(idsOf, (xs) => waitAnswer(xs, limit, within));
       }).pipe(Effect.scoped),
     taskIdsOf: waitIds,
     exists: (
@@ -22077,33 +26690,7 @@ export const makeTasks = (
       for (const t of failed) yield* hub.publish({ type: "task", key: t.id });
     }).pipe(Effect.orDie),
 
-    // At most one progress event per task per window, and never the last
-    // one lost: a report inside the window is sent when it closes, so a
-    // download that stalls still shows where it stopped.
-    onProgress: (step: StepRef) =>
-      Effect.gen(function* () {
-        // A run that says less than was kept began again.  A row that can't
-        // be dropped, as on a full disk, never stops the download.
-        const kept = step.kind === "fetch" ? keptDone.get(step.task) : undefined;
-        if (kept !== undefined && (sites().progressOf(step)?.done ?? kept) < kept)
-          yield* Effect.ignoreCause(dropKeptBytes(step.task));
-        const at = yield* now;
-        const wait = (lastProgress.get(step.task) ?? 0) + PROGRESS_EVERY - at;
-        if (wait <= 0) {
-          lastProgress.set(step.task, at);
-          return yield* hub.publish({ type: "task", key: step.task, progress: true });
-        }
-        if (progressDue.has(step.task)) return;
-        progressDue.add(step.task);
-        yield* forkFree(
-          Effect.gen(function* () {
-            yield* Effect.sleep(Duration.micros(BigInt(wait)));
-            progressDue.delete(step.task);
-            lastProgress.set(step.task, yield* now);
-            yield* hub.publish({ type: "task", key: step.task, progress: true });
-          }),
-        );
-      }),
+    onProgress: tellProgress,
 
     // Waits, at most `within`, until each ready step of tasks `ids` that
     // shows no hold has been held, started, ended or withdrawn (Dispatcher
@@ -22261,7 +26848,12 @@ export const makeTasks = (
             } else {
               const id = randomId("t");
               idOf.set(i, id);
-              kept.push({ input: { ...inputs[i], url: t.link.cleaned }, i, id, site: t.link.site });
+              kept.push({
+                input: { ...inputs[i], url: t.link.cleaned },
+                i,
+                id,
+                site: t.link.profileSite,
+              });
             }
           }
         }
@@ -22280,7 +26872,7 @@ export const makeTasks = (
         if (kept.length === 0) return { _tag: "refused", skipped } as const;
         const resolved = yield* profilesFor(
           p.profile,
-          kept.map((k) => k.site),
+          kept.map((k) => linkAtOf(k.input)),
           session.device,
           inputs.length === 1,
         );
@@ -22292,6 +26884,8 @@ export const makeTasks = (
         // An action is sorted here, on the plan its choices resolve to, and
         // the sort is fixed: a remake's task keeps its target, a copy has none.
         const remakes = new Map<string, ReworkOf>();
+        // An add that only adds to its result, with the choices it is kept with.
+        let adding: Obj | undefined;
         for (const [j, k] of kept.entries()) {
           const acting = actions.get(k.id);
           if (acting === undefined) continue;
@@ -22308,6 +26902,17 @@ export const makeTasks = (
           }
           if (sorted.outcome === "not_built")
             return { _tag: "not_built", what: sorted.what } as const;
+          if (sorted.outcome === "adds") {
+            // Its task asks the site about the item's own link, the add's
+            // input staying the result, under the kind the result is had as.
+            const link = (yield* library.known(sorted.rec.item))?.link;
+            if (link === undefined) {
+              skipped.push({ i: k.i, code: "not_taken" });
+              return { _tag: "refused", skipped } as const;
+            }
+            k.input = { _tag: "link", url: link, addsTo: sorted.rec.ref.id };
+            adding = { ...sorted.choices, kind: sorted.src.kind };
+          }
           if (sorted.outcome === "in_place")
             remakes.set(k.id, {
               outputs: ["media"],
@@ -22360,6 +26965,7 @@ export const makeTasks = (
                 ...(session.id === undefined ? {} : { session: session.id }),
               };
         const remembered = new Set<string>();
+        const asked = adding ?? p.choices;
         const made = yield* sql
           .withTransaction(
             Effect.gen(function* () {
@@ -22372,7 +26978,7 @@ export const makeTasks = (
                 const read = seen.get(k.i);
                 const move = remakes.has(k.id);
                 if (read === undefined && !move) continue;
-                const id = (k.input as { id?: string }).id!;
+                const id = (inputs[k.i] as { id?: string }).id!;
                 if (!(yield* library.takeAt(id, read, move)))
                   return yield* Effect.fail(new ResultMoved(k.i));
                 // The record a call was built from after the first remake
@@ -22389,7 +26995,7 @@ export const makeTasks = (
                 speed_limit, start_at)
               VALUES (${key}, ${JSON.stringify(inputs)}, ${profile}, ${resolved.from},
                 ${p.profile === undefined ? 0 : 1}, ${language},
-                ${p.choices === undefined ? null : JSON.stringify(p.choices)}, ${p.choices === undefined ? null : at},
+                ${asked === undefined ? null : JSON.stringify(asked)}, ${asked === undefined ? null : at},
                 ${JSON.stringify(facts)}, ${session.device}, ${session.client}, ${at},
                 ${p.want ?? null}, ${p.want === undefined ? null : at},
                 ${p.want === undefined ? null : session.device}, ${p.want === undefined ? null : session.client},
@@ -22402,12 +27008,13 @@ export const makeTasks = (
                   const type = picked ?? (yield* pickAtAdd(input));
                   yield* sql`
                   INSERT INTO tasks_tasks (id, add_key, input, input_index, want, want_at, want_device, want_client, added, pin, library_type, turn_order,
-                    profile, profile_own, profile_site)
+                    profile, profile_own, profile_site, profile_line, link_item)
                   VALUES (${id}, ${key}, ${JSON.stringify(input)}, ${i},
                     ${now_ ? "now" : null}, ${now_ ? at : null}, ${now_ ? session.device : null},
                     ${now_ ? session.client : null}, ${at}, ${pin}, ${type ?? null},
                     ${turnOrderOf(i)}, ${own ?? null}, ${own === undefined ? 0 : 1},
-                    ${own === undefined ? 0 : 1})`;
+                    ${own === undefined ? 0 : 1}, ${own === undefined ? null : resolved.each[j]!.from},
+                    ${linkItemIn(input)})`;
                   // A link naming both is copied while its task takes its
                   // item or asks which it takes; without Download again,
                   // left out while it copies an item in Downloads, as a link
@@ -22455,6 +27062,23 @@ export const makeTasks = (
                 if (made.length === 0) return yield* Effect.fail(new AllLeftOut());
                 const rest = repeats.filter((r) => !ofLeftOut(r));
                 yield* sql`UPDATE tasks_adds SET repeats = ${JSON.stringify(rest)} WHERE key = ${key}`;
+              }
+              if (lookUp && made.length > 0) {
+                // Asked of every link at once, so only what is had is read.
+                const named = kept.flatMap(({ input, id }) => {
+                  const r = sites().rules.recognize(inputUrl({ input: JSON.stringify(input) }));
+                  return r._tag === "link" && r.item !== undefined ? [{ id, item: r.item }] : [];
+                });
+                const { verdict } = yield* verdictsOf(
+                  named.map((n) => n.item),
+                  key,
+                );
+                const had = named.filter((n) => verdict(n.item) !== undefined);
+                const rows = yield* Effect.forEach(had, (n) => taskRow(n.id));
+                yield* untickHad(
+                  rows.filter((t) => t !== undefined),
+                  (yield* addRow(key))!,
+                );
               }
               // Remember for its sites: each link's site keeps the profile
               // that link got, in this same write, or nothing is added.
@@ -22639,7 +27263,7 @@ export const makeTasks = (
     ).pipe(Effect.catchCause(() => Effect.void)),
 
     // On a drain: interrupts every delivery; its journal finishes the move
-    // at the next start.
+    // at the next start, which also brings each walk in line.
     drainDeliveries: Effect.andThen(
       Effect.suspend(() => Fiber.interruptAll([...deliveries])),
       library.drain,
@@ -22649,7 +27273,7 @@ export const makeTasks = (
     // crash cut short is finished first,
     // landing on its task; then every work folder no task owns goes, but one
     // on a drive still offline; then every unended task's next step is
-    // readied once.
+    // readied once, but for a paste's look-ups (`resumeLookUps`).
     resumeAll: Effect.gen(function* () {
       if (env.queueWant !== undefined)
         yield* env.queueWant((yield* queueRow).want === "paused" ? "paused" : "go");
@@ -22671,11 +27295,13 @@ export const makeTasks = (
             yield* reworkLanded(t, s.replaced);
           }),
         );
-      yield* sweepUnowned;
+      for (const m of yield* sql<{ task: string }>`SELECT task FROM tasks_work_folders
+        WHERE task IS NOT NULL AND moving ->> '$.to' IS NOT NULL`)
+        yield* locked(m.task)(Effect.ignoreCause(settleRename(m.task)));
+      yield* sweepUnowned();
       yield* endStaleWatches;
-      const rows = yield* sql<{
-        id: string;
-      }>`SELECT id FROM tasks_tasks WHERE ended IS NULL ORDER BY added`;
+      const rows = yield* toResume(false);
+      lookUpsLeft = yield* toResume(true);
       // Pastes set aside go once their time passes, now if it has.
       for (const s of yield* sql<{ key: string; shelved_until: number }>`
         SELECT key, shelved_until FROM tasks_adds WHERE shelved_until IS NOT NULL`)
@@ -22693,18 +27319,21 @@ export const makeTasks = (
         );
         yield* dropAddIfDone(r.key);
       }
-      // Each on its own: one that can't be resumed fails, where its user
-      // sees it, and every task after it still goes on.  A drain's interrupt
-      // ends this loop before any handler here runs, failing none.  A task's
-      // own interrupt is that task's alone: it stays unended for the next
-      // start, not failed, and the rest go on.
-      for (const r of rows)
-        yield* advance(r.id).pipe(
-          Effect.catchCause((c) =>
-            Cause.hasInterruptsOnly(c) ? Effect.void : locked(r.id)(failOrWait(r.id, c)),
-          ),
-        );
+      yield* resumeEach(rows);
     }),
+    // Then the look-ups waiting in a paste (`quietLookUp`), once clients are
+    // served: a paste may hold thousands, a few milliseconds each, and no
+    // download waits on them.  Until its turn one stands as it was stored,
+    // with no step readied, and every write to it, its Download and Clear
+    // among them, goes on with it as at any other time.
+    resumeLookUps: Effect.suspend(() =>
+      Effect.ensuring(
+        resumeEach(lookUpsLeft),
+        Effect.sync(() => {
+          lookUpsLeft = [];
+        }),
+      ),
+    ),
   };
   addLate = service.add;
   return service;

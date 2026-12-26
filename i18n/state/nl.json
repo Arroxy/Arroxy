@@ -30631,10 +30631,6 @@
       "back": "When Arroxy searches for tools on your computer, it starts only the tools that you yourself have chosen."
     }
   },
-  "models": {
-    "review": "codex",
-    "translate": "default"
-  },
   "glossary": {
     "download": "download",
     "queue": "wachtrij",

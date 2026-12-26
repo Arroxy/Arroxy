@@ -15,6 +15,7 @@ import {
   pasteNotAdded,
   pasteNotes,
   pasteOffers,
+  pasteVaried,
 } from "../src/view/paste.ts";
 
 // The bar's writes need the window's store, which no test here reaches.
@@ -118,6 +119,57 @@ it("a source the links don't share is named mixed, and one they share is not", (
       plan("/b", { choices: { ...same, "quality.height": notUsed } }),
     ]),
   ).toEqual(new Set(["quality.height"]));
+});
+
+// Bug: the last subtitle language unticked equals the first link's own Off, so the line dropped it
+// as no change, and a second link whose profile names a language still got its subtitles.
+it("a setting that the profiles of the paste's links give different values is told apart, whatever the paste itself sets, and one they give alike isn't", () => {
+  const link = (languages: unknown, on: boolean, own?: unknown) => {
+    const beneath = { value: on ? languages : "off" };
+    return plan("/a", {
+      choices: {
+        "quality.height": { value: 720, layer: "defaults" },
+        "subtitles.languages":
+          own === undefined
+            ? { value: languages, layer: "profile", subtitles: beneath }
+            : {
+                value: own,
+                layer: "add",
+                own: {},
+                beneath: { value: languages },
+                subtitles: { value: own, layer: "add", beneath },
+              },
+      },
+    });
+  };
+  const varied = (...plans: ReadonlyArray<ReturnType<typeof link>>) =>
+    pasteVaried(plans, () => undefined)("subtitles.languages");
+  expect(varied(link([], false), link(["fr"], true))).toBe(true);
+  expect(varied(link([], false, ["de"]), link(["fr"], true, ["de"]))).toBe(true);
+  // The same languages, which only one of the two profiles turns on.
+  expect(varied(link(["fr"], false), link(["fr"], true))).toBe(true);
+  expect(varied(link(["fr"], true, []), link(["fr"], true, []))).toBe(false);
+  // Off either way.
+  expect(varied(link("auto", false), link([], false))).toBe(false);
+  // A song takes none whatever is picked.
+  const song = plan("/b", {
+    choices: {
+      "subtitles.languages": {
+        value: ["fr"],
+        layer: "profile",
+        inactive: { code: "not_for_kind", params: { kind: "audio" } },
+        subtitles: { value: "off", layer: "profile" },
+      },
+    },
+  });
+  expect(varied(link(["fr"], true), song)).toBe(false);
+  // Music saves elsewhere, which only its look-up tells.
+  const two = [link([], false), link([], false)];
+  const folder = (value: string) => ({ folder: { value, layer: "type_defaults" } });
+  const looked = [folder("music"), folder("videos")];
+  expect(
+    pasteVaried(two, (q) => looked[(two as ReadonlyArray<unknown>).indexOf(q)])("folder"),
+  ).toBe(true);
 });
 
 it("the bar offers saving where every link would save the same, and else names which links would save what", () => {

@@ -1,0 +1,1 @@
+Before Arroxy switches to your own yt-dlp, gallery-dl or FFmpeg, it now says that updates and safety are then up to you. A script that picks a tool Arroxy found on your computer needs --yes.

@@ -172,7 +172,7 @@ it("exits non-zero when strings got no usable answer", async () => {
 it("with --exchange calls no process: it writes each prompt for something else to answer, uses the replies on a rerun, and ends when nothing waits", async () => {
   const base = project();
   const dir = path.join(base, "exchange");
-  const args = ["all", "fr", "--run", "--review-model", "judge-1", "--exchange", dir];
+  const args = ["all", "fr", "--run", "--exchange", dir];
   const prompts = (role: string) =>
     fs.readdirSync(dir).filter((f) => f.startsWith(`${role}-`) && f.endsWith(".prompt.md"));
   const answer = (
@@ -210,6 +210,18 @@ it("with --exchange calls no process: it writes each prompt for something else t
   const files = fs.readdirSync(dir).length;
   expect(await main(args, depsOf(base).deps)).toBe(0);
   expect(fs.readdirSync(dir)).toHaveLength(files);
+});
+
+it("a language's record names no model that wrote or read its texts", async () => {
+  const base = project();
+  const args = ["all", "fr", "--run", "--model", "writer-1", "--review-model", "judge-1"];
+  const spawn = fakeSpawn((items, _call, prompt) =>
+    prompt.startsWith("You read") ? same(items) : french(items),
+  );
+  expect(await main(args, depsOf(base, spawn).deps)).toBe(0);
+  const record = fs.readFileSync(stateFile(base, "fr"), "utf8");
+  expect(record).toContain('"review": "ok"');
+  expect(record).not.toMatch(/writer-1|judge-1/);
 });
 
 it("lists, in English, each string shipped with an objection and each left English after two readings and a retry, for the maintainer to audit", async () => {

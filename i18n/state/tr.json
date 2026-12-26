@@ -29895,10 +29895,6 @@
       "back": "Arroxy, while looking for tools on your computer, runs only the tools you chose."
     }
   },
-  "models": {
-    "review": "codex",
-    "translate": "default"
-  },
   "glossary": {
     "download": "İndirme",
     "queue": "Kuyruk",

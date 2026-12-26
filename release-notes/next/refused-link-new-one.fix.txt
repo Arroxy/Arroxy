@@ -1,0 +1,1 @@
+When a site refuses a link to a file, Arroxy says the link may have expired and takes a new one in its place, instead of only asking for a sign-in.

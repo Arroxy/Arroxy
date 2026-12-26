@@ -75,8 +75,8 @@ it("an OS error a person can meet says what it was in the catalog's words, namin
   expect(failures.map((e) => callFailureText(en, e))).toEqual([
     "Arroxy doesn't have permission to use /usr/local/bin/arroxy",
     "Arroxy doesn't have permission to use /usr/local/bin/arroxy",
-    "/usr/local/bin/arroxy is on a disk that can't be written to",
-    "The disk that holds /opt/arroxy/cli is full",
+    "/usr/local/bin/arroxy is on a drive that can't be written to",
+    "The drive that holds /opt/arroxy/cli is full",
     "/home/a/.local/bin wasn't found",
     "C:\\A\\arroxy.exe is in use by another program",
     "EMFILE: failed, open '/home/a/.local/bin/arroxy'",
@@ -126,7 +126,7 @@ it("a failed start's details follow its line however a client words codes, so th
   );
 });
 
-it("a start that found too little room for its update says how much to free as a size, with no line of raw bytes", () => {
+it("a start that found too little room for its update says how much to free as a size in its language, with no line of raw bytes, and names the folder", () => {
   const failed = new ConnectError({
     code: "not_started",
     message: "Arroxy's core couldn't start",
@@ -138,5 +138,6 @@ it("a start that found too little room for its update says how much to free as a
   });
   const said = connectFailureText(translator("en", catalogs), failed);
   expect(said).toContain("Free up about 630 MB, then try again.");
-  expect(said.split("\n").slice(1)).toEqual(["path: /data"]);
+  expect(said.split("\n").slice(1)).toEqual(["/data"]);
+  expect(connectFailureText(translator("uk", catalogs), failed)).toMatch(/630\sМБ/);
 });

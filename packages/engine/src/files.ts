@@ -21,7 +21,7 @@ const endings: Readonly<Record<FileSort, string>> = {
   app: "exe msi msix appx msixbundle appxbundle pkg mpkg apk xapk apks aab ipa deb rpm appimage flatpak flatpakref snap jar bat cmd ps1 sh run",
   archive: "zip 7z rar tar gz tgz bz2 tbz2 xz txz zst lz lz4 lzma cab",
   other:
-    "bin rom hex uf2 ttf otf woff woff2 sqlite db sql gguf safetensors onnx parquet stl obj step blend",
+    "bin rom hex uf2 ttf otf woff woff2 sqlite db sql gpx kml webloc gguf safetensors onnx parquet stl obj step blend",
 };
 const sorts: ReadonlyMap<string, FileSort> = new Map(
   (Object.keys(endings) as ReadonlyArray<FileSort>).flatMap((sort) =>

@@ -9,7 +9,6 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { describe, expect, it } from "@effect/vitest";
 import { Deferred, Effect, Fiber } from "effect";
-import { openDatabase } from "../src/db.ts";
 import { makeFront } from "../src/front.ts";
 import { makeVotes } from "../src/votes.ts";
 import type { Feedback } from "../src/feedback.ts";
@@ -21,6 +20,7 @@ import type { SignIns } from "../src/signins.ts";
 import type { Homes } from "../src/shipped.ts";
 import type { Settings } from "../src/settings.ts";
 import type { Tasks } from "../src/tasks.ts";
+import { openFresh } from "./fresh.ts";
 import { rules } from "./rules.ts";
 
 type Obj = { readonly [k: string]: any };
@@ -82,13 +82,14 @@ const harness = (state: {
       Effect.sync(() => fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-front-import-"))),
       (d) => Effect.sync(() => fs.rmSync(d, { recursive: true, force: true })),
     );
-    const db = yield* openDatabase(dir, 1, () => Effect.void);
+    const db = yield* openFresh(dir);
     if (db._tag !== "open") return yield* Effect.die(db.failure);
     const hub = yield* makeHub;
     const answers: Array<unknown> = [];
     const took: Array<string> = [];
     const told = (what: string) => Effect.sync(() => void took.push(what));
     const front = makeFront({
+      log: { tell: () => Effect.void, recent: () => Effect.succeed([]) },
       unfit: undefined,
       tasks: {
         recheckVersions: Effect.andThen(state.recheck ?? Effect.void, told("tasks")),
@@ -163,6 +164,7 @@ const harness = (state: {
             return "done" as const;
           }),
         leave: () => Effect.void,
+        bringing: () => false,
         signInsCopied: (failed) =>
           Effect.andThen(
             state.copied ?? Effect.void,
@@ -221,6 +223,32 @@ describe("the import record", () => {
       const before = yield* line([]);
       expect(before).toMatchObject({ lacking: "hu" });
       expect(before).not.toHaveProperty("asked");
+    }),
+  );
+
+  it.effect("says before it is answered what each tool of the person's own would cost", () =>
+    Effect.gen(function* () {
+      const told = (more: Obj) =>
+        Effect.gen(function* () {
+          const h = yield* harness({
+            open: "asking",
+            question: {
+              ...question,
+              groups: [
+                {
+                  group: "tools",
+                  changes: [{ on: "setting", key: "tools.yt-dlp", value: "/opt/yt-dlp" }],
+                  left: [],
+                },
+              ],
+              ...more,
+            },
+          });
+          const r = yield* h.call("get", { ref: { _tag: "import" } });
+          return (r["notices"] as ReadonlyArray<Obj>).map((n) => [n["code"], n["params"]]);
+        });
+      expect(yield* told({})).toEqual([["own_tool", { tool: "yt-dlp", path: "/opt/yt-dlp" }]]);
+      expect(yield* told({ answered: true })).toEqual([]);
     }),
   );
 

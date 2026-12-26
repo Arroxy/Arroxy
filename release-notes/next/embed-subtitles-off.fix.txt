@@ -1,0 +1,1 @@
+Turning Embed subtitles off for a finished video, and making it again, now takes the subtitles out of its file.

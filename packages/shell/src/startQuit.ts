@@ -3,10 +3,10 @@
 // held, so the app doesn't end while the daemon its start may be bringing
 // up runs on without an app, or stays stuck where no Force stop finds it.
 // The wait is a handshake's time, or a minute when the OS translates the
-// app (`startSeconds`, contract/handshake.ts).  `settled` says whether a
-// Quit was asked, which the caller then carries out, ending the app with
-// `app.exit`: further Quits stay held meanwhile.  With none asked, it stops
-// holding.
+// app or nobody waits in front of it (daemon.ts, `silence`).  `settled`
+// says whether a Quit was asked, which the caller then carries out, ending
+// the app with `app.exit`: further Quits stay held meanwhile.  With none
+// asked, it stops holding.
 
 /** The part of Electron's `app` this needs. */
 export interface QuitSource {

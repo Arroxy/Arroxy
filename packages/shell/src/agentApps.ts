@@ -1,6 +1,6 @@
 // The Agents screen's Add to an app: opens an agent app at its own prompt
 // to add Arroxy's MCP server, which the app confirms, so Arroxy never
-// writes another app's settings.  Grok Build (id `cursor`), VS Code, LM Studio and Kiro take a
+// writes another app's settings.  Grok Build (id `cursor`), VS Code, VSCodium, LM Studio and Kiro take a
 // link (Kiro's a web page on kiro.dev, which opens Kiro, so a browser
 // opening is all `no_app` can tell); Claude Desktop an MCPB install file,
 // written to the shell's folder at each use, so it runs the command as it

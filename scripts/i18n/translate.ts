@@ -84,8 +84,6 @@ export type Run = {
   readonly say: (line: string) => void;
   /** Clear the failures recorded for the current English first, quoting each reason in its next prompt. */
   readonly retryFailed: boolean;
-  /** The model ids to record in the state: `default` for claude with no `--model`. */
-  readonly ids: { readonly translate: string; readonly review: string };
 };
 
 /**
@@ -339,7 +337,6 @@ export const translate = async (run: Run, model: Model): Promise<Outcome> => {
   const p = openProject(run.base, run.lang);
   const { glossary } = p;
   if (run.retryFailed) clearFailed(p);
-  p.state.models.translate = run.ids.translate;
   const call = caller(run);
   let unanswered = 0;
   const waiting = { n: 0 };
@@ -417,7 +414,6 @@ export const review = async (run: Run, reviewer: Model): Promise<Outcome> => {
   const p = openProject(run.base, run.lang);
   const { glossary } = p;
   if (run.retryFailed && clearFailed(p) > 0) saveState(p);
-  p.state.models.review = run.ids.review;
   const call = caller(run);
   const waiting = { n: 0 };
 
@@ -585,7 +581,6 @@ export const makeGlossary = async (run: Run, model: Model): Promise<Outcome> => 
     return {};
   }
   const p = openProject(run.base, run.lang);
-  p.state.models.translate = run.ids.translate;
   const call = caller(run);
   try {
     const reply = await call(

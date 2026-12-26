@@ -1,0 +1,1 @@
+Explore no longer says that a page stopped working over the next page, which works.

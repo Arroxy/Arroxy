@@ -45,6 +45,12 @@ describe("the NFO", () => {
       /<artist>(.*)<\/artist>/.exec(nfo({ ...song, catalog }))?.[1];
     expect(by({ uploader: "ana@example.com" })).toBeUndefined();
     expect(by({ artist: "ana@example.com", uploader: "Ana" })).toBe("Ana");
+    const item = { title: "One", uploader: "ana@example.com" };
+    for (const libraryType of ["films", "channels"])
+      expect(nfo({ libraryType, catalog: item, site: "archive", id: "x" })).not.toContain("ana@");
+    expect(showNfo({ title: "One", catalog: item, site: "archive", id: "x" })).not.toContain(
+      "ana@",
+    );
   });
 
   it("dates a song by its file's own year, never beside the day its site got it", () => {

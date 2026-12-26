@@ -158,6 +158,16 @@ export const levers: Readonly<Record<string, Lever>> = {
       site.sponsorBlock(mode);
     },
   },
+  lrclib: {
+    usage: "answers | none | down",
+    doc: "lrclib.net answers with the songs it knows, as knowing none, or as down",
+    pull: (site, args) => {
+      const [mode] = taking(args, 1, 1);
+      if (mode !== "answers" && mode !== "none" && mode !== "down")
+        throw new Refused("answers, none or down");
+      site.lrclib(mode);
+    },
+  },
   "feedback-received": {
     usage: "",
     doc: "the reports the stand-in feedback intake stored, as the JSON bodies it received",
