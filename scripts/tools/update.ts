@@ -702,8 +702,10 @@ const commands: Readonly<Record<string, (args: Record<string, string>) => Promis
     output({ builds: String(builds) });
   },
   // `verdicts` holds a file for each release and system, `<release>_<system>`,
-  // saying `success` or `failure`, and `defender`, saying `clean` or `flagged`;
-  // `releases` a checkout of each, by version.
+  // saying `success` or `failure`, and `defender`, saying `clean` or `flagged`,
+  // each with the hash of the list it is of: a run started again builds its list
+  // anew, beside what its earlier attempt left.  `releases` holds a checkout of
+  // each, by version.
   place: async ({ folder = "", verdicts: said = "", releases = "" }) => {
     const { list, bytes } = await fetchCarried(readShipped());
     if (String(list.sequence) !== need("BASE")) {
@@ -714,7 +716,9 @@ const commands: Readonly<Record<string, (args: Record<string, string>) => Promis
     const systems = need("SYSTEMS").split(",");
     const verdictOf = (name: string) => {
       const file = path.join(said, name);
-      return fs.existsSync(file) ? fs.readFileSync(file, "utf8").trim() : "";
+      if (!fs.existsSync(file)) return "";
+      const [verdict = "", list] = fs.readFileSync(file, "utf8").trim().split(" ");
+      return list === need("LIST_SHA256") ? verdict : "";
     };
     const flagged = flaggedIn(verdictOf("defender"));
     const verdicts = new Map<string, boolean>();
