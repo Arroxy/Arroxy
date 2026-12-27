@@ -1,0 +1,1 @@
+A finished download's details offer Trim, Extract audio, Convert and the other changes to its file, as its ⋯ menu does.

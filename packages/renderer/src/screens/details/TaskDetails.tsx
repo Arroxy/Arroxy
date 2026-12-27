@@ -15,7 +15,6 @@ import {
   useState,
 } from "react";
 import {
-  AppWindow,
   ChevronLeft,
   ChevronRight,
   CircleAlert,
@@ -115,7 +114,7 @@ import { NoticeLine } from "@/components/notice";
 import { SavedInput } from "@/components/saved-input";
 import { SpeedField } from "@/components/speed-field";
 import { startTimeTyped } from "@arroxy/client/startTime";
-import type { ChoicesRow, Moment } from "@/view/nav";
+import { type ChoicesRow, type Moment, useActionPane } from "@/view/nav";
 import { slotOf } from "@/view/slots";
 import { UnsavedLine } from "@/view/said";
 import {
@@ -248,6 +247,10 @@ export function TaskDetails({
   // A finished list's Remove leaves what under it failed or still goes.
   const reached = { tasks: isOver(t) ? [t] : [t, ...under] };
   const files = useTrash();
+  // What a finished file can become, as its row's ⋯ menu offers it.
+  const actionPane = useActionPane();
+  const made = useResultNow(t.result?.ref.id);
+  const { copies, remakes } = fileActions(made?.actions ?? [], made?.state);
   // Its site is asked first whether it answers through the proxy, which can take seconds.
   const [routing, setRouting] = useState(false);
   const act = (a: Action) => {
@@ -475,7 +478,6 @@ export function TaskDetails({
     <>
       {a.code === "show_folder" ? <FolderOpen aria-hidden /> : null}
       {a.code === "open_file" ? <Play aria-hidden /> : null}
-      {a.code === "open_with" ? <AppWindow aria-hidden /> : null}
       {label(a)}
     </>
   );
@@ -484,7 +486,8 @@ export function TaskDetails({
   const more = (as: ReadonlyArray<Action>, main?: Action): More[] => {
     const items = as.map((a): More => ({
       key: actionKey(a),
-      label: named(a),
+      label: label(a),
+      icon: <ActionIcon code={a.code} />,
       onClick: () => act(a),
       ends: !!a.deletes,
       disabled: isHeld(a),
@@ -517,11 +520,20 @@ export function TaskDetails({
             moreLabel={x.t("pane.more")}
             more={[
               ...more(rest, main),
+              ...(made ? [...copies, ...remakes] : []).map((a): More => ({
+                key: `file ${a.code}`,
+                label: label(a),
+                icon: <ActionIcon code={a.code} />,
+                onClick: () =>
+                  a.slots === undefined ? act(a) : actionPane.show({ action: a, result: made! }),
+                disabled: a.unavailable !== undefined,
+              })),
               ...(withFiles([t]).length > 0
                 ? [
                     {
                       key: "move_to_trash",
                       label: label(trashAction),
+                      icon: <ActionIcon code="move_to_trash" />,
                       onClick: () => files.trash([t]),
                       ends: true,
                     },
