@@ -21,6 +21,11 @@
         margin: 0;
         background: transparent;
       }
+      /* What stands on the page itself: a translation has the dark picture
+         alone, so this grey reads on GitHub's white as on its black. */
+      :root {
+        --beside: #737b86;
+      }
       .frame {
         box-sizing: border-box;
         padding: 48px;
@@ -40,7 +45,7 @@
         font-size: 12px;
         font-weight: 600;
         letter-spacing: 0.02em;
-        color: var(--muted-foreground);
+        color: var(--beside);
         margin-bottom: 10px;
       }
       .combo {
@@ -51,7 +56,7 @@
         gap: 10px;
       }
       .plus {
-        color: var(--muted-foreground);
+        color: var(--beside);
         font-size: 18px;
       }
       kbd {
@@ -76,7 +81,7 @@
       }
       .arrow {
         flex: none;
-        color: var(--muted-foreground);
+        color: var(--beside);
       }
       [dir="rtl"] .arrow {
         transform: scaleX(-1);

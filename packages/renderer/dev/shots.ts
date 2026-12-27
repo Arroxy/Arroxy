@@ -229,6 +229,30 @@ export const settled = async (p: Page) => {
   );
 };
 
+// Has the window say 9:41 for the time of what happened in the last hour, as
+// all the demo's downloads have: a picture that nothing changed in is then the
+// same file to the byte whenever it is taken, and git keeps no copy of it, but
+// for some of the themes, whose edges a graphics card draws a shade otherwise
+// now and then.  Runs in the page.
+const sameClock = () => {
+  const { prototype } = Intl.DateTimeFormat;
+  const own = Object.getOwnPropertyDescriptor(prototype, "format")!.get!;
+  Object.defineProperty(prototype, "format", {
+    get(this: Intl.DateTimeFormat) {
+      const format = own.call(this) as (d?: Date | number) => string;
+      const { hour, timeStyle } = this.resolvedOptions() as Intl.ResolvedDateTimeFormatOptions & {
+        readonly timeStyle?: string;
+      };
+      if (hour === undefined && timeStyle === undefined) return format;
+      return (d: Date | number = Date.now()) => {
+        const at = new Date(d);
+        if (Math.abs(Date.now() - at.getTime()) < 3_600_000) at.setHours(9, 41, 0, 0);
+        return format(at);
+      };
+    },
+  });
+};
+
 /** The pixels of a picture for each of the window's, for screens of a high density. */
 const SCALE = 2;
 
@@ -280,6 +304,7 @@ export const take = async (
   await context.addInitScript(() =>
     Object.defineProperty(navigator, "platform", { get: () => "MacIntel" }),
   );
+  await context.addInitScript(sameClock);
   const taken = new Map<string, Buffer>();
   try {
     const page = await context.newPage();
