@@ -79,10 +79,16 @@ interface Overlay extends EventTarget {
 const overlay = () =>
   (navigator as { readonly windowControlsOverlay?: Overlay }).windowControlsOverlay;
 
+// `geometrychange` may come before the window's own new width, which says at
+// which end the buttons are, as when the window is maximised.
 const subscribe = (f: () => void) => {
   const o = overlay();
   o?.addEventListener("geometrychange", f);
-  return () => o?.removeEventListener("geometrychange", f);
+  window.addEventListener("resize", f);
+  return () => {
+    o?.removeEventListener("geometrychange", f);
+    window.removeEventListener("resize", f);
+  };
 };
 const atEnd = () => {
   const o = overlay();
