@@ -52,4 +52,17 @@ test("Transcripts finds the videos that say a word, and a press on a place opens
   await pane.getByRole("button", { name: /^Close/ }).click();
   await expect(pane).toHaveCount(0);
   await expect(last).toBeInViewport();
+  // Its files removed by an agent, say: no download tells of it.
+  await withCore(scenario.data, (c) => {
+    const call = (method: string, payload: object): Effect.Effect<Rec, unknown> =>
+      c.call(method, payload);
+    return Effect.gen(function* () {
+      const found = yield* call("find", {
+        of: { _tag: "result", where: { text: "workshop", kind: ["subtitles"] } },
+      });
+      const gone = found.records.find((r: Rec) => r.item?.id === "subtitled");
+      yield* call("remove", { batch: [{ ref: gone.ref }] });
+    });
+  });
+  await expect(p.getByText("Found in 1 video")).toBeVisible();
 });

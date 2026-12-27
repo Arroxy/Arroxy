@@ -18,7 +18,15 @@ import { Spinner } from "@/components/ui/spinner";
 import { useText } from "@/i18n";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
-import { type Result, useClock, useMatches, usePages, useStore, useStoreNow } from "@/store";
+import {
+  type Result,
+  useClock,
+  useCounts,
+  useMatches,
+  usePages,
+  useStore,
+  useStoreNow,
+} from "@/store";
 import { useAct } from "@/view/action";
 import { windowName } from "@/view/language";
 import { type Moment, useGo } from "@/view/nav";
@@ -29,8 +37,8 @@ const REST_MS = 250;
 
 const having = { _tag: "result", where: { transcript: true } };
 const lacking = { _tag: "result", where: { transcript: false } };
-// Their downloads, those without one with what gets it for all of them.
-const asDownloads = (transcript: boolean) => ({ _tag: "task", where: { transcript } });
+// The downloads of those without one, with what gets it for all of them.
+const lackingDownloads = { _tag: "task", where: { transcript: false } };
 
 export function TranscriptsScreen({
   shown,
@@ -51,12 +59,12 @@ export function TranscriptsScreen({
   const field = useRef<HTMLInputElement>(null);
   useCommand("find", () => field.current?.focus());
 
-  // What moves as a transcript comes or a video goes: the lists aren't watched, since each change
-  // of a set of results reads all of it again.
-  const withOne = useMatches(asDownloads(true));
-  const withNone = useMatches(asDownloads(false));
+  // What moves as a transcript comes or a video goes, one gone from Downloads too: the lists
+  // aren't watched, since each change of a set of results reads all of it again.
+  const withOne = useCounts(having, "state");
+  const withNone = useCounts(lacking, "state");
   const going = useStore().queue.gettingText?.count ?? 0;
-  const changes = `${withOne?.total ?? ""} ${withNone?.total ?? ""} ${going}`;
+  const changes = JSON.stringify([withOne, withNone, going]);
   const have = usePages<Result>(having, changes);
   const lack = usePages<Result>(lacking, changes);
   const finding = words !== "";
@@ -65,7 +73,7 @@ export function TranscriptsScreen({
   const show = picked ?? (have?.total === 0 && lack?.total ? "without" : "with");
   const lists = { with: have, without: lack };
   const list = lists[show];
-  const getAll = withNone?.actions.find((a) => a.code === "get_subtitles");
+  const getAll = useMatches(lackingDownloads)?.actions.find((a) => a.code === "get_subtitles");
   const open = useCallback(
     (r: Result, moment?: Moment) =>
       go("transcripts", {
