@@ -270,6 +270,7 @@ import {
 } from "./media-outputs.ts";
 import {
   filledChapters,
+  holdsWhole,
   keptOf as keptStretches,
   orderSegments,
   type Segment as CutSegment,
@@ -5328,7 +5329,12 @@ export const makeTasks = (
           ...(add === undefined ? {} : { add }),
         } as Layers,
         offer,
-        { ...known, sponsorBlock: sites().rules.sponsorBlockCovers(rec.item.site) },
+        {
+          ...known,
+          sponsorBlock:
+            sites().rules.sponsorBlockCovers(rec.item.site) &&
+            holdsWhole(yield* library.stretchesOf(id)),
+        },
       );
       const sorted = actionSort(plan, remade, offer, src, choices);
       // What the file made would lack of what was asked, said before it is made.

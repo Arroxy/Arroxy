@@ -17144,7 +17144,7 @@ it.effect(
 );
 
 it.effect(
-  "a finished video of a site SponsorBlock covers lists SponsorBlock, which fetches its segments and cuts them out of the file in place, moving its chapters, and says so of an edit meanwhile; a sound, one of a site it doesn't cover, or a file already cut, lists none",
+  "a finished video of a site SponsorBlock covers lists SponsorBlock, which fetches its segments and cuts them out of the file in place, moving its chapters, and says so of an edit meanwhile; a sound, one of a site it doesn't cover, or a file already cut, or a copy of one, lists none",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -17207,8 +17207,18 @@ it.effect(
         { title: "A", start: 0, end: 50_000 },
         { title: "B", start: 50_000, end: 110_000 },
       ]);
-      // Cut now: its segments' times are no longer the file's.
+      // Cut now: its segments' times are no longer the file's, nor a copy's.
       expect(codesOf(yield* record)).not.toContain("sponsorblock");
+      const copy = yield* copying(h, result).sent({
+        kind: "video",
+        "convert.missing": true,
+        "quality.codec": "h265",
+      });
+      const copied = yield* h.until(copy, (r) => r["state"]["_tag"] === "done");
+      expect(copied["result"]["ref"]["id"]).not.toBe(result);
+      const copiedCodes = codesOf(yield* h.call("get", { ref: copied["result"]["ref"] }));
+      expect(copiedCodes).toContain("convert");
+      expect(copiedCodes).not.toContain("sponsorblock");
       // A sound, on which SponsorBlock doesn't act: its task would change nothing.
       const sound = yield* h.add({
         inputs: [{ _tag: "link", url: "https://fixture.test/two" }],

@@ -98,6 +98,14 @@ export const keptBefore = (
   return { asked: upTo(length), got: upTo(stopsAt) };
 };
 
+/** Whether a file with these stretches of its item holds the whole of it, as far as anyone can say. */
+export const holdsWhole = (
+  held: { readonly kept?: ReadonlyArray<Kept> | undefined } | undefined,
+): boolean =>
+  held !== undefined &&
+  (held.kept === undefined ||
+    (held.kept.length === 1 && held.kept[0]!.from === 0 && held.kept[0]!.to === undefined));
+
 // The stretches of an item a file holds that was cut to `inner` from a file
 // holding `outer` of it, each undefined for whole.
 export const through = (

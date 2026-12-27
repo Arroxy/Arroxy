@@ -100,7 +100,7 @@ import { actions } from "@arroxy/contract/codes";
 import { audioContainers, videoContainers } from "./containers.ts";
 import { resultActs, timed } from "./kindUses.ts";
 import { hasWords, type LyricsRecord } from "./lyrics.ts";
-import { keptOf, through } from "./media-cuts.ts";
+import { holdsWhole, keptOf, through } from "./media-cuts.ts";
 import { decodeText } from "./media-subtitles.ts";
 import { type CopyFile, copyThrough, type Made, same } from "./planner.ts";
 import { pictureSize } from "./ranking.ts";
@@ -1248,7 +1248,6 @@ export interface ResultView {
   readonly loudnessNotTagged: boolean; // its pass was asked for them and wrote none
   readonly container?: string; // that its pass made
   readonly sort?: string; // what sort of file its link led straight to
-  readonly cut: boolean; // its file was cut, by a section or SponsorBlock's segments
   readonly chapters: ResultRecord["chapters"];
   readonly lyrics: ResultRecord["lyrics"];
 }
@@ -2376,7 +2375,6 @@ export const makeLibrary = (
         lyrics: string | null;
         container: string | null;
         sort: string | null;
-        cut: number;
       }>`
         SELECT r.item_site, r.item_id, r.kind, r.part_copy, r.library_type, r.task, r.made,
           r.deleted, r.engine, r.identity, r.formats, r.left_out, r.revision, i.catalog, i.gone,
@@ -2385,9 +2383,7 @@ export const makeLibrary = (
           json_extract(r.record, '$.chapters') AS chapters,
           json_extract(r.record, '$.lyrics') AS lyrics,
           json_extract(r.record, '$.container') AS container,
-          json_extract(r.record, '$.sort') AS sort,
-          (json_extract(r.record, '$.cut.section') IS NOT NULL
-            OR json_extract(r.record, '$.cut.segments') IS NOT NULL) AS cut
+          json_extract(r.record, '$.sort') AS sort
         FROM library_results r
         JOIN library_items i ON i.site = r.item_site AND i.id = r.item_id
         WHERE r.id = ${id}`)[0];
@@ -2464,7 +2460,6 @@ export const makeLibrary = (
         loudnessNotTagged: r.loudness_not_tagged === 1,
         ...(r.container === null ? {} : { container: r.container }),
         ...(r.sort === null ? {} : { sort: r.sort }),
-        cut: r.cut === 1,
         chapters:
           r.chapters === null ? undefined : (JSON.parse(r.chapters) as ResultRecord["chapters"]),
         lyrics: r.lyrics === null ? undefined : (JSON.parse(r.lyrics) as LyricsRecord),
@@ -10001,7 +9996,9 @@ export const makeLibrary = (
                         asFetched: asFetched(v, v.container),
                         container: containerOf(v.files)!,
                         loudnessTags: v.loudnessTags || v.loudnessNotTagged,
-                        sponsorBlock: !v.cut && sponsorBlockCovers(v.item.site),
+                        // Its segments have the times of the whole.
+                        sponsorBlock:
+                          sponsorBlockCovers(v.item.site) && holdsWhole(yield* stretchesOf(id)),
                         ...(v.lyrics === undefined ? {} : { lyrics: v.lyrics }),
                         lyricsRefused: lyricsRefused(v.item.site),
                         noSong: v.partCopy || v.libraryType === "podcasts",
