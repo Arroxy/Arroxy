@@ -3679,7 +3679,11 @@ it.effect(
         made.push(yield* s.deliver(`t${i}`, id, big(id)));
       }
       const [d1, d2, d3] = made as [(typeof made)[0], (typeof made)[0], (typeof made)[0]];
+      const watched = Promise.withResolvers<void>();
+      s.watches.armed.push(watched.resolve);
       const { lib, until } = yield* startedOn(s);
+      // Before it, what the watch tells is heard by nobody.
+      yield* Effect.promise(() => watched.promise);
       // A first search indexes the folder.
       const to2 = path.join(s.folder, "two moved.mp4");
       moveTo(d2.files[0]!.path, to2);

@@ -9874,7 +9874,9 @@ export const makeLibrary = (
           lookAgain = () => Queue.offerUnsafe(told, "look_in");
         }
         yield* Effect.ignore(watchAgain(before));
-        // Once the watch is set, so a file moved during its walk is told of.
+        // Once the watch is set, so a file moved during its walk is told of; a
+        // folder a search has walked before that is walked again.
+        askSearch({ _tag: "paths", paths: watched });
         askSearch({ _tag: "all" });
         for (;;) {
           // What a watch told goes first, so it waits on one chunk at most.
