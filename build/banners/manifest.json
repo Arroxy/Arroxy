@@ -3,5 +3,80 @@
     "image": "build/banners/en-5ca9d735cf.jpg",
     "slogan": "Paste a link,<br>or just browse.",
     "sha256": "5ca9d735cf0b858c0c7db3f2665746b6eb1801a37e0aae81f059055e5dfb6237"
+  },
+  "uk": {
+    "image": "build/banners/uk-7dcaa384c5.jpg",
+    "slogan": "Вставте посилання<br>або відкрийте сайт.",
+    "sha256": "7dcaa384c5b7bb21c8c652189d1eb702bda518def2ca55ca9989bf2d47643b37"
+  },
+  "ar": {
+    "image": "build/banners/ar-6258c79576.jpg",
+    "slogan": "الصق رابطًا،<br>أو تصفّح مباشرةً.",
+    "sha256": "6258c7957678305b51f5d4b5a8b9df8ecd950983284100473fedd678c5fc820d"
+  },
+  "ko": {
+    "image": "build/banners/ko-a284cad3dc.jpg",
+    "slogan": "링크를 붙여 넣거나<br>그냥 둘러보세요.",
+    "sha256": "a284cad3dc90039b3708f6ac2f343c6e2488a4ecfb24f2d5ca7aa92c92948094"
+  },
+  "ja": {
+    "image": "build/banners/ja-62820ec115.jpg",
+    "slogan": "リンクを貼るか、<br>そのままブラウズ。",
+    "sha256": "62820ec1156c46ecdda2e11608c49d7aaf9d7e56a34d7e0d00bbfa5eda53aeea"
+  },
+  "it": {
+    "image": "build/banners/it-4b66140380.jpg",
+    "slogan": "Incolla un link,<br>oppure naviga.",
+    "sha256": "4b66140380cd004cceeebdfcfd9d8dcf6f4c7883db31e534cc00f139ddcadcc1"
+  },
+  "nl": {
+    "image": "build/banners/nl-e1088712f2.jpg",
+    "slogan": "Plak een link<br>of kijk rond.",
+    "sha256": "e1088712f241c010785480bfb34731cc64563fb2d37b10f093c889b65bd346f9"
+  },
+  "tr": {
+    "image": "build/banners/tr-4393d0751a.jpg",
+    "slogan": "Bağlantı yapıştırın<br>ya da gezinin.",
+    "sha256": "4393d0751af24eb865f285ab6b296f63f99d79b3e0392bb47bf5fe266abc5e70"
+  },
+  "de": {
+    "image": "build/banners/de-45a998bfc7.jpg",
+    "slogan": "Link einfügen<br>oder stöbern.",
+    "sha256": "45a998bfc768ce1696af164aefe9d90bf995935ae413eee43785bc7f2cb762b8"
+  },
+  "es": {
+    "image": "build/banners/es-7588f3ff40.jpg",
+    "slogan": "Pega un enlace<br>o solo navega.",
+    "sha256": "7588f3ff402127e78466dcd1a9b4d01427b63766313728b6d50737652874722f"
+  },
+  "pt-BR": {
+    "image": "build/banners/pt-BR-1a561e29af.jpg",
+    "slogan": "Cole um link<br>ou só navegue.",
+    "sha256": "1a561e29af91ab4ac232e0fc1bd3e89bb6808d4bbbde95ac98f39d41f9ab2859"
+  },
+  "fr": {
+    "image": "build/banners/fr-abb0588f20.jpg",
+    "slogan": "Collez un lien,<br>ou naviguez.",
+    "sha256": "abb0588f20fb80d986c9edd98c0fc279dcc67b75e7d0fde2a1db7b536c9909a2"
+  },
+  "zh-Hans": {
+    "image": "build/banners/zh-Hans-87bbd1f106.jpg",
+    "slogan": "粘贴链接，<br>或直接浏览。",
+    "sha256": "87bbd1f106b919ae916e0023f46f8585287d1f2dda1fee7c90943e8c4a6afc98"
+  },
+  "ru": {
+    "image": "build/banners/ru-9387afb8c4.jpg",
+    "slogan": "Вставьте ссылку<br>или откройте сайт.",
+    "sha256": "9387afb8c4b4f4bb5b3c083346b9156bc55be42d8904afcc5b87fbbac13ccb4d"
+  },
+  "zh-Hant": {
+    "image": "build/banners/zh-Hant-41b0807d2d.jpg",
+    "slogan": "貼上連結，<br>或直接瀏覽。",
+    "sha256": "41b0807d2d830a9417ccb2502548c8e8f5103f84204627f9b4b762d5af68c8bd"
+  },
+  "pl": {
+    "image": "build/banners/pl-c22a7de874.jpg",
+    "slogan": "Wklej link<br>albo przeglądaj.",
+    "sha256": "c22a7de8745874deb9307cf11226e68893680e473ceca5f672a5ac9ee72a5061"
   }
 }

@@ -2,7 +2,7 @@
 
 <div align="center">
 
-<img src="../../build/banners/en-5ca9d735cf.jpg" alt="Arroxy. Bağlantı yapıştırın ya da yalnızca gezinin. Oynatma listesindeki bir videonun yapıştırılmış bağlantısı, video ile listenin tamamı arasında seçim, yanında da bir kanalın sayfasında Keşfet" width="1200">
+<img src="../../build/banners/tr-4393d0751a.jpg" alt="Arroxy. Bağlantı yapıştırın ya da gezinin. Oynatma listesindeki bir videonun yapıştırılmış bağlantısı, video ile listenin tamamı arasında seçim, yanında da bir kanalın sayfasında Keşfet" width="1200">
 
 # Arroxy
 
@@ -134,7 +134,7 @@ Arroxy size zaman kazandırıyorsa bir ⭐ başkalarının da onu bulmasına yar
 - **Görünümü siz belirleyin.** Sekiz tema var: gündüz için bir tane, gece için bir tane seçin; vurgu rengini, kontrastı, yazı tipini ve metin boyutunu da kendinize göre ayarlayın. Aurora'da koyu modda kuzey ışıkları, açık modda güneşli bir deniz var. Üstelik her temaya cam efekti verebilirsiniz.
 
   <p>
-  <img src="themes.webp" alt="İndirmeler ekranı yedi temada: Aurora'nın koyu ve açık hâli ile her birinin yarısı koyu, yarısı açık gösterilen altı tema daha">
+  <img src="tr/themes.webp" alt="İndirmeler ekranı yedi temada: Aurora'nın koyu ve açık hâli ile her birinin yarısı koyu, yarısı açık gösterilen altı tema daha">
   </p>
 
 - **Komut satırından kullanın**: bir betikten veya yapay zekâ ajanının terminalinden, uygulamadakiyle aynı indirmeler ve aynı seçeneklerle.
@@ -215,10 +215,7 @@ Arroxy size zaman kazandırıyorsa bir ⭐ başkalarının da onu bulmasına yar
 - **Her uygulamadan indirin.** Bir bağlantıyı kopyalayıp Ctrl+Shift+D'ye (Mac'te ⇧⌘D) basın: Arroxy, penceresini açmadan indirir. Tuşları değiştirebilirsiniz. Masaüstünüz böyle bir kısayola izin vermiyorsa bağlantıyı Arroxy'ye yapıştırın.
 
   <p>
-  <picture>
-    <source media="(prefers-color-scheme: light)" srcset="hotkey-light.webp">
-    <img src="hotkey-dark.webp" alt="İndirme kısayolu, Windows ve Linux'ta Ctrl+Shift+D, macOS'te Shift+Cmd+D; yanında İndirmeler ekranında bu kısayolla başlatılan indirme">
-  </picture>
+  <img src="tr/hotkey-dark.webp" alt="İndirme kısayolu, Windows ve Linux'ta Ctrl+Shift+D, macOS'te Shift+Cmd+D; yanında İndirmeler ekranında bu kısayolla başlatılan indirme">
   </p>
 
 - **Kopyalanan bağlantılar sizi bekler.** Başka bir uygulamada kopyaladığınız bağlantı, yeni indirme kutusuna sorgulanmaya hazır olarak eklenir; istemezseniz “Geri al” ile kaldırabilirsiniz.

@@ -2,7 +2,7 @@
 
 <div align="center">
 
-<img src="../../build/banners/en-5ca9d735cf.jpg" alt="Arroxy. Cole um link ou simplesmente navegue. Um link recém-colado, de um vídeo que está em uma playlist, com a opção de baixar o vídeo ou a playlist inteira; ao lado, a tela Explorar na página de um canal" width="1200">
+<img src="../../build/banners/pt-BR-1a561e29af.jpg" alt="Arroxy. Cole um link ou só navegue. Um link recém-colado, de um vídeo que está em uma playlist, com a opção de baixar o vídeo ou a playlist inteira; ao lado, a tela Explorar na página de um canal" width="1200">
 
 # Arroxy
 
@@ -134,7 +134,7 @@ Vídeos, música e mais, de todos os sites das listas do [yt-dlp](https://github
 - **Deixe com a sua cara.** Oito temas: escolha um para o dia e outro para a noite, com a cor de destaque, o contraste, a fonte e o tamanho de texto que preferir. A Aurora tem uma aurora boreal no modo escuro e um mar ensolarado no claro, e qualquer tema pode ter efeito de vidro.
 
   <p>
-  <img src="themes.webp" alt="Downloads em sete dos temas: Aurora no modo escuro e no modo claro, e mais seis, cada um metade escuro e metade claro">
+  <img src="pt-BR/themes.webp" alt="Downloads em sete dos temas: Aurora no modo escuro e no modo claro, e mais seis, cada um metade escuro e metade claro">
   </p>
 
 - **Use pela linha de comando**, em um script ou no terminal de um agente de IA, com os mesmos downloads e as mesmas opções do aplicativo.
@@ -215,10 +215,7 @@ Vídeos, música e mais, de todos os sites das listas do [yt-dlp](https://github
 - **Baixe a partir de qualquer aplicativo.** Copie um link e pressione Ctrl+Shift+D (⇧⌘D no Mac): o Arroxy baixa sem abrir a janela. Você pode mudar as teclas; se o seu ambiente de trabalho não permitir um atalho assim, cole o link no Arroxy.
 
   <p>
-  <picture>
-    <source media="(prefers-color-scheme: light)" srcset="hotkey-light.webp">
-    <img src="hotkey-dark.webp" alt="O atalho de download, Ctrl+Shift+D no Windows e no Linux e Shift+Cmd+D no macOS, ao lado do download que ele iniciou em Downloads">
-  </picture>
+  <img src="pt-BR/hotkey-dark.webp" alt="O atalho de download, Ctrl+Shift+D no Windows e no Linux e Shift+Cmd+D no macOS, ao lado do download que ele iniciou em Downloads">
   </p>
 
 - **Links copiados esperam por você.** Um link que você copia em outro aplicativo vai para a caixa de novos downloads, pronto para ser consultado, com a opção Desfazer.

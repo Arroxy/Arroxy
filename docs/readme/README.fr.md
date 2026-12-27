@@ -2,7 +2,7 @@
 
 <div align="center">
 
-<img src="../../build/banners/en-5ca9d735cf.jpg" alt="Arroxy. Collez un lien, ou naviguez, tout simplement. Un lien collé vers une vidéo d'une playlist, avec le choix entre la vidéo et toute la playlist, à côté d'« Explorer » ouvert sur la page d'une chaîne" width="1200">
+<img src="../../build/banners/fr-abb0588f20.jpg" alt="Arroxy. Collez un lien, ou naviguez. Un lien collé vers une vidéo d'une playlist, avec le choix entre la vidéo et toute la playlist, à côté d'« Explorer » ouvert sur la page d'une chaîne" width="1200">
 
 # Arroxy
 
@@ -134,7 +134,7 @@ Vidéos, musique et plus encore, depuis tous les sites pris en charge par [yt-dl
 - **Mettez-le à votre goût.** Huit thèmes : choisissez-en un pour le jour et un pour la nuit, avec la couleur d'accentuation, le contraste, la police et la taille de texte qui vous plaisent. Aurora montre une aurore boréale en mode sombre et une mer ensoleillée en mode clair, et n'importe quel thème peut prendre un effet de verre.
 
   <p>
-  <img src="themes.webp" alt="« Téléchargements » dans sept des thèmes : Aurora en mode sombre et en mode clair, et six autres, chacun moitié sombre, moitié clair">
+  <img src="fr/themes.webp" alt="« Téléchargements » dans sept des thèmes : Aurora en mode sombre et en mode clair, et six autres, chacun moitié sombre, moitié clair">
   </p>
 
 - **Utilisez-le en ligne de commande**, dans un script ou depuis le terminal d'un agent IA, avec les mêmes téléchargements et les mêmes options que dans l'application.
@@ -215,10 +215,7 @@ Vidéos, musique et plus encore, depuis tous les sites pris en charge par [yt-dl
 - **Téléchargez depuis n'importe quelle application.** Copiez un lien et appuyez sur Ctrl+Shift+D (⇧⌘D sur Mac) : Arroxy le télécharge sans ouvrir sa fenêtre. Vous pouvez changer les touches ; si votre environnement de bureau n'autorise pas ce type de raccourci, collez plutôt le lien dans Arroxy.
 
   <p>
-  <picture>
-    <source media="(prefers-color-scheme: light)" srcset="hotkey-light.webp">
-    <img src="hotkey-dark.webp" alt="Le raccourci de téléchargement, Ctrl+Shift+D sous Windows et Linux et Shift+Cmd+D sous macOS, à côté du téléchargement qu'il a lancé dans « Téléchargements »">
-  </picture>
+  <img src="fr/hotkey-dark.webp" alt="Le raccourci de téléchargement, Ctrl+Shift+D sous Windows et Linux et Shift+Cmd+D sous macOS, à côté du téléchargement qu'il a lancé dans « Téléchargements »">
   </p>
 
 - **Les liens copiés vous attendent.** Un lien copié dans une autre application est placé dans le champ des nouveaux téléchargements, prêt à être analysé, avec un bouton Annuler.

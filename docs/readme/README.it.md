@@ -2,7 +2,7 @@
 
 <div align="center">
 
-<img src="../../build/banners/en-5ca9d735cf.jpg" alt="Arroxy. Incolla un link, o semplicemente naviga. Un link incollato a un video di una playlist, con la scelta tra il video e tutta la playlist, accanto a Esplora aperto sulla pagina di un canale" width="1200">
+<img src="../../build/banners/it-4b66140380.jpg" alt="Arroxy. Incolla un link, oppure naviga. Un link incollato a un video di una playlist, con la scelta tra il video e tutta la playlist, accanto a Esplora aperto sulla pagina di un canale" width="1200">
 
 # Arroxy
 
@@ -134,7 +134,7 @@ Video, musica e altro, da tutti i siti supportati da [yt-dlp](https://github.com
 - **Rendilo tuo.** Otto temi: scegline uno per il giorno e uno per la notte, con il colore d'accento, il contrasto, il font e la dimensione del testo che preferisci. Aurora ha l'aurora boreale in modalità scura e un mare assolato in modalità chiara, e qualsiasi tema può avere l'effetto vetro.
 
   <p>
-  <img src="themes.webp" alt="Download in sette temi: Aurora in modalità scura e chiara, e altri sei, ognuno metà scuro e metà chiaro">
+  <img src="it/themes.webp" alt="Download in sette temi: Aurora in modalità scura e chiara, e altri sei, ognuno metà scuro e metà chiaro">
   </p>
 
 - **Usalo dalla riga di comando**, in uno script o dal terminale di un agente IA, con gli stessi download e le stesse opzioni dell'app.
@@ -215,10 +215,7 @@ Video, musica e altro, da tutti i siti supportati da [yt-dlp](https://github.com
 - **Scarica da qualsiasi app.** Copia un link e premi Ctrl+Shift+D (⇧⌘D su Mac): Arroxy lo scarica senza aprire la sua finestra. Puoi cambiare i tasti; se il tuo ambiente desktop non permette una scorciatoia di questo tipo, incolla il link in Arroxy.
 
   <p>
-  <picture>
-    <source media="(prefers-color-scheme: light)" srcset="hotkey-light.webp">
-    <img src="hotkey-dark.webp" alt="La scorciatoia di download, Ctrl+Shift+D su Windows e Linux e Shift+Cmd+D su macOS, accanto al download che ha avviato in Download">
-  </picture>
+  <img src="it/hotkey-dark.webp" alt="La scorciatoia di download, Ctrl+Shift+D su Windows e Linux e Shift+Cmd+D su macOS, accanto al download che ha avviato in Download">
   </p>
 
 - **I link copiati ti aspettano.** Un link che copi in un'altra app finisce nella casella dei nuovi download, pronto per essere analizzato, con Annulla a portata di mano.

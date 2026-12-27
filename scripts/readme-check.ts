@@ -6,8 +6,9 @@
 // A translation's first line names the README.md it was made from, by its git
 // blob.  While that is today's, the translation must also hold each link,
 // picture and anchor of README.md as often as README.md does, the pictures and
-// the anchors in its order, and each picture from its own language's folder
-// where that has it.  Once README.md has changed, the check says
+// the anchors in its order, and each picture, the share card too,
+// in its own language, but for the few that are English everywhere
+// (`ENGLISH_EVERYWHERE`).  Once README.md has changed, the check says
 // which translations are behind, with the command that shows what to
 // translate, and passes: they may follow later.
 //
@@ -23,8 +24,21 @@ const TRANSLATIONS = "docs/readme";
 /** The app's code of a README's language, which names its pictures' folder, where the file keeps the shorter one it was first published under. */
 const LANGUAGE: Readonly<Record<string, string>> = { pt: "pt-BR", zh: "zh-Hans" };
 
+/** The README in `language`, one of the app's, from the checkout's root. */
+export const readmeIn = (language: string): string => {
+  if (language === "en") return ENGLISH;
+  const [short] = Object.entries(LANGUAGE).find(([, code]) => code === language) ?? [language];
+  return `${TRANSLATIONS}/README.${short}.md`;
+};
+
+/** The pictures a translation shows in English too, and why. */
+const ENGLISH_EVERYWHERE: Readonly<Record<string, string>> = {
+  [`${TRANSLATIONS}/win-smartscreen-more-info.png`]: "Windows' own window, not Arroxy's",
+  [`${TRANSLATIONS}/win-smartscreen-run-anyway.png`]: "Windows' own window, not Arroxy's",
+};
+
 /** The id git gives a file that holds `text`. */
-const blobOf = (text: string): string =>
+export const blobOf = (text: string): string =>
   createHash("sha1")
     .update(`blob ${Buffer.byteLength(text)}\0${text}`)
     .digest("hex");
@@ -43,11 +57,21 @@ const targets = (file: string, page: string): ReadonlyArray<string> => {
 const anchors = (page: string): ReadonlyArray<string> =>
   [...page.matchAll(/<a id="([^"]+)">/g)].map(([, id = ""]) => id);
 
-/** The folder of a translation's own pictures; none for README.md. */
-const folderOf = (file: string): string | undefined => {
-  const name = /README\.(.+)\.md$/.exec(file)?.[1];
-  return name === undefined ? undefined : `${TRANSLATIONS}/${LANGUAGE[name] ?? name}/`;
+/** The app's code of the language the page at `file` is in. */
+const languageOf = (file: string): string => {
+  const name = /README\.(.+)\.md$/.exec(file)?.[1] ?? "en";
+  return LANGUAGE[name] ?? name;
 };
+
+/** The folder of a translation's own pictures; none for README.md. */
+const folderOf = (file: string): string | undefined =>
+  file === ENGLISH ? undefined : `${TRANSLATIONS}/${languageOf(file)}/`;
+
+/** `to` as every page names it alike, where it is the share card in `language`, whose name is its own. */
+const cardAlike = (language: string, to: string): string =>
+  /^build\/banners\/(.+)-[a-f0-9]{10}\.jpg$/.exec(to)?.[1] === language
+    ? "build/banners/<its language>.jpg"
+    : to;
 
 /**
  * What README.md and a translation of it hold alike, each as README.md names
@@ -62,6 +86,7 @@ const shared = (file: string, page: string): ReadonlyArray<string> => {
     ...anchors(page).map((id) => `<a id="${id}">`),
     ...targets(file, page)
       .filter((to) => !to.startsWith("https://img.shields.io/") && !to.endsWith("-light.webp"))
+      .map((to) => cardAlike(languageOf(file), to))
       .map((to) => (own && to.startsWith(own) ? `${TRANSLATIONS}/${to.slice(own.length)}` : to)),
   ];
 };
@@ -110,11 +135,13 @@ export const readmeFaults = (
       for (const x of beyond(here, there)) wrong.push(`${file}: ${ENGLISH} has no such ${x}`);
       if (placed(here) !== placed(there) && beyond(there, here).length === 0)
         wrong.push(`${file}: its pictures or anchors aren't in ${ENGLISH}'s order`);
-      for (const to of targets(file, page)) {
-        const own = `${folderOf(file)}${path.posix.basename(to)}`;
-        if (path.posix.dirname(to) === TRANSLATIONS && !to.endsWith(".md") && exists(own))
-          wrong.push(`${file}: shows ${to}, and has its own ${own}`);
-      }
+      for (const to of targets(file, page))
+        if (
+          path.posix.dirname(to) === TRANSLATIONS &&
+          !to.endsWith(".md") &&
+          !(to in ENGLISH_EVERYWHERE)
+        )
+          wrong.push(`${file}: shows the English ${to}`);
     }
   }
   return { wrong, behind };

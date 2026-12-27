@@ -1,7 +1,8 @@
 import { expect, it } from "vitest";
 import { readmeFaults } from "./readme-check.ts";
 
-const english = `<img src="docs/readme/a-dark.webp" alt="é">
+const english = `<img src="build/banners/en-0123456789.jpg" alt="">
+<img src="docs/readme/a-dark.webp" alt="é">
 
 [Deutsch](docs/readme/README.de.md) · [Install](#install) · [licence](LICENSE) · [site](https://arroxy.com)
 
@@ -14,9 +15,10 @@ echo "[not a link](nowhere)"
 ## <a id="use"></a>[Use it](#use)
 `;
 // What `git hash-object` says of a file that holds `english`.
-const BLOB = "df9cda55ed2ac34e48ee4c82c39db976bc1d482e";
+const BLOB = "bb5f457f97a018a99f0b03c784ead79fcd464cd0";
 const german = `<!-- Translated from README.md at ${BLOB}. -->
 
+<img src="../../build/banners/de-abcdef0123.jpg" alt="">
 <img src="de/a-dark.webp" alt="é">
 
 [English](../../README.md) · [Installieren](#install) · [Lizenz](../../LICENSE) · [Website](https://arroxy.com)
@@ -28,6 +30,8 @@ const german = `<!-- Translated from README.md at ${BLOB}. -->
 const checkout = new Set([
   "LICENSE",
   "README.md",
+  "build/banners/de-abcdef0123.jpg",
+  "build/banners/en-0123456789.jpg",
   "docs/readme/README.de.md",
   "docs/readme/a-dark.webp",
   "docs/readme/de/a-dark.webp",
@@ -52,7 +56,13 @@ it.each([
     "fr/a",
     "README.md has no such docs/readme/fr/a-dark.webp",
   ],
-  ["the English picture where it has its own", "de/a", "a", "shows docs/readme/a-dark.webp"],
+  ["an English picture", "de/a", "a", "shows the English docs/readme/a-dark.webp"],
+  [
+    "the English share card",
+    "de-abcdef0123",
+    "en-0123456789",
+    "README.md has no such build/banners/en-0123456789.jpg",
+  ],
   ["a web link lost", "(https://arroxy.com)", "", "lacks README.md's https://arroxy.com"],
   ["a web link mistyped", "arroxy.com", "arroxy.co", "README.md has no such https://arroxy.co"],
   ["no word of what it was made from", "Translated", "Made", "its first line names no README.md"],

@@ -2,7 +2,7 @@
 
 <div align="center">
 
-<img src="../../build/banners/en-5ca9d735cf.jpg" alt="Arroxy. Link einfügen oder einfach stöbern. Ein eingefügter Link zu einem Video aus einer Playlist, mit der Wahl zwischen dem Video und der ganzen Playlist, daneben „Erkunden“ auf der Seite eines Kanals" width="1200">
+<img src="../../build/banners/de-45a998bfc7.jpg" alt="Arroxy. Link einfügen oder stöbern. Ein eingefügter Link zu einem Video aus einer Playlist, mit der Wahl zwischen dem Video und der ganzen Playlist, daneben „Erkunden“ auf der Seite eines Kanals" width="1200">
 
 # Arroxy
 
@@ -134,7 +134,7 @@ Videos, Musik und mehr von jeder Website, die [yt-dlp](https://github.com/yt-dlp
 - **Aussehen nach Ihrem Geschmack.** Acht Designs: Wählen Sie eins für den Tag und eins für die Nacht und passen Sie Akzentfarbe, Kontrast, Schriftart und Textgröße an. Aurora zeigt im dunklen Modus Nordlichter und im hellen ein sonniges Meer, und jedes Design gibt es auch in Glasoptik.
 
   <p>
-  <img src="themes.webp" alt="„Downloads“ in sieben der Designs: Aurora dunkel und hell sowie sechs weitere, jedes zur Hälfte dunkel und zur Hälfte hell">
+  <img src="de/themes.webp" alt="„Downloads“ in sieben der Designs: Aurora dunkel und hell sowie sechs weitere, jedes zur Hälfte dunkel und zur Hälfte hell">
   </p>
 
 - **Über die Befehlszeile verwenden**, in einem Skript oder im Terminal eines KI-Agenten, mit denselben Downloads und denselben Optionen wie in der App.
@@ -215,10 +215,7 @@ Videos, Musik und mehr von jeder Website, die [yt-dlp](https://github.com/yt-dlp
 - **Aus jeder App herunterladen.** Kopieren Sie einen Link und drücken Sie Strg+Umschalt+D (⇧⌘D auf dem Mac): Arroxy lädt ihn herunter, ohne sein Fenster zu öffnen. Sie können die Tasten ändern. Wo ein Desktop kein solches Tastenkürzel erlaubt, fügen Sie den Link stattdessen in Arroxy ein.
 
   <p>
-  <picture>
-    <source media="(prefers-color-scheme: light)" srcset="hotkey-light.webp">
-    <img src="hotkey-dark.webp" alt="Das Download-Tastenkürzel, Strg+Umschalt+D unter Windows und Linux und Umschalt+Cmd+D unter macOS, daneben der damit gestartete Download unter „Downloads“">
-  </picture>
+  <img src="de/hotkey-dark.webp" alt="Das Download-Tastenkürzel, Strg+Umschalt+D unter Windows und Linux und Umschalt+Cmd+D unter macOS, daneben der damit gestartete Download unter „Downloads“">
   </p>
 
 - **Kopierte Links warten auf Sie.** Ein Link, den Sie in einer anderen App kopieren, steht schon im Feld für neue Downloads und kann gleich abgefragt werden. Mit „Rückgängig machen“ nehmen Sie ihn wieder heraus.

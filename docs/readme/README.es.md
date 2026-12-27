@@ -2,7 +2,7 @@
 
 <div align="center">
 
-<img src="../../build/banners/en-5ca9d735cf.jpg" alt="Arroxy. Pega un enlace o simplemente navega. Un enlace recién pegado, de un video que está en una lista de reproducción, con la opción de descargar el video o la lista completa; al lado, Explorar en la página de un canal" width="1200">
+<img src="../../build/banners/es-7588f3ff40.jpg" alt="Arroxy. Pega un enlace o solo navega. Un enlace recién pegado, de un video que está en una lista de reproducción, con la opción de descargar el video o la lista completa; al lado, Explorar en la página de un canal" width="1200">
 
 # Arroxy
 
@@ -134,7 +134,7 @@ Videos, música y más, de todos los sitios que figuran en las listas de [yt-dlp
 - **Hazlo tuyo.** Ocho temas: elige uno para el día y otro para la noche, con el color de énfasis, el contraste, la fuente y el tamaño de texto que prefieras. Aurora muestra una aurora boreal en el modo oscuro y un mar soleado en el claro, y cualquier tema puede tener efecto de vidrio.
 
   <p>
-  <img src="themes.webp" alt="Descargas en siete de los temas: Aurora en modo oscuro y en modo claro, y otros seis, cada uno mitad oscuro y mitad claro">
+  <img src="es/themes.webp" alt="Descargas en siete de los temas: Aurora en modo oscuro y en modo claro, y otros seis, cada uno mitad oscuro y mitad claro">
   </p>
 
 - **Úsalo desde la línea de comandos**, desde un script o desde la terminal de un agente de IA, con las mismas descargas y las mismas opciones que en la aplicación.
@@ -215,10 +215,7 @@ Videos, música y más, de todos los sitios que figuran en las listas de [yt-dlp
 - **Descarga desde cualquier aplicación.** Copia un enlace y presiona Ctrl+Shift+D (⇧⌘D en una Mac): Arroxy lo descarga sin abrir su ventana. Puedes cambiar las teclas; si tu escritorio no permite un atajo así, pega el enlace en Arroxy.
 
   <p>
-  <picture>
-    <source media="(prefers-color-scheme: light)" srcset="hotkey-light.webp">
-    <img src="hotkey-dark.webp" alt="El atajo de descarga, Ctrl+Shift+D en Windows y Linux y Shift+Cmd+D en macOS, junto a la descarga que inició en Descargas">
-  </picture>
+  <img src="es/hotkey-dark.webp" alt="El atajo de descarga, Ctrl+Shift+D en Windows y Linux y Shift+Cmd+D en macOS, junto a la descarga que inició en Descargas">
   </p>
 
 - **Los enlaces copiados te esperan.** Un enlace que copies en otra aplicación se pone en el cuadro de nuevas descargas, listo para consultar, con la opción Deshacer.

@@ -2,7 +2,7 @@
 
 <div align="center">
 
-<img src="../../build/banners/en-5ca9d735cf.jpg" alt="Arroxy。粘贴链接，或者直接浏览。图中粘贴的链接指向播放列表中的一个视频，可以选择下载这个视频或整个播放列表；旁边是“探索”，打开着一个频道的页面" width="1200">
+<img src="../../build/banners/zh-Hans-87bbd1f106.jpg" alt="Arroxy。粘贴链接，或直接浏览。图中粘贴的链接指向播放列表中的一个视频，可以选择下载这个视频或整个播放列表；旁边是“探索”，打开着一个频道的页面" width="1200">
 
 # Arroxy
 
@@ -134,7 +134,7 @@
 - **外观由你定**。共有八个主题，白天和夜晚各选一个，强调色、对比度、字体和文字大小都能自己调。Aurora 在深色模式下是北极光，在浅色模式下是阳光灿烂的大海；任何主题都可以换上玻璃效果。
 
   <p>
-  <img src="themes.webp" alt="七个主题下的“下载”界面：Aurora 的深色和浅色模式，以及另外六个主题，每个都是一半深色、一半浅色">
+  <img src="zh-Hans/themes.webp" alt="七个主题下的“下载”界面：Aurora 的深色和浅色模式，以及另外六个主题，每个都是一半深色、一半浅色">
   </p>
 
 - **在命令行中使用**，也可以写进脚本，或在 AI 智能体的终端里运行，下载和选项都与应用中的一样。
@@ -215,10 +215,7 @@
 - **在任何应用中下载**。复制链接，按 Ctrl+Shift+D（Mac 上是 ⇧⌘D），Arroxy 不用打开窗口就会开始下载。按键可以更改；如果桌面环境不允许这样的快捷键，把链接粘贴到 Arroxy 即可。
 
   <p>
-  <picture>
-    <source media="(prefers-color-scheme: light)" srcset="hotkey-light.webp">
-    <img src="hotkey-dark.webp" alt="下载快捷键，在 Windows 和 Linux 上是 Ctrl+Shift+D，在 macOS 上是 Shift+Cmd+D；旁边是用它在“下载”中开始的下载">
-  </picture>
+  <img src="zh-Hans/hotkey-dark.webp" alt="下载快捷键，在 Windows 和 Linux 上是 Ctrl+Shift+D，在 macOS 上是 Shift+Cmd+D；旁边是用它在“下载”中开始的下载">
   </p>
 
 - **复制的链接会等着你**。在其他应用中复制的链接会自动填入新下载的输入框，随时可以查询，也可以撤销。

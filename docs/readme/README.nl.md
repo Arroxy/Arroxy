@@ -2,7 +2,7 @@
 
 <div align="center">
 
-<img src="../../build/banners/en-5ca9d735cf.jpg" alt="Arroxy. Plak een link of kijk gewoon rond. Een geplakte link naar een video uit een afspeellijst, met de keuze tussen de video en de hele afspeellijst, naast Verkennen op de pagina van een kanaal" width="1200">
+<img src="../../build/banners/nl-e1088712f2.jpg" alt="Arroxy. Plak een link of kijk rond. Een geplakte link naar een video uit een afspeellijst, met de keuze tussen de video en de hele afspeellijst, naast Verkennen op de pagina van een kanaal" width="1200">
 
 # Arroxy
 
@@ -134,7 +134,7 @@ Video's, muziek en meer, van elke site in de lijsten van [yt-dlp](https://github
 - **Pas het aan je smaak aan.** Acht thema's: kies er één voor overdag en één voor 's nachts, met je eigen accentkleur, contrast, lettertype en tekstgrootte. Aurora heeft noorderlicht in de donkere modus en een zonnige zee in de lichte, en elk thema kan een glaseffect krijgen.
 
   <p>
-  <img src="themes.webp" alt="Downloads in zeven van de thema's: Aurora in donkere en lichte modus, en nog zes, elk half donker en half licht">
+  <img src="nl/themes.webp" alt="Downloads in zeven van de thema's: Aurora in donkere en lichte modus, en nog zes, elk half donker en half licht">
   </p>
 
 - **Gebruik het vanaf de opdrachtregel**, in een script of in de terminal van een AI-agent, met dezelfde downloads en dezelfde keuzes als in de app.
@@ -215,10 +215,7 @@ Video's, muziek en meer, van elke site in de lijsten van [yt-dlp](https://github
 - **Download vanuit elke app.** Kopieer een link en druk op Ctrl+Shift+D (⇧⌘D op een Mac): Arroxy downloadt hem zonder het venster te openen. Je kunt de toetsen wijzigen. Staat je desktop zo'n sneltoets niet toe, plak de link dan in Arroxy.
 
   <p>
-  <picture>
-    <source media="(prefers-color-scheme: light)" srcset="hotkey-light.webp">
-    <img src="hotkey-dark.webp" alt="De downloadsneltoets, Ctrl+Shift+D op Windows en Linux en Shift+Cmd+D op macOS, naast de download die ermee is gestart in Downloads">
-  </picture>
+  <img src="nl/hotkey-dark.webp" alt="De downloadsneltoets, Ctrl+Shift+D op Windows en Linux en Shift+Cmd+D op macOS, naast de download die ermee is gestart in Downloads">
   </p>
 
 - **Gekopieerde links staan voor je klaar.** Een link die je in een andere app kopieert, komt in het vak voor nieuwe downloads te staan, klaar om op te zoeken. Met Ongedaan maken haal je hem weer weg.

@@ -2,7 +2,7 @@
 
 <div align="center">
 
-<img src="../../build/banners/en-5ca9d735cf.jpg" alt="Arroxy. Wklej link albo po prostu przeglądaj. Wklejony link do filmu z playlisty, z wyborem między filmem a całą playlistą, a obok „Odkrywaj” na stronie kanału" width="1200">
+<img src="../../build/banners/pl-c22a7de874.jpg" alt="Arroxy. Wklej link albo przeglądaj. Wklejony link do filmu z playlisty, z wyborem między filmem a całą playlistą, a obok „Odkrywaj” na stronie kanału" width="1200">
 
 # Arroxy
 
@@ -134,7 +134,7 @@ Filmy, muzyka i nie tylko, z każdej witryny z list [yt-dlp](https://github.com/
 - **Dopasuj wygląd do siebie.** Osiem motywów: wybierz jeden na dzień i jeden na noc, z własnym kolorem akcentu, kontrastem, czcionką i rozmiarem tekstu. Aurora to zorza polarna w trybie ciemnym i słoneczne morze w jasnym, a każdy motyw może mieć efekt szkła.
 
   <p>
-  <img src="themes.webp" alt="Ekran „Pobieranie” w siedmiu motywach: Aurora w trybie ciemnym i jasnym oraz sześć innych, każdy w połowie ciemny, a w połowie jasny">
+  <img src="pl/themes.webp" alt="Ekran „Pobieranie” w siedmiu motywach: Aurora w trybie ciemnym i jasnym oraz sześć innych, każdy w połowie ciemny, a w połowie jasny">
   </p>
 
 - **Używaj z wiersza polecenia**, w skrypcie lub w terminalu agenta AI: pobierania i opcje są te same co w aplikacji.
@@ -215,10 +215,7 @@ Filmy, muzyka i nie tylko, z każdej witryny z list [yt-dlp](https://github.com/
 - **Pobieraj z dowolnej aplikacji.** Skopiuj link i naciśnij Ctrl+Shift+D (⇧⌘D na Macu): Arroxy pobierze go bez otwierania okna. Klawisze możesz zmienić, a jeśli Twoje środowisko pulpitu nie pozwala na taki skrót, po prostu wklej link do Arroxy.
 
   <p>
-  <picture>
-    <source media="(prefers-color-scheme: light)" srcset="hotkey-light.webp">
-    <img src="hotkey-dark.webp" alt="Skrót klawiszowy pobierania, Ctrl+Shift+D w systemach Windows i Linux oraz Shift+Cmd+D w macOS, a obok rozpoczęte nim pobieranie na ekranie „Pobieranie”">
-  </picture>
+  <img src="pl/hotkey-dark.webp" alt="Skrót klawiszowy pobierania, Ctrl+Shift+D w systemach Windows i Linux oraz Shift+Cmd+D w macOS, a obok rozpoczęte nim pobieranie na ekranie „Pobieranie”">
   </p>
 
 - **Skopiowane linki czekają na Ciebie.** Link skopiowany w innej aplikacji trafia do pola nowych pobierań, gotowy do sprawdzenia, a „Cofnij” go stamtąd usuwa.
