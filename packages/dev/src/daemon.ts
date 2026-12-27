@@ -15,7 +15,7 @@ import { readDiscovery } from "@arroxy/os/discovery";
 import { daemonEnvironment } from "@arroxy/os/environment";
 import { lockHeld } from "@arroxy/os/lock";
 import { endedCheck } from "@arroxy/os/processes";
-import { checkout, startLogged, type Line } from "./logged.ts";
+import { asNode, checkout, startLogged, type Line } from "./logged.ts";
 
 // What a failed line says went wrong, in the process's words.
 const why = (failed: Line) =>
@@ -141,7 +141,7 @@ export const startDaemon = async (
 const arroxy = (data: string, args: ReadonlyArray<string>): number =>
   spawnSync(process.execPath, [path.join(checkout, "packages/cli/src/main.ts"), ...args], {
     stdio: "inherit",
-    env: { ...process.env, ARROXY_DATA: data },
+    env: { ...process.env, ...asNode, ARROXY_DATA: data },
   }).status ?? 1;
 
 // Asks the daemon of `data` to stop over a connection of this process, as

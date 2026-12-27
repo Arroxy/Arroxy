@@ -19,6 +19,14 @@ export const checkout = path.join(import.meta.dirname, "..", "..", "..");
 // machine may have made first.
 const compileCache = path.join(checkout, "node_modules", ".cache", "compile");
 
+/**
+ * What a start of this runtime's own binary (`process.execPath`) needs in
+ * its environment: where that is Electron, the start opens an app without
+ * it, whose icon on a Mac jumps in the Dock.  Plain Node ignores it, so
+ * every start here gives it, and no caller has to know its runtime.
+ */
+export const asNode = { ELECTRON_RUN_AS_NODE: "1" } as const;
+
 /** One lifecycle line a process writes, such as `{"event":"ready"}`. */
 export interface Line {
   readonly event: string;
@@ -109,7 +117,7 @@ export const startLogged = async (
     detached: true,
     windowsHide: true,
     stdio: ["ignore", out, out],
-    env: { NODE_COMPILE_CACHE: compileCache, ...env },
+    env: { NODE_COMPILE_CACHE: compileCache, ...env, ...asNode },
   });
   fs.closeSync(out);
   if (child.pid !== undefined) spawned?.(child.pid);

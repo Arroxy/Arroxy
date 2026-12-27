@@ -12,6 +12,7 @@
 import { spawn } from "node:child_process";
 import type { Socket } from "node:net";
 import * as path from "node:path";
+import { asNode } from "./logged.ts";
 
 /**
  * Ties the daemons in `folder`, at any depth, to this process: once it
@@ -28,6 +29,7 @@ export const reaped = (folder: string): void => {
     detached: true,
     windowsHide: true,
     stdio: ["pipe", "ignore", "ignore"],
+    env: { ...process.env, ...asNode },
   });
   // A reaper that couldn't start, or ended early, leaves nothing to tie.
   reaper.on("error", () => {});
