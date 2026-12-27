@@ -40,7 +40,7 @@ import { useTranslation } from "react-i18next";
 import { showLanguage } from "@/lib/i18n";
 import { QueueScreen } from "@/screens/queue/QueueScreen";
 import { FoldersPane } from "@/screens/library/FoldersPane";
-import { ItemPane, ResultPane } from "@/screens/library/ItemPane";
+import { FilePane, ItemPane } from "@/screens/library/ItemPane";
 import { useLibraryOn } from "@/view/libraryEntries";
 import { LibraryScreen } from "@/screens/library/LibraryScreen";
 import { LibraryTrash } from "@/view/libraryTrash";
@@ -579,10 +579,11 @@ function Frame({
   // A download another screen shows, as Watch's Show does: its details open where it lands,
   // focus on them, as a Choose… opens them.
   useEffect(() => {
-    if (at.task === undefined && at.result === undefined) return;
-    // A result's stays open though its download was removed (`alone`), so it is no step, which goes with it.
-    select(at.task, at.result === undefined ? [at.task!] : undefined);
-    if (at.result !== undefined) closeOthers();
+    const file = at.result ?? at.own;
+    if (at.task === undefined && file === undefined) return;
+    // A file's stays open though its download was removed (`alone`), so it is no step, which goes with it.
+    select(at.task, file === undefined ? [at.task!] : undefined);
+    if (file !== undefined) closeOthers();
     // Also where its details lie under the editor already.
     dismissEdit();
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- once per go, not per render
@@ -628,15 +629,14 @@ function Frame({
   }, [gone]);
   const picked = selected === undefined ? undefined : taskOf(selected);
   const ledTo = at !== left && at.task === picked?.ref.id ? at : undefined;
-  // A result by itself, on its transcript, where no download here shows it: it was removed
-  // from Downloads, or its file was changed into another since.
+  // A file by itself, on its transcript, where no download here shows it: it was removed
+  // from Downloads, or changed into another since, or lies in a folder of the person's own.
   const alone =
     at !== left &&
-    at.result !== undefined &&
     selected === at.task &&
     shown.complete &&
-    picked?.result?.ref.id !== at.result
-      ? at.result
+    (at.result === undefined || picked?.result?.ref.id !== at.result)
+      ? (at.result ?? at.own)
       : undefined;
   useEffect(() => {
     byItself.current = alone !== undefined;
@@ -790,7 +790,7 @@ function Frame({
               onClose={() => setActionShown(undefined)}
             />
           ) : alone !== undefined ? (
-            <ResultPane key={alone} id={alone} at={at} onClose={closeSide} />
+            <FilePane key={alone} at={at} onClose={closeSide} />
           ) : picked ? (
             <TaskDetails
               key={picked.ref.id}
@@ -979,7 +979,7 @@ function Frame({
                                   />
                                 ) : screen === "transcripts" ? (
                                   <TranscriptsScreen
-                                    shown={at !== left && sideShows ? at.result : undefined}
+                                    shown={at !== left && sideShows ? at.item : undefined}
                                   />
                                 ) : screen === "agents" ? (
                                   <AgentsScreen />

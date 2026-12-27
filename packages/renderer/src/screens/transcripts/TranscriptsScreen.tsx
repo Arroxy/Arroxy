@@ -1,6 +1,7 @@
-// Transcripts: every downloaded video and sound with a transcript, those
-// without one, and a search through what they say, their names and their
-// descriptions.  Which match, where, and in what order are the core's.
+// Transcripts: every video and sound with a transcript, downloaded or in a
+// folder of the person's own, the downloads without one, and a search through
+// what they say, their names and their descriptions.  A thing with several
+// files stands once.  Which match, where, and in what order are the core's.
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ScrollText, Search } from "lucide-react";
 import { formatDay } from "@arroxy/client/format";
@@ -19,31 +20,49 @@ import { useText } from "@/i18n";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
 import {
+  type LibraryItem,
+  type Pages,
   type Result,
   useClock,
   useCounts,
   useMatches,
+  useOwnFolders,
   usePages,
   useStore,
   useStoreNow,
 } from "@/store";
 import { useAct } from "@/view/action";
+import { keyOf } from "@/view/itemKey";
 import { windowName } from "@/view/language";
-import { type Moment, useGo } from "@/view/nav";
+import { type At, type Moment, useGo } from "@/view/nav";
+import { useLibrarySite } from "@/view/ownFolders";
 import { keepSearch, lastSearch, saying } from "@/view/transcriptSearch";
+
+/** The downloads of a page's things, whose rows say what they have, lack or are getting. */
+const theirs = (page: ReadonlyArray<LibraryItem>) => ({
+  _tag: "result",
+  where: { item: page.map((i) => ({ site: i.ref.site, id: i.ref.id })) },
+});
+const byNewest = { sort: "newest", beside: theirs };
+const byMatch = { sort: "relevance", beside: theirs };
+type Found = Pages<LibraryItem, Result>;
+/** A file of a thing: a download's, or, by its id, one in a folder of the person's own. */
+type FileOf = { readonly result: Result } | { readonly own: string };
 
 /** How long typing rests before the core is asked. */
 const REST_MS = 250;
 
-const having = { _tag: "result", where: { transcript: true } };
-const lacking = { _tag: "result", where: { transcript: false } };
+const withOne = { _tag: "item", where: { transcript: ["kept"] } };
+const withNone = { _tag: "item", where: { transcript: ["none"] } };
+const filesWith = { _tag: "result", where: { transcript: true } };
+const filesWithout = { _tag: "result", where: { transcript: false } };
 // The downloads of those without one, with what gets it for all of them.
 const lackingDownloads = { _tag: "task", where: { transcript: false } };
 
 export function TranscriptsScreen({
   shown,
 }: {
-  /** The result whose transcript is open. */ shown: string | undefined;
+  /** The thing whose transcript is open. */ shown: At["item"];
 }) {
   const x = useText();
   const go = useGo();
@@ -59,27 +78,38 @@ export function TranscriptsScreen({
   const field = useRef<HTMLInputElement>(null);
   useCommand("find", () => field.current?.focus());
 
-  // What moves as a transcript comes or a video goes, one gone from Downloads too: the lists
-  // aren't watched, since each change of a set of results reads all of it again.
-  const withOne = useCounts(having, "state");
-  const withNone = useCounts(lacking, "state");
+  const folders = useOwnFolders();
+  // What moves as a transcript comes or a file goes, of a video with another one too, or of one
+  // gone from Downloads: the lists aren't watched, since a watch of a set sends all of it.
+  const having = useCounts(filesWith, "state");
+  const lacking = useCounts(filesWithout, "state");
   const going = useStore().queue.gettingText?.count ?? 0;
-  const changes = JSON.stringify([withOne, withNone, going]);
-  const have = usePages<Result>(having, changes);
-  const lack = usePages<Result>(lacking, changes);
+  const synced = folders?.map((f) => f.revision);
+  const changes = JSON.stringify([having, lacking, going, synced]);
+  const have = usePages<LibraryItem, Result>(withOne, changes, byNewest);
+  const lack = usePages<LibraryItem, Result>(withNone, changes, byNewest);
   const finding = words !== "";
-  const found = usePages<Result>(finding ? saying(words) : undefined, changes);
+  const found = usePages<LibraryItem, Result>(
+    finding ? saying(words) : undefined,
+    changes,
+    byMatch,
+  );
   // While there is none, those without are what there is to act on.
   const show = picked ?? (have?.total === 0 && lack?.total ? "without" : "with");
   const lists = { with: have, without: lack };
   const list = lists[show];
   const getAll = useMatches(lackingDownloads)?.actions.find((a) => a.code === "get_subtitles");
   const open = useCallback(
-    (r: Result, moment?: Moment) =>
+    ({ ref: { site, id } }: LibraryItem, file: FileOf, moment?: Moment) =>
       go("transcripts", {
-        ...(r.task === undefined ? {} : { task: r.task.id }),
+        item: { site, id },
+        ...("own" in file
+          ? { own: file.own }
+          : {
+              result: file.result.ref.id,
+              ...(file.result.task === undefined ? {} : { task: file.result.task.id }),
+            }),
         tab: "transcript",
-        result: r.ref.id,
         ...(moment === undefined ? {} : { moment }),
       }),
     [go],
@@ -121,15 +151,7 @@ export function TranscriptsScreen({
                 x.t("transcripts.found", { count: found?.total ?? 0 })
               )}
             </p>
-            {found ? (
-              <Rows
-                records={found.records}
-                more={found.more}
-                words={words}
-                shown={shown}
-                open={open}
-              />
-            ) : null}
+            {found ? <Rows read={found} words={words} shown={shown} open={open} /> : null}
           </>
         ) : (
           <>
@@ -146,13 +168,15 @@ export function TranscriptsScreen({
                 picked={show}
                 onPick={setPicked}
               />
-              {show === "without" && getAll?.reach ? (
+              {show === "without" && list?.total && getAll?.reach ? (
                 <Button size="sm" onClick={() => void act(getAll)}>
                   {x.t("transcripts.getAll", { count: getAll.reach.count })}
                 </Button>
               ) : null}
             </div>
-            <p className="px-1 text-xs text-muted-foreground">{x.t("transcripts.from")}</p>
+            <p className="px-1 text-xs text-muted-foreground">
+              {x.t(folders?.length ? "transcripts.fromFolders" : "transcripts.from")}
+            </p>
             {list?.total === 0 ? (
               <p className="flex flex-col items-center gap-3 py-10 text-center text-sm text-muted-foreground">
                 <ScrollText aria-hidden className="size-8" />
@@ -161,14 +185,7 @@ export function TranscriptsScreen({
                 )}
               </p>
             ) : list ? (
-              <Rows
-                key={show}
-                records={list.records}
-                more={list.more}
-                words={undefined}
-                shown={shown}
-                open={open}
-              />
+              <Rows key={show} read={list} words={undefined} shown={shown} open={open} />
             ) : null}
           </>
         )}
@@ -180,92 +197,134 @@ export function TranscriptsScreen({
 const textOf = (of: object | undefined) =>
   (of as { readonly where: { readonly text?: string } } | undefined)?.where.text;
 
+type Open = (item: LibraryItem, file: FileOf, moment?: Moment) => void;
+
 function Rows({
-  records,
-  more,
+  read: { records, beside, more },
   words,
   shown,
   open,
 }: {
-  records: ReadonlyArray<Result>;
-  more: (() => void) | undefined;
+  read: Found;
   words: string | undefined;
-  shown: string | undefined;
-  open: (r: Result, moment?: Moment) => void;
+  shown: At["item"];
+  open: Open;
 }) {
   const x = useText();
-  const byId = useMemo(() => new Map<string, Result>(records.map((r) => [r.ref.id, r])), [records]);
-  const keys = useMemo(() => [...byId.keys()], [byId]);
+  const byKey = useMemo(() => {
+    const rows = new Map(
+      records.map((item) => [keyOf(item.ref), { item, results: [] as Array<Result> }]),
+    );
+    for (const r of beside) if (r.state !== "deleted") rows.get(keyOf(r.item))?.results.push(r);
+    return rows;
+  }, [records, beside]);
+  const keys = useMemo(() => [...byKey.keys()], [byKey]);
+  const current = shown && keyOf(shown);
   if (keys.length === 0) return null;
   return (
     <div>
       <RowsInSight
         label={x.t("nav.transcripts")}
         keys={keys}
-        current={shown}
-        row={(key) => <Row r={byId.get(key)!} words={words} shown={key === shown} open={open} />}
+        current={current}
+        row={(key) => (
+          <Row {...byKey.get(key)!} words={words} shown={key === current} open={open} />
+        )}
       />
       {more ? <OnSight onSight={more} /> : null}
     </div>
   );
 }
 
+const has = (f: Pick<Result, "transcripts">) => (f.transcripts ?? []).length > 0;
+
 const Row = memo(function Row({
-  r,
+  item,
+  results,
   words,
   shown,
   open,
 }: {
-  r: Result;
+  item: LibraryItem;
+  /** Its downloads, newest first. */
+  results: ReadonlyArray<Result>;
   /** What was searched; none in the lists. */
   words: string | undefined;
   shown: boolean;
-  open: (r: Result, moment?: Moment) => void;
+  open: Open;
 }) {
   const x = useText();
   const clock = useClock();
-  const kept = r.transcripts ?? [];
+  const nameOf = useLibrarySite();
+  const own = item.found ?? [];
+  const kept = [...results, ...own].flatMap((f) => f.transcripts ?? []);
   const languages = [
     ...new Set(kept.flatMap((t) => (t.language ? [windowName(t.language, x.lang)] : []))),
   ];
-  const { hits, described } = r;
+  const getting = results.some((r) => r.transcriptGetting !== undefined);
+  const checked = results.find((r) => r.transcriptChecked !== undefined)?.transcriptChecked;
+  const fileOf = (s: NonNullable<LibraryItem["said"]>[number]): FileOf | undefined => {
+    if (s.found !== undefined) return { own: s.found.id };
+    const result = results.find((r) => r.ref.id === s.result?.id);
+    return result && { result };
+  };
+  // The file that says the words most often stands for the others, which mostly say the same.
+  const said = item.said?.find((s) => s.hits !== undefined);
+  const hits = said?.hits;
+  const describing = item.said?.find((s) => s.described !== undefined);
+  const saying = said && fileOf(said);
+  // A whole before a clip of it; with none that says anything, one that could get a transcript.
+  const speaking =
+    results.find((r) => has(r) && !r.partCopy) ??
+    own.find(has) ??
+    results.find(has) ??
+    results.find((r) => r.kind === "video" || r.kind === "audio") ??
+    results[0];
+  const file =
+    saying ??
+    (speaking === undefined
+      ? undefined
+      : "item" in speaking
+        ? { result: speaking }
+        : { own: speaking.ref.id });
   const which = hits?.transcript;
   const moment = (at?: number): Moment => ({
     ...(at === undefined ? {} : { at }),
     words: words ?? "",
     ...(which === undefined ? {} : { transcript: which }),
   });
+  const made = item.library?.newest ?? results[0]?.made;
   return (
     <div className={cn("flex flex-col p-1", shown && "bg-accent")}>
       <Button
         variant="ghost"
         size="block"
         className="flex w-full items-center gap-3 px-2 py-1.5"
-        onClick={() => open(r)}
+        onClick={() => file && open(item, file)}
       >
-        <Picture item={r.item} />
+        <Picture item={item.ref} />
         <span className="min-w-0 flex-1">
           <span dir="auto" className="block truncate text-sm font-medium">
-            {r.message}
+            {item.message}
           </span>
           <span className="block truncate text-xs text-muted-foreground">
             {x.joined([
-              x.name.site(r.item.site),
-              formatDay(x.lang, r.made, clock),
-              r.transcriptGetting !== undefined
+              nameOf(item.ref.site),
+              made && formatDay(x.lang, made, clock),
+              getting
                 ? x.t("details.transcript.getting")
                 : kept.length > 0
                   ? languages.join(", ") || undefined
-                  : r.transcriptChecked &&
-                    x.t(`details.transcript.why.${r.transcriptChecked.reason}`, {
+                  : checked &&
+                    x.t(`details.transcript.why.${checked.reason}`, {
                       defaultValue: x.t("details.transcript.unchecked"),
                     }),
             ])}
           </span>
         </span>
-        {r.transcriptGetting === undefined ? null : <Spinner aria-hidden />}
+        {getting ? <Spinner aria-hidden /> : null}
       </Button>
-      {hits === undefined ? null : (
+      {hits === undefined || saying === undefined ? null : (
         <ul className="flex flex-col sm:ms-[4.75rem]" aria-label={x.t("transcripts.places")}>
           {hits.top.map((h) => (
             <li key={h.at}>
@@ -273,7 +332,7 @@ const Row = memo(function Row({
                 variant="ghost"
                 size="block"
                 className="flex w-full items-baseline gap-2 px-2 py-1"
-                onClick={() => open(r, moment(h.at))}
+                onClick={() => open(item, saying, moment(h.at))}
               >
                 <span className="w-12 shrink-0 text-xs text-muted-foreground tabular-nums">
                   {lengthText(Math.floor(h.at / 1000) * 1000)}
@@ -284,14 +343,16 @@ const Row = memo(function Row({
           ))}
           {hits.count > hits.top.length ? (
             <li>
-              <Button size="xs" variant="ghost" onClick={() => open(r, moment())}>
+              <Button size="xs" variant="ghost" onClick={() => open(item, saying, moment())}>
                 {x.t("transcripts.morePlaces", { count: hits.count - hits.top.length })}
               </Button>
             </li>
           ) : null}
         </ul>
       )}
-      {described === undefined ? null : <Description r={r} said={described} />}
+      {describing?.result === undefined ? null : (
+        <Description of={describing.result.id} said={describing.described!} />
+      )}
     </div>
   );
 });
@@ -311,7 +372,7 @@ function Marked({
 }
 
 /** Where a video's description says the words, which opens to all of it. */
-function Description({ r, said }: { r: Result; said: NonNullable<Result["described"]> }) {
+function Description({ of, said }: { of: string; said: NonNullable<Result["described"]> }) {
   const x = useText();
   const store = useStoreNow();
   const [whole, setWhole] = useState<string>();
@@ -320,7 +381,7 @@ function Description({ r, said }: { r: Result; said: NonNullable<Result["describ
     setOpen(!open);
     if (whole === undefined)
       store()
-        .getResult(r.ref.id)
+        .getResult(of)
         .then(
           (now) => setWhole(now.description),
           () => {},
@@ -350,7 +411,7 @@ function Description({ r, said }: { r: Result; said: NonNullable<Result["describ
   );
 }
 
-function Picture({ item }: { item: Result["item"] }) {
+function Picture({ item }: { item: { readonly site: string; readonly id: string } }) {
   const url = usePicture(item);
   const hue = [...item.id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
   return (

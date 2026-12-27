@@ -5934,14 +5934,8 @@ export const makeFront = (deps: {
       const sort = p["sort"];
       const taskSort =
         of["_tag"] === "task" && of["where"] !== undefined && isTaskSort(sort) ? sort : undefined;
-      // The Library's orders: none with it off.
       const itemSort =
-        of["_tag"] === "item" &&
-        of["where"] !== undefined &&
-        isItemSort(sort) &&
-        deps.off?.includes("library") !== true
-          ? sort
-          : undefined;
+        of["_tag"] === "item" && of["where"] !== undefined && isItemSort(sort) ? sort : undefined;
       // The order a set of entries always comes in: list by list, by number.
       const byNumber = of["_tag"] === "entry" && sort === "number";
       if (sort !== undefined && taskSort === undefined && itemSort === undefined && !byNumber)

@@ -373,7 +373,7 @@ function PickedLine({ picked }: { picked: Picked }) {
 function SaidIn({ words }: { words: string }) {
   const x = useText();
   const go = useGo();
-  const count = (useCounts(spoken(words), "kind") ?? []).reduce((n, g) => n + g.count, 0);
+  const count = (useCounts(spoken(words), "isList") ?? []).reduce((n, g) => n + g.count, 0);
   if (count === 0) return null;
   const show = () => {
     keepSearch({ words, show: undefined });

@@ -102,7 +102,6 @@ export const areaParts: { readonly [S in Area]: Parts } = {
     patch: { item: ["takeOut", "putBack", "getMissing"] },
     fields: { item: ["library"] },
     groupBy: ["levels", "shown", "chip"],
-    sorts: ["newest"],
     actions: [
       "take_out",
       "put_back",
@@ -153,7 +152,7 @@ export const areaParts: { readonly [S in Area]: Parts } = {
     },
     where: {
       result: ["transcript", "gettingText", "textMissing", "textIn"],
-      item: ["textIn"],
+      item: ["textIn", "transcript"],
       task: ["transcript"],
     },
     patch: {

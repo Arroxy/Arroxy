@@ -63,9 +63,10 @@ const changedIn = (r: WriteReport, items: ReadonlyArray<ActedOn>) => {
 
 /**
  * The screen's verbs, the same functions at every render, and the `dialog`
- * to render; `after` is called once entries are on their way out.
+ * to render; `after` is called once entries are on their way to where `moved` says:
+ * the trash, or between Taken out and the rest of the Library.
  */
-export function useItemActs(after: () => void = () => {}): {
+export function useItemActs(after: (moved: "trash" | "within") => void = () => {}): {
   acts: ItemActs;
   dialog: ReactNode;
 } {
@@ -162,7 +163,7 @@ export function useItemActs(after: () => void = () => {}): {
     takeOut: async (items) => {
       const out = await inSlices(items, "take_out");
       if (out.length === 0) return;
-      after();
+      after("within");
       now().toast({
         key: "library.toast.takenOut",
         values: { count: out.length, title: out[0]!.message },
@@ -176,9 +177,9 @@ export function useItemActs(after: () => void = () => {}): {
       });
     },
     putBack: async (items) => {
-      if ((await inSlices(items, "put_back")).length > 0) after();
+      if ((await inSlices(items, "put_back")).length > 0) after("within");
     },
-    trash: (items) => trash(items, after),
+    trash: (items) => trash(items, () => after("trash")),
   };
   const acts = useSame(verbs);
   const asked = sizing ?? last.current;

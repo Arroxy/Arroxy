@@ -1321,8 +1321,9 @@ export const ItemRecord = record("item", SiteText, ItemOne, {
     ),
   ),
   // On a `find` whose `where.text` is looked for beyond names (`textIn`): which
-  // of its files say it, each a result or one in the person's own folders, and
-  // where; or, `described`, the words around the first place its site's
+  // of its files say it, each a result or one in the person's own folders, the
+  // one that says it most often first, a clip after a whole that says it as
+  // often, and where; or, `described`, the words around the first place its site's
   // description says it.
   said: opt(
     arr(

@@ -46,9 +46,13 @@ export type At = {
   readonly newLink?: true;
   /** With `task`: its details open on that tab. */
   readonly tab?: "transcript";
-  /** With `transcripts`: the result whose transcript shows, in its download's details where `task` still shows it. */
+  /** With `transcripts`: the thing whose transcript shows, that of its file `result` or `own`. */
+  readonly item?: { readonly site: string; readonly id: string };
+  /** With `item`: the download's file, in that download's details where `task` still shows it. */
   readonly result?: string;
-  /** With `tab` or `result`: the moment its transcript opens at. */
+  /** With `item`: the file in a folder of the person's own, in the Library's details. */
+  readonly own?: string;
+  /** With `tab`, `result` or `own`: the moment its transcript opens at. */
   readonly moment?: Moment;
   /** With `task`: its details open on that row of its choices. */
   readonly row?: ChoicesRow;

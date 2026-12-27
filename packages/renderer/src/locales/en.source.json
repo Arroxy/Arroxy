@@ -777,6 +777,10 @@
       "text": "A transcript comes with the subtitles you download.",
       "note": "Line over the list on the Transcripts screen, saying how a video gets its transcript (its speech as text): Arroxy keeps the text of every subtitle track it downloads."
     },
+    "fromFolders": {
+      "text": "A transcript comes with the subtitles you download, and with those in your own folders.",
+      "note": "The line of 'A transcript comes with the subtitles you download.', for a person who added folders of their own to the Library: subtitles beside or inside their files there give a transcript too."
+    },
     "getAll": {
       "text": "{count, plural, one {Get subtitles for # video…} other {Get subtitles for all # videos…}}",
       "note": "Button over the list of videos without a transcript. It opens a side pane that asks which languages, then gets subtitles for all of them. Plural by count."
@@ -4908,6 +4912,10 @@
         "automatic": {
           "text": "From the site's automatic captions",
           "note": "First part of the line above a transcript, saying where its words came from: captions the site made by itself, which may have mistakes."
+        },
+        "file": {
+          "text": "From your file's own subtitles",
+          "note": "First part of the line above a transcript, saying where its words came from: the subtitles beside or inside a file in one of the person's own folders, which Arroxy didn't download."
         }
       },
       "made": {

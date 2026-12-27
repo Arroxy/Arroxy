@@ -68,12 +68,21 @@ const formats = [
   ],
 ] as const;
 
+/** What has a transcript: a result, or a file in a folder of the person's own, which has no `actions` that get or save one. */
+export type Spoken = {
+  readonly ref: { readonly id: string };
+  /** Moves whenever its transcripts do. */
+  readonly revision: Result["revision"];
+} & Pick<Result, "transcripts" | "transcriptChecked" | "transcriptGetting" | "actions" | "files">;
 type Kept = NonNullable<Result["transcripts"]>[number];
-const actionOf = (result: Result, code: string) => result.actions.find((a) => a.code === code);
+const actionOf = (result: Spoken, code: string) => result.actions.find((a) => a.code === code);
 const keyOf = (c: Kept) => `${c.source}:${c.language ?? ""}`;
 
 /** The result of a finished download, where its details have a Transcript tab (`useTranscriptIn`). */
 export const useTranscriptOf = (t: Task) => useTranscriptIn(t.result?.ref.id);
+
+/** Whether this core has transcripts: a release may turn them off. */
+export const useTranscriptsOn = (): boolean => useOff()?.has("transcripts") === false;
 
 /**
  * Result `id`, where what shows it has a Transcript tab: it has a transcript,
@@ -81,8 +90,7 @@ export const useTranscriptOf = (t: Task) => useTranscriptIn(t.result?.ref.id);
  * the core turns transcripts off.
  */
 export const useTranscriptIn = (id: string | undefined): Result | undefined => {
-  const off = useOff();
-  const on = off !== undefined && !off.has("transcripts");
+  const on = useTranscriptsOn();
   const result = useResultNow(on ? id : undefined);
   return result &&
     ((result.transcripts ?? []).length > 0 ||
@@ -97,10 +105,10 @@ export const useTranscriptIn = (id: string | undefined): Result | undefined => {
 const reached = new WeakSet<Moment>();
 
 /**
- * A result's transcript, or, with none, the way to get one and why there is
+ * A file's transcript, or, with none, the way to get one and why there is
  * none.  Each new `at` shows that moment, in the transcript that says it.
  */
-export function Transcript({ result, at }: { result: Result; at?: Moment | undefined }) {
+export function Transcript({ result, at }: { result: Spoken; at?: Moment | undefined }) {
   const x = useText();
   const clock = useClock();
   const [picked, setPicked] = useState<string>();
@@ -146,7 +154,7 @@ export function Transcript({ result, at }: { result: Result; at?: Moment | undef
   );
 }
 
-function None({ result }: { result: Result }) {
+function None({ result }: { result: Spoken }) {
   const x = useText();
   const act = useAct();
   const label = useActionText();
@@ -268,7 +276,7 @@ function LanguageMenu({
   );
 }
 
-function SaveMenu({ result, shown }: { result: Result; shown: Kept }) {
+function SaveMenu({ result, shown }: { result: Spoken; shown: Kept }) {
   const x = useText();
   const act = useAct();
   const reveal = useReveal();
@@ -349,7 +357,7 @@ function Words({
   onReached,
   languages,
 }: {
-  result: Result;
+  result: Spoken;
   shown: Kept;
   /** The moment to show, until `onReached` says it is. */
   asked: Moment | undefined;

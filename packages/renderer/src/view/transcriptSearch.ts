@@ -1,19 +1,19 @@
-// The search of what downloaded videos say, which the Transcripts screen shows
+// The search of what the videos a person has say, which the Transcripts screen shows
 // and the Library's own search leads to.
 
-/** The results a search for `text` finds: whatever Downloads still shows, but what is deleted and what says nothing, such as a document. */
+/** The things a search for `text` finds, by a name, a transcript or a description: those with a transcript, and the downloads that could get one, never a document. */
 export const saying = (text: string) => ({
-  _tag: "result",
+  _tag: "item",
   where: {
     text,
-    kind: ["video", "audio", "subtitles", "transcript"],
-    state: ["present", "offline", "being_made", "not_found"],
+    textIn: ["name", "transcript", "description"],
+    transcript: ["kept", "none"],
   },
 });
 
-/** The results whose transcripts say `text`, whatever their names and descriptions hold. */
+/** The things whose transcripts say `text`, whatever their names and descriptions hold. */
 export const spoken = (text: string) => ({
-  _tag: "result",
+  _tag: "item",
   where: { text, textIn: ["transcript"] },
 });
 

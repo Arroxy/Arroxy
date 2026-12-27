@@ -1347,8 +1347,10 @@ export function useCountsOnce(
 }
 
 /** What `usePages` has read so far. */
-export type Pages<T> = {
+export type Pages<T, B = never> = {
   readonly records: ReadonlyArray<T>;
+  /** Those `beside` named of these records, all of them. */
+  readonly beside: ReadonlyArray<B>;
   /** How many there are in all, read or not. */
   readonly total: number;
   /** Reads the next page, unless one is being read; absent after the last. */
@@ -1370,14 +1372,23 @@ const REST_PER_READ = 10;
  * only `find` says of each, such as where it says a search's words.  Read
  * again, as deep as it was, once `changes` does: what moves when they do.
  * Undefined before the first page or while `of` is, and null when the core
- * refuses it.
+ * refuses it.  `sort`: an order `find` gives, in place of the set's own.
+ * `beside`: a set to read with each page, such as the results of its items,
+ * so that a page shows once all its rows say is in.
  */
-export function usePages<T>(of: object | undefined, changes: unknown): Pages<T> | null | undefined {
+export function usePages<T, B = never>(
+  of: object | undefined,
+  changes: unknown,
+  {
+    sort,
+    beside,
+  }: { readonly sort?: string; readonly beside?: (page: ReadonlyArray<T>) => object } = {},
+): Pages<T, B> | null | undefined {
   const c = useContext(Ctx);
   if (!c) throw new Error("usePages outside StoreProvider");
   const l = c.core;
-  const key = of === undefined ? undefined : refKey(of);
-  const [got, setGot] = useState<Pages<T> | null>();
+  const key = of === undefined ? undefined : refKey([of, sort]);
+  const [got, setGot] = useState<Pages<T, B> | null>();
   const seen = useRef<unknown>(changes);
   const changed = useRef<() => void>(undefined);
   useEffect(() => {
@@ -1390,7 +1401,18 @@ export function usePages<T>(of: object | undefined, changes: unknown): Pages<T> 
     let timer: ReturnType<typeof setTimeout> | undefined;
     let due = 0;
     let records: ReadonlyArray<T> = [];
+    let along: ReadonlyArray<B> = [];
+    let total = 0;
     let next: unknown;
+    const page = async <R,>(ask: object, limit: number, after: unknown) =>
+      (await l.call("find", {
+        ...ask,
+        page: { limit, ...(after === undefined ? {} : { after }) },
+      })) as {
+        readonly records?: ReadonlyArray<R>;
+        readonly next?: unknown;
+        readonly total?: number;
+      };
     // One read at a time, each to its end: a change during one, or the next page
     // asked for, waits for it, as one broken off at each change would never end.
     const read = async (anew: boolean) => {
@@ -1398,29 +1420,39 @@ export function usePages<T>(of: object | undefined, changes: unknown): Pages<T> 
       const began = performance.now();
       const deep = anew ? records.length : 0;
       let all = anew ? [] : records;
+      let others = anew ? [] : along;
       let after = anew ? undefined : next;
-      let total = 0;
+      let sum = anew ? 0 : total;
       if (anew) stale = false;
       try {
         do {
-          const r = (await l.call("find", {
-            of,
-            page: {
-              limit: Math.min(PAGE, Math.max(SCREENFUL, deep - all.length)),
-              ...(after === undefined ? {} : { after }),
-            },
-          })) as {
-            readonly records?: ReadonlyArray<T>;
-            readonly next?: unknown;
-            readonly total?: number;
-          };
+          const r = await page<T>(
+            { of, ...(sort === undefined ? {} : { sort }) },
+            Math.min(PAGE, Math.max(SCREENFUL, deep - all.length)),
+            after,
+          );
           if (closed) return;
-          all = [...all, ...(r.records ?? [])];
+          const its = r.records ?? [];
+          let rest: unknown;
+          if (beside !== undefined && its.length > 0)
+            do {
+              const b = await page<B>({ of: beside(its) }, PAGE, rest);
+              if (closed) return;
+              others = [...others, ...(b.records ?? [])];
+              rest = b.next;
+            } while (rest !== undefined);
+          all = [...all, ...its];
           after = r.next;
-          total = r.total ?? total;
+          sum = r.total ?? sum;
         } while (after !== undefined && all.length < deep);
-        [records, next] = [all, after];
-        setGot({ of, records, total, more: next === undefined ? undefined : nextPage() });
+        [records, along, next, total] = [all, others, after, sum];
+        setGot({
+          of,
+          records,
+          beside: along,
+          total,
+          more: next === undefined ? undefined : nextPage(),
+        });
       } catch {
         if (closed) return;
         setGot(null);

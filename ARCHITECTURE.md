@@ -883,6 +883,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   one module turns text into what is indexed, a user's words into a query and the index's marks into hits; nothing else writes a `MATCH` or chooses a hit.
   A search looks in every one a result keeps and in what its site says of it, its description, kept as its download is delivered.
   It answers results, each with the hits the core chose, from its current transcript or the next that says the words, and the words of its description, a page's all found in one read of the index; reading answers passages, the paragraphs every client breaks a transcript into the same way (`media-transcript.ts`).
+  A search of items answers each thing once, naming every file of it that says the words, a download or a found file, the one that says them most first (`library.ts`, `itemsSaid`): the Transcripts page lists things, as the Library does.
   Why: rows per cue lose phrases across a cue break and answer a common word thirty times slower, measured, and user words are never query syntax.
   A read for each result goes through every place a common word is said again, which took a search of 5,000 most of a minute.
 - **A transcript is kept whole on its item's own clock, and placed on its file's as it is read** (`library.ts`, `stretchesOf`; `media-transcript.ts`, `placedLines`):

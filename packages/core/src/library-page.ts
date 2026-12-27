@@ -13,6 +13,7 @@ import { catalogOf, type ItemKey } from "./library.ts";
 import { itemKeyOf } from "./hub.ts";
 import { meant, nameHolds } from "./ids.ts";
 import { fromRfc3339 } from "./time.ts";
+import { itemTranscribed } from "./transcripts.ts";
 
 export type ItemWhere = typeof ItemWhereSchema.strict.Type;
 const itemSorts = ["newest", "largest", "name", "relevance"] as const;
@@ -111,6 +112,13 @@ export const makeLibraryPage = (
             sql`EXISTS (SELECT 1 FROM library_following f WHERE f.site = i.site AND f.id = i.id)`,
             w.following,
           ),
+        ]),
+    ...(w.transcript === undefined
+      ? []
+      : [
+          w.transcript.length === 0
+            ? sql`0 = 1`
+            : sql.or(w.transcript.map((t) => sql`(${sql.literal(itemTranscribed(t === "kept"))})`)),
         ]),
     ...(w.kind === undefined
       ? []

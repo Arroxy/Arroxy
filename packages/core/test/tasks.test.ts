@@ -6071,6 +6071,22 @@ it.effect(
 
       expect(named(yield* find({ transcript: true }))).toEqual(["two"]);
       expect(named(yield* find({ transcript: false })).toSorted()).toEqual(["one", "three"]);
+      // So are the things they are of, whose count a watch keeps.
+      const things = (transcript: ReadonlyArray<string>) => ({
+        of: { _tag: "item", where: { transcript } },
+      });
+      const listed = (transcript: ReadonlyArray<string>, sort: string) =>
+        Effect.map(h.call("find", { ...things(transcript), sort }), (p) => named(p["records"]));
+      expect(yield* listed(["kept"], "name")).toEqual(["two"]);
+      expect(yield* listed(["none"], "name")).toEqual(["one", "three"]);
+      // With the Library turned off, as a release may.
+      yield* h.turnOff(["library"]);
+      expect(yield* listed(["none"], "newest")).toEqual(["three", "one"]);
+      yield* h.turnOff([]);
+      const counted = yield* h.watch({ ...things(["none"]), groupBy: ["isList"] });
+      const counting = (n: number) =>
+        eventsUntil(counted, (e) => e["groups"]?.[0]?.["count"] === n);
+      yield* counting(2);
       // Their downloads are found so too, with what gets it for all of them.
       const without = yield* h.call("find", {
         of: { _tag: "task", where: { transcript: false } },
@@ -6092,6 +6108,7 @@ it.effect(
         3 as Micros,
       );
       yield* eventsUntil(watched, (e) => e["_tag"] === "actions" && e["total"] === 1);
+      yield* counting(1);
       const whole = yield* h.call("get", { ref: { _tag: "result", id: ids["one"]! } });
       expect(whole["description"]).toBe(baking);
       // A copy is found by it too, once the video it was made from is gone as well.
@@ -13224,7 +13241,7 @@ it.effect(
         ],
         ["find", { of: { _tag: "result", where: {} }, groupBy: ["levels"] }, ["groupBy", 0]],
         ["find", { of: { _tag: "item", where: { shown: ["entry"] } } }, ["of", "where", "shown"]],
-        ["find", { of: { _tag: "item", where: {} }, sort: "newest" }, ["sort"]],
+        ["find", { of: { _tag: "item", where: {} }, sort: "relevance" }, ["sort"]],
         ["find", { of: { _tag: "item", where: {} }, groupBy: ["chip"] }, ["groupBy", 0]],
         [
           "edit",
@@ -13580,6 +13597,14 @@ it.effect(
       ]);
       expect(yield* search(["transcript"])).toEqual([["/one", [[file["ref"]["id"], 1]]]]);
       expect(yield* search()).toEqual([["/named", undefined]]);
+      // Only a download can be got its subtitles: a file of theirs without any is in neither list.
+      const listed = (transcript: string) =>
+        Effect.map(
+          h.call("find", { of: { _tag: "item", where: { transcript: [transcript] } } }),
+          ({ records: rs }) => rs.map((r: Rec) => r["ref"]["id"]),
+        );
+      expect(yield* listed("kept")).toEqual(["/one"]);
+      expect(yield* listed("none")).toEqual([]);
       // A watch of such a search lets it go once its subtitles do.
       const saying = yield* openedOn(h, {
         _tag: "item",

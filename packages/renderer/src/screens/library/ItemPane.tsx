@@ -13,7 +13,12 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useText } from "@/i18n";
 import { useFormatsText } from "@/screens/details/FormatGrid";
-import { Transcript, useTranscriptIn } from "@/screens/details/Transcript";
+import {
+  type Spoken,
+  Transcript,
+  useTranscriptIn,
+  useTranscriptsOn,
+} from "@/screens/details/Transcript";
 import { DetailsReading } from "@/screens/details/TaskDetails";
 import { TranscriptPane } from "@/screens/transcripts/TranscriptPane";
 import {
@@ -46,28 +51,45 @@ import { type ItemActs, useItemActs } from "./useItemActs";
 
 export function ItemPane({ of, onClose }: { of: string; onClose: () => void }) {
   // Another thing opened while a write was on its way stays.
-  return <Details of={of} shows={() => itemPaneShows(of)} onClose={onClose} />;
+  return <Details of={of} onLeft={() => itemPaneShows(of) && onClose()} onClose={onClose} />;
 }
 
-/** The result whose transcript the details open on, and the go that led there: each new one shows it, at its moment. */
-type Found = { readonly result: string; readonly at: At };
+/** The file whose transcript the details open on, by its result or as one of the person's own, and the go that led there: each new one shows it, at its moment. */
+type Found = Pick<At, "result" | "own"> & { readonly at: At };
 
 /**
- * What a search found in result `id`, which no download in Downloads shows
- * any more: the details of the thing it is a file of, on that file's
- * transcript; the transcript by itself where the Library is off or doesn't
- * hold the thing.
+ * The transcript `at` leads to, of a file no download in Downloads shows: the
+ * details of the thing it is a file of, on that file's transcript.
  */
-export function ResultPane({ id, at, onClose }: { id: string; at: At; onClose: () => void }) {
-  const library = useLibraryOn();
-  const result = useResultNow(id);
-  const { items, read } = useItems(library && result ? [result.item] : []);
-  const item = items[0];
+export function FilePane({ at, onClose }: { at: At; onClose: () => void }) {
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
     return () => void (mounted.current = false);
   }, []);
+  const its = {
+    // Taken out or put back, it still says what it said, and stays on the page behind.
+    onLeft: (moved: "trash" | "within") => moved === "trash" && mounted.current && onClose(),
+    onClose,
+  };
+  return at.own !== undefined && at.item !== undefined ? (
+    <Details of={keyOf(at.item)} found={{ own: at.own, at }} {...its} />
+  ) : at.result !== undefined ? (
+    <ResultPane id={at.result} at={at} {...its} />
+  ) : null;
+}
+
+/** A result's: its transcript by itself where the Library is off or doesn't hold the thing. */
+function ResultPane({
+  id,
+  at,
+  onLeft,
+  onClose,
+}: { id: string; at: At } & Pick<Parameters<typeof Details>[0], "onLeft" | "onClose">) {
+  const library = useLibraryOn();
+  const result = useResultNow(id);
+  const { items, read } = useItems(library && result ? [result.item] : []);
+  const item = items[0];
   // Settled as it opens, so what someone reads never turns into the other.
   const [of, setOf] = useState<string | null>();
   useEffect(() => {
@@ -82,28 +104,28 @@ export function ResultPane({ id, at, onClose }: { id: string; at: At; onClose: (
     <Details
       of={of}
       found={there ? { result: id, at } : undefined}
-      shows={() => mounted.current}
+      onLeft={onLeft}
       onClose={onClose}
     />
   );
 }
 
-/** `shows`: whether these details still show, asked once a write that takes the thing away has ended. */
+/** `onLeft`: called once a write here has moved the thing, to the trash or between Taken out and the rest. */
 function Details({
   of,
   found,
-  shows,
+  onLeft,
   onClose,
 }: {
   of: string;
   found?: Found | undefined;
-  shows: () => boolean;
+  onLeft: (moved: "trash" | "within") => void;
   onClose: () => void;
 }) {
   const x = useText();
   const { items, read } = useItems([itemOfKey(of)]);
   const item = items.find((i) => keyIs(i, of));
-  const { acts, dialog } = useItemActs(() => shows() && onClose());
+  const { acts, dialog } = useItemActs(onLeft);
   return (
     <>
       {item ? (
@@ -389,7 +411,7 @@ function ThingDetails({
   // A thing may have several files: the one found is the one shown.
   const id = found?.result ?? resultOf(item);
   return id === undefined ? (
-    <ThingFacts item={item} acts={acts} onClose={onClose} result={undefined} found={undefined} />
+    <ThingFacts item={item} acts={acts} onClose={onClose} result={undefined} found={found} />
   ) : (
     <OfResult key={id} id={id} item={item} acts={acts} onClose={onClose} found={found} />
   );
@@ -441,7 +463,25 @@ function ThingFacts({
   const nameOf = useLibrarySite();
   const arrived = result?.formats.find((f) => f.output === "media")?.formats ?? [];
   const formatsText = useFormatsText();
-  const spoken = useTranscriptIn(result?.ref.id);
+  // The file that says it: the one led to, else a download, else one of the person's own,
+  // and with none, the download that can get one.
+  const ofResult = useTranscriptIn(result?.ref.id);
+  const on = useTranscriptsOn();
+  const says = (f: Pick<Spoken, "transcripts">) => (f.transcripts ?? []).length > 0;
+  const ofOwn =
+    !on || led?.result !== undefined || (led === undefined && ofResult && says(ofResult))
+      ? undefined
+      : found.find((f) => says(f) && (led?.own === undefined || f.ref.id === led.own));
+  const spoken: Spoken | undefined =
+    ofOwn === undefined
+      ? ofResult
+      : {
+          ref: ofOwn.ref,
+          revision: item.revision,
+          transcripts: ofOwn.transcripts ?? [],
+          actions: [],
+          files: [],
+        };
   const row = (a: Action, onClick = () => acts.run(a)): More => ({
     key: a.code,
     label: label(a),

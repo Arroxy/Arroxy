@@ -9087,17 +9087,17 @@ export const makeLibrary = (
       return out;
     });
   // What may say something of these items: their results, and their files in
-  // the person's own folders, newest first.
+  // the person's own folders, newest first, a clip or some parts alone after the rest.
   const filesOfItems = (items: ReadonlyArray<ItemKey>) => {
     const keys = JSON.stringify(items.map((i) => [i.site, i.id]));
     return sql<{ site: string; item: string; id: string; found: 0 | 1 }>`
       WITH asked (site, id) AS (SELECT value ->> '$[0]', value ->> '$[1]' FROM json_each(${keys}))
-      SELECT a.site, a.id AS item, r.id, 0 AS found, r.made AS at FROM asked a
+      SELECT a.site, a.id AS item, r.id, 0 AS found, r.made AS at, r.part_copy AS part FROM asked a
         CROSS JOIN library_results r ON r.item_site = a.site AND r.item_id = a.id
         WHERE r.deleted IS NULL
-      UNION ALL SELECT a.site, a.id, f.id, 1, f.since FROM asked a
+      UNION ALL SELECT a.site, a.id, f.id, 1, f.since, 0 FROM asked a
         CROSS JOIN library_found_files f ON f.item_site = a.site AND f.item_id = a.id
-      ORDER BY at DESC`;
+      ORDER BY part, at DESC`;
   };
   // The items whose files say `text`, each with its place (library-page.ts).
   const itemsSaying = (text: string, places: ReadonlyArray<"transcript" | "description">) =>
@@ -9579,7 +9579,10 @@ export const makeLibrary = (
           searchesSaid && places.includes("description")
             ? yield* transcripts.described(results, text)
             : new Map<string, never>();
-        const out = new Map<string, Array<object>>();
+        const out = new Map<
+          string,
+          Array<{ readonly hits?: { readonly count: number } | undefined }>
+        >();
         for (const o of owners) {
           if (!hits.has(o.id) && !described.has(o.id)) continue;
           const key = itemKeyOf({ site: o.site, id: o.item });
@@ -9594,6 +9597,8 @@ export const makeLibrary = (
             },
           ]);
         }
+        for (const files of out.values())
+          files.sort((a, b) => (b.hits?.count ?? 0) - (a.hits?.count ?? 0));
         return out as ReadonlyMap<string, ReadonlyArray<object>>;
       }),
     /** The files of `item` in the person's own folders, and whether it has results a trash may take. */

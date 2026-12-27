@@ -280,6 +280,29 @@ export const transcribed = (kept: boolean) =>
     : `r.kind IN ('video', 'audio') AND r.deleted IS NULL
        AND r.id NOT IN (SELECT result FROM library_transcripts WHERE result IS NOT NULL)`;
 
+/**
+ * The rows `i` of `library_items` a file of which, downloaded or in a folder
+ * of the person's own, has a transcript kept; `false`, those a video or sound
+ * of which was downloaded and no file of which has one.
+ */
+export const itemTranscribed = (kept: boolean) => {
+  // The text itself is never read: both indexes hold all this asks for.
+  const has = `SELECT r.item_site, r.item_id FROM library_transcripts t
+      JOIN library_results r ON r.id = t.result
+    WHERE t.result IS NOT NULL AND r.deleted IS NULL
+    UNION ALL SELECT f.item_site, f.item_id FROM library_transcripts t
+      JOIN library_found f ON f.id = t.found
+    WHERE t.found IS NOT NULL AND f.item_site IS NOT NULL`;
+  // Taken away as one set: a NOT IN of thousands took ten times as long.
+  return `(i.site, i.id) IN (${
+    kept
+      ? has
+      : `SELECT r.item_site, r.item_id FROM library_results r
+           WHERE r.kind IN ('video', 'audio') AND r.deleted IS NULL
+         EXCEPT SELECT * FROM (${has})`
+  })`;
+};
+
 export const makeTranscripts = (sql: SqlClient.SqlClient) => {
   // Marks the result's current transcript, as the comment at the top says.
   const choose = (owner: string) =>

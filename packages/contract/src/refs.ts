@@ -330,6 +330,11 @@ export const TextIn = enumOf("TextIn", {
   transcript: "What transcripts say",
   description: "What its site says of it",
 });
+// Whether any words of a thing are kept, whichever of its files says them.
+export const TranscriptKept = enumOf("TranscriptKept", {
+  kept: "A file of it, downloaded or in a folder of the person's own, has a transcript",
+  none: "A video or sound of it was downloaded, and none of its files has a transcript",
+});
 export const ItemWhere = where("Item", ItemKey, {
   text: optDescribed(
     OwnText,
@@ -339,6 +344,7 @@ export const ItemWhere = where("Item", ItemKey, {
     arr(TextIn),
     "With text: looked for in these; absent: in names alone, those of its files among them",
   ),
+  transcript: optDescribed(arr(TranscriptKept), "With a transcript, or without one"),
   site: atSites,
   isList: optDescribed(Schema.Boolean, "Lists only, or none of them"),
   gone: optDescribed(Schema.Boolean, "Removed at its site"),
