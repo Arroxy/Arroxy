@@ -41,6 +41,7 @@ import { useText } from "@/i18n";
 import { Missing } from "@/screens/actions/GetSubtitles";
 import { useAct, useActionText, useReveal } from "@/view/action";
 import { windowName } from "@/view/language";
+import type { Moment } from "@/view/nav";
 import { slotOf } from "@/view/slots";
 
 /** How long typing in the find box rests before the core is asked. */
@@ -89,12 +90,30 @@ export const useTranscriptOf = (t: Task): Result | undefined => {
     : undefined;
 };
 
-/** A result's transcript, or, with none, the way to get one and why there is none. */
-export function Transcript({ result }: { result: Result }) {
+// The moments shown already.
+const reached = new WeakSet<Moment>();
+
+/**
+ * A result's transcript, or, with none, the way to get one and why there is
+ * none.  Each new `at` shows that moment, in the transcript that says it.
+ */
+export function Transcript({ result, at }: { result: Result; at?: Moment | undefined }) {
   const x = useText();
   const clock = useClock();
   const [picked, setPicked] = useState<string>();
   const kept = result.transcripts ?? [];
+  // The moment to show, until it is: once, though the tab or the language changes after.
+  const [asked, setAsked] = useState<Moment>();
+  useEffect(() => {
+    if (at === undefined || reached.has(at)) return;
+    const { transcript } = at;
+    setPicked(transcript && `${transcript.source}:${transcript.language ?? ""}`);
+    setAsked(at);
+  }, [at]);
+  const onReached = () => {
+    if (asked !== undefined) reached.add(asked);
+    setAsked(undefined);
+  };
   const shown = kept.find((c) => keyOf(c) === picked) ?? kept.find((c) => c.current) ?? kept[0];
   const checked = result.transcriptChecked;
   return shown === undefined ? (
@@ -112,6 +131,8 @@ export function Transcript({ result }: { result: Result }) {
         key={keyOf(shown)}
         result={result}
         shown={shown}
+        asked={asked}
+        onReached={onReached}
         languages={
           kept.length < 2 ? null : (
             <LanguageMenu kept={kept} shown={shown} onPick={(c) => setPicked(keyOf(c))} />
@@ -321,10 +342,15 @@ const timeOf = (p: Passage) => lengthText(Math.floor(p.at / 1000) * 1000);
 function Words({
   result,
   shown,
+  asked,
+  onReached,
   languages,
 }: {
   result: Result;
   shown: Kept;
+  /** The moment to show, until `onReached` says it is. */
+  asked: Moment | undefined;
+  onReached: () => void;
   languages: ReactNode;
 }) {
   const x = useText();
@@ -356,6 +382,23 @@ function Words({
   const passages = useDeferredValue(finding ? found.records : all.records);
   // A found paragraph shown in its place in the whole, with the words that found it.
   const [pin, setPin] = useState<{ at: Passage; words: string; count: number }>();
+  // The paragraphs a search's moment may be in: it tells the moment's own first line, which may be
+  // inside one.
+  const saying = useRead<Passage>(
+    asked && { _tag: "passage", where: { ...where, text: asked.words } },
+    result.revision,
+  );
+  useEffect(() => {
+    const said = saying.of as { readonly where: { readonly text?: string } } | undefined;
+    if (asked === undefined || !saying.whole || said?.where.text !== asked.words) return;
+    const { at } = asked;
+    const here = at === undefined ? undefined : saying.records?.findLast((p) => p.at <= at);
+    onReached();
+    setTyped(here === undefined ? asked.words : "");
+    setWords(here === undefined ? asked.words : "");
+    setPin(here && { at: here, words: asked.words, count: saying.records!.length });
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- `onReached` acts on `asked`
+  }, [asked, saying]);
   const list = useRef<HTMLOListElement>(null);
   const pinned = finding ? undefined : pin;
   const there = pinned !== undefined && passages?.some((p) => p.at === pinned.at.at) === true;

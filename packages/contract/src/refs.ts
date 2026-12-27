@@ -248,6 +248,11 @@ export const TaskWhere = where("Task", TaskId, {
   ),
   want: optDescribed(arr(TaskWant), "What you asked of it itself, not of its add or the queue"),
   kind: makingKind,
+  // As the result filter of that name says it of what they made.
+  transcript: optDescribed(
+    Schema.Boolean,
+    "Finished, with a transcript kept, or, false, a video or sound with none",
+  ),
   libraryType: forLibraryType,
   profile: readingProfile,
   // Unended tasks whose still-editable choices would differ at the current
@@ -334,11 +339,9 @@ export const ItemWhere = where("Item", ItemKey, {
 });
 
 export const ResultWhere = where("Result", ResultId, {
-  // It finds what a transcript says too, which this leaves out while no
-  // release turns transcripts on (areas.ts): help promises only what is there.
   text: optDescribed(
     OwnText,
-    "Whose title, artist, album or other catalog field contains this, or, from 4 characters on, whose link or id at its site does or whose key starts with it",
+    "Whose title, artist, album or other catalog field contains this, or whose transcripts or description say these words, or, from 4 characters on, whose link or id at its site contains it or whose key starts with it",
   ),
   item: opt(arr(ItemKey)),
   site: optDescribed(
@@ -356,6 +359,10 @@ export const ResultWhere = where("Result", ResultId, {
   made: optDescribed(Between, "Made in this span"),
   from: optDescribed(arr(ResultId), "Made by an action on one of these results"),
   list: optDescribed(arr(ItemKey), "Of items these lists hold, nested lists included"),
+  transcript: optDescribed(
+    Schema.Boolean,
+    "With a transcript kept, or, false, a video or sound with none",
+  ),
   gettingText: optDescribed(Yes, "Whose subtitles or transcript are being got from its site now"),
   textMissing: optDescribed(
     Yes,

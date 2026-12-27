@@ -7142,13 +7142,17 @@
         "text": "or use a key of your own: {command}",
         "note": "Line under a download waiting for a shared key's allowance on the command line: the command that sets the person's own key, which is then piped in. {command} is a command to copy."
       },
+      "described": {
+        "text": "In its description: {text}",
+        "note": "Line under a downloaded video in a search's results, when the video's description at its site has the searched words. {text} is the words of the description around the match."
+      },
       "hitsMore": {
         "text": "+{count} more: {command}",
         "note": "Line under a library result's matching moments in a search of what was said, saying how many more moments match than are shown, then the command that lists them all. {count} is that number; {command} is a command line, never translated."
       },
       "transcript": {
-        "text": "transcript: {from}, made {made}{current, select, yes {} other { (not the one searched)}}",
-        "note": "One line of a result's details naming a transcript it has: where its text came from and its language when known (such as the uploader's captions, English), the day it was made, and a note when it is not the transcript searches read. {from} is that text; {current} is yes or no."
+        "text": "transcript: {from}, made {made}{current, select, yes {} other { (not the one shown first)}}",
+        "note": "One line of a result's details naming a transcript it has: where its text came from and its language when known (such as the uploader's captions, English), the day it was made, and a note when it is not the one shown first where a transcript is read. {from} is that text; {current} is yes or no."
       },
       "noTranscript": {
         "text": "no transcript: {why} (checked {at})",

@@ -115,7 +115,7 @@ import { NoticeLine } from "@/components/notice";
 import { SavedInput } from "@/components/saved-input";
 import { SpeedField } from "@/components/speed-field";
 import { startTimeTyped } from "@arroxy/client/startTime";
-import type { ChoicesRow } from "@/view/nav";
+import type { ChoicesRow, Moment } from "@/view/nav";
 import { slotOf } from "@/view/slots";
 import { UnsavedLine } from "@/view/said";
 import {
@@ -220,7 +220,7 @@ export function TaskDetails({
   /** Each new one opens the choices at its row. */
   atRow?: { readonly row?: ChoicesRow } | undefined;
   /** Each new one opens the details on its tab. */
-  atTab?: { readonly tab?: string } | undefined;
+  atTab?: { readonly tab?: string; readonly moment?: Moment } | undefined;
 }) {
   const t = useHeldNow(useTaskDetail(watched));
   const x = useText();
@@ -946,7 +946,7 @@ export function TaskDetails({
       </TabsContent>
       {transcript ? (
         <TabsContent value="transcript" className="pt-2">
-          <Transcript key={transcript.ref.id} result={transcript} />
+          <Transcript key={transcript.ref.id} result={transcript} at={atTab?.moment} />
         </TabsContent>
       ) : null}
     </Tabs>,

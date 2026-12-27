@@ -85,6 +85,7 @@ import { fromRfc3339, type Micros, now, rfc3339 } from "./time.ts";
 import {
   type Held,
   makeTranscripts,
+  transcribed,
   type Outcome,
   type Which,
   type TranscriptMissing,
@@ -8488,6 +8489,7 @@ export const makeLibrary = (
         ids === undefined ? [] : [sql`r.id IN (SELECT value FROM json_each(${json(ids)}))`],
         w.item === undefined ? [] : [itemsIn(w.item)],
         held === undefined ? [] : [itemsIn(held)],
+        w.transcript === undefined ? [] : [sql.literal(transcribed(w.transcript))],
         w.gettingText === undefined
           ? []
           : [sql`r.id IN (SELECT value FROM json_each(${json(gettingText())}))`],
@@ -8762,30 +8764,42 @@ export const makeLibrary = (
       const chapters = r === undefined ? [] : (JSON.parse(r.starts) as ReadonlyArray<number>);
       return { ...(yield* stretchesOf(id)), chapters } satisfies Held as Held;
     });
-  // The results whose transcript says `words` in what their files hold.
+  // Of how many cut files a search looks into what is left.
+  const CUT_LOOKED_INTO = 300;
+  // The results whose transcript says `words` in what their files hold; of
+  // more cut ones than that, in what was cut from them too.  Why: a look takes
+  // up to a millisecond a file, seconds for thousands, and among so many that
+  // say it, nobody misses the place that was cut.
   const saying = (words: string) =>
     Effect.gen(function* () {
       const said = yield* transcripts.matching(words);
       if (said === undefined || said.size === 0) return said;
+      // Only a file something was cut from may lack what its item says.
       const cut = yield* sql<{ id: string }>`SELECT id FROM library_results
         WHERE id IN (SELECT value FROM json_each(${JSON.stringify([...said.keys()])}))
-          AND (made_from IS NOT NULL OR json_extract(record, '$.cut') IS NOT NULL)`;
+          AND (made_from IS NOT NULL OR record ->> '$.cut.section' IS NOT NULL
+            OR record ->> '$.cut.segments' IS NOT NULL OR record ->> '$.cut.kept' IS NOT NULL)`;
+      if (cut.length > CUT_LOOKED_INTO) return said;
+      const placed = (yield* Effect.forEach(cut, ({ id }) =>
+        Effect.map(heldOf(id), (held) => ({ id, held })),
+      )).filter((r) => r.held.kept !== undefined);
+      const still = yield* transcripts.saying(placed, words);
       const out = new Map(said);
-      for (const { id } of cut)
-        if ((yield* transcripts.hits(id, words, yield* heldOf(id))) === undefined) out.delete(id);
+      for (const { id } of placed) if (!still.has(id)) out.delete(id);
       return out;
     });
   // Whether a row SQL narrowed holds the `text` a `where` asks, with its
   // place in the set's order; undefined when it asks none.  `text` looks in
   // the result's id and the item's id, link and catalog fields that are
   // text (title, artist, album…), ignoring case as JavaScript folds it,
-  // which SQLite's `lower` does for ASCII alone, and in the words its
-  // current transcript says (transcripts.ts).
+  // which SQLite's `lower` does for ASCII alone, then in the words its
+  // transcripts say, then in its description's (transcripts.ts).
   const exactly = (w: ResultWhere) =>
     Effect.gen(function* () {
       if (w.text === undefined) return undefined;
       const t = w.text.toLowerCase();
       const said = searchesSaid ? yield* saying(w.text) : undefined;
+      const described = searchesSaid ? yield* transcripts.describing(w.text) : undefined;
       return (r: {
         readonly rowid: number;
         readonly id: string;
@@ -8801,8 +8815,11 @@ export const makeLibrary = (
           fields.some((h) => (h as string).toLowerCase().includes(t))
         )
           return [0, 0, -r.made, -r.rowid];
-        const rank = said?.get(r.id);
-        return rank === undefined ? undefined : [1, rank, -r.made, -r.rowid];
+        for (const [n, found] of [said, described].entries()) {
+          const rank = found?.get(r.id);
+          if (rank !== undefined) return [n + 1, rank, -r.made, -r.rowid];
+        }
+        return undefined;
       };
     });
   const before = (a: ResultPlace, b: ResultPlace) => {
@@ -10643,8 +10660,18 @@ export const makeLibrary = (
     // Whether the result keeps a transcript of each of these tracks, which a
     // task that finds it had needn't fetch the captions for again.
     hasTranscripts: transcripts.has,
-    transcriptHits: (result: string, words: string) =>
-      Effect.flatMap(heldOf(result), (held) => transcripts.hits(result, words, held)),
+    // Where each of these results' transcripts says `words`, at the times its file has.
+    transcriptHits: (results: ReadonlyArray<string>, words: string) =>
+      Effect.flatMap(
+        Effect.forEach(results, (id) => Effect.map(heldOf(id), (held) => ({ id, held }))),
+        (placed) => transcripts.hits(placed, words),
+      ),
+    // What a result's site says of it: kept, as `text`, read whole, and for
+    // each of some, the words around the first place that says `words`.
+    describe: transcripts.describe,
+    describeAsSource: transcripts.describeAsSource,
+    description: transcripts.description,
+    described: transcripts.described,
     // The result's transcript as passages, at the times its file has.
     passages: (result: string, where: Parameters<typeof transcripts.passages>[1]) =>
       Effect.flatMap(heldOf(result), (held) => transcripts.passages(result, where, held)),

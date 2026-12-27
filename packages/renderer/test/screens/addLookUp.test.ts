@@ -2,8 +2,10 @@
 // while it runs.
 // Shows: choices, details, queue.
 import type { Browser } from "playwright";
+import { Effect } from "effect";
 import { afterAll, beforeAll, test } from "vitest";
-import { allChoices, journey, openDetails, pasteRow, routeCore, pasteLinks } from "./journey.ts";
+import { connect } from "@arroxy/client/node/connect";
+import { allChoices, journey, openDetails, routeCore, pasteLinks } from "./journey.ts";
 import { rowOf } from "./rows.ts";
 import { expect, launch } from "./window.ts";
 
@@ -13,23 +15,35 @@ beforeAll(async () => {
 });
 afterAll(() => browser?.close());
 
+/** The highest quality each download the core holds takes. */
+const qualities = (data: string) =>
+  Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        const c = yield* connect(data, "cli");
+        const got: any = yield* c.call("find", { of: { _tag: "task", where: {} } } as never);
+        return got.records.map((t: any) => t.resolved["quality.height"]?.value);
+      }),
+    ),
+  );
+
 // Bug: a looked-up link's options dropped a value the core refuses, so a file name pattern lost
 // each letter that made no whole one yet.
 test("an option changed while the links are being looked up reaches the downloads the look-up adds; a file name pattern Arroxy can't use, typed once they are, stays in its field and Download starts nothing, saying why, until it is mended", async () => {
-  const { page } = await journey(browser, "fresh");
+  const { page, scenario } = await journey(browser, "fresh");
   const core = await routeCore(page);
   // The look-up stays on its way until the option is changed: the core's
   // answer to what it plans, with the options as they were, is held.
   const held = core.hold((p) => p.includes('"method":"plan"') && p.includes('"light":true'));
-  await pasteLinks(page, "http://fixture.test/item/subtitled");
+  await pasteLinks(page, "http://fixture.test/item/subtitled\nhttp://fixture.test/item/q001");
   await allChoices(page);
   await page.getByRole("combobox", { name: "Highest quality" }).click();
   await page.getByRole("option", { name: "720p" }).click();
   expect(held.asked).toBeGreaterThan(0);
   held.release();
-  await expect(pasteRow(page, "subtitled")).toContainText("Looked up, ready to download");
+  await expect(page.getByText("2 links you pasted").first()).toBeVisible();
   await expect(page.getByRole("combobox", { name: "Highest quality" })).toHaveText(/^720p/);
-  const download = page.getByRole("button", { name: "Download", exact: true, disabled: false });
+  const download = page.getByRole("button", { name: "Download 2", disabled: false });
   await page.getByRole("searchbox", { name: "Search choices" }).fill("File name pattern");
   const row = rowOf(page, "File name pattern").locator("[data-control]");
   await row.click();
@@ -42,15 +56,15 @@ test("an option changed while the links are being looked up reaches the download
   await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Not saved" })).toContainText(
     "The file name names neither",
   );
-  await expect(pasteRow(page, "subtitled")).toContainText("Looked up, ready to download");
+  await expect(page.getByText("2 links you pasted").first()).toBeVisible();
   await row.click();
   await pattern.fill("mine {title}");
   await expect(pattern).not.toHaveAttribute("aria-invalid");
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Dismiss" }).click();
   await download.click();
-  // The download it started holds the option as its own.
-  await page.getByText("Started 1 download").waitFor();
+  // Each download it started holds the option as its own.
+  await page.getByText("Downloading 2").waitFor();
   await page.getByRole("button", { name: "Dismiss" }).click();
   const details = await openDetails(
     page,
@@ -59,8 +73,9 @@ test("an option changed while the links are being looked up reaches the download
   await details.getByRole("tab", { name: "Choices" }).click();
   await expect(
     details.getByRole("tabpanel").locator("div", { hasText: /^Highest quality/ }),
-  ).toHaveText(/720p.*Set for this download/);
+  ).toHaveText(/720p.*Your choice/);
   await expect(
     details.getByRole("tabpanel").locator("div", { hasText: /^File name pattern/ }),
-  ).toHaveText(/mine.*Set for this download/);
+  ).toHaveText(/mine.*Your choice/);
+  expect(await qualities(scenario.data)).toEqual([720, 720]);
 });

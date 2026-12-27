@@ -259,7 +259,11 @@ import {
 import { makerOf } from "./media-text.ts";
 import type { Transcribed } from "./media-transcript.ts";
 import { lengthOf as lengthSent, LONGEST, TOO_LARGE } from "./messages.ts";
-import type { Outcome as TranscriptOutcome, TranscriptMissing } from "./transcripts.ts";
+import {
+  type Outcome as TranscriptOutcome,
+  transcribed,
+  type TranscriptMissing,
+} from "./transcripts.ts";
 import {
   type NamingPlan,
   type OutputFacts,
@@ -1355,6 +1359,7 @@ export interface TaskWhere {
   readonly item?: ReadonlyArray<{ readonly site: string; readonly id: string }>;
   readonly site?: ReadonlyArray<string>;
   readonly kind?: ReadonlyArray<string>;
+  readonly transcript?: boolean;
   readonly added?: { readonly after?: string; readonly before?: string };
   readonly ended?: { readonly after?: string; readonly before?: string };
   readonly text?: string;
@@ -1392,6 +1397,7 @@ export const taskWhereFields = new Set([
   "site",
   "item",
   "kind",
+  "transcript",
   "added",
   "ended",
   "text",
@@ -13735,8 +13741,13 @@ export const makeTasks = (
                 VALUES (${t.id}, ${t.epoch}, ${x.o.output}, ${x.o.part ?? ""}, ${x.o.required ? 1 : 0},
                   'delivered', ${"result" in r ? r.result : null}, ${at})`;
           // The result's transcript, or why it has none, now that it exists.
-          if (w !== undefined && first && "result" in r)
+          if (w !== undefined && first && "result" in r) {
             yield* recordTranscriptOf(t, r.result, w.plan.transcriptChecked);
+            // What its site says of it, for a search to find it by.
+            yield* w.offer.description === undefined
+              ? library.describeAsSource(r.result)
+              : library.describe(r.result, w.offer.description);
+          }
           // What couldn't move beside the result ends as an extra not made.
           if (w !== undefined)
             for (const n of r.notMade ?? []) {
@@ -15433,6 +15444,9 @@ export const makeTasks = (
           AND n.code IN (SELECT value FROM json_each(?)))`);
         params.push(JSON.stringify(w.notice));
       }
+      if (w.transcript !== undefined)
+        where.push(`t.end_state = 'done' AND t.id IN (
+          SELECT r.task FROM library_results r WHERE ${transcribed(w.transcript)})`);
       if (w.item !== undefined) {
         where.push(`t.item_site IS NOT NULL AND (t.item_site, t.item_id) IN (
           SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]') FROM json_each(?))`);

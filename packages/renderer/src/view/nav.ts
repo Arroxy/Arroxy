@@ -10,6 +10,7 @@ export type Screen =
   | "profiles"
   | "signIns"
   | "explore"
+  | "transcripts"
   | "agents"
   | "settings"
   // The preview page of a feature that isn't built yet: the one `At.coming` names.
@@ -41,12 +42,22 @@ export type At = {
   readonly newLink?: true;
   /** With `task`: its details open on that tab. */
   readonly tab?: "transcript";
+  /** With `transcripts`: the result whose transcript shows, in its download's details where `task` still shows it. */
+  readonly result?: string;
+  /** With `tab` or `result`: the moment its transcript opens at. */
+  readonly moment?: Moment;
   /** With `task`: its details open on that row of its choices. */
   readonly row?: ChoicesRow;
   /** With `signIns`: the site whose row shows, as a sign-in's Sign in on Sites names it. */
   readonly site?: string;
   /** With `signIns`: Sign in to a site… opens, as Choose sites does. */
   readonly search?: boolean;
+};
+/** A moment a search found: when, or none for all of them, the words that found it, and which transcript says them where the current one doesn't. */
+export type Moment = {
+  readonly at?: number;
+  readonly words: string;
+  readonly transcript?: { readonly source: string; readonly language?: string };
 };
 /** Where Settings opens: see `At.settings`. */
 export type SettingsAt =

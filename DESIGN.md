@@ -640,6 +640,12 @@ One alone shows only after three seconds, as most take less and a line that flas
 Why: they hold a slot and use up a site's limit, so with nothing shown a waiting download has no visible reason to wait.
 Ruled out: a row each, which two hundred at once would bury the downloads under and each of which would then have to be cleared away.
 
+**What videos say has a page of its own, Transcripts.**
+One box searches what every downloaded video says, its name and its description; under each video found stand the first places that say it, each with its time, and a press opens the transcript beside the list, at that place.
+With nothing typed it lists the videos with a transcript, and apart from them those without, with one button that gets subtitles for all of them.
+It has no switch of its own: a transcript comes with the subtitles a download takes, and the page says so.
+Why: what someone remembers of a video is often a sentence, not its title, and Downloads' Find, which looks for a download, has no room to show where it was said.
+
 **A filter never hides trouble.**
 While a filter hides a download or a notice that needs the person, one line says how many, with Show all, which takes every filter off.
 The app opens on All, and adding a download in this window shows everything again, so the new row is in sight; a filter otherwise lasts until it is taken off, also when the person goes to another screen and back.

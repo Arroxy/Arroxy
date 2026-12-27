@@ -892,7 +892,7 @@ export const runDaemon = (
         // `rules` is made below, before any result is read.
         (site) => rules.sponsorBlockCovers(site),
         (site) => sites?.lyricsRefused(site) === true,
-        !areasOff.includes("transcript_search"),
+        !areasOff.includes("transcripts") && !areasOff.includes("transcript_search"),
         () => tasks.transcript.results(),
       );
       // As with old downloads: only a user's own core looks (`--old-arroxy`).

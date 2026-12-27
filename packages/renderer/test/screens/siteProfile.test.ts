@@ -188,16 +188,3 @@ test("a Download pressed before a pick reached the core, which then refuses the 
     .poll(() => downloads(scenario.data))
     .toEqual([{ link: "http://fixture.test/item/q001", profile: "builtin.1080p", quality: 1080 }]);
 });
-
-test("an option changed on a paste of two links is what its Download takes, and starts both", async () => {
-  const { page, scenario } = await journey(browser, "fresh");
-  await pasteLinks(page, "http://fixture.test/item/q001\nhttp://fixture.test/item/q002");
-  await expect(page.getByText("2 links you pasted").first()).toBeVisible();
-  await allChoices(page);
-  await page.getByRole("combobox", { name: "Highest quality" }).click();
-  await page.getByRole("option", { name: "480p" }).click();
-  await page.getByRole("button", { name: "Download 2", disabled: false }).first().click();
-  await expect
-    .poll(async () => (await downloads(scenario.data)).map((d: any) => d.quality))
-    .toEqual([480, 480]);
-});

@@ -125,6 +125,7 @@ import {
   Ref,
   ResultMany,
   ResultOne,
+  WhichTranscript,
   SchemaOne,
   ThumbnailOne,
   LyricsOne,
@@ -1334,10 +1335,15 @@ export const Hit = struct({
   text: SiteText,
   matches: arr(Marked),
 });
-// How many moments a result's current transcript says the words in, and
+// How many moments a result's transcript says the words in, and
 // the first few in time order, those a few seconds apart told as one: the
-// core chooses them, so every client shows the same.
-export const Hits = struct({ count: Tallied, top: arr(Hit) });
+// core chooses them, so every client shows the same.  `transcript`: the one
+// that says them, where the current one doesn't.
+export const Hits = struct({
+  count: Tallied,
+  top: arr(Hit),
+  transcript: opt(WhichTranscript),
+});
 
 // How a song's lyrics were last looked up: at its own site, where that serves
 // them, else at lrclib.net by its title, artist and length.
@@ -1426,8 +1432,14 @@ export const ResultRecord = record("result", SiteText, ResultOne, {
   // They are being got (`get_transcript`, `get_subtitles`), since when, and
   // what that waits for, if anything; `stop_text` ends it.
   transcriptGetting: opt(struct({ since: Instant, wait: opt(Wait) })),
-  // On a `find` whose `where.text` its current transcript says.
+  // On a `find` whose `where.text` a transcript of it says.
   hits: opt(Hits),
+  // On a `find` whose `where.text` its site's description of it says: the
+  // words around the first place, marked.
+  described: opt(struct({ text: SiteText, matches: arr(Marked) })),
+  // What its site says of it, whole, on a `get` alone; absent for one with
+  // none, or downloaded before it was kept.
+  description: opt(SiteText),
 });
 
 // A paragraph of a result's current transcript: from its first line's

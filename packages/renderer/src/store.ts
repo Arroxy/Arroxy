@@ -589,6 +589,8 @@ export {
   useWhole,
   useCountsOnce,
   useRead,
+  type Pages,
+  usePages,
   usePaste,
   usePasteComing,
   usePasteRead,

@@ -119,10 +119,18 @@ export const areaParts: { readonly [S in Area]: Parts } = {
     choices: ["extras.transcript", "extras.subtitleText"],
     values: { kind: ["transcript"] },
     fields: {
-      result: ["transcripts", "transcriptChecked", "transcriptGetting"],
+      // What only the search in them gives too, which there is none of without them.
+      result: [
+        "transcripts",
+        "transcriptChecked",
+        "transcriptGetting",
+        "hits",
+        "described",
+        "description",
+      ],
       queue: ["gettingText"],
     },
-    where: { result: ["gettingText", "textMissing"] },
+    where: { result: ["transcript", "gettingText", "textMissing"], task: ["transcript"] },
     patch: {
       result: ["transcript", "subtitles"],
       task: ["subtitles"],
@@ -147,7 +155,7 @@ export const areaParts: { readonly [S in Area]: Parts } = {
   },
   transcript_search: {
     ...nothing,
-    fields: { result: ["hits"] },
+    fields: { result: ["hits", "described", "description"] },
   },
   drop_extras: { ...nothing, actions: ["drop_extra"] },
   // No core makes one yet: the planner refuses them by this list, on or off
@@ -179,7 +187,6 @@ export const choicesNotBuilt: ReadonlyArray<keyof typeof choiceMessages> = [
 /** The areas a release build's core turns off. */
 export const offInRelease: ReadonlyArray<Area> = [
   "library",
-  "transcript_search",
   "drop_extras",
   "file_packing",
   "youtube_view",

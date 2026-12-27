@@ -1342,10 +1342,137 @@ export function useCountsOnce(
   return key === undefined ? noCounts : got?.of === key ? got.groups : undefined;
 }
 
+/** What `usePages` has read so far. */
+export type Pages<T> = {
+  readonly records: ReadonlyArray<T>;
+  /** How many there are in all, read or not. */
+  readonly total: number;
+  /** Reads the next page, unless one is being read; absent after the last. */
+  readonly more: (() => void) | undefined;
+  /** The set they are of, which a new one asked for replaces only with its first page. */
+  readonly of: object;
+};
+/** How long a set's changes rest before it is read again: thousands may change in a row. */
+const CHANGES_REST_MS = 500;
+/**
+ * How many times as long as a read took the set then rests at least: read again as deep as it
+ * was, one scrolled through thousands would else keep the core busy while its videos come.
+ */
+const REST_PER_READ = 10;
+
+/**
+ * The records `of` names, read with `find` a page at a time in the set's own
+ * order, for a set whose watch would send all of thousands, or lacks what
+ * only `find` says of each, such as where it says a search's words.  Read
+ * again, as deep as it was, once `changes` does: what moves when they do.
+ * Undefined before the first page or while `of` is, and null when the core
+ * refuses it.
+ */
+export function usePages<T>(of: object | undefined, changes: unknown): Pages<T> | null | undefined {
+  const c = useContext(Ctx);
+  if (!c) throw new Error("usePages outside StoreProvider");
+  const l = c.core;
+  const key = of === undefined ? undefined : refKey(of);
+  const [got, setGot] = useState<Pages<T> | null>();
+  const seen = useRef<unknown>(changes);
+  const changed = useRef<() => void>(undefined);
+  useEffect(() => {
+    seen.current = changes;
+    if (of === undefined || key === undefined) return setGot(undefined);
+    let closed = false;
+    let reading = false;
+    let stale = false; // it changed since the last read began
+    let wanted = false; // the next page was asked for during a read
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let due = 0;
+    let records: ReadonlyArray<T> = [];
+    let next: unknown;
+    // One read at a time, each to its end: a change during one, or the next page
+    // asked for, waits for it, as one broken off at each change would never end.
+    const read = async (anew: boolean) => {
+      reading = true;
+      const began = performance.now();
+      const deep = anew ? records.length : 0;
+      let all = anew ? [] : records;
+      let after = anew ? undefined : next;
+      let total = 0;
+      if (anew) stale = false;
+      try {
+        do {
+          const r = (await l.call("find", {
+            of,
+            page: {
+              limit: Math.min(PAGE, Math.max(SCREENFUL, deep - all.length)),
+              ...(after === undefined ? {} : { after }),
+            },
+          })) as {
+            readonly records?: ReadonlyArray<T>;
+            readonly next?: unknown;
+            readonly total?: number;
+          };
+          if (closed) return;
+          all = [...all, ...(r.records ?? [])];
+          after = r.next;
+          total = r.total ?? total;
+        } while (after !== undefined && all.length < deep);
+        [records, next] = [all, after];
+        setGot({ of, records, total, more: next === undefined ? undefined : nextPage() });
+      } catch {
+        if (closed) return;
+        setGot(null);
+      }
+      reading = false;
+      const ended = performance.now();
+      due = ended + REST_PER_READ * (ended - began);
+      if (wanted && next !== undefined) {
+        wanted = false;
+        void read(false);
+      } else if (stale) again();
+    };
+    // Asks once, however often it is called.
+    const nextPage = () => {
+      let asked = false;
+      return () => {
+        if (asked) return;
+        asked = true;
+        if (reading) wanted = true;
+        else void read(false);
+      };
+    };
+    const again = () => {
+      stale = true;
+      if (reading || timer !== undefined) return;
+      timer = setTimeout(
+        () => {
+          timer = undefined;
+          if (!reading) void read(true);
+        },
+        Math.max(CHANGES_REST_MS, due - performance.now()),
+      );
+    };
+    changed.current = again;
+    void read(true);
+    return () => {
+      closed = true;
+      changed.current = undefined;
+      clearTimeout(timer);
+    };
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- `key` stands for `of`, and a change alone is the next effect's
+  }, [l, key]);
+  useEffect(() => {
+    if (Object.is(seen.current, changes)) return;
+    seen.current = changes;
+    changed.current?.();
+  }, [changes]);
+  return key === undefined ? undefined : got;
+}
+
 /** What `useRead` has read: `whole` once no page is left to come. */
 export interface Reading<T> {
   readonly records: ReadonlyArray<T> | null | undefined;
   readonly whole: boolean;
+  /** The set they are of, which a new one asked for replaces only with its first page. */
+  readonly of?: object;
 }
 
 /**
@@ -1363,7 +1490,7 @@ export function useRead<T>(of: object | undefined, changes: unknown, most?: numb
   if (!c) throw new Error("useRead outside StoreProvider");
   const l = c.core;
   const key = of === undefined ? undefined : refKey([of, changes]);
-  const [got, setGot] = useState<Reading<T> & { readonly of?: string }>(unread);
+  const [got, setGot] = useState<Reading<T>>(unread);
   useEffect(() => {
     if (of === undefined || key === undefined) return;
     let stale = false;
@@ -1379,9 +1506,11 @@ export function useRead<T>(of: object | undefined, changes: unknown, most?: numb
         if (stale) return;
         all = [...all, ...(r.records ?? [])];
         after = most === undefined ? r.next : undefined;
-        const next = { of: refKey(of), records: all, whole: after === undefined };
+        const next = { of, records: all, whole: after === undefined };
         // The same set read again stays whole on the screen until it is.
-        setGot((was) => (was.of === next.of && was.whole && !next.whole ? was : next));
+        setGot((was) =>
+          was.whole && !next.whole && was.of && refKey(was.of) === refKey(of) ? was : next,
+        );
       } while (after !== undefined);
     };
     read().catch(() => stale || setGot({ records: null, whole: true }));

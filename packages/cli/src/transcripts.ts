@@ -34,18 +34,33 @@ export const passageLines = (r: Obj) => [
 /**
  * The moments a search found in a result's transcript, each as a
  * paragraph's line, and how many more there are with the command that
- * lists every one, which `all` gives for the result's id.
+ * lists every one, which `all` gives for the result's id and the transcript
+ * that says them, where not its current one; then where its description
+ * says the words.
  */
-export const hitLines = (r: Obj, all: (result: unknown) => string): ReadonlyArray<string> => {
-  const hits = r["hits"] as { count?: number; top?: ReadonlyArray<Obj> } | undefined;
-  if (hits === undefined) return [];
+export const hitLines = (
+  r: Obj,
+  all: (result: unknown, transcript: unknown) => string,
+): ReadonlyArray<string> => {
+  const said = r["described"] as Obj | undefined;
+  const described =
+    said === undefined
+      ? []
+      : [`  ${say("tree.described", { text: marked(String(said["text"]), said["matches"]) })}`];
+  const hits = r["hits"] as
+    | { count?: number; top?: ReadonlyArray<Obj>; transcript?: Obj }
+    | undefined;
+  if (hits === undefined) return described;
   const top = hits.top ?? [];
   const more = (hits.count ?? top.length) - top.length;
   return [
     ...top.map((h) => `  ${passageLine(h)}`),
     ...(more > 0
-      ? [`  ${say("tree.hitsMore", { count: more, command: all((r["ref"] as Obj)["id"]) })}`]
+      ? [
+          `  ${say("tree.hitsMore", { count: more, command: all((r["ref"] as Obj)["id"], hits.transcript) })}`,
+        ]
       : []),
+    ...described,
   ];
 };
 

@@ -150,7 +150,7 @@ const JOBS = [
   ...(offInRelease.includes("transcript_search")
     ? []
     : [
-        "Search downloads for words said in them: find results by text; those whose transcript says the words come with their hits.",
+        "Search downloads for words said in them: find results by text; those whose transcript says the words come with their hits, those whose description does with described.",
       ]),
   `List many downloads: find ${FIND_EXAMPLE}, then get the one to read whole.`,
 ];

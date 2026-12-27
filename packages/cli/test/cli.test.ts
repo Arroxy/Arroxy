@@ -10432,7 +10432,9 @@ it("lists a result a search found with its hits under it, those past the first f
             },
             { at: 125_000, end: 129_000, text: "Measure again.", matches: [{ from: 0, to: 7 }] },
           ],
+          transcript: { source: "automatic", language: "en" },
         },
+        described: { text: "How to measure a shelf", matches: [{ from: 7, to: 14 }] },
       }),
     ],
   }));
@@ -10440,7 +10442,8 @@ it("lists a result a search found with its hits under it, those past the first f
     "r_1  Fixture subtitled",
     "  1:00  *Measure* twice, cut once.",
     "  2:05  *Measure* again.",
-    "  +3 more: arroxy passage list --result r_1 --text measure",
+    "  +3 more: arroxy passage list --result r_1 --text measure --transcript-source automatic --transcript-language en",
+    "  In its description: How to *measure* a shelf",
   ]);
   const has = await run(["result", "show", "r_1"], () =>
     resultWith({
@@ -10467,7 +10470,7 @@ it("lists a result a search found with its hits under it, those past the first f
     "  transcript: the uploader's captions, English, made Dec 7, 2025\n",
   );
   expect(has.printed).toContain(
-    "  transcript: the site's automatic captions, made Dec 6, 2025 (not the one searched)\n",
+    "  transcript: the site's automatic captions, made Dec 6, 2025 (not the one shown first)\n",
   );
   const none = await run(["result", "show", "r_1"], () =>
     resultWith({ transcriptChecked: { reason: "no_captions", at: "2025-12-07T12:00:00Z" } }),

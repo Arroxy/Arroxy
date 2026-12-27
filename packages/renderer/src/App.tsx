@@ -54,6 +54,8 @@ import { UpgradeImport } from "@/screens/upgrade/UpgradeImport";
 import { GoBack } from "@/screens/upgrade/GoBack";
 import { WhatsNew } from "@/screens/upgrade/WhatsNew";
 import { ActionPane } from "@/screens/actions/ActionPane";
+import { TranscriptPane } from "@/screens/transcripts/TranscriptPane";
+import { TranscriptsScreen } from "@/screens/transcripts/TranscriptsScreen";
 import { GetSubtitles, GetSubtitlesOfSeveral } from "@/screens/actions/GetSubtitles";
 import { SpeedPane } from "@/screens/actions/SpeedPane";
 import { SidebarAsk } from "@/screens/feedback/AskCard";
@@ -528,17 +530,19 @@ function Frame({
   // The visit whose task the person has left since: coming back to that one is no new visit,
   // so no field of its details takes the focus again.
   const [left, setLeft] = useState<At>();
+  // What else the side pane may show.
+  const closeOthers = () => {
+    setPasteShows(undefined);
+    setFeedbackOpen(false);
+    setImportOpen(false);
+    setGoBackOpen(false);
+    setNotesOpen(false);
+    setActionShown(undefined);
+  };
   // Opening a task outside the steps leaves them.
   const select = (id: string | undefined, through?: ReadonlyArray<string>) => {
     if (id !== at.task) setLeft(at);
-    if (id !== undefined) {
-      setPasteShows(undefined);
-      setFeedbackOpen(false);
-      setImportOpen(false);
-      setGoBackOpen(false);
-      setNotesOpen(false);
-      setActionShown(undefined);
-    }
+    if (id !== undefined) closeOthers();
     if (id !== undefined && onExplore) putPanel({ open: true });
     setSelected(id);
     setOwner(screen);
@@ -553,8 +557,10 @@ function Frame({
   // A download another screen shows, as Watch's Show does: its details open where it lands,
   // focus on them, as a Choose… opens them.
   useEffect(() => {
-    if (at.task === undefined) return;
-    select(at.task, [at.task]);
+    if (at.task === undefined && at.result === undefined) return;
+    // A result's stays open though its download was removed (`alone`), so it is no step, which goes with it.
+    select(at.task, at.result === undefined ? [at.task!] : undefined);
+    if (at.result !== undefined) closeOthers();
     // Also where its details lie under the editor already.
     dismissEdit();
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- once per go, not per render
@@ -600,6 +606,16 @@ function Frame({
   }, [gone]);
   const picked = selected === undefined ? undefined : taskOf(selected);
   const ledTo = at !== left && at.task === picked?.ref.id ? at : undefined;
+  // A result's transcript by itself, where no download here shows that result: it was removed
+  // from Downloads, or its file was changed into another since.
+  const alone =
+    at !== left &&
+    at.result !== undefined &&
+    selected === at.task &&
+    shown.complete &&
+    picked?.result?.ref.id !== at.result
+      ? at.result
+      : undefined;
   // A side pane already open stays open, empty, while a picked download no list here holds is
   // read, so picking another never closes the pane; that it is gone, or can't be read, does.
   // A closed one waits, since the download may be gone.
@@ -639,6 +655,7 @@ function Frame({
     notesOpen ||
     actionShown !== undefined ||
     picked !== undefined ||
+    alone !== undefined ||
     reading ||
     (pasteShows !== undefined && screen === "queue");
   useEffect(() => {
@@ -656,24 +673,22 @@ function Frame({
             ? x.t("whatsNew.title")
             : actionShown
               ? x.t(actionShown.result ? "actionPane.label" : "speedPane.label")
-              : !picked && pasteShows
-                ? x.t(
-                    pasteShows === "several"
-                      ? "several.title"
-                      : pasteShows === "paste"
-                        ? "pastePane.label"
-                        : "add.choicesLabel",
-                  )
-                : picked && paneName(picked)
-                  ? x.t(paneName(picked)!.key, paneName(picked)!.values)
-                  : x.t("details.label");
+              : alone !== undefined
+                ? x.t("details.tab.transcript")
+                : !picked && pasteShows
+                  ? x.t(
+                      pasteShows === "several"
+                        ? "several.title"
+                        : pasteShows === "paste"
+                          ? "pastePane.label"
+                          : "add.choicesLabel",
+                    )
+                  : picked && paneName(picked)
+                    ? x.t(paneName(picked)!.key, paneName(picked)!.values)
+                    : x.t("details.label");
   const closeSide = () => {
-    setFeedbackOpen(false);
-    setImportOpen(false);
-    setGoBackOpen(false);
-    setNotesOpen(false);
-    setActionShown(undefined);
-    setPasteShows(undefined);
+    closeOthers();
+    setLeft(at);
     select(undefined);
   };
   const side = !sideShows ? null : (
@@ -693,7 +708,7 @@ function Frame({
                     ? "pane:notes"
                     : actionShown
                       ? "pane:action"
-                      : picked || reading
+                      : picked || alone || reading
                         ? "pane:details"
                         : "pane:paste"
           }
@@ -737,6 +752,8 @@ function Frame({
               shown={edit.shown === undefined}
               onClose={() => setActionShown(undefined)}
             />
+          ) : alone !== undefined ? (
+            <TranscriptPane key={alone} id={alone} at={at.moment} onClose={closeSide} />
           ) : picked ? (
             <TaskDetails
               key={picked.ref.id}
@@ -885,9 +902,11 @@ function Frame({
                             main={
                               <CrashGuard
                                 part={screen}
-                                // Going to a download changes only the pane: Downloads stays as it is,
-                                // scrolled and opened as the person left it.
-                                {...(screen === "queue" ? {} : { at: JSON.stringify(at) })}
+                                // Going to a download changes only the pane: Downloads, and Transcripts,
+                                // stay as they are, scrolled and opened as the person left them.
+                                {...(screen === "queue" || screen === "transcripts"
+                                  ? {}
+                                  : { at: JSON.stringify(at) })}
                               >
                                 {screen === "queue" ? (
                                   <UncoverCtx.Provider value={uncover}>
@@ -914,6 +933,10 @@ function Frame({
                                       },
                                       label: sideLabel,
                                     }}
+                                  />
+                                ) : screen === "transcripts" ? (
+                                  <TranscriptsScreen
+                                    shown={at !== left && sideShows ? at.result : undefined}
                                   />
                                 ) : screen === "agents" ? (
                                   <AgentsScreen />

@@ -16,6 +16,11 @@
       "note": "Sidebar item that opens the screen listing downloads in progress, waiting, paused or needing attention. Same screen name as the heading of that screen.",
       "limit": 15
     },
+    "transcripts": {
+      "text": "Transcripts",
+      "note": "Sidebar item and heading of the screen that lists what the person's downloaded videos say, as text, and searches it. Names a screen.",
+      "limit": 15
+    },
     "needYou": {
       "text": "{count, plural, one {# needs you} other {# need you}}",
       "note": "Spoken or tooltip text for a badge on the Downloads sidebar item: how many downloads are stopped and waiting for the person to do something. Plural by count."
@@ -93,6 +98,70 @@
     "canDo": {
       "text": "What Arroxy can do",
       "note": "Entry at the foot of the sidebar, with a light bulb, and the title of the page it opens: every feature with a short animation."
+    }
+  },
+  "transcripts": {
+    "search": {
+      "text": "Search what your videos say",
+      "note": "Placeholder and accessible name of the search box at the top of the Transcripts screen. It searches what is said in downloaded videos, and their names and descriptions."
+    },
+    "searchNarrow": {
+      "text": "Search transcripts",
+      "note": "Grey hint text inside the same search box where the window is narrow, as on a phone. A shorter form of 'Search what your videos say'. Keep it under about 22 characters, or it is cut off."
+    },
+    "searching": {
+      "text": "Searching…",
+      "note": "Line under the Transcripts screen's search box while the search is under way."
+    },
+    "found": {
+      "text": "Found in {count, plural, one {# video} other {# videos}}",
+      "note": "Line under the search box: how many downloaded videos say the words, or have them in their name or description. Each video follows below. Plural by count."
+    },
+    "noMatch": {
+      "text": "No video says “{words}”.",
+      "note": "Line under the search box when nothing matches, in a transcript, a name or a description. {words} is what the person typed."
+    },
+    "unread": {
+      "text": "Couldn't search. Try again.",
+      "note": "Line under the search box when the search failed."
+    },
+    "show": {
+      "with": {
+        "text": "With a transcript",
+        "note": "Button that shows only downloaded videos that have a transcript (their speech as text). Followed by their number."
+      },
+      "without": {
+        "text": "Without one",
+        "note": "Button next to 'With a transcript' that shows only downloaded videos that have no transcript. Followed by their number."
+      }
+    },
+    "from": {
+      "text": "A transcript comes with the subtitles you download.",
+      "note": "Line over the list on the Transcripts screen, saying how a video gets its transcript (its speech as text): Arroxy keeps the text of every subtitle track it downloads."
+    },
+    "getAll": {
+      "text": "{count, plural, one {Get subtitles for # video…} other {Get subtitles for all # videos…}}",
+      "note": "Button over the list of videos without a transcript. It opens a side pane that asks which languages, then gets subtitles for all of them. Plural by count."
+    },
+    "none": {
+      "text": "No transcripts yet.",
+      "note": "In place of the list when no downloaded video has a transcript."
+    },
+    "allHave": {
+      "text": "Every video has a transcript.",
+      "note": "In place of the list of videos without a transcript when there are none."
+    },
+    "places": {
+      "text": "Where it says it",
+      "note": "Accessible name of the list under a found video: the moments where the searched words are said, each with its time."
+    },
+    "morePlaces": {
+      "text": "{count, plural, one {# more place} other {# more places}}",
+      "note": "Button under the first moments a video says the searched words: opens the video's transcript with all of them. Plural by count."
+    },
+    "description": {
+      "text": "In the description",
+      "note": "Start of a line under a found video, before the words around the match: the video's description at its site has the searched words. Pressing it shows the whole description."
     }
   },
   "agents": {

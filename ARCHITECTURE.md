@@ -880,8 +880,10 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Why: an item's English track on YouTube is often a machine translation, and the requests the site limits are those.
 - **Library keeps every transcript Arroxy makes, one row per transcript, indexed whole** (`transcripts.ts`, "Library keeps every transcript Arroxy makes"):
   one module turns text into what is indexed, a user's words into a query and the index's marks into hits; nothing else writes a `MATCH` or chooses a hit.
-  Search answers results, each with the hits the core chose, and reading answers passages, the paragraphs every client breaks a transcript into the same way (`media-transcript.ts`).
+  A search looks in every one a result keeps and in what its site says of it, its description, kept as its download is delivered.
+  It answers results, each with the hits the core chose, from its current transcript or the next that says the words, and the words of its description, a page's all found in one read of the index; reading answers passages, the paragraphs every client breaks a transcript into the same way (`media-transcript.ts`).
   Why: rows per cue lose phrases across a cue break and answer a common word thirty times slower, measured, and user words are never query syntax.
+  A read for each result goes through every place a common word is said again, which took a search of 5,000 most of a minute.
 - **A transcript is kept whole on its item's own clock, and placed on its file's as it is read** (`library.ts`, `stretchesOf`; `media-transcript.ts`, `placedLines`):
   what the file doesn't hold, a part not taken or a stretch cut out, is left out, and the times after it move, the same for passages, hits and a saved file.
   A copy records the stretches it holds through every file it was made from; where nobody knows them, it is offered no transcript, which never reads as the whole.

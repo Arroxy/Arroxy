@@ -9,6 +9,7 @@ import {
   Download,
   KeyRound,
   Lightbulb,
+  ScrollText,
   Settings,
   SlidersHorizontal,
 } from "lucide-react";
@@ -23,6 +24,7 @@ import {
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
 import { useText } from "@/i18n";
+import { useOff } from "@/store";
 import { cn } from "@/lib/utils";
 import { useTopOfSidebar } from "@/view/topRow";
 import { ComingNav } from "@/screens/coming/ComingNav";
@@ -45,8 +47,13 @@ export function ScreensNav({
 }) {
   const top = useTopOfSidebar();
   const x = useText();
+  const off = useOff();
+  const transcripts = off !== undefined && !off.has("transcripts");
   const nav = [
     { id: "queue", icon: Download, badge: needs, says: "nav.needYou", warn: true },
+    ...(transcripts
+      ? ([{ id: "transcripts", icon: ScrollText, badge: 0, says: "", warn: false }] as const)
+      : []),
     { id: "profiles", icon: SlidersHorizontal, badge: 0, says: "", warn: false },
     { id: "signIns", icon: KeyRound, badge: 0, says: "", warn: false },
     { id: "explore", icon: Compass, badge: 0, says: "", warn: false },

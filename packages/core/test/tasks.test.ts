@@ -5715,7 +5715,12 @@ it.effect("takes into a set exactly the tasks every one of its filters allows", 
 // row leaving the set, or a row joining it before that row, never makes
 // the next page skip or repeat one.
 const refsOf = (page: Rec) => (page["records"] as ReadonlyArray<Rec>).map((r) => r["ref"]);
-const madeFrom = (h: Effect.Success<typeof setup>, name: string, title = name) =>
+const madeFrom = (
+  h: Effect.Success<typeof setup>,
+  name: string,
+  title = name,
+  more: Partial<Offer> = {},
+) =>
   Effect.gen(function* () {
     const url = `https://fake.test/${name}`;
     const { id } = yield* h.add({
@@ -5726,6 +5731,7 @@ const madeFrom = (h: Effect.Success<typeof setup>, name: string, title = name) =
       rich({
         link: url,
         catalog: { title },
+        ...more,
       }),
       "fake",
       name,
@@ -5944,6 +5950,80 @@ it.effect(
         (yield* h.call("find", {
           of: { _tag: "passage", where: { result: [ids["two"]] } },
         }))["records"],
+      ).toEqual([]);
+    }),
+);
+
+it.effect(
+  "a search finds a download by its title, then by what any of its transcripts says, naming the one that isn't its current, then by its site's description, whose words it shows; those with and without a transcript are found apart, and a removed one is forgotten",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      h.drive.bin = true;
+      const baking = "Bake it for twenty minutes.\nMusic by Anna";
+      for (const name of ["one", "two", "three"])
+        yield* madeFrom(h, name, name, { description: name === "one" ? baking : "" });
+      const ids = yield* resultIds(h);
+      const keep = (name: string, text: string, more: Rec = {}) =>
+        makeTranscripts(h.sql).record(
+          ids[name]!,
+          { ...captionsSaying([{ at: 10_000, text }]), ...more } as never,
+          2 as Micros,
+        );
+      yield* keep("two", "the fox");
+      yield* keep("two", "der Fuchs, twenty Mal", {
+        source: "automatic",
+        language: "de",
+        inSpokenLanguage: false,
+      });
+      const find = (where: Rec) =>
+        Effect.map(
+          h.call("find", { of: { _tag: "result", where } }),
+          (p) => p["records"] as ReadonlyArray<Rec>,
+        );
+      const named = (records: ReadonlyArray<Rec>) => records.map((r) => r["message"]);
+
+      const [spoken] = yield* find({ text: "fox" });
+      expect(spoken!["hits"]).toMatchObject({ count: 1, top: [{ at: 10_000, text: "the fox" }] });
+      expect(spoken!["hits"]).not.toHaveProperty("transcript");
+      const twenty = yield* find({ text: "twenty" });
+      expect(named(twenty)).toEqual(["two", "one"]);
+      expect(twenty[0]!["hits"]["transcript"]).toEqual({ source: "automatic", language: "de" });
+      expect(twenty[1]).not.toHaveProperty("hits");
+      const { text, matches } = twenty[1]!["described"];
+      expect(text.slice(matches[0].from, matches[0].to)).toBe("twenty");
+
+      expect(named(yield* find({ transcript: true }))).toEqual(["two"]);
+      expect(named(yield* find({ transcript: false })).toSorted()).toEqual(["one", "three"]);
+      // Their downloads are found so too, with what gets it for all of them.
+      const without = yield* h.call("find", {
+        of: { _tag: "task", where: { transcript: false } },
+      });
+      expect(without["records"]).toHaveLength(2);
+      const all = (without["actions"] as ReadonlyArray<Rec>).find(
+        (a) => a["code"] === "get_subtitles",
+      );
+      expect(all!["reach"]["count"]).toBe(2);
+      // A watch of them hears a transcript come, which changes no download.
+      const watched = yield* h.watch({
+        of: { _tag: "task", where: { transcript: false } },
+        fields: [],
+      });
+      yield* eventsUntil(watched, (e) => e["_tag"] === "actions" && e["total"] === 2);
+      yield* h.library.recordTranscript(
+        ids["three"]!,
+        captionsSaying([{ at: 0, text: "hello" }]) as never,
+        3 as Micros,
+      );
+      yield* eventsUntil(watched, (e) => e["_tag"] === "actions" && e["total"] === 1);
+      const whole = yield* h.call("get", { ref: { _tag: "result", id: ids["one"]! } });
+      expect(whole["description"]).toBe(baking);
+      // A copy is found by it too, once the video it was made from is gone as well.
+      expect(yield* copying(h, ids["one"]!).comes({ "container.audio": "mp3" })).toBe("made");
+      yield* h.call("remove", { batch: [{ ref: { _tag: "result", id: ids["one"]! } }] });
+      expect(named(yield* find({ text: "twenty", state: ["present"] }))).toEqual(["two", "one"]);
+      expect(
+        yield* h.sql`SELECT id FROM library_descriptions WHERE result = ${ids["one"]!}`,
       ).toEqual([]);
     }),
 );

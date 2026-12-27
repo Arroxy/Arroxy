@@ -1747,8 +1747,15 @@ const commandsFor = (view: SchemaView, t: TypeInfo) => {
             const lines: PageLines = {
               ...signIns,
               several: Array.isArray(where["result"]) && where["result"].length > 1,
-              hits: (result) =>
-                listOf(view)({ _tag: "passage", where: { result: [result], text: where["text"] } }),
+              hits: (result, transcript) =>
+                listOf(view)({
+                  _tag: "passage",
+                  where: {
+                    result: [result],
+                    text: where["text"],
+                    ...(transcript === undefined ? {} : { transcript }),
+                  },
+                }),
             };
             yield* emit("page", json, () =>
               [
@@ -3462,7 +3469,7 @@ interface PageLines {
   readonly of?: (r: Obj) => string;
   readonly none?: ReadonlyArray<string>;
   readonly several?: boolean;
-  readonly hits?: (result: unknown) => string;
+  readonly hits?: (result: unknown, transcript: unknown) => string;
 }
 
 // A page's records as the core sent them, whatever their type, and the

@@ -1,8 +1,11 @@
-// Transcripts: Library's store of what each result says, and search in it
+// Transcripts: Library's store of what each result says, and what its site
+// says of it, its description, and search in both
 // (ARCHITECTURE.md, Library, "Library keeps every transcript Arroxy
-// makes").  `record` is the one write; `ofResult` says what a result
-// has; `matching`, `hits` and `passages` read.  Nothing else reads
-// `library_transcripts` or writes an FTS5 query.
+// makes").  `record` and `describe` are the writes; `ofResult` says what a
+// result has; `matching`, `hits` and `passages` read what it says, and
+// `describing`, `described` and `description` its description.  Nothing else
+// reads `library_transcripts` or `library_descriptions`, or writes an FTS5
+// query.
 //
 // It owns three things that must agree, which nothing outside knows:
 //   * the text as stored: each line one line of `text`, NFC, control
@@ -21,10 +24,12 @@
 //   * the marks `highlight()` puts in the stored text, read into hits:
 //     a hit's line is the count of line breaks before its mark.
 //
-// A result may have several transcripts, one per source and language;
-// search reads its current one, and so do passages, unless told which: one in the spoken language
+// A result may have several transcripts, one per source and language, one of
+// them its current one: one in the spoken language
 // before one that isn't, the uploader's captions before the site's
-// automatic ones, then the newest.
+// automatic ones, then the newest.  A search reads them all, and answers the
+// current one where that says the words; passages are read of it, unless told
+// which.
 //
 // The lines are kept on the item's own clock.  A result's file may hold less
 // of the item, so `hits` and `passages` are told what it holds (`Held`),
@@ -101,6 +106,21 @@ export interface Hit {
   readonly matches: ReadonlyArray<Marked>;
 }
 
+// A result, with what of its item its file holds.
+export interface Placed {
+  readonly id: string;
+  readonly held: Held;
+}
+// A transcript as a search reads it.
+interface SearchedTranscript {
+  readonly id: number;
+  readonly result: string;
+  readonly source: string;
+  readonly language: string | null;
+  readonly current: number;
+  readonly times: Uint8Array;
+}
+
 // Hits that start this close to a moment's first are part of it, and a
 // line this close to a moment is shown beside it.
 export const MERGE_MS = 8000;
@@ -110,6 +130,8 @@ export const TOP_HITS = 3;
 export const AROUND = 100;
 // How many words apart the words of a search may be said.
 export const NEAR = 20;
+// How many transcripts a search marks its words in at once: each is whole in memory then.
+const AT_ONCE = 200;
 
 const SEP = "\u001f";
 const OPEN = "\u0001";
@@ -165,6 +187,11 @@ const timesOf = (lines: ReadonlyArray<Line>) => {
     a[i * 2 + 1] = l.end;
   });
   return new Uint8Array(a.buffer);
+};
+// When the `n`th line was said; its text is told apart.
+const timeAt = (times: Uint8Array, n: number): Line => {
+  const t = new DataView(times.buffer, times.byteOffset, times.byteLength);
+  return { at: t.getInt32(n * 8, true), end: t.getInt32(n * 8 + 4, true), text: "" };
 };
 const linesOf = (text: string, times: Uint8Array): ReadonlyArray<Line> => {
   const t = new DataView(times.buffer, times.byteOffset, times.byteLength);
@@ -240,6 +267,13 @@ const around = (
   };
 };
 
+/** The rows `r` of `library_results` with a transcript kept, or, `false`, the videos and sounds with none. */
+export const transcribed = (kept: boolean) =>
+  kept
+    ? "r.id IN (SELECT result FROM library_transcripts)"
+    : `r.kind IN ('video', 'audio') AND r.deleted IS NULL
+       AND r.id NOT IN (SELECT result FROM library_transcripts)`;
+
 export const makeTranscripts = (sql: SqlClient.SqlClient) => {
   // Marks the result's current transcript, as the comment at the top says.
   const choose = (result: string) =>
@@ -267,13 +301,111 @@ export const makeTranscripts = (sql: SqlClient.SqlClient) => {
         }`,
       (rows) => rows[0],
     );
-  const markedIn = (id: number, query: string) =>
+  // `highlight()` of each of these transcripts that says `query`, by id.
+  // One read finds the words once for all of them: each read of its own would
+  // go through every transcript that says a common word again.  `+`: SQLite
+  // would otherwise do just that, a rowid at a time.
+  const markedIn = (ids: ReadonlyArray<number>, query: string) =>
     Effect.map(
-      sql<{ marked: string }>`
-        SELECT highlight(library_text, 0, char(1), char(2)) AS marked FROM library_text
-        WHERE library_text MATCH ${query} AND rowid = CAST(${id} AS INTEGER)`,
-      (rows) => rows[0]?.marked,
+      sql<{ id: number; marked: string }>`
+        SELECT rowid AS id, highlight(library_text, 0, char(1), char(2)) AS marked
+        FROM library_text WHERE library_text MATCH ${query}
+          AND +rowid IN (SELECT value FROM json_each(${JSON.stringify(ids)}))`,
+      (rows) => new Map(rows.map((r) => [r.id, r.marked])),
     );
+
+  // For each result, what `of` makes of the first of its transcripts that
+  // says `words`, its current one first, for which it makes anything.
+  const eachSaying = <A>(
+    results: ReadonlyArray<Placed>,
+    words: string,
+    of: (t: SearchedTranscript, marked: string, held: Held) => A | undefined,
+  ) =>
+    Effect.gen(function* () {
+      const out = new Map<string, A>();
+      const query = queryOf(words);
+      if (query === undefined || results.length === 0) return out;
+      const held = new Map(results.map((r) => [r.id, r.held]));
+      const kept = yield* sql<SearchedTranscript>`
+        SELECT id, result, source, language, current, times FROM library_transcripts
+        WHERE result IN (SELECT value FROM json_each(${JSON.stringify([...held.keys()])}))
+        ORDER BY current DESC, made DESC, id DESC`;
+      for (let i = 0; i < kept.length; i += AT_ONCE) {
+        const some = kept.slice(i, i + AT_ONCE).filter((t) => !out.has(t.result));
+        const marked = yield* markedIn(
+          some.map((t) => t.id),
+          query,
+        );
+        for (const t of some) {
+          const said = marked.get(t.id);
+          if (said === undefined || out.has(t.result)) continue;
+          const made = of(t, said, held.get(t.result)!);
+          if (made !== undefined) out.set(t.result, made);
+        }
+      }
+      return out;
+    });
+
+  // Whether a marked transcript says it in what its file holds.
+  const saidIn = (t: SearchedTranscript, marked: string, held: Held) => {
+    const { times } = t;
+    let line = 0;
+    let seen = 0;
+    for (let at = marked.indexOf(OPEN); at >= 0; at = marked.indexOf(OPEN, at + 1)) {
+      for (let n = marked.indexOf("\n", seen); n >= 0 && n < at; n = marked.indexOf("\n", seen)) {
+        line++;
+        seen = n + 1;
+      }
+      if (placedLines([timeAt(times, line)], held.kept).length > 0) return true;
+    }
+    return undefined;
+  };
+
+  // Where a marked transcript says it in what its file holds.
+  const hitsIn = (t: SearchedTranscript, marked: string, held: Held) => {
+    const lines = placedLines(
+      Array.from({ length: t.times.byteLength / 8 }, (_, i) => timeAt(t.times, i)),
+      held.kept,
+    );
+    const every = marksOf(marked);
+    const marks = lines.map((l) => every[l.line]!);
+    const moments: Array<{ first: number; last: number }> = [];
+    marks.forEach((m, i) => {
+      const prev = moments.at(-1);
+      // A match run on from the line before ends its moment here.
+      if (!m.starts) {
+        if (m.matches.length > 0 && prev?.last === i - 1) prev.last = i;
+        return;
+      }
+      if (prev !== undefined && lines[i]!.at - lines[prev.first]!.at <= MERGE_MS) prev.last = i;
+      else moments.push({ first: i, last: i });
+    });
+    if (moments.length === 0) return undefined;
+    return {
+      ...(t.current === 1
+        ? {}
+        : {
+            transcript: {
+              source: t.source as TranscriptSource,
+              ...(t.language === null ? {} : { language: t.language }),
+            },
+          }),
+      count: moments.length,
+      top: moments.slice(0, TOP_HITS).map(({ first, last }): Hit => {
+        const near = (i: number) =>
+          lines[i] !== undefined &&
+          lines[i]!.end >= lines[first]!.at - MERGE_MS &&
+          lines[i]!.at <= lines[last]!.end + MERGE_MS;
+        const from = near(first - 1) ? first - 1 : first;
+        const to = near(last + 1) ? last + 1 : last;
+        return {
+          at: lines[first]!.at,
+          end: lines[last]!.end,
+          ...around(marks.slice(from, to + 1), first - from),
+        };
+      }),
+    };
+  };
 
   return {
     // Records what making a result's transcript came to, at `at`: a
@@ -327,10 +459,70 @@ export const makeTranscripts = (sql: SqlClient.SqlClient) => {
           ),
       ),
 
-    // Forgets a result's transcripts and why it had none, as removing it does.
+    // Keeps what its site says of a result, in place of what was kept
+    // before; nothing with no word in it.
+    describe: (result: string, text: string) =>
+      sql.withTransaction(
+        Effect.gen(function* () {
+          yield* sql`DELETE FROM library_descriptions WHERE result = ${result}`;
+          if (!/[\p{L}\p{N}]/u.test(text)) return;
+          yield* sql`INSERT INTO library_descriptions (result, text)
+            VALUES (${result}, ${text
+              .trim()
+              .split(/\r\n|\r|\n/)
+              .map(stored)
+              .join("\n")})`;
+        }),
+      ),
+    // Keeps for a result made from others what the first of them that has any says.
+    describeAsSource: (result: string) =>
+      sql`INSERT OR IGNORE INTO library_descriptions (result, text)
+        SELECT r.id, d.text FROM library_results r
+          JOIN json_each(r.made_from, '$.results') f
+          JOIN library_descriptions d ON d.result = f.value
+        WHERE r.id = ${result} ORDER BY f.key LIMIT 1`,
+    // It whole, as its site wrote it.
+    description: (result: string) =>
+      Effect.map(
+        sql<{ text: string }>`SELECT text FROM library_descriptions WHERE result = ${result}`,
+        (rows) => (rows[0] === undefined ? undefined : shown(rows[0].text)),
+      ),
+    // The results whose description says `words`, each with how well.
+    describing: (words: string) =>
+      Effect.gen(function* () {
+        const query = queryOf(words);
+        if (query === undefined) return undefined;
+        const rows = yield* sql<{ result: string; rank: number }>`
+          SELECT d.result, f.rank FROM library_described f
+          JOIN library_descriptions d ON d.id = f.rowid WHERE library_described MATCH ${query}`;
+        return new Map(rows.map((r) => [r.result, r.rank]));
+      }),
+    // The words around the first place each of these results' descriptions
+    // says `words`, marked; none for one that doesn't.
+    described: (results: ReadonlyArray<string>, words: string) =>
+      Effect.gen(function* () {
+        const query = queryOf(words);
+        if (query === undefined || results.length === 0) return new Map<string, never>();
+        const rows = yield* sql<{ result: string; marked: string }>`
+          SELECT d.result, highlight(library_described, 0, char(1), char(2)) AS marked
+          FROM library_described f JOIN library_descriptions d ON d.id = +f.rowid
+          WHERE library_described MATCH ${query}
+            AND d.result IN (SELECT value FROM json_each(${JSON.stringify(results)}))`;
+        return new Map(
+          rows.flatMap((r) => {
+            const lines = marksOf(r.marked);
+            const first = lines.findIndex((l) => l.matches.length > 0);
+            return first < 0 ? [] : [[r.result, around(lines.slice(first, first + 2), 0)] as const];
+          }),
+        );
+      }),
+
+    // Forgets what a result says, why it had no transcript and its
+    // description, as removing it does.
     // Answers whether a batch had left it without some.
     forget: (result: string) =>
       Effect.gen(function* () {
+        yield* sql`DELETE FROM library_descriptions WHERE result = ${result}`;
         yield* sql`DELETE FROM library_transcripts WHERE result = ${result}`;
         const checks = yield* sql<{ batch: string | null }>`
           DELETE FROM library_transcript_checks WHERE result = ${result} RETURNING batch`;
@@ -389,8 +581,8 @@ export const makeTranscripts = (sql: SqlClient.SqlClient) => {
         };
       }),
 
-    // The results whose current transcript says `words`, each with how
-    // well (bm25: lower is better); undefined when `words` hold nothing
+    // The results a transcript of which says `words`, each with how well
+    // the one that `hits` answers does (bm25: lower is better); undefined when `words` hold nothing
     // to search for.
     matching: (words: string) =>
       Effect.gen(function* () {
@@ -399,53 +591,19 @@ export const makeTranscripts = (sql: SqlClient.SqlClient) => {
         const rows = yield* sql<{ result: string; rank: number }>`
           SELECT t.result, f.rank FROM library_text f
           JOIN library_transcripts t ON t.id = f.rowid
-          WHERE library_text MATCH ${query} AND t.current = 1`;
+          WHERE library_text MATCH ${query} ORDER BY t.current, t.made, t.id`;
+        // The last of a result's is its current one, else its newest.
         return new Map(rows.map((r) => [r.result, r.rank]));
       }),
 
-    // Where a result's current transcript says `words`: how many moments,
-    // and the first `TOP_HITS` in time order, each with its line's time
-    // and the words around it; undefined when what its file holds doesn't
-    // say them.
-    hits: (result: string, words: string, held: Held = {}) =>
-      Effect.gen(function* () {
-        const query = queryOf(words);
-        const row = query === undefined ? undefined : yield* textOf(result);
-        if (query === undefined || row === undefined) return undefined;
-        const marked = yield* markedIn(row.id, query);
-        if (marked === undefined) return undefined;
-        const lines = placedLines(linesOf(row.text, row.times), held.kept);
-        const every = marksOf(marked);
-        const marks = lines.map((l) => every[l.line]!);
-        const moments: Array<{ first: number; last: number }> = [];
-        marks.forEach((m, i) => {
-          const prev = moments.at(-1);
-          // A match run on from the line before ends its moment here.
-          if (!m.starts) {
-            if (m.matches.length > 0 && prev?.last === i - 1) prev.last = i;
-            return;
-          }
-          if (prev !== undefined && lines[i]!.at - lines[prev.first]!.at <= MERGE_MS) prev.last = i;
-          else moments.push({ first: i, last: i });
-        });
-        if (moments.length === 0) return undefined;
-        return {
-          count: moments.length,
-          top: moments.slice(0, TOP_HITS).map(({ first, last }): Hit => {
-            const near = (i: number) =>
-              lines[i] !== undefined &&
-              lines[i]!.end >= lines[first]!.at - MERGE_MS &&
-              lines[i]!.at <= lines[last]!.end + MERGE_MS;
-            const from = near(first - 1) ? first - 1 : first;
-            const to = near(last + 1) ? last + 1 : last;
-            return {
-              at: lines[first]!.at,
-              end: lines[last]!.end,
-              ...around(marks.slice(from, to + 1), first - from),
-            };
-          }),
-        };
-      }),
+    // Where each of these results' transcripts says `words`: how many moments,
+    // and the first `TOP_HITS` in time order, each with its line's time and the
+    // words around it, and which transcript, where not the current one; none
+    // for one whose file holds nothing that says them.
+    hits: (results: ReadonlyArray<Placed>, words: string) => eachSaying(results, words, hitsIn),
+    // Those of these results whose file holds something that says `words`.
+    saying: (results: ReadonlyArray<Placed>, words: string) =>
+      Effect.map(eachSaying(results, words, saidIn), (said) => new Set(said.keys())),
 
     // A result's transcript whole, line by line as its file holds it, with
     // where it came from; undefined for one it hasn't.
@@ -484,7 +642,8 @@ export const makeTranscripts = (sql: SqlClient.SqlClient) => {
         let marks: ReadonlyArray<ReadonlyArray<Marked>> | undefined;
         if (where.words !== undefined) {
           const query = queryOf(where.words);
-          const marked = query === undefined ? undefined : yield* markedIn(row.id, query);
+          const marked =
+            query === undefined ? undefined : (yield* markedIn([row.id], query)).get(row.id);
           if (marked === undefined) return [];
           const every = marksOf(marked);
           marks = lines.map((l) => every[l.line]!.matches);

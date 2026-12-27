@@ -695,7 +695,7 @@ export const makeFront = (deps: {
   readonly newestUpload: (item: ItemKey) => Effect.Effect<Micros | undefined>;
   // Library's results: each one's record, the ones a `where` names, a
   // page of them, the ones a change touches, and removing one; and their
-  // transcripts' hits and passages.
+  // transcripts' hits and passages, and their descriptions.
   readonly results: Pick<
     Library,
     | "resultRecord"
@@ -704,6 +704,8 @@ export const makeFront = (deps: {
     | "pageResults"
     | "groupResults"
     | "transcriptHits"
+    | "described"
+    | "description"
     | "passages"
     | "saveTranscript"
     | "resultsTouchedBy"
@@ -2422,8 +2424,13 @@ export const makeFront = (deps: {
           (yield* tasks.listed.records(ref["walk"] as WalkRef, [String(ref["entry"])]))[0] ??
           absent(ref, "listed entry")
         );
-      if (tag === "result")
-        return (yield* resultRecord(String(ref["id"]))) ?? absent(ref, "result");
+      if (tag === "result") {
+        const id = String(ref["id"]);
+        const r = yield* resultRecord(id);
+        if (r === undefined) return absent(ref, "result");
+        const description = yield* deps.results.description(id);
+        return description === undefined ? r : { ...r, description };
+      }
       if (tag === "passage")
         return (
           (yield* deps.results.passages(String(ref["result"]), {
@@ -5898,20 +5905,25 @@ export const makeFront = (deps: {
         const from = after === undefined ? undefined : placeOfToken(after);
         if (after !== undefined && from?.every((x) => typeof x === "number") !== true)
           return yield* notAPage();
+        const none = new Map<string, never>();
         const readPage = (most: number) =>
           deps.results.pageResults(where as ResultWhere, from as ResultPlace | undefined, most);
         const got = yield* readPage(limit);
         if (got === "not_a_page") return yield* notAPage();
         const text = (where as ResultWhere).text;
+        // Of the whole page at once: a common word's places take one read of the index, not one each.
+        const hits = text === undefined ? none : yield* deps.results.transcriptHits(got.keys, text);
+        const described = text === undefined ? none : yield* deps.results.described(got.keys, text);
         const { records, held } = yield* filled(got.keys, (id) =>
-          Effect.gen(function* () {
-            const r = yield* resultRecord(id);
-            const hits =
-              r === undefined || text === undefined
-                ? undefined
-                : yield* deps.results.transcriptHits(id, text);
-            return r === undefined || hits === undefined ? r : { ...r, hits };
-          }),
+          Effect.map(
+            resultRecord(id),
+            (r) =>
+              r && {
+                ...r,
+                ...(hits.has(id) ? { hits: hits.get(id) } : {}),
+                ...(described.has(id) ? { described: described.get(id) } : {}),
+              },
+          ),
         );
         const cut = held < got.keys.length ? yield* readPage(held) : got;
         return page(
@@ -6426,18 +6438,26 @@ export const makeFront = (deps: {
           // A task's record also names the result it made, with that
           // result's state (records.ts, TaskRecord's `result`), which moves
           // as Library tells of the result, a drive coming or going
-          // included; neither moves a task in or out of the set.  A file
+          // included; neither moves a task in or out of the set, but of one
+          // of those with, or without, a transcript.  A file
           // deleted outside Arroxy shows not found at Library's next check of
           // its result, as a result's watch shows it.
           matches = (c, held) =>
             c.type !== "result"
               ? set.matches(c, held)
-              : Effect.map(Effect.filter([...(touches(c) ?? [])], inSet), (inside) =>
-                  inside.map((id): Match => {
-                    told.set(id, true);
-                    return { ref: { _tag: "task", id }, left: false };
-                  }),
-                );
+              : w.transcript !== undefined
+                ? Effect.map(
+                    Effect.forEach([...(touches(c) ?? [])], (id) =>
+                      set.matches({ type: "task", key: id }, false),
+                    ),
+                    (ms) => ms.flatMap((m) => m ?? []),
+                  )
+                : Effect.map(Effect.filter([...(touches(c) ?? [])], inSet), (inside) =>
+                    inside.map((id): Match => {
+                      told.set(id, true);
+                      return { ref: { _tag: "task", id }, left: false };
+                    }),
+                  );
         } else if (of["_tag"] === "add" && of["where"] !== undefined) {
           const w = yield* addSetOf(of["where"] as Obj, ["of"]);
           ({ matches, members, snapshot } = setWatch(

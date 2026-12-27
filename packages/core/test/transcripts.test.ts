@@ -9,7 +9,7 @@ import * as path from "node:path";
 import { expect, it } from "@effect/vitest";
 import { Effect } from "effect";
 import type { Line } from "../src/media-transcript.ts";
-import { makeTranscripts, type Outcome } from "../src/transcripts.ts";
+import { type Held, makeTranscripts, type Outcome } from "../src/transcripts.ts";
 import type { Micros } from "../src/time.ts";
 import { openFresh } from "./fresh.ts";
 
@@ -46,6 +46,12 @@ const captions = (lines: ReadonlyArray<Line>, more: Partial<Outcome> = {}): Outc
     ...more,
   }) as Outcome;
 const at = (n: number) => n as Micros;
+const hits = (
+  store: ReturnType<typeof makeTranscripts>,
+  id: string,
+  words: string,
+  held: Held = {},
+) => Effect.map(store.hits([{ id, held }], words), (all) => all.get(id));
 
 // Sorted whole, as Unicode's normal form asks, these marks held the core for minutes.
 it.effect("a letter under thousands of marks is kept at once, with the first 30 of them", () =>
@@ -54,7 +60,7 @@ it.effect("a letter under thousands of marks is kept at once, with the first 30 
     yield* result("r1");
     const text = `x${"\u0301".repeat(250_000)}${"\u0316".repeat(250_000)} fox`;
     yield* store.record("r1", captions([{ at: 0, end: 1000, text }]), at(1));
-    expect(yield* store.hits("r1", "fox")).toMatchObject({
+    expect(yield* hits(store, "r1", "fox")).toMatchObject({
       top: [{ text: `x${"\u0301".repeat(30)} fox` }],
     });
   }),
@@ -74,7 +80,7 @@ it.effect(
         ]),
         at(1),
       );
-      expect(yield* store.hits("r1", '"brown fox"')).toEqual({
+      expect(yield* hits(store, "r1", '"brown fox"')).toEqual({
         count: 1,
         top: [
           {
@@ -122,8 +128,8 @@ it.effect(
         { at: 0, text: "hello" },
         { at: 15_000, end: 17_000, text: "the fox" },
       ]);
-      expect(yield* store.hits("r1", "sponsor", held)).toBeUndefined();
-      expect((yield* store.hits("r1", "fox", held))!.top).toMatchObject([
+      expect(yield* hits(store, "r1", "sponsor", held)).toBeUndefined();
+      expect((yield* hits(store, "r1", "fox", held))!.top).toMatchObject([
         { at: 15_000, text: "the fox", matches: [{ from: 4, to: 7 }] },
       ]);
     }),
@@ -144,7 +150,7 @@ it.effect(
         ]),
         at(1),
       );
-      const top = (yield* store.hits("r1", "fox"))!.top;
+      const top = (yield* hits(store, "r1", "fox"))!.top;
       expect(top.map((h) => h.at)).toEqual([0, 9000]);
       const second = top[1]!;
       expect(second.matches.map((m) => second.text.slice(m.from, m.to))).toContain("fox");

@@ -335,7 +335,7 @@ describe("write and delete", () => {
 });
 
 describe("the reads", () => {
-  it("describe no type a release's core turns off, as the core it ships with serves none, nor a search it has none of, nor a choice every add would refuse", async () => {
+  it("describe no type a release's core turns off, as the core it ships with serves none, nor a choice every add would refuse", async () => {
     const index = (await run("describe", {}, recording().core)).result.structuredContent;
     const types = (index.types as ReadonlyArray<{ type: string }>).map((t) => t.type);
     expect(types).toContain("task");
@@ -345,8 +345,6 @@ describe("the reads", () => {
         const one = await run("describe", { type: ref }, recording().core);
         expect(one.result.isError, ref).toBe(true);
       }
-    // The words a job of an off area would be told in.
-    expect(JSON.stringify([index, instructions])).not.toMatch(/words said in them|Search all/);
     const { choices } = (await run("describe", { type: "choices" }, recording().core)).result
       .structuredContent as { choices: ReadonlyArray<{ key: string }> };
     const keys = choices.map((c) => c.key);

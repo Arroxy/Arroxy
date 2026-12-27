@@ -5,6 +5,7 @@
   },
   "nav": {
     "queue": "Downloads",
+    "transcripts": "Transcripts",
     "needYou": "{count, plural, one {# needs you} other {# need you}}",
     "counted": "{screen}, {count}",
     "profiles": "Profiles",
@@ -24,6 +25,25 @@
     "figureFinishing": "Finishing · {size}",
     "figurePaused": "Paused · {figure}",
     "canDo": "What Arroxy can do"
+  },
+  "transcripts": {
+    "search": "Search what your videos say",
+    "searchNarrow": "Search transcripts",
+    "searching": "Searching…",
+    "found": "Found in {count, plural, one {# video} other {# videos}}",
+    "noMatch": "No video says “{words}”.",
+    "unread": "Couldn't search. Try again.",
+    "show": {
+      "with": "With a transcript",
+      "without": "Without one"
+    },
+    "from": "A transcript comes with the subtitles you download.",
+    "getAll": "{count, plural, one {Get subtitles for # video…} other {Get subtitles for all # videos…}}",
+    "none": "No transcripts yet.",
+    "allHave": "Every video has a transcript.",
+    "places": "Where it says it",
+    "morePlaces": "{count, plural, one {# more place} other {# more places}}",
+    "description": "In the description"
   },
   "agents": {
     "title": "MCP server",
