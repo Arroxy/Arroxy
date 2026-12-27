@@ -594,14 +594,17 @@ export const unsettledByFind = (
 ): ReadonlyArray<string> =>
   lists.flatMap((t) => (counts.get(t.ref.id) || namedBy(t, words) ? [] : [`list:${t.ref.id}`]));
 
-const comingOrder = ["downloading", "inLine", "paused"];
-/** Orders a list's downloads still to come: by section, then by their places in it, a nested list's within that list's own. */
+/**
+ * Orders a list's downloads still to come: those that run first, then by their places in it, a
+ * nested list's within that list's own.  A paused one keeps its place: were it below those in
+ * line, a pause of thousands, told one by one, would run them all past whoever looks.
+ */
 const byComing = (a: Task, b: Task) => {
   const placed = (t: Task) => t.origin.map((o) => o.numbers.place ?? Number.MAX_SAFE_INTEGER);
   const [x, y] = [placed(a), placed(b)];
   const at = x.findIndex((n, i) => n !== y[i]);
   return (
-    comingOrder.indexOf(a.section ?? "") - comingOrder.indexOf(b.section ?? "") ||
+    Number(b.section === "downloading") - Number(a.section === "downloading") ||
     (at < 0 ? x.length - y.length : x[at]! - (y[at] ?? 0))
   );
 };

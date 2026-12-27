@@ -892,7 +892,7 @@ Nothing is reachable only by hover or drag: a row's actions take focus, a border
   A range never takes a row that isn't shown; a selection a filter hides says so ("3 selected, 1 hidden").
   A row that stands for several items, such as a list's downloads, selects them all; picked, it stays picked whole as items join it, until one of them is unpicked.
   A closed row, however it closed, holds no pick inside it unless the row itself is picked, or the item alone is, with its details open: a person sees all that an action will take.
-- _A playlist, channel or other list in Downloads_ is one row, its downloads behind its chevron, those still to come first.
+- _A playlist, channel or other list in Downloads_ is one row, its downloads behind its chevron: those that run, then the rest still to come in the list's order, a paused one in its place, then what finished.
   Its line says how far it is and what it does now ("14 of 60 videos · Downloading"), with a bar under it, and after them how many of its downloads need the user ("2 need you", in the warning colour); those stand for themselves in Needs you, naming the list.
   It says Downloading while any of it goes on, a moment's wait between its site's requests included, so the line stays still; when nothing moves, it says why in a download's own status words.
   Its button pauses or resumes the whole list, and ⋯ cancels it.

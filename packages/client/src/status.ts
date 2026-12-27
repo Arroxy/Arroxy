@@ -190,9 +190,10 @@ const goesOn = (t: Task, now: number): boolean => {
  * What a list does now, as its one row in Downloads and its details say:
  * of its own task `head` and its unended or failed downloads, the first of
  * these that holds.  Downloading, while one goes on (`goesOn`); Paused, once
- * all that is to come is; that its look-up goes on, whose own requests may be
- * what its downloads wait for; what holds those that wait for no person; else
- * what the user must do, so a list that stands still says why.
+ * all that is to come is, by their own records or by `head`'s, whichever says
+ * so first; that its look-up goes on, whose own requests may be what its
+ * downloads wait for; what holds those that wait for no person; else what the
+ * user must do, so a list that stands still says why.
  * With how far it is, for its bar: the downloads done, and of those that
  * run now the part that is in.
  */
@@ -207,16 +208,22 @@ export const listStatusOf = (
   const part = going.reduce((n, t) => n + Math.min(1, statusOf(t).ratio ?? 0), 0);
   const far =
     total && going.length + own.length > 0 ? { ratio: Math.min(1, (done + part) / total) } : {};
-  const moves = (t: Task) => goesOn(t, now);
-  const paused = (t: Task) => waitOf(t)?._tag === "paused";
+  // Of thousands, the last download's record comes seconds after the list's own.
+  const whole = head?.downloads?.section === "paused";
+  const holds = (t: Task) => waitOf(t)?._tag === "paused";
+  const paused = (t: Task) => holds(t) || (whole && t.section !== "needsYou");
+  const moves = (t: Task) => !paused(t) && goesOn(t, now);
   const { ratio: _, ...said } = ((): Status => {
     const toGo = going.filter((t) => t.section !== "needsYou");
     if (toGo.some(moves)) return { tone: "running", key: "status.downloading" };
     const all = [...going, ...own];
-    if (all.length > 0 && all.every(paused))
-      return all.every((t) => (waitOf(t) as { readonly by?: unknown }).by === "queue")
-        ? statusOf(all[0]!)
+    if (all.length > 0 && all.every(paused)) {
+      const held = all.filter(holds);
+      return held.length > 0 &&
+        held.every((t) => (waitOf(t) as { readonly by?: unknown }).by === "queue")
+        ? statusOf(held[0]!)
         : { tone: "paused", key: "status.paused" };
+    }
     if (own.some(moves))
       return done > 0
         ? { tone: "running", key: "status.downloading" }

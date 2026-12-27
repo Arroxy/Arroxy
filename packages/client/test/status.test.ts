@@ -181,6 +181,17 @@ it("a list's one row says Downloading while any of it goes or only waits for its
   expect(says(done, [spaced("2026-11-30T10:40:00Z")])[1]).toBe("waiting");
   const turn = task({ _tag: "queued", wait: { _tag: "turn" } }, { section: "inLine" });
   expect(says(done, [turn])[0]).not.toBe("Downloading");
+  // Paused whole, as its own record says seconds before the last of
+  // thousands of downloads does; what needs the user is still said.
+  const { downloads } = done;
+  const whole = { ...done, downloads: { ...downloads, section: "paused" } } as Task;
+  expect(says(whole, [turn, fetching])).toEqual(["Paused", "paused", 1.5 / 3]);
+  const byQueue = task(
+    { _tag: "queued", wait: { _tag: "paused", by: "queue" } },
+    { section: "paused" },
+  );
+  expect(says(whole, [turn, byQueue])[0]).toBe("Paused with all downloads");
+  expect(says(whole, [turn, signIn])[1]).toBe("person");
   // Nothing left to come, a failed one still in its total: it ended, and
   // no bar stands short of its end.
   expect(says(done, [failed])[2]).toBeUndefined();
