@@ -86,6 +86,7 @@ const harness = (opts: {
       log: { tell: () => Effect.void, recent: () => Effect.succeed([]) },
       unfit: undefined,
       tasks: {
+        whenInLine: () => {},
         entries: {
           countDue: Effect.void,
           follow: library.follow,

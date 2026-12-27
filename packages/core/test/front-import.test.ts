@@ -95,6 +95,7 @@ const harness = (state: {
       log: { tell: () => Effect.void, recent: () => Effect.succeed([]) },
       unfit: undefined,
       tasks: {
+        whenInLine: () => {},
         recheckVersions: Effect.andThen(state.recheck ?? Effect.void, told("tasks")),
         dues: () => [],
         // No subtitles are being got, and none were.

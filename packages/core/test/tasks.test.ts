@@ -6645,6 +6645,46 @@ it.effect(
     }),
 );
 
+// Bug: a change to a paste of a thousand links is told a group of them at a
+// time, and a watch that read the first group rested its whole 2 s before the
+// others, though the last was told long before.
+it.effect(
+  "a watch that worked long on the first links of a changed paste reads the others soon after the last is told, not at the end of its 2 s rest",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const links = Array.from({ length: 200 }, (_, n) => `https://fake.test/${n}`);
+      const { key } = yield* h.add({
+        want: "paused",
+        inputs: links.map((url) => ({ _tag: "link", url })),
+      });
+      const next = yield* h.watch({ of: { _tag: "task", where: {} } });
+      yield* eventsUntil(next, (e) => e["_tag"] === "live");
+      h.setCounts.takes = 1000;
+      const gate = { counted: yield* Deferred.make<void>(), go: yield* Deferred.make<void>() };
+      h.setCounts.next = gate;
+      const told = new Set<string>();
+      const all = yield* Deferred.make<void>();
+      yield* Effect.forkScoped(
+        Effect.forever(
+          Effect.flatMap(next, (e) => {
+            if (e["_tag"] === "record") told.add(e["record"]["ref"]["id"]);
+            return told.size === links.length ? Deferred.succeed(all, undefined) : Effect.void;
+          }),
+        ),
+      );
+      yield* h.call("edit", {
+        batch: [{ ref: { _tag: "add", key }, patch: { choices: { "quality.height": 720 } } }],
+      });
+      yield* Deferred.await(gate.counted);
+      expect(told.size).toBeLessThan(links.length);
+      yield* Deferred.succeed(gate.go, undefined);
+      // In steps, as its rest may begin only after the first.
+      for (let n = 0; n < 3; n++) yield* TestClock.adjust("500 millis");
+      yield* Deferred.await(all);
+    }),
+);
+
 // A watch of the set, read until it is live: its cursor.
 const liveCursor = (h: Effect.Success<typeof setup>, of: Obj) =>
   Effect.gen(function* () {

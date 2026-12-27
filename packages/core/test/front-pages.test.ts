@@ -47,7 +47,10 @@ const harness = (
       log: { tell: () => Effect.void, recent: () => Effect.succeed([]) },
       unfit: undefined,
       // No task of any row's item is on its way, and the library has none.
-      tasks: { select: () => Effect.succeed({ rows: [] }) } as unknown as Tasks,
+      tasks: {
+        whenInLine: () => {},
+        select: () => Effect.succeed({ rows: [] }),
+      } as unknown as Tasks,
       settings: {
         languageOf: () => Effect.succeed("en-US"),
         titleLanguage: () => Effect.succeed("en"),

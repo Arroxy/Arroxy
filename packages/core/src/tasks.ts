@@ -16729,6 +16729,8 @@ export const makeTasks = (
   // By task, the newest `bringInLine` that has yet to come to it, or the start
   // (`resumeAll`), and whether it lets it go on.
   const inLineBy = new Map<string, { readonly goes: boolean }>();
+  // Who hears that a write's tasks are all in line and told of (`whenInLine`).
+  let hearInLine = () => {};
   // Brings each of `tasks` in line with the wants, or a paste's choices,
   // stored now, in a fiber of its own, so the write that stored them answers meanwhile.  Those that
   // run go first and beside each other, before `tell` tells anyone of the
@@ -16805,7 +16807,15 @@ export const makeTasks = (
       // Every task is changing until the last is told, since a watch resumed
       // meanwhile may hold one whose place this write moved (`Hub.changing`):
       // marked before the write's own mark goes.
-      const fiber = yield* forkFree(hub.changing({ type: "task" }, inLine));
+      const fiber = yield* forkFree(
+        hub.changing(
+          { type: "task" },
+          Effect.andThen(
+            inLine,
+            Effect.sync(() => hearInLine()),
+          ),
+        ),
+      );
       // A drain ends it, and the next start brings the rest in line.
       deliveries.add(fiber);
       fiber.addObserver(() => {
@@ -26481,6 +26491,7 @@ export const makeTasks = (
   ) =>
     Effect.gen(function* () {
       const current = yield* settings.currentPin;
+      let pin: number;
       let pinned: Layers;
       let now: Layers;
       let offer: Offer | undefined;
@@ -26495,6 +26506,7 @@ export const makeTasks = (
           own = yield* draftedOwn(t, a, yield* landsOnAdd(t, a), copy.draft);
         }
         const at = own === undefined ? {} : { own };
+        pin = copy.pin ?? t.pin;
         pinned = yield* layersOf(t, a, {
           noKept: true,
           ...(copy.pin === undefined ? {} : { pin: copy.pin }),
@@ -26512,7 +26524,7 @@ export const makeTasks = (
             : session === undefined
               ? STARTING_PROFILE
               : yield* settings.activeProfile(session.device);
-        const pin = typeof d["pin"] === "number" ? Math.min(d["pin"], current) : current;
+        pin = typeof d["pin"] === "number" ? Math.min(d["pin"], current) : current;
         const add = nonEmpty(d["choices"] as Obj | undefined);
         const s = yield* settings.layers(profile, pin);
         pinned = {
@@ -26547,6 +26559,10 @@ export const makeTasks = (
       // What a save takes; Back takes the idle ones too.
       const acting = (rows: ReturnType<typeof changeRows>) => rows.filter((x) => x.idle !== true);
       const differs = against(baseline(now));
+      // At the newest pin, as nearly every download is, what it used is what
+      // is now, so the same rows answer all three: each comparison plans the
+      // download twice, and a paste's edit compares thousands.
+      const atPin = (l: () => Layers) => (pin === current ? differs : against(l()));
       const stale = acting(differs);
       // Make this your default: against your defaults alone, as it writes
       // them, leaving out a row whose value they hold already.  A row is
@@ -26630,14 +26646,14 @@ export const makeTasks = (
       return {
         profile,
         pinned,
-        fresh: acting(against(baseline(pinned))),
+        fresh: acting(atPin(() => baseline(pinned))),
         stale,
         defaults,
-        back: against({
+        back: atPin(() => ({
           ...(pinned.profile === undefined ? {} : { profile: pinned.profile }),
           ...(pinned.defaults === undefined ? {} : { defaults: pinned.defaults }),
           types: pinned.types,
-        }).filter((x) => differsNow.has(x.from)),
+        })).filter((x) => differsNow.has(x.from)),
       } satisfies Rows;
     });
 
@@ -29041,6 +29057,11 @@ export const makeTasks = (
     select,
     setActions: (w: TaskWhere) => setActions(w),
     liveActions,
+    // `hear` is called each time a write that answered before its tasks were
+    // all in line has told of the last of them.
+    whenInLine: (hear: () => void) => {
+      hearInLine = hear;
+    },
     setCounts,
     outsideCounts,
     summarize,

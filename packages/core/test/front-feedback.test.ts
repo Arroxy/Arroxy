@@ -124,6 +124,7 @@ const harness = (opts: { feedback?: boolean; languages?: ReadonlyArray<string> }
       },
       unfit: undefined,
       tasks: {
+        whenInLine: () => {},
         // A queue write that dies, for a batch that fails after its vote.
         writeGroupWant: () =>
           state.queueDies

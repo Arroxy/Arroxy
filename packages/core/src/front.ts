@@ -459,9 +459,10 @@ const counts = (fields: ReadonlyArray<string> | undefined) =>
 // together (`unrested`), since a Resume of a thousand logs hundreds of them.  At
 // most 2 s, which is as old as a count a window shows may get while downloads
 // start and finish.  What a rest is longer than `REST_KEPT` ends with a client's
-// write (`pressed`), whose person waits to see it; so much holds even then, since
-// a client may write once for each of many downloads, but only as far as the last
-// batch was long itself.  All that changes during a rest is one batch.
+// write, or once a write of many tasks has told of its last (`pressed`), as its
+// person waits to see it; so much holds even then, since a client may write once
+// for each of many downloads, but only as far as the last batch was long itself.
+// All that changes during a rest is one batch.
 const restAfter = (took: number) => (took < 50_000 ? 0 : Math.min(4 * took, 2_000_000));
 const REST_KEPT = 500_000;
 // How many tasks a set holds before its count waits for the answers to
@@ -808,18 +809,29 @@ export const makeFront = (deps: {
   // record says and which ends every watch.
   let stopping = false;
   const stopped = Deferred.makeUnsafe<void>();
-  // Clients' writes: how many run, how many times one began or ended, and what
-  // the next such time ends, every watch's long rest (`restAfter`).
+  // Clients' writes: how many run, how many times one began, ended or told the
+  // last of its tasks, and what the next such time ends, every watch's long
+  // rest (`restAfter`).
   const pressed = { running: 0, seen: 0, next: Deferred.makeUnsafe<void>() };
+  const turned = () => {
+    pressed.seen++;
+    const was = pressed.next;
+    // First, as those it wakes run at once and may wait for the next.
+    pressed.next = Deferred.makeUnsafe<void>();
+    Deferred.doneUnsafe(was, Exit.void);
+  };
+  // Done once no client's write runs.
+  const noneWriting: Effect.Effect<void> = Effect.suspend(() =>
+    pressed.running === 0 ? Effect.void : Effect.andThen(Deferred.await(pressed.next), noneWriting),
+  );
+  // A write of many tasks answers before it has told of them all, and what it
+  // tells last is as much what its person waits to see.
+  tasks.whenInLine(turned);
   const writing = <A, E, R>(write: Effect.Effect<A, E, R>) => {
     const count = (by: 1 | -1) =>
       Effect.sync(() => {
         pressed.running += by;
-        pressed.seen++;
-        const was = pressed.next;
-        // First, as those it wakes run at once and may wait for the next.
-        pressed.next = Deferred.makeUnsafe<void>();
-        Deferred.doneUnsafe(was, Exit.void);
+        turned();
       });
     return Effect.acquireUseRelease(
       count(1),
@@ -7025,9 +7037,7 @@ export const makeFront = (deps: {
             const written = Effect.andThen(
               Deferred.await(pressed.next),
               Effect.suspend(() =>
-                pressed.running === 0
-                  ? Effect.void
-                  : Effect.race(rest(REST_KEPT), Deferred.await(pressed.next)),
+                pressed.running === 0 ? Effect.void : Effect.race(rest(REST_KEPT), noneWriting),
               ),
             );
             // After progress alone a write ends all of it, else a press would
@@ -7063,11 +7073,6 @@ export const makeFront = (deps: {
         // Before a set is counted again: counting thousands takes tens of
         // milliseconds, all in one turn, so clients' writes under way are
         // answered first, but for a long one, which holds it `REST_KEPT`.
-        const noneWriting: Effect.Effect<void> = Effect.suspend(() =>
-          pressed.running === 0
-            ? Effect.void
-            : Effect.andThen(Deferred.await(pressed.next), noneWriting),
-        );
         const answered = Effect.suspend(() =>
           lastCounts === undefined || counted.size < COUNT_WAITS
             ? Effect.void
