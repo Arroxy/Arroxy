@@ -29,7 +29,7 @@ const qualities = (data: string) =>
 
 // Bug: a looked-up link's options dropped a value the core refuses, so a file name pattern lost
 // each letter that made no whole one yet.
-test("an option changed while the links are being looked up reaches the downloads the look-up adds; a file name pattern Arroxy can't use, typed once they are, stays in its field and Download starts nothing, saying why, until it is mended", async () => {
+test("an option changed while the links are being looked up reaches the downloads the look-up adds; a file name pattern Arroxy can't use, typed once they are, stays in its field and Download starts nothing, saying why, until it is mended, and then doesn't wait for the window to show the links as changed", async () => {
   const { page, scenario } = await journey(browser, "fresh");
   const core = await routeCore(page);
   // The look-up stays on its way until the option is changed: the core's
@@ -58,11 +58,19 @@ test("an option changed while the links are being looked up reaches the download
   );
   await expect(page.getByText("2 links you pasted").first()).toBeVisible();
   await row.click();
+  // Bug: with 1,000 links Download waited until each showed anew, 6 s after the change.
+  const links = core.holdWatch(
+    () => true,
+    (frame) => frame.includes('"projected"') && frame.includes('"type":"task"'),
+  );
   await pattern.fill("mine {title}");
   await expect(pattern).not.toHaveAttribute("aria-invalid");
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Dismiss" }).click();
   await download.click();
+  await expect.poll(() => core.requests().some((r) => r.includes('"accept"'))).toBe(true);
+  expect(links.asked).toBeGreaterThan(0);
+  links.release();
   // Each download it started holds the option as its own.
   await page.getByText("Downloading 2").waitFor();
   await page.getByRole("button", { name: "Dismiss" }).click();

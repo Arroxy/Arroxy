@@ -189,9 +189,9 @@ export function PasteBar({
   // A pasted link's Download in the pane waits while the bar's change is on its way, or refused.
   const { setWriting } = side;
   useEffect(() => {
-    setWriting(!options.settled, options.refused);
+    setWriting(!options.settled || !options.tasksShown, options.refused);
     return () => setWriting(false);
-  }, [options.settled, options.refused, setWriting]);
+  }, [options.settled, options.tasksShown, options.refused, setWriting]);
   const { several, setSeveral } = flow;
   // A file of links dropped anywhere on the queue, while no pane is open beside it, opens the
   // composer with it; with a pane open its own box takes drops, or it takes none.

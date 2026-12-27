@@ -270,9 +270,12 @@ const standing = (last: Sent | undefined, showing: string | undefined): Sent | u
  * still being looked up, whose paste names none of its own yet. `saving` is
  * `useLayerWrites`'; `differs`, once nothing is on its way, `pasteDiffers`.
  *
- * A Download takes what the paste's adds hold, so it goes out only while
- * they hold what the bar shows: `settled`, or once `saved` answers, which
- * waits for that and says whether every change got there. Where one didn't,
+ * A Download of the bar's takes what the paste's adds hold, so it goes out
+ * only while they hold what the bar shows: `settled`, or once `saved` answers,
+ * which waits for that and says whether every change got there. One that
+ * answers a task of the paste, as a pasted list's own in the pane does, waits
+ * for `tasksShown` too: the window then holds each task as the last change left
+ * it, which with a thousand links takes seconds more. Where one didn't,
  * a toast has said so and the Download isn't to go. A value the core refuses
  * stays with the bar, whose plan says why (`refused`), and `saved` says it too:
  * the adds hold another. `lost` counts the changes that didn't get there, for a press
@@ -374,7 +377,7 @@ export function usePasteOptions(
   const held = own
     ? sincePicked === undefined && !Object.keys(since).length
     : over && last!.aside && picked === undefined && !Object.keys(draft).length;
-  const landed = !paste.length || (layer.settled && held);
+  const landed = !paste.length || (!layer.saving && held);
   const refused = own || over ? layer.refused : undefined;
   const settled = landed && refused === undefined;
   const sayRefused = () => refused !== undefined && s.toast(unsavedToast(refused.why));
@@ -397,9 +400,10 @@ export function usePasteOptions(
     values,
     coming: awaited !== undefined && !paste.length,
     // Read once the writes have landed, so one on its way never shows as a difference.
-    differs: (own ? landed : over && layer.settled) ? pasteDiffers(paste) : new Map<never, never>(),
+    differs: (own ? landed : over && !layer.saving) ? pasteDiffers(paste) : new Map<never, never>(),
     saving: (own || over) && layer.saving,
     settled,
+    tasksShown: !paste.length || layer.settled,
     refused,
     lost: layer.lost,
     saved: () => {
