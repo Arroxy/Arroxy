@@ -9295,11 +9295,14 @@ it.effect(
       expect(late.more?.own?.fresh).toBe(false);
       yield* late.end({ _tag: "start_over", why: "cannot" });
       const startOver = Effect.gen(function* () {
-        const held = f.hold(yield* refused);
-        const over = (held["actions"] as ReadonlyArray<Rec>).find(
-          (a) => a["code"] === "start_over",
-        )!;
-        expect(over["deletes"]).toBeDefined();
+        yield* refused;
+        const overIn = (r: Rec) =>
+          ((r["state"]["wait"]?.["hold"]?.["actions"] ?? []) as ReadonlyArray<Rec>).find(
+            (a) => a["code"] === "start_over" && a["deletes"] !== undefined,
+          );
+        // A record read as the hold is made may say why without the action; the
+        // change that follows has both.
+        const over = overIn(yield* h.until(f.id, (r) => overIn(r) !== undefined))!;
         const { _tag, ...edit } = over["call"] as Rec;
         yield* h.call("edit", edit);
       });
