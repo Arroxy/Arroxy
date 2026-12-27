@@ -863,9 +863,19 @@ export const encoderSpecs: Readonly<Record<string, EncoderSpec>> = {
   h264_videotoolbox: gpu("h264", "Apple VideoToolbox", vt, videotoolbox),
   hevc_videotoolbox: gpu("hevc", "Apple VideoToolbox", vt, videotoolbox),
   h264_nvenc: gpu("h264", "NVIDIA NVENC", { higher: 22, auto: 26, smaller: 30 }, nvenc),
-  hevc_nvenc: gpu("hevc", "NVIDIA NVENC", { higher: 24, auto: 28, smaller: 32 }, nvenc),
+  hevc_nvenc: gpu(
+    "hevc",
+    "NVIDIA NVENC",
+    { higher: 24, auto: 28, smaller: 32 },
+    { ...nvenc, steps: { halves: 6.5, last: 51 } },
+  ),
   // AV1's CQ runs 0-63, H.264's and H.265's 0-51.
-  av1_nvenc: gpu("av1", "NVIDIA NVENC", { higher: 32, auto: 34, smaller: 38 }, nvenc),
+  av1_nvenc: gpu(
+    "av1",
+    "NVIDIA NVENC",
+    { higher: 32, auto: 34, smaller: 38 },
+    { ...nvenc, steps: { halves: 10, last: 63 } },
+  ),
   h264_qsv: gpu("h264", "Intel Quick Sync", { higher: 20, auto: 24, smaller: 28 }, qsv),
   hevc_qsv: gpu("hevc", "Intel Quick Sync", { higher: 20, auto: 24, smaller: 28 }, qsv),
   av1_qsv: gpu("av1", "Intel Quick Sync", { higher: 20, auto: 24, smaller: 28 }, qsv),
@@ -915,14 +925,17 @@ export const onEncoder = (
  *
  * Measured with FFmpeg 9.0.2 on Big Buck Bunny and camera clips (Xiph's
  * old_town_cross, in_to_tree and crowd_run), 1080p taken from 60 to 30 fps:
- * a rate halves every 11.1 to 14.1 of SVT-AV1's steps, 6.0 to 8.4 of x264's
- * and 12.1 to 15.0 of VideoToolbox's.  The aim is 5 % under `rate`, so that a
- * picture unlike these comes out under it too; one that doesn't stays larger,
- * and the pass's notice says so.  VMAF against the download, film and clips,
- * under a peak limit and as here:
+ * a rate halves every 11.1 to 14.1 of SVT-AV1's steps, 6.0 to 8.4 of x264's,
+ * 12.1 to 15.0 of VideoToolbox's, and on an RTX 4090 every 5.4 to 6.2 of
+ * NVENC's for H.265 and 7.9 to 9.6 for AV1.  The aim is 5 % under `rate`, so
+ * that a picture unlike these comes out under it too; one that doesn't stays
+ * larger, and the pass's notice says so.  VMAF against the download, film and
+ * clips, under a peak limit and as here:
  *   SVT-AV1 88.5 78.8 -> 95.5 89.3,  x264 92.7 90.6 -> 93.5 91.8,
- *   VideoToolbox's H.264 67.2 69.0 -> 79.6 74.1, its H.265 74.0 74.9 -> 85.5 77.1.
- * x265 keeps the peak limit, which cost it nothing: 86.3 -> 85.4.
+ *   VideoToolbox's H.264 67.2 69.0 -> 79.6 74.1, its H.265 74.0 74.9 -> 85.5 77.1,
+ *   NVENC's H.265 90.8 86.9 -> 92.8 88.0, its AV1 (the clips) 87.0 -> 91.1.
+ * x265 keeps the peak limit, which cost it nothing (86.3 -> 85.4), and so does
+ * NVENC's H.264, no better on both (89.8 88.1 -> 92.2 86.2).
  */
 export const madeSmaller = (e: Encode, made: number, rate: number): Encode => {
   const spec = encoderSpecs[e.encoder ?? softwareEncoder[e.codec]];
