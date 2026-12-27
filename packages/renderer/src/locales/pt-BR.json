@@ -1141,8 +1141,7 @@
       "forPlayers": "Legendas para um player",
       "format": {
         "text": "Texto",
-        "timed_text": "Texto com minutagem",
-        "markdown": "Markdown"
+        "timed_text": "Texto com minutagem"
       },
       "saved": "Transcrição salva como {name}",
       "found": "{count, plural, =1 {# parágrafo. Clique nele} one {# parágrafos. Clique em um} many {# de parágrafos. Clique em um} other {# parágrafos. Clique em um}} para vê-lo no texto completo.",

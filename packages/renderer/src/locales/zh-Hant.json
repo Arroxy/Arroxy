@@ -1141,8 +1141,7 @@
       "forPlayers": "供播放器使用的字幕",
       "format": {
         "text": "文字",
-        "timed_text": "附時間的文字",
-        "markdown": "Markdown 格式"
+        "timed_text": "附時間的文字"
       },
       "saved": "已儲存為 {name}",
       "found": "{count, plural, =1 {找到 # 個段落，按一下即可} other {找到 # 個段落，按一下其中一個即可}}在全文中檢視。",

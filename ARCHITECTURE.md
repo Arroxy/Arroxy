@@ -1800,6 +1800,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   The script refuses a translation that writes one and sends one already shipped again with the reason quoted, `scripts/i18n/wrongRenderings.test.ts` holds every shipped catalog to the lists, and a review that finds another word for a term adds its stem there.
   Why: a note beside its string is seen and changed with it, so it doesn't drift from the text the way a separate notes file does.
 - **A change lands with its English alone, and its translations follow:** `pnpm i18n check` counts the texts that wait in each language and passes, and `pnpm i18n check --release`, which the release build runs before it makes a release's draft, refuses while one waits.
+  A text whose translations were refused waits too, so no release ships it in English unnoticed: `--retry-failed` tries it again with the reason quoted, or its English is worded another way.
   Until its translation is there, a new text reads as English, and a text whose English changed keeps its old translation until the next translation run of its language.
   An old translation that can't stand for the new English goes, so the text reads as English: one that fails a check every translation passes (a slot, a plural, a length, a screen's label), and one of an irreversible action (`i18n/strict.json`).
   `pnpm i18n build` takes such translations out of the catalogs, and `check` refuses a catalog that still holds one (`scripts/i18n/check.ts`).

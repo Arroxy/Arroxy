@@ -1141,8 +1141,7 @@
       "forPlayers": "プレーヤー用の字幕",
       "format": {
         "text": "テキスト",
-        "timed_text": "時刻付きテキスト",
-        "markdown": "Markdown 形式"
+        "timed_text": "時刻付きテキスト"
       },
       "saved": "{name} として保存しました",
       "found": "{count, plural, other {# 個の段落が見つかりました。}}クリックすると、全文の中で表示します。",

@@ -1141,8 +1141,7 @@
       "forPlayers": "Sous-titres pour un lecteur",
       "format": {
         "text": "Texte",
-        "timed_text": "Texte avec minutage",
-        "markdown": "Markdown"
+        "timed_text": "Texte avec minutage"
       },
       "saved": "Fichier enregistré : {name}",
       "found": "{count, plural, one {# paragraphe. Cliquez dessus} many {# de paragraphes. Cliquez sur l'un d'eux} other {# paragraphes. Cliquez sur l'un d'eux}} pour le voir dans le texte complet.",

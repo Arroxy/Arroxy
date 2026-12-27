@@ -1141,8 +1141,7 @@
       "forPlayers": "Untertitel für Player",
       "format": {
         "text": "Text",
-        "timed_text": "Text mit Zeitangaben",
-        "markdown": "Markdown"
+        "timed_text": "Text mit Zeitangaben"
       },
       "saved": "Als {name} gespeichert",
       "found": "{count, plural, one {# Absatz. Klicken Sie darauf} other {# Absätze. Klicken Sie auf einen}}, um ihn im vollständigen Text zu sehen.",

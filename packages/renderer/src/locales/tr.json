@@ -1141,8 +1141,7 @@
       "forPlayers": "Oynatıcı için altyazı",
       "format": {
         "text": "Metin",
-        "timed_text": "Zaman kodlu metin",
-        "markdown": "Markdown"
+        "timed_text": "Zaman kodlu metin"
       },
       "saved": "{name} olarak kaydedildi",
       "found": "{count, plural, one {# paragraf. Tam metinde görmek için tıklayın.} other {# paragraf. Tam metinde görmek için birine tıklayın.}}",

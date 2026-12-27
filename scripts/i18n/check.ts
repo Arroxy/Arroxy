@@ -20,6 +20,7 @@ import {
 import { builtFrom, jsonText, localesOf, PACKAGES } from "../i18n.ts";
 import { answers } from "./hash.ts";
 import {
+  failuresOf,
   loadStrict,
   loadTerms,
   openProject,
@@ -103,7 +104,7 @@ const some = (keys: ReadonlyArray<string>) =>
 export type Found = {
   /** What no commit may hold, a line each. */
   readonly refused: ReadonlyArray<string>;
-  /** What waits in each shipped language: its strings, as `<package>:<dotted key>`, that lack a translation or its review, and the product terms, as `glossary:<term>`, its glossary lacks; a language nothing waits in is left out. */
+  /** What waits in each shipped language: its strings, as `<package>:<dotted key>`, that lack a translation or its review or whose translations were refused, and the product terms, as `glossary:<term>`, its glossary lacks; a language nothing waits in is left out. */
   readonly waiting: ReadonlyMap<string, ReadonlyArray<string>>;
 };
 
@@ -111,8 +112,8 @@ export type Found = {
  * Checks `base`'s packages.  Refused: a source a translator can't use, an
  * `en.json` that isn't its source's build, a strict key English lacks, a
  * translation no review passed, and one its changed English left wrong
- * (`misplaced`).  A string that failed its readings waits for nothing: it
- * stays English until its English changes.
+ * (`misplaced`).  A string whose translations were refused reads as English
+ * and waits too, though a run tries it again only when told to.
  */
 export const checkAll = (base: string): Found => {
   const strict = loadStrict(base);
@@ -146,7 +147,10 @@ export const checkAll = (base: string): Found => {
         .filter((term) => p.glossary[term] === undefined)
         .map((term) => `glossary:${term}`),
       ...PACKAGES.flatMap((pkg) => [
-        ...new Set([...pendingOf(p, pkg), ...unreviewedOf(p, pkg)].map((l) => `${pkg}:${l.path}`)),
+        ...new Set([
+          ...[...pendingOf(p, pkg), ...unreviewedOf(p, pkg)].map((l) => `${pkg}:${l.path}`),
+          ...failuresOf(p, pkg).map(([key]) => `${pkg}:${key}`),
+        ]),
       ]),
     ];
     if (keys.length > 0) waiting.set(lang, keys);
@@ -158,7 +162,7 @@ export const checkAll = (base: string): Found => {
 export const releaseProblems = ({ waiting }: Found): ReadonlyArray<string> =>
   [...waiting].map(
     ([lang, keys]) =>
-      `${lang}: ${keys.length} texts wait for their translation, which a release may not ship without (${some(keys)}): run pnpm i18n glossary ${lang} --run, then pnpm i18n all ${lang} --run`,
+      `${lang}: ${keys.length} texts wait for their translation, which a release may not ship without (${some(keys)}): run pnpm i18n glossary ${lang} --run, then pnpm i18n all ${lang} --run --retry-failed (pnpm i18n status ${lang} says why a text was refused)`,
   );
 
 const without = (words: Catalog, gone: ReadonlySet<string>, prefix = ""): Catalog =>

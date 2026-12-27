@@ -1141,8 +1141,7 @@
       "forPlayers": "Napisy do odtwarzacza",
       "format": {
         "text": "Tekst",
-        "timed_text": "Tekst ze znacznikami czasu",
-        "markdown": "Markdown"
+        "timed_text": "Tekst ze znacznikami czasu"
       },
       "saved": "Zapisano jako {name}",
       "found": "{count, plural, one {# akapit. Kliknij go} few {# akapity. Kliknij dowolny} many {# akapitów. Kliknij dowolny} other {# akapitu. Kliknij dowolny}}, aby zobaczyć go w pełnym tekście.",

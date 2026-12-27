@@ -145,6 +145,14 @@ it("lets a commit through while texts wait for their translation, and refuses a 
   };
   fs.writeFileSync(state, jsonText(recorded));
   expect(waits()).toEqual(["client:queue.text"]);
+  // One whose translations were refused, so it reads as English.
+  recorded.client["queue.text"] = {
+    hash: hashOf((source["queue"] as Source)["text"] as never),
+    failed: "two readings found another meaning",
+  };
+  fs.writeFileSync(state, jsonText(recorded));
+  expect(waits()).toEqual(["client:queue.text"]);
+  expect(releaseProblems(checkAll(base))).toEqual([expect.stringMatching(/^fr: .*queue\.text/)]);
   // A changed one.
   french(base, all);
   reword(base, (s) => (s["queue"].pause.text = "Pause it"));

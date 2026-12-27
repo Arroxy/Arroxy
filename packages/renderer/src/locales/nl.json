@@ -1141,8 +1141,7 @@
       "forPlayers": "Ondertiteling voor een speler",
       "format": {
         "text": "Tekst",
-        "timed_text": "Tekst met tijdcodes",
-        "markdown": "Markdown"
+        "timed_text": "Tekst met tijdcodes"
       },
       "saved": "Opgeslagen als {name}",
       "found": "{count, plural, one {# alinea. Klik erop} other {# alinea's. Klik er een aan}} om die in de volledige tekst te zien.",

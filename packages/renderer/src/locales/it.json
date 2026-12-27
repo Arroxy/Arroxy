@@ -1141,8 +1141,7 @@
       "forPlayers": "Sottotitoli per un lettore",
       "format": {
         "text": "Testo",
-        "timed_text": "Testo con minutaggio",
-        "markdown": "Markdown"
+        "timed_text": "Testo con minutaggio"
       },
       "saved": "Trascrizione salvata come {name}",
       "found": "{count, plural, one {# paragrafo. Fai clic per vederlo} many {# di paragrafi. Fai clic su uno per vederlo} other {# paragrafi. Fai clic su uno per vederlo}} nel testo completo.",

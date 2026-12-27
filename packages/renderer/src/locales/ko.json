@@ -1141,8 +1141,7 @@
       "forPlayers": "플레이어용 자막",
       "format": {
         "text": "텍스트",
-        "timed_text": "시간이 표시된 텍스트",
-        "markdown": "Markdown 형식"
+        "timed_text": "시간이 표시된 텍스트"
       },
       "saved": "저장됨: {name}",
       "found": "{count, plural, other {단락 #개를 찾았습니다.}} 클릭하면 전체 텍스트에서 볼 수 있습니다.",

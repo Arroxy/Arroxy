@@ -1141,8 +1141,7 @@
       "forPlayers": "Subtítulos para un reproductor",
       "format": {
         "text": "Texto",
-        "timed_text": "Texto con tiempos",
-        "markdown": "Markdown"
+        "timed_text": "Texto con tiempos"
       },
       "saved": "Transcripción guardada como {name}",
       "found": "{count, plural, one {# párrafo. Haz clic en él} many {# de párrafos. Haz clic en uno} other {# párrafos. Haz clic en uno}} para verlo en el texto completo.",
