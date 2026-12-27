@@ -606,6 +606,20 @@ const answerCommand = () => {
 // The queue's record as last seen is `queue`, below.
 const queueWatchers = new Set<(q: Read<typeof QueueRecord>) => void>();
 let coreCall: ((method: string, payload: unknown) => Promise<unknown>) | undefined;
+const sessionAwaited = new Set<() => void>();
+const sessionSettled = () => {
+  for (const f of sessionAwaited) f();
+  sessionAwaited.clear();
+};
+// The call of this app's session, waited for while the core starts: the window
+// has a session of its own, which may show an update a moment before this one
+// is open.  None is coming while the question about the core is open.
+const ownCall = async () => {
+  if (coreCall === undefined && question.open() === undefined && !quitting)
+    await new Promise<void>((f) => sessionAwaited.add(f));
+  if (coreCall === undefined) throw new Error(say("update.coreNotRunning"));
+  return coreCall;
+};
 // The record as the updater reads it, decoded once per record; one that
 // can't be read reaches no watcher, and the window and tray still get it.
 let typedQueue: Read<typeof QueueRecord> | undefined;
@@ -629,14 +643,9 @@ const updaterNow = () =>
   (updater ??= makeUpdater(ownUpdater(), {
     latest: () => typedQueue,
     onRecord: (f) => (queueWatchers.add(f), () => void queueWatchers.delete(f)),
-    read: async () => {
-      if (coreCall === undefined) throw new Error(say("update.coreNotRunning"));
-      return read(QueueRecord, await coreCall("get", { ref: { _tag: "queue" } }));
-    },
-    send: async ({ _tag, ...payload }) => {
-      if (coreCall === undefined) throw new Error(say("update.coreNotRunning"));
-      return read(WriteReport, await coreCall(String(_tag), payload));
-    },
+    read: async () => read(QueueRecord, await (await ownCall())("get", { ref: { _tag: "queue" } })),
+    send: async ({ _tag, ...payload }) =>
+      read(WriteReport, await (await ownCall())(String(_tag), payload)),
   }));
 // Install, from the window or the tray's Restart to update: the core's
 // copy goes to the updater, then Quit installs it.  Declined at Quit's
@@ -698,6 +707,7 @@ const session = Effect.scoped(
     const core = { call: (m: string, p: unknown) => Effect.runPromise(s.call(m, p)) };
     coreCall = core.call;
     question.opened();
+    sessionSettled();
     // The sites and tools the core names, for the words of what the shell tells.
     const served = yield* Effect.exit(s.call("find", namesQuery));
     const named = Exit.isSuccess(served) ? names(served.value) : noNames;
@@ -830,6 +840,7 @@ const question = questions<Omit<MessageBoxOptions, "buttons" | "signal">>({
   forceStop: () => Effect.runPromise(forceStop(dataFolder, undefined, undefined, start.holder)),
   changed: (q) => {
     tellRenderer(window, "arroxy:app-question", q);
+    if (q !== undefined) sessionSettled();
   },
 });
 
