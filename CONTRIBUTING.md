@@ -106,7 +106,7 @@ A playlist, a channel or Downloads can hold thousands of entries. Whatever lists
 - Locally, run `pnpm check:static` and the tests that cover your change. On macOS a run leaves out the tests that open Arroxy's window (the shell journeys and the packaged app's) and says so: run them in a macOS VM, with `ARROXY_APP_TESTS_HERE=1`. The full suite runs on `queue`, once for a group of finished branches, on Linux and Windows, and by hand; nothing runs on `next` or on a work branch's push. Two parts of it run there on Linux alone: the renderer's screens tests, which the release gate also runs on macOS and Windows, and the tests of `pnpm land`, the queue and the release gate, since those never run on Windows, but for the few of what a Windows machine does run (`notOnWindows` in `vitest.config.ts`).
 - When every file a group changed is one the app can't read, such as the README (`scripts/queue/short.ts` keeps that list), its run is the source checks and the tests that read those files.
 - The window tests (`packages/renderer/test/screens`) hold the everyday jobs, where a user would lose something, and a check holds them to 64 beside the six layout walks: a new one takes the place of one that guards less. How a screen looks and reads is tried by hand before a release.
-- A new screens test file says in its `// Shows:` line which screen folders its journeys draw and act on: `pnpm land` picks by it which screens tests it runs before a branch joins.
+- A new screens test file says in its `// Shows:` line which screen folders its journeys draw and act on: `pnpm land` picks by it which screens tests it runs for a branch while it waits in the queue.
 - `pnpm check` runs typecheck, lint, the format check and every test, for when you want the whole suite.
 
 # Docs
