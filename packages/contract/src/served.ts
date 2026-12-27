@@ -300,8 +300,9 @@ const reachable = (doc: Node, defs: Node): Node => {
 // The whole document, built once: building it takes a while, and every
 // caller gets a copy of its own.
 let whole: Node | undefined;
+const wholeSchema = () => (whole ??= contractJsonSchema() as Node);
 const servedSchema = (off: OffParts) => {
-  const doc = (whole ??= contractJsonSchema() as Node);
+  const doc = wholeSchema();
   if (off.none) return JSON.parse(JSON.stringify(doc)) as Node;
   const defs = Object.fromEntries(
     Object.entries(doc["$defs"] as Node).map(([name, d]) => [name, strip(d, off, name)]),
@@ -332,12 +333,27 @@ const servedCodes = (off: OffParts, schema: Node) => {
 };
 
 /**
+ * `served`, built a part at each `next`, for a core that lets its other
+ * clients in between them.
+ */
+export const servedInParts = function* (off: ReadonlyArray<Area> = []) {
+  const parts = partsOff(off);
+  wholeSchema();
+  yield;
+  const jsonSchema = servedSchema(parts);
+  yield;
+  return { contract: CONTRACT_VERSION, jsonSchema, codes: servedCodes(parts, jsonSchema) };
+};
+
+/**
  * The whole contract as a core serves it with the areas `off` turned
  * off (areas.ts): without what they own, so no client built from it
  * names any of it.
  */
 export const served = (off: ReadonlyArray<Area> = []) => {
-  const parts = partsOff(off);
-  const jsonSchema = servedSchema(parts);
-  return { contract: CONTRACT_VERSION, jsonSchema, codes: servedCodes(parts, jsonSchema) };
+  const building = servedInParts(off);
+  for (;;) {
+    const part = building.next();
+    if (part.done) return part.value;
+  }
 };

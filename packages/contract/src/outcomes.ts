@@ -26,6 +26,7 @@ import {
   oneOf,
   opaque,
   opt,
+  pair,
   struct,
   tagged,
   Yes,
@@ -154,6 +155,17 @@ export const ChoiceChange = annotate(
   { identifier: "ChoiceChange" },
 );
 
+// Every action holds every call, and Effect goes through all that a type with
+// a check holds, each time anew, when it derives another type from it, as for
+// the served contract (served.ts).  Some notices have a check and hold every
+// action, so with the call named outright the first build of that contract
+// takes many times longer.  Named lazily, a call ends the walk.  The codecs
+// keep those notices' check; `Schema.toEncoded` of one drops it.
+const ActionCall = pair(
+  Schema.suspend(() => Call.strict),
+  Call.lenient,
+);
+
 // A code and one call, with the revision of the record it was read from
 // inside the call (ARCHITECTURE.md, Contract and handshake, "An action is a
 // code and one call").  On the client's side `call` is opaque JSON
@@ -184,7 +196,7 @@ export const ChoiceChange = annotate(
 // the rest starts (`Size`).
 export const Action = annotate(
   coded("ActionCode", actions, ActionCode, {
-    call: opt(opaque(Call)),
+    call: opt(opaque(ActionCall)),
     slots: opt(arr(Slot)),
     reach: opt(Tally),
     leftOut: opt(Tally),

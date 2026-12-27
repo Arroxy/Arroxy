@@ -6702,6 +6702,23 @@ it.effect(
     }),
 );
 
+// Bug: the first read of the whole contract let no other call in until it was
+// answered, and a window that heard nothing meanwhile took the core for dead.
+it.effect("a client's call made while the whole contract is first read is answered before it", () =>
+  Effect.gen(function* () {
+    const h = yield* setup;
+    const answered: Array<string> = [];
+    const asks = (name: string, payload: Obj) =>
+      Effect.tap(h.call("get", payload), () => Effect.sync(() => void answered.push(name)));
+    const ref = { _tag: "schema" };
+    yield* Effect.all(
+      [asks("the whole contract", { ref }), asks("its places", { ref, fields: ["places"] })],
+      { concurrency: "unbounded" },
+    );
+    expect(answered).toEqual(["its places", "the whole contract"]);
+  }),
+);
+
 // A watch of the set, read until it is live: its cursor.
 const liveCursor = (h: Effect.Success<typeof setup>, of: Obj) =>
   Effect.gen(function* () {

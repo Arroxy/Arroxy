@@ -1,0 +1,1 @@
+The first arroxy command after Arroxy starts no longer holds up its window, which on a slow computer could say that Arroxy isn't running.

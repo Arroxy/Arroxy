@@ -70,7 +70,7 @@ import {
   strayActions,
   withoutActions,
 } from "@arroxy/contract/records";
-import { enumInfos, served } from "@arroxy/contract/served";
+import { enumInfos, served, servedInParts } from "@arroxy/contract/served";
 import { type Area, askedOn, offChoice, offIn, partsOff, withoutOff } from "@arroxy/contract/areas";
 import { placesIn } from "@arroxy/contract/places";
 import type { Opened } from "@arroxy/os/opening";
@@ -1676,6 +1676,26 @@ export const makeFront = (deps: {
       home: deps.home,
       enums: enumInfos(),
     });
+  // The record for a read of `fields`, all of them when none are named.  A
+  // read that reaches the contract builds it a part at a time, with others'
+  // calls let in between, since nothing else is answered during a part:
+  // `contractFields` are the fields above that are read from it.
+  const contractFields = ["contract", "jsonSchema", "codes"];
+  const schemaRead = (fields: ReadonlyArray<string> | undefined) =>
+    Effect.gen(function* () {
+      const reaches =
+        fields === undefined || fields.some((f) => contractFields.includes(f.split(".")[0]!));
+      if (reaches && contract === undefined) {
+        const building = servedInParts(deps.off);
+        for (;;) {
+          const part = building.next();
+          if (part.done) contract ??= part.value;
+          yield* Effect.yieldNow;
+          if (part.done) break;
+        }
+      }
+      return schemaRecord();
+    });
 
   // Clients' recent crashes, which the diagnostics carry (crashes.ts).
   const crashes = makeCrashes();
@@ -2470,7 +2490,7 @@ export const makeFront = (deps: {
 
   // A thumbnail, a song's lyrics, the diagnostics and the schema hold no rows; every other
   // record is read in one snapshot, as `recordOf` reads it.
-  const get = (ref: Obj, session: Session) => {
+  const get = (ref: Obj, session: Session, fields?: ReadonlyArray<string>) => {
     const tag = ref["_tag"];
     if (tag === "thumbnail") return thumbnailRecord(ref);
     if (tag === "lyrics") return lyricsRecord(ref);
@@ -2487,7 +2507,7 @@ export const makeFront = (deps: {
     if (tag === "rollback") return goBackRecord;
     if (tag === "reset_arroxy") return reset?.record(session) ?? Effect.succeed(absent(ref, tag));
     if (tag === "notes") return notesRecord(ref);
-    if (tag === "schema") return Effect.sync(schemaRecord);
+    if (tag === "schema") return schemaRead(fields);
     return viewed(ref, readGot(ref, session));
   };
   const readGot = (ref: Obj, session: Session) =>
@@ -6212,7 +6232,7 @@ export const makeFront = (deps: {
         const r = yield* voteRecord;
         return page(r === undefined ? [] : [r], {});
       }
-      if (of["_tag"] === "schema") return page([schemaRecord()], {});
+      if (of["_tag"] === "schema") return page([yield* schemaRead(fields)], {});
       if (
         where === undefined &&
         (of["_tag"] === "profile" ||
@@ -7448,7 +7468,7 @@ export const makeFront = (deps: {
                 fields,
               ),
             });
-          const record = yield* get(ref, session);
+          const record = yield* get(ref, session, fields);
           return fields === undefined || record["_tag"] === "absent"
             ? yield* readAnswer(AnyRecord, record)
             : yield* encode(GotProjected, { _tag: "projected", ...projectionOf(record, fields) });
