@@ -81,6 +81,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   the answer is a profile they read (`pick.missing`, which the core turns into a `profiles` row beneath any row the answer names itself), and left unanswered they are turned away `wrong_kind` as before;
   a kind the add or the task set asks nothing about them.
   An item with no part of any kind keeps failing `wrong_kind`, as does an entry a walk turns away where no question is open, such as a subscription's check or a list whose question asks no entries, or after its `missing` prompt went unanswered; a subscription never waits on a person.
+  An item with no part fails `tool_refused` instead where the system wouldn't run a downloader that comes before the one that answered, since that one may have read it.
   The list's `entries_wrong_kind` notice counts the entries its walks turned away `wrong_kind`, those after an unanswered `missing` prompt too, in every walk of the list, since a Retry's walk decides none of them again.
   Its fix, offered when the entries have a kind, takes those entries again as the kind they have, as served when they have several, kept entries or none, in a new add that skips the entries the walks kept.
   An Automatic kind only steers: an item without it is taken as served, with a notice.

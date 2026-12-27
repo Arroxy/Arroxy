@@ -2835,9 +2835,14 @@ export const siteRules = (o: { readonly fixture: boolean }): SiteRules => {
 // What a probe learned: the item, or for a list (`offer.list` set) the
 // list, keyed by the item the probe was asked for, else as `recognize`
 // names it from the offer's own link.
-// An offer as Sites hands it on: the downloader's, and whether the item
-// needed a sign-in, which only Sites knows (see `Who`).
-export type SiteOffer = Offer & { readonly signInNeeded?: true };
+// An offer as Sites hands it on: the downloader's, with what only Sites
+// knows: whether the item needed a sign-in (see `Who`), and, of an item with
+// no part at all, the failure of a downloader whose turn came before this one
+// and which the system wouldn't run: it may have read what this one didn't.
+export type SiteOffer = Offer & {
+  readonly signInNeeded?: true;
+  readonly toolRefused?: Failed;
+};
 export interface Probed {
   readonly item: ItemKey;
   readonly offer: SiteOffer;
@@ -9787,8 +9792,15 @@ export const makeSites = Effect.fn(function* (deps: {
       // An offer that may be missing formats says to try again later,
       // which a kept offer would answer with the same formats missing.  A
       // live offer is a watch's alone (`probe`'s `watching`): any other
-      // probe of a live stream fails, so it asks the site.
-      if (size > freshBudget || probed.offer.streamedOnly === true || probed.offer.live === "live")
+      // probe of a live stream fails, so it asks the site.  One with nothing
+      // in it for want of a downloader the system wouldn't run would answer
+      // in its place once it runs again.
+      if (
+        size > freshBudget ||
+        probed.offer.streamedOnly === true ||
+        probed.offer.live === "live" ||
+        probed.offer.toolRefused !== undefined
+      )
         return;
       const at = yield* now;
       if (++keptSinceSweep > fresh.size) {
@@ -10723,6 +10735,11 @@ export const makeSites = Effect.fn(function* (deps: {
           // The files the post's lister left out, which the video downloader
           // it handed the post's video to knows nothing of.
           const handedFrom = handing.get(stepId(step))?.offer.skipped;
+          const rungs = ladderFor(link, identity._tag).map((d) => d.id);
+          const before = rungs.slice(0, Math.max(0, rungs.indexOf(downloader.id)));
+          const refused = trails
+            .get(stepId(step))
+            ?.refused.findLast((r) => before.includes(r.engine))?.failure;
           const enveloped = (item: ItemKey, p: Learned, whoKey = who.key): Probed => ({
             item,
             offer: {
@@ -10730,6 +10747,9 @@ export const makeSites = Effect.fn(function* (deps: {
               ...(handedFrom === undefined || p.offer.skipped !== undefined
                 ? {}
                 : { skipped: handedFrom }),
+              ...(refused === undefined || p.offer.parts.length > 0 || p.offer.list !== undefined
+                ? {}
+                : { toolRefused: refused }),
             },
             fetchData: {
               downloader: downloader.id,

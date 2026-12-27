@@ -1511,8 +1511,8 @@ export interface Plan {
   };
   readonly notices?: ReadonlyArray<PlanNotice>;
   // A binding kind the item has no part of: the task asks what to make of it
-  // when it has parts of other kinds, and fails `wrong_kind` when it has none,
-  // naming the kinds it has (ARCHITECTURE.md, Tasks, "A choice no engine honors").
+  // when it has parts of other kinds, naming the kinds it has, and fails when
+  // it has none (ARCHITECTURE.md, Tasks, "A choice no engine honors").
   readonly wrongKind?: { readonly kind: KindValue; readonly has: ReadonlyArray<Made> };
   // The item has the kind's parts, but the filters on parts leave none of
   // them, or a language filter all but a video's sound or its picture, or
@@ -2256,8 +2256,9 @@ export const wrongKindParams = <K extends string, H extends string>(w: {
 // item has every part it takes; as served, or an Automatic kind the item
 // lacks (`steered`), what the item serves.  A binding kind (set or
 // built-in) the item lacks, or an item with no media part, makes none:
-// the task asks what to make of it, or fails `wrong_kind` with no part of
-// any kind, and a list's walk turns the entry away.
+// the task asks what to make of it, or, with no part of any kind, fails
+// (`wrong_kind`, or `tool_refused` where `SiteOffer` carries one), and a
+// list's walk turns the entry away.
 // `takes`: the part kinds it takes, its kind's, or as served every media
 // part, which beside images means the documents too, as a post's attached
 // files; a timed output never meets either, since a post with any video is

@@ -24942,6 +24942,24 @@ const directVideo = (): Offer => ({
   formats: [{ id: "f", carries: ["picture", "sound"], size: 10 }],
   outputs: ["media"],
 });
+// Bug: on a Windows that blocks gallery-dl, a picture's download said "The item
+// has no image part", by what yt-dlp made of the link.
+it.effect(
+  "an item read with nothing in it fails naming the downloader the system wouldn't run, never that it lacks the kind",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const toolRefused: Failed = {
+        code: "tool_refused",
+        params: { tool: "gallery-dl", windows: true },
+      };
+      const { id } = yield* h.add({ profile: "builtin.images" });
+      yield* h.probe({ ...directVideo(), parts: [], formats: [], outputs: [], toolRefused });
+      const end = yield* h.until(id, (r) => r["state"]["_tag"] === "failed");
+      expect(end["state"]["failure"]).toMatchObject(toolRefused);
+    }),
+);
+
 // Bug: a pass that found the file holds no sound failed the task
 // `wrong_kind`, though a binding kind the item lacks never fails.
 it.effect(

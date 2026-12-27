@@ -12672,7 +12672,10 @@ export const makeTasks = (
           : w.plan.filteredOut !== undefined
             ? { code: "filtered_out", params: w.plan.filteredOut }
             : w.plan.wrongKind !== undefined
-              ? { code: "wrong_kind", params: wrongKindParams(w.plan.wrongKind) }
+              ? (parse<SiteOffer>(t.offer)?.toolRefused ?? {
+                  code: "wrong_kind",
+                  params: wrongKindParams(w.plan.wrongKind),
+                })
               : w.plan.subtitlesMissing !== undefined
                 ? { code: "subtitles_missing", params: w.plan.subtitlesMissing }
                 : w.plan.tracksGone !== undefined

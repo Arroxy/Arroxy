@@ -4638,6 +4638,40 @@ it.effect(
     }),
 );
 
+it.effect(
+  "an answer with nothing in it names the downloader the system refused before it and answers no other look-up; one with something in it does neither",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* ladderSetup;
+      const refused = {
+        _tag: "spawn_error",
+        tool: "gallery-dl",
+        reason: "gallery-dl.exe won't run (UNKNOWN)",
+        refused: true,
+      } as DownloaderError;
+      const read = (task: string, link: string, ok: Probe) =>
+        Effect.gen(function* () {
+          yield* h.probe(task, link);
+          yield* Deferred.fail((yield* h.gdl).end, refused);
+          const end = yield* h.finish(yield* h.ytd, { ok });
+          yield* TestClock.adjust("1 minute");
+          return (end as { e: { value: Probed } }).e.value.offer.toolRefused;
+        });
+      const empty = "https://example.org/a.jpg";
+      const named = { code: "tool_refused", params: { tool: "gallery-dl" } };
+      expect(yield* read("a", empty, probed(empty))).toMatchObject(named);
+      // The same link again: gallery-dl has its turn anew.
+      expect(yield* read("b", empty, probed(empty))).toMatchObject(named);
+      const video = "https://example.org/video";
+      const one = probed(video) as Extract<Probe, { _tag: "probed" }>;
+      const offer = { ...one.probed.offer, parts: [{ id: "p", kind: "picture" as const }] };
+      const whole: Probe = { ...one, probed: { ...one.probed, offer } };
+      expect(yield* read("c", video, whole)).toBeUndefined();
+      // Kept, so the next look-up of it asks nobody.
+      expect(yield* h.probe("d", video)).toEqual({ _tag: "ended" });
+    }),
+);
+
 // Bug: a gallery-dl Windows refused ended the look-up of every link no site
 // rule routes, though yt-dlp could read it.
 it.effect(
