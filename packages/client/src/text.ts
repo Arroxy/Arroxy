@@ -65,6 +65,7 @@ export type CodeKind =
   | "kind"
   | "not_killed"
   | "fileName"
+  | "own_folder"
   | "imported"
   | "reset"
   | "cli"

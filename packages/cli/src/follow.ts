@@ -2389,6 +2389,7 @@ export const planCommand = (view: SchemaView) => {
                 say("follow.verdict", { verdict: "had", command: "" }),
                 // What it is, unless it has no title or an older core didn't say.
                 ...(v.title === undefined ? [] : [`  ${v.title}`]),
+                ...(v.inFolder === undefined ? [] : [`  ${v.inFolder.path}`]),
               ]
             : v?._tag === "in_downloads" || v?._tag === "continues"
               ? [

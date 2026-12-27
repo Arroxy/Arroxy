@@ -12,6 +12,7 @@ import {
   RotateCcw,
   X,
 } from "lucide-react";
+import { folderStanding } from "@arroxy/client/ownFolder";
 import { ActionIcon } from "@/components/action-icon";
 import { Pane } from "@/components/pane";
 import { Button } from "@/components/ui/button";
@@ -29,7 +30,6 @@ import { type OwnFolder, useCounts, useOwnFolders } from "@/store";
 import { useReveal } from "@/view/action";
 import { pick, usePicked } from "@/view/libraryEntries";
 import { folderTitle, offers, syncable, useFolderActs } from "@/view/ownFolders";
-import type { Said } from "./bits";
 import { SaidLine } from "./bits";
 
 export function FoldersPane({ onClose }: { onClose: () => void }) {
@@ -130,35 +130,6 @@ function Downloads() {
   );
 }
 
-/** What a folder's line says of it: what goes on, else what keeps it from being whole, else what its last sync found. */
-function useStanding() {
-  const x = useText();
-  return (f: OwnFolder): ReadonlyArray<Said> => {
-    const t = (key: string, values?: object) => x.t(`library.folders.${key}`, { ...values });
-    const left = f.subtitlesToRead;
-    if (f.driveAway) return [{ text: t("away"), strong: true }];
-    if (f.state === "looking") return [{ text: t(f.synced === undefined ? "first" : "looking") }];
-    if (f.state === "reading") return [{ text: t("reading", { count: f.toRead }) }];
-    if (f.state === "stopped")
-      return [
-        { text: t("stopped") },
-        ...(left > 0 ? [{ text: t("subtitlesLeft", { count: left }) }] : []),
-      ];
-    const { trouble } = f;
-    if (trouble?.code === "not_there") return [{ text: t("gone"), strong: true }];
-    if (trouble?.code === "failed") return [{ text: t("failed"), strong: true }];
-    return [
-      ...(f.synced === undefined ? [] : [{ text: t("synced", { when: x.time(f.synced) }) }]),
-      { text: f.lastSync.new > 0 ? t("new", { count: f.lastSync.new }) : t("nothingNew") },
-      ...(f.notFound > 0 ? [{ text: t("notFound", { count: f.notFound }) }] : []),
-      ...(f.unreadable > 0 ? [{ text: t("unreadable", { count: f.unreadable }) }] : []),
-      ...(trouble?.unread?.length ? [{ text: t("unseen", { count: trouble.unread.length }) }] : []),
-      ...(trouble?.drives?.length ? [{ text: t("drives", { count: trouble.drives.length }) }] : []),
-      ...(left > 0 ? [{ text: t("subtitles", { count: left }) }] : []),
-    ];
-  };
-}
-
 function Row({
   folder: f,
   acts,
@@ -169,7 +140,6 @@ function Row({
   onTakeOut: () => void;
 }) {
   const x = useText();
-  const standing = useStanding();
   const reveal = useReveal();
   const name = folderTitle(f);
   const only = usePicked().folder?.id === f.ref.id;
@@ -205,7 +175,7 @@ function Row({
             {x.name.homeShort(f.path)}
           </bdi>
           <span>
-            <SaidLine parts={standing(f)} />
+            <SaidLine parts={folderStanding(x.t, f, x.time)} />
           </span>
         </Names>
       </Button>

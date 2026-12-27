@@ -3157,6 +3157,72 @@
       "note": "Status of a download folder in the plan of a download that hasn't started: the folder's drive has an older format (FAT32) that holds no file over 4 GB, and this file is larger, however much room is free. 'Its' is the folder's."
     }
   },
+  "own_folder": {
+    "looking": {
+      "text": "Looking for changes…",
+      "note": "Beside a folder in the Library's Folders and in the command line's `folder list` while Arroxy looks through it for new, changed and missing files."
+    },
+    "first": {
+      "text": "Reading… you can use Arroxy meanwhile",
+      "note": "Beside a folder just added in the Library's Folders and in the command line's `folder list` while Arroxy looks through it for the first time."
+    },
+    "reading": {
+      "text": "{count, plural, one {Reading, # file left} other {Reading, # files left}}",
+      "note": "Beside a folder in the Library's Folders and in the command line's `folder list` while Arroxy reads the titles, artists and quality of the files it found."
+    },
+    "subtitles": {
+      "text": "{count, plural, one {Reading the subtitles of # file} other {Reading the subtitles of # files}}",
+      "note": "Beside a folder in the Library's Folders and in the command line's `folder list` while Arroxy reads what its videos say, so a search finds it. {count} is how many are left."
+    },
+    "subtitlesLeft": {
+      "text": "{count, plural, one {Subtitles of # file not read yet} other {Subtitles of # files not read yet}}",
+      "note": "Beside a folder in the Library's Folders and in the command line's `folder list` whose reading the person stopped, or whose drive is not connected."
+    },
+    "stopped": {
+      "text": "Stopped. Sync goes on from there",
+      "note": "Beside a folder in the Library's Folders and in the command line's `folder list` whose Sync the person stopped. Sync is the name of the button and of the command."
+    },
+    "away": {
+      "text": "Drive not connected",
+      "note": "Beside a folder in the Library's Folders and in the command line's `folder list` that lies on a drive or network share that isn't connected. Its things stay in the Library."
+    },
+    "gone": {
+      "text": "This folder isn't there",
+      "note": "Beside a folder in the Library's Folders and in the command line's `folder list` that Arroxy no longer finds where it was added."
+    },
+    "failed": {
+      "text": "Couldn't be read. Sync tries again",
+      "note": "Beside a folder in the Library's Folders and in the command line's `folder list`. Sync is the name of the button and of the command."
+    },
+    "unseen": {
+      "text": "{count, plural, one {# folder in it couldn't be read} other {# folders in it couldn't be read}}",
+      "note": "Beside a folder in the Library's Folders and in the command line's `folder list`: Arroxy may not read some of its folders."
+    },
+    "drives": {
+      "text": "{count, plural, one {# other drive in it left out} other {# other drives in it left out}}",
+      "note": "Beside a folder in the Library's Folders and in the command line's `folder list`: a drive or share mounted inside the folder isn't looked through; it can be added by itself."
+    },
+    "synced": {
+      "text": "Synced {when}",
+      "note": "Beside a folder in the Library's Folders and in the command line's `folder list`: when Arroxy last looked through it. {when} is a time, such as 14:30, or a day with a time."
+    },
+    "new": {
+      "text": "{count, plural, one {# new} other {# new}}",
+      "note": "Beside a folder in the Library's Folders and in the command line's `folder list`, after when it was synced: how many new files were found then."
+    },
+    "nothingNew": {
+      "text": "nothing new",
+      "note": "Beside a folder in the Library's Folders and in the command line's `folder list`, after when it was synced: no new file was found."
+    },
+    "notFound": {
+      "text": "{count, plural, one {# not found} other {# not found}}",
+      "note": "Beside a folder in the Library's Folders and in the command line's `folder list`: how many of its files weren't there when Arroxy last looked."
+    },
+    "unreadable": {
+      "text": "{count, plural, one {# couldn't be read} other {# couldn't be read}}",
+      "note": "Beside a folder in the Library's Folders and in the command line's `folder list`: how many of its files Arroxy couldn't read, as broken ones."
+    }
+  },
   "if_stopped": {
     "checks_stop": {
       "text": "{count, plural, one {# subscription stops being checked until Arroxy runs again} other {# subscriptions stop being checked until Arroxy runs again}}",
@@ -5486,6 +5552,10 @@
       "automatic": {
         "text": "the site's automatic captions",
         "note": "Where a transcript's text came from, in the line of a result's details naming its transcripts: captions the site made by itself, which may have mistakes."
+      },
+      "file": {
+        "text": "the file's own subtitles",
+        "note": "Where a transcript's text came from, in the line of a result's details naming its transcripts: the subtitles inside a file the person already had, or beside it."
       }
     },
     "TranscriptMissing": {
@@ -6966,9 +7036,33 @@
         "text": "has {have, number} of the {kept, number} you chose",
         "note": "Under a playlist's name in the command line's `library show`: of the videos or songs the person chose from it, how many Arroxy has files of."
       },
+      "foundFile": {
+        "text": "{kind} in your folder: {path}{state, select, not_found { (not found)} offline { (its drive is not connected)} unreadable { (couldn't be read)} other {}}",
+        "note": "Under a thing's name in the command line's `library show`: a file of it in a folder of the person's own. {kind} is what it is, such as Video; {path} is the file; {state} says what keeps it from being opened, in brackets, or nothing."
+      },
+      "nothingToOpen": {
+        "text": "No file of it is here to open",
+        "note": "Printed by the command line's `library open` for a thing with no file on this computer now."
+      },
       "libraryEmpty": {
         "text": "Nothing here yet: what you download shows here",
         "note": "Printed by the command line's `library list` while the Library holds nothing."
+      },
+      "folderEmpty": {
+        "text": "No folders of your own yet. Add one of videos or music you already have: {command}",
+        "note": "Printed by the command line's `folder list` while the person added no folder of their own to the Library. {command} is the command that adds one, with an example of a path."
+      },
+      "folderFiles": {
+        "text": "{count, plural, one {# file} other {# files}}",
+        "note": "First in what the command line's `folder list` says of a folder of the person's own: how many videos and songs are in it."
+      },
+      "folderUnread": {
+        "text": "couldn't read {folder}",
+        "note": "Under a folder of the person's own in the command line's `folder show`: a folder in it Arroxy couldn't read. {folder} is its path."
+      },
+      "folderDrive": {
+        "text": "left out {folder}: it is a drive of its own; add it by itself",
+        "note": "Under a folder of the person's own in the command line's `folder show`: a drive or share mounted inside it, which Arroxy doesn't look through. {folder} is its path."
       },
       "libraryHolds": {
         "text": "{count, plural, one {# in it} other {# in it}}",
@@ -8351,6 +8445,10 @@
       "updatePortable": {
         "text": "{state, select, downloading {Version {version} is downloading.} ready {The installer for version {version} is downloaded. To install it, restart Arroxy from its own window.} saved {Arroxy {version} is in the Downloads folder of the computer Arroxy runs on. Open it there, then delete the old file.} other {{intro, select, no {} other {Version {version} is out. }}The portable version doesn't update itself. Switch to the installed version, or download the new file.}}",
         "note": "Update offer on the command line of Windows' portable version, which is one file that runs without being installed and never updates itself; the text must not read as if it did. {state} says where it stands: downloading; ready, once the installer of the installed version is downloaded; saved, once the new portable file is in the Downloads folder; anything else, that it is only offered; the two commands that take it are listed further down. {version} is the new version number. {intro} is no when a notice above already says the version is out, so that sentence is left out, and yes otherwise."
+      },
+      "folderFilesStay": {
+        "text": "The Library no longer shows it; its files stay where they are",
+        "note": "Printed by the command line under a folder of the person's own that they took out of the Library."
       }
     },
     "follow": {

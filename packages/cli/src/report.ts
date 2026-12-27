@@ -31,8 +31,10 @@ type Obj = { readonly [k: string]: unknown };
 // The noun on the command line: the record type in kebab case, as a
 // command's words are (`profile-group`), but the contract's `add` record
 // is a `request`, so that `add` stays the verb; its flags say so too
-// (flags.ts, `flagName`; `entryFlagTable`, `answer`'s `--request`).
-export const nounOf = (type: string) => (type === "add" ? "request" : type.replaceAll("_", "-"));
+// (flags.ts, `flagName`; `entryFlagTable`, `answer`'s `--request`).  A folder
+// of the person's own is a `folder`, no other kind having records.
+export const nounOf = (type: string) =>
+  type === "add" ? "request" : type === "own_folder" ? "folder" : type.replaceAll("_", "-");
 // A noun as a sentence says it, in the glossary's words: `profile group`
 // for the command's `profile-group`.
 // What the library holds are items.
@@ -48,6 +50,8 @@ export const nounHelp: { readonly [type: string]: string } = {
   item: "What a site serves, such as a video or a track, and what Arroxy knows of it",
   result:
     "Your downloaded files, as the library records them. An action on one makes a copy beside it or makes it again, such as `arroxy result trim <id> --section.range-from 0:30 --section.range-to 1:30`; `result show <id>` lists the actions that fit it",
+  own_folder:
+    "Folders of videos and music you already have, which the Library shows beside your downloads: `arroxy folder add ~/Movies` adds one. Arroxy only reads them and never changes your files",
   profile: "Saved sets of choices, such as quality and folder",
   profile_group: "The groups your profiles are sorted in, such as Video and For TVs",
   defaults: "Your default choices",
@@ -125,6 +129,13 @@ export const actionHelp: {
     install_tool: "Install the tool with this computer's package manager",
     start_fresh: "Bring nothing over from old Arroxy",
     leave_behind: "Leave behind what old Arroxy still holds",
+  },
+  own_folder: {
+    sync_folder: "Look through it for new, changed and missing files",
+    stop_sync: "Stop looking through it or reading its files; sync goes on from there",
+    forget_not_found: "Forget the files the last sync didn't find; it deletes none",
+    read_again: "Try again to read the files Arroxy couldn't",
+    remove_folder: "Take it out of the Library; its files stay where they are",
   },
   import: {
     bring_over_everything: "Bring everything over, sign-ins made in Explore included",
@@ -428,6 +439,9 @@ export const reportWrite = (json: unknown) =>
               what: isSet(ref) ? setWords(String(ref["_tag"]), r.reach as Obj) : named(noun, ref),
               outcome: r.outcome,
             }),
+            ...(ref["_tag"] === "own_folder" && r.outcome === "removed"
+              ? [`  ${say("report.folderFilesStay")}`]
+              : []),
             ...(nows[i] === undefined
               ? []
               : [

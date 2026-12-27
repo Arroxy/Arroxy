@@ -172,6 +172,19 @@ const libraryJobs = (view: SchemaView): ReadonlyArray<string> =>
       ]
     : [];
 
+// The job of the person's own folders, where the core serves them.
+const folderJobs = (view: SchemaView): ReadonlyArray<string> =>
+  view.types.some((t) => t.type === "own_folder")
+    ? [
+        `Show videos and music the person already has in the Library: write ${FOLDER_EXAMPLE} with a folder they named, which Arroxy reads and changes nothing in; find own_folder lists them, each with how far its reading is (toRead, subtitlesToRead). Get one for its actions: sync_folder looks through it again, forget_not_found forgets files no longer there, and remove_folder, sent through delete, takes it out of the Library and keeps its files. A thing's files there are its item's found, each with its path and an open_file action; find items by inFolder, or by text with textIn transcript for what the files say, whose said tells where.`,
+      ]
+    : [];
+
+/** The write that adds a folder of the person's own, as write takes it. */
+export const FOLDER_EXAMPLE = JSON.stringify({
+  edit: { batch: [{ ref: { _tag: "own_folder" }, patch: { path: "/Users/me/Movies" } }] },
+});
+
 /** The search for what stands in the Library by itself, written as find takes it. */
 export const LIBRARY_EXAMPLE = JSON.stringify({
   of: { _tag: "item", where: { shown: ["entry"] } },
@@ -205,7 +218,7 @@ const describeTool: Tool = {
       return code;
     }
     if (typeof args["type"] !== "string")
-      return { ...index(view), jobs: [...JOBS, ...libraryJobs(view)] };
+      return { ...index(view), jobs: [...JOBS, ...libraryJobs(view), ...folderJobs(view)] };
     const path = args["path"];
     if (path !== undefined && !(Array.isArray(path) && path.every((p) => typeof p === "string")))
       throw new Bad("path must be a list of words");

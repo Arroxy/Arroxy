@@ -10,7 +10,7 @@ import { PassThrough } from "node:stream";
 import { NodeServices } from "@effect/platform-node";
 import { Effect, Exit as EffectExit, Fiber, Stream } from "effect";
 import { TestClock } from "effect/testing";
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { Start } from "@arroxy/client/node/connect";
 import { catalogs } from "@arroxy/client/catalogs";
 import { ConnectError, Refused } from "@arroxy/client/session";
@@ -2181,6 +2181,73 @@ it("sends nothing for a set's action the core lists with nothing to reach, and s
   expect(r.printed).not.toContain("not now");
   expect(r.printed).toContain(
     "(2 downloads left out: their files are already set to be made again)",
+  );
+});
+
+it("a folder of the person's own is added, synced and taken out by the path its shell reads, and what lies in it listed", async () => {
+  const dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-own-")));
+  onTestFinished(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const own = path.join(dir, "My videos");
+  fs.mkdirSync(own);
+  const typed = path.relative(process.cwd(), own);
+  // Hand-written, modeled on the folder's record (records.ts, `OwnFolderRecord`).
+  const ref = { _tag: "own_folder", id: "d_1" };
+  const folder = {
+    _tag: "own_folder",
+    ref,
+    revision: "1",
+    message: "My videos",
+    notices: [],
+    actions: [
+      {
+        code: "sync_folder",
+        message: "Sync",
+        call: { _tag: "edit", batch: [{ ref, patch: { sync: true } }] },
+      },
+      {
+        code: "remove_folder",
+        message: "Take out of the Library; its files stay",
+        call: { _tag: "remove", batch: [{ ref }] },
+      },
+    ],
+    path: own,
+    driveAway: false,
+    state: "idle",
+    lastSync: { seen: 2, new: 0, changed: 0, gone: 1 },
+    files: 3,
+    toRead: 0,
+    subtitlesToRead: 0,
+    notFound: 1,
+    unreadable: 0,
+  };
+  const sent = async (args: ReadonlyArray<string>) => {
+    const r = await run(args, (m, p) =>
+      m === "find"
+        ? { _tag: "records", records: (p["of"] as Obj)["_tag"] === "own_folder" ? [folder] : [] }
+        : m === "get"
+          ? folder
+          : { dryRun: false, results: [], notices: [] },
+    );
+    expect(r.code).toBe(0);
+    return r;
+  };
+  const last = async (args: ReadonlyArray<string>) => (await sent(args)).calls.at(-1);
+  expect(await last(["folder", "add", typed])).toMatchObject({
+    method: "edit",
+    payload: { batch: [{ ref: { _tag: "own_folder" }, patch: { path: own } }] },
+  });
+  expect(await last(["folder", "sync", typed])).toMatchObject({
+    payload: { batch: [{ ref, patch: { sync: true } }] },
+  });
+  expect(await last(["folder", "take-out", "My videos"])).toMatchObject({
+    method: "remove",
+    payload: { batch: [{ ref }] },
+  });
+  expect(await last(["library", "list", "--in-folder", typed])).toMatchObject({
+    payload: { of: { where: { inFolder: ["d_1"] } } },
+  });
+  expect((await sent(["folder", "list"])).printed).toContain(
+    `${own}  (3 files · nothing new · 1 not found)`,
   );
 });
 

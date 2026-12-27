@@ -257,9 +257,36 @@ const refOf = (
   // A ref holding an item's key, such as its thumbnail's.
   if (fields.length === 1 && fields[0]!.key === "item")
     return Effect.map(itemKeyOf(word, "item"), (item) => ({ _tag: t.type, item }) as Obj);
+  if (t.type === "own_folder") return folderRef(word);
   if (fields.length === 1) return Effect.succeed({ _tag: t.type, [fields[0]!.key]: word } as Obj);
   return usageSay("tree.namedWithRef", { words: wordsOf(nounOf(t.type)) });
 };
+
+// A folder of the person's own by its path as the shell reads it or its name,
+// which they know, as by the key `list` shows.
+const folderRef = (word: string) =>
+  Effect.gen(function* () {
+    const page = yield* send({ _tag: "find", of: { _tag: "own_folder", where: {} } });
+    const folders = (page["records"] as ReadonlyArray<Obj> | undefined) ?? [];
+    const typed = path.resolve(word);
+    // The core keeps where the folder really is, past any link to it.
+    const real = yield* Effect.sync(() => {
+      try {
+        return fs.realpathSync.native(typed);
+      } catch {
+        return typed;
+      }
+    });
+    const by = (is: (f: Obj) => boolean) => {
+      const those = folders.filter(is);
+      return those.length === 1 ? (those[0]!["ref"] as Obj) : undefined;
+    };
+    return (
+      by((f) => f["path"] === typed || f["path"] === real) ??
+      by((f) => f["message"] === word) ??
+      ({ _tag: "own_folder", id: word } as Obj)
+    );
+  });
 
 // A ref of several fields: its flags give any of them, and the word the last
 // required field they leave, such as a page's address or the words typed
@@ -381,6 +408,11 @@ const actionsAt = (record: Obj, from: string | undefined): ReadonlyArray<Placed>
   return there.length > 0 || known ? there : undefined;
 };
 
+// A path as the core takes it: one under `~` as typed, since the core reads it
+// under its own home, which may not be this command's; any other made whole
+// against the folder this command runs in.
+const onCore = (p: string) => (/^~(?:[\\/]|$)/.test(p) ? p : path.resolve(p));
+
 // What an action's slots take from the flags: `--folder` and `--file`,
 // resolved against the working directory while the core is local, except a
 // folder the core takes as typed, such as a place, and a path under `~`,
@@ -412,10 +444,7 @@ const fillsFor = (
       ...(o.omit === undefined ? {} : { omit: o.omit.map(keyOf) }),
       ...(o.include === undefined ? {} : { include: o.include.map(keyOf) }),
     },
-    // A path under `~` goes as typed: the core reads it under its own
-    // home, which may not be this command's.  Any other is made whole
-    // against the folder this command runs in.
-    (p) => (/^~(?:[\\/]|$)/.test(p) ? p : path.resolve(p)),
+    onCore,
   );
   if (!("bad" in f)) return f;
   const b = f.bad;
@@ -474,6 +503,12 @@ interface Shelf {
   readonly sort: string;
   readonly line: (r: Obj) => string;
   readonly none: () => ReadonlyArray<string>;
+  /** A command of its own, over what the noun's others read a record by. */
+  readonly more: (a: {
+    readonly ref: Argument.Argument<Option.Option<string>>;
+    readonly refJson: Flag.Flag<Option.Option<string>>;
+    readonly pick: (input: Obj) => ReturnType<typeof refOf>;
+  }) => Built;
 }
 
 // What a type's noun has, for printing commands a user can run: its own
@@ -520,10 +555,17 @@ const verbOf = (t: TypeInfo, code: string) => {
     t.actions.some((a) => a.code !== code && kebab(a.code) === short);
   return taken ? kebab(code) : short;
 };
-// The actions whose command this CLI builds itself, by noun: a profile's
-// place in the list, which no record offers, is `move` (`moveCommand`).
+// The actions whose verb isn't their code's: a profile's place in the list,
+// which no record offers and whose command this CLI builds itself, is `move`
+// (`moveCommand`).
 const specialVerbs: { readonly [type: string]: { readonly [code: string]: string } } = {
   profile: { place_profile: "move" },
+  own_folder: {
+    sync_folder: "sync",
+    stop_sync: "stop",
+    forget_not_found: "forget",
+    remove_folder: "take-out",
+  },
 };
 // A result's actions that make no download.  Any other, a newer core's
 // included, is taken as an add of the result, whose command also takes the
@@ -1777,7 +1819,18 @@ const commandsFor = (view: SchemaView, t: TypeInfo, shelf?: Shelf) => {
           Effect.gen(function* () {
             const i = input as Obj;
             const w = yield* Wording;
-            const typed = yield* withSet(flags.values(i), i);
+            const given = yield* withSet(flags.values(i), i);
+            const folders = given["inFolder"];
+            const typed = !Array.isArray(folders)
+              ? given
+              : {
+                  ...given,
+                  inFolder: yield* Effect.forEach(folders, (f) =>
+                    typeof f === "string"
+                      ? Effect.map(folderRef(f), (ref) => ref["id"])
+                      : Effect.succeed(f),
+                  ),
+                };
             const task = Option.getOrUndefined(
               (i["task"] as Option.Option<string> | undefined) ?? Option.none(),
             );
@@ -1830,15 +1883,26 @@ const commandsFor = (view: SchemaView, t: TypeInfo, shelf?: Shelf) => {
             // A sign-in's line says why its site is listed, as Sites does,
             // its site's own profile included; an empty list of the sites
             // you set says so and how to see every site.
-            const signIns =
+            const ofType =
               t.type === "signin" && json["_tag"] === "records" && !(yield* Json)
                 ? yield* signInLines(json, where, w)
-                : shelf === undefined
-                  ? undefined
-                  : {
-                      of: shelf.line,
-                      ...(Object.keys(where).length === 0 ? { none: shelf.none() } : {}),
-                    };
+                : t.type === "own_folder"
+                  ? {
+                      of: (r: Obj) => `${String(r["path"])}  (${folderFacts(r, w)})`,
+                      ...(Object.keys(where).length === 0
+                        ? {
+                            none: [
+                              say("tree.folderEmpty", { command: "arroxy folder add ~/Movies" }),
+                            ],
+                          }
+                        : {}),
+                    }
+                  : shelf === undefined
+                    ? undefined
+                    : {
+                        of: shelf.line,
+                        ...(Object.keys(where).length === 0 ? { none: shelf.none() } : {}),
+                      };
             // Counts by trouble say each in one of its tasks' words.
             const troubles =
               json["_tag"] === "groups" && countBy.includes("trouble") && !(yield* Json)
@@ -1848,7 +1912,7 @@ const commandsFor = (view: SchemaView, t: TypeInfo, shelf?: Shelf) => {
               ((json["records"] ?? json["groups"]) as ReadonlyArray<unknown> | undefined)
                 ?.length === 0;
             const lines: PageLines = {
-              ...signIns,
+              ...ofType,
               several: Array.isArray(where["result"]) && where["result"].length > 1,
               hits: (result, transcript) =>
                 listOf(view)({
@@ -2311,6 +2375,8 @@ const commandsFor = (view: SchemaView, t: TypeInfo, shelf?: Shelf) => {
   if (t.type === "feedback") commands.push(feedbackSend);
   // A vote names a feature or a language, which `feature` and `language` take.
   if (t.type === "vote") commands.push(voteFeature, voteLanguage);
+  if (t.type === "own_folder") commands.push(folderAdd);
+  if (shelf !== undefined) commands.push(shelf.more({ ref: refArg, refJson: refFlag, pick }));
   // The import's answer names groups and profiles, which `bring` takes.
   if (t.type === "import") commands.push(importBring);
   const own = ownSubcommands(t);
@@ -2678,6 +2744,33 @@ const helpOf = (message: string) => {
   return help.charAt(0).toUpperCase() + help.slice(1);
 };
 
+// `folder add`: each folder shows in the Library as it is read.
+const folderAdd = Command.make(
+  "add",
+  {
+    folders: Argument.String("folder").pipe(
+      Argument.withDescription("A folder of videos or music, or several"),
+      Argument.atLeast(1),
+    ),
+  },
+  ({ folders }) =>
+    Effect.gen(function* () {
+      const batch = folders.map((f) => ({
+        ref: { _tag: "own_folder" },
+        patch: { path: onCore(f) },
+      }));
+      yield* reportWrite(yield* send({ _tag: "edit", batch }));
+    }).pipe(Effect.catchTag("Refused", refused)),
+).pipe(
+  Command.withDescription(
+    "Add a folder you already have to the Library, its folders included; Arroxy reads it and changes nothing in it",
+  ),
+  Command.withExamples([
+    { command: "arroxy folder add ~/Movies", description: "Show what is in ~/Movies" },
+    { command: "arroxy folder list", description: "See how far Arroxy has read it" },
+  ]),
+);
+
 // `profile move`: the profile's `place` in the one list, beside another
 // profile or at an end, written at the revision it was read at.
 const moveCommand = (
@@ -2762,7 +2855,7 @@ const listOf = (view: SchemaView, noun?: string) => (of: Obj) => {
   const type = view.types.find((x) => x.type === of["_tag"]);
   return commandLine([
     "arroxy",
-    noun ?? nounOf(String(of["_tag"])),
+    (of["_tag"] === "item" ? noun : undefined) ?? nounOf(String(of["_tag"])),
     "list",
     ...targetWords(of, fieldFlags(type?.filters ?? [], listFixed)),
   ]);
@@ -2821,6 +2914,23 @@ const lyricsLines = (r: Obj): ReadonlyArray<string> =>
       ? `${lengthText(Math.floor(l["at"] / 1000) * 1000).padStart(5)}  ${String(l["text"])}`.trimEnd()
       : String(l["text"]),
   );
+
+// How a folder of the person's own stands: how many files it has, then what
+// goes on with it or what its last sync found.
+const folderFacts = (f: Obj, w: Wording): string =>
+  [say("tree.folderFiles", { count: Number(f["files"]) }), ...w.folder(f)].join(" · ");
+const folderLines = (r: Obj, w: Wording): ReadonlyArray<string> => {
+  const { unread = [], drives = [] } = (r["trouble"] as Obj | undefined) ?? {};
+  const parts = (key: string, those: unknown) =>
+    (those as ReadonlyArray<string>).map((folder) => `  ${say(key, { folder })}`);
+  return [
+    `  ${String(r["path"])}`,
+    `  ${folderFacts(r, w)}`,
+    ...parts("tree.folderUnread", unread),
+    ...parts("tree.folderDrive", drives),
+    `  ${commandLine(["arroxy", "library", "list", "--in-folder", ...refWords(r["ref"] as Obj)])}`,
+  ];
+};
 
 const recordText = (
   noun: string,
@@ -2889,7 +2999,9 @@ const recordText = (
   if (hint !== undefined) lines.push(`  ${hint}`);
   const state = stateOf(r);
   // Cookies that may be a visit's alone are called no sign-in: its message says what they are.
-  if (state.name !== undefined && r["maybeVisit"] !== true) lines.push(`  state: ${state.name}`);
+  if (r["_tag"] === "own_folder") lines.push(...folderLines(r, w));
+  else if (state.name !== undefined && r["maybeVisit"] !== true)
+    lines.push(`  state: ${state.name}`);
   if (typeof r["want"] === "string") lines.push(`  want: ${r["want"]}`);
   // What it offers isn't known yet, so its actions below may change.
   if (r["pending"] === true)
@@ -3048,15 +3160,25 @@ const recordText = (
           `  ${w.value("Kind", String(g["kind"]))}: ${w.value("RecordedState", at, stateWords(at))}  (arroxy result ${verb} ${refText(x)})`,
         );
       }
-    const list = r["list"] as Obj | undefined;
-    const tallies = ((list?.["completeness"] as ReadonlyArray<Obj> | undefined) ?? []).map(
+    for (const f of (r["found"] as ReadonlyArray<Obj> | undefined) ?? []) {
+      const at = f["readable"] === false ? "unreadable" : String(f["state"]);
+      lines.push(
+        `  ${say("tree.foundFile", { kind: w.value("Kind", String(f["kind"])), path: String(f["path"]), state: at })}${at === "present" ? `  (${commandLine(["arroxy", "library", "open", ...refWords(r["ref"] as Obj)])})` : ""}`,
+        ...transcriptLines(f, w).map((l) => `  ${l}`),
+        ...(f["transcripts"] === undefined
+          ? []
+          : [`    ${list({ _tag: "passage", where: { result: [(f["ref"] as Obj)["id"]] } })}`]),
+      );
+    }
+    const holds = r["list"] as Obj | undefined;
+    const tallies = ((holds?.["completeness"] as ReadonlyArray<Obj> | undefined) ?? []).map(
       (c) => c["completeness"] as Obj,
     );
     const total = (k: string) =>
       tallies.reduce((n, c) => n + Number((c[k] as Obj | undefined)?.["count"] ?? 0), 0);
     if (total("kept") > 0)
       lines.push(`  ${say("tree.itemHas", { have: total("have"), kept: total("kept") })}`);
-    for (const f of (list?.["folders"] as ReadonlyArray<Obj> | undefined) ?? [])
+    for (const f of (holds?.["folders"] as ReadonlyArray<Obj> | undefined) ?? [])
       lines.push(`  ${say("tree.itemFolder", { folder: String(f["folder"]) })}`);
   }
   // Each field and choice by its flag's name, which sets it, and its value
@@ -3668,7 +3790,12 @@ const pageText = (
     return [
       row,
       ...(hint === undefined ? [] : [`  ${hint}`]),
-      ...(lines?.hits === undefined ? [] : hitLines(r, lines.hits)),
+      ...(lines?.hits === undefined
+        ? []
+        : // A thing's files each say where they do.
+          [r, ...((r["said"] as ReadonlyArray<Obj> | undefined) ?? [])].flatMap((x) =>
+            hitLines({ ...x, ref: x["ref"] ?? x["result"] ?? x["found"] }, lines.hits!),
+          )),
     ].join("\n");
   };
   const out =
@@ -3761,4 +3888,32 @@ const library: Shelf = {
     return facts.length === 0 ? name : `${name}  (${facts.join(", ")})`;
   },
   none: () => [say("tree.libraryEmpty")],
+  // A thing's file, whichever has it: a download's, or one in a folder of the
+  // person's own.
+  more: ({ ref, refJson, pick }) =>
+    Command.make("open", { ref, refJson }, (input) =>
+      Effect.gen(function* () {
+        const of = yield* pick(input as Obj);
+        const record = yield* send({ _tag: "get", ref: of });
+        if (record["_tag"] === "absent") {
+          yield* emit("record", record, () => absentText("library", record, true));
+          return yield* new Exit({ code: exitCodes.failed });
+        }
+        const list = (key: string) => (record[key] as ReadonlyArray<Obj> | undefined) ?? [];
+        const files = [
+          ...list("results").flatMap((g) =>
+            (g["results"] as ReadonlyArray<Obj>).map((x) => ({ state: g["state"], ref: x })),
+          ),
+          ...list("found").map((f) => ({ state: f["state"], ref: f["ref"] as Obj })),
+        ];
+        const file = files.find((f) => f.state === "present");
+        if (file === undefined) {
+          yield* emit("error", { code: "no_file" }, () => say("tree.nothingToOpen"));
+          return yield* new Exit({ code: exitCodes.failed });
+        }
+        yield* reportWrite(
+          yield* send({ _tag: "edit", batch: [{ ref: file.ref, patch: { open: true } }] }),
+        );
+      }).pipe(Effect.catchTag("Refused", refused)),
+    ).pipe(Command.withDescription("Open its file in the app this computer opens such files with")),
 };

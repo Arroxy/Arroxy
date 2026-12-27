@@ -46,6 +46,7 @@ import {
   formatTime,
   timeParams,
 } from "@arroxy/client/format";
+import { folderStanding } from "@arroxy/client/ownFolder";
 import {
   bytesText,
   queueLineText,
@@ -130,6 +131,8 @@ export type Wording = {
   readonly measures: (choice: string, value: unknown) => string | undefined;
   /** What the file a task's link leads straight to is (`fileFacts`), in one line; none for any other download. */
   readonly file: (task: Obj) => string | undefined;
+  /** How a folder of the person's own stands (`folderStanding`), a few words each. */
+  readonly folder: (folder: Obj) => ReadonlyArray<string>;
   /** The core's sites and tools, catalog first. */
   readonly name: Namer;
   /** The import from old Arroxy's report, one line each (`importedText`). */
@@ -219,6 +222,10 @@ export const wordingOf = (
   };
   return {
     code: (kind, c) => text(en, kind, c, timeParams(language(), Date.now(), c.params), named()),
+    folder: (f) =>
+      folderStanding(en, f as unknown as Parameters<typeof folderStanding>[1], (iso) =>
+        formatTime(language(), iso, Date.now()),
+      ).map((x) => x.text),
     skip: (s) => skipText(en, s, named()),
     file: (task) =>
       fileFacts(

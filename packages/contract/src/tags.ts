@@ -30,7 +30,8 @@ export const tagMessages: { readonly [tag: string]: string } = {
   signin: "A site's sign-in",
   site: "A site's own settings, such as the profile its links get",
   device: "A device",
-  own_folder: "A folder of the person's own in the Library",
+  own_folder:
+    "A folder of the person's own in the Library; an edit of one with no id, its patch a path, adds it",
   found_file: "A file in a folder of the person's own",
   schema: "The contract this core serves",
   thumbnail: "An item's thumbnail",

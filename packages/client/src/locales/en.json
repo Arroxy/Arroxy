@@ -866,6 +866,24 @@
     "arroxys_own": "One of Arroxy's own folders",
     "too_big": "The file is too big for its drive"
   },
+  "own_folder": {
+    "looking": "Looking for changes…",
+    "first": "Reading… you can use Arroxy meanwhile",
+    "reading": "{count, plural, one {Reading, # file left} other {Reading, # files left}}",
+    "subtitles": "{count, plural, one {Reading the subtitles of # file} other {Reading the subtitles of # files}}",
+    "subtitlesLeft": "{count, plural, one {Subtitles of # file not read yet} other {Subtitles of # files not read yet}}",
+    "stopped": "Stopped. Sync goes on from there",
+    "away": "Drive not connected",
+    "gone": "This folder isn't there",
+    "failed": "Couldn't be read. Sync tries again",
+    "unseen": "{count, plural, one {# folder in it couldn't be read} other {# folders in it couldn't be read}}",
+    "drives": "{count, plural, one {# other drive in it left out} other {# other drives in it left out}}",
+    "synced": "Synced {when}",
+    "new": "{count, plural, one {# new} other {# new}}",
+    "nothingNew": "nothing new",
+    "notFound": "{count, plural, one {# not found} other {# not found}}",
+    "unreadable": "{count, plural, one {# couldn't be read} other {# couldn't be read}}"
+  },
   "if_stopped": {
     "checks_stop": "{count, plural, one {# subscription stops being checked until Arroxy runs again} other {# subscriptions stop being checked until Arroxy runs again}}",
     "live_gap": "{count, plural, one {# live recording will have a gap} other {# live recordings will have a gap}}",
@@ -1587,7 +1605,8 @@
     },
     "TranscriptSource": {
       "uploaded": "the uploader's captions",
-      "automatic": "the site's automatic captions"
+      "automatic": "the site's automatic captions",
+      "file": "the file's own subtitles"
     },
     "TranscriptMissing": {
       "no_captions": "the site has no captions for this item",
@@ -2061,7 +2080,13 @@
       "noMatch": "No {words} matches",
       "itemFolder": "in {folder}",
       "itemHas": "has {have, number} of the {kept, number} you chose",
+      "foundFile": "{kind} in your folder: {path}{state, select, not_found { (not found)} offline { (its drive is not connected)} unreadable { (couldn't be read)} other {}}",
+      "nothingToOpen": "No file of it is here to open",
       "libraryEmpty": "Nothing here yet: what you download shows here",
+      "folderEmpty": "No folders of your own yet. Add one of videos or music you already have: {command}",
+      "folderFiles": "{count, plural, one {# file} other {# files}}",
+      "folderUnread": "couldn't read {folder}",
+      "folderDrive": "left out {folder}: it is a drive of its own; add it by itself",
       "libraryHolds": "{count, plural, one {# in it} other {# in it}}",
       "libraryTakenOut": "{count, plural, one {# taken out} other {# taken out}}",
       "trashGoes": "{count, plural, =0 {Nothing of it would go to the trash} one {# file would go to the trash} other {# files would go to the trash}}",
@@ -2438,7 +2463,8 @@
       "updateMove": "{intro, select, no {} other {Version {version} is out. }}To update, move Arroxy to the Applications folder on the computer Arroxy runs on, then open it from there.",
       "updateDownload": "{intro, select, no {} other {Version {version} is out. }}To update, download it from {link}",
       "updateOther": "{intro, select, no {} other {Version {version} is out. }}{how}",
-      "updatePortable": "{state, select, downloading {Version {version} is downloading.} ready {The installer for version {version} is downloaded. To install it, restart Arroxy from its own window.} saved {Arroxy {version} is in the Downloads folder of the computer Arroxy runs on. Open it there, then delete the old file.} other {{intro, select, no {} other {Version {version} is out. }}The portable version doesn't update itself. Switch to the installed version, or download the new file.}}"
+      "updatePortable": "{state, select, downloading {Version {version} is downloading.} ready {The installer for version {version} is downloaded. To install it, restart Arroxy from its own window.} saved {Arroxy {version} is in the Downloads folder of the computer Arroxy runs on. Open it there, then delete the old file.} other {{intro, select, no {} other {Version {version} is out. }}The portable version doesn't update itself. Switch to the installed version, or download the new file.}}",
+      "folderFilesStay": "The Library no longer shows it; its files stay where they are"
     },
     "follow": {
       "stateCount": "{count} {state}",
