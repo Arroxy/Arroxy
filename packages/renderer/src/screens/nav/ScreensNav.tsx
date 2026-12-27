@@ -1,9 +1,17 @@
 // The sidebar's top and its screens: the mascot and Arroxy's name, each
 // screen with its count, then the Coming group; and Settings, which the
-// sidebar's foot holds.  The window draws them, and so does first start's
-// demonstration, which shows the window as the user will see it.  Both sit
-// inside a SidebarProvider.
-import { Bot, Compass, Download, KeyRound, Settings, SlidersHorizontal } from "lucide-react";
+// sidebar's foot holds with What Arroxy can do.  The window draws them, and
+// so do the demonstrations, which show the window as the user will see it.
+// Both sit inside a SidebarProvider.
+import {
+  Bot,
+  Compass,
+  Download,
+  KeyRound,
+  Lightbulb,
+  Settings,
+  SlidersHorizontal,
+} from "lucide-react";
 import { Mascot } from "@/components/mascot";
 import {
   SidebarContent,
@@ -100,6 +108,24 @@ export function ScreensNav({
         <ComingNav screen={screen} at={at} go={go} />
       </SidebarContent>
     </>
+  );
+}
+
+/** The entry of What Arroxy can do, in the sidebar's foot. */
+export function CanDoEntry({ active, onClick }: { active: boolean; onClick: () => void }) {
+  const x = useText();
+  return (
+    <SidebarMenuItem>
+      <SidebarMenuButton
+        isActive={active}
+        className="data-active:text-sidebar-primary"
+        onClick={onClick}
+        tooltip={x.t("nav.canDo")}
+      >
+        <Lightbulb aria-hidden />
+        <span>{x.t("nav.canDo")}</span>
+      </SidebarMenuButton>
+    </SidebarMenuItem>
   );
 }
 

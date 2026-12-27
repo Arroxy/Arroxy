@@ -297,7 +297,7 @@ function useClearing(p: Picked): string {
  * the mascot greets with a wave where the whole list is empty; not beside
  * Explore's page.
  */
-function NoDownloads({
+export function NoDownloads({
   picked,
   refused,
   pasted,

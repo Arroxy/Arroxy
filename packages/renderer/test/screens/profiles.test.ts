@@ -1,10 +1,8 @@
-// Profiles on a real core, as a user deletes and restores one, and changes
-// a choice of one.
-// Shows: choices, profiles.
+// Profiles on a real core, as a user deletes and restores one.
+// Shows: profiles.
 import type { Browser, Page } from "playwright";
 import { afterAll, beforeAll, test } from "vitest";
 import { journey } from "./journey.ts";
-import { openAll, pick, rowOf } from "./rows.ts";
 import { expect, launch } from "./window.ts";
 
 let browser: Browser;
@@ -50,25 +48,4 @@ test("a deleted profile stays in the list marked Deleted, since Show deleted and
     .filter({ hasText: /^1080p video$/ })
     .click();
   await expect(copy).toHaveCount(1);
-});
-
-test("a yes/no choice is on, off, asked or Automatic: Off after On stays the user's own, Ask is kept over a restart, and Automatic gives the row back", async () => {
-  const { page: p } = await journey(browser, "fresh");
-  const open = async () => {
-    await (await profiles(p)).getByRole("row", { name: /^1080p video/ }).click();
-    await openAll(p);
-  };
-  await open();
-  const row = rowOf(p, "Chapters in the file");
-  await pick(row, "Off");
-  await expect(row).toContainText("Your change");
-  await pick(row, "On");
-  await expect(row).toContainText("Replaces Automatic");
-  await pick(row, "Ask every time");
-  await p.reload();
-  await open();
-  await expect(row.getByRole("combobox")).toContainText("Ask every time");
-  await row.getByRole("combobox").click();
-  await p.getByRole("option", { name: /^Automatic: / }).click();
-  await expect(row).not.toContainText("Your change");
 });

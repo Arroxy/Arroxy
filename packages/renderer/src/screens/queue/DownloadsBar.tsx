@@ -43,6 +43,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { sleepWaitsText } from "@arroxy/client/status";
+import { useLanding } from "@/view/nav";
 import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { type Action, type Queue, type Task, useCountsOnce, useMatches } from "@/store";
@@ -132,6 +133,8 @@ export function DownloadsBar({
   const x = useText();
   const label = useActionText();
   const act = useAct();
+  const [more, setMore] = useState(false);
+  useLanding("more", () => setMore(true));
   // Sleep when done as the core offers it: on, off or, with neither, why not.
   const sleepOn = queue?.actions.find((a) => a.code === "sleep_when_done");
   const sleepOff = queue?.actions.find((a) => a.code === "dont_sleep");
@@ -330,7 +333,7 @@ export function DownloadsBar({
               <Moon aria-hidden />
             </Hinted>
           ) : null}
-          <DropdownMenu>
+          <DropdownMenu open={more} onOpenChange={setMore}>
             <DropdownMenuTrigger
               render={
                 <Button

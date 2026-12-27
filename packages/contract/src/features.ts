@@ -20,3 +20,4 @@ export const Feature = enumOf("Feature", {
   transcript: "Read a video's words",
   change: "Cut or convert a file",
 });
+export type Feature = (typeof Feature.strict)["Type"];

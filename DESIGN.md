@@ -665,6 +665,13 @@ First start offers it once, as a line of its own, "Want Arroxy in {language}?", 
 Either way: the same first question and "Don't ask again", "Noted" for a few seconds in its place, then "Asked", with no count.
 Why: products that promise nothing look dead, and the entry is shown to excite users, so it stays below what works and never competes with it.
 
+**What Arroxy can do is where a person looks for what they don't know to ask for.**
+Its entry, a light bulb, stands at the sidebar's foot over the line that sets off Settings and what comes and goes beside it (a figure, an offer, an update), so its place never moves.
+It has no count and no dot: it is there when wanted and never asks for attention.
+The page lists the features in groups named by what the person wants, not by where they are in the app; beside the list the picked one has its loop, one or two sentences and one button, which goes to the place where it is used, its field focused or its row marked.
+Where the page has no room for both (under 45 rem), a feature unfolds under its own row.
+Smaller features stand under And more as buttons alone: a loop for each would bury the ones that need showing.
+
 **Sleep when done sits under More, with a moon on the line while it is on, and its last minute is a bar on every screen.**
 Under More it is an item with a check, and where the core doesn't offer it, dimmed with why under its name.
 The moon's hint says what it still waits for, and pressing it turns Sleep when done off.
@@ -1032,14 +1039,17 @@ On glass, a scrollbar that lies on the light or the sky itself has a panel's gro
 
 Motion says what is happening: that something changed (a popover opening, a row arriving, a bar filling), or that something goes on by itself where the screen would otherwise stand still.
 What says neither stays still: a control, a list or a pane doesn't move as it loads and doesn't bounce.
-So three things play by themselves, each because a still picture says it worse:
+So four things play by themselves, each because a still picture says it worse:
 
 - First start's demonstration of the everyday job shows how a link becomes a download, in a 10 s loop of opacity, transform, size, colour and filter.
+- What Arroxy can do shows how each feature is used in a loop of 8 to 15 s: the pointer, the menus, the side panes and the downloads of a window drawn by the app's own parts, its menus and panes too, so a loop changes as they do (`src/screens/canDo/scenes.tsx`).
+  Explore's toolbar and the frame round a pane are copies, as the app's own need a live page or the core, and a test compares the toolbar with the app's.
+  Only the picked feature's loop runs.
 - The mascot in a download's wait for its site (Components, The mascot) shows that Arroxy hasn't given up, over a wait that can last for hours: he naps, waits at the door or ticks a box, and acts out each new try.
 - The mascot waves once, for 2.5 s, where Arroxy meets the person: as first start opens, on its welcome or on the question of what comes over from an earlier Arroxy, and on the empty Downloads the first time it shows after Arroxy opens.
   Everywhere else he stands still, since people read, choose or work beside him.
 
-All three play only while they can be seen, and under the system's reduced motion stand still in a pose that says the same.
+All four play only while they can be seen, and under the system's reduced motion stand still in a pose that says the same.
 What can stay open for hours also rests: the mascot in a wait plays for about half a minute, then once every half minute, since motion costs processor time for as long as it lasts.
 
 - State changes take 150 to 200 ms, easing out.

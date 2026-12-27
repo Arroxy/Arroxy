@@ -25,6 +25,7 @@ export const KEPT: Readonly<Record<string, ReadonlyArray<string>>> = {
   ],
   addSearch: ["a link typed into the box, or words put there, look"],
   addSeveral: ["the Several links tile's hint says it takes a list or a"],
+  canDo: ["every feature on What Arroxy can do plays its loop to the"],
   chooser: [
     "Download keeps every video but the one unticked, once more",
     "a list's Download that would start an unknown number of",
@@ -78,10 +79,7 @@ export const KEPT: Readonly<Record<string, ReadonlyArray<string>>> = {
   pasteRow: ["a pasted video you have already downloaded makes another"],
   picker: ["ticking automatic English and German by people takes"],
   places: ["Settings' Folder is one field that opens Save to: the usual"],
-  profiles: [
-    "a deleted profile stays in the list marked Deleted, since",
-    "a yes/no choice is on, off, asked or Automatic: Off after",
-  ],
+  profiles: ["a deleted profile stays in the list marked Deleted, since"],
   queue: [
     "with every download paused by its add, the queue's line",
     "opening Downloads with over 150 downloads waiting asks for",

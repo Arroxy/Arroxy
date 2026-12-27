@@ -240,7 +240,10 @@ export function SettingsScreen({
   // The row a link or Enter went to: scrolled to and marked once it shows,
   // then forgotten, which takes its mark away.
   const [jump, setJump] = useState<Jump | undefined>(() => {
-    const { setting: key, ask } = landing(open);
+    const { setting: key, ask, row, choice } = landing(open);
+    if (choice !== undefined) return { choice };
+    if (row !== undefined)
+      return { label: row === "hotkey" ? x.pref("hotkeyOn") : x.t("settings.cli") };
     if (ask !== undefined) return { label: x.t(`settings.asks.${ask}`) };
     const setting = key === undefined ? undefined : s.settings.find((r) => r.ref.key === key);
     return setting
@@ -248,7 +251,7 @@ export function SettingsScreen({
       : undefined;
   });
   // The choice it went to keeps its row while its page shows, even where it does nothing now.
-  const [led, setLed] = useState<string>();
+  const [led, setLed] = useState(() => landing(open).choice);
   const toChoice = (choice: string, page = pageOfChoice(choice)) => {
     pick(page);
     setLed(choice);

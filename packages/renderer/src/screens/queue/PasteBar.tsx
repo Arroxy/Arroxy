@@ -67,6 +67,7 @@ import { ChoiceEditor } from "@/screens/choices/ChoiceEditor";
 import { SaveOffer } from "@/screens/choices/SaveOffer";
 import { useMakeDefault } from "@/view/makeDefault";
 import { usePastePane } from "@/screens/queue/pastePane";
+import { useLanding } from "@/view/nav";
 import { SeveralLinksPane } from "@/screens/queue/SeveralLinks";
 import { readFiles, withFiles } from "@/view/several";
 import {
@@ -176,6 +177,12 @@ export function PasteBar({
   const act = useAct();
   const actionText = useActionText();
   const side = usePastePane();
+  useLanding("box", () => {
+    // Several links' own box takes the focus as it is drawn; what it holds stays for its next opening.
+    side.hide("several");
+    ref.current?.focus();
+  });
+  useLanding("several", () => side.show("several"));
   // What the work left for the bar meanwhile: the side pane, focus, Choose first's tasks.
   useAddFlowPane(side, ref, onChoose, pressing);
   // A pasted link's Download in the pane waits while the bar's change is on its way, or refused.

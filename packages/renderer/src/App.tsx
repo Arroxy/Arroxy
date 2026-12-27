@@ -27,12 +27,9 @@ import {
 } from "@/components/ui/sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { DirectionProvider } from "@base-ui/react/direction-provider";
-import { Mark } from "@/components/hint";
-import { Spinner } from "@/components/ui/spinner";
 import { Toaster } from "@/components/ui/sonner";
 import type { PaneShown } from "@/components/pane";
 import { paneMin, Split } from "@/components/split";
-import { Bar } from "@/components/task-bits";
 import { EditPane } from "@/screens/profiles/EditPane";
 import { useEditHost } from "@/screens/profiles/useEditHost";
 import { EditLayerCtx } from "@/view/editLayer";
@@ -47,7 +44,8 @@ import { SettingsScreen } from "@/screens/settings/SettingsScreen";
 import { SignInsScreen } from "@/screens/signins/SignInsScreen";
 import { pageMin } from "@/screens/explore/DownloadsPanel";
 import { ExploreScreen } from "@/screens/explore/ExploreScreen";
-import { ScreensNav, SettingsEntry } from "@/screens/nav/ScreensNav";
+import { QueueFigure } from "@/screens/nav/QueueFigure";
+import { CanDoEntry, ScreensNav, SettingsEntry } from "@/screens/nav/ScreensNav";
 import { AgentsScreen } from "@/screens/agents/AgentsScreen";
 import { ComingPage } from "@/screens/coming/ComingPage";
 import { bridge } from "@/live/bridge";
@@ -69,7 +67,6 @@ import { paneName } from "@/screens/details/paneName";
 import { useAct, useActionText } from "@/view/action";
 import { PickProvider } from "@/view/pick";
 import { PinsProvider } from "@/view/pins";
-import { bytesText } from "@/view/task";
 import { SaidLines, ToastPlace, toastDuration } from "@/view/said";
 import { LAYER_PAD, ToastButtonRow } from "@/components/toast-parts";
 import { useLineText } from "@/view/refused";
@@ -80,6 +77,7 @@ import {
   FeedbackCtx,
   GoBackPaneCtx,
   GoCtx,
+  LandedCtx,
   ImportPaneCtx,
   NotesPaneCtx,
   ActionPaneCtx,
@@ -87,6 +85,7 @@ import {
   ScreenCtx,
   shownKey,
   type Screen,
+  UncoverCtx,
 } from "@/view/nav";
 import { MainFeet, useMainEdgeWidth, useMainFootHeight } from "@/components/main-foot";
 import { useMenu } from "@/useMenu";
@@ -99,6 +98,11 @@ import { SleepBar } from "@/components/sleep-bar";
 import { UpdateBar, UpdateItem } from "@/components/update-bar";
 import { TopArea, TopStrip } from "@/view/topRow";
 import { useCommandKeys } from "@/commands/dispatch";
+
+/** Reads the queue here, so that a change of its figure draws nothing else of the window. */
+function SidebarFigure() {
+  return <QueueFigure queue={useStore().queue} />;
+}
 
 export function App() {
   // The dev renderer's state gallery: every startup state and the tray menu's.
@@ -204,86 +208,6 @@ function FirstStartWindow({ children }: { children: ReactNode }) {
   );
 }
 
-/**
- * The queue's one figure: what is left and about how long, while anything
- * runs.  Its words say what the queue does, as the core says it (`waiting`):
- * Paused while the queue is paused or all that is left is, by Pause
- * downloads or by its own button, the sizes alone while all that is left
- * waits and some of it on you, Finishing with their size alone once
- * nothing is left to download, and Downloading otherwise; then the downloads' sizes,
- * and how many it leaves out for theirs.  How long is left has a line of
- * its own, as the sidebar is too narrow for both.  Its bar says
- * how far the work is (`share`), which follows them.
- */
-function QueueFigure() {
-  const s = useStore();
-  const x = useText();
-  const p = s.queue.progress;
-  if (!p) return null;
-  const doing =
-    s.queue.want === "paused" || s.queue.waiting === "paused"
-      ? "paused"
-      : s.queue.waiting === "you"
-        ? undefined
-        : p.finishing
-          ? "finishing"
-          : "downloading";
-  const known = p.done !== undefined && p.total !== undefined && p.total > 0;
-  // A size stays in one piece where the narrow sidebar breaks the line.
-  const whole = (size: string) => size.replaceAll(" ", "\u00a0");
-  const figure = known
-    ? x.t("nav.figure", {
-        done: whole(x.bytes(p.done!)),
-        total: whole(bytesText(x, p.total!, p.estimate === true)),
-      })
-    : "";
-  const until = p.eta ? x.left(p.eta) : undefined;
-  const left = until === undefined ? undefined : x.t("code.status.timeLeft", { left: until });
-  const said = !known
-    ? x.t("nav.figureUnknown")
-    : doing === undefined
-      ? figure
-      : doing === "finishing"
-        ? x.t("nav.figureFinishing", {
-            size: whole(bytesText(x, p.total!, p.estimate === true)),
-          })
-        : x.t(doing === "paused" ? "nav.figurePaused" : "nav.figureDownloading", { figure });
-  // The downloads it leaves out for their sizes, as the core counts them.
-  const text =
-    known && s.queue.unsized !== undefined
-      ? x.t("nav.figureUnsized", { figure: said, count: s.queue.unsized })
-      : said;
-  const bar = known ? (
-    <Bar
-      ratio={p.share ?? p.done! / p.total!}
-      tone={doing === "paused" ? "paused" : "running"}
-      label={x.t("nav.figureLabel")}
-    />
-  ) : null;
-  return (
-    <>
-      <div className="flex flex-col gap-1.5 px-2 pb-1 group-data-[collapsible=icon]:hidden">
-        {/* Japanese breaks between words, not inside one, in so narrow a line. */}
-        <span className="text-xs text-pretty text-muted-foreground tabular-nums [word-break:auto-phrase]">
-          {text}
-        </span>
-        {left ? (
-          <span className="text-xs text-pretty text-muted-foreground tabular-nums">{left}</span>
-        ) : null}
-        {bar}
-      </div>
-      {/* Collapsed, the bar alone, its words in its hint. */}
-      <Mark
-        hint={left ? `${text} · ${left}` : text}
-        side="inline-end"
-        className="hidden px-1 py-2 group-data-[collapsible=icon]:block"
-      >
-        {bar ?? <Spinner className="mx-auto size-3.5 text-muted-foreground" aria-hidden />}
-      </Mark>
-    </>
-  );
-}
-
 function Window() {
   useCommandKeys();
   const [screen, setScreen] = useState<Screen>("queue");
@@ -297,6 +221,8 @@ function Window() {
     setScreen(to);
     setVisit((v) => v + 1);
   }, []);
+  // oxlint-disable-next-line react-hooks/exhaustive-deps -- a new one for each go, also to the same place
+  const landed = useMemo(() => ({ at }), [at, visit]);
   // Whether Explore's page shows, the toasts then over it (ToastPlace).
   const [over, setOver] = useState(false);
   const s = useStore();
@@ -313,25 +239,30 @@ function Window() {
       ) : (
         <GoCtx.Provider value={go}>
           <ScreenCtx.Provider value={screen}>
-            {/* The add bar's work outlives Downloads and a reconnect: above both. */}
-            <AddFlowProvider here={screen === "queue"} goHere={() => go("queue")}>
-              <ToastPlace.Provider value={setOver}>
-                <Frame
-                  screen={screen}
-                  at={at}
-                  visit={visit}
-                  setScreen={go}
-                  over={over}
-                  notes={news}
-                />
-              </ToastPlace.Provider>
-            </AddFlowProvider>
+            <LandedCtx.Provider value={landed}>
+              {/* The add bar's work outlives Downloads and a reconnect: above both. */}
+              <AddFlowProvider here={screen === "queue"} goHere={() => go("queue")}>
+                <ToastPlace.Provider value={setOver}>
+                  <Frame
+                    screen={screen}
+                    at={at}
+                    visit={visit}
+                    setScreen={go}
+                    over={over}
+                    notes={news}
+                  />
+                </ToastPlace.Provider>
+              </AddFlowProvider>
+            </LandedCtx.Provider>
           </ScreenCtx.Provider>
         </GoCtx.Provider>
       )}
     </MainFeet>
   );
 }
+
+// Its loops draw parts of many screens, so its code loads when it first opens.
+const CanDoPage = lazy(() => import("@/screens/canDo/CanDoPage"));
 
 // A sidebar item.  The sidebar is never a sheet over the screen, so a pick
 // leaves it as it is.
@@ -581,6 +512,18 @@ function Frame({
     () => ({ open: feedbackOpen, show: openFeedback, offered }),
     [feedbackOpen, openFeedback, offered],
   );
+  // Closes whatever pane shows, for what is about to use the main area under it.
+  const uncover = useCallback(() => {
+    setSelected(undefined);
+    setSteps(undefined);
+    setPasteShows(undefined);
+    setFeedbackOpen(false);
+    setImportOpen(false);
+    setGoBackOpen(false);
+    setNotesOpen(false);
+    setActionShown(undefined);
+    dismissEdit();
+  }, [dismissEdit]);
   // The visit whose task the person has left since: coming back to that one is no new visit,
   // so no field of its details takes the focus again.
   const [left, setLeft] = useState<At>();
@@ -853,8 +796,14 @@ function Frame({
                       <ScreensNav screen={screen} at={at} go={setScreen} needs={s.queue.needsYou} />
                     </TopArea>
                     <SidebarFooter>
+                      <SidebarMenu>
+                        <CanDoEntry
+                          active={screen === "canDo"}
+                          onClick={() => setScreen("canDo")}
+                        />
+                      </SidebarMenu>
                       <SidebarSeparator />
-                      <QueueFigure />
+                      <SidebarFigure />
                       <SidebarAsk />
                       <SidebarMenu>
                         {offered ? (
@@ -927,7 +876,9 @@ function Frame({
                                 {...(screen === "queue" ? {} : { at: JSON.stringify(at) })}
                               >
                                 {screen === "queue" ? (
-                                  <QueueScreen selected={selected} onSelect={select} />
+                                  <UncoverCtx.Provider value={uncover}>
+                                    <QueueScreen selected={selected} onSelect={select} />
+                                  </UncoverCtx.Provider>
                                 ) : screen === "profiles" ? (
                                   <ProfilesScreen key={at.profile} at={at.profile} />
                                 ) : screen === "signIns" ? (
@@ -952,6 +903,14 @@ function Frame({
                                   />
                                 ) : screen === "agents" ? (
                                   <AgentsScreen />
+                                ) : screen === "canDo" ? (
+                                  <Suspense fallback={null}>
+                                    <CanDoPage
+                                      // Asked for a feature again, it opens there again.
+                                      key={at.feature && `${at.feature} ${visit}`}
+                                      at={at.feature}
+                                    />
+                                  </Suspense>
                                 ) : screen === "coming" ? (
                                   <ComingPage
                                     key={`${at.coming}${at.ask === true ? ` asking ${visit}` : ""}`}

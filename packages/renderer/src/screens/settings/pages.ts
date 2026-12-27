@@ -151,12 +151,25 @@ export const parts: ReadonlyArray<
 export const pageOfChoice = (choice: string): Page =>
   parts.find((p) => p.rows.some((r) => r.key === rowOf(choice)))?.page ?? "video";
 
-/** Where a link into Settings lands: the page, and on it the core setting or the question it is about. */
+/** Where a link into Settings lands: the page, and on it the core setting, the question, the preference, the group or the default it is about. */
 export const landing = (
   at: SettingsAt | undefined,
-): { readonly page: Page; readonly setting?: string; readonly ask?: "vote" } => {
+): {
+  readonly page: Page;
+  readonly setting?: string;
+  readonly ask?: "vote";
+  readonly row?: "hotkey" | "command";
+  readonly choice?: string;
+} => {
   if (at === undefined) return { page: "appearance" };
-  if (at === "about" || at === "updates" || at === "links") return { page: at };
+  if (at === "about" || at === "updates" || at === "links" || at === "appearance")
+    return { page: at };
+  if (at === "speed") return { page: at, setting: "speed_limit" };
+  if (at === "hotkey" || at === "command") return { page: "computer", row: at };
+  if (at.startsWith("choice.")) {
+    const choice = at.slice("choice.".length);
+    return { page: pageOfChoice(choice), choice };
+  }
   if (at === "asks.vote") return { page: "computer", ask: "vote" };
   if (at === "route") return { page: "network", setting: "route" };
   if (at === "encoders") return { page: "converting", setting: "encoder" };

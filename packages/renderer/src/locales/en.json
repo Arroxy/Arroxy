@@ -22,7 +22,8 @@
     "coming": "Coming soon",
     "figureDownloading": "Downloading · {figure}",
     "figureFinishing": "Finishing · {size}",
-    "figurePaused": "Paused · {figure}"
+    "figurePaused": "Paused · {figure}",
+    "canDo": "What Arroxy can do"
   },
   "agents": {
     "title": "MCP server",
@@ -2768,6 +2769,106 @@
       "body": "Sign in to a cloud drive you use, pick files or whole folders, and Arroxy downloads them to your computer.",
       "point1": "Only from your drive to your computer; Arroxy changes nothing on the drive",
       "point2": "You can sign out of a drive at any time, and the files you downloaded stay"
+    }
+  },
+  "canDo": {
+    "file": {
+      "name": "Nearly any file",
+      "what": "Apps, ZIP archives, disk images, documents: if a link leads to a file, Arroxy can usually download it. If your internet drops, it carries on by itself."
+    },
+    "playlist": {
+      "name": "A whole playlist or channel",
+      "what": "Paste the link of a playlist or a channel. Take all of it, or pick the videos you want."
+    },
+    "several_links": {
+      "name": "Many links at once",
+      "what": "Press Several links and paste them all, or drop a text file with links in it."
+    },
+    "explore": {
+      "name": "Browse inside Arroxy",
+      "what": "Explore is a browser inside Arroxy. Right-click a video's link to download it without opening it."
+    },
+    "shortcut": {
+      "name": "From any app, with keys",
+      "what": "Copy a link anywhere and press the shortcut. The download starts, and you stay where you are."
+    },
+    "agent": {
+      "name": "Ask your AI agent",
+      "what": "Connect Claude, Codex or another agent, and ask in your own words. It downloads with Arroxy."
+    },
+    "sound": {
+      "name": "Only the sound",
+      "what": "Pick Audio only as the profile, and a video comes as a sound file."
+    },
+    "part": {
+      "name": "Only a part of a video",
+      "what": "Press Choose first, then set where the part starts and ends, or pick chapters."
+    },
+    "start_time": {
+      "name": "Start at night",
+      "what": "Press the arrow beside Download and set a time. Arroxy waits, then starts by itself."
+    },
+    "sleep": {
+      "name": "Sleep when done",
+      "what": "In Downloads, open More and turn on Sleep when done. After the last download, the computer goes to sleep."
+    },
+    "transcript": {
+      "name": "Read a video's words",
+      "what": "Open a finished download, then its Transcript tab. Read it, search in it, or copy it."
+    },
+    "change": {
+      "name": "Cut or convert a file",
+      "what": "Open the ⋯ menu of a finished video: Trim, Extract audio or Convert. You get a copy, and the video stays."
+    },
+    "group": {
+      "ways": "Ways to download",
+      "just": "Get just what you want",
+      "meanwhile": "While you do something else",
+      "after": "After the download"
+    },
+    "more": "And more",
+    "go": {
+      "paste": "Paste a link",
+      "several": "Open Several links",
+      "explore": "Open Explore",
+      "shortcut": "Set the shortcut",
+      "agents": "Open Agents",
+      "profile": "Show Audio only",
+      "more": "Show it in Downloads",
+      "lastVideo": "Open your last video",
+      "inApp": "This is in the Arroxy app on your computer."
+    },
+    "smaller": {
+      "quality": "Quality, up to 8K",
+      "subtitles": "Subtitles",
+      "sponsors": "Skip sponsors",
+      "signIn": "Sign in to sites",
+      "speed": "Speed limit",
+      "media": "Folders for a media server",
+      "themes": "Eight themes",
+      "command": "Command line"
+    },
+    "play": {
+      "kite": "How to build a kite",
+      "kiteBy": "Windy Hill",
+      "bread": "Making bread at home",
+      "breadBy": "Slow Kitchen",
+      "harbour": "Harbour at sunrise",
+      "harbourBy": "Slow Sky Films",
+      "train": "Night train",
+      "playlist": "Quiet evenings",
+      "openLink": "Open link",
+      "chat": "Look at this one!",
+      "agent": "Your AI agent",
+      "ask": "Download the three newest videos of Slow Sky Films",
+      "answer": "Downloading them with Arroxy…",
+      "answered": "Done. All three are downloaded.",
+      "word": "flour",
+      "line1": "Today we make bread with four things.",
+      "line2": "Take 500 grams of flour and a little salt.",
+      "line3": "Now the water, not too cold.",
+      "line4": "More flour on the table, so it doesn't stick.",
+      "line5": "Leave it for one hour."
     }
   },
   "crash": {

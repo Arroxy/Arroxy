@@ -275,6 +275,7 @@ export function useTaskList({
   coming,
   selected,
   onSelect,
+  drawn = false,
 }: {
   groups: ReadonlyArray<Group>;
   every?: ReadonlyArray<{
@@ -296,6 +297,8 @@ export function useTaskList({
   selected: string | undefined;
   /** Opens a task's details, or none; `through`: the tasks they step through. */
   onSelect: (id: string | undefined, through?: ReadonlyArray<string>) => void;
+  /** A demonstration's rows: the lists the person opened in Downloads itself are neither read nor changed. */
+  drawn?: boolean;
 }) {
   const [chosen, setChosen] = useState<Selection>(none);
   // Counts the picks the person makes, and what takes one of them out of sight: until it goes up,
@@ -355,7 +358,7 @@ export function useTaskList({
   }>({ within });
   if (last.current.within !== within) last.current = { within };
   if (counted) last.current = { ...last.current, counts: counted };
-  const [turned, setTurned] = useState(turnedKept);
+  const [turned, setTurned] = useState(drawn ? undefined : turnedKept);
   const over = turned !== undefined && turned.words !== words;
   useEffect(() => {
     if (!over) return;

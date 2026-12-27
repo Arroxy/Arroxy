@@ -1,5 +1,7 @@
 // The window's screens, and how a screen shows another one.
-import { createContext, useContext } from "react";
+import { createContext, useContext, useEffect, useRef } from "react";
+import type { Feature } from "@arroxy/contract/features";
+import { Covered } from "@/components/cover";
 import type { Action, Result } from "@/store";
 import type { LineId } from "./siteProfile";
 
@@ -12,10 +14,12 @@ export type Screen =
   | "settings"
   // The preview page of a feature that isn't built yet: the one `At.coming` names.
   | "coming"
+  // What Arroxy can do, each feature with its demonstration.
+  | "canDo"
   // A checkout's app's contact sheet (dev/Scenarios.tsx), never in a package's.
   | "scenarios";
 /** Where on a screen to land, such as the profile a pencil edits. */
-/** `settings`: `about` and `updates`, the pages that hold them; `route`, the proxy's row; `encoders`, the row that converts on the graphics card; `asks.vote`, the switch of a vote's question; `links`, Profiles for links; `site_key.<site>`, that site's own key's row. */
+/** `settings`: `about`, `updates`, `appearance` and `speed`, the pages that hold them; `hotkey` and `command`, the rows of the shortcut and of the `arroxy` command; `choice.<key>`, that one of the user's defaults; `route`, the proxy's row; `encoders`, the row that converts on the graphics card; `asks.vote`, the switch of a vote's question; `links`, Profiles for links; `site_key.<site>`, that site's own key's row. */
 /** `coming`: the id of the coming entry (view/coming.ts) whose page shows. */
 export type At = {
   readonly profile?: string;
@@ -23,6 +27,10 @@ export type At = {
   /** With `coming`: the page opens with its vote's question showing. */
   readonly ask?: boolean;
   readonly settings?: SettingsAt;
+  /** With `canDo`: the feature it opens on. */
+  readonly feature?: Feature;
+  /** With `queue`: the link box, ready to type in; Several links; or the More menu, opened. */
+  readonly downloads?: "box" | "several" | "more";
   /** With `settings: "links"`: the lines of Profiles for links it marks. */
   readonly lines?: ReadonlyArray<LineId>;
   /** With `settings: "links"`: the profile whose page led there, which the page leads back to. */
@@ -48,12 +56,43 @@ export type SettingsAt =
   | "encoders"
   | "links"
   | "updates"
+  | "appearance"
+  | "speed"
+  | "hotkey"
+  | "command"
+  | `choice.${string}`
   | `site_key.${string}`;
 /** The rows of a download's choices that an action asking for a value leads to. */
 export type ChoicesRow = "speedLimit" | "startTime";
 export const GoCtx = createContext<(s: Screen, at?: At) => void>(() => {});
 /** Shows another of the window's screens, at `at` when given. */
 export const useGo = () => useContext(GoCtx);
+/** Where the last go landed, a new object each time. */
+export const LandedCtx = createContext<{ readonly at: At }>({ at: {} });
+/** The goes that landed, so what mounts again later doesn't land there again. */
+const landings = new WeakSet<object>();
+/** Closes the pane that lies over Downloads' main area, whichever it is. */
+export const UncoverCtx = createContext<() => void>(() => {});
+/**
+ * Runs `land` once for each go to Downloads that lands on `place`
+ * (`At.downloads`), also one that opened the screen.  A pane that covers the
+ * main area, as in a narrow window, closes first for a place in that area;
+ * one that stands beside it stays, with what the person began in it.
+ */
+export const useLanding = (place: NonNullable<At["downloads"]>, land: () => void) => {
+  const landed = useContext(LandedCtx);
+  // Several links is a pane itself, and takes the place of whichever shows.
+  const under = useContext(Covered) !== undefined && place !== "several";
+  const uncover = useContext(UncoverCtx);
+  const now = useRef(land);
+  now.current = land;
+  useEffect(() => {
+    if (landed.at.downloads !== place || landings.has(landed)) return;
+    if (under) return uncover();
+    landings.add(landed);
+    now.current();
+  }, [landed, place, under, uncover]);
+};
 /** The screen that is up, whatever pane or panel stands beside it. */
 export const ScreenCtx = createContext<Screen>("queue");
 

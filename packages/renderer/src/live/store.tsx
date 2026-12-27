@@ -274,7 +274,42 @@ type Own = {
   /** The links the clipboard watch offered and no add has taken, which says where an add of one came from. */
   readonly offered: Set<string>;
 };
-type Held = { readonly core: Live; readonly own: Own };
+type Held = { readonly core: Live; readonly own: Own; readonly play?: Play };
+
+/**
+ * What a demonstration (screens/demo) changes of the store for the parts it
+ * draws, so they show what its script says: `store`, the store they read;
+ * `call`, what the core would answer one of their calls.  Any other call
+ * never gets an answer.  Nothing they do reaches the core, the person's
+ * preferences or the toasts.
+ */
+export type Play = {
+  readonly store: (s: Store) => Store;
+  readonly call?: (method: string, payload: unknown) => unknown;
+};
+
+/** The store under a demonstration's `play`, which stays the same object for the demonstration's life. */
+export function PlayedStore({ play, children }: { play: Play; children: React.ReactNode }) {
+  const c = useContext(Ctx);
+  if (!c) throw new Error("PlayedStore outside StoreProvider");
+  const value = useMemo<Held>(
+    () => ({
+      core: {
+        ...c.core,
+        follow: () => () => {},
+        more: () => {},
+        call: (method, payload) => {
+          const answer = play.call?.(method, payload);
+          return answer === undefined ? new Promise(() => {}) : Promise.resolve(answer as never);
+        },
+      },
+      own: c.own,
+      play,
+    }),
+    [c, play],
+  );
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
 const Ctx = createContext<Held | null>(null);
 const useCore = (): Live => {
   const c = useContext(Ctx);
@@ -550,11 +585,23 @@ const windowState = (l: Live): LiveState => {
   return stood!;
 };
 
-// The store made last: every caller of one state shares it, rather than each sorting its tasks.
-let made: { readonly c: Held; readonly s: LiveState; readonly store: Store } | undefined;
+// The store made last of each provider: every caller of one state shares it, rather than each sorting its tasks.
+const made = new WeakMap<Held, { readonly s: LiveState; readonly store: Store }>();
+const noSet: NonNullable<LiveState["sets"][string]> = { records: new Map() };
 const storeOf = (c: Held, s: LiveState): Store => {
-  if (made?.c !== c || made.s !== s) made = { c, s, store: storeFrom(c, s) };
-  return made.store;
+  const last = made.get(c);
+  if (last?.s === s) return last.store;
+  const store =
+    c.play === undefined
+      ? storeFrom(c, s)
+      : // The window's own tasks, which may be thousands, are not its: left out before they are sorted.
+        c.play.store({
+          ...storeFrom(c, { ...s, sets: { ...s.sets, tasks: noSet, quiet: noSet } }),
+          setPrefs: () => {},
+          toast: () => () => {},
+        });
+  made.set(c, { s, store });
+  return store;
 };
 
 // The UTC day, as usage reports count, this window last said Explore was opened.

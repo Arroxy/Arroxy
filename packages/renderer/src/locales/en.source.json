@@ -89,6 +89,10 @@
     "figurePaused": {
       "text": "Paused · {figure}",
       "note": "Overall progress line under the sidebar while the downloads are paused: says they are paused, then how far they got. {figure} is the amount done out of the total, such as '1 kB of 1.1 MB'."
+    },
+    "canDo": {
+      "text": "What Arroxy can do",
+      "note": "Entry at the foot of the sidebar, with a light bulb, and the title of the page it opens: every feature with a short animation."
     }
   },
   "agents": {
@@ -9800,6 +9804,304 @@
       "point2": {
         "text": "You can sign out of a drive at any time, and the files you downloaded stay",
         "note": "Second of two short bullet points on the preview page for a feature Arroxy does not have yet: cloud drives: signing in to an online storage service the person already uses and downloading their own files and folders from it. It is decided, with no date. Which services it will work with is not settled, so none is named. A fact the person can rely on, not a sentence of promotion."
+      }
+    }
+  },
+  "canDo": {
+    "file": {
+      "name": {
+        "text": "Nearly any file",
+        "note": "Name of one feature in the list of the page 'What Arroxy can do', and its heading. Short."
+      },
+      "what": {
+        "text": "Apps, ZIP archives, disk images, documents: if a link leads to a file, Arroxy can usually download it. If your internet drops, it carries on by itself.",
+        "note": "What the feature does and how to use it, under its animation. Usually, since some sites refuse."
+      }
+    },
+    "playlist": {
+      "name": {
+        "text": "A whole playlist or channel",
+        "note": "Name of one feature in the list of the page 'What Arroxy can do', and its heading. Short."
+      },
+      "what": {
+        "text": "Paste the link of a playlist or a channel. Take all of it, or pick the videos you want.",
+        "note": "What the feature does and how to use it, under its animation."
+      }
+    },
+    "several_links": {
+      "name": {
+        "text": "Many links at once",
+        "note": "Name of one feature in the list of the page 'What Arroxy can do', and its heading. Short."
+      },
+      "what": {
+        "text": "Press Several links and paste them all, or drop a text file with links in it.",
+        "note": "What the feature does and how to use it, under its animation. Several links is a button of the app (several.button)."
+      }
+    },
+    "explore": {
+      "name": {
+        "text": "Browse inside Arroxy",
+        "note": "Name of one feature in the list of the page 'What Arroxy can do', and its heading. Short."
+      },
+      "what": {
+        "text": "Explore is a browser inside Arroxy. Right-click a video's link to download it without opening it.",
+        "note": "What the feature does and how to use it, under its animation. Explore is a screen's name (nav.explore)."
+      }
+    },
+    "shortcut": {
+      "name": {
+        "text": "From any app, with keys",
+        "note": "Name of one feature in the list of the page 'What Arroxy can do', and its heading. Short."
+      },
+      "what": {
+        "text": "Copy a link anywhere and press the shortcut. The download starts, and you stay where you are.",
+        "note": "What the feature does and how to use it, under its animation."
+      }
+    },
+    "agent": {
+      "name": {
+        "text": "Ask your AI agent",
+        "note": "Name of one feature in the list of the page 'What Arroxy can do', and its heading. Short."
+      },
+      "what": {
+        "text": "Connect Claude, Codex or another agent, and ask in your own words. It downloads with Arroxy.",
+        "note": "What the feature does and how to use it, under its animation. Claude and Codex are product names."
+      }
+    },
+    "sound": {
+      "name": {
+        "text": "Only the sound",
+        "note": "Name of one feature in the list of the page 'What Arroxy can do', and its heading. Short."
+      },
+      "what": {
+        "text": "Pick Audio only as the profile, and a video comes as a sound file.",
+        "note": "What the feature does and how to use it, under its animation. Audio only is a profile's name; use its translation."
+      }
+    },
+    "part": {
+      "name": {
+        "text": "Only a part of a video",
+        "note": "Name of one feature in the list of the page 'What Arroxy can do', and its heading. Short."
+      },
+      "what": {
+        "text": "Press Choose first, then set where the part starts and ends, or pick chapters.",
+        "note": "What the feature does and how to use it, under its animation. Choose first is a button of the app (add.bar.chooseFirst)."
+      }
+    },
+    "start_time": {
+      "name": {
+        "text": "Start at night",
+        "note": "Name of one feature in the list of the page 'What Arroxy can do', and its heading. Short."
+      },
+      "what": {
+        "text": "Press the arrow beside Download and set a time. Arroxy waits, then starts by itself.",
+        "note": "What the feature does and how to use it, under its animation. Download is a button; the arrow beside it opens its menu."
+      }
+    },
+    "sleep": {
+      "name": {
+        "text": "Sleep when done",
+        "note": "Name of one feature in the list of the page 'What Arroxy can do', and its heading. Short."
+      },
+      "what": {
+        "text": "In Downloads, open More and turn on Sleep when done. After the last download, the computer goes to sleep.",
+        "note": "What the feature does and how to use it, under its animation. Downloads is a screen (nav.queue), More a button (queue.more), Sleep when done an item of its menu; use their translations."
+      }
+    },
+    "transcript": {
+      "name": {
+        "text": "Read a video's words",
+        "note": "Name of one feature in the list of the page 'What Arroxy can do', and its heading. Short."
+      },
+      "what": {
+        "text": "Open a finished download, then its Transcript tab. Read it, search in it, or copy it.",
+        "note": "What the feature does and how to use it, under its animation. Transcript is a tab (details.tab.transcript)."
+      }
+    },
+    "change": {
+      "name": {
+        "text": "Cut or convert a file",
+        "note": "Name of one feature in the list of the page 'What Arroxy can do', and its heading. Short."
+      },
+      "what": {
+        "text": "Open the ⋯ menu of a finished video: Trim, Extract audio or Convert. You get a copy, and the video stays.",
+        "note": "What the feature does and how to use it, under its animation. Trim, Extract audio and Convert are items of the menu; use their translations. ⋯ stays as it is."
+      }
+    },
+    "group": {
+      "ways": {
+        "text": "Ways to download",
+        "note": "The page 'What Arroxy can do', which shows each thing Arroxy does with a short animation. Heading of a group of features in its list."
+      },
+      "just": {
+        "text": "Get just what you want",
+        "note": "Heading of a group: only the sound, only a part of a video."
+      },
+      "meanwhile": {
+        "text": "While you do something else",
+        "note": "Heading of a group: start at night, sleep when done."
+      },
+      "after": {
+        "text": "After the download",
+        "note": "Heading of a group: read a video's words, cut or convert a file."
+      }
+    },
+    "more": {
+      "text": "And more",
+      "note": "Heading over buttons for the smaller features, under the list of the main ones."
+    },
+    "go": {
+      "paste": {
+        "text": "Paste a link",
+        "note": "Button under a feature's animation. Goes to Downloads, with the box for links ready."
+      },
+      "several": {
+        "text": "Open Several links",
+        "note": "Button under a feature's animation. Several links is the app's own button; use its translation."
+      },
+      "explore": {
+        "text": "Open Explore",
+        "note": "Button under a feature's animation. Explore is a screen; use its translation."
+      },
+      "shortcut": {
+        "text": "Set the shortcut",
+        "note": "Button under a feature's animation. Goes to the shortcut's row in Settings."
+      },
+      "agents": {
+        "text": "Open Agents",
+        "note": "Button under a feature's animation. Agents is a screen; use its translation."
+      },
+      "profile": {
+        "text": "Show Audio only",
+        "note": "Button under a feature's animation. Goes to the profile Audio only; use its translation."
+      },
+      "more": {
+        "text": "Show it in Downloads",
+        "note": "Button under a feature's animation. Goes to Downloads and opens the menu that holds Sleep when done."
+      },
+      "lastVideo": {
+        "text": "Open your last video",
+        "note": "Button under a feature's animation. Opens the details of the video that finished last."
+      },
+      "inApp": {
+        "text": "This is in the Arroxy app on your computer.",
+        "note": "In place of the button, in a browser or on a phone, for what only the desktop app has: its keyboard shortcut, and Explore."
+      }
+    },
+    "smaller": {
+      "quality": {
+        "text": "Quality, up to 8K",
+        "note": "Small button under 'And more' that goes to this feature's place."
+      },
+      "subtitles": {
+        "text": "Subtitles",
+        "note": "Small button under 'And more' that goes to this feature's place."
+      },
+      "sponsors": {
+        "text": "Skip sponsors",
+        "note": "Small button under 'And more' that goes to this feature's place. Cutting out the advertising parts inside videos."
+      },
+      "signIn": {
+        "text": "Sign in to sites",
+        "note": "Small button under 'And more' that goes to this feature's place."
+      },
+      "speed": {
+        "text": "Speed limit",
+        "note": "Small button under 'And more' that goes to this feature's place."
+      },
+      "media": {
+        "text": "Folders for a media server",
+        "note": "Small button under 'And more' that goes to this feature's place. Folder and file names as Plex, Jellyfin or Kodi want them."
+      },
+      "themes": {
+        "text": "Eight themes",
+        "note": "Small button under 'And more' that goes to this feature's place. The colours of the app."
+      },
+      "command": {
+        "text": "Command line",
+        "note": "Small button under 'And more' that goes to this feature's place. The command arroxy for a terminal."
+      }
+    },
+    "play": {
+      "kite": {
+        "text": "How to build a kite",
+        "note": "In an animation of the page 'What Arroxy can do'. Title of a made-up video."
+      },
+      "kiteBy": {
+        "text": "Windy Hill",
+        "note": "In an animation of the page 'What Arroxy can do'. Made-up channel name."
+      },
+      "bread": {
+        "text": "Making bread at home",
+        "note": "In an animation of the page 'What Arroxy can do'. Title of a made-up video."
+      },
+      "breadBy": {
+        "text": "Slow Kitchen",
+        "note": "In an animation of the page 'What Arroxy can do'. Made-up channel name."
+      },
+      "harbour": {
+        "text": "Harbour at sunrise",
+        "note": "In an animation of the page 'What Arroxy can do'. Title of a made-up video."
+      },
+      "harbourBy": {
+        "text": "Slow Sky Films",
+        "note": "In an animation of the page 'What Arroxy can do'. Made-up channel name."
+      },
+      "train": {
+        "text": "Night train",
+        "note": "In an animation of the page 'What Arroxy can do'. Title of a made-up video."
+      },
+      "playlist": {
+        "text": "Quiet evenings",
+        "note": "In an animation of the page 'What Arroxy can do'. Title of a made-up playlist."
+      },
+      "openLink": {
+        "text": "Open link",
+        "note": "In an animation of the page 'What Arroxy can do'. Item of a web browser's own right-click menu, above Copy link."
+      },
+      "chat": {
+        "text": "Look at this one!",
+        "note": "In an animation of the page 'What Arroxy can do'. A friend's message in a chat, above a video's link."
+      },
+      "agent": {
+        "text": "Your AI agent",
+        "note": "In an animation of the page 'What Arroxy can do'. Title of a window with an AI agent's chat."
+      },
+      "ask": {
+        "text": "Download the three newest videos of Slow Sky Films",
+        "note": "In an animation of the page 'What Arroxy can do'. What a person writes to their AI agent. Slow Sky Films is the made-up channel; use its translation."
+      },
+      "answer": {
+        "text": "Downloading them with Arroxy…",
+        "note": "In an animation of the page 'What Arroxy can do'. The AI agent's answer."
+      },
+      "answered": {
+        "text": "Done. All three are downloaded.",
+        "note": "In an animation of the page 'What Arroxy can do'. The AI agent's answer once they are downloaded."
+      },
+      "word": {
+        "text": "flour",
+        "note": "In an animation of the page 'What Arroxy can do'. The word a person types to find it in the transcript of Making bread at home. It must stand, spelled exactly so, in at least one of the five lines."
+      },
+      "line1": {
+        "text": "Today we make bread with four things.",
+        "note": "In an animation of the page 'What Arroxy can do'. A line said in the made-up video Making bread at home."
+      },
+      "line2": {
+        "text": "Take 500 grams of flour and a little salt.",
+        "note": "In an animation of the page 'What Arroxy can do'. A line said in the same video. Holds the word looked for."
+      },
+      "line3": {
+        "text": "Now the water, not too cold.",
+        "note": "In an animation of the page 'What Arroxy can do'. A line said in the same video."
+      },
+      "line4": {
+        "text": "More flour on the table, so it doesn't stick.",
+        "note": "In an animation of the page 'What Arroxy can do'. A line said in the same video. Holds the word looked for."
+      },
+      "line5": {
+        "text": "Leave it for one hour.",
+        "note": "In an animation of the page 'What Arroxy can do'. A line said in the same video."
       }
     }
   },
