@@ -358,7 +358,8 @@ export const PartPick = annotate(
 // holds the entries not listed yet that the answer takes.  `entries`: each
 // entry the question shows that the draft gives a profile, by a row or
 // `profile`, kept or not, with its verdict under that profile (`out`
-// absent: that profile keeps it) and whether its result is one the add's
+// absent: that profile keeps it, and `unsaid` the filters that then can't
+// judge it, as a listed record's) and whether its result is one the add's
 // duplicates choice skips there (`had`); and each other the question shows
 // that the draft's choices judge otherwise than its listed record says,
 // with that verdict.  An entry the draft keeps that
@@ -387,6 +388,7 @@ export const Screened = annotate(
       struct({
         entry: EntryId,
         out: opt(coded("DraftTurnedAwayCode", draftTurnedAway, DraftTurnedAwayCode)),
+        unsaid: opt(arr(ChoiceKey)),
         had: opt(Yes),
       }),
     ),

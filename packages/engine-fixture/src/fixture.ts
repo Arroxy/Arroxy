@@ -529,6 +529,7 @@ const probedOf = (
       vr: body["vr"] === true ? true : undefined,
       description,
       duration: ms(num(body, "duration")),
+      views: int(body, "views"),
       chapters: chaptersOf(body),
       section: clipOf(body),
       thumbnails: thumbnails.length === 0 ? undefined : thumbnails,

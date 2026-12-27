@@ -594,6 +594,8 @@ export const offerOf = (
   // The earliest expiry the offered files' own links name (Instagram's
   // and Facebook's CDN `oe`, among others).
   const staleAt = staleAtOfUrls(urls);
+  // X's is 0 where it gives none (twitter.py).
+  const views = num(meta, "view_count");
   const skipped = skippedOf(messages);
   // DeviantArt serves a signed-out reader the deviation's preview as its
   // content, with no warning, where a deviation downloadable by its owner's
@@ -615,6 +617,7 @@ export const offerOf = (
       formats,
       outputs: text === undefined ? ["media"] : ["media", "description"],
       ...(text === undefined ? {} : { description: text }),
+      ...(views === undefined || views <= 0 ? {} : { views }),
       ...(skipped.length === 0 ? {} : { skipped }),
       ...(lesser ? { signedInGives: ["original" as const] } : {}),
     },

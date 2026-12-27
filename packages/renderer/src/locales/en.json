@@ -2587,6 +2587,7 @@
     "readsGone": "These downloads read a profile since removed: give them another.",
     "pastedBy": "Link {n, number} downloads it",
     "untickedByYou": "Unticked by you",
+    "unsaid": "{filters}: the site doesn't say",
     "haveItIn": "You have it in {folder}"
   },
   "coming": {

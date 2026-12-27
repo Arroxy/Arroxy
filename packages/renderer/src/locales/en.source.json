@@ -9199,6 +9199,10 @@
       "text": "Unticked by you",
       "note": "Reason shown under a list entry that the person unticked themselves, so it won't download. Sits where other reasons, such as 'You have it', do."
     },
+    "unsaid": {
+      "text": "{filters}: the site doesn't say",
+      "note": "Small line under an entry of a playlist or channel while the person picks which to download. They set filters, such as Views at least 1,000, and the site doesn't give this entry's views, so the filter can't judge it and it stays in. {filters} names those filters, such as Views, or Length and Size."
+    },
     "haveItIn": {
       "text": "You have it in {folder}",
       "note": "Line under a list entry the person has already downloaded: where its file is. {folder} is the folder's path, such as ~/Movies/Arroxy."

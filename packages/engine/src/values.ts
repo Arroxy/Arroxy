@@ -505,6 +505,7 @@ export interface Offer {
   readonly streamedOnly?: true;
   readonly description?: string;
   readonly duration?: number; // whole ms, where the site says
+  readonly views?: number; // where the site says
   // The stretch of the item its link names, as a clip's names a stretch of
   // its video: the plan takes it as the part, Arroxy's pick, unless a
   // person sets one.  `duration` and the formats are the whole item's.

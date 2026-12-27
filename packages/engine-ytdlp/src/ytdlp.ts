@@ -2367,6 +2367,7 @@ export const offerOf = (info: Obj, link: string, route: Route): Offer => {
     outputs,
     description,
     duration: ms(measure(info, "duration")),
+    views: int(info, "view_count"),
     chapters: chaptersOf(info),
     thumbnails: thumbnails.length === 0 ? undefined : thumbnails,
     vr: flag(vr),

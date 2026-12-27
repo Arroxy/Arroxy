@@ -287,6 +287,7 @@ import {
   readsOffer,
   reversed,
   type ScreenRow,
+  type Screened as Verdict,
   screen,
   siteFilters,
   stopsWalk,
@@ -486,6 +487,7 @@ export interface ShownEntry {
   readonly probing: boolean;
   readonly preselected: boolean;
   readonly out?: Why; // why its filters would leave it out, as they stand now
+  readonly unsaid?: ReadonlyArray<string>; // the filters that can't judge it, as `RowData.unsaid`
   // The input of another ticked link of its paste that downloads its item
   // alone (`ListsDeps.pastedAs`).
   readonly pastedAs?: number;
@@ -703,6 +705,8 @@ export interface DecisionRow {
   readonly kind?: string;
   readonly made?: string;
   readonly parts?: ReadonlyArray<string>;
+  // The filters that couldn't judge it, since its site doesn't say.
+  readonly unsaid?: ReadonlyArray<string>;
   readonly reason?: { readonly code: string; readonly params?: Obj };
   readonly removed?: { readonly at: Micros; readonly withResult: boolean };
   // The list its task walks, once that task's probe found its link is a
@@ -908,6 +912,10 @@ interface RowData {
   // params, `sameItemAs` naming another entry of the add turned away for
   // its item).
   readonly out?: Why;
+  // Shown, or waiting for the list's end: the filters that keep it only
+  // since its site doesn't say what they read (`Screened`).  Never a
+  // language or a size a look-up is still to say.
+  readonly unsaid?: ReadonlyArray<string>;
   // Shown, an item entry: Library's verdict on its item under the walk's
   // choices (`libOf`), as last judged (`judgeShown`), which the page shows
   // and its prompt counts.  It decides nothing: `begin` judges
@@ -921,6 +929,15 @@ const sameLib = (a: Lib | undefined, b: Lib) =>
   a?.state === b.state && a.had === b.had && isDeepStrictEqual(a.by, b.by);
 // Why a row is, or would be, turned away.
 type Why = { readonly code: string; readonly params?: Obj };
+// What the screen says of a row, as its page shows it (`RowData`).
+type Said = { readonly out?: Why; readonly unsaid?: ReadonlyArray<string> };
+const unsaidOf = (s: { readonly unsaid?: ReadonlyArray<string> }): Pick<Said, "unsaid"> =>
+  s.unsaid === undefined ? {} : { unsaid: s.unsaid };
+const saidOf = (
+  s:
+    | { readonly _tag: "turned_away"; readonly reason: Why }
+    | Exclude<Verdict, { readonly _tag: "turned_away" }>,
+): Said => (s._tag === "turned_away" ? { out: s.reason } : s._tag === "kept" ? unsaidOf(s) : {});
 // Why an entry was turned away, as a decision is written: a known code,
 // with `params` always.  Rows written before may lack `params`.
 type TurnedAway = { readonly code: (typeof TurnedAwayCode.strict)["Type"]; readonly params: Obj };
@@ -959,6 +976,7 @@ interface DecisionDb {
   readonly kind: string | null;
   readonly made: string | null;
   readonly parts: string | null;
+  readonly unsaid: string | null;
   readonly reason: string | null;
   readonly removed: number | null;
   readonly removed_with_result: number | null;
@@ -1100,6 +1118,7 @@ const decisionOfDb = (d: DecisionDb): DecisionRow => ({
   ...(d.kind === null ? {} : { kind: d.kind }),
   ...(d.made === null ? {} : { made: d.made }),
   ...(d.parts === null ? {} : { parts: JSON.parse(d.parts) as ReadonlyArray<string> }),
+  ...(d.unsaid === null ? {} : { unsaid: JSON.parse(d.unsaid) as ReadonlyArray<string> }),
   ...(d.reason === null ? {} : { reason: JSON.parse(d.reason) as DecisionRow["reason"] & {} }),
   ...(d.removed === null
     ? {}
@@ -1420,6 +1439,7 @@ export interface Screened {
   readonly entries: ReadonlyArray<{
     readonly entry: string;
     readonly out?: Why;
+    readonly unsaid?: ReadonlyArray<string>;
     readonly had?: true;
   }>;
   readonly preselected?: ReadonlyArray<string>;
@@ -2313,7 +2333,11 @@ export const makeLists = (deps: ListsDeps) => {
     r: WalkedDb,
     d: RowData,
     decision:
-      | { readonly _tag: "kept"; readonly probe?: EntryOutcome }
+      | {
+          readonly _tag: "kept";
+          readonly probe?: EntryOutcome;
+          readonly unsaid?: ReadonlyArray<string>;
+        }
       // `about`: whether the reason is about the item, which another entry
       // of the add leading to it shares, or about this entry (the planner's).
       | {
@@ -2335,13 +2359,14 @@ export const makeLists = (deps: ListsDeps) => {
       const wrote = yield* sql<{ entry: string }>`
         INSERT OR IGNORE INTO tasks_decisions (add_key, entry, list_site, list_id, leads_site, leads_id,
           is_list, link, walk_task, via, walk_epoch, at, decision, task, position, kind, reason, about,
-          judged_under)
+          judged_under, unsaid)
         VALUES (${c.add}, ${r.entry}, ${r.list_site}, ${r.list_id}, ${d.row.leadsTo.site},
           ${d.row.leadsTo.id}, ${d.row.isList ? 1 : 0}, ${d.link}, ${c.task}, ${via}, ${c.epoch}, ${at},
           ${decision._tag}, NULL, ${r.position}, ${decision._tag === "kept" ? kind : null},
           ${decision._tag === "turned_away" ? JSON.stringify(decision.reason) : null},
           ${decision._tag === "turned_away" ? decision.about : null},
-          ${decision._tag === "turned_away" && decision.about === "item" ? judgedUnderOf(c) : null})
+          ${decision._tag === "turned_away" && decision.about === "item" ? judgedUnderOf(c) : null},
+          ${decision._tag === "kept" && decision.unsaid !== undefined ? JSON.stringify(decision.unsaid) : null})
         RETURNING entry`;
       if (wrote.length > 0) yield* library.entryChanged(r.entry);
       if (wrote.length > 0 && decision._tag === "turned_away" && d.outside === true)
@@ -2611,8 +2636,8 @@ export const makeLists = (deps: ListsDeps) => {
         d.atSite ?? [],
         deps.off,
         d.row.isList || offer === undefined || !readsOffer(c.plan.choices)
-          ? []
-          : (yield* entryMakerOf(c)).filteredBy(offer),
+          ? undefined
+          : (yield* entryMakerOf(c)).judges(offer),
       );
       return s._tag === "turned_away"
         ? ({
@@ -2650,7 +2675,7 @@ export const makeLists = (deps: ListsDeps) => {
   // budget moving by one either way.
   const screenOne = (list: WalkContext, r: WalkedDb, added: Array<Added>) =>
     Effect.gen(function* () {
-      const { unshown, ...data } = rowDataOf(r);
+      const { unshown, unsaid: _u, ...data } = rowDataOf(r);
       let d: RowData = data;
       const c = d.profile === undefined ? list : yield* underProfile(list, d.profile);
       const decided = yield* decisionDb(c.add, r.entry);
@@ -2716,12 +2741,19 @@ export const makeLists = (deps: ListsDeps) => {
         yield* decide(c, r, d, { _tag: "kept" }, added);
         return yield* walkList(c, r, d);
       }
+      const unsaid = s._tag === "kept" ? unsaidOf(s) : {};
       if (reversed(list.plan.choices)) {
-        yield* setRow(r, "waiting", d);
+        yield* setRow(r, "waiting", { ...d, ...unsaid });
         return;
       }
       const probe = yield* outcomeOf(r, d);
-      yield* decide(c, r, d, { _tag: "kept", ...(probe === undefined ? {} : { probe }) }, added);
+      yield* decide(
+        c,
+        r,
+        d,
+        { _tag: "kept", ...(probe === undefined ? {} : { probe }), ...unsaid },
+        added,
+      );
     });
 
   // One row of a question's page, screened only by the choices no prompt
@@ -2766,14 +2798,12 @@ export const makeLists = (deps: ListsDeps) => {
       const row = d.row;
       // Judged by the unasked choices, a list entry is kept here.  One those
       // keep has no other entry turned away for its item, which both read alike.
-      const out =
+      const said =
         !page.which || row.isList
-          ? undefined
+          ? {}
           : itemEntryKeys.every((k) => at.plan.choices[k] === shown.plan.choices[k])
-            ? s._tag === "turned_away"
-              ? s.reason
-              : undefined
-            : yield* outOf(shown, r, d, page, s._tag === "turned_away" ? undefined : noneAway);
+            ? saidOf(s)
+            : yield* saysOf(shown, r, d, page, s._tag === "turned_away" ? undefined : noneAway);
       const known = d.outcome !== undefined || d.probed !== undefined;
       // An entry is looked up for what an unasked choice needs of it, never
       // for one still asked: a paste would ask its site about each entry
@@ -2785,17 +2815,17 @@ export const makeLists = (deps: ListsDeps) => {
         !known &&
         (page.which
           ? page.fill &&
-            out === undefined &&
+            said.out === undefined &&
             (needs || row.title === undefined || row.duration === undefined)
           : needs);
-      const { probe: _p, out: _o, lib: _l, ...rest } = d;
+      const { probe: _p, out: _o, unsaid: _u, lib: _l, ...rest } = d;
       yield* setRow(r, "shown", {
         ...rest,
         ...(lacks ? { probe: true as const } : {}),
-        ...(out === undefined ? {} : { out }),
+        ...said,
       });
       if (!d.row.isList) unjudged.add(c.task);
-      return out !== undefined;
+      return said.out !== undefined;
     });
   // Library's verdict on a row's item, as `begin` would judge its task
   // (`m`, its `entryMaker`): under its duplicates choice, of the kind and
@@ -2976,24 +3006,22 @@ export const makeLists = (deps: ListsDeps) => {
       for (const r of yield* entryRowsOf(c.task, c.epoch, keyOf(l.list_site, l.list_id), "shown")) {
         const d = rowDataOf(r);
         if (d.row.isList || d.picked === true) continue;
-        const out = yield* outOf(under, r, d, { data }, others);
-        if (JSON.stringify(out) === JSON.stringify(d.out)) continue;
-        const { out: _o, ...rest } = d;
-        yield* setRow(r, "shown", { ...rest, ...(out === undefined ? {} : { out }) });
+        const { out, unsaid, ...rest } = d;
+        const said = yield* saysOf(under, r, d, { data }, others);
+        if (isDeepStrictEqual([said.out, said.unsaid], [out, unsaid])) continue;
+        yield* setRow(r, "shown", { ...rest, ...said });
       }
       yield* setListData(l, { ...data, judged });
     });
-  // Why the screen would turn a shown row away under `at`'s choices, if it would.
-  const outOf = (
+  // What the screen says of a shown row under `at`'s choices: why it would
+  // turn it away, or the filters that can't judge it.
+  const saysOf = (
     at: WalkContext,
     r: WalkedDb,
     d: RowData,
     list?: { readonly data: ListData | undefined },
     away?: ReadonlyMap<string, ReadonlyArray<DecisionDb>>,
-  ) =>
-    Effect.map(judge(at, r, d, list, away), (s) =>
-      s._tag === "turned_away" ? s.reason : undefined,
-    );
+  ) => Effect.map(judge(at, r, d, list, away), saidOf);
   // A which-entries page follows its choices as they stand: listed again
   // from its top when the filters the site applies changed (`relist`), its
   // rows judged again otherwise.  It decides nothing and starts no listing,
@@ -3254,7 +3282,7 @@ export const makeLists = (deps: ListsDeps) => {
             d.profile === undefined ? c : yield* underProfile(c, d.profile),
             r,
             d,
-            { _tag: "kept", ...(probe === undefined ? {} : { probe }) },
+            { _tag: "kept", ...(probe === undefined ? {} : { probe }), ...unsaidOf(d) },
             added,
           );
         }
@@ -3845,11 +3873,11 @@ export const makeLists = (deps: ListsDeps) => {
               const filled: RowData = { ...rest, row, outcome: kept };
               const l = yield* listByKey(c, keyOf(r.row.list_site, r.row.list_id));
               const at = unaskedOf(c);
-              const out =
+              const said =
                 l !== undefined && !d.row.isList && d.picked !== true && (yield* asksWhich(c, l))
-                  ? yield* outOf(shownUnder(c), r.row, filled, { data: listDataOf(l) })
-                  : undefined;
-              yield* setRow(r.row, "shown", { ...filled, ...(out === undefined ? {} : { out }) });
+                  ? yield* saysOf(shownUnder(c), r.row, filled, { data: listDataOf(l) })
+                  : {};
+              yield* setRow(r.row, "shown", { ...filled, ...said });
               if (rejudge) {
                 if (d.lib !== undefined) stale.add(rowKeyOf(r.row));
                 unjudged.add(c.task);
@@ -4280,6 +4308,7 @@ export const makeLists = (deps: ListsDeps) => {
       ...(had && d.lib?.by !== undefined ? { hadBy: d.lib.by } : {}),
       probing: d.probe === true,
       ...(d.out === undefined ? {} : { out: d.out }),
+      ...unsaidOf(d),
     } satisfies Omit<ShownEntry, "preselected">;
   };
 
@@ -4805,12 +4834,12 @@ export const makeLists = (deps: ListsDeps) => {
           (differs || (asksItems && !d.row.isList)) &&
           (edited || kept || screening)
         ) {
-          const s = yield* judge(judging, r, d, list, away);
-          out = s._tag === "turned_away" ? s.reason : undefined;
-          if (screening && JSON.stringify(out) !== JSON.stringify(d.out))
+          const said = yield* saysOf(judging, r, d, list, away);
+          out = said.out;
+          if (screening && !isDeepStrictEqual([said.out, said.unsaid], [d.out, d.unsaid]))
             entries.push({
               entry: r.entry,
-              ...(out === undefined ? {} : { out }),
+              ...said,
               ...(d.lib?.had === true ? { had: true as const } : {}),
             });
         }
@@ -4831,8 +4860,8 @@ export const makeLists = (deps: ListsDeps) => {
             under = { c: underMaker(after, m), m };
             unders.set(profile, under);
           }
-          const s = yield* judge(under.c, r, d, list);
-          out = s._tag === "turned_away" ? s.reason : undefined;
+          const said = yield* saysOf(under.c, r, d, list);
+          out = said.out;
           // A had mark only shows, so Library failing to judge leaves none.
           had =
             out === undefined && !d.row.isList
@@ -4843,7 +4872,7 @@ export const makeLists = (deps: ListsDeps) => {
           if (screening) {
             entries.push({
               entry: r.entry,
-              ...(out === undefined ? {} : { out }),
+              ...said,
               ...(had ? { had: true as const } : {}),
             });
           }
@@ -6142,21 +6171,26 @@ export const makeLists = (deps: ListsDeps) => {
     // `only_previews`: when no walk of the task ever added a task and the
     // site gives only a preview of results of it (`preview_only`), those
     // results, unless an answer left one out or the paste's own link takes one.
+    // `kept_unsaid`: the entries any walk of the task kept that a filter
+    // couldn't judge, since neither their listing nor their look-up says what
+    // it reads, and those filters, in the order they judge; whatever the kind
+    // or the nesting.  No fix: a filter that turned them away would leave
+    // out every entry of a site that never says it.
     // Why: under Music, a channel with no Releases tab ended Done with
     // nothing and no word why, and a Retry can't help, since its decisions
     // are final; under the default video kind, so did an album of songs.
     walkComplete: (c: WalkContext) =>
       Effect.gen(function* () {
         yield* countDays(c.task, c.epoch);
-        // The site's word for what was turned away, when it is one: items
-        // that sit in lists with the same word, never a list turned away
-        // (a channel's tabs, a search's channels), which are items.
-        const wordOfAway = (code: string) =>
+        // The site's word for the entries `which` finds among this walk's
+        // decisions, when it is one: items that sit in lists with the same
+        // word, never a list turned away (a channel's tabs, a search's
+        // channels), which are items.
+        const wordOf = (which: Statement.Fragment) =>
           Effect.gen(function* () {
             const from = yield* sql<{ is_list: number; list_site: string; list_id: string }>`
               SELECT DISTINCT is_list, list_site, list_id FROM tasks_decisions
-              WHERE add_key = ${c.add} AND walk_task = ${c.task} AND decision = 'turned_away'
-                AND json_extract(reason, '$.code') = ${code}`;
+              WHERE add_key = ${c.add} AND walk_task = ${c.task} AND ${which}`;
             const lists = yield* listRowsOf(c.task, c.epoch);
             const words = new Set(
               from.map((d) => {
@@ -6168,6 +6202,8 @@ export const makeLists = (deps: ListsDeps) => {
             );
             return words.size === 1 ? [...words][0]! : "items";
           });
+        const turnedAwayAs = (code: string) =>
+          sql`decision = 'turned_away' AND json_extract(reason, '$.code') = ${code}`;
         // A kept list entry counts as kept too when another walk of the add
         // walks its list, or walked it and kept entries in it, so this one
         // added nothing for it.
@@ -6195,7 +6231,19 @@ export const makeLists = (deps: ListsDeps) => {
             kind: lacked.size === 1 ? ps[0]!.kind : c.plan.kind.value,
             has: [...new Set(ps.flatMap((p) => p.has))].sort(),
             keptNone: added.length === 0,
-            entryWord: yield* wordOfAway("wrong_kind"),
+            entryWord: yield* wordOf(turnedAwayAs("wrong_kind")),
+          });
+        }
+        const unsaid = yield* sql<{ unsaid: string; n: number }>`
+          SELECT unsaid, count(*) AS n FROM tasks_decisions
+          WHERE add_key = ${c.add} AND walk_task = ${c.task} AND unsaid IS NOT NULL
+          GROUP BY unsaid`;
+        if (unsaid.length > 0) {
+          const by = new Set(unsaid.flatMap((u) => JSON.parse(u.unsaid) as ReadonlyArray<string>));
+          yield* deps.notice(c.task, c.epoch, "kept_unsaid", {
+            count: unsaid.reduce((n, u) => n + u.n, 0),
+            filters: itemEntryKeys.filter((k) => by.has(k)),
+            entryWord: yield* wordOf(sql`unsaid IS NOT NULL`),
           });
         }
         if (added.length > 0) return;
@@ -6211,7 +6259,7 @@ export const makeLists = (deps: ListsDeps) => {
           yield* deps.notice(c.task, c.epoch, "only_previews", {
             site: previews.site,
             count: previews.n,
-            entryWord: yield* wordOfAway("preview_only"),
+            entryWord: yield* wordOf(turnedAwayAs("preview_only")),
           });
         const away = yield* sql<{ filter: string; n: number }>`
           SELECT json_extract(reason, '$.params.filter') AS filter, count(*) AS n
@@ -6223,7 +6271,7 @@ export const makeLists = (deps: ListsDeps) => {
         yield* deps.notice(c.task, c.epoch, "nothing_kept", {
           count: away.reduce((n, a) => n + a.n, 0),
           filters: away.map((a) => a.filter),
-          entryWord: yield* wordOfAway("filter"),
+          entryWord: yield* wordOf(turnedAwayAs("filter")),
         });
       }),
 

@@ -22999,6 +22999,7 @@ export const makeTasks = (
             ...(e.result === undefined ? {} : { result: e.result }),
             ...(e.had ? { had: true } : {}),
             ...(e.out === undefined ? {} : { out: coded(turnedAway, e.out.code, e.out.params) }),
+            ...(e.unsaid === undefined ? {} : { unsaid: e.unsaid }),
             ...(e.preselected ? { preselected: true } : {}),
             ...(e.pastedAs === undefined ? {} : { pastedAs: { input: e.pastedAs } }),
           };

@@ -119,6 +119,7 @@ export type DecisionView =
       readonly kind: string;
       readonly made?: string;
       readonly parts?: ReadonlyArray<string>;
+      readonly unsaid?: ReadonlyArray<string>;
       readonly result: ResultState;
       readonly counts: boolean;
     })
@@ -406,6 +407,7 @@ export const makeEntries = (deps: EntriesDeps) => {
         kind: d.kind,
         ...(d.made === undefined ? {} : { made: d.made }),
         ...(d.parts === undefined ? {} : { parts: d.parts }),
+        ...(d.unsaid === undefined ? {} : { unsaid: d.unsaid }),
         result: st.state,
         counts: had || st.gone,
       };

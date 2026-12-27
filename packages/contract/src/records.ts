@@ -490,6 +490,9 @@ export const Decision = annotate(
       // plan's parts, which having compares.
       made: opt(Kind),
       parts: opt(arr(PartId)),
+      // The filters that couldn't judge it: neither its list nor its own page
+      // says what they read, so it was kept.
+      unsaid: opt(arr(ChoiceKey)),
       // The item's result for the kind made (else the kind kept under) and
       // those parts, so a find grouped by catalog field answers
       // completeness for any slice.
@@ -1177,7 +1180,9 @@ export const EntryRecord = record("entry", SiteText, EntryOne, {
 // `out`, why the add's filters, as they stand now, would leave it out, so
 // a client shows it unticked with why: an answer that keeps it anyway
 // screens it under the choices it gives it (its own profile, else the
-// add's), where the filters win over the pick; `preselected`,
+// add's), where the filters win over the pick; `unsaid`, the filters that can't judge
+// it, since neither its list nor its own page says what they read, so they
+// keep it (a language or a size is told only once it is looked up); `preselected`,
 // the answer's preselection keeps it, within the list's how many, so a
 // client ticks it until the person picks (once the draft gives entries
 // profiles, `Screened.preselected` says it instead).  Its revision is its
@@ -1199,6 +1204,7 @@ export const ListedRecord = record("listed", SiteText, ListedOne, {
   result: opt(ResultState),
   had: opt(Yes),
   out: opt(coded("TurnedAwayCode", turnedAway, TurnedAwayCode)),
+  unsaid: opt(arr(ChoiceKey)),
   preselected: opt(Yes),
   // In a paste, another ticked link of it, `input` (its index), that leads
   // to this entry's item alone: the entry isn't preselected, so the item

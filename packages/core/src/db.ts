@@ -53,6 +53,7 @@ import { betterTold } from "./migrations/better-told.ts";
 import { colours } from "./migrations/colours.ts";
 import { damagedWords, dropUnguarded } from "./migrations/damaged-words.ts";
 import { englishTitles } from "./migrations/english-titles.ts";
+import { unsaid } from "./migrations/unsaid.ts";
 import { failing } from "./migrations/failing.ts";
 import { downloadsSide } from "./migrations/downloads-side.ts";
 import { feedbackSent } from "./migrations/feedback-sent.ts";
@@ -136,6 +137,7 @@ export const migrations: ReadonlyArray<ReadonlyArray<string>> = [
   standing,
   searches,
   namesSite,
+  unsaid,
 ];
 export const SCHEMA = migrations.length;
 // The last schema of a version that only freed what it deleted

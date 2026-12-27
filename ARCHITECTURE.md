@@ -433,12 +433,14 @@ A few rules describe features designed but not built yet, such as subscriptions,
   A language judges both: it narrows an item's tracks, and an item it would leave without its sound or its picture is left out whole, since only the parts to keep and the kind ask for one of them alone.
   A size judges what the item's download comes to, until it begins: a new look-up that says more never fails one that has files.
   Under a list, an entry a language or a size leaves out is turned away like any other, before it is a download; an item added by itself fails `filtered_out`, whose fix takes the filter off.
-  No listing says either, so under one each entry is looked up as the walk comes to it, within the budget, its task taking that look-up as its own; what the look-up doesn't say keeps the entry, and a question's page looks no entry up for them.
+  No listing says either, so under one each entry is looked up as the walk comes to it, within the budget, its task taking that look-up as its own; a question's page looks no entry up for them.
+  What an entry's listing doesn't say of any filter's field is looked up, unless its site applied that filter, and what neither says keeps the entry: its row in the list's question names the filters that couldn't judge it once looked up, as do its decision and one notice on the list, `kept_unsaid`.
   An action on a file already here reads no such filter but its own.
   Sites gets every filter, its downloader applies at the site those it can, and Sites reports which it applied; the planner screens with the rest.
   What a restart carries of each list's listing, and when a change to the filters the site applies lists a list again, are the walk's (`lists.ts`, "A restart is a new walk" and "A list's rows and cursor belong to the site filters").
   An entry its listing can't judge, by a filter or the binding kind, gets an entry probe, a probe step of the list's task that Sites runs like any probe, and the screen decides it once that probe ends, unless the walk keeps it without an offer (`lists.ts`, "An entry probe that ends").
   Why: one vocabulary reaches every level whichever engine runs, a filter at the site saves walking a busy account, what a listing doesn't show is still screened, and ten asked for are ten that fit.
+  Why an entry nothing is said of stays, and is told: some sites never say an item's views, date or size, so leaving it out would empty whole lists, and keeping it without a word reads as a filter that doesn't work.
   Ruled out: refusing an edit of a site filter while a link's first listing runs, since the core can't tell an item from a list until its header comes and every link gets a walk, so it refused every link; reopen if a downloader's first page becomes costly;
   a language or a size judged only by each entry's own download, which left a failed row for every entry kept out and counted it toward how many;
   a download that ends as left out, a state every client would have to show, for entries no one asked for.

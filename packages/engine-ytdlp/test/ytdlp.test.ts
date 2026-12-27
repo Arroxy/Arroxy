@@ -875,13 +875,14 @@ describe("probe", () => {
   );
 
   it.effect(
-    "gives YouTube's streamed sound 233 and 234 the codec ffprobe found and their direct twin's bitrate, from a captured anonymous YouTube probe",
+    "gives YouTube's streamed sound 233 and 234 the codec ffprobe found and their direct twin's bitrate, and the video its views, from a captured anonymous YouTube probe",
     () =>
       Effect.gen(function* () {
         const capture = JSON.parse(
           nodeFs.readFileSync(new URL("captured/youtube-anonymous.json", import.meta.url), "utf8"),
         ) as { stdout: ReadonlyArray<string> };
         const { offer } = yield* probed(JSON.parse(capture.stdout.join("\n")) as object);
+        expect(offer.views).toBe(139);
         const byId = new Map(offer.formats.map((f) => [f.id, f]));
         // ffprobe: 233 is HE-AAC like 139, 234 AAC-LC like 140, each a little
         // below its twin's rate, so the twin's rate never ranks it above.

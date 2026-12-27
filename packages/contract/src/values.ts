@@ -1282,9 +1282,9 @@ export const choiceMessages = {
   order: "The order a list's kept entries download in: list order or reversed",
   duplicates: "What to do when the item already has a result of this kind",
   "filter.title": "Keep entries whose title matches, turn away those it excludes",
-  "filter.duration": "Keep entries within this length",
-  "filter.date": "Keep entries dated within these days",
-  "filter.views": "Keep entries within this view count",
+  "filter.duration": "Keep entries within this length; one whose length no site says stays",
+  "filter.date": "Keep entries dated within these days; one whose date no site says stays",
+  "filter.views": "Keep entries within this view count; one whose views no site says stays",
   "filter.live": "Live streams and recordings: include, exclude or only",
   "filter.media": "Keep only these kinds of an item's parts",
   "filter.size":

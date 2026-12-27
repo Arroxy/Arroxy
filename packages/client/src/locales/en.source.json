@@ -358,6 +358,10 @@
       "text": "{count, plural, one {Nothing kept to download: {filters} turned # {entryWord, select, videos {video} tracks {track} posts {post} items {item} other {item}} away} other {Nothing kept to download: {filters} turned # {entryWord, select, videos {videos} tracks {tracks} posts {posts} items {items} other {items}} away}}",
       "note": "Notice that the person's filters rejected every item of a list, so nothing will download. {count} is the number of items; {filters} names the filters; {entryWord} picks the noun."
     },
+    "kept_unsaid": {
+      "text": "{count, plural, one {Kept # {entryWord, select, videos {video} tracks {track} posts {post} items {item} other {item}} that {filters} couldn't judge: the site doesn't say} other {Kept # {entryWord, select, videos {videos} tracks {tracks} posts {posts} items {items} other {items}} that {filters} couldn't judge: the site doesn't say}}",
+      "note": "Notice on a finished list (playlist or channel): the person set filters, such as Views at least 1,000, and the site doesn't give some items' views, so the filter couldn't tell whether they fit and they were downloaded anyway. {count} is how many of the items; {filters} names the filters, each in quotes, such as “Views” and “Size”; {entryWord} picks the noun (videos, tracks, posts, items). What the site doesn't say is what those filters read."
+    },
     "check_match": {
       "text": "Check this one: {why, select, other_words {“{words}” isn't in its title} other_version {it may be another version ({version})} other_length {its length isn't the one in your list} much_longer {it is much longer than the other results} other {it may be the wrong one}}",
       "note": "Notice on the video or song Arroxy found for one name of a list the person pasted, such as 'Ana Doe - Paper Moon': it may be the wrong one, so the person should look at it. {words}: words of that name, as the person typed them, which the found video's title and channel don't have. {version}: an English word from the video's title, such as live, cover, karaoke or remix, kept as it is. 'In your list': the person's list gave a length for it, such as 3:45."
@@ -8223,6 +8227,10 @@
       "sameItemAs": {
         "text": "{why}, as entry {entry} was",
         "note": "Reason an entry of a list would be left out, ending by pointing to the entry it duplicates. {why} is the reason already in the user's language; {entry} is the other entry's number."
+      },
+      "unsaidBy": {
+        "text": "{filters}: the site doesn't say",
+        "note": "In brackets after an entry of a playlist or channel, in the terminal, while the person picks which to download. They set filters, such as Views at least 1,000, and the site doesn't give this entry's views, so the filter can't judge it and it stays in. {filters} names those filters, such as Views, or Length and Size. No final period."
       },
       "notSet": {
         "text": "not set",

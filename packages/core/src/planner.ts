@@ -1456,6 +1456,9 @@ export interface Plan {
   // makes the kind, which its fix unsets before it retries.  Never set
   // with `wrongKind`.
   readonly filteredOut?: { readonly filters: ReadonlyArray<ChoiceKey> };
+  // The filters that judge what it would download and couldn't, since the
+  // offer doesn't say the language of the sound it takes, or all of its size.
+  readonly unsaid?: ReadonlyArray<ChoiceKey>;
   // A subtitles-kind task whose item has subtitles but none in its
   // languages, nor, on Automatic, in the one spoken: it fails
   // `subtitles_missing`, naming the languages offered.
@@ -4372,6 +4375,14 @@ const resolveAll = (all: Layers, offer: Offer | undefined, known: Known): Plan =
   // while a question asks what the picks depend on, nor formats a person
   // picked themselves.
   const picking = prompts?.some((p) => ["begin", "fetch"].includes(readerOf(p.key) ?? ""));
+  const unsaid: Array<ChoiceKey> = [];
+  const fetchedSounds = judged.parts.filter((p) => p.kind === "sound" && parts.includes(p.id));
+  if (
+    value("filter.language") !== undefined &&
+    fetchedSounds.length > 0 &&
+    fetchedSounds.every((p) => p.language === undefined)
+  )
+    unsaid.push("filter.language");
   if (known.begun !== true && picking !== true && formats.length === 0) {
     const bounds = value<Bounds | undefined>("filter.size");
     const comes = planSize(kept, picks, [], range);
@@ -4379,6 +4390,10 @@ const resolveAll = (all: Layers, offer: Offer | undefined, known: Known): Plan =
     const over = bounds?.max !== undefined && !atMost && comes.bytes > bounds.max;
     const under_ = bounds?.min !== undefined && comes.partial !== true && comes.bytes < bounds.min;
     if (over || under_) return { ...plan, filteredOut: { filters: ["filter.size"] } };
+    const maybeOver =
+      bounds?.max !== undefined && (comes.partial === true || comes.bytes > bounds.max);
+    const maybeUnder = bounds?.min !== undefined && (atMost || comes.bytes < bounds.min);
+    if (maybeOver || maybeUnder) unsaid.push("filter.size");
   }
   // A section clamped to the item's length, where the offer says it.
   const to =
@@ -4437,6 +4452,7 @@ const resolveAll = (all: Layers, offer: Offer | undefined, known: Known): Plan =
     made: output,
     picks,
     parts,
+    ...(unsaid.length === 0 ? {} : { unsaid }),
     outputs: outputsOf("fetch"),
     steps: extraSteps({
       step: "fetch",
@@ -5203,13 +5219,15 @@ export interface ScreenRow {
   readonly preview?: boolean;
 }
 // What a screen needs and the row lacks.
-export type ScreenField = "title" | "date" | "duration" | "live" | "kind" | "offer";
+export type ScreenField = "title" | "date" | "duration" | "views" | "live" | "kind" | "offer";
 // `about`: whether a turn-away is about the item, which another entry of
 // the add leading to that item shares (`sameItemAs`), or about this entry
 // alone: its position, a nested list's kind, which depends on where it
 // sits, or a preview, which only a search's listing tells.
+// `unsaid`: the filters that couldn't judge a kept entry, since neither its
+// listing nor its offer says what they read.
 export type Screened =
-  | { readonly _tag: "kept" }
+  | { readonly _tag: "kept"; readonly unsaid?: ReadonlyArray<ChoiceKey> }
   | {
       readonly _tag: "turned_away";
       readonly code: "filter" | "wrong_kind" | "preview_only";
@@ -5243,7 +5261,7 @@ const tabOf = (row: ScreenRow): string | undefined => {
 };
 
 const fold = (s: string) => s.normalize("NFKC").toLowerCase();
-type Verdict = "ok" | "fail" | Exclude<ScreenField, "kind" | "offer">;
+type Verdict = "ok" | "fail" | "unsaid" | Exclude<ScreenField, "kind" | "offer">;
 interface Bounds {
   readonly min?: number;
   readonly max?: number;
@@ -5269,7 +5287,7 @@ export const itemEntryKeys: ReadonlyArray<string> = [
 ];
 /**
  * Those of them no listing can judge: what a task for the entry would make of
- * its offer does (`EntryMaker.filteredBy`), so an entry with none is looked up.
+ * its offer does (`EntryMaker.judges`), so an entry with none is looked up.
  * An item added by itself is judged by them too.
  */
 const byOffer: ReadonlyArray<ChoiceKey> = ["filter.language", "filter.size"];
@@ -5277,6 +5295,12 @@ export const isByOffer = (key: unknown): boolean => byOffer.some((k) => k === ke
 /** Whether `screen` judges an item entry under `choices` by what its task would make of its offer. */
 export const readsOffer = (choices: Plan["choices"]): boolean =>
   byOffer.some((k) => choices[k]?.value !== undefined);
+
+/** What a task makes of an offer: the filters that keep it from making anything, and those that couldn't judge it (`Plan.unsaid`). */
+export interface OfferJudged {
+  readonly filteredBy: ReadonlyArray<ChoiceKey>;
+  readonly unsaid: ReadonlyArray<ChoiceKey>;
+}
 
 // The one judge of a listed row (ARCHITECTURE.md, Lists, "Each entry
 // filter is an ordinary choice"), under the list task's resolved choices.
@@ -5294,22 +5318,20 @@ export const readsOffer = (choices: Plan["choices"]): boolean =>
 // any of `matches`, turned away when they hold any of `excludes`.  Bounds
 // are inclusive, days included.  Live is a stream on now or to come (a
 // premiere), never a past stream's recording, from the listing's mark,
-// else the offer's.  A field no source can give never turns an entry away
-// and gets no entry probe: views, which no offer carries, pass whenever
-// the listing doesn't show them, as does whatever an offer still lacks.
+// else the offer's.  What neither the listing nor the offer says never turns
+// an entry away: it is kept, naming the filter (`unsaid`).
 // `atSite`: the fields whose filters the downloader applied at the site,
 // which pass where the row doesn't show them.  An Automatic kind keeps
 // every entry, its task steering (ARCHITECTURE.md, Tasks); a binding kind
 // needs the item's offer.  So do a language and a size (`readsOffer`), which
-// `filteredBy` judges, the filters that keep a task for the entry from making
-// anything of it; one whose listing says it holds nothing a language is said
+// `made` judges, as a task for the entry would (`EntryMaker.judges`); one whose listing says it holds nothing a language is said
 // of needs none for that.
 export const screen = (
   row: ScreenRow,
   choices: Plan["choices"],
   atSite: ReadonlyArray<Filter["field"]> = [],
   off: OffParts = nothingOff,
-  filteredBy: ReadonlyArray<string> = [],
+  made: OfferJudged = { filteredBy: [], unsaid: [] },
 ): Screened => {
   const valueOf = <A>(key: string) => choices[key]?.value as A | undefined;
   const filter = (key: ChoiceKey): Screened => ({
@@ -5331,10 +5353,12 @@ export const screen = (
   const probed = o !== undefined;
   if (row.preview === true && !probed)
     return { _tag: "turned_away", code: "preview_only", params: {}, about: "entry" };
-  // A field the row lacks: probe for it unless an offer already came, or
-  // the site applied its filter.
+  // The part kinds its offer, else its listing, says it holds.
+  const holds = o?.parts.map((p) => p.kind) ?? row.holds;
+  // A field the row lacks: probe for it unless an offer already came, which
+  // doesn't say it either, or the site applied its filter.
   const lacking = (field: Exclude<ScreenField, "kind" | "offer">, at?: Filter["field"]): Verdict =>
-    probed || (at !== undefined && atSite.includes(at)) ? "ok" : field;
+    at !== undefined && atSite.includes(at) ? "ok" : probed ? "unsaid" : field;
   const checks: ReadonlyArray<readonly [ChoiceKey, () => Verdict]> = [
     [
       "filter.position",
@@ -5372,6 +5396,13 @@ export const screen = (
         const b = valueOf<Bounds>("filter.duration");
         if (b === undefined) return "ok";
         const d = o?.duration ?? row.duration;
+        // Pictures and files have no length to say.
+        if (
+          d === undefined &&
+          holds?.length &&
+          !holds.some((h) => h === "picture" || h === "sound")
+        )
+          return "ok";
         return d === undefined ? lacking("duration", "length") : within(d, b) ? "ok" : "fail";
       },
     ],
@@ -5391,7 +5422,9 @@ export const screen = (
       "filter.views",
       () => {
         const b = valueOf<Bounds>("filter.views");
-        return b === undefined || row.views === undefined || within(row.views, b) ? "ok" : "fail";
+        if (b === undefined) return "ok";
+        const n = o?.views ?? row.views;
+        return n === undefined ? lacking("views", "views") : within(n, b) ? "ok" : "fail";
       },
     ],
     [
@@ -5411,10 +5444,12 @@ export const screen = (
     ],
   ];
   const needs: Array<ScreenField> = [];
+  const unsaid: Array<ChoiceKey> = [];
   for (const [key, check] of checks) {
     const v = check();
     if (v === "fail") return filter(key);
-    if (v !== "ok") needs.push(v);
+    if (v === "unsaid") unsaid.push(key);
+    else if (v !== "ok") needs.push(v);
   }
   const k = choices["kind"];
   // What the kind is judged by: the offer's parts, else the part kinds
@@ -5441,9 +5476,11 @@ export const screen = (
     if (choices[key]?.value === undefined || (key === "filter.language" && !spoken)) continue;
     if (!probed) {
       if (!needs.includes("offer")) needs.push("offer");
-    } else if (filteredBy.includes(key)) return filter(key);
+    } else if (made.filteredBy.includes(key)) return filter(key);
+    else if (made.unsaid.includes(key)) unsaid.push(key);
   }
-  return needs.length === 0 ? { _tag: "kept" } : { _tag: "probe", fields: needs };
+  if (needs.length > 0) return { _tag: "probe", fields: needs };
+  return { _tag: "kept", ...(unsaid.length === 0 ? {} : { unsaid }) };
 };
 
 // The kind a task for an item would make under `kind` and the part
@@ -5490,9 +5527,10 @@ export const entryMaker = (layers: Layers, known: Known) => {
       const p = resolve(layers, offer, known);
       return p.made === undefined ? "nothing" : { kind: p.made, parts: p.parts ?? [] };
     },
-    // The filters that keep it from making anything of the offer.
-    filteredBy: (offer: Offer): ReadonlyArray<ChoiceKey> =>
-      resolve(layers, offer, known).filteredOut?.filters ?? [],
+    judges: (offer: Offer): OfferJudged => {
+      const p = resolve(layers, offer, known);
+      return { filteredBy: p.filteredOut?.filters ?? [], unsaid: p.unsaid ?? [] };
+    },
   };
 };
 export type EntryMaker = ReturnType<typeof entryMaker>;

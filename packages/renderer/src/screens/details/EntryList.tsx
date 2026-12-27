@@ -114,6 +114,7 @@ import {
 import { useAct } from "@/view/action";
 import { sameRow } from "@/view/sameRow";
 import { slotOf, slotValue } from "@/view/slots";
+import { choiceName } from "@/view/value";
 import type { questionOf } from "@/view/task";
 import {
   type Given,
@@ -151,12 +152,14 @@ export type Screened = NonNullable<Plan["planned"][number]["screened"]>;
  * profile it is given, as the core judged the draft, else by the
  * download's; `turnedAway`, whether the download's profile turns it away.
  */
-type Entry = Omit<Listed, "had" | "out" | "preselected"> &
+type Entry = Omit<Listed, "had" | "out" | "preselected" | "unsaid"> &
   TickRow & {
     readonly why:
       | { readonly kind: "turned_away" | "draft_turned_away"; readonly code: Coded }
       | undefined;
     readonly turnedAway: boolean;
+    /** The filters that can't judge it, as its site doesn't say what they read, so it stays in. */
+    readonly unsaid: Listed["unsaid"];
     /** In a paste, the number of another ticked link that downloads it alone, which the core marks (`pastedAs`). */
     readonly pastedBy: number | undefined;
   };
@@ -327,6 +330,7 @@ export function EntryList({
             ? v.out && { kind: "draft_turned_away" as const, code: v.out }
             : e.out && { kind: "turned_away" as const, code: e.out },
           turnedAway: e.out !== undefined,
+          unsaid: v ? v.unsaid : e.unsaid,
         };
       }),
     [listed, coming, verdicts, preselected],
@@ -1206,11 +1210,14 @@ function EntryRow({
   const folder = typeof file === "string" ? folderOf(file) : undefined;
   const shownIn = folder === undefined ? undefined : x.name.homeShort(folder);
   const place = shownIn === undefined ? undefined : x.t("chooser.haveItIn", { folder: shownIn });
-  const facts = [place, by, age].filter(Boolean).join(" · ");
+  const unsaid = e.unsaid
+    ? x.t("chooser.unsaid", { filters: x.name.list(e.unsaid.map((k) => choiceName(x, k))) })
+    : undefined;
+  const facts = [unsaid, place, by, age].filter(Boolean).join(" · ");
   const length = e.duration ? x.length(e.duration) : undefined;
   // What the row's name leaves out, which its picture and line show: told
   // to screen readers as its description.
-  const about = [length, place, by, age].filter(Boolean).join(", ");
+  const about = [unsaid, length, place, by, age].filter(Boolean).join(", ");
   const aboutId = useId();
   // A cut title, or a cut reason, shows whole in a hint on hover and while
   // the row has keyboard focus.
@@ -1306,6 +1313,8 @@ function EntryRow({
                   {/* The facts stay muted after the reason, as on a row without one. */}
                   <span className={cn(why && "text-muted-foreground")}>
                     {why && facts ? " · " : null}
+                    {unsaid}
+                    {unsaid && (place || by || age) ? " · " : null}
                     {place}
                     {place && (by || age) ? " · " : null}
                     {by ? <bdi>{by}</bdi> : null}

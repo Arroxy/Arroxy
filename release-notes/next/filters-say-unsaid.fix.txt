@@ -1,0 +1,1 @@
+Views now judges a playlist's videos whose list gives no view count, by looking each one up. When a site doesn't say what a filter needs, the video still downloads, and the playlist now tells you so.

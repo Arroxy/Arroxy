@@ -1858,6 +1858,32 @@ describe("screening an entry", () => {
   });
 });
 
+// Bug: a video whose listing gave no views passed "at least 1,000 views"
+// without a look-up and without a word.
+it.each([
+  ["filter.duration", { min: 60_000 }, "duration", "length"],
+  ["filter.date", { after: "2026-01-01" }, "date", "date"],
+  ["filter.views", { min: 1000 }, "views", "views"],
+] as const)(
+  "an entry whose listing doesn't say what %s reads is looked up for it, unless the site judged it, and kept as unjudged when its look-up doesn't say either",
+  (key, value, field, at) => {
+    const choices = walkOf({ add: { [key]: value } });
+    expect(screen(row(), choices)).toEqual({ _tag: "probe", fields: [field] });
+    expect(screen(row(), choices, [at])).toEqual(kept);
+    const silent = { ...offer([picture], []), catalog: {} };
+    expect(screen(row({ offer: silent }), choices)).toEqual({ ...kept, unsaid: [key] });
+  },
+);
+it("a post of images is never unjudged by a length, which it has none of", () => {
+  const post = row({ offer: offer([{ id: "image-1", kind: "image" }], []) });
+  expect(screen(post, walkOf({ add: { "filter.duration": { min: 1000 } } }))).toEqual(kept);
+});
+it("a look-up's views judge an entry whose listing gave none", () => {
+  const choices = walkOf({ add: { "filter.views": { min: 1000 } } });
+  const seen = (views: number) => row({ offer: { ...offer([picture], []), views } });
+  expect([999, 1000].map((n) => screen(seen(n), choices))).toEqual([away("filter.views"), kept]);
+});
+
 // Bug: a list's row under its title in the user's language passed, and its look-up,
 // which gives the video's own title, turned it away; and a filter written while lists
 // came in English matched none of their rows any more.
@@ -1932,8 +1958,8 @@ describe("filters on parts", () => {
   const ukrainian = { "filter.language": ["uk"] };
 
   // The picture and its sound together, both ends of the bounds included.
-  it("a size judges what the download comes to, and one its site gives in part is never called too small", () => {
-    const sized = (sizes: readonly [number, number?], size: object) =>
+  it("a size judges what the download comes to, and one its site gives in part is never called too small, but unjudged where the rest could tell", () => {
+    const judged = (sizes: readonly [number, number?], size: object) =>
       plan(
         { add: { kind: "video", "filter.size": size } },
         offer(
@@ -1946,13 +1972,18 @@ describe("filters on parts", () => {
             }),
           ],
         ),
-      ).filteredOut;
-    const out = { filters: ["filter.size"] };
-    expect(sized([90, 10], { min: 100, max: 100 })).toBeUndefined();
-    expect(sized([90, 10], { max: 99 })).toEqual(out);
-    expect(sized([90, 10], { min: 101 })).toEqual(out);
-    expect(sized([90], { min: 101 })).toBeUndefined();
-    expect(sized([90], { max: 89 })).toEqual(out);
+      );
+    const sized = (sizes: readonly [number, number?], size: object) => {
+      const { filteredOut, unsaid } = judged(sizes, size);
+      return filteredOut === undefined ? (unsaid === undefined ? "in" : "unjudged") : "out";
+    };
+    expect(sized([90, 10], { min: 100, max: 100 })).toBe("in");
+    expect(sized([90, 10], { max: 99 })).toBe("out");
+    expect(sized([90, 10], { min: 101 })).toBe("out");
+    expect(sized([90], { max: 89 })).toBe("out");
+    expect(sized([90], { min: 90 })).toBe("in");
+    expect(sized([90], { min: 101 })).toBe("unjudged");
+    expect(sized([90], { max: 100 })).toBe("unjudged");
   });
 
   it.each([

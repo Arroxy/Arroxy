@@ -341,6 +341,7 @@ const byCode: { readonly [codeParam: string]: (r: Rng) => Json } = {
   "check_match.why": (r) => one(r, ["other_words", "other_version", "other_length", "much_longer"]),
   "check_match.words": (r) => str(r),
   "check_match.length": (r) => int(r, 1, 1e9),
+  "kept_unsaid.entryWord": (r) => one(r, entryWords),
   "entries_wrong_kind.entryWord": (r) => one(r, entryWords),
   "browser_unreadable.reason": str,
   "updated.imported": imported,

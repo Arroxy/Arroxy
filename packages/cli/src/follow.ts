@@ -813,7 +813,7 @@ export const questionText = (
       // Each entry with its position, its length, who made it and when it
       // came out when the site says, "preselected" for one the answer as
       // suggested keeps, "have it" for one the library has, and why the
-      // filters would leave one out; then what the preselection takes of
+      // filters would leave one out or can't judge it; then what the preselection takes of
       // the entries not listed yet.
       for (const e of listed) {
         const out = e["out"] as Obj | undefined;
@@ -836,8 +836,17 @@ export const questionText = (
             : typeof file?.["path"] === "string"
               ? say("follow.haveItAt", { path: file["path"] })
               : say("follow.haveIt");
+        const unsaid = e["unsaid"] as ReadonlyArray<string> | undefined;
+        const why =
+          out !== undefined
+            ? leftOut(out, w)
+            : unsaid === undefined
+              ? undefined
+              : say("follow.unsaidBy", {
+                  filters: w.name.list(unsaid.map((k) => w.value("ChoiceKey", k))),
+                });
         lines.push(
-          `    ${String(e["position"] ?? "").padStart(4)}  ${String((e["ref"] as Obj)["entry"])}  ${String(e["title"] ?? "")}${length}${preselectedOf(e) ? `  ${say("follow.preselectedMark")}` : ""}${haveIt === undefined ? "" : `  ${haveIt}`}${out === undefined ? "" : `  (${leftOut(out, w)})`}`,
+          `    ${String(e["position"] ?? "").padStart(4)}  ${String((e["ref"] as Obj)["entry"])}  ${String(e["title"] ?? "")}${length}${preselectedOf(e) ? `  ${say("follow.preselectedMark")}` : ""}${haveIt === undefined ? "" : `  ${haveIt}`}${why === undefined ? "" : `  (${why})`}`,
         );
       }
       if (p["howMany"] !== true && (p["more"] === true || p["listing"] === true)) {

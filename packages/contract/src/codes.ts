@@ -1452,6 +1452,19 @@ export const notices = {
       asked: Schema.optionalKey(Duration),
     },
   ),
+  // A list task's complete walk, with the incomplete ones before it, kept
+  // `count` entries that `filters` couldn't judge: neither the list nor an
+  // entry's own page says what they read, such as its views.
+  // `entryWord`: what the task's own list's site calls its entries.
+  kept_unsaid: c(
+    "choice",
+    "Kept {count, plural, one {# entry} other {# entries}} that {filters} couldn't judge: the site doesn't say",
+    {
+      count: Tallied,
+      filters: Schema.Array(ChoiceKey.strict),
+      entryWord: EntryWord.strict,
+    },
+  ),
   // A list task's complete walk turned `count` entries away `wrong_kind`,
   // those of its incomplete walks before it included, whether or not it
   // kept others: they have none of the binding kind.  `kind` names what
@@ -2196,11 +2209,12 @@ export const endingNotices = [
 export const duplicateNotices = ["duplicate", "copy_had"] as const satisfies ReadonlyArray<
   keyof typeof notices
 >;
-/** The same of a list's own task: why it made nothing, or which entries it left out. */
+/** The same of a list's own task: why it made nothing, which entries it left out, or kept unjudged. */
 export const listEndingNotices = [
   "nothing_kept",
   "only_previews",
   "kept_first",
+  "kept_unsaid",
   "sites_refused",
   "entries_unrecognized",
   "entries_wrong_kind",

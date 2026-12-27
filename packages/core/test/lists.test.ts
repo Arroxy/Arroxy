@@ -2303,6 +2303,65 @@ it.effect.each([
     }),
 );
 
+// Bug: a playlist under "at least 1,000 views" downloaded the videos its site
+// gives no views of, and said nothing.
+it.effect(
+  "a list says which entries it keeps only since their site doesn't say what a filter reads: on its question's rows once they are looked up, with each one's decision, and in one notice when it is done",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const pl = header("PL");
+      const { id, key } = yield* h.add(linkOf("PL"), {
+        choices: { entries: "ask", "filter.views": { min: 1000 }, "filter.language": ["uk"] },
+      });
+      const c = yield* h.probeOf(id);
+      yield* walk(c, "PL", pl, [titled(1, 5)]);
+      yield* c.end(listed("PL", pl));
+      const q = yield* openQuestion(h, id);
+      const said = Effect.map(listedOf(h, q), (rows) =>
+        rows.map((r) => r["out"]?.["params"]["filter"] ?? r["unsaid"]),
+      );
+      expect(yield* said).toEqual([undefined, undefined, undefined, undefined, undefined]);
+      const seen = (p: SiteEnded<Probed>, views: number): SiteEnded<Probed> =>
+        p._tag === "done" ? { ...p, value: { ...p.value, offer: { ...p.value.offer, views } } } : p;
+      const es = yield* h.library.entriesOf({ site: SITE, id: "PL" });
+      const looks = [
+        seen(spoken("v1", "uk"), 999),
+        seen(spoken("v2", "uk"), 1000),
+        seen(spoken("v3"), 1000),
+        spoken("v4"),
+        // Its look-up failed, so nothing is known of what its site says.
+        { _tag: "gone" } as const,
+      ];
+      for (const [n, look] of looks.entries()) yield* (yield* h.probeOf(id, es[n]!.id)).end(look);
+      yield* h.until(id, () =>
+        Effect.map(listedOf(h, q), (rows) => rows.every((r) => r["probing"] === false)),
+      );
+      const both = ["filter.views", "filter.language"];
+      expect(yield* said).toEqual([
+        "filter.views",
+        undefined,
+        ["filter.language"],
+        both,
+        undefined,
+      ]);
+      yield* send(h, answering(q, { sizeOk: true }));
+      const done = yield* h.until(id, (x) => x["state"]["_tag"] === "done");
+      expect(notice(done, "kept_unsaid")?.["params"]).toEqual({
+        count: 2,
+        filters: both,
+        entryWord: "items",
+      });
+      const decided = yield* Effect.forEach(es, (e) =>
+        Effect.map(
+          h.tasks().entries.entryRecord(e.id, [key]),
+          (r) => strict(r)["decisions"][0]["decision"]["unsaid"],
+        ),
+      );
+      expect(decided).toEqual([undefined, undefined, ["filter.language"], both, undefined]);
+    }),
+);
+
 it.effect(
   "the log is told of a download that fails, of an entry added already failed and of one that waits for a person",
   () =>
