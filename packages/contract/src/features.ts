@@ -1,0 +1,22 @@
+import { enumOf } from "./codec.ts";
+
+/**
+ * What Arroxy can do, as the page "What Arroxy can do" lists it and a tip
+ * tells of it, in the page's order.  The core and every client name a
+ * feature by these ids alone, so no tip can lead to a feature the page
+ * lacks.
+ */
+export const Feature = enumOf("Feature", {
+  file: "Nearly any file",
+  playlist: "A whole playlist or channel",
+  several_links: "Many links at once",
+  explore: "Browse inside Arroxy",
+  shortcut: "From any app, with keys",
+  agent: "Ask your AI agent",
+  sound: "Only the sound",
+  part: "Only a part of a video",
+  start_time: "Start at night",
+  sleep: "Sleep when done",
+  transcript: "Read a video's words",
+  change: "Cut or convert a file",
+});
