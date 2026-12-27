@@ -515,8 +515,9 @@ export const holds = {
   // Unlike `blocked` it holds the one download, since the site still serves
   // others, and a sign-in may get past it (`signIn`).  Arroxy tries again by
   // itself now and then, one download at a site at a time.  `bot`: the site
-  // asked to confirm it isn't a bot.  `limit`: it shows a network only so much
-  // without an account.
+  // asked to confirm it isn't a bot, this download or another on the same
+  // connection, since that holds those too that haven't asked (`tried` empty).
+  // `limit`: it shows a network only so much without an account.
   turned_away: h(
     "network",
     "arroxy",

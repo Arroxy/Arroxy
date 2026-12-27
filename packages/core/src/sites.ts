@@ -2153,15 +2153,23 @@ const MAX_REDIRECTS = 5;
 // as a search result's or a feed's out-link, then the target's tracking
 // params stripped.  A link nesting more redirects than MAX_REDIRECTS, which
 // only a crafted one does, is left at the last, as a link of its own.
+// Worked out once per link, since it asks every rule and each offer of a step
+// reads its link several times; emptied when full, as `recognized` is.
 const withoutTrackers = (link: string): string => {
+  const known = cleaned.get(link);
+  if (known !== undefined) return known;
   let url = link;
   for (let hops = 0; hops < MAX_REDIRECTS; hops++) {
     const r = trackerRules(url);
-    if (r.kind !== "redirected") return r.kind === "cleaned" ? r.url : url;
+    if (r.kind === "cleaned") url = r.url;
+    if (r.kind !== "redirected") break;
     url = r.url;
   }
+  if (cleaned.size >= 10_000) cleaned.clear();
+  cleaned.set(link, url);
   return url;
 };
+const cleaned = new Map<string, string>();
 
 // An item a list knows by an id of its own within it (`Entry.id`), as a
 // feed's episode by its GUID or a post's video by its id at the site, keyed
@@ -3890,8 +3898,12 @@ export interface SignInWhy {
     // (`signInAccount`): another one is new to it.
     readonly account?: string;
     // It never went out with that account, which the site turned away for
-    // another entry of its list: it waits with that one.
+    // another entry of its list, or asked whether it is a bot for any
+    // download: it waits with that one.
     readonly spared?: true;
+    // It hasn't asked: the site asked another whether it is a bot, and it
+    // waits with that one (`joins`).
+    readonly joined?: true;
     // The item was read, so nothing waits any more (`waitOver`).
     readonly over?: true;
     // Where the paces of those that wait as it does (`triesKey`) stand, on
@@ -3924,6 +3936,16 @@ const waitingOf = (w: {
     ? "page_unread"
     : undefined;
 };
+// Whether a site asked whether this is a bot, in its own words, which are about
+// the connection, not the item (`joins`).  A page's challenge (`bot_check`)
+// may be that page's alone.
+const askedIfBot = (tried: ReadonlyArray<Tried>) =>
+  tried.some((t) => t.answer === "turned_away" && t.bot === true);
+// Whether one that waits for its site was asked so, itself or as another was.
+const waitsOnBot = (w: {
+  readonly tried: ReadonlyArray<Tried>;
+  readonly wait?: SignInWhy["wait"];
+}) => w.wait?.joined === true || askedIfBot(w.tried);
 // How many newer sets of tools that can't read a page either end its wait
 // as `not_read`: a yt-dlp comes every few weeks, so about two months.
 const ROUNDS = 3;
@@ -5993,7 +6015,7 @@ export const makeSites = Effect.fn(function* (deps: {
   // switch does, with `why`, why it is the sign-in and the turns before it,
   // kept in `sites_identities.why`; a later switch replaces it.  The
   // sign-in's hold reads it to say why, after a restart too.
-  const keepWho = (
+  const writeWho = (
     step: StepRef,
     key: string,
     identity: Identity["_tag"],
@@ -6004,10 +6026,9 @@ export const makeSites = Effect.fn(function* (deps: {
       VALUES (${step.task}, ${step.epoch}, ${key}, ${identity}, ${at},
         ${why === undefined ? null : JSON.stringify(why)})
       ON CONFLICT (task, item) DO UPDATE SET epoch = excluded.epoch,
-        identity = excluded.identity, at = excluded.at, why = excluded.why`.pipe(
-      Effect.orDie,
-      Effect.asVoid,
-    );
+        identity = excluded.identity, at = excluded.at, why = excluded.why`;
+  const keepWho = (...as: Parameters<typeof writeWho>) =>
+    writeWho(...as).pipe(Effect.orDie, Effect.asVoid);
   // The fetches whose item was looked up again since a probe would go out
   // signed out, while the core runs and no bytes have come (`attemptAs`).
   const backToSignedOut = new Set<string>();
@@ -6152,10 +6173,16 @@ export const makeSites = Effect.fn(function* (deps: {
       const pace = kept?.wait?.pace;
       return waiting === undefined || pace === undefined
         ? []
-        : [{ waiting, pace, stamp: kept?.wait?.stamp ?? 0 }];
+        : [{ waiting, pace, wait: kept!.wait!, bot: waitsOnBot(kept!) }];
     });
-    for (const { waiting, pace } of waits.toSorted((a, b) => a.stamp - b.stamp))
-      tries[waiting].resume(pace.key, pace);
+    for (const { waiting, pace, wait, bot } of waits.toSorted(
+      (a, b) => a.wait.stamp - b.wait.stamp,
+    ))
+      tries[waiting].resume(
+        pace.key,
+        pace,
+        bot ? { stamp: wait.stamp, versions: wait.tools } : undefined,
+      );
   }
   // One group of waiting downloads: with `account`, those the site turned
   // away signed in with it, whose failures say nothing of another's.
@@ -6171,21 +6198,41 @@ export const makeSites = Effect.fn(function* (deps: {
     }`;
   // The steps trying again now, until their probe ends or they wait again.
   // `hold`: the one the try is to get past.
-  type Trying = { readonly waiting: Waiting; readonly key: string };
+  type Trying = {
+    readonly waiting: Waiting;
+    readonly key: string;
+    // When it was let go, on the stamp clock.
+    readonly stamp: Micros;
+  };
   const trying = new Map<string, Trying & { readonly hold: Hold }>();
   // What each step whose fetch is over waits for its folder's drive for, by step.
   const driveWaits = new Map<string, Hold>();
+  // An item's look-up that asked its site: by which link, on which route, as whom.
+  type Sent = {
+    readonly link: string;
+    readonly route: string;
+    readonly identity: Identity["_tag"];
+    // It is a name's search.
+    readonly named: boolean;
+  };
+  // None waits by the paces of `key` any more.
+  const unpace = (key: string) =>
+    noted(sql`UPDATE sites_identities SET why = json_remove(why, '$.wait.pace')
+      WHERE json_extract(why, '$.wait.pace.key') = ${key}`);
   // Tells the others `id`'s attempt ended, and how.
-  const tryEnded = (id: string, t: Trying, how: "through" | "same" | "other") =>
+  const tryEnded = (id: string, t: Omit<Trying, "stamp">, how: "through" | "same" | "other") =>
     Effect.gen(function* () {
       trying.delete(id);
       const mine = tries[t.waiting].ended(t.key, id, how, yield* now, yield* stamped);
       if (!mine) return;
       // Through, the others go now, so a restart holds none to the gap.
-      if (how === "through")
-        yield* noted(sql`UPDATE sites_identities SET why = json_remove(why, '$.wait.pace')
-          WHERE json_extract(why, '$.wait.pace.key') = ${t.key}`);
+      if (how === "through") yield* unpace(t.key);
       yield* onKey(t.key);
+    });
+  // Step `id` tries for none of those that wait at `key`, though it was its turn.
+  const turnGivenUp = (id: string, key: string) =>
+    Effect.gen(function* () {
+      if (tries.turned_away.ended(key, id, "other", yield* now, yield* stamped)) yield* onKey(key);
     });
   // Ended, a task keeps no group's paces, so none waits by them once the last
   // of the group is gone.
@@ -6207,8 +6254,8 @@ export const makeSites = Effect.fn(function* (deps: {
     }).pipe(Effect.orDie);
   // Step `id` waits on neither any more, `but` the one it waits on now.
   const triesLeft = (id: string, but?: Waiting) => {
-    if (but !== "page_unread") tries.page_unread.left((x) => x === id);
-    if (but !== "turned_away") tries.turned_away.left((x) => x === id);
+    if (but !== "page_unread") tries.page_unread.leave(id);
+    if (but !== "turned_away") tries.turned_away.leave(id);
   };
   // Whether a downloader that couldn't read the page, as `tried` says, has a
   // newer version: another's says nothing of the page.
@@ -6267,6 +6314,146 @@ export const makeSites = Effect.fn(function* (deps: {
             );
       return l === undefined || how === undefined ? undefined : { how, account: l.account };
     });
+  // Whether the site asked its account too whether it is a bot, for any
+  // download on this route, since `since`: as `helplessFor`'s `away`.
+  const awayFor = (id: string, link: string, site: string, route: string, since: Micros) =>
+    Effect.gen(function* () {
+      if (!tries.turned_away.refusesAll()) return undefined;
+      const st = yield* signIns.credential(site);
+      if (st._tag !== "signed_in") return undefined;
+      const account = signInAccount(st.credential);
+      const key = triesKey("turned_away", site, route, readersOf(link, "signed_in", []), account);
+      return tries.turned_away.spares(key, { id, since, elsewhere: false }, yield* now)
+        ? { how: "away" as const, account }
+        : undefined;
+    });
+  // An item's look-up, not asked since `since`, where the site asked another
+  // that would go out as it does whether it is a bot
+  // (`tries.turned_away.spares`): the hold it waits with, as if it had asked
+  // itself; or `kept` once it is its turn to ask, or it can go out with an
+  // account, which `triesAgain` then sees to.  Undefined where it asks by
+  // itself, as where an offer made a moment ago answers it (`fresh`), with
+  // nothing sent.  One that waits keeps nothing of its own, since the site's
+  // answer to the other says it all: thousands wait at the cost of one, and the
+  // other's row brings them all back after a start.
+  const joins = (
+    step: StepRef,
+    link: string,
+    site: string,
+    route: string,
+    who: Who,
+    // The person's last Try now and Retry of it, after which it asks by itself;
+    // `named`: it is a name's search, whose waits `namesTurn` sees to.
+    asked: {
+      readonly tryAt: Micros | undefined;
+      readonly retriedAt: Micros | undefined;
+      readonly named: boolean;
+    },
+    fresh: Effect.Effect<boolean>,
+  ) =>
+    Effect.gen(function* (): Effect.fn.Return<
+      // `took`: the group whose turn it took.
+      | { readonly _tag: "hold"; readonly hold: Hold }
+      | { readonly _tag: "kept"; readonly took?: string }
+      // A name's search, which goes on as the site's account.
+      | { readonly _tag: "account" }
+      | undefined
+    > {
+      // Asked first, since every look-up comes here, and before the sign-in,
+      // whose look may read the browser.
+      if (!tries.turned_away.refusesAll()) return undefined;
+      const id = stepId(step);
+      const signedIn = who.identity === "signed_in";
+      const keyAs = (as: Identity["_tag"], account?: string) =>
+        triesKey("turned_away", site, route, readersOf(link, as, []), account);
+      if (!signedIn && !tries.turned_away.refusesAll(keyAs("anonymous"))) return undefined;
+      const st = yield* signIns.credential(site);
+      const account = st._tag === "signed_in" ? signInAccount(st.credential) : undefined;
+      if (signedIn && account === undefined) return undefined;
+      const asks = keyAs(who.identity, signedIn ? account : undefined);
+      if (!tries.turned_away.refusesAll(asks)) return undefined;
+      const rows = yield* sql<{ readonly why: string | null }>`SELECT why FROM sites_identities
+        WHERE task = ${step.task} AND epoch = ${step.epoch} AND item = ${who.key}`.pipe(
+        Effect.orDie,
+      );
+      const kept = keptWhy(rows[0]?.why);
+      // One let go once the site took another in, but not out yet.
+      const letGo =
+        kept !== undefined &&
+        waitingOf(kept) === "turned_away" &&
+        kept.wait?.held === false &&
+        kept.wait.over !== true
+          ? kept.wait
+          : undefined;
+      if (rows.length > 0 && letGo === undefined) return undefined;
+      if (yield* fresh) return undefined;
+      const at = yield* now;
+      // Before anything else is waited for, so one let in meanwhile lets it go.
+      const stamp = yield* stamped;
+      const { tryAt = 0, retriedAt = 0 } = asked;
+      const mine = { id, since: Math.max(tryAt, retriedAt, letGo?.stamp ?? 0) };
+      const elsewhere = !signedIn && account !== undefined;
+      if (asked.named)
+        // One the hour holds never takes the turn to ask, and Try now changes
+        // when it goes, not as whom.
+        return elsewhere &&
+          (yield* namesHour(site, at)) === undefined &&
+          tries.turned_away.spares(asks, { id, since: 0, elsewhere }, at)
+          ? { _tag: "account" }
+          : undefined;
+      // With an account it waits only where the site asked that one too.
+      const last = elsewhere ? keyAs("signed_in", account) : asks;
+      // Try now on one that waits is a try of its group, as `triesAgain` reads
+      // it from when the group was refused.
+      const refusal = tries.turned_away.refusalAt(last);
+      const pressed =
+        letGo === undefined &&
+        refusal !== undefined &&
+        tryAt > refusal.stamp &&
+        tries.turned_away.waitsSince(last, id) !== undefined;
+      if (!pressed && !tries.turned_away.spares(asks, { ...mine, elsewhere }, at)) return undefined;
+      const t = trying.get(id);
+      if (t !== undefined) yield* tryEnded(id, t, "other");
+      const waits =
+        pressed || !elsewhere || tries.turned_away.spares(last, { ...mine, elsewhere: false }, at);
+      const key = waits ? last : asks;
+      const spared = waits && account !== undefined;
+      const readers = readersOf(link, account === undefined ? "anonymous" : "signed_in", []);
+      const had = tries.turned_away.refusalAt(key)?.versions ?? {};
+      if (letGo === undefined && waits && !pressed) {
+        const versions = yield* versionsNow(readers);
+        const from = tries.turned_away.waitsSince(key, id) ?? at;
+        const w = { id, since: from, stamp, versions, pressed: false };
+        let turn = tries.turned_away.turn(key, { ...w, fresh: untried(had, versions) }, at);
+        if (turn._tag === "passed_over")
+          turn = tries.turned_away.turn(key, { ...w, fresh: false }, at);
+        if (turn._tag === "wait") {
+          const lifts = !spared && takesSignIn(site);
+          const of = { tried: [], since: from, lifts, spared, joined: true };
+          return {
+            _tag: "hold",
+            hold: yield* waitHold(id, site, "turned_away", key, readers, of, turn.until),
+          };
+        }
+      }
+      const { pace: _pace, ...wait } = letGo ?? { rounds: 0, tools: {} };
+      const pace = tries.turned_away.pace(key);
+      yield* keepWho(step, who.key, takesSignIn(site) ? "signed_in" : "anonymous", at, {
+        ...(kept ?? { why: "connection", tried: [] }),
+        wait: {
+          ...wait,
+          held: true,
+          tools: { ...wait.tools, ...had },
+          route,
+          answersApart: true,
+          stamp: pressed ? refusal.stamp : stamp,
+          joined: true,
+          ...(letGo === undefined && spared ? { spared: true as const, account } : {}),
+          ...(pace === undefined ? {} : { pace: { ...pace, key } }),
+        },
+      });
+      return { _tag: "kept", ...(letGo === undefined && waits ? { took: key } : {}) };
+    });
   // Whether an item that waits for a newer downloader, or for its site to
   // take this connection again, goes out now: `go` as `who`, the hold it
   // waits on, or its end once enough newer versions couldn't read its page;
@@ -6299,17 +6486,21 @@ export const makeSites = Effect.fn(function* (deps: {
       // is no help to any more, as the rest of its list learned meanwhile: a
       // try let go with others counts what came since it began.
       const mine = trying.get(id);
+      const began = mine === undefined ? undefined : kept.wait?.stamp;
       const helpless =
         waiting === "turned_away" &&
         row.identity === "signed_in" &&
         kept.tried.at(-1)?.identity !== "signed_in" &&
         kept.bare === undefined &&
         kept.wait?.over !== true
-          ? yield* helplessFor(step, site, route, who.key, {
-              ...of,
-              tryAt,
-              began: mine === undefined ? undefined : kept.wait?.stamp,
-            })
+          ? ((yield* helplessFor(step, site, route, who.key, { ...of, tryAt, began })) ??
+            (yield* awayFor(
+              id,
+              link,
+              site,
+              route,
+              Math.max(tryAt ?? 0, of.retriedAt ?? 0, began ?? 0),
+            )))
           : undefined;
       if (helpless !== undefined && helpless.account !== kept.refusedSignIn) {
         if (mine !== undefined) yield* tryEnded(id, mine, "other");
@@ -6362,7 +6553,7 @@ export const makeSites = Effect.fn(function* (deps: {
         list !== undefined &&
         kept.wait?.held === true &&
         listAccounts.openedSince(list, kept.wait.stamp);
-      const spared = kept.wait?.spared === true && list !== undefined && !opened;
+      const spared = kept.wait?.spared === true && signedIn && !opened;
       const triedSignedIn = spared || kept.tried.at(-1)?.identity === "signed_in";
       const lifts = row.identity === "signed_in" && !triedSignedIn;
       if (
@@ -6422,6 +6613,7 @@ export const makeSites = Effect.fn(function* (deps: {
             since: row.at,
             lifts,
             spared,
+            joined: kept.wait?.joined === true,
             ...(list === undefined ? {} : { list }),
           },
           until,
@@ -6445,7 +6637,7 @@ export const makeSites = Effect.fn(function* (deps: {
         turn = tries[waiting].turn(key, { ...w, fresh: false }, at);
       }
       if (turn._tag === "go") {
-        trying.set(id, { waiting, key, hold: yield* hold() });
+        trying.set(id, { waiting, key, hold: yield* hold(), stamp: yield* stamped });
         if (pressed && tryAt !== undefined) pressSent.set(key, tryAt);
         // A post handed on is looked up again from its ladder's top.
         handing.delete(id);
@@ -6476,6 +6668,23 @@ export const makeSites = Effect.fn(function* (deps: {
     (namesAsked.get(site) ?? []).map((x) => Math.min(x, at)).filter((x) => x > at - HOUR);
   const nameStarted = (site: string, at: Micros) =>
     void namesAsked.set(site, [...namesIn(site, at), at]);
+  // The hold of a name whose site was asked for as many as an hour allows.
+  const namesHour = (site: string, at: Micros) =>
+    Effect.gen(function* (): Effect.fn.Return<Hold | undefined> {
+      const asked = namesIn(site, at);
+      const most = namesHourly(yield* settings.gentle.pipe(Effect.orDie));
+      return asked.length < most
+        ? undefined
+        : {
+            code: "pacing",
+            params: { site, cap: false },
+            since: at,
+            until: asked[asked.length - most]! + HOUR,
+            keys: [pacingKey(site)],
+            startNow: false,
+            tryNow: false,
+          };
+    });
   // The last Try now that sent one of those a site turned away, by their
   // `triesKey`: it sends no other, however that one ends.
   const pressSent = new Map<string, Micros>();
@@ -6497,29 +6706,24 @@ export const makeSites = Effect.fn(function* (deps: {
     Effect.gen(function* (): Effect.fn.Return<Hold | undefined> {
       const id = stepId(step);
       const at = yield* now;
-      const asked = namesIn(site, at);
-      const most = namesHourly(yield* settings.gentle.pipe(Effect.orDie));
-      const hour: Hold | undefined =
-        asked.length < most
-          ? undefined
-          : {
-              code: "pacing",
-              params: { site, cap: false },
-              since: at,
-              until: asked[asked.length - most]! + HOUR,
-              keys: [pacingKey(site)],
-              startNow: false,
-              tryNow: false,
-            };
+      const hour = yield* namesHour(site, at);
       // First, so a name the hour holds never takes the turn to try.
       if (hour !== undefined) return hour;
       const st = who.identity === "signed_in" ? yield* signIns.credential(site) : undefined;
       const account = st?._tag === "signed_in" ? signInAccount(st.credential) : undefined;
       const readers = readersOf(link, who.identity, []);
       const key = triesKey("turned_away", site, route, readers, account);
-      // It has its turn, and waited since for the site's spacing alone.
-      if (trying.get(id)?.key === key) return undefined;
-      const had = namesAway.get(id);
+      // It has its turn, and waited since for the site's spacing alone; but let
+      // go with the others, it waits again once the site refuses them all anew.
+      const t = trying.get(id);
+      if (t?.key === key) {
+        const w = { id, since: t.stamp, elsewhere: false };
+        if (!tries.turned_away.spares(key, w, at)) return undefined;
+        yield* tryEnded(id, t, "other");
+      }
+      // Its wait with others, as before a sign-in came, says nothing of these.
+      const had =
+        tries.turned_away.waitsSince(key, id) === undefined ? undefined : namesAway.get(id);
       if (had !== undefined || tries.turned_away.pace(key) !== undefined) {
         const w = had ?? { since: at, stamp: yield* stamped };
         // Try now on all of them lets one go: the rest follow once it gets through.
@@ -6529,7 +6733,12 @@ export const makeSites = Effect.fn(function* (deps: {
         const pressed = asks && !others;
         const versions = yield* versionsNow(readers);
         const turn = tries.turned_away.turn(key, { id, ...w, versions, fresh: false, pressed }, at);
-        const wait = { tried: [], since: w.since, lifts: who.identity === "anonymous" };
+        const wait = {
+          tried: [],
+          since: w.since,
+          lifts: who.identity === "anonymous",
+          joined: tries.turned_away.refusesAll(key),
+        };
         const hold = yield* waitHold(
           id,
           site,
@@ -6544,9 +6753,24 @@ export const makeSites = Effect.fn(function* (deps: {
           return hold;
         }
         namesAway.delete(id);
-        trying.set(id, { waiting: "turned_away", key, hold });
+        trying.set(id, { waiting: "turned_away", key, hold, stamp: yield* stamped });
       }
       return undefined;
+    });
+  // The site let an item's look-up in that went out so: whoever goes out as it
+  // did waits no more on the site asking whether this is a bot.  A name's
+  // search only where it asked for them all, since a site may answer searches
+  // and still refuse its items: each name would send another to be refused.
+  const siteLetIn = (id: string, site: string, { link, route, identity, named }: Sent) =>
+    Effect.gen(function* () {
+      if (!tries.turned_away.refusesAll()) return;
+      const st = identity === "signed_in" ? yield* signIns.credential(site) : undefined;
+      const account = st?._tag === "signed_in" ? signInAccount(st.credential) : undefined;
+      const of = triesKey("turned_away", site, route, readersOf(link, identity, []), account);
+      if (named && !tries.turned_away.asksForAll(of, id)) return;
+      if (!tries.turned_away.letIn(of, yield* stamped)) return;
+      yield* unpace(of);
+      yield* onKey(of);
     });
   // The step's probe read its item, `key`: whatever it waited for is over, a
   // try a restart cut short included, so a later wait of it starts afresh.
@@ -6581,8 +6805,10 @@ export const makeSites = Effect.fn(function* (deps: {
       readonly tried: ReadonlyArray<Tried>;
       readonly since: Micros;
       readonly lifts: boolean;
-      // It waits with an account another entry of its list went out with.
+      // It waits with an account another download went out with.
       readonly spared?: boolean;
+      // It waits since the site asked another whether it is a bot.
+      readonly joined?: boolean;
       // Its list's account, which opening another entry lifts it too.
       readonly list?: ListAccount | undefined;
     },
@@ -6623,7 +6849,7 @@ export const makeSites = Effect.fn(function* (deps: {
               code: "turned_away" as const,
               params: {
                 ...params,
-                ...(w.tried.some((t) => t.bot === true) ? { bot: true } : {}),
+                ...(w.joined === true || w.tried.some((t) => t.bot === true) ? { bot: true } : {}),
                 ...(w.tried.some((t) => t.limit === true) ? { limit: true } : {}),
               },
             }
@@ -7768,6 +7994,13 @@ export const makeSites = Effect.fn(function* (deps: {
           a.identity === "signed_in" && signed.credential !== undefined
             ? signInAccount(signed.credential)
             : undefined;
+        // Asked whether this is a bot, so are the others that would go out as it
+        // did (`joins`).
+        const askedAll = Effect.gen(function* () {
+          if (!askedIfBot(mine)) return;
+          const key = triesKey("turned_away", site, a.route, readers, account);
+          tries.turned_away.refusedAll(key, id, yield* triedNow, at, yield* stamped);
+        });
         // Its wait so far, going on with what this ladder tried.
         const waitOf = (waiting: Waiting, held: boolean) =>
           Effect.gen(function* () {
@@ -7811,6 +8044,8 @@ export const makeSites = Effect.fn(function* (deps: {
               key: triesKey(waiting, site, a.route, readers, account),
             };
             trailEnded(id);
+            // Signed out, `ladderEnded` did.
+            if (a.identity === "signed_in") yield* askedAll;
             const before = trying.get(id);
             if (before !== undefined && before.key !== mineNow.key)
               yield* tryEnded(id, before, "other");
@@ -7962,6 +8197,7 @@ export const makeSites = Effect.fn(function* (deps: {
             }
             return e;
           });
+        if (a.identity === "anonymous" && refusedItem === undefined) yield* askedAll;
         switch (end._tag) {
           case "unsupported_link":
             return { _tag: "failed", failure: { code: "unsupported_link", params: {} } } as const;
@@ -9590,6 +9826,25 @@ export const makeSites = Effect.fn(function* (deps: {
       drop(key);
       return undefined;
     });
+  // Whether an offer still fresh answers a look-up of `item` going out as `who`.
+  const keptFresh = (
+    item: ItemKey | undefined,
+    link: string,
+    site: string,
+    route: string,
+    who: Who,
+    walk: boolean,
+  ) =>
+    Effect.gen(function* () {
+      if (item === undefined) return false;
+      const st = who.identity === "signed_in" ? yield* signIns.credential(site) : undefined;
+      const hash = st?._tag === "signed_in" ? st.credential.hash : undefined;
+      for (const d of ladderFor(link, who.identity)) {
+        const key = freshKey(item, d.id, identityOf(who.identity, site), route, hash);
+        if ((yield* freshOf(key, walk)) !== undefined) return true;
+      }
+      return false;
+    });
   // The listing kept under a key for its own walk in `scope`, taken once,
   // if its data is still fresh.
   const listingOf = (key: FreshKey, scope: string) =>
@@ -10942,6 +11197,11 @@ export const makeSites = Effect.fn(function* (deps: {
         // The site it asks and the item it asks for, as `sites_identities`
         // keys it, once known.
         let asked: { readonly site: string; readonly key: string } | undefined;
+        // How its item's last look-up that asked the site went out.
+        let sent: Sent | undefined;
+        // What a name's search that goes on as the account is kept by, once it
+        // is out: held till then, it is worked out anew at each offer.
+        let onAccount: string | undefined;
         // Every hold it answers leaves through here.
         const leaving = <E extends { readonly _tag: string }>(e: E): Effect.Effect<E> =>
           e._tag !== "hold" || !("hold" in e) || asked === undefined
@@ -10973,6 +11233,15 @@ export const makeSites = Effect.fn(function* (deps: {
               yield* tryEnded(stepId(step), t, read ? "through" : "other");
             // So does its try of the account, where no answer ended it.
             if (e._tag !== "hold") yield* accountTries.left((s) => s === stepId(step));
+            // Read by its last look-up, not by one before that whose offer
+            // stands since the account got none.
+            if (
+              e._tag === "done" &&
+              asked !== undefined &&
+              sent !== undefined &&
+              e.value.fetchData.identity === sent.identity
+            )
+              yield* siteLetIn(stepId(step), asked.site, sent);
             if (read && asked !== undefined) yield* waitOver(step, asked.key);
             yield* close(read && refused(own) ? refusedAt(own) : e);
           });
@@ -11026,9 +11295,33 @@ export const makeSites = Effect.fn(function* (deps: {
             const whoKey = whoKeyOf(link, within);
             asked = { site, key: whoKey };
             let who = yield* whoFor(step, site, whoKey);
+            // Opened to watch, a person waits for it; and a list's listing is
+            // another request than its items', for a person who may pick by it.
+            const lists = item === undefined && known._tag === "link" && known.list !== undefined;
+            const named = what.named === true;
+            const joined =
+              what.watching === true || (named ? inFiber : lists)
+                ? undefined
+                : yield* joins(
+                    step,
+                    link,
+                    site,
+                    routeKey(route),
+                    who,
+                    { tryAt, retriedAt: what.retriedAt, named },
+                    keptFresh(item, link, site, routeKey(route), who, walk !== undefined),
+                  );
+            if (joined?._tag === "hold") return joined;
+            onAccount = joined?._tag === "account" ? whoKey : undefined;
+            if (joined?._tag === "account")
+              who = { key: whoKey, identity: "signed_in", switched: true };
+            else if (joined !== undefined) who = yield* whoFor(step, site, whoKey);
             // Waiting for a newer downloader or for the site to take this
             // connection again: it tries again when its turn comes.
             const again = yield* triesAgain(step, link, site, routeKey(route), who, tryAt, what);
+            // It went on some other way than with the turn it took.
+            const took = joined?._tag === "kept" ? joined.took : undefined;
+            if (took !== undefined && trying.get(id)?.key !== took) yield* turnGivenUp(id, took);
             if (again?._tag === "hold") return again;
             if (again?._tag === "end") {
               if (inFiber) return again;
@@ -11036,7 +11329,7 @@ export const makeSites = Effect.fn(function* (deps: {
               return { _tag: "ended" } as const;
             }
             if (again !== undefined) who = again.who;
-            else if (what.named === true && !inFiber) {
+            else if (named && !inFiber) {
               const held = yield* namesTurn(step, link, site, routeKey(route), who, tryAt);
               if (held !== undefined) return { _tag: "hold", hold: held } as const;
             }
@@ -11175,6 +11468,8 @@ export const makeSites = Effect.fn(function* (deps: {
               restart?: (who: Who) => Effect.Effect<Effect.Effect<Next<Probed>>>,
             ) =>
               Effect.gen(function* () {
+                if (!lists || named)
+                  sent = { link, route: routeKey(route), identity: as.identity, named };
                 const key = leads === undefined ? undefined : leadKey(leads, d.id, routeKey(route));
                 if (key !== undefined) {
                   const leader = leaders.get(key);
@@ -11322,6 +11617,9 @@ export const makeSites = Effect.fn(function* (deps: {
                 handing.delete(id);
                 const t = trying.get(id);
                 if (t !== undefined) yield* tryEnded(id, t, "through");
+                // The page's site let it in, which says nothing of the video's.
+                if (sent !== undefined) yield* siteLetIn(stepId(step), site, sent);
+                sent = undefined;
                 yield* waitOver(step, as.key);
                 followed.set(id, { link: to, hops: 0, fromPage: true });
                 return from(to, true, undefined, true);
@@ -11386,6 +11684,8 @@ export const makeSites = Effect.fn(function* (deps: {
               mayBeBetter(value, as)
                 ? {
                     prepare: Effect.gen(function* () {
+                      // Read signed out, whatever the account's try comes to.
+                      if (sent !== undefined) yield* siteLetIn(stepId(step), site, sent);
                       if (!(yield* goesBetter(value, as)))
                         return Effect.succeed({
                           _tag: "end",
@@ -11523,8 +11823,12 @@ export const makeSites = Effect.fn(function* (deps: {
         // Out of its fiber it reports its own end: it goes on in no fiber.
         if (n._tag === "run" || n._tag === "end")
           return yield* Effect.die("a probe went on in a fiber it doesn't have");
-        if (n._tag === "started" && what.named === true && asked !== undefined)
+        if (n._tag === "started" && what.named === true && asked !== undefined) {
           nameStarted(asked.site, yield* now);
+          // It runs already, so a row that can't be written is gone without.
+          if (onAccount !== undefined)
+            yield* noted(writeWho(step, onAccount, "signed_in", yield* now));
+        }
         return yield* leaving(n);
       }),
 
@@ -12284,7 +12588,7 @@ export const makeSites = Effect.fn(function* (deps: {
           for (const [id, t] of trying)
             if (id.startsWith(`${task}.`)) yield* tryEnded(id, t, "other");
           yield* accountTries.left((s) => s.startsWith(`${task}.`));
-          for (const t of Object.values(tries)) t.left((id) => id.startsWith(`${task}.`));
+          for (const t of Object.values(tries)) t.taskEnded(task);
           yield* dropPaces(task);
           for (const map of [
             handing,

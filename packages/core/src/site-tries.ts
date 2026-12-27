@@ -10,13 +10,20 @@
 // the rest, which wait for the next.  With versions it has tried, only time
 // lets one go, at `paces`, and its failure counts toward no such three.
 //
+// A refusal of the connection itself, as when a site asks whether this is a bot,
+// is told here too (`refusedAll`), and spares downloads that haven't asked their
+// own (`spares`): they wait with the one refused, or, where they can go out with
+// an account instead, do so until a pace has passed and one asks for all.
+// Let go and not out yet, they wait again once another is refused so.
+//
 // The paces begin again once no download waits there.  Its caller keeps them
-// over a restart (`pace`, `resume`), so opening Arroxy asks a site no sooner
-// than its gap says; the rest is in memory alone, so the count of failures
-// begins again.  A try that never says how it ended passes its turn on after
-// `LEASE`.  Two at once then do no harm: the site's pacing still holds.
+// over a restart, with a refusal of them all (`pace`, `resume`), so opening
+// Arroxy asks a site no sooner than its gap says; the rest is in memory alone,
+// so the count of failures begins again.  A try that never says how it ended
+// passes its turn on after `LEASE`.  Two at once then do no harm: the site's
+// pacing still holds.
 
-import type { Check } from "./model.ts";
+import { type Check, taskOfStepId } from "./model.ts";
 import type { Micros } from "./time.ts";
 
 const MINUTE = 60 * 1_000_000;
@@ -75,41 +82,65 @@ interface Waiters {
   // When time lets the next one go, and how many timed waits came before;
   // over once none waits.
   next?: { readonly at: Micros; readonly waits: number };
-  waiting: Set<string>;
+  // The site's last refusal of them all: when, on the stamp clock, with which
+  // versions, and of which one it was, unknown after a start.
+  refusal?: { readonly stamp: Micros; readonly versions: Versions; readonly by?: string };
+  // For those that go another way while it lasts: when one of them asks again,
+  // how many such waits came before, and which one asks now.
+  again?: {
+    readonly at: Micros;
+    readonly waits: number;
+    readonly asks?: { readonly id: string; readonly at: Micros };
+  };
+  // Each with when it began to.
+  waiting: Map<string, Micros>;
 }
 
 /**
  * `paces`: how long each wait in a row lasts before time lets one try, the
  * last repeating; none, and time never does.  `key` names downloads that
  * wait for the same thing: one site, route and set of downloaders.  Times
- * are the wall clock's, but for the two said to be the stamp clock's, which
+ * are the wall clock's, but for those said to be the stamp clock's, which
  * never goes back, so a clock set back reorders no wait and its success.
  */
 export const makeTries = (paces: ReadonlyArray<Micros>) => {
   const all = new Map<string, Waiters>();
   const waitersOf = (key: string) => {
-    const s = all.get(key) ?? { versions: {}, failed: 0, waiting: new Set<string>() };
+    const s = all.get(key) ?? { versions: {}, failed: 0, waiting: new Map<string, Micros>() };
     all.set(key, s);
     return s;
   };
   // The key each waits at: it waits at one only.
   const waitsAt = new Map<string, string>();
+  // Those of each task, as many tasks may end at once.
+  const ofTask = new Map<string, Set<string>>();
   const leave = (id: string) => {
     const s = all.get(waitsAt.get(id) ?? "");
     waitsAt.delete(id);
     if (s === undefined) return;
+    const task = taskOfStepId(id);
+    const own = ofTask.get(task);
+    own?.delete(id);
+    if (own?.size === 0) ofTask.delete(task);
     s.waiting.delete(id);
     if (s.waiting.size > 0) return;
     delete s.next;
     delete s.last;
   };
-  const enter = (key: string, id: string) => {
+  const enter = (key: string, id: string, since: Micros) => {
     if (waitsAt.get(id) === key) return;
     leave(id);
     waitsAt.set(id, key);
-    waitersOf(key).waiting.add(id);
+    const own = ofTask.get(taskOfStepId(id));
+    if (own === undefined) ofTask.set(taskOfStepId(id), new Set([id]));
+    else own.add(id);
+    waitersOf(key).waiting.set(id, since);
   };
   const paceOf = (waits: number) => paces[Math.min(waits, paces.length - 1)];
+  // Whether `next` is still to come: one further off than its pace was set
+  // before the clock went back.
+  const ahead = (next: { readonly at: Micros; readonly waits: number }, at: Micros) =>
+    at < next.at && next.at <= at + (paceOf(next.waits) ?? 0);
   const schedule = (s: Waiters, waits: number, at: Micros) => {
     const pace = paceOf(waits);
     if (pace !== undefined) s.next = { at: at + pace, waits };
@@ -144,7 +175,7 @@ export const makeTries = (paces: ReadonlyArray<Micros>) => {
       at: Micros,
     ): Turn => {
       const s = waitersOf(key);
-      enter(key, w.id);
+      enter(key, w.id, w.since);
       if (updated(s.versions, w.versions)) {
         s.failed = 0;
         delete s.trial;
@@ -178,12 +209,96 @@ export const makeTries = (paces: ReadonlyArray<Micros>) => {
       if (s === undefined || s.waiting.size > 0) return;
       delete s.next;
       delete s.last;
+      delete s.refusal;
+      delete s.again;
     },
-    /** Goes on at `pace`, as an earlier start kept it for downloads that still wait. */
-    resume: (key: string, { last, at, waits }: Pace) => {
+    /** Since when `id` waits at `key`, if it does. */
+    waitsSince: (key: string, id: string): Micros | undefined => all.get(key)?.waiting.get(id),
+    /**
+     * Goes on at `pace`, as an earlier start kept it for downloads that still
+     * wait; `refused`: the site's refusal of them all, if that is what they
+     * wait on (`refusedAll`).
+     */
+    resume: (
+      key: string,
+      { last, at, waits }: Pace,
+      refused?: { readonly stamp: Micros; readonly versions: Versions },
+    ) => {
       const s = waitersOf(key);
       s.last = last;
       s.next = { at, waits };
+      if (refused === undefined) return;
+      s.refusal = refused;
+      s.again = { at, waits };
+    },
+    /**
+     * The site refused `id` in a way that holds for all that would ask as it
+     * did, with `versions`; `stamp`: `at` on the stamp clock.
+     */
+    refusedAll: (key: string, id: string, versions: Versions, at: Micros, stamp: Micros) => {
+      const s = waitersOf(key);
+      s.refusal = { stamp, versions, by: id };
+      if (s.again === undefined || !ahead(s.again, at)) {
+        const waits = s.again === undefined ? 0 : s.again.waits + 1;
+        s.again = { at: at + (paceOf(waits) ?? 0), waits };
+      }
+      // Those let go since the last success wait for the next one.
+      delete s.opened;
+    },
+    /**
+     * Whether the site refused them all at `key`, or, without one, at any, and
+     * let none in there since.
+     */
+    refusesAll: (key?: string): boolean =>
+      key === undefined
+        ? [...all.values()].some((s) => s.refusal !== undefined)
+        : all.get(key)?.refusal !== undefined,
+    /**
+     * The site's last refusal of them all at `key`: when, on the stamp clock,
+     * and with which versions, as a newer one may ask.
+     */
+    refusalAt: (key: string): { readonly stamp: Micros; readonly versions: Versions } | undefined =>
+      all.get(key)?.refusal,
+    /**
+     * Whether that refusal spares `id`, which hasn't asked since `since` on the
+     * stamp clock, from asking: while another waits there; or, for one that can
+     * go another way (`elsewhere`), until a pace has passed, when the first to
+     * come here is the one that asks for all.  Never the one whose try it is.
+     */
+    spares: (
+      key: string,
+      w: { readonly id: string; readonly since: Micros; readonly elsewhere: boolean },
+      at: Micros,
+    ): boolean => {
+      const s = all.get(key);
+      if (s?.refusal === undefined || s.refusal.stamp <= w.since) return false;
+      if (s.trial?.id === w.id) return false;
+      if (!w.elsewhere) return s.next !== undefined;
+      const { again } = s;
+      if (again === undefined) return false;
+      if (ahead(again, at)) return true;
+      const { asks } = again;
+      if (asks !== undefined && asks.id !== w.id && at < asks.at + LEASE && asks.at <= at)
+        return true;
+      s.again = { ...again, asks: { id: w.id, at } };
+      return false;
+    },
+    /** Whether `id` is the one of those that go another way which asks for all. */
+    asksForAll: (key: string, id: string): boolean => all.get(key)?.again?.asks?.id === id,
+    /**
+     * The site let one in there that wasn't let go for it, as one already out
+     * when another was refused, which ends its refusal of them all.  Answers
+     * whether there was one.
+     */
+    letIn: (key: string, stamp: Micros): boolean => {
+      const s = all.get(key);
+      if (s?.refusal === undefined) return false;
+      delete s.refusal;
+      delete s.again;
+      delete s.next;
+      s.failed = 0;
+      s.opened = stamp;
+      return true;
     },
     /**
      * Where `id`'s wait, which began at `since`, stands: when one of them
@@ -219,9 +334,17 @@ export const makeTries = (paces: ReadonlyArray<Micros>) => {
         s.failed = 0;
         s.opened = stamp;
         delete s.next;
+        delete s.refusal;
+        delete s.again;
       }
       if (how === "same") {
-        enter(key, id);
+        // One kept for those with an account is no reason for this wait, nor
+        // for others to join it.
+        if (s.waiting.size === 0 && s.refusal?.by !== id) {
+          delete s.refusal;
+          delete s.again;
+        }
+        enter(key, id, at);
         s.last = at;
         // A try the user pressed for says nothing of the next one's time.
         const counts = mine && !trial.pressed;
@@ -231,9 +354,11 @@ export const makeTries = (paces: ReadonlyArray<Micros>) => {
       }
       return mine;
     },
-    /** Those `gone` says wait no more: read, ended, or on with a sign-in. */
-    left: (gone: (id: string) => boolean) => {
-      for (const id of waitsAt.keys()) if (gone(id)) leave(id);
+    /** `id` waits no more: read, or on with a sign-in. */
+    leave,
+    /** Nor does any step of `task`, which ended. */
+    taskEnded: (task: string) => {
+      for (const id of ofTask.get(task) ?? []) leave(id);
     },
   };
 };

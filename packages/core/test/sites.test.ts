@@ -5215,6 +5215,7 @@ const toolSetup = Effect.gen(function* () {
       readonly retriedAt?: number;
       readonly epoch?: number;
       readonly named?: boolean;
+      readonly watching?: true;
     } = {},
   ) => Effect.andThen(TestClock.adjust("1 minute"), h.probe(task, link, x));
   // Its probe goes out signed out: gallery-dl doesn't read the link, which
@@ -5277,6 +5278,94 @@ it.effect(
       expect(yield* h.offered("a")).toMatchObject({ _tag: "hold", hold: unreadWait });
       h.setUp["yt-dlp"] = "3";
       expect(yield* h.tries("a", { ok: probed(h.at("a")) })).toMatchObject({ e: { _tag: "done" } });
+    }),
+);
+
+// Bug: a playlist of hundreds asked a site that took this network for a bot's
+// once for each video, and each was told the same.
+it.effect(
+  "once a site asks one download whether it is a bot, those that haven't asked, names looked for too, wait with it, a restart between too, but for one the person presses Try now on or opens to watch and a list's own listing; one tries for all when its time comes, and all go on once one gets through, until another is asked again",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* toolSetup;
+      const asked = { _tag: "hold", hold: { code: "turned_away", params: { bot: true } } };
+      const read = (task: string) => ({ ok: probed(h.at(task)) });
+      const first = (yield* h.tries("a", h.asksIfBot)).e as { hold: Hold };
+      expect(first).toMatchObject(asked);
+      const b = yield* h.offered("b");
+      expect(b).toMatchObject({ ...asked, hold: { until: first.hold.until, tryNow: true } });
+      expect((b as { hold: Hold }).hold.params).toMatchObject({ tried: [] });
+      const name = { named: true };
+      expect(yield* h.offered("n", name)).toMatchObject(asked);
+      yield* h.restart;
+      for (const task of ["c", "b"]) expect(yield* h.offered(task)).toMatchObject(asked);
+      // Pressed, one asks by itself, whether it waits yet or not, and the
+      // others wait on.
+      for (const task of ["c", "p"])
+        expect(yield* h.tries(task, h.asksIfBot, { tryAt: yield* h.stamp })).toMatchObject({
+          e: asked,
+        });
+      yield* h.tries("w", h.asksIfBot, { watching: true });
+      expect(yield* h.offered("d")).toMatchObject(asked);
+      yield* TestClock.adjust("30 minutes");
+      expect(yield* h.offered("b")).toEqual({ _tag: "started" });
+      expect(yield* h.offered("d")).toMatchObject(asked);
+      expect(yield* h.answers(read("b"))).toMatchObject({ e: { _tag: "done" } });
+      // Let go with the others, one waits for its turn at the site's pacing
+      // when the next is asked again: it waits with that one.
+      expect(yield* h.offered("c")).toEqual({ _tag: "started" });
+      expect(yield* h.probe("d", h.at("d"))).toMatchObject({ hold: { code: "pacing" } });
+      expect(yield* h.probe("n", h.at("n"), name)).toMatchObject({ hold: { code: "pacing" } });
+      expect(yield* h.answers(h.asksIfBot)).toMatchObject({ e: asked });
+      for (const task of ["d", "e"]) expect(yield* h.offered(task)).toMatchObject(asked);
+      expect(yield* h.offered("n", name)).toMatchObject(asked);
+      // A site whose lists Arroxy knows by their links.
+      expect(yield* h.offered("v", { link: watchLink("v") })).toEqual({ _tag: "started" });
+      expect(yield* h.finish(yield* h.ytd, h.asksIfBot)).toMatchObject({ e: asked });
+      expect(yield* h.offered("u", { link: watchLink("u") })).toMatchObject(asked);
+      const search = "https://www.youtube.com/results?search_query=a+song";
+      expect(yield* h.offered("s", { link: search, ...name })).toMatchObject(asked);
+      const list = "https://www.youtube.com/playlist?list=PLlist";
+      expect(yield* h.offered("l", { link: list })).toEqual({ _tag: "started" });
+    }),
+);
+it.effect(
+  "once a site asks a signed-out download whether it is a bot and has a sign-in, those that haven't asked, names looked for too, go out with it at once, until one that asks signed out half an hour on gets through; asked so with the account too, they wait",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* toolSetup;
+      yield* h.push("example.org", [
+        { name: "sid", value: "v", domain: ".example.org", path: "/" },
+      ]);
+      const read = (task: string) => ({ ok: probed(h.at(task)) });
+      // Whether the look-up goes out with the account, and what it gets.
+      const goes = (task: string, end: Parameters<typeof h.finish>[1], x = {}) =>
+        Effect.gen(function* () {
+          expect(yield* h.offered(task, x)).toEqual({ _tag: "started" });
+          const g = yield* h.gdl;
+          yield* Deferred.fail(g.end, cannotRead);
+          const y = yield* h.ytd;
+          yield* "ok" in end ? Deferred.succeed(y.end, end.ok) : Deferred.fail(y.end, end.error);
+          return y.run.cookies !== undefined;
+        });
+      expect(yield* goes("a", h.asksIfBot)).toBe(false);
+      expect(yield* h.end).toMatchObject({ e: { _tag: "hold", hold: { code: "pacing" } } });
+      expect(yield* goes("a", read("a"))).toBe(true);
+      yield* h.end;
+      expect(yield* goes("b", read("b"))).toBe(true);
+      yield* h.end;
+      expect(yield* goes("n", read("n"), { named: true })).toBe(true);
+      yield* h.end;
+      yield* TestClock.adjust("30 minutes");
+      expect(yield* goes("c", read("c"))).toBe(false);
+      yield* h.end;
+      expect(yield* goes("d", h.asksIfBot)).toBe(false);
+      yield* h.end;
+      expect(yield* goes("d", h.asksIfBot)).toBe(true);
+      const waits = { _tag: "hold", hold: { code: "turned_away", params: { bot: true } } };
+      expect(yield* h.end).toMatchObject({ e: waits });
+      expect(yield* h.offered("e")).toMatchObject(waits);
+      expect(yield* h.offered("m", { named: true })).toMatchObject(waits);
     }),
 );
 
@@ -5766,12 +5855,12 @@ it.effect(
     Effect.gen(function* () {
       const h = yield* toolSetup;
       const asks = { code: "turned_away", params: { bot: true } };
-      expect(yield* h.tries("a", h.asksIfBot)).toMatchObject({ e: { hold: asks } });
       expect(yield* h.tries("b", h.away)).not.toMatchObject({ e: { hold: asks } });
       const limited = failing({ _tag: "downloader", why: "turned_away", limit: true });
       expect(yield* h.tries("c", { error: limited })).toMatchObject({
         e: { hold: { code: "turned_away", params: { limit: true } } },
       });
+      expect(yield* h.tries("a", h.asksIfBot)).toMatchObject({ e: { hold: asks } });
       yield* h.restart;
       expect(yield* h.offered("a")).toMatchObject({ hold: asks });
       h.setUp["yt-dlp"] = "2";

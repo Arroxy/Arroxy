@@ -661,6 +661,19 @@ A few rules describe features designed but not built yet, such as subscriptions,
   A page three newer versions couldn't read either ends as `not_read`; a list inside another ends so at once, so the list around it goes on without it.
   Each hold says when Arroxy last tried or looked for a newer list and when it next does (`Hold.check`), and a step trying again says what it is to get past (`Step.again`), so a client shows the wait and the try as one.
   `turned_away` isn't `blocked`, which holds every step at the site, signed in or not, until its time.
+  **Once a site asks one download whether it is a bot (`turned_away` with `bot`), its downloads that would go out the same way and haven't asked wait with it, as if each had been told so** (`sites.ts`, `joins`): on the same route, with the same downloaders and the same account or none.
+  Where the site has a sign-in they go out with it at once instead, until, past the same gaps, one that asks signed out for all gets through; asked so with the account too, they wait.
+  A download it let in, one already out when the other was asked included, lets them all go; those not out yet wait again once another is asked.
+  A fetch already begun goes on, and a look-up to watch and a list's own listing still ask, since a person waits for them and a listing is another request.
+  So does one the person pressed Try now or Retry on since.
+  A pasted link's look-up waits as a download does, since a paste may hold hundreds, and Try now is at hand.
+  So does a name's search, though it is a listing too: it waits with them as names do for any `turned_away` (see Sites paces each site's requests), is let go with them, and goes out with the sign-in where they do; but it lets them go only where it asked for them all, since a site may answer searches and still refuse its items.
+  What an adapter can't tell from the item's own refusal, a plain `turned_away` or a page's challenge (`bot_check`), holds the one download as before.
+  Those that wait keep nothing of their own: the site's answer to the one it asked says it all, so thousands wait at the cost of one, and after a restart that one's row brings the wait back.
+  The gap for a site with a sign-in is kept in memory alone, so a restart asks it once more, as it does where the one asked was deleted meanwhile.
+  Why: the question is about the connection, so asking it again for each of a playlist's hundreds learns nothing and may make the refusal last; and while it lasts each would go on to the account after its own refusal anyway.
+  The price: after a passing refusal, or one of a single video after all, the others wait up to half an hour or until Try now, or use the account that long where they could have gone without it.
+  Ruled out: stopping the others only after three such answers in a row, which is a second rule for the same words.
   A block on a look-up that went signed out, at a site the person has a sign-in for, offers to always use it, from the next try on, since a site that shows an item only signed in may refuse the same way.
   One on a fetch doesn't, since a fetch goes out as its data was looked up, nor does one whose next try would go signed out anyway (`Hold.followsUse`).
   Arroxy tries the account by itself at a block in one case, a site it has no rule for (see A bare refusal tries the sign-in once): at a site with rules, whose adapter tells a wall from a refused network, a block is the network's, and an account used from an address the site distrusts may be locked.
