@@ -133,30 +133,18 @@ export const homebrewCask = (r: Published): string => `cask "arroxy" do
 end
 `;
 
-const unescapeXml = (s: string) =>
-  s
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&apos;/g, "'")
-    .replace(/&amp;/g, "&");
-
 /**
- * The fields of WinGet's default-locale manifest a release sets, from the
- * release's repository, its licence and its AppStream metainfo (the
- * Flatpak's store listing): the untranslated summary as the short
- * description and the description's first paragraph as the description.
- * wingetcreate carries every other field over from the last version.
+ * The fields of WinGet's default-locale manifest a release sets: from its
+ * repository and its licence, and the words WinGet shows and searches, kept
+ * here as WinGet's catalogue is no other store's.  At most 16 tags of 40
+ * characters and a short description of 256: more, and Microsoft's tool
+ * refuses the manifest.  wingetcreate carries every other field over from
+ * the last version.
  */
 export const wingetLocale = (
   r: Pick<Published, "repo">,
   licence: string,
-  metainfo: string,
-): Record<string, string> => {
-  const summary = /<summary>([^<]*)<\/summary>/.exec(metainfo)?.[1];
-  const paragraph = /<description>\s*<p>([^<]*)<\/p>/.exec(metainfo)?.[1];
-  if (summary === undefined || paragraph === undefined)
-    throw new Error("the metainfo has no untranslated summary or no first paragraph");
+): Record<string, string | ReadonlyArray<string>> => {
   const [owner] = r.repo.split("/");
   return {
     PublisherUrl: `https://github.com/${owner}`,
@@ -164,7 +152,24 @@ export const wingetLocale = (
     PackageUrl: "https://arroxy.com",
     License: licence,
     LicenseUrl: `https://github.com/${r.repo}/blob/HEAD/LICENSE`,
-    ShortDescription: unescapeXml(summary.trim()),
-    Description: unescapeXml(paragraph.replace(/\s+/g, " ").trim()),
+    ShortDescription: "Free, open-source downloader for YouTube and thousands of other sites",
+    Description:
+      "Arroxy downloads videos, music, pictures, galleries and manga from YouTube and thousands of other sites, up to 8K HDR with Dolby audio. Paste a link, or browse inside the app and download the page you're on. Take a playlist or channel whole or in part, with subtitles and SponsorBlock. It has a built-in browser with sign-in, a command line, and MCP for your AI agent. No ads, no account, no paid tier and no usage limits.",
+    Tags: [
+      "audio-downloader",
+      "downloader",
+      "gallery-dl",
+      "image-downloader",
+      "manga-downloader",
+      "media-downloader",
+      "mp3-downloader",
+      "playlist-downloader",
+      "subtitle-downloader",
+      "video-downloader",
+      "youtube",
+      "youtube-downloader",
+      "yt-dlp",
+      "yt-dlp-gui",
+    ],
   };
 };

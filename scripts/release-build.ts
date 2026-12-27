@@ -108,7 +108,6 @@ import { tmpdir } from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { FLATPAK_ID } from "../packages/os/src/installKind.ts";
 import {
   FLATPAK_REDIRECT,
   FLATPAK_REPO,
@@ -1083,14 +1082,7 @@ const channels = async (argv: ReadonlyArray<string>) => {
   // channels as they were.
   scoopManifest({}, release, license);
   // WinGet's job sets these in the manifest wingetcreate writes.
-  const locale = wingetLocale(
-    release,
-    license,
-    fs.readFileSync(
-      path.join(root, "packages/shell/package/flatpak", `${FLATPAK_ID}.metainfo.xml`),
-      "utf8",
-    ),
-  );
+  const locale = wingetLocale(release, license);
   if (process.env["GITHUB_OUTPUT"] !== undefined)
     fs.appendFileSync(process.env["GITHUB_OUTPUT"], `winget=${JSON.stringify(locale)}\n`);
   const cask = path.join(folder, "arroxy.rb");

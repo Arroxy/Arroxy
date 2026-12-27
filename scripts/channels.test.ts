@@ -5,7 +5,7 @@
 import * as fs from "node:fs";
 import { expect, it } from "vitest";
 import { MAC_COMMAND } from "../packages/shell/src/identity.ts";
-import { caskVersion, homebrewCask, refuseOlder, scoopManifest, wingetLocale } from "./channels.ts";
+import { caskVersion, homebrewCask, refuseOlder, scoopManifest } from "./channels.ts";
 
 const hex = (c: string) => c.repeat(64);
 const release = {
@@ -55,31 +55,6 @@ it("a channel never goes back to an older release: publishing one again while th
     fromOldArroxy: false,
     numeric: false,
     empty: false,
-  });
-});
-
-it("WinGet's listing names the release's repository and licence, Arroxy's site, and the store listing's untranslated summary and first paragraph as its descriptions", () => {
-  // Hand-written, modeled on the Flatpak's metainfo
-  // (packages/shell/package/flatpak/*.metainfo.xml), a translation first.
-  const metainfo = `<component type="desktop-application">
-  <summary xml:lang="de">Video- und Audio-Downloader</summary>
-  <summary>Video &amp; audio downloader</summary>
-  <description>
-    <p>
-      Arroxy downloads what you
-      watch &amp; listen to.
-    </p>
-    <p>Features:</p>
-  </description>
-</component>`;
-  expect(wingetLocale(release, "AGPL-3.0-or-later", metainfo)).toEqual({
-    PublisherUrl: "https://github.com/Arroxy",
-    PublisherSupportUrl: "https://github.com/Arroxy/Arroxy/issues",
-    PackageUrl: "https://arroxy.com",
-    License: "AGPL-3.0-or-later",
-    LicenseUrl: "https://github.com/Arroxy/Arroxy/blob/HEAD/LICENSE",
-    ShortDescription: "Video & audio downloader",
-    Description: "Arroxy downloads what you watch & listen to.",
   });
 });
 

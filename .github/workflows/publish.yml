@@ -86,7 +86,7 @@ jobs:
           if ($sha -ne '63D980BA79E97042395BD6EB5992C2DB9E01E9E7A8A22958A95C288F27310413') { throw "wingetcreate.exe isn't the pinned build: $sha" }
           $release = "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/releases/download/$env:TAG"
           $out = Join-Path $env:RUNNER_TEMP 'winget'
-          & $exe update AntonioOrionus.Arroxy --version $version --display-version $version --urls "$release/Arroxy-win-x64-Setup.exe" --out $out
+          & $exe update AntonioOrionus.Arroxy --version $version --urls "$release/Arroxy-win-x64-Setup.exe" --out $out
           if ($LASTEXITCODE -ne 0) { throw "wingetcreate update exited with $LASTEXITCODE" }
           $installer = @(Get-ChildItem -Recurse -Path $out -Filter '*.installer.yaml')
           if ($installer.Count -ne 1) { throw "wingetcreate wrote $($installer.Count) installer manifests" }
@@ -96,17 +96,23 @@ jobs:
           # leaves as the last version had it.
           $text = $text -replace '(?m)^([ \t]*(?:-[ \t]+)?DisplayName:[ \t]*)Arroxy \S+[ \t]*(?=\r?$)', "`${1}Arroxy $version"
           if ($text -match '(?m)DisplayName:[ \t]*Arroxy ' -and $text -notmatch "(?m)DisplayName:[ \t]*Arroxy $([regex]::Escape($version))[ \t]*\r?$") { throw "the Apps & Features name isn't Arroxy $version" }
+          # WinGet wants no DisplayVersion that repeats the package's version,
+          # and wingetcreate carries the last one's over.
+          $text = $text -replace '(?m)^[ \t]+DisplayVersion:[^\r\n]*\r?\n', ''
+          if ($text -match 'DisplayVersion:') { throw "the installer manifest still has a DisplayVersion" }
           Set-Content -NoNewline -Path $installer[0].FullName -Value $text
           # The default-locale manifest's fields the release sets, each one
-          # line, single-quoted; wingetcreate carries the rest over.
+          # line, single-quoted, or a list of such; wingetcreate carries the
+          # rest over.
           $locale = @(Get-ChildItem -Recurse -Path $out -Filter '*.locale.*.yaml' | Where-Object { (Get-Content -Raw $_.FullName) -match '(?m)^ManifestType:[ \t]*defaultLocale' })
           if ($locale.Count -ne 1) { throw "wingetcreate wrote $($locale.Count) default-locale manifests" }
           $page = Get-Content -Raw $locale[0].FullName
           $nl = if ($page -match "`r`n") { "`r`n" } else { "`n" }
           foreach ($field in ($env:LOCALE | ConvertFrom-Json).PSObject.Properties) {
-            $line = "$($field.Name): '" + ($field.Value -replace "'", "''") + "'"
+            $quoted = @($field.Value | ForEach-Object { "'" + ($_ -replace "'", "''") + "'" })
+            $line = if ($field.Value -is [array]) { (@("$($field.Name):") + @($quoted | ForEach-Object { "- $_" })) -join $nl } else { "$($field.Name): $quoted" }
             $set = [Text.RegularExpressions.MatchEvaluator] { param($m) $line }
-            $at = "(?m)^$([regex]::Escape($field.Name)):[^\r\n]*(?:\r?\n[ \t]+[^\r\n]*)*"
+            $at = "(?m)^$([regex]::Escape($field.Name)):[^\r\n]*(?:\r?\n(?:[ \t]+|-[ \t])[^\r\n]*)*"
             if ($page -match $at) { $page = [regex]::Replace($page, $at, $set) }
             else { $page = [regex]::Replace($page, '(?m)^(?=ManifestType:)', [Text.RegularExpressions.MatchEvaluator] { param($m) "$line$nl" }) }
             if (-not $page.Contains("$line$nl")) { throw "the default-locale manifest's $($field.Name) isn't set" }
