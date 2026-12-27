@@ -1302,6 +1302,24 @@ const commandOf = (tools: Tools, args: ReadonlyArray<string>, cwd: string): Comm
   };
 };
 
+// The sites whose extractors run `phantomjs`, by name, on some of their pages
+// (yt-dlp 2026.12.12: `PhantomJSwrapper` in pornhub.py, iqiyi.py, douyutv.py).
+const PHANTOMJS_SITES =
+  /^https?:\/\/(?:[^/?#]+\.)?(?:pornhub(?:premium)?\.(?:com|net|org)|thumbzilla\.com|iq\.com|douyu(?:tv)?\.com)(?:[:/?#]|$)/i;
+// The command of a look-up of `link` (`PROBING`).  Its verbose start asks for
+// `rtmpdump` and `phantomjs` by name, only to say their versions, and at any
+// other site a look-up uses no program but the JS runtime, which it is given
+// by its path.
+const lookUpOf = (
+  tools: Tools,
+  args: ReadonlyArray<string>,
+  cwd: string,
+  link: string,
+): Command => ({
+  ...commandOf(tools, args, cwd),
+  ...(PHANTOMJS_SITES.test(link) ? {} : { needsNoPrograms: true as const }),
+});
+
 // What `--print-traffic` prints: not what a run has printed of its own.
 const TRAFFIC = /^(?:send|reply|header): /;
 // The note a probe's verbose run prints as its extractor asks the site for
@@ -5442,7 +5460,7 @@ const titlesBeside = (
       });
     yield* runYtdlp(
       l.spawner,
-      commandOf(l.tools, args, run.scratch),
+      lookUpOf(l.tools, args, run.scratch, target),
       onLine,
       asked,
       l.requests,
@@ -5488,7 +5506,7 @@ const channelPage = (l: Listing, root: string) =>
     let dump: Obj = {};
     const ran = yield* runYtdlp(
       l.spawner,
-      commandOf(l.tools, args, l.run.scratch),
+      lookUpOf(l.tools, args, l.run.scratch, l.link),
       (line) =>
         Effect.sync(() => {
           try {
@@ -5583,7 +5601,7 @@ const bareTracksResolved = <R extends { readonly entry: Entry }>(
     const ran = yield* Effect.scoped(
       runYtdlp(
         l.spawner,
-        commandOf(l.tools, args, l.run.scratch),
+        lookUpOf(l.tools, args, l.run.scratch, l.link),
         (line) =>
           Effect.sync(() => {
             try {
@@ -5730,7 +5748,13 @@ const listProbe = (l: Listing) =>
             if (batch.length > BATCH) yield* flush(false);
           });
         const ran = yield* Effect.scoped(
-          runYtdlp(l.spawner, commandOf(l.tools, args, l.run.scratch), onLine, l.run, l.requests),
+          runYtdlp(
+            l.spawner,
+            lookUpOf(l.tools, args, l.run.scratch, l.link),
+            onLine,
+            l.run,
+            l.requests,
+          ),
         ).pipe(
           Effect.map((r) => ({ ...r, stopped: undefined })),
           Effect.catchTag("stop", (s) => Effect.succeed({ stopped: s.reason })),
@@ -6221,7 +6245,7 @@ const instance = (
           let dump: string | undefined;
           const ran = yield* runYtdlp(
             spawner,
-            commandOf(tools, args, run.scratch),
+            lookUpOf(tools, args, run.scratch, link),
             (l) =>
               Effect.sync(() => {
                 if (l.startsWith("{")) dump = l;

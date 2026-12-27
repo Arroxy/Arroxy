@@ -59,6 +59,7 @@ import { desktopSession, ownBinaryEnvironment } from "@arroxy/os/environment";
 import { membersOf, osProgram, type Started, startsOf } from "@arroxy/os/processes";
 import { spawn as spawnChild } from "@arroxy/os/spawn";
 import { dataFolderFiles as files } from "./files.ts";
+import { isOwnVersion } from "./tools.ts";
 
 // Which module and step started a process, as `host_processes.scope`
 // records it and the reap after a crash reports it: `<module>:<step>`, such
@@ -83,7 +84,10 @@ const isWindows = process.platform === "win32";
 // for the user's files, as yt-dlp does a browser's profiles and keyring,
 // looks in that home: without HOME, POSIX gives a process the account's
 // real home, a dev or test daemon's included.
-const fixedEnv = (): Record<string, string> => {
+// On POSIX the PATH also has `/usr/local/bin`, where a person installs
+// programs, unless `osAlone`: a tool may ask for one by its name and run
+// whatever has it.
+const fixedEnv = (osAlone: boolean): Record<string, string> => {
   const own = (names: ReadonlyArray<string>) =>
     Object.fromEntries(
       names.flatMap((k) => {
@@ -93,7 +97,7 @@ const fixedEnv = (): Record<string, string> => {
     );
   if (!isWindows)
     return {
-      PATH: "/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin",
+      PATH: `${osAlone ? "" : "/usr/local/bin:"}/usr/bin:/bin:/usr/sbin:/sbin`,
       TMPDIR: os.tmpdir(),
       ...own(["HOME", "XDG_CONFIG_HOME", ...desktopSession]),
     };
@@ -114,7 +118,8 @@ const refused = (k: string) => /^(node_options|.*_proxy)$/i.test(k);
 // A command whose file is the app's own binary, such as the JS runtime,
 // also gets what the runtime the app runs under needs to start it.
 export const environment = (c: Command, ownBinary = false): Record<string, string> => {
-  const env: Record<string, string> = { ...fixedEnv(), ...c.tool.env, ...c.env };
+  const osAlone = c.needsNoPrograms === true && !isOwnVersion(c.tool.version);
+  const env: Record<string, string> = { ...fixedEnv(osAlone), ...c.tool.env, ...c.env };
   if (ownBinary)
     for (const [k, v] of Object.entries(ownBinaryEnvironment(env["PATH"])))
       if (v !== undefined) env[k] = v;

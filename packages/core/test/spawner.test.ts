@@ -81,6 +81,31 @@ describe("the spawner", () => {
     // PATH, and failed with ENOENT on the fixed PATH.  Any other program,
     // which the preload leaves alone, keeps the fixed environment.
     it.effect(
+      "a run that needs no program of the computer's has no folder a person installs programs in on its PATH, but where the tool is the user's own file",
+      () =>
+        Effect.gen(function* () {
+          const { sql, dir } = yield* database;
+          const pathOf = (version: string, more: { readonly needsNoPrograms?: true }) =>
+            Effect.scoped(
+              Effect.flatMap(
+                makeSpawner(sql).spawn({
+                  tool: { ...sh, version },
+                  args: ["-c", 'echo "$PATH"'],
+                  cwd: dir,
+                  ...more,
+                }),
+                (r) => Stream.runCollect(r.stdout),
+              ),
+            ).pipe(Effect.map(([line]) => line!.split(":").includes("/usr/local/bin")));
+          expect({
+            needsNone: yield* pathOf("1", { needsNoPrograms: true }),
+            mayNeedOne: yield* pathOf("1", {}),
+            usersOwn: yield* pathOf("own:/opt/yt-dlp 1", { needsNoPrograms: true }),
+          }).toEqual({ needsNone: false, mayNeedOne: true, usersOwn: true });
+        }),
+    );
+
+    it.effect(
       "gives a start of the app's own binary what zypak starts it by, its helper's folder first on PATH, and any other program none of it",
       () =>
         Effect.gen(function* () {

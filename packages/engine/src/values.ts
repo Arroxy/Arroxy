@@ -40,6 +40,11 @@ export interface Command {
   readonly cwd: string;
   // Added to Host's fixed environment, never the daemon's own.
   readonly env?: { readonly [k: string]: string };
+  // The run needs no program of the computer's, so a tool that asks for one
+  // by its name, as yt-dlp's verbose start does, isn't to find what a person
+  // installed.  A tool that is the user's own file finds it all the same: it
+  // may need it to start.
+  readonly needsNoPrograms?: true;
 }
 export interface Running {
   readonly stdin: Sink.Sink<void, string>; // lines, for a warm tool fed links

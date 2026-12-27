@@ -810,11 +810,15 @@ describe("probe", () => {
   );
 
   it.effect(
-    "probes verbosely, for the player client in YouTube's format notes, and never keeps the tool's own debug lines, which hold its command line and proxy, in a failure",
+    "probes verbosely, for the player client in YouTube's format notes, saying that it needs no program of the computer's but at a site whose page may, and never keeps the tool's own debug lines, which hold its command line and proxy, in a failure",
     () =>
       Effect.gen(function* () {
         const { commands } = yield* probeWith({ stdout: [JSON.stringify(youtubeVideo)] });
         expect(commands[0]?.args).toContain("-v");
+        expect(commands[0]?.needsNoPrograms).toBe(true);
+        const link = "https://www.iq.com/play/a-show-19rrk2hav0";
+        const mayRunOne = yield* probeWith({ stdout: [JSON.stringify(youtubeVideo)] }, { link });
+        expect(mayRunOne.commands[0]?.needsNoPrograms).toBeUndefined();
         const error = yield* probeError({
           stderr: [
             "[debug] Command-line config: ['--proxy', 'http://user:secret@proxy.example:3128']",
