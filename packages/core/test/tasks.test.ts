@@ -13371,7 +13371,10 @@ it.effect(
       // reads what that watch sends of the playlist until `done`.
       const hears = (change: Effect.Effect<unknown, unknown>, done: (e: Rec) => boolean) =>
         Effect.gen(function* () {
-          const next = yield* h.watch({ of: { _tag: "item", where: { shown: ["entry"] } } });
+          const next = yield* h.watch({
+            of: { _tag: "item", where: { shown: ["entry"] } },
+            paged: true,
+          });
           expect([(yield* next)["_tag"], (yield* next)["_tag"]]).toEqual(["reset", "live"]);
           yield* change;
           for (;;) {
@@ -15226,9 +15229,9 @@ it.effect(
 
 // A watch of `of`, read until it is live: its next event and the records
 // its snapshot sent.
-const openedOn = (h: Effect.Success<typeof setup>, of: Rec) =>
+const openedOn = (h: Effect.Success<typeof setup>, of: Rec, how: Rec = {}) =>
   Effect.gen(function* () {
-    const next = yield* h.watch({ of });
+    const next = yield* h.watch({ of, ...how });
     const records: Array<Rec> = [];
     for (let e = yield* next; e["_tag"] !== "live"; e = yield* next)
       if (e["_tag"] === "record") records.push(e["record"]);
@@ -15912,10 +15915,11 @@ it.effect(
       yield* c.walk!.list(PL, header);
       const all = yield* openedOn(h, { _tag: "entry", where: { list: [PL] } });
       const none = yield* openedOn(h, { _tag: "entry", where: { list: [PL], result: ["none"] } });
-      const away = yield* openedOn(h, {
-        _tag: "entry",
-        where: { list: [PL], decision: ["turned_away"] },
-      });
+      const away = yield* openedOn(
+        h,
+        { _tag: "entry", where: { list: [PL], decision: ["turned_away"] } },
+        { paged: true },
+      );
       expect([all.records, none.records, away.records]).toEqual([[], [], []]);
       yield* c.walk!.entries(
         [1, 2].map((n) => ({

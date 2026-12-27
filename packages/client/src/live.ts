@@ -434,6 +434,10 @@ const sentToLists: { readonly [type: string]: ReadonlyArray<string> } = {
     "list.folders",
   ],
 };
+const typeOf = (f: Follow) => String((f.of as { readonly _tag?: unknown })._tag);
+// The sets a watch sends whole at its start unless told its client pages them;
+// of tasks the core bounds the start itself.
+const startsWhole: ReadonlySet<string> = new Set(["item", "entry"]);
 // How much of its records a follow asks for: all, or what a list's row shows.
 type Cut = "whole" | "row";
 const cutOf = (f: Follow): Cut => {
@@ -448,7 +452,7 @@ const fieldsOf = (f: Follow): ReadonlyArray<string> | undefined => {
   if (f.actions) return [];
   if (f.only !== undefined) return f.only;
   if (f.groupBy !== undefined || cutOf(f) === "whole") return undefined;
-  return sentToLists[String((f.of as { readonly _tag?: unknown })._tag)];
+  return sentToLists[typeOf(f)];
 };
 // A task's few choices a row shows, as `rowChoices`.
 const rowChoicesOf = (r: Read<typeof Projected>) => ({
@@ -861,6 +865,7 @@ export const liveOn = (
         of: f.of,
         ...(fields === undefined ? {} : { fields }),
         ...(f.groupBy === undefined ? {} : { groupBy: [f.groupBy] }),
+        ...(f.paged !== undefined && startsWhole.has(typeOf(f)) ? { paged: true } : {}),
         ...(f.cursor === undefined ? {} : { cursor: f.cursor }),
       }),
       (raw) =>

@@ -1026,12 +1026,11 @@ export const makeEntries = (deps: EntriesDeps) => {
   // Entries change with their row and decisions (`entry`), the item they
   // lead to, its results and making (`item`, `result`), their kept tasks, and
   // what their decisions read of their walks and adds.  A set naming walks
-  // also follows what those walks leave undecided.  The entries of lists are
-  // paged by their client, as a channel has thousands; of a change of a
-  // profile or a setting such a watch tells of those it has sent alone.
-  const entryWatcher = (scope: Extract<WatchScope, { _tag: "entry" }>): Watcher => {
+  // also follows what those walks leave undecided.  `paged`: its client pages
+  // the set; of a change of a profile or a setting such a watch tells of those
+  // it has sent alone.
+  const entryWatcher = (scope: Extract<WatchScope, { _tag: "entry" }>, paged: boolean): Watcher => {
     const notes = makeNotes();
-    const paged = scope.where?.list !== undefined && scope.where.ids === undefined;
     const adds =
       scope.where === undefined
         ? scope.add === undefined
@@ -1174,15 +1173,14 @@ export const makeEntries = (deps: EntriesDeps) => {
   // one thing may move every list above it.  A list's library type moves with
   // a delivery under it, which its result's change brings.
   //
-  // What the Library shows is paged by its clients; of a change of a profile
-  // or a setting such a watch tells of those it has sent alone.
+  // `paged` as for `entryWatcher`.
   const itemWatcher = (
     scope: Extract<WatchScope, { _tag: "item" }>,
+    paged: boolean,
     fields: ReadonlyArray<string> | undefined,
   ): Watcher => {
     const notes = makeNotes();
     const one = scope.where === undefined ? keyStr(scope) : undefined;
-    const paged = scope.where?.shown !== undefined && scope.where.ids === undefined;
     // The item and every list above it.
     const holding = (item: ItemKey | undefined) =>
       item === undefined
@@ -1259,10 +1257,11 @@ export const makeEntries = (deps: EntriesDeps) => {
   };
 
   return {
-    // A watch of entries or items, for the front's `derived`; of items, of
-    // these `fields` alone, when not all are asked for.
-    watcher: (scope: WatchScope, fields?: ReadonlyArray<string>): Watcher =>
-      scope._tag === "entry" ? entryWatcher(scope) : itemWatcher(scope, fields),
+    // A watch of entries or items, for the front's `derived`: `paged` where its
+    // client pages the set; of items, of these `fields` alone, when not all are
+    // asked for.
+    watcher: (scope: WatchScope, paged: boolean, fields?: ReadonlyArray<string>): Watcher =>
+      scope._tag === "entry" ? entryWatcher(scope, paged) : itemWatcher(scope, paged, fields),
     // A task's own decision, as its record shows it.
     decisionView: (d: DecisionRow) => Effect.map(viewOf(d, false), (v) => v.view),
     shown,

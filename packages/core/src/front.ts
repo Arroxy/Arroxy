@@ -6225,6 +6225,14 @@ export const makeFront = (deps: {
             );
           return yield* watchCounts(p, session);
         }
+        const paged = p["paged"] === true;
+        if (
+          paged &&
+          ((of["_tag"] !== "item" && of["_tag"] !== "entry") || of["where"] === undefined)
+        )
+          return yield* refuse(
+            notBuilt(["paged"], "a paged watch of anything but a set of items or entries"),
+          );
         // Each record cut to these, as `find` answers it.
         const fields = p["fields"] as ReadonlyArray<string> | undefined;
         // `held`: whether the client holds the changed task as a member,
@@ -6577,7 +6585,7 @@ export const makeFront = (deps: {
           // with what their records read: their tasks, their decisions'
           // walks and adds, the versions those read (Entries' `watcher`),
           // their results' among them, a drive coming or going included.
-          const watcher = tasks.entries.watcher(of as WatchScope, fields);
+          const watcher = tasks.entries.watcher(of as WatchScope, paged, fields);
           ({ snapshot, readBatch } = derived({
             ...watcher,
             ...(of["_tag"] === "item"

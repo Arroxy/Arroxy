@@ -521,7 +521,17 @@ type Queries = typeof queries;
 const findOf = <Qx extends Queries[number]>(q: Qx) =>
   checked(struct({ ...q, ...findExtras }), oneMode as never);
 const watchOf = <Qx extends Queries[number]>(q: Qx) =>
-  checked(struct({ ...q, cursor: opt(Cursor) }), oneMode as never);
+  checked(
+    struct({
+      ...q,
+      cursor: opt(Cursor),
+      paged: optDescribed(
+        Yes,
+        "For a set of items or entries: the start sends none of it, for a client that reads it with find, page by page. Counts (groupBy) come whole all the same",
+      ),
+    }),
+    oneMode as never,
+  );
 type Finds<T extends ReadonlyArray<unknown>> = {
   readonly [K in keyof T]: T[K] extends Queries[number] ? ReturnType<typeof findOf<T[K]>> : never;
 };
@@ -592,11 +602,10 @@ export const FindPage = oneOf([
 // A client that reads too slowly for the log gets the same `reset`,
 // snapshot and `live` mid-stream, then goes on.
 //
-// The snapshot of a set thousands may be in is empty: what the Library shows
-// (items `where.shown`) and a list's entries (`where.list`), each without
-// `ids`.  Its client pages such a set with `find`, after `live`, and the watch
-// sends each record that changes, or `left` for one that isn't in the set,
-// whether the client has it or not.
+// With `paged`, on a set of items or entries, which may hold thousands, the
+// snapshot is empty.  Its client pages the set with `find`, after `live`, and
+// the watch sends each record that changes, or `left` for one that isn't in the
+// set, whether the client has it or not.
 export const WatchPayload = annotate(anyOf(watches), { identifier: "WatchPayload" });
 
 // A watch sends these until its session ends.  It ends by itself only
