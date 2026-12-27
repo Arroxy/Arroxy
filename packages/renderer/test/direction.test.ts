@@ -30,6 +30,23 @@ it("an Arabic sentence keeps each value it is filled with whole, a number with i
   expect(joined("en", ["22.05 kHz", undefined, "8 MB"])).toBe("22.05 kHz · 8 MB");
 });
 
+// Bug: in Arabic an option, a file ending or an address in a sentence's own
+// words had its marks on the wrong side, as "yes--", "download." and "//:https",
+// which a person then typed so.
+it.each([
+  [".txt و.csv: ملفات (.nfo)", "⟨.txt⟩ و⟨.csv⟩: ملفات (⟨.nfo⟩)"],
+  ["{name}: احذف .download من اسمه", "⟨{name}⟩: احذف ⟨.download⟩ من اسمه"],
+  [
+    "يبدأ بـ https://، مثل https://a.test/watch?v=…",
+    "يبدأ بـ ⟨https://⟩، مثل ⟨https://a.test/watch?v=…⟩",
+  ],
+  // Words that follow each other are one, or they would change places.
+  ["أضف --set quality.height=720 --yes.", "أضف ⟨--set quality.height=720 --yes⟩."],
+  ["شغّل arroxy reset --yes", "شغّل arroxy reset --yes"],
+])("in Arabic %s keeps its options, file endings and addresses whole", (message, shown) => {
+  expect(drawn(isolated(message, "ar"))).toBe(shown);
+});
+
 // Bug: a list of titles had no commas in Russian, Turkish, Korean, Japanese and
 // Chinese, so where one ended and the next began couldn't be told.
 it.each([

@@ -100,34 +100,57 @@ type Element = ReturnType<IntlMessageFormat["getAst"]>[number];
 // unseen characters would come along and break it.
 const copied = new Set(["command"]);
 
-// The offsets of the elements that stand for a value as it is given: `{name}`,
-// not the number of a plural or the word a select chooses by.
-const placesIn = (ast: ReadonlyArray<Element>): ReadonlyArray<readonly [number, number]> =>
-  ast.flatMap((e) => {
-    if (e.type === 1)
-      return copied.has(e.value) || !e.location
-        ? []
-        : [[e.location.start.offset, e.location.end.offset] as const];
+type Place = readonly [from: number, to: number];
+
+// The places in `message` of the elements that stand for a value as it is
+// given: `{name}`, not the number of a plural or the word a select chooses by;
+// and of what `marked` finds in its own words, but beside such an element.
+const placesIn = (ast: ReadonlyArray<Element>, message: string): ReadonlyArray<Place> =>
+  ast.flatMap((e, n): ReadonlyArray<Place> => {
     if (e.type === 5 || e.type === 6)
-      return Object.values(e.options).flatMap((o) => placesIn(o.value));
-    return e.type === 8 ? placesIn(e.children) : [];
+      return Object.values(e.options).flatMap((o) => placesIn(o.value, message));
+    if (e.type === 8) return placesIn(e.children, message);
+    if (!e.location) return [];
+    const [from, to] = [e.location.start.offset, e.location.end.offset];
+    if (e.type === 1) return copied.has(e.value) ? [] : [[from, to]];
+    if (e.type !== 0) return [];
+    return [...message.slice(from, to).matchAll(marked)].flatMap((m) =>
+      m.index === 0 && n > 0 ? [] : [[from + m.index, from + m.index + m[0].length] as const],
+    );
   });
+
+// Latin words of a sentence that start or end with marks, such as "--yes",
+// ".download" or "https://", up to the next right-to-left word: a sentence
+// lays such marks out its own way, as "yes--".  After Latin words they keep
+// their place by themselves, and isolated alone would change places with them.
+const marked =
+  /(?<![A-Za-z0-9][^\p{L}\p{N}]*)(?:[-.]{1,2}[A-Za-z](?:[^\p{Script=Arabic}\p{Script=Hebrew}{}<>'()،؛]*[A-Za-z0-9])?|[A-Za-z]+:\/\/(?:[^\s{}<>'()،؛]*[A-Za-z0-9/=…])?)/gu;
+
+/**
+ * A sentence of `lang`'s with nothing left to fill in, such as a release note:
+ * each option, file ending or address in it that starts or ends with marks is
+ * isolated, as `isolated` has it.
+ */
+export const isolatedMarks = (text: string, lang: string): string =>
+  dirOf(lang) === "rtl" ? text.replace(marked, "\u2068$&\u2069") : text;
 
 /**
  * An ICU message of a right-to-left language with each `{name}` it fills in
  * isolated (U+2068, U+2069), so a title, size or path that runs the other
  * way, or starts with a number, stays whole and in its place in the
- * sentence. A message that can't be parsed comes back as it is.
+ * sentence, and so is each option, file ending or address of its own that
+ * starts or ends with marks. A message that can't be parsed comes back as it
+ * is.
  */
 export const isolated = (message: string, lang: string): string => {
-  if (!message.includes("{")) return message;
+  if (!message.includes("{")) return isolatedMarks(message, lang);
   let ast;
   try {
     ast = new IntlMessageFormat(message, lang, undefined, { captureLocation: true }).getAst();
   } catch {
     return message;
   }
-  return placesIn(ast)
+  return placesIn(ast, message)
     .toSorted(([a], [b]) => b - a)
     .reduce((text, [from, to]) => {
       // With the Latin letters and the "%" it touches, as in `{n}p`: a number isolated alone

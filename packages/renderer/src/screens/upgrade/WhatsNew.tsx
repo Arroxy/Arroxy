@@ -9,6 +9,7 @@ import { codeKey } from "@arroxy/client/text";
 import { Pane } from "@/components/pane";
 import { Spinner } from "@/components/ui/spinner";
 import { useText } from "@/i18n";
+import { isolatedMarks } from "@/lib/direction";
 import { type NotesRead, useStore } from "@/store";
 import { Retry } from "./Retry";
 
@@ -95,7 +96,7 @@ export function WhatsNew({ onClose }: { onClose: () => void }) {
             </h3>
             {release.intro.map((paragraph, i) => (
               <p key={i} dir="auto">
-                {paragraph}
+                {isolatedMarks(paragraph, x.lang)}
               </p>
             ))}
             {release.sections.map((section) => (
@@ -109,9 +110,9 @@ export function WhatsNew({ onClose }: { onClose: () => void }) {
                   {section.entries.map((entry, i) => (
                     <li key={i} dir="auto">
                       {entry.lead === undefined ? null : (
-                        <span className="font-medium">{entry.lead} </span>
+                        <span className="font-medium">{isolatedMarks(entry.lead, x.lang)} </span>
                       )}
-                      {entry.text}
+                      {isolatedMarks(entry.text, x.lang)}
                     </li>
                   ))}
                 </ul>
