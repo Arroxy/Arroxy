@@ -105,6 +105,31 @@ it.each([
   expect(o.revealed).toEqual([f]);
 });
 
+// Hand-written, modeled on the types shared-mime-info 2.4 gives these names.
+it.each([
+  ["clip.mp4", "video/mp4"],
+  ["clip.mkv", "video/x-matroska"],
+  ["clip.webm", "video/webm"],
+  ["song.mp3", "audio/mpeg"],
+  ["song.m4a", "audio/mp4"],
+  ["song.opus", "audio/x-opus+ogg"],
+  ["cover.jpg", "image/jpeg"],
+  ["cover.png", "image/png"],
+  ["cover.webp", "image/webp"],
+  ["book.pdf", "application/pdf"],
+  ["about.txt", "text/plain"],
+  ["talk.srt", "application/x-subrip"],
+  ["talk.vtt", "text/vtt"],
+])(
+  "a %s the opener types as %s, as Linux types a real one, opens in its app",
+  async (name, type) => {
+    const o = opener(false, false, type);
+    const f = file(name);
+    expect(await openFile(f, o.to)).toBe("opened");
+    expect(o.started).toEqual([f]);
+  },
+);
+
 // Bug: on Linux, a file Open couldn't open said "the computer's opener
 // couldn't be started", whether no app took the file or there was no
 // display to open it on, which tells the person nothing to do.
