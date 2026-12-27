@@ -5,7 +5,7 @@ import * as path from "node:path";
 import { describe, expect, it } from "@effect/vitest";
 import { Effect, Exit, Fiber, Queue } from "effect";
 import { TestClock } from "effect/testing";
-import { folderOffline, makeHost } from "../src/host.ts";
+import { folderOffline, makeHost, pathOps } from "../src/host.ts";
 import { LostBytes, Offline, fileOps, makeFiles } from "../src/files.ts";
 import type { Change } from "../src/hub.ts";
 import type { Micros } from "../src/time.ts";
@@ -167,6 +167,17 @@ const setupOn = (o: { readonly unwatched?: true } = {}) =>
       });
     const folder = path.join(dir, "media");
     const usb = usbVolumes(folder);
+    // Host takes a drive for silent after 5 s of real time, which a call on a
+    // loaded machine may take, and then nothing looks at its file again: here
+    // only a test that fires Host's timers makes a drive silent (`manualTimers`).
+    yield* Effect.acquireRelease(
+      Effect.sync(() => {
+        const real = pathOps.timer;
+        pathOps.timer = () => () => undefined;
+        return real;
+      }),
+      (real) => Effect.sync(() => void (pathOps.timer = real)),
+    );
     // A home and a Recycle Bin of its own, so no test touches the real
     // trash, which a test may make refuse.
     const home = path.join(dir, "home");
