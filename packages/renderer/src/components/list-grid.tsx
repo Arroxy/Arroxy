@@ -24,6 +24,9 @@ export const rowKeyOf = (el: Element): string | undefined =>
 /** The row with this key under `root`, wherever it is drawn now. */
 export const rowOf = (root: ParentNode | null | undefined, key: string) =>
   root?.querySelector<HTMLElement>(`[data-key="${CSS.escape(key)}"]`) ?? null;
+/** The row under `root` that Tab goes to, which holds the list's place. */
+export const tabStopIn = (root: ParentNode | null | undefined) =>
+  root?.querySelector<HTMLElement>('[data-key][tabindex="0"]') ?? null;
 /** The picked row under `root`, of a list that picks one. */
 export const selectedRowOf = (root: ParentNode | null | undefined) =>
   root?.querySelector<HTMLElement>("[aria-selected=true]") ?? null;

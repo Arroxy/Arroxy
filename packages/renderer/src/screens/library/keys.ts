@@ -2,7 +2,8 @@
 // and on a list's page alike (DESIGN.md, Keys).
 import { type RefObject, useEffect, useRef } from "react";
 import { useArea, useCommand } from "@/commands/dispatch";
-import { rowKeyOf } from "@/components/list-grid";
+import { rowKeyOf, tabStopIn } from "@/components/list-grid";
+import { focusFromNowhere } from "@/lib/focus";
 import type { LibraryItem } from "@/store";
 import { keyOf } from "@/view/itemKey";
 import { isList, resultOf } from "@/view/libraryEntries";
@@ -13,21 +14,11 @@ import type { Picks } from "./usePicks";
 export const enter = (i: LibraryItem, acts: ItemActs, picks: Picks) =>
   isList(i) ? acts.open(i) : picks.pick(keyOf(i.ref), "plain");
 
-/** Focuses what `to` answers once it is drawn, and only from nowhere: never from where the person went. */
-export const focusFromNowhere = (to: () => HTMLElement | null | undefined) =>
-  requestAnimationFrame(() =>
-    requestAnimationFrame(() => {
-      const on = document.activeElement;
-      if (on === null || on === document.body) to()?.focus({ preventScroll: true });
-    }),
-  );
-
 /** Once several picked are let go, whose bar had the focus, it goes to the row that holds the Tab stop. */
 export function useFocusBack(grid: RefObject<HTMLElement | null>, bulk: boolean) {
   const was = useRef(bulk);
   useEffect(() => {
-    if (was.current && !bulk)
-      focusFromNowhere(() => grid.current?.querySelector<HTMLElement>('[data-key][tabindex="0"]'));
+    if (was.current && !bulk) focusFromNowhere(() => tabStopIn(grid.current));
     was.current = bulk;
   }, [grid, bulk]);
 }

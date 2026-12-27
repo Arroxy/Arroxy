@@ -978,7 +978,9 @@ const trashItem = (
         return yield* new Exit({ code: exitCodes.failed });
       }
       if (!(yield* Json)) yield* emit("write", asked, () => text.join("\n"));
-      return yield* reportRemoval(asked, o.forGood);
+      // Nothing was sent: what the dry run says would go hasn't gone.
+      const still = { ...asked, dryRun: false, results: [{ ...result, outcome: "refused" }] };
+      return yield* reportRemoval(still, o.forGood);
     }
     if (!(o.yes && (yield* Json))) yield* emit("write", asked, () => text.join("\n"));
     if (!(yield* confirmed(say("tree.trashAsk", { count: files }), o.yes)))

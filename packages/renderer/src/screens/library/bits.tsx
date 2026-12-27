@@ -10,11 +10,13 @@ import {
   Layers,
   type LucideIcon,
   Music,
+  Trash2,
 } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { type LibraryItem, useStoreNow } from "@/store";
+import { useGoing } from "@/view/libraryTrash";
 import { arrivedOf, isAway, isList, makerOf, sortOf, wordOf } from "@/view/libraryEntries";
 
 /** The picture the core serves for an item, once it has one; one shown is kept while its owner is. */
@@ -116,6 +118,7 @@ export type Said = { readonly text: string; readonly strong?: true; readonly ico
 /** The words the Library says of an item. */
 export function useItemWords() {
   const x = useText();
+  const going = useGoing();
   const count = (i: LibraryItem, n: number) => x.t("library.things", { count: n, word: wordOf(i) });
   /** What the picture's corner says: how much a list holds, how long it plays, or how large it is. */
   const corner = (i: LibraryItem): string | undefined => {
@@ -129,8 +132,9 @@ export function useItemWords() {
     if (l?.length !== undefined) return x.length(l.length);
     return l?.size ? x.bytes(l.size) : undefined;
   };
-  /** Why its files, or some of a list's, aren't there; none while all are. */
+  /** Why its files, or some of a list's, aren't there, or that they are on their way out; none while all are. */
   const away = (i: LibraryItem): Said | undefined => {
+    if (going(i.ref)) return { strong: true, icon: Trash2, text: x.t("library.trash.going") };
     const { notFound = 0, offline = 0, drive } = i.library ?? {};
     const all = isAway(i);
     if (offline > 0)

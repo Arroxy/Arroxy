@@ -2267,7 +2267,8 @@ it("library remove moves nothing before a yes: it says how many files would go a
   // On a drive with no trash, nothing goes but for good, which --yes never says.
   const forGood = { batch: [{ ref, revision: "3", forGood: ["/nas/Bread.mp4"] }] };
   const noTrash = {
-    outcome: "refused",
+    // As a dry run's is, though no file would go.
+    outcome: "removed",
     trash: { files: 0, notFound: 0, stays: [{ item: ref, title: "Bread", why: "no_trash" }] },
     skipped: [
       {
@@ -2291,6 +2292,8 @@ it("library remove moves nothing before a yes: it says how many files would go a
   const scripted = await remove(["--yes", "--no-input"], undefined, noTrash);
   expect(sent(scripted)).toEqual([]);
   expect(scripted.printed).toContain(commandLine(["arroxy", "call", "remove", jsonWord(forGood)]));
+  expect(scripted.printed).not.toContain(": removed");
+  expect(scripted.code).toBe(1);
   for (const r of [
     await remove(["--for-good"], undefined, noTrash),
     await remove([], ["for good?", "y"], noTrash),

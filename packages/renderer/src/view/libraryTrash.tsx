@@ -18,9 +18,12 @@ import {
 import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
 import { useText } from "@/i18n";
+import { tabStopIn } from "@/components/list-grid";
+import { focusFromNowhere } from "@/lib/focus";
 import { useReadable } from "@/lib/readable";
 import { shared } from "@/lib/shared";
 import { type Action, type ActedOn, useStoreNow, type WriteReport } from "@/store";
+import { keyOf } from "./itemKey";
 import { skipsOf, unsavedBy, unsavedToast } from "./refused";
 import { FilesForGood } from "./trash";
 
@@ -29,7 +32,8 @@ type Question = NonNullable<WriteReport["results"][number]["trash"]>;
 type Asking = {
   /** Its own, whichever of the three it asks now. */
   readonly id: number;
-  readonly count: number;
+  /** The things it is about, by their keys. */
+  readonly of: ReadonlyArray<string>;
 } & (
   | { readonly _tag: "counting" }
   | { readonly _tag: "listed"; readonly report: WriteReport; readonly after: () => void }
@@ -47,6 +51,15 @@ const drop = (id: number) => asks.set(asks.get().filter((a) => a.id !== id));
 /** Shows `to` in the place of its own earlier question, else after the rest. */
 const put = (to: Asking) =>
   asks.set(waits(to.id) ? asks.get().map((a) => (a.id === to.id ? to : a)) : [...asks.get(), to]);
+
+// The things on their way to the trash, by their keys: what shows one says so
+// until the core answers, which for large files or many takes seconds.
+const going = shared<ReadonlySet<string>>(new Set());
+/** Whether a thing is on its way to the trash. */
+export const useGoing = () => {
+  const now = going.use();
+  return (item: ActedOn["ref"]) => now.has(keyOf(item));
+};
 
 const removal = (batch: ReadonlyArray<unknown>) =>
   ({ code: "remove", message: "", call: { _tag: "remove", batch } }) as unknown as Action;
@@ -90,33 +103,38 @@ function useSending() {
       );
       if (left.length > 0) store().toast({ key: "toast.notTrashed", lines: left });
     };
-    const settle = (id: number, count: number, report: WriteReport) => {
+    const settle = (id: number, of: Asking["of"], report: WriteReport) => {
       const asked = forGoodOf(report);
       if (asked === undefined) return tell(report.results);
-      put({ _tag: "for_good", id, count, report, asked });
+      put({ _tag: "for_good", id, of, report, asked });
     };
     const send = async (
-      { id, count }: Asking,
+      { id, of }: Asking,
       batch: ReadonlyArray<unknown>,
       before?: WriteReport,
     ) => {
+      going.set(new Set([...going.get(), ...of]));
       try {
         const report = await store().send(removal(batch));
         if (report === undefined) return;
         settle(
           id,
-          count,
+          of,
           before === undefined ? report : (afterForGood(before, report) as WriteReport),
         );
       } catch (e) {
         failed(e);
         if (before !== undefined) tell(before.results);
+      } finally {
+        const left = new Set(going.get());
+        for (const k of of) left.delete(k);
+        going.set(left);
       }
     };
     const trash = async (items: ReadonlyArray<ActedOn>, after: () => void) => {
       const id = ++questions;
-      const count = items.length;
-      put({ _tag: "counting", id, count });
+      const of = items.map((i) => keyOf(i.ref));
+      put({ _tag: "counting", id, of });
       const batch = items.map((i) => ({ ref: i.ref, revision: i.revision }));
       try {
         const report = await store().send(removal(batch), [], { dryRun: true });
@@ -127,12 +145,12 @@ function useSending() {
         // With no file for the trash, only what may go for good is left to ask.
         const judged = report.results.some((r) => r.trash !== undefined);
         if (judged && (files + gone > 0 || older || forGoodOf(report) === undefined)) {
-          put({ _tag: "listed", id, count, report, after });
+          put({ _tag: "listed", id, of, report, after });
           // One the core asks nothing about, such as one changed since, stays.
           return tell(report.results.filter((r) => r.trash === undefined));
         }
         if (forGoodOf(report) === undefined) drop(id);
-        settle(id, count, report);
+        settle(id, of, report);
       } catch (e) {
         if (!waits(id)) return;
         drop(id);
@@ -201,7 +219,14 @@ function Asked({ said, open }: { said: Asking; open: boolean }) {
   // With nothing to move whatever is ticked, the question only tells what stays.
   const onlyTells = nothing && !listed.older;
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && close()}>
+    <Dialog
+      open={open}
+      onOpenChange={(o) => !o && close()}
+      // What it was asked from may be gone by now: the list's place takes the focus then.
+      onOpenChangeComplete={(o) => {
+        if (!o) focusFromNowhere(() => tabStopIn(document));
+      }}
+    >
       <DialogContent>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
@@ -223,7 +248,7 @@ function Asked({ said, open }: { said: Asking; open: boolean }) {
                 ? null
                 : listed !== undefined && listed.staying > 0
                   ? x.t("library.trash.bodySome")
-                  : x.t("library.trash.body", { count: said.count })}
+                  : x.t("library.trash.body", { count: said.of.length })}
             {listed !== undefined && listed.gone > 0 ? (
               <span className="block">{x.t("library.trash.gone", { count: listed.gone })}</span>
             ) : null}
@@ -272,7 +297,7 @@ function Asked({ said, open }: { said: Asking; open: boolean }) {
             {onlyTells
               ? x.t("common.done")
               : x.t("confirm.keep", {
-                  count: said._tag === "for_good" ? forGood.length : said.count,
+                  count: said._tag === "for_good" ? forGood.length : said.of.length,
                 })}
           </Button>
           {onlyTells ? null : (

@@ -487,6 +487,10 @@
       }
     },
     "trash": {
+      "going": {
+        "text": "Moving to the trash…",
+        "note": "In a Library entry's line while its files are on their way to the system's trash (Recycle Bin on Windows), which may take some seconds."
+      },
       "counting": {
         "text": "Move to the trash?",
         "note": "Heading of the question before files of the Library go to the trash, while they are still counted."

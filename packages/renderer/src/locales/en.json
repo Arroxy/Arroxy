@@ -130,6 +130,7 @@
       "label": "Details from the Library"
     },
     "trash": {
+      "going": "Moving to the trash…",
       "counting": "Move to the trash?",
       "title": "{count, plural, one {Move # file to the trash?} other {Move # files to the trash?}}",
       "none": "Nothing of it can go to the trash",

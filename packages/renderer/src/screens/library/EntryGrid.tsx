@@ -26,7 +26,8 @@ import { useItemPane } from "@/view/nav";
 import { ItemMenu } from "./ItemMenu";
 import { EntryLine } from "./EntryLine";
 import { Tile } from "./Tile";
-import { enter, focusFromNowhere, useFileKeys, useFocusBack } from "./keys";
+import { focusFromNowhere } from "@/lib/focus";
+import { enter, useFileKeys, useFocusBack } from "./keys";
 import type { ItemActs } from "./useItemActs";
 import type { Picks } from "./usePicks";
 
