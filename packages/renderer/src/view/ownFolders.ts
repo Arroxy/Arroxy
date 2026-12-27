@@ -1,0 +1,57 @@
+// The folders of videos and music a person added to the Library: what the
+// window does with them, each verb the action the core offers on the folder.
+import { useText } from "@/i18n";
+import { type Action, type OwnFolder, useOff, useStoreNow } from "@/store";
+import { useAct } from "./action";
+import { usePick } from "./pick";
+import { unsavedIn, unsavedToast } from "./refused";
+
+/** Whether this core has them: a release may turn them off until they are ready. */
+export const useOwnFoldersOn = (): boolean => useOff()?.has("own_folders") === false;
+
+/** A folder's name, its path's last part, as the Library calls it. */
+export const folderTitle = (f: OwnFolder) => f.message;
+/** What the core offers on the folder under `code`. */
+export const offers = (f: OwnFolder, code: string): Action | undefined =>
+  (f.actions as ReadonlyArray<Action>).find((a) => a.code === code);
+/** A site as the Library names it: files of the person's own that name none are of their folders. */
+export const useLibrarySite = () => {
+  const x = useText();
+  return (key: string) => (key === "folder" ? x.t("library.folders.yours") : x.name.site(key));
+};
+/** Those Sync looks through: one whose drive is away is left alone. */
+export const syncable = (folders: ReadonlyArray<OwnFolder>) =>
+  folders.filter((f) => !f.driveAway && offers(f, "sync_folder") !== undefined);
+
+export function useFolderActs() {
+  const now = useStoreNow();
+  const act = useAct();
+  const pick = usePick();
+  const x = useText();
+  const press = async (f: OwnFolder, code: string) => {
+    const a = offers(f, code);
+    return a === undefined ? undefined : act(a);
+  };
+  return {
+    /** Runs what the core offers on `f` under `code`. */
+    press,
+    /** Asks for a folder and adds it, which starts reading it; one the core doesn't take is said why. */
+    add: async () => {
+      const r = await pick("folder", x.t("library.folders.pick"), {
+        use: async (path) => {
+          const add = {
+            code: "add_folder",
+            message: "",
+            call: { _tag: "edit", batch: [{ ref: { _tag: "own_folder" }, patch: { path } }] },
+          } as unknown as Action;
+          const unsaved = unsavedIn(await now().send(add));
+          return unsaved ? { unsaved } : { done: path };
+        },
+      });
+      if (r && "unsaved" in r) now().toast(unsavedToast(r.unsaved));
+    },
+    /** Looks through these for new, changed and gone files. */
+    sync: (folders: ReadonlyArray<OwnFolder>) =>
+      Promise.all(syncable(folders).map((f) => press(f, "sync_folder"))),
+  };
+}

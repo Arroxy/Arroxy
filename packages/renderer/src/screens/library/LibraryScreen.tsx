@@ -3,7 +3,7 @@
 // page.  The search stands in the top row, the chips, the filters and the
 // switch between the two over the entries.
 import { type ReactNode, useEffect, useMemo, useState } from "react";
-import { LayoutGrid, ScrollText, Table2 } from "lucide-react";
+import { Folders, LayoutGrid, ScrollText, Table2 } from "lucide-react";
 import {
   type ChipOption,
   Chips,
@@ -40,7 +40,8 @@ import {
   usePicked,
   withSpan,
 } from "@/view/libraryEntries";
-import { type At, useGo } from "@/view/nav";
+import { type At, FOLDERS, useGo, useItemPane } from "@/view/nav";
+import { useFolderActs, useLibrarySite, useOwnFoldersOn } from "@/view/ownFolders";
 import { type Span, spans } from "@/view/span";
 import { libraryTable } from "@/view/tableColumns";
 import { keepSearch, spoken } from "@/view/transcriptSearch";
@@ -154,6 +155,7 @@ function Entries({
           className="min-w-32 flex-1"
           cover="@max-lg/bar:inset-x-2 @max-lg/bar:inset-y-1.5 @max-lg/bar:ms-(--clear-start) @max-lg/bar:me-(--clear-end)"
         />
+        <FoldersButton />
       </ScreenBar>
       <div
         ref={ref}
@@ -226,6 +228,27 @@ function Entries({
   );
 }
 
+/** Opens and closes the person's own folders in the side pane; an icon where the bar has little room. */
+function FoldersButton() {
+  const x = useText();
+  const on = useOwnFoldersOn();
+  const pane = useItemPane();
+  if (!on) return null;
+  const open = pane.shown === FOLDERS;
+  return (
+    <Button
+      size="sm"
+      variant="outline"
+      aria-label={x.t("library.folders.open")}
+      aria-pressed={open}
+      onClick={() => pane.show(open ? undefined : FOLDERS)}
+    >
+      <Folders aria-hidden />
+      <span className="@max-lg/bar:hidden">{x.t("library.folders.open")}</span>
+    </Button>
+  );
+}
+
 /** Pictures or the table, as Downloads has its cards and its table. */
 function ViewSwitch({ table }: { table: boolean }) {
   const x = useText();
@@ -254,6 +277,7 @@ function ViewSwitch({ table }: { table: boolean }) {
 
 function useFilterGroups(picked: Picked): ReadonlyArray<FilterGroup> {
   const x = useText();
+  const nameOf = useLibrarySite();
   const sites = useCountsOnce(shownBy({ ...picked, sites: [] }), "site");
   const counts = new Map(sites?.map((g) => [g.key["site"]!, g.count]));
   return [
@@ -261,7 +285,7 @@ function useFilterGroups(picked: Picked): ReadonlyArray<FilterGroup> {
       key: "site",
       label: x.t("queue.filterSite"),
       options: [...new Set([...picked.sites, ...counts.keys()])]
-        .map((key) => ({ key, label: x.name.site(key), count: counts.get(key) }))
+        .map((key) => ({ key, label: nameOf(key), count: counts.get(key) }))
         .sort((a, b) => (b.count ?? 0) - (a.count ?? 0) || a.label.localeCompare(b.label)),
       many: true,
       picked: picked.sites,
@@ -288,10 +312,12 @@ function useFilterGroups(picked: Picked): ReadonlyArray<FilterGroup> {
 /** The filters picked, each a chip its ✕ takes off; under Taken out, what being there means. */
 function PickedLine({ picked }: { picked: Picked }) {
   const x = useText();
+  const nameOf = useLibrarySite();
   if (!filtered(picked)) return null;
   const taken: ReadonlyArray<{ readonly name: string; readonly without: Partial<Picked> }> = [
+    ...(picked.folder ? [{ name: picked.folder.name, without: { folder: undefined } }] : []),
     ...picked.sites.map((site) => ({
-      name: x.name.site(site),
+      name: nameOf(site),
       without: { sites: picked.sites.filter((k) => k !== site) },
     })),
     ...(picked.span === "any"
@@ -334,6 +360,28 @@ function SaidIn({ words }: { words: string }) {
   );
 }
 
+/** That what the person has already can show too, and the button that adds a folder of it. */
+function OwnFirst() {
+  const x = useText();
+  const { add } = useFolderActs();
+  const pane = useItemPane();
+  return (
+    <>
+      <p className="max-w-md text-pretty">{x.t("library.empty.folders")}</p>
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={() => {
+          pane.show(FOLDERS);
+          void add();
+        }}
+      >
+        {x.t("library.folders.add")}
+      </Button>
+    </>
+  );
+}
+
 /** What the Library says with nothing to show for what is picked. */
 function Nothing({
   picked,
@@ -343,11 +391,12 @@ function Nothing({
   counts: Readonly<Partial<Record<Chip, number>>>;
 }) {
   const x = useText();
+  const own = useOwnFoldersOn();
   const searched = picked.text !== "";
   // Plain files alone: the first view is empty, and what there is stands under Files.
   const files = picked.chip === "media" && !filtered(picked) && !searched ? (counts.files ?? 0) : 0;
   const said: { readonly text: string; readonly body?: string; readonly button?: ReactNode } =
-    searched || picked.sites.length > 0 || picked.span !== "any"
+    searched || picked.sites.length > 0 || picked.span !== "any" || picked.folder !== undefined
       ? {
           text: searched
             ? x.t("library.empty.search", { text: picked.text })
@@ -370,7 +419,11 @@ function Nothing({
               ),
             }
           : picked.chip === "media"
-            ? { text: x.t("library.empty.all"), body: x.t("library.empty.allBody") }
+            ? {
+                text: x.t("library.empty.all"),
+                body: x.t("library.empty.allBody"),
+                ...(own ? { button: <OwnFirst /> } : {}),
+              }
             : { text: x.t("library.empty.chip") };
   return (
     <div className="flex flex-col items-center gap-3 px-4 py-20 text-center text-sm text-muted-foreground">

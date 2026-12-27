@@ -58,6 +58,7 @@ import type {
   Followed,
   ActedOn,
   LibraryItem,
+  OwnFolder,
   FeedbackRead,
   VoteRead,
   ImportRead,
@@ -1789,6 +1790,25 @@ export function useFollowed(): ReadonlyArray<Followed> | undefined {
       set === undefined || set.refused !== undefined
         ? undefined
         : ([...set.records.values()] as unknown as ReadonlyArray<Followed>),
+    [set],
+  );
+}
+
+/**
+ * The folders of the person's own in the Library, kept current while the
+ * calling component shows them; undefined until the core's first snapshot,
+ * or when the core refuses.
+ */
+export function useOwnFolders(): ReadonlyArray<OwnFolder> | undefined {
+  const l = useCore();
+  const name = "ownFolders";
+  useEffect(() => l.follow(name, { _tag: "own_folder", where: {} }), [l]);
+  const set = useSyncExternalStore(l.subscribe, () => l.get().sets[name]);
+  return useMemo(
+    () =>
+      set === undefined || set.refused !== undefined
+        ? undefined
+        : ([...set.records.values()] as unknown as ReadonlyArray<OwnFolder>),
     [set],
   );
 }

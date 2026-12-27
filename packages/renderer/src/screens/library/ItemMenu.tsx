@@ -13,7 +13,7 @@ import type { ComponentProps } from "react";
 import { useText } from "@/i18n";
 import { type Action, type LibraryItem, useResultNow } from "@/store";
 import { useActionText } from "@/view/action";
-import { isList, resultOf } from "@/view/libraryEntries";
+import { foundActions, isList, resultOf } from "@/view/libraryEntries";
 import { useActionPane } from "@/view/nav";
 import type { ItemActs } from "./useItemActs";
 
@@ -58,6 +58,17 @@ function FileItems({ id, acts }: { id: string; acts: ItemActs }) {
   });
 }
 
+/** What a file in a folder of the person's own offers. */
+function FoundItems({ actions, acts }: { actions: ReadonlyArray<Action>; acts: ItemActs }) {
+  const label = useActionText();
+  return actions.map((a) => (
+    <DropdownMenuItem key={a.code} onClick={() => acts.run(a)}>
+      <ActionIcon code={a.code} />
+      {label(a)}
+    </DropdownMenuItem>
+  ));
+}
+
 /** The menu of `item`, for a `DropdownMenu` to hold; `opens` false on the page that shows it already. */
 export function ItemMenu({
   item,
@@ -71,7 +82,8 @@ export function ItemMenu({
 } & Partial<ComponentProps<typeof DropdownMenuContent>>) {
   const x = useText();
   const label = useActionText();
-  const result = isList(item) ? undefined : resultOf(item);
+  const found = isList(item) ? undefined : foundActions(item);
+  const result = isList(item) || found !== undefined ? undefined : resultOf(item);
   const get = actionOf(item, "get_missing");
   const out = actionOf(item, "take_out");
   const back = actionOf(item, "put_back");
@@ -91,6 +103,7 @@ export function ItemMenu({
           {x.t("action.reveal")}
         </DropdownMenuItem>
       ) : null}
+      {found ? <FoundItems actions={found} acts={acts} /> : null}
       {result === undefined ? null : <FileItems id={result} acts={acts} />}
       {get ? (
         <DropdownMenuItem onClick={() => acts.getMissing(item)}>

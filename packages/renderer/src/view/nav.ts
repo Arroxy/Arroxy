@@ -160,6 +160,8 @@ const itemShown = shared<string | undefined>(undefined);
 export const itemPaneShows = (key: string) => itemShown.get() === key;
 /** The Library entry whose details show beside the Library, and what shows another's, or with none closes them. */
 export const useItemPane = () => ({ shown: itemShown.use(), show: itemShown.set });
+/** In place of an entry's key: the pane holds the person's own folders. */
+export const FOLDERS = "folders";
 
 /**
  * An action that asks in the side pane (screens/actions) beside any screen:

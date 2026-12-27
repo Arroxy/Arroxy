@@ -10,7 +10,8 @@ import { DropdownMenu, DropdownMenuTrigger } from "@/components/ui/dropdown-menu
 import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { keyOf } from "@/view/itemKey";
-import { isAway, isList, makerOf } from "@/view/libraryEntries";
+import { isAway, isList, makerOf, resultOf } from "@/view/libraryEntries";
+import { useLibrarySite } from "@/view/ownFolders";
 import { ListMark, Picture, SaidLine, useItemWords } from "./bits";
 import { ItemMenu } from "./ItemMenu";
 import type { TileProps } from "./Tile";
@@ -28,6 +29,7 @@ export const EntryLine = memo(function EntryLine({
   place,
 }: TileProps) {
   const x = useText();
+  const nameOf = useLibrarySite();
   const { corner, standing, sort, day } = useItemWords();
   const key = keyOf(item.ref);
   const press = useEntryPress({ key, bulk, onPick, onPress });
@@ -35,7 +37,8 @@ export const EntryLine = memo(function EntryLine({
   const l = item.library;
   const { said } = standing(item, saysOut);
   // One whose file moved offers Find it, as its picture does.
-  const lost = !isList(item) && l?.notFound && !bulk;
+  // Arroxy looks for none of the person's own.
+  const lost = !isList(item) && l?.notFound && resultOf(item) !== undefined && !bulk;
   const cells: Cells = {
     type: sort(item),
     length: isList(item) || l?.length !== undefined ? corner(item) : undefined,
@@ -54,7 +57,7 @@ export const EntryLine = memo(function EntryLine({
       ),
     by: makerOf(item),
     size: l?.size ? x.bytes(l.size) : undefined,
-    site: x.name.site(item.ref.site),
+    site: nameOf(item.ref.site),
     added: l === undefined ? undefined : day(l.newest),
   };
   return (

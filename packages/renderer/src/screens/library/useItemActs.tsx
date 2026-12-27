@@ -14,7 +14,7 @@ import {
 } from "@/store";
 import { useAct, useReveal } from "@/view/action";
 import { keyOf } from "@/view/itemKey";
-import { isList, place, resultOf } from "@/view/libraryEntries";
+import { foundActions, foundOf, isList, place, resultOf } from "@/view/libraryEntries";
 import { useItemTrash } from "@/view/libraryTrash";
 import { useSame } from "@/lib/same";
 import { useGo, useItemPane } from "@/view/nav";
@@ -82,6 +82,17 @@ export function useItemActs(after: () => void = () => {}): {
   if (sizing !== undefined) last.current = sizing;
   // Runs one of the result's own actions on its file: `code`, else `other`.
   const onFile = async (i: LibraryItem, code: string, other: string) => {
+    const own = foundActions(i);
+    if (own !== undefined) {
+      const a = own.find((k) => k.code === code) ?? own.find((k) => k.code === other);
+      if (a) return void act(a);
+      const f = foundOf(i)!;
+      return now().toast(
+        f.state === "offline"
+          ? { key: "done.result.offline" }
+          : { key: "action.notThere", values: { path: f.path } },
+      );
+    }
     const id = resultOf(i);
     if (id === undefined) return;
     try {

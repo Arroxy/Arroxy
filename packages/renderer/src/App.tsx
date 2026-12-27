@@ -39,6 +39,7 @@ import { dirOf, useText } from "@/i18n";
 import { useTranslation } from "react-i18next";
 import { showLanguage } from "@/lib/i18n";
 import { QueueScreen } from "@/screens/queue/QueueScreen";
+import { FoldersPane } from "@/screens/library/FoldersPane";
 import { ItemPane, ResultPane } from "@/screens/library/ItemPane";
 import { useLibraryOn } from "@/view/libraryEntries";
 import { LibraryScreen } from "@/screens/library/LibraryScreen";
@@ -89,6 +90,7 @@ import {
   ActionPaneCtx,
   type ActionShown,
   ScreenCtx,
+  FOLDERS,
   useItemPane,
   shownKey,
   type Screen,
@@ -709,7 +711,13 @@ function Frame({
                     )
                   : picked && paneName(picked)
                     ? x.t(paneName(picked)!.key, paneName(picked)!.values)
-                    : x.t(!picked && !reading && item ? "library.pane.label" : "details.label");
+                    : x.t(
+                        picked || reading || !item
+                          ? "details.label"
+                          : item === FOLDERS
+                            ? "library.folders.title"
+                            : "library.pane.label",
+                      );
   const closeSide = () => {
     closeOthers();
     showItem(undefined);
@@ -735,9 +743,11 @@ function Frame({
                       ? "pane:action"
                       : picked || alone || reading
                         ? "pane:details"
-                        : item
-                          ? "pane:item"
-                          : "pane:paste"
+                        : item === FOLDERS
+                          ? "pane:folders"
+                          : item
+                            ? "pane:item"
+                            : "pane:paste"
           }
           {...(picked ? { at: picked.ref.id } : {})}
           feedback={!feedbackOpen}
@@ -798,6 +808,8 @@ function Frame({
             />
           ) : reading ? (
             <DetailsReading onClose={() => select(undefined)} />
+          ) : item === FOLDERS ? (
+            <FoldersPane onClose={() => showItem(undefined)} />
           ) : item ? (
             <ItemPane key={item} of={item} onClose={() => showItem(undefined)} />
           ) : pasteShows && screen === "queue" ? (

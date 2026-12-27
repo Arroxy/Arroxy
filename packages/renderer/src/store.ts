@@ -24,6 +24,7 @@ import type {
   ProfileGroupRecord,
   ProfileRecord,
   ItemRecord,
+  OwnFolderRecord,
   QueueRecord,
   LyricsRecord,
   ResultRecord,
@@ -112,6 +113,8 @@ export type Followed = Read<typeof ItemRecord>;
 export type LibraryItem = Omit<Followed, "list" | "tasks"> & {
   readonly list?: Pick<NonNullable<Followed["list"]>, "libraryType" | "newestFirst" | "folders">;
 };
+/** A folder of videos and music the person added to the Library. */
+export type OwnFolder = Read<typeof OwnFolderRecord>;
 /** What an entry's own actions need of it. */
 export type ActedOn = Pick<LibraryItem, "ref" | "revision" | "message" | "actions">;
 /** One entry of a list, with what its adds decided of it. */
@@ -614,6 +617,7 @@ export {
   useKindUses,
   useEnumMessages,
   useFollowed,
+  useOwnFolders,
   useListName,
   useHeldNow,
   useSetActions,

@@ -5,6 +5,7 @@
 // under one menu as everywhere, and its transcript, on a tab of its own.
 import { ExternalLink } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { leadWords } from "@arroxy/client/formats";
 import { ActionIcon } from "@/components/action-icon";
 import { Pane, SplitButton, type More } from "@/components/pane";
 import { PathText } from "@/components/coded";
@@ -20,14 +21,17 @@ import {
   type Entry,
   type LibraryItem,
   useItems,
+  useOwnFolders,
   useRead,
   useResultNow,
 } from "@/store";
 import { useActionText } from "@/view/action";
 import { fileActions } from "@/view/fileActions";
 import { itemOfKey, keyOf } from "@/view/itemKey";
+import { useLibrarySite } from "@/view/ownFolders";
 import {
   arrivedOf,
+  foundActions,
   isList,
   makerOf,
   resultOf,
@@ -240,6 +244,27 @@ function Shell({
   );
 }
 
+/** What a file of the person's own holds, in a few words, such as "1080p H.264"; none where nothing says. */
+const heldWords = (
+  x: ReturnType<typeof useText>,
+  {
+    height,
+    videoCodec,
+    audioCodec,
+    audioBitrate,
+  }: NonNullable<LibraryItem["found"]>[number]["arrived"],
+) =>
+  leadWords(
+    x.t,
+    height
+      ? { height, ...(videoCodec === undefined ? {} : { codec: videoCodec }) }
+      : {
+          ...(audioCodec === undefined ? {} : { codec: audioCodec }),
+          ...(audioBitrate === undefined ? {} : { bitrate: audioBitrate }),
+        },
+    "",
+  );
+
 /** How many of a thing's places in lists are read: more than a pane is read for. */
 const PLACES = 50;
 
@@ -381,7 +406,7 @@ function ThingFacts({
   acts,
   onClose,
   result,
-  found,
+  found: led,
 }: {
   item: LibraryItem;
   acts: ItemActs;
@@ -397,15 +422,23 @@ function ThingFacts({
   const by = (code: string) => offered.find((a) => a.code === code && a.unavailable === undefined);
   const asks = (code: string) => offered.filter((a) => a.code === code);
   const { copies, remakes, find } = fileActions(offered, result?.state);
-  const main = by("open_file") ?? by("show_folder") ?? find[0] ?? by("download_again");
+  // The person's own file stands in where no download of it is there.
+  const own = foundActions(item);
+  const ownBy = (code: string) => own?.find((a) => a.code === code);
+  const main =
+    ownBy("open_file") ?? by("open_file") ?? by("show_folder") ?? find[0] ?? by("download_again");
   const others = [
-    ...["open_with", "show_folder", "download_again"].flatMap((code) => by(code) ?? []),
+    ...["open_with", "show_folder"].flatMap((code) => ownBy(code) ?? by(code) ?? []),
+    ...["download_again"].flatMap((code) => by(code) ?? []),
     ...find,
   ].filter((a) => a !== main);
   const l = item.library;
   const wrong = away(item);
   const maker = makerOf(item);
   const files = result?.files ?? [];
+  const found = item.found ?? [];
+  const inFolders = useOwnFolders();
+  const nameOf = useLibrarySite();
   const arrived = result?.formats.find((f) => f.output === "media")?.formats ?? [];
   const formatsText = useFormatsText();
   const spoken = useTranscriptIn(result?.ref.id);
@@ -422,10 +455,8 @@ function ThingFacts({
       acts={acts}
       onClose={onClose}
       main={main ? { label: label(main), run: () => acts.run(main) } : undefined}
-      transcript={
-        spoken && <Transcript key={spoken.ref.id} result={spoken} at={found?.at.moment} />
-      }
-      found={found}
+      transcript={spoken && <Transcript key={spoken.ref.id} result={spoken} at={led?.at.moment} />}
+      found={led}
       more={[
         ...others.map((a) => row(a)),
         ...(result === undefined
@@ -438,14 +469,18 @@ function ThingFacts({
       {wrong ? <Fact label={x.t("library.fact.state")}>{wrong.text}</Fact> : null}
       {maker ? <Fact label={x.t("library.fact.by")}>{maker}</Fact> : null}
       <Fact label={x.t("library.fact.from")}>
-        {x.name.site(item.ref.site)}
+        {nameOf(item.ref.site)}
         {item.gone ? (
           <span className="block text-muted-foreground">
             {x.t("library.goneFrom", { site: x.name.site(item.ref.site) })}
           </span>
         ) : null}
       </Fact>
-      {l ? <Fact label={x.t("library.fact.newest")}>{day(l.newest)}</Fact> : null}
+      {l ? (
+        <Fact label={x.t(resultOf(item) ? "library.fact.newest" : "library.folders.dated")}>
+          {day(l.newest)}
+        </Fact>
+      ) : null}
       {l?.length === undefined ? null : (
         <Fact label={x.t("library.fact.length")}>{x.length(l.length)}</Fact>
       )}
@@ -456,6 +491,33 @@ function ThingFacts({
         </Fact>
       ) : null}
       <PartOf item={item} acts={acts} />
+      {found.length > 0 ? (
+        <Fact label={x.t("library.folders.in")}>
+          <ul className="flex flex-col gap-1.5">
+            {found.map((f) => (
+              <li key={f.ref.id}>
+                <bdi>
+                  {inFolders?.find((o) => o.ref.id === f.folder)?.message ??
+                    x.t("library.folders.yours")}
+                </bdi>
+                <span className="block text-xs text-muted-foreground">
+                  <PathText path={f.path} />
+                </span>
+                <span className="block text-xs text-muted-foreground">
+                  {x.joined([
+                    ...(f.state === "present" ? [] : [x.t(`library.folders.file.${f.state}`)]),
+                    ...(f.readable
+                      ? [heldWords(x, f.arrived)].filter(Boolean)
+                      : [x.t("library.folders.broken")]),
+                    // Alone, the thing's own size says it.
+                    ...(found.length + files.length > 1 ? [x.bytes(f.size)] : []),
+                  ])}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Fact>
+      ) : null}
       {files.length > 0 ? (
         <Fact label={x.t("library.fact.files", { count: files.length })}>
           <ul className="flex flex-col gap-1">

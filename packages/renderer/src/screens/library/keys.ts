@@ -6,7 +6,7 @@ import { rowKeyOf, tabStopIn } from "@/components/list-grid";
 import { focusFromNowhere } from "@/lib/focus";
 import type { LibraryItem } from "@/store";
 import { keyOf } from "@/view/itemKey";
-import { isList, resultOf } from "@/view/libraryEntries";
+import { foundOf, isList, resultOf } from "@/view/libraryEntries";
 import type { ItemActs } from "./useItemActs";
 import type { Picks } from "./usePicks";
 
@@ -37,7 +37,7 @@ export function useFileKeys(
   };
   const hasFile = () => {
     const i = focused();
-    return i !== undefined && resultOf(i) !== undefined;
+    return i !== undefined && (resultOf(i) ?? foundOf(i)) !== undefined;
   };
   useCommand("row.open", () => acts.open(focused()!), { area, enabled: hasFile });
   useCommand("row.reveal", () => acts.reveal(focused()!), {

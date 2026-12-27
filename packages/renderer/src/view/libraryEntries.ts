@@ -7,7 +7,7 @@
 // Files, apart.  A search looks through all the Library knows, inside lists
 // and among what was taken out too, and a hit says when it was taken out.
 import { compareNames } from "@arroxy/contract/order";
-import { type Entry, type LibraryItem, type PageOrder, useOff } from "@/store";
+import { type Action, type Entry, type LibraryItem, type PageOrder, useOff } from "@/store";
 import { shared } from "@/lib/shared";
 import { type Span, startOf } from "./span.ts";
 import {
@@ -43,6 +43,8 @@ export type Picked = {
   readonly after?: string | undefined;
   /** What the person took out, in place of the rest. */
   readonly takenOut: boolean;
+  /** Only what lies in this folder of the person's own. */
+  readonly folder?: { readonly id: string; readonly name: string } | undefined;
   readonly text: string;
 };
 /** Nothing narrowed: what the Library opens on, and what Show all goes back to. */
@@ -59,7 +61,8 @@ export const withSpan = (p: Picked, span: Span, now: Date): Picked => ({
   after: startOf(span, now),
 });
 /** Whether a filter, not a chip or the search, narrows it. */
-export const filtered = (p: Picked) => p.sites.length > 0 || p.span !== "any" || p.takenOut;
+export const filtered = (p: Picked) =>
+  p.sites.length > 0 || p.span !== "any" || p.takenOut || p.folder !== undefined;
 
 // What is picked, how far the pictures were scrolled and the list whose page
 // was opened last, kept for the window's life: that page or another screen,
@@ -105,6 +108,7 @@ export const underChips = (p: Picked) =>
         ? ["entry"]
         : ["entry", "inside", "taken_out", "inside_taken_out"],
     ...(p.sites.length === 0 ? {} : { site: [...p.sites] }),
+    ...(p.folder === undefined ? {} : { inFolder: [p.folder.id] }),
     ...(p.after === undefined ? {} : { newest: { after: p.after } }),
     ...(p.text === "" ? {} : { text: p.text }),
   });
@@ -236,6 +240,23 @@ export const isAway = (i: LibraryItem) => {
 export const resultOf = (i: LibraryItem): string | undefined =>
   (i.results.find((r) => r.state === "present") ?? i.results[0])?.results[0]?.id;
 
+/**
+ * Its file in a folder of the person's own that Open and Show in folder act
+ * on where no download of it is there: one that is there first; none for a
+ * thing with none.
+ */
+export const foundOf = (i: LibraryItem) =>
+  i.found?.find((f) => f.state === "present") ?? i.found?.[0];
+/** The actions of a thing's own file in the person's folders, where no download's file does as well. */
+export const foundActions = (i: LibraryItem): ReadonlyArray<Action> | undefined => {
+  const down = i.results.some((r) => r.state === "present");
+  const f = down ? undefined : foundOf(i);
+  // A download that is away still says so itself, unless the person's own file is there.
+  return f === undefined || (f.state !== "present" && resultOf(i) !== undefined)
+    ? undefined
+    : (f.actions as ReadonlyArray<Action>);
+};
+
 /** How an entry of a list stands on the list's page. */
 export type Standing =
   | { readonly _tag: "here" }
@@ -253,7 +274,10 @@ const stands = (state: string) => ["present", "offline", "not_found"].includes(s
 export const standingOf = (e: Entry, item: LibraryItem | undefined): Standing => {
   const kept = e.decisions.flatMap(({ decision: d }) => (d._tag === "kept" ? [d] : []));
   if (item?.library?.shown === "taken_out") return { _tag: "taken_out" };
-  const files = item?.results.filter((r) => stands(r.state)).map((r) => r.kind) ?? [];
+  const files = [
+    ...(item?.results.filter((r) => stands(r.state)) ?? []),
+    ...(item?.found?.filter((f) => stands(f.state)) ?? []),
+  ].map((f) => f.kind);
   if (kept.some((d) => stands(d.result) || files.includes(d.made ?? d.kind)))
     return { _tag: "here" };
   if (kept.some((d) => d.taskState?._tag === "queued" || d.taskState?._tag === "active"))

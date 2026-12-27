@@ -389,6 +389,10 @@
         "text": "Everything you download shows here once it's done: each video, song or document, and each playlist, album or course as one.",
         "note": "Under the heading of the empty Library: what it will hold."
       },
+      "folders": {
+        "text": "Videos and music you already have can show here too.",
+        "note": "Under the empty Library, over the button Add a folder…, which picks a folder the person already has."
+      },
       "media": {
         "text": "No videos, music or documents yet",
         "note": "Heading of the Library when only plain files were downloaded, which stand under Files."
@@ -612,6 +616,189 @@
       "pictures": {
         "text": "Pictures",
         "note": "Name and tooltip of the button that shows the Library as pictures, several side by side; the button beside it shows it as a table."
+      }
+    },
+    "folders": {
+      "open": {
+        "text": "Folders",
+        "note": "Button in the Library's top row that opens the list of folders of videos and music the person added to the Library.",
+        "limit": 14
+      },
+      "title": {
+        "text": "Folders",
+        "note": "Title of the side pane that lists the folders of videos and music the person added to the Library."
+      },
+      "promise": {
+        "text": "Arroxy never changes your files",
+        "note": "Line under the title Folders in the Library's side pane: Arroxy only reads the files in these folders."
+      },
+      "close": {
+        "text": "Close Folders",
+        "note": "Name of the button that closes the pane Folders beside the Library."
+      },
+      "downloads": {
+        "text": "Arroxy's downloads",
+        "note": "First row of the Library's Folders, before the person's own folders: everything Arroxy downloaded itself."
+      },
+      "always": {
+        "text": "Always here",
+        "note": "Under Arroxy's downloads in the Library's Folders: this row can't be taken out."
+      },
+      "files": {
+        "text": "{count, plural, one {# file} other {# files}}",
+        "note": "Read by a screen reader for the number beside a folder in the Library's Folders: how many videos and songs are in it."
+      },
+      "add": {
+        "text": "Add a folder…",
+        "note": "Button in the Library's Folders. It opens the system's folder picker; the picked folder's videos and music then show in the Library.",
+        "limit": 24
+      },
+      "pick": {
+        "text": "Add a folder to the Library",
+        "note": "Title of the system's folder picker, and of a small dialog with its button in a browser, after Add a folder… in the Library: the person picks a folder of videos or music they already have."
+      },
+      "sync": {
+        "text": "Sync",
+        "note": "Button in the Library's Folders: looks through all the person's folders for new, changed and missing files.",
+        "limit": 14
+      },
+      "stop": {
+        "text": "Stop",
+        "note": "Button on a folder in the Library's Folders while Arroxy looks through it or reads its files."
+      },
+      "stopFor": {
+        "text": "Stop reading {name}",
+        "note": "Accessible name of Stop on a folder in the Library's Folders. {name} is the folder's name."
+      },
+      "more": {
+        "text": "More for {name}",
+        "note": "Accessible name of the button that opens a folder's menu in the Library's Folders. {name} is the folder's name."
+      },
+      "only": {
+        "text": "Show only this folder",
+        "note": "In a folder's menu in the Library's Folders: the Library then shows only what lies in it."
+      },
+      "syncOne": {
+        "text": "Sync this folder",
+        "note": "In a folder's menu in the Library's Folders: looks through this one for new, changed and missing files."
+      },
+      "forget": {
+        "text": "{count, plural, one {Forget the file not found} other {Forget the # files not found}}",
+        "note": "In a folder's menu in the Library's Folders: the Library no longer shows the files that weren't there when Arroxy last looked. No file is deleted."
+      },
+      "readAgain": {
+        "text": "{count, plural, one {Try again to read # file} other {Try again to read # files}}",
+        "note": "In a folder's menu in the Library's Folders: Arroxy reads again the files it couldn't read before."
+      },
+      "takeOut": {
+        "text": "Take out of the Library…",
+        "note": "Last in a folder's menu in the Library's Folders. It asks first. The folder's files stay on the computer; only the Library stops showing them."
+      },
+      "takeOutAsk": {
+        "text": "Take “{name}” out of the Library?",
+        "note": "Question in the Library's Folders. {name} is the folder's name."
+      },
+      "takeOutSays": {
+        "text": "Your files stay where they are, untouched.",
+        "note": "Under the question whether to take a folder out of the Library."
+      },
+      "takeOutYes": {
+        "text": "Take out",
+        "note": "Button that takes a folder out of the Library, beside Cancel. No file is deleted."
+      },
+      "empty": {
+        "text": "Pick a folder of videos or music you already have, and they show here beside your downloads.",
+        "note": "In the Library's Folders while the person added none, over the button Add a folder…."
+      },
+      "looking": {
+        "text": "Looking for changes…",
+        "note": "Under a folder in the Library's Folders while Arroxy looks through it for new, changed and missing files."
+      },
+      "first": {
+        "text": "Reading… you can use Arroxy meanwhile",
+        "note": "Under a folder just added in the Library's Folders while Arroxy looks through it for the first time."
+      },
+      "reading": {
+        "text": "{count, plural, one {Reading, # file left} other {Reading, # files left}}",
+        "note": "Under a folder in the Library's Folders while Arroxy reads the titles, artists and quality of the files it found."
+      },
+      "subtitles": {
+        "text": "{count, plural, one {Reading the subtitles of # file} other {Reading the subtitles of # files}}",
+        "note": "Under a folder in the Library's Folders while Arroxy reads what its videos say, so a search finds it. {count} is how many are left."
+      },
+      "subtitlesLeft": {
+        "text": "{count, plural, one {Subtitles of # file not read yet} other {Subtitles of # files not read yet}}",
+        "note": "Under a folder in the Library's Folders whose reading the person stopped, or whose drive is not connected."
+      },
+      "stopped": {
+        "text": "Stopped. Sync goes on from there",
+        "note": "Under a folder in the Library's Folders whose Sync the person stopped. Sync is the name of the button."
+      },
+      "away": {
+        "text": "Drive not connected",
+        "note": "Under a folder in the Library's Folders that lies on a drive or network share that isn't connected. Its things stay in the Library."
+      },
+      "gone": {
+        "text": "This folder isn't there",
+        "note": "Under a folder in the Library's Folders that Arroxy no longer finds where it was added."
+      },
+      "failed": {
+        "text": "Couldn't be read. Sync tries again",
+        "note": "Under a folder in the Library's Folders. Sync is the name of the button."
+      },
+      "unseen": {
+        "text": "{count, plural, one {# folder in it couldn't be read} other {# folders in it couldn't be read}}",
+        "note": "Under a folder in the Library's Folders: Arroxy may not read some of its folders."
+      },
+      "drives": {
+        "text": "{count, plural, one {# other drive in it left out} other {# other drives in it left out}}",
+        "note": "Under a folder in the Library's Folders: a drive or share mounted inside the folder isn't looked through; it can be added by itself."
+      },
+      "synced": {
+        "text": "Synced {when}",
+        "note": "Under a folder in the Library's Folders: when Arroxy last looked through it. {when} is a time, such as 14:30, or a day with a time."
+      },
+      "new": {
+        "text": "{count, plural, one {# new} other {# new}}",
+        "note": "Under a folder in the Library's Folders, after when it was synced: how many new files were found then."
+      },
+      "nothingNew": {
+        "text": "nothing new",
+        "note": "Under a folder in the Library's Folders, after when it was synced: no new file was found."
+      },
+      "notFound": {
+        "text": "{count, plural, one {# not found} other {# not found}}",
+        "note": "Under a folder in the Library's Folders: how many of its files weren't there when Arroxy last looked."
+      },
+      "unreadable": {
+        "text": "{count, plural, one {# couldn't be read} other {# couldn't be read}}",
+        "note": "Under a folder in the Library's Folders: how many of its files Arroxy couldn't read, as broken ones."
+      },
+      "in": {
+        "text": "In your folder",
+        "note": "Label in the details of a thing in the Library, before the name of the person's own folder its file lies in. Keep it short."
+      },
+      "yours": {
+        "text": "Your folders",
+        "note": "In place of a site's name for a file from the person's own folder that names no site, in the Library's filter and details."
+      },
+      "file": {
+        "not_found": {
+          "text": "Not found",
+          "note": "Under a file of the person's own folder in a thing's details in the Library: it wasn't there when Arroxy last looked."
+        },
+        "offline": {
+          "text": "Drive not connected",
+          "note": "Under a file of the person's own folder in a thing's details in the Library: the drive it is on isn't connected."
+        }
+      },
+      "broken": {
+        "text": "Couldn't be read",
+        "note": "Under a file of the person's own folder in a thing's details in the Library: Arroxy couldn't read it, as when it is broken."
+      },
+      "dated": {
+        "text": "File from",
+        "note": "Label in the details of a thing in the Library that lies only in the person's own folder, before the day its file was last changed. It was never downloaded by Arroxy."
       }
     }
   },
