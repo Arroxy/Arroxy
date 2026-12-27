@@ -2536,42 +2536,54 @@ it("what the system draws of the app, such as its title bar, takes the Theme set
 
 // That every screen leaves the buttons their room is the renderer's
 // oneBar.test.ts's to show.
-it("the window has no title bar: the system lays its buttons over Arroxy's top row, as tall as the row, and the row's own controls keep clear of them", async () => {
+it("the window has no title bar: the system lays its buttons over Arroxy's top, as tall as a screen's top row, and nothing of Arroxy's lies under them there or on Downloads, whose add panel starts beside them", async () => {
   const { app } = await open("held-step");
   const p = await rendererPage(app);
-  const bar = p.locator("[data-one-bar] header.top-row-end").first();
-  await bar.waitFor();
-  const { area, row, controls, first, width } = await bar.evaluate((el) => {
-    const page = globalThis as unknown as {
-      readonly innerWidth: number;
-      readonly navigator: {
-        readonly windowControlsOverlay: {
-          getTitlebarAreaRect(): Record<"left" | "right" | "height", number>;
+  // The buttons' room, and what a person sees or presses that lies in it, by its place and words.
+  const look = () =>
+    p.locator("[data-one-bar]").evaluate((root) => {
+      const page = globalThis as unknown as {
+        readonly innerWidth: number;
+        readonly navigator: {
+          readonly windowControlsOverlay: {
+            getTitlebarAreaRect(): Record<"left" | "right" | "height", number>;
+          };
         };
       };
-    };
-    const { left, right, height } = page.navigator.windowControlsOverlay.getTitlebarAreaRect();
-    return {
-      area: { left, right, height },
-      row: el.getBoundingClientRect().height,
-      controls: Math.max(
-        ...[...el.querySelectorAll("button, input")].map((c) => c.getBoundingClientRect().right),
-      ),
-      // The sidebar's row too, which starts with the mascot.
-      first: Math.min(
-        ...[...el.ownerDocument.querySelectorAll(".top-row :is(button, input, svg, img)")]
-          .map((c) => c.getBoundingClientRect())
-          .flatMap((c) => (c.width > 0 ? [c.left] : [])),
-      ),
-      width: page.innerWidth,
-    };
-  });
+      const { left, right, height } = page.navigator.windowControlsOverlay.getTitlebarAreaRect();
+      const things = [
+        ...root.querySelectorAll("button, input, textarea, svg, img, [data-add-bar] > *"),
+      ].map((el) => ({ el, at: el.getBoundingClientRect() }));
+      return {
+        buttons: { left, right: page.innerWidth - right, height },
+        seen: things.length,
+        // A control kept for screen readers and forms alone is a pixel wide.
+        under: things.flatMap(({ el, at }) =>
+          at.width > 1 && at.top < height && (at.left < left || at.right > right)
+            ? [`${el.tagName} ${el.getAttribute("aria-label") ?? el.textContent.slice(0, 40)}`]
+            : [],
+        ),
+      };
+    });
+
+  const card = p.locator("[data-one-bar] [data-add-bar] > *").first();
+  await card.waitFor();
+  const downloads = await look();
   // macOS puts them at the left, Windows and a Linux desktop left alone at the right.
-  expect(process.platform === "darwin" ? area.left : width - area.right).toBeGreaterThan(0);
+  expect(downloads.buttons[process.platform === "darwin" ? "left" : "right"]).toBeGreaterThan(0);
+  expect((await card.boundingBox())!.y).toBeLessThan(downloads.buttons.height);
+  expect(downloads.seen).toBeGreaterThan(0);
+  expect(downloads.under).toEqual([]);
+
+  await p.locator("[data-slot=sidebar]").getByRole("button", { name: "Settings" }).click();
+  const row = p.locator("[data-one-bar] header.top-row-end");
+  await row.waitFor();
+  const settings = await look();
   // On Windows and Linux the row's line at its foot is its own.
-  expect(area.height).toBe(process.platform === "darwin" ? row : row - 1);
-  expect(controls).toBeLessThanOrEqual(area.right);
-  expect(first).toBeGreaterThanOrEqual(area.left);
+  expect(settings.buttons.height).toBe(
+    (await row.boundingBox())!.height - (process.platform === "darwin" ? 0 : 1),
+  );
+  expect(settings.under).toEqual([]);
 });
 
 // Windows, as a runner's Linux display has no window manager to fill the screen.

@@ -217,16 +217,45 @@
 /* `--clear-start` and `--clear-end`: the room the row leaves the window's buttons at that end.
    It is padding, which an absolutely placed box ignores, so what is laid over the row insets
    itself by them too. */
-.top-row-start {
+.top-row-start,
+.top-panel-start {
   --clear-start: max(0px, var(--buttons-start) - var(--sidebar-now, 0px));
+}
+.top-row-end,
+.top-panel-end {
+  --clear-end: var(--buttons-end);
+}
+.top-row-start {
   padding-inline-start: calc(var(--row-pad, 0px) + var(--clear-start));
 }
 .top-row-end {
-  --clear-end: var(--buttons-end);
   padding-inline-end: calc(var(--row-pad, 0px) + var(--clear-end));
 }
 .top-row-sidebar {
   padding-inline-start: calc(var(--row-pad, 0px) + var(--buttons-start));
+}
+/* A panel at the window's top in place of a row (`TopPanel`, components/page.tsx). It keeps the
+   column of the list under it (`column` there), and comes in further at an end where the window's
+   buttons, or the sidebar's beside them (`data-lead`), would lie over it. `--short` is over 0 where
+   that leaves its card less than the 32rem at which its tiles stack, its own padding and border
+   apart: the panel then takes the column and stands under a row's height. */
+.top-panel {
+  container-type: inline-size;
+  --room-start: max(1rem, var(--clear-start, 0px) + var(--lead, 0px));
+  --room-end: max(1rem, var(--clear-end, 0px) + 0.5rem);
+  --short: max(0px, (33.25rem + var(--room-start) + var(--room-end) - 100cqi) * 9999);
+  &[data-lead] {
+    --lead: 3rem;
+  }
+  > :not(header) {
+    padding-inline: max(1rem, (100cqi - 60rem) / 2, var(--room-start) - var(--short))
+      max(1rem, (100cqi - 60rem) / 2, var(--room-end) - var(--short));
+    padding-top: max(0.5rem, min(var(--short), 3.5rem));
+  }
+}
+/* Its title shows in that row alone, and else to a screen reader. */
+.top-panel-title {
+  max-width: min(var(--short), 100cqi - var(--room-start) - var(--clear-end, 0px));
 }
 /* The buttons at the sidebar's side are wider than its icon rail: the rail's first row then
    belongs to the row beside it, one bar under all three, and the rail, its ground and its edge
@@ -255,7 +284,7 @@
       visibility: hidden;
     }
     /* What stands in for a row has no line. */
-    [data-slot="sidebar-wrapper"]:has(.top-row-start.top-strip) & {
+    [data-slot="sidebar-wrapper"]:has(.top-row-start.top-strip, .top-panel:not([inert] *)) & {
       border-bottom: 0;
     }
   }
@@ -264,13 +293,19 @@
    knows no stacking: a child left to inherit it would add its own box over what is in it, and
    a popup over the row would move the window instead of taking the click. */
 [data-one-bar] .top-row {
-  app-region: drag;
   user-select: none;
 }
-[data-one-bar] .top-row * {
+[data-one-bar] :is(.top-row, .top-panel) {
+  app-region: drag;
+}
+[data-one-bar] :is(.top-row, .top-panel) * {
   app-region: initial;
 }
 [data-one-bar] .top-row :is(a, button, input, form, [role="group"]),
+/* A panel's card whole: what is in it is worked with, and its words can be selected. */
+[data-one-bar] .top-panel :is(button, [data-add-bar] > *),
+/* What stands under a panel that scrolls lies over the rest of it, which would move the window through it. */
+[data-one-bar] .top-panel-scroll ~ *,
 [data-one-bar]
   :is([role="dialog"], [role="alertdialog"], [role="menu"], [data-slot="select-content"]) {
   app-region: no-drag;
@@ -427,6 +462,11 @@
   & [data-slot="sidebar-wrapper"]:has([data-ground="panel"] .top-row-start) {
     --row-ground: var(--glass-panel);
   }
+  /* A panel at the top has no ground of its own around it, nor has the corner over the rail beside it. */
+  & [data-slot="sidebar-wrapper"]:has(.top-panel:not([inert] *)) {
+    --row-ground: transparent;
+    --row-pane: none;
+  }
   & [data-ground="stage"] {
     border: 1px solid transparent;
     border-radius: var(--radius-2xl);
@@ -479,7 +519,13 @@
   }
   & [data-add-bar] {
     border-bottom: 0;
-    padding-block: 1rem 0;
+    /* Under a row's height where a `.top-panel` says it is short of room. */
+    padding-block: max(1rem, min(var(--short, 0px), 4rem)) 0;
+  }
+  /* The card's shadow and light fall past its panel, over what is under it, where a scrolling box would cut them. */
+  & .top-panel-scroll {
+    padding-bottom: 3rem;
+    margin-bottom: -3rem;
   }
   & [data-ground="box"] {
     background: transparent;

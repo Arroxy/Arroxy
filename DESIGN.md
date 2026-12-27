@@ -694,7 +694,7 @@ Cancel takes the keyboard where nothing in the window has it, so Enter keeps the
 Why: it is set now and then, not all day, so it takes no room while off; but a computer that sleeps under someone is worse than one that stays awake, so its last minute is where nobody at Arroxy can miss it.
 
 **An update shows twice: a bar to act on, an item that stays.**
-A newer Arroxy shows as a bar under the top row on every screen, over the whole main area, a side pane included, never over the sidebar: what it is, its one next step (Download the update, Stop downloading the update, Restart to update) and ×.
+A newer Arroxy shows as a bar under the top row on every screen, over the whole main area, a side pane included, never over the sidebar, and on Downloads under the add panel, over the list alone: what it is, its one next step (Download the update, Stop downloading the update, Restart to update) and ×.
 × closes it for that version on every client, whatever the update does next; the sidebar's item goes on saying it.
 An item in the sidebar's foot, above Settings, stays while there is an update and says where it stands ("Update to 1.2.0", "Updating · 54%", "1.2.0 is ready", in red "Update failed"); it opens Settings, Updates and tools, where the update can always be taken.
 An install that updates by hand, such as by a package manager's command, has How to update in the bar, which opens Settings too, where the steps are.
@@ -762,10 +762,16 @@ Why: a title bar over a row that names the same screen spent two rows on one, an
 - The top row is 48 px at 100%, and at any zoom the buttons are as tall as it is, or on macOS, which keeps their size, in its middle. Whatever row is at the window's top, a screen's bar, a pane's header, a page's, leaves them their room, and what is in it gives way as in a narrower window.
 - Its empty parts and its title move the window and a double-click there maximises it, or on macOS does what the system's settings say; its controls stay controls.
 - Where the buttons are at a side pane's end, the pane's close is at its start: beside the window's own × one would be pressed for the other.
-- With the buttons at the sidebar's side, the mascot and Arroxy's name follow them, and the name gives way first where all three don't fit.
+- With the buttons at the sidebar's side, the mascot and Arroxy's name follow them, and the name gives way first where they and the sidebar's button don't fit.
   The icon rail is narrower than the buttons, so with it the mascot goes and the top row runs over the rail to the window's edge, one bar under all the buttons.
   Where that row wraps, as Explore's in a narrow window, its second line stays beside the rail, so the rail's icons don't move from under the pointer that just pressed one.
 - In full screen on macOS the buttons go, and the row takes their room back.
+- Downloads has no such row: its add panel starts at the window's top, and the window moves by what is empty around it.
+  It keeps the list's column, but ends before the window's buttons, so where they reach into the column it is shorter than the list.
+  Where they would leave it so little that its tiles stack, as in a narrow window on Windows, it stands under an empty row, with the screen's title while the sidebar is folded.
+  Why: that row held the sidebar's button alone, and cost the list a download.
+  Ruled out: the panel as one line until a link is pasted, since the list then moves down under the pointer and Download is out of sight before there is a link; the link box alone in the row, cut off from its Download.
+- The sidebar's button is in the sidebar's head while that is open, and at the start of the screen's top while it is folded, so it is in one place on every screen.
 - What has no row of its own at the top, such as the startup screen, keeps an empty one. In first start's the mascot stands, in the middle, so the window's buttons never meet him at either end.
 
 **A toast shows at the bottom of the main area's start**, beside the sidebar, over the list, and it rises above a footer at the main area's foot, such as a page's or the Profiles list's.

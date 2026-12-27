@@ -1,7 +1,7 @@
 // A screen's frame: its bar with the sidebar's button and the screen's own
 // controls, and a body that scrolls; and the titled groups of labelled rows
 // settings-like screens are made of.
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { RotateCcw } from "lucide-react";
 import {
   FindScope,
@@ -16,7 +16,7 @@ import { SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
 import { Tooltip, TooltipContent, TooltipTrigger, useNativeHint } from "@/components/ui/tooltip";
 import { Shortcut, keysText } from "@/components/shortcut";
 import { useText } from "@/i18n";
-import { useTopRow } from "@/view/topRow";
+import { useTopPanel, useTopRow } from "@/view/topRow";
 import { cn } from "@/lib/utils";
 import { keysOf } from "@/commands/dispatch";
 
@@ -28,16 +28,40 @@ const fromSheet = (e: Event) =>
     (e.relatedTarget instanceof Element &&
       e.relatedTarget.closest("[data-sidebar=sidebar][data-mobile=true]") !== null));
 
+// Set while the button that had the focus goes, for the one that comes in its place in the same commit.
+let handedOn = false;
+
 /**
- * Hides or shows the sidebar; its hint names the shortcut. The hint stays
- * closed when the closing sheet gives this button the focus, as after a
+ * Hides or shows the sidebar; its hint names the shortcut. While the sidebar
+ * stands open the button is in its head (`head`, as ScreensNav draws it), and
+ * else in the screen's own top row; each place draws it always, and it shows
+ * in one. Pressed, it goes to the other place, and the focus with it. The hint
+ * stays closed when the closing sheet gives this button the focus, as after a
  * pick, where it would cover the picked screen's first row.
  */
-export function SidebarToggle() {
+export function SidebarToggle({ head = false }: { head?: boolean }) {
+  const { state, isMobile } = useSidebar();
+  const inHead = !isMobile && state === "expanded";
+  return head === inHead ? <Toggle /> : null;
+}
+
+function Toggle() {
   const x = useText();
   const { state, isMobile, openMobile } = useSidebar();
   const [hint, setHint] = useState(false);
   const shown = isMobile ? openMobile : state !== "collapsed";
+  const button = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    const el = button.current;
+    if (handedOn) el?.focus();
+    handedOn = false;
+    return () => {
+      if (el === null || document.activeElement !== el) return;
+      handedOn = true;
+      // Nobody took it, as when the whole window goes.
+      queueMicrotask(() => (handedOn = false));
+    };
+  }, []);
   const label = x.t(shown ? "nav.hideSidebar" : "nav.showSidebar");
   const native = useNativeHint(`${label} (${keysText(keysOf("sidebar.toggle"))})`);
   return (
@@ -47,7 +71,11 @@ export function SidebarToggle() {
         setHint(next && !(d.reason === "trigger-focus" && fromSheet(d.event)))
       }
     >
-      <TooltipTrigger render={<SidebarTrigger aria-label={label} />} title={native} />
+      <TooltipTrigger
+        ref={button}
+        render={<SidebarTrigger aria-label={label} className="shrink-0" />}
+        title={native}
+      />
       <TooltipContent className="flex items-center gap-2">
         {label}
         <Shortcut keys={keysOf("sidebar.toggle")} />
@@ -94,6 +122,40 @@ export function ScreenBar({
       </h1>
       {children}
     </header>
+  );
+}
+
+/**
+ * The panel `children` draw at the top of a screen in place of its bar, as the
+ * add panel does on Downloads (DESIGN.md, One bar): it starts at the window's
+ * top, in the list's column, and moves the window by what is empty around it.
+ * Where the window's buttons and the sidebar's leave it too little room, it
+ * stands under an empty row instead (index.css, `.top-panel`). `title` is the
+ * screen's, which screen readers always hear, and which shows as a bar's does,
+ * but only in that row. In a window too low for the panel and the screen's
+ * list, the panel scrolls by itself, so that nothing goes under the buttons.
+ */
+export function TopPanel({ title, children }: { title: string; children: ReactNode }) {
+  const { state, isMobile } = useSidebar();
+  const top = useTopPanel();
+  const folded = isMobile || state === "collapsed";
+  return (
+    <div className="top-panel-scroll min-h-0 overflow-y-auto">
+      <div data-lead={folded || undefined} className={cn("relative", top)}>
+        <header className="absolute start-(--clear-start,0px) top-0 z-10 flex h-12 items-center gap-2 ps-2">
+          <SidebarToggle />
+          <h1
+            className={cn(
+              "text-base font-semibold",
+              folded && top ? "top-panel-title truncate" : "sr-only",
+            )}
+          >
+            {title}
+          </h1>
+        </header>
+        {children}
+      </div>
+    </div>
   );
 }
 

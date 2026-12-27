@@ -58,6 +58,12 @@ export const useTopRow = () => {
   return at && cn("top-row", at.start && "top-row-start", at.end && "top-row-end");
 };
 
+/** The class of an area's panel at its top, in place of a row (`TopPanel`, components/page.tsx): index.css then places it beside the window's buttons. None where nothing is at the window's top, as in a drawing. */
+export const useTopPanel = () => {
+  const at = useContext(Top);
+  return at && cn("top-panel", at.start && "top-panel-start", at.end && "top-panel-end");
+};
+
 /** The class of the sidebar's own first row, which has nothing between it and the window's start; none in a drawing of the sidebar. */
 export const useTopOfSidebar = () => useContext(Top) && "top-row top-row-sidebar";
 

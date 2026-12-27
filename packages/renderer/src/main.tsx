@@ -3,6 +3,7 @@ import { CrashGuard, crashOf } from "@/components/crash-guard";
 import { reportCrash } from "@/store";
 import { createRoot } from "react-dom/client";
 import "./index.css";
+import { TopBarPlace } from "@/components/top-bar";
 import { App } from "./App";
 import { copiesUnmarked } from "./lib/direction";
 import { showLanguage } from "./lib/i18n";
@@ -36,7 +37,9 @@ void showLanguage(shown.language).finally(() =>
     <StrictMode>
       {/* The last resort, for what fails outside every part's own guard. */}
       <CrashGuard part="root" feedback={false}>
-        <App />
+        <TopBarPlace>
+          <App />
+        </TopBarPlace>
       </CrashGuard>
     </StrictMode>,
   ),

@@ -19,7 +19,7 @@ const screens = (p: Page) =>
   p.locator("[data-slot=sidebar-content] [data-sidebar=menu-button]:not([data-coming-menu])");
 const versionRow = (p: Page) => p.locator('[data-found^="Version "]');
 
-test("an update shows in a bar on every screen and not as a line of Downloads; × closes it for good, and the sidebar's item stays, which opens Settings where the update is", async () => {
+test("an update shows in a bar on every screen, a page over Downloads included, and not as a line of Downloads; × closes it for good, and the sidebar's item stays, which opens Settings where the update is", async () => {
   const { page: p, a11y } = await journey(browser, "update-command");
   await expect(bar(p)).toContainText(/Arroxy 99\.0\.0 is available; you have /);
   await expect(p.getByText(/^Arroxy 99\.0\.0 is available/)).toHaveCount(1);
@@ -28,6 +28,14 @@ test("an update shows in a bar on every screen and not as a line of Downloads; �
     await screens(p).nth(i).click();
     await expect(bar(p)).toBeVisible();
   }
+  // In less room the pane is a page over Downloads, which hides what stands on that screen.
+  await screens(p).first().click();
+  await p.setViewportSize({ width: 800, height: 700 });
+  await p.getByRole("button", { name: "Several links", exact: true }).click();
+  await expect(p.locator("[data-pane]").getByRole("button", { name: /^Back/ })).toBeVisible();
+  await expect(bar(p)).toBeVisible();
+  await p.keyboard.press("Escape");
+  await p.setViewportSize({ width: 1100, height: 760 });
   await bar(p).getByRole("button", { name: "Dismiss" }).focus();
   await p.keyboard.press("Enter");
   await expect(bar(p)).toHaveCount(0);

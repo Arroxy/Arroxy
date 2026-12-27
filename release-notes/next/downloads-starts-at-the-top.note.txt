@@ -1,0 +1,1 @@
+On Downloads, the panel you paste links into now starts at the window's top, so one more download fits in the list. While the sidebar is open, the button that hides it is in the sidebar itself.

@@ -50,8 +50,6 @@ test("a screen that fails while drawing says so in its place, focused, the sideb
   await expect(
     page.getByRole("grid", { name: "Downloads" }).getByRole("row").filter({ hasText: "Fixture" }),
   ).toHaveCount(4);
-  // The screen's first control, its bar's sidebar button.
-  await expect(
-    page.locator("#main").getByRole("button", { name: "Hide the sidebar" }),
-  ).toBeFocused();
+  // The screen's first control: the link box, as the sidebar's button is in the sidebar.
+  await expect(page.locator("#main").getByRole("textbox").first()).toBeFocused();
 });

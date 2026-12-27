@@ -11,7 +11,7 @@
 // Motion); with the system's reduced motion the finished frame alone shows.
 import { KeysPill } from "./Rows";
 import { YouTubeMark } from "@/components/brand-icons";
-import { ScreenBar } from "@/components/page";
+import { TopPanel } from "@/components/page";
 import { TaskGrid, useTaskList } from "@/components/task-list";
 import { useText } from "@/i18n";
 import { DownloadsBar } from "@/screens/queue/DownloadsBar";
@@ -122,12 +122,13 @@ export function DoneDemo() {
       {/* Arroxy's window, scaled to the column's width. */}
       <Scaled width={width} className="rounded-xl border bg-background shadow-sm">
         <DemoWindow screen="queue">
-          <ScreenBar title={x.t("nav.queue")} />
-          <DemoAddBar
-            link={shown === "reading" || shown === "pasted" ? LINK : undefined}
-            task={shown === "pasted" ? lookedUp : undefined}
-            pasting={pasting}
-          />
+          <TopPanel title={x.t("nav.queue")}>
+            <DemoAddBar
+              link={shown === "reading" || shown === "pasted" ? LINK : undefined}
+              task={shown === "pasted" ? lookedUp : undefined}
+              pasting={pasting}
+            />
+          </TopPanel>
           <DownloadsBar
             picked={everything}
             onPick={none}

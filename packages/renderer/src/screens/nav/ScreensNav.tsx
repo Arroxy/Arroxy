@@ -14,6 +14,7 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import { Mascot } from "@/components/mascot";
+import { SidebarToggle } from "@/components/page";
 import {
   SidebarContent,
   SidebarGroup,
@@ -66,7 +67,7 @@ export function ScreensNav({
       : x.t(`nav.${id}`);
   return (
     <>
-      {/* Under window buttons at this side, the name gives way, and in the icon rail the mascot too. */}
+      {/* Under window buttons at this side, the name gives way to the sidebar's button, and in the icon rail the mascot goes too. */}
       <SidebarHeader
         className={cn(
           "@container/brand flex-row items-center gap-2 overflow-hidden px-(--row-pad) py-2.5 [--row-pad:0.75rem]",
@@ -74,9 +75,12 @@ export function ScreensNav({
         )}
       >
         <Mascot pose="main" className="size-7 @max-[1rem]/brand:invisible" />
-        <span className="text-sm font-semibold group-data-[collapsible=icon]:hidden @max-[5rem]/brand:hidden">
+        <span className="text-sm font-semibold group-data-[collapsible=icon]:hidden @max-[7.5rem]/brand:hidden">
           {x.t("app.name")}
         </span>
+        <div className="ms-auto -me-1 flex">
+          <SidebarToggle head />
+        </div>
       </SidebarHeader>
       <SidebarContent>
         <SidebarGroup>

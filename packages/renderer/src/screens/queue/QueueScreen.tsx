@@ -1,11 +1,12 @@
-// Downloads: the paste bar on top, what Arroxy has to tell, then every
+// Downloads: the paste bar at the window's top, what Arroxy has to tell, then every
 // download (`DownloadsList`).  Every button is an action the core sent, on a
 // task or on a set of them; one marked `confirm` asks first.
 import { BUILT_IN_PREFIX } from "@arroxy/contract/base";
 import { Pause } from "lucide-react";
 import { CrashGuard } from "@/components/crash-guard";
 import { NoticeLine } from "@/components/notice";
-import { column, ScreenBar } from "@/components/page";
+import { column, TopPanel } from "@/components/page";
+import { TopBarSlot } from "@/components/top-bar";
 import { WorkingButton } from "@/components/working-button";
 import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
@@ -55,9 +56,7 @@ export function QueueScreen({
 
   return (
     <div ref={shows.ref} className="flex min-h-0 min-w-0 flex-1 flex-col">
-      <ScreenBar title={x.t("nav.queue")} />
-      {/* What doesn't fit, as under a pasted link beside a pane, scrolls here, so the top row stays. */}
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+      <TopPanel title={x.t("nav.queue")}>
         <CrashGuard part="paste-bar" row>
           <PasteBar
             shown={selected}
@@ -73,6 +72,10 @@ export function QueueScreen({
             }}
           />
         </CrashGuard>
+      </TopPanel>
+      <TopBarSlot />
+      {/* Always some lines of the list, whatever the panel holds, but never most of a low window; what doesn't fit in them scrolls here. */}
+      <div className="relative flex min-h-[min(14rem,50%)] flex-1 flex-col overflow-y-auto">
         <div data-ground="stage" data-column="notices">
           {resume ? (
             <div

@@ -6,7 +6,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ChevronRight, Moon, MousePointer2 } from "lucide-react";
 import type { Feature } from "@arroxy/contract/features";
 import { ofHotkey, usableHotkey } from "@/commands/keys";
-import { ScreenBar } from "@/components/page";
+import { TopPanel } from "@/components/page";
+import { TopBarPlace, TopBarSlot } from "@/components/top-bar";
 import { SleepCountdown } from "@/components/sleep-bar";
 import { TaskGrid, useTaskList } from "@/components/task-list";
 import { Drawn, DRAWN_HOVER, DRAWN_OPEN, mayPress } from "@/components/drawn-popups";
@@ -437,17 +438,21 @@ export function Stage({ feature }: { feature: Feature }) {
   const picked = f.profile && keyOf(f.profile);
   const box = f.box;
   const queue = (
-    <>
-      <DemoAddBar
-        link={box?.link}
-        task={box && lookedUp(box)}
-        several={f.several?.map(lookedUp)}
-        open={f.pane?.shows === "pasted"}
-        narrow={f.pane !== undefined}
-        starts={f.starts}
-        profile={profile}
-        picked={picked}
-      />
+    <TopBarPlace>
+      <TopPanel title={x.t("nav.queue")}>
+        <DemoAddBar
+          link={box?.link}
+          task={box && lookedUp(box)}
+          several={f.several?.map(lookedUp)}
+          open={f.pane?.shows === "pasted"}
+          narrow={f.pane !== undefined}
+          starts={f.starts}
+          profile={profile}
+          picked={picked}
+        />
+      </TopPanel>
+      <TopBarSlot />
+      {f.sleeps ? <SleepCountdown seconds={f.sleeps} cancel={{}} /> : null}
       <Rows
         rows={rows}
         sleepsAfter={f.sleepsAfter ?? false}
@@ -455,7 +460,7 @@ export function Stage({ feature }: { feature: Feature }) {
         pasted={box ? 1 : (f.several?.length ?? 0)}
         selected={f.pane && "opens" in f.pane ? `can-do-${f.pane.of.id}` : undefined}
       />
-    </>
+    </TopBarPlace>
   );
   return (
     <div
@@ -503,12 +508,7 @@ export function Stage({ feature }: { feature: Feature }) {
                       />
                     ) : (
                       <div className="flex min-h-0 flex-1">
-                        <div className="flex min-w-0 flex-1 flex-col">
-                          {/* Leaves room for the bar under it, as the app's own top row does. */}
-                          <ScreenBar title={x.t("nav.queue")} className="mb-(--under-top,0px)" />
-                          {f.sleeps ? <SleepCountdown seconds={f.sleeps} cancel={{}} /> : null}
-                          {queue}
-                        </div>
+                        <div className="flex min-w-0 flex-1 flex-col">{queue}</div>
                         {f.pane ? (
                           <div
                             data-aim="pane"
