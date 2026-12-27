@@ -1,7 +1,9 @@
-// The JSON texts of downloads and their adds that a drive damaged, given a
-// value an upgrade can read.  SQLite reads every row's JSON again when a
-// migration adds a column to these tables or an index over such a text, so
-// one text that is no JSON any more would stop the upgrade at every start.
+// The JSON texts of downloads and their adds, of the Library's items and of its
+// lists' entries, that a drive damaged, given a value an upgrade can read.
+// SQLite reads every row's JSON again when a migration adds a column to these
+// tables or an index over such a text, so one text that is no JSON any more
+// would stop the upgrade at every start.  A migration that does so to another
+// table with JSON adds it here.
 
 import { Effect } from "effect";
 import type { SqlClient } from "effect/sql";
@@ -50,38 +52,46 @@ const MISSING: { readonly [table: string]: { readonly [column: string]: string }
       failure_code = 'engine_error'`,
     covered: "NULL",
   },
+  library_items: {
+    // As its fields' own rows have it: each that is a text or a number.
+    catalog: `(SELECT json_group_object(c.field, c.value) FROM library_item_catalog c
+      WHERE c.site = library_items.site AND c.id = library_items.id)`,
+  },
+  // Its title is a column of its own.
+  library_entries: { catalog: "'{}'" },
 };
 
 /**
- * Replaces each text of a download or its add that is no JSON any more, and
- * answers which: one line for each row, with its table, its key and the
- * columns.  Every other text of the row stays as it is.  Reads both tables
- * whole, so it is for a database whose upgrade has failed.
+ * Replaces each text of these tables that is no JSON any more, and answers
+ * which: one line for each row, with its table, its key and the columns.
+ * Every other text of the row stays as it is.  Reads the tables whole, so it
+ * is for a database whose upgrade has failed.
  */
 export const replaceDamagedTexts = (sql: SqlClient.SqlClient) =>
   Effect.gen(function* () {
     const replaced: Array<string> = [];
     for (const [table, missing] of Object.entries(MISSING)) {
       const held = yield* sql.unsafe<{ name: string; pk: number }>(`PRAGMA table_info(${table})`);
-      const key = held.find((c) => c.pk === 1)?.name;
+      const key = held.filter((c) => c.pk > 0).toSorted((a, b) => a.pk - b.pk);
       const columns = held.map((c) => c.name).filter((c) => c in missing);
-      if (key === undefined) continue;
+      if (key.length === 0) continue;
       const damaged = (c: string) => `json_valid(${c}) IS 0`;
       const rows = yield* sql.unsafe<{ key: string; columns: string }>(
-        `SELECT ${key} AS key, concat_ws(', ', ${columns
+        `SELECT json_array(${key.map((k) => k.name).join(", ")}) AS key, concat_ws(', ', ${columns
           .map((c) => `iif(${damaged(c)}, '${c}', NULL)`)
           .join(", ")}) AS columns FROM ${table} WHERE ${columns.map(damaged).join(" OR ")}`,
       );
       for (const row of rows) {
+        const of = JSON.parse(row.key) as ReadonlyArray<string>;
         // All of a row's in one statement: SQLite checks the whole row at each.
         yield* sql.unsafe(
           `UPDATE ${table} SET ${row.columns
             .split(", ")
             .map((c) => `${c} = ${missing[c]}`)
-            .join(", ")} WHERE ${key} = ?`,
-          [row.key],
+            .join(", ")} WHERE ${key.map((k) => `${k.name} = ?`).join(" AND ")}`,
+          of,
         );
-        replaced.push(`${table} ${row.key}: ${row.columns}`);
+        replaced.push(`${table} ${of.join(" ")}: ${row.columns}`);
       }
     }
     return replaced;

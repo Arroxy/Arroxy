@@ -232,6 +232,51 @@ it.effect(
     }),
 );
 
+// An upgrade that adds a column to the items or to the lists' entries has every
+// catalog read again.  The list is hand-written: no saved database holds one.
+describe.each(["1.0.0", "1.2.2", "1.3.0"])("the database saved from %s", (version) => {
+  it.effect(
+    "upgrades past a damaged catalog of an item, which keeps its title, and of a list's entry, and changes no other of either",
+    () =>
+      Effect.gen(function* () {
+        const dir = yield* folder;
+        fs.copyFileSync(
+          path.join(import.meta.dirname, `captured/databases/${version}.db`),
+          path.join(dir, "arroxy.db"),
+        );
+        const items = "SELECT id, link, json(catalog) AS catalog FROM library_items ORDER BY id";
+        const entries =
+          "SELECT id, title, json(catalog) AS catalog FROM library_entries ORDER BY id";
+        older(
+          dir,
+          `INSERT INTO library_lists (site, id, kind, changes, newest_first, first_listed)
+          VALUES ('fixture', 'q004', 'playlist', 0, 0, 1);
+        INSERT INTO library_entries (id, list_site, list_id, leads_site, leads_id, is_list,
+          recorded, title, catalog, first_listed) VALUES
+          ('e1', 'fixture', 'q004', 'fixture', 'q001', 0, 1, 'One', '{"artist":"A"}', 1),
+          ('e2', 'fixture', 'q004', 'fixture', 'q002', 0, 2, 'Two', '{"artist":"B"}', 1)`,
+        );
+        const [itemsWere, entriesWere] = [read(dir, items), read(dir, entries)];
+        older(
+          dir,
+          `PRAGMA ignore_check_constraints = ON;
+        UPDATE library_items SET catalog = '{"tit' WHERE id = 'q002';
+        UPDATE library_entries SET catalog = '{"art' WHERE id = 'e1'`,
+        );
+        const logs: Array<string> = [];
+        const opened = yield* logging(logs, Effect.scoped(openDatabase(dir, 1, () => Effect.void)));
+        expect(opened._tag).toBe("open");
+        expect(read(dir, items)).toEqual(itemsWere);
+        expect(read(dir, entries)).toEqual(
+          entriesWere.map((e, i) => (i === 0 ? { ...(e as object), catalog: "{}" } : e)),
+        );
+        expect(logs.filter((l) => l.startsWith("damaged_texts_replaced")).join()).toMatch(
+          /library_items fixture q002: catalog\s+library_entries e1: catalog/,
+        );
+      }),
+  );
+});
+
 // Bug: a full disk read as "Updating the database failed", which no room freed
 // seemed to help.  The refusal is hand-written as a full tmpfs gave it for the
 // same write (SQLite in Node 24.22, 2026-12-25).
