@@ -23881,14 +23881,25 @@ export const makeTasks = (
         return v;
       }),
     reason: (code, params) => coded(turnedAway, code, params),
+    // What a task's record says of its state, worked out from the record only
+    // where that says more than its row: a list's page asks it of thousands.
     taskView: (task) =>
-      Effect.map(taskRecord(task, false), (r) => {
-        if (r === undefined) return undefined;
-        const s = r.state;
-        if (s._tag === "queued" || s._tag === "active") return { _tag: s._tag };
-        if (s._tag !== "done") return s;
+      Effect.gen(function* () {
+        const t = yield* taskRow(task);
+        if (t === undefined) return undefined;
+        const state = stateOf(t);
+        if (state === "queued" || state === "active") return { _tag: state };
+        const noted =
+          state === "done" &&
+          (yield* sql`SELECT 1 FROM tasks_notices WHERE task = ${t.id} AND epoch = ${t.epoch}
+            AND code IN ${sql.in(duplicateNotices)} LIMIT 1`).length > 0;
+        const end = (yield* shownEndsOf([t])).get(t.id);
+        if (state !== "failed" && !noted && end !== undefined)
+          return { _tag: state, ended: rfc3339(end as Micros) };
+        const r = yield* taskRecord(task, false);
+        if (r === undefined || !noted) return r?.state;
         const duplicate = (r.notices as ReadonlyArray<Obj>).find((n) => isDuplicate(n["code"]));
-        return duplicate === undefined ? s : { ...s, duplicate };
+        return duplicate === undefined ? r.state : { ...r.state, duplicate };
       }),
     duplicates: (ids) => endedDuplicates(ids),
     itemTasks: (item) => Effect.map(unendedOf([item]), (tasks) => tasks(item).map((t) => t.id)),
@@ -27048,12 +27059,14 @@ export const makeTasks = (
   const downloading = (items: ReadonlyArray<ItemKey>) =>
     Effect.gen(function* () {
       // The entries first, in one read: most of a list's, each a row more.
+      // CROSS JOIN starts it at the unended tasks: SQLite would read every
+      // decision ever made.
       const out = new Set<string>();
       for (const d of yield* sql<ItemKey>`
         WITH asked (site, id) AS (
           SELECT k.value ->> 'site', k.value ->> 'id' FROM json_each(${JSON.stringify(items)}) k)
         SELECT d.leads_site AS site, d.leads_id AS id FROM tasks_tasks t
-          JOIN tasks_decisions d ON d.task = t.id
+          CROSS JOIN tasks_decisions d ON d.task = t.id
           WHERE t.ended IS NULL AND d.is_list = 0 AND (d.leads_site, d.leads_id) IN asked
         UNION SELECT e.leads_site, e.leads_id FROM tasks_tasks t
           JOIN tasks_adds a ON a.key = t.add_key
