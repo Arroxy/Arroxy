@@ -1,22 +1,34 @@
 // Pages, sets and counts of the library's items (refs.ts, `ItemWhere`),
-// read in SQL.  A page of what the Library shows, newest first, reads only
-// its own rows, by the index on `library_items` (`shown`, `newest`), however
-// large the library is.  A search by text, and a filter by the state of
-// files, which only a look at their drives tells, read every row the other
-// filters leave.
+// read in SQL.  A page of what the Library shows, by when, newest or oldest
+// first, reads only its own rows, by the index on `library_items` (`shown`,
+// `newest`), however large the library is.  An order by name or by size, a
+// search by text, and a filter by the state of files, which only a look at
+// their drives tells, read every row the other filters leave.
 
 import { Effect } from "effect";
 import type { SqlClient, Statement } from "effect/sql";
 import type { ItemGroupKey, ItemWhere as ItemWhereSchema } from "@arroxy/contract/refs";
+import { compareNames } from "@arroxy/contract/order";
 import { catalogOf, type ItemKey } from "./library.ts";
 import { itemKeyOf } from "./hub.ts";
 import { fromRfc3339 } from "./time.ts";
 
 export type ItemWhere = typeof ItemWhereSchema.strict.Type;
-/** `recorded`: in the order the library first recorded them.  `newest`: by their newest file, newest first, those without files last. */
-export type ItemOrder = "recorded" | "newest";
-/** An item's place in its set's order, which a page token names: `[rowid]`, or `[-newest, -rowid]`. */
-export type ItemPlace = ReadonlyArray<number>;
+const itemSorts = ["newest", "largest", "name"] as const;
+export type ItemSort = (typeof itemSorts)[number];
+export const isItemSort = (s: unknown): s is ItemSort =>
+  (itemSorts as ReadonlyArray<unknown>).includes(s);
+/**
+ * `recorded`: in the order the library first recorded them.  `newest`: by
+ * their newest file, newest first.  `largest`: by the size of their files,
+ * a list's of all it holds, as its record gives it (`ItemRecord.library`).
+ * `name`: by title, or its id without one, as `compareNames` has it.
+ * `reverse` turns the last three around; those without files come last by
+ * when and by size either way, and those alike have the newest first.
+ */
+export type ItemOrder = { readonly by: "recorded" | ItemSort; readonly reverse?: boolean };
+/** An item's place in its set's order, which a page token names, the order's name first. */
+export type ItemPlace = ReadonlyArray<number | string>;
 
 type GroupKey = typeof ItemGroupKey.strict.Type;
 const groupKeys = ["shown", "chip", "site", "isList", "gone"] as const;
@@ -29,6 +41,16 @@ interface Row extends ItemKey {
   readonly rowid: number;
   readonly newest: number | null;
 }
+
+// Whether one stands first in an order by name or size: what comes last, then
+// what it goes by, turned around by `back`, then the newest, then the one
+// recorded last.
+const comparePlaces = (p: ItemPlace, q: ItemPlace, back: 1 | -1): number =>
+  Number(p[0]) - Number(q[0]) ||
+  (typeof p[1] === "string" ? compareNames(p[1], String(q[1])) : Number(p[1]) - Number(q[1])) *
+    back ||
+  Number(p[2]) - Number(q[2]) ||
+  Number(p[3]) - Number(q[3]);
 
 export const makeLibraryPage = (
   sql: SqlClient.SqlClient,
@@ -129,6 +151,44 @@ export const makeLibraryPage = (
             (states.get(itemKeyOf(r)) ?? ["none"]).some((s) => w.result!.includes(s as never)),
           );
         });
+  // Each item's size of `conds`, as `filesHeld` (library.ts) adds up one's:
+  // its own files that are where they were, and those of all it holds, taken
+  // out things aside, a thing in two of its lists once.
+  const sizes = (conds: ReadonlyArray<Statement.Fragment>) => sql<{ rowid: number; size: number }>`
+    WITH RECURSIVE
+      own (site, id, size) AS MATERIALIZED (
+        SELECT r.item_site, r.item_id, sum(f.size) FROM library_results r
+          JOIN library_files f ON f.result = r.id
+        WHERE r.deleted IS NULL AND f.not_found IS NULL GROUP BY r.item_site, r.item_id),
+      under (top, site, id) AS (
+        SELECT i.rowid, i.site, i.id FROM library_items i WHERE ${sql.and(conds)}
+        UNION
+        SELECT u.top, h.site, h.id FROM under u
+          JOIN library_holds h ON h.list_site = u.site AND h.list_id = u.id
+          JOIN library_items i ON i.site = h.site AND i.id = h.id AND i.taken_out IS NULL)
+    SELECT u.top AS rowid, sum(o.size) AS size FROM under u
+      JOIN own o ON o.site = u.site AND o.id = u.id
+    GROUP BY u.top`;
+  // Every item of `conds` with its place by name or size.
+  const placed = (conds: ReadonlyArray<Statement.Fragment>, by: "largest" | "name", back: 1 | -1) =>
+    Effect.gen(function* () {
+      const rows = yield* sql<Row & { readonly title: string | null }>`
+        SELECT i.rowid, i.site, i.id, i.newest,
+          CASE json_type(i.catalog, '$.title') WHEN 'text' THEN i.catalog ->> 'title' END AS title
+        FROM library_items i WHERE ${sql.and(conds)}`;
+      const size =
+        by === "name"
+          ? undefined
+          : new Map((yield* sizes(conds)).map((r) => [r.rowid, r.size] as const));
+      return rows
+        .map((r) => {
+          const n = size?.get(r.rowid);
+          const last = by === "largest" && n === undefined ? 1 : 0;
+          const what = by === "name" ? (r.title ?? r.id) : -(n ?? 0);
+          return { r, at: [last, what, -(r.newest ?? 0), -r.rowid] as const };
+        })
+        .sort((a, b) => comparePlaces(a.at, b.at, back));
+    });
   // The set of `w` as conditions of SQL alone.
   const condsOf = (w: ItemWhere) =>
     Effect.gen(function* () {
@@ -154,31 +214,71 @@ export const makeLibraryPage = (
      */
     page: (w: ItemWhere, order: ItemOrder, from: ItemPlace | undefined, limit: number) =>
       Effect.gen(function* () {
-        if (from !== undefined && from.length !== (order === "newest" ? 2 : 1))
+        const { by, reverse = false } = order;
+        const name = reverse ? `-${by}` : by;
+        const back = reverse ? -1 : 1;
+        const at = from?.slice(1);
+        if (
+          from !== undefined &&
+          (from[0] !== name ||
+            !at!.every((x, n) => typeof x === (by === "name" && n === 1 ? "string" : "number")) ||
+            at!.length !== (by === "recorded" ? 1 : by === "newest" ? 3 : 4))
+        )
           return "not_a_page" as const;
         const conds = yield* condsOf(w);
+        const pageOf = (rows: ReadonlyArray<ItemKey>, place: (n: number) => ItemPlace) => ({
+          keys: rows.slice(0, limit).map(({ site, id }): ItemKey => ({ site, id })),
+          after: (taken: number): ItemPlace | undefined =>
+            taken > 0 && taken < rows.length ? [name, ...place(taken - 1)] : undefined,
+        });
+        if (by === "largest" || by === "name") {
+          const all = yield* placed(conds, by, back);
+          const start =
+            at === undefined ? 0 : all.findIndex((x) => comparePlaces(x.at, at, back) > 0);
+          const rest = start < 0 ? [] : all.slice(start, start + limit + 1);
+          return {
+            ...pageOf(
+              rest.map((x) => x.r),
+              (n) => rest[n]!.at,
+            ),
+            ...(from === undefined ? { total: all.length } : {}),
+          };
+        }
         // Every item shown somewhere has a newest file, so the index orders
-        // those; any other set may hold some without.
-        const newest = w.shown === undefined ? sql`coalesce(i.newest, 0)` : sql`i.newest`;
+        // those; any other set may hold some without, which come last.
+        const some = w.shown === undefined;
+        const none = some ? sql`(i.newest IS NULL)` : sql`0`;
+        const newest = some ? sql`coalesce(i.newest, 0)` : sql`i.newest`;
+        const beyond = (x: Statement.Fragment) =>
+          reverse ? sql`(${newest}, i.rowid) > ${x}` : sql`(${newest}, i.rowid) < ${x}`;
         const rows = yield* sql<Row>`
           SELECT i.rowid, i.site, i.id, i.newest FROM library_items i
           WHERE ${sql.and([
             ...conds,
-            ...(from === undefined
+            ...(at === undefined
               ? []
-              : order === "newest"
-                ? [sql`(${newest}, i.rowid) < (${-from[0]!}, ${-from[1]!})`]
-                : [sql`i.rowid > ${from[0]!}`]),
+              : by === "recorded"
+                ? [sql`i.rowid > ${at[0]!}`]
+                : some
+                  ? [
+                      sql`(${none} > ${at[0]!} OR (${none} = ${at[0]!}
+                        AND ${beyond(sql`(${at[1]!}, ${at[2]!})`)}))`,
+                    ]
+                  : [beyond(sql`(${at[1]!}, ${at[2]!})`)]),
           ])}
-          ORDER BY ${order === "newest" ? sql`${newest} DESC, i.rowid DESC` : sql`i.rowid`}
+          ORDER BY ${
+            by === "recorded"
+              ? sql`i.rowid`
+              : sql`${some ? sql`${none}, ` : sql``}${newest} ${reverse ? sql`ASC` : sql`DESC`}, i.rowid ${reverse ? sql`ASC` : sql`DESC`}`
+          }
           LIMIT ${Number.isFinite(limit) ? limit + 1 : -1}`;
-        const shown = rows.slice(0, limit);
-        const place = (r: Row): ItemPlace =>
-          order === "newest" ? [-(r.newest ?? 0), -r.rowid] : [r.rowid];
         return {
-          keys: shown.map(({ site, id }): ItemKey => ({ site, id })),
-          after: (taken: number) =>
-            taken > 0 && taken < rows.length ? place(rows[taken - 1]!) : undefined,
+          ...pageOf(rows, (n) => {
+            const r = rows[n]!;
+            return by === "recorded"
+              ? [r.rowid]
+              : [r.newest === null ? 1 : 0, r.newest ?? 0, r.rowid];
+          }),
           ...(from !== undefined
             ? {}
             : {

@@ -83,7 +83,7 @@ import {
   type WatchedRef,
   type WatchScope,
 } from "./entries.ts";
-import { isItemGroupKey, type ItemPlace, type ItemWhere } from "./library-page.ts";
+import { isItemGroupKey, isItemSort, type ItemWhere } from "./library-page.ts";
 import { isLineSetting } from "./link-profiles.ts";
 import type { SizeOk } from "./lists.ts";
 import { type Behind, type Change, type Hub, isBehind, type Logged } from "./hub.ts";
@@ -5697,14 +5697,24 @@ export const makeFront = (deps: {
       const sort = p["sort"];
       const taskSort =
         of["_tag"] === "task" && of["where"] !== undefined && isTaskSort(sort) ? sort : undefined;
-      const itemOrder =
-        of["_tag"] === "item" && of["where"] !== undefined && sort === "newest" ? sort : undefined;
+      // The Library's orders: none with it off.
+      const itemSort =
+        of["_tag"] === "item" &&
+        of["where"] !== undefined &&
+        isItemSort(sort) &&
+        deps.off?.includes("library") !== true
+          ? sort
+          : undefined;
       // The order a set of entries always comes in: list by list, by number.
       const byNumber = of["_tag"] === "entry" && sort === "number";
-      if (sort !== undefined && taskSort === undefined && itemOrder === undefined && !byNumber)
+      if (sort !== undefined && taskSort === undefined && itemSort === undefined && !byNumber)
         return yield* refuse(notBuilt(["sort"], "find with sort"));
       const reverse = p["reverse"] === true;
-      if (reverse && !(of["_tag"] === "task" && of["where"] !== undefined))
+      if (
+        reverse &&
+        !(of["_tag"] === "task" && of["where"] !== undefined) &&
+        itemSort === undefined
+      )
         return yield* refuse(notBuilt(["reverse"], "find in reverse"));
       for (const k of ["groupBy", "export"] as const)
         if (p[k] !== undefined) return yield* refuse(notBuilt([k], `find with ${k}`));
@@ -5879,12 +5889,11 @@ export const makeFront = (deps: {
           return page(r["_tag"] === "absent" ? [] : [r], {});
         }
         const from = after === undefined ? undefined : placeOfToken(after);
-        if (after !== undefined && from?.every((x) => typeof x === "number") !== true)
-          return yield* notAPage();
+        if (after !== undefined && from === undefined) return yield* notAPage();
         const got = yield* tasks.entries.items.page(
           where as ItemWhere,
-          itemOrder ?? "recorded",
-          from as ItemPlace | undefined,
+          { by: itemSort ?? "recorded", reverse },
+          from,
           limit,
         );
         if (got === "not_a_page") return yield* notAPage();

@@ -481,7 +481,7 @@ const findExtras = {
         "When ended, newest first; tasks that haven't ended come last. A task that ends while you page won't appear on later pages: watch the set to catch it",
       ended_oldest: "When ended, oldest first; tasks that haven't ended come last",
       largest:
-        "By the size of the files a finished task made, largest first; tasks that finished with none, or haven't finished, come last",
+        "By the size of the files a finished task made, or of an item's, a list's of all it holds, largest first; those without files, and tasks that haven't finished, come last",
       name: "By name, A to Z, numbers in it by their value",
       site: "By the site it is from, A to Z as by name; tasks from no site come last",
       channel:
