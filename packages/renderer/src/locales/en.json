@@ -1548,7 +1548,7 @@
     "trash": {
       "title": "{count, plural, one {Move this download's files to the trash?} other {Move the files of # downloads to the trash?}}",
       "counting": "Move these downloads' files to the trash?",
-      "body": "The downloads stay in the list."
+      "body": "{count, plural, one {The download stays} other {The downloads stay}} in the list."
     },
     "forGood": {
       "title": "Delete {count, plural, one {this file} other {these # files}} for good?",

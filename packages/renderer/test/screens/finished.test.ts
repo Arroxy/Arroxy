@@ -152,6 +152,11 @@ const trashWhereNone = async (page: Page) => {
   await expect(trash).toBeVisible();
   await page.clock.pauseAt(new Date(Date.now() + 1_000));
   await trash.click();
+  // One download's files ask first too: until its yes, nothing is sent.
+  const first = page.getByRole("dialog", { name: "Move this download's files to the trash?" });
+  await expect(first).toBeVisible();
+  expect(sent).toHaveLength(0);
+  await first.getByRole("button", { name: "Move to trash" }).click();
   const question = page.getByRole("dialog", { name: "Delete this file for good?" });
   const yes = question.getByRole("button", { name: "Delete for good" });
   await expect(question).toContainText(file);

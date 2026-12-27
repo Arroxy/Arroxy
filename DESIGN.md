@@ -654,7 +654,7 @@ Why: a list narrowed yesterday, with a question waiting out of sight, reads as n
 
 **Move to trash is apart from Remove from list.**
 Remove takes the row and keeps the files; Move to trash takes the files and keeps the row, which then says they were removed. So only Move to trash shows a bin: Remove from list and Clear finished show a list with a cross. It is last wherever it stands: a finished row's ⋯ menu, the selection's More, the details' menu.
-One download's files go at once, since they can be put back from the trash; for more, a question says how many. A file no trash takes, such as one on a USB stick in Windows, stays until a second question, which names it, has a yes.
+A question always comes first and says of how many downloads, with no "Don't ask again", since it is about files. A file no trash takes, such as one on a USB stick in Windows, stays until a second question, which names it, has a yes.
 Why: both words sound like deleting, and the one that touches files must never be pressed for the other.
 
 **Coming is quiet, and never disabled.**

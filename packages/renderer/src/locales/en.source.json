@@ -5484,8 +5484,8 @@
         "note": "The same heading while Arroxy still counts a playlist's downloads, for a second or so; the heading with their number takes its place."
       },
       "body": {
-        "text": "The downloads stay in the list.",
-        "note": "Explanation under that heading: only the files go to the trash; the downloads are still listed on the Downloads screen."
+        "text": "{count, plural, one {The download stays} other {The downloads stay}} in the list.",
+        "note": "Explanation under that heading: only the files go to the trash; the downloads are still listed on the Downloads screen. {count} is how many downloads."
       }
     },
     "forGood": {

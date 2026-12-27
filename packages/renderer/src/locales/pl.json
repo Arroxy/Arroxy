@@ -1445,8 +1445,7 @@
     },
     "trash": {
       "title": "{count, plural, one {Przenieść pliki tego pobierania do kosza?} few {Przenieść pliki # pobierań do kosza?} many {Przenieść pliki # pobierań do kosza?} other {Przenieść pliki # pobierania do kosza?}}",
-      "counting": "Przenieść pliki tych pobrań do kosza?",
-      "body": "Pobierania pozostaną na liście."
+      "counting": "Przenieść pliki tych pobrań do kosza?"
     },
     "forGood": {
       "title": "{count, plural, one {Trwale usunąć ten plik?} few {Trwale usunąć te # pliki?} many {Trwale usunąć te # plików?} other {Trwale usunąć # pliku?}}",

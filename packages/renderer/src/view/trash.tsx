@@ -1,5 +1,6 @@
 // Move to trash: the files of finished downloads go to the system's trash,
-// and the downloads stay in the list, saying their files were removed.  A
+// and the downloads stay in the list, saying their files were removed.  It
+// always asks first, as the core marks a result's Remove (`confirm`).  A
 // file no trash takes stays until the person says it may go for good, which
 // the core's report asks (client `forGood.ts`).
 import { type ReactNode, useRef, useState } from "react";
@@ -41,7 +42,12 @@ export const withFiles = (tasks: ReadonlyArray<Task>, within: object = {}): Read
 
 /** The removal of these results, as the core offers it on each. */
 const removal = (batch: ReadonlyArray<unknown>) =>
-  ({ code: "remove", message: "", call: { _tag: "remove", batch } }) as unknown as Action;
+  ({
+    code: "remove",
+    message: "",
+    confirm: true,
+    call: { _tag: "remove", batch },
+  }) as unknown as Action;
 
 /** How many files the question names; the rest are counted. */
 const SHOWN = 8;
@@ -53,8 +59,7 @@ type Asking =
 
 /**
  * A screen's way to move downloads' files to the trash: `trash`, which asks
- * first for more than one and for a list's, whose row doesn't say which they
- * are, at once, before a long list's are counted, and the `dialog` to render, which asks that and
+ * first, at once, before a long list's are counted, and the `dialog` to render, which asks that and
  * whether files no trash takes may go for good. Of a list it takes what
  * `within`, the filters its row shows by, leaves. It calls `after` once files
  * are on their way, as a selection's end does.
@@ -127,8 +132,7 @@ export function useTrash(
     if (results.length === 0) {
       setAsking(undefined);
       s.toast({ key: "toast.noFiles" });
-    } else if (results.length > 1 || lists.length > 0) setAsking({ _tag: "several", results });
-    else await go(results);
+    } else setAsking({ _tag: "several", results });
   };
   const trash = (tasks: ReadonlyArray<Task>) => void found(tasks);
   const close = () => {

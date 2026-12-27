@@ -1445,8 +1445,7 @@
     },
     "trash": {
       "title": "{count, plural, =1 {Mettre les fichiers de ce téléchargement à la corbeille ?} one {Mettre les fichiers de # téléchargement à la corbeille ?} many {Mettre les fichiers de # de téléchargements à la corbeille ?} other {Mettre les fichiers de # téléchargements à la corbeille ?}}",
-      "counting": "Mettre les fichiers de ces téléchargements à la corbeille ?",
-      "body": "Les téléchargements restent dans la liste."
+      "counting": "Mettre les fichiers de ces téléchargements à la corbeille ?"
     },
     "forGood": {
       "title": "{count, plural, =1 {Supprimer définitivement ce fichier ?} one {Supprimer définitivement # fichier ?} many {Supprimer définitivement # de fichiers ?} other {Supprimer définitivement ces # fichiers ?}}",

@@ -1445,8 +1445,7 @@
     },
     "trash": {
       "title": "{count, plural, one {Bu indirmenin dosyaları çöp kutusuna taşınsın mı?} other {# indirmenin dosyaları çöp kutusuna taşınsın mı?}}",
-      "counting": "Bu indirmelerin dosyaları çöp kutusuna taşınsın mı?",
-      "body": "İndirmeler listede kalır."
+      "counting": "Bu indirmelerin dosyaları çöp kutusuna taşınsın mı?"
     },
     "forGood": {
       "title": "{count, plural, one {Bu dosya kalıcı olarak silinsin mi?} other {Bu # dosya kalıcı olarak silinsin mi?}}",

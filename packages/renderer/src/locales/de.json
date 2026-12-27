@@ -1445,8 +1445,7 @@
     },
     "trash": {
       "title": "{count, plural, one {Die Dateien dieses Downloads in den Papierkorb verschieben?} other {Die Dateien von # Downloads in den Papierkorb verschieben?}}",
-      "counting": "Die Dateien dieser Downloads in den Papierkorb verschieben?",
-      "body": "Die Downloads bleiben in der Liste."
+      "counting": "Die Dateien dieser Downloads in den Papierkorb verschieben?"
     },
     "forGood": {
       "title": "{count, plural, one {Diese Datei endgültig löschen?} other {Diese # Dateien endgültig löschen?}}",
