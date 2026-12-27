@@ -813,6 +813,11 @@ export interface EncoderSpec {
   readonly quality: Readonly<Record<Convert["quality"], number>>;
   readonly speed?: Readonly<Record<Convert["speed"], string>>;
   readonly higherIsBetter?: true;
+  // How a picture that came out too large is made smaller (`madeSmaller`):
+  // `halves`, the steps of the quality number that halve its rate, and
+  // `last`, the lowest quality the scale has.  Absent where that wasn't
+  // measured, or did no better than a peak limit.
+  readonly steps?: { readonly halves: number; readonly last: number };
 }
 const presets = { faster: "fast", auto: "medium", slower: "slow" } as const;
 const gpu = (
@@ -824,7 +829,10 @@ const gpu = (
 const nvenc = { speed: { faster: "p2", auto: "p4", slower: "p6" } } as const;
 const qsv = { speed: { faster: "veryfast", auto: "medium", slower: "veryslow" } } as const;
 const amf = { speed: { faster: "speed", auto: "balanced", slower: "quality" } } as const;
-const videotoolbox = { higherIsBetter: true as const };
+const videotoolbox = {
+  higherIsBetter: true as const,
+  steps: { halves: 15, last: 1 },
+} as const;
 // On a 0-51 scale like x264's and x265's CRF.
 const qp51 = { higher: 18, auto: 22, smaller: 26 } as const;
 const vt = { higher: 70, auto: 62, smaller: 50 } as const;
@@ -835,6 +843,7 @@ export const encoderSpecs: Readonly<Record<string, EncoderSpec>> = {
     name: "x264",
     quality: { higher: 18, auto: 22, smaller: 26 },
     speed: presets,
+    steps: { halves: 8.5, last: 51 },
   },
   libx265: {
     codec: "hevc",
@@ -849,6 +858,7 @@ export const encoderSpecs: Readonly<Record<string, EncoderSpec>> = {
     name: "SVT-AV1",
     quality: { higher: 28, auto: 32, smaller: 38 },
     speed: { faster: "10", auto: "8", slower: "5" },
+    steps: { halves: 15, last: 63 },
   },
   h264_videotoolbox: gpu("h264", "Apple VideoToolbox", vt, videotoolbox),
   hevc_videotoolbox: gpu("hevc", "Apple VideoToolbox", vt, videotoolbox),
@@ -895,6 +905,33 @@ export const onEncoder = (
     quality: own?.quality?.[c.quality] ?? spec.quality[c.quality],
     ...(speed === undefined ? {} : { speed }),
   };
+};
+
+/**
+ * `e` for a second run, after a first came out at `made` bits/s where at most
+ * `rate` was wanted: at a lower quality, which takes from every scene alike,
+ * or, where the encoder has no `steps` or its scale ends first, under a peak
+ * limit (`Encode.maxRate`), which takes it all from the busy ones.
+ *
+ * Measured with FFmpeg 9.0.2 on Big Buck Bunny and camera clips (Xiph's
+ * old_town_cross, in_to_tree and crowd_run), 1080p taken from 60 to 30 fps:
+ * a rate halves every 11.1 to 14.1 of SVT-AV1's steps, 6.0 to 8.4 of x264's
+ * and 12.1 to 15.0 of VideoToolbox's.  The aim is 5 % under `rate`, so that a
+ * picture unlike these comes out under it too; one that doesn't stays larger,
+ * and the pass's notice says so.  VMAF against the download, film and clips,
+ * under a peak limit and as here:
+ *   SVT-AV1 88.5 78.8 -> 95.5 89.3,  x264 92.7 90.6 -> 93.5 91.8,
+ *   VideoToolbox's H.264 67.2 69.0 -> 79.6 74.1, its H.265 74.0 74.9 -> 85.5 77.1.
+ * x265 keeps the peak limit, which cost it nothing: 86.3 -> 85.4.
+ */
+export const madeSmaller = (e: Encode, made: number, rate: number): Encode => {
+  const spec = encoderSpecs[e.encoder ?? softwareEncoder[e.codec]];
+  const capped = { ...e, maxRate: rate };
+  if (spec?.steps === undefined) return capped;
+  const down = Math.ceil(spec.steps.halves * Math.log2(made / (rate * 0.95)));
+  const quality = spec.higherIsBetter ? e.quality - down : e.quality + down;
+  const past = spec.higherIsBetter ? quality < spec.steps.last : quality > spec.steps.last;
+  return past ? capped : { ...e, quality };
 };
 
 // The frame rates editors and players expect; a picture's average within
@@ -966,10 +1003,10 @@ const pictureRate = (s: Stream, file: Inspected | undefined): number | undefined
 // app plays: 8-bit 4:2:0, SDR, at a constant frame rate; H.265 and AV1 keep
 // a picture's HDR and depth at 10 bits.  A fact the file doesn't say never
 // converts.  `holdTo`: below Higher, a picture going into a codec no less
-// efficient than its own is held to its own rate, so Automatic and Smaller
-// never make the picture larger than the download's; Higher, and a picture
-// going into a less efficient codec, which the same rate would visibly
-// spoil, may grow, and the pass's notice says so.  A picture above the cap
+// efficient than its own is made again when it came out at a higher rate than
+// the download's (`madeSmaller`); Higher, and a picture going into a less
+// efficient codec, which the same rate would visibly spoil, may grow, and the
+// pass's notice says so.  A picture above the cap
 // `c.frameRate` is brought down to it, for that alone in the codec `rateCodec`
 // gives.  `on`: what that reads of this computer and the output.
 export const encodeOf = (
@@ -3257,15 +3294,10 @@ export const makeMedia = Effect.fn(function* (
                   : e,
               ),
             );
-          // A conversion held to a rate runs first uncapped, at its word's
-          // number, and once more under the rate only when its picture came
-          // out above it, on the encoder the first run ended on; the smaller
-          // file stands, and the first one when that run fails.  A cap is a
-          // peak limit, held over each few seconds, so it costs a hard
-          // scene's look even where the whole picture comes out smaller: on
-          // Sintel's 60 s, SVT-AV1 at Automatic makes 0.86 times the
-          // download's picture at VMAF 78.0 uncapped, and 0.58 times at 76.2
-          // capped, below Smaller files' 76.6 uncapped.
+          // A conversion held to a rate runs first at its word's number, and
+          // once more, made smaller (`madeSmaller`), only when its picture came
+          // out above the rate, on the encoder the first run ended on; the
+          // smaller file stands, and the first one when that run fails.
           let done = first;
           // Another conversion may run while this one's file is written.
           const slotFree = Effect.gen(function* () {
@@ -3295,7 +3327,7 @@ export const makeMedia = Effect.fn(function* (
             progress.delete(id);
             const capped = yield* Effect.andThen(
               onProgress(step),
-              make({ ...used, maxRate: d.holdTo }, again),
+              make(madeSmaller(used, madeRate, d.holdTo), again),
             ).pipe(
               Effect.map((m): typeof first | undefined => m),
               Effect.catchIf(

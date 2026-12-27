@@ -2998,43 +2998,46 @@ describe("Convert", () => {
   // Bug: "AV1 video", whose line promises smaller files, made a 2.5 MB
   // download 5 MB at Automatic.  The first run is uncapped, so a picture that
   // comes out no faster than the download's keeps its word's look; only one
-  // above it runs again, held to the download's picture rate, and the
-  // smaller file stands.  The downloaded files hold 8 bytes.  The file that
+  // above it runs again, at a lower quality number, and the smaller file
+  // stands.  Bug: that run was under a peak limit, which took the look of a
+  // busy scene (VMAF 98 to 79 on camera clips); now one takes over only
+  // where the encoder's scale ends first.  The downloaded files hold 8 bytes.  The file that
   // doesn't stand is gone before the other gets its name, which a full APFS
   // drive refuses else, and the conversion would be made again.
   // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.effect.each's Effect.gen
   it.effect.each([
+    ["at the download's rate: one run, uncapped", ["1234"], ["first"], "1234", "converted_smaller"],
     [
-      "at the download's rate: one run, uncapped",
-      ["1234"],
-      [undefined],
-      "1234",
+      "above it: once more, at a lower quality, which stands",
+      ["1234567890", "123"],
+      ["first", "lower"],
+      "123",
       "converted_smaller",
     ],
     [
-      "above it: once more, held to the download's picture rate, which stands",
-      ["1234567890", "123"],
-      [undefined, 1_000_000],
+      "far above it, past the scale's end: once more, under a peak limit, which stands",
+      ["1".repeat(40), "123"],
+      ["first", 1_000_000],
       "123",
       "converted_smaller",
     ],
     [
       "above it, and the second run fails: the first file stands, saying it grew",
       ["1234567890", "fail"],
-      [undefined, 1_000_000],
+      ["first", "lower"],
       "1234567890",
       "converted_larger",
     ],
     [
       "above it, and the second run no smaller: the first file stands",
       ["1234567890", "12345678901"],
-      [undefined, 1_000_000],
+      ["first", "lower"],
       "1234567890",
       "converted_larger",
     ],
   ] as const)(
     "converts VP9 to AV1 at Automatic, on a drive with no room for a name while a second file is there, whose picture came out %s",
-    ([, outputs, caps, kept, notice]) =>
+    ([, outputs, runsAs, kept, notice]) =>
       Effect.gen(function* () {
         fileOps.rename = async (from, to) => {
           const second = fs
@@ -3057,7 +3060,13 @@ describe("Convert", () => {
         }, "av1");
         yield* run;
         const end = yield* ended;
-        expect(made.map((m) => m.picture?.maxRate)).toEqual(caps);
+        // SVT-AV1's number: a higher one is a lower quality.
+        const automatic = made[0]!.picture!.quality;
+        expect(
+          made.map(
+            ({ picture }) => picture!.maxRate ?? (picture!.quality > automatic ? "lower" : "first"),
+          ),
+        ).toEqual(runsAs);
         expect(end._tag === "done" && fs.readFileSync(end.value.path, "utf8")).toBe(kept);
         expect(end._tag === "done" && end.value.notices.map((n) => n.code)).toContain(notice);
         expect(fs.readdirSync(work).filter((f) => f.startsWith("media.again"))).toEqual([]);
@@ -3300,7 +3309,7 @@ describe("Convert on the graphics card", () => {
   // A card that fails the picture hands it to the processor, whose file came
   // out above the download's rate: the run held to the rate is the
   // processor's too, never the card's that just failed.
-  it.effect("converts once more on the processor, held to the rate, after the card failed", () =>
+  it.effect("converts once more on the processor, made smaller, after the card failed", () =>
     Effect.gen(function* () {
       const outputs = ["1234567890", "123"];
       const m = yield* cardMedia({
@@ -3316,11 +3325,8 @@ describe("Convert on the graphics card", () => {
             : Effect.sync(() => fs.writeFileSync(x.output, outputs.shift()!)),
       });
       const { ended } = yield* m.pass("t1");
-      expect(m.made.map((x) => [x.picture?.encoder, x.picture?.maxRate])).toEqual([
-        ["av1_nvenc", undefined],
-        [undefined, undefined],
-        [undefined, 1_000_000],
-      ]);
+      expect(m.made.map((x) => x.picture?.encoder)).toEqual(["av1_nvenc", undefined, undefined]);
+      expect(m.made[2]!.picture!.quality).toBeGreaterThan(m.made[1]!.picture!.quality);
       expect(ended._tag === "done" && fs.readFileSync(ended.value.path, "utf8")).toBe("123");
     }).pipe(Effect.scoped),
   );
