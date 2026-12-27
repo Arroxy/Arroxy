@@ -33,3 +33,10 @@ export const meant = (
   (text.length >= MEANT &&
     (key?.toLowerCase().startsWith(text) === true ||
       held.some((h) => h?.toLowerCase().includes(text) === true)));
+/**
+ * Whether the file name `name` holds `text`, in lower case. A name often has
+ * its item's `id` in it, whose letters a search too short to be `meant` by
+ * them skips.
+ */
+export const nameHolds = (text: string, name: string, id: string): boolean =>
+  (text.length < MEANT ? name.replaceAll(id, " ") : name).toLowerCase().includes(text);

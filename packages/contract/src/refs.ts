@@ -325,7 +325,7 @@ export const EntryWhere = where("Entry", EntryId, {
 export const ItemWhere = where("Item", ItemKey, {
   text: optDescribed(
     OwnText,
-    "Whose title, artist or other catalog field or file name contains this, or, from 4 characters on, whose link or id at its site does",
+    "Whose title, artist or other catalog field or file name contains this, or, from 4 characters on, whose link or id at its site does; a shorter one skips that id in a file name too",
   ),
   site: atSites,
   isList: optDescribed(Schema.Boolean, "Lists only, or none of them"),

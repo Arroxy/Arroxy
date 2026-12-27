@@ -1669,7 +1669,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   A record isn't sent for a change it already held when it was read (`front.ts`, `readAt`), as most of thousands change once while a start sends them.
   The queue's counts need every download's record, so a window reads the queue without them first (contract `queueCounted`).
   A client that shows what finished, as Downloads and History do, pages it with `find` and watches the same set for what changes; a start counts every member of the set as held by the client, sent or not, so a task the client paged hears it leave.
-  A watch of the items the Library shows (`where.shown`), or of the entries of lists (`where.list`), snapshots none, since either holds thousands: its client pages them the same way, and hears each that changes, a list as what it holds does, and each that leaves; of a change of a profile or a setting it hears only for those it was sent.
+  A watch of a set of items or entries may ask to be sent none at its start (`paged`), as either may hold thousands: its client pages them the same way, and hears each that changes, a list as what it holds does, and each that leaves; of a change of a profile or a setting it hears only for those it was sent.
   Other records that never end, such as sign-ins, all match; with `groupBy` it sends changed counts.
   A record isn't sent again because a number about its add moved, such as how many downloads its add's pause holds, which is right whenever the record is read:
   one Cancel would send every other download of that add, so a client that goes on showing the number counts the downloads it holds whose own records offer that Resume, or asks for the set the action's `reach` names (`live/store.tsx`, `useHeldNow`).

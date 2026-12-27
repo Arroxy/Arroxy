@@ -4520,11 +4520,18 @@ export const makeFront = (deps: {
                   { device: session.device, client: session.client },
                 ),
               );
-        const locked = (part: Obj, run = writeLocked(part, session, removing, after, proved)) =>
-          Effect.scoped(Effect.andThen(restore(writes.takeScoped(1)), goesOn(run)));
+        const locked = (
+          part: Obj,
+          run = writeLocked(part, session, removing, after, proved),
+          begun = false,
+        ) => {
+          const turn = writes.takeScoped(1);
+          return Effect.scoped(Effect.andThen(begun ? turn : restore(turn), goesOn(run)));
+        };
         if (!removing && p["atomic"] !== true && marksItems(p["batch"] as ReadonlyArray<Item>)) {
           // Thousands may be picked at once: a slice at a time, each told of
-          // once, with every other call answered between two.
+          // once, with every other call answered between two.  Once the first
+          // began, the others follow though the client goes.
           const batch = p["batch"] as ReadonlyArray<Item>;
           const results: Array<Obj> = [];
           for (let i = 0; i < batch.length; i += MARKS) {
@@ -4534,6 +4541,7 @@ export const makeFront = (deps: {
               tasks.entries.marking(
                 writeLocked(part, session, removing, after, proved),
               ) as ReturnType<typeof writeLocked>,
+              i > 0,
             );
             results.push(...(r.results as ReadonlyArray<Obj>));
             yield* Effect.yieldNow;
@@ -6201,16 +6209,19 @@ export const makeFront = (deps: {
       let last: string | undefined;
       // A count reads the whole set, so counting takes a fifth of the time at
       // most: what changes while it rests, as when thousands of things are
-      // taken out, is counted once.  In ms.
+      // taken out, is counted once.  It never rests long, as after a count the
+      // computer slept through.  In ms, on a clock no one sets.
+      const REST = 2000;
+      const now = Effect.map(Clock.monotonicTimeNanos, (n) => Number(n / 1_000_000n));
       let restsUntil = 0;
       const counts = (seq: number) =>
         Effect.gen(function* () {
-          const from = yield* Clock.currentTimeMillis;
+          const from = yield* now;
           if (restsUntil > from) yield* Effect.sleep(restsUntil - from);
-          const began = yield* Clock.currentTimeMillis;
+          const began = yield* now;
           const { groups } = (yield* find(q, session)) as { groups: ReadonlyArray<Obj> };
-          const ended = yield* Clock.currentTimeMillis;
-          restsUntil = ended + 4 * (ended - began);
+          const ended = yield* now;
+          restsUntil = ended + Math.min(REST, 4 * (ended - began));
           const stamp = JSON.stringify(groups);
           if (stamp === last) return [];
           last = stamp;

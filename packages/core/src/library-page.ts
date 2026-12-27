@@ -11,7 +11,7 @@ import type { ItemGroupKey, ItemWhere as ItemWhereSchema } from "@arroxy/contrac
 import { compareNames } from "@arroxy/contract/order";
 import { catalogOf, type ItemKey } from "./library.ts";
 import { itemKeyOf } from "./hub.ts";
-import { meant } from "./ids.ts";
+import { meant, nameHolds } from "./ids.ts";
 import { fromRfc3339 } from "./time.ts";
 
 export type ItemWhere = typeof ItemWhereSchema.strict.Type;
@@ -146,7 +146,8 @@ export const makeLibraryPage = (
             const shown = typeof catalog["title"] === "string" ? [] : [r.id];
             return (
               meant(text, [r.id, r.link]) ||
-              [...shown, ...Object.values(catalog).flat(), ...names].some(
+              names.some((n) => nameHolds(text, n, r.id)) ||
+              [...shown, ...Object.values(catalog).flat()].some(
                 (h) => typeof h === "string" && h.toLowerCase().includes(text),
               )
             );

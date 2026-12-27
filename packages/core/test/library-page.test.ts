@@ -77,7 +77,7 @@ it.effect(
 );
 
 it.effect(
-  "a few letters find a thing by its title, never by the letters of its link or its site's id, which four or more find it by",
+  "a few letters find a thing by its title, never by the letters of its link or its site's id, in its file's name either, which four or more find it by",
   () =>
     Effect.gen(function* () {
       const { sql } = yield* opened;
@@ -88,6 +88,12 @@ it.effect(
       ] as const)
         yield* sql`INSERT INTO library_items (site, id, link, catalog, newest)
           VALUES (${S}, ${id}, ${`https://fixture.test/w/${id}`}, ${JSON.stringify({ title })}, 1)`;
+      // A file's name holds the id too, as Arroxy names one by itself.
+      yield* sql`INSERT INTO library_results (id, item_site, item_id, kind, part_copy, library_type,
+          made, volume, stem)
+        VALUES ('r', ${S}, 'xCatQ7rZ', 'video', 0, 'General', 1, 'v', 's')`;
+      yield* sql`INSERT INTO library_files (result, output, part, volume, path, size, mtime, hash)
+        VALUES ('r', 'media', '', 'v', 'Mine/Evening [xCatQ7rZ].mp4', 1, 1, '')`;
       const { keys } = makeLibraryPage(
         sql,
         () => new Set(),
@@ -95,7 +101,9 @@ it.effect(
       );
       const found = (text: string) => Effect.map(keys({ text }), (ks) => ks.map((k) => k.id));
       expect(yield* found("cat")).toEqual(["b81"]);
+      expect(yield* found("eve")).toEqual(["xCatQ7rZ"]);
       expect(yield* found("catq")).toEqual(["xCatQ7rZ"]);
+      expect(yield* found("Evening [xCatQ7rZ].mp4")).toEqual(["xCatQ7rZ"]);
       expect(yield* found("fixture.test/w/x")).toEqual(["xCatQ7rZ"]);
       expect(yield* found("b81")).toEqual(["b81"]);
       // One without a title shows its id in its place.
