@@ -988,9 +988,10 @@ export const SiteW = writable(
 // call's time; `profile` absent gives each link what its line gives
 // (`ProfileFrom`).
 const { profile: _profile, ...addSpec } = AddW.specFields;
-// The person's yes to each server that a folder or file of the call is on by
-// the server's own address (`\\server\share`), by the name the refusal
-// `server_unconfirmed` (calls.ts) gave.  An AI agent's call over MCP needs it
+// The person's yes to each server that a folder or file of the call, or of what
+// its Get all that is missing adds again, is on by the server's own address
+// (`\\server\share`), by the name the refusal `server_unconfirmed` (calls.ts)
+// gave.  An AI agent's call over MCP needs it
 // on Windows, which signs in to a server at the first look, for one Arroxy
 // has never used; the MCP adapter drops one the agent wrote and asks the
 // person.  No other call takes notice of it.  A call's own, never an action's.

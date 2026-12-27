@@ -13251,6 +13251,43 @@ it.effect(
     }),
 );
 
+it.effect(
+  "an AI agent's getting all that is missing of a playlist whose downloads went to a server the person never used in Arroxy is refused, and adds nothing, until they allow that server; the person's own isn't asked",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const list = yield* playlistOf(h, ["first", "second"], "\\\\NAS\\media");
+      const remove = (name: string) =>
+        Effect.gen(function* () {
+          const id = list.task(name);
+          yield* h.write(id, { want: "cancelled" });
+          yield* h.until(id, (r) => r["state"]["_tag"] === "cancelled");
+          yield* h.call("remove", { batch: [{ ref: { _tag: "task", id } }] });
+        });
+      yield* remove("first");
+      yield* remove("second");
+      const get = offered(yield* h.call("get", { ref: list.ref }), "get_missing");
+      const { batch } = get["call"];
+      const asAgent = (payload: Rec) => h.callAs("mcp", "edit", { batch, ...payload }, h.device);
+      const missing = Effect.map(
+        h.call("get", { ref: list.ref }),
+        (r) => offered(r, "get_missing")["size"]["count"],
+      );
+      for (const more of [{}, { dryRun: true }, { serverOk: ["other"] }])
+        expect(yield* Effect.flip(asAgent(more))).toMatchObject({
+          _tag: "server_unconfirmed",
+          servers: ["nas"],
+        });
+      expect(yield* missing).toBe(2);
+      expect((yield* asAgent({ dryRun: true, serverOk: ["nas"] }))["results"]).toMatchObject([
+        { outcome: "changed" },
+      ]);
+      expect((yield* send(h, get))["results"]).toMatchObject([{ outcome: "changed" }]);
+      const again = [lastOf(yield* Queue.take(h.probes)), lastOf(yield* Queue.take(h.probes))];
+      expect(again.sort()).toEqual(["first", "second"]);
+    }),
+);
+
 // The look-in folders are the Library's setting: with it off, no one could
 // see or undo a folder a pick added.
 it.effect(

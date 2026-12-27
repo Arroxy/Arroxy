@@ -6800,15 +6800,37 @@ export const makeFront = (deps: {
   // characters Command Prompt takes.
   const LONGEST_COMMAND = 8_000;
 
+  // The places in what an edit's Get all that is missing would add again, each
+  // with its first add's folders, which the edit itself doesn't name.  An entry
+  // whose task is still in Downloads is tried again there, and asks no more
+  // than its Retry does.
+  const placesOfMissing = (p: Obj) =>
+    Effect.gen(function* () {
+      const batch = p["batch"] as
+        | ReadonlyArray<{ readonly ref: Obj; readonly patch?: Obj }>
+        | undefined;
+      const places = new Set<string>();
+      for (const { ref, patch } of batch ?? []) {
+        if (ref["_tag"] !== "item" || patch?.["getMissing"] === undefined) continue;
+        const list = { site: String(ref["site"]), id: String(ref["id"]) };
+        for (const { _tag: _, ...call } of (yield* tasks.entries.missing(list)).again)
+          for (const place of placesIn("add", call)) places.add(place);
+      }
+      return places;
+    });
+
   // An AI agent's call over MCP that names, by its address, a server the
-  // person hasn't used in Arroxy is refused before anything looks there,
-  // but for those `ok` names as allowed by them: a look alone signs this
-  // computer in to it (ARCHITECTURE.md, Agents).  A person's other device
-  // is not asked.
+  // person hasn't used in Arroxy, or whose Get all that is missing goes to one,
+  // is refused before anything looks there, but for those `ok` names as
+  // allowed by them: a look alone signs this computer in to it
+  // (ARCHITECTURE.md, Agents).  A person's other device is not asked.
   const serversAsked = (method: string, p: Obj, session: Session, ok: Servers = []) =>
     Effect.gen(function* () {
       if (deps.serversUsed === undefined || session.client !== "mcp") return undefined;
-      const named = serversOf(placesIn(method as MethodName, p));
+      const named = serversOf([
+        ...placesIn(method as MethodName, p),
+        ...(yield* placesOfMissing(p)),
+      ]);
       for (const s of ok) named.delete(s);
       if (named.size === 0) return undefined;
       const used = yield* deps.serversUsed;

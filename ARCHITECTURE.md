@@ -1755,6 +1755,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   In use is a server any profile or your defaults named a folder on, that Arroxy ever reached a folder on, or that a drive is mapped to now; a mapped drive's letter never asks.
   The server is the host, not the share, by the name given: another name or number of the same computer is another server, since a look-up of it would be a look.
   Every folder and file of a call is found by its type, `Path` or `Folder` (`packages/contract/src/places.ts`), so a field added later with either is covered.
+  Get all that is missing, which names only its list, is asked about the folders of what it would add again.
   Why: Windows signs in to a server with the person's account at the first look at such a path, which only a server they trust may see.
 - **A question reaches the person through the agent host's form where it fits one, and the agent always:** `wait` answers with MCP's `input_required`, one question a round, when the host takes forms and the prompts that act under the preselection fit a flat form, and asks in another round the prompts the person's picks turn on.
   Otherwise it hands the agent the question, without its plan, which would pass a result.

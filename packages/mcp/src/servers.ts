@@ -1,7 +1,7 @@
 // A server named by its own address (`\\server\share`) that this Arroxy has
 // never used.  Windows signs in to it with the person's account at the first
-// look, so the core refuses an agent's call that names one, as
-// `server_unconfirmed`, until the person's yes stands in `serverOk`.  That
+// look, so the core refuses an agent's call that names one, or whose Get all
+// that is missing goes to one, as `server_unconfirmed`, until the person's yes stands in `serverOk`.  That
 // yes is the person's, never the agent's: the adapter takes none the agent
 // wrote.  Where the host shows forms it asks them itself; elsewhere the
 // refusal says what the person can do.
@@ -89,6 +89,9 @@ export const withServers = async <A>(
     if (!(e instanceof CallFailed) || e.body["_tag"] !== "server_unconfirmed" || forms !== true)
       throw e;
     const named = e.body["servers"] as ReadonlyArray<string>;
-    return new Ask(form(named, own), { servers: named });
+    // What is missing of a list may go to one more server by now: asked about
+    // alone, it joins those the person said yes to before.
+    const before = Array.isArray(servers) ? servers : [];
+    return new Ask(form(named, own), { servers: [...before, ...named] });
   }
 };

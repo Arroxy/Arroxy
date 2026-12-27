@@ -200,8 +200,9 @@ export const Refusal = annotate(
     // names several things, some may be stored.
     tagged("disk_full", { message: OwnText }),
     // An AI agent's call names servers, by their own address, that this
-    // Arroxy has never used: nothing was looked at, and only the person's yes
-    // lets it through (`serverOk`).  `command`: the same call, for the person
+    // Arroxy has never used, or its Get all that is missing goes to them:
+    // nothing was looked at, and only the person's yes lets it through
+    // (`serverOk`).  `command`: the same call, for the person
     // to run; none for a call longer than a command line takes.
     tagged("server_unconfirmed", {
       message: OwnText,
