@@ -14,7 +14,8 @@ const root = path.resolve(import.meta.dirname, "../..");
 /**
  * The code an archive's or a source file's bytes come from, from the
  * repository's root, read whole: a change to any line of it names every
- * file anew, so the next publish builds them all.  build.ts only runs it;
+ * file anew, so the next publish builds them all.  So code that writes no
+ * bytes of a file goes in a module of its own.  build.ts only runs these;
  * a script of Arroxy's own is named by what it stages (`treeHash`), so
  * workspace.ts isn't here.
  */

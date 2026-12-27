@@ -109,7 +109,8 @@ import {
   type Verdict,
 } from "@arroxy/manifest/manifest";
 import { verify } from "@arroxy/manifest/sign";
-import { unpackedSize, unpackTarBr } from "@arroxy/manifest/tar";
+import { unpackTarBr } from "@arroxy/manifest/tar";
+import { unpackedSize } from "@arroxy/manifest/unpackedSize";
 import type { noInstallReasons } from "@arroxy/contract/outcomes";
 import { APP_VERSION } from "@arroxy/contract/handshake";
 import { ownToolWords } from "@arroxy/contract/values";
