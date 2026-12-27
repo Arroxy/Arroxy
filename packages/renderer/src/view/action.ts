@@ -291,7 +291,7 @@ export function useAct(task?: string) {
         .reduce((n, k) => n - (k.count ?? 1), a.reach?.count ?? 1);
       // A list's own write counts itself alone, whatever it has and will add; its task may
       // have ended, so not every one is among those read here.
-      const t = s.tasks.find((k) => k.ref.id === one);
+      const t = s.taskHeld((k) => k.ref.id === one);
       if (one !== undefined && (t === undefined ? !s.downloadsComing : t.downloads !== undefined))
         s.toast({ key: "toast.listFolderChanged", values: { folder } });
       else if (count > 0) s.toast({ key: "toast.folderChanged", values: { count, folder } });
@@ -437,7 +437,7 @@ export function useAct(task?: string) {
     // pane asks for and sends back here filled, as it does for one whose details ask a question.
     if (opensPane(a) && fills.length === 0) {
       const one = oneOf(a);
-      const asks = s.tasks.some((t) => t.ref.id === one && questionOf(t) !== undefined);
+      const asks = s.taskHeld((t) => t.ref.id === one && questionOf(t) !== undefined) !== undefined;
       if (one === undefined || asks) return void actionPane.show({ action: a });
       return void go("queue", { task: one, row: "speedLimit" });
     }
@@ -445,7 +445,7 @@ export function useAct(task?: string) {
     if (a.code === "change_start_time" && fills.length === 0) {
       const key = (a.call as { batch?: ReadonlyArray<{ ref?: { key?: string } }> } | undefined)
         ?.batch?.[0]?.ref?.key;
-      const one = s.tasks.find((t) => t.add === key && startTimeAction(t) !== undefined);
+      const one = s.taskHeld((t) => t.add === key && startTimeAction(t) !== undefined);
       if (one !== undefined) return void go("queue", { task: one.ref.id, row: "startTime" });
     }
     // One only a person can do that this window doesn't know how to carry out.

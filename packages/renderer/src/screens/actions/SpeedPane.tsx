@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useText } from "@/i18n";
-import { type Action, useStore } from "@/store";
+import { type Action, useNamedTasks } from "@/store";
 import { oneOf, useAct } from "@/view/action";
 import { slotOf } from "@/view/slots";
 import { numberTyped } from "@/view/value";
@@ -26,11 +26,13 @@ export function SpeedPane({
   onClose: () => void;
 }) {
   const x = useText();
-  const s = useStore();
   const act = useAct();
   const slot = slotOf(action, "byteRate");
-  const own = s.tasks.find((t) => t.ref.id === oneOf(action))?.spec.speedLimit;
-  const [typed, setTyped] = useState(own === undefined ? "" : String(own / 1_000_000));
+  const one = oneOf(action);
+  const own = useNamedTasks({ ids: one === undefined ? [] : [one] }).tasks[0]?.spec.speedLimit;
+  // Its own limit until something is typed, as it may be read only after the pane opens.
+  const [changed, setTyped] = useState<string>();
+  const typed = changed ?? (own === undefined ? "" : String(own / 1_000_000));
   const [sending, setSending] = useState(false);
   // Not `autoFocus`: before the pane shows the field takes no focus, and the menu it was opened
   // from would give it back to the row.
@@ -38,8 +40,12 @@ export function SpeedPane({
   useEffect(() => {
     if (!shown) return;
     field.current?.focus();
-    field.current?.select();
   }, [shown]);
+  // The whole of it, so what is typed takes its place.
+  const untouched = changed === undefined;
+  useEffect(() => {
+    if (shown && untouched) field.current?.select();
+  }, [shown, untouched, own]);
   const unit = x.t("settings.mbps");
   const n = numberTyped(typed, [unit, "MB/s"]);
   const rate = n.ok && n.value !== undefined ? Math.round(n.value * 1_000_000) : undefined;

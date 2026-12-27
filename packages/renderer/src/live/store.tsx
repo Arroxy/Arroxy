@@ -592,6 +592,7 @@ const storeFrom = ({ core: l, own }: Held, s: LiveState): Store => {
           downloadsComing: { read: s.sets["tasks"]!.records.size, of: unfinishedIn(queue) },
         }
       : {}),
+    taskHeld: (is) => tasks.find(is) ?? tasksHeld(Object.values(s.sets)).find(is),
     queue,
     profiles: records<Profile>(s, "profiles"),
     profileGroups: records<ProfileGroup>(s, "profileGroups"),
@@ -1501,6 +1502,22 @@ const tasksIn = (sets: ReadonlyArray<LiveState["sets"][string]>): ReadonlyArray<
     ([...w.records.values()] as unknown as ReadonlyArray<Task>).filter((r) => r._tag === "task"),
   );
 
+// The tasks of `sets`, each once. A later copy replaces an earlier one: a page's stays as it was
+// read until its own watch sends it again, so `last`, which a caller held before, and then the
+// others' come after it.
+const tasksHeld = (
+  sets: ReadonlyArray<LiveState["sets"][string]>,
+  last: ReadonlyArray<Task> = [],
+): ReadonlyArray<Task> => [
+  ...new Map(
+    [
+      ...tasksIn(sets.filter((w) => w.more !== undefined)),
+      ...last,
+      ...tasksIn(sets.filter((w) => w.more === undefined)),
+    ].map((t) => [t.ref.id, t]),
+  ).values(),
+];
+
 /**
  * The tasks `where` names, by their ids or their adds, ended ones too,
  * followed while the calling screen shows them, newest added first. The
@@ -1566,20 +1583,9 @@ export function useNamedTasks(where: {
       (where.quietLookUp === undefined || t.quietLookUp === where.quietLookUp);
     // A watch the core refused has answered nothing: the stand-in stays.
     const answered = set !== undefined && set.refused === undefined;
-    // A later copy replaces an earlier one: a page's stays as it was read until its own watch
-    // sends it again, so the others' come after it.
-    const sets = Object.values(others ?? {});
     const from = answered
       ? ([...set.records.values()] as unknown as ReadonlyArray<Task>)
-      : [
-          ...new Map(
-            [
-              ...tasksIn(sets.filter((w) => w.more !== undefined)),
-              ...last.current,
-              ...tasksIn(sets.filter((w) => w.more === undefined)),
-            ].map((t) => [t.ref.id, t]),
-          ).values(),
-        ];
+      : tasksHeld(Object.values(others ?? {}), last.current);
     const tasks = from
       .filter(fits)
       .sort((a, b) => String(b.added.at).localeCompare(String(a.added.at)));

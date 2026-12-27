@@ -266,7 +266,7 @@ export function QuestionView({
   const show = useValueText();
   const choicesId = useId();
   // A quiet look-up waits on no person: it is no question in Needs you, so it isn't dressed as one.
-  const own = s.tasks.find((t) => t.ref.id === keep);
+  const own = s.taskHeld((t) => t.ref.id === keep);
   const quiet = own?.quietLookUp === true;
   // A link straight to a file is saved as it is: only where to and under what name is chosen.
   const isFile = own?.summary?.sort !== undefined;
@@ -1555,7 +1555,7 @@ type TaskChoicesProps = {
  * choices the question asks are its rows too, which answer it instead.
  */
 function TaskChoices({ id, ...rest }: { id: string } & TaskChoicesProps) {
-  const task = useStore().tasks.find((t) => t.ref.id === id);
+  const task = useStore().taskHeld((t) => t.ref.id === id);
   return task ? <TaskChoicesOf t={task} {...rest} /> : null;
 }
 

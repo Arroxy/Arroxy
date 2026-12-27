@@ -62,7 +62,7 @@ import { Input } from "@/components/ui/input";
 import { SidebarToggle } from "@/components/page";
 import type { HomeSite } from "@arroxy/client/names";
 import { zoomEnds, zoomStep } from "@arroxy/client/explore";
-import { useCountsOnce, useOff, usePopular, useStore } from "@/store";
+import { useCountsOnce, useNamedTasks, useOff, usePopular, useStore } from "@/store";
 import { cn } from "@/lib/utils";
 import { useTallRow, useTopRow } from "@/view/topRow";
 import { useText } from "@/i18n";
@@ -858,6 +858,9 @@ export function ExploreScreen({ downloads }: { downloads: OpenDownload }) {
     page?.actions.some((a) => a.code === c),
   );
   const watched = inList || ownDownload ? undefined : offeredByScreen;
+  // The download a visit for access is for, tried again by its own action.
+  const visits = e.signInAction === "get_access" ? e.signInTask : undefined;
+  const visitor = useNamedTasks({ ids: visits === undefined ? [] : [visits] }).tasks[0];
   if (!explore)
     return (
       <div className="grid flex-1 place-items-center p-6 text-sm text-muted-foreground">
@@ -867,9 +870,6 @@ export function ExploreScreen({ downloads }: { downloads: OpenDownload }) {
   const profile = activeProfileOf(s.profiles, planned?.profile?.key ?? s.prefs.activeProfile);
   const site = e.signingIn ? x.name.site(e.signingIn) : "";
   const { asks } = e;
-  // The download a visit for access is for, tried again by its own action.
-  const visitor =
-    e.signInAction === "get_access" ? s.tasks.find((t) => t.ref.id === e.signInTask) : undefined;
   const tryAgain = visitor?.actions.find((a) => a.code === "try_now" || a.code === "retry");
   const offered = (code: string) => page?.actions.find((a) => a.code === code);
   const [item, list, download, ask, addPaused] = [

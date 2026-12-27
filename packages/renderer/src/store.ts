@@ -380,6 +380,13 @@ export type Store = {
    * until this goes. How many are read, and of how many once the core has said.
    */
   readonly downloadsComing?: { readonly read: number; readonly of: number | undefined };
+  /**
+   * The first download that fits `is` among all this window holds: those in
+   * `tasks`, then any a screen reads by itself, such as one Find shows before
+   * the list reaches it. For one shown now, as when its button is pressed; a
+   * screen that outlives what showed it reads it with `useNamedTasks`.
+   */
+  readonly taskHeld: (is: (t: Task) => boolean) => Task | undefined;
   readonly queue: Queue;
   readonly profiles: ReadonlyArray<Profile>;
   /** The groups the profiles sort into, in no order: `order` gives it. */
