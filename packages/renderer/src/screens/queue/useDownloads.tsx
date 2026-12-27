@@ -17,6 +17,9 @@ import {
   type Task,
   useNamedTasks,
   usePaged,
+  type Ask,
+  matchesAsk,
+  pageAsk,
   useRefSets,
   useStore,
   useMatches,
@@ -62,7 +65,16 @@ import { isUpdateNotice } from "@/view/update";
 const inTrouble = (t: Task, key: { readonly [k: string]: unknown }) =>
   t.section === key["section"] &&
   t.trouble !== undefined &&
-  refKey(t.trouble) === refKey(key["trouble"]);
+  troubleKey(t.trouble) === troubleKey(key["trouble"] as object);
+// Kept with each record, as every redraw looks through thousands of them for each trouble.
+const troubleKeys = new WeakMap<object, string>();
+const troubleKey = (trouble: object) => {
+  const had = troubleKeys.get(trouble);
+  if (had !== undefined) return had;
+  const key = refKey(trouble);
+  troubleKeys.set(trouble, key);
+  return key;
+};
 
 // The lists the core had no record of when last asked, such as one whose task
 // was removed. Downloads reads every list's record again as another list comes
@@ -121,6 +133,17 @@ const useEndedCount = (
   return last.current;
 };
 
+/** What `useDownloads` asks the core for first under `picked`, in its order. */
+export const firstAsks = (picked: Picked, sort: DoneSort): ReadonlyArray<Ask> => {
+  // Under a chip that shows only what is over, nobody waits for the live ones.
+  const live = liveSections[picked.chip].length > 0 ? liveMatches(picked) : undefined;
+  const over = finishedRows(picked);
+  return [
+    ...(live === undefined ? [] : [matchesAsk(live)]),
+    ...(over === undefined ? [] : [pageAsk(over, pageOrder[sort])]),
+  ];
+};
+
 export function useDownloads({
   picked,
   sort,
@@ -167,12 +190,22 @@ export function useDownloads({
   // The last set read stays while another pick's first page comes, but not
   // under a chip that shows none of it.
   const last = useRef<Paged<Task> | undefined>(undefined);
-  if (read) last.current = read;
+  // What picked the live rows beside it.
+  const lastBeside = useRef<string | undefined>(undefined);
+  const beside = JSON.stringify(liveMatches(picked));
+  if (read) {
+    last.current = read;
+    lastBeside.current = beside;
+  }
   const paged = finishedRows(picked) === undefined ? undefined : (read ?? last.current);
   const finished = useMemo(
     () => (paged === undefined ? noTasks : inOrder(paged, sort, words).filter(isOver)),
     [paged, sort, words],
   );
+  // But once other words, sites or kinds have found live rows, those show alone until the finished
+  // ones come: the ones before would be drawn for nothing.
+  const awaits =
+    showsLive && !!matches?.ids.size && read === undefined && lastBeside.current !== beside;
   // The first pick has no last answer: the rows stay until its own.
   const lastMatches = useRef<ReadonlySet<string> | undefined>(undefined);
   if (!asked) lastMatches.current = undefined;
@@ -334,14 +367,16 @@ export function useDownloads({
   const inWhole = new Set(wholes.flatMap((l) => l.tasks.map((t) => t.ref.id)));
   const setOf = (c: (typeof folding)[number]) => {
     const of = matched.filter((t) => t.section === c.key["section"] && inTrouble(t, c.key));
-    return asked || of.some((t) => inWhole.has(t.ref.id))
+    return matching !== undefined || of.some((t) => inWhole.has(t.ref.id))
       ? {
           _tag: "task" as const,
           where: { ids: of.flatMap((t) => (inWhole.has(t.ref.id) ? [] : [t.ref.id])) },
         }
       : c.of;
   };
-  const followed = useRefSets(filling || !counted ? [] : folding.map(setOf), "actions");
+  // A Find wants rows, so troubles unfold to the rows it matches, once those are known.
+  const unfolds = picked.text !== "" && matching !== undefined;
+  const followed = useRefSets(filling || !counted || unfolds ? [] : folding.map(setOf), "actions");
   const troublesOf = (g: string, here: ReadonlyArray<Task>): ReadonlyArray<Trouble> =>
     folding.flatMap((c, i) =>
       c.key["section"] !== g
@@ -423,8 +458,7 @@ export function useDownloads({
         lists: wholes,
         coming: filling,
         order: table && !runsByDay(sort) ? compareTasks(sort, { ...words, progress }) : undefined,
-        // A Find wants rows, so troubles unfold to the rows it matches.
-        troubles: picked.text ? undefined : troublesOf(g, here),
+        troubles: unfolds ? undefined : troublesOf(g, here),
         extra:
           // It reaches every failed download, so not while a pick hides some, whose
           // Retry of those it leaves is the bar's.
@@ -461,7 +495,7 @@ export function useDownloads({
             )
           ) : undefined,
       })),
-      ...finishedGroups,
+      ...(awaits ? [] : finishedGroups),
     ],
     // Every row, shown or not: a pick hiding a row picked whole keeps it
     // picked, which only a row that's gone drops.

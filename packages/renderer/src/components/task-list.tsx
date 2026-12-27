@@ -9,6 +9,7 @@ import {
   memo,
   useCallback,
   useContext,
+  useDeferredValue,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -910,6 +911,11 @@ export function TaskGrid({
   const [focusAt, setFocusAt] = useState<string>();
   const onFocusRow = useCallback((k: string | undefined) => setFocusAt(k), []);
   const kind = table ? "table" : "cards";
+  // Where many rows are new, as at a letter in Find, those near the view show first and the rest of
+  // a list drawn whole right after, so nobody waits for rows out of sight.  One drawn stays drawn.
+  const short = items.length <= drawnWhole ? items.join() : undefined;
+  const whole = useDeferredValue(short) === short;
+  const drawnLast = useRef<ReadonlySet<string>>(new Set());
   // How tall a row not drawn yet is taken to be: as most of those drawn are, which the text size
   // decides (below).
   const rowHeight = useRef({ cards: 48, table: 32 });
@@ -932,7 +938,13 @@ export function TaskGrid({
     // Up to `drawnWhole` rows all draw; past it, those near the view, every
     // heading and the focused row.
     rangeExtractor: (range) => {
-      if (range.count <= drawnWhole) return items.map((_, i) => i);
+      if (short !== undefined) {
+        if (whole) return items.map((_, i) => i);
+        const near = new Set(defaultRangeExtractor(range));
+        return items.flatMap((k, i) =>
+          heads.has(i) || near.has(i) || drawnLast.current.has(k) ? [i] : [],
+        );
+      }
       const at = items.indexOf(focusAt ?? "");
       return [
         ...new Set([...heads, ...defaultRangeExtractor(range), ...(at < 0 ? [] : [at])]),
@@ -958,7 +970,7 @@ export function TaskGrid({
     const last = placed.current;
     placed.current = { items, order };
     // Takes in the sizes of rows measured as they were drawn just now.
-    v.getVirtualItems();
+    drawnLast.current = new Set(v.getVirtualItems().map((r) => String(r.key)));
     const startOf = (i: number) => v.measurementsCache[i]?.start;
     const offset = v.scrollOffset ?? 0;
     // A scroll whose event is still to come, as to a row the keys went to, stands: the place it

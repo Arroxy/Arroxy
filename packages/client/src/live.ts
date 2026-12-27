@@ -34,7 +34,7 @@
 //
 // Browser-safe: it reaches the daemon only through a `Reach`.
 
-import { Cause, Effect, Exit, Fiber, Option, type Scope, Stream } from "effect";
+import { Cause, Effect, Exit, Fiber, Option, Scheduler, type Scope, Stream } from "effect";
 import { FindPage, WatchEvent } from "@arroxy/contract/calls";
 import { type Projected, TaskRecord } from "@arroxy/contract/records";
 import type { Read } from "@arroxy/contract/codec";
@@ -325,6 +325,11 @@ export interface Live {
     of: object,
     as?: Paging | "actions" | "filling" | "whole" | { readonly fields: ReadonlyArray<string> },
   ) => () => void;
+  /**
+   * Sends at once what was asked for in this turn. Without it, a browser sends it only once the
+   * page has drawn, since each step of a fiber takes a turn of its own.
+   */
+  readonly hurry: () => void;
   /** Reads a paged watch's next page, if it has one and isn't reading one. */
   readonly more: (name: string) => void;
   /**
@@ -525,6 +530,32 @@ export const live = (reach: Reach): Live =>
   liveOn(dial(reach), RETRY_MS, reach.startsCore === true);
 
 /**
+ * Turns for fibers, as Effect gives them, that `now` takes at once with all they lead to. In a
+ * browser each is a timer of its own, which waits for the page to draw.
+ */
+const turns = () => {
+  const wait = new Scheduler.MixedScheduler().setImmediate;
+  const due = new Set<() => void>();
+  const scheduler = new Scheduler.MixedScheduler("async", (f) => {
+    const run = () => {
+      if (due.delete(run)) f();
+    };
+    due.add(run);
+    const stop = wait(run);
+    return () => {
+      due.delete(run);
+      stop();
+    };
+  });
+  return {
+    scheduler,
+    now: () => {
+      for (const run of due) run();
+    },
+  };
+};
+
+/**
  * The live store over `dial`, which each try to reach the daemon runs;
  * `retryMs`, the waits between tries, the last repeating; `startsCore`,
  * as `Reach` says.
@@ -534,6 +565,10 @@ export const liveOn = (
   retryMs: ReadonlyArray<number> = RETRY_MS,
   startsCore = true,
 ): Live => {
+  // Every fiber here takes its turns from these, a session's own too: `now` goes from a question
+  // to its bytes on the socket.
+  const { scheduler, now } = turns();
+  const fork = <A, E>(work: Effect.Effect<A, E>) => Effect.runFork(work, { scheduler });
   let state: LiveState = { connection: { _tag: "starting" }, sets: {}, names: noNames };
   const listeners = new Set<() => void>();
   const follows = new Map<string, Follow>();
@@ -835,7 +870,7 @@ export const liveOn = (
 
   const start = (name: string, f: Follow) => {
     if (session === undefined) return;
-    f.fiber = Effect.runFork(watchOn(session, name, f));
+    f.fiber = fork(watchOn(session, name, f));
     // A watch that resumes sends no `live`: a page whose read ended with the
     // last session, or a first page never read, is read now.
     const p = f.paged;
@@ -910,7 +945,7 @@ export const liveOn = (
         from = got.next;
       }
     });
-    Effect.runFork(
+    fork(
       Effect.flatMap(asked, (r) =>
         Effect.sync(() => {
           if (dropped()) return;
@@ -1001,7 +1036,7 @@ export const liveOn = (
 
   // Tries until closed: reconnects after a session ends, slower while nothing
   // answers, and not at all after one ended on a frame it can't read.
-  const loop = Effect.runFork(
+  const loop = fork(
     Effect.gen(function* () {
       let tries = 0;
       let had = false;
@@ -1079,7 +1114,7 @@ export const liveOn = (
             };
       f.followers++;
       if (f !== old) {
-        if (old?.fiber !== undefined) Effect.runFork(Fiber.interrupt(old.fiber));
+        if (old?.fiber !== undefined) fork(Fiber.interrupt(old.fiber));
         follows.set(name, f);
         start(name, f);
       }
@@ -1089,10 +1124,11 @@ export const liveOn = (
         released = true;
         if (--f.followers > 0 || follows.get(name) !== f) return;
         follows.delete(name);
-        if (f.fiber !== undefined) Effect.runFork(Fiber.interrupt(f.fiber));
+        if (f.fiber !== undefined) fork(Fiber.interrupt(f.fiber));
         setSet(name, undefined);
       };
     },
+    hurry: now,
     more: (name) => {
       const f = follows.get(name);
       if (f !== undefined) readPage(name, f, false);
@@ -1122,10 +1158,10 @@ export const liveOn = (
       throw e ?? new ConnectError({ code: "closed", message: "The call was interrupted" });
     },
     close: () => {
-      Effect.runFork(Fiber.interrupt(loop));
+      fork(Fiber.interrupt(loop));
       for (const f of follows.values()) {
         clearTimeout(f.later);
-        if (f.fiber !== undefined) Effect.runFork(Fiber.interrupt(f.fiber));
+        if (f.fiber !== undefined) fork(Fiber.interrupt(f.fiber));
       }
       listeners.clear();
     },

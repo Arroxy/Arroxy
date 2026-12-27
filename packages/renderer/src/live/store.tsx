@@ -517,15 +517,38 @@ export function useLiveStoreNow(): () => Store {
   if (!c) throw new Error("useStoreNow outside StoreProvider");
   const at = useRef(c);
   at.current = c;
-  return useCallback(() => storeOf(at.current, at.current.core.get()), []);
+  return useCallback(() => storeOf(at.current, windowState(at.current.core)), []);
 }
 
 /** The store, as every screen reads it, from the live store. */
 export function useLiveStore(): Store {
   const c = useContext(Ctx);
   if (!c) throw new Error("useStore outside StoreProvider");
-  return storeOf(c, useSyncExternalStore(c.core.subscribe, c.core.get));
+  return storeOf(
+    c,
+    useSyncExternalStore(c.core.subscribe, () => windowState(c.core)),
+  );
 }
+
+// The sets the store is made of; every other is a screen's own.
+const windowSets = [...Object.keys(base), "quiet", "queueFirst"];
+// What `l` holds, the same one until something the store is made of changes: a screen's own set,
+// such as what Find's letter matches, comes without every screen working out all its rows again.
+let stood: LiveState | undefined;
+const windowState = (l: Live): LiveState => {
+  const now = l.get();
+  const was = stood;
+  if (
+    was === undefined ||
+    windowSets.some((n) => was.sets[n] !== now.sets[n]) ||
+    was.connection !== now.connection ||
+    was.device !== now.device ||
+    was.names !== now.names ||
+    was.daemonStarted !== now.daemonStarted
+  )
+    stood = now;
+  return stood!;
+};
 
 // The store made last: every caller of one state shares it, rather than each sorting its tasks.
 let made: { readonly c: Held; readonly s: LiveState; readonly store: Store } | undefined;
@@ -850,8 +873,9 @@ const storeFrom = ({ core: l, own }: Held, s: LiveState): Store => {
 };
 
 // Relative times read the wall clock, read again each minute and on every
-// change the core sends, so no instant the core just stamped reads as later
-// than now. It reads the next whole second, so a busy core re-renders its
+// record the core sends, so no instant the core just stamped reads as later
+// than now; a set of names and actions alone, such as what Find's letter
+// matches, brings no instant. It reads the next whole second, so a busy core re-renders its
 // readers at most once a second. One timer and one subscription serve them all.
 const second = () => Math.ceil(Date.now() / 1000) * 1000;
 let now = second();
@@ -867,7 +891,14 @@ const subscribeClock = (tick: () => void) => {
       for (const r of readers) r();
     };
     const t = setInterval(read, 60_000);
-    const off = core().subscribe(read);
+    const l = core();
+    let was = l.get().sets;
+    const off = l.subscribe(() => {
+      const { sets } = l.get();
+      const told = Object.entries(sets).some(([n, w]) => w !== was[n] && w.records.size > 0);
+      was = sets;
+      if (told) read();
+    });
     stopClock = () => {
       clearInterval(t);
       off();
@@ -1009,6 +1040,64 @@ export function useHeldNow<T extends Task | undefined>(t: T): T {
   }, [t, held, count]);
 }
 
+/** What a hook here asks the core for, for `useAhead`. */
+export type Ask = {
+  readonly name: string;
+  readonly of: object;
+  readonly as: Parameters<Live["follow"]>[2];
+};
+const follow = (l: Live, { name, of, as }: Ask) => l.follow(name, of, as);
+
+/**
+ * Asks the core at once for what a redraw's hooks will, so that it answers without waiting for the
+ * window to draw: each of `asks` once the one before has answered that it holds nothing. Then, or
+ * after `within` ms without the answers, it calls `then`, which is to change `taken`; with no
+ * `asks`, at once. The redraw's hooks find the sets there, which are kept until then. Asking again
+ * or a change of `taken` drops what was asked, `then` with it. Call it after those hooks.
+ */
+export function useAhead(
+  taken: unknown,
+  within: number,
+): (asks: ReadonlyArray<Ask>, then: () => void) => void {
+  const l = useCore();
+  const held = useRef<ReadonlyArray<() => void>>([]);
+  const drop = useCallback(() => {
+    for (const off of held.current) off();
+    held.current = [];
+  }, []);
+  useEffect(drop, [drop, taken]);
+  useEffect(() => drop, [drop]);
+  return useCallback(
+    (asks, then) => {
+      const before = held.current;
+      held.current = [];
+      let at = 0;
+      const next = () => {
+        held.current = [...held.current, follow(l, asks[at]!)];
+        l.hurry();
+      };
+      const done = () => {
+        clearTimeout(late);
+        off();
+        then();
+      };
+      const late = asks.length === 0 ? undefined : setTimeout(done, within);
+      const off = l.subscribe(() => {
+        const set = l.get().sets[asks[at]?.name ?? ""];
+        if (set === undefined) return;
+        if (++at < asks.length && !set.refused && !set.names?.size) next();
+        else done();
+      });
+      held.current = [off, () => clearTimeout(late)];
+      if (asks.length === 0) done();
+      else next();
+      // After the new ones, so a set both name stays.
+      for (const f of before) f();
+    },
+    [l, within],
+  );
+}
+
 /** Which downloads a set holds, and what the core offers of them: what `useMatches` gives. */
 export type Matches = {
   readonly ids: ReadonlySet<string>;
@@ -1018,6 +1107,12 @@ export type Matches = {
   /** Why the core refused it, such as a core too old for one of its filters; `ids` is empty then. */
   readonly refused: { readonly code: string; readonly message: string } | undefined;
 };
+/** What `useMatches` asks for. */
+export const matchesAsk = (of: object): Ask => ({
+  name: refName(of, "actions"),
+  of,
+  as: "actions",
+});
 /**
  * Which downloads the set `of` of tasks holds, how many, and what the core offers of
  * them, kept current while the calling screen shows them, for a caller that has their
@@ -1027,10 +1122,11 @@ export type Matches = {
  */
 export function useMatches(of: object | undefined): Matches | undefined {
   const l = useCore();
-  const name = of === undefined ? undefined : refName(of, "actions");
+  const ask = of === undefined ? undefined : matchesAsk(of);
+  const name = ask?.name;
   useEffect(
-    () => (name === undefined || of === undefined ? undefined : l.follow(name, of, "actions")),
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- `name` stands for `of`
+    () => (ask === undefined ? undefined : follow(l, ask)),
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- `name` stands for `ask`
     [l, name],
   );
   const set = useSyncExternalStore(l.subscribe, () =>
@@ -1080,6 +1176,15 @@ const SCREENFUL = 30;
 /** An order `find` gives: a sort of its, or one turned around. */
 export type PageOrder = string | { readonly sort: string; readonly reverse?: true };
 
+/** What `usePaged` asks for. */
+export const pageAsk = (of: object, order: PageOrder, limit = PAGE): Ask => {
+  const { sort, reverse } = typeof order === "string" ? { sort: order, reverse: undefined } : order;
+  return {
+    name: `paged ${sort}${reverse ? " reversed" : ""} ${limit} ${refKey(of)}`,
+    of,
+    as: { sort, reverse, limit, first: Math.min(limit, SCREENFUL) },
+  };
+};
 /**
  * The records `of` names, read from the core a page at a time in `order`
  * and kept current while the calling screen shows them, for a set
@@ -1094,17 +1199,11 @@ export function usePaged<T>(
   const c = useContext(Ctx);
   if (!c) throw new Error("usePaged outside StoreProvider");
   const l = c.core;
-  const { sort, reverse } = typeof order === "string" ? { sort: order, reverse: undefined } : order;
-  const name =
-    of === undefined
-      ? undefined
-      : `paged ${sort}${reverse ? " reversed" : ""} ${limit} ${refKey(of)}`;
+  const ask = of === undefined ? undefined : pageAsk(of, order, limit);
+  const name = ask?.name;
   useEffect(
-    () =>
-      name === undefined || of === undefined
-        ? undefined
-        : l.follow(name, of, { sort, reverse, limit, first: Math.min(limit, SCREENFUL) }),
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- `name` stands for `of`, the order and `limit`
+    () => (ask === undefined ? undefined : follow(l, ask)),
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- `name` stands for `ask`
     [l, name],
   );
   const set = useSyncExternalStore(l.subscribe, () =>

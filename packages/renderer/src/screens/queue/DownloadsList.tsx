@@ -3,14 +3,14 @@
 // section, and below them what finished or was cancelled, by day
 // (`useDownloads`).  What is picked, the order and cards or table are the
 // window's, the same wherever the list stands.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Mascot } from "@/components/mascot";
 import { ColumnHeads, useColumns } from "@/components/downloads-table";
 import { useWidth } from "@/components/split";
 import { BulkBar, TaskGrid } from "@/components/task-list";
 import { Button } from "@/components/ui/button";
 import { useText } from "@/i18n";
-import { type Action, useStore } from "@/store";
+import { type Action, useAhead, useStore } from "@/store";
 import { keepSort, readSort } from "@/view/doneSort";
 import { finishedRows, narrows, type Picked, withSpan } from "@/view/downloads";
 import { pick, usePicked } from "@/view/picked";
@@ -25,7 +25,7 @@ import {
 } from "@/view/tableColumns";
 import { bareWords, valueText } from "@/view/value";
 import { DownloadsBar, PickedLine, showAll, TableHint } from "./DownloadsBar";
-import { useDownloads } from "./useDownloads";
+import { firstAsks, useDownloads } from "./useDownloads";
 
 /**
  * The room the table needs, in rem at the usual text size, of the place the
@@ -33,6 +33,8 @@ import { useDownloads } from "./useDownloads";
  * `WIDE_ROOM` the line that offers the table shows.
  */
 const TABLE_ROOM = 45;
+/** How long Find's words wait for the core's answer, or for the next key, in ms. */
+const FIND_WAITS = 250;
 
 /**
  * What `DownloadsList` draws, held by the place it stands in, which also opens
@@ -88,25 +90,48 @@ export function useDownloadsList({
   const table = view === "table" && room >= TABLE_ROOM;
   const columns = useColumns(room);
   const shows = useDownloads({ picked, sort, table, selected, onSelect });
-  // Find's words as typed.  The core is asked for them at once, in the redraw that shows the
-  // letter.  While the first rows of the words before are still to come, only the newest are
-  // asked for, once those are in or 250 ms after the last key; and those an input method is
-  // still at work on, 250 ms after its last key.
+  // Find's words as typed.  The core is asked for them at once, and the list changes with its
+  // answer, all in one redraw, or after `FIND_WAITS` without one, which shows that it waits.  While
+  // the first rows of the words before are still to come, only the newest are asked for, once
+  // those are in or `FIND_WAITS` after the last key; and those an input method is still at work
+  // on, that long after its last key.
   const [composing, setComposing] = useState(false);
+  const words = find.trim();
+  const ahead = useAhead(picked, FIND_WAITS);
+  // The words asked for whose rows aren't shown yet.
+  const asking = useRef<string | undefined>(undefined);
+  const ask = (text: string) => {
+    const to = { ...picked, text };
+    asking.current = text;
+    // An emptied box needs no answer: the window holds the rows it brings back.
+    ahead(text === "" ? [] : firstAsks(to, sort), () => pick(to));
+  };
   const atOnce = shows.begun && !composing;
   const onFind = (text: string, composing: boolean) => {
     setFind(text);
     setComposing(composing);
-    if (shows.begun && !composing && text.trim() !== picked.text)
-      pick({ ...picked, text: text.trim() });
+    const words = text.trim();
+    if (words === picked.text) {
+      asking.current = undefined;
+      ahead([], () => {});
+    } else if (words === "" || (shows.begun && !composing && asking.current === undefined))
+      ask(words);
   };
   useEffect(() => {
-    if (find.trim() === picked.text) return;
-    const later = setTimeout(() => pick({ ...picked, text: find.trim() }), atOnce ? 0 : 250);
+    asking.current = undefined;
+  }, [picked]);
+  useEffect(() => {
+    if (words === picked.text || words === asking.current) return;
+    const waits = atOnce && asking.current === undefined ? 0 : FIND_WAITS;
+    const later = setTimeout(() => ask(words), waits);
     return () => clearTimeout(later);
-  }, [find, picked, atOnce]);
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- `ask` is of `picked`, and asks in the order now shown
+  }, [words, picked, atOnce]);
   return {
     ...shows,
+    // Until the words typed are the ones shown, nobody can press what acts on the ones before.
+    foundWaits: shows.foundWaits || words !== picked.text,
+    clear: words === picked.text ? shows.clear : undefined,
     ref,
     picked,
     find,
@@ -147,6 +172,12 @@ export function DownloadsList({
   const clearing = useClearing(picked);
   const total = shows.counts[picked.chip];
   const { coming } = shows;
+  // What a chip, site or time picked now goes with: the words in the box, shown yet or not.
+  const typed = { ...picked, text: shows.find.trim() };
+  const onPick = (to: Picked) => {
+    if (to.text !== typed.text) shows.setFind(to.text);
+    pick(to);
+  };
   // Said as of now, not told as it moves: a screen reader would read out every step.
   const soFar =
     coming === undefined
@@ -169,11 +200,8 @@ export function DownloadsList({
       className="@container/list flex min-h-fit flex-1 flex-col"
     >
       <DownloadsBar
-        picked={picked}
-        onPick={(to) => {
-          if (to.text !== picked.text) shows.setFind(to.text);
-          pick(to);
-        }}
+        picked={typed}
+        onPick={onPick}
         find={shows.find}
         onFind={shows.onFind}
         counts={shows.counts}
@@ -201,8 +229,8 @@ export function DownloadsList({
         queue={s.queue}
       />
       <PickedLine
-        picked={picked}
-        onPick={pick}
+        picked={typed}
+        onPick={onPick}
         hidden={shows.hidden}
         wide={table}
         unread={list.bulk && shows.more && list.rows.every((r) => isPicked(list.sel, r))}

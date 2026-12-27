@@ -6637,6 +6637,12 @@ export const makeFront = (deps: {
         const startOver = (from: number) => {
           // Before this start over's own cursors move it on.
           endedSince = cursorAt;
+          const sendingAll = (xs: Effect.Success<typeof snapshot>) =>
+            sending(
+              xs.map((x) => ({ m: { ...("ref" in x ? x : { ref: x }), left: false }, seq: from })),
+            );
+          // The finished part's rows and their actions are of one view, as `naming`'s are, so that
+          // thousands are looked through once.
           return Stream.concat(
             Stream.fromEffect(
               Effect.andThen(
@@ -6652,19 +6658,21 @@ export const makeFront = (deps: {
             Stream.concat(
               fields?.length === 0 && of["_tag"] === "task"
                 ? naming(from)
-                : Stream.concat(
-                    Stream.unwrap(
-                      Effect.map(snapshot, (xs) =>
-                        sending(
-                          xs.map((x) => ({
-                            m: { ...("ref" in x ? x : { ref: x }), left: false },
-                            seq: from,
-                          })),
-                        ),
+                : where?.finishedRow === true
+                  ? Stream.unwrap(
+                      Effect.map(
+                        deps.snapshot(Effect.all([snapshot, actionsNow])).pipe(working),
+                        ([xs, now]) =>
+                          Stream.concat(
+                            sendingAll(xs),
+                            Stream.fromIterableEffect(tellActions(now, from)),
+                          ),
                       ),
+                    )
+                  : Stream.concat(
+                      Stream.unwrap(Effect.map(snapshot, sendingAll)),
+                      actionsEvent(from),
                     ),
-                    actionsEvent(from),
-                  ),
               Stream.fromEffect(encode(WatchEvent, { _tag: "live", cursor: cursor(from) })),
             ),
           );

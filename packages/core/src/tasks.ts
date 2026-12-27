@@ -15225,7 +15225,46 @@ export const makeTasks = (
               ))
           );
         });
+      // Whether what a task says of itself has the text.
+      const has = (h: string | null | undefined) => h?.toLowerCase().includes(text!) === true;
+      const saysIt = (t: LightFacts) => {
+        const said = words!.get(t.id);
+        if (has(said?.title) || has(said?.by)) return true;
+        const site = siteOfTask(t);
+        if (site !== undefined && has(siteName(site))) return true;
+        if (meant(text!, [t.item_id, said?.url, said?.link], t.id)) return true;
+        // A search is named by its words (`taskNameOf`), which its link writes otherwise.
+        return said?.url !== undefined && has(sites().rules.wordsOf(said.url));
+      };
+      // Whether the title of a list above a task has it: a channel's, for a video of one of its
+      // tabs.
+      const saidAbove = (id: string) =>
+        Effect.gen(function* () {
+          const read: Array<string> = [];
+          let above = false;
+          for (
+            let up = parents!.get(id);
+            up !== undefined && !above;
+            up = yield* lists.parentOf(up)
+          ) {
+            const known = titled.get(up);
+            if (known !== undefined) {
+              above = known;
+              break;
+            }
+            read.push(up);
+            const head = yield* taskRow(up);
+            if (head === undefined) continue;
+            const title = (yield* summaryOfTask(head, parse<SiteOffer>(head.offer)))?.title;
+            above = title === undefined ? meant(text!, [inputUrl(head)]) : has(title);
+          }
+          for (const x of read) titled.set(x, above);
+          return above;
+        });
       for (const t of found) {
+        // Its own words first: they are read already and leave few of thousands.
+        const said = text === undefined || saysIt(t);
+        if (!said && !parents!.has(t.id)) continue;
         // Where its place isn't known yet it takes a record, milliseconds each, so of those
         // a text is looked for in, as while a start's thousands still load, only its matches.
         const late =
@@ -15258,42 +15297,9 @@ export const makeTasks = (
           const site = siteOfTask(t);
           if (site === undefined || !siteKeys.has(site)) continue;
         }
-        // Text, then kind, each read only when asked: the title and the
-        // plan cost more than the row's own fields.
-        if (text !== undefined) {
-          const has = (h: string | null | undefined) => h?.toLowerCase().includes(text) === true;
-          const matches = function* () {
-            const site = siteOfTask(t);
-            const said = words!.get(t.id);
-            if (meant(text, [t.item_id, said?.url, said?.link], t.id)) return true;
-            if (site !== undefined && has(siteName(site))) return true;
-            if (has(said?.title) || has(said?.by)) return true;
-            // A search is named by its words (`taskNameOf`), which its link writes otherwise.
-            if (said?.url !== undefined && has(sites().rules.wordsOf(said.url))) return true;
-            // The lists above it: a channel's, for a video of one of its tabs.
-            const read: Array<string> = [];
-            let above = false;
-            for (
-              let up = parents!.get(t.id);
-              up !== undefined && !above;
-              up = yield* lists.parentOf(up)
-            ) {
-              const known = titled.get(up);
-              if (known !== undefined) {
-                above = known;
-                break;
-              }
-              read.push(up);
-              const head = yield* taskRow(up);
-              if (head === undefined) continue;
-              const title = (yield* summaryOfTask(head, parse<SiteOffer>(head.offer)))?.title;
-              above = title === undefined ? meant(text, [inputUrl(head)]) : has(title);
-            }
-            for (const id of read) titled.set(id, above);
-            return above;
-          };
-          if (!(yield* Effect.gen(matches))) continue;
-        }
+        // The lists above, then its kind, each read only when asked: a list's title and the plan
+        // cost more than the row's own fields.
+        if (!said && !(yield* saidAbove(t.id))) continue;
         if (late && !(yield* standsIn(t))) continue;
         if (w.kind !== undefined) {
           const kind = yield* kindOfTask(t, a, kinds);
