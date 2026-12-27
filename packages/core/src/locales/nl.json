@@ -88,7 +88,7 @@
     },
     "v1_2_1": {
       "agents-ask-you_lead": "Agents vragen het jou.",
-      "agents-ask-you": "Een AI-agent die met Arroxy is verbonden, kan niet kiezen welke programma's Arroxy gebruikt. In plaats daarvan laat de agent je de opdracht zien, en jij beslist.",
+      "agents-ask-you": "Een AI-agent die met Arroxy is verbonden, kan niet zelf kiezen welke programma's Arroxy gebruikt. De agent vraagt het je eerst of laat je de opdracht zien, en jij beslist.",
       "care-with-files_lead": "Zorgvuldiger met bestanden.",
       "care-with-files": "Arroxy let er strenger op welke bestanden het opent en converteert, en een bestand dat iets op je computer zou kunnen starten, krijgt .download achter de naam.",
       "commands-paste-anywhere": "In Windows werken opdrachten die Arroxy je laat zien om te kopiëren nu ook in Opdrachtprompt.",
@@ -141,6 +141,34 @@
       "proxy-offer_lead": "Kun je een site niet bereiken? Gebruik de proxy die je al hebt draaien.",
       "proxy-offer": "Als een site niet antwoordt en er op je computer een proxy-app draait, biedt Arroxy die bij de download aan. Met één klik probeert Arroxy de site via die proxy, en het schakelt alleen over als de site antwoordt.",
       "agents-ask-before-proxy": "Een AI-agent vraagt het je eerst voordat die verandert hoe Arroxy verbinding maakt, bijvoorbeeld via een proxy."
+    },
+    "v1_3_1": {
+      "agent-uses-found-tool": "Een AI-agent kan Arroxy nu laten overschakelen op een exemplaar van yt-dlp, gallery-dl of FFmpeg dat op je computer is gevonden, zodra jij ja zegt tegen dat exemplaar. Kan de app van de agent je de vraag van Arroxy niet tonen, dan kies je het exemplaar zelf in Instellingen.",
+      "clip-picture-in-step": "Bij een deel dat uit een video is geknipt, loopt het beeld niet meer seconden voor op het geluid, zoals bij sommige sites kon gebeuren.",
+      "cookies-file-help": "Waar een aanmelding uit een cookies.txt-bestand kan komen, legt Arroxy nu uit hoe je aan zo'n bestand komt en hoe je het voor YouTube geldig houdt.",
+      "cut-text-times": "Ondertiteling of een transcript dat met “Opnieuw proberen” wordt toegevoegd aan een video waarin is geknipt, heeft nu de tijden van de geknipte video, niet die van de hele video.",
+      "explore-ad-boxes": "Advertenties blokkeren in Verkennen verbergt nu ook de lege vakken die ze op een pagina achterlaten. Na deze update kan het tot een week duren voordat dat begint.",
+      "filters-keep-sound": "Een filter op taal slaat geen video meer op zonder de audio. Bij de download staat nu dat je filters die weglaten.",
+      "hourly-update-look": "Arroxy zoekt nu elk uur naar een nieuwere versie van zichzelf in plaats van één keer per dag, en meteen als je “Updates en hulpprogramma's” opent. Onder “Up-to-date” staat wanneer het voor het laatst heeft gekeken.",
+      "login-switched-off": "In Instellingen zie je nu of Arroxy bij het inloggen zou moeten openen maar in de instellingen van je systeem zelf is uitgeschakeld, en hoe je het weer inschakelt.",
+      "network-folder": "Als een netwerkmap niet antwoordt, openen de details van je andere downloads toch meteen. Een gedownload bestand dat je naar een netwerkmap verplaatst, wordt daar gevonden, ook als je het bestand van een andere download uit die map had verwijderd.",
+      "own-files-left-alone": "Een gedownloade film die je precies op de plek van een verwijderde film zet, wordt niet meer voor die andere download aangezien. En een bestand dat je al had, blijft staan waar het staat als een schijf na een herstart fouten blijft geven.",
+      "picks-in-sight": "Als je in Downloads een afspeellijst inklapt, of een rij met downloads die om dezelfde reden zijn mislukt, worden de losse downloads die je daarin had aangevinkt nu uitgevinkt. Zo neemt de volgende actie ze niet ongezien mee.",
+      "portable-to-installed": "In Windows biedt de draagbare versie nu twee manieren om een nieuwere Arroxy te krijgen: overstappen op de geïnstalleerde versie, die zichzelf bijwerkt, of het nieuwe bestand downloaden.",
+      "refused-subtitles": "Ondertiteling die een site blijft weigeren, houdt een video niet meer voorgoed op en kost je ook de andere talen niet meer. Na een paar minuten komt de video met de ondertiteling die de site wel geeft, en Arroxy zegt welke ontbreekt, met een knop om die opnieuw te proberen.",
+      "remove-finished-goes": "Met “Voltooide downloads verwijderen” aan verdwijnen nu ook downloads uit de lijst waarvan de meldingen alleen bevestigen wat je hebt gekozen, zoals een conversie. Een download met een probleem blijft staan.",
+      "speed-limit-shared": "Eén snelheidslimiet geldt nu voor alle downloads samen: één download alleen kan die helemaal gebruiken, en een nieuwe limiet werkt binnen enkele seconden door in lopende downloads, zonder ze opnieuw te starten. Sommige streams, en een eigen yt-dlp of gallery-dl, houden zich er misschien niet aan.",
+      "sponsorblock-by-hash": "Als SponsorBlock aanstaat, krijgt de server ervan niet meer te horen welke video je downloadt: Arroxy vraagt gegevens over een groep video's op en haalt die van jou er zelf uit.",
+      "subtitles-spoken": "Staat de ondertiteling op jouw taal ingesteld, maar is die er niet, dan krijg je nu ondertiteling in de taal die in de video wordt gesproken. Wil je alleen die, kies dan de nieuwe keuze “De gesproken taal”.",
+      "table-last-orders": "De tabel in Downloads sorteert ook op status, map en voortgang. Voor de voortgang is er een kolom die je kunt aanzetten.",
+      "title-language_lead": "YouTube-titels in jouw taal.",
+      "title-language": "Als je kiest uit een afspeellijst, kanaal of zoekopdracht van YouTube, zie je de titels die uploaders hebben geschreven in de taal waarin je Arroxy gebruikt, of in een andere die je kiest in Instellingen. Bestanden houden de oorspronkelijke titel.",
+      "transcript_lead": "Lees wat er in een video wordt gezegd.",
+      "transcript": "Een voltooide video- of audiodownload heeft nu een tabblad “Transcript”: klik op “Het transcript ophalen”, en Arroxy bewaart de tekst van de ondertiteling op de site, met tijdcodes, zonder de video opnieuw te downloaden. Je kunt er woorden in zoeken, de tekst kopiëren of opslaan als tekst of ondertiteling. Terwijl Arroxy de tekst ophaalt, zie je dat in een regel boven aan Downloads, en daar kun je het ook stoppen.",
+      "trash-true-reason": "Als het bestand van een voltooide download niet naar de Prullenbak kan, geeft Arroxy nu de echte reden, zoals een te lang pad, voordat het vraagt of het definitief mag worden verwijderd.",
+      "usage-file-type": "Gebruiksrapporten kunnen nu ook het type vermelden van andere bestanden die je hebt gedownload, zoals ZIP of PDF, nooit hun naam. Je kunt ze uitzetten in Instellingen.",
+      "window-opens-first_lead": "Minder wachten op een lange lijst.",
+      "window-opens-first": "Het venster toont nu je eerste downloads terwijl de rest nog wordt geladen, in plaats van op allemaal te wachten. Een regel onderaan laat zien hoeveel er al zijn geladen."
     }
   }
 }

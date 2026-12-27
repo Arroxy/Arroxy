@@ -488,14 +488,13 @@
       "back": "Saved # {videos / tracks / posts / items}"
     },
     "notice.list_not_walked": {
-      "hash": "64e8d15d2dc71ff5",
-      "meaning": "a06ba5461c144e3e",
+      "hash": "af06e874b1bef398",
+      "meaning": "079ecd5ca3cbb923",
       "terms": {
         "list": "清單"
       },
       "review": "ok",
-      "back": "It contains a list that was not expanded.",
-      "polished": true
+      "back": "It contains one list that wasn't read."
     },
     "notice.sites_refused": {
       "hash": "9a01e0d262dea8dc",
@@ -667,8 +666,8 @@
       "back": "The item of the list itself has no {kind, select, as_served {media} video {video} audio {audio} picture {picture} images {image} documents {document} files {file} subtitles {subtitle} transcript {audio} other {{kind}}} part"
     },
     "notice.extra_not_made": {
-      "hash": "db0796560962210a",
-      "meaning": "6ff8087eac18c589",
+      "hash": "fd6cd7ccc36787cf",
+      "meaning": "f11b7dfb7038bd01",
       "terms": {
         "download": "下載",
         "playlist": "播放清單",
@@ -679,7 +678,7 @@
         "description": "說明"
       },
       "review": "ok",
-      "back": "No download content was produced / No subtitles were produced / No thumbnail was produced / No description was produced / No info file was produced / No transcript was produced / Lyrics not added / The list's own files were not produced / No playlist file was produced"
+      "back": "No downloaded content, subtitles, subtitles in {language}, thumbnail, description, info file, transcript, list's own files or playlist file was produced. No lyrics were added. Other: {output}."
     },
     "notice.name_taken": {
       "hash": "aa344888d48e171f",
@@ -780,13 +779,13 @@
       "polished": true
     },
     "notice.segments_missing": {
-      "hash": "123f15be6da5dce1",
-      "meaning": "b7b3c32c4ca0fa5f",
+      "hash": "3b6c664b2406d4b0",
+      "meaning": "0a217f03c1d15960",
       "terms": {
         "segment": "片段"
       },
       "review": "ok",
-      "back": "Finished without trimming: no SponsorBlock segments."
+      "back": "There were no SponsorBlock segments, so no content was cut or marked."
     },
     "notice.subtitles_missing": {
       "hash": "7d4bc9d9293bfa9b",
@@ -1131,8 +1130,8 @@
       "back": "No subscriptions remain. Arroxy will still start at login."
     },
     "notice.usage_reports_unanswered": {
-      "hash": "60ce6c7477df301b",
-      "meaning": "cd1dbac653012b64",
+      "hash": "c367257bf76ca841",
+      "meaning": "16a637af6baaec5d",
       "terms": {
         "download": "下載",
         "sign-in": "登入",
@@ -1148,8 +1147,7 @@
         "usage reports": "使用情況報告"
       },
       "review": "ok",
-      "back": "Allow anonymous usage reports to be sent? Arroxy sends its version, the way and time it was installed, your system and language, how often downloads succeed on each site, the reasons some downloads failed and whether you were logged in to that site at the time, and whether preparing its tools went s",
-      "polished": true
+      "back": "Would you allow anonymous usage reports? Arroxy sends version, install method and time, system and language, success rates by site, some failure reasons and whether you were signed in at the time, and whether its tools were set up smoothly. Usage is reported by name only: features and buttons used i"
     },
     "notice.feedback_ask": {
       "hash": "4e3b3da2d51f69da",
@@ -1169,8 +1167,8 @@
       "polished": true
     },
     "notice.usage_reports_on": {
-      "hash": "e7fc14b678973380",
-      "meaning": "be09c1ed4cf93b3d",
+      "hash": "0f3a0ddae8c9f0d8",
+      "meaning": "9576e1bf3a906ce5",
       "terms": {
         "download": "下載",
         "sign-in": "登入",
@@ -1185,8 +1183,7 @@
         "usage reports": "使用情況報告"
       },
       "review": "ok",
-      "back": "Anonymous usage reports are turned on. Arroxy sends its version, the way and time it was installed, your system and language, how often downloads succeed on each site, the reasons some downloads failed and whether you were logged in to that site at the time, and whether preparing its tools went smoo",
-      "polished": true
+      "back": "Anonymous reporting is on. Arroxy sends version, installation method and time, your system and language, each site's download success frequency, why some failed and whether you were signed in then, and whether its tools were prepared without trouble. It sends usage by name only: features and buttons"
     },
     "notice.profile_removed_active": {
       "hash": "16822590e67f945d",
@@ -1257,10 +1254,10 @@
       "polished": true
     },
     "notice.updated": {
-      "hash": "4f6c61d916e656ce",
-      "meaning": "2e6d6b5bb85b411d",
+      "hash": "16b93e2767860801",
+      "meaning": "7ad0f414c7e52e5f",
       "review": "ok",
-      "back": "Arroxy {version} installed."
+      "back": "You're now using Arroxy {version}."
     },
     "notice.welcome": {
       "hash": "368cdeac8169ccc8",
@@ -1269,10 +1266,10 @@
       "back": "This device hasn't completed first start."
     },
     "notice.updated_asks": {
-      "hash": "3a1c18d68e1e7075",
-      "meaning": "6430364b3b0ded80",
+      "hash": "18b6eb48026a90a9",
+      "meaning": "c5bd0aeabaa102dd",
       "review": "ok",
-      "back": "Arroxy {version} has been installed. Your content in the old Arroxy has not yet been migrated. Choose what to migrate or start entirely anew."
+      "back": "You're now on Arroxy {version}. Your content in the previous Arroxy hasn't been migrated. Select the items to migrate or begin anew."
     },
     "notice.feedback_sent": {
       "hash": "43cff6ff1673f347",
@@ -1333,13 +1330,13 @@
       "back": "Couldn't install {tool}: Arroxy can't download it and will keep retrying. If you're connected to the internet, you may need a VPN or proxy. Turn on its system proxy or TUN mode, or configure a proxy in Arroxy's settings."
     },
     "notice.subtitle_tracks_gone": {
-      "hash": "817b7963a267c590",
-      "meaning": "f43b0c1c6107a757",
+      "hash": "bb58254887af38f0",
+      "meaning": "b06c9eed60d1b7ae",
       "terms": {
         "subtitle track": "字幕軌"
       },
       "review": "ok",
-      "back": "Some subtitle tracks you chose are no longer on the site: {tracks}."
+      "back": "Some subtitle tracks you selected weren't supplied by the site: {tracks}."
     },
     "notice.only_dubbed_sound": {
       "hash": "450454a9f062910e",
@@ -1582,13 +1579,10 @@
       "back": "This item has no {kind, select, as_served {media} video {video} audio {audio} picture {picture} images {image} documents {document} files {file} subtitles {subtitle} transcript {audio} other {{kind}}} part"
     },
     "failure.filtered_out": {
-      "hash": "448f23f26bb345a1",
-      "meaning": "93b2a234cfb1e2a1",
-      "terms": {
-        "part": "部分"
-      },
+      "hash": "8e3d8a5cf2e4fd51",
+      "meaning": "37a8cb96a1653f99",
       "review": "ok",
-      "back": "Filters excluded all of its parts"
+      "back": "Left out by the filter criteria."
     },
     "failure.gone": {
       "hash": "868f2b0d41741ac3",
@@ -1907,13 +1901,13 @@
       "back": "Your copy of {tool} isn’t at {path}"
     },
     "failure.subtitle_tracks_gone": {
-      "hash": "3a09d5c966f58a35",
-      "meaning": "74bcbfe3755b064e",
+      "hash": "1b02691afdad4cf3",
+      "meaning": "263dc6e84f0a9192",
       "terms": {
         "subtitle track": "字幕軌"
       },
       "review": "ok",
-      "back": "The subtitle tracks you picked have disappeared from the site: {tracks}"
+      "back": "The site did not provide the subtitle tracks you selected: {tracks}."
     },
     "extra_end.dropped": {
       "hash": "27126c7600cf5876",
@@ -2365,10 +2359,10 @@
       "back": "Download the remaining items"
     },
     "action.walk_again": {
-      "hash": "30af20a05720c797",
-      "meaning": "53737166a675193f",
+      "hash": "9ee4c8d439ec31bd",
+      "meaning": "e20086783c3e2e03",
       "review": "ok",
-      "back": "Read the list again"
+      "back": "Read the list again."
     },
     "action.take_kind": {
       "hash": "d357eedced70d93d",
@@ -3573,17 +3567,18 @@
       "back": "This version doesn't support signing in to {site}: it doesn't accept the cookies Arroxy uses to sign in."
     },
     "skip.not_located": {
-      "hash": "f6836f8b861c5deb",
-      "meaning": "104c8c3f9f49f15d",
+      "hash": "0fed8caee335f671",
+      "meaning": "f02777298a33cda9",
       "terms": {
         "download": "下載",
+        "list": "清單",
         "folder": "資料夾",
         "part": "部分",
         "answer": "回答",
         "drive": "磁碟機"
       },
       "review": "ok",
-      "back": "Could not find {path}: {why, select, not_found {none of the folders Arroxy searches contains it} offline {the drive it is on is not connected} folder_offline {one of the folders Arroxy searches did not respond} unreadable {{file} cannot be read} missing {there is no file at {file}} taken {{file} bel"
+      "back": "Can't find {path}. None of the folders Arroxy searched have it; its folder doesn't exist, so if you deleted it, remove the download from the list instead; its drive isn't connected; a searched folder didn't respond; couldn't read {file}; no file there at {file}; {file} belongs to a different downloa"
     },
     "skip.not_opened": {
       "hash": "c3a3d26dd896e061",
@@ -4264,14 +4259,14 @@
       "back": "This video has no subtitles"
     },
     "inactive.no_chapters": {
-      "hash": "375a384bedd3c18d",
-      "meaning": "cff84aebc13802b9",
+      "hash": "68152082be3183ca",
+      "meaning": "0e1634896c1ec5e5",
       "terms": {
         "video": "影片",
         "chapter": "章節"
       },
       "review": "ok",
-      "back": "This video has no chapters"
+      "back": "This video has under two chapters."
     },
     "inactive.not_covered": {
       "hash": "ceaf041e50bbddb9",
@@ -7688,14 +7683,13 @@
       "back": "The entire list"
     },
     "choice.subtitles.languages.auto": {
-      "hash": "49648047cd435eac",
-      "meaning": "6ec0f1c5b754ab92",
+      "hash": "fda28cb8f5e188e1",
+      "meaning": "6c1e0f9e2aeef620",
       "terms": {
-        "download": "下載",
         "language": "語言"
       },
       "review": "ok",
-      "back": "Same language as the download content"
+      "back": "Prefer your language, else the language of the original audio."
     },
     "choice.subtitles.sources.uploaded_first": {
       "hash": "0910a80af8f5a903",
@@ -8685,18 +8679,15 @@
       "back": "List items per lookup"
     },
     "setting.load_limitHint": {
-      "hash": "e0fce58b02bd55b3",
-      "meaning": "6279ac23f602d0db",
+      "hash": "9da157e774517e53",
+      "meaning": "26e67e5ea4d504f5",
       "terms": {
+        "download": "下載",
         "playlist": "播放清單",
-        "list": "清單",
-        "video": "影片",
-        "question": "提問"
+        "video": "影片"
       },
       "review": "ok",
-      "back": "The number of playlist videos shown or retrieved at once when asking a question or reading a list.",
-      "notes": "「每次顯示或讀取的影片數」 would read more naturally than 「顯示或取用」.",
-      "polished": true
+      "back": "How many playlist videos Arroxy looks up per batch and shows per batch when asking which to download."
     },
     "setting.speed_limit": {
       "hash": "6eb80fa5d195626e",
@@ -8708,16 +8699,15 @@
       "back": "Speed limit"
     },
     "setting.speed_limitHint": {
-      "hash": "b68104ba680077ca",
-      "meaning": "077fc0ffcff80b2a",
+      "hash": "4f8982950f189868",
+      "meaning": "0c5fb6e85c5f5b4f",
       "terms": {
         "download": "下載",
         "tool": "工具",
-        "update": "更新",
-        "limit": "限制"
+        "update": "更新"
       },
       "review": "ok",
-      "back": "The speed available to each download is the limit value divided by “Simultaneous downloads”. Updates of Arroxy and its tools aren't subject to this limit."
+      "back": "All downloads share this limit; when there is only one download, it can use the full bandwidth the limit allows. Updates of Arroxy and its tools are not bound by the limit."
     },
     "setting.route": {
       "hash": "26684e811ee1f87f",
@@ -8856,14 +8846,15 @@
       "back": "Remove completed downloads."
     },
     "setting.remove_doneHint": {
-      "hash": "6de94007a708972c",
-      "meaning": "8771bd9e4eca89d1",
+      "hash": "6da6673da22a2056",
+      "meaning": "5e86c3ddf4624aad",
       "terms": {
         "download": "下載",
+        "playlist": "播放清單",
         "Downloads": "下載"
       },
       "review": "ok",
-      "back": "Removes the download from Downloads 5 seconds after completion. The files are kept."
+      "back": "Downloads finished after this is enabled are removed from Downloads five seconds after they finish, with their files kept. The playlist row itself stays, as do downloads that ended with a problem."
     },
     "setting.related_videos": {
       "hash": "ddf02a37f27763d3",
@@ -8893,8 +8884,8 @@
       "back": "Send anonymous usage reports."
     },
     "setting.usage_reportsHint": {
-      "hash": "7b5774516be9a043",
-      "meaning": "33438fb926a14a20",
+      "hash": "a86b7a3476a3e65c",
+      "meaning": "18b8c81b9eb862f4",
       "terms": {
         "download": "下載",
         "sign-in": "登入",
@@ -8908,12 +8899,11 @@
         "command line": "命令列"
       },
       "review": "ok",
-      "back": "Arroxy sends its version, the way and time it was installed, your system and language, how often downloads succeed on each site, the reasons some downloads failed and whether you were logged in to that site at the time, and whether preparing its tools went smoothly. It also sends how it is used, but",
-      "polished": true
+      "back": "Arroxy reports version, installation method and time, your system and language, download success frequency per site, some failure reasons and whether you were signed in there, and whether tool setup went well. It also reports usage by name only: features and buttons used including CLI and agent apps"
     },
     "setting.usage_reportsUnanswered": {
-      "hash": "3b548af11714494c",
-      "meaning": "db7a0be79803b33d",
+      "hash": "e862d968d5825539",
+      "meaning": "d56b792918aa917a",
       "terms": {
         "download": "下載",
         "sign-in": "登入",
@@ -8927,8 +8917,7 @@
         "command line": "命令列"
       },
       "review": "ok",
-      "back": "Not answered yet, so nothing is sent. Arroxy sends its version, the way and time it was installed, your system and language, how often downloads succeed on each site, the reasons some downloads failed and whether you were logged in to that site at the time, and whether preparing its tools went smoot",
-      "polished": true
+      "back": "There is no answer yet, so nothing is sent. Arroxy reports its version, install method and time, your system and language, success frequency per site, some reasons for failure and whether you were signed in, and whether tool preparation went well. It also reports usage by name only: features and but"
     },
     "setting.incoming_port": {
       "hash": "a4bc6e17cb7e7d2f",
@@ -12930,7 +12919,7 @@
       "back": "another # downloads, size not yet known"
     },
     "value.UpdateCheck.unanswered": {
-      "hash": "6b983dfb054e9dee",
+      "hash": "47bc6e647f52ecf8",
       "meaning": "4429b00a508cb56b",
       "terms": {
         "proxy": "Proxy",
@@ -13476,8 +13465,8 @@
       "back": "(Profile {profiles} has its own setting / # profiles have their own settings: {profiles})"
     },
     "notice.usage_reports_uses_unanswered": {
-      "hash": "9f24625bc0e80c8a",
-      "meaning": "1de8ca2e087d14f7",
+      "hash": "acae07d2ab4a3262",
+      "meaning": "2b86501c0e8bef46",
       "terms": {
         "download": "下載",
         "sign-in": "登入",
@@ -13492,8 +13481,7 @@
         "usage reports": "使用情況報告"
       },
       "review": "ok",
-      "back": "The usage reports now contain more. Still allow them to be sent? Arroxy sends its version, the way and time it was installed, your system and language, how often downloads succeed on each site, the reasons some downloads failed and whether you were logged in to that site at the time, and whether pre",
-      "polished": true
+      "back": "Usage reports contain more now. Still allow them? Arroxy reports version, install method and time, system and language, site-by-site success rates, some failure reasons and whether you were signed in, and whether tool setup went well. It reports usage by name only: the features and buttons used incl"
     },
     "cli.follow.reportsNotice": {
       "hash": "930e282a9340443b",
@@ -14480,17 +14468,17 @@
       "back": "Could not delete {path}"
     },
     "skip.goes_for_good": {
-      "hash": "8c407945334852e9",
-      "meaning": "2d43ae6c09f1a9cd",
+      "hash": "f8ac6d6163e0a5e7",
+      "meaning": "86ec558a3be17fef",
       "terms": {
         "folder": "資料夾",
         "drive": "磁碟機"
       },
       "review": "ok",
-      "back": "If you go on, {path} will be permanently deleted: the trash doesn't accept files from the folder it is in / the file is too big to fit in the trash of its drive"
+      "back": "If you go on, {path} will be permanently erased. Its folder's files aren't accepted by the trash, the drive's trash was switched off, the file can't fit in the drive's trash, its path is too long for the trash, a name along the path ends with a full stop or space that the trash can't handle, or {why"
     },
     "cli.tree.forGoodAsk": {
-      "hash": "20a6b74768a4b73c",
+      "hash": "153d2c035ece3b26",
       "meaning": "cd9ea58393e0bcaa",
       "review": "ok",
       "back": "Permanently delete {count, plural, =1 {this file} other {these # files}}? The deletion cannot be undone."
@@ -14801,16 +14789,14 @@
       "back": "a speed greater than 0, for example 5M or 500K, or use none for unlimited speed"
     },
     "cli.tree.speedLimitLater": {
-      "hash": "31c555645a5f44de",
-      "meaning": "54e1a6408238e763",
+      "hash": "fa70364a273d33d6",
+      "meaning": "9972da62699b3157",
       "terms": {
         "download": "下載",
-        "link": "連結",
         "limit": "限制"
       },
       "review": "ok",
-      "back": "{why, select, begins_again {The new speed limit will take effect the next time this download starts: changing it now may make the file download from the beginning} looked_up_again {The new speed limit will take effect the next time this download starts: its link needs to be looked up again} other {T",
-      "notes": "Smooth the word order around the download’s next start and use ‘請求’ for a network request."
+      "back": "The new speed cap applies the next time this download starts. The downloading program cannot change speeds while running."
     },
     "cli.tree.speedLimitOfAdd": {
       "hash": "c5d67f5c351b4f63",
@@ -15051,8 +15037,8 @@
       "back": "Downloads list ({count, number})"
     },
     "reset.hint.settings": {
-      "hash": "e039be6106d87744",
-      "meaning": "a7106bb1e2585f38",
+      "hash": "c5ce056fe832d84b",
+      "meaning": "537a1b96371b859c",
       "terms": {
         "profile": "預設集",
         "choice": "選項",
@@ -15061,7 +15047,7 @@
         "usage reports": "使用情況報告"
       },
       "review": "ok",
-      "back": "Settings and built-in profiles return to Arroxy's initial state. Your folders, proxy, usage reports choice, and “Open Arroxy when you log in” are kept. This cannot be undone."
+      "back": "Settings and built-in presets return to their starting state in Arroxy. Your folders, proxy, Always use the same preset, reporting choice and Open Arroxy at sign-in stay. There's no undo."
     },
     "reset.hint.profiles": {
       "hash": "c67db53d6e90435d",
@@ -15373,15 +15359,6 @@
       "review": "ok",
       "back": "There are no subtitles in the same language as the original speech"
     },
-    "action.make_transcript": {
-      "hash": "df329748f4cecc06",
-      "meaning": "6a49dfe0f1b9ab3f",
-      "terms": {
-        "transcript": "轉錄稿"
-      },
-      "review": "ok",
-      "back": "Produce a transcript"
-    },
     "action.get_lyrics": {
       "hash": "f82baf86660e78e7",
       "meaning": "61aeb064c726f8ae",
@@ -15499,15 +15476,6 @@
       "meaning": "e06e709ef359ce33",
       "review": "ok",
       "back": "Lyrics"
-    },
-    "value.ChoiceKey.transcript.keep": {
-      "hash": "28086ff7ce400b13",
-      "meaning": "98ab8b9438054eef",
-      "terms": {
-        "transcript": "轉錄稿"
-      },
-      "review": "ok",
-      "back": "Retain a transcript to be searched"
     },
     "value.ChoiceAlso.extras.lyrics": {
       "hash": "c10b950ad0a2d23d",
@@ -16503,6 +16471,286 @@
       },
       "review": "ok",
       "back": "Has been saved as {name}: your computer will execute the programs in this folder. If you trust this file, please remove .download from the file name."
+    },
+    "shell.dialog.installTitle": {
+      "hash": "430382d383806a06",
+      "meaning": "7e9319c1be298553",
+      "review": "ok",
+      "back": "Would you like to install Arroxy right away?"
+    },
+    "shell.dialog.notInstalledTitle": {
+      "hash": "1e175c223cb12930",
+      "meaning": "c82e19b7e960b8c0",
+      "review": "ok",
+      "back": "Couldn't complete the installation of Arroxy."
+    },
+    "shell.dialog.notInstalled": {
+      "hash": "5861f43f9b2d54a6",
+      "meaning": "572656206b197ce3",
+      "terms": {
+        "download": "下載",
+        "sign-in": "登入"
+      },
+      "review": "ok",
+      "back": "The installer didn't finish or was blocked by Windows. You are still using the portable edition, and your settings, sign-ins and downloads remain."
+    },
+    "notice.file_saved": {
+      "hash": "cf122413bc0cf478",
+      "meaning": "87fbcae2664cb52b",
+      "review": "ok",
+      "back": "Written as {path}."
+    },
+    "notice.subtitle_tracks_missing": {
+      "hash": "746265f38ad34995",
+      "meaning": "9f0d26792529ce03",
+      "terms": {
+        "subtitles": "字幕"
+      },
+      "review": "ok",
+      "back": "Missing subtitles: {tracks}."
+    },
+    "action.get_transcript": {
+      "hash": "3b16936f90be4378",
+      "meaning": "2dc9749088ff63d3",
+      "terms": {
+        "transcript": "轉錄稿"
+      },
+      "review": "ok",
+      "back": "Fetch the transcript."
+    },
+    "action.stop_transcript": {
+      "hash": "1684a5456976fae6",
+      "meaning": "131007cb9c544e6d",
+      "terms": {
+        "transcript": "轉錄稿"
+      },
+      "review": "ok",
+      "back": "Stop retrieving the transcript."
+    },
+    "action.stop_text": {
+      "hash": "0e116fc2690cf93c",
+      "meaning": "3f1c34ea281546ad",
+      "terms": {
+        "transcript": "轉錄稿"
+      },
+      "review": "ok",
+      "back": "Stop fetching all transcripts."
+    },
+    "action.save_transcript": {
+      "hash": "bf5db7b0bd2faf2a",
+      "meaning": "911c2c5eb080bb94",
+      "terms": {
+        "transcript": "轉錄稿"
+      },
+      "review": "ok",
+      "back": "Export the transcript to a file."
+    },
+    "action.look_for_update": {
+      "hash": "9204fa446ff12886",
+      "meaning": "a3df792dfa220924",
+      "terms": {
+        "update": "更新"
+      },
+      "review": "ok",
+      "back": "Look for updates."
+    },
+    "action.restart_to_install": {
+      "hash": "bb5a5ca13b26ecfe",
+      "meaning": "67b1f1314b4dc511",
+      "review": "ok",
+      "back": "Restart for installation."
+    },
+    "action.switch_to_installed": {
+      "hash": "c89387f5f5befd87",
+      "meaning": "b8e4c80c6dd613d3",
+      "review": "ok",
+      "back": "Move to the installed edition."
+    },
+    "action.download_new_file": {
+      "hash": "737a782301a34357",
+      "meaning": "fca8abc7710de59c",
+      "terms": {
+        "download": "下載"
+      },
+      "review": "ok",
+      "back": "Download a new file."
+    },
+    "skip.not_saved": {
+      "hash": "eed18c25a5c7c03d",
+      "meaning": "f7efa181a51907ab",
+      "terms": {
+        "download": "下載",
+        "transcript": "轉錄稿",
+        "folder": "資料夾",
+        "drive": "磁碟機"
+      },
+      "review": "ok",
+      "back": "Wasn't saved. No such transcript for this download, its drive is disconnected, the filename exceeds the folder's limit, its folder couldn't be written to, or {why}."
+    },
+    "problem.transcript_never_atomic": {
+      "hash": "c9d4c9914f3eb317",
+      "meaning": "310a5e256ec94e47",
+      "terms": {
+        "transcript": "轉錄稿",
+        "part": "部分"
+      },
+      "review": "ok",
+      "back": "A transcript can't go into an all-or-nothing atomic change. Site retrieval and exporting to a file can't be undone."
+    },
+    "inactive.no_segment_types": {
+      "hash": "c866cd5a18b693f2",
+      "meaning": "29da9acd963778b7",
+      "terms": {
+        "segment": "片段"
+      },
+      "review": "ok",
+      "back": "Used only when a sponsor segment category has been selected."
+    },
+    "if_stopped.getting_text": {
+      "hash": "1948d120a86a42e5",
+      "meaning": "5a860be8a0bd6743",
+      "terms": {
+        "transcript": "轉錄稿",
+        "resume": "繼續"
+      },
+      "review": "ok",
+      "back": "Retrieval of # transcripts will stop and continue after the next launch."
+    },
+    "value.SubtitlesWhere.transcripts": {
+      "hash": "a65604756e6078f7",
+      "meaning": "fc4b313e6b953154",
+      "terms": {
+        "transcript": "轉錄稿"
+      },
+      "review": "ok",
+      "back": "Only inside Transcripts."
+    },
+    "value.ChoiceKey.extras.subtitleText": {
+      "hash": "faa8eaee22e3d184",
+      "meaning": "dd00c9eb2233f9b0",
+      "terms": {
+        "subtitles": "字幕",
+        "transcript": "轉錄稿"
+      },
+      "review": "ok",
+      "back": "Keep the subtitles only in Transcripts."
+    },
+    "value.UnsetMeaning.arroxys_language": {
+      "hash": "df657204fb40e31f",
+      "meaning": "e1c9c91232828f03",
+      "review": "ok",
+      "back": "Same as Arroxy."
+    },
+    "value.TranscriptMissing.too_large": {
+      "hash": "164deaf0d1fa75c1",
+      "meaning": "ad39a94528d152eb",
+      "review": "ok",
+      "back": "The subtitles are too large to read."
+    },
+    "value.TranscriptMissing.failed": {
+      "hash": "e4f24a9b1040e86b",
+      "meaning": "7a3563a53cb73dd7",
+      "review": "ok",
+      "back": "Could not fetch the captions."
+    },
+    "choice.subtitles.languages.spoken": {
+      "hash": "8fb0dd3161220af7",
+      "meaning": "b8e09908661f94e3",
+      "terms": {
+        "language": "語言"
+      },
+      "review": "ok",
+      "back": "The video's original audio language."
+    },
+    "setting.title_language": {
+      "hash": "be4e5619a018d414",
+      "meaning": "255ed31f5a57637b",
+      "terms": {
+        "language": "語言"
+      },
+      "review": "ok",
+      "back": "Language of titles."
+    },
+    "setting.title_languageHint": {
+      "hash": "960390d6c34b8acf",
+      "meaning": "03c82fa705cfcb4a",
+      "terms": {
+        "language": "語言"
+      },
+      "review": "ok",
+      "back": "YouTube titles appear in this language if the uploader translated them. Title filtering also uses these titles. File titles stay as originally written."
+    },
+    "cli.tree.updateChecked": {
+      "hash": "d931b3e171128980",
+      "meaning": "f3f08448478b92fc",
+      "review": "ok",
+      "back": "Previous check: {time}."
+    },
+    "cli.transcript.notDone": {
+      "hash": "88c828afcc885e83",
+      "meaning": "162379cd728eb39b",
+      "review": "ok",
+      "back": "{download} has no completed file yet, so its transcript can't be viewed"
+    },
+    "cli.transcript.none": {
+      "hash": "b893d4709a6c90a1",
+      "meaning": "745110cf889b7d3c",
+      "terms": {
+        "transcript": "轉錄稿"
+      },
+      "review": "ok",
+      "back": "There isn't a transcript yet."
+    },
+    "cli.transcript.getIt": {
+      "hash": "7907ed20668641fd",
+      "meaning": "1d45e760493469f7",
+      "review": "ok",
+      "back": "Retrieve from the site: {command}."
+    },
+    "cli.transcript.asking": {
+      "hash": "261e80721beda26e",
+      "meaning": "fbdc6ec1d601970c",
+      "review": "ok",
+      "back": "Requesting subtitles from the site…"
+    },
+    "cli.transcript.badTime": {
+      "hash": "64a6ee02bf83f621",
+      "meaning": "0abf01c2878eaf7f",
+      "review": "ok",
+      "back": "{flag} needs a point in time in the file, for example 1:30, 1:02:05 or 90, rather than {given}"
+    },
+    "cli.transcript.noLanguage": {
+      "hash": "f851917cb7d1dc33",
+      "meaning": "8dbed3c02b067dd9",
+      "terms": {
+        "transcript": "轉錄稿"
+      },
+      "review": "ok",
+      "back": "No transcript for {given}. Languages available: {languages}."
+    },
+    "cli.transcript.noMatch": {
+      "hash": "ac5c14988f248f0d",
+      "meaning": "7fd029fcf40b94e3",
+      "review": "ok",
+      "back": "These words can't be found in the transcript"
+    },
+    "cli.transcript.nothing": {
+      "hash": "97d2481e863f4722",
+      "meaning": "42c703604d3486a8",
+      "review": "ok",
+      "back": "No speech here."
+    },
+    "cli.report.updatePortable": {
+      "hash": "e8edacc4f7930a0b",
+      "meaning": "c50d114c2a53637a",
+      "terms": {
+        "download": "下載",
+        "folder": "資料夾",
+        "update": "更新",
+        "computer": "電腦"
+      },
+      "review": "ok",
+      "back": "Downloading: version {version} is being downloaded. Ready: version {version} has finished downloading; choose restart in Arroxy's window to install. Saved: Arroxy {version} is already in the Downloads folder of the computer running Arroxy; open the new file there, then delete the old one. Otherwise:"
     }
   },
   "renderer": {
@@ -17878,8 +18126,8 @@
       "back": "Here are two things the old Arroxy didn't have:"
     },
     "firstStart.reportsWhat": {
-      "hash": "90f429e2a50282f5",
-      "meaning": "452117a52afbd750",
+      "hash": "ce5d6ce8eb9d2b52",
+      "meaning": "e09d6b42721d49cd",
       "terms": {
         "download": "下載",
         "sign-in": "登入",
@@ -17895,8 +18143,7 @@
         "Downloads": "下載"
       },
       "review": "ok",
-      "back": "Arroxy sends its version, the way and time it was installed, your system and language, how often downloads succeed on each site, the reasons some downloads failed and whether you were logged in to that site at the time, and whether preparing its tools went smoothly. It also sends how it is used, but",
-      "polished": true
+      "back": "Arroxy sends its version, when and how it was installed, your system and language, how often downloads work on each site, why certain downloads fail and whether you were signed in to those sites then, and whether its tools were prepared successfully. It sends usage by name alone, including features "
     },
     "firstStart.fromEarlier": {
       "hash": "9b158df26fb73734",
@@ -19292,7 +19539,7 @@
       "back": "Started # downloads"
     },
     "add.line.label": {
-      "hash": "74bdadf167f226f9",
+      "hash": "958dae4826b176af",
       "meaning": "b03728f4eed0df00",
       "terms": {
         "download": "下載"
@@ -19305,15 +19552,6 @@
       "meaning": "254a56e82892d104",
       "review": "ok",
       "back": "Up to {n}p"
-    },
-    "add.line.subtitles": {
-      "hash": "1ae9ff0ad115e960",
-      "meaning": "ecd70a8f14dac4c6",
-      "terms": {
-        "subtitles": "字幕"
-      },
-      "review": "ok",
-      "back": "Subtitles: {languages}"
     },
     "add.line.noSubtitles": {
       "hash": "1d2a26a99b3d60e6",
@@ -20421,15 +20659,16 @@
       "back": "Copy each chapter to a separately numbered file and name and tag it with its chapter title. No quality will be lost."
     },
     "choices.rowHint.cover.shape": {
-      "hash": "c88a81399ff9d4da",
-      "meaning": "40a589181e1c5f49",
+      "hash": "cd6f4c217dc6f24a",
+      "meaning": "552d9d49570a7516",
       "terms": {
         "video": "影片",
+        "sound": "音訊",
         "thumbnail": "縮圖",
         "player": "播放器"
       },
       "review": "ok",
-      "back": "Players show music or podcast covers as squares; video thumbnails are wide, so black bars appear."
+      "back": "Players show music or podcast covers as squares; video thumbnails are landscape, so black bars appear. Applies to audio files, and needs Cover in the file turned on."
     },
     "choices.rowHint.convert.quality": {
       "hash": "25d7a6986e3b489b",
@@ -23231,8 +23470,8 @@
       "back": "Arroxy will remain in the menu bar or notification area. Quit it there."
     },
     "settings.hotkeyHint": {
-      "hash": "4f975a96ed7c92fe",
-      "meaning": "82d9dd3682cd4512",
+      "hash": "1ac38f0354c83eec",
+      "meaning": "47cef6ba13e3856c",
       "terms": {
         "download": "下載",
         "profile": "預設集",
@@ -23240,7 +23479,7 @@
         "app": "應用程式"
       },
       "review": "ok",
-      "back": "Download links copied from any app, using the profile for new downloads."
+      "back": "After you copy a link in any app, it can be downloaded with the profile that belongs to that link."
     },
     "settings.loginHintNoShortcut": {
       "hash": "8bad8a3a197b455b",
@@ -24599,13 +24838,16 @@
       "back": "Also used to get a better file"
     },
     "signIns.use.betterLine": {
-      "hash": "fccb8b00fe1a8ccc",
-      "meaning": "cf47d3480451a8de",
+      "hash": "5c6e581a71ca6387",
+      "meaning": "e41e0432985efed5",
       "terms": {
-        "quality": "品質"
+        "playlist": "播放清單",
+        "channel": "頻道",
+        "quality": "品質",
+        "video": "影片"
       },
       "review": "ok",
-      "back": "Also used when a site offers more to signed-in people, for example higher quality or the original file."
+      "back": "Sign-ins are also used if the site gives signed-in people more, such as higher quality or the original file. Doesn't apply to videos in playlists or channels."
     },
     "signIns.use.always": {
       "hash": "e3fe2f7ef79642f8",
@@ -30574,7 +30816,7 @@
       "back": "Current: {value}. Tick a box to choose here instead."
     },
     "choices.pickLanguages": {
-      "hash": "fdb1da205193c0f7",
+      "hash": "49f3f310a103f80e",
       "meaning": "844c7b053a9f92f8",
       "terms": {
         "language": "語言"
@@ -32081,7 +32323,7 @@
       "back": "Permanently delete this file or these # files, according to the number shown?"
     },
     "confirm.forGood.body": {
-      "hash": "cd8d25a9ba94e770",
+      "hash": "689fb43d066018dd",
       "meaning": "14bb9a259a637b72",
       "review": "ok",
       "back": "Exactly 1: This file cannot be moved to the Trash, so it cannot be recovered after deletion. Other: These files cannot be moved to the Trash, so they cannot be recovered after deletion."
@@ -32285,15 +32527,13 @@
       "back": "{from, select, list {Set for the list it belongs to} other {Set for all downloads added together}}"
     },
     "details.speedLimitLater": {
-      "hash": "26ae7779026453d3",
-      "meaning": "f1a39b05d04c9c97",
+      "hash": "90606c7887e906bc",
+      "meaning": "9cda23b6d71d1eda",
       "terms": {
-        "download": "下載",
-        "link": "連結"
+        "download": "下載"
       },
       "review": "ok",
-      "back": "{why, select, begins_again {Takes effect the next time it starts: changing it now may make the file download from the beginning} looked_up_again {Takes effect the next time it starts: its link needs to be looked up again} other {Takes effect after this site accepts the next request}}",
-      "notes": "Use ‘請求’ for a network request and shorten the wording about the link."
+      "back": "Takes effect when this download starts again. The program that does the download can't change speed while running."
     },
     "set.limit_speed": {
       "hash": "ed60da4089603c04",
@@ -32447,15 +32687,6 @@
       "review": "ok",
       "back": "Close"
     },
-    "queue.transcript": {
-      "hash": "57b4ff37723891c8",
-      "meaning": "d212a81ad35e2bed",
-      "terms": {
-        "transcript": "轉錄稿"
-      },
-      "review": "ok",
-      "back": "Transcript"
-    },
     "queue.dropExtras": {
       "hash": "a9000dda60e04545",
       "meaning": "af72da88b8cf8ba6",
@@ -32525,20 +32756,14 @@
       "review": "ok",
       "back": "Unable to look up that link / Unable to look up # links"
     },
-    "toast.makingTranscript": {
-      "hash": "0054a878a5b5bc67",
-      "meaning": "7578780599540977",
+    "choices.rowHint.extras.lyrics": {
+      "hash": "4677ffbd40524178",
+      "meaning": "ee971de512da36c1",
       "terms": {
-        "transcript": "轉錄稿"
+        "chapter": "章節"
       },
       "review": "ok",
-      "back": "Producing a transcript / Producing # transcripts"
-    },
-    "choices.rowHint.extras.lyrics": {
-      "hash": "61e7d7d0ab855de3",
-      "meaning": "7f83f1f6872283ff",
-      "review": "ok",
-      "back": "Looks up every song on the free lyrics website lrclib.net. That website receives the song's title, performer and length, plus your IP address."
+      "back": "Searches for each song on the free lyrics website lrclib.net. That site gets its title, performer and length, and your IP address. Lyrics aren't fetched for podcasts or for songs you trim or split into chapters."
     },
     "choices.rowHint.convert.missing": {
       "hash": "43b7e9dd8013245d",
@@ -32601,10 +32826,10 @@
       "back": "Search within the transcript"
     },
     "details.transcript.copy": {
-      "hash": "bc5aae67170bfc5b",
-      "meaning": "3a01e3fd83922f29",
+      "hash": "e8dde748d86b08b0",
+      "meaning": "42d8d088a101ba72",
       "review": "ok",
-      "back": "Copy the text"
+      "back": "Copy."
     },
     "details.transcript.copied": {
       "hash": "42e6f5306aeb489f",
@@ -32625,13 +32850,13 @@
       "back": "Unable to copy the transcript"
     },
     "details.transcript.show": {
-      "hash": "2b93328b59d630f5",
-      "meaning": "fc01803087c6b0f3",
+      "hash": "44778c23a0adc60c",
+      "meaning": "b3caaa9a13c0829e",
       "terms": {
-        "transcript": "轉錄稿"
+        "folder": "資料夾"
       },
       "review": "ok",
-      "back": "Show the transcript's file"
+      "back": "Reveal the saved file in the folder."
     },
     "details.transcript.noMatch": {
       "hash": "f312188d05319323",
@@ -33893,7 +34118,7 @@
       "back": "Link no longer works"
     },
     "toast.someNotFound": {
-      "hash": "2d7bdc99bab291bb",
+      "hash": "ceeb9404e40a26ea",
       "meaning": "392192a6b346ca96",
       "review": "ok",
       "back": "Couldn't find some of the files"
@@ -34444,15 +34669,16 @@
       "back": "Quality from low to high"
     },
     "choices.rowHint.embed.showSubtitles": {
-      "hash": "4f5edd06062066e0",
-      "meaning": "50e45bfb80b80110",
+      "hash": "95d115481b1d0a60",
+      "meaning": "0199a31c281e1ed7",
       "terms": {
+        "video": "影片",
         "subtitles": "字幕",
         "language": "語言",
         "player": "播放器"
       },
       "review": "ok",
-      "back": "When on, most players automatically display the subtitles of the first language. When off, you need to turn subtitles on yourself in the player."
+      "back": "When on, most players show the first language's subtitles automatically. When off, you turn subtitles on yourself in the player, though some players still show a subtitle file kept together with the video."
     },
     "choices.whereSubtitlesGo": {
       "hash": "6767faff837037a2",
@@ -34462,6 +34688,632 @@
       },
       "review": "ok",
       "back": "How the subtitles are stored"
+    },
+    "update.portable": {
+      "hash": "f3386cf82079a36b",
+      "meaning": "72faab7092eddd83",
+      "terms": {
+        "update": "更新"
+      },
+      "review": "ok",
+      "back": "Arroxy {version} has been released. The portable edition doesn't update on its own."
+    },
+    "update.saved": {
+      "hash": "b8350a1c3c6dd8b0",
+      "meaning": "46fc0feacad4c83b",
+      "terms": {
+        "download": "下載",
+        "folder": "資料夾"
+      },
+      "review": "ok",
+      "back": "Arroxy {version} is now in your Downloads folder. Open the fresh file and then discard the old one."
+    },
+    "update.savedThere": {
+      "hash": "a7bb97d2b3911779",
+      "meaning": "1b886727f4abe8d0",
+      "terms": {
+        "download": "下載",
+        "folder": "資料夾",
+        "computer": "電腦"
+      },
+      "review": "ok",
+      "back": "Arroxy {version} is already in the Downloads folder on the computer where Arroxy runs. Open the new file there and then delete the old one."
+    },
+    "update.install.title": {
+      "hash": "ed041e88138cb7b0",
+      "meaning": "ee81d3320bab5ead",
+      "terms": {
+        "computer": "電腦"
+      },
+      "review": "ok",
+      "back": "Do you want Arroxy installed on this computer?"
+    },
+    "update.install.titleThere": {
+      "hash": "7505689acb5090b4",
+      "meaning": "34df9f88ac5e6191",
+      "terms": {
+        "computer": "電腦"
+      },
+      "review": "ok",
+      "back": "Do you want to install Arroxy on the computer running it?"
+    },
+    "update.install.body": {
+      "hash": "75de256f57ebe41c",
+      "meaning": "6a739620f439861f",
+      "terms": {
+        "app": "應用程式"
+      },
+      "review": "ok",
+      "back": "Arroxy will be installed just like your other apps, and then you can delete the portable file."
+    },
+    "update.install.list": {
+      "hash": "16c14cffcb9e5251",
+      "meaning": "b1aba64ee5d2d82f",
+      "review": "ok",
+      "back": "The installable edition:"
+    },
+    "update.install.updates": {
+      "hash": "7c12b4219751cc41",
+      "meaning": "2a7e9d7cbec0247d",
+      "terms": {
+        "update": "更新"
+      },
+      "review": "ok",
+      "back": "Automatically keeps itself updated."
+    },
+    "update.install.menu": {
+      "hash": "3a285f44fd916c37",
+      "meaning": "ad3cd679da6a362e",
+      "review": "ok",
+      "back": "Appears in the Start menu."
+    },
+    "update.install.agents": {
+      "hash": "235f9ea03730871c",
+      "meaning": "357e4aca43a0f0eb",
+      "review": "ok",
+      "back": "Works with your AI agents."
+    },
+    "update.install.command": {
+      "hash": "942fcdbe595f4a16",
+      "meaning": "0561393bf0af44e3",
+      "review": "ok",
+      "back": "Makes the arroxy command usable in a terminal."
+    },
+    "update.install.stays": {
+      "hash": "a696b0c2b40debd6",
+      "meaning": "c86ad88b8b0ff6ef",
+      "terms": {
+        "download": "下載",
+        "sign-in": "登入"
+      },
+      "review": "ok",
+      "back": "All your settings, sign-ins and downloads will carry over."
+    },
+    "update.install.unfinished": {
+      "hash": "65f70b185a5ddc87",
+      "meaning": "1147b9af4ddee893",
+      "terms": {
+        "download": "下載"
+      },
+      "review": "ok",
+      "back": "Incomplete downloads will carry on afterward."
+    },
+    "update.install.yes": {
+      "hash": "8c45a5870dad5c74",
+      "meaning": "d515d8d8bddded0c",
+      "review": "ok",
+      "back": "Proceed with installing Arroxy."
+    },
+    "update.item.saved": {
+      "hash": "e0614bd96da666e7",
+      "meaning": "7f1191c2bed6ffb3",
+      "review": "ok",
+      "back": "{version} ready."
+    },
+    "update.portableItem.offered": {
+      "hash": "4967395a14514c27",
+      "meaning": "8e2f1ce42e7445dd",
+      "review": "ok",
+      "back": "{version} has been released."
+    },
+    "update.portableItem.downloading": {
+      "hash": "1395844682d758d7",
+      "meaning": "3e5fedaafc95df21",
+      "review": "ok",
+      "back": "Now downloading · {percent}"
+    },
+    "update.portableItem.failed": {
+      "hash": "b0c192f302a908bf",
+      "meaning": "841d4066fd30d8f0",
+      "terms": {
+        "download": "下載"
+      },
+      "review": "ok",
+      "back": "Couldn't download."
+    },
+    "queue.gettingText": {
+      "hash": "3d4c09aeae22ff87",
+      "meaning": "f917d65d81dbff7f",
+      "terms": {
+        "transcript": "轉錄稿"
+      },
+      "review": "ok",
+      "back": "Retrieving # transcripts."
+    },
+    "queue.gettingTextMore": {
+      "hash": "1fdfa7394221a12b",
+      "meaning": "8926fe10e2ec0a71",
+      "review": "ok",
+      "back": "And # extra items."
+    },
+    "queue.selectedComing": {
+      "hash": "dc9d323f05f201fc",
+      "meaning": "9b67309215c41987",
+      "review": "ok",
+      "back": "The remaining items are still loading."
+    },
+    "queue.showTranscript": {
+      "hash": "33677427bde1c557",
+      "meaning": "0fdb5bc05fea2f25",
+      "terms": {
+        "transcript": "轉錄稿"
+      },
+      "review": "ok",
+      "back": "Display the transcript."
+    },
+    "table.progress": {
+      "hash": "627c9e542f3c0263",
+      "meaning": "1da1befd9140760c",
+      "review": "ok",
+      "back": "Progress so far."
+    },
+    "done.sort.status": {
+      "hash": "83fb19a14c6a3910",
+      "meaning": "5423551e4171e3a1",
+      "review": "ok",
+      "back": "Order by status, with missing or incomplete first."
+    },
+    "done.sort.status_back": {
+      "hash": "8479436c8e119190",
+      "meaning": "ef112b2ac6ac093e",
+      "review": "ok",
+      "back": "Order by status, with cancelled first."
+    },
+    "done.sort.folder": {
+      "hash": "4fc5ffdc682f2695",
+      "meaning": "0f9c65141e848926",
+      "terms": {
+        "folder": "資料夾"
+      },
+      "review": "ok",
+      "back": "Folders."
+    },
+    "done.sort.folder_back": {
+      "hash": "c233cd3dbea3b87d",
+      "meaning": "1acf17591f89f9b4",
+      "terms": {
+        "folder": "資料夾"
+      },
+      "review": "ok",
+      "back": "Folders from Z back to A."
+    },
+    "done.sort.furthest": {
+      "hash": "8c92eea6d6486608",
+      "meaning": "c28533e56bff738a",
+      "review": "ok",
+      "back": "Progress from highest to lowest."
+    },
+    "done.sort.least": {
+      "hash": "343a53a9d12b4464",
+      "meaning": "291b9fce06d0dafd",
+      "review": "ok",
+      "back": "Progress from lowest to highest."
+    },
+    "done.soFar": {
+      "hash": "16a1a126eac597e7",
+      "meaning": "0ab6f5ae5fbe3658",
+      "review": "ok",
+      "back": "Still loading, with {read} items loaded."
+    },
+    "done.soFarOf": {
+      "hash": "0341109ff0cd7009",
+      "meaning": "8f3f96531aadd131",
+      "review": "ok",
+      "back": "Still loading, with {read} of {count} unfinished downloads loaded."
+    },
+    "action.installHere": {
+      "hash": "7d79bd71fd724ca3",
+      "meaning": "8b6455ca66f5cce9",
+      "terms": {
+        "desktop app": "桌面應用程式",
+        "computer": "電腦"
+      },
+      "review": "ok",
+      "back": "On the computer running Arroxy, restart from inside the desktop app to install."
+    },
+    "action.notInstalled": {
+      "hash": "2b8b8a41209ae752",
+      "meaning": "5c546dcd9f8bd1e4",
+      "review": "ok",
+      "back": "Arroxy couldn't restart for installation. {reason}"
+    },
+    "choices.rowHint.audioBitrate": {
+      "hash": "57fd24c8982f6b97",
+      "meaning": "e25bfd794f702a70",
+      "terms": {
+        "sound": "音訊",
+        "convert": "轉換"
+      },
+      "review": "ok",
+      "back": "For sound converted by Arroxy except when the output is FLAC or WAV. Exceeding the site's bit rate makes a bigger file without giving better sound."
+    },
+    "choices.rowHint.quality.codec": {
+      "hash": "4a4a1aa1268d8d7b",
+      "meaning": "355e8d45b91abeab",
+      "terms": {
+        "download": "下載",
+        "quality": "品質",
+        "sound": "音訊",
+        "convert": "轉換",
+        "codec": "編解碼器"
+      },
+      "review": "ok",
+      "back": "H.264 plays on nearly all devices but doesn't support HDR. With H.264 chosen, AAC audio is downloaded by preference. If the site offers the Highest quality you set only in another codec, Arroxy downloads that version, unless conversion is on."
+    },
+    "choices.rowHint.order": {
+      "hash": "9e5c9b7f1534f835",
+      "meaning": "c9ca56fc2f44f164",
+      "terms": {
+        "download": "下載",
+        "list": "清單"
+      },
+      "review": "ok",
+      "back": "With Quantity set, In reverse order picks the items at the start of the list, then starts downloading with the last of the picked items."
+    },
+    "choices.rowHint.filter.live": {
+      "hash": "4a37f56a348985fa",
+      "meaning": "cc314110cd0fc1eb",
+      "terms": {
+        "video": "影片"
+      },
+      "review": "ok",
+      "back": "Live means streams in progress or yet to begin. Past streams count as video."
+    },
+    "choices.rowHint.filter.duration": {
+      "hash": "ea11e74888ea2795",
+      "meaning": "ab3cd0e7a969dd8d",
+      "terms": {
+        "entry": "條目"
+      },
+      "review": "ok",
+      "back": "Items are kept even if the site leaves out this information."
+    },
+    "choices.rowHint.filter.date": {
+      "hash": "ee79b45564ba8af1",
+      "meaning": "ab3cd0e7a969dd8d",
+      "terms": {
+        "entry": "條目"
+      },
+      "review": "ok",
+      "back": "When this information isn't available from the site, the entry is kept."
+    },
+    "choices.rowHint.filter.views": {
+      "hash": "ee79b45564ba8af1",
+      "meaning": "ab3cd0e7a969dd8d",
+      "terms": {
+        "entry": "條目"
+      },
+      "review": "ok",
+      "back": "If the site doesn't provide the information, the entry stays."
+    },
+    "choices.rowHint.embed.cover": {
+      "hash": "b7a82de8376d0618",
+      "meaning": "9fe553255ca7d8f4",
+      "review": "ok",
+      "back": "It doesn't apply to WebM or WAV since neither can contain cover art."
+    },
+    "choices.rowHint.extras.listFiles": {
+      "hash": "ef5dc7fa8825ca1f",
+      "meaning": "2a1dfd3a01b9e44a",
+      "terms": {
+        "library": "媒體櫃"
+      },
+      "review": "ok",
+      "back": "A cover or poster and a show's info file. For Music, Podcasts and Shows only. Other library types don't have those files."
+    },
+    "details.transcript.why.too_large": {
+      "hash": "883e8bc1f62451e7",
+      "meaning": "9870ce87ec4df799",
+      "review": "ok",
+      "back": "The site's subtitles are too large to read."
+    },
+    "details.transcript.why.failed": {
+      "hash": "4bdf31286127692b",
+      "meaning": "2931329604304c93",
+      "terms": {
+        "transcript": "轉錄稿"
+      },
+      "review": "ok",
+      "back": "Can't retrieve a transcript."
+    },
+    "details.transcript.from": {
+      "hash": "17d47ea514d4b75c",
+      "meaning": "592d213c81e6942d",
+      "terms": {
+        "video": "影片"
+      },
+      "review": "ok",
+      "back": "Taken from subtitles on the site. It doesn't download the video again."
+    },
+    "details.transcript.getting": {
+      "hash": "82a1f1eb00783672",
+      "meaning": "27c06cf1b5069797",
+      "review": "ok",
+      "back": "Fetching the subtitles now."
+    },
+    "details.transcript.stop": {
+      "hash": "49c329a0ca9ceca6",
+      "meaning": "2daa1a836bbe1f64",
+      "review": "ok",
+      "back": "Stop."
+    },
+    "details.transcript.again": {
+      "hash": "63f2100deebcd182",
+      "meaning": "b4597e1024ea2cf7",
+      "review": "ok",
+      "back": "Give it another try."
+    },
+    "details.transcript.asked": {
+      "hash": "fa2e1388ad91b8af",
+      "meaning": "6f79182fcf75f416",
+      "review": "ok",
+      "back": "Last asked the site for captions: {when}"
+    },
+    "details.transcript.language": {
+      "hash": "040ffeb312d1c9bf",
+      "meaning": "b54fe43bbd80b976",
+      "terms": {
+        "language": "語言"
+      },
+      "review": "ok",
+      "back": "Current language: {language}"
+    },
+    "details.transcript.languageUnknown": {
+      "hash": "c2fe4ff9f1e43509",
+      "meaning": "c05da6625e4c6eb6",
+      "terms": {
+        "language": "語言"
+      },
+      "review": "ok",
+      "back": "Language unknown."
+    },
+    "details.transcript.notSpoken": {
+      "hash": "524d0cc0c3d8a20f",
+      "meaning": "d79699e454bf6964",
+      "terms": {
+        "language": "語言"
+      },
+      "review": "ok",
+      "back": "This may not be the original audio language."
+    },
+    "details.transcript.save": {
+      "hash": "b3d552c48e4be6c5",
+      "meaning": "22d0c2a0ac1835a5",
+      "review": "ok",
+      "back": "Save to a file."
+    },
+    "details.transcript.toRead": {
+      "hash": "7df933d8e960e54e",
+      "meaning": "0c1cc9f5802edf55",
+      "review": "ok",
+      "back": "For reading."
+    },
+    "details.transcript.forPlayers": {
+      "hash": "43efb95c529810d6",
+      "meaning": "6d54c4be748c72ca",
+      "terms": {
+        "subtitles": "字幕",
+        "player": "播放器"
+      },
+      "review": "ok",
+      "back": "Subtitles for use by a player."
+    },
+    "details.transcript.format.text": {
+      "hash": "5ded7e0f439626fb",
+      "meaning": "82208d84c912a4df",
+      "review": "ok",
+      "back": "Words as text."
+    },
+    "details.transcript.format.timed_text": {
+      "hash": "3f963c906c0317f0",
+      "meaning": "bfb90c8ce6530cc8",
+      "review": "ok",
+      "back": "Text with times attached."
+    },
+    "details.transcript.format.markdown": {
+      "hash": "6b90e701b6684225",
+      "meaning": "421e215a9abeac21",
+      "review": "ok",
+      "back": "Markdown format."
+    },
+    "details.transcript.saved": {
+      "hash": "12eb7d1585d9c4ec",
+      "meaning": "4106e3111e1a647c",
+      "review": "ok",
+      "back": "Saved as {name}."
+    },
+    "details.transcript.found": {
+      "hash": "bd4d8e41ada56302",
+      "meaning": "2d7e7f683ec61900",
+      "review": "ok",
+      "back": "One: found # paragraph, click to view it in the full text. Other: found # paragraphs, click one of them to view it in the full text."
+    },
+    "details.transcript.back": {
+      "hash": "d875ce23985f7ad6",
+      "meaning": "16c894ff1cda3be9",
+      "review": "ok",
+      "back": "Return to the paragraph or # paragraphs that contain 「{words}」."
+    },
+    "details.transcript.inFull": {
+      "hash": "534e9a8e07ac03a6",
+      "meaning": "af987f20b2e868a7",
+      "review": "ok",
+      "back": "Reveal within the full text."
+    },
+    "settings.loginOff.system": {
+      "hash": "e23e46135c91e441",
+      "meaning": "63dcf800e420b26d",
+      "terms": {
+        "item": "項目",
+        "login": "登入"
+      },
+      "review": "ok",
+      "back": "Arroxy was turned off in this Mac's settings, so it won't open on login. Enable it under System Settings › General › Login Items."
+    },
+    "settings.loginOff.setting": {
+      "hash": "f8bf0e203ff456be",
+      "meaning": "5b9e4e8fdf5e9a6c",
+      "terms": {
+        "computer": "電腦",
+        "login": "登入"
+      },
+      "review": "ok",
+      "back": "Arroxy was switched off in the computer's own startup settings so it won't open when you sign in. Toggle this switch off and back on to restore it."
+    },
+    "settings.loginHintNoTray": {
+      "hash": "d16dc14086553079",
+      "meaning": "5ddf0a4cf886f4be",
+      "terms": {
+        "notification area": "通知區域"
+      },
+      "review": "ok",
+      "back": "This desktop environment has no notification area that can show Arroxy's icon, so Arroxy opens its window directly."
+    },
+    "settings.typeFolders": {
+      "hash": "5cdaf53b596f15ea",
+      "meaning": "0c96040bd0cf5a15",
+      "terms": {
+        "folder": "資料夾",
+        "library": "媒體櫃"
+      },
+      "review": "ok",
+      "back": "Until you pick a folder, library types such as Music and Shows will save into separate folders of their own."
+    },
+    "settings.update.checked": {
+      "hash": "cba664ca43daee26",
+      "meaning": "f3f08448478b92fc",
+      "review": "ok",
+      "back": "Most recent check: {time}"
+    },
+    "settings.update.portable": {
+      "hash": "fb37374d5e33d010",
+      "meaning": "191428d9b3605164",
+      "terms": {
+        "update": "更新"
+      },
+      "review": "ok",
+      "back": "Portable Arroxy doesn't update itself. The installed edition does."
+    },
+    "settings.also.title_language": {
+      "hash": "7733cf979f22ebed",
+      "meaning": "d14f0c6332bad193",
+      "review": "ok",
+      "back": "youtube title translation automatic translation machine translation original title original language Chinese title English title"
+    },
+    "signIns.cookiesFile.how": {
+      "hash": "f98b6d58579bfa4b",
+      "meaning": "eada148d92074559",
+      "terms": {
+        "cookies": "Cookie"
+      },
+      "review": "ok",
+      "back": "How do I obtain a cookies.txt file?"
+    },
+    "signIns.cookiesFile.title": {
+      "hash": "64504363dc986633",
+      "meaning": "823a9419b3a94f11",
+      "terms": {
+        "cookies": "Cookie"
+      },
+      "review": "ok",
+      "back": "Obtain a cookies.txt file."
+    },
+    "signIns.cookiesFile.what": {
+      "hash": "515d03fe89d1e8fe",
+      "meaning": "a1051ef43354cad4",
+      "terms": {
+        "download": "下載",
+        "browser": "瀏覽器"
+      },
+      "review": "ok",
+      "back": "With it Arroxy can download as you from sites you're already signed into in your browser."
+    },
+    "signIns.cookiesFile.add": {
+      "hash": "094f617461bf9619",
+      "meaning": "16c655aee1093ac0",
+      "terms": {
+        "cookies": "Cookie",
+        "browser": "瀏覽器"
+      },
+      "review": "ok",
+      "back": "Add an extension to the browser that can save files called cookies.txt."
+    },
+    "signIns.cookiesFile.trusted": {
+      "hash": "52602dab61aaa770",
+      "meaning": "3c3cd0904aad826c",
+      "review": "ok",
+      "back": "The yt-dlp help page lists the extensions it trusts."
+    },
+    "signIns.cookiesFile.export": {
+      "hash": "341adbb19e912ae5",
+      "meaning": "595b6dec804ec742",
+      "terms": {
+        "cookies": "Cookie"
+      },
+      "review": "ok",
+      "back": "Sign in to the site, then export its cookies using that extension. For YouTube, do both steps in an incognito window with the extension already allowed in it, and close the window immediately afterward or the file will stop working soon."
+    },
+    "signIns.cookiesFile.choose": {
+      "hash": "631b486f4fa2ff54",
+      "meaning": "eea6239195585ffb",
+      "review": "ok",
+      "back": "Pick the file in Arroxy. It takes the place of the one chosen earlier."
+    },
+    "signIns.cookiesFile.keep": {
+      "hash": "1f90f0284cbb84d1",
+      "meaning": "d96d7c17f0260190",
+      "terms": {
+        "account": "帳戶"
+      },
+      "review": "ok",
+      "back": "Do not hand the file to other people. Anyone who gets it can use your accounts."
+    },
+    "signIns.cookiesFile.simpler": {
+      "hash": "7b1a8af89986b554",
+      "meaning": "95408e8142bbadcf",
+      "terms": {
+        "Explore": "探索"
+      },
+      "review": "ok",
+      "back": "Signing in through Explore is easier."
+    },
+    "signIns.cookiesFile.explore": {
+      "hash": "c1559f27b4b07466",
+      "meaning": "a7a2c6594f8617e2",
+      "terms": {
+        "Explore": "探索"
+      },
+      "review": "ok",
+      "back": "Open the Explore screen."
+    },
+    "picker.picked.inTranscripts": {
+      "hash": "6a08352c1c4831ea",
+      "meaning": "eada9febe67adbc9",
+      "terms": {
+        "transcript": "轉錄稿"
+      },
+      "review": "ok",
+      "back": "Within Transcripts."
     }
   },
   "core": {
@@ -35166,10 +36018,10 @@
       "back": "Agents ask you first."
     },
     "notes.v1_2_1.agents-ask-you": {
-      "hash": "42e643be1ca1b62d",
-      "meaning": "8dc52b5fd58a18da",
+      "hash": "fe56ca2236705d5f",
+      "meaning": "25df945c22bebd92",
       "review": "ok",
-      "back": "An AI agent connected to Arroxy cannot choose which programs Arroxy uses. The agent shows you the command instead, and you decide."
+      "back": "AI agents linked to Arroxy can't select the tools Arroxy uses on their own. An agent will ask you first or show you the command and leave the choice to you."
     },
     "notes.v1_2_1.care-with-files_lead": {
       "hash": "91204fdb852f5324",
@@ -35652,6 +36504,279 @@
       },
       "review": "ok",
       "back": "Before altering Arroxy's connection method (for example, to connecting through a proxy), the AI agent will ask you first."
+    },
+    "notes.v1_3_1.agent-uses-found-tool": {
+      "hash": "3a2b492907260244",
+      "meaning": "4a5d31d3cb0fd8bf",
+      "terms": {
+        "question": "提問",
+        "app": "應用程式",
+        "computer": "電腦",
+        "Settings": "設定"
+      },
+      "review": "ok",
+      "back": "An AI agent can now have Arroxy switch to a yt-dlp, gallery-dl or FFmpeg copy found on your computer once you've approved that copy. If the app hosting the agent can't show Arroxy's question, you can make the choice yourself in Settings."
+    },
+    "notes.v1_3_1.clip-picture-in-step": {
+      "hash": "d15c1fb5d9174bba",
+      "meaning": "f18dea58fe5a9561",
+      "terms": {
+        "video": "影片",
+        "sound": "音訊",
+        "picture": "畫面",
+        "part": "部分"
+      },
+      "review": "ok",
+      "back": "In a video excerpt, the picture no longer leads the sound by a few seconds. This could happen with clips from certain sites before."
+    },
+    "notes.v1_3_1.cookies-file-help": {
+      "hash": "5f194481a18e368d",
+      "meaning": "2bc74cd3699b9859",
+      "terms": {
+        "sign-in": "登入",
+        "cookies": "Cookie"
+      },
+      "review": "ok",
+      "back": "When a site can be signed into with cookies.txt, Arroxy now explains how to get that file and how to keep one for YouTube valid."
+    },
+    "notes.v1_3_1.cut-text-times": {
+      "hash": "b028c273c4cd4a15",
+      "meaning": "218fd68c965a9f27",
+      "terms": {
+        "video": "影片",
+        "subtitles": "字幕",
+        "transcript": "轉錄稿",
+        "retry": "重試"
+      },
+      "review": "ok",
+      "back": "Subtitles or transcripts added with Retry to a trimmed video are now aligned to the timeline after trimming, not to that of the complete video."
+    },
+    "notes.v1_3_1.explore-ad-boxes": {
+      "hash": "4b8e2418389f6974",
+      "meaning": "311513ccc7b8168d",
+      "terms": {
+        "update": "更新",
+        "Explore": "探索"
+      },
+      "review": "ok",
+      "back": "Blocking ads in Explore now hides the empty frames they left behind as well. It can take as long as a week after the update to kick in."
+    },
+    "notes.v1_3_1.filters-keep-sound": {
+      "hash": "d3953d02d024a88a",
+      "meaning": "c1251177fbaedf0f",
+      "terms": {
+        "download": "下載",
+        "video": "影片",
+        "sound": "音訊",
+        "language": "語言"
+      },
+      "review": "ok",
+      "back": "When filtering by language, videos without sound are no longer saved. The download item is now marked as excluded by your filters."
+    },
+    "notes.v1_3_1.hourly-update-look": {
+      "hash": "bc9771545168327a",
+      "meaning": "95bad88289686775",
+      "terms": {
+        "tool": "工具",
+        "update": "更新"
+      },
+      "review": "ok",
+      "back": "Arroxy checks for a new version every hour instead of once a day, and checks on opening Updates and tools. The time of the last check is shown under Up to date."
+    },
+    "notes.v1_3_1.login-switched-off": {
+      "hash": "c4b8465a82d6bc29",
+      "meaning": "48836daf1d4c5266",
+      "review": "ok",
+      "back": "When Arroxy is set to launch at login but turned off in the operating system's settings, Settings now tells you about it and how to switch it back on."
+    },
+    "notes.v1_3_1.network-folder": {
+      "hash": "fd52db3dfec95617",
+      "meaning": "17cb381f62479d41",
+      "terms": {
+        "download": "下載",
+        "folder": "資料夾",
+        "details": "詳細資料",
+        "answer": "回答"
+      },
+      "review": "ok",
+      "back": "If a network folder is unresponsive, other downloads' details open straight away. Arroxy can find a downloaded file you've moved to that network folder even if you've deleted another download's file there before."
+    },
+    "notes.v1_3_1.own-files-left-alone": {
+      "hash": "06d4eab95638321b",
+      "meaning": "744454b8021d34b4",
+      "terms": {
+        "download": "下載",
+        "drive": "磁碟機"
+      },
+      "review": "ok",
+      "back": "A downloaded movie moved to the old location of a deleted file no longer gets identified as belonging to that deleted download. If a disk keeps failing after restarting, files that were already yours remain in place."
+    },
+    "notes.v1_3_1.picks-in-sight": {
+      "hash": "113fed595574066f",
+      "meaning": "da52817de7eadb24",
+      "terms": {
+        "download": "下載",
+        "playlist": "播放清單",
+        "Downloads": "下載"
+      },
+      "review": "ok",
+      "back": "Collapsing a playlist or a combined row for downloads with the same failure in Downloads now deselects the individual downloads you selected inside. They won't be affected unseen by your next action."
+    },
+    "notes.v1_3_1.portable-to-installed": {
+      "hash": "cc336b3ee7b8ffc3",
+      "meaning": "f187d37c56d12479",
+      "terms": {
+        "download": "下載",
+        "update": "更新"
+      },
+      "review": "ok",
+      "back": "On Windows you can now leave the old portable release in two ways. Switch to the automatically updated installed edition or download a new file."
+    },
+    "notes.v1_3_1.refused-subtitles": {
+      "hash": "1ebc20e01cd288c9",
+      "meaning": "36ac18ab6f64b5df",
+      "terms": {
+        "video": "影片",
+        "subtitles": "字幕",
+        "language": "語言"
+      },
+      "review": "ok",
+      "back": "A site that persistently refuses certain subtitles no longer stalls your video indefinitely or makes you lose other-language subtitles. A few minutes later the video finishes downloading with the subtitles the site gave, lists the missing ones and has a button to try getting them again."
+    },
+    "notes.v1_3_1.remove-finished-goes": {
+      "hash": "f0e133547012e31f",
+      "meaning": "d0a7e32a29cc7346",
+      "terms": {
+        "download": "下載",
+        "list": "清單",
+        "message": "訊息"
+      },
+      "review": "ok",
+      "back": "When Remove finished downloads is enabled, downloads with notices that only confirm your own choice, such as a conversion, are now also taken off the list. Those with a problem remain."
+    },
+    "notes.v1_3_1.speed-limit-shared": {
+      "hash": "b95d6c5fbcfac78f",
+      "meaning": "30ce4559dbaa4456",
+      "terms": {
+        "download": "下載",
+        "limit": "限制"
+      },
+      "review": "ok",
+      "back": "All downloads now share one speed limit: a single download can use all the bandwidth it allows; after a new limit is set, downloads in progress adopt it within seconds, with no need to start over. Some streams, and your own yt-dlp or gallery-dl, may not obey it."
+    },
+    "notes.v1_3_1.sponsorblock-by-hash": {
+      "hash": "c037cab9ca05eab4",
+      "meaning": "e12e17bceb6beea3",
+      "terms": {
+        "download": "下載",
+        "video": "影片"
+      },
+      "review": "ok",
+      "back": "With SponsorBlock active, its server no longer learns which video you downloaded. Arroxy requests information on a group of videos and chooses yours from the group on its own."
+    },
+    "notes.v1_3_1.subtitles-spoken": {
+      "hash": "473eaee74aa02754",
+      "meaning": "137fae815db0cfc7",
+      "terms": {
+        "choice": "選項",
+        "video": "影片",
+        "subtitles": "字幕",
+        "language": "語言"
+      },
+      "review": "ok",
+      "back": "When set to subtitles in your language, it now uses the video's original audio language if yours isn't available. Choose the new Video's original audio language option if you only want those."
+    },
+    "notes.v1_3_1.table-last-orders": {
+      "hash": "988a2edd685bd6e2",
+      "meaning": "46a9764b7f6efa10",
+      "terms": {
+        "download": "下載",
+        "folder": "資料夾"
+      },
+      "review": "ok",
+      "back": "The Downloads table can also order by status, folder and progress. The progress column can be enabled when wanted."
+    },
+    "notes.v1_3_1.title-language_lead": {
+      "hash": "ae362c0c9f98ec8b",
+      "meaning": "891915833e9db19b",
+      "terms": {
+        "language": "語言"
+      },
+      "review": "ok",
+      "back": "Display YouTube titles in your own language."
+    },
+    "notes.v1_3_1.title-language": {
+      "hash": "b97cf885655b1b18",
+      "meaning": "9ef3b34de67dd3fc",
+      "terms": {
+        "playlist": "播放清單",
+        "channel": "頻道",
+        "language": "語言",
+        "Settings": "設定"
+      },
+      "review": "ok",
+      "back": "When choosing from a YouTube playlist, channel or search result, you'll see titles the uploader wrote in the language of your Arroxy interface. You can switch to a different language in Settings. Files retain original titles."
+    },
+    "notes.v1_3_1.transcript_lead": {
+      "hash": "6e456e0a88e3c3dc",
+      "meaning": "0d141633b753039b",
+      "terms": {
+        "video": "影片"
+      },
+      "review": "ok",
+      "back": "See in writing what is said in a video."
+    },
+    "notes.v1_3_1.transcript": {
+      "hash": "50b744590326f458",
+      "meaning": "af481aaf0d507741",
+      "terms": {
+        "download": "下載",
+        "video": "影片",
+        "subtitles": "字幕",
+        "transcript": "轉錄稿",
+        "tab": "分頁",
+        "audio": "音訊",
+        "Downloads": "下載"
+      },
+      "review": "ok",
+      "back": "Completed video or audio downloads now have a Transcript tab: press Get the transcript and Arroxy stores the words and times of the site's captions, with no need to download the video again. You can look for words in it, copy the text, or save it as text or subtitles. While it is being fetched, a li"
+    },
+    "notes.v1_3_1.trash-true-reason": {
+      "hash": "d83594e60fd9ea82",
+      "meaning": "809d9951c180a58f",
+      "terms": {
+        "download": "下載"
+      },
+      "review": "ok",
+      "back": "If a finished download's file can't be moved into the Recycle Bin, Arroxy explains the actual reason, such as a path that's too long, before asking whether to delete it permanently."
+    },
+    "notes.v1_3_1.usage-file-type": {
+      "hash": "f704b5871da63d94",
+      "meaning": "96d62ae3d15b314b",
+      "terms": {
+        "usage reports": "使用情況報告",
+        "Settings": "設定"
+      },
+      "review": "ok",
+      "back": "Usage reports can now also say which type each of the other files you downloaded is, such as ZIP or PDF, but never include filenames. Reporting can be turned off in Settings."
+    },
+    "notes.v1_3_1.window-opens-first_lead": {
+      "hash": "b887e09bd16fee53",
+      "meaning": "a044ec6213d271b0",
+      "terms": {
+        "list": "清單"
+      },
+      "review": "ok",
+      "back": "Even long lists won't take long to show."
+    },
+    "notes.v1_3_1.window-opens-first": {
+      "hash": "cf4031df0db1bd41",
+      "meaning": "3aa7de2f12ef78e4",
+      "terms": {
+        "download": "下載"
+      },
+      "review": "ok",
+      "back": "The window now shows the downloads at the top first while the others still load, without waiting for all of them to finish loading. A line below shows loading progress."
     }
   },
   "glossary": {

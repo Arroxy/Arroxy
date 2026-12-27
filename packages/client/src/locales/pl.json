@@ -46,7 +46,10 @@
       "quitTitle": "Zakończyć Arroxy?",
       "quit": "Zakończ",
       "restartTitle": "Uruchomić Arroxy ponownie, aby zaktualizować?",
-      "restart": "Uruchom ponownie"
+      "restart": "Uruchom ponownie",
+      "installTitle": "Zainstalować teraz Arroxy?",
+      "notInstalledTitle": "Nie udało się zainstalować Arroxy",
+      "notInstalled": "Instalator nie dokończył pracy albo zatrzymał go system Windows. To nadal wersja przenośna, z Twoimi ustawieniami, logowaniami i pobieraniami."
     },
     "question": {
       "restart": "Uruchom ponownie",
@@ -112,11 +115,13 @@
     "container_forced": "Zapisano w formacie {container}, aby osadzić {kind, select, text {napisy tekstowe} styled {napisy ze stylami} bitmap {napisy obrazkowe} other {napisy {kind}}}",
     "taken_as_served": "Element nie ma {kind, select, as_served {treści multimedialnych} video {filmu} audio {dźwięku} picture {obrazu} images {grafiki} documents {dokumentu} files {pliku} subtitles {napisów} transcript {dźwięku} other {{kind}}}, więc pobrano to, co jest dostępne",
     "wrong_kind": "Element należący do samej listy nie ma {kind, select, as_served {treści multimedialnych} video {filmu} audio {dźwięku} picture {obrazu} images {grafiki} documents {dokumentu} files {pliku} subtitles {napisów} transcript {dźwięku} other {{kind}}}",
+    "extra_not_made": "{output, select, media {Nie utworzono pobieranego pliku} subtitles {{language, select, undefined {Nie utworzono napisów} other {Nie utworzono napisów: {language}}}} thumbnail {Nie utworzono miniatury} description {Nie utworzono opisu} metadata {Nie utworzono pliku z informacjami} transcript {Nie utworzono transkrypcji} lyrics {Nie dodano tekstu piosenki} list_files {Nie utworzono własnych plików listy} playlist {Nie utworzono pliku playlisty} other {{output}}}",
     "name_taken": "Zapisano jako {name}: nazwa była zajęta",
     "program_renamed": "Zapisano jako {name}: komputer uruchamia programy z tego folderu. Jeśli ufasz temu plikowi, usuń .download z jego nazwy",
     "output_missing": "{output, select, media {Nie znaleziono pobranego pliku, więc utworzono go ponownie} subtitles {Nie znaleziono napisów, więc utworzono je ponownie} thumbnail {Nie znaleziono miniatury, więc utworzono ją ponownie} description {Nie znaleziono opisu, więc utworzono go ponownie} metadata {Nie znaleziono pliku z informacjami, więc utworzono go ponownie} transcript {Nie znaleziono transkrypcji, więc utworzono ją ponownie} lyrics {Nie znaleziono tekstu piosenki, więc dodano go ponownie} list_files {Nie znaleziono własnych plików listy, więc utworzono je ponownie} playlist {Nie znaleziono pliku playlisty, więc utworzono go ponownie} other {{output}}}",
     "file_relocated": "Znaleziono w {path}: {by, select, id {ten sam plik, przeniesiony na swoim dysku} hash {ta sama zawartość} key {zawiera znacznik Arroxy dla tego elementu} pick {wybrany przez Ciebie} other {{by}}}",
     "file_differs": "Ten plik różni się od utworzonego przez Arroxy",
+    "file_saved": "Zapisano jako {path}",
     "look_in_added": "Arroxy szuka teraz przeniesionych plików także w folderze {folder}",
     "rework_not_made": "{output, select, media {Pobranego pliku nie utworzono ponownie} subtitles {Nie utworzono ponownie napisów} thumbnail {Nie utworzono ponownie miniatury} description {Nie utworzono ponownie opisu} metadata {Nie utworzono ponownie pliku z informacjami} transcript {Nie utworzono ponownie transkrypcji} lyrics {Nie dodano ponownie tekstu piosenki} list_files {Nie utworzono ponownie własnych plików listy} playlist {Nie utworzono ponownie pliku playlisty} other {{output}}}",
     "old_file_kept": "Arroxy zachowało stary plik: {path}. Zanim go usuniesz, sprawdź, czy nowy działa.",
@@ -125,9 +130,10 @@
     "path_too_long": "{count, plural, one {# zadanie zachowało starą nazwę, która się mieści} few {# zadania zachowały stare nazwy, które się mieszczą} many {# zadań zachowało stare nazwy, które się mieszczą} other {# zadania zachowało stare nazwy, które się mieszczą}}",
     "name_shortened": "Nazwę skrócono, aby się zmieściła: {name}",
     "mark_not_kept": "Ten dysk nie może przechować oznaczenia, że plik pochodzi z internetu, więc {system, select, windows {Windows} macos {macOS} other {{system}}} nie sprawdzi go przed otwarciem",
-    "segments_missing": "Zapisano bez cięć: brak segmentów SponsorBlock",
+    "segments_missing": "Brak segmentów SponsorBlock, więc niczego nie wycięto ani nie oznaczono",
     "subtitles_missing": "Brak napisów w językach: {languages}",
     "subtitles_not_embedded": "Nie osadzono napisów",
+    "subtitle_tracks_missing": "Brakuje tych napisów: {tracks}",
     "track_dropped": "Pominięto {kind, select, text {tekstową} styled {sformatowaną} bitmap {obrazkową} other {{kind}}} ścieżkę napisów: format {container} nie może jej przechowywać",
     "subtitle_left_out": "Pominięto napisy ({language}): {why, select, no_words {nie zawierają tekstu} unreadable {nie udało się ich odczytać} other {{why}}}",
     "styles_dropped": "Napisy ({language}) straciły style w formacie {container}",
@@ -170,11 +176,11 @@
     "subscription_exists": "Już subskrybujesz tę listę i ten rodzaj treści",
     "start_at_login_on": "Arroxy uruchamia się teraz przy logowaniu do systemu, więc sprawdzanie będzie działać",
     "start_at_login_left_on": "Nie ma już żadnej subskrypcji; Arroxy nadal uruchamia się przy logowaniu do systemu",
-    "usage_reports_unanswered": "Zezwolić na wysyłanie anonimowych statystyk użytkowania? Arroxy wysyła swoją wersję, Twój system i język, informacje o tym, jak i kiedy zainstalowano Arroxy, jak często pobieranie działało w poszczególnych witrynach, dlaczego czasem się nie udawało i czy pobierano po zalogowaniu oraz jak przebiegła konfiguracja narzędzi Arroxy. Wysyła też informacje o tym, jak korzystasz z Arroxy, tylko w postaci nazw: użyte funkcje i przyciski (w tym wiersz polecenia i aplikacje agentów AI), to, czy pobierano filmy, dźwięk, obrazy lub inne pliki, zmienione ustawienia oraz to, czy prośby Arroxy, na przykład o gwiazdkę na GitHubie lub o opinię, pojawiły się i czy zostały zaakceptowane. Nasz serwer zlicza też kraje, w tym Twój. Statystyki użytkowania nigdy nie zawierają Twoich linków, plików, danych logowania ani wartości ustawień. Nic nie jest wysyłane, dopóki nie odpowiesz",
-    "usage_reports_uses_unanswered": "Statystyki użytkowania zawierają teraz więcej informacji. Nadal na nie zezwalać? Arroxy wysyła swoją wersję, Twój system i język, informacje o tym, jak i kiedy zainstalowano Arroxy, jak często pobieranie działało w poszczególnych witrynach, dlaczego czasem się nie udawało i czy pobierano po zalogowaniu oraz jak przebiegła konfiguracja narzędzi Arroxy. Wysyła też informacje o tym, jak korzystasz z Arroxy, tylko w postaci nazw: użyte funkcje i przyciski (w tym wiersz polecenia i aplikacje agentów AI), to, czy pobierano filmy, dźwięk, obrazy lub inne pliki, zmienione ustawienia oraz to, czy prośby Arroxy, na przykład o gwiazdkę na GitHubie lub o opinię, pojawiły się i czy zostały zaakceptowane. Nasz serwer zlicza też kraje, w tym Twój. Statystyki użytkowania nigdy nie zawierają Twoich linków, plików, danych logowania ani wartości ustawień",
+    "usage_reports_unanswered": "Zezwolić na wysyłanie anonimowych statystyk użytkowania? Arroxy wysyła swoją wersję, Twój system i język, informacje o tym, jak i kiedy zainstalowano Arroxy, jak często pobieranie działało w poszczególnych witrynach, dlaczego czasem się nie udawało i czy pobierano po zalogowaniu oraz jak przebiegła konfiguracja narzędzi Arroxy. Wysyła też informacje o tym, jak korzystasz z Arroxy, tylko w postaci nazw: użyte funkcje i przyciski (w tym wiersz polecenia i aplikacje agentów AI), to, czy pobierano filmy, dźwięk, obrazy lub inne pliki (oraz typ tych innych plików, na przykład ZIP lub PDF, nigdy ich nazwy), zmienione ustawienia oraz to, czy prośby Arroxy, na przykład o gwiazdkę na GitHubie lub o opinię, pojawiły się i czy zostały zaakceptowane. Nasz serwer zlicza też kraje, w tym Twój. Statystyki użytkowania nigdy nie zawierają Twoich linków, plików, danych logowania ani wartości ustawień. Nic nie jest wysyłane, dopóki nie odpowiesz",
+    "usage_reports_uses_unanswered": "Statystyki użytkowania zawierają teraz więcej informacji. Nadal na nie zezwalać? Arroxy wysyła swoją wersję, Twój system i język, informacje o tym, jak i kiedy zainstalowano Arroxy, jak często pobieranie działało w poszczególnych witrynach, dlaczego czasem się nie udawało i czy pobierano po zalogowaniu oraz jak przebiegła konfiguracja narzędzi Arroxy. Wysyła też informacje o tym, jak korzystasz z Arroxy, tylko w postaci nazw: użyte funkcje i przyciski (w tym wiersz polecenia i aplikacje agentów AI), to, czy pobierano filmy, dźwięk, obrazy lub inne pliki (oraz typ tych innych plików, na przykład ZIP lub PDF, nigdy ich nazwy), zmienione ustawienia oraz to, czy prośby Arroxy, na przykład o gwiazdkę na GitHubie lub o opinię, pojawiły się i czy zostały zaakceptowane. Nasz serwer zlicza też kraje, w tym Twój. Statystyki użytkowania nigdy nie zawierają Twoich linków, plików, danych logowania ani wartości ustawień",
     "feedback_ask": "Podoba Ci się Arroxy? Ukończone pobrania: {milestone}. Napisz nam, co działa, a co nie.",
     "star_ask": "Podoba Ci się Arroxy? Gwiazdka w serwisie GitHub pomaga innym trafić na Arroxy.",
-    "usage_reports_on": "Anonimowe statystyki użytkowania są włączone. Arroxy wysyła swoją wersję, Twój system i język, informacje o tym, jak i kiedy zainstalowano Arroxy, jak często pobieranie działało w poszczególnych witrynach, dlaczego czasem się nie udawało i czy pobierano po zalogowaniu oraz jak przebiegła konfiguracja narzędzi Arroxy. Wysyła też informacje o tym, jak korzystasz z Arroxy, tylko w postaci nazw: użyte funkcje i przyciski (w tym wiersz polecenia i aplikacje agentów AI), to, czy pobierano filmy, dźwięk, obrazy lub inne pliki, zmienione ustawienia oraz to, czy prośby Arroxy, na przykład o gwiazdkę na GitHubie lub o opinię, pojawiły się i czy zostały zaakceptowane. Nasz serwer zlicza też kraje, w tym Twój. Statystyki użytkowania nigdy nie zawierają Twoich linków, plików, danych logowania ani wartości ustawień",
+    "usage_reports_on": "Anonimowe statystyki użytkowania są włączone. Arroxy wysyła swoją wersję, Twój system i język, informacje o tym, jak i kiedy zainstalowano Arroxy, jak często pobieranie działało w poszczególnych witrynach, dlaczego czasem się nie udawało i czy pobierano po zalogowaniu oraz jak przebiegła konfiguracja narzędzi Arroxy. Wysyła też informacje o tym, jak korzystasz z Arroxy, tylko w postaci nazw: użyte funkcje i przyciski (w tym wiersz polecenia i aplikacje agentów AI), to, czy pobierano filmy, dźwięk, obrazy lub inne pliki (oraz typ tych innych plików, na przykład ZIP lub PDF, nigdy ich nazwy), zmienione ustawienia oraz to, czy prośby Arroxy, na przykład o gwiazdkę na GitHubie lub o opinię, pojawiły się i czy zostały zaakceptowane. Nasz serwer zlicza też kraje, w tym Twój. Statystyki użytkowania nigdy nie zawierają Twoich linków, plików, danych logowania ani wartości ustawień",
     "download_folder_unanswered": "Gdzie zapisywać pobierane pliki? Dopóki nie odpowiesz, każdy trafia do folderu, którego zwykle używasz dla plików tego rodzaju, na przykład Filmy lub Muzyka",
     "start_at_login_unanswered": "Otwierać Arroxy przy logowaniu do systemu? Pobieranie będzie wtedy kontynuowane, nawet gdy nie otworzysz aplikacji. Dopóki nie odpowiesz, Arroxy nie uruchamia się po zalogowaniu",
     "profile_removed_active": "{count, plural, one {# urządzenie używało tego profilu i teraz używa profilu {profile}} few {# urządzenia używały tego profilu i teraz używają profilu {profile}} many {# urządzeń używało tego profilu i teraz używa profilu {profile}} other {# urządzenia używało tego profilu i teraz używa profilu {profile}}}",
@@ -187,9 +193,9 @@
     "choice_retired": "Opcja „{choice}” nie jest już obsługiwana",
     "entry_removed": "Zadanie tej pozycji usunięto bez wyniku",
     "left_out_of_export": "Pominięto w eksporcie przenośnym: nie działa bez ścieżki {path}",
-    "updated": "Zainstalowano Arroxy {version}",
+    "updated": "Masz teraz Arroxy {version}",
     "welcome": "To urządzenie nie ukończyło pierwszego uruchomienia",
-    "updated_asks": "Zainstalowano Arroxy {version}. Dane z poprzedniej wersji Arroxy nie zostały jeszcze przeniesione: wybierz, co przenieść, albo zacznij od nowa",
+    "updated_asks": "Masz teraz Arroxy {version}. Dane z poprzedniej wersji Arroxy nie zostały jeszcze przeniesione: wybierz, co przenieść, albo zacznij od nowa",
     "old_data_asks": "Arroxy może teraz przenieść więcej z poprzedniej wersji Arroxy: wybierz, co przenieść, albo zostaw wszystko tam, gdzie jest",
     "failed_before": "Nie udało się w poprzedniej wersji Arroxy",
     "aurora_back": "Aurora powraca: ruchome niebo z wcześniejszej wersji Arroxy to znów Twój motyw",
@@ -204,7 +210,7 @@
     "route_through": "{by, select, app {Arroxy łączy się teraz ze wszystkimi witrynami przez {address}} computer {Arroxy łączy się teraz jak ten komputer, przez {address}} other {Arroxy łączy się teraz przez {address}}}",
     "tool_unreachable": "Nie można skonfigurować narzędzia {tool}: Arroxy nie może go pobrać i wciąż próbuje. Jeśli masz połączenie z internetem, może być potrzebny VPN lub serwer proxy: włącz w aplikacji VPN systemowy serwer proxy lub tryb TUN albo ustaw serwer proxy w ustawieniach Arroxy.",
     "tool_no_room": "Nie można skonfigurować ani zaktualizować narzędzia {tool}: dysk, na którym znajduje się {path}, jest pełny. Zwolnij około {missing}, a Arroxy zrobi to automatycznie.",
-    "subtitle_tracks_gone": "Niektóre wybrane ścieżki napisów nie są już dostępne w witrynie: {tracks}",
+    "subtitle_tracks_gone": "Witryna nie udostępniła niektórych wybranych ścieżek napisów: {tracks}",
     "only_dubbed_sound": "Każda ścieżka dźwiękowa jest dubbingiem AI lub audiodeskrypcją, więc wybrano pierwszą",
     "subtitle_too_large": "Napisy są zbyt duże, aby utworzyć z nich transkrypcję",
     "one_sound_track": "Plik {container} mieści tylko jedną ścieżkę dźwiękową, więc pominięto ścieżki w tych językach: {languages}",
@@ -261,7 +267,7 @@
   },
   "failure": {
     "wrong_kind": "Element nie zawiera {kind, select, as_served {multimediów} video {filmu} audio {dźwięku} picture {obrazu} images {grafiki} documents {dokumentu} files {pliku} subtitles {napisów} transcript {dźwięku} other {{kind}}}",
-    "filtered_out": "Filtry nie pozostawiły żadnej z jego części",
+    "filtered_out": "Pominięte przez filtry",
     "gone": "Usunięto w {site}",
     "leads_elsewhere": "Link prowadzi teraz do czegoś innego",
     "unsupported_link": "Żaden silnik pobierania nie znalazł niczego pod tym linkiem",
@@ -318,7 +324,7 @@
     "engine_error": "{engine}: niepowodzenie",
     "kept_failing": "{others, select, true {Nie udało się {times, plural, one {# raz} few {# razy} many {# razy} other {# raza}} z rzędu, choć inne pobierania z {site} się powiodły} other {Nie udało się {times, plural, one {# raz} few {# razy} many {# razy} other {# raza}} z rzędu}}",
     "own_tool_missing": "Twojego narzędzia {tool} nie ma w {path}",
-    "subtitle_tracks_gone": "Wybranych ścieżek napisów nie ma już w witrynie: {tracks}",
+    "subtitle_tracks_gone": "Witryna nie udostępniła wybranych ścieżek napisów: {tracks}",
     "started_over_often": "{why, select, cannot_continue {Pobieranie zostało przerwane, a witryna {site} nie pozwala wznowić go od miejsca przerwania} file_changed {Plik w witrynie {site} ciągle się zmienia} other {Pobieranie przerywało się zbyt często}}",
     "no_speech": "Napisy nie zawierają żadnych wypowiedzi"
   },
@@ -399,7 +405,7 @@
     "always_for_site": "Zawsze dla {site}",
     "take_list": "Pobierz listę",
     "take_rest": "Pobierz resztę",
-    "walk_again": "Wczytaj listę ponownie",
+    "walk_again": "Przejrzyj listę ponownie",
     "take_kind": "{kind, select, as_served {Pobierz wszystko} video {Pobierz film} audio {Pobierz tylko audio} picture {Pobierz film bez dźwięku} images {Pobierz grafiki} documents {Pobierz dokumenty} files {Pobierz plik} subtitles {Pobierz tylko napisy} transcript {Utwórz transkrypcję} other {{kind}}}",
     "unset_filters": "Pobierz bez tych filtrów",
     "download_whole": "Pobierz cały element",
@@ -408,6 +414,10 @@
     "show_folder": "Pokaż {path}",
     "open_file": "Otwórz",
     "find_it": "Znajdź plik",
+    "get_transcript": "Pobierz transkrypcję",
+    "stop_transcript": "Zatrzymaj pobieranie transkrypcji",
+    "stop_text": "Zatrzymaj pobieranie transkrypcji",
+    "save_transcript": "Zapisz transkrypcję jako plik",
     "pick_result_file": "Wskaż plik",
     "use_this_file": "Użyj {path}",
     "convert_it": "Konwertuj",
@@ -475,11 +485,15 @@
     "confirm_at_site": "Potwierdź, że to Ty",
     "turn_on_sign_in": "Włącz logowanie do witryny {site} i ponów",
     "keep_unconverted": "Zachowaj bez konwersji",
+    "look_for_update": "Sprawdź aktualizacje",
     "test_encoder": "Przetestuj ponownie",
     "restore_encoder": "Przywróć wartości Arroxy",
     "update": "Pobierz aktualizację",
     "cancel_update": "Zatrzymaj pobieranie aktualizacji",
     "restart_to_update": "Uruchom ponownie, aby zaktualizować",
+    "restart_to_install": "Uruchom ponownie, aby zainstalować",
+    "switch_to_installed": "Przejdź na wersję z instalatorem",
+    "download_new_file": "Pobierz nowy plik",
     "download": "Pobierz",
     "download_item": "Pobierz ten element",
     "download_item_paused": "Dodaj ten element bez rozpoczynania",
@@ -584,6 +598,7 @@
     "language_shipped": "Arroxy ma już tłumaczenie (język: {language})",
     "not_trashed": "Nie można przenieść pliku {path} do kosza: {why, select, offline {jest na dysku, który nie jest podłączony} refused {kosz go odrzucił} changed {zmienił się, odkąd Arroxy go utworzyło, a kosz go nie przyjmie} other {{why}}}",
     "not_deleted": "Nie udało się usunąć pliku {path}",
+    "goes_for_good": "Plik {path} zostałby trwale usunięty: {why, select, no_trash {kosz nie przyjmuje plików z jego folderu} trash_off {kosz na jego dysku jest wyłączony} too_large {jest za duży dla kosza na tym dysku} long_path {jego ścieżka jest za długa dla kosza} odd_name {jedna z nazw w jego ścieżce kończy się kropką lub spacją, a takich kosz nie przyjmuje} other {{why}}}",
     "no_longer_applies": "Już nieaktualne",
     "expired": "Odśwież widok: to uruchomienie Arroxy nie przechowuje już tego zestawu",
     "started": "Jego etap już się rozpoczął",
@@ -603,7 +618,9 @@
     "with_add_only": "Można usunąć tylko razem z pakietem, który go utworzył",
     "cleared_here": "Wylogowano z witryny {site} w Arroxy: „Odkrywaj” czyści swoje pliki cookie",
     "token_sign_in_not_supported_yet": "Logowanie do witryny {site} nie jest obsługiwane w tej wersji: witryna nie przyjmuje plików cookie, którymi loguje się Arroxy",
+    "not_located": "Nie znaleziono pliku {path}: {why, select, not_found {nie ma go w żadnym z folderów, w których szuka Arroxy} folder_gone {jego folderu nie ma na miejscu. Jeśli folder został usunięty celowo, po prostu usuń pobieranie z listy} offline {jego dysk nie jest podłączony} folder_offline {folder, w którym szuka Arroxy, nie odpowiedział} unreadable {nie można odczytać pliku {file}} missing {brak pliku w lokalizacji {file}} taken {{file} należy do innego pobierania lub do innej części tego pobierania} other {{why}}}",
     "not_opened": "Nie otwarto: {why, select, not_here {tylko klient na komputerze, na którym działa Arroxy, może otworzyć plik} not_done {pobieranie nie zostało ukończone} no_file {pliku nie ma} offline {dysk z plikiem nie jest podłączony} refused {ten komputer nie otwiera tej ścieżki} shown {zamiast tego pokazano folder z plikiem} no_app {żadna aplikacja na tym komputerze nie otwiera plików tego typu, więc pokazano folder z plikiem} no_display {komputer, na którym działa Arroxy, nie ma ekranu, na którym można by otworzyć plik} failed {nie udało się uruchomić na komputerze programu do otwierania plików} other {{why}}}",
+    "not_saved": "Nie zapisano: {why, select, no_transcript {to pobieranie nie ma takiej transkrypcji} offline {dysk z plikiem nie jest podłączony} path_too_long {nazwa pliku byłaby za długa dla tego folderu} failed {nie udało się zapisać w folderze pliku} other {{why}}}",
     "sleep_unavailable": "{why, select, server {Opcja „Uśpij po zakończeniu” jest niedostępna: Arroxy działa na serwerze, a serwera nigdy nie usypia} no_app {Otwórz aplikację Arroxy na komputerze, który pobiera, a opcja „Uśpij po zakończeniu” będzie dostępna} other {Opcja „Uśpij po zakończeniu” jest niedostępna: {why}}}",
     "not_sleeping": "Nie uśpiono: {why, select, off {opcja „Uśpij po zakończeniu” jest wyłączona} not_done {pobieranie nie zostało zakończone} too_soon {odliczanie jeszcze się nie skończyło} too_late {odliczanie skończyło się już jakiś czas temu} other {{why}}}",
     "app_only": "Może to wysłać tylko aplikacja Arroxy na komputerze, na którym działa Arroxy",
@@ -634,6 +651,7 @@
     "sleep_never_atomic": "„Uśpij po zakończeniu” nie może być częścią zmiany typu „wszystko albo nic” (atomowej)",
     "would_delete": "Usuwa coś nieodwracalnie: użyj narzędzia delete",
     "locate_never_atomic": "„Znajdź plik” nie może być częścią zmiany typu „wszystko albo nic” (atomowej): nie można cofnąć zapisania lokalizacji pliku",
+    "transcript_never_atomic": "Transkrypcja nie może być częścią zmiany typu „wszystko albo nic” (atomowej): nie można cofnąć pobrania jej z witryny ani zapisania jako pliku",
     "named_twice": "Wskazane dwukrotnie",
     "not_with_own_profile": "Zadanie wraca do profilu pakietu, w którym je dodano, albo ma własny, nie oba naraz",
     "counts_take_no_sort_or_page": "Przy zliczaniu nie można podać sortowania ani numeru strony",
@@ -677,7 +695,7 @@
       "downloads": "Lista pobierań ({count, number})"
     },
     "hint": {
-      "settings": "Powrót do wartości domyślnych Arroxy, także we wbudowanych profilach. Twoje foldery, serwer proxy, wybór dotyczący statystyk użytkowania i „Otwieraj Arroxy przy logowaniu do systemu” pozostaną bez zmian. Nie można tego cofnąć.",
+      "settings": "Powrót do wartości domyślnych Arroxy, także we wbudowanych profilach. Twoje foldery, serwer proxy, „Zawsze jeden profil”, wybór dotyczący statystyk użytkowania i „Otwieraj Arroxy przy logowaniu do systemu” pozostaną bez zmian. Nie można tego cofnąć.",
       "profiles": "Profile utworzone przez Ciebie. Każdy z nich możesz później przywrócić.",
       "sign_ins": "{sites, plural, =0 {Twoje ustawienia logowania i klucze witryn znikną.} one {Arroxy wyloguje się z tej witryny i ją zapomni.{settings, plural, =0 {} one { Znikną też Twoje ustawienia logowania i klucze witryn.} few { Znikną też Twoje ustawienia logowania i klucze witryn.} many { Znikną też Twoje ustawienia logowania i klucze witryn.} other { Znikną też Twoje ustawienia logowania i klucze witryn.}}} few {Arroxy wyloguje się ze wszystkich tych witryn i je zapomni.{settings, plural, =0 {} one { Znikną też Twoje ustawienia logowania i klucze witryn.} few { Znikną też Twoje ustawienia logowania i klucze witryn.} many { Znikną też Twoje ustawienia logowania i klucze witryn.} other { Znikną też Twoje ustawienia logowania i klucze witryn.}}} many {Arroxy wyloguje się ze wszystkich tych witryn i je zapomni.{settings, plural, =0 {} one { Znikną też Twoje ustawienia logowania i klucze witryn.} few { Znikną też Twoje ustawienia logowania i klucze witryn.} many { Znikną też Twoje ustawienia logowania i klucze witryn.} other { Znikną też Twoje ustawienia logowania i klucze witryn.}}} other {Arroxy wyloguje się ze wszystkich tych witryn i je zapomni.{settings, plural, =0 {} one { Znikną też Twoje ustawienia logowania i klucze witryn.} few { Znikną też Twoje ustawienia logowania i klucze witryn.} many { Znikną też Twoje ustawienia logowania i klucze witryn.} other { Znikną też Twoje ustawienia logowania i klucze witryn.}}}} Nie można tego cofnąć.",
       "downloads": "Wszystkie wiersze znikną z listy.{running, plural, =0 {} one { # trwające pobieranie zostanie zatrzymane.} few { # trwające pobierania zostaną zatrzymane.} many { # trwających pobierań zostanie zatrzymanych.} other { # trwającego pobierania zostanie zatrzymane.}}{unfinished, plural, =0 {} one { # nieukończony plik zostanie usunięty.} few { # nieukończone pliki zostaną usunięte.} many { # nieukończonych plików zostanie usuniętych.} other { # nieukończonego pliku zostanie usunięte.}} Nie można tego cofnąć.",
@@ -739,8 +757,9 @@
     "subtitles_off": "Używane tylko przy włączonych napisach",
     "no_subtitles": "Film nie ma napisów",
     "no_subtitle_languages": "Używane tylko, gdy wybrano język napisów",
+    "no_segment_types": "Używane tylko po wybraniu typu segmentów sponsorowanych",
     "no_sound_bitrate": "Używane tylko przy konwersji dźwięku do MP3, M4A lub Opus",
-    "no_chapters": "Film nie ma rozdziałów",
+    "no_chapters": "Film ma mniej niż dwa rozdziały",
     "not_covered": "SponsorBlock nie obejmuje tej witryny",
     "on_a_part": "Nieużywane dla części filmu",
     "no_cut": "Używane tylko do wycinania części lub segmentów SponsorBlock albo do podziału na rozdziały",
@@ -817,7 +836,8 @@
   "if_stopped": {
     "checks_stop": "{count, plural, one {# subskrypcja nie będzie sprawdzana do następnego uruchomienia Arroxy} few {# subskrypcje nie będą sprawdzane do następnego uruchomienia Arroxy} many {# subskrypcji nie będzie sprawdzanych do następnego uruchomienia Arroxy} other {# subskrypcji nie będzie sprawdzane do następnego uruchomienia Arroxy}}",
     "live_gap": "{count, plural, one {# nagranie transmisji na żywo będzie mieć lukę} few {# nagrania transmisji na żywo będą mieć lukę} many {# nagrań transmisji na żywo będzie mieć lukę} other {# nagrania transmisji na żywo będzie mieć lukę}}",
-    "running": "{count, plural, one {# pobieranie zatrzyma się i wznowi przy następnym uruchomieniu} few {# pobierania zatrzymają się i wznowią przy następnym uruchomieniu} many {# pobierań zatrzyma się i wznowi przy następnym uruchomieniu} other {# pobierania zatrzyma się i wznowi przy następnym uruchomieniu}}"
+    "running": "{count, plural, one {# pobieranie zatrzyma się i wznowi przy następnym uruchomieniu} few {# pobierania zatrzymają się i wznowią przy następnym uruchomieniu} many {# pobierań zatrzyma się i wznowi przy następnym uruchomieniu} other {# pobierania zatrzyma się i wznowi przy następnym uruchomieniu}}",
+    "getting_text": "{count, plural, one {Pobieranie # transkrypcji zatrzyma się i wznowi przy następnym uruchomieniu} few {Pobieranie # transkrypcji zatrzyma się i wznowi przy następnym uruchomieniu} many {Pobieranie # transkrypcji zatrzyma się i wznowi przy następnym uruchomieniu} other {Pobieranie # transkrypcji zatrzyma się i wznowi przy następnym uruchomieniu}}"
   },
   "update_how": {
     "through_core": "Arroxy aktualizuje się automatycznie",
@@ -1169,7 +1189,8 @@
     "SubtitlesWhere": {
       "files": "W osobnych plikach",
       "inside": "W filmie",
-      "both": "Tu i tu"
+      "both": "Tu i tu",
+      "transcripts": "Tylko w sekcji „Transkrypcje”"
     },
     "ChoiceKey": {
       "kind": "Co pobrać",
@@ -1213,6 +1234,7 @@
       },
       "extras": {
         "subtitles": "Napisy jako osobne pliki",
+        "subtitleText": "Napisy tylko w sekcji „Transkrypcje”",
         "thumbnail": "Miniatura jako plik",
         "description": "Opis jako plik",
         "nfo": "Plik z informacjami dla serwerów multimediów (.nfo)",
@@ -1410,6 +1432,7 @@
       "automatic": "Automatycznie",
       "arroxys": "Dostarczone z Arroxy",
       "shared": "Wspólny klucz",
+      "arroxys_language": "Jak w Arroxy",
       "none": "Brak",
       "unanswered": "Jeszcze bez odpowiedzi"
     },
@@ -1507,7 +1530,9 @@
     "TranscriptMissing": {
       "no_captions": "witryna nie ma napisów do tego elementu",
       "no_spoken_captions": "brak napisów w języku nagrania",
-      "captions_not_sent": "witryna nie przesłała napisów; spróbuj ponownie później"
+      "captions_not_sent": "witryna nie przesłała napisów; spróbuj ponownie później",
+      "too_large": "napisy są zbyt duże, aby je odczytać",
+      "failed": "nie udało się pobrać napisów"
     },
     "RemakeNotBuilt": {
       "untag_loudness": "usunięcie z niego tagów głośności",
@@ -1556,7 +1581,8 @@
     },
     "subtitles": {
       "languages": {
-        "auto": "Język pobieranego pliku"
+        "auto": "Twój język, a jeśli go nie ma, język nagrania",
+        "spoken": "Język nagrania"
       },
       "sources": {
         "uploaded_first": "Ręczne, a w razie braku automatyczne",
@@ -1848,9 +1874,9 @@
   },
   "setting": {
     "load_limit": "Elementy listy sprawdzane jednocześnie",
-    "load_limitHint": "Ile filmów z playlisty pytanie pokazuje naraz, a przeglądanie listy wczytuje w jednym kroku.",
+    "load_limitHint": "Ile filmów z playlisty Arroxy sprawdza za jednym razem i ile pokazuje naraz, gdy pyta, które z nich pobrać.",
     "speed_limit": "Limit prędkości",
-    "speed_limitHint": "Dla każdego pobierania limit wynosi łączny limit podzielony przez „Jednoczesne pobierania”. Aktualizacje Arroxy i jego narzędzi nie są ograniczane.",
+    "speed_limitHint": "Dotyczy wszystkich pobierań łącznie: jeśli trwa tylko jedno, może wykorzystać cały limit. Aktualizacje Arroxy i jego narzędzi nie są ograniczane.",
     "route": "Sposób łączenia",
     "gentle": "Nie obciążaj witryn",
     "gentleHint": "Dłuższe przerwy między żądaniami zmniejszają ryzyko, że witryna Cię zablokuje.",
@@ -1874,12 +1900,14 @@
     "app_menu_entry": "Pokazuj Arroxy w systemowym menu aplikacji",
     "app_menu_entryHint": "Umieszcza Arroxy wśród Twoich aplikacji, dzięki czemu powiadomienia pokazują nazwę i ikonę Arroxy.",
     "remove_done": "Usuwaj ukończone pobierania",
-    "remove_doneHint": "Usuwa pobieranie z ekranu „Pobieranie” 5 sekund po jego ukończeniu. Pliki zostają.",
+    "remove_doneHint": "Pobierania ukończone po włączeniu tej opcji znikają z ekranu „Pobieranie” po 5 sekundach; ich pliki zostają. Wiersz samej playlisty zostaje, podobnie jak pobieranie, które zakończyło się z problemem.",
     "related_videos": "Pokazuj powiązane filmy",
     "related_videosHint": "Wyłącz, aby widzieć sam film, bez niczego obok.",
+    "title_language": "Język tytułów",
+    "title_languageHint": "Tytuły z YouTube są wyświetlane w tym języku, jeśli autor filmu je przetłumaczył. Filtry tytułów też z nich korzystają. Pliki zachowują oryginalny tytuł.",
     "usage_reports": "Wysyłaj anonimowe statystyki użytkowania",
-    "usage_reportsHint": "Arroxy wysyła swoją wersję, Twój system i język, informacje o tym, jak i kiedy zainstalowano Arroxy, jak często pobieranie działało w poszczególnych witrynach, dlaczego czasem się nie udawało i czy pobierano po zalogowaniu oraz jak przebiegła konfiguracja narzędzi Arroxy. Wysyła też informacje o tym, jak korzystasz z Arroxy, tylko w postaci nazw: użyte funkcje i przyciski (w tym wiersz polecenia i aplikacje agentów AI), to, czy pobierano filmy, dźwięk, obrazy lub inne pliki, zmienione ustawienia oraz to, czy prośby Arroxy, na przykład o gwiazdkę na GitHubie lub o opinię, pojawiły się i czy zostały zaakceptowane. Nasz serwer zlicza też kraje, w tym Twój. Statystyki użytkowania nigdy nie zawierają Twoich linków, plików, danych logowania ani wartości ustawień.",
-    "usage_reportsUnanswered": "Nie udzielono jeszcze odpowiedzi, więc nic nie jest wysyłane. Arroxy wysyła swoją wersję, Twój system i język, informacje o tym, jak i kiedy zainstalowano Arroxy, jak często pobieranie działało w poszczególnych witrynach, dlaczego czasem się nie udawało i czy pobierano po zalogowaniu oraz jak przebiegła konfiguracja narzędzi Arroxy. Wysyła też informacje o tym, jak korzystasz z Arroxy, tylko w postaci nazw: użyte funkcje i przyciski (w tym wiersz polecenia i aplikacje agentów AI), to, czy pobierano filmy, dźwięk, obrazy lub inne pliki, zmienione ustawienia oraz to, czy prośby Arroxy, na przykład o gwiazdkę na GitHubie lub o opinię, pojawiły się i czy zostały zaakceptowane. Nasz serwer zlicza też kraje, w tym Twój. Statystyki użytkowania nigdy nie zawierają Twoich linków, plików, danych logowania ani wartości ustawień.",
+    "usage_reportsHint": "Arroxy wysyła swoją wersję, Twój system i język, informacje o tym, jak i kiedy zainstalowano Arroxy, jak często pobieranie działało w poszczególnych witrynach, dlaczego czasem się nie udawało i czy pobierano po zalogowaniu oraz jak przebiegła konfiguracja narzędzi Arroxy. Wysyła też informacje o tym, jak korzystasz z Arroxy, tylko w postaci nazw: użyte funkcje i przyciski (w tym wiersz polecenia i aplikacje agentów AI), to, czy pobierano filmy, dźwięk, obrazy lub inne pliki (oraz typ tych innych plików, na przykład ZIP lub PDF, nigdy ich nazwy), zmienione ustawienia oraz to, czy prośby Arroxy, na przykład o gwiazdkę na GitHubie lub o opinię, pojawiły się i czy zostały zaakceptowane. Nasz serwer zlicza też kraje, w tym Twój. Statystyki użytkowania nigdy nie zawierają Twoich linków, plików, danych logowania ani wartości ustawień.",
+    "usage_reportsUnanswered": "Nie udzielono jeszcze odpowiedzi, więc nic nie jest wysyłane. Arroxy wysyła swoją wersję, Twój system i język, informacje o tym, jak i kiedy zainstalowano Arroxy, jak często pobieranie działało w poszczególnych witrynach, dlaczego czasem się nie udawało i czy pobierano po zalogowaniu oraz jak przebiegła konfiguracja narzędzi Arroxy. Wysyła też informacje o tym, jak korzystasz z Arroxy, tylko w postaci nazw: użyte funkcje i przyciski (w tym wiersz polecenia i aplikacje agentów AI), to, czy pobierano filmy, dźwięk, obrazy lub inne pliki (oraz typ tych innych plików, na przykład ZIP lub PDF, nigdy ich nazwy), zmienione ustawienia oraz to, czy prośby Arroxy, na przykład o gwiazdkę na GitHubie lub o opinię, pojawiły się i czy zostały zaakceptowane. Nasz serwer zlicza też kraje, w tym Twój. Statystyki użytkowania nigdy nie zawierają Twoich linków, plików, danych logowania ani wartości ustawień.",
     "incoming_port": "Port przychodzący",
     "cookies_fileHint": "Wyeksportowany z przeglądarki. Używany dla witryn, którym go przypiszesz, a gdy w sekcji „Odkrywaj” nie ma działającego logowania, także dla witryn z ustawieniem „Dowolne działające źródło”.",
     "browserHint": "Profil przeglądarki inny niż ten, którego używasz na co dzień, dla witryn, którym go przypiszesz.",
@@ -1965,6 +1993,7 @@
         "list_nfo": "Zapisz plik z informacjami o liście",
         "list_image": "Utwórz grafikę listy"
       },
+      "speedLimitLater": "nowy limit prędkości zacznie obowiązywać, gdy to pobieranie ruszy ponownie: program, który pobiera plik, nie może zmienić prędkości w trakcie działania",
       "speedLimitOfAdd": "limit prędkości: {limit}, ustawiony dla wszystkich pobierań dodanych jednocześnie",
       "speedLimitOfList": "limit prędkości: {limit}, ustawiony dla listy, z której pochodzi; pokazuje ją {command}",
       "othersSet": "({count, plural, one {profil {profiles} ustawia własną wartość} few {# profile ustawiają własną wartość: {profiles}} many {# profili ustawia własną wartość: {profiles}} other {# profilu ustawia własną wartość: {profiles}}})",
@@ -1982,6 +2011,7 @@
       "coreNamesNo": "Rdzeń nie znajduje obiektu {want} dla {word}{why, select, none {} other {: {why}}}",
       "needsApp": "{label} wymaga aplikacji Arroxy: tylko człowiek może to zrobić w aplikacji",
       "doneForNow": "na razie gotowe: nic nie jest w toku i w ciągu najbliższej godziny nic nie rozpocznie się samo",
+      "updateChecked": "Ostatnio sprawdzono: {time}",
       "sleepsAt": "uśpienie: {at}; arroxy queue dont-sleep zapobiega uśpieniu komputera",
       "doesntApplySet": "Akcja {verb} nie ma teraz zastosowania do tego zbioru.",
       "keyPrompt": "Twój klucz dla {key} (wpisywane znaki nie są widoczne): ",
@@ -2180,6 +2210,16 @@
       "askFor": "Aby poprosić twórców Arroxy o tłumaczenie (język: {language}): {command}",
       "askedFor": "Już poproszono twórców Arroxy o tłumaczenie (język: {language})"
     },
+    "transcript": {
+      "notDone": "pobieranie {download} nie ma jeszcze gotowego pliku, więc jego transkrypcja jest niedostępna",
+      "none": "jeszcze nie ma transkrypcji",
+      "getIt": "pobierz transkrypcję z witryny: {command}",
+      "asking": "pobieranie napisów z witryny…",
+      "badTime": "{flag} przyjmuje czas w pliku, np. 1:30, 1:02:05 lub 90, a nie {given}",
+      "noLanguage": "brak transkrypcji w języku {given}; dostępne: {languages}",
+      "noMatch": "żadna wypowiedź nie pasuje do tych słów",
+      "nothing": "nic tam nie powiedziano"
+    },
     "import": {
       "noQuestion": "Nie ma pytania o wcześniejszą wersję Arroxy: odpowiedziano już na nie albo ta wersja żadnej nie znalazła.",
       "question": "import: przenieść to, co było we wcześniejszej wersji Arroxy?",
@@ -2267,7 +2307,8 @@
       "updateRun": "{intro, select, no {} other {Dostępna jest wersja {version}. }}Aby zaktualizować, uruchom to w terminalu na komputerze, na którym działa Arroxy:",
       "updateMove": "{intro, select, no {} other {Dostępna jest wersja {version}. }}Aby zaktualizować, przenieś Arroxy do folderu Aplikacje na komputerze, na którym działa Arroxy, a potem otwórz je stamtąd.",
       "updateDownload": "{intro, select, no {} other {Dostępna jest wersja {version}. }}Aby zaktualizować, pobierz nową wersję ze strony {link}",
-      "updateOther": "{intro, select, no {} other {Dostępna jest wersja {version}. }}{how}"
+      "updateOther": "{intro, select, no {} other {Dostępna jest wersja {version}. }}{how}",
+      "updatePortable": "{state, select, downloading {Trwa pobieranie wersji {version}.} ready {Wersja {version} została pobrana. Aby ją zainstalować, uruchom Arroxy ponownie w jego oknie.} saved {Arroxy {version} jest w folderze Pobrane na komputerze, na którym działa Arroxy. Otwórz tam nowy plik, a potem usuń stary.} other {{intro, select, no {} other {Dostępna jest wersja {version}. }}Wersja przenośna nie aktualizuje się sama. Przejdź na wersję z instalatorem albo pobierz nowy plik.}}"
     },
     "follow": {
       "taskNeedsYou": "zadanie {id}{titled, select, true { „{title}”} other {}} wymaga Twojej reakcji{waiting, select, true {: {why}} other {}}",

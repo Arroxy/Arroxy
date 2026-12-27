@@ -46,7 +46,10 @@
       "quitTitle": "Arroxy'den çıkılsın mı?",
       "quit": "Çık",
       "restartTitle": "Güncelleme için Arroxy yeniden başlatılsın mı?",
-      "restart": "Yeniden başlat"
+      "restart": "Yeniden başlat",
+      "installTitle": "Arroxy şimdi yüklensin mi?",
+      "notInstalledTitle": "Arroxy yüklenmedi",
+      "notInstalled": "Yükleme tamamlanmadı veya Windows tarafından durduruldu. Bu hâlâ taşınabilir sürüm; ayarlarınız, oturumlarınız ve indirmeleriniz yerinde."
     },
     "question": {
       "restart": "Yeniden başlat",
@@ -112,11 +115,13 @@
     "container_forced": "{kind, select, text {Metin altyazılarını} styled {Biçimlendirilmiş altyazıları} bitmap {Görüntü tabanlı altyazıları} other {{kind} altyazılarını}} gömmek için {container} biçiminde oluşturuldu",
     "taken_as_served": "Öğenin {kind, select, as_served {medya} video {video} audio {ses} picture {görüntü} images {görsel} documents {belge} files {dosya} subtitles {altyazı} transcript {ses} other {{kind}}} parçası yok, bu yüzden Arroxy ne varsa onu aldı",
     "wrong_kind": "Listenin kendi öğesinin {kind, select, as_served {medya} video {video} audio {ses} picture {görüntü} images {görsel} documents {belge} files {dosya} subtitles {altyazı} transcript {ses} other {{kind}}} parçası yok",
+    "extra_not_made": "{output, select, media {İndirme dosyası oluşturulamadı} subtitles {{language, select, undefined {Altyazılar oluşturulamadı} other {Altyazılar ({language}) oluşturulamadı}}} thumbnail {Küçük resim oluşturulamadı} description {Açıklama oluşturulamadı} metadata {Bilgi dosyası oluşturulamadı} transcript {Transkript oluşturulamadı} lyrics {Şarkı sözleri eklenmedi} list_files {Listenin kendi dosyaları oluşturulamadı} playlist {Oynatma listesi dosyası oluşturulamadı} other {{output}}}",
     "name_taken": "{name} olarak kaydedildi: ad zaten kullanılıyordu",
     "program_renamed": "{name} olarak kaydedildi: bilgisayarınız bu klasördeki programları çalıştırıyor. Dosyaya güveniyorsanız adından .download kısmını kaldırın",
     "output_missing": "{output, select, media {İndirme dosyası bulunamadı, yeniden oluşturuldu} subtitles {Altyazılar bulunamadı, yeniden oluşturuldu} thumbnail {Küçük resim bulunamadı, yeniden oluşturuldu} description {Açıklama bulunamadı, yeniden oluşturuldu} metadata {Bilgi dosyası bulunamadı, yeniden oluşturuldu} transcript {Transkript bulunamadı, yeniden oluşturuldu} lyrics {Şarkı sözleri bulunamadı, yeniden eklendi} list_files {Listenin kendi dosyaları bulunamadı, yeniden oluşturuldu} playlist {Oynatma listesi dosyası bulunamadı, yeniden oluşturuldu} other {{output}}}",
     "file_relocated": "{path} konumunda bulundu: {by, select, id {aynı dosya, aynı sürücüde taşınmış} hash {içeriği aynı} key {içinde Arroxy'nin bu öğe için koyduğu işaret var} pick {siz seçtiniz} other {{by}}}",
     "file_differs": "Bu dosya, Arroxy'nin oluşturduğu dosyadan farklı",
+    "file_saved": "{path} olarak kaydedildi",
     "look_in_added": "Arroxy artık {folder} klasöründe taşınmış dosyaları arıyor",
     "rework_not_made": "{output, select, media {İndirme dosyası yeniden oluşturulamadı} subtitles {Altyazılar yeniden oluşturulamadı} thumbnail {Küçük resim yeniden oluşturulamadı} description {Açıklama yeniden oluşturulamadı} metadata {Bilgi dosyası yeniden oluşturulamadı} transcript {Transkript yeniden oluşturulamadı} lyrics {Şarkı sözleri yeniden eklenemedi} list_files {Listenin kendi dosyaları yeniden oluşturulamadı} playlist {Oynatma listesi dosyası yeniden oluşturulamadı} other {{output}}}",
     "old_file_kept": "Arroxy eski dosyayı silmedi; dosya şu konumda: {path}. Eskisini silmeden önce yenisinin çalıştığını kontrol edin.",
@@ -125,9 +130,10 @@
     "path_too_long": "{count, plural, one {# görev, eski adı sığdığı için onu korudu} other {# görev, eski adları sığdığı için onları korudu}}",
     "name_shortened": "Ad, sığması için kısaltıldı: {name}",
     "mark_not_kept": "Bu sürücü, dosyanın internetten geldiğini belirten işareti saklayamıyor; bu yüzden {system, select, windows {Windows} macos {macOS} other {{system}}} dosyayı açılmadan önce denetlemeyecek",
-    "segments_missing": "Kesilmeden teslim edildi: SponsorBlock segmenti yok",
+    "segments_missing": "SponsorBlock segmenti yok, bu yüzden hiçbir şey kesilmedi veya işaretlenmedi",
     "subtitles_missing": "Şu dillerde altyazı yok: {languages}",
     "subtitles_not_embedded": "Altyazılar gömülemedi",
+    "subtitle_tracks_missing": "Şu altyazılar eksik: {tracks}",
     "track_dropped": "Bir {kind, select, text {metin} styled {biçimlendirilmiş} bitmap {görüntü tabanlı} other {{kind}}} altyazı parçası dahil edilmedi: {container} bu parçayı desteklemiyor",
     "subtitle_left_out": "Altyazı ({language}) eklenmedi: {why, select, no_words {metin içermiyor} unreadable {okunamadı} other {{why}}}",
     "styles_dropped": "{language} altyazıları {container} içinde stillerini kaybetti",
@@ -170,11 +176,11 @@
     "subscription_exists": "Bu listeye bu içerik türü için zaten abonesiniz",
     "start_at_login_on": "Arroxy artık oturum açıldığında başlıyor; böylece abonelik denetimleri çalışabilir",
     "start_at_login_left_on": "Hiç abonelik kalmadı; Arroxy yine de oturum açıldığında başlıyor",
-    "usage_reports_unanswered": "Anonim kullanım raporlarına izin verilsin mi? Arroxy; sürümünü, nasıl ve ne zaman yüklendiğini, sisteminizi, dilinizi, indirmelerin her sitede ne sıklıkta başarılı olduğunu, bazılarının neden başarısız olduğunu, o sitede oturumunuzun açık olup olmadığını ve kendi araçlarının kurulumunun nasıl gittiğini gönderir. Arroxy'yi nasıl kullandığınızı da bildirir ve bunun için yalnızca adları kullanır: kullandığınız özellikler ve düğmeler (komut satırı ve yapay zeka ajanı uygulamaları dahil), video, ses, resim veya başka dosyalar indirip indirmediğiniz, değiştirdiğiniz ayarlar ve Arroxy'nin isteklerinin (örneğin GitHub'da yıldız verme veya geri bildirim gönderme isteğinin) gösterilip gösterilmediği ile bu isteklere evet deyip demediğiniz. Sunucumuz ülkenizi de sayıma katar. Kullanım raporları bağlantılarınızı, dosyalarınızı, oturum açma bilgilerinizi veya bir ayarın değerini asla içermez. Siz yanıt verene kadar hiçbir şey gönderilmez",
-    "usage_reports_uses_unanswered": "Kullanım raporları artık daha fazla bilgi içeriyor. Bunlara izin vermeye devam edilsin mi? Arroxy; sürümünü, nasıl ve ne zaman yüklendiğini, sisteminizi, dilinizi, indirmelerin her sitede ne sıklıkta başarılı olduğunu, bazılarının neden başarısız olduğunu, o sitede oturumunuzun açık olup olmadığını ve kendi araçlarının kurulumunun nasıl gittiğini gönderir. Arroxy'yi nasıl kullandığınızı da bildirir ve bunun için yalnızca adları kullanır: kullandığınız özellikler ve düğmeler (komut satırı ve yapay zeka ajanı uygulamaları dahil), video, ses, resim veya başka dosyalar indirip indirmediğiniz, değiştirdiğiniz ayarlar ve Arroxy'nin isteklerinin (örneğin GitHub'da yıldız verme veya geri bildirim gönderme isteğinin) gösterilip gösterilmediği ile bu isteklere evet deyip demediğiniz. Sunucumuz ülkenizi de sayıma katar. Kullanım raporları bağlantılarınızı, dosyalarınızı, oturum açma bilgilerinizi veya bir ayarın değerini asla içermez",
+    "usage_reports_unanswered": "Anonim kullanım raporlarına izin verilsin mi? Arroxy; sürümünü, nasıl ve ne zaman yüklendiğini, sisteminizi, dilinizi, indirmelerin her sitede ne sıklıkta başarılı olduğunu, bazılarının neden başarısız olduğunu, o sitede oturumunuzun açık olup olmadığını ve kendi araçlarının kurulumunun nasıl gittiğini gönderir. Arroxy'yi nasıl kullandığınızı da bildirir ve bunun için yalnızca adları kullanır: kullandığınız özellikler ve düğmeler (komut satırı ve yapay zeka ajanı uygulamaları dahil), video, ses, resim veya başka dosyalar indirip indirmediğiniz (diğer dosyalar için ZIP veya PDF gibi dosya türleri de bildirilir, dosya adları ise hiçbir zaman bildirilmez), değiştirdiğiniz ayarlar ve Arroxy'nin isteklerinin (örneğin GitHub'da yıldız verme veya geri bildirim gönderme isteğinin) gösterilip gösterilmediği ile bu isteklere evet deyip demediğiniz. Sunucumuz ülkenizi de sayıma katar. Kullanım raporları bağlantılarınızı, dosyalarınızı, oturum açma bilgilerinizi veya bir ayarın değerini asla içermez. Siz yanıt verene kadar hiçbir şey gönderilmez",
+    "usage_reports_uses_unanswered": "Kullanım raporları artık daha fazla bilgi içeriyor. Bunlara izin vermeye devam edilsin mi? Arroxy; sürümünü, nasıl ve ne zaman yüklendiğini, sisteminizi, dilinizi, indirmelerin her sitede ne sıklıkta başarılı olduğunu, bazılarının neden başarısız olduğunu, o sitede oturumunuzun açık olup olmadığını ve kendi araçlarının kurulumunun nasıl gittiğini gönderir. Arroxy'yi nasıl kullandığınızı da bildirir ve bunun için yalnızca adları kullanır: kullandığınız özellikler ve düğmeler (komut satırı ve yapay zeka ajanı uygulamaları dahil), video, ses, resim veya başka dosyalar indirip indirmediğiniz (diğer dosyalar için ZIP veya PDF gibi dosya türleri de bildirilir, dosya adları ise hiçbir zaman bildirilmez), değiştirdiğiniz ayarlar ve Arroxy'nin isteklerinin (örneğin GitHub'da yıldız verme veya geri bildirim gönderme isteğinin) gösterilip gösterilmediği ile bu isteklere evet deyip demediğiniz. Sunucumuz ülkenizi de sayıma katar. Kullanım raporları bağlantılarınızı, dosyalarınızı, oturum açma bilgilerinizi veya bir ayarın değerini asla içermez",
     "feedback_ask": "Arroxy'yi beğendiniz mi? {milestone} indirme tamamladınız. Neyin işe yarayıp neyin yaramadığını bize söyleyin.",
     "star_ask": "Arroxy'yi beğendiniz mi? GitHub'da vereceğiniz bir yıldız, başkalarının onu bulmasına yardımcı olur.",
-    "usage_reports_on": "Anonim kullanım raporları açık. Arroxy; sürümünü, nasıl ve ne zaman yüklendiğini, sisteminizi, dilinizi, indirmelerin her sitede ne sıklıkta başarılı olduğunu, bazılarının neden başarısız olduğunu, o sitede oturumunuzun açık olup olmadığını ve kendi araçlarının kurulumunun nasıl gittiğini gönderir. Arroxy'yi nasıl kullandığınızı da bildirir ve bunun için yalnızca adları kullanır: kullandığınız özellikler ve düğmeler (komut satırı ve yapay zeka ajanı uygulamaları dahil), video, ses, resim veya başka dosyalar indirip indirmediğiniz, değiştirdiğiniz ayarlar ve Arroxy'nin isteklerinin (örneğin GitHub'da yıldız verme veya geri bildirim gönderme isteğinin) gösterilip gösterilmediği ile bu isteklere evet deyip demediğiniz. Sunucumuz ülkenizi de sayıma katar. Kullanım raporları bağlantılarınızı, dosyalarınızı, oturum açma bilgilerinizi veya bir ayarın değerini asla içermez",
+    "usage_reports_on": "Anonim kullanım raporları açık. Arroxy; sürümünü, nasıl ve ne zaman yüklendiğini, sisteminizi, dilinizi, indirmelerin her sitede ne sıklıkta başarılı olduğunu, bazılarının neden başarısız olduğunu, o sitede oturumunuzun açık olup olmadığını ve kendi araçlarının kurulumunun nasıl gittiğini gönderir. Arroxy'yi nasıl kullandığınızı da bildirir ve bunun için yalnızca adları kullanır: kullandığınız özellikler ve düğmeler (komut satırı ve yapay zeka ajanı uygulamaları dahil), video, ses, resim veya başka dosyalar indirip indirmediğiniz (diğer dosyalar için ZIP veya PDF gibi dosya türleri de bildirilir, dosya adları ise hiçbir zaman bildirilmez), değiştirdiğiniz ayarlar ve Arroxy'nin isteklerinin (örneğin GitHub'da yıldız verme veya geri bildirim gönderme isteğinin) gösterilip gösterilmediği ile bu isteklere evet deyip demediğiniz. Sunucumuz ülkenizi de sayıma katar. Kullanım raporları bağlantılarınızı, dosyalarınızı, oturum açma bilgilerinizi veya bir ayarın değerini asla içermez",
     "download_folder_unanswered": "İndirmeler nereye kaydedilsin? Siz yanıt verene kadar her indirme, o tür dosyalar için genellikle kullandığınız klasöre gider; örneğin Videolar veya Müzik klasörüne",
     "start_at_login_unanswered": "Oturum açtığınızda Arroxy açılsın mı? Böylece indirmeleriniz siz Arroxy'yi açmadan devam eder. Siz yanıt verene kadar Arroxy, oturum açtığınızda başlamaz",
     "profile_removed_active": "{count, plural, one {# cihaz bu profili kullanıyordu ve artık {profile} profilini kullanıyor} other {# cihaz bu profili kullanıyordu ve artık {profile} profilini kullanıyor}}",
@@ -187,9 +193,9 @@
     "choice_retired": "“{choice}” artık desteklenmiyor",
     "entry_removed": "Görevi bir sonuç vermeden kaldırıldı",
     "left_out_of_export": "Taşınabilir dışa aktarmaya dahil edilmedi: {path} olmadan var olamaz",
-    "updated": "Arroxy {version} yüklendi",
+    "updated": "Artık Arroxy {version} kullanıyorsunuz",
     "welcome": "Bu cihaz ilk başlatmayı tamamlamadı",
-    "updated_asks": "Arroxy {version} yüklendi. Önceki Arroxy'nizdekiler henüz aktarılmadı: aktarılacakları seçin veya sıfırdan başlayın",
+    "updated_asks": "Artık Arroxy {version} kullanıyorsunuz. Önceki Arroxy'nizden henüz hiçbir şey aktarılmadı: aktarılacakları seçin veya sıfırdan başlayın",
     "old_data_asks": "Arroxy artık önceki Arroxy'nizden daha fazlasını aktarabiliyor: aktarılacakları seçin veya geride bırakın",
     "failed_before": "Arroxy'nin önceki sürümünde başarısız oldu",
     "aurora_back": "Aurora geri döndü: önceki Arroxy'nizdeki hareketli gökyüzü yeniden temanız oldu",
@@ -204,7 +210,7 @@
     "route_through": "{by, select, app {Arroxy artık tüm sitelere {address} üzerinden bağlanıyor} computer {Arroxy artık bu bilgisayar gibi, {address} üzerinden bağlanıyor} other {Arroxy artık {address} üzerinden bağlanıyor}}",
     "tool_unreachable": "{tool} kurulamıyor: Arroxy bunu indiremiyor ve denemeye devam ediyor. Çevrimiçiyseniz bir VPN veya proxy gerekebilir: VPN'in sistem proxy'sini ya da TUN modunu açın veya Arroxy'de Ayarlar ekranından bir proxy ayarlayın.",
     "tool_no_room": "{tool} kurulamıyor veya güncellenemiyor: {path} klasörünün bulunduğu sürücü dolu. Yaklaşık {missing} yer açın; ardından Arroxy bunu kendiliğinden yapar.",
-    "subtitle_tracks_gone": "Seçtiğiniz bazı altyazı parçaları artık sitede yok: {tracks}",
+    "subtitle_tracks_gone": "Site, seçtiğiniz bazı altyazı parçalarını sunmadı: {tracks}",
     "only_dubbed_sound": "Tüm ses parçaları yapay zekâ ile seslendirilmiş ya da görüntüyü betimliyor, bu yüzden Arroxy ilkini aldı",
     "subtitle_too_large": "Altyazılar transkript oluşturmak için fazla büyük",
     "one_sound_track": "{container} yalnızca bir ses parçası içerebilir, bu yüzden şu diller dışarıda bırakıldı: {languages}",
@@ -261,7 +267,7 @@
   },
   "failure": {
     "wrong_kind": "Öğenin {kind, select, as_served {medya} video {video} audio {ses} picture {görüntü} images {görsel} documents {belge} files {dosya} subtitles {altyazı} transcript {ses} other {{kind}}} parçası yok",
-    "filtered_out": "Filtreler öğenin tüm parçalarını dışarıda bıraktı",
+    "filtered_out": "Filtreler bu öğeyi dışarıda bırakıyor",
     "gone": "{site} sitesinden kaldırıldı",
     "leads_elsewhere": "Bağlantı artık başka bir içeriğe gidiyor",
     "unsupported_link": "Hiçbir indirici bu bağlantıda bir şey bulamadı",
@@ -318,7 +324,7 @@
     "engine_error": "{engine} başarısız oldu",
     "kept_failing": "{others, select, true {{site} sitesinden diğer indirmeler başarılı olduğu hâlde art arda {times, plural, one {# kez} other {# kez}} başarısız oldu} other {Art arda {times, plural, one {# kez} other {# kez}} başarısız oldu}}",
     "own_tool_missing": "Kendi {tool} aracınız {path} konumunda değil",
-    "subtitle_tracks_gone": "Seçtiğiniz altyazı parçaları artık sitede yok: {tracks}",
+    "subtitle_tracks_gone": "Site, seçtiğiniz altyazı parçalarını sunmadı: {tracks}",
     "started_over_often": "{why, select, cannot_continue {İndirme yarıda kesildi ve {site} yarım kalan bir indirmeyi devam ettiremiyor} file_changed {{site} sitesindeki dosya sürekli değişiyor} other {İndirme çok sık yarıda kesildi}}",
     "no_speech": "Altyazılarda konuşma metni yok"
   },
@@ -408,6 +414,10 @@
     "show_folder": "{path} klasörünü göster",
     "open_file": "Aç",
     "find_it": "Bul",
+    "get_transcript": "Transkripti al",
+    "stop_transcript": "Transkripti almayı durdur",
+    "stop_text": "Transkriptleri almayı durdur",
+    "save_transcript": "Transkripti dosya olarak kaydet",
     "pick_result_file": "Dosyanın yerini göster",
     "use_this_file": "{path} dosyasını kullan",
     "convert_it": "Dönüştür",
@@ -475,11 +485,15 @@
     "confirm_at_site": "Kimlik doğrula",
     "turn_on_sign_in": "{site} için oturum kullanımını etkinleştir ve yeniden dene",
     "keep_unconverted": "Dönüştürmeden sakla",
+    "look_for_update": "Güncellemeleri denetle",
     "test_encoder": "Yeniden test et",
     "restore_encoder": "Arroxy'nin değerlerini geri yükle",
     "update": "Güncellemeyi indir",
     "cancel_update": "Güncelleme indirmesini durdur",
     "restart_to_update": "Güncellemek için yeniden başlat",
+    "restart_to_install": "Yüklemek için yeniden başlat",
+    "switch_to_installed": "Yüklü sürüme geç",
+    "download_new_file": "Yeni dosyayı indir",
     "download": "İndir",
     "download_item": "Bu öğeyi indir",
     "download_item_paused": "Bu öğeyi başlatmadan ekle",
@@ -584,6 +598,7 @@
     "language_shipped": "Arroxy zaten {language} dilinde",
     "not_trashed": "{path} çöp kutusuna taşınamadı: {why, select, offline {bağlı olmayan bir sürücüde} refused {çöp kutusu reddetti} changed {Arroxy oluşturduktan sonra değişti ve çöp kutusu onu almıyor} other {{why}}}",
     "not_deleted": "{path} silinemedi",
+    "goes_for_good": "Devam ederseniz {path} kalıcı olarak silinir: {why, select, no_trash {çöp kutusu bu klasördeki dosyaları almıyor} trash_off {sürücüsünün çöp kutusu kapalı} too_large {sürücüsünün çöp kutusu için çok büyük} long_path {yolu çöp kutusu için çok uzun} odd_name {yolundaki bir ad nokta veya boşlukla bitiyor ve çöp kutusu böyle adları kabul etmiyor} other {{why}}}",
     "no_longer_applies": "Artık geçerli değil",
     "expired": "Görünümü yenileyin: Arroxy yeniden başlatıldığından o küme artık yok",
     "started": "Adımı başladı",
@@ -603,7 +618,9 @@
     "with_add_only": "Yalnızca onu ekleyen işlemle birlikte kaldırılır",
     "cleared_here": "Arroxy'de {site} oturumu kapatıldı: Keşfet, sitenin çerezlerini temizler",
     "token_sign_in_not_supported_yet": "{site} için oturum açma bu sürümde desteklenmiyor: Arroxy'nin oturum açtığı çerezleri kabul etmiyor",
+    "not_located": "{path} bulunamadı: {why, select, not_found {Arroxy'nin baktığı klasörlerin hiçbirinde yok} folder_gone {klasörü yerinde yok. Klasörü sildiyseniz bunun yerine indirmeyi listeden kaldırın} offline {sürücüsü bağlı değil} folder_offline {Arroxy'nin baktığı bir klasör yanıt vermedi} unreadable {{file} okunamadı} missing {{file} konumunda dosya yok} taken {{file} başka bir indirmeye veya bu indirmenin başka bir parçasına ait} other {{why}}}",
     "not_opened": "Açılmadı: {why, select, not_here {dosyayı yalnızca Arroxy'nin çalıştığı bilgisayardaki bir istemci açabilir} not_done {indirme tamamlanmadı} no_file {dosya bulunamadı} offline {dosyanın bulunduğu sürücü bağlı değil} refused {bu bilgisayar o yolu açmıyor} shown {bunun yerine dosyanın klasörü gösterildi} no_app {bu bilgisayarda bu tür dosyaları açan bir uygulama yok, bu yüzden dosyanın klasörü gösterildi} no_display {Arroxy'nin çalıştığı bilgisayarda dosyayı açacak bir ekran yok} failed {bilgisayarın dosya açma programı başlatılamadı} other {{why}}}",
+    "not_saved": "Kaydedilmedi: {why, select, no_transcript {bu indirmenin böyle bir transkripti yok} offline {sürücüsü bağlı değil} path_too_long {dosya adı o klasör için çok uzun olurdu} failed {klasörüne yazılamadı} other {{why}}}",
     "sleep_unavailable": "{why, select, server {Bitince uyku moduna geçilemiyor: Arroxy bir sunucuda çalışıyor ve sunucuyu asla uyku moduna geçirmez} no_app {İndirmeleri yapan bilgisayarda Arroxy uygulamasını açın; böylece indirmeler bitince bilgisayar uyku moduna geçebilir} other {Bitince uyku moduna geçilemiyor: {why}}}",
     "not_sleeping": "Bilgisayar uyku moduna geçirilmedi: {why, select, off {“Bitince uyku moduna geç” kapalı} not_done {indirmeler tamamlanmadı} too_soon {geri sayım bitmedi} too_late {geri sayım biteli çok oldu} other {{why}}}",
     "app_only": "Bunu yalnızca Arroxy'nin çalıştığı bilgisayardaki Arroxy uygulaması gönderebilir",
@@ -634,6 +651,7 @@
     "sleep_never_atomic": "“Bitince uyku moduna geç”, “hep ya da hiç” ilkesine göre yapılan (atomik) bir değişikliğin parçası olamaz",
     "would_delete": "Geri getirilemeyecek bir şeyi siler: delete aracını kullanın",
     "locate_never_atomic": "“Bul”, “hep ya da hiç” ilkesine göre yapılan (atomik) bir değişikliğin parçası olamaz: bir dosyanın konumunu kaydetmesi geri alınamaz",
+    "transcript_never_atomic": "Transkript, “hep ya da hiç” ilkesine göre yapılan (atomik) bir değişikliğin parçası olamaz: siteden alınması veya dosya olarak kaydedilmesi geri alınamaz",
     "named_twice": "İki kez belirtildi",
     "not_with_own_profile": "Bir görev ya eklendiği işlemin profiline döner ya da kendi profilini alır",
     "counts_take_no_sort_or_page": "Sayımlarda sıralama ve sayfa kullanılmaz",
@@ -677,7 +695,7 @@
       "downloads": "İndirme listesi ({count, number})"
     },
     "hint": {
-      "settings": "Ayarlar ve yerleşik profiller Arroxy'deki ilk hâllerine döner. Klasörleriniz, proxy, kullanım raporları tercihiniz ve “Oturum açtığınızda Arroxy'yi aç” ayarı kalır. Geri alınamaz.",
+      "settings": "Ayarlar ve yerleşik profiller Arroxy'deki ilk hâllerine döner. Klasörleriniz, proxy, “Her zaman tek profil” ayarı, kullanım raporları tercihiniz ve “Oturum açtığınızda Arroxy'yi aç” ayarı kalır. Geri alınamaz.",
       "profiles": "Sizin oluşturduğunuz profiller. Her birini daha sonra geri yükleyebilirsiniz.",
       "sign_ins": "{sites, plural, =0 {Oturum ayarlarınız ve site anahtarlarınız gider.} one {Arroxy bu sitedeki oturumu kapatır ve oturum bilgilerini siler.{settings, plural, =0 {} one { Oturum ayarlarınız ve site anahtarlarınız da gider.} other { Oturum ayarlarınız ve site anahtarlarınız da gider.}}} other {Arroxy her sitedeki oturumu kapatır ve oturum bilgilerini siler.{settings, plural, =0 {} one { Oturum ayarlarınız ve site anahtarlarınız da gider.} other { Oturum ayarlarınız ve site anahtarlarınız da gider.}}}} Geri alınamaz.",
       "downloads": "Listenin tamamı boşaltılır.{running, plural, =0 {} one { Devam eden # indirme durur.} other { Devam eden # indirme durur.}}{unfinished, plural, =0 {} one { Tamamlanmamış # dosya silinir.} other { Tamamlanmamış # dosya silinir.}} Geri alınamaz.",
@@ -739,8 +757,9 @@
     "subtitles_off": "Yalnızca altyazı açıkken kullanılır",
     "no_subtitles": "Videoda altyazı yok",
     "no_subtitle_languages": "Yalnızca bir altyazı dili seçildiğinde kullanılır",
+    "no_segment_types": "Yalnızca bir sponsor segmenti türü seçildiğinde kullanılır",
     "no_sound_bitrate": "Yalnızca ses MP3, M4A veya Opus biçimine dönüştürüldüğünde kullanılır",
-    "no_chapters": "Videoda bölüm yok",
+    "no_chapters": "Videoda ikiden az bölüm var",
     "not_covered": "SponsorBlock bu siteyi kapsamıyor",
     "on_a_part": "Videonun bir parçası için kullanılmaz",
     "no_cut": "Yalnızca parça veya SponsorBlock segmenti keserken ya da bölümlere ayırırken kullanılır",
@@ -817,7 +836,8 @@
   "if_stopped": {
     "checks_stop": "{count, plural, one {# abonelik, Arroxy yeniden çalışana kadar yeni videolar için kontrol edilmez} other {# abonelik, Arroxy yeniden çalışana kadar yeni videolar için kontrol edilmez}}",
     "live_gap": "{count, plural, one {# canlı kayıtta boşluk oluşacak} other {# canlı kayıtta boşluk oluşacak}}",
-    "running": "{count, plural, one {# indirme durur ve bir sonraki başlatmada devam eder} other {# indirme durur ve bir sonraki başlatmada devam eder}}"
+    "running": "{count, plural, one {# indirme durur ve bir sonraki başlatmada devam eder} other {# indirme durur ve bir sonraki başlatmada devam eder}}",
+    "getting_text": "{count, plural, one {# transkriptin alınması durur ve bir sonraki başlatmada devam eder} other {# transkriptin alınması durur ve bir sonraki başlatmada devam eder}}"
   },
   "update_how": {
     "through_core": "Arroxy kendini günceller",
@@ -1169,7 +1189,8 @@
     "SubtitlesWhere": {
       "files": "Ayrı dosyalara",
       "inside": "Videonun içine",
-      "both": "Her ikisine"
+      "both": "Her ikisine",
+      "transcripts": "Yalnızca Transkriptler ekranına"
     },
     "ChoiceKey": {
       "kind": "Ne indirilecek",
@@ -1213,6 +1234,7 @@
       },
       "extras": {
         "subtitles": "Altyazıları ayrı dosyalara kaydet",
+        "subtitleText": "Altyazılar yalnızca Transkriptler ekranında",
         "thumbnail": "Küçük resmi dosya olarak kaydet",
         "description": "Açıklamayı dosya olarak kaydet",
         "nfo": "Medya sunucuları için bilgi dosyası (.nfo)",
@@ -1410,6 +1432,7 @@
       "automatic": "Otomatik",
       "arroxys": "Arroxy'ninki",
       "shared": "Ortak anahtar",
+      "arroxys_language": "Arroxy ile aynı",
       "none": "Yok",
       "unanswered": "Henüz yanıtlanmadı"
     },
@@ -1507,7 +1530,9 @@
     "TranscriptMissing": {
       "no_captions": "sitede bu öğe için altyazı yok",
       "no_spoken_captions": "konuşulan dilde altyazı yok",
-      "captions_not_sent": "site altyazılarını göndermedi; daha sonra yeniden deneyin"
+      "captions_not_sent": "site altyazılarını göndermedi; daha sonra yeniden deneyin",
+      "too_large": "sitenin altyazı dosyası okunamayacak kadar büyük",
+      "failed": "altyazılar alınamadı"
     },
     "RemakeNotBuilt": {
       "untag_loudness": "ses yüksekliği etiketlerini çıkarmak",
@@ -1556,7 +1581,8 @@
     },
     "subtitles": {
       "languages": {
-        "auto": "İndirmenin dili"
+        "auto": "Sizin diliniz, yoksa konuşulan dil",
+        "spoken": "Videoda konuşulan dil"
       },
       "sources": {
         "uploaded_first": "Kişilerin yazdığı, yoksa otomatik",
@@ -1848,9 +1874,9 @@
   },
   "setting": {
     "load_limit": "Tek seferde sorgulanan liste öğesi sayısı",
-    "load_limitHint": "Bir oynatma listesinden bir kerede kaç video alınacağı: bir soru bu kadarını gösterir, bir liste taraması da bu kadarını alır.",
+    "load_limitHint": "Arroxy'nin bir oynatma listesindeki videolardan tek seferde kaçını sorgulayacağı ve hangilerinin indirileceğini sorarken tek seferde kaçını göstereceği.",
     "speed_limit": "Hız sınırı",
-    "speed_limitHint": "Her indirme, sınırın “Aynı anda indirme sayısı” değerine bölümü kadar hız alır. Arroxy'nin ve araçlarının güncellemeleri sınırlanmaz.",
+    "speed_limitHint": "Tüm indirmeler için toplam sınırdır: tek bir indirme sınırın tamamını kullanabilir. Arroxy'nin ve araçlarının güncellemeleri sınırlanmaz.",
     "route": "Bağlan",
     "gentle": "Siteleri yormadan indir",
     "gentleHint": "İstekler arasında daha uzun beklemek, bir sitenin sizi engelleme olasılığını azaltır.",
@@ -1874,12 +1900,14 @@
     "app_menu_entry": "Arroxy'yi uygulamalar menüsünde göster",
     "app_menu_entryHint": "Arroxy'yi uygulamalarınız arasında listeler; böylece bildirimlerinde adı ve simgesi görünür.",
     "remove_done": "Tamamlanan indirmeleri kaldır",
-    "remove_doneHint": "İndirme tamamlandıktan 5 saniye sonra “İndirmeler” ekranından kaldırılır. Dosyaları kalır.",
+    "remove_doneHint": "Bu ayarı açtıktan sonra tamamlanan indirmeler 5 saniye sonra “İndirmeler” ekranından kaldırılır; dosyaları kalır. Oynatma listesinin kendi satırı ve sorunla biten indirmeler ekranda kalır.",
     "related_videos": "İlgili videoları göster",
     "related_videosHint": "Bir videoyu yanında başka hiçbir şey olmadan görmek için kapatın.",
+    "title_language": "Başlık dili",
+    "title_languageHint": "Yükleyen çevirdiyse YouTube başlıklarını bu dilde gösterir. Başlık filtreleri de bu başlıkları kullanır. Dosyalar özgün başlığı korur.",
     "usage_reports": "Anonim kullanım raporları gönder",
-    "usage_reportsHint": "Arroxy; sürümünü, nasıl ve ne zaman yüklendiğini, sisteminizi, dilinizi, indirmelerin her sitede ne sıklıkta başarılı olduğunu, bazılarının neden başarısız olduğunu, o sitede oturumunuzun açık olup olmadığını ve kendi araçlarının kurulumunun nasıl gittiğini gönderir. Arroxy'yi nasıl kullandığınızı da bildirir ve bunun için yalnızca adları kullanır: kullandığınız özellikler ve düğmeler (komut satırı ve yapay zeka ajanı uygulamaları dahil), video, ses, resim veya başka dosyalar indirip indirmediğiniz, değiştirdiğiniz ayarlar ve Arroxy'nin isteklerinin (örneğin GitHub'da yıldız verme veya geri bildirim gönderme isteğinin) gösterilip gösterilmediği ile bu isteklere evet deyip demediğiniz. Sunucumuz ülkenizi de sayıma katar. Kullanım raporları bağlantılarınızı, dosyalarınızı, oturum açma bilgilerinizi veya bir ayarın değerini asla içermez.",
-    "usage_reportsUnanswered": "Henüz yanıt vermediniz, bu yüzden hiçbir şey gönderilmiyor. Arroxy; sürümünü, nasıl ve ne zaman yüklendiğini, sisteminizi, dilinizi, indirmelerin her sitede ne sıklıkta başarılı olduğunu, bazılarının neden başarısız olduğunu, o sitede oturumunuzun açık olup olmadığını ve kendi araçlarının kurulumunun nasıl gittiğini gönderir. Arroxy'yi nasıl kullandığınızı da bildirir ve bunun için yalnızca adları kullanır: kullandığınız özellikler ve düğmeler (komut satırı ve yapay zeka ajanı uygulamaları dahil), video, ses, resim veya başka dosyalar indirip indirmediğiniz, değiştirdiğiniz ayarlar ve Arroxy'nin isteklerinin (örneğin GitHub'da yıldız verme veya geri bildirim gönderme isteğinin) gösterilip gösterilmediği ile bu isteklere evet deyip demediğiniz. Sunucumuz ülkenizi de sayıma katar. Kullanım raporları bağlantılarınızı, dosyalarınızı, oturum açma bilgilerinizi veya bir ayarın değerini asla içermez.",
+    "usage_reportsHint": "Arroxy; sürümünü, nasıl ve ne zaman yüklendiğini, sisteminizi, dilinizi, indirmelerin her sitede ne sıklıkta başarılı olduğunu, bazılarının neden başarısız olduğunu, o sitede oturumunuzun açık olup olmadığını ve kendi araçlarının kurulumunun nasıl gittiğini gönderir. Arroxy'yi nasıl kullandığınızı da bildirir ve bunun için yalnızca adları kullanır: kullandığınız özellikler ve düğmeler (komut satırı ve yapay zeka ajanı uygulamaları dahil), video, ses, resim veya başka dosyalar indirip indirmediğiniz (diğer dosyalar için ZIP veya PDF gibi dosya türleri de bildirilir, dosya adları ise hiçbir zaman bildirilmez), değiştirdiğiniz ayarlar ve Arroxy'nin isteklerinin (örneğin GitHub'da yıldız verme veya geri bildirim gönderme isteğinin) gösterilip gösterilmediği ile bu isteklere evet deyip demediğiniz. Sunucumuz ülkenizi de sayıma katar. Kullanım raporları bağlantılarınızı, dosyalarınızı, oturum açma bilgilerinizi veya bir ayarın değerini asla içermez.",
+    "usage_reportsUnanswered": "Henüz yanıt vermediniz, bu yüzden hiçbir şey gönderilmiyor. Arroxy; sürümünü, nasıl ve ne zaman yüklendiğini, sisteminizi, dilinizi, indirmelerin her sitede ne sıklıkta başarılı olduğunu, bazılarının neden başarısız olduğunu, o sitede oturumunuzun açık olup olmadığını ve kendi araçlarının kurulumunun nasıl gittiğini gönderir. Arroxy'yi nasıl kullandığınızı da bildirir ve bunun için yalnızca adları kullanır: kullandığınız özellikler ve düğmeler (komut satırı ve yapay zeka ajanı uygulamaları dahil), video, ses, resim veya başka dosyalar indirip indirmediğiniz (diğer dosyalar için ZIP veya PDF gibi dosya türleri de bildirilir, dosya adları ise hiçbir zaman bildirilmez), değiştirdiğiniz ayarlar ve Arroxy'nin isteklerinin (örneğin GitHub'da yıldız verme veya geri bildirim gönderme isteğinin) gösterilip gösterilmediği ile bu isteklere evet deyip demediğiniz. Sunucumuz ülkenizi de sayıma katar. Kullanım raporları bağlantılarınızı, dosyalarınızı, oturum açma bilgilerinizi veya bir ayarın değerini asla içermez.",
     "incoming_port": "Gelen bağlantı noktası",
     "cookies_fileHint": "Bir tarayıcıdan dışa aktarılır. Bu dosyanın seçildiği sitelerde, Keşfet'ten sonra da “Hangisi çalışırsa” seçili sitelerde kullanılır.",
     "browserHint": "Gündelik kullandığınızdan farklı bir tarayıcı profili, bu profili kullanacak şekilde ayarladığınız siteler için.",
@@ -1965,6 +1993,7 @@
         "list_nfo": "Listenin bilgi dosyasını yaz",
         "list_image": "Listenin görselini oluştur"
       },
+      "speedLimitLater": "yeni hız sınırı, indirme bir daha başladığında geçerli olur: indirmeyi yapan program, çalışırken hızını değiştiremez",
       "speedLimitOfAdd": "hız sınırı: {limit}, birlikte eklenen tüm indirmeler için ayarlandı",
       "speedLimitOfList": "hız sınırı: {limit}, listesi için ayarlandı; listeyi {command} gösterir",
       "othersSet": "({count, plural, one {{profiles} profili kendi değerini belirler} other {# profil kendi değerini belirler: {profiles}}})",
@@ -1982,6 +2011,7 @@
       "coreNamesNo": "Çekirdek, {word} için hiçbir {want} belirtmiyor{why, select, none {} other {: {why}}}",
       "needsApp": "{label} için Arroxy uygulaması gerekir: bu işlemi orada bir kişinin kendisi yapmalı",
       "doneForNow": "şimdilik bitti: çalışan bir şey yok ve bir saat içinde kendiliğinden başlayacak bir şey de yok",
+      "updateChecked": "Son denetleme: {time}",
       "sleepsAt": "uyku moduna geçiş: {at}; arroxy queue dont-sleep bilgisayarı uyanık tutar",
       "doesntApplySet": "{verb} şu anda bu küme için geçerli değil.",
       "keyPrompt": "{key} için anahtarınız (yazdıklarınız görünmez): ",
@@ -2180,6 +2210,16 @@
       "askFor": "{language} dilini Arroxy'nin geliştiricilerinden istemek için: {command}",
       "askedFor": "{language} dili Arroxy'nin geliştiricilerinden zaten istendi"
     },
+    "transcript": {
+      "notDone": "{download} için henüz tamamlanmış bir dosya yok, bu yüzden içinde söylenenler okunamaz",
+      "none": "henüz transkript yok",
+      "getIt": "siteden almak için: {command}",
+      "asking": "siteden altyazılar isteniyor…",
+      "badTime": "{flag} için dosyadaki bir zaman girin, örneğin 1:30, 1:02:05 veya 90; {given} geçerli değil",
+      "noLanguage": "{given} dilinde transkript yok; bulunan diller: {languages}",
+      "noMatch": "söylenenler arasında bu sözcükler geçmiyor",
+      "nothing": "orada hiçbir şey söylenmiyor"
+    },
     "import": {
       "noQuestion": "Önceki Arroxy'nizle ilgili bir soru yok: soru yanıtlandı ya da bu Arroxy önceki bir Arroxy bulamadı.",
       "question": "import: önceki Arroxy'nizde olanlar aktarılsın mı?",
@@ -2267,7 +2307,8 @@
       "updateRun": "{intro, select, no {} other {{version} sürümü çıktı. }}Güncellemek için bunu, Arroxy'nin çalıştığı bilgisayarda bir terminalde çalıştırın:",
       "updateMove": "{intro, select, no {} other {{version} sürümü çıktı. }}Güncellemek için Arroxy'yi, Arroxy'nin çalıştığı bilgisayarda Uygulamalar klasörüne taşıyın, ardından oradan açın.",
       "updateDownload": "{intro, select, no {} other {{version} sürümü çıktı. }}Güncellemek için {link} adresinden indirin",
-      "updateOther": "{intro, select, no {} other {{version} sürümü çıktı. }}{how}"
+      "updateOther": "{intro, select, no {} other {{version} sürümü çıktı. }}{how}",
+      "updatePortable": "{state, select, downloading {{version} sürümü indiriliyor.} ready {{version} sürümü indirildi. Yüklemek için Arroxy'yi kendi penceresinden yeniden başlatın.} saved {Arroxy {version}, Arroxy'nin çalıştığı bilgisayardaki İndirilenler klasöründe. Orada açın, ardından eski dosyayı silin.} other {{intro, select, no {} other {{version} sürümü çıktı. }}Taşınabilir sürüm kendini güncellemez. Yüklü sürüme geçin veya yeni dosyayı indirin.}}"
     },
     "follow": {
       "taskNeedsYou": "görev {id}{titled, select, true { \"{title}\"} other {}} sizi bekliyor{waiting, select, true {: {why}} other {}}",

@@ -600,12 +600,13 @@
       "back": "1: 1 video/track/post/item was kept; other: # videos/tracks/posts/items were kept"
     },
     "notice.list_not_walked": {
-      "hash": "64e8d15d2dc71ff5",
+      "hash": "af06e874b1bef398",
+      "meaning": "079ecd5ca3cbb923",
       "terms": {
         "list": "Liste"
       },
       "review": "ok",
-      "meaning": "a06ba5461c144e3e"
+      "back": "A list contained in it was not reviewed"
     },
     "notice.sites_refused": {
       "hash": "9a01e0d262dea8dc",
@@ -741,8 +742,8 @@
       "meaning": "4f0117c26ce2c992"
     },
     "notice.extra_not_made": {
-      "hash": "db0796560962210a",
-      "meaning": "6ff8087eac18c589",
+      "hash": "fd6cd7ccc36787cf",
+      "meaning": "f11b7dfb7038bd01",
       "terms": {
         "download": "Download",
         "playlist": "Playlist",
@@ -753,7 +754,7 @@
         "description": "Beschreibung"
       },
       "review": "ok",
-      "back": "{media: The download was not created; subtitles: The subtitles were not created; thumbnail: The thumbnail was not created; description: The description was not created; metadata: The info file was not created; transcript: The transcript was not created; lyrics: No song lyrics were added; list_files:"
+      "back": "{output, select, media {The download was not created} subtitles {{language, select, undefined {The subtitles were not created} other {The subtitles ({language}) were not created}}} thumbnail {The preview image was not created} description {The description was not created} metadata {The info file was"
     },
     "notice.name_taken": {
       "hash": "aa344888d48e171f",
@@ -828,13 +829,13 @@
       "meaning": "927bd1900feaa99b"
     },
     "notice.segments_missing": {
-      "hash": "123f15be6da5dce1",
-      "meaning": "b7b3c32c4ca0fa5f",
+      "hash": "3b6c664b2406d4b0",
+      "meaning": "0a217f03c1d15960",
       "terms": {
         "segment": "Segment"
       },
       "review": "ok",
-      "back": "Saved uncut: no SponsorBlock segments"
+      "back": "There were no SponsorBlock segments, so none were cut or marked"
     },
     "notice.subtitles_missing": {
       "hash": "7d4bc9d9293bfa9b",
@@ -1130,8 +1131,8 @@
       "back": "No subscription left anymore; Arroxy still starts at login"
     },
     "notice.usage_reports_unanswered": {
-      "hash": "60ce6c7477df301b",
-      "meaning": "cd1dbac653012b64",
+      "hash": "c367257bf76ca841",
+      "meaning": "16a637af6baaec5d",
       "terms": {
         "download": "Download",
         "sign-in": "Anmeldung",
@@ -1147,7 +1148,7 @@
         "usage reports": "Nutzungsberichte"
       },
       "review": "ok",
-      "back": "Allow anonymous usage reports? Arroxy sends its version, your system and your language, and reports how and when it was installed, how often downloads worked on the individual websites, why some failed, whether you were signed in there and how the setup of its tools went. It also reports how you use"
+      "back": "Allow anonymous usage reports? Arroxy sends its version, your system and language, and reports how and when it was installed, how often downloads worked on each site, why some failed, whether you were signed in there, and how setting up its tools went. Arroxy also reports how you use it, giving only"
     },
     "notice.feedback_ask": {
       "hash": "4e3b3da2d51f69da",
@@ -1163,8 +1164,8 @@
       "meaning": "015a1b702591fe0c"
     },
     "notice.usage_reports_on": {
-      "hash": "e7fc14b678973380",
-      "meaning": "be09c1ed4cf93b3d",
+      "hash": "0f3a0ddae8c9f0d8",
+      "meaning": "9576e1bf3a906ce5",
       "terms": {
         "download": "Download",
         "sign-in": "Anmeldung",
@@ -1179,7 +1180,7 @@
         "usage reports": "Nutzungsberichte"
       },
       "review": "ok",
-      "back": "Anonymous usage reports are switched on. Arroxy sends its version, your system and your language, and reports how and when it was installed, how often downloads worked on the individual websites, why some failed, whether you were signed in there and how the setup of its tools went. It also reports h"
+      "back": "Anonymous usage reports are enabled. Arroxy sends its version, your system and language, and reports how and when it was installed, how often downloads worked on each site, why some failed, whether you were signed in there, and how setting up its tools went. Arroxy also reports how you use it, givin"
     },
     "notice.profile_removed_active": {
       "hash": "16822590e67f945d",
@@ -1244,9 +1245,10 @@
       "meaning": "1662b4f59c123b3b"
     },
     "notice.updated": {
-      "hash": "4f6c61d916e656ce",
+      "hash": "16b93e2767860801",
+      "meaning": "7ad0f414c7e52e5f",
       "review": "ok",
-      "meaning": "2e6d6b5bb85b411d"
+      "back": "You are now on Arroxy {version}"
     },
     "notice.welcome": {
       "hash": "368cdeac8169ccc8",
@@ -1254,10 +1256,10 @@
       "meaning": "d3c7a66541ab80d8"
     },
     "notice.updated_asks": {
-      "hash": "3a1c18d68e1e7075",
-      "meaning": "6430364b3b0ded80",
+      "hash": "18b6eb48026a90a9",
+      "meaning": "c5bd0aeabaa102dd",
       "review": "ok",
-      "back": "Arroxy {version} is installed. Nothing from your previous Arroxy has been carried over yet: select what gets carried over or start over"
+      "back": "You are now on Arroxy {version}. Nothing was taken over from your earlier Arroxy yet. Decide what to bring over or start from scratch."
     },
     "notice.feedback_sent": {
       "hash": "43cff6ff1673f347",
@@ -1315,13 +1317,13 @@
       "back": "{tool} cannot be set up: Arroxy cannot download it and keeps trying. If you are online, a VPN or proxy may be needed: turn on the system proxy or TUN mode in the VPN, or set a proxy under “Settings” in Arroxy."
     },
     "notice.subtitle_tracks_gone": {
-      "hash": "817b7963a267c590",
-      "meaning": "f43b0c1c6107a757",
+      "hash": "bb58254887af38f0",
+      "meaning": "b06c9eed60d1b7ae",
       "terms": {
         "subtitle track": "Untertitelspur"
       },
       "review": "ok",
-      "back": "Some selected subtitle tracks are no longer on the website: {tracks}"
+      "back": "The site did not offer some of the selected subtitle tracks: {tracks}"
     },
     "notice.only_dubbed_sound": {
       "hash": "450454a9f062910e",
@@ -1513,12 +1515,10 @@
       "back": "The item contains no media/video/audio/picture/images/document/file/subtitles/audio/nothing of type {kind}"
     },
     "failure.filtered_out": {
-      "hash": "448f23f26bb345a1",
-      "terms": {
-        "part": "Teil"
-      },
+      "hash": "8e3d8a5cf2e4fd51",
+      "meaning": "37a8cb96a1653f99",
       "review": "ok",
-      "meaning": "93b2a234cfb1e2a1"
+      "back": "Excluded by the filters"
     },
     "failure.gone": {
       "hash": "868f2b0d41741ac3",
@@ -1763,13 +1763,13 @@
       "meaning": "fa3fd0f78477dcaa"
     },
     "failure.subtitle_tracks_gone": {
-      "hash": "3a09d5c966f58a35",
-      "meaning": "74bcbfe3755b064e",
+      "hash": "1b02691afdad4cf3",
+      "meaning": "263dc6e84f0a9192",
       "terms": {
         "subtitle track": "Untertitelspur"
       },
       "review": "ok",
-      "back": "The selected subtitle tracks are no longer on the website: {tracks}"
+      "back": "The site did not offer the selected subtitle tracks: {tracks}"
     },
     "turned_away.filter": {
       "hash": "6f46ae1c2004d4f3",
@@ -2151,9 +2151,10 @@
       "meaning": "080fe97bd42714f7"
     },
     "action.walk_again": {
-      "hash": "30af20a05720c797",
+      "hash": "9ee4c8d439ec31bd",
+      "meaning": "e20086783c3e2e03",
       "review": "ok",
-      "meaning": "53737166a675193f"
+      "back": "Go through it once more"
     },
     "action.take_kind": {
       "hash": "d357eedced70d93d",
@@ -3708,13 +3709,14 @@
       "meaning": "5a3ebe6228c537d0"
     },
     "inactive.no_chapters": {
-      "hash": "375a384bedd3c18d",
+      "hash": "68152082be3183ca",
+      "meaning": "0e1634896c1ec5e5",
       "terms": {
         "video": "Video",
         "chapter": "Kapitel"
       },
       "review": "ok",
-      "meaning": "cff84aebc13802b9"
+      "back": "The video has under two chapters"
     },
     "inactive.not_covered": {
       "hash": "ceaf041e50bbddb9",
@@ -6775,13 +6777,13 @@
       "meaning": "72b0ee45842faa2a"
     },
     "choice.subtitles.languages.auto": {
-      "hash": "49648047cd435eac",
+      "hash": "fda28cb8f5e188e1",
+      "meaning": "6c1e0f9e2aeef620",
       "terms": {
-        "download": "Download",
         "language": "Sprache"
       },
       "review": "ok",
-      "meaning": "6ec0f1c5b754ab92"
+      "back": "Your language, otherwise the spoken one"
     },
     "choice.subtitles.sources.uploaded_first": {
       "hash": "0910a80af8f5a903",
@@ -7743,19 +7745,15 @@
       "refused": "review: „Gleichzeitig“ makes the label sound like a parallel lookup limit when the setting controls how many items are handled in one step. (back: List items queried simultaneously.)"
     },
     "setting.load_limitHint": {
-      "hash": "e0fce58b02bd55b3",
-      "meaning": "6279ac23f602d0db",
+      "hash": "9da157e774517e53",
+      "meaning": "26e67e5ea4d504f5",
       "terms": {
+        "download": "Download",
         "playlist": "Playlist",
-        "list": "Liste",
-        "video": "Video",
-        "question": "Frage"
+        "video": "Video"
       },
       "review": "ok",
-      "back": "How many videos from a playlist a question displays or going through a list processes per step.",
-      "notes": "Use the verb „beim Durchgehen einer Liste verarbeitet werden“ to avoid making „das Durchgehen“ the subject.",
-      "refused": "review: „Ein Durchlauf einer Liste übernimmt“ is awkward and obscures how many videos the pass processes in one step. (back: How many videos of a playlist a question shows at once or a pass through a list takes over at once.)",
-      "polished": true
+      "back": "How many videos from a playlist Arroxy queries at once and shows you at once when asking which ones to get."
     },
     "setting.speed_limit": {
       "hash": "6eb80fa5d195626e",
@@ -7766,16 +7764,15 @@
       "meaning": "963dd13edff83945"
     },
     "setting.speed_limitHint": {
-      "hash": "b68104ba680077ca",
-      "meaning": "077fc0ffcff80b2a",
+      "hash": "4f8982950f189868",
+      "meaning": "0c5fb6e85c5f5b4f",
       "terms": {
         "download": "Download",
         "tool": "Tool",
-        "update": "Update",
-        "limit": "Limit"
+        "update": "Update"
       },
       "review": "ok",
-      "back": "Every download receives the limit divided by \"Simultaneous downloads\". Updates of Arroxy and its tools are not limited."
+      "back": "The cap applies to downloads as a group. One may use all of it. Arroxy and tool updates are exempt."
     },
     "setting.route": {
       "hash": "26684e811ee1f87f",
@@ -7899,14 +7896,15 @@
       "meaning": "60bb139296ce1e16"
     },
     "setting.remove_doneHint": {
-      "hash": "6de94007a708972c",
-      "meaning": "8771bd9e4eca89d1",
+      "hash": "6da6673da22a2056",
+      "meaning": "5e86c3ddf4624aad",
       "terms": {
         "download": "Download",
+        "playlist": "Playlist",
         "Downloads": "Downloads"
       },
       "review": "ok",
-      "back": "Removes a download from Downloads 5 seconds after completion. Its files are retained."
+      "back": "Once the option is on, completed downloads disappear from Downloads five seconds after completion. Files stay. The playlist row itself stays, as does a download that finishes with a problem."
     },
     "setting.usage_reports": {
       "hash": "6f2e20cc5ff2324c",
@@ -7918,8 +7916,8 @@
       "back": "Send anonymous usage reports"
     },
     "setting.usage_reportsHint": {
-      "hash": "7b5774516be9a043",
-      "meaning": "33438fb926a14a20",
+      "hash": "a86b7a3476a3e65c",
+      "meaning": "18b8c81b9eb862f4",
       "terms": {
         "download": "Download",
         "sign-in": "Anmeldung",
@@ -7933,11 +7931,11 @@
         "command line": "Befehlszeile"
       },
       "review": "ok",
-      "back": "Arroxy sends its version, your system and your language, and reports how and when Arroxy was installed, how often downloads worked on the individual websites, why some failed, whether you were signed in there, and how the setup of its tools went. Arroxy also reports how you use it, giving only the n"
+      "back": "Arroxy sends its version, your system and language, and reports how and when it was installed, how often downloads worked on each site, why some failed, whether you were signed in there, and how setting up its tools went. Arroxy also reports how you use it, giving only the names: the features and bu"
     },
     "setting.usage_reportsUnanswered": {
-      "hash": "3b548af11714494c",
-      "meaning": "db7a0be79803b33d",
+      "hash": "e862d968d5825539",
+      "meaning": "d56b792918aa917a",
       "terms": {
         "download": "Download",
         "sign-in": "Anmeldung",
@@ -7951,7 +7949,7 @@
         "command line": "Befehlszeile"
       },
       "review": "ok",
-      "back": "Not answered yet, therefore nothing is being sent. Arroxy sends its version, your system and your language, and reports how and when Arroxy was installed, how often downloads worked on the individual websites, why some failed, whether you were signed in there, and how the setup of its tools went. Ar"
+      "back": "Not answered yet, so nothing is being sent. Arroxy sends its version, your system and language, and reports how and when it was installed, how often downloads worked on each site, why some failed, whether you were signed in there, and how setting up its tools went. Arroxy also reports how you use it"
     },
     "setting.incoming_port": {
       "hash": "a4bc6e17cb7e7d2f",
@@ -11036,17 +11034,18 @@
       "polished": true
     },
     "skip.not_located": {
-      "hash": "f6836f8b861c5deb",
-      "meaning": "104c8c3f9f49f15d",
+      "hash": "0fed8caee335f671",
+      "meaning": "f02777298a33cda9",
       "terms": {
         "download": "Download",
+        "list": "Liste",
         "folder": "Ordner",
         "part": "Teil",
         "answer": "Antwort",
         "drive": "Laufwerk"
       },
       "review": "ok",
-      "back": "{path} was not found: {why, select, not_found {none of the folders Arroxy searches contains the file} offline {its drive is not connected} folder_offline {there was no response when accessing one of the search folders} unreadable {{file} could not be read} missing {there is no file at {file}} taken "
+      "back": "{path} could not be found. Reasons: none of Arroxy’s search folders has the file; its folder is gone (remove download from list if you deleted it); its drive is disconnected; a search folder didn’t respond; {file} could not be read; no file at {file}; {file} is assigned to a different download or pa"
     },
     "problem.locate_never_atomic": {
       "hash": "2205d37d0f8f1481",
@@ -12513,7 +12512,7 @@
       "back": "Up to date"
     },
     "value.UpdateCheck.unanswered": {
-      "hash": "6b983dfb054e9dee",
+      "hash": "47bc6e647f52ecf8",
       "meaning": "4429b00a508cb56b",
       "terms": {
         "proxy": "Proxy",
@@ -13053,8 +13052,8 @@
       "back": "(Profile {profiles} sets a value of its own / # profiles each set a value of their own: {profiles})"
     },
     "notice.usage_reports_uses_unanswered": {
-      "hash": "9f24625bc0e80c8a",
-      "meaning": "1de8ca2e087d14f7",
+      "hash": "acae07d2ab4a3262",
+      "meaning": "2b86501c0e8bef46",
       "terms": {
         "download": "Download",
         "sign-in": "Anmeldung",
@@ -13069,7 +13068,7 @@
         "usage reports": "Nutzungsberichte"
       },
       "review": "ok",
-      "back": "Usage reports now contain more information. Go on allowing them? Arroxy sends its version, your system and your language, and reports how and when it was installed, how often downloads worked on the individual websites, why some failed, whether you were signed in there and how the setup of its tools"
+      "back": "Usage reports now include more information. Keep allowing them? Arroxy sends its version, your system and language, and reports how and when it was installed, how often downloads worked on each site, why some failed, whether you were signed in there, and how setting up its tools went. Arroxy also re"
     },
     "cli.follow.reportsNotice": {
       "hash": "930e282a9340443b",
@@ -14061,17 +14060,17 @@
       "back": "Could not delete {path}"
     },
     "skip.goes_for_good": {
-      "hash": "8c407945334852e9",
-      "meaning": "2d43ae6c09f1a9cd",
+      "hash": "f8ac6d6163e0a5e7",
+      "meaning": "86ec558a3be17fef",
       "terms": {
         "folder": "Ordner",
         "drive": "Laufwerk"
       },
       "review": "ok",
-      "back": "{path} would be deleted permanently: {no_trash: the trash accepts no files from this folder; too_large: the file is too big for the drive's trash}"
+      "back": "{path} would be deleted permanently. Reasons: Trash won't accept files from this folder; Trash is disabled for the drive; file too big for drive Trash; path too long for Trash; one path component ends in a period or space, which Trash won't allow; otherwise show the reason."
     },
     "cli.tree.forGoodAsk": {
-      "hash": "20a6b74768a4b73c",
+      "hash": "153d2c035ece3b26",
       "meaning": "cd9ea58393e0bcaa",
       "review": "ok",
       "back": "Permanently delete {count, plural, one {this file} other {these # files}}? {count, plural, one {It cannot} other {They cannot}} be restored."
@@ -14430,15 +14429,14 @@
       "polished": true
     },
     "cli.tree.speedLimitLater": {
-      "hash": "31c555645a5f44de",
-      "meaning": "54e1a6408238e763",
+      "hash": "fa70364a273d33d6",
+      "meaning": "9972da62699b3157",
       "terms": {
         "download": "Download",
-        "link": "Link",
         "limit": "Limit"
       },
       "review": "ok",
-      "back": "{why, select, begins_again {the new speed limit applies from the download's next start: changing it immediately could make the file download from the beginning} looked_up_again {the new speed limit applies from the download's next start: the link needs to be looked up again} other {the new speed lim"
+      "back": "the new speed cap takes effect next time the download begins; the application doing it cannot change its speed while running"
     },
     "cli.tree.sleepsAt": {
       "hash": "6bc9ee90d8910fc3",
@@ -14768,8 +14766,8 @@
       "back": "Choose what is to be reset. Files you downloaded are kept, and Arroxy goes on knowing which of them you already have."
     },
     "reset.hint.settings": {
-      "hash": "e039be6106d87744",
-      "meaning": "a7106bb1e2585f38",
+      "hash": "c5ce056fe832d84b",
+      "meaning": "537a1b96371b859c",
       "terms": {
         "profile": "Profil",
         "choice": "Option",
@@ -14778,7 +14776,7 @@
         "usage reports": "Nutzungsberichte"
       },
       "review": "ok",
-      "back": "Back to Arroxy's default values, including for built-in profiles. Your folders, the proxy, your decision about usage reports, and “Open Arroxy at sign-in” remain unchanged. This cannot be undone."
+      "back": "Return Arroxy to its defaults, including the built-in profiles. Your folders, proxy, Always a profile, usage reporting decision and Open Arroxy on sign-in stay as they are. Irreversible."
     },
     "reset.name.profiles": {
       "hash": "8709837d3e0cabf2",
@@ -14950,15 +14948,6 @@
       "review": "ok",
       "back": "No subtitles in the spoken language"
     },
-    "action.make_transcript": {
-      "hash": "df329748f4cecc06",
-      "meaning": "6a49dfe0f1b9ab3f",
-      "terms": {
-        "transcript": "Transkript"
-      },
-      "review": "ok",
-      "back": "Create transcript"
-    },
     "action.get_lyrics": {
       "hash": "f82baf86660e78e7",
       "meaning": "61aeb064c726f8ae",
@@ -15077,15 +15066,6 @@
       "meaning": "e06e709ef359ce33",
       "review": "ok",
       "back": "Song text"
-    },
-    "value.ChoiceKey.transcript.keep": {
-      "hash": "28086ff7ce400b13",
-      "meaning": "98ab8b9438054eef",
-      "terms": {
-        "transcript": "Transkript"
-      },
-      "review": "ok",
-      "back": "Keep transcript for the search"
     },
     "value.ChoiceAlso.extras.lyrics": {
       "hash": "c10b950ad0a2d23d",
@@ -16082,6 +16062,286 @@
       },
       "review": "ok",
       "back": "Saved as {name}: your computer executes programs out of this folder. If you trust the file, remove .download from its name"
+    },
+    "shell.dialog.installTitle": {
+      "hash": "430382d383806a06",
+      "meaning": "7e9319c1be298553",
+      "review": "ok",
+      "back": "Install Arroxy right away?"
+    },
+    "shell.dialog.notInstalledTitle": {
+      "hash": "1e175c223cb12930",
+      "meaning": "c82e19b7e960b8c0",
+      "review": "ok",
+      "back": "Arroxy was not installed"
+    },
+    "shell.dialog.notInstalled": {
+      "hash": "5861f43f9b2d54a6",
+      "meaning": "572656206b197ce3",
+      "terms": {
+        "download": "Download",
+        "sign-in": "Anmeldung"
+      },
+      "review": "ok",
+      "back": "Installation did not finish or Windows stopped it. You are still using the portable edition, with your settings, sign-ins and downloads."
+    },
+    "notice.file_saved": {
+      "hash": "cf122413bc0cf478",
+      "meaning": "87fbcae2664cb52b",
+      "review": "ok",
+      "back": "Saved under {path}"
+    },
+    "notice.subtitle_tracks_missing": {
+      "hash": "746265f38ad34995",
+      "meaning": "9f0d26792529ce03",
+      "terms": {
+        "subtitles": "Untertitel"
+      },
+      "review": "ok",
+      "back": "The following subtitles are missing: {tracks}"
+    },
+    "action.get_transcript": {
+      "hash": "3b16936f90be4378",
+      "meaning": "2dc9749088ff63d3",
+      "terms": {
+        "transcript": "Transkript"
+      },
+      "review": "ok",
+      "back": "Retrieve transcript"
+    },
+    "action.stop_transcript": {
+      "hash": "1684a5456976fae6",
+      "meaning": "131007cb9c544e6d",
+      "terms": {
+        "transcript": "Transkript"
+      },
+      "review": "ok",
+      "back": "Cancel retrieval of the transcript"
+    },
+    "action.stop_text": {
+      "hash": "0e116fc2690cf93c",
+      "meaning": "3f1c34ea281546ad",
+      "terms": {
+        "transcript": "Transkript"
+      },
+      "review": "ok",
+      "back": "Cancel retrieval of the transcripts"
+    },
+    "action.save_transcript": {
+      "hash": "bf5db7b0bd2faf2a",
+      "meaning": "911c2c5eb080bb94",
+      "terms": {
+        "transcript": "Transkript"
+      },
+      "review": "ok",
+      "back": "Save transcript to a file"
+    },
+    "action.look_for_update": {
+      "hash": "9204fa446ff12886",
+      "meaning": "a3df792dfa220924",
+      "terms": {
+        "update": "Update"
+      },
+      "review": "ok",
+      "back": "Check whether there are updates"
+    },
+    "action.restart_to_install": {
+      "hash": "bb5a5ca13b26ecfe",
+      "meaning": "67b1f1314b4dc511",
+      "review": "ok",
+      "back": "Restart and install"
+    },
+    "action.switch_to_installed": {
+      "hash": "c89387f5f5befd87",
+      "meaning": "b8e4c80c6dd613d3",
+      "review": "ok",
+      "back": "Move to the installed edition"
+    },
+    "action.download_new_file": {
+      "hash": "737a782301a34357",
+      "meaning": "fca8abc7710de59c",
+      "terms": {
+        "download": "Download"
+      },
+      "review": "ok",
+      "back": "Download the new file"
+    },
+    "skip.not_saved": {
+      "hash": "eed18c25a5c7c03d",
+      "meaning": "f7efa181a51907ab",
+      "terms": {
+        "download": "Download",
+        "transcript": "Transkript",
+        "folder": "Ordner",
+        "drive": "Laufwerk"
+      },
+      "review": "ok",
+      "back": "Didn't save: download has no transcript like that, drive disconnected, filename would be too long in this folder, or couldn't write to folder. Otherwise show reason."
+    },
+    "problem.transcript_never_atomic": {
+      "hash": "c9d4c9914f3eb317",
+      "meaning": "310a5e256ec94e47",
+      "terms": {
+        "transcript": "Transkript",
+        "part": "Teil"
+      },
+      "review": "ok",
+      "back": "A transcript cannot be part of an atomic change (all or nothing): fetching it from the site and saving it as a file cannot be undone"
+    },
+    "inactive.no_segment_types": {
+      "hash": "c866cd5a18b693f2",
+      "meaning": "29da9acd963778b7",
+      "terms": {
+        "segment": "Segment"
+      },
+      "review": "ok",
+      "back": "Used only if a type of sponsor segment is selected"
+    },
+    "if_stopped.getting_text": {
+      "hash": "1948d120a86a42e5",
+      "meaning": "5a860be8a0bd6743",
+      "terms": {
+        "transcript": "Transkript",
+        "resume": "Fortsetzen"
+      },
+      "review": "ok",
+      "back": "Retrieval of one or of several transcripts will stop and continue on next launch."
+    },
+    "value.SubtitlesWhere.transcripts": {
+      "hash": "a65604756e6078f7",
+      "meaning": "fc4b313e6b953154",
+      "terms": {
+        "transcript": "Transkript"
+      },
+      "review": "ok",
+      "back": "Only in “Transcripts”"
+    },
+    "value.ChoiceKey.extras.subtitleText": {
+      "hash": "faa8eaee22e3d184",
+      "meaning": "dd00c9eb2233f9b0",
+      "terms": {
+        "subtitles": "Untertitel",
+        "transcript": "Transkript"
+      },
+      "review": "ok",
+      "back": "Subtitles only in “Transcripts”"
+    },
+    "value.UnsetMeaning.arroxys_language": {
+      "hash": "df657204fb40e31f",
+      "meaning": "e1c9c91232828f03",
+      "review": "ok",
+      "back": "Same as Arroxy"
+    },
+    "value.TranscriptMissing.too_large": {
+      "hash": "164deaf0d1fa75c1",
+      "meaning": "ad39a94528d152eb",
+      "review": "ok",
+      "back": "the site's captions are too large to read in"
+    },
+    "value.TranscriptMissing.failed": {
+      "hash": "e4f24a9b1040e86b",
+      "meaning": "7a3563a53cb73dd7",
+      "review": "ok",
+      "back": "couldn't retrieve the subtitles"
+    },
+    "choice.subtitles.languages.spoken": {
+      "hash": "8fb0dd3161220af7",
+      "meaning": "b8e09908661f94e3",
+      "terms": {
+        "language": "Sprache"
+      },
+      "review": "ok",
+      "back": "The language spoken"
+    },
+    "setting.title_language": {
+      "hash": "be4e5619a018d414",
+      "meaning": "255ed31f5a57637b",
+      "terms": {
+        "language": "Sprache"
+      },
+      "review": "ok",
+      "back": "Language of titles"
+    },
+    "setting.title_languageHint": {
+      "hash": "960390d6c34b8acf",
+      "meaning": "03c82fa705cfcb4a",
+      "terms": {
+        "language": "Sprache"
+      },
+      "review": "ok",
+      "back": "Shows titles from YouTube in this language if the uploader translated them. Title filters use those titles as well. Files keep the title in the original language."
+    },
+    "cli.tree.updateChecked": {
+      "hash": "d931b3e171128980",
+      "meaning": "f3f08448478b92fc",
+      "review": "ok",
+      "back": "Last checked: {time}"
+    },
+    "cli.transcript.notDone": {
+      "hash": "88c828afcc885e83",
+      "meaning": "162379cd728eb39b",
+      "review": "ok",
+      "back": "{download} doesn't have a completed file, so what is said in it cannot be read"
+    },
+    "cli.transcript.none": {
+      "hash": "b893d4709a6c90a1",
+      "meaning": "745110cf889b7d3c",
+      "terms": {
+        "transcript": "Transkript"
+      },
+      "review": "ok",
+      "back": "no transcript as yet"
+    },
+    "cli.transcript.getIt": {
+      "hash": "7907ed20668641fd",
+      "meaning": "1d45e760493469f7",
+      "review": "ok",
+      "back": "retrieve from the site: {command}"
+    },
+    "cli.transcript.asking": {
+      "hash": "261e80721beda26e",
+      "meaning": "fbdc6ec1d601970c",
+      "review": "ok",
+      "back": "Requesting captions from the site…"
+    },
+    "cli.transcript.badTime": {
+      "hash": "64a6ee02bf83f621",
+      "meaning": "0abf01c2878eaf7f",
+      "review": "ok",
+      "back": "{flag} takes a time position in the file such as 1:30, 1:02:05 or 90 rather than {given}"
+    },
+    "cli.transcript.noLanguage": {
+      "hash": "f851917cb7d1dc33",
+      "meaning": "8dbed3c02b067dd9",
+      "terms": {
+        "transcript": "Transkript"
+      },
+      "review": "ok",
+      "back": "no transcript in {given}; available: {languages}"
+    },
+    "cli.transcript.noMatch": {
+      "hash": "ac5c14988f248f0d",
+      "meaning": "7fd029fcf40b94e3",
+      "review": "ok",
+      "back": "the spoken content does not include those words"
+    },
+    "cli.transcript.nothing": {
+      "hash": "97d2481e863f4722",
+      "meaning": "42c703604d3486a8",
+      "review": "ok",
+      "back": "nothing is spoken there"
+    },
+    "cli.report.updatePortable": {
+      "hash": "e8edacc4f7930a0b",
+      "meaning": "c50d114c2a53637a",
+      "terms": {
+        "download": "Download",
+        "folder": "Ordner",
+        "update": "Update",
+        "computer": "Computer"
+      },
+      "review": "ok",
+      "back": "Version {version} is downloading. When ready, restart from Arroxy's window to install. When saved, the new Arroxy file is in Downloads on the computer where Arroxy runs; open it there then delete the old file. Otherwise, optionally say the version is available, explain the portable build doesn't upd"
     }
   },
   "renderer": {
@@ -17252,8 +17512,8 @@
       "meaning": "6d1765c828aa0aa5"
     },
     "firstStart.reportsWhat": {
-      "hash": "90f429e2a50282f5",
-      "meaning": "452117a52afbd750",
+      "hash": "ce5d6ce8eb9d2b52",
+      "meaning": "e09d6b42721d49cd",
       "terms": {
         "download": "Download",
         "sign-in": "Anmeldung",
@@ -17269,7 +17529,7 @@
         "Downloads": "Downloads"
       },
       "review": "ok",
-      "back": "Arroxy sends its version, your system and your language, and reports how and when it was installed, how often downloads worked on the individual websites, why some failed, whether you were signed in there and how the setup of its tools went. It also reports how you use it, giving only the names: whi"
+      "back": "Arroxy sends its version, your system and language, and reports how and when it was installed, how often downloads worked on each site, why some failed, whether you were signed in there, and how setting up its tools went. Arroxy also reports how you use it, giving only the names: the features and bu"
     },
     "firstStart.fromEarlier": {
       "hash": "9b158df26fb73734",
@@ -18503,7 +18763,7 @@
       "meaning": "ec7195a75c994a4e"
     },
     "add.line.label": {
-      "hash": "74bdadf167f226f9",
+      "hash": "958dae4826b176af",
       "terms": {
         "download": "Download"
       },
@@ -18514,14 +18774,6 @@
       "hash": "6c8bf9c1bb982652",
       "review": "ok",
       "meaning": "254a56e82892d104"
-    },
-    "add.line.subtitles": {
-      "hash": "1ae9ff0ad115e960",
-      "terms": {
-        "subtitles": "Untertitel"
-      },
-      "review": "ok",
-      "meaning": "ecd70a8f14dac4c6"
     },
     "add.line.noSubtitles": {
       "hash": "1d2a26a99b3d60e6",
@@ -19507,15 +19759,16 @@
       "polished": true
     },
     "choices.rowHint.cover.shape": {
-      "hash": "c88a81399ff9d4da",
-      "meaning": "40a589181e1c5f49",
+      "hash": "cd6f4c217dc6f24a",
+      "meaning": "552d9d49570a7516",
       "terms": {
         "video": "Video",
+        "sound": "Audio",
         "thumbnail": "Vorschaubild",
         "player": "Player"
       },
       "review": "ok",
-      "back": "Players show music or podcast cover art as a square. A video thumbnail is wide, so it would appear with bars."
+      "back": "Players show a square cover for music or podcasts; a wide video thumbnail would have bars. Applies to audio when Cover in the file is on."
     },
     "choices.rowHint.convert.quality": {
       "hash": "25d7a6986e3b489b",
@@ -22107,8 +22360,8 @@
       "meaning": "e36ae405b7b1df4f"
     },
     "settings.hotkeyHint": {
-      "hash": "4f975a96ed7c92fe",
-      "meaning": "82d9dd3682cd4512",
+      "hash": "1ac38f0354c83eec",
+      "meaning": "47cef6ba13e3856c",
       "terms": {
         "download": "Download",
         "profile": "Profil",
@@ -22116,8 +22369,7 @@
         "app": "App"
       },
       "review": "ok",
-      "back": "Downloads the link copied from any app using the profile for new downloads.",
-      "refused": "review: The comma leaves the profile phrase tacked on after the verb in the German sentence. (back: Downloads the copied link from any app, using the profile for new downloads.)"
+      "back": "Downloads the link copied from any app, using the matching profile."
     },
     "settings.loginHintNoShortcut": {
       "hash": "8bad8a3a197b455b",
@@ -23272,12 +23524,16 @@
       "meaning": "c024232cc4b3832e"
     },
     "signIns.use.betterLine": {
-      "hash": "fccb8b00fe1a8ccc",
+      "hash": "5c6e581a71ca6387",
+      "meaning": "e41e0432985efed5",
       "terms": {
-        "quality": "Qualität"
+        "playlist": "Playlist",
+        "channel": "Kanal",
+        "quality": "Qualität",
+        "video": "Video"
       },
       "review": "ok",
-      "meaning": "cf47d3480451a8de"
+      "back": "Also when a site gives signed-in people extra benefits, such as higher quality or access to the original file. Not for the videos in a playlist or channel."
     },
     "signIns.use.always": {
       "hash": "e3fe2f7ef79642f8",
@@ -29740,7 +29996,7 @@
       "back": "Now: {value}. Tick what should apply instead."
     },
     "choices.pickLanguages": {
-      "hash": "fdb1da205193c0f7",
+      "hash": "49f3f310a103f80e",
       "meaning": "844c7b053a9f92f8",
       "terms": {
         "language": "Sprache"
@@ -31239,7 +31495,7 @@
       "back": "one: Permanently delete this file?; other: Permanently delete these # files?"
     },
     "confirm.forGood.body": {
-      "hash": "cd8d25a9ba94e770",
+      "hash": "689fb43d066018dd",
       "meaning": "14bb9a259a637b72",
       "review": "ok",
       "back": "One: This file cannot be moved to the trash and therefore cannot be restored. Other: These files cannot be moved to the trash and therefore cannot be restored."
@@ -31500,14 +31756,13 @@
       "back": "Apply"
     },
     "details.speedLimitLater": {
-      "hash": "26ae7779026453d3",
-      "meaning": "f1a39b05d04c9c97",
+      "hash": "90606c7887e906bc",
+      "meaning": "9cda23b6d71d1eda",
       "terms": {
-        "download": "Download",
-        "link": "Link"
+        "download": "Download"
       },
       "review": "ok",
-      "back": "{why, select, begins_again {Starting with the download's next start: changing it immediately could make the file download from the beginning} looked_up_again {Starting with the download's next start: the link needs to be looked up again} other {As soon as this site accepts another request}}"
+      "back": "From the next time the download starts: the program fetching it cannot adjust speed while running"
     },
     "details.rightFile": {
       "hash": "12b9970d886d2981",
@@ -31599,15 +31854,6 @@
       "review": "ok",
       "back": "Close"
     },
-    "queue.transcript": {
-      "hash": "57b4ff37723891c8",
-      "meaning": "d212a81ad35e2bed",
-      "terms": {
-        "transcript": "Transkript"
-      },
-      "review": "ok",
-      "back": "Transcript"
-    },
     "queue.dropExtras": {
       "hash": "a9000dda60e04545",
       "meaning": "af72da88b8cf8ba6",
@@ -31680,20 +31926,14 @@
       "review": "ok",
       "back": "{one: The link could not be looked up; other: # links could not be looked up}"
     },
-    "toast.makingTranscript": {
-      "hash": "0054a878a5b5bc67",
-      "meaning": "7578780599540977",
+    "choices.rowHint.extras.lyrics": {
+      "hash": "4677ffbd40524178",
+      "meaning": "ee971de512da36c1",
       "terms": {
-        "transcript": "Transkript"
+        "chapter": "Kapitel"
       },
       "review": "ok",
-      "back": "{one: Transcript is being created; other: # transcripts are being created}"
-    },
-    "choices.rowHint.extras.lyrics": {
-      "hash": "61e7d7d0ab855de3",
-      "meaning": "7f83f1f6872283ff",
-      "review": "ok",
-      "back": "Looks up every song at lrclib.net, a free website for song lyrics. It receives the song's title, performer and length as well as your IP address."
+      "back": "Each song is looked up at lrclib.net, a free lyrics site. It receives the title, artist, duration and your IP. Excludes podcasts and songs you trim or split into chapters."
     },
     "choices.rowHint.convert.missing": {
       "hash": "43b7e9dd8013245d",
@@ -31756,10 +31996,10 @@
       "back": "Search in the transcript"
     },
     "details.transcript.copy": {
-      "hash": "bc5aae67170bfc5b",
-      "meaning": "3a01e3fd83922f29",
+      "hash": "e8dde748d86b08b0",
+      "meaning": "42d8d088a101ba72",
       "review": "ok",
-      "back": "Copy the text"
+      "back": "Copy"
     },
     "details.transcript.copied": {
       "hash": "42e6f5306aeb489f",
@@ -31780,13 +32020,13 @@
       "back": "The transcript could not be copied"
     },
     "details.transcript.show": {
-      "hash": "2b93328b59d630f5",
-      "meaning": "fc01803087c6b0f3",
+      "hash": "44778c23a0adc60c",
+      "meaning": "b3caaa9a13c0829e",
       "terms": {
-        "transcript": "Transkript"
+        "folder": "Ordner"
       },
       "review": "ok",
-      "back": "Show transcript file"
+      "back": "Show saved file in its folder"
     },
     "details.transcript.noMatch": {
       "hash": "f312188d05319323",
@@ -33046,7 +33286,7 @@
       "back": "Link broken"
     },
     "toast.someNotFound": {
-      "hash": "2d7bdc99bab291bb",
+      "hash": "ceeb9404e40a26ea",
       "meaning": "392192a6b346ca96",
       "review": "ok",
       "back": "A few files were not found"
@@ -33596,15 +33836,16 @@
       "back": "Lowest quality at the top"
     },
     "choices.rowHint.embed.showSubtitles": {
-      "hash": "4f5edd06062066e0",
-      "meaning": "50e45bfb80b80110",
+      "hash": "95d115481b1d0a60",
+      "meaning": "0199a31c281e1ed7",
       "terms": {
+        "video": "Video",
         "subtitles": "Untertitel",
         "language": "Sprache",
         "player": "Player"
       },
       "review": "ok",
-      "back": "Most players then display the first subtitle language of their own accord. If the option is off, you switch the subtitles on in the player."
+      "back": "Most players then show the first subtitle language by default. With the option off, turn captions on in the player; some players will still show a subtitle file next to the video."
     },
     "choices.whereSubtitlesGo": {
       "hash": "6767faff837037a2",
@@ -33614,6 +33855,632 @@
       },
       "review": "ok",
       "back": "Form in which the subtitles are stored"
+    },
+    "update.portable": {
+      "hash": "f3386cf82079a36b",
+      "meaning": "72faab7092eddd83",
+      "terms": {
+        "update": "Update"
+      },
+      "review": "ok",
+      "back": "Arroxy {version} is available. The portable build does not update itself."
+    },
+    "update.saved": {
+      "hash": "b8350a1c3c6dd8b0",
+      "meaning": "46fc0feacad4c83b",
+      "terms": {
+        "download": "Download",
+        "folder": "Ordner"
+      },
+      "review": "ok",
+      "back": "Arroxy {version} is in your Downloads folder. Open the new file, then delete the old one."
+    },
+    "update.savedThere": {
+      "hash": "a7bb97d2b3911779",
+      "meaning": "1b886727f4abe8d0",
+      "terms": {
+        "download": "Download",
+        "folder": "Ordner",
+        "computer": "Computer"
+      },
+      "review": "ok",
+      "back": "Arroxy {version} is in Downloads on the computer running Arroxy. Open the new file there, then delete the old one."
+    },
+    "update.install.title": {
+      "hash": "ed041e88138cb7b0",
+      "meaning": "ee81d3320bab5ead",
+      "terms": {
+        "computer": "Computer"
+      },
+      "review": "ok",
+      "back": "Install Arroxy on this machine?"
+    },
+    "update.install.titleThere": {
+      "hash": "7505689acb5090b4",
+      "meaning": "34df9f88ac5e6191",
+      "terms": {
+        "computer": "Computer"
+      },
+      "review": "ok",
+      "back": "Install Arroxy on the computer where it is running?"
+    },
+    "update.install.body": {
+      "hash": "75de256f57ebe41c",
+      "meaning": "6a739620f439861f",
+      "terms": {
+        "app": "App"
+      },
+      "review": "ok",
+      "back": "Arroxy will be installed like your other apps, and you can delete the portable file."
+    },
+    "update.install.list": {
+      "hash": "16c14cffcb9e5251",
+      "meaning": "b1aba64ee5d2d82f",
+      "review": "ok",
+      "back": "The installed edition:"
+    },
+    "update.install.updates": {
+      "hash": "7c12b4219751cc41",
+      "meaning": "2a7e9d7cbec0247d",
+      "terms": {
+        "update": "Update"
+      },
+      "review": "ok",
+      "back": "Updates itself"
+    },
+    "update.install.menu": {
+      "hash": "3a285f44fd916c37",
+      "meaning": "ad3cd679da6a362e",
+      "review": "ok",
+      "back": "Appears in the Start menu"
+    },
+    "update.install.agents": {
+      "hash": "235f9ea03730871c",
+      "meaning": "357e4aca43a0f0eb",
+      "review": "ok",
+      "back": "Is usable by your AI agents"
+    },
+    "update.install.command": {
+      "hash": "942fcdbe595f4a16",
+      "meaning": "0561393bf0af44e3",
+      "review": "ok",
+      "back": "Provides the arroxy command for the terminal"
+    },
+    "update.install.stays": {
+      "hash": "a696b0c2b40debd6",
+      "meaning": "c86ad88b8b0ff6ef",
+      "terms": {
+        "download": "Download",
+        "sign-in": "Anmeldung"
+      },
+      "review": "ok",
+      "back": "Your settings, sign-ins and downloads are kept."
+    },
+    "update.install.unfinished": {
+      "hash": "65f70b185a5ddc87",
+      "meaning": "1147b9af4ddee893",
+      "terms": {
+        "download": "Download"
+      },
+      "review": "ok",
+      "back": "Unfinished downloads continue afterwards."
+    },
+    "update.install.yes": {
+      "hash": "8c45a5870dad5c74",
+      "meaning": "d515d8d8bddded0c",
+      "review": "ok",
+      "back": "Install Arroxy"
+    },
+    "update.item.saved": {
+      "hash": "e0614bd96da666e7",
+      "meaning": "7f1191c2bed6ffb3",
+      "review": "ok",
+      "back": "{version} is ready"
+    },
+    "update.portableItem.offered": {
+      "hash": "4967395a14514c27",
+      "meaning": "8e2f1ce42e7445dd",
+      "review": "ok",
+      "back": "{version} is available"
+    },
+    "update.portableItem.downloading": {
+      "hash": "1395844682d758d7",
+      "meaning": "3e5fedaafc95df21",
+      "review": "ok",
+      "back": "Currently downloading · {percent}"
+    },
+    "update.portableItem.failed": {
+      "hash": "b0c192f302a908bf",
+      "meaning": "841d4066fd30d8f0",
+      "terms": {
+        "download": "Download"
+      },
+      "review": "ok",
+      "back": "Download failed"
+    },
+    "queue.gettingText": {
+      "hash": "3d4c09aeae22ff87",
+      "meaning": "f917d65d81dbff7f",
+      "terms": {
+        "transcript": "Transkript"
+      },
+      "review": "ok",
+      "back": "Fetching one transcript or multiple transcripts"
+    },
+    "queue.gettingTextMore": {
+      "hash": "1fdfa7394221a12b",
+      "meaning": "8926fe10e2ec0a71",
+      "review": "ok",
+      "back": "and one more (masculine) or several more"
+    },
+    "queue.selectedComing": {
+      "hash": "dc9d323f05f201fc",
+      "meaning": "9b67309215c41987",
+      "review": "ok",
+      "back": "The rest is still loading"
+    },
+    "queue.showTranscript": {
+      "hash": "33677427bde1c557",
+      "meaning": "0fdb5bc05fea2f25",
+      "terms": {
+        "transcript": "Transkript"
+      },
+      "review": "ok",
+      "back": "Show transcript"
+    },
+    "table.progress": {
+      "hash": "627c9e542f3c0263",
+      "meaning": "1da1befd9140760c",
+      "review": "ok",
+      "back": "Progress"
+    },
+    "done.sort.status": {
+      "hash": "83fb19a14c6a3910",
+      "meaning": "5423551e4171e3a1",
+      "review": "ok",
+      "back": "Status, with missing files or parts first"
+    },
+    "done.sort.status_back": {
+      "hash": "8479436c8e119190",
+      "meaning": "ef112b2ac6ac093e",
+      "review": "ok",
+      "back": "Status, canceled ones first"
+    },
+    "done.sort.folder": {
+      "hash": "4fc5ffdc682f2695",
+      "meaning": "0f9c65141e848926",
+      "terms": {
+        "folder": "Ordner"
+      },
+      "review": "ok",
+      "back": "Folder"
+    },
+    "done.sort.folder_back": {
+      "hash": "c233cd3dbea3b87d",
+      "meaning": "1acf17591f89f9b4",
+      "terms": {
+        "folder": "Ordner"
+      },
+      "review": "ok",
+      "back": "Folder, Z to A"
+    },
+    "done.sort.furthest": {
+      "hash": "8c92eea6d6486608",
+      "meaning": "c28533e56bff738a",
+      "review": "ok",
+      "back": "Most advanced first"
+    },
+    "done.sort.least": {
+      "hash": "343a53a9d12b4464",
+      "meaning": "291b9fce06d0dafd",
+      "review": "ok",
+      "back": "Least advanced first"
+    },
+    "done.soFar": {
+      "hash": "16a1a126eac597e7",
+      "meaning": "0ab6f5ae5fbe3658",
+      "review": "ok",
+      "back": "Still loading: {read}"
+    },
+    "done.soFarOf": {
+      "hash": "0341109ff0cd7009",
+      "meaning": "8f3f96531aadd131",
+      "review": "ok",
+      "back": "Still loading: {read, number} of {count, number} unfinished downloads"
+    },
+    "action.installHere": {
+      "hash": "7d79bd71fd724ca3",
+      "meaning": "8b6455ca66f5cce9",
+      "terms": {
+        "desktop app": "Desktop-App",
+        "computer": "Computer"
+      },
+      "review": "ok",
+      "back": "To install, restart the desktop app on the machine running Arroxy."
+    },
+    "action.notInstalled": {
+      "hash": "2b8b8a41209ae752",
+      "meaning": "5c546dcd9f8bd1e4",
+      "review": "ok",
+      "back": "Arroxy did not restart for installation: {reason}"
+    },
+    "choices.rowHint.audioBitrate": {
+      "hash": "57fd24c8982f6b97",
+      "meaning": "e25bfd794f702a70",
+      "terms": {
+        "sound": "Audio",
+        "convert": "Konvertieren"
+      },
+      "review": "ok",
+      "back": "For audio Arroxy converts, except to FLAC or WAV. Above the site's bitrate increases size without increasing quality."
+    },
+    "choices.rowHint.quality.codec": {
+      "hash": "4a4a1aa1268d8d7b",
+      "meaning": "355e8d45b91abeab",
+      "terms": {
+        "download": "Download",
+        "quality": "Qualität",
+        "sound": "Audio",
+        "convert": "Konvertieren",
+        "codec": "Codec"
+      },
+      "review": "ok",
+      "back": "H.264 runs on nearly every device, has no HDR and favors AAC audio. If the site's Highest quality is available in another codec only, Arroxy fetches that version unless it converts."
+    },
+    "choices.rowHint.order": {
+      "hash": "9e5c9b7f1534f835",
+      "meaning": "c9ca56fc2f44f164",
+      "terms": {
+        "download": "Download",
+        "list": "Liste"
+      },
+      "review": "ok",
+      "back": "When How many is set, Reversed takes the first items in the list and downloads the last of that selection first."
+    },
+    "choices.rowHint.filter.live": {
+      "hash": "4a37f56a348985fa",
+      "meaning": "cc314110cd0fc1eb",
+      "terms": {
+        "video": "Video"
+      },
+      "review": "ok",
+      "back": "Live means on now or upcoming. An ended stream is treated as a video."
+    },
+    "choices.rowHint.filter.duration": {
+      "hash": "ea11e74888ea2795",
+      "meaning": "ab3cd0e7a969dd8d",
+      "terms": {
+        "entry": "Eintrag"
+      },
+      "review": "ok",
+      "back": "Items stay in when the website does not give this information."
+    },
+    "choices.rowHint.filter.date": {
+      "hash": "ee79b45564ba8af1",
+      "meaning": "ab3cd0e7a969dd8d",
+      "terms": {
+        "entry": "Eintrag"
+      },
+      "review": "ok",
+      "back": "Entries are included if the site supplies no value for this."
+    },
+    "choices.rowHint.filter.views": {
+      "hash": "ee79b45564ba8af1",
+      "meaning": "ab3cd0e7a969dd8d",
+      "terms": {
+        "entry": "Eintrag"
+      },
+      "review": "ok",
+      "back": "Items remain when their site says nothing about this."
+    },
+    "choices.rowHint.embed.cover": {
+      "hash": "b7a82de8376d0618",
+      "meaning": "9fe553255ca7d8f4",
+      "review": "ok",
+      "back": "Not for WebM or WAV because those files cannot hold cover art."
+    },
+    "choices.rowHint.extras.listFiles": {
+      "hash": "ef5dc7fa8825ca1f",
+      "meaning": "2a1dfd3a01b9e44a",
+      "terms": {
+        "library": "Bibliothek"
+      },
+      "review": "ok",
+      "back": "A cover or poster, and for a series the info file. Only for the Music, Podcasts, and Series and Shows library types."
+    },
+    "details.transcript.why.too_large": {
+      "hash": "883e8bc1f62451e7",
+      "meaning": "9870ce87ec4df799",
+      "review": "ok",
+      "back": "The website's captions are too large to read in."
+    },
+    "details.transcript.why.failed": {
+      "hash": "4bdf31286127692b",
+      "meaning": "2931329604304c93",
+      "terms": {
+        "transcript": "Transkript"
+      },
+      "review": "ok",
+      "back": "The transcript could not be retrieved."
+    },
+    "details.transcript.from": {
+      "hash": "17d47ea514d4b75c",
+      "meaning": "592d213c81e6942d",
+      "terms": {
+        "video": "Video"
+      },
+      "review": "ok",
+      "back": "From captions on the site. The video is not downloaded again."
+    },
+    "details.transcript.getting": {
+      "hash": "82a1f1eb00783672",
+      "meaning": "27c06cf1b5069797",
+      "review": "ok",
+      "back": "Retrieving subtitles"
+    },
+    "details.transcript.stop": {
+      "hash": "49c329a0ca9ceca6",
+      "meaning": "2daa1a836bbe1f64",
+      "review": "ok",
+      "back": "Cancel"
+    },
+    "details.transcript.again": {
+      "hash": "63f2100deebcd182",
+      "meaning": "b4597e1024ea2cf7",
+      "review": "ok",
+      "back": "Try again"
+    },
+    "details.transcript.asked": {
+      "hash": "fa2e1388ad91b8af",
+      "meaning": "6f79182fcf75f416",
+      "review": "ok",
+      "back": "Requested on {when}"
+    },
+    "details.transcript.language": {
+      "hash": "040ffeb312d1c9bf",
+      "meaning": "b54fe43bbd80b976",
+      "terms": {
+        "language": "Sprache"
+      },
+      "review": "ok",
+      "back": "Language: {language}"
+    },
+    "details.transcript.languageUnknown": {
+      "hash": "c2fe4ff9f1e43509",
+      "meaning": "c05da6625e4c6eb6",
+      "terms": {
+        "language": "Sprache"
+      },
+      "review": "ok",
+      "back": "Unknown language"
+    },
+    "details.transcript.notSpoken": {
+      "hash": "524d0cc0c3d8a20f",
+      "meaning": "d79699e454bf6964",
+      "terms": {
+        "language": "Sprache"
+      },
+      "review": "ok",
+      "back": "possibly not the language spoken"
+    },
+    "details.transcript.save": {
+      "hash": "b3d552c48e4be6c5",
+      "meaning": "22d0c2a0ac1835a5",
+      "review": "ok",
+      "back": "Save as a file"
+    },
+    "details.transcript.toRead": {
+      "hash": "7df933d8e960e54e",
+      "meaning": "0c1cc9f5802edf55",
+      "review": "ok",
+      "back": "For reading"
+    },
+    "details.transcript.forPlayers": {
+      "hash": "43efb95c529810d6",
+      "meaning": "6d54c4be748c72ca",
+      "terms": {
+        "subtitles": "Untertitel",
+        "player": "Player"
+      },
+      "review": "ok",
+      "back": "Subtitles for players"
+    },
+    "details.transcript.format.text": {
+      "hash": "5ded7e0f439626fb",
+      "meaning": "82208d84c912a4df",
+      "review": "ok",
+      "back": "Text"
+    },
+    "details.transcript.format.timed_text": {
+      "hash": "3f963c906c0317f0",
+      "meaning": "bfb90c8ce6530cc8",
+      "review": "ok",
+      "back": "Text with times"
+    },
+    "details.transcript.format.markdown": {
+      "hash": "6b90e701b6684225",
+      "meaning": "421e215a9abeac21",
+      "review": "ok",
+      "back": "Markdown"
+    },
+    "details.transcript.saved": {
+      "hash": "12eb7d1585d9c4ec",
+      "meaning": "4106e3111e1a647c",
+      "review": "ok",
+      "back": "Saved under {name}"
+    },
+    "details.transcript.found": {
+      "hash": "bd4d8e41ada56302",
+      "meaning": "2d7e7f683ec61900",
+      "review": "ok",
+      "back": "One paragraph, click it, or several paragraphs, click one, to see it in the whole text."
+    },
+    "details.transcript.back": {
+      "hash": "d875ce23985f7ad6",
+      "meaning": "16c894ff1cda3be9",
+      "review": "ok",
+      "back": "Back to the paragraph, or back to the numbered set of paragraphs, with “{words}”"
+    },
+    "details.transcript.inFull": {
+      "hash": "534e9a8e07ac03a6",
+      "meaning": "af987f20b2e868a7",
+      "review": "ok",
+      "back": "Show in the whole text"
+    },
+    "settings.loginOff.system": {
+      "hash": "e23e46135c91e441",
+      "meaning": "63dcf800e420b26d",
+      "terms": {
+        "item": "Element",
+        "login": "Anmeldung"
+      },
+      "review": "ok",
+      "back": "Arroxy is disabled in this Mac's settings and therefore won't open on sign-in. Enable it under General › Login Items in System Settings."
+    },
+    "settings.loginOff.setting": {
+      "hash": "f8bf0e203ff456be",
+      "meaning": "5b9e4e8fdf5e9a6c",
+      "terms": {
+        "computer": "Computer",
+        "login": "Anmeldung"
+      },
+      "review": "ok",
+      "back": "Arroxy is disabled in this computer's startup settings and thus will not open on sign-in. Turn this option off then on to change that."
+    },
+    "settings.loginHintNoTray": {
+      "hash": "d16dc14086553079",
+      "meaning": "5ddf0a4cf886f4be",
+      "terms": {
+        "notification area": "Infobereich"
+      },
+      "review": "ok",
+      "back": "The desktop has no notification area where Arroxy can wait, so it opens its window."
+    },
+    "settings.typeFolders": {
+      "hash": "5cdaf53b596f15ea",
+      "meaning": "0c96040bd0cf5a15",
+      "terms": {
+        "folder": "Ordner",
+        "library": "Bibliothek"
+      },
+      "review": "ok",
+      "back": "Until you select a folder, downloads with library types like Music and Series and Shows are saved in their own folders."
+    },
+    "settings.update.checked": {
+      "hash": "cba664ca43daee26",
+      "meaning": "f3f08448478b92fc",
+      "review": "ok",
+      "back": "Last checked: {time}"
+    },
+    "settings.update.portable": {
+      "hash": "fb37374d5e33d010",
+      "meaning": "191428d9b3605164",
+      "terms": {
+        "update": "Update"
+      },
+      "review": "ok",
+      "back": "The portable edition of Arroxy doesn't update itself. The installed one does."
+    },
+    "settings.also.title_language": {
+      "hash": "7733cf979f22ebed",
+      "meaning": "d14f0c6332bad193",
+      "review": "ok",
+      "back": "youtube translated translation original original title video title"
+    },
+    "signIns.cookiesFile.how": {
+      "hash": "f98b6d58579bfa4b",
+      "meaning": "eada148d92074559",
+      "terms": {
+        "cookies": "Cookies"
+      },
+      "review": "ok",
+      "back": "How can I get a cookies.txt file?"
+    },
+    "signIns.cookiesFile.title": {
+      "hash": "64504363dc986633",
+      "meaning": "823a9419b3a94f11",
+      "terms": {
+        "cookies": "Cookies"
+      },
+      "review": "ok",
+      "back": "How to get a cookies.txt file"
+    },
+    "signIns.cookiesFile.what": {
+      "hash": "515d03fe89d1e8fe",
+      "meaning": "a1051ef43354cad4",
+      "terms": {
+        "download": "Download",
+        "browser": "Browser"
+      },
+      "review": "ok",
+      "back": "Lets Arroxy download with your accounts from the sites you are signed into in your browser."
+    },
+    "signIns.cookiesFile.add": {
+      "hash": "094f617461bf9619",
+      "meaning": "16c655aee1093ac0",
+      "terms": {
+        "cookies": "Cookies",
+        "browser": "Browser"
+      },
+      "review": "ok",
+      "back": "Add a browser extension that saves cookies.txt files."
+    },
+    "signIns.cookiesFile.trusted": {
+      "hash": "52602dab61aaa770",
+      "meaning": "3c3cd0904aad826c",
+      "review": "ok",
+      "back": "yt-dlp help lists extensions you can trust."
+    },
+    "signIns.cookiesFile.export": {
+      "hash": "341adbb19e912ae5",
+      "meaning": "595b6dec804ec742",
+      "terms": {
+        "cookies": "Cookies"
+      },
+      "review": "ok",
+      "back": "Sign into the site and export its cookies using the extension. On YouTube do both in a private window (first let the extension run there) and close it right after, or the file stops working before long."
+    },
+    "signIns.cookiesFile.choose": {
+      "hash": "631b486f4fa2ff54",
+      "meaning": "eea6239195585ffb",
+      "review": "ok",
+      "back": "Choose the file in Arroxy. It replaces your prior selection."
+    },
+    "signIns.cookiesFile.keep": {
+      "hash": "1f90f0284cbb84d1",
+      "meaning": "d96d7c17f0260190",
+      "terms": {
+        "account": "Konto"
+      },
+      "review": "ok",
+      "back": "Do not share this file. Anyone with it can use your accounts."
+    },
+    "signIns.cookiesFile.simpler": {
+      "hash": "7b1a8af89986b554",
+      "meaning": "95408e8142bbadcf",
+      "terms": {
+        "Explore": "Erkunden"
+      },
+      "review": "ok",
+      "back": "An easier way is to sign in from Explore."
+    },
+    "signIns.cookiesFile.explore": {
+      "hash": "c1559f27b4b07466",
+      "meaning": "a7a2c6594f8617e2",
+      "terms": {
+        "Explore": "Erkunden"
+      },
+      "review": "ok",
+      "back": "Open Explore"
+    },
+    "picker.picked.inTranscripts": {
+      "hash": "6a08352c1c4831ea",
+      "meaning": "eada9febe67adbc9",
+      "terms": {
+        "transcript": "Transkript"
+      },
+      "review": "ok",
+      "back": "in “Transcripts”"
     }
   },
   "core": {
@@ -34310,10 +35177,10 @@
       "back": "Agents check with you."
     },
     "notes.v1_2_1.agents-ask-you": {
-      "hash": "42e643be1ca1b62d",
-      "meaning": "8dc52b5fd58a18da",
+      "hash": "fe56ca2236705d5f",
+      "meaning": "25df945c22bebd92",
       "review": "ok",
-      "back": "An AI agent that is connected to Arroxy can't select which programs Arroxy uses. It shows you the command instead, and you decide."
+      "back": "An AI agent connected to Arroxy cannot pick the programs Arroxy runs on its own. It asks first or shows you the command, and you choose."
     },
     "notes.v1_2_1.care-with-files_lead": {
       "hash": "91204fdb852f5324",
@@ -34796,6 +35663,279 @@
       },
       "review": "ok",
       "back": "An AI agent asks you before it changes how Arroxy connects, for example by way of a proxy."
+    },
+    "notes.v1_3_1.agent-uses-found-tool": {
+      "hash": "3a2b492907260244",
+      "meaning": "4a5d31d3cb0fd8bf",
+      "terms": {
+        "question": "Frage",
+        "app": "App",
+        "computer": "Computer",
+        "Settings": "Einstellungen"
+      },
+      "review": "ok",
+      "back": "An AI agent can now switch Arroxy to a copy of yt-dlp, gallery-dl or FFmpeg found on your computer once you approve that particular copy. If the agent's app cannot display Arroxy's question, select the copy in Settings yourself."
+    },
+    "notes.v1_3_1.clip-picture-in-step": {
+      "hash": "d15c1fb5d9174bba",
+      "meaning": "f18dea58fe5a9561",
+      "terms": {
+        "video": "Video",
+        "sound": "Audio",
+        "picture": "Bild",
+        "part": "Teil"
+      },
+      "review": "ok",
+      "back": "The picture in a clip no longer runs several seconds ahead of the audio as happened on some sites."
+    },
+    "notes.v1_3_1.cookies-file-help": {
+      "hash": "5f194481a18e368d",
+      "meaning": "2bc74cd3699b9859",
+      "terms": {
+        "sign-in": "Anmeldung",
+        "cookies": "Cookies"
+      },
+      "review": "ok",
+      "back": "Where sign-in can come from a cookies.txt file, Arroxy now explains how to obtain one and how it stays valid for YouTube."
+    },
+    "notes.v1_3_1.cut-text-times": {
+      "hash": "b028c273c4cd4a15",
+      "meaning": "218fd68c965a9f27",
+      "terms": {
+        "video": "Video",
+        "subtitles": "Untertitel",
+        "transcript": "Transkript",
+        "retry": "Wiederholen"
+      },
+      "review": "ok",
+      "back": "Subtitles or a transcript added later with Retry to an edited video now use the edited video's times rather than the whole video's times."
+    },
+    "notes.v1_3_1.explore-ad-boxes": {
+      "hash": "4b8e2418389f6974",
+      "meaning": "311513ccc7b8168d",
+      "terms": {
+        "update": "Update",
+        "Explore": "Erkunden"
+      },
+      "review": "ok",
+      "back": "Explore's ad blocker now hides the blanks ads leave on the page. After this update it can take up to a week to begin."
+    },
+    "notes.v1_3_1.filters-keep-sound": {
+      "hash": "d3953d02d024a88a",
+      "meaning": "c1251177fbaedf0f",
+      "terms": {
+        "download": "Download",
+        "video": "Video",
+        "sound": "Audio",
+        "language": "Sprache"
+      },
+      "review": "ok",
+      "back": "A language filter no longer saves a video stripped of its audio. The download now says your filters exclude it."
+    },
+    "notes.v1_3_1.hourly-update-look": {
+      "hash": "bc9771545168327a",
+      "meaning": "95bad88289686775",
+      "terms": {
+        "tool": "Tool",
+        "update": "Update"
+      },
+      "review": "ok",
+      "back": "Arroxy now checks each hour instead of once a day for a newer Arroxy, and right when you open Updates and tools. Up to date shows when it last checked."
+    },
+    "notes.v1_3_1.login-switched-off": {
+      "hash": "c4b8465a82d6bc29",
+      "meaning": "48836daf1d4c5266",
+      "review": "ok",
+      "back": "If Arroxy is meant to open at sign-in but is turned off in your system settings, Arroxy's settings now say so and tell you how to turn it back on."
+    },
+    "notes.v1_3_1.network-folder": {
+      "hash": "fd52db3dfec95617",
+      "meaning": "17cb381f62479d41",
+      "terms": {
+        "download": "Download",
+        "folder": "Ordner",
+        "details": "Details",
+        "answer": "Antwort"
+      },
+      "review": "ok",
+      "back": "Even if a network folder fails to respond, details for other downloads open immediately. A downloaded file moved into a network folder is found there even when you deleted a different download's file from that folder."
+    },
+    "notes.v1_3_1.own-files-left-alone": {
+      "hash": "06d4eab95638321b",
+      "meaning": "744454b8021d34b4",
+      "terms": {
+        "download": "Download",
+        "drive": "Laufwerk"
+      },
+      "review": "ok",
+      "back": "A downloaded movie moved to the exact spot of a deleted one is no longer mistaken for that other download. A file you already had stays put if a drive keeps giving errors after reboot."
+    },
+    "notes.v1_3_1.picks-in-sight": {
+      "hash": "113fed595574066f",
+      "meaning": "da52817de7eadb24",
+      "terms": {
+        "download": "Download",
+        "playlist": "Playlist",
+        "Downloads": "Downloads"
+      },
+      "review": "ok",
+      "back": "When you collapse a playlist or a row grouping downloads that failed for the same reason in Downloads, its individual items now lose their check marks. The next action thus skips downloads you cannot see."
+    },
+    "notes.v1_3_1.portable-to-installed": {
+      "hash": "cc336b3ee7b8ffc3",
+      "meaning": "f187d37c56d12479",
+      "terms": {
+        "download": "Download",
+        "update": "Update"
+      },
+      "review": "ok",
+      "back": "On Windows the portable build now offers two routes to a newer Arroxy: switch to the self-updating installed edition, or download a new file."
+    },
+    "notes.v1_3_1.refused-subtitles": {
+      "hash": "1ebc20e01cd288c9",
+      "meaning": "36ac18ab6f64b5df",
+      "terms": {
+        "video": "Video",
+        "subtitles": "Untertitel",
+        "language": "Sprache"
+      },
+      "review": "ok",
+      "back": "Subtitles a site keeps refusing no longer hold up a video endlessly or cost you the other languages. After a few minutes you get the video with the subtitles the site supplies, and Arroxy tells you which are missing. A button lets you fetch the missing ones again."
+    },
+    "notes.v1_3_1.remove-finished-goes": {
+      "hash": "f0e133547012e31f",
+      "meaning": "d0a7e32a29cc7346",
+      "terms": {
+        "download": "Download",
+        "list": "Liste",
+        "message": "Nachricht"
+      },
+      "review": "ok",
+      "back": "With Remove completed downloads on, the list now also clears downloads whose notices only confirm your choice, e.g. conversion. A download with a problem remains."
+    },
+    "notes.v1_3_1.speed-limit-shared": {
+      "hash": "b95d6c5fbcfac78f",
+      "meaning": "30ce4559dbaa4456",
+      "terms": {
+        "download": "Download",
+        "limit": "Limit"
+      },
+      "review": "ok",
+      "back": "A single cap now covers all downloads. One may use all of it. A changed limit applies within seconds to running downloads without restart. Some streams and your own yt-dlp or gallery-dl might not respect it."
+    },
+    "notes.v1_3_1.sponsorblock-by-hash": {
+      "hash": "c037cab9ca05eab4",
+      "meaning": "e12e17bceb6beea3",
+      "terms": {
+        "download": "Download",
+        "video": "Video"
+      },
+      "review": "ok",
+      "back": "With SponsorBlock on, Arroxy no longer tells its server which video you are downloading. Arroxy asks for data for a group of videos and picks yours out itself."
+    },
+    "notes.v1_3_1.subtitles-spoken": {
+      "hash": "473eaee74aa02754",
+      "meaning": "137fae815db0cfc7",
+      "terms": {
+        "choice": "Option",
+        "video": "Video",
+        "subtitles": "Untertitel",
+        "language": "Sprache"
+      },
+      "review": "ok",
+      "back": "Subtitles set to come in your language now come in the spoken language if yours is unavailable. If you want only those, choose the new The language spoken option."
+    },
+    "notes.v1_3_1.table-last-orders": {
+      "hash": "988a2edd685bd6e2",
+      "meaning": "46a9764b7f6efa10",
+      "terms": {
+        "download": "Download",
+        "folder": "Ordner"
+      },
+      "review": "ok",
+      "back": "The Downloads table also sorts by state, folder and progress. A progress column can be made visible."
+    },
+    "notes.v1_3_1.title-language_lead": {
+      "hash": "ae362c0c9f98ec8b",
+      "meaning": "891915833e9db19b",
+      "terms": {
+        "language": "Sprache"
+      },
+      "review": "ok",
+      "back": "YouTube titles in your language."
+    },
+    "notes.v1_3_1.title-language": {
+      "hash": "b97cf885655b1b18",
+      "meaning": "9ef3b34de67dd3fc",
+      "terms": {
+        "playlist": "Playlist",
+        "channel": "Kanal",
+        "language": "Sprache",
+        "Settings": "Einstellungen"
+      },
+      "review": "ok",
+      "back": "When choosing videos from a YouTube playlist, channel or search, you see the titles uploaders wrote in your Arroxy language or one you choose in Settings. Files retain the original title."
+    },
+    "notes.v1_3_1.transcript_lead": {
+      "hash": "6e456e0a88e3c3dc",
+      "meaning": "0d141633b753039b",
+      "terms": {
+        "video": "Video"
+      },
+      "review": "ok",
+      "back": "Read what is said in a video."
+    },
+    "notes.v1_3_1.transcript": {
+      "hash": "50b744590326f458",
+      "meaning": "af481aaf0d507741",
+      "terms": {
+        "download": "Download",
+        "video": "Video",
+        "subtitles": "Untertitel",
+        "transcript": "Transkript",
+        "tab": "Tab",
+        "audio": "Audio",
+        "Downloads": "Downloads"
+      },
+      "review": "ok",
+      "back": "A finished video or audio download now has a Transcript tab. Click Get transcript, and Arroxy keeps the text of the site's subtitles with timing information without downloading the video again. You can search it for words, copy it, or save it as text or subtitles. While Arroxy fetches the text you c"
+    },
+    "notes.v1_3_1.trash-true-reason": {
+      "hash": "d83594e60fd9ea82",
+      "meaning": "809d9951c180a58f",
+      "terms": {
+        "download": "Download"
+      },
+      "review": "ok",
+      "back": "If a finished download's file cannot go to the trash, Arroxy now gives the real cause, e.g. a path that is too long, before it asks about permanent removal."
+    },
+    "notes.v1_3_1.usage-file-type": {
+      "hash": "f704b5871da63d94",
+      "meaning": "96d62ae3d15b314b",
+      "terms": {
+        "usage reports": "Nutzungsberichte",
+        "Settings": "Einstellungen"
+      },
+      "review": "ok",
+      "back": "Usage reports can now also state the type of other downloaded files, for instance ZIP or PDF, never their names. You can turn reports off in Settings."
+    },
+    "notes.v1_3_1.window-opens-first_lead": {
+      "hash": "b887e09bd16fee53",
+      "meaning": "a044ec6213d271b0",
+      "terms": {
+        "list": "Liste"
+      },
+      "review": "ok",
+      "back": "Less waiting for long lists."
+    },
+    "notes.v1_3_1.window-opens-first": {
+      "hash": "cf4031df0db1bd41",
+      "meaning": "3aa7de2f12ef78e4",
+      "terms": {
+        "download": "Download"
+      },
+      "review": "ok",
+      "back": "The window now shows the earliest visible downloads while loading the remaining ones instead of waiting for all of them. A line below shows how many are loaded."
     }
   },
   "glossary": {

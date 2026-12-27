@@ -262,7 +262,7 @@
     "allowed": "권한 허용 완료",
     "newLead": "이전 Arroxy에는 없던 두 가지 기능:",
     "newLeadOne": "이전 Arroxy에는 없던 한 가지 기능:",
-    "reportsWhat": "Arroxy는 자체 버전, 설치 방법과 시기, 사용자의 시스템과 언어, 사이트별 다운로드 성공 빈도, 일부 다운로드가 실패한 이유, 로그인 여부, 도구 준비 결과를 보냅니다. 사용 방식에 대해서는 다음 항목의 명칭만 보냅니다: 사용한 기능과 버튼(명령줄과 AI 에이전트 앱 포함), 다운로드한 항목의 종류(동영상, 오디오, 이미지, 기타 파일), 변경한 설정, 그리고 GitHub에서 Star를 누르거나 피드백을 보내 달라는 등 Arroxy 요청의 표시 여부와 동의 여부입니다. 저희 서버는 사용자의 국가도 집계합니다. 사용 현황 보고에는 링크, 파일, 로그인 정보, 설정값이 절대 포함되지 않습니다. 이 보고를 통해 다운로드가 더 이상 되지 않는 사이트를 알 수 있어 더 빨리 고칠 수 있습니다. 답변하기 전에는 아무것도 보내지 않으며, 나중에 “다운로드”에서 답변할 수 있습니다.",
+    "reportsWhat": "Arroxy는 자체 버전, 설치 방법과 시기, 사용자의 시스템과 언어, 사이트별 다운로드 성공 빈도, 일부 다운로드가 실패한 이유, 로그인 여부, 도구 준비 결과를 보냅니다. 사용 방식에 대해서는 다음 항목의 명칭만 보냅니다: 사용한 기능과 버튼(명령줄과 AI 에이전트 앱 포함), 다운로드한 항목의 종류(동영상, 오디오, 이미지, 기타 파일. 기타 파일의 경우 ZIP, PDF 같은 형식도 보고되지만 파일 이름은 절대 보고되지 않음), 변경한 설정, 그리고 GitHub에서 Star를 누르거나 피드백을 보내 달라는 등 Arroxy 요청의 표시 여부와 동의 여부입니다. 저희 서버는 사용자의 국가도 집계합니다. 사용 현황 보고에는 링크, 파일, 로그인 정보, 설정값이 절대 포함되지 않습니다. 이 보고를 통해 다운로드가 더 이상 되지 않는 사이트를 알 수 있어 더 빨리 고칠 수 있습니다. 답변하기 전에는 아무것도 보내지 않으며, 나중에 “다운로드”에서 답변할 수 있습니다.",
     "fromEarlier": "이전 버전 Arroxy의 항목",
     "reportsWait": "사용 현황 보고 질문은 다운로드 화면에 남아 있습니다.",
     "inSettings": "선택한 모든 항목은 “설정”에 있습니다.",
@@ -331,13 +331,35 @@
   "update": {
     "label": "업데이트",
     "how": "업데이트 방법",
+    "portable": "Arroxy {version} 버전을 사용할 수 있습니다. 포터블 버전은 자동으로 업데이트되지 않습니다.",
+    "saved": "Arroxy {version} 파일이 다운로드 폴더에 있습니다. 파일을 연 다음 이전 파일을 삭제하세요.",
+    "savedThere": "Arroxy {version} 파일이 Arroxy가 실행되는 컴퓨터의 다운로드 폴더에 있습니다. 그 컴퓨터에서 파일을 연 다음 이전 파일을 삭제하세요.",
+    "install": {
+      "title": "이 컴퓨터에 Arroxy를 설치하시겠습니까?",
+      "titleThere": "Arroxy가 실행 중인 컴퓨터에 설치하시겠습니까?",
+      "body": "Arroxy가 다른 앱처럼 설치되며, 그 후에는 포터블 버전 파일을 삭제해도 됩니다.",
+      "list": "설치 버전의 특징:",
+      "updates": "자동으로 업데이트",
+      "menu": "시작 메뉴에 표시",
+      "agents": "AI 에이전트에서 사용 가능",
+      "command": "터미널에서 arroxy 명령 사용 가능",
+      "stays": "설정, 로그인, 다운로드는 그대로 유지됩니다.",
+      "unfinished": "미완료 다운로드는 설치 후 계속됩니다.",
+      "yes": "Arroxy 설치"
+    },
     "brings": "{version}의 새로운 기능",
     "changelog": "전체 변경 사항",
     "item": {
       "offered": "{version} 업데이트",
       "downloading": "업데이트 중 · {percent}",
       "ready": "{version} 준비 완료",
+      "saved": "{version} 준비 완료",
       "failed": "업데이트 실패"
+    },
+    "portableItem": {
+      "offered": "{version} 사용 가능",
+      "downloading": "다운로드 중 · {percent}",
+      "failed": "다운로드 실패"
     }
   },
   "sleep": {
@@ -351,6 +373,8 @@
     "speed": "{speed}/s",
     "pausedBanner": "다운로드가 일시 중지되었습니다. 재개할 때까지 대기 중인 다운로드는 시작되지 않습니다.",
     "pausedBannerStay": "{count, plural, other {다운로드 #개는 개별적으로 일시 중지되었으며 일시 중지 상태로 유지됩니다.}}",
+    "gettingText": "{count, plural, other {스크립트 #개 가져오는 중}}",
+    "gettingTextMore": "{count, plural, other {외 #개}}",
     "profileRemoved": "사용하던 {profile} 프로필이 제거되어 이제 내 프로필은 {now}입니다",
     "profileHidden": "사용하던 {profile} 프로필이 숨겨져 이제 내 프로필은 {now}입니다",
     "find": "찾기",
@@ -382,6 +406,7 @@
     "selectedHidden": "{count, plural, other {#개 선택됨}}, 필터로 {hidden}개 숨겨짐",
     "selectedIn": "{filter}에서 {count, plural, other {#개 선택됨}}",
     "selectedInHidden": "{filter}에서 {count, plural, other {#개 선택됨}}, {hidden}개 숨겨짐",
+    "selectedComing": "나머지를 불러오는 중",
     "deselect": "선택 해제",
     "deselectHint": "선택 해제 (Esc)",
     "moreActions": "더 보기",
@@ -439,7 +464,8 @@
     "clearAll": "완료되거나 취소된 모든 다운로드.",
     "unread": "더 아래에 있는 완료된 다운로드는 선택되지 않았습니다. 불러오려면 아래로 스크롤하세요.",
     "showAll": "모두 표시",
-    "finishedPart": "완료 및 취소"
+    "finishedPart": "완료 및 취소",
+    "showTranscript": "스크립트 보기"
   },
   "table": {
     "columns": "열",
@@ -448,6 +474,7 @@
     "name": "이름",
     "type": "종류",
     "status": "상태",
+    "progress": "진행률",
     "size": "크기",
     "speed": "속도",
     "left": "남은 시간",
@@ -496,7 +523,13 @@
       "channel": "채널순",
       "channel_back": "채널 내림차순",
       "best": "품질 높은 순",
-      "worst": "품질 낮은 순"
+      "worst": "품질 낮은 순",
+      "status": "상태순, 누락이 있는 항목 먼저",
+      "status_back": "상태순, 취소된 항목 먼저",
+      "folder": "폴더순",
+      "folder_back": "폴더 내림차순",
+      "furthest": "진행률 높은 순",
+      "least": "진행률 낮은 순"
     },
     "today": "오늘",
     "yesterday": "어제",
@@ -515,7 +548,9 @@
       "refused": "이 코어는 완료된 다운로드 목록을 표시할 수 없습니다. 코어가 실행되는 곳에서 Arroxy를 업데이트하세요."
     },
     "footer": "스크롤하면 다운로드가 더 표시됩니다 · 총 {count, number}개",
-    "footerAll": "총 {count, number}개"
+    "footerAll": "총 {count, number}개",
+    "soFar": "불러오는 중: {read, number}개",
+    "soFarOf": "불러오는 중: 미완료 {count, number}개 중 {read, number}개"
   },
   "task": {
     "progress": "진행률",
@@ -537,7 +572,9 @@
     "atSource": "{action}.",
     "notSaved": "저장되지 않음: {reason}",
     "restartHere": "업데이트하려면 Arroxy가 실행 중인 컴퓨터의 데스크톱 앱에서 다시 시작하세요.",
+    "installHere": "Arroxy가 실행되는 컴퓨터의 데스크톱 앱에서 다시 시작하여 설치하세요.",
     "notUpdated": "Arroxy가 업데이트를 위해 다시 시작하지 못했습니다: {reason}",
+    "notInstalled": "설치를 위해 Arroxy를 다시 시작하지 못했습니다: {reason}",
     "revealHere": "파일은 Arroxy가 실행되는 컴퓨터의 데스크톱 앱에서 열 수 있습니다.",
     "notThere": "더 이상 존재하지 않습니다: {path}",
     "cantShow": "Arroxy는 이 위치를 열지 않습니다. 이 컴퓨터의 폴더가 아닙니다: {path}",
@@ -873,13 +910,26 @@
         "chapters": "각 챕터를 번호가 붙은 별도 파일로 복사하고, 챕터 제목으로 이름과 태그를 지정합니다. 품질 손실이 없습니다."
       },
       "cover": {
-        "shape": "플레이어는 음악이나 팟캐스트 커버를 정사각형으로 표시합니다. 동영상 썸네일은 가로로 넓어서 띠가 생긴 채로 표시됩니다."
+        "shape": "플레이어는 음악이나 팟캐스트 표지를 정사각형으로 표시합니다. 동영상 썸네일은 가로로 넓어서 띠가 생긴 채로 표시됩니다. “파일에 표지 포함”을 켰을 때 오디오 파일에 적용됩니다."
       },
+      "audioBitrate": "Arroxy가 변환하는 오디오에 적용됩니다(FLAC, WAV로 변환할 때는 제외). 사이트의 오디오보다 높게 설정하면 파일만 커질 뿐 음질은 좋아지지 않습니다.",
       "embed": {
-        "showSubtitles": "켜면 대부분의 플레이어에서 첫 번째 언어의 자막이 자동으로 표시됩니다. 끄면 플레이어에서 직접 자막을 켜야 합니다."
+        "showSubtitles": "켜면 대부분의 플레이어에서 첫 번째 언어의 자막이 자동으로 표시됩니다. 끄면 플레이어에서 직접 자막을 켜야 합니다. 다만 꺼도 동영상과 같은 폴더에 있는 자막 파일을 표시하는 플레이어도 있습니다.",
+        "cover": "WebM과 WAV 파일에는 표지를 넣을 수 없어 추가되지 않습니다."
       },
       "extras": {
-        "lyrics": "무료 가사 사이트인 lrclib.net에서 노래마다 가사를 찾습니다. 이 사이트에는 노래의 제목, 아티스트, 길이와 사용자의 IP 주소가 전달됩니다."
+        "lyrics": "무료 가사 사이트인 lrclib.net에서 노래마다 가사를 찾습니다. 이 사이트에는 노래의 제목, 아티스트, 길이와 사용자의 IP 주소가 전달됩니다. 팟캐스트나 일부만 잘라 저장하는 노래, 챕터별로 분할하는 노래에는 가사가 추가되지 않습니다.",
+        "listFiles": "표지나 포스터, 그리고 TV 프로그램의 정보 파일입니다. 음악, 팟캐스트, TV 프로그램 이외의 라이브러리 유형에서는 저장되지 않습니다."
+      },
+      "quality": {
+        "codec": "H.264는 거의 모든 기기에서 재생되지만 HDR을 지원하지 않으며, 오디오는 AAC를 우선합니다. 설정한 “최고 품질”이 사이트에 다른 코덱으로만 있으면, 변환하도록 설정하지 않은 한 Arroxy가 그 코덱으로 다운로드합니다."
+      },
+      "order": "“개수”를 설정한 경우 “역순”은 목록 앞에서부터 그 개수만큼 고른 다음, 그중 마지막 항목부터 다운로드합니다.",
+      "filter": {
+        "live": "라이브 스트림은 지금 방송 중이거나 앞으로 시작할 방송을 뜻합니다. 지난 방송은 동영상으로 취급합니다.",
+        "duration": "사이트에 정보가 없는 목록 항목은 제외되지 않습니다.",
+        "date": "사이트에 정보가 없는 목록 항목은 제외되지 않습니다.",
+        "views": "사이트에 정보가 없는 목록 항목은 제외되지 않습니다."
       },
       "convert": {
         "quality": "Arroxy는 이 값을 인코더별 설정으로 바꾸므로 그래픽 카드와 프로세서에서 같은 의미를 갖습니다.",
@@ -1069,20 +1119,42 @@
       },
       "made": "{when} 작성",
       "find": "스크립트에서 찾기",
-      "copy": "텍스트 복사",
+      "copy": "복사",
       "copied": "스크립트를 복사했습니다",
       "notCopied": "스크립트를 복사하지 못했습니다",
-      "show": "폴더에서 스크립트 파일 보기",
+      "show": "저장한 파일을 폴더에서 보기",
       "noMatch": "말한 내용 중 일치하는 단어가 없습니다.",
       "unchecked": "이 다운로드에는 스크립트가 없습니다.",
       "why": {
         "no_captions": "사이트에 이 항목의 자막이 없습니다.",
         "no_spoken_captions": "사이트에 실제로 말하는 언어의 자막이 없습니다.",
-        "captions_not_sent": "사이트에서 자막을 보내지 않았습니다. 나중에 다시 시도하세요."
+        "captions_not_sent": "사이트에서 자막을 보내지 않았습니다. 나중에 다시 시도하세요.",
+        "too_large": "사이트의 자막 파일이 너무 커서 읽을 수 없습니다.",
+        "failed": "스크립트를 가져오지 못했습니다."
       },
       "sourceOther": "출처: 기타",
       "unread": "스크립트를 읽지 못했습니다.",
-      "empty": "이 스크립트에는 내용이 없습니다."
+      "empty": "이 스크립트에는 내용이 없습니다.",
+      "from": "사이트의 자막에서 가져옵니다. 동영상을 다시 다운로드하지 않습니다.",
+      "getting": "자막 가져오는 중",
+      "stop": "중지",
+      "again": "다시 시도",
+      "asked": "{when} 요청",
+      "language": "언어: {language}",
+      "languageUnknown": "알 수 없는 언어",
+      "notSpoken": "실제로 말하는 언어가 아닐 수 있음",
+      "save": "파일로 저장",
+      "toRead": "읽기용",
+      "forPlayers": "플레이어용 자막",
+      "format": {
+        "text": "텍스트",
+        "timed_text": "시간이 표시된 텍스트",
+        "markdown": "Markdown 형식"
+      },
+      "saved": "저장됨: {name}",
+      "found": "{count, plural, other {단락 #개를 찾았습니다.}} 클릭하면 전체 텍스트에서 볼 수 있습니다.",
+      "back": "“{words}” 단어가 있는 {count, plural, =1 {단락으로} other {단락 #개로}} 돌아가기",
+      "inFull": "전체 텍스트에서 보기"
     },
     "listFiles": "목록에서 다운로드하기로 고른 동영상은 각각 별도의 다운로드가 됩니다.",
     "noFiles": "링크를 조회하기 전에는 표시할 내용이 없습니다.",
@@ -1111,6 +1183,7 @@
     "startNow": "시작 시간 지우기: 다운로드가 바로 시작됩니다",
     "startTimeOfAll": "함께 추가된 모든 다운로드에 적용",
     "speedLimitFrom": "{from, select, list {이 다운로드가 속한 목록에 설정됨} other {함께 추가된 모든 다운로드에 설정됨}}",
+    "speedLimitLater": "이 다운로드가 다음에 시작될 때 적용: 다운로드에 쓰이는 프로그램은 실행 중에 속도를 바꿀 수 없습니다",
     "ownLater": "{reach, select, entries {이 목록에 설정됨} other {이 다운로드에 설정됨}} · {when}",
     "changes": "{count, plural, other {#개 변경}}",
     "clear": "{choice} 지우기",
@@ -1567,8 +1640,13 @@
     "languageRetry": "다시 시도",
     "languageUnsupported": "Arroxy에는 아직 {language} 번역이 없으므로 {shown}(으)로 표시합니다.",
     "closeToTrayHint": "Arroxy는 메뉴 막대 또는 알림 영역에 남습니다. 종료는 그곳에서 하세요.",
-    "hotkeyHint": "어느 앱에서든 복사한 링크를 새 다운로드용 프로필로 다운로드합니다.",
+    "hotkeyHint": "어느 앱에서든 복사한 링크를 그 링크에 맞는 프로필로 다운로드합니다.",
+    "loginOff": {
+      "system": "이 Mac의 설정에서 Arroxy가 꺼져 있어 로그인할 때 열리지 않습니다. 시스템 설정의 “일반”에 있는 “로그인 항목”에서 켜세요.",
+      "setting": "이 컴퓨터의 시작 프로그램 설정에서 Arroxy가 꺼져 있어 로그인할 때 열리지 않습니다. 다시 열리게 하려면 이 옵션을 껐다가 다시 켜세요."
+    },
     "loginHintNoShortcut": "Arroxy가 메뉴 막대 또는 알림 영역에서 대기합니다.",
+    "loginHintNoTray": "이 데스크톱에는 Arroxy가 대기할 알림 영역이 없으므로 창이 열립니다.",
     "hotkeyChange": "변경",
     "hotkeyChangeName": "다운로드 단축키 변경",
     "hotkeyRecording": "키를 누르세요…",
@@ -1631,6 +1709,7 @@
     "fileFolderHint": "디스크 이미지, 앱, 압축 파일, 문서 및 기타 파일이 저장되는 위치입니다. 동영상용이나 음악용 프로필을 사용해도 바뀌지 않습니다.",
     "defaultsHint": "각 프로필에서 설정하지 않은 옵션에 사용되는 값입니다.",
     "profileFolder": "{profile} 프로필은 자체 폴더에 저장합니다: {folder}",
+    "typeFolders": "폴더를 선택하기 전에는 음악, TV 프로그램 같은 라이브러리 유형의 다운로드가 각각의 전용 폴더에 저장됩니다.",
     "speed": "속도",
     "advanced": "고급",
     "connection": "연결",
@@ -1646,9 +1725,11 @@
     "version": "버전 {version}",
     "progress": "{total} 중 {done}",
     "update": {
+      "checked": "마지막 확인: {time}",
       "offered": "버전 {version} 업데이트가 있습니다.",
       "downloading": "버전 {version} 다운로드 중…",
       "ready": "버전 {version} 다운로드가 완료되었습니다.",
+      "portable": "Arroxy 포터블 버전은 자동으로 업데이트되지 않습니다. 설치 버전은 자동으로 업데이트됩니다.",
       "steps": "버전 {version} 업데이트가 있습니다. 업데이트 방법:",
       "move": "Arroxy가 실행되는 컴퓨터에서 Arroxy를 응용 프로그램 폴더로 옮긴 다음, 그곳에서 열어 업데이트하세요.",
       "command": "Arroxy가 실행되는 컴퓨터의 터미널에서 다음을 실행하세요:",
@@ -1787,6 +1868,7 @@
       "goBack": "다운그레이드 이전버전 구버전 옛날 되돌리기 롤백 제거 삭제",
       "reset": "초기화 리셋 공장초기화 지우기 삭제 처음부터",
       "encoders": "crf cq 비트레이트 비트전송률 인코더 인코딩",
+      "title_language": "유튜브 youtube 번역 자동번역 원제 원제목 원래제목 한글제목 영어제목",
       "load_limit": "재생목록 플레이리스트 한꺼번에 불러오기 개수",
       "speed_limit": "대역폭 속도제한 느리게 줄이기 mbps",
       "route": "vpn 프록시 proxy socks http tor 인터넷 우회",
@@ -1875,7 +1957,7 @@
       "needed": "사이트에서 요구할 때만",
       "neededLine": "Arroxy는 로그인 없이 다운로드하며, 로그인한 사용자에게만 표시되는 콘텐츠에만 로그인을 사용합니다.",
       "better": "더 나은 파일을 받을 수 있을 때도",
-      "betterLine": "로그인한 사용자에게 더 높은 품질이나 원본 파일 같은 혜택을 주는 사이트에서도 사용합니다.",
+      "betterLine": "로그인한 사용자에게 더 높은 품질이나 원본 파일 같은 혜택을 주는 사이트에서도 사용합니다. 재생목록이나 채널의 동영상에는 사용하지 않습니다.",
       "always": "모든 다운로드에",
       "alwaysLine": "Arroxy는 처음부터 로그인한 상태로 다운로드합니다.",
       "risk": "다운로드를 많이 하는 계정은 사이트에서 제한하거나 차단할 수 있습니다. Arroxy는 로그인한 상태의 모든 요청 사이에 간격을 둡니다.",
@@ -1917,6 +1999,18 @@
     "noSiteMatches": "일치하는 사이트가 없습니다.",
     "empty": "전용 로그인이나 프로필이 있는 사이트가 없습니다",
     "emptyHint": "동영상 다운로드에 계정이 필요하면 해당 사이트에 로그인하세요. 다르게 다운로드하려면 사이트에 전용 프로필을 지정하세요.",
+    "cookiesFile": {
+      "how": "cookies.txt 파일을 얻는 방법",
+      "title": "cookies.txt 파일 얻기",
+      "what": "이 파일이 있으면 브라우저에서 로그인해 둔 사이트에서 Arroxy가 내 계정으로 다운로드할 수 있습니다.",
+      "add": "cookies.txt 파일을 저장하는 확장 프로그램을 브라우저에 추가하세요.",
+      "trusted": "믿을 수 있는 확장 프로그램은 yt-dlp 도움말에 나와 있습니다.",
+      "export": "사이트에 로그인한 다음 확장 프로그램으로 쿠키를 내보내세요. YouTube의 경우 두 작업을 모두 시크릿 창에서 하고(먼저 시크릿 창에서 확장 프로그램을 허용하세요), 끝나면 바로 창을 닫으세요. 그러지 않으면 파일이 곧 작동하지 않게 됩니다.",
+      "choose": "Arroxy에서 그 파일을 선택하세요. 이전에 선택한 파일을 대체합니다.",
+      "keep": "이 파일을 다른 사람에게 주지 마세요. 파일을 가진 사람은 누구나 내 계정을 사용할 수 있습니다.",
+      "simpler": "“탐색”에서 로그인하는 것이 더 간단합니다.",
+      "explore": "“탐색” 열기"
+    },
     "optionsFor": "{site} 옵션",
     "siteSource": "로그인 출처",
     "ownSource": "{source}에서 가져온 로그인"
@@ -2311,7 +2405,8 @@
       "noSound": "오디오 없음",
       "subtitles": "{count, plural, other {자막 #개}} {where}",
       "inside": "내장",
-      "asFiles": "{folder, select, yes {폴더에 {format} 파일로} other {{format} 파일로}}"
+      "asFiles": "{folder, select, yes {폴더에 {format} 파일로} other {{format} 파일로}}",
+      "inTranscripts": "“스크립트”에"
     },
     "size": {
       "about": "약 {size}",

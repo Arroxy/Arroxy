@@ -262,7 +262,7 @@
     "allowed": "İzin verdim",
     "newLead": "Önceki Arroxy'nizde olmayan iki özellik:",
     "newLeadOne": "Önceki Arroxy'nizde olmayan bir özellik:",
-    "reportsWhat": "Arroxy; sürümünü, nasıl ve ne zaman yüklendiğini, sisteminizi, dilinizi, indirmelerin her sitede ne sıklıkta başarılı olduğunu, bazılarının neden başarısız olduğunu, o sitede oturumunuzun açık olup olmadığını ve kendi araçlarının kurulumunun nasıl gittiğini gönderir. Arroxy'yi nasıl kullandığınızı da bildirir ve bunun için yalnızca adları kullanır: kullandığınız özellikler ve düğmeler (komut satırı ve yapay zeka ajanı uygulamaları dahil), video, ses, resim veya başka dosyalar indirip indirmediğiniz, değiştirdiğiniz ayarlar ve Arroxy'nin isteklerinin (örneğin GitHub'da yıldız verme veya geri bildirim gönderme isteğinin) gösterilip gösterilmediği ile bu isteklere evet deyip demediğiniz. Sunucumuz ülkenizi de sayıma katar. Kullanım raporları bağlantılarınızı, dosyalarınızı, oturum açma bilgilerinizi veya bir ayarın değerini asla içermez. Raporlar hangi sitelerin bozulduğunu gösterir, böylece bu siteler daha çabuk düzeltilir. Siz yanıt verene kadar hiçbir şey gönderilmez; daha sonra İndirmeler ekranında da yanıt verebilirsiniz.",
+    "reportsWhat": "Arroxy; sürümünü, nasıl ve ne zaman yüklendiğini, sisteminizi, dilinizi, indirmelerin her sitede ne sıklıkta başarılı olduğunu, bazılarının neden başarısız olduğunu, o sitede oturumunuzun açık olup olmadığını ve kendi araçlarının kurulumunun nasıl gittiğini gönderir. Arroxy'yi nasıl kullandığınızı da bildirir ve bunun için yalnızca adları kullanır: kullandığınız özellikler ve düğmeler (komut satırı ve yapay zeka ajanı uygulamaları dahil), video, ses, resim veya başka dosyalar indirip indirmediğiniz (diğer dosyalar için ZIP veya PDF gibi dosya türleri de bildirilir, dosya adları ise hiçbir zaman bildirilmez), değiştirdiğiniz ayarlar ve Arroxy'nin isteklerinin (örneğin GitHub'da yıldız verme veya geri bildirim gönderme isteğinin) gösterilip gösterilmediği ile bu isteklere evet deyip demediğiniz. Sunucumuz ülkenizi de sayıma katar. Kullanım raporları bağlantılarınızı, dosyalarınızı, oturum açma bilgilerinizi veya bir ayarın değerini asla içermez. Raporlar hangi sitelerin bozulduğunu gösterir, böylece bu siteler daha çabuk düzeltilir. Siz yanıt verene kadar hiçbir şey gönderilmez; daha sonra İndirmeler ekranında da yanıt verebilirsiniz.",
     "fromEarlier": "Önceki Arroxy'nizden",
     "reportsWait": "Kullanım raporları sorusu “İndirmeler” ekranında bekliyor.",
     "inSettings": "Tüm seçimleriniz Ayarlar ekranında.",
@@ -331,13 +331,35 @@
   "update": {
     "label": "Güncelleme",
     "how": "Nasıl güncellenir",
+    "portable": "Arroxy {version} çıktı. Taşınabilir sürüm kendini güncellemez.",
+    "saved": "Arroxy {version}, İndirilenler klasörünüzde. Açın, ardından eski dosyayı silin.",
+    "savedThere": "Arroxy {version}, Arroxy'nin çalıştığı bilgisayardaki İndirilenler klasöründe. Orada açın, ardından eski dosyayı silin.",
+    "install": {
+      "title": "Arroxy bu bilgisayara yüklensin mi?",
+      "titleThere": "Arroxy, çalıştığı bilgisayara yüklensin mi?",
+      "body": "Böylece Arroxy diğer uygulamalarınız gibi yüklenmiş olur ve taşınabilir dosyayı silebilirsiniz.",
+      "list": "Yüklü sürüm:",
+      "updates": "Kendini günceller",
+      "menu": "Başlat menüsünde yer alır",
+      "agents": "Yapay zeka ajanlarınız tarafından kullanılabilir",
+      "command": "Terminal için arroxy komutunu içerir",
+      "stays": "Ayarlarınız, oturumlarınız ve indirmeleriniz korunur.",
+      "unfinished": "Tamamlanmamış indirmeler sonrasında devam eder.",
+      "yes": "Arroxy'yi yükle"
+    },
     "brings": "{version} sürümündeki yenilikler",
     "changelog": "Tüm değişiklikler",
     "item": {
       "offered": "Güncelle: {version}",
       "downloading": "Güncelleniyor · {percent}",
       "ready": "{version} sürümü hazır",
+      "saved": "{version} sürümü hazır",
       "failed": "Güncelleme başarısız"
+    },
+    "portableItem": {
+      "offered": "{version} sürümü çıktı",
+      "downloading": "İndiriliyor · {percent}",
+      "failed": "İndirme başarısız"
     }
   },
   "sleep": {
@@ -351,6 +373,8 @@
     "speed": "{speed}/sn",
     "pausedBanner": "İndirmeler duraklatıldı. Siz devam ettirene kadar hiçbir şey başlamaz.",
     "pausedBannerStay": "{count, plural, one {# indirme ayrıca duraklatıldı ve öyle kalacak.} other {# indirme ayrı ayrı duraklatıldı ve öyle kalacak.}}",
+    "gettingText": "{count, plural, one {# transkript alınıyor} other {# transkript alınıyor}}",
+    "gettingTextMore": "{count, plural, one {ve # tane daha} other {ve # tane daha}}",
     "profileRemoved": "{profile} profiliniz kaldırıldı; profiliniz artık {now}",
     "profileHidden": "{profile} profiliniz gizlendi; profiliniz artık {now}",
     "find": "Bul",
@@ -382,6 +406,7 @@
     "selectedHidden": "{count, plural, one {# seçili} other {# seçili}}, {hidden} tanesi filtre nedeniyle gizli",
     "selectedIn": "{filter} içinde {count, plural, one {# seçili} other {# seçili}}",
     "selectedInHidden": "{filter} içinde {count, plural, one {# seçili} other {# seçili}}, {hidden} tanesi gizli",
+    "selectedComing": "Geri kalanı hâlâ yükleniyor",
     "deselect": "Seçimi kaldır",
     "deselectHint": "Seçimi temizle (Esc)",
     "moreActions": "Diğer",
@@ -439,7 +464,8 @@
     "clearAll": "Tamamlanan ve iptal edilen tüm indirmeler.",
     "unread": "Aşağıda seçili olmayan başka tamamlanmış indirmeler var. Onları yüklemek için aşağı kaydırın.",
     "showAll": "Tümünü göster",
-    "finishedPart": "Tamamlananlar ve iptal edilenler"
+    "finishedPart": "Tamamlananlar ve iptal edilenler",
+    "showTranscript": "Transkripti göster"
   },
   "table": {
     "columns": "Sütunlar",
@@ -448,6 +474,7 @@
     "name": "Ad",
     "type": "Tür",
     "status": "Durum",
+    "progress": "İlerleme",
     "size": "Boyut",
     "speed": "Hız",
     "left": "Kalan süre",
@@ -496,7 +523,13 @@
       "channel": "Kanal",
       "channel_back": "Kanal, Z'den A'ya",
       "best": "Önce en iyi kalite",
-      "worst": "Önce en düşük kalite"
+      "worst": "Önce en düşük kalite",
+      "status": "Durum (önce eksiği olanlar)",
+      "status_back": "Durum (önce iptal edilenler)",
+      "folder": "Klasör",
+      "folder_back": "Klasör, Z'den A'ya",
+      "furthest": "Önce en çok ilerleyen",
+      "least": "Önce en az ilerleyen"
     },
     "today": "Bugün",
     "yesterday": "Dün",
@@ -515,7 +548,9 @@
       "refused": "Bu çekirdek tamamlanan indirmeleri listeleyemiyor. Arroxy'yi çekirdeğin çalıştığı yerde güncelleyin."
     },
     "footer": "Kaydırdıkça daha fazla indirme görünür · toplam {count, number}",
-    "footerAll": "Toplam {count, number}"
+    "footerAll": "Toplam {count, number}",
+    "soFar": "Hâlâ yükleniyor: {read, number}",
+    "soFarOf": "Hâlâ yükleniyor: tamamlanmamış {count, number} indirmeden {read, number} tanesi"
   },
   "task": {
     "progress": "İlerleme",
@@ -537,7 +572,9 @@
     "atSource": "{action}.",
     "notSaved": "Kaydedilmedi: {reason}",
     "restartHere": "\"Güncellemek için yeniden başlat\" düğmesini, Arroxy'nin çalıştığı bilgisayardaki masaüstü uygulamasında kullanın.",
+    "installHere": "“Yüklemek için yeniden başlat” düğmesini, Arroxy'nin çalıştığı bilgisayardaki masaüstü uygulamasında kullanın.",
     "notUpdated": "Arroxy, güncellemeyi yüklemek için yeniden başlatılamadı: {reason}",
+    "notInstalled": "Arroxy, yükleme için yeniden başlatılamadı: {reason}",
     "revealHere": "Dosyalar, Arroxy'nin çalıştığı bilgisayardaki masaüstü uygulamasından açılır.",
     "notThere": "{path} artık orada değil.",
     "cantShow": "Arroxy {path} konumunu açmaz: Bu, bu bilgisayardaki bir klasör değil.",
@@ -873,13 +910,26 @@
         "chapters": "Her bölümü, bölüm başlığıyla adlandırılıp etiketlenmiş, numaralı ayrı bir dosyaya kopyalar. Kalite kaybı olmaz."
       },
       "cover": {
-        "shape": "Oynatıcılar müzik veya podcast kapağını kare gösterir; video küçük resmi geniş olduğundan kenar bantlarıyla görünür."
+        "shape": "Oynatıcılar müzik veya podcast kapağını kare gösterir; video küçük resmi geniş olduğundan kenar bantlarıyla görünür. “Kapağı dosyaya ekle” açıkken ses dosyalarında geçerlidir."
       },
+      "audioBitrate": "Arroxy'nin dönüştürdüğü sesler içindir; FLAC ve WAV için geçerli değildir. Sitedekinden yüksek bir bit hızı dosyayı büyütür, sesi iyileştirmez.",
       "embed": {
-        "showSubtitles": "Açıkken çoğu oynatıcı ilk altyazı dilini kendiliğinden gösterir. Kapalıyken altyazıları oynatıcıda siz açarsınız."
+        "showSubtitles": "Açıkken çoğu oynatıcı ilk altyazı dilini kendiliğinden gösterir. Kapalıyken altyazıları oynatıcıda siz açarsınız; yine de bazı oynatıcılar videonun yanındaki altyazı dosyasını gösterir.",
+        "cover": "Kapak içeremedikleri için WebM ve WAV dosyalarına eklenmez."
       },
       "extras": {
-        "lyrics": "Her şarkıyı ücretsiz bir şarkı sözü sitesi olan lrclib.net'te sorgular. Bu site şarkının adını, sanatçısını ve süresini, ayrıca IP adresinizi alır."
+        "lyrics": "Her şarkıyı ücretsiz bir şarkı sözü sitesi olan lrclib.net'te sorgular. Bu site şarkının adını, sanatçısını ve süresini, ayrıca IP adresinizi alır. Podcastler ile kırptığınız veya bölümlere ayırdığınız şarkılar için kullanılmaz.",
+        "listFiles": "Kapak veya poster ile dizinin bilgi dosyası. “Müzik”, “Podcastler” ve “Diziler ve programlar” dışındaki kitaplık türlerinde kaydedilmez."
+      },
+      "quality": {
+        "codec": "H.264 neredeyse her cihazda oynatılır ama HDR desteklemez ve önce AAC sesi seçer. Bir sitede “En yüksek kalite” seçiminiz yalnızca başka bir kodekle varsa Arroxy, dönüştürme yapmıyorsa onu indirir."
+      },
+      "order": "“Kaç tane” ayarlandığında “Ters sırayla”, listenin ilk öğelerini alır ve indirmeye bunların sonuncusundan başlar.",
+      "filter": {
+        "live": "Canlı, şu anda süren veya henüz başlamamış yayın demektir. Geçmiş bir yayın video sayılır.",
+        "duration": "Sitesi bu bilgiyi vermeyen girdiler dışarıda bırakılmaz.",
+        "date": "Sitesi bu bilgiyi vermeyen girdiler dışarıda bırakılmaz.",
+        "views": "Sitesi bu bilgiyi vermeyen girdiler dışarıda bırakılmaz."
       },
       "convert": {
         "quality": "Arroxy bunu her kodlayıcının kendi ayarına çevirir; böylece ekran kartında da işlemcide de aynı anlama gelir.",
@@ -1069,20 +1119,42 @@
       },
       "made": "oluşturulma: {when}",
       "find": "Transkriptte bul",
-      "copy": "Metni kopyala",
+      "copy": "Kopyala",
       "copied": "Transkript kopyalandı",
       "notCopied": "Transkript kopyalanamadı",
-      "show": "Transkript dosyasını göster",
+      "show": "Kaydedilen dosyayı klasöründe göster",
       "noMatch": "Söylenenler arasında bu sözcükler geçmiyor.",
       "unchecked": "Bu indirmenin transkripti yok.",
       "why": {
         "no_captions": "Sitede bu öğe için altyazı yok.",
         "no_spoken_captions": "Sitede konuşulan dilde altyazı yok.",
-        "captions_not_sent": "Site altyazılarını göndermedi. Daha sonra yeniden deneyin."
+        "captions_not_sent": "Site altyazılarını göndermedi. Daha sonra yeniden deneyin.",
+        "too_large": "Sitenin altyazı dosyası okunamayacak kadar büyük.",
+        "failed": "Transkript alınamadı."
       },
       "sourceOther": "Başka bir kaynaktan",
       "unread": "Transkript okunamadı.",
-      "empty": "Bu transkriptte hiç metin yok."
+      "empty": "Bu transkriptte hiç metin yok.",
+      "from": "Sitedeki altyazılardan alınır. Video yeniden indirilmez.",
+      "getting": "Altyazılar alınıyor",
+      "stop": "Durdur",
+      "again": "Yeniden dene",
+      "asked": "Siteye soruldu: {when}",
+      "language": "Dil: {language}",
+      "languageUnknown": "Bilinmeyen dil",
+      "notSpoken": "konuşulan dil olmayabilir",
+      "save": "Dosya olarak kaydet",
+      "toRead": "Okumak için",
+      "forPlayers": "Oynatıcı için altyazı",
+      "format": {
+        "text": "Metin",
+        "timed_text": "Zaman kodlu metin",
+        "markdown": "Markdown"
+      },
+      "saved": "{name} olarak kaydedildi",
+      "found": "{count, plural, one {# paragraf. Tam metinde görmek için tıklayın.} other {# paragraf. Tam metinde görmek için birine tıklayın.}}",
+      "back": "{count, plural, one {“{words}” geçen paragrafa dön} other {“{words}” geçen # paragrafa dön}}",
+      "inFull": "Tam metinde göster"
     },
     "listFiles": "Listede bıraktığınız her video ayrı bir indirme olarak eklenir.",
     "noFiles": "Bağlantı sorgulanana kadar gösterilecek bir şey yok.",
@@ -1111,6 +1183,7 @@
     "startNow": "Başlangıç saatini temizleyin: indirmeler hemen başlar",
     "startTimeOfAll": "Birlikte eklenen tüm indirmeler için",
     "speedLimitFrom": "{from, select, list {Listesi için ayarlandı} other {Birlikte eklenen tüm indirmeler için ayarlandı}}",
+    "speedLimitLater": "İndirme bir daha başladığında geçerli olur: indirmeyi yapan program, çalışırken hızını değiştiremez",
     "ownLater": "{reach, select, entries {Bu liste için ayarlandı} other {Bu indirme için ayarlandı}} · {when}",
     "changes": "{count, plural, one {# değişiklik} other {# değişiklik}}",
     "clear": "{choice} seçeneğini temizle",
@@ -1567,8 +1640,13 @@
     "languageRetry": "Yeniden dene",
     "languageUnsupported": "Arroxy henüz {language} diline çevrilmedi, bu yüzden {shown} dilinde gösteriliyor.",
     "closeToTrayHint": "Arroxy menü çubuğunda veya bildirim alanında çalışmaya devam eder. Arroxy'den oradan çıkın.",
-    "hotkeyHint": "Kopyalanan bağlantıyı, yeni indirmeler için seçili profille herhangi bir uygulamadan indirir.",
+    "hotkeyHint": "Kopyaladığınız bağlantıyı, hangi uygulamada olursanız olun, o bağlantıya uygun profille indirir.",
+    "loginOff": {
+      "system": "Arroxy bu Mac'in ayarlarında kapatılmış, bu yüzden oturum açtığınızda açılmıyor. Arroxy'yi Sistem Ayarları'nda, Genel › Oturum Açma Öğeleri bölümünden etkinleştirin.",
+      "setting": "Arroxy bu bilgisayarın kendi başlangıç ayarlarında kapatılmış, bu yüzden oturum açtığınızda açılmıyor. Yeniden açılması için bu ayarı kapatıp tekrar açın."
+    },
     "loginHintNoShortcut": "Arroxy menü çubuğunda veya bildirim alanında bekler.",
+    "loginHintNoTray": "Bu masaüstünde Arroxy'nin bekleyebileceği bir bildirim alanı yok, bu yüzden Arroxy penceresini açar.",
     "hotkeyChange": "Değiştir",
     "hotkeyChangeName": "İndirme kısayolunu değiştir",
     "hotkeyRecording": "Tuşlara basın…",
@@ -1631,6 +1709,7 @@
     "fileFolderHint": "Disk görüntüleri, uygulamalar, arşivler, belgeler ve diğer dosyalar buraya kaydedilir. Video veya müzik için hazırlanmış bir profil bu klasörü değiştirmez.",
     "defaultsHint": "Her profilin ayarlamadığı seçenekler için kullandığı değerler.",
     "profileFolder": "{profile} kendi klasörüne kaydeder: {folder}",
+    "typeFolders": "Siz bir klasör seçene kadar “Müzik” ve “Diziler ve programlar” gibi kitaplık türlerindeki indirmeler kendi klasörlerine kaydedilir.",
     "speed": "Hız",
     "advanced": "Gelişmiş",
     "connection": "Ağ bağlantısı",
@@ -1646,9 +1725,11 @@
     "version": "Sürüm {version}",
     "progress": "{done} / {total}",
     "update": {
+      "checked": "Son denetleme: {time}",
       "offered": "{version} sürümü yayımlandı.",
       "downloading": "{version} sürümü indiriliyor…",
       "ready": "{version} sürümü indirildi.",
+      "portable": "Arroxy'nin taşınabilir sürümü kendini güncellemez. Yüklü sürüm ise kendini günceller.",
       "steps": "{version} sürümü yayımlandı. Güncellemek için:",
       "move": "Arroxy'yi, Arroxy'nin çalıştığı bilgisayardaki Uygulamalar klasörüne taşıyın, ardından güncellemek için oradan açın.",
       "command": "Arroxy'nin çalıştığı bilgisayarda bir terminalde şunu çalıştırın:",
@@ -1787,6 +1868,7 @@
       "goBack": "eski sürüm önceki sürüme dön downgrade kaldır",
       "reset": "fabrika ayarları temizle sil baştan başla",
       "encoders": "crf cq bitrate encoder kodlayıcı",
+      "title_language": "youtube çeviri çevrilmiş tercüme orijinal özgün video adı isim",
       "load_limit": "oynatma listesi playlist toplu adet",
       "speed_limit": "bant genişliği limit yavaşlat kısıtla mbps",
       "route": "vpn proxy vekil sunucu socks http tor internet",
@@ -1875,7 +1957,7 @@
       "needed": "Yalnızca site gerektirdiğinde",
       "neededLine": "Arroxy oturumunuzu kullanmadan indirir; onu yalnızca bir sitenin oturum açmış kişilere gösterdiği içerik için kullanır.",
       "better": "Daha iyi bir dosya için de",
-      "betterLine": "Ayrıca bir site oturum açmış kişilere daha yüksek kalite veya orijinal dosya gibi daha fazlasını sunduğunda.",
+      "betterLine": "Ayrıca bir site oturum açmış kişilere daha yüksek kalite veya orijinal dosya gibi daha fazlasını sunduğunda. Bir oynatma listesinin veya kanalın videoları için geçerli değildir.",
       "always": "Her indirme için",
       "alwaysLine": "Arroxy en baştan oturum açmış olarak indirir.",
       "risk": "Bir site, çok indirme yapan bir hesabı sınırlayabilir ya da engelleyebilir. Arroxy, oturumla yapılan istekler arasında her seferinde bekler.",
@@ -1917,6 +1999,18 @@
     "noSiteMatches": "Eşleşen site yok.",
     "empty": "Hiçbir sitenin kendine ait oturumu veya profili yok",
     "emptyHint": "Bir video hesap gerektiriyorsa oturum açın. Bir siteden farklı şekilde indirmek için siteye özel bir profil atayın.",
+    "cookiesFile": {
+      "how": "cookies.txt dosyası nasıl alınır?",
+      "title": "cookies.txt dosyası alma",
+      "what": "Bu dosya, Arroxy'nin tarayıcınızda oturum açtığınız sitelerden sizin hesabınızla indirme yapmasını sağlar.",
+      "add": "Tarayıcınıza, cookies.txt dosyaları kaydeden bir uzantı ekleyin.",
+      "trusted": "yt-dlp'nin yardım sayfası, güvendiği uzantıları belirtir.",
+      "export": "Sitede oturum açın ve sitenin çerezlerini uzantıyla dışa aktarın. YouTube için ikisini de gizli pencerede yapın (önce uzantıya orada izin verin) ve pencereyi hemen ardından kapatın; yoksa dosya kısa sürede çalışmaz olur.",
+      "choose": "Dosyayı Arroxy'de seçin. Daha önce seçilen dosyanın yerini alır.",
+      "keep": "Dosyayı kimseyle paylaşmayın: ona sahip olan herkes hesaplarınızı kullanabilir.",
+      "simpler": "Keşfet ekranında oturum açmak daha kolaydır.",
+      "explore": "Keşfet ekranını aç"
+    },
     "optionsFor": "{site} için seçenekler",
     "siteSource": "Oturum kaynağı",
     "ownSource": "oturum kaynağı: {source}"
@@ -2311,7 +2405,8 @@
       "noSound": "ses yok",
       "subtitles": "{count, plural, one {# altyazı} other {# altyazı}} {where}",
       "inside": "video içinde",
-      "asFiles": "{folder, select, yes {bir klasörde {format} olarak} other {{format} olarak}}"
+      "asFiles": "{folder, select, yes {bir klasörde {format} olarak} other {{format} olarak}}",
+      "inTranscripts": "Transkriptler ekranında"
     },
     "size": {
       "about": "yaklaşık {size}",

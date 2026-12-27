@@ -262,7 +262,7 @@
     "allowed": "我已允許",
     "newLead": "以下兩項是舊版 Arroxy 沒有的：",
     "newLeadOne": "以下一項是舊版 Arroxy 沒有的：",
-    "reportsWhat": "Arroxy 會傳送其版本、安裝方式和時間、您的系統和語言、各網站上下載成功的頻率、部分下載失敗的原因和您當時是否已登入該網站，以及其工具的準備過程是否順利。它也會傳送使用情況，但只列出名稱：您使用過的功能和按鈕（包括命令列和 AI 代理應用程式），您是否下載過影片、音訊、圖片或其他檔案，您變更過的設定，以及 Arroxy 向您提出的請求（例如在 GitHub 上加星號或提供意見回饋）是否顯示過、您是否同意。我們的伺服器也會統計您所在的國家/地區。使用情況報告絕不包含您的連結、檔案、登入資料或設定的值。這些報告能顯示哪些網站原本可以下載、現在卻不行了，讓問題更快修好。在您回答前不會傳送任何內容，您也可以稍後在「下載」中回答。",
+    "reportsWhat": "Arroxy 會傳送其版本、安裝方式和時間、您的系統和語言、各網站上下載成功的頻率、部分下載失敗的原因和您當時是否已登入該網站，以及其工具的準備過程是否順利。它也會傳送使用情況，但只列出名稱：您使用過的功能和按鈕（包括命令列和 AI 代理應用程式），您是否下載過影片、音訊、圖片或其他檔案（以及這些其他檔案的類型，例如 ZIP 或 PDF，但絕不包含檔案名稱），您變更過的設定，以及 Arroxy 向您提出的請求（例如在 GitHub 上加星號或提供意見回饋）是否顯示過、您是否同意。我們的伺服器也會統計您所在的國家/地區。使用情況報告絕不包含您的連結、檔案、登入資料或設定的值。這些報告能顯示哪些網站原本可以下載、現在卻不行了，讓問題更快修好。在您回答前不會傳送任何內容，您也可以稍後在「下載」中回答。",
     "fromEarlier": "來自舊版 Arroxy",
     "reportsWait": "您可以在「下載」中回答使用情況報告的提問。",
     "inSettings": "您所做的選擇都在「設定」中。",
@@ -331,13 +331,35 @@
   "update": {
     "label": "更新",
     "how": "如何更新",
+    "portable": "Arroxy {version} 已推出。可攜版不會自行更新。",
+    "saved": "Arroxy {version} 已在您的「下載」資料夾中。請開啟新檔案，然後刪除舊檔案。",
+    "savedThere": "Arroxy {version} 已在執行 Arroxy 的電腦的「下載」資料夾中。請在那裡開啟新檔案，然後刪除舊檔案。",
+    "install": {
+      "title": "要在這台電腦上安裝 Arroxy 嗎？",
+      "titleThere": "要在執行 Arroxy 的電腦上安裝 Arroxy 嗎？",
+      "body": "之後，Arroxy 會像您的其他應用程式一樣安裝在電腦上，可攜版檔案可以刪除。",
+      "list": "安裝版：",
+      "updates": "會自行更新",
+      "menu": "會出現在「開始」功能表中",
+      "agents": "可供您的 AI 代理程式使用",
+      "command": "可在終端機中使用 arroxy 指令",
+      "stays": "您的設定、登入和下載都會保留。",
+      "unfinished": "未完成的下載之後會繼續。",
+      "yes": "安裝 Arroxy"
+    },
     "brings": "{version} 的新功能",
     "changelog": "完整更新日誌",
     "item": {
       "offered": "更新至 {version}",
       "downloading": "正在更新 · {percent}",
       "ready": "{version} 已就緒",
+      "saved": "{version} 已就緒",
       "failed": "更新失敗"
+    },
+    "portableItem": {
+      "offered": "{version} 已推出",
+      "downloading": "正在下載 · {percent}",
+      "failed": "下載失敗"
     }
   },
   "sleep": {
@@ -351,6 +373,8 @@
     "speed": "{speed}/秒",
     "pausedBanner": "下載已暫停。在您繼續之前，不會開始任何下載。",
     "pausedBannerStay": "{count, plural, other {# 項下載是個別暫停的，會維持暫停。}}",
+    "gettingText": "{count, plural, other {正在取得 # 份轉錄稿}}",
+    "gettingTextMore": "{count, plural, other {還有 # 個}}",
     "profileRemoved": "您的預設集「{profile}」已移除，現在使用的是「{now}」",
     "profileHidden": "您的預設集「{profile}」已隱藏，現在使用的是「{now}」",
     "find": "尋找",
@@ -382,6 +406,7 @@
     "selectedHidden": "{count, plural, other {已選取 # 個}}，其中 {hidden} 個被篩選條件隱藏",
     "selectedIn": "在「{filter}」中{count, plural, other {已選取 # 個}}",
     "selectedInHidden": "在「{filter}」中{count, plural, other {已選取 # 個}}，{hidden} 個已隱藏",
+    "selectedComing": "其餘的仍在載入",
     "deselect": "取消選取",
     "deselectHint": "清除選取（Escape）",
     "moreActions": "更多",
@@ -439,7 +464,8 @@
     "clearAll": "所有已完成及已取消的下載。",
     "unread": "下方還有更多已完成的下載未選取。向下捲動即可載入。",
     "showAll": "顯示全部",
-    "finishedPart": "已完成及已取消"
+    "finishedPart": "已完成及已取消",
+    "showTranscript": "顯示轉錄稿"
   },
   "table": {
     "columns": "欄位",
@@ -448,6 +474,7 @@
     "name": "名稱",
     "type": "類型",
     "status": "狀態",
+    "progress": "進度",
     "size": "大小",
     "speed": "速度",
     "left": "剩餘時間",
@@ -496,7 +523,13 @@
       "channel": "頻道",
       "channel_back": "頻道由 Z 到 A",
       "best": "品質由高到低",
-      "worst": "品質由低到高"
+      "worst": "品質由低到高",
+      "status": "依狀態，有缺漏的在前",
+      "status_back": "依狀態，已取消的在前",
+      "folder": "資料夾",
+      "folder_back": "資料夾由 Z 到 A",
+      "furthest": "進度由高到低",
+      "least": "進度由低到高"
     },
     "today": "今天",
     "yesterday": "昨天",
@@ -515,7 +548,9 @@
       "refused": "此核心無法列出已完成的下載。請在執行核心的電腦上更新 Arroxy。"
     },
     "footer": "向下捲動可顯示更多下載 · 共 {count, number} 項",
-    "footerAll": "共 {count, number} 項"
+    "footerAll": "共 {count, number} 項",
+    "soFar": "仍在載入：已載入 {read, number} 項",
+    "soFarOf": "仍在載入：{count, number} 項未完成的下載中，已載入 {read, number} 項"
   },
   "task": {
     "progress": "進度",
@@ -537,7 +572,9 @@
     "atSource": "{action}。",
     "notSaved": "未儲存：{reason}",
     "restartHere": "請在執行 Arroxy 的電腦上，於桌面應用程式中重新啟動以進行更新。",
+    "installHere": "請在執行 Arroxy 的電腦上，於桌面應用程式中重新啟動以進行安裝。",
     "notUpdated": "Arroxy 未重新啟動以進行更新：{reason}",
+    "notInstalled": "Arroxy 未能重新啟動以進行安裝：{reason}",
     "revealHere": "檔案只能在執行 Arroxy 的電腦上，從桌面應用程式開啟。",
     "notThere": "{path} 已不存在。",
     "cantShow": "Arroxy 不會開啟 {path}：它不是這台電腦上的資料夾。",
@@ -873,13 +910,26 @@
         "chapters": "將每個章節複製成各自編號的檔案，並以章節標題命名及加上標記。不會損失品質。"
       },
       "cover": {
-        "shape": "播放器會以正方形顯示音樂或 Podcast 封面；影片縮圖是寬的，因此會出現黑邊。"
+        "shape": "播放器會以正方形顯示音樂或 Podcast 封面；影片縮圖是橫向的，因此會出現黑邊。適用於音訊檔案，且需開啟「將封面寫入檔案」。"
       },
+      "audioBitrate": "適用於 Arroxy 轉換的音訊，但轉換為 FLAC 或 WAV 時除外。高於網站原有的位元速率只會讓檔案更大，不會讓音質更好。",
       "embed": {
-        "showSubtitles": "開啟後，大多數播放器會自動顯示第一種語言的字幕。關閉後，需在播放器中自行開啟字幕。"
+        "showSubtitles": "開啟後，大多數播放器會自動顯示第一種語言的字幕。關閉後，需在播放器中自行開啟字幕，不過有些播放器仍會顯示與影片放在一起的字幕檔案。",
+        "cover": "WebM 和 WAV 檔案除外，因為它們無法包含封面。"
       },
       "extras": {
-        "lyrics": "在免費的歌詞網站 lrclib.net 上查詢每首歌曲。該網站會收到歌曲的標題、演出者和長度，以及您的 IP 位址。"
+        "lyrics": "在免費的歌詞網站 lrclib.net 上查詢每首歌曲。該網站會收到歌曲的標題、演出者和長度，以及您的 IP 位址。不會為 Podcast 以及您修剪或依章節分割的歌曲取得歌詞。",
+        "listFiles": "封面或海報，以及節目的資訊檔。僅適用於「音樂」、「Podcast 節目」和「節目」，其他媒體櫃類型沒有這些檔案。"
+      },
+      "quality": {
+        "codec": "H.264 幾乎能在所有裝置上播放，但不支援 HDR。選擇 H.264 時會優先下載 AAC 音訊。如果網站只以其他編解碼器提供您設定的「最高品質」，Arroxy 會下載那個版本，除非已開啟轉換。"
+      },
+      "order": "設定了「數量」時，「依相反順序」會選取清單最前面的那些條目，並從其中最後一個開始下載。",
+      "filter": {
+        "live": "「直播」指正在進行或尚未開始的直播。已結束的直播算作影片。",
+        "duration": "如果網站未提供此資訊，條目仍會保留。",
+        "date": "如果網站未提供此資訊，條目仍會保留。",
+        "views": "如果網站未提供此資訊，條目仍會保留。"
       },
       "convert": {
         "quality": "Arroxy 會將此值轉換為各編碼器本身的設定，因此在顯示卡和處理器上代表相同的意義。",
@@ -1069,20 +1119,42 @@
       },
       "made": "產生於 {when}",
       "find": "在轉錄稿中尋找",
-      "copy": "複製文字",
+      "copy": "複製",
       "copied": "已複製轉錄稿",
       "notCopied": "無法複製轉錄稿",
-      "show": "顯示轉錄稿檔案",
+      "show": "在資料夾中顯示已儲存的檔案",
       "noMatch": "說話內容中沒有符合這些字詞的部分。",
       "unchecked": "此下載沒有轉錄稿。",
       "why": {
         "no_captions": "網站沒有此項目的字幕。",
         "no_spoken_captions": "網站沒有與原音語言相同的字幕。",
-        "captions_not_sent": "網站未傳送其字幕。請稍後再試。"
+        "captions_not_sent": "網站未傳送其字幕。請稍後再試。",
+        "too_large": "網站的字幕太大，無法讀取。",
+        "failed": "無法取得轉錄稿。"
       },
       "sourceOther": "來自其他來源",
       "unread": "無法讀取轉錄稿。",
-      "empty": "此轉錄稿沒有任何文字。"
+      "empty": "此轉錄稿沒有任何文字。",
+      "from": "取自網站上的字幕。不會重新下載影片。",
+      "getting": "正在取得字幕",
+      "stop": "停止",
+      "again": "再試一次",
+      "asked": "上次向網站請求字幕：{when}",
+      "language": "語言：{language}",
+      "languageUnknown": "未知的語言",
+      "notSpoken": "可能不是原音語言",
+      "save": "另存為檔案",
+      "toRead": "供閱讀",
+      "forPlayers": "供播放器使用的字幕",
+      "format": {
+        "text": "文字",
+        "timed_text": "附時間的文字",
+        "markdown": "Markdown 格式"
+      },
+      "saved": "已儲存為 {name}",
+      "found": "{count, plural, =1 {找到 # 個段落，按一下即可} other {找到 # 個段落，按一下其中一個即可}}在全文中檢視。",
+      "back": "返回含有「{words}」的{count, plural, =1 {段落} other { # 個段落}}",
+      "inFull": "在全文中顯示"
     },
     "listFiles": "您從清單中保留的每部影片，都會成為獨立的下載。",
     "noFiles": "查詢連結之前，沒有可顯示的內容。",
@@ -1111,6 +1183,7 @@
     "startNow": "清除開始時間：下載立即開始",
     "startTimeOfAll": "適用於一起新增的所有下載",
     "speedLimitFrom": "{from, select, list {已為所屬清單設定} other {已為一起新增的所有下載設定}}",
+    "speedLimitLater": "此下載下次開始時生效：負責下載的程式在執行期間無法變更速度",
     "ownLater": "{reach, select, entries {已為此清單設定} other {已為此下載設定}} · {when}",
     "changes": "{count, plural, other {# 項變更}}",
     "clear": "清除「{choice}」",
@@ -1567,8 +1640,13 @@
     "languageRetry": "再試一次",
     "languageUnsupported": "Arroxy 目前還沒有{language}翻譯，因此改為顯示{shown}。",
     "closeToTrayHint": "Arroxy 會留在選單列或通知區域中。請從那裡結束它。",
-    "hotkeyHint": "從任何應用程式下載複製的連結，並使用新下載的預設集。",
+    "hotkeyHint": "在任何應用程式中複製連結後，都能用該連結對應的預設集下載。",
+    "loginOff": {
+      "system": "Arroxy 在這台 Mac 的設定中已被關閉，因此登入時不會開啟。請在「系統設定 › 一般 › 登入項目」中將它開啟。",
+      "setting": "Arroxy 在這台電腦本身的啟動設定中已被關閉，因此登入時不會開啟。將此開關關閉再重新開啟，即可恢復。"
+    },
     "loginHintNoShortcut": "Arroxy 會在選單列或通知區域中待命。",
+    "loginHintNoTray": "此桌面環境沒有可顯示 Arroxy 圖示的通知區域，因此 Arroxy 會直接開啟視窗。",
     "hotkeyChange": "變更",
     "hotkeyChangeName": "變更下載快速鍵",
     "hotkeyRecording": "請按下按鍵…",
@@ -1631,6 +1709,7 @@
     "fileFolderHint": "磁碟映像檔、應用程式、壓縮檔、文件和其他檔案會儲存到這裡。用於影片或音樂的預設集不會變更此資料夾。",
     "defaultsHint": "每個預設集未設定的選項所使用的值。",
     "profileFolder": "「{profile}」會儲存到自己的資料夾：{folder}",
+    "typeFolders": "在您選擇資料夾之前，「音樂」和「節目」等媒體櫃類型會儲存到各自的資料夾。",
     "speed": "速度",
     "advanced": "進階",
     "connection": "連線",
@@ -1646,9 +1725,11 @@
     "version": "版本 {version}",
     "progress": "{done}，共 {total}",
     "update": {
+      "checked": "上次檢查：{time}",
       "offered": "版本 {version} 已推出。",
       "downloading": "正在下載版本 {version}…",
       "ready": "版本 {version} 已下載完成。",
+      "portable": "可攜版 Arroxy 不會自行更新，安裝版則會。",
       "steps": "版本 {version} 已推出。更新方式：",
       "move": "在執行 Arroxy 的電腦上，將 Arroxy 移至「應用程式」資料夾，然後從該處開啟以進行更新。",
       "command": "請在執行 Arroxy 的電腦上開啟終端機，輸入以下指令：",
@@ -1787,6 +1868,7 @@
       "goBack": "降級 舊版 舊版本 回復 還原 解除安裝 移除",
       "reset": "恢復原廠 初始化 清空 清除 刪除 重新開始 還原",
       "encoders": "crf cq 位元率 編碼器 壓檔 畫質",
+      "title_language": "youtube 標題 翻譯 自動翻譯 機翻 原標題 原文 中文標題 英文標題",
       "load_limit": "播放清單 批次 數量 每次載入",
       "speed_limit": "限速 頻寬 網速 流量 太慢 mbps",
       "route": "vpn proxy 代理伺服器 翻牆 socks http tor 網路 上網",
@@ -1875,7 +1957,7 @@
       "needed": "僅在網站要求時",
       "neededLine": "Arroxy 下載時不使用您的登入，只有在下載網站僅向已登入者顯示的內容時才會使用。",
       "better": "也用於取得更好的檔案",
-      "betterLine": "網站為已登入者提供更多內容時也會使用，例如更高的品質或原始檔案。",
+      "betterLine": "如果網站為已登入者提供更多內容，例如更高的品質或原始檔案，也會使用登入資訊。不適用於播放清單或頻道中的影片。",
       "always": "用於每次下載",
       "alwaysLine": "Arroxy 一開始就以登入狀態下載。",
       "risk": "網站可能會限制或停權下載量大的帳戶。Arroxy 會在登入狀態下的各次要求之間留出間隔。",
@@ -1917,6 +1999,18 @@
     "noSiteMatches": "沒有相符的網站。",
     "empty": "尚未為任何網站個別設定登入或預設集",
     "emptyHint": "影片需要帳戶時，請登入。為網站指定專屬預設集，即可用不同方式下載該網站的內容。",
+    "cookiesFile": {
+      "how": "如何取得 cookies.txt 檔案？",
+      "title": "取得 cookies.txt 檔案",
+      "what": "有了它，Arroxy 就能以您的身分從您在瀏覽器中已登入的網站下載。",
+      "add": "在瀏覽器中加入能儲存 cookies.txt 檔案的擴充功能。",
+      "trusted": "yt-dlp 的說明頁面列出了它信任的擴充功能。",
+      "export": "登入網站，然後用該擴充功能匯出其 Cookie。若是 YouTube，這兩個步驟都要在無痕視窗中進行（請先允許擴充功能在其中執行），完成後立即關閉視窗，否則檔案很快就會失效。",
+      "choose": "在 Arroxy 中選擇該檔案。它會取代先前選擇的檔案。",
+      "keep": "請勿將此檔案交給他人：任何人拿到它，都能使用您的帳戶。",
+      "simpler": "在「探索」中登入更簡單。",
+      "explore": "開啟「探索」"
+    },
     "optionsFor": "{site} 的選項",
     "siteSource": "登入來源",
     "ownSource": "登入來源：{source}"
@@ -2311,7 +2405,8 @@
       "noSound": "無音訊",
       "subtitles": "{count, plural, other {# 種字幕}}{where}",
       "inside": "內嵌",
-      "asFiles": "{folder, select, yes {以 {format} 檔案存於資料夾} other {以 {format} 檔案儲存}}"
+      "asFiles": "{folder, select, yes {以 {format} 檔案存於資料夾} other {以 {format} 檔案儲存}}",
+      "inTranscripts": "在「轉錄稿」中"
     },
     "size": {
       "about": "約 {size}",

@@ -421,12 +421,13 @@
       "back": "Saved # {videos / tracks / posts / items}"
     },
     "notice.list_not_walked": {
-      "hash": "64e8d15d2dc71ff5",
+      "hash": "af06e874b1bef398",
+      "meaning": "079ecd5ca3cbb923",
       "terms": {
         "list": "목록"
       },
       "review": "ok",
-      "meaning": "a06ba5461c144e3e"
+      "back": "A nested list was not examined."
     },
     "notice.sites_refused": {
       "hash": "9a01e0d262dea8dc",
@@ -559,8 +560,8 @@
       "back": "The list's own item has no media/video/audio/picture/image/document/file/subtitles/audio part"
     },
     "notice.extra_not_made": {
-      "hash": "db0796560962210a",
-      "meaning": "6ff8087eac18c589",
+      "hash": "fd6cd7ccc36787cf",
+      "meaning": "f11b7dfb7038bd01",
       "terms": {
         "download": "다운로드",
         "playlist": "재생목록",
@@ -571,7 +572,7 @@
         "description": "설명"
       },
       "review": "ok",
-      "back": "Couldn't make the download file / the subtitles / the thumbnail / the description / the info file / the transcript; couldn't add lyrics; couldn't make the list's own files / the playlist file"
+      "back": "Couldn't create the downloaded file; couldn't generate subtitles, either with or without a named language; couldn't create the thumbnail, description, info file, transcript, list-specific files or playlist file; couldn't add lyrics; otherwise show {output}."
     },
     "notice.name_taken": {
       "hash": "aa344888d48e171f",
@@ -642,12 +643,13 @@
       "meaning": "927bd1900feaa99b"
     },
     "notice.segments_missing": {
-      "hash": "123f15be6da5dce1",
+      "hash": "3b6c664b2406d4b0",
+      "meaning": "0a217f03c1d15960",
       "terms": {
         "segment": "구간"
       },
       "review": "ok",
-      "meaning": "b7b3c32c4ca0fa5f"
+      "back": "Without SponsorBlock segments, nothing was removed or marked."
     },
     "notice.subtitles_missing": {
       "hash": "7d4bc9d9293bfa9b",
@@ -940,8 +942,8 @@
       "back": "There are no subscriptions left. Arroxy still starts at login"
     },
     "notice.usage_reports_unanswered": {
-      "hash": "60ce6c7477df301b",
-      "meaning": "cd1dbac653012b64",
+      "hash": "c367257bf76ca841",
+      "meaning": "16a637af6baaec5d",
       "terms": {
         "download": "다운로드",
         "sign-in": "로그인",
@@ -957,8 +959,7 @@
         "usage reports": "사용 현황 보고"
       },
       "review": "ok",
-      "back": "Do you want to allow anonymous usage reports? Arroxy sends its own version, the way and time of installation, the user's system and language, the download success rate per site, the reasons some downloads failed, whether they were logged in, and the result of preparing its tools. About how it is use",
-      "polished": true
+      "back": "Do you allow anonymous usage reports? Arroxy sends its own version, the way and time of installation, the user's system and language, the download success rate per site, the reasons some downloads failed, whether signed in, and the result of preparing its tools. On the manner of use it sends only th"
     },
     "notice.feedback_ask": {
       "hash": "4e3b3da2d51f69da",
@@ -975,8 +976,8 @@
       "back": "Do you like Arroxy? Clicking Star on GitHub helps others find Arroxy."
     },
     "notice.usage_reports_on": {
-      "hash": "e7fc14b678973380",
-      "meaning": "be09c1ed4cf93b3d",
+      "hash": "0f3a0ddae8c9f0d8",
+      "meaning": "9576e1bf3a906ce5",
       "terms": {
         "download": "다운로드",
         "sign-in": "로그인",
@@ -991,8 +992,7 @@
         "usage reports": "사용 현황 보고"
       },
       "review": "ok",
-      "back": "Anonymous usage reports are turned on. Arroxy sends its own version, the way and time of installation, the user's system and language, the download success rate per site, the reasons some downloads failed, whether they were logged in, and the result of preparing its tools. About how it is used, it s",
-      "polished": true
+      "back": "Anonymous usage reports are switched on. Arroxy sends its own version, the way and time of installation, the user's system and language, the download success rate per site, the reasons some downloads failed, whether signed in, and the result of preparing its tools. On the manner of use it sends only"
     },
     "notice.profile_removed_active": {
       "hash": "16822590e67f945d",
@@ -1059,9 +1059,10 @@
       "polished": true
     },
     "notice.updated": {
-      "hash": "4f6c61d916e656ce",
+      "hash": "16b93e2767860801",
+      "meaning": "7ad0f414c7e52e5f",
       "review": "ok",
-      "meaning": "2e6d6b5bb85b411d"
+      "back": "You are now using version {version} of Arroxy"
     },
     "notice.welcome": {
       "hash": "368cdeac8169ccc8",
@@ -1071,10 +1072,10 @@
       "polished": true
     },
     "notice.updated_asks": {
-      "hash": "3a1c18d68e1e7075",
-      "meaning": "6430364b3b0ded80",
+      "hash": "18b6eb48026a90a9",
+      "meaning": "c5bd0aeabaa102dd",
       "review": "ok",
-      "back": "Arroxy version {version} has been installed. Nothing from your previous Arroxy has been imported yet. Choose the items to import or start over."
+      "back": "You are now using Arroxy {version}. Content from the previous Arroxy has not been imported. Choose what to import or start over."
     },
     "notice.feedback_sent": {
       "hash": "43cff6ff1673f347",
@@ -1132,14 +1133,13 @@
       "back": "The {tool} tool can't be installed. Arroxy couldn't download it and keeps retrying. If you're online, a VPN or proxy may be needed. Turn on the VPN's system proxy or TUN mode, or specify a proxy in Arroxy's settings."
     },
     "notice.subtitle_tracks_gone": {
-      "hash": "817b7963a267c590",
+      "hash": "bb58254887af38f0",
+      "meaning": "b06c9eed60d1b7ae",
       "terms": {
-        "subtitles": "자막",
-        "track": "트랙",
         "subtitle track": "자막 트랙"
       },
       "review": "ok",
-      "meaning": "f43b0c1c6107a757"
+      "back": "The website did not provide some of the chosen subtitle tracks: {tracks}"
     },
     "notice.only_dubbed_sound": {
       "hash": "450454a9f062910e",
@@ -1327,12 +1327,10 @@
       "back": "The item has no media/video/audio/picture/image/document/file/subtitles/audio part"
     },
     "failure.filtered_out": {
-      "hash": "448f23f26bb345a1",
-      "terms": {
-        "part": "부분"
-      },
+      "hash": "8e3d8a5cf2e4fd51",
+      "meaning": "37a8cb96a1653f99",
       "review": "ok",
-      "meaning": "93b2a234cfb1e2a1"
+      "back": "Excluded by a filter"
     },
     "failure.gone": {
       "hash": "868f2b0d41741ac3",
@@ -1568,14 +1566,13 @@
       "meaning": "fa3fd0f78477dcaa"
     },
     "failure.subtitle_tracks_gone": {
-      "hash": "3a09d5c966f58a35",
+      "hash": "1b02691afdad4cf3",
+      "meaning": "263dc6e84f0a9192",
       "terms": {
-        "subtitles": "자막",
-        "track": "트랙",
         "subtitle track": "자막 트랙"
       },
       "review": "ok",
-      "meaning": "74bcbfe3755b064e"
+      "back": "The site did not supply the selected subtitle tracks: {tracks}"
     },
     "turned_away.filter": {
       "hash": "6f46ae1c2004d4f3",
@@ -1951,9 +1948,10 @@
       "meaning": "080fe97bd42714f7"
     },
     "action.walk_again": {
-      "hash": "30af20a05720c797",
+      "hash": "9ee4c8d439ec31bd",
+      "meaning": "e20086783c3e2e03",
       "review": "ok",
-      "meaning": "53737166a675193f"
+      "back": "Look through the list again"
     },
     "action.take_kind": {
       "hash": "d357eedced70d93d",
@@ -3448,13 +3446,14 @@
       "meaning": "5a3ebe6228c537d0"
     },
     "inactive.no_chapters": {
-      "hash": "375a384bedd3c18d",
+      "hash": "68152082be3183ca",
+      "meaning": "0e1634896c1ec5e5",
       "terms": {
         "video": "동영상",
         "chapter": "챕터"
       },
       "review": "ok",
-      "meaning": "cff84aebc13802b9"
+      "back": "The video has under two chapters"
     },
     "inactive.not_covered": {
       "hash": "ceaf041e50bbddb9",
@@ -6235,14 +6234,13 @@
       "meaning": "72b0ee45842faa2a"
     },
     "choice.subtitles.languages.auto": {
-      "hash": "49648047cd435eac",
-      "meaning": "6ec0f1c5b754ab92",
+      "hash": "fda28cb8f5e188e1",
+      "meaning": "6c1e0f9e2aeef620",
       "terms": {
-        "download": "다운로드",
         "language": "언어"
       },
       "review": "ok",
-      "back": "The same language as the downloaded video"
+      "back": "My language, or the language spoken in the video if it is unavailable"
     },
     "choice.subtitles.sources.uploaded_first": {
       "hash": "0910a80af8f5a903",
@@ -7103,15 +7101,15 @@
       "meaning": "0d1d0804408f2167"
     },
     "setting.load_limitHint": {
-      "hash": "e0fce58b02bd55b3",
+      "hash": "9da157e774517e53",
+      "meaning": "26e67e5ea4d504f5",
       "terms": {
+        "download": "다운로드",
         "playlist": "재생목록",
-        "list": "목록",
-        "video": "동영상",
-        "question": "질문"
+        "video": "동영상"
       },
       "review": "ok",
-      "meaning": "6279ac23f602d0db"
+      "back": "This is how many playlist videos Arroxy checks in one pass. When it asks which to download, it shows this many at once."
     },
     "setting.speed_limit": {
       "hash": "6eb80fa5d195626e",
@@ -7122,17 +7120,15 @@
       "meaning": "963dd13edff83945"
     },
     "setting.speed_limitHint": {
-      "hash": "b68104ba680077ca",
-      "meaning": "077fc0ffcff80b2a",
+      "hash": "4f8982950f189868",
+      "meaning": "0c5fb6e85c5f5b4f",
       "terms": {
         "download": "다운로드",
         "tool": "도구",
-        "update": "업데이트",
-        "limit": "제한"
+        "update": "업데이트"
       },
       "review": "ok",
-      "back": "The maximum speed of each download is the speed limit divided by 'Number of simultaneous downloads'. The limit does not apply to updates of Arroxy and the tools.",
-      "polished": true
+      "back": "This is a limit on the speed of all downloads added together. If there is only one download, it can use everything up to the limit. The limit does not apply to updates of Arroxy and the tools."
     },
     "setting.route": {
       "hash": "26684e811ee1f87f",
@@ -7256,14 +7252,15 @@
       "meaning": "60bb139296ce1e16"
     },
     "setting.remove_doneHint": {
-      "hash": "6de94007a708972c",
-      "meaning": "8771bd9e4eca89d1",
+      "hash": "6da6673da22a2056",
+      "meaning": "5e86c3ddf4624aad",
       "terms": {
         "download": "다운로드",
+        "playlist": "재생목록",
         "Downloads": "다운로드"
       },
       "review": "ok",
-      "back": "Removes the download from the Downloads screen 5 seconds after it completes. Its files remain as they are."
+      "back": "Downloads completed after turning this option on disappear from Downloads after five seconds. Files stay. Playlist rows and downloads that finished with a problem stay in Downloads."
     },
     "setting.usage_reports": {
       "hash": "6f2e20cc5ff2324c",
@@ -7275,8 +7272,8 @@
       "back": "Send anonymous usage reports"
     },
     "setting.usage_reportsHint": {
-      "hash": "7b5774516be9a043",
-      "meaning": "33438fb926a14a20",
+      "hash": "a86b7a3476a3e65c",
+      "meaning": "18b8c81b9eb862f4",
       "terms": {
         "download": "다운로드",
         "sign-in": "로그인",
@@ -7290,12 +7287,11 @@
         "command line": "명령줄"
       },
       "review": "ok",
-      "back": "Arroxy sends its own version, the way and time of installation, the user's system and language, the download success rate per site, the reasons some downloads failed, whether they were logged in, and the result of preparing its tools. About how it is used, it sends only the names of these: functions",
-      "polished": true
+      "back": "Arroxy sends its own version, the way and time of installation, the user's system and language, the download success rate per site, the reasons some downloads failed, whether signed in, and the result of preparing its tools. On the manner of use it sends only the names of these: features and buttons"
     },
     "setting.usage_reportsUnanswered": {
-      "hash": "3b548af11714494c",
-      "meaning": "db7a0be79803b33d",
+      "hash": "e862d968d5825539",
+      "meaning": "d56b792918aa917a",
       "terms": {
         "download": "다운로드",
         "sign-in": "로그인",
@@ -7309,8 +7305,7 @@
         "command line": "명령줄"
       },
       "review": "ok",
-      "back": "You haven't answered yet, so nothing is being sent. Arroxy sends its own version, the way and time of installation, the user's system and language, the download success rate per site, the reasons some downloads failed, whether they were logged in, and the result of preparing its tools. About how it ",
-      "polished": true
+      "back": "You have not answered yet, so nothing is being sent. Arroxy sends its own version, the way and time of installation, the user's system and language, the download success rate per site, the reasons some downloads failed, whether signed in, and the result of preparing its tools. On the manner of use i"
     },
     "setting.incoming_port": {
       "hash": "a4bc6e17cb7e7d2f",
@@ -10335,17 +10330,18 @@
       "back": "The video isn't ready to play yet"
     },
     "skip.not_located": {
-      "hash": "f6836f8b861c5deb",
-      "meaning": "104c8c3f9f49f15d",
+      "hash": "0fed8caee335f671",
+      "meaning": "f02777298a33cda9",
       "terms": {
         "download": "다운로드",
+        "list": "목록",
         "folder": "폴더",
         "part": "부분",
         "answer": "답변",
         "drive": "드라이브"
       },
       "review": "ok",
-      "back": "The file {path} cannot be found: {why, select, not_found {it is in none of the folders Arroxy searches} offline {the drive is not connected} folder_offline {the drive housing one of the folders Arroxy searches did not respond} unreadable {the file {file} cannot be read} missing {there is no file at "
+      "back": "Could not find {path}: not in any folder Arroxy searches; folder missing (remove the download from the list instead if you deleted the folder); drive disconnected; drive holding one searched folder did not respond; {file} unreadable, absent, or already associated with another download or part; other"
     },
     "problem.locate_never_atomic": {
       "hash": "2205d37d0f8f1481",
@@ -11800,7 +11796,7 @@
       "back": "Up to date"
     },
     "value.UpdateCheck.unanswered": {
-      "hash": "6b983dfb054e9dee",
+      "hash": "47bc6e647f52ecf8",
       "meaning": "4429b00a508cb56b",
       "terms": {
         "proxy": "프록시",
@@ -12341,8 +12337,8 @@
       "back": "(Set separately in the {profiles} profile / set separately in # profiles: {profiles})"
     },
     "notice.usage_reports_uses_unanswered": {
-      "hash": "9f24625bc0e80c8a",
-      "meaning": "1de8ca2e087d14f7",
+      "hash": "acae07d2ab4a3262",
+      "meaning": "2b86501c0e8bef46",
       "terms": {
         "download": "다운로드",
         "sign-in": "로그인",
@@ -12357,8 +12353,7 @@
         "usage reports": "사용 현황 보고"
       },
       "review": "ok",
-      "back": "What usage reports include has grown. Do you want to keep allowing them? Arroxy sends its own version, the way and time of installation, the user's system and language, the download success rate per site, the reasons some downloads failed, whether they were logged in, and the result of preparing its",
-      "polished": true
+      "back": "What the usage reports include has grown. Do you go on allowing them? Arroxy sends its own version, the way and time of installation, the user's system and language, the download success rate per site, the reasons some downloads failed, whether signed in, and the result of preparing its tools. On th"
     },
     "cli.follow.reportsNotice": {
       "hash": "930e282a9340443b",
@@ -13352,17 +13347,17 @@
       "back": "Could not delete the file {path}."
     },
     "skip.goes_for_good": {
-      "hash": "8c407945334852e9",
-      "meaning": "2d43ae6c09f1a9cd",
+      "hash": "f8ac6d6163e0a5e7",
+      "meaning": "86ec558a3be17fef",
       "terms": {
         "folder": "폴더",
         "drive": "드라이브"
       },
       "review": "ok",
-      "back": "If you continue, the file {path} is permanently deleted: the trash can't be used in the folder the file is in / it is too large to put in the drive's trash"
+      "back": "Proceeding deletes {path} permanently: trash is unavailable for its folder, disabled on the drive, too small for the file, unable to take the long path or the final dot/space in a path component, or {why}."
     },
     "cli.tree.forGoodAsk": {
-      "hash": "20a6b74768a4b73c",
+      "hash": "153d2c035ece3b26",
       "meaning": "cd9ea58393e0bcaa",
       "review": "ok",
       "back": "Would you like to permanently delete {count, plural, other {these # files}}? {count, plural, other {Deletion cannot be undone.}}"
@@ -13676,15 +13671,14 @@
       "back": "a speed greater than 0, for example 5M or 500K, or use none for unlimited speed"
     },
     "cli.tree.speedLimitLater": {
-      "hash": "31c555645a5f44de",
-      "meaning": "54e1a6408238e763",
+      "hash": "fa70364a273d33d6",
+      "meaning": "9972da62699b3157",
       "terms": {
         "download": "다운로드",
-        "link": "링크",
         "limit": "제한"
       },
       "review": "ok",
-      "back": "{why, select, begins_again {The new speed limit applies the next time this download starts: changing it now may mean downloading the file again from the beginning} looked_up_again {The new speed limit applies the next time this download starts: the link must be looked up again} other {The new speed "
+      "back": "The changed rate limit applies when this download next starts, as the program doing the download can't change rate while running."
     },
     "cli.tree.speedLimitOfAdd": {
       "hash": "c5d67f5c351b4f63",
@@ -13924,8 +13918,8 @@
       "back": "Downloads list ({count, number})"
     },
     "reset.hint.settings": {
-      "hash": "e039be6106d87744",
-      "meaning": "a7106bb1e2585f38",
+      "hash": "c5ce056fe832d84b",
+      "meaning": "537a1b96371b859c",
       "terms": {
         "profile": "프로필",
         "choice": "옵션",
@@ -13934,8 +13928,7 @@
         "usage reports": "사용 현황 보고"
       },
       "review": "ok",
-      "back": "Settings and built-in profiles return to Arroxy's initial state. Folders, the proxy, the usage reports choice, and “Open Arroxy when you log in” are kept. This cannot be undone.",
-      "notes": "Use ‘초기 상태’ and make the phrase about the reporting choice less compressed."
+      "back": "Settings and bundled profiles return to the original Arroxy state. Folders, proxy, Always one profile, the reporting preference and Open Arroxy at login stay. This cannot be reversed."
     },
     "reset.hint.profiles": {
       "hash": "c67db53d6e90435d",
@@ -14243,15 +14236,6 @@
       "review": "ok",
       "back": "There are no subtitles in the language actually spoken"
     },
-    "action.make_transcript": {
-      "hash": "df329748f4cecc06",
-      "meaning": "6a49dfe0f1b9ab3f",
-      "terms": {
-        "transcript": "스크립트"
-      },
-      "review": "ok",
-      "back": "Make a transcript"
-    },
     "action.get_lyrics": {
       "hash": "f82baf86660e78e7",
       "meaning": "61aeb064c726f8ae",
@@ -14370,15 +14354,6 @@
       "meaning": "e06e709ef359ce33",
       "review": "ok",
       "back": "Lyrics"
-    },
-    "value.ChoiceKey.transcript.keep": {
-      "hash": "28086ff7ce400b13",
-      "meaning": "98ab8b9438054eef",
-      "terms": {
-        "transcript": "스크립트"
-      },
-      "review": "ok",
-      "back": "Keep a transcript for searching"
     },
     "value.ChoiceAlso.extras.lyrics": {
       "hash": "c10b950ad0a2d23d",
@@ -15373,6 +15348,286 @@
       },
       "review": "ok",
       "back": "Saved under the name {name}. This computer runs programs that are in this folder. If you trust the file, delete .download from the name."
+    },
+    "shell.dialog.installTitle": {
+      "hash": "430382d383806a06",
+      "meaning": "7e9319c1be298553",
+      "review": "ok",
+      "back": "Do you want to install Arroxy at this point?"
+    },
+    "shell.dialog.notInstalledTitle": {
+      "hash": "1e175c223cb12930",
+      "meaning": "c82e19b7e960b8c0",
+      "review": "ok",
+      "back": "Arroxy did not get installed"
+    },
+    "shell.dialog.notInstalled": {
+      "hash": "5861f43f9b2d54a6",
+      "meaning": "572656206b197ce3",
+      "terms": {
+        "download": "다운로드",
+        "sign-in": "로그인"
+      },
+      "review": "ok",
+      "back": "The setup program did not run to completion, or Windows stopped it. You are still running portable, with your settings, logins and downloads intact."
+    },
+    "notice.file_saved": {
+      "hash": "cf122413bc0cf478",
+      "meaning": "87fbcae2664cb52b",
+      "review": "ok",
+      "back": "Written to {path}"
+    },
+    "notice.subtitle_tracks_missing": {
+      "hash": "746265f38ad34995",
+      "meaning": "9f0d26792529ce03",
+      "terms": {
+        "subtitles": "자막"
+      },
+      "review": "ok",
+      "back": "Missing the following subtitles: {tracks}"
+    },
+    "action.get_transcript": {
+      "hash": "3b16936f90be4378",
+      "meaning": "2dc9749088ff63d3",
+      "terms": {
+        "transcript": "스크립트"
+      },
+      "review": "ok",
+      "back": "Fetch transcript"
+    },
+    "action.stop_transcript": {
+      "hash": "1684a5456976fae6",
+      "meaning": "131007cb9c544e6d",
+      "terms": {
+        "transcript": "스크립트"
+      },
+      "review": "ok",
+      "back": "Stop fetching this transcript"
+    },
+    "action.stop_text": {
+      "hash": "0e116fc2690cf93c",
+      "meaning": "3f1c34ea281546ad",
+      "terms": {
+        "transcript": "스크립트"
+      },
+      "review": "ok",
+      "back": "Stop all transcript fetches"
+    },
+    "action.save_transcript": {
+      "hash": "bf5db7b0bd2faf2a",
+      "meaning": "911c2c5eb080bb94",
+      "terms": {
+        "transcript": "스크립트"
+      },
+      "review": "ok",
+      "back": "Store transcript as a file"
+    },
+    "action.look_for_update": {
+      "hash": "9204fa446ff12886",
+      "meaning": "a3df792dfa220924",
+      "terms": {
+        "update": "업데이트"
+      },
+      "review": "ok",
+      "back": "Look for updates"
+    },
+    "action.restart_to_install": {
+      "hash": "bb5a5ca13b26ecfe",
+      "meaning": "67b1f1314b4dc511",
+      "review": "ok",
+      "back": "Restart and install"
+    },
+    "action.switch_to_installed": {
+      "hash": "c89387f5f5befd87",
+      "meaning": "b8e4c80c6dd613d3",
+      "review": "ok",
+      "back": "Move to the installed edition"
+    },
+    "action.download_new_file": {
+      "hash": "737a782301a34357",
+      "meaning": "fca8abc7710de59c",
+      "terms": {
+        "download": "다운로드"
+      },
+      "review": "ok",
+      "back": "Get the new file"
+    },
+    "skip.not_saved": {
+      "hash": "eed18c25a5c7c03d",
+      "meaning": "f7efa181a51907ab",
+      "terms": {
+        "download": "다운로드",
+        "transcript": "스크립트",
+        "folder": "폴더",
+        "drive": "드라이브"
+      },
+      "review": "ok",
+      "back": "Saving did not work: no corresponding transcript, drive disconnected, name too long for that folder, folder not writable, or {why}."
+    },
+    "problem.transcript_never_atomic": {
+      "hash": "c9d4c9914f3eb317",
+      "meaning": "310a5e256ec94e47",
+      "terms": {
+        "transcript": "스크립트",
+        "part": "부분"
+      },
+      "review": "ok",
+      "back": "A change that applies everything or cancels everything (an atomic change) cannot include a transcript. Fetching it from the site or saving it to a file is an operation that cannot be reversed"
+    },
+    "inactive.no_segment_types": {
+      "hash": "c866cd5a18b693f2",
+      "meaning": "29da9acd963778b7",
+      "terms": {
+        "segment": "구간"
+      },
+      "review": "ok",
+      "back": "Used only when a sponsor segment category is selected."
+    },
+    "if_stopped.getting_text": {
+      "hash": "1948d120a86a42e5",
+      "meaning": "5a860be8a0bd6743",
+      "terms": {
+        "transcript": "스크립트",
+        "resume": "재개"
+      },
+      "review": "ok",
+      "back": "Fetching {count} transcripts pauses and picks up at next launch"
+    },
+    "value.SubtitlesWhere.transcripts": {
+      "hash": "a65604756e6078f7",
+      "meaning": "fc4b313e6b953154",
+      "terms": {
+        "transcript": "스크립트"
+      },
+      "review": "ok",
+      "back": "In Transcripts only"
+    },
+    "value.ChoiceKey.extras.subtitleText": {
+      "hash": "faa8eaee22e3d184",
+      "meaning": "dd00c9eb2233f9b0",
+      "terms": {
+        "subtitles": "자막",
+        "transcript": "스크립트"
+      },
+      "review": "ok",
+      "back": "Keep subtitles only in \"Transcripts\""
+    },
+    "value.UnsetMeaning.arroxys_language": {
+      "hash": "df657204fb40e31f",
+      "meaning": "e1c9c91232828f03",
+      "review": "ok",
+      "back": "Matches Arroxy"
+    },
+    "value.TranscriptMissing.too_large": {
+      "hash": "164deaf0d1fa75c1",
+      "meaning": "ad39a94528d152eb",
+      "review": "ok",
+      "back": "Subtitle file too large to read"
+    },
+    "value.TranscriptMissing.failed": {
+      "hash": "e4f24a9b1040e86b",
+      "meaning": "7a3563a53cb73dd7",
+      "review": "ok",
+      "back": "Unable to fetch subtitles"
+    },
+    "choice.subtitles.languages.spoken": {
+      "hash": "8fb0dd3161220af7",
+      "meaning": "b8e09908661f94e3",
+      "terms": {
+        "language": "언어"
+      },
+      "review": "ok",
+      "back": "Language spoken in the video"
+    },
+    "setting.title_language": {
+      "hash": "be4e5619a018d414",
+      "meaning": "255ed31f5a57637b",
+      "terms": {
+        "language": "언어"
+      },
+      "review": "ok",
+      "back": "Language for titles"
+    },
+    "setting.title_languageHint": {
+      "hash": "960390d6c34b8acf",
+      "meaning": "03c82fa705cfcb4a",
+      "terms": {
+        "language": "언어"
+      },
+      "review": "ok",
+      "back": "When uploader translations are available, show YouTube titles in this language. Title filters use the shown title. Files still use the original title."
+    },
+    "cli.tree.updateChecked": {
+      "hash": "d931b3e171128980",
+      "meaning": "f3f08448478b92fc",
+      "review": "ok",
+      "back": "Latest check: {time}"
+    },
+    "cli.transcript.notDone": {
+      "hash": "88c828afcc885e83",
+      "meaning": "162379cd728eb39b",
+      "review": "ok",
+      "back": "The download {download} has no finished file so its spoken content cannot be read."
+    },
+    "cli.transcript.none": {
+      "hash": "b893d4709a6c90a1",
+      "meaning": "745110cf889b7d3c",
+      "terms": {
+        "transcript": "스크립트"
+      },
+      "review": "ok",
+      "back": "There is no transcript so far"
+    },
+    "cli.transcript.getIt": {
+      "hash": "7907ed20668641fd",
+      "meaning": "1d45e760493469f7",
+      "review": "ok",
+      "back": "Fetch from the site with {command}"
+    },
+    "cli.transcript.asking": {
+      "hash": "261e80721beda26e",
+      "meaning": "fbdc6ec1d601970c",
+      "review": "ok",
+      "back": "Requesting subtitles from the website…"
+    },
+    "cli.transcript.badTime": {
+      "hash": "64a6ee02bf83f621",
+      "meaning": "0abf01c2878eaf7f",
+      "review": "ok",
+      "back": "You must enter a time inside the file for {flag}, for example 1:30, 1:02:05 or 90. Entered value: {given}."
+    },
+    "cli.transcript.noLanguage": {
+      "hash": "f851917cb7d1dc33",
+      "meaning": "8dbed3c02b067dd9",
+      "terms": {
+        "transcript": "스크립트"
+      },
+      "review": "ok",
+      "back": "There is no transcript in {given}. Languages available: {languages}."
+    },
+    "cli.transcript.noMatch": {
+      "hash": "ac5c14988f248f0d",
+      "meaning": "7fd029fcf40b94e3",
+      "review": "ok",
+      "back": "There are no matching words in the spoken content."
+    },
+    "cli.transcript.nothing": {
+      "hash": "97d2481e863f4722",
+      "meaning": "42c703604d3486a8",
+      "review": "ok",
+      "back": "There is no spoken content."
+    },
+    "cli.report.updatePortable": {
+      "hash": "e8edacc4f7930a0b",
+      "meaning": "c50d114c2a53637a",
+      "terms": {
+        "download": "다운로드",
+        "folder": "폴더",
+        "update": "업데이트",
+        "computer": "컴퓨터"
+      },
+      "review": "ok",
+      "back": "Downloading {version}; downloaded {version}, restart Arroxy from its window to install it; or the Arroxy {version} file is in Downloads on Arroxy's host, open it on that machine before deleting the old one. Otherwise, optionally announce {version} and say the portable edition does not auto-update, s"
     }
   },
   "renderer": {
@@ -16348,8 +16603,8 @@
       "meaning": "6d1765c828aa0aa5"
     },
     "firstStart.reportsWhat": {
-      "hash": "90f429e2a50282f5",
-      "meaning": "452117a52afbd750",
+      "hash": "ce5d6ce8eb9d2b52",
+      "meaning": "e09d6b42721d49cd",
       "terms": {
         "download": "다운로드",
         "sign-in": "로그인",
@@ -16365,8 +16620,7 @@
         "Downloads": "다운로드"
       },
       "review": "ok",
-      "back": "Arroxy sends its own version, the way and time of installation, the user's system and language, the download success rate per site, the reasons some downloads failed, whether they were logged in, and the result of preparing its tools. About how it is used, it sends only the names of these: functions",
-      "polished": true
+      "back": "Arroxy sends its own version, the way and time of installation, the user's system and language, the download success rate per site, the reasons some downloads failed, whether signed in, and the result of preparing its tools. On the manner of use it sends only the names of these: features and buttons"
     },
     "firstStart.fromEarlier": {
       "hash": "9b158df26fb73734",
@@ -17533,7 +17787,7 @@
       "meaning": "ec7195a75c994a4e"
     },
     "add.line.label": {
-      "hash": "74bdadf167f226f9",
+      "hash": "958dae4826b176af",
       "terms": {
         "download": "다운로드"
       },
@@ -17544,14 +17798,6 @@
       "hash": "6c8bf9c1bb982652",
       "review": "ok",
       "meaning": "254a56e82892d104"
-    },
-    "add.line.subtitles": {
-      "hash": "1ae9ff0ad115e960",
-      "terms": {
-        "subtitles": "자막"
-      },
-      "review": "ok",
-      "meaning": "ecd70a8f14dac4c6"
     },
     "add.line.noSubtitles": {
       "hash": "1d2a26a99b3d60e6",
@@ -18524,16 +18770,16 @@
       "back": "Copies each chapter to a separate numbered file and sets its name and tags using the chapter title. There is no loss of quality."
     },
     "choices.rowHint.cover.shape": {
-      "hash": "c88a81399ff9d4da",
-      "meaning": "40a589181e1c5f49",
+      "hash": "cd6f4c217dc6f24a",
+      "meaning": "552d9d49570a7516",
       "terms": {
         "video": "동영상",
+        "sound": "오디오",
         "thumbnail": "썸네일",
         "player": "플레이어"
       },
       "review": "ok",
-      "back": "Players display music or podcast covers as squares. Video thumbnails are wide, so they appear with bands.",
-      "refused": "read as a different meaning: It claims that a wide thumbnail in a square cover can also produce side bars, adding an outcome the source does not describe. (read back as: Players show music or podcast covers as squares. A video thumbnail is wide, so bars appear at the sides or at / For a wide thumbnail in a square display area, the translation also says bars may appear at the sides. (read back as: Players display music or podcast covers as squares. Video thumbnails are wide, so bars appear at the sides or at the top and bottom."
+      "back": "Playback apps show a music or podcast cover as a square. Wide video thumbnails display with bars. Applies to audio files when Include cover in the file is on."
     },
     "choices.rowHint.convert.quality": {
       "hash": "25d7a6986e3b489b",
@@ -21000,8 +21246,8 @@
       "meaning": "e36ae405b7b1df4f"
     },
     "settings.hotkeyHint": {
-      "hash": "4f975a96ed7c92fe",
-      "meaning": "82d9dd3682cd4512",
+      "hash": "1ac38f0354c83eec",
+      "meaning": "47cef6ba13e3856c",
       "terms": {
         "download": "다운로드",
         "profile": "프로필",
@@ -21009,7 +21255,7 @@
         "app": "앱"
       },
       "review": "ok",
-      "back": "Downloads the link you copied in any app using the profile for new downloads."
+      "back": "Download the link copied from any app using the profile that fits the link."
     },
     "settings.loginHintNoShortcut": {
       "hash": "8bad8a3a197b455b",
@@ -22057,13 +22303,16 @@
       "meaning": "c024232cc4b3832e"
     },
     "signIns.use.betterLine": {
-      "hash": "fccb8b00fe1a8ccc",
-      "meaning": "cf47d3480451a8de",
+      "hash": "5c6e581a71ca6387",
+      "meaning": "e41e0432985efed5",
       "terms": {
-        "quality": "품질"
+        "playlist": "재생목록",
+        "channel": "채널",
+        "quality": "품질",
+        "video": "동영상"
       },
       "review": "ok",
-      "back": "It is also used on sites that give signed-in users perks such as higher quality or the original file."
+      "back": "Also use the session on sites that give signed-in people benefits like higher quality or the original file. It is not used on playlist or channel videos."
     },
     "signIns.use.always": {
       "hash": "e3fe2f7ef79642f8",
@@ -28503,7 +28752,7 @@
       "back": "Current: {value}. Select the checkboxes to choose directly here."
     },
     "choices.pickLanguages": {
-      "hash": "fdb1da205193c0f7",
+      "hash": "49f3f310a103f80e",
       "meaning": "844c7b053a9f92f8",
       "terms": {
         "language": "언어"
@@ -30015,7 +30264,7 @@
       "back": "Permanently delete this file? / Permanently delete these # files?"
     },
     "confirm.forGood.body": {
-      "hash": "cd8d25a9ba94e770",
+      "hash": "689fb43d066018dd",
       "meaning": "14bb9a259a637b72",
       "review": "ok",
       "back": "Exactly 1: This file cannot be moved to the trash, so if you delete it, it cannot be recovered. Other: These files cannot be moved to the trash, so if you delete them, they cannot be recovered."
@@ -30220,15 +30469,13 @@
       "back": "{from, select, list {Set for the list it belongs to} other {Set for all downloads added together}}"
     },
     "details.speedLimitLater": {
-      "hash": "26ae7779026453d3",
-      "meaning": "f1a39b05d04c9c97",
+      "hash": "90606c7887e906bc",
+      "meaning": "9cda23b6d71d1eda",
       "terms": {
-        "download": "다운로드",
-        "link": "링크"
+        "download": "다운로드"
       },
       "review": "ok",
-      "back": "{why, select, begins_again {Applies the next time the download starts: changing it now may mean downloading the file again from the beginning} looked_up_again {Applies the next time the download starts: the link must be looked up again} other {Applies as soon as this site receives the next request}}",
-      "notes": "Use ‘적용됩니다’ in the caption’s sentence branches."
+      "back": "Applies the next time this download starts because the program downloading it cannot change its speed while running."
     },
     "set.limit_speed": {
       "hash": "ed60da4089603c04",
@@ -30382,15 +30629,6 @@
       "review": "ok",
       "back": "Close"
     },
-    "queue.transcript": {
-      "hash": "57b4ff37723891c8",
-      "meaning": "d212a81ad35e2bed",
-      "terms": {
-        "transcript": "스크립트"
-      },
-      "review": "ok",
-      "back": "Transcript"
-    },
     "queue.dropExtras": {
       "hash": "a9000dda60e04545",
       "meaning": "af72da88b8cf8ba6",
@@ -30460,20 +30698,14 @@
       "review": "ok",
       "back": "Couldn't look up the link / Couldn't look up # links"
     },
-    "toast.makingTranscript": {
-      "hash": "0054a878a5b5bc67",
-      "meaning": "7578780599540977",
+    "choices.rowHint.extras.lyrics": {
+      "hash": "4677ffbd40524178",
+      "meaning": "ee971de512da36c1",
       "terms": {
-        "transcript": "스크립트"
+        "chapter": "챕터"
       },
       "review": "ok",
-      "back": "Making a transcript / Making # transcripts"
-    },
-    "choices.rowHint.extras.lyrics": {
-      "hash": "61e7d7d0ab855de3",
-      "meaning": "7f83f1f6872283ff",
-      "review": "ok",
-      "back": "Looks for each song's lyrics at lrclib.net, a free lyrics site. The song's title, artist and length and your IP address are passed to this site."
+      "back": "It looks up the lyrics of each song at lrclib.net, a free lyrics site. That site receives song title, artist, duration and the user's IP address. No lyrics are added to podcasts, songs saved as a clip, or songs divided by chapter."
     },
     "choices.rowHint.convert.missing": {
       "hash": "43b7e9dd8013245d",
@@ -30536,10 +30768,10 @@
       "back": "Find in the transcript"
     },
     "details.transcript.copy": {
-      "hash": "bc5aae67170bfc5b",
-      "meaning": "3a01e3fd83922f29",
+      "hash": "e8dde748d86b08b0",
+      "meaning": "42d8d088a101ba72",
       "review": "ok",
-      "back": "Copy text"
+      "back": "Copy to clipboard"
     },
     "details.transcript.copied": {
       "hash": "42e6f5306aeb489f",
@@ -30560,13 +30792,13 @@
       "back": "Couldn't copy the transcript"
     },
     "details.transcript.show": {
-      "hash": "2b93328b59d630f5",
-      "meaning": "fc01803087c6b0f3",
+      "hash": "44778c23a0adc60c",
+      "meaning": "b3caaa9a13c0829e",
       "terms": {
-        "transcript": "스크립트"
+        "folder": "폴더"
       },
       "review": "ok",
-      "back": "View the transcript file in its folder"
+      "back": "View the saved file in the folder"
     },
     "details.transcript.noMatch": {
       "hash": "f312188d05319323",
@@ -31829,7 +32061,7 @@
       "back": "Link dead"
     },
     "toast.someNotFound": {
-      "hash": "2d7bdc99bab291bb",
+      "hash": "ceeb9404e40a26ea",
       "meaning": "392192a6b346ca96",
       "review": "ok",
       "back": "Some files could not be found"
@@ -32379,15 +32611,16 @@
       "back": "Lowest quality first"
     },
     "choices.rowHint.embed.showSubtitles": {
-      "hash": "4f5edd06062066e0",
-      "meaning": "50e45bfb80b80110",
+      "hash": "95d115481b1d0a60",
+      "meaning": "0199a31c281e1ed7",
       "terms": {
+        "video": "동영상",
         "subtitles": "자막",
         "language": "언어",
         "player": "플레이어"
       },
       "review": "ok",
-      "back": "When on, most players automatically show the subtitles in the first language. When off, you have to turn subtitles on in the player yourself."
+      "back": "Enabled, most players show subtitles in the first language automatically. Disabled, you must enable them in the player. Some players still display subtitle files in the video's folder."
     },
     "choices.whereSubtitlesGo": {
       "hash": "6767faff837037a2",
@@ -32397,6 +32630,632 @@
       },
       "review": "ok",
       "back": "How subtitles are saved"
+    },
+    "update.portable": {
+      "hash": "f3386cf82079a36b",
+      "meaning": "72faab7092eddd83",
+      "terms": {
+        "update": "업데이트"
+      },
+      "review": "ok",
+      "back": "Arroxy {version} is available for use. Portable editions do not get automatic updates."
+    },
+    "update.saved": {
+      "hash": "b8350a1c3c6dd8b0",
+      "meaning": "46fc0feacad4c83b",
+      "terms": {
+        "download": "다운로드",
+        "folder": "폴더"
+      },
+      "review": "ok",
+      "back": "The Arroxy {version} file is in your Downloads folder. Open it before removing the previous file."
+    },
+    "update.savedThere": {
+      "hash": "a7bb97d2b3911779",
+      "meaning": "1b886727f4abe8d0",
+      "terms": {
+        "download": "다운로드",
+        "folder": "폴더",
+        "computer": "컴퓨터"
+      },
+      "review": "ok",
+      "back": "Look in Downloads on the computer where Arroxy is running for the {version} file. Open it on that computer and then delete the older file."
+    },
+    "update.install.title": {
+      "hash": "ed041e88138cb7b0",
+      "meaning": "ee81d3320bab5ead",
+      "terms": {
+        "computer": "컴퓨터"
+      },
+      "review": "ok",
+      "back": "Do you want to install Arroxy on this computer?"
+    },
+    "update.install.titleThere": {
+      "hash": "7505689acb5090b4",
+      "meaning": "34df9f88ac5e6191",
+      "terms": {
+        "computer": "컴퓨터"
+      },
+      "review": "ok",
+      "back": "Install on the computer where Arroxy is running?"
+    },
+    "update.install.body": {
+      "hash": "75de256f57ebe41c",
+      "meaning": "6a739620f439861f",
+      "terms": {
+        "app": "앱"
+      },
+      "review": "ok",
+      "back": "Arroxy will be installed like the other apps. You may delete the portable-edition file afterwards."
+    },
+    "update.install.list": {
+      "hash": "16c14cffcb9e5251",
+      "meaning": "b1aba64ee5d2d82f",
+      "review": "ok",
+      "back": "Installed edition features:"
+    },
+    "update.install.updates": {
+      "hash": "7c12b4219751cc41",
+      "meaning": "2a7e9d7cbec0247d",
+      "terms": {
+        "update": "업데이트"
+      },
+      "review": "ok",
+      "back": "Updates automatically"
+    },
+    "update.install.menu": {
+      "hash": "3a285f44fd916c37",
+      "meaning": "ad3cd679da6a362e",
+      "review": "ok",
+      "back": "Shown on the Start menu"
+    },
+    "update.install.agents": {
+      "hash": "235f9ea03730871c",
+      "meaning": "357e4aca43a0f0eb",
+      "review": "ok",
+      "back": "Usable from AI agents"
+    },
+    "update.install.command": {
+      "hash": "942fcdbe595f4a16",
+      "meaning": "0561393bf0af44e3",
+      "review": "ok",
+      "back": "The arroxy command works in the terminal"
+    },
+    "update.install.stays": {
+      "hash": "a696b0c2b40debd6",
+      "meaning": "c86ad88b8b0ff6ef",
+      "terms": {
+        "download": "다운로드",
+        "sign-in": "로그인"
+      },
+      "review": "ok",
+      "back": "Settings, signed-in sessions and downloads stay as they are."
+    },
+    "update.install.unfinished": {
+      "hash": "65f70b185a5ddc87",
+      "meaning": "1147b9af4ddee893",
+      "terms": {
+        "download": "다운로드"
+      },
+      "review": "ok",
+      "back": "Incomplete downloads will carry on after installation."
+    },
+    "update.install.yes": {
+      "hash": "8c45a5870dad5c74",
+      "meaning": "d515d8d8bddded0c",
+      "review": "ok",
+      "back": "Arroxy installation"
+    },
+    "update.item.saved": {
+      "hash": "e0614bd96da666e7",
+      "meaning": "7f1191c2bed6ffb3",
+      "review": "ok",
+      "back": "{version} ready to go"
+    },
+    "update.portableItem.offered": {
+      "hash": "4967395a14514c27",
+      "meaning": "8e2f1ce42e7445dd",
+      "review": "ok",
+      "back": "{version} is available"
+    },
+    "update.portableItem.downloading": {
+      "hash": "1395844682d758d7",
+      "meaning": "3e5fedaafc95df21",
+      "review": "ok",
+      "back": "Download underway · {percent}"
+    },
+    "update.portableItem.failed": {
+      "hash": "b0c192f302a908bf",
+      "meaning": "841d4066fd30d8f0",
+      "terms": {
+        "download": "다운로드"
+      },
+      "review": "ok",
+      "back": "The download failed"
+    },
+    "queue.gettingText": {
+      "hash": "3d4c09aeae22ff87",
+      "meaning": "f917d65d81dbff7f",
+      "terms": {
+        "transcript": "스크립트"
+      },
+      "review": "ok",
+      "back": "Fetching {count} transcripts"
+    },
+    "queue.gettingTextMore": {
+      "hash": "1fdfa7394221a12b",
+      "meaning": "8926fe10e2ec0a71",
+      "review": "ok",
+      "back": "{count} additional"
+    },
+    "queue.selectedComing": {
+      "hash": "dc9d323f05f201fc",
+      "meaning": "9b67309215c41987",
+      "review": "ok",
+      "back": "Loading the rest"
+    },
+    "queue.showTranscript": {
+      "hash": "33677427bde1c557",
+      "meaning": "0fdb5bc05fea2f25",
+      "terms": {
+        "transcript": "스크립트"
+      },
+      "review": "ok",
+      "back": "View transcript"
+    },
+    "table.progress": {
+      "hash": "627c9e542f3c0263",
+      "meaning": "1da1befd9140760c",
+      "review": "ok",
+      "back": "Percent progress"
+    },
+    "done.sort.status": {
+      "hash": "83fb19a14c6a3910",
+      "meaning": "5423551e4171e3a1",
+      "review": "ok",
+      "back": "In order of status, items with something missing first"
+    },
+    "done.sort.status_back": {
+      "hash": "8479436c8e119190",
+      "meaning": "ef112b2ac6ac093e",
+      "review": "ok",
+      "back": "By status, canceled items first"
+    },
+    "done.sort.folder": {
+      "hash": "4fc5ffdc682f2695",
+      "meaning": "0f9c65141e848926",
+      "terms": {
+        "folder": "폴더"
+      },
+      "review": "ok",
+      "back": "By folder"
+    },
+    "done.sort.folder_back": {
+      "hash": "c233cd3dbea3b87d",
+      "meaning": "1acf17591f89f9b4",
+      "terms": {
+        "folder": "폴더"
+      },
+      "review": "ok",
+      "back": "By folders in descending order"
+    },
+    "done.sort.furthest": {
+      "hash": "8c92eea6d6486608",
+      "meaning": "c28533e56bff738a",
+      "review": "ok",
+      "back": "Highest progress first"
+    },
+    "done.sort.least": {
+      "hash": "343a53a9d12b4464",
+      "meaning": "291b9fce06d0dafd",
+      "review": "ok",
+      "back": "Lowest progress first"
+    },
+    "done.soFar": {
+      "hash": "16a1a126eac597e7",
+      "meaning": "0ab6f5ae5fbe3658",
+      "review": "ok",
+      "back": "Loading: {read} entries so far"
+    },
+    "done.soFarOf": {
+      "hash": "0341109ff0cd7009",
+      "meaning": "8f3f96531aadd131",
+      "review": "ok",
+      "back": "Loading: {read} of {count} unfinished items"
+    },
+    "action.installHere": {
+      "hash": "7d79bd71fd724ca3",
+      "meaning": "8b6455ca66f5cce9",
+      "terms": {
+        "desktop app": "데스크톱 앱",
+        "computer": "컴퓨터"
+      },
+      "review": "ok",
+      "back": "Restart to install using the desktop app on the computer running Arroxy."
+    },
+    "action.notInstalled": {
+      "hash": "2b8b8a41209ae752",
+      "meaning": "5c546dcd9f8bd1e4",
+      "review": "ok",
+      "back": "Arroxy couldn't be restarted to install: {reason}"
+    },
+    "choices.rowHint.audioBitrate": {
+      "hash": "57fd24c8982f6b97",
+      "meaning": "e25bfd794f702a70",
+      "terms": {
+        "sound": "오디오",
+        "convert": "변환"
+      },
+      "review": "ok",
+      "back": "Applies to audio that Arroxy converts, except conversions to FLAC or WAV. Setting it higher than the source audio only grows the file, with no improvement in quality."
+    },
+    "choices.rowHint.quality.codec": {
+      "hash": "4a4a1aa1268d8d7b",
+      "meaning": "355e8d45b91abeab",
+      "terms": {
+        "download": "다운로드",
+        "quality": "품질",
+        "sound": "오디오",
+        "convert": "변환",
+        "codec": "코덱"
+      },
+      "review": "ok",
+      "back": "H.264 plays on nearly all devices but doesn't support HDR, and prefers AAC for the audio. If the setting's Highest quality exists only in a different codec, Arroxy downloads it in that codec unless conversion was selected."
+    },
+    "choices.rowHint.order": {
+      "hash": "9e5c9b7f1534f835",
+      "meaning": "c9ca56fc2f44f164",
+      "terms": {
+        "download": "다운로드",
+        "list": "목록"
+      },
+      "review": "ok",
+      "back": "When Count is set, Reverse takes that number from the head of the list and downloads starting at the last of that group."
+    },
+    "choices.rowHint.filter.live": {
+      "hash": "4a37f56a348985fa",
+      "meaning": "cc314110cd0fc1eb",
+      "terms": {
+        "video": "동영상"
+      },
+      "review": "ok",
+      "back": "Live streams are broadcasts underway or coming up. Past broadcasts are considered videos."
+    },
+    "choices.rowHint.filter.duration": {
+      "hash": "ea11e74888ea2795",
+      "meaning": "ab3cd0e7a969dd8d",
+      "terms": {
+        "entry": "목록 항목"
+      },
+      "review": "ok",
+      "back": "Items with no information available from the site aren't excluded."
+    },
+    "choices.rowHint.filter.date": {
+      "hash": "ee79b45564ba8af1",
+      "meaning": "ab3cd0e7a969dd8d",
+      "terms": {
+        "entry": "목록 항목"
+      },
+      "review": "ok",
+      "back": "An entry stays if the website does not supply that data."
+    },
+    "choices.rowHint.filter.views": {
+      "hash": "ee79b45564ba8af1",
+      "meaning": "ab3cd0e7a969dd8d",
+      "terms": {
+        "entry": "목록 항목"
+      },
+      "review": "ok",
+      "back": "An entry is kept where the site has no information for it."
+    },
+    "choices.rowHint.embed.cover": {
+      "hash": "b7a82de8376d0618",
+      "meaning": "9fe553255ca7d8f4",
+      "review": "ok",
+      "back": "A cover can't be added to WebM or WAV files and therefore won't be."
+    },
+    "choices.rowHint.extras.listFiles": {
+      "hash": "ef5dc7fa8825ca1f",
+      "meaning": "2a1dfd3a01b9e44a",
+      "terms": {
+        "library": "라이브러리"
+      },
+      "review": "ok",
+      "back": "A cover or poster and a TV show information file. Nothing is saved outside the Music, Podcasts or TV shows library types."
+    },
+    "details.transcript.why.too_large": {
+      "hash": "883e8bc1f62451e7",
+      "meaning": "9870ce87ec4df799",
+      "review": "ok",
+      "back": "The website's subtitle file is larger than can be read."
+    },
+    "details.transcript.why.failed": {
+      "hash": "4bdf31286127692b",
+      "meaning": "2931329604304c93",
+      "terms": {
+        "transcript": "스크립트"
+      },
+      "review": "ok",
+      "back": "Couldn't retrieve the transcript."
+    },
+    "details.transcript.from": {
+      "hash": "17d47ea514d4b75c",
+      "meaning": "592d213c81e6942d",
+      "terms": {
+        "video": "동영상"
+      },
+      "review": "ok",
+      "back": "Fetches from the site's subtitles. It will not download the video again."
+    },
+    "details.transcript.getting": {
+      "hash": "82a1f1eb00783672",
+      "meaning": "27c06cf1b5069797",
+      "review": "ok",
+      "back": "Fetching the subtitles"
+    },
+    "details.transcript.stop": {
+      "hash": "49c329a0ca9ceca6",
+      "meaning": "2daa1a836bbe1f64",
+      "review": "ok",
+      "back": "Halt"
+    },
+    "details.transcript.again": {
+      "hash": "63f2100deebcd182",
+      "meaning": "b4597e1024ea2cf7",
+      "review": "ok",
+      "back": "Retry"
+    },
+    "details.transcript.asked": {
+      "hash": "fa2e1388ad91b8af",
+      "meaning": "6f79182fcf75f416",
+      "review": "ok",
+      "back": "Request made at {when}"
+    },
+    "details.transcript.language": {
+      "hash": "040ffeb312d1c9bf",
+      "meaning": "b54fe43bbd80b976",
+      "terms": {
+        "language": "언어"
+      },
+      "review": "ok",
+      "back": "Language in use: {language}"
+    },
+    "details.transcript.languageUnknown": {
+      "hash": "c2fe4ff9f1e43509",
+      "meaning": "c05da6625e4c6eb6",
+      "terms": {
+        "language": "언어"
+      },
+      "review": "ok",
+      "back": "Language indeterminate"
+    },
+    "details.transcript.notSpoken": {
+      "hash": "524d0cc0c3d8a20f",
+      "meaning": "d79699e454bf6964",
+      "terms": {
+        "language": "언어"
+      },
+      "review": "ok",
+      "back": "May be different from the language actually spoken"
+    },
+    "details.transcript.save": {
+      "hash": "b3d552c48e4be6c5",
+      "meaning": "22d0c2a0ac1835a5",
+      "review": "ok",
+      "back": "Write to a file"
+    },
+    "details.transcript.toRead": {
+      "hash": "7df933d8e960e54e",
+      "meaning": "0c1cc9f5802edf55",
+      "review": "ok",
+      "back": "For reading"
+    },
+    "details.transcript.forPlayers": {
+      "hash": "43efb95c529810d6",
+      "meaning": "6d54c4be748c72ca",
+      "terms": {
+        "subtitles": "자막",
+        "player": "플레이어"
+      },
+      "review": "ok",
+      "back": "Player subtitle formats"
+    },
+    "details.transcript.format.text": {
+      "hash": "5ded7e0f439626fb",
+      "meaning": "82208d84c912a4df",
+      "review": "ok",
+      "back": "Plain text"
+    },
+    "details.transcript.format.timed_text": {
+      "hash": "3f963c906c0317f0",
+      "meaning": "bfb90c8ce6530cc8",
+      "review": "ok",
+      "back": "Text with times displayed"
+    },
+    "details.transcript.format.markdown": {
+      "hash": "6b90e701b6684225",
+      "meaning": "421e215a9abeac21",
+      "review": "ok",
+      "back": "Markdown format"
+    },
+    "details.transcript.saved": {
+      "hash": "12eb7d1585d9c4ec",
+      "meaning": "4106e3111e1a647c",
+      "review": "ok",
+      "back": "Written as {name}"
+    },
+    "details.transcript.found": {
+      "hash": "bd4d8e41ada56302",
+      "meaning": "2d7e7f683ec61900",
+      "review": "ok",
+      "back": "Found # paragraphs. Click to see it in the whole text."
+    },
+    "details.transcript.back": {
+      "hash": "d875ce23985f7ad6",
+      "meaning": "16c894ff1cda3be9",
+      "review": "ok",
+      "back": "Return to the paragraph or {count} paragraphs with the word “{words}”"
+    },
+    "details.transcript.inFull": {
+      "hash": "534e9a8e07ac03a6",
+      "meaning": "af987f20b2e868a7",
+      "review": "ok",
+      "back": "See it in the full text"
+    },
+    "settings.loginOff.system": {
+      "hash": "e23e46135c91e441",
+      "meaning": "63dcf800e420b26d",
+      "terms": {
+        "item": "항목",
+        "login": "로그인"
+      },
+      "review": "ok",
+      "back": "Arroxy is disabled in this Mac's settings so it does not open at login. Enable it in Login Items under General in System Settings."
+    },
+    "settings.loginOff.setting": {
+      "hash": "f8bf0e203ff456be",
+      "meaning": "5b9e4e8fdf5e9a6c",
+      "terms": {
+        "computer": "컴퓨터",
+        "login": "로그인"
+      },
+      "review": "ok",
+      "back": "Arroxy has been turned off in this computer's startup app settings and won't open at login. To restore it, toggle this option off and on again."
+    },
+    "settings.loginHintNoTray": {
+      "hash": "d16dc14086553079",
+      "meaning": "5ddf0a4cf886f4be",
+      "terms": {
+        "notification area": "알림 영역"
+      },
+      "review": "ok",
+      "back": "There is no notification area for Arroxy to wait in on this desktop, so its window opens."
+    },
+    "settings.typeFolders": {
+      "hash": "5cdaf53b596f15ea",
+      "meaning": "0c96040bd0cf5a15",
+      "terms": {
+        "folder": "폴더",
+        "library": "라이브러리"
+      },
+      "review": "ok",
+      "back": "Before you select a folder, downloads of library types like Music and TV shows are saved in their own dedicated folders."
+    },
+    "settings.update.checked": {
+      "hash": "cba664ca43daee26",
+      "meaning": "f3f08448478b92fc",
+      "review": "ok",
+      "back": "Most recent check: {time}"
+    },
+    "settings.update.portable": {
+      "hash": "fb37374d5e33d010",
+      "meaning": "191428d9b3605164",
+      "terms": {
+        "update": "업데이트"
+      },
+      "review": "ok",
+      "back": "Portable Arroxy does not update automatically. The installed build does."
+    },
+    "settings.also.title_language": {
+      "hash": "7733cf979f22ebed",
+      "meaning": "d14f0c6332bad193",
+      "review": "ok",
+      "back": "YouTube, translation, automatic translation, original title, original name, Korean titles, English titles"
+    },
+    "signIns.cookiesFile.how": {
+      "hash": "f98b6d58579bfa4b",
+      "meaning": "eada148d92074559",
+      "terms": {
+        "cookies": "쿠키"
+      },
+      "review": "ok",
+      "back": "How to get a cookies.txt file"
+    },
+    "signIns.cookiesFile.title": {
+      "hash": "64504363dc986633",
+      "meaning": "823a9419b3a94f11",
+      "terms": {
+        "cookies": "쿠키"
+      },
+      "review": "ok",
+      "back": "Obtain a cookies.txt file"
+    },
+    "signIns.cookiesFile.what": {
+      "hash": "515d03fe89d1e8fe",
+      "meaning": "a1051ef43354cad4",
+      "terms": {
+        "download": "다운로드",
+        "browser": "브라우저"
+      },
+      "review": "ok",
+      "back": "The file lets Arroxy download on my account from sites where I have signed in via the browser."
+    },
+    "signIns.cookiesFile.add": {
+      "hash": "094f617461bf9619",
+      "meaning": "16c655aee1093ac0",
+      "terms": {
+        "cookies": "쿠키",
+        "browser": "브라우저"
+      },
+      "review": "ok",
+      "back": "Add a browser extension that saves cookies.txt files."
+    },
+    "signIns.cookiesFile.trusted": {
+      "hash": "52602dab61aaa770",
+      "meaning": "3c3cd0904aad826c",
+      "review": "ok",
+      "back": "Trustworthy browser extensions are listed in yt-dlp help."
+    },
+    "signIns.cookiesFile.export": {
+      "hash": "341adbb19e912ae5",
+      "meaning": "595b6dec804ec742",
+      "terms": {
+        "cookies": "쿠키"
+      },
+      "review": "ok",
+      "back": "Sign into the site and export its cookies via the extension. For YouTube do both in an incognito window, first granting the extension permission there, and close that window as soon as you are done so the file won't stop working soon."
+    },
+    "signIns.cookiesFile.choose": {
+      "hash": "631b486f4fa2ff54",
+      "meaning": "eea6239195585ffb",
+      "review": "ok",
+      "back": "Pick the file in Arroxy. It replaces the earlier selection."
+    },
+    "signIns.cookiesFile.keep": {
+      "hash": "1f90f0284cbb84d1",
+      "meaning": "d96d7c17f0260190",
+      "terms": {
+        "account": "계정"
+      },
+      "review": "ok",
+      "back": "Don't give this file to others. Whoever has it can use my accounts."
+    },
+    "signIns.cookiesFile.simpler": {
+      "hash": "7b1a8af89986b554",
+      "meaning": "95408e8142bbadcf",
+      "terms": {
+        "Explore": "탐색"
+      },
+      "review": "ok",
+      "back": "Signing in from Explore is simpler."
+    },
+    "signIns.cookiesFile.explore": {
+      "hash": "c1559f27b4b07466",
+      "meaning": "a7a2c6594f8617e2",
+      "terms": {
+        "Explore": "탐색"
+      },
+      "review": "ok",
+      "back": "Open Explore"
+    },
+    "picker.picked.inTranscripts": {
+      "hash": "6a08352c1c4831ea",
+      "meaning": "eada9febe67adbc9",
+      "terms": {
+        "transcript": "스크립트"
+      },
+      "review": "ok",
+      "back": "In Transcripts"
     }
   },
   "core": {
@@ -33097,10 +33956,10 @@
       "back": "Agents ask first."
     },
     "notes.v1_2_1.agents-ask-you": {
-      "hash": "42e643be1ca1b62d",
-      "meaning": "8dc52b5fd58a18da",
+      "hash": "fe56ca2236705d5f",
+      "meaning": "25df945c22bebd92",
       "review": "ok",
-      "back": "An AI agent connected to Arroxy cannot choose the programs Arroxy uses. Instead the agent shows the command, and the user makes the decision."
+      "back": "An AI agent connected to Arroxy cannot independently choose the programs Arroxy uses. It asks first or displays the command for you to decide."
     },
     "notes.v1_2_1.care-with-files_lead": {
       "hash": "91204fdb852f5324",
@@ -33583,6 +34442,279 @@
       },
       "review": "ok",
       "back": "The AI agent asks the user before changing Arroxy's connection method, like connecting through a proxy."
+    },
+    "notes.v1_3_1.agent-uses-found-tool": {
+      "hash": "3a2b492907260244",
+      "meaning": "4a5d31d3cb0fd8bf",
+      "terms": {
+        "question": "질문",
+        "app": "앱",
+        "computer": "컴퓨터",
+        "Settings": "설정"
+      },
+      "review": "ok",
+      "back": "An AI agent can now replace Arroxy's yt-dlp, gallery-dl or FFmpeg with one it finds on the computer. It will switch only with your permission. If the agent app cannot display Arroxy's question, pick it yourself in Settings."
+    },
+    "notes.v1_3_1.clip-picture-in-step": {
+      "hash": "d15c1fb5d9174bba",
+      "meaning": "f18dea58fe5a9561",
+      "terms": {
+        "video": "동영상",
+        "sound": "오디오",
+        "picture": "영상",
+        "part": "부분"
+      },
+      "review": "ok",
+      "back": "Fixed the picture appearing seconds ahead of the audio when playing a clip cut from video on certain sites."
+    },
+    "notes.v1_3_1.cookies-file-help": {
+      "hash": "5f194481a18e368d",
+      "meaning": "2bc74cd3699b9859",
+      "terms": {
+        "sign-in": "로그인",
+        "cookies": "쿠키"
+      },
+      "review": "ok",
+      "back": "Where cookies.txt can be used to log in, Arroxy now shows how to obtain that file and to make sure a YouTube file stays usable."
+    },
+    "notes.v1_3_1.cut-text-times": {
+      "hash": "b028c273c4cd4a15",
+      "meaning": "218fd68c965a9f27",
+      "terms": {
+        "video": "동영상",
+        "subtitles": "자막",
+        "transcript": "스크립트",
+        "retry": "다시 시도"
+      },
+      "review": "ok",
+      "back": "Subtitles or transcripts added to a clip with Retry now show times for the edited clip instead of the full original video."
+    },
+    "notes.v1_3_1.explore-ad-boxes": {
+      "hash": "4b8e2418389f6974",
+      "meaning": "311513ccc7b8168d",
+      "terms": {
+        "update": "업데이트",
+        "Explore": "탐색"
+      },
+      "review": "ok",
+      "back": "Explore's ad blocker now also hides empty boxes left where ads were. It may take up to a week after the update before the boxes start to disappear."
+    },
+    "notes.v1_3_1.filters-keep-sound": {
+      "hash": "d3953d02d024a88a",
+      "meaning": "c1251177fbaedf0f",
+      "terms": {
+        "download": "다운로드",
+        "video": "동영상",
+        "sound": "오디오",
+        "language": "언어"
+      },
+      "review": "ok",
+      "back": "With a language filter in use, videos are no longer saved without audio. The download now shows that it was excluded by the filter."
+    },
+    "notes.v1_3_1.hourly-update-look": {
+      "hash": "bc9771545168327a",
+      "meaning": "95bad88289686775",
+      "terms": {
+        "tool": "도구",
+        "update": "업데이트"
+      },
+      "review": "ok",
+      "back": "Arroxy checks whether there is a new version every hour rather than once a day, and checks right away when you open 'Updates and tools'. Below 'Up to date' the time of the last check is shown."
+    },
+    "notes.v1_3_1.login-switched-off": {
+      "hash": "c4b8465a82d6bc29",
+      "meaning": "48836daf1d4c5266",
+      "review": "ok",
+      "back": "If Arroxy was set to open upon login but disabled in system settings, Settings now explains that and how to turn it back on."
+    },
+    "notes.v1_3_1.network-folder": {
+      "hash": "fd52db3dfec95617",
+      "meaning": "17cb381f62479d41",
+      "terms": {
+        "download": "다운로드",
+        "folder": "폴더",
+        "details": "세부 정보",
+        "answer": "답변"
+      },
+      "review": "ok",
+      "back": "The details of other downloads open right away even when a network folder won't respond. Arroxy can also find a file moved there even if a different download's file had been deleted from that folder."
+    },
+    "notes.v1_3_1.own-files-left-alone": {
+      "hash": "06d4eab95638321b",
+      "meaning": "744454b8021d34b4",
+      "terms": {
+        "download": "다운로드",
+        "drive": "드라이브"
+      },
+      "review": "ok",
+      "back": "A downloaded film moved to the exact former location of a deleted file no longer gets treated as that deleted download. Existing files stay where they were even if drive errors continue after a restart."
+    },
+    "notes.v1_3_1.picks-in-sight": {
+      "hash": "113fed595574066f",
+      "meaning": "da52817de7eadb24",
+      "terms": {
+        "download": "다운로드",
+        "playlist": "재생목록",
+        "Downloads": "다운로드"
+      },
+      "review": "ok",
+      "back": "Collapsing a playlist or a row of similar failures in Downloads unticks the individual entries you selected inside. The next operation will therefore not apply to hidden downloads."
+    },
+    "notes.v1_3_1.portable-to-installed": {
+      "hash": "cc336b3ee7b8ffc3",
+      "meaning": "f187d37c56d12479",
+      "terms": {
+        "download": "다운로드",
+        "update": "업데이트"
+      },
+      "review": "ok",
+      "back": "The Windows portable edition now gives two ways to get a newer Arroxy. Move to the self-updating installed edition or download a new file."
+    },
+    "notes.v1_3_1.refused-subtitles": {
+      "hash": "1ebc20e01cd288c9",
+      "meaning": "36ac18ab6f64b5df",
+      "terms": {
+        "video": "동영상",
+        "subtitles": "자막",
+        "language": "언어"
+      },
+      "review": "ok",
+      "back": "When a site still refuses certain subtitles, a video no longer gets held up indefinitely or loses other languages' subtitles. After a few minutes it is saved with available subtitles, and missing subtitles and a retry button are shown."
+    },
+    "notes.v1_3_1.remove-finished-goes": {
+      "hash": "f0e133547012e31f",
+      "meaning": "d0a7e32a29cc7346",
+      "terms": {
+        "download": "다운로드",
+        "list": "목록",
+        "message": "메시지"
+      },
+      "review": "ok",
+      "back": "With Remove finished downloads enabled, entries with messages only confirming choices such as conversion also disappear from the list. Downloads with problems remain."
+    },
+    "notes.v1_3_1.speed-limit-shared": {
+      "hash": "b95d6c5fbcfac78f",
+      "meaning": "30ce4559dbaa4456",
+      "terms": {
+        "download": "다운로드",
+        "limit": "제한"
+      },
+      "review": "ok",
+      "back": "A single speed limit now applies to all downloads jointly. When only one is downloading it can use the whole limit, and a new limit takes effect in a few seconds without restarting the downloads in progress. The limit may not apply to some streams or to a yt-dlp or gallery-dl the user has separately"
+    },
+    "notes.v1_3_1.sponsorblock-by-hash": {
+      "hash": "c037cab9ca05eab4",
+      "meaning": "e12e17bceb6beea3",
+      "terms": {
+        "download": "다운로드",
+        "video": "동영상"
+      },
+      "review": "ok",
+      "back": "Even with SponsorBlock enabled, its server no longer learns which video is being downloaded. Arroxy requests information for several videos at once and picks the target video itself."
+    },
+    "notes.v1_3_1.subtitles-spoken": {
+      "hash": "473eaee74aa02754",
+      "meaning": "137fae815db0cfc7",
+      "terms": {
+        "choice": "옵션",
+        "video": "동영상",
+        "subtitles": "자막",
+        "language": "언어"
+      },
+      "review": "ok",
+      "back": "If you set subtitles to come in your language and there are none in it, you now receive subtitles in the language spoken in the video. To receive only those in the spoken language, select the newly added 'Language spoken in the video'."
+    },
+    "notes.v1_3_1.table-last-orders": {
+      "hash": "988a2edd685bd6e2",
+      "meaning": "46a9764b7f6efa10",
+      "terms": {
+        "download": "다운로드",
+        "folder": "폴더"
+      },
+      "review": "ok",
+      "back": "You can now also sort the Downloads table by status, folder or progress. Enable the progress column to show it."
+    },
+    "notes.v1_3_1.title-language_lead": {
+      "hash": "ae362c0c9f98ec8b",
+      "meaning": "891915833e9db19b",
+      "terms": {
+        "language": "언어"
+      },
+      "review": "ok",
+      "back": "View YouTube titles in my language."
+    },
+    "notes.v1_3_1.title-language": {
+      "hash": "b97cf885655b1b18",
+      "meaning": "9ef3b34de67dd3fc",
+      "terms": {
+        "playlist": "재생목록",
+        "channel": "채널",
+        "language": "언어",
+        "Settings": "설정"
+      },
+      "review": "ok",
+      "back": "When selecting downloads from a YouTube playlist, channel or search, uploader-written titles appear in Arroxy's language or another one selected in Settings. Files continue to use the original title."
+    },
+    "notes.v1_3_1.transcript_lead": {
+      "hash": "6e456e0a88e3c3dc",
+      "meaning": "0d141633b753039b",
+      "terms": {
+        "video": "동영상"
+      },
+      "review": "ok",
+      "back": "Read as text what is said in a video."
+    },
+    "notes.v1_3_1.transcript": {
+      "hash": "50b744590326f458",
+      "meaning": "af481aaf0d507741",
+      "terms": {
+        "download": "다운로드",
+        "video": "동영상",
+        "subtitles": "자막",
+        "transcript": "스크립트",
+        "tab": "탭",
+        "audio": "오디오",
+        "Downloads": "다운로드"
+      },
+      "review": "ok",
+      "back": "A completed video or audio download now has a Transcript tab. Fetch transcript keeps the site's subtitle text and times in Arroxy without downloading the video again. You can find words, copy or save as text or subtitles. A line at the top of Downloads shows the fetch and lets you stop it."
+    },
+    "notes.v1_3_1.trash-true-reason": {
+      "hash": "d83594e60fd9ea82",
+      "meaning": "809d9951c180a58f",
+      "terms": {
+        "download": "다운로드"
+      },
+      "review": "ok",
+      "back": "When a finished download's file cannot be moved to the trash, Arroxy now gives the actual cause, such as an overlong path, before asking to delete it permanently."
+    },
+    "notes.v1_3_1.usage-file-type": {
+      "hash": "f704b5871da63d94",
+      "meaning": "96d62ae3d15b314b",
+      "terms": {
+        "usage reports": "사용 현황 보고",
+        "Settings": "설정"
+      },
+      "review": "ok",
+      "back": "Usage reporting can now include the format of other files downloaded, like ZIP or PDF, and never a filename. Reporting can be disabled in Settings."
+    },
+    "notes.v1_3_1.window-opens-first_lead": {
+      "hash": "b887e09bd16fee53",
+      "meaning": "a044ec6213d271b0",
+      "terms": {
+        "list": "목록"
+      },
+      "review": "ok",
+      "back": "Less waiting, even for long lists."
+    },
+    "notes.v1_3_1.window-opens-first": {
+      "hash": "cf4031df0db1bd41",
+      "meaning": "3aa7de2f12ef78e4",
+      "terms": {
+        "download": "다운로드"
+      },
+      "review": "ok",
+      "back": "The first downloads now appear in the window while the rest load without waiting for the whole list. The bottom line shows how much has loaded."
     }
   },
   "glossary": {

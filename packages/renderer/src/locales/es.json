@@ -262,7 +262,7 @@
     "allowed": "Ya lo permití",
     "newLead": "Dos cosas que tu Arroxy anterior no tenía:",
     "newLeadOne": "Una cosa que tu Arroxy anterior no tenía:",
-    "reportsWhat": "Arroxy envía su versión, cómo y cuándo se instaló, tu sistema e idioma, con qué frecuencia funcionaron las descargas en cada sitio, por qué fallaron algunas y si habías iniciado sesión en el sitio, y cómo resultó la preparación de las herramientas de Arroxy. También envía cómo lo usas, pero solo los nombres: las funciones y los botones que usaste (también la línea de comandos y las aplicaciones de agentes de IA), si descargaste videos, audio, imágenes u otros archivos, las configuraciones que cambiaste y si Arroxy te mostró solicitudes, como la de dar una estrella en GitHub o la de dejar comentarios, y si las aceptaste. Nuestro servidor también contabiliza tu país. Los informes de uso nunca contienen tus enlaces, archivos, datos de inicio de sesión ni el valor de una configuración. Los informes muestran en qué sitios dejaron de funcionar las descargas, para que se arreglen antes. No se envía nada hasta que respondas, y puedes responder más tarde en Descargas.",
+    "reportsWhat": "Arroxy envía su versión, cómo y cuándo se instaló, tu sistema e idioma, con qué frecuencia funcionaron las descargas en cada sitio, por qué fallaron algunas y si habías iniciado sesión en el sitio, y cómo resultó la preparación de las herramientas de Arroxy. También envía cómo lo usas, pero solo los nombres: las funciones y los botones que usaste (también la línea de comandos y las aplicaciones de agentes de IA), si descargaste videos, audio, imágenes u otros archivos (y el tipo de esos otros archivos, como ZIP o PDF, nunca sus nombres), las configuraciones que cambiaste y si Arroxy te mostró solicitudes, como la de dar una estrella en GitHub o la de dejar comentarios, y si las aceptaste. Nuestro servidor también contabiliza tu país. Los informes de uso nunca contienen tus enlaces, archivos, datos de inicio de sesión ni el valor de una configuración. Los informes muestran en qué sitios dejaron de funcionar las descargas, para que se arreglen antes. No se envía nada hasta que respondas, y puedes responder más tarde en Descargas.",
     "fromEarlier": "De tu Arroxy anterior",
     "reportsWait": "La pregunta sobre los informes de uso espera en Descargas.",
     "inSettings": "Todo lo que elegiste está en Configuración.",
@@ -331,13 +331,35 @@
   "update": {
     "label": "Actualización",
     "how": "Cómo actualizar",
+    "portable": "Arroxy {version} está disponible. La versión portátil no se actualiza sola.",
+    "saved": "Arroxy {version} está en tu carpeta Descargas. Ábrelo y luego elimina el archivo anterior.",
+    "savedThere": "Arroxy {version} está en la carpeta Descargas del equipo donde se ejecuta Arroxy. Ábrelo allí y luego elimina el archivo anterior.",
+    "install": {
+      "title": "¿Instalar Arroxy en este equipo?",
+      "titleThere": "¿Instalar Arroxy en el equipo donde se ejecuta?",
+      "body": "Arroxy queda entonces instalado como tus demás aplicaciones, y puedes eliminar el archivo portátil.",
+      "list": "La versión instalada:",
+      "updates": "Se actualiza sola",
+      "menu": "Está en el menú Inicio",
+      "agents": "Se puede usar desde tus agentes de IA",
+      "command": "Tiene el comando arroxy para la terminal",
+      "stays": "Tu configuración, tus inicios de sesión y tus descargas se conservan.",
+      "unfinished": "Las descargas sin terminar continúan después.",
+      "yes": "Instalar Arroxy"
+    },
     "brings": "Novedades de {version}",
     "changelog": "Registro de cambios completo",
     "item": {
       "offered": "Actualizar a {version}",
       "downloading": "Actualizando · {percent}",
       "ready": "Versión {version} lista",
+      "saved": "Versión {version} lista",
       "failed": "No se pudo actualizar"
+    },
+    "portableItem": {
+      "offered": "{version} disponible",
+      "downloading": "Descargando · {percent}",
+      "failed": "Descarga fallida"
     }
   },
   "sleep": {
@@ -351,6 +373,8 @@
     "speed": "{speed}/s",
     "pausedBanner": "Las descargas están en pausa. Nada se inicia hasta que las reanudes.",
     "pausedBannerStay": "{count, plural, one {# está en pausa por separado y sigue en pausa.} many {# están en pausa por separado y siguen en pausa.} other {# están en pausa por separado y siguen en pausa.}}",
+    "gettingText": "{count, plural, one {Obteniendo # transcripción} many {Obteniendo # de transcripciones} other {Obteniendo # transcripciones}}",
+    "gettingTextMore": "{count, plural, one {y # más} many {y # más} other {y # más}}",
     "profileRemoved": "Se quitó tu perfil {profile}; ahora tu perfil es {now}",
     "profileHidden": "Se ocultó tu perfil {profile}; ahora tu perfil es {now}",
     "find": "Buscar",
@@ -382,6 +406,7 @@
     "selectedHidden": "{count, plural, one {# seleccionada} many {# seleccionadas} other {# seleccionadas}}, el filtro oculta {hidden}",
     "selectedIn": "{count, plural, one {# seleccionada} many {# seleccionadas} other {# seleccionadas}} en {filter}",
     "selectedInHidden": "{count, plural, one {# seleccionada} many {# seleccionadas} other {# seleccionadas}} en {filter}, {hidden} sin mostrar",
+    "selectedComing": "El resto aún se está cargando",
     "deselect": "Deseleccionar",
     "deselectHint": "Borrar la selección (Escape)",
     "moreActions": "Más",
@@ -439,7 +464,8 @@
     "clearAll": "Todas las descargas terminadas y canceladas.",
     "unread": "Más abajo hay otras descargas terminadas que no están seleccionadas. Desplázate hacia abajo para cargarlas.",
     "showAll": "Mostrar todo",
-    "finishedPart": "Terminadas y canceladas"
+    "finishedPart": "Terminadas y canceladas",
+    "showTranscript": "Mostrar la transcripción"
   },
   "table": {
     "columns": "Columnas",
@@ -448,6 +474,7 @@
     "name": "Nombre",
     "type": "Tipo",
     "status": "Estado",
+    "progress": "Progreso",
     "size": "Tamaño",
     "speed": "Velocidad",
     "left": "Tiempo restante",
@@ -496,7 +523,13 @@
       "channel": "Canal",
       "channel_back": "Canal, de Z a A",
       "best": "Mejor calidad primero",
-      "worst": "Menor calidad primero"
+      "worst": "Menor calidad primero",
+      "status": "Por estado, primero las descargas a las que les falta algo",
+      "status_back": "Por estado, canceladas primero",
+      "folder": "Carpeta",
+      "folder_back": "Carpeta, de Z a A",
+      "furthest": "Más avanzadas primero",
+      "least": "Menos avanzadas primero"
     },
     "today": "Hoy",
     "yesterday": "Ayer",
@@ -515,7 +548,9 @@
       "refused": "Este núcleo no puede listar las descargas terminadas. Actualiza Arroxy donde se ejecuta el núcleo."
     },
     "footer": "Aparecen más descargas al desplazarte · {count, number} en total",
-    "footerAll": "{count, number} en total"
+    "footerAll": "{count, number} en total",
+    "soFar": "Aún cargando: {read, number}",
+    "soFarOf": "Aún cargando: {read, number} de {count, number} sin terminar"
   },
   "task": {
     "progress": "Progreso",
@@ -537,7 +572,9 @@
     "atSource": "{action}.",
     "notSaved": "No se guardó: {reason}",
     "restartHere": "Usa «Reiniciar para actualizar» en la aplicación de escritorio, en el equipo donde se ejecuta Arroxy.",
+    "installHere": "Usa «Reiniciar para instalar» en la aplicación de escritorio, en el equipo donde se ejecuta Arroxy.",
     "notUpdated": "Arroxy no se reinició para actualizar: {reason}",
+    "notInstalled": "Arroxy no se reinició para iniciar la instalación: {reason}",
     "revealHere": "Los archivos se abren desde la aplicación de escritorio, en el equipo donde se ejecuta Arroxy.",
     "notThere": "{path} ya no está ahí.",
     "cantShow": "Arroxy no abre {path}: no es una carpeta de este equipo.",
@@ -873,13 +910,26 @@
         "chapters": "Copia cada capítulo en su propio archivo numerado y usa el título del capítulo como nombre y etiqueta. Sin pérdida de calidad."
       },
       "cover": {
-        "shape": "Los reproductores muestran la portada de música o pódcast en formato cuadrado; la miniatura de un video es ancha, así que se vería con barras."
+        "shape": "Los reproductores muestran la portada de música o pódcast en formato cuadrado; la miniatura de un video es ancha, así que se vería con barras. Para archivos de audio, con «Portada en el archivo» activada."
       },
+      "audioBitrate": "Para el audio que Arroxy convierte, salvo a FLAC o WAV. Un valor mayor que el del sitio da un archivo más grande, no uno mejor.",
       "embed": {
-        "showSubtitles": "La mayoría de los reproductores muestran entonces por sí solos el primer idioma de subtítulos. Si la opción está desactivada, tienes que activar los subtítulos en el reproductor."
+        "showSubtitles": "La mayoría de los reproductores muestran entonces por sí solos los subtítulos en el primer idioma. Si la opción está desactivada, tienes que activar los subtítulos en el reproductor, aunque algunos muestran de todos modos un archivo de subtítulos que esté junto al video.",
+        "cover": "Sin portada en los archivos WebM y WAV, que no pueden contenerla."
       },
       "extras": {
-        "lyrics": "Busca cada canción en lrclib.net, un sitio gratuito de letras. Ese sitio recibe el título, el artista y la duración de la canción, además de tu dirección IP."
+        "lyrics": "Busca cada canción en lrclib.net, un sitio gratuito de letras. Ese sitio recibe el título, el artista y la duración de la canción, además de tu dirección IP. No hay letra para los pódcasts ni para las canciones que cortas o divides en capítulos.",
+        "listFiles": "Una portada o un póster, y el archivo de información de una serie o un programa. Solo para los tipos de biblioteca «Música», «Pódcasts» y «Series y programas»."
+      },
+      "quality": {
+        "codec": "H.264 se reproduce en casi todos los dispositivos, pero no tiene HDR y da prioridad al audio AAC. Si un sitio tiene tu «Calidad máxima» solo en otro códec, Arroxy descarga ese, a menos que convierta la imagen."
+      },
+      "order": "Si «Cuántos» tiene un valor, «En orden inverso» toma los primeros de la lista y descarga primero el último de ellos.",
+      "filter": {
+        "live": "«En vivo» es lo que se transmite ahora o está por comenzar. Una transmisión ya terminada cuenta como video.",
+        "duration": "Las entradas se conservan cuando su sitio no indica este dato.",
+        "date": "Las entradas se conservan cuando su sitio no indica este dato.",
+        "views": "Las entradas se conservan cuando su sitio no indica este dato."
       },
       "convert": {
         "quality": "Arroxy lo convierte en el valor propio de cada codificador, para que signifique lo mismo en la tarjeta gráfica y en el procesador.",
@@ -1069,20 +1119,42 @@
       },
       "made": "creada el {when}",
       "find": "Buscar en la transcripción",
-      "copy": "Copiar texto",
+      "copy": "Copiar",
       "copied": "Transcripción copiada",
       "notCopied": "No se pudo copiar la transcripción",
-      "show": "Mostrar el archivo de la transcripción",
+      "show": "Mostrar en su carpeta el archivo guardado",
       "noMatch": "Nada de lo que se dice coincide con esas palabras.",
       "unchecked": "Esta descarga no tiene transcripción.",
       "why": {
         "no_captions": "El sitio no tiene subtítulos para este elemento.",
         "no_spoken_captions": "El sitio no tiene subtítulos en el idioma hablado.",
-        "captions_not_sent": "El sitio no envió sus subtítulos. Vuelve a intentarlo más tarde."
+        "captions_not_sent": "El sitio no envió sus subtítulos. Vuelve a intentarlo más tarde.",
+        "too_large": "Los subtítulos del sitio son demasiado grandes para leerlos.",
+        "failed": "No se pudo obtener la transcripción."
       },
       "sourceOther": "De otra fuente",
       "unread": "No se pudo leer la transcripción.",
-      "empty": "Esta transcripción no contiene palabras."
+      "empty": "Esta transcripción no contiene palabras.",
+      "from": "De los subtítulos del sitio. El video no se vuelve a descargar.",
+      "getting": "Obteniendo los subtítulos",
+      "stop": "Detener",
+      "again": "Reintentar",
+      "asked": "Última consulta al sitio: {when}",
+      "language": "Idioma: {language}",
+      "languageUnknown": "Idioma desconocido",
+      "notSpoken": "quizá no sea el idioma hablado",
+      "save": "Guardar como archivo",
+      "toRead": "Para leer",
+      "forPlayers": "Subtítulos para un reproductor",
+      "format": {
+        "text": "Texto",
+        "timed_text": "Texto con tiempos",
+        "markdown": "Markdown"
+      },
+      "saved": "Transcripción guardada como {name}",
+      "found": "{count, plural, one {# párrafo. Haz clic en él} many {# de párrafos. Haz clic en uno} other {# párrafos. Haz clic en uno}} para verlo en el texto completo.",
+      "back": "{count, plural, one {Volver al párrafo} many {Volver a los # de párrafos} other {Volver a los # párrafos}} con «{words}»",
+      "inFull": "Mostrarlo en el texto completo"
     },
     "listFiles": "Cada video que conserves de la lista se convierte en una descarga independiente.",
     "noFiles": "Nada que mostrar hasta que se consulte el enlace.",
@@ -1111,6 +1183,7 @@
     "startNow": "Quitar la hora de inicio: las descargas empiezan ahora",
     "startTimeOfAll": "Para todo lo agregado a la vez",
     "speedLimitFrom": "{from, select, list {Fijado en su lista} other {Fijado para todo lo agregado a la vez}}",
+    "speedLimitLater": "Cuando esta descarga vuelva a iniciarse: el programa con el que se descarga no puede cambiar la velocidad mientras está en marcha",
     "ownLater": "{reach, select, entries {Fijado para esta lista} other {Fijado para esta descarga}} · {when}",
     "changes": "{count, plural, one {# cambio} many {# de cambios} other {# cambios}}",
     "clear": "Quitar {choice}",
@@ -1567,8 +1640,13 @@
     "languageRetry": "Reintentar",
     "languageUnsupported": "Arroxy aún no tiene traducción al {language}, así que se muestra en {shown}.",
     "closeToTrayHint": "Arroxy se queda en la barra de menús o en el área de notificación. Para salir de Arroxy, usa su icono allí.",
-    "hotkeyHint": "Descarga el enlace copiado desde cualquier aplicación, con el perfil para nuevas descargas.",
+    "hotkeyHint": "Descarga el enlace copiado desde cualquier aplicación, con el perfil que le corresponde a ese enlace.",
+    "loginOff": {
+      "system": "Arroxy está desactivado en la configuración de esta Mac, así que no se abre al iniciar sesión. Actívalo en Configuración del Sistema › General › Elementos de inicio.",
+      "setting": "Arroxy está desactivado en la configuración de inicio de este equipo, así que no se abre al iniciar sesión. Desactiva esta opción y vuelve a activarla para que se abra de nuevo."
+    },
     "loginHintNoShortcut": "Arroxy espera en la barra de menús o el área de notificación.",
+    "loginHintNoTray": "Como este escritorio no tiene un área de notificación donde esperar, Arroxy abre su ventana.",
     "hotkeyChange": "Cambiar",
     "hotkeyChangeName": "Cambiar el atajo de descarga",
     "hotkeyRecording": "Presiona las teclas…",
@@ -1631,6 +1709,7 @@
     "fileFolderHint": "Aquí se guardan las imágenes de disco, las aplicaciones, los archivos comprimidos, los documentos y otros archivos. Un perfil para video o música no cambia esta carpeta.",
     "defaultsHint": "Lo que usa cada perfil para las opciones que no define.",
     "profileFolder": "{profile} guarda en su propia carpeta: {folder}",
+    "typeFolders": "Hasta que elijas una carpeta, los tipos de biblioteca como «Música» y «Series y programas» se guardan en sus propias carpetas.",
     "speed": "Velocidad",
     "advanced": "Avanzado",
     "connection": "Conexión",
@@ -1646,9 +1725,11 @@
     "version": "Versión {version}",
     "progress": "{done} de {total}",
     "update": {
+      "checked": "Última comprobación: {time}",
       "offered": "Ya está disponible la versión {version}.",
       "downloading": "Descargando la versión {version}…",
       "ready": "La versión {version} ya está descargada.",
+      "portable": "La versión portátil de Arroxy no se actualiza sola. La versión instalada, sí.",
       "steps": "Ya está disponible la versión {version}. Para actualizar:",
       "move": "Mueve Arroxy a la carpeta Aplicaciones en el equipo donde se ejecuta Arroxy y ábrelo desde allí para actualizar.",
       "command": "Ejecuta esto en una terminal del equipo donde se ejecuta Arroxy:",
@@ -1787,6 +1868,7 @@
       "goBack": "versión anterior antigua vieja volver desinstalar downgrade",
       "reset": "resetear fábrica borrar limpiar eliminar reiniciar empezar de cero",
       "encoders": "crf cq bitrate tasa de bits codificador encoder",
+      "title_language": "youtube traducido traducción traducir original español inglés",
       "load_limit": "lista de reproducción playlist lote",
       "speed_limit": "ancho de banda limitar bajar velocidad lento mbps",
       "route": "vpn proxy socks http tor internet conexión",
@@ -1875,7 +1957,7 @@
       "needed": "Solo cuando un sitio lo exija",
       "neededLine": "Arroxy descarga sin tu inicio de sesión y lo usa solo para lo que un sitio muestra a quienes iniciaron sesión.",
       "better": "También para un archivo mejor",
-      "betterLine": "Y cuando un sitio da más a quienes iniciaron sesión, como una calidad mayor o el archivo original.",
+      "betterLine": "Y cuando un sitio da más a quienes iniciaron sesión, como una calidad mayor o el archivo original. No se aplica a los videos de una lista de reproducción o un canal.",
       "always": "Para cada descarga",
       "alwaysLine": "Arroxy descarga con la sesión iniciada desde el principio.",
       "risk": "Un sitio puede limitar o bloquear una cuenta que descarga mucho. Arroxy espacia cada solicitud con sesión iniciada.",
@@ -1917,6 +1999,18 @@
     "noSiteMatches": "Ningún sitio coincide.",
     "empty": "Ningún sitio tiene un inicio de sesión ni un perfil propio",
     "emptyHint": "Inicia sesión donde un video requiera una cuenta. Asigna a un sitio su propio perfil para descargar su contenido de otra forma.",
+    "cookiesFile": {
+      "how": "¿Cómo obtengo un archivo cookies.txt?",
+      "title": "Obtener un archivo cookies.txt",
+      "what": "Permite que Arroxy descargue con tus cuentas desde los sitios en los que iniciaste sesión en tu navegador.",
+      "add": "Agrega a tu navegador una extensión que guarde archivos cookies.txt.",
+      "trusted": "La ayuda de yt-dlp indica en cuáles confía.",
+      "export": "Inicia sesión en el sitio y exporta sus cookies con la extensión. Para YouTube, haz ambas cosas en una ventana de incógnito (primero permite la extensión ahí) y ciérrala justo después; si no, el archivo dejará de funcionar pronto.",
+      "choose": "Elige el archivo en Arroxy. Reemplaza al que elegiste antes.",
+      "keep": "No compartas el archivo: cualquiera que lo tenga puede usar tus cuentas.",
+      "simpler": "Es más sencillo iniciar sesión en Explorar.",
+      "explore": "Abrir Explorar"
+    },
     "optionsFor": "Opciones de {site}",
     "siteSource": "Inicio de sesión desde",
     "ownSource": "inicio de sesión desde {source}"
@@ -2311,7 +2405,8 @@
       "noSound": "sin audio",
       "subtitles": "{count, plural, one {# subtítulo} many {# de subtítulos} other {# subtítulos}} {where}",
       "inside": "dentro",
-      "asFiles": "{folder, select, yes {en archivos {format} dentro de una carpeta} other {en archivos {format}}}"
+      "asFiles": "{folder, select, yes {en archivos {format} dentro de una carpeta} other {en archivos {format}}}",
+      "inTranscripts": "en Transcripciones"
     },
     "size": {
       "about": "alrededor de {size}",

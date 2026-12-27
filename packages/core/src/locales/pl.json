@@ -88,7 +88,7 @@
     },
     "v1_2_1": {
       "agents-ask-you_lead": "Agenci pytają Ciebie.",
-      "agents-ask-you": "Agent AI połączony z Arroxy nie może wybierać, jakich programów używa Arroxy. Zamiast tego pokazuje Ci polecenie, a decyzja należy do Ciebie.",
+      "agents-ask-you": "Agent AI połączony z Arroxy nie może sam wybierać, jakich programów używa Arroxy. Najpierw pyta Cię o zgodę albo pokazuje Ci polecenie, a decyzja należy do Ciebie.",
       "care-with-files_lead": "Więcej ostrożności z plikami.",
       "care-with-files": "Arroxy stosuje ostrzejsze zasady co do plików, które otwiera i konwertuje, a plik, który mógłby uruchomić coś na Twoim komputerze, dostaje .download na końcu nazwy.",
       "commands-paste-anywhere": "W systemie Windows polecenia, które Arroxy pokazuje do skopiowania, działają teraz także w Wierszu polecenia.",
@@ -141,6 +141,34 @@
       "proxy-offer_lead": "Nie możesz połączyć się z witryną? Użyj serwera proxy, który już u Ciebie działa.",
       "proxy-offer": "Gdy witryna nie odpowiada, a na Twoim komputerze działa aplikacja z serwerem proxy, Arroxy proponuje go przy pobieraniu. Jedno kliknięcie sprawdza witrynę przez ten serwer, a Arroxy przełącza się na niego tylko wtedy, gdy witryna odpowie.",
       "agents-ask-before-proxy": "Agent AI pyta Cię, zanim zmieni sposób, w jaki Arroxy się łączy, na przykład na połączenie przez serwer proxy."
+    },
+    "v1_3_1": {
+      "agent-uses-found-tool": "Agent AI może teraz przełączyć Arroxy na kopię yt-dlp, gallery-dl lub FFmpeg znalezioną na Twoim komputerze, gdy zgodzisz się na użycie właśnie tej kopii. Jeśli aplikacja agenta nie może pokazać Ci pytania Arroxy, kopię wybierasz samodzielnie w sekcji Ustawienia.",
+      "clip-picture-in-step": "W wyciętym fragmencie filmu obraz nie wyprzedza już dźwięku o kilka sekund, co zdarzało się przy niektórych witrynach.",
+      "cookies-file-help": "Tam, gdzie do logowania można użyć pliku cookies.txt, Arroxy wyjaśnia teraz, jak go uzyskać i co zrobić, żeby plik dla YouTube nie przestał działać.",
+      "cut-text-times": "Napisy lub transkrypcja dodane przyciskiem „Ponów” do przyciętego filmu mają teraz znaczniki czasu zgodne z przyciętym filmem, a nie z całym.",
+      "explore-ad-boxes": "W sekcji „Odkrywaj” blokowanie reklam ukrywa teraz także puste miejsca, które zostają po nich na stronie. Po tej aktualizacji może minąć do tygodnia, zanim to zacznie działać.",
+      "filters-keep-sound": "Filtr języka nie powoduje już zapisania filmu bez dźwięku. Przy pobieraniu widać teraz informację, że pominęły je Twoje filtry.",
+      "hourly-update-look": "Arroxy sprawdza dostępność nowej wersji co godzinę zamiast raz dziennie, a także od razu, gdy otworzysz Aktualizacje i narzędzia. Pod napisem „Wersja jest aktualna” widać, kiedy ostatnio sprawdzano.",
+      "login-switched-off": "Jeśli Arroxy ma się otwierać przy logowaniu do systemu, ale jest wyłączone w ustawieniach samego systemu, sekcja Ustawienia teraz o tym informuje i podpowiada, jak włączyć je ponownie.",
+      "network-folder": "Gdy folder sieciowy nie odpowiada, szczegóły innych pobierań otwierają się od razu. Pobrany plik przeniesiony do folderu sieciowego zostaje tam odnaleziony, nawet jeśli wcześniej usunięto z tego folderu plik innego pobierania.",
+      "own-files-left-alone": "Jeśli przeniesiesz pobrany film dokładnie w miejsce usuniętego, Arroxy nie bierze go już za tamto pobieranie. A Twój wcześniejszy plik zostaje na swoim miejscu, gdy po ponownym uruchomieniu dysk nadal zawodzi.",
+      "picks-in-sight": "Zwinięcie playlisty na ekranie „Pobieranie” albo wiersza pobierań, które nie udały się z tego samego powodu, usuwa teraz zaznaczenie pojedynczych pobierań w środku, więc następne działanie nie obejmie ich bez Twojej wiedzy.",
+      "portable-to-installed": "W systemie Windows wersja przenośna proponuje teraz dwa sposoby na nowsze Arroxy: przejście na wersję z instalatorem, która aktualizuje się sama, albo pobranie nowego pliku.",
+      "refused-subtitles": "Napisy, których witryna ciągle odmawia, nie wstrzymują już filmu na zawsze ani nie pozbawiają Cię napisów w innych językach. Po kilku minutach film pobiera się z tymi, które witryna udostępnia, a Arroxy pokazuje, których brakuje, oraz przycisk, by spróbować pobrać je ponownie.",
+      "remove-finished-goes": "Gdy opcja „Usuwaj ukończone pobierania” jest włączona, z listy znikają teraz także pobierania, których komunikaty tylko potwierdzają Twój wybór, na przykład konwersję. Pobieranie z problemem zostaje.",
+      "speed-limit-shared": "Jeden limit prędkości obowiązuje teraz wszystkie pobierania łącznie: pojedyncze pobieranie może wykorzystać go w całości, a nowy limit zaczyna działać w trwających pobieraniach w ciągu kilku sekund, bez rozpoczynania ich od nowa. Niektóre strumienie oraz Twój własny yt-dlp lub gallery-dl mogą go nie przestrzegać.",
+      "sponsorblock-by-hash": "Gdy SponsorBlock jest włączony, Arroxy nie informuje już jego serwera, który film pobierasz: pyta o dane całej grupy filmów i samo wybiera z niej Twój.",
+      "subtitles-spoken": "Jeśli wybrano napisy w Twoim języku, a film ich nie ma, pobierane są teraz napisy w języku nagrania. Aby otrzymywać tylko te drugie, wybierz nową wartość „Język nagrania”.",
+      "table-last-orders": "Tabelę na ekranie „Pobieranie” możesz teraz sortować także według stanu, folderu i postępu, dla którego możesz włączyć osobną kolumnę.",
+      "title-language_lead": "Tytuły z YouTube w Twoim języku.",
+      "title-language": "Gdy wybierasz filmy z playlisty, kanału lub wyników wyszukiwania YouTube, widzisz tytuły, które autorzy napisali w języku, w którym używasz Arroxy, albo w innym, wybranym w sekcji Ustawienia. Pliki zachowują oryginalny tytuł.",
+      "transcript_lead": "Przeczytaj, co mówią w filmie.",
+      "transcript": "Ukończone pobieranie filmu lub dźwięku ma teraz kartę „Transkrypcja”: naciśnij „Pobierz transkrypcję”, a Arroxy zachowa tekst napisów z witryny ze znacznikami czasu, bez ponownego pobierania filmu. Możesz szukać w nim słów, skopiować go albo zapisać jako tekst lub napisy. Gdy Arroxy pobiera tekst, informuje o tym wiersz u góry ekranu „Pobieranie”, w którym możesz to zatrzymać.",
+      "trash-true-reason": "Gdy pliku ukończonego pobierania nie można przenieść do Kosza, Arroxy podaje teraz prawdziwy powód, na przykład zbyt długą ścieżkę, zanim zapyta, czy usunąć go trwale.",
+      "usage-file-type": "Statystyki użytkowania mogą teraz też podawać typ innych pobranych plików, na przykład ZIP lub PDF, nigdy ich nazwy. Możesz je wyłączyć w sekcji Ustawienia.",
+      "window-opens-first_lead": "Mniej czekania przy długiej liście.",
+      "window-opens-first": "Okno pokazuje teraz od razu pierwsze pobierania, gdy reszta listy jeszcze się wczytuje, zamiast czekać na całość. Wiersz na dole pokazuje, ile już wczytano."
     }
   }
 }

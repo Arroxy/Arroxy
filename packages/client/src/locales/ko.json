@@ -46,7 +46,10 @@
       "quitTitle": "Arroxy를 종료하시겠습니까?",
       "quit": "종료",
       "restartTitle": "Arroxy를 다시 시작하여 업데이트하시겠습니까?",
-      "restart": "다시 시작"
+      "restart": "다시 시작",
+      "installTitle": "지금 Arroxy를 설치하시겠습니까?",
+      "notInstalledTitle": "Arroxy가 설치되지 않았습니다",
+      "notInstalled": "설치 프로그램이 끝까지 실행되지 않았거나 Windows에서 중지했습니다. 지금 실행 중인 것은 여전히 포터블 버전이며 설정, 로그인, 다운로드는 그대로 있습니다."
     },
     "question": {
       "restart": "다시 시작",
@@ -97,7 +100,7 @@
     "copy_had": "이미 {file}(으)로 있음: 중복으로 종료됨",
     "paste_downloading": "{known, select, true {{count, number}개 다운로드 중} other {다운로드 중}}{leftOut, plural, =0 {} other { · 링크 #개 제외됨}}",
     "kept_first": "{count, plural, other {{entryWord, select, videos {동영상} tracks {트랙} posts {게시물} items {항목} other {항목}} #개를 저장했습니다}}",
-    "list_not_walked": "포함된 목록 하나를 탐색하지 않았습니다",
+    "list_not_walked": "포함된 목록 하나를 살펴보지 않았습니다",
     "sites_refused": "{count, plural, other {{entryWord, select, videos {동영상} tracks {트랙} posts {게시물} items {항목} other {항목}} #개가 Arroxy에서 다운로드하지 않는 사이트에 있습니다}}",
     "entries_unrecognized": "{count, plural, other {{entryWord, select, videos {동영상} tracks {트랙} posts {게시물} items {항목} other {항목}} #개가 Arroxy에서 다운로드하지 않는 페이지로 연결됩니다}}",
     "nothing_kept": "{count, plural, other {다운로드할 항목이 없습니다: 필터 {filters}에서 {entryWord, select, videos {동영상} tracks {트랙} posts {게시물} items {항목} other {항목}} #개를 모두 제외했습니다}}",
@@ -112,11 +115,13 @@
     "container_forced": "{kind, select, text {텍스트 자막} styled {서식 있는 자막} bitmap {이미지 기반 자막} other {{kind} 자막}}을 포함하도록 {container} 형식으로 만들었습니다",
     "taken_as_served": "항목에 {kind, select, as_served {미디어} video {동영상} audio {오디오} picture {영상} images {이미지} documents {문서} files {파일} subtitles {자막} transcript {오디오} other {{kind}}} 부분이 없어 Arroxy가 있는 그대로 가져왔습니다",
     "wrong_kind": "목록 자체 항목에 {kind, select, as_served {미디어} video {동영상} audio {오디오} picture {영상} images {이미지} documents {문서} files {파일} subtitles {자막} transcript {오디오} other {{kind}}} 부분이 없습니다",
+    "extra_not_made": "{output, select, media {다운로드 파일을 만들지 못했습니다} subtitles {{language, select, undefined {자막을 만들지 못했습니다} other {{language} 자막을 만들지 못했습니다}}} thumbnail {썸네일을 만들지 못했습니다} description {설명을 만들지 못했습니다} metadata {정보 파일을 만들지 못했습니다} transcript {스크립트를 만들지 못했습니다} lyrics {가사를 추가하지 못했습니다} list_files {목록 자체의 파일을 만들지 못했습니다} playlist {재생목록 파일을 만들지 못했습니다} other {{output}}}",
     "name_taken": "이름이 이미 사용 중이어서 {name} 이름으로 저장했습니다",
     "program_renamed": "{name} 이름으로 저장했습니다. 이 컴퓨터는 이 폴더에 있는 프로그램을 실행합니다. 파일을 신뢰한다면 이름에서 .download를 지우세요",
     "output_missing": "{output, select, media {다운로드 파일을 찾을 수 없어 다시 만들었습니다} subtitles {자막을 찾을 수 없어 다시 만들었습니다} thumbnail {썸네일을 찾을 수 없어 다시 만들었습니다} description {설명을 찾을 수 없어 다시 만들었습니다} metadata {정보 파일을 찾을 수 없어 다시 만들었습니다} transcript {스크립트를 찾을 수 없어 다시 만들었습니다} lyrics {가사 파일을 찾을 수 없어 다시 만들었습니다} list_files {목록 자체의 파일을 찾을 수 없어 다시 만들었습니다} playlist {재생목록 파일을 찾을 수 없어 다시 만들었습니다} other {{output}}}",
     "file_relocated": "{path}에서 찾았습니다: {by, select, id {드라이브 안에서 이동된 같은 파일} hash {내용이 같은 파일} key {이 항목에 대한 Arroxy의 표시가 들어 있음} pick {직접 선택한 파일} other {{by}}}",
     "file_differs": "이 파일은 Arroxy가 만든 파일과 다릅니다",
+    "file_saved": "저장됨: {path}",
     "look_in_added": "이제 Arroxy가 이동된 파일을 {folder} 폴더에서도 찾습니다",
     "rework_not_made": "{output, select, media {다운로드 파일을 다시 만들지 못했습니다} subtitles {자막을 다시 만들지 못했습니다} thumbnail {썸네일을 다시 만들지 못했습니다} description {설명을 다시 만들지 못했습니다} metadata {정보 파일을 다시 만들지 못했습니다} transcript {스크립트를 다시 만들지 못했습니다} lyrics {가사를 다시 만들지 못했습니다} list_files {목록 자체의 파일을 다시 만들지 못했습니다} playlist {재생목록 파일을 다시 만들지 못했습니다} other {{output}}}",
     "old_file_kept": "Arroxy가 이전 파일을 {path} 위치에 남겨 두었습니다. 삭제하기 전에 새 파일이 제대로 열리는지 확인하세요.",
@@ -125,9 +130,10 @@
     "path_too_long": "{count, plural, other {작업 #개는 기존 이름이 길이 제한을 넘지 않아 그대로 유지했습니다}}",
     "name_shortened": "길이에 맞게 이름을 줄였습니다: {name}",
     "mark_not_kept": "이 드라이브에는 파일이 인터넷에서 왔다는 표시를 저장할 수 없어 {system, select, windows {Windows} macos {macOS} other {{system}}}에서 파일을 열기 전에 검사하지 않습니다",
-    "segments_missing": "SponsorBlock 구간이 없어 자르지 않고 저장했습니다",
+    "segments_missing": "SponsorBlock 구간이 없어 잘라 내거나 표시한 부분이 없습니다",
     "subtitles_missing": "{languages} 자막이 없습니다",
     "subtitles_not_embedded": "자막을 삽입하지 못했습니다",
+    "subtitle_tracks_missing": "다음 자막이 없습니다: {tracks}",
     "track_dropped": "{container} 형식은 {kind, select, text {텍스트} styled {서식 있는} bitmap {이미지 기반} other {{kind}}} 자막 트랙을 담을 수 없어 해당 트랙을 제외했습니다",
     "subtitle_left_out": "{language} 자막을 넣지 않았습니다: {why, select, no_words {텍스트가 없습니다} unreadable {읽을 수 없습니다} other {{why}}}",
     "styles_dropped": "{language} 자막의 스타일이 {container} 형식에서 사라졌습니다",
@@ -170,11 +176,11 @@
     "subscription_exists": "이 목록에서 같은 종류의 콘텐츠를 이미 구독하고 있습니다",
     "start_at_login_on": "이제 Arroxy가 로그인 시 시작되므로 구독 확인이 실행됩니다",
     "start_at_login_left_on": "남은 구독이 없습니다. Arroxy는 계속 로그인 시 시작됩니다",
-    "usage_reports_unanswered": "익명 사용 현황 보고를 허용하시겠습니까? Arroxy는 자체 버전, 설치 방법과 시기, 사용자의 시스템과 언어, 사이트별 다운로드 성공 빈도, 일부 다운로드가 실패한 이유, 로그인 여부, 도구 준비 결과를 보냅니다. 사용 방식에 대해서는 다음 항목의 명칭만 보냅니다: 사용한 기능과 버튼(명령줄과 AI 에이전트 앱 포함), 다운로드한 항목의 종류(동영상, 오디오, 이미지, 기타 파일), 변경한 설정, 그리고 GitHub에서 Star를 누르거나 피드백을 보내 달라는 등 Arroxy 요청의 표시 여부와 동의 여부입니다. 저희 서버는 사용자의 국가도 집계합니다. 사용 현황 보고에는 링크, 파일, 로그인 정보, 설정값이 절대 포함되지 않습니다. 답변하기 전에는 아무것도 보내지 않습니다",
-    "usage_reports_uses_unanswered": "사용 현황 보고에 포함되는 내용이 늘었습니다. 계속 허용하시겠습니까? Arroxy는 자체 버전, 설치 방법과 시기, 사용자의 시스템과 언어, 사이트별 다운로드 성공 빈도, 일부 다운로드가 실패한 이유, 로그인 여부, 도구 준비 결과를 보냅니다. 사용 방식에 대해서는 다음 항목의 명칭만 보냅니다: 사용한 기능과 버튼(명령줄과 AI 에이전트 앱 포함), 다운로드한 항목의 종류(동영상, 오디오, 이미지, 기타 파일), 변경한 설정, 그리고 GitHub에서 Star를 누르거나 피드백을 보내 달라는 등 Arroxy 요청의 표시 여부와 동의 여부입니다. 저희 서버는 사용자의 국가도 집계합니다. 사용 현황 보고에는 링크, 파일, 로그인 정보, 설정값이 절대 포함되지 않습니다",
+    "usage_reports_unanswered": "익명 사용 현황 보고를 허용하시겠습니까? Arroxy는 자체 버전, 설치 방법과 시기, 사용자의 시스템과 언어, 사이트별 다운로드 성공 빈도, 일부 다운로드가 실패한 이유, 로그인 여부, 도구 준비 결과를 보냅니다. 사용 방식에 대해서는 다음 항목의 명칭만 보냅니다: 사용한 기능과 버튼(명령줄과 AI 에이전트 앱 포함), 다운로드한 항목의 종류(동영상, 오디오, 이미지, 기타 파일. 기타 파일의 경우 ZIP, PDF 같은 형식도 보고되지만 파일 이름은 절대 보고되지 않음), 변경한 설정, 그리고 GitHub에서 Star를 누르거나 피드백을 보내 달라는 등 Arroxy 요청의 표시 여부와 동의 여부입니다. 저희 서버는 사용자의 국가도 집계합니다. 사용 현황 보고에는 링크, 파일, 로그인 정보, 설정값이 절대 포함되지 않습니다. 답변하기 전에는 아무것도 보내지 않습니다",
+    "usage_reports_uses_unanswered": "사용 현황 보고에 포함되는 내용이 늘었습니다. 계속 허용하시겠습니까? Arroxy는 자체 버전, 설치 방법과 시기, 사용자의 시스템과 언어, 사이트별 다운로드 성공 빈도, 일부 다운로드가 실패한 이유, 로그인 여부, 도구 준비 결과를 보냅니다. 사용 방식에 대해서는 다음 항목의 명칭만 보냅니다: 사용한 기능과 버튼(명령줄과 AI 에이전트 앱 포함), 다운로드한 항목의 종류(동영상, 오디오, 이미지, 기타 파일. 기타 파일의 경우 ZIP, PDF 같은 형식도 보고되지만 파일 이름은 절대 보고되지 않음), 변경한 설정, 그리고 GitHub에서 Star를 누르거나 피드백을 보내 달라는 등 Arroxy 요청의 표시 여부와 동의 여부입니다. 저희 서버는 사용자의 국가도 집계합니다. 사용 현황 보고에는 링크, 파일, 로그인 정보, 설정값이 절대 포함되지 않습니다",
     "feedback_ask": "Arroxy가 마음에 드십니까? 다운로드를 {milestone}개 완료하셨습니다. 잘 되는 점과 안 되는 점을 알려 주세요.",
     "star_ask": "Arroxy가 마음에 드십니까? GitHub에서 Star를 누르면 다른 사람들이 Arroxy를 찾는 데 도움이 됩니다.",
-    "usage_reports_on": "익명 사용 현황 보고가 켜져 있습니다. Arroxy는 자체 버전, 설치 방법과 시기, 사용자의 시스템과 언어, 사이트별 다운로드 성공 빈도, 일부 다운로드가 실패한 이유, 로그인 여부, 도구 준비 결과를 보냅니다. 사용 방식에 대해서는 다음 항목의 명칭만 보냅니다: 사용한 기능과 버튼(명령줄과 AI 에이전트 앱 포함), 다운로드한 항목의 종류(동영상, 오디오, 이미지, 기타 파일), 변경한 설정, 그리고 GitHub에서 Star를 누르거나 피드백을 보내 달라는 등 Arroxy 요청의 표시 여부와 동의 여부입니다. 저희 서버는 사용자의 국가도 집계합니다. 사용 현황 보고에는 링크, 파일, 로그인 정보, 설정값이 절대 포함되지 않습니다",
+    "usage_reports_on": "익명 사용 현황 보고가 켜져 있습니다. Arroxy는 자체 버전, 설치 방법과 시기, 사용자의 시스템과 언어, 사이트별 다운로드 성공 빈도, 일부 다운로드가 실패한 이유, 로그인 여부, 도구 준비 결과를 보냅니다. 사용 방식에 대해서는 다음 항목의 명칭만 보냅니다: 사용한 기능과 버튼(명령줄과 AI 에이전트 앱 포함), 다운로드한 항목의 종류(동영상, 오디오, 이미지, 기타 파일. 기타 파일의 경우 ZIP, PDF 같은 형식도 보고되지만 파일 이름은 절대 보고되지 않음), 변경한 설정, 그리고 GitHub에서 Star를 누르거나 피드백을 보내 달라는 등 Arroxy 요청의 표시 여부와 동의 여부입니다. 저희 서버는 사용자의 국가도 집계합니다. 사용 현황 보고에는 링크, 파일, 로그인 정보, 설정값이 절대 포함되지 않습니다",
     "download_folder_unanswered": "다운로드를 어디에 저장하시겠습니까? 답변 전까지는 다운로드한 파일이 종류별로 평소 쓰는 폴더(동영상 폴더나 음악 폴더 등)에 저장됩니다",
     "start_at_login_unanswered": "로그인할 때 Arroxy를 여시겠습니까? 그러면 직접 열지 않아도 다운로드가 계속됩니다. 답변 전까지는 로그인 시 시작되지 않습니다",
     "profile_removed_active": "{count, plural, other {이 프로필을 사용하던 기기 #대가 이제 {profile} 프로필을 사용합니다}}",
@@ -187,9 +193,9 @@
     "choice_retired": "“{choice}” 옵션은 더 이상 지원되지 않습니다",
     "entry_removed": "결과 없이 작업이 제거되었습니다",
     "left_out_of_export": "{path}에 의존하므로 다른 컴퓨터로 옮길 수 있는 내보내기에서 제외했습니다",
-    "updated": "Arroxy {version} 버전이 설치되었습니다",
+    "updated": "이제 Arroxy {version} 버전을 사용합니다",
     "welcome": "이 기기는 아직 처음 실행 단계를 마치지 않았습니다",
-    "updated_asks": "Arroxy {version} 버전이 설치되었습니다. 이전 Arroxy에서 사용하던 내용은 아직 가져오지 않았습니다. 가져올 항목을 선택하거나 새로 시작하세요",
+    "updated_asks": "이제 Arroxy {version} 버전을 사용합니다. 이전 Arroxy에서 사용하던 내용은 아직 가져오지 않았습니다. 가져올 항목을 선택하거나 새로 시작하세요",
     "old_data_asks": "이제 이전 Arroxy에서 더 많은 내용을 가져올 수 있습니다. 가져올 항목을 선택하거나 가져오지 않고 계속하세요",
     "failed_before": "이전 버전의 Arroxy에서 실패했습니다",
     "aurora_back": "Aurora가 돌아왔습니다. 이전 Arroxy의 움직이는 하늘이 다시 테마로 설정되었습니다",
@@ -204,7 +210,7 @@
     "route_through": "{by, select, app {이제 Arroxy가 모든 사이트에 {address} 프록시를 통해 연결합니다} computer {이제 Arroxy가 이 컴퓨터와 동일하게 {address} 프록시를 통해 연결합니다} other {이제 Arroxy가 {address} 프록시를 통해 연결합니다}}",
     "tool_unreachable": "{tool} 도구를 설치할 수 없습니다. Arroxy가 다운로드하지 못해 계속 다시 시도하고 있습니다. 온라인 상태라면 VPN 또는 프록시가 필요할 수 있습니다. VPN의 시스템 프록시 또는 TUN 모드를 켜거나 Arroxy 설정에서 프록시를 지정하세요.",
     "tool_no_room": "{tool} 도구를 설치하거나 업데이트할 수 없습니다. {path} 경로가 있는 드라이브가 가득 찼습니다. 약 {missing}의 공간을 확보하면 Arroxy가 자동으로 진행합니다.",
-    "subtitle_tracks_gone": "선택한 자막 트랙 일부가 사이트에서 없어졌습니다: {tracks}",
+    "subtitle_tracks_gone": "선택한 자막 트랙 일부를 사이트에서 제공하지 않았습니다: {tracks}",
     "only_dubbed_sound": "모든 오디오 트랙이 AI 더빙이거나 영상을 설명하는 해설이므로 Arroxy가 첫 번째 트랙을 가져왔습니다",
     "subtitle_too_large": "자막 파일이 너무 커서 스크립트를 만들지 못했습니다",
     "one_sound_track": "{container}에는 오디오 트랙을 하나만 넣을 수 있어 다음 언어를 제외했습니다: {languages}",
@@ -261,7 +267,7 @@
   },
   "failure": {
     "wrong_kind": "항목에 {kind, select, as_served {미디어} video {동영상} audio {오디오} picture {영상} images {이미지} documents {문서} files {파일} subtitles {자막} transcript {오디오} other {{kind}}} 부분이 없습니다",
-    "filtered_out": "필터로 인해 모든 부분이 제외되었습니다",
+    "filtered_out": "필터에 의해 제외됩니다",
     "gone": "{site}에서 삭제됨",
     "leads_elsewhere": "링크가 이제 다른 콘텐츠로 연결됩니다",
     "unsupported_link": "어떤 다운로더도 이 링크에서 아무것도 찾지 못했습니다",
@@ -318,7 +324,7 @@
     "engine_error": "{engine} 실행에 실패했습니다",
     "kept_failing": "{others, select, true {{times, plural, other {#번}} 연속으로 실패했지만, {site}의 다른 다운로드는 성공했습니다} other {{times, plural, other {#번}} 연속으로 실패했습니다}}",
     "own_tool_missing": "사용자 지정 {tool} 파일이 {path}에 없습니다",
-    "subtitle_tracks_gone": "선택한 자막 트랙이 사이트에 더 이상 없습니다: {tracks}",
+    "subtitle_tracks_gone": "선택한 자막 트랙을 사이트에서 제공하지 않았습니다: {tracks}",
     "started_over_often": "{why, select, cannot_continue {다운로드가 중단되었으며, {site}에서는 파일을 중간부터 이어받을 수 없습니다} file_changed {{site}에 있는 파일이 계속 변경됩니다} other {다운로드가 너무 자주 중단되었습니다}}",
     "no_speech": "자막에 대사가 없습니다"
   },
@@ -399,7 +405,7 @@
     "always_for_site": "{site}에서 항상 로그인 사용",
     "take_list": "목록 다운로드",
     "take_rest": "나머지 다운로드",
-    "walk_again": "목록 다시 읽기",
+    "walk_again": "목록 다시 살펴보기",
     "take_kind": "{kind, select, as_served {모두 다운로드} video {동영상 다운로드} audio {오디오만 다운로드} picture {오디오 없이 동영상 다운로드} images {이미지 다운로드} documents {문서 다운로드} files {파일 다운로드} subtitles {자막만 다운로드} transcript {스크립트 만들기} other {{kind}}}",
     "unset_filters": "필터 없이 다운로드",
     "download_whole": "항목 전체 다운로드",
@@ -408,6 +414,10 @@
     "show_folder": "{path} 열기",
     "open_file": "열기",
     "find_it": "찾기",
+    "get_transcript": "스크립트 가져오기",
+    "stop_transcript": "스크립트 가져오기 중지",
+    "stop_text": "모든 스크립트 가져오기 중지",
+    "save_transcript": "스크립트를 파일로 저장",
     "pick_result_file": "파일 지정",
     "use_this_file": "{path} 사용",
     "convert_it": "변환",
@@ -475,11 +485,15 @@
     "confirm_at_site": "본인 확인",
     "turn_on_sign_in": "{site} 로그인 사용 설정 후 다시 시도",
     "keep_unconverted": "변환하지 않고 유지",
+    "look_for_update": "업데이트 확인",
     "test_encoder": "다시 테스트",
     "restore_encoder": "Arroxy 기본값 복원",
     "update": "업데이트 다운로드",
     "cancel_update": "업데이트 다운로드 중지",
     "restart_to_update": "다시 시작하여 업데이트",
+    "restart_to_install": "다시 시작하여 설치",
+    "switch_to_installed": "설치 버전으로 전환",
+    "download_new_file": "새 파일 다운로드",
     "download": "다운로드",
     "download_item": "이 항목 다운로드",
     "download_item_paused": "시작하지 않고 이 항목 추가",
@@ -584,6 +598,7 @@
     "language_shipped": "Arroxy에 이미 {language} 버전이 있습니다",
     "not_trashed": "{path} 파일을 휴지통으로 옮기지 못했습니다: {why, select, offline {연결되지 않은 드라이브에 있습니다} refused {휴지통에서 거부했습니다} changed {Arroxy가 만든 후 변경되었고 휴지통에 넣을 수 없습니다} other {{why}}}",
     "not_deleted": "{path} 파일을 삭제하지 못했습니다",
+    "goes_for_good": "계속하면 {path} 파일이 영구적으로 삭제됩니다: {why, select, no_trash {파일이 있는 폴더에서는 휴지통을 사용할 수 없습니다} trash_off {드라이브의 휴지통이 꺼져 있습니다} too_large {드라이브의 휴지통에 넣기에는 너무 큽니다} long_path {경로가 너무 길어 휴지통에 넣을 수 없습니다} odd_name {경로에 마침표나 공백으로 끝나는 이름이 있어 휴지통에 넣을 수 없습니다} other {{why}}}",
     "no_longer_applies": "더 이상 해당되지 않습니다",
     "expired": "다시 불러오세요: 현재 실행 중인 Arroxy에는 해당 집합이 더 이상 없습니다",
     "started": "해당 단계가 이미 시작되었습니다",
@@ -603,7 +618,9 @@
     "with_add_only": "이 항목을 만든 추가 묶음과 함께만 제거됩니다",
     "cleared_here": "“탐색”에서 쿠키를 지워 Arroxy의 {site} 로그인을 해제했습니다",
     "token_sign_in_not_supported_yet": "이 릴리스에서는 {site} 로그인을 지원하지 않습니다: Arroxy가 로그인에 사용하는 쿠키를 받지 않습니다",
+    "not_located": "{path} 파일을 찾을 수 없습니다: {why, select, not_found {Arroxy가 찾는 폴더 어디에도 없습니다} folder_gone {폴더가 없습니다. 폴더를 삭제했다면 대신 이 다운로드를 목록에서 제거하세요} offline {드라이브가 연결되어 있지 않습니다} folder_offline {Arroxy가 찾는 폴더 중 하나가 있는 드라이브가 응답하지 않았습니다} unreadable {{file} 파일을 읽을 수 없습니다} missing {{file} 위치에 파일이 없습니다} taken {{file} 파일은 이미 다른 다운로드 또는 이 다운로드의 다른 부분에 속해 있습니다} other {{why}}}",
     "not_opened": "열리지 않음: {why, select, not_here {Arroxy가 실행 중인 컴퓨터의 클라이언트만 파일을 열 수 있습니다} not_done {다운로드가 완료되지 않았습니다} no_file {파일이 없습니다} offline {드라이브가 연결되어 있지 않습니다} refused {이 컴퓨터는 해당 경로를 열지 않습니다} shown {대신 폴더를 표시했습니다} no_app {이 컴퓨터에 이 종류의 파일을 여는 앱이 없어 폴더를 표시했습니다} no_display {Arroxy가 실행 중인 컴퓨터에 파일을 열 화면이 없습니다} failed {컴퓨터의 파일 열기 프로그램을 시작할 수 없었습니다} other {{why}}}",
+    "not_saved": "저장되지 않음: {why, select, no_transcript {이 다운로드에는 해당 스크립트가 없습니다} offline {드라이브가 연결되어 있지 않습니다} path_too_long {이 폴더에 저장하기에는 이름이 너무 깁니다} failed {폴더에 쓸 수 없습니다} other {{why}}}",
     "sleep_unavailable": "{why, select, server {완료 후 절전을 사용할 수 없습니다: Arroxy가 서버에서 실행 중이며, Arroxy는 서버를 절전 모드로 전환하지 않습니다} no_app {다운로드하는 컴퓨터에서 Arroxy 앱을 열면 완료 후 절전을 사용할 수 있습니다} other {완료 후 절전을 사용할 수 없습니다: {why}}}",
     "not_sleeping": "절전 모드로 전환하지 않았습니다: {why, select, off {‘완료 후 절전’이 꺼져 있습니다} not_done {다운로드가 완료되지 않았습니다} too_soon {카운트다운이 끝나지 않았습니다} too_late {카운트다운이 끝난 지 오래되었습니다} other {{why}}}",
     "app_only": "Arroxy가 실행 중인 컴퓨터의 Arroxy 앱에서만 이 요청을 보낼 수 있습니다",
@@ -634,6 +651,7 @@
     "sleep_never_atomic": "‘완료 후 절전’은 전부 적용되거나 전혀 적용되지 않는 변경(원자적 변경)에 포함할 수 없습니다",
     "would_delete": "복구할 수 없는 것을 삭제합니다: delete 도구를 사용하세요",
     "locate_never_atomic": "'찾기'는 전부 아니면 전무(원자적) 변경에 포함할 수 없습니다. 파일의 위치를 기록하는 작업은 되돌릴 수 없습니다",
+    "transcript_never_atomic": "모두 적용하거나 모두 취소하는 변경(원자적 변경)에는 스크립트를 포함할 수 없습니다. 사이트에서 가져오거나 파일로 저장하는 작업은 되돌릴 수 없습니다",
     "named_twice": "두 번 지정되었습니다",
     "not_with_own_profile": "작업은 속한 추가 묶음의 프로필과 자체 프로필 중 하나만 사용할 수 있습니다",
     "counts_take_no_sort_or_page": "개수에는 정렬이나 페이지를 사용할 수 없습니다",
@@ -677,7 +695,7 @@
       "downloads": "다운로드 목록({count, number})"
     },
     "hint": {
-      "settings": "설정과 기본 제공 프로필이 Arroxy의 처음 상태로 돌아갑니다. 폴더, 프록시, 사용 현황 보고 선택, “로그인할 때 Arroxy 열기”는 유지됩니다. 되돌릴 수 없습니다.",
+      "settings": "설정과 기본 제공 프로필이 Arroxy의 처음 상태로 돌아갑니다. 폴더, 프록시, “항상 하나의 프로필”, 사용 현황 보고 선택, “로그인할 때 Arroxy 열기”는 유지됩니다. 되돌릴 수 없습니다.",
       "profiles": "직접 만든 프로필입니다. 나중에 하나씩 복원할 수 있습니다.",
       "sign_ins": "{sites, plural, =0 {로그인 설정과 사이트 키가 사라집니다.} other {Arroxy가 각 사이트에서 로그아웃하고 해당 로그인 정보를 지웁니다.{settings, plural, =0 {} other { 로그인 설정과 사이트 키도 사라집니다.}}}} 되돌릴 수 없습니다.",
       "downloads": "목록이 모두 비워집니다.{running, plural, =0 {} other { 진행 중인 다운로드 #개가 중지됩니다.}}{unfinished, plural, =0 {} other { 완료되지 않은 파일 #개가 삭제됩니다.}} 되돌릴 수 없습니다.",
@@ -739,8 +757,9 @@
     "subtitles_off": "자막이 켜져 있을 때만 사용됨",
     "no_subtitles": "동영상에 자막이 없습니다",
     "no_subtitle_languages": "자막 언어를 선택했을 때만 사용됩니다",
+    "no_segment_types": "스폰서 구간 유형을 선택했을 때만 사용됩니다",
     "no_sound_bitrate": "오디오를 MP3, M4A 또는 Opus로 변환할 때만 사용됩니다",
-    "no_chapters": "동영상에 챕터가 없습니다",
+    "no_chapters": "동영상의 챕터가 2개 미만입니다",
     "not_covered": "SponsorBlock은 이 사이트를 지원하지 않습니다",
     "on_a_part": "동영상의 한 부분만 다운로드할 때는 사용되지 않습니다",
     "no_cut": "원하는 부분만 잘라 저장하거나, SponsorBlock 구간을 잘라 내거나, 챕터별로 분할할 때만 사용됩니다",
@@ -817,7 +836,8 @@
   "if_stopped": {
     "checks_stop": "{count, plural, other {Arroxy가 다시 실행될 때까지 구독 #개를 확인하지 않습니다}}",
     "live_gap": "{count, plural, other {라이브 녹화본 #개에 끊긴 구간이 생깁니다}}",
-    "running": "{count, plural, other {다운로드 #개가 중지되며 다음 시작 시 재개됩니다}}"
+    "running": "{count, plural, other {다운로드 #개가 중지되며 다음 시작 시 재개됩니다}}",
+    "getting_text": "{count, plural, other {스크립트 #개 가져오기가 중지되며 다음 시작 시 재개됩니다}}"
   },
   "update_how": {
     "through_core": "Arroxy가 자동으로 업데이트합니다",
@@ -1169,7 +1189,8 @@
     "SubtitlesWhere": {
       "files": "별도 파일로",
       "inside": "동영상 안에",
-      "both": "둘 다"
+      "both": "둘 다",
+      "transcripts": "“스크립트”에만"
     },
     "ChoiceKey": {
       "kind": "다운로드 대상",
@@ -1213,6 +1234,7 @@
       },
       "extras": {
         "subtitles": "자막을 별도 파일로",
+        "subtitleText": "자막을 “스크립트”에만 보관",
         "thumbnail": "썸네일을 파일로",
         "description": "설명을 파일로",
         "nfo": "미디어 서버용 정보 파일(.nfo)",
@@ -1410,6 +1432,7 @@
       "automatic": "자동",
       "arroxys": "Arroxy 기본 제공",
       "shared": "공유 키",
+      "arroxys_language": "Arroxy와 동일",
       "none": "없음",
       "unanswered": "아직 답변하지 않음"
     },
@@ -1507,7 +1530,9 @@
     "TranscriptMissing": {
       "no_captions": "사이트에 이 항목의 자막이 없습니다",
       "no_spoken_captions": "실제로 말하는 언어의 자막이 없습니다",
-      "captions_not_sent": "사이트에서 자막을 보내지 않았습니다. 나중에 다시 시도하세요"
+      "captions_not_sent": "사이트에서 자막을 보내지 않았습니다. 나중에 다시 시도하세요",
+      "too_large": "자막 파일이 너무 커서 읽을 수 없습니다",
+      "failed": "자막을 가져오지 못했습니다"
     },
     "RemakeNotBuilt": {
       "untag_loudness": "음량 태그 제거",
@@ -1556,7 +1581,8 @@
     },
     "subtitles": {
       "languages": {
-        "auto": "다운로드한 동영상과 같은 언어"
+        "auto": "내 언어, 없으면 동영상에서 말하는 언어",
+        "spoken": "동영상에서 말하는 언어"
       },
       "sources": {
         "uploaded_first": "사람이 작성한 자막, 없으면 자동 생성",
@@ -1848,9 +1874,9 @@
   },
   "setting": {
     "load_limit": "한 번에 조회할 목록 항목 수",
-    "load_limitHint": "질문에서 한 번에 표시하거나 목록 탐색에서 한 번에 처리하는 재생목록 동영상의 수입니다.",
+    "load_limitHint": "Arroxy가 재생목록의 동영상을 한 번에 조회하는 개수입니다. 어떤 동영상을 다운로드할지 물을 때도 한 번에 이 개수만큼 표시합니다.",
     "speed_limit": "속도 제한",
-    "speed_limitHint": "각 다운로드의 최대 속도는 속도 제한을 “동시 다운로드 수”로 나눈 값입니다. Arroxy와 도구의 업데이트에는 제한이 적용되지 않습니다.",
+    "speed_limitHint": "모든 다운로드를 합친 속도에 대한 제한입니다. 다운로드가 하나뿐이면 제한 속도까지 모두 사용할 수 있습니다. Arroxy와 도구의 업데이트에는 제한이 적용되지 않습니다.",
     "route": "연결",
     "gentle": "사이트 부담 줄이기",
     "gentleHint": "요청 사이에 더 오래 기다리면 사이트에서 차단될 가능성이 줄어듭니다.",
@@ -1874,12 +1900,14 @@
     "app_menu_entry": "앱 목록에 Arroxy 표시",
     "app_menu_entryHint": "앱 목록에 Arroxy를 추가하여 알림에 Arroxy의 이름과 아이콘이 표시되도록 합니다.",
     "remove_done": "완료된 다운로드 제거",
-    "remove_doneHint": "다운로드가 완료되고 5초 후 ‘다운로드’ 화면에서 제거합니다. 파일은 그대로 유지됩니다.",
+    "remove_doneHint": "이 옵션을 켠 뒤에 완료된 다운로드는 5초 후 “다운로드”에서 제거됩니다. 파일은 그대로 유지됩니다. 재생목록 자체의 행과 문제가 생긴 채 끝난 다운로드는 “다운로드”에 남습니다.",
     "related_videos": "관련 동영상 표시",
     "related_videosHint": "끄면 옆에 아무것도 없이 동영상만 표시됩니다.",
+    "title_language": "제목 언어",
+    "title_languageHint": "업로더가 제목을 번역해 둔 경우 YouTube 제목을 이 언어로 표시합니다. 제목 필터도 이 제목을 기준으로 합니다. 파일에는 원래 제목이 그대로 사용됩니다.",
     "usage_reports": "익명 사용 현황 보고 보내기",
-    "usage_reportsHint": "Arroxy는 자체 버전, 설치 방법과 시기, 사용자의 시스템과 언어, 사이트별 다운로드 성공 빈도, 일부 다운로드가 실패한 이유, 로그인 여부, 도구 준비 결과를 보냅니다. 사용 방식에 대해서는 다음 항목의 명칭만 보냅니다: 사용한 기능과 버튼(명령줄과 AI 에이전트 앱 포함), 다운로드한 항목의 종류(동영상, 오디오, 이미지, 기타 파일), 변경한 설정, 그리고 GitHub에서 Star를 누르거나 피드백을 보내 달라는 등 Arroxy 요청의 표시 여부와 동의 여부입니다. 저희 서버는 사용자의 국가도 집계합니다. 사용 현황 보고에는 링크, 파일, 로그인 정보, 설정값이 절대 포함되지 않습니다.",
-    "usage_reportsUnanswered": "아직 답변하지 않아 아무것도 보내지 않습니다. Arroxy는 자체 버전, 설치 방법과 시기, 사용자의 시스템과 언어, 사이트별 다운로드 성공 빈도, 일부 다운로드가 실패한 이유, 로그인 여부, 도구 준비 결과를 보냅니다. 사용 방식에 대해서는 다음 항목의 명칭만 보냅니다: 사용한 기능과 버튼(명령줄과 AI 에이전트 앱 포함), 다운로드한 항목의 종류(동영상, 오디오, 이미지, 기타 파일), 변경한 설정, 그리고 GitHub에서 Star를 누르거나 피드백을 보내 달라는 등 Arroxy 요청의 표시 여부와 동의 여부입니다. 저희 서버는 사용자의 국가도 집계합니다. 사용 현황 보고에는 링크, 파일, 로그인 정보, 설정값이 절대 포함되지 않습니다.",
+    "usage_reportsHint": "Arroxy는 자체 버전, 설치 방법과 시기, 사용자의 시스템과 언어, 사이트별 다운로드 성공 빈도, 일부 다운로드가 실패한 이유, 로그인 여부, 도구 준비 결과를 보냅니다. 사용 방식에 대해서는 다음 항목의 명칭만 보냅니다: 사용한 기능과 버튼(명령줄과 AI 에이전트 앱 포함), 다운로드한 항목의 종류(동영상, 오디오, 이미지, 기타 파일. 기타 파일의 경우 ZIP, PDF 같은 형식도 보고되지만 파일 이름은 절대 보고되지 않음), 변경한 설정, 그리고 GitHub에서 Star를 누르거나 피드백을 보내 달라는 등 Arroxy 요청의 표시 여부와 동의 여부입니다. 저희 서버는 사용자의 국가도 집계합니다. 사용 현황 보고에는 링크, 파일, 로그인 정보, 설정값이 절대 포함되지 않습니다.",
+    "usage_reportsUnanswered": "아직 답변하지 않아 아무것도 보내지 않습니다. Arroxy는 자체 버전, 설치 방법과 시기, 사용자의 시스템과 언어, 사이트별 다운로드 성공 빈도, 일부 다운로드가 실패한 이유, 로그인 여부, 도구 준비 결과를 보냅니다. 사용 방식에 대해서는 다음 항목의 명칭만 보냅니다: 사용한 기능과 버튼(명령줄과 AI 에이전트 앱 포함), 다운로드한 항목의 종류(동영상, 오디오, 이미지, 기타 파일. 기타 파일의 경우 ZIP, PDF 같은 형식도 보고되지만 파일 이름은 절대 보고되지 않음), 변경한 설정, 그리고 GitHub에서 Star를 누르거나 피드백을 보내 달라는 등 Arroxy 요청의 표시 여부와 동의 여부입니다. 저희 서버는 사용자의 국가도 집계합니다. 사용 현황 보고에는 링크, 파일, 로그인 정보, 설정값이 절대 포함되지 않습니다.",
     "incoming_port": "수신 포트",
     "cookies_fileHint": "브라우저에서 내보낸 파일입니다. 이 파일을 사용하도록 설정한 사이트에 사용되며, ‘사용 가능한 출처’로 설정한 사이트에는 ‘탐색’ 다음으로 사용됩니다.",
     "browserHint": "평소에 쓰지 않는 브라우저 프로필로, 이 프로필을 사용하도록 설정한 사이트에 사용됩니다.",
@@ -1965,6 +1993,7 @@
         "list_nfo": "목록 정보 파일 작성",
         "list_image": "목록 이미지 생성"
       },
+      "speedLimitLater": "새 속도 제한은 이 다운로드가 다음에 시작될 때 적용됩니다: 다운로드에 쓰이는 프로그램은 실행 중에 속도를 바꿀 수 없습니다",
       "speedLimitOfAdd": "속도 제한: {limit}, 함께 추가된 모든 다운로드에 설정됨",
       "speedLimitOfList": "속도 제한: {limit}, 이 다운로드가 속한 목록에 설정됨(목록 보기: {command})",
       "othersSet": "({count, plural, =1 {{profiles} 프로필에서 자체 설정} other {프로필 #개에서 자체 설정: {profiles}}})",
@@ -1982,6 +2011,7 @@
       "coreNamesNo": "코어가 {word}에 해당하는 {want}을(를) 찾지 못했습니다{why, select, none {} other {: {why}}}",
       "needsApp": "{label}에는 Arroxy 앱이 필요합니다: 앱에서 사용자가 직접 해야 합니다",
       "doneForNow": "현재는 완료됨: 실행 중인 항목이 없으며 1시간 안에 자동으로 시작되는 항목도 없습니다",
+      "updateChecked": "마지막 확인: {time}",
       "sleepsAt": "{at}에 절전 모드로 전환됩니다. 전환하지 않으려면 다음을 실행하세요: arroxy queue dont-sleep",
       "doesntApplySet": "{verb} 동작은 지금 이 항목 그룹에 적용되지 않습니다.",
       "keyPrompt": "{key}의 키(입력해도 표시되지 않음): ",
@@ -2180,6 +2210,16 @@
       "askFor": "Arroxy 제작진에게 {language} 버전을 요청하려면: {command}",
       "askedFor": "Arroxy 제작진에게 {language} 버전을 이미 요청함"
     },
+    "transcript": {
+      "notDone": "{download} 다운로드에는 완료된 파일이 아직 없어 말한 내용을 읽을 수 없습니다",
+      "none": "아직 스크립트가 없습니다",
+      "getIt": "사이트에서 가져오기: {command}",
+      "asking": "사이트에 자막을 요청하는 중…",
+      "badTime": "{flag}에는 1:30, 1:02:05, 90처럼 파일 안의 시간을 입력해야 합니다. 입력한 값: {given}",
+      "noLanguage": "{given} 언어의 스크립트가 없습니다. 사용할 수 있는 언어: {languages}",
+      "noMatch": "말한 내용 중 일치하는 단어가 없습니다",
+      "nothing": "말한 내용이 없습니다"
+    },
     "import": {
       "noQuestion": "이전 Arroxy에 관한 질문이 없습니다. 이미 답변했거나 이 Arroxy가 이전 Arroxy를 찾지 못했습니다.",
       "question": "import: 이전 Arroxy에서 사용하던 내용을 가져오시겠습니까?",
@@ -2267,7 +2307,8 @@
       "updateRun": "{intro, select, no {} other {{version} 버전이 출시되었습니다. }}업데이트하려면 Arroxy가 실행되는 컴퓨터의 터미널에서 다음을 실행하세요:",
       "updateMove": "{intro, select, no {} other {{version} 버전이 출시되었습니다. }}업데이트하려면 Arroxy가 실행되는 컴퓨터에서 Arroxy를 응용 프로그램 폴더로 옮긴 다음 그곳에서 실행하세요.",
       "updateDownload": "{intro, select, no {} other {{version} 버전이 출시되었습니다. }}업데이트하려면 {link}에서 다운로드하세요",
-      "updateOther": "{intro, select, no {} other {{version} 버전이 출시되었습니다. }}{how}"
+      "updateOther": "{intro, select, no {} other {{version} 버전이 출시되었습니다. }}{how}",
+      "updatePortable": "{state, select, downloading {{version} 버전을 다운로드하는 중입니다.} ready {{version} 버전을 다운로드했습니다. 설치하려면 Arroxy 창에서 Arroxy를 다시 시작하세요.} saved {Arroxy {version} 파일이 Arroxy가 실행되는 컴퓨터의 다운로드 폴더에 있습니다. 그 컴퓨터에서 파일을 연 다음 이전 파일을 삭제하세요.} other {{intro, select, no {} other {{version} 버전이 출시되었습니다. }}포터블 버전은 자동으로 업데이트되지 않습니다. 설치 버전으로 전환하거나 새 파일을 다운로드하세요.}}"
     },
     "follow": {
       "taskNeedsYou": "작업 {id}{titled, select, true { \"{title}\"} other {}}에 사용자 조치 필요{waiting, select, true {: {why}} other {}}",

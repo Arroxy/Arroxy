@@ -88,7 +88,7 @@
     },
     "v1_2_1": {
       "agents-ask-you_lead": "Los agentes te consultan.",
-      "agents-ask-you": "Un agente de IA conectado a Arroxy no puede elegir qué programas usa Arroxy. En vez de eso, el agente te muestra el comando y tú decides.",
+      "agents-ask-you": "Un agente de IA conectado a Arroxy no puede elegir por su cuenta qué programas usa Arroxy. El agente te pregunta antes o te muestra el comando, y tú decides.",
       "care-with-files_lead": "Más cuidado con los archivos.",
       "care-with-files": "Arroxy es más estricto con los archivos que abre y convierte, y a un archivo que podría iniciar algo en tu equipo se le agrega .download al final del nombre.",
       "commands-paste-anywhere": "En Windows, los comandos que Arroxy te muestra para copiar también funcionan ahora en el Símbolo del sistema.",
@@ -141,6 +141,34 @@
       "proxy-offer_lead": "¿No puedes acceder a un sitio? Usa el proxy que ya tienes en marcha.",
       "proxy-offer": "Cuando un sitio no responde y hay una aplicación de proxy en ejecución en tu equipo, Arroxy te la ofrece en la descarga. Con un clic se prueba el sitio a través de ella, y Arroxy solo cambia si el sitio responde.",
       "agents-ask-before-proxy": "Un agente de IA te pregunta antes de cambiar la forma en que Arroxy se conecta, por ejemplo, a través de un proxy."
+    },
+    "v1_3_1": {
+      "agent-uses-found-tool": "Un agente de IA ahora puede hacer que Arroxy pase a usar una copia de yt-dlp, gallery-dl o FFmpeg encontrada en tu equipo, una vez que aceptes esa copia. Si la aplicación del agente no puede mostrarte la pregunta de Arroxy, la copia la eliges tú en Configuración.",
+      "clip-picture-in-step": "En una parte cortada de un video, la imagen ya no se adelanta varios segundos al audio, como podía pasar con algunos sitios.",
+      "cookies-file-help": "Donde puedes usar un archivo cookies.txt para iniciar sesión, Arroxy ahora te explica cómo obtener uno y cómo hacer que el de YouTube siga funcionando.",
+      "cut-text-times": "Los subtítulos o la transcripción que «Reintentar» agrega a un video cortado ahora tienen los tiempos del video cortado, no los del video completo.",
+      "explore-ad-boxes": "En Explorar, el bloqueo de anuncios ahora también oculta los recuadros vacíos que estos dejan en una página. Después de esta actualización, puede tardar hasta una semana en empezar.",
+      "filters-keep-sound": "Un filtro por idioma ya no guarda un video sin su audio. Ahora la descarga dice que tus filtros la excluyen.",
+      "hourly-update-look": "Arroxy busca una versión más reciente de sí mismo cada hora, en vez de una vez al día, y también en cuanto abres Actualizaciones y herramientas. Debajo de «Actualizado» indica cuándo lo comprobó por última vez.",
+      "login-switched-off": "Configuración ahora te dice si Arroxy está configurado para abrirse al iniciar sesión pero está desactivado en la configuración de tu sistema, y cómo volver a activarlo.",
+      "network-folder": "Mientras una carpeta de red no responde, los detalles de tus otras descargas se abren al instante. Si mueves un archivo descargado a una carpeta de red, Arroxy lo encuentra allí, aunque hayas eliminado de esa carpeta el archivo de otra descarga.",
+      "own-files-left-alone": "Si mueves una película descargada al lugar exacto de otra que eliminaste, Arroxy ya no la toma por esa descarga. Y un archivo que ya tenías se queda donde está cuando una unidad sigue dando errores después de un reinicio.",
+      "picks-in-sight": "Al cerrar en Descargas una lista de reproducción, o una fila de descargas que fallaron por el mismo motivo, ahora se desmarcan las descargas que habías marcado dentro. Así, la próxima acción no las incluye sin que las veas.",
+      "portable-to-installed": "En Windows, la versión portátil ahora ofrece dos maneras de tener un Arroxy más reciente: cambiar a la versión instalada, que se actualiza sola, o descargar el archivo nuevo.",
+      "refused-subtitles": "Los subtítulos que un sitio rechaza una y otra vez ya no frenan un video para siempre ni te dejan sin los demás idiomas. A los pocos minutos, el video llega con los que el sitio entrega y te dice cuáles faltan, con un botón para volver a intentarlo.",
+      "remove-finished-goes": "Con «Quitar las descargas terminadas» activado, ahora también salen de la lista las descargas cuyos mensajes solo confirman lo que elegiste, como una conversión. Las que tienen un problema se quedan.",
+      "speed-limit-shared": "Ahora un solo límite de velocidad vale para todas las descargas juntas: una descarga sola puede usarlo por completo, y un límite nuevo llega en segundos a las descargas en curso, sin volver a iniciarlas. Es posible que algunas transmisiones no lo respeten, ni tampoco tu propia copia de yt-dlp o gallery-dl.",
+      "sponsorblock-by-hash": "Con SponsorBlock activado, a su servidor ya no se le dice qué video descargas: Arroxy pide los datos de un grupo de videos y él mismo busca el tuyo entre ellos.",
+      "subtitles-spoken": "Si los subtítulos están configurados en tu idioma y el video no los tiene, ahora llegan en el idioma hablado en el video. Para obtener solo ese, elige la nueva opción «El idioma hablado».",
+      "table-last-orders": "La tabla de Descargas ahora también se ordena por estado, carpeta y progreso, que tiene una columna que puedes activar.",
+      "title-language_lead": "Los títulos de YouTube en tu idioma.",
+      "title-language": "Cuando eliges videos de una lista de reproducción, un canal o una búsqueda de YouTube, ves los títulos que escribieron sus autores en el idioma en que usas Arroxy, o en otro que elijas en Configuración. Los archivos conservan el título original.",
+      "transcript_lead": "Lee lo que se dice en un video.",
+      "transcript": "Una descarga terminada de video o audio ahora tiene la pestaña «Transcripción»: haz clic en «Obtener la transcripción» y Arroxy guarda el texto de los subtítulos del sitio, con los tiempos, sin volver a descargar el video. Busca palabras en él, cópialo o guárdalo como texto o como subtítulos. Mientras lo obtiene, una línea en la parte superior de Descargas te lo indica y te permite detenerlo.",
+      "trash-true-reason": "Cuando el archivo de una descarga terminada no se puede enviar a la Papelera de reciclaje, Arroxy ahora te da el motivo real, como una ruta demasiado larga, antes de preguntarte si quieres eliminarlo definitivamente.",
+      "usage-file-type": "Los informes de uso ahora también pueden indicar el tipo de los otros archivos que descargaste, como ZIP o PDF, nunca su nombre. Puedes desactivarlos en Configuración.",
+      "window-opens-first_lead": "Menos espera con una lista larga.",
+      "window-opens-first": "La ventana ahora muestra tus primeras descargas mientras se cargan las demás, en vez de esperar a que estén todas. Una línea en la parte inferior indica cuántas ya se cargaron."
     }
   }
 }

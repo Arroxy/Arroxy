@@ -88,7 +88,7 @@
     },
     "v1_2_1": {
       "agents-ask-you_lead": "Ajanlar size sorar.",
-      "agents-ask-you": "Arroxy'ye bağlı bir yapay zeka ajanı, Arroxy'nin hangi programları kullanacağını seçemez. Bunun yerine size komutu gösterir, kararı siz verirsiniz.",
+      "agents-ask-you": "Arroxy'ye bağlı bir yapay zeka ajanı, Arroxy'nin hangi programları kullanacağını kendi başına seçemez. Önce size sorar veya komutu gösterir, kararı siz verirsiniz.",
       "care-with-files_lead": "Dosyalara daha fazla özen.",
       "care-with-files": "Arroxy, hangi dosyaları açıp dönüştüreceği konusunda daha katı; bilgisayarınızda bir şey başlatabilecek bir dosyanın adının sonuna da .download eklenir.",
       "commands-paste-anywhere": "Windows'ta, Arroxy'nin kopyalamanız için gösterdiği komutlar artık Komut İstemi'nde de çalışıyor.",
@@ -141,6 +141,34 @@
       "proxy-offer_lead": "Bir siteye ulaşamıyor musunuz? Zaten çalışan proxy'nizi kullanın.",
       "proxy-offer": "Bir site yanıt vermediğinde bilgisayarınızda bir proxy uygulaması çalışıyorsa Arroxy bunu indirmede öneriyor. Tek tıklamayla site bu proxy üzerinden deneniyor; Arroxy yalnızca site yanıt verirse proxy'ye geçiyor.",
       "agents-ask-before-proxy": "Bir yapay zeka ajanı, Arroxy'nin bağlanma biçimini, örneğin bir proxy üzerinden bağlanacak şekilde değiştirmeden önce size soruyor."
+    },
+    "v1_3_1": {
+      "agent-uses-found-tool": "Bir yapay zeka ajanı artık Arroxy'nin, bilgisayarınızda bulunan bir yt-dlp, gallery-dl veya FFmpeg kopyasına geçmesini sağlayabiliyor; bunun için o kopyaya onay vermeniz gerekiyor. Ajanın uygulaması Arroxy'nin sorusunu size gösteremiyorsa kopyayı Ayarlar'dan kendiniz seçiyorsunuz.",
+      "clip-picture-in-step": "Bir videodan kesilen parçada görüntü artık sesin saniyelerce önünden gitmiyor; bazı sitelerde bu olabiliyordu.",
+      "cookies-file-help": "Oturum için cookies.txt dosyası kullanılabilen yerlerde Arroxy artık bu dosyayı nasıl alacağınızı ve YouTube için geçerli kalmasını nasıl sağlayacağınızı açıklıyor.",
+      "cut-text-times": "Kesilmiş bir videoya “Yeniden dene” ile eklenen altyazıların veya transkriptin zamanları artık videonun tamamına değil, kesilmiş hâline uyuyor.",
+      "explore-ad-boxes": "Keşfet ekranında reklam engelleme artık reklamların sayfada bıraktığı boş kutuları da gizliyor. Bu güncellemeden sonra bunun başlaması bir haftayı bulabilir.",
+      "filters-keep-sound": "Dile göre filtreleme artık bir videoyu sesi olmadan kaydetmiyor. İndirmede artık videonun filtreleriniz nedeniyle dışarıda kaldığı belirtiliyor.",
+      "hourly-update-look": "Arroxy, yeni bir sürümü olup olmadığını artık günde bir kez değil, her saat denetliyor; “Güncellemeler ve araçlar” bölümünü açtığınızda ise hemen. En son ne zaman baktığı “Güncel” yazısının altında görünüyor.",
+      "login-switched-off": "Arroxy oturum açtığınızda açılacak şekilde ayarlıysa ama sisteminizin kendi ayarlarında kapatılmışsa Ayarlar artık bunu ve yeniden nasıl açılacağını söylüyor.",
+      "network-folder": "Bir ağ klasörü yanıt vermezken diğer indirmelerinizin ayrıntıları hemen açılıyor. Bir ağ klasörüne taşıdığınız indirilmiş dosya, o klasörden başka bir indirmenin dosyasını silmiş olsanız bile orada bulunuyor.",
+      "own-files-left-alone": "Silinmiş bir filmin tam yerine taşıdığınız indirilmiş bir film artık o diğer indirme sanılmıyor. Zaten sizde olan bir dosya da yeniden başlatmanın ardından sürücü hata vermeyi sürdürdüğünde yerinde kalıyor.",
+      "picks-in-sight": "İndirmeler ekranında bir oynatma listesini veya aynı nedenle başarısız olan indirmelerin satırını kapattığınızda, içinde tek tek işaretlediğiniz indirmelerin işareti artık kalkıyor. Böylece bir sonraki işlem, ekranda görmediğiniz bu indirmeleri kapsamıyor.",
+      "portable-to-installed": "Windows'ta taşınabilir sürüm artık daha yeni bir Arroxy için iki yol sunuyor: kendini güncelleyen yüklü sürüme geçmek veya yeni dosyayı indirmek.",
+      "refused-subtitles": "Bir sitenin sürekli reddettiği altyazılar artık videoyu süresiz bekletmiyor ve diğer dillerdeki altyazıları da almaya devam ediyorsunuz. Video birkaç dakika sonra sitenin verdiği altyazılarla geliyor; Arroxy hangilerinin eksik olduğunu söylüyor ve onları yeniden denemeniz için bir düğme sunuyor.",
+      "remove-finished-goes": "“Tamamlanan indirmeleri kaldır” açıkken, uyarıları yalnızca seçiminizi doğrulayan indirmeler de (örneğin bir dönüştürme) artık listeden kalkıyor. Sorunu olan indirme listede kalıyor.",
+      "speed-limit-shared": "Tek bir hız sınırı artık tüm indirmeler için birlikte geçerli: bir indirme tek başına sınırın tamamını kullanabiliyor, yeni bir sınır da süren indirmelere, onları yeniden başlatmadan saniyeler içinde yansıyor. Bazı yayınlar ile kendi yt-dlp veya gallery-dl aracınız bu sınıra uymayabilir.",
+      "sponsorblock-by-hash": "SponsorBlock açıkken sunucusuna artık hangi videoyu indirdiğiniz söylenmiyor: Arroxy bir grup video için bilgi istiyor ve sizinkini aralarından kendisi seçiyor.",
+      "subtitles-spoken": "Sizin dilinizde gelecek şekilde ayarlanan altyazılar, videoda sizin dilinizde altyazı yoksa artık videoda konuşulan dilde geliyor. Yalnızca o dilde altyazı almak için yeni “Videoda konuşulan dil” seçeneğini kullanın.",
+      "table-last-orders": "İndirmeler tablosunu artık duruma, klasöre ve ilerlemeye göre de sıralayabilirsiniz. İlerleme için açabileceğiniz bir sütun da var.",
+      "title-language_lead": "YouTube başlıkları sizin dilinizde.",
+      "title-language": "Bir YouTube oynatma listesinden, kanalından veya aramasından seçim yaparken, yükleyenlerin Arroxy'yi kullandığınız dilde ya da Ayarlar'da seçtiğiniz başka bir dilde yazdığı başlıkları görüyorsunuz. Dosyalar özgün başlığı koruyor.",
+      "transcript_lead": "Bir videoda söylenenleri okuyun.",
+      "transcript": "Tamamlanan video ve ses indirmelerinde artık bir “Transkript” sekmesi var: “Transkripti al” düğmesine basın; Arroxy, sitedeki altyazıların metnini zaman kodlarıyla birlikte, videoyu yeniden indirmeden saklar. Metinde sözcük arayabilir, metni kopyalayabilir, metin veya altyazı olarak kaydedebilirsiniz. Metin alınırken İndirmeler ekranının üstündeki bir satır bunu gösterir ve durdurmanıza olanak tanır.",
+      "trash-true-reason": "Tamamlanan bir indirmenin dosyası Geri Dönüşüm Kutusu'na gönderilemiyorsa Arroxy dosyanın kalıcı olarak silinip silinmeyeceğini sormadan önce artık gerçek nedeni söylüyor; örneğin yolun çok uzun olduğunu.",
+      "usage-file-type": "Kullanım raporları artık indirdiğiniz başka dosyaların türünü de (örneğin ZIP veya PDF) bildirebilir, ama adlarını asla bildirmez. Raporları Ayarlar'dan kapatabilirsiniz.",
+      "window-opens-first_lead": "Uzun listelerde daha az bekleme.",
+      "window-opens-first": "Pencere artık tüm indirmelerin yüklenmesini beklemek yerine, geri kalanlar yüklenirken ilk indirmelerinizi gösteriyor. Alttaki bir satır kaçının yüklendiğini söylüyor."
     }
   }
 }

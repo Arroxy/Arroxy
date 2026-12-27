@@ -88,7 +88,7 @@
     },
     "v1_2_1": {
       "agents-ask-you_lead": "Os agentes consultam você.",
-      "agents-ask-you": "Um agente de IA conectado ao Arroxy não pode escolher quais programas o Arroxy usa. Em vez disso, o agente mostra o comando, e você decide.",
+      "agents-ask-you": "Um agente de IA conectado ao Arroxy não pode escolher sozinho quais programas o Arroxy usa. O agente pergunta antes ou mostra o comando, e você decide.",
       "care-with-files_lead": "Mais cuidado com os arquivos.",
       "care-with-files": "O Arroxy está mais rigoroso com os arquivos que abre e converte, e um arquivo que possa iniciar algo no seu computador recebe .download no final do nome.",
       "commands-paste-anywhere": "Agora, no Windows, os comandos que o Arroxy mostra para você copiar também funcionam no Prompt de Comando.",
@@ -141,6 +141,34 @@
       "proxy-offer_lead": "Não consegue acessar um site? Use o proxy que já está em execução aí.",
       "proxy-offer": "Quando um site não responde e há um aplicativo de proxy em execução no seu computador, o Arroxy o oferece no download. Com um clique, o site é testado através dele, e o Arroxy só muda se o site responder.",
       "agents-ask-before-proxy": "Um agente de IA pergunta a você antes de mudar a forma como o Arroxy se conecta, por exemplo, através de um proxy."
+    },
+    "v1_3_1": {
+      "agent-uses-found-tool": "Um agente de IA agora pode fazer o Arroxy usar uma cópia do yt-dlp, do gallery-dl ou do FFmpeg encontrada no seu computador, depois que você aprovar essa cópia. Quando o aplicativo do agente não consegue mostrar a pergunta do Arroxy, é você quem escolhe a cópia em Configurações.",
+      "clip-picture-in-step": "Em uma parte cortada de um vídeo, a imagem não fica mais vários segundos adiantada em relação ao áudio, como podia acontecer com alguns sites.",
+      "cookies-file-help": "Onde você pode usar um arquivo cookies.txt para fazer login, o Arroxy agora explica como obter um e como fazer o do YouTube continuar funcionando.",
+      "cut-text-times": "As legendas ou a transcrição que “Tentar novamente” adiciona a um vídeo cortado agora têm os tempos do vídeo cortado, não os do vídeo inteiro.",
+      "explore-ad-boxes": "Em Explorar, o bloqueio de anúncios agora também oculta os espaços vazios que eles deixam em uma página. Depois desta atualização, isso pode levar até uma semana para começar.",
+      "filters-keep-sound": "Um filtro por idioma não salva mais um vídeo sem o áudio. Agora o download informa que os seus filtros o deixam de fora.",
+      "hourly-update-look": "O Arroxy verifica se há uma versão mais recente a cada hora, em vez de uma vez por dia, e também assim que você abre Atualizações e ferramentas. Abaixo de “Atualizado”, ele mostra quando verificou pela última vez.",
+      "login-switched-off": "A tela Configurações agora avisa quando o Arroxy está definido para abrir ao iniciar a sessão, mas está desativado nas configurações do próprio sistema, e mostra como ativá-lo de novo.",
+      "network-folder": "Enquanto uma pasta de rede não responde, os detalhes dos seus outros downloads abrem na hora. Se você move um arquivo baixado para uma pasta de rede, o Arroxy o encontra lá, mesmo que você tenha excluído dessa pasta o arquivo de outro download.",
+      "own-files-left-alone": "Se você move um filme baixado para o lugar exato de outro que foi excluído, o Arroxy não o confunde mais com aquele download. E um arquivo que você já tinha fica onde está quando uma unidade continua dando erro depois de uma reinicialização.",
+      "picks-in-sight": "Ao fechar em Downloads uma playlist, ou uma linha de downloads que falharam pelo mesmo motivo, os downloads que você marcou dentro dela agora são desmarcados. Assim, a próxima ação não os inclui sem você ver.",
+      "portable-to-installed": "No Windows, a versão portátil agora oferece duas formas de ter um Arroxy mais recente: mudar para a versão instalada, que se atualiza sozinha, ou baixar o arquivo novo.",
+      "refused-subtitles": "Legendas que um site recusa sem parar não seguram mais um vídeo para sempre nem deixam você sem os outros idiomas. Depois de alguns minutos, o vídeo vem com as que o site fornece e informa quais faltam, com um botão para tentar de novo.",
+      "remove-finished-goes": "Com “Remover downloads concluídos” ativado, agora também saem da lista os downloads cujas mensagens só confirmam o que você escolheu, como uma conversão. Os que têm um problema ficam.",
+      "speed-limit-shared": "Agora um só limite de velocidade vale para todos os downloads juntos: um download sozinho pode usar o limite inteiro, e um novo limite chega em segundos aos downloads em andamento, sem reiniciá-los. Algumas transmissões podem não respeitá-lo, e o mesmo vale para a sua própria cópia do yt-dlp ou do gallery-dl.",
+      "sponsorblock-by-hash": "Com o SponsorBlock ativado, o servidor dele não fica mais sabendo qual vídeo você baixa: o Arroxy pede os dados de um grupo de vídeos e ele mesmo separa o seu.",
+      "subtitles-spoken": "As legendas definidas para vir no seu idioma agora vêm no idioma falado no vídeo quando não há legendas no seu. Para obter só esse, escolha a nova opção “O idioma falado”.",
+      "table-last-orders": "A tabela de Downloads agora também pode ser ordenada por status, pasta e progresso, que tem uma coluna que você pode ativar.",
+      "title-language_lead": "Títulos do YouTube no seu idioma.",
+      "title-language": "Quando você escolhe vídeos de uma playlist, um canal ou uma pesquisa do YouTube, vê os títulos que os autores escreveram no idioma em que você usa o Arroxy, ou em outro que você escolher em Configurações. Os arquivos mantêm o título original.",
+      "transcript_lead": "Leia o que é dito em um vídeo.",
+      "transcript": "Um download concluído de vídeo ou áudio agora tem a aba “Transcrição”: clique em “Obter a transcrição” e o Arroxy guarda o texto das legendas do site, com os tempos, sem baixar o vídeo de novo. Pesquise palavras nele, copie-o ou salve-o como texto ou legendas. Enquanto o Arroxy obtém o texto, uma linha no topo de Downloads avisa e permite parar.",
+      "trash-true-reason": "Quando o arquivo de um download concluído não pode ir para a Lixeira, o Arroxy agora informa o motivo real, como um caminho longo demais, antes de perguntar se você quer excluí-lo definitivamente.",
+      "usage-file-type": "Os relatórios de uso agora também podem informar o tipo dos outros arquivos que você baixou, como ZIP ou PDF, nunca o nome deles. Você pode desativá-los em Configurações.",
+      "window-opens-first_lead": "Menos espera com uma lista longa.",
+      "window-opens-first": "A janela agora mostra seus primeiros downloads enquanto os outros ainda carregam, em vez de esperar por todos. Uma linha na parte de baixo mostra quantos já foram carregados."
     }
   }
 }
