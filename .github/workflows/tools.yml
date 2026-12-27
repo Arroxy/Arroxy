@@ -1,11 +1,15 @@
 # Keeps the published tools list on yt-dlp's and gallery-dl's newest stables with
 # no person in between (scripts/tools/update.ts, whose header says what each step does):
-# every hour it looks, and when there is a newer one, it builds it, tests the
-# very files it will publish with the code of the releases people run, has
-# Microsoft Defender scan the Windows ones, and publishes the list to both of
-# its hosts.  A list that expires soon it signs
-# again as it is.  Neither host is trusted: cores check every file against the
-# signed list.
+# every hour it looks, and when there is a newer one, it starts a run that builds
+# it, tests the very files it will publish with the code of the releases people
+# run, has Microsoft Defender scan the Windows ones, and publishes the list to
+# both of its hosts.  A list that expires soon it signs again as it is.  Neither
+# host is trusted: cores check every file against the signed list.
+#
+# A run changes one thing, one tool or what is no tool's, so one that fails ends
+# red under its own name and holds back no other.  Such runs go one after another,
+# whoever started them, and each reads the served list only as its turn comes: so
+# none loses another's change, and the list that goes out is the one tested.
 #
 # Only `sign` enters the `tools` environment, which admits `main` alone and
 # holds the keys.  It installs no package and unpacks and runs nothing it is
@@ -17,9 +21,16 @@
 # starts this.  It also turns a schedule off after 60 days with no activity in
 # the repository.
 #
-# By hand (Actions > tools > Run workflow) it starts the same way, or takes a
-# version back: `withdraw` with `yt-dlp@<version>`, which needs no build and no
-# test.  The list itself keeps what was withdrawn, so no later run brings it
+# By hand (Actions > tools > Run workflow): `newest` is the hourly look;
+# `everything` starts a run for each tool as main pins it, and one for the
+# settings when main's differ; `tool` and `settings` are one such run.  A listed
+# version whose files main now builds under other names is built again in its
+# place, only by hand and only when every release passes.  A run by hand
+# publishes only while main's newest commit is the one it was started on.
+#
+# A version is taken back with `withdraw` and `yt-dlp@<version>`, which needs no
+# build and no test, and waits for no run at work: a build that runs meanwhile
+# publishes nothing.  The list itself keeps what was withdrawn, so no later run brings it
 # back until `restore`, or a newer version comes; `block` does the same for a
 # version no list names yet.  Both go out while a host is down, and the run then
 # ends red: before another, see that the list served names the first in
@@ -33,12 +44,21 @@
 # A takedown: name the tool in scripts/tools/taken-down.json on main, then run
 # `takedown`.  Its files go and it stays listed; until it is lifted the list is
 # only renewed and withdrawn from, since the releases' tests need every tool.
-# To lift it, `withdraw` the tool's older version if it lists two, since no host
-# has its files any more, then take the name out and run `everything`.
+# To lift it, take the name out and run `tool` with it: the version main pins, or a
+# newer stable, is built again, and the older ones go, since no host has their
+# files any more.  Two lifted together go in one run, `tool` with `a,b`: the tests
+# need both.  Where an older release can't run the newer version (it is `gated` in
+# the list, or the run is refused for it), first `withdraw` the gated versions and
+# `block` upstream's newer ones, so that the one every Arroxy has is pinned and
+# built again, then `restore` them.
+#
+# A run that waits for a runner GitHub doesn't have holds back those behind it,
+# but no withdrawal: cancel it by hand.
 #
 # No outside actions and no cache.
 name: tools
-run-name: "tools: ${{ inputs.what || 'newest' }} ${{ inputs.versions }}"
+# `look` finds a tool's run by this title (update.ts, `titleOf`).
+run-name: "tools: ${{ inputs.what || 'newest' }} ${{ inputs.tool || inputs.versions }}"
 on:
   schedule:
     # Off the hour, when GitHub delays and drops runs.
@@ -46,27 +66,43 @@ on:
   workflow_dispatch:
     inputs:
       what:
-        description: "newest: one new stable of yt-dlp or gallery-dl, or the list signed again when due, as each hour. everything: every tool, as main pins it, with main's refused sites and order. withdraw, block, restore: the versions below. takedown: the files of the tools taken-down.json names"
+        description: "newest: a run for each new stable of yt-dlp and gallery-dl, or the list signed again when due, as each hour. everything: a run for each tool as main pins it, and for main's settings. tool: the one named below. settings: main's refused sites, order of downloaders and places to ask in. withdraw, block, restore: the versions below. move: the list to the hosts below. takedown: the files of the tools taken-down.json names"
         type: choice
-        options: [newest, withdraw, block, restore, everything, takedown]
+        options: [newest, everything, tool, settings, withdraw, block, restore, takedown, move]
         default: newest
+      tool:
+        description: "For tool: its name in scripts/tools/pins.json; several as a,b only when their takedowns are lifted together"
+        required: false
+        default: ""
       versions:
-        description: "For withdraw, block and restore: <tool>@<version>,… For everything: versions the list must not carry"
+        description: "For withdraw, block and restore: <tool>@<version>,…"
         required: false
         default: ""
       hosts:
-        description: "With everything: the hosts the new list names instead of the served one's, in order, once the tools environment's variables name them. scripts/tools/shipped.json's url must then name one of them, or a release build finds no list"
+        description: "For move: the hosts the list names from now on, in order, once the tools environment's variables name them. scripts/tools/shipped.json's url must then name one of them, or a release build finds no list"
         required: false
         default: ""
       candidate:
-        description: "Test main's own code too, as the release x.y.z it is about to be, and give it a version only it works with"
+        description: "For everything, tool and settings: test main's own code too, as the release x.y.z it is about to be, and give it a version only it works with"
         required: false
         default: ""
+      asked:
+        description: "Leave it: the hourly look says hour of the runs it starts, which may only bring a newer version"
+        type: choice
+        options: [hand, hour]
+        default: hand
+# The runs that change something, one after another, none dropped; each other run
+# has a group of its own and waits for none.
+concurrency:
+  group: ${{ contains(fromJSON('["tool","settings","move"]'), inputs.what) && 'tools-one' || format('tools-{0}', github.run_id) }}
+  queue: max
 permissions: {}
 env:
   WHAT: ${{ inputs.what || 'newest' }}
+  ASKED: ${{ inputs.asked || 'hour' }}
   # Through the environment, never pasted into a script: the inputs are data,
   # whatever they hold.
+  TOOL: ${{ inputs.tool }}
   VERSIONS: ${{ inputs.versions }}
   HOSTS: ${{ inputs.hosts }}
   SYSTEMS: linux,windows,macos
@@ -76,7 +112,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
-      actions: read
+      actions: write # to start the runs that change something
       contents: read
     outputs:
       # What `sign` does: what was asked for, or `renew`.
@@ -111,10 +147,10 @@ jobs:
     needs: look
     if: needs.look.outputs.go == 'true'
     runs-on: ubuntu-24.04
-    # All of the tools took 46 minutes on the first publish, before any
-    # source was packed.
-    timeout-minutes: 120
+    # FFmpeg takes 20 to 40 minutes, the others a few.
+    timeout-minutes: 60
     outputs:
+      go: ${{ steps.build.outputs.go }}
       base: ${{ steps.build.outputs.base }}
       sha256: ${{ steps.build.outputs.sha256 }}
     defaults:
@@ -126,9 +162,9 @@ jobs:
       - name: node
         run: bash src/scripts/ci-node.sh
       # The minter is built from this repository's packages, and a source part
-      # pinned to a Subversion revision is fetched with svn: yt-dlp needs neither.
-      - name: what every tool needs
-        if: env.WHAT == 'everything'
+      # pinned to a Subversion revision is fetched with svn: the hourly runs need neither.
+      - name: what the other tools need
+        if: env.WHAT == 'tool' && env.ASKED == 'hand'
         working-directory: src
         run: |
           bash scripts/ci-install.sh
@@ -139,6 +175,7 @@ jobs:
           BUILDS: ${{ needs.look.outputs.builds }}
         run: node src/scripts/tools/update.ts build --out built
       - name: hand on
+        if: steps.build.outputs.go == 'true'
         uses: ./src/.github/actions/run-files
         with:
           upload: built
@@ -150,6 +187,7 @@ jobs:
   # (`place`).  A job no runner took says nothing, and the next look starts again.
   test:
     needs: [look, build]
+    if: needs.build.outputs.go == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -193,16 +231,18 @@ jobs:
   # would refuse a good version.  An update brings an Intel Mac the same yt-dlp,
   # or the same Python code of gallery-dl's; what went out is tried there once a
   # day, which only tells (tools-intel.yml), and a new Python pinned for
-  # gallery-dl on both chips before it reaches main.  A run of every tool may
-  # bring an Intel Mac a program of its own, which this doesn't test.
+  # gallery-dl on both chips before it reaches main.  Another tool may bring an
+  # Intel Mac a program of its own, which this doesn't test.
   mac:
     needs: [look, build]
+    if: needs.build.outputs.go == 'true'
     strategy:
       fail-fast: false
       matrix:
         runner: [macos-15, macos-26]
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 120
+    # Four releases take about 25 minutes, and the runs behind this one wait.
+    timeout-minutes: 60
     permissions:
       actions: read
     concurrency:
@@ -247,6 +287,7 @@ jobs:
           name: verdict-macos
   arrived:
     needs: build
+    if: needs.build.outputs.go == 'true'
     runs-on: ubuntu-24.04
     # Longer than GitHub looks for a Mac, and time for one the account waits for.
     timeout-minutes: 60
@@ -284,6 +325,7 @@ jobs:
   # an artifact, as the tests' are; with none, nothing is published.
   scan:
     needs: [look, build]
+    if: needs.build.outputs.go == 'true'
     runs-on: windows-2025
     timeout-minutes: 30
     defaults:
@@ -328,7 +370,7 @@ jobs:
           name: verdict-defender
   place:
     needs: [look, build, test, mac, scan]
-    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    if: ${{ !cancelled() && needs.build.outputs.go == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     outputs:
@@ -405,10 +447,13 @@ jobs:
     if: ${{ !cancelled() && needs.look.result == 'success' && (needs.place.outputs.go == 'true' || contains(fromJSON('["renew","withdraw","block","restore","takedown"]'), needs.look.outputs.what)) }}
     runs-on: ubuntu-24.04
     environment: tools
+    permissions:
+      contents: read
     timeout-minutes: 30
     # One at a time, and none of those waiting is dropped, as a withdrawal
     # behind a publish would be: a build made on a list that another replaced
-    # publishes nothing (scripts/tools/publish.ts).
+    # publishes nothing (scripts/tools/publish.ts).  A run in the group
+    # `tools-one` waits here, never the other way round, so neither blocks both.
     concurrency:
       group: tools-sign
       queue: max
@@ -436,6 +481,7 @@ jobs:
       - name: sign and publish
         env:
           WHAT: ${{ needs.look.outputs.what }}
+          GITHUB_TOKEN: ${{ github.token }}
           BUILDS: ${{ needs.look.outputs.builds }}
           LIST_SHA256: ${{ needs.place.outputs.sha256 }}
           BASE: ${{ needs.build.outputs.base }}

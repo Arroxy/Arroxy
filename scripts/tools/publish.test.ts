@@ -11,7 +11,16 @@ import {
 } from "../../packages/manifest/src/manifest.ts";
 import { generateKeys, sign } from "../../packages/manifest/src/sign.ts";
 import { type Held, type Host, LIST, PROBE, SIG } from "./hosts.ts";
-import { blocked, publish, restored, revise, takeDown, toolHosts, withdrawn } from "./publish.ts";
+import {
+  onHosts,
+  blocked,
+  publish,
+  restored,
+  revise,
+  takeDown,
+  toolHosts,
+  withdrawn,
+} from "./publish.ts";
 
 const keys = generateKeys();
 const hex = (algorithm: string, bytes: Uint8Array) =>
@@ -112,12 +121,22 @@ const signing = (hosts: ReadonlyArray<Fake>) => ({
   publicKey: keys.publicKey,
   nowMs: NOW,
 });
+// An update of yt-dlp, as the hourly look asks for one.
+const update = (version: string, again = false) =>
+  ({ _tag: "tool", builds: { "yt-dlp": version }, again }) as const;
 const put = (
   hosts: ReadonlyArray<Fake>,
   list: Manifest,
   made: ReadonlyArray<string>,
   o: Partial<Parameters<typeof publish>[0]> = {},
-) => publish({ ...signing(hosts), ...folderOf(list, made), base: list.sequence - 1, ...o });
+) =>
+  publish({
+    ...signing(hosts),
+    ...folderOf(list, made),
+    base: list.sequence - 1,
+    change: update(list.tools["yt-dlp"]!.versions[0]!.version),
+    ...o,
+  });
 const forget = (...hs: ReadonlyArray<Fake>) => {
   for (const h of hs) h.writes.length = 0;
 };
@@ -141,12 +160,11 @@ const served = async () => {
   return hosts;
 };
 const NEXT = "2026.12.12";
-const YTDLP = { tool: "yt-dlp", version: NEXT };
 const next = () => listed(2, { "yt-dlp": [NEXT, "2026.11.23"], ffmpeg: ["9"] });
 
 it("publishes a tested build: its new files, then the list, on every host, and takes off what no list names any more", async () => {
   const hosts = await served();
-  expect(await put(hosts, next(), [`yt-dlp@${NEXT}`], { only: YTDLP })).toMatchObject({
+  expect(await put(hosts, next(), [`yt-dlp@${NEXT}`])).toMatchObject({
     _tag: "published",
   });
   for (const h of hosts) {
@@ -175,6 +193,55 @@ it("drops a build made on a list that another replaced meanwhile, so a version t
   for (const h of hosts) expect([h.writes, versionsOn(h)]).toEqual([[], ["2026.11.23"]]);
 });
 
+it("puts a listed version's new files in the old ones' place when asked by hand, and refuses an hourly run that", async () => {
+  const hosts = await served();
+  const file = name("yt-dlp", "2026.11.23").replace("linux-x64", "linux-x64-again");
+  const list = listed(2, { "yt-dlp": ["2026.11.23"], ffmpeg: ["9"] });
+  const was = at("yt-dlp", "2026.11.23");
+  const platforms = { "linux-x64": { ...was.platforms["linux-x64"], url: `${GH}/${file}` } };
+  const again = {
+    ...list,
+    tools: { ...list.tools, "yt-dlp": { versions: [{ ...was, platforms }] } },
+  };
+  const o = folderOf(again, []);
+  fs.writeFileSync(path.join(o.folder, file), archive("2026.11.23"));
+  await expect(put(hosts, again, [], o)).rejects.toThrow("isn't newer than 2026.11.23");
+  expect(hosts.flatMap((h) => h.writes)).toEqual([]);
+  await put(hosts, again, [], { ...o, change: update("2026.11.23", true) });
+  for (const h of hosts) {
+    expect(versionsOn(h)).toEqual(["2026.11.23"]);
+    expect([h.files.has(file), h.files.has(name("yt-dlp", "2026.11.23"))]).toEqual([true, false]);
+  }
+});
+
+it("publishes the FFmpeg main pins when asked by hand, though its versions tell no order, without an older one no host has files of, and with another tool only when both are named", async () => {
+  const [WAS, IS] = ["9.1-7-gb19b76de55-signed-jf8.1.3-2", "9.1-12-g0123456789-signed-jf8.1.4"];
+  const hosts = await served();
+  const change = (version: string) =>
+    ({ _tag: "tool", builds: { ffmpeg: version }, again: true }) as const;
+  const first = listed(2, { "yt-dlp": ["2026.11.23"], ffmpeg: [WAS, "9"] });
+  await put(hosts, first, [`ffmpeg@${WAS}`], { change: change(WAS) });
+  const second = listed(3, { "yt-dlp": ["2026.11.23"], ffmpeg: [IS] });
+  await put(hosts, second, [`ffmpeg@${IS}`], { change: change(IS) });
+  for (const h of hosts) expect(on(h).tools["ffmpeg"]).toEqual(second.tools["ffmpeg"]);
+  // Two at once, only when both are named.
+  const both = listed(4, { "yt-dlp": [NEXT], ffmpeg: [WAS] });
+  const made = [`yt-dlp@${NEXT}`, `ffmpeg@${WAS}`];
+  await expect(put(hosts, both, made, { change: change(WAS) })).rejects.toThrow("more than ffmpeg");
+  const builds = { ffmpeg: WAS, "yt-dlp": NEXT };
+  await put(hosts, both, made, { change: { _tag: "tool", builds, again: true } });
+  for (const h of hosts) expect(on(h).tools).toEqual(both.tools);
+});
+
+it("publishes main's settings with every tool as it was, and refuses a tool's change beside them", async () => {
+  const hosts = await served();
+  const change = { _tag: "settings" } as const;
+  await expect(put(hosts, next(), [`yt-dlp@${NEXT}`], { change })).rejects.toThrow("settings");
+  const l = { ...listed(2, { "yt-dlp": ["2026.11.23"], ffmpeg: ["9"] }), orders: { "a.test": 1 } };
+  await put(hosts, l, [], { change });
+  for (const h of hosts) expect([on(h).orders, versionsOn(h)]).toEqual([l.orders, ["2026.11.23"]]);
+});
+
 it("takes a version back with no build, for every core, keeps it out of the lists after, and lets it in again once restored", async () => {
   const hosts = await served();
   const gated = next();
@@ -183,7 +250,7 @@ it("takes a version back with no build, for every core, keeps it out of the list
     gated: [{ ...at("yt-dlp", NEXT), if: { core: "1.0.1" } }],
   };
   await put(hosts, { ...gated, tools: { ...gated.tools, "yt-dlp": tool } }, [`yt-dlp@${NEXT}`], {
-    only: YTDLP,
+    change: update(NEXT),
   });
   expect([versionsOn(hosts[0]), versionsOn(hosts[0], "1.0.1")]).toEqual([
     ["2026.11.23"],
@@ -293,7 +360,7 @@ it.each<{
     case: "is an update of yt-dlp to an older one",
     list: () => listed(2, { "yt-dlp": ["2026.10.26", "2026.11.23"], ffmpeg: ["9"] }),
     made: ["yt-dlp@2026.10.26"],
-    o: { only: { tool: "yt-dlp", version: "2026.10.26" } },
+    o: { change: update("2026.10.26") },
     error: /isn't newer than/,
   },
   {
@@ -332,7 +399,7 @@ it.each<{
   async ({ list = (l) => l, o, made, error }) => {
     const hosts = await served();
     await expect(
-      put(hosts, list(next()), made ?? [`yt-dlp@${NEXT}`], { only: YTDLP, base: 1, ...o }),
+      put(hosts, list(next()), made ?? [`yt-dlp@${NEXT}`], { change: update(NEXT), base: 1, ...o }),
     ).rejects.toThrow(error);
     for (const h of hosts) expect(h.writes).toEqual([]);
   },
@@ -362,19 +429,27 @@ it("gives a host that lost a file the other host's copy, and stops at one whose 
   expect(versionsOn(hosts[0])).toEqual([NEXT, "2026.11.23"]);
 });
 
-it("moves the list to other hosts only when told to, with every file it names, and never while a tool is taken down", async () => {
+it("moves the list to other hosts only when told to, with every file it names and nothing else changed, and never while a tool is taken down", async () => {
   const hosts = await served();
   const moved = fakeHost("https://new.example.test");
   const to = [moved, hosts[1]];
-  const list = { ...next(), hosts: to.map((h) => h.host.url) };
-  const every = [`yt-dlp@${NEXT}`, "yt-dlp@2026.11.23", "ffmpeg@9"];
+  const list = onHosts(
+    listed(2, { "yt-dlp": ["2026.11.23"], ffmpeg: ["9"] }),
+    to.map((h) => h.host.url),
+  );
+  const every = ["yt-dlp@2026.11.23", "ffmpeg@9"];
+  const change = { _tag: "move" } as const;
   for (const { files } of hosts) for (const n of [LIST, SIG]) moved.files.set(n, files.get(n)!);
   await expect(put(to, list, every)).rejects.toThrow("the served list names");
-  const down = { moveHosts: true, takenDown: ["ffmpeg"] };
-  await expect(put(to, list, every, down)).rejects.toThrow("go in two publishes");
+  await expect(put(to, list, every, { change, takenDown: ["ffmpeg"] })).rejects.toThrow(
+    "go in two publishes",
+  );
+  await expect(put(to, { ...list, refused: ["example\\.org"] }, every, { change })).rejects.toThrow(
+    "more than its hosts",
+  );
   expect(to.flatMap((h) => h.writes)).toEqual([]);
-  await put(to, list, every, { moveHosts: true });
-  expect(versionsOn(moved)).toEqual([NEXT, "2026.11.23"]);
+  await put(to, list, every, { change });
+  expect(versionsOn(moved)).toEqual(["2026.11.23"]);
   expect(moved.files.has(name("ffmpeg", "9"))).toBe(true);
 });
 
@@ -388,6 +463,19 @@ it("takes a tool's files off every host, keeps it listed for installed copies, a
     expect(h.files.has(name("ffmpeg", "9"))).toBe(false);
   }
   await expect(takeDown(signing(hosts), ["gallery-dl"])).rejects.toThrow("no served list names it");
+});
+
+it("takes a version back while another tool's files are off every host, as after its takedown is lifted", async () => {
+  const hosts = await served();
+  await put(hosts, next(), [`yt-dlp@${NEXT}`]);
+  await takeDown(signing(hosts), ["ffmpeg"]);
+  const o = { ...signing(hosts), change: (l: Manifest) => withdrawn(l, [`yt-dlp@${NEXT}`]) };
+  await expect(revise(o)).rejects.toThrow("no host serves");
+  await revise({ ...o, urgent: true, lost: true });
+  for (const h of hosts) {
+    expect(versionsOn(h)).toEqual(["2026.11.23"]);
+    expect(on(h).tools["ffmpeg"]).toEqual(next().tools["ffmpeg"]);
+  }
 });
 
 // The maintainer's choice: GitHub carries the everyday traffic, and Arroxy's

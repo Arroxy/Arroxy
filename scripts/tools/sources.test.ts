@@ -6,7 +6,6 @@ import * as path from "node:path";
 import { pathToFileURL } from "node:url";
 import { beforeAll, expect, it, vi } from "vitest";
 import { tempFolder } from "../../packages/dev/src/temp.ts";
-import { publishedParts } from "./published.ts";
 import {
   btbnItems,
   buildsOf,
@@ -14,6 +13,7 @@ import {
   fetchCommit,
   isCopyleft,
   packSource,
+  partsOf,
   type GitItem,
   type SourceItem,
   type SourcePin,
@@ -227,7 +227,7 @@ const pack = (
     recipe: "Arroxy repacks each build with scripts/tools/build.ts.",
     work: tempFolder("work"),
     out,
-    published: publishedParts(published),
+    published: partsOf(published),
     // As the mirror would serve it: the file of that name in `dir`.
     download: async (url, to) => fs.copyFileSync(path.join(dir, path.basename(url)), to),
   });

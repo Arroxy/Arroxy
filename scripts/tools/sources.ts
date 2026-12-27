@@ -28,7 +28,12 @@ import * as zlib from "node:zlib";
 import { type Platform, platforms } from "../../packages/manifest/src/manifest.ts";
 import { packTar } from "../../packages/manifest/src/tar.ts";
 import { inputsName, treeHash } from "./inputs.ts";
-import type { Part as PackedPart, PublishedParts } from "./published.ts";
+import {
+  type Part as PackedPart,
+  type PublishedParts,
+  publishedParts,
+  wayLine,
+} from "./published.ts";
 
 interface Part {
   readonly path: string;
@@ -144,6 +149,14 @@ export interface BuildOf {
  * any GPL, LGPL or MPL, of any version.
  */
 export const isCopyleft = (licence: string) => /GPL|MPL/i.test(licence);
+
+/**
+ * How `packSource` turns what it fetched into a part.  Raise it with a change
+ * after which the same pins should pack to other bytes, such as files that were
+ * left out: parts packed another way are then not taken from a published source
+ * file but fetched and packed anew.
+ */
+const WAY = 1;
 
 /** GitHub takes release files under 2 GiB, so a source file must be smaller. */
 export const MAX_SOURCE_BYTES = 2 ** 31;
@@ -715,6 +728,7 @@ export const packSource = async (
     o.recipe,
     "",
     "The parts",
+    wayLine(WAY),
     "Unpack every part into one folder: a repository's submodules are parts of",
     "their own that unpack into its folder.",
     "",
@@ -740,6 +754,9 @@ export const packSource = async (
   fs.rmSync(stage, { recursive: true, force: true });
   return { name, sha256: await sha256Of(path.join(o.out, name)), size };
 };
+
+/** The parts of the source files `tars` that a new one may take (`published.ts`). */
+export const partsOf = (tars: ReadonlyArray<string>): PublishedParts => publishedParts(tars, WAY);
 
 const execFileAsync = promisify(execFile);
 

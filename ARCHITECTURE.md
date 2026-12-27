@@ -1837,12 +1837,16 @@ A few rules describe features designed but not built yet, such as subscriptions,
   A core puts the ones it takes in their place among `versions` as it reads the manifest (`forCore`), so nothing past that knows of them.
   Why: one manifest serves every release still installed, and holding a version back from all of them until the last one updates would hold back each site it fixes.
   Ruled out: a manifest of its own for each release, which is one more to sign, renew and withdraw from each time.
-- **A new stable yt-dlp or gallery-dl is published with no person in between** (`scripts/tools/update.ts`, run by `.github/workflows/tools.yml`), one tool at a time: it is taken as soon as upstream's signed checksums name it, built, and tested on each system with the real-tool tests of the releases people run, at their own tags, on the very files that go out.
+- **A new stable yt-dlp or gallery-dl is published with no person in between** (`scripts/tools/update.ts`, run by `.github/workflows/tools.yml`): it is taken as soon as upstream's signed checksums name it, built, and tested on each system with the real-tool tests of the releases people run, at their own tags, on the very files that go out.
   Those tests decide who gets it: every release passing gives it to every core, an older one failing gates it to the releases after that one, and the newest failing gives it to no one.
   So does Microsoft Defender flagging a Windows file of a new build (`scripts/defender.ps1`), which holds the version back everywhere, since on Windows it would vanish as it is written.
   An Intel Mac doesn't decide: GitHub's is too slow for the time limits of the releases' tests, so a good version would fail there. What went out is tried on one once a day (`tools-intel.yml`), which only tells.
-  Every other tool changes only in a run started by hand, whose list goes out only when every release passes, since a failure there may be any tool's.
+  Every other tool, and what the manifest holds that is no tool's, changes only in a run started by hand.
   Why: a site's fix waits for no one, and it is an installed release that runs the tool, so main's own tests would miss what breaks there.
+- **A publish changes one thing, one tool or the settings that are no tool's, and such runs go one after another,** each reading the manifest served as its turn comes (`tools.yml`, the group `tools-one`).
+  Why: one that fails, as when an upstream server is down for an hour, holds back no other; a release's failing test says what it can't run, so that alone is gated; and the manifest that goes out is the very one its tests ran on.
+  The price is a wait: a new yt-dlp behind an FFmpeg goes out an hour or so later, though a withdrawal waits for no run.
+  Ruled out: tools built and tested side by side and joined as they are signed, which publishes a manifest no test ran on; one test of them all, and each alone once that fails, which is two ways of publishing for one.
 - **The published manifest is the only record of what is published,** withdrawn versions included (`Manifest.withdrawn`), so taking a version back is one signed list with no build, and nothing later brings it back unasked.
   The pin in `pins.json` is what the repository's tests run on; a publish takes the newest of the pin, the published version and upstream's, so an old pin takes no one back.
   A build made on a manifest that another replaced publishes nothing, so a withdrawal during a publish stands.

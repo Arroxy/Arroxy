@@ -79,6 +79,18 @@ const fetchServed = async (url: string, name: string) => {
   return new Uint8Array(await res.arrayBuffer());
 };
 
+/** Whether the public folder `url` serves `name` at `size`, by its answer alone. */
+export const serves = async (url: string, name: string, size: number): Promise<boolean> => {
+  const res = await send(`${url}/${name}`, {
+    method: "HEAD",
+    redirect: "follow",
+    headers: { "cache-control": "no-cache", "accept-encoding": "identity" },
+  });
+  if (res.status === 404) return false;
+  if (!res.ok) throw await failed(`${url}/${name}`, res);
+  return Number(res.headers.get("content-length")) === size;
+};
+
 /** A host read only through its public folder `url`, as a core reads it. */
 export const servedHost = (url: string): Pick<Host, "url" | "get"> => ({
   url,

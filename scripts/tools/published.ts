@@ -71,9 +71,17 @@ const partsIn = (text: string): ReadonlyArray<Part> => {
   return parts;
 };
 
-/** The parts of `tars`, source files `packSource` wrote, each already checked against the signed list. */
-export const publishedParts = (tars: ReadonlyArray<string>): PublishedParts => {
-  const all = tars.map((tar) => {
+/** The line of SOURCES.txt that says which way its parts were packed. */
+export const wayLine = (way: number) => `Each part is packed the way Arroxy numbers ${way}.`;
+
+/**
+ * The parts of `tars`, source files `packSource` wrote, each already checked
+ * against the signed list; none of a file whose parts were packed another way
+ * than `way`.  A file that doesn't say is from before the ways were numbered,
+ * all of them packed the first.
+ */
+export const publishedParts = (tars: ReadonlyArray<string>, way: number): PublishedParts => {
+  const all = tars.flatMap((tar) => {
     const files = filesIn(tar);
     const at = files.get("SOURCES.txt");
     const text = Buffer.alloc(at?.size ?? 0);
@@ -82,7 +90,11 @@ export const publishedParts = (tars: ReadonlyArray<string>): PublishedParts => {
       fs.readSync(fd, text, 0, at.size, at.start);
       fs.closeSync(fd);
     }
-    return { tar, files, parts: partsIn(text.toString("utf8")) };
+    const said = text.toString("utf8");
+    const packed = Number(
+      /^Each part is packed the way Arroxy numbers (\d+)\.$/m.exec(said)?.[1] ?? 1,
+    );
+    return packed === way ? [{ tar, files, parts: partsIn(said) }] : [];
   });
   const holding = ({ file, what }: Part) =>
     all.find((s) => s.files.has(file) && s.parts.some((p) => p.file === file && p.what === what));

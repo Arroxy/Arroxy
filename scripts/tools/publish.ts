@@ -22,6 +22,8 @@ import {
   type Gated,
   isWithdrawal,
   type Manifest,
+  type Tool,
+  type Version,
 } from "../../packages/manifest/src/manifest.ts";
 import { sign, verify } from "../../packages/manifest/src/sign.ts";
 import {
@@ -98,28 +100,41 @@ const ready = async (o: Signing, some = false) => {
   return { hosts, refusals, served: await published(readable, o.publicKey, log) };
 };
 
+/** Which files of the served list may be off every host. */
+interface Off {
+  readonly takenDown?: ReadonlyArray<string> | undefined; // the tools whose are
+  readonly lost?: boolean | undefined; // any may be
+}
+
 // Writes the list `bytes`, decoded as `list`, over `before`, across all hosts:
 // each file it names that a host lacks, from `made` or another host; a check
 // that each host's public folder serves what it holds, so a list never names a
 // folder that isn't its host; the list, then its signature; last, each file
 // only `before` named goes, so a core never fetches a list whose builds aren't
-// there yet.  Files no list named stay, and `takenDown`'s aren't looked for.
+// there yet.  Files no list named stay, and `takenDown`'s aren't looked for;
+// with `lost`, nor is one `before` named that no host has, which is said.
 const write = async (
   o: Signing,
   bytes: Uint8Array<ArrayBuffer>,
   list: Manifest,
   before: Manifest,
   made: ReadonlyMap<string, string> = new Map(),
-  takenDown: ReadonlyArray<string> = [],
+  { takenDown = [], lost = false }: Off = {},
 ) => {
   const log = o.log ?? (() => {});
-  const files = [...filesOf(list)].filter(([, f]) => !takenDown.includes(f.tool));
   const held = new Map<Host, ReadonlyMap<string, Held>>();
   for (const host of o.hosts) held.set(host, await host.files());
   const isHeld = (host: Host, name: string, f: Listed) => {
     const h = held.get(host)?.get(name);
     return h?.size === f.size && h.sha256 === f.sha256;
   };
+  const old = filesOf(before);
+  const files = [...filesOf(list)].filter(([name, f]) => {
+    if (takenDown.includes(f.tool)) return false;
+    if (!lost || !old.has(name) || o.hosts.some((host) => isHeld(host, name, f))) return true;
+    log(`::warning::no host holds ${name}, which the list goes on naming`);
+    return false;
+  });
   // Found before the first upload, so a file no one has stops it whole.
   const lacking = files.flatMap(([name, f]) => {
     const to = o.hosts.filter((host) => !isHeld(host, name, f));
@@ -156,7 +171,7 @@ const write = async (
   }
   const named = filesOf(list);
   for (const host of o.hosts)
-    for (const name of filesOf(before).keys())
+    for (const name of old.keys())
       if (!named.has(name)) {
         log(`${host.url}: deleting ${name}`);
         await host.remove(name);
@@ -165,30 +180,93 @@ const write = async (
 };
 
 /**
- * Throws unless `after` differs from `before` only as an update of `tool` that
- * no one looked at may: in its sequence, its expiry and `version` of `tool`,
- * newer than every one `before` lists, for every core or gated.  The
- * others it lists are `before`'s, for the same cores; only the place of a gated
- * one (`after`) may change.
+ * The one thing a new list changes: one version of a tool, new, or with `again`,
+ * as only a person asks, also built again under the version it is listed at;
+ * what is no tool's (`settings.ts`); or the hosts that serve it all.  `builds`
+ * holds the version by its tool, and several only when a person names them, as
+ * tools whose takedowns are lifted together, none of which tests can do without.
  */
-export const updatesOnly = (
-  before: Manifest,
-  after: Manifest,
-  { tool, version }: { readonly tool: string; readonly version: string },
-) => {
+export type Change =
+  | {
+      readonly _tag: "tool";
+      readonly builds: { readonly [tool: string]: string };
+      readonly again: boolean;
+    }
+  | { readonly _tag: "settings" }
+  | { readonly _tag: "move" };
+
+/**
+ * Throws unless `after` differs from `before`, besides its sequence and expiry,
+ * only as `change` says.  Of a tool that is `version`, newer than every one
+ * `before` lists, for every core or gated: the others it lists are `before`'s,
+ * for the same cores, and only the place of a gated one (`after`) may change.
+ * With `again` it is any version `before` doesn't list; or a listed one, whose
+ * builds and source alone then change, in its place, for the same cores, though
+ * others may go; or of a tool `before` doesn't name.  Of a move, each file keeps its name and hash.
+ */
+export const changesOnly = (before: Manifest, after: Manifest, change: Change) => {
+  const plain = (l: Manifest) => ({ ...l, sequence: 0, expires: "" });
+  if (change._tag === "settings") {
+    const rest = (l: Manifest) => ({ ...plain(l), refused: 0, orders: 0, consentRegions: 0 });
+    if (!isDeepStrictEqual(rest(before), rest(after)))
+      throw new Error("the new list changes more than the settings that are no tool's");
+    return;
+  }
+  if (change._tag === "move") {
+    const back = (l: Manifest) => plain(onHosts(l, before.hosts));
+    if (!isDeepStrictEqual(back(before), back(after)))
+      throw new Error("the new list changes more than its hosts");
+    return;
+  }
+  const { builds, again } = change;
   const rest = (l: Manifest) => ({
-    ...l,
-    sequence: 0,
-    expires: "",
-    tools: { ...l.tools, [tool]: { ...l.tools[tool], versions: [], gated: [] } },
+    ...plain(l),
+    tools: {
+      ...l.tools,
+      ...Object.fromEntries(
+        Object.keys(builds).map((tool) => [
+          tool,
+          again ? {} : { ...l.tools[tool], versions: [], gated: [] },
+        ]),
+      ),
+    },
   });
   if (!isDeepStrictEqual(rest(before), rest(after)))
-    throw new Error(`the new list changes more than ${tool}'s versions`);
-  const [was, is] = [before.tools[tool], after.tools[tool]];
-  const newest = was && newestOf(everyVersion(was).map((v) => v.version));
-  if (was === undefined || is === undefined || newest === undefined || is.versions.length === 0)
+    throw new Error(`the new list changes more than ${Object.keys(builds).join(", ")}'s versions`);
+  for (const [tool, version] of Object.entries(builds))
+    versionOnly(tool, version, again, before.tools[tool], after.tools[tool]);
+};
+
+// Throws unless `is` differs from `was`, both `tool`, as `changesOnly` says.
+const versionOnly = (
+  tool: string,
+  version: string,
+  again: boolean,
+  was: Tool | undefined,
+  is: Tool | undefined,
+) => {
+  if (is === undefined || is.versions.length === 0 || (was === undefined && !again))
     throw new Error(`the new list names no ${tool}`);
+  if (was === undefined) {
+    if (is.versions.length > 1 || is.gated !== undefined || is.versions[0]!.version !== version)
+      throw new Error(`the new list names more of ${tool} than ${version}`);
+    return;
+  }
   const unplaced = (all: ReadonlyArray<Gated> = []) => all.map(({ after: _after, ...g }) => g);
+  const listed = everyVersion(was).map((v) => v.version);
+  if (again && listed.includes(version)) {
+    const left = everyVersion(is).map((v) => v.version);
+    const but = (t: Tool) => {
+      const blank = <V extends Version>(all: ReadonlyArray<V>) =>
+        all
+          .filter((v) => left.includes(v.version))
+          .map((v) => (v.version === version ? { ...v, platforms: {}, source: 0 } : v));
+      return [blank(t.versions), blank(unplaced(t.gated))];
+    };
+    if (!left.includes(version) || !isDeepStrictEqual(but(was), but(is)))
+      throw new Error(`the new list changes more of ${tool} than the builds of ${version}`);
+    return;
+  }
   const notIn = (all: ReadonlyArray<unknown>) => (v: unknown) =>
     !all.some((w) => isDeepStrictEqual(w, v));
   const added = [
@@ -199,8 +277,39 @@ export const updatesOnly = (
   const [one] = added;
   if (one?.version !== version)
     throw new Error(`the new list adds ${tool} ${one?.version ?? "at no version"}, not ${version}`);
-  if (!(compareVersions(version, newest) > 0))
+  // By hand it is the one main pins, and not every tool's versions tell older
+  // from newer.
+  const newest = newestOf(listed);
+  if (!again && !(newest !== undefined && compareVersions(version, newest) > 0))
     throw new Error(`the new list's ${tool} ${version} isn't newer than ${newest}`);
+};
+
+/** `list` served by `hosts`, each file under its own name. */
+export const onHosts = (list: Manifest, hosts: ReadonlyArray<string>): Manifest => {
+  const moved = <F extends { readonly url: string }>(f: F): F => ({
+    ...f,
+    url: `${hosts[0]}/${fileOf(f.url)}`,
+  });
+  const all = <V extends Version>(versions: ReadonlyArray<V>) =>
+    versions.map((v) => ({
+      ...v,
+      platforms: Object.fromEntries(Object.entries(v.platforms).map(([p, b]) => [p, moved(b)])),
+      ...(v.source === undefined ? {} : { source: moved(v.source) }),
+    }));
+  return {
+    ...list,
+    hosts,
+    tools: Object.fromEntries(
+      Object.entries(list.tools).map(([tool, t]) => [
+        tool,
+        {
+          ...t,
+          versions: all(t.versions),
+          ...(t.gated === undefined ? {} : { gated: all(t.gated) }),
+        },
+      ]),
+    ),
+  };
 };
 
 /**
@@ -211,13 +320,13 @@ export const updatesOnly = (
  * look builds again if there is still a reason to.
  *
  * Refused before anything is written, besides what `ready` refuses: no list
- * served, or hosts other than the served list's unless `moveHosts`, which a
+ * served, or hosts other than the served list's unless `change` is a move, which a
  * tool taken down rules out, since the old hosts' files would stay; a list
  * whose SHA-256 isn't `sha256`, the one tests ran on; one that isn't newer,
  * expires later than a list may, names other hosts or a version withdrawn,
  * forgets a withdrawal, puts a gated version after one it doesn't name, which
  * would lead every core back to it, or names a taken-down tool other than as
- * the served one does; with `only`, one whose change isn't that version alone (`updatesOnly`); and a file
+ * the served one does; one that changes anything but what `change` says (`changesOnly`); and a file
  * that isn't the one the list names.  Then it writes, as `write` says.
  */
 export const publish = async (
@@ -225,8 +334,7 @@ export const publish = async (
     readonly folder: string;
     readonly sha256: string;
     readonly base: number;
-    readonly only?: { readonly tool: string; readonly version: string };
-    readonly moveHosts?: boolean;
+    readonly change: Change;
     readonly takenDown?: ReadonlyArray<string>;
     readonly nowMs?: number;
   },
@@ -239,9 +347,9 @@ export const publish = async (
   if (before === undefined) throw new Error("no host serves a list");
   if (before.sequence !== o.base) return { _tag: "overtaken", by: before.sequence };
   const urls = o.hosts.map((h) => h.url).join();
-  if (before.hosts.join() !== urls && o.moveHosts !== true)
+  if (before.hosts.join() !== urls && o.change._tag !== "move")
     throw new Error(`the served list names ${before.hosts.join(", ")}, not ${urls}`);
-  if (takenDown.length > 0 && o.moveHosts === true)
+  if (takenDown.length > 0 && o.change._tag === "move")
     throw new Error("a takedown and a move to other hosts go in two publishes");
 
   const bytes = new Uint8Array(fs.readFileSync(path.join(o.folder, LIST)));
@@ -269,7 +377,7 @@ export const publish = async (
   for (const tool of takenDown)
     if (!isDeepStrictEqual(list.tools[tool], before.tools[tool]))
       throw new Error(`the new list doesn't name ${tool}, taken down, as the served list did`);
-  if (o.only !== undefined) updatesOnly(before, list, o.only);
+  changesOnly(before, list, o.change);
 
   const made = new Map<string, string>();
   for (const [name, f] of filesOf(list)) {
@@ -281,7 +389,7 @@ export const publish = async (
       throw new Error(`${name} isn't the build the new list names`);
     made.set(name, file);
   }
-  await write(o, bytes, list, before, made, takenDown);
+  await write(o, bytes, list, before, made, { takenDown });
   return { _tag: "published", list };
 };
 
@@ -350,7 +458,9 @@ export const restored = (list: Manifest, what: ReadonlyArray<string>): Manifest 
 /**
  * Publishes the list served now as `change` makes it, with no build: its
  * sequence the next one, good for a full term again.  `takenDown` names the
- * tools whose files are off the hosts.  An `urgent` change, a withdrawal, is
+ * tools whose files are off the hosts; with `lost`, any other's may be too, as
+ * between the end of a takedown and the tool's next build, which must hold up
+ * nothing that takes back.  An `urgent` change, a withdrawal, is
  * written to every host that takes a write, since cores take the newest list any
  * host serves, then throws naming those that didn't: they serve the list before
  * until the next one.  Any other needs every host.
@@ -360,6 +470,7 @@ export const revise = async (
     readonly change: (list: Manifest) => Manifest;
     readonly urgent?: boolean;
     readonly takenDown?: ReadonlyArray<string>;
+    readonly lost?: boolean;
     readonly nowMs?: number;
   },
 ): Promise<Manifest> => {
@@ -373,7 +484,7 @@ export const revise = async (
     expires: new Date(nowMs + LIFE_MS).toISOString(),
   };
   const bytes = new Uint8Array(encodeList(list));
-  await write({ ...o, hosts }, bytes, list, before, new Map(), o.takenDown);
+  await write({ ...o, hosts }, bytes, list, before, new Map(), o);
   if (refusals.length > 0)
     throw new Error(`published on ${hosts.map((h) => h.url).join()} alone: ${refusals.join("; ")}`);
   return list;

@@ -20,6 +20,8 @@ import {
   target,
   testedReleases,
   unpackWindows,
+  withSettings,
+  without,
 } from "./update.ts";
 
 const root = path.resolve(import.meta.dirname, "../..");
@@ -134,14 +136,8 @@ describe("who is given a new version", () => {
     l === undefined ? undefined : forCore(l, core).tools["yt-dlp"]?.versions.map((v) => v.version);
   const said = (o: Record<string, boolean>) => new Map(Object.entries(o));
   // What the workflow does with the list `made` that a build on `before` gives.
-  const place = (
-    before: Manifest,
-    made: Manifest,
-    v: Map<string, boolean>,
-    alone: string | undefined = "yt-dlp",
-  ) => placed(before, proposed(before, made, alone), v);
-  const everything = (before: Manifest, made: Manifest, v: Map<string, boolean>) =>
-    placed(before, proposed(before, made), v);
+  const place = (before: Manifest, made: Manifest, v: Map<string, boolean>, tool = "yt-dlp") =>
+    placed(before, proposed(before, made, tool), v);
   const built = list([NEXT, OLD]);
 
   it("gives it to everyone when every release's tests pass", () => {
@@ -214,30 +210,43 @@ describe("who is given a new version", () => {
     expect(l).toEqual(list([NEXT, OLD], { sequence: 2 }));
   });
 
-  it("gives a list that changes a tool whose stables it doesn't follow only when every release's tests pass, and keeps who has which yt-dlp", () => {
-    const gated = [{ ...at(NEXT), if: { core: "1.0.1" } }];
-    const before = list([], {
-      tools: { "yt-dlp": { versions: [at(OLD)], gated }, ffmpeg: { versions: [at("1")] } },
-    });
-    const main = list([], {
-      tools: {
-        "yt-dlp": { versions: [at(NEXT), at(OLD)] },
-        ffmpeg: { versions: [at("2"), at("1")] },
-      },
-    });
+  it("gives a new FFmpeg, too, only to the releases it works with, and one built again under its version to all or no one", () => {
+    // No order can be told from these.
+    const [WAS, IS] = ["9.1-7-gb19b76de55-signed-jf8.1.3-2", "9.1-12-g0123456789-signed-jf8.1.4"];
+    const before = list([], { tools: { ffmpeg: { versions: [at(WAS)] } } });
+    const made = (version: string, size = 1) => {
+      const { platforms, ...v } = at(version);
+      const sized = { "linux-x64": { ...platforms["linux-x64"], size } };
+      return list([], { tools: { ffmpeg: { versions: [{ ...v, platforms: sized }] } } });
+    };
+    const lead = (l: Manifest | undefined, core: string) =>
+      l && forCore(l, core).tools["ffmpeg"]?.versions[0]?.version;
     const fails = said({ "1.0.0": false, "1.0.1": true });
-    expect(everything(before, main, fails)).toBeUndefined();
-    const l = everything(before, main, said({ "1.0.0": true, "1.0.1": true }));
-    expect([seen(l, "1.0.0"), seen(l, "1.0.1")]).toEqual([[OLD], [NEXT, OLD]]);
-    expect(l?.tools["ffmpeg"]?.versions[0]?.version).toBe("2");
-    // A changed build of it is no more for 1.0.0 than it was, though another
-    // tool's change goes out beside it.
-    const again = { ...main.tools, "yt-dlp": { versions: [at(`${NEXT}-2`), at(OLD)] } };
-    const changed = everything(
-      before,
-      { ...main, tools: again },
-      said({ "1.0.0": true, "1.0.1": true }),
-    );
+    const l = place(before, made(IS), fails, "ffmpeg");
+    expect([lead(l, "1.0.0"), lead(l, "1.0.1")]).toEqual([WAS, IS]);
+    expect(place(before, made(WAS, 2), fails, "ffmpeg")).toBeUndefined();
+    const again = place(before, made(WAS, 2), said({ "1.0.0": true }), "ffmpeg");
+    expect(again?.tools["ffmpeg"]).toEqual(made(WAS, 2).tools["ffmpeg"]);
+  });
+
+  it("lists a tool whose files are gone from the hosts with what was built for it alone, as a lifted takedown needs", () => {
+    const gated = [{ ...at(NEXT), if: { core: "1.0.1" } }];
+    const before = list([], { tools: { "yt-dlp": { versions: [at(OLD)], gated } } });
+    const NEWER = "2027.01.02";
+    const versions = (gone: ReadonlyArray<string>, made: string) => {
+      const l = proposed(without(before, "yt-dlp", gone), list([made]), "yt-dlp");
+      return [seen(l, "1.0.0"), seen(l, "1.0.1")];
+    };
+    expect(versions([OLD, NEXT], NEWER)).toEqual([[NEWER], [NEWER]]);
+    expect(versions([NEXT], OLD)).toEqual([[OLD], [OLD]]);
+  });
+
+  it("gives a changed build of a gated version to those it is for, and no more, whatever its tests say", () => {
+    const gated = [{ ...at(NEXT), if: { core: "1.0.1" } }];
+    const before = list([], { tools: { "yt-dlp": { versions: [at(OLD)], gated } } });
+    const build = (n: number) =>
+      list([], { tools: { "yt-dlp": { versions: [at(`${NEXT}-${n}`), at(OLD)] } } });
+    const changed = place(before, build(2), said({ "1.0.0": true, "1.0.1": true }));
     expect([seen(changed, "1.0.0"), seen(changed, "1.0.1")]).toEqual([
       [OLD],
       [`${NEXT}-2`, NEXT, OLD],
@@ -245,16 +254,22 @@ describe("who is given a new version", () => {
     // One that then fails with a release between is for those after it, which
     // takes nothing from the others, and one that fails with 1.0.0 alone, which
     // didn't get it, is for no more than before.
-    const build = (n: number) =>
-      list([], { tools: { "yt-dlp": { versions: [at(`${NEXT}-${n}`), at(OLD)] } } });
     const some = place(before, build(2), said({ "1.0.0": true, "1.1.0": false, "1.2.0": true }))!;
     const next = place(some, build(3), said({ "1.0.0": true, "1.1.0": true, "1.2.0": true }));
     expect([seen(next, "1.0.1"), seen(next, "1.2.0")?.[0]]).toEqual([[NEXT, OLD], `${NEXT}-3`]);
     const none = place(some, build(3), said({ "1.0.0": false, "1.1.0": true, "1.2.0": true }));
     expect(seen(none, "1.1.0")).toEqual([NEXT, OLD]);
-    // A new yt-dlp beside it can't take the blame either.
-    const plain = { ...before, tools: { ...before.tools, "yt-dlp": { versions: [at(OLD)] } } };
-    expect(everything(plain, main, fails)).toBeUndefined();
+  });
+
+  it("takes main's settings with every tool as it was, and refuses them when a place to ask in is missing", () => {
+    const main = {
+      refused: ["example\\.org"],
+      orders: { "a.test": 1 },
+      consentRegions: ["BR", "JP"],
+    };
+    const before = list([OLD], { consentRegions: ["BR"] });
+    expect(withSettings(before, main)).toEqual({ ...before, ...main });
+    expect(() => withSettings(before, { ...main, consentRegions: ["JP"] })).toThrow("asks in BR");
   });
 });
 

@@ -86,7 +86,6 @@ import {
   decodeList,
   encodeList,
   isHost,
-  isRegion,
   type Platform,
   platforms,
   type Manifest,
@@ -104,15 +103,15 @@ import {
   withdrawnIn,
   withPrevious,
 } from "./previous.ts";
-import { type PublishedParts, publishedParts } from "./published.ts";
-import { ordersOf } from "./orders.ts";
-import { refusedPatterns } from "./refused.ts";
+import type { PublishedParts } from "./published.ts";
+import { mainSettings } from "./settings.ts";
 import {
   buildsOf,
   checkParts,
   isCopyleft,
   packSource,
   partOf,
+  partsOf,
   type SourceOf,
   type Sources,
   sourceName,
@@ -268,7 +267,7 @@ const partsServed = new Map<string, PublishedParts>();
 const published = (tool: string): PublishedParts => {
   const known = partsServed.get(tool);
   if (known !== undefined) return known;
-  const parts = publishedParts(
+  const parts = partsOf(
     args.previous === undefined ? [] : servedSources(path.resolve(args.previous), publicKey, tool),
   );
   partsServed.set(tool, parts);
@@ -573,19 +572,7 @@ const built: Record<string, { versions: Array<Version>; licence?: string }> = Ob
   }),
 );
 
-// The places beyond the core's own where it asks before it reports, which
-// only ever grows: every list carries them all (`consentAddingOnly`).
-const consentRegions: ReadonlyArray<string> = JSON.parse(
-  fs.readFileSync(path.join(import.meta.dirname, "consent-regions.json"), "utf8"),
-);
-// A code a core would skip when it reads the list never reaches a signature.
-const unreadable = consentRegions.filter(
-  (r) => !isRegion(r) || consentRegions.indexOf(r) !== consentRegions.lastIndexOf(r),
-);
-if (unreadable.length > 0) {
-  console.error(`consent-regions.json: not two capitals each, once: ${unreadable.join(", ")}`);
-  process.exit(1);
-}
+const settings = mainSettings();
 const withdrawn =
   args.previous === undefined ? [] : withdrawnIn(path.resolve(args.previous), publicKey);
 const now = Date.now();
@@ -606,12 +593,17 @@ const manifest: Manifest = {
           out,
           baseUrl,
         }),
-  refused: refusedPatterns(),
-  orders: ordersOf(),
-  consentRegions:
-    args.previous === undefined
-      ? consentRegions
-      : consentAddingOnly(path.resolve(args.previous), publicKey, consentRegions),
+  ...settings,
+  // Which only ever grows: every list carries them all.
+  ...(args.previous === undefined
+    ? {}
+    : {
+        consentRegions: consentAddingOnly(
+          path.resolve(args.previous),
+          publicKey,
+          settings.consentRegions,
+        ),
+      }),
   ...(withdrawn.length === 0 ? {} : { withdrawn }),
 };
 const bytes = encodeList(manifest);

@@ -3,10 +3,10 @@
 // `.github/workflows/tools.yml`, one command for each, in the order it runs
 // them.  Only `sign` sees a key.
 //
-//   look     what there is to do: a newer stable to build, or a list to renew
-//            because it expires soon or a host serves another one
+//   look     what there is to do: runs to start, or this run's own change, or a
+//            list to renew because it expires soon or a host serves another one
 //   build    the builds, and the list to publish if every release passes, on
-//            the list served now (`proposed`)
+//            the list served now
 //   cache    a tools cache for this computer of what that list gives a release,
 //            for that release's own real-tool tests (ARROXY_DEV_TOOLS)
 //   unpack   the Windows files of the new builds, for Microsoft Defender's scan
@@ -26,17 +26,25 @@
 // takes the newest of that one, the served one and upstream's, never one
 // withdrawn, so an old pin takes no one back (`target`).
 //
-// A run updates one tool, so that a release's failing test says which one it
-// can't run.  With more than one thing to do, a look takes one by lot, so that
-// one that fails every time, such as a release its author didn't sign, keeps
-// neither the other tool nor the list's renewal waiting for long.
+// A run changes one thing, so that one that fails holds back no other, and a
+// release's failing test says what it can't run.  Such runs go one after another
+// (the workflow's group `tools-one`), and each reads the served list only as its
+// turn comes, so the list that goes out is the very one its tests ran on.
 //
-// What a run is asked for is `WHAT`: `newest` (one of `UPDATED` alone, everything
-// else as the served list has it), `everything` (each tool as the pins have it, with
-// main's order of downloaders, refused sites and consent places), `withdraw`,
-// `block`, `restore`, `takedown` or `served` (what is out is tested, and
-// nothing changes); `look` turns `newest` into `renew` when it takes the list's
-// renewal.
+// What a run is asked for is `WHAT`.  Two only start others: `newest`, one for
+// each of `UPDATED` upstream has a newer stable of, and `everything`, one for
+// each tool as the pins have it and one for the settings.  Three make one
+// change, a `Change`: `tool` (`TOOL`, one of the pins', or several, with commas
+// between, for takedowns lifted together), `settings` (main's
+// refused sites, order of downloaders and consent places) and `move` (`HOSTS`).
+// The rest build nothing: `withdraw`, `block`, `restore`, `takedown`, and
+// `renew`, which `look` turns `newest` into; or `served` (what is out is tested,
+// and nothing changes).
+//
+// `ASKED` says for whom: `hour`, by the hourly look, may only bring a newer
+// version; `hand` also builds a listed version again, and publishes only from
+// main's newest commit, so that a run started again, or one that waited long,
+// brings nothing old back.
 
 import { execFileSync, spawn } from "node:child_process";
 import * as crypto from "node:crypto";
@@ -47,6 +55,7 @@ import { pathToFileURL } from "node:url";
 import { isDeepStrictEqual, parseArgs } from "node:util";
 import {
   decodeList,
+  droppedPlaces,
   encodeList,
   everyVersion,
   forCore,
@@ -58,10 +67,13 @@ import {
 } from "../../packages/manifest/src/manifest.ts";
 import { generateKeys, sign as signBytes } from "../../packages/manifest/src/sign.ts";
 import { unpackTarBr } from "../../packages/manifest/src/tar.ts";
-import { LIST, servedHost, SIG } from "./hosts.ts";
+import { LIST, servedHost, serves, SIG } from "./hosts.ts";
 import {
   blocked,
+  type Change,
   filesOf,
+  LIFE_MS,
+  onHosts,
   publish,
   restored,
   revise,
@@ -70,6 +82,7 @@ import {
   withdrawn,
 } from "./publish.ts";
 import { type Carried, fetchCarried, KEY, readShipped } from "./shipped.ts";
+import { mainSettings, type Settings } from "./settings.ts";
 import type { Sources } from "./sources.ts";
 import { compareVersions, newestOf, upstreamOf } from "./versions.ts";
 import * as galleryDl from "./gallerydl.ts";
@@ -101,12 +114,14 @@ const DAY_MS = 86_400_000;
 export const RENEW_MS = 15 * DAY_MS;
 /** The longest a hold may last, so one forgotten can't stop updates for good. */
 export const HOLD_MS = 2 * DAY_MS;
+/** A list with less left than this is renewed though a run is at work on it. */
+const URGENT_MS = 5 * DAY_MS;
 
 const here = (name: string) => path.join(import.meta.dirname, name);
 const json = <T>(file: string) => JSON.parse(fs.readFileSync(file, "utf8")) as T;
 const sha256 = (bytes: Uint8Array) => crypto.createHash("sha256").update(bytes).digest("hex");
 type Pins = { readonly [tool: string]: UpstreamPin };
-/** The version to build of each tool a run updates. */
+/** The version to build of the tool a run updates; none for another change. */
 type Builds = Readonly<Record<string, string>>;
 
 /** The version of `tool` a list published now should lead with: the newest known, but never one withdrawn. */
@@ -130,9 +145,15 @@ export const isHeld = (hold: string | undefined, nowMs: number): boolean => {
   return nowMs < until;
 };
 
-/** Whether `version` is newer than every one of `tool` `list` names. */
+/**
+ * Whether `version` is newer than every one of `tool` `list` names.  Only
+ * versions of `UPDATED`'s tools can be told older from newer: another tool's is
+ * new when the list doesn't name it, since main pins what it means.
+ */
 export const isNew = (list: Manifest, tool: string, version: string): boolean =>
-  everyVersion(list.tools[tool]!).every((v) => compareVersions(version, v.version) > 0);
+  everyVersion(list.tools[tool]!).every((v) =>
+    UPDATED[tool] === undefined ? v.version !== version : compareVersions(version, v.version) > 0,
+  );
 
 /**
  * Why to sign the served list again as it is, in words for the run's log; none
@@ -173,11 +194,15 @@ const updated = (tool: string, before: Manifest, is: Tool): Pick<Tool, "versions
   const inPlace = <V extends Version>(all: ReadonlyArray<V>) =>
     all.map((v) => (v.version === next.version ? { ...v, ...next } : v));
   const under = is.versions[1]?.version ?? "0";
+  // Still newer than what every core falls back to: the one that led is, and
+  // one that came after a version for every core isn't.
+  const isOver = (g: Gated) =>
+    UPDATED[tool] === undefined ? g.after === undefined : compareVersions(g.version, under) > 0;
   const [versions, gated] = isNew(before, tool, next.version)
     ? [
         is.versions,
         (was.gated ?? [])
-          .filter((g) => compareVersions(g.version, under) > 0)
+          .filter(isOver)
           .slice(0, 1)
           .map((g) => ({ ...g, after: next.version })),
       ]
@@ -186,42 +211,69 @@ const updated = (tool: string, before: Manifest, is: Tool): Pick<Tool, "versions
 };
 
 /**
- * The list to test, and to publish if every release passes: `built`, which
- * `build.ts` made on `before`, with every version `before` gates still gated.
- * With `alone`, only that tool's new version is taken from `built`: anything
- * else main has changed since waits for a run asked for it.  A version `before`
- * already lists takes its new builds in its place, for the same cores; a changed
- * build of a gated one leads for the cores that one is for; any other new one
- * leads for all, the gated one before it stays listed to fall back to while it
- * is newer than what every core falls back to.
+ * The list to test, and to publish if every release passes: `before` with
+ * `tool` as `built`, which `build.ts` made on it, has it; anything else main has
+ * changed since waits for a run of its own.  Every version `before` gates stays
+ * gated.  A version `before` already lists takes its new builds in its place,
+ * for the same cores; a changed build of a gated one leads for the cores that
+ * one is for; any other new one leads for all, the gated one before it stays
+ * listed to fall back to while it is newer than what every core falls back to.
  */
-export const proposed = (before: Manifest, built: Manifest, alone?: string): Manifest => {
-  const tools = Object.fromEntries(
-    (alone === undefined ? Object.keys(UPDATED) : [alone])
-      .filter((tool) => built.tools[tool] !== undefined && before.tools[tool] !== undefined)
-      .map((tool) => {
-        const { gated: _, ...rest } = (alone === undefined ? built : before).tools[tool]!;
-        return [tool, { ...rest, ...updated(tool, before, built.tools[tool]!) }];
-      }),
-  );
-  return alone === undefined
-    ? { ...built, tools: { ...built.tools, ...tools } }
-    : {
-        ...before,
-        sequence: built.sequence,
-        expires: built.expires,
-        tools: { ...before.tools, ...tools },
-      };
+export const proposed = (before: Manifest, built: Manifest, tool: string): Manifest => {
+  const { gated: _, ...is } = built.tools[tool]!;
+  const next = before.tools[tool] === undefined ? is : { ...is, ...updated(tool, before, is) };
+  return {
+    ...before,
+    sequence: built.sequence,
+    expires: built.expires,
+    tools: { ...before.tools, [tool]: next },
+  };
 };
+
+/**
+ * `list` without the versions of `tool` that `gone` names, whose files no host
+ * has any more; without the tool, when it leaves none that every core may run.
+ */
+export const without = (list: Manifest, tool: string, gone: ReadonlyArray<string>): Manifest => {
+  const { [tool]: was, ...others } = list.tools;
+  if (was === undefined || gone.length === 0) return list;
+  const { gated = [], ...rest } = was;
+  const versions = was.versions.filter((v) => !gone.includes(v.version));
+  if (versions.length === 0) return { ...list, tools: others };
+  const left = gated
+    .filter((g) => !gone.includes(g.version))
+    .map(({ after, ...g }) => (after === undefined || gone.includes(after) ? g : { ...g, after }));
+  return {
+    ...list,
+    tools: {
+      ...others,
+      [tool]: { ...rest, versions, ...(left.length === 0 ? {} : { gated: left }) },
+    },
+  };
+};
+
+/** `before` with main's settings; throws when they leave out a place it asks in. */
+export const withSettings = (before: Manifest, main: Settings): Manifest => {
+  const left = droppedPlaces(before.consentRegions, main.consentRegions);
+  if (left.length > 0)
+    throw new Error(`the served list asks in ${left.join(", ")}, which main's settings leave out`);
+  return { ...before, ...main };
+};
+
+// `after` as the list that follows `before` at `nowMs`.
+const following = (before: Manifest, after: Manifest, nowMs: number): Manifest => ({
+  ...after,
+  sequence: Math.max(Math.floor(nowMs / 1000), before.sequence + 1),
+  expires: new Date(nowMs + LIFE_MS).toISOString(),
+});
 
 /** What a release's tests said of the new version, on every system: absent for no verdict. */
 export type Verdicts = ReadonlyMap<string, boolean>;
 
 /**
  * `next`, a list `proposed` made on `before`, as the tests of each release
- * allow it, `verdicts` by release: as it is when all pass.  A new version of one
- * of `UPDATED` that fails with an older release, when it is all that `next`
- * changes, is gated to the first release on which it and every later one passes,
+ * allow it, `verdicts` by release: as it is when all pass.  A tool's new version
+ * that fails with an older release, when it is all that `next` changes, is gated to the first release on which it and every later one passes,
  * and `versions` stays as `before` has it.  Answers undefined when no one may be given `next`:
  * the newest release fails, or an older one does and something other than
  * that one new version may be why.
@@ -240,8 +292,7 @@ export const placed = (
     (t) => !isDeepStrictEqual(before.tools[t], next.tools[t]),
   );
   const was = tool === undefined ? undefined : before.tools[tool];
-  if (tool === undefined || others.length > 0 || was === undefined || UPDATED[tool] === undefined)
-    return undefined;
+  if (tool === undefined || others.length > 0 || was === undefined) return undefined;
   const { versions, gated: held = [] } = next.tools[tool]!;
   const already = held.find((v) => isNew(before, tool, v.version));
   const version = already ?? versions[0]!;
@@ -288,40 +339,66 @@ const download = async (list: Manifest, name: string, want: string) => {
   return undefined;
 };
 
+// The names of `files` that none of `hosts` serves; throws when one doesn't
+// answer, which says nothing.
+const lacking = async (
+  hosts: ReadonlyArray<string>,
+  files: ReturnType<typeof filesOf>,
+): Promise<ReadonlySet<string>> => {
+  const missing = await Promise.all(
+    [...files].map(async ([name, f]) => {
+      const held = await Promise.all(hosts.map((h) => serves(h, name, f.size)));
+      return held.includes(true) ? [] : [name];
+    }),
+  );
+  return new Set(missing.flat());
+};
+const filesOfTool = (list: Manifest, tool: string) =>
+  new Map([...filesOf(list)].filter(([, f]) => f.tool === tool));
+const filesIn = (v: Version) =>
+  [...Object.values(v.platforms), ...(v.source === undefined ? [] : [v.source])].map((f) =>
+    path.posix.basename(new URL(f.url).pathname),
+  );
+
 /**
- * Builds the list to test (`proposed`) and the builds no host serves yet into
- * `out`, over `carried`, the list served now, and answers the list's SHA-256.
- * `builds` are the versions to build of `UPDATED`'s tools: with `newest` one, and
- * every other tool stays as listed; with `everything` all, beside the pins.
+ * Builds the list to test (`proposed`), with each tool of `builds` at its
+ * version, and the builds no host serves yet, into `out`, over `carried`, the
+ * list served now.  An older version of such a tool whose files no host has any
+ * more, as after a takedown is lifted, goes from the list.
  */
 const build = async (o: {
-  readonly what: "newest" | "everything";
   readonly builds: Builds;
   readonly carried: Carried;
   readonly publicKey: string;
   readonly out: string;
-  readonly pull: string;
-  readonly hosts: ReadonlyArray<string>; // to move the list to; none to stay
-}) => {
+}): Promise<Manifest> => {
+  const { builds } = o;
   const { list } = o.carried;
-  const hosts = o.hosts.length === 0 ? list.hosts : o.hosts;
+  const tools = Object.keys(builds);
   const work = fs.mkdtempSync(path.join(os.tmpdir(), "tools-update-"));
   const pins = json<Pins>(here("pins.json"));
   const sources = json<Sources>(here("sources.json"));
-  const alone = o.what === "newest";
-  const asListed = alone ? Object.keys(list.tools).filter((t) => o.builds[t] === undefined) : [];
-  const made = await Promise.all(
-    Object.entries(o.builds).map(async ([tool, version]) => {
-      const [pin, source] = [pins[tool]!, sources[tool]!];
+  const files = new Map([...filesOf(list)].filter(([, f]) => tools.includes(f.tool)));
+  const missing = await lacking(list.hosts, files);
+  const gone = Object.fromEntries(
+    Object.entries(builds).map(([tool, version]) => [
+      tool,
+      everyVersion(list.tools[tool] ?? { versions: [] })
+        .filter((v) => v.version !== version && filesIn(v).some((name) => missing.has(name)))
+        .map((v) => v.version),
+    ]),
+  );
+  const pulled = Object.entries(gone).flatMap(([tool, all]) => all.map((v) => `${tool}@${v}`));
+  const releases = await Promise.all(
+    Object.entries(builds).map(async ([tool, version]) => {
+      const [pin, source] = [pins[tool]!, sources[tool]];
       const release =
         version === pin.version
           ? { pin, source }
-          : await UPDATED[tool]!.releaseOf(version, pin, source);
+          : await UPDATED[tool]!.releaseOf(version, pin, source!);
       return [tool, release] as const;
     }),
   );
-  const each = (part: "pin" | "source") =>
-    Object.fromEntries(made.map(([tool, release]) => [tool, release[part]]));
   const at = (name: string, value: unknown) => {
     fs.writeFileSync(
       path.join(work, name),
@@ -333,13 +410,13 @@ const build = async (o: {
   fs.mkdirSync(previous);
   fs.writeFileSync(path.join(previous, LIST), o.carried.bytes);
   fs.writeFileSync(path.join(previous, SIG), o.carried.sig);
-  for (const [name, f] of filesOf(list)) {
-    if (asListed.includes(f.tool)) continue;
+  for (const [name, f] of files) {
+    if (missing.has(name)) continue;
     const bytes = await download(list, name, f.sha256);
     if (bytes === undefined) console.error(`no host serves ${name} intact`);
     else fs.writeFileSync(path.join(previous, name), bytes);
   }
-  fs.mkdirSync(o.out, { recursive: true });
+  const others = Object.keys(list.tools).filter((t) => !tools.includes(t));
   await new Promise<void>((resolve, reject) =>
     spawn(
       process.execPath,
@@ -349,19 +426,24 @@ const build = async (o: {
         "--public-key",
         at("key.pub", o.publicKey),
         "--pins",
-        at("pins.json", { ...(alone ? {} : pins), ...each("pin") }),
+        at("pins.json", Object.fromEntries(releases.map(([tool, r]) => [tool, r.pin]))),
         "--sources",
-        at("sources.json", { ...(alone ? {} : sources), ...each("source") }),
+        at(
+          "sources.json",
+          Object.fromEntries(
+            releases.flatMap(([tool, r]) => (r.source === undefined ? [] : [[tool, r.source]])),
+          ),
+        ),
         "--out",
         o.out,
         "--base-url",
-        hosts[0]!,
+        list.hosts[0]!,
         "--hosts",
-        hosts.join(),
+        list.hosts.join(),
         "--previous",
         previous,
-        ...(asListed.length === 0 ? [] : ["--as-listed", asListed.join()]),
-        ...(o.pull === "" ? [] : ["--pull", o.pull]),
+        ...(others.length === 0 ? [] : ["--as-listed", others.join()]),
+        ...(pulled.length === 0 ? [] : ["--pull", pulled.join()]),
       ],
       {
         stdio: "inherit",
@@ -375,23 +457,12 @@ const build = async (o: {
         code === 0 ? resolve() : reject(new Error(`build.ts failed: exit ${code}`)),
       ),
   );
-  for (const [name, f] of filesOf(list)) {
-    const file = path.join(o.out, name);
-    // Those a host serves already need no carrying from job to job; other hosts
-    // hold none of them.
-    if (o.hosts.length === 0) {
-      if (fs.existsSync(path.join(previous, name))) fs.rmSync(file, { force: true });
-    } else if (!fs.existsSync(file)) {
-      const bytes = await download(list, name, f.sha256);
-      if (bytes !== undefined) fs.writeFileSync(file, bytes);
-    }
-  }
+  // Those a host serves already need no carrying from job to job.
+  for (const name of fs.readdirSync(previous))
+    if (name !== LIST) fs.rmSync(path.join(o.out, name), { force: true });
   fs.rmSync(work, { recursive: true, force: true });
-  const bytes = encodeList(
-    proposed(list, listIn(o.out), alone ? Object.keys(o.builds)[0] : undefined),
-  );
-  fs.writeFileSync(path.join(o.out, LIST), bytes);
-  return sha256(bytes);
+  const built = listIn(o.out);
+  return tools.reduce((l, tool) => proposed(without(l, tool, gone[tool]!), built, tool), list);
 };
 
 const listIn = (folder: string): Manifest => {
@@ -451,14 +522,16 @@ const cache = async (
       console.error(`Arroxy ${release} gets ${tool} ${version}, not the ${built} built`);
       continue;
     }
-    const b = platforms[platform]!;
+    const says = UPDATED[tool]?.says;
+    const b = platforms[platform];
+    if (says === undefined || b === undefined) continue;
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "tool-version-"));
     await unpackTarBr(path.join(out, path.posix.basename(b.url)), dir);
-    const [file, ...args] = UPDATED[tool]!.says;
-    const says = execFileSync(path.join(dir, b.files[file]!), args, { encoding: "utf8" }).trim();
+    const [file, ...args] = says;
+    const said = execFileSync(path.join(dir, b.files[file]!), args, { encoding: "utf8" }).trim();
     fs.rmSync(dir, { recursive: true, force: true });
-    if (says !== upstreamOf(version))
-      throw new Error(`the build listed as ${tool} ${version} says it is ${says}`);
+    if (said !== upstreamOf(version))
+      throw new Error(`the build listed as ${tool} ${version} says it is ${said}`);
   }
 };
 
@@ -513,16 +586,18 @@ export const readBy = async (release: string, before: Uint8Array, after: Uint8Ar
 
 // ---- GitHub, for the steps' own questions.
 
-const api = async (at: string) => {
+const api = async (at: string, post?: unknown) => {
   const token = process.env["GITHUB_TOKEN"];
   const res = await fetch(`https://api.github.com/repos/${need("GITHUB_REPOSITORY")}${at}`, {
     headers: {
       accept: "application/vnd.github+json",
       ...(token === undefined ? {} : { authorization: `Bearer ${token}` }),
     },
+    signal: AbortSignal.timeout(60_000),
+    ...(post === undefined ? {} : { method: "POST", body: JSON.stringify(post) }),
   });
   if (!res.ok) throw new Error(`GitHub ${at}: HTTP ${res.status}`);
-  return (await res.json()) as unknown;
+  return res.status === 204 ? undefined : ((await res.json()) as unknown);
 };
 
 /**
@@ -550,24 +625,22 @@ const publishedReleases = async () =>
 const refusalOf = (tool: string, version: string, release: string) =>
   `refused-${tool}-${version}-on-${release}`;
 
-// Another run of this workflow started before this one that may still publish:
-// one older than three hours waits for a runner GitHub doesn't have, and a new
-// run may get one first.
-const goingRun = async (nowMs: number) => {
-  const runs = (await api("/actions/workflows/tools.yml/runs?per_page=30")) as {
+// The titles of this workflow's runs that wait or work, but this one: the
+// workflow's `run-name`, `tools: <what> <tool>`.
+const goingRuns = async (): Promise<ReadonlyArray<string>> => {
+  const { workflow_runs } = (await api("/actions/workflows/tools.yml/runs?per_page=50")) as {
     readonly workflow_runs: ReadonlyArray<{
       readonly id: number;
       readonly status: string;
-      readonly created_at: string;
+      readonly display_title: string;
     }>;
   };
-  return runs.workflow_runs.find(
-    (r) =>
-      r.id < Number(need("GITHUB_RUN_ID")) &&
-      r.status !== "completed" &&
-      nowMs - Date.parse(r.created_at) < 3 * 3_600_000,
-  )?.id;
+  return workflow_runs
+    .filter((r) => r.status !== "completed" && r.id !== Number(need("GITHUB_RUN_ID")))
+    .map((r) => r.display_title.trim());
 };
+/** The title `tools.yml` gives a run that makes one change. */
+const titleOf = (what: string, tool = "") => `tools: ${what} ${tool}`.trim();
 
 const need = (name: string) => {
   const v = process.env[name];
@@ -580,21 +653,30 @@ const output = (values: Readonly<Record<string, string>>) => {
   if (process.env["GITHUB_OUTPUT"] !== undefined)
     fs.appendFileSync(process.env["GITHUB_OUTPUT"], lines.join(""));
 };
-// The hosts HOSTS moves the list to, in order: with every tool built, never by
-// an update of one.
-const movedTo = (what: string): ReadonlyArray<string> => {
-  const hosts = process.env["HOSTS"] ?? "";
-  if (hosts !== "" && what !== "everything") throw new Error("HOSTS goes with everything");
-  return hosts === "" ? [] : hosts.split(",");
+// What a run that changes one thing is asked to change, but a tool's version.
+const changeAsked = (): "tool" | "settings" | "move" => {
+  const what = need("WHAT");
+  if (what !== "tool" && what !== "settings" && what !== "move")
+    throw new Error(`${what} makes no change of its own`);
+  return what;
+};
+const byHand = (): boolean => {
+  const asked = need("ASKED");
+  if (asked !== "hour" && asked !== "hand") throw new Error(`ASKED is ${asked}`);
+  return asked === "hand";
 };
 // What `look` found to build, for the jobs after it.
 const buildsAsked = (): Builds => {
   const builds = JSON.parse(need("BUILDS")) as Builds;
-  const tools = Object.keys(builds);
-  if (tools.length === 0 || !tools.every((t) => Object.hasOwn(UPDATED, t)))
-    throw new Error(`BUILDS names no tool to update: ${need("BUILDS")}`);
-  if (need("WHAT") === "newest" && tools.length > 1) throw new Error("newest updates one tool");
+  const count = Object.keys(builds).length;
+  if (changeAsked() === "tool" ? count === 0 || (count > 1 && !byHand()) : count > 0)
+    throw new Error(`BUILDS isn't what ${need("WHAT")} builds: ${need("BUILDS")}`);
   return builds;
+};
+const toolAsked = (): readonly [tool: string, version: string] => {
+  const [one] = Object.entries(buildsAsked());
+  if (one === undefined) throw new Error("BUILDS names no tool");
+  return one;
 };
 const named = (builds: Builds) =>
   Object.entries(builds)
@@ -603,24 +685,70 @@ const named = (builds: Builds) =>
 const versionsAsked = () => need("VERSIONS").split(",");
 // Read strictly: a file that doesn't parse as the tools' names would otherwise
 // turn every takedown off.
-const takenDownTools = (): ReadonlyArray<string> => {
-  const { tools } = json<{ readonly tools?: unknown }>(here("taken-down.json"));
+const takenDownIn = (text: string): ReadonlyArray<string> => {
+  const { tools } = JSON.parse(text) as { readonly tools?: unknown };
   if (!Array.isArray(tools) || !tools.every((t) => typeof t === "string"))
     throw new Error('taken-down.json must be {"tools": [<tool>, …]}');
   return tools as ReadonlyArray<string>;
+};
+// The tools main says are taken down now, not at this run's commit, which may
+// be hours old.  What takes back goes on by its own commit's when GitHub
+// doesn't answer: nothing may stop it.
+const takenDownTools = async (urgent = false): Promise<ReadonlyArray<string>> => {
+  try {
+    const { content } = (await api("/contents/scripts/tools/taken-down.json?ref=main")) as {
+      readonly content: string;
+    };
+    return takenDownIn(Buffer.from(content, "base64").toString("utf8"));
+  } catch (e) {
+    if (!urgent) throw e;
+    console.error(`taken-down.json as this run has it: ${e instanceof Error ? e.message : e}`);
+    return takenDownIn(fs.readFileSync(here("taken-down.json"), "utf8"));
+  }
+};
+// Why nothing may be published now, if so.
+const heldNow = (nowMs: number) => {
+  const hold = process.env["TOOLS_HOLD"];
+  return isHeld(hold, nowMs) ? `publishing is held until ${hold}` : undefined;
+};
+/**
+ * Throws in a run asked for by hand unless it runs main's newest commit: an
+ * older one, as of a run started again, would bring back the builds or the
+ * settings main had then.
+ */
+const onMainsTip = async () => {
+  if (!byHand()) return;
+  const { sha } = (await api("/commits/main")) as { readonly sha: string };
+  if (sha !== need("GITHUB_SHA"))
+    throw new Error(`main is at ${sha} by now, not at ${need("GITHUB_SHA")}: start a new run`);
+};
+// The version a run of `tool` builds.
+const versionOf = async (list: Manifest, tool: string, pins: Pins): Promise<string> => {
+  const pinned = pins[tool]?.version;
+  if (pinned === undefined) throw new Error(`pins.json pins no ${tool}`);
+  if (list.tools[tool] === undefined) return pinned;
+  const updates = UPDATED[tool];
+  if (updates !== undefined) return target(list, tool, await updates.newestStable(), pinned);
+  if (list.withdrawn?.includes(`${tool}@${pinned}`) === true)
+    throw new Error(`${tool} ${pinned}, which pins.json pins, was withdrawn`);
+  return pinned;
+};
+
+// What a run says when another list came between its build and its end.  The next
+// look starts an hourly one again; one asked for by hand ends red.
+const overtaken = (by: number) => {
+  const why = `list ${by} was published meanwhile: nothing published`;
+  if (byHand()) throw new Error(`${why}, start it again`);
+  console.error(`${why}, the next look starts again`);
 };
 
 const commands: Readonly<Record<string, (args: Record<string, string>) => Promise<void>>> = {
   look: async () => {
     const what = need("WHAT");
-    if (what !== "newest" && what !== "everything") return output({ what, go: "false" });
+    const change = what === "tool" || what === "settings" || what === "move";
+    if (!change && what !== "newest" && what !== "everything") return output({ what, go: "false" });
     const nowMs = Date.now();
     const { list, bytes, sig } = await fetchCarried(readShipped());
-    const same = async (url: string, name: string, as: Uint8Array) =>
-      sha256((await servedHost(url).get(name)) ?? new Uint8Array()) === sha256(as);
-    const others: Array<string> = [];
-    for (const url of list.hosts)
-      if (!(await same(url, LIST, bytes)) || !(await same(url, SIG, sig))) others.push(url);
     const stop = (why: string) => {
       console.error(why);
       output({ what, go: "false" });
@@ -636,84 +764,151 @@ const commands: Readonly<Record<string, (args: Record<string, string>) => Promis
     ];
     const newest = releases.at(-1);
     if (newest === undefined) throw new Error("no release is published to test with");
+    // The releases' tests need every tool, so while one is down nothing is built.
+    const down = await takenDownTools();
+    const held = heldNow(nowMs);
+    const pins = json<Pins>(here("pins.json"));
+
+    if (change) {
+      await onMainsTip();
+      if (down.length > 0) throw new Error(`${down.join(", ")} is taken down: lift that first`);
+      if (held !== undefined && byHand()) throw new Error(held);
+      if (held !== undefined) return stop(held);
+      const builds: Record<string, string> = {};
+      if (what === "tool")
+        for (const tool of need("TOOL").split(","))
+          builds[tool] = await versionOf(list, tool, pins);
+      // Two at once only when neither can be tested without the other.
+      if (Object.keys(builds).length > 1)
+        for (const tool of Object.keys(builds))
+          if ((await lacking(list.hosts, filesOfTool(list, tool))).size === 0)
+            throw new Error(`the hosts have every file of ${tool}: give it a run of its own`);
+      if (!byHand() && Object.entries(builds).some(([tool, v]) => !isNew(list, tool, v)))
+        return stop(`${named(builds)} is listed`);
+      console.error(what === "tool" ? `to build: ${named(builds)}` : `to change: ${what}`);
+      return output({
+        what,
+        go: "true",
+        builds: JSON.stringify(builds),
+        releases: JSON.stringify(
+          releases.map((r) => ({ release: r, ref: r === candidate ? "" : `refs/tags/v${r}` })),
+        ),
+      });
+    }
+
+    const start = async (of: "tool" | "settings", tool = "") => {
+      console.error(`starting ${titleOf(of, tool)}`);
+      await api("/actions/workflows/tools.yml/dispatches", {
+        ref: "main",
+        inputs: { what: of, tool, candidate, asked: what === "everything" ? "hand" : "hour" },
+      });
+    };
+    if (what === "everything") {
+      if (down.length > 0) throw new Error(`${down.join(", ")} is taken down: lift that first`);
+      if (held !== undefined && byHand()) throw new Error(held);
+      if (held !== undefined) return stop(held);
+      const sources = json<Sources>(here("sources.json"));
+      const parts = (tool: string) => sources[tool]?.items.length ?? 0;
+      if (!isDeepStrictEqual(withSettings(list, mainSettings()), list)) await start("settings");
+      // The quickest to build first.  Nothing rests on the order.
+      for (const tool of Object.keys(pins).toSorted((a, b) => parts(a) - parts(b)))
+        await start("tool", tool);
+      return output({ what, go: "false" });
+    }
+
     const refused = async (tool: string, version: string) => {
-      if (process.env["GITHUB_EVENT_NAME"] !== "schedule") return false;
       const { artifacts } = (await api(
         `/actions/artifacts?name=${refusalOf(tool, version, newest)}`,
       )) as { readonly artifacts: ReadonlyArray<{ readonly expired: boolean }> };
       return artifacts.some((a) => !a.expired);
     };
-    // The releases' tests need every tool, so while one is down nothing is built.
-    const down = takenDownTools();
-    if (what === "everything" && down.length > 0)
-      throw new Error(`${down.join(", ")} is taken down: lift that first`);
     // One upstream that doesn't answer keeps no other tool, nor the list's
     // renewal, waiting; with nothing else to do, the look fails for it.
-    const pins = json<Pins>(here("pins.json"));
     const unread: Array<unknown> = [];
-    const newestKnown: Record<string, string> = {};
-    for (const [tool, { newestStable }] of Object.entries(UPDATED))
+    const going = await goingRuns();
+    const not: Array<string> = [];
+    let started = 0;
+    for (const tool of Object.keys(UPDATED)) {
+      let version: string;
       try {
-        newestKnown[tool] = target(list, tool, await newestStable(), pins[tool]!.version);
+        version = await versionOf(list, tool, pins);
       } catch (e) {
-        if (what === "everything") throw e;
         console.log(`::warning::${tool}: ${e instanceof Error ? e.message : String(e)}`);
         unread.push(e);
+        continue;
       }
-    const not: Array<string> = [];
-    const todo: Array<{ readonly why: string; readonly builds?: Builds }> = [];
-    if (what === "everything")
-      todo.push({ why: `to build: ${named(newestKnown)}`, builds: newestKnown });
-    for (const [tool, version] of what === "everything" ? [] : Object.entries(newestKnown)) {
       const why = !isNew(list, tool, version)
         ? `${tool} ${version} is listed`
         : down.length > 0
           ? `${down.join(", ")} is taken down, so ${tool} ${version} can't be tested`
-          : (await refused(tool, version))
-            ? `${tool} ${version} was refused with Arroxy ${newest} within the last day`
-            : undefined;
-      if (why === undefined)
-        todo.push({ why: `to build: ${tool} ${version}`, builds: { [tool]: version } });
-      else not.push(why);
+          : held !== undefined
+            ? `${held}, and ${tool} ${version} waits for that`
+            : going.includes(titleOf("tool", tool))
+              ? `a run is at ${tool}`
+              : (await refused(tool, version))
+                ? `${tool} ${version} was refused with Arroxy ${newest} within the last day`
+                : undefined;
+      if (why !== undefined) not.push(why);
+      else {
+        await start("tool", tool);
+        started++;
+      }
     }
-    const due = what === "everything" ? undefined : renewal(list, others, nowMs);
-    if (due !== undefined) todo.push({ why: due });
-    const next = todo[Math.floor(Math.random() * todo.length)];
-    if (next === undefined && unread.length > 0) throw unread[0];
-    if (next === undefined)
-      return stop(`nothing to do: ${not.join(", ")}, good until ${list.expires}`);
-    const { why, builds } = next;
-    if (todo.length > 1) console.error(`one by lot of: ${todo.map((t) => t.why).join("; ")}`);
-    if (isHeld(process.env["TOOLS_HOLD"], nowMs))
-      return stop(`${why}, but publishing is held until ${process.env["TOOLS_HOLD"]}`);
-    const going = await goingRun(nowMs);
-    if (going !== undefined) return stop(`${why}, and run ${going} is at it`);
-    console.error(why);
-    if (builds === undefined) return output({ what: "renew", go: "false" });
-    output({
-      what,
-      go: "true",
-      builds: JSON.stringify(builds),
-      releases: JSON.stringify(
-        releases.map((r) => ({ release: r, ref: r === candidate ? "" : `refs/tags/v${r}` })),
-      ),
-    });
+    const others: Array<string> = [];
+    const same = async (url: string, name: string, as: Uint8Array) =>
+      sha256((await servedHost(url).get(name)) ?? new Uint8Array()) === sha256(as);
+    for (const url of list.hosts)
+      if (!(await same(url, LIST, bytes)) || !(await same(url, SIG, sig))) others.push(url);
+    const due = renewal(list, others, nowMs);
+    // A renewal voids the build of a run at work, which renews the list itself
+    // when it publishes.
+    const atWork = started > 0 || going.some((t) => /^tools: (?:tool|settings|move)\b/.test(t));
+    if (due !== undefined && held === undefined) {
+      if (!atWork || Date.parse(list.expires) - nowMs < URGENT_MS) {
+        console.error(due);
+        return output({ what: "renew", go: "false" });
+      }
+      not.push(`${due}, which waits for a run at work`);
+    }
+    if (started === 0 && unread.length > 0) throw unread[0];
+    stop(`${not.join(", ") || "nothing else to do"}, good until ${list.expires}`);
   },
-  build: async ({ out }) => {
-    const what = need("WHAT");
-    if (what !== "newest" && what !== "everything") throw new Error(`${what} builds nothing`);
+  // Answers no `go` when the list would be as it is, and no file it names had
+  // to be made again.
+  build: async ({ out: to = "" }) => {
+    const change = changeAsked();
     const shipped = readShipped();
     const carried = await fetchCarried(shipped);
-    const made = await build({
-      what,
-      builds: buildsAsked(),
-      carried,
-      publicKey: shipped.publicKey,
-      out: path.resolve(out ?? ""),
-      pull: process.env["VERSIONS"] ?? "",
-      hosts: movedTo(what),
-    });
-    output({ base: String(carried.list.sequence), sha256: made });
+    const { list } = carried;
+    const out = path.resolve(to);
+    fs.mkdirSync(out, { recursive: true });
+    let next: Manifest;
+    if (change === "tool") {
+      const builds = buildsAsked();
+      next = await build({ builds, carried, publicKey: shipped.publicKey, out });
+    } else if (change === "settings") next = withSettings(list, mainSettings());
+    else {
+      const hosts = need("HOSTS").split(",");
+      next = onHosts(list, hosts);
+      // Other hosts hold none of them.
+      for (const [name, f] of filesOf(list)) {
+        const bytes = await download(list, name, f.sha256);
+        if (bytes === undefined) throw new Error(`no host serves ${name} intact`);
+        fs.writeFileSync(path.join(out, name), bytes);
+      }
+    }
+    const as = (l: Manifest) => ({ ...l, sequence: 0, expires: "" });
+    const files = filesOf(next);
+    if (
+      isDeepStrictEqual(as(next), as(list)) &&
+      !fs.readdirSync(out).some((name) => files.has(name))
+    ) {
+      console.error("the list has it all already: nothing to publish");
+      return output({ go: "false" });
+    }
+    const made = encodeList(following(list, next, Date.now()));
+    fs.writeFileSync(path.join(out, LIST), made);
+    output({ go: "true", base: String(list.sequence), sha256: sha256(made) });
   },
   served: async ({ folder = "" }) => {
     const { list, bytes } = await fetchCarried(readShipped());
@@ -737,8 +932,8 @@ const commands: Readonly<Record<string, (args: Record<string, string>) => Promis
     ),
   unpack: async ({ folder = "", out = "" }) => {
     const builds = await unpackWindows(builtList(folder), folder, path.resolve(out));
-    // Such a run builds a tool's new version, for Windows too.
-    if (builds === 0 && need("WHAT") === "newest")
+    // The hour's runs build a tool's new version, for Windows too.
+    if (builds === 0 && !byHand())
       throw new Error("the build holds no Windows file of the new version to scan");
     output({ builds: String(builds) });
   },
@@ -750,7 +945,7 @@ const commands: Readonly<Record<string, (args: Record<string, string>) => Promis
   place: async ({ folder = "", verdicts: said = "", releases = "" }) => {
     const { list, bytes } = await fetchCarried(readShipped());
     if (String(list.sequence) !== need("BASE")) {
-      console.error(`list ${list.sequence} was published meanwhile: the next look starts again`);
+      overtaken(list.sequence);
       return output({ go: "false" });
     }
     const asked = JSON.parse(need("RELEASES")) as ReadonlyArray<{ readonly release: string }>;
@@ -774,17 +969,26 @@ const commands: Readonly<Record<string, (args: Record<string, string>) => Promis
         verdicts.set(release, (verdicts.get(release) ?? true) && verdict === "success");
       }
     const builds = buildsAsked();
-    const next = flagged ? undefined : placed(list, builtList(folder), verdicts);
+    const allowed = flagged ? undefined : placed(list, builtList(folder), verdicts);
+    // What an older release would keep may be gone, as after a takedown.
+    const gone = await lacking(
+      list.hosts,
+      new Map(
+        Object.keys(allowed === undefined ? {} : builds)
+          .flatMap((tool) => [...filesOfTool(allowed!, tool)])
+          .filter(([name]) => !fs.existsSync(path.join(folder, name))),
+      ),
+    );
+    const next = gone.size > 0 ? undefined : allowed;
     if (next === undefined) {
-      const everything = need("WHAT") === "everything";
       const why = flagged
-        ? "Defender flags a Windows file of a new build"
-        : everything
-          ? "a release fails with a list that changes more than one tool's version"
-          : `${named(builds)} fails the newest release's tests`;
-      if (everything) throw new Error(`${why}: not published`);
+        ? "Defender flags a Windows file of the new build"
+        : gone.size > 0
+          ? `an older release's tests fail with ${named(builds)}, and no host has what it would keep, ${[...gone].join(", ")}`
+          : `the newest release's tests, or an older one's of a change that can't be held back from it, fail with ${named(builds) || need("WHAT")}`;
+      if (byHand()) throw new Error(`${why}: not published`);
       console.error(`${why}: not published`);
-      const [[tool, version]] = Object.entries(builds) as [[string, string]];
+      const [tool, version] = toolAsked();
       return output({ go: "false", refused: refusalOf(tool, version, asked.at(-1)!.release) });
     }
     for (const [tool, version] of Object.entries(builds)) {
@@ -802,7 +1006,7 @@ const commands: Readonly<Record<string, (args: Record<string, string>) => Promis
   },
   sign: async ({ folder = "" }) => {
     const what = need("WHAT");
-    const takenDown = takenDownTools();
+    const takenDown = await takenDownTools(!["tool", "settings", "move"].includes(what));
     const o = {
       hosts: toolHosts({
         storeUrl: need("STORE_URL"),
@@ -818,38 +1022,52 @@ const commands: Readonly<Record<string, (args: Record<string, string>) => Promis
     };
     switch (what) {
       case "withdraw":
-        await revise({ ...o, urgent: true, change: (list) => withdrawn(list, versionsAsked()) });
+        await revise({
+          ...o,
+          urgent: true,
+          lost: true,
+          change: (list) => withdrawn(list, versionsAsked()),
+        });
         return;
       case "block":
-        await revise({ ...o, urgent: true, change: (list) => blocked(list, versionsAsked()) });
+        await revise({
+          ...o,
+          urgent: true,
+          lost: true,
+          change: (list) => blocked(list, versionsAsked()),
+        });
         return;
       case "restore":
         await revise({ ...o, change: (list) => restored(list, versionsAsked()) });
         return;
       case "takedown":
         // A new list first, so a build made before the takedown publishes nothing.
-        await revise({ ...o, change: (list) => list });
+        await revise({ ...o, lost: true, change: (list) => list });
         return takeDown(o, takenDown);
       case "renew":
-      case "newest":
-      case "everything": {
-        if (isHeld(process.env["TOOLS_HOLD"], Date.now()))
-          return console.error(`held until ${process.env["TOOLS_HOLD"]}: nothing published`);
+      case "tool":
+      case "settings":
+      case "move": {
+        const held = heldNow(Date.now());
+        if (held !== undefined && what !== "renew" && byHand()) throw new Error(held);
+        if (held !== undefined) return console.error(held);
         if (what === "renew") {
           await revise({ ...o, change: (list) => list });
           return;
         }
-        const [[tool, version]] = Object.entries(buildsAsked()) as [[string, string]];
+        await onMainsTip();
+        const change = ((): Change => {
+          if (what !== "tool") return { _tag: what };
+          return { _tag: "tool", builds: buildsAsked(), again: byHand() };
+        })();
         const done = await publish({
           ...o,
           folder: path.resolve(folder),
           sha256: need("LIST_SHA256"),
           base: Number(need("BASE")),
-          ...(what === "newest" ? { only: { tool, version } } : {}),
-          moveHosts: movedTo(what).length > 0,
+          change,
         });
-        if (done._tag === "overtaken")
-          console.error(`list ${done.by} was published meanwhile: the next look starts again`);
+        if (done._tag === "overtaken") overtaken(done.by);
         return;
       }
       default:
