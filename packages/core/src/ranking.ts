@@ -8,10 +8,11 @@
 // Picture: AI-upscaled `avoid`, HDR `avoid`, the height cap, the height,
 // HDR `prefer` or, under `auto`, SDR, the frame-rate cap, the frame rate,
 // the codec preference, the container fit.  Sound: AAC for H.264, which
-// plays with it everywhere, no dynamic range compression, channels,
-// `lossless`, the bitrate (lowest first only under `smallest`; unknown
-// last either way), the container fit, then a format already picked and
-// one carrying fewer parts.  Last, the site's own order, which the offer keeps: it already
+// plays with it everywhere, no dynamic range compression, channels
+// (under `surround` and `best`, Dolby before AAC or Opus: many TVs and
+// receivers play those in stereo), `lossless`, the bitrate (lowest first only
+// under `smallest`; unknown last either way), the container fit, then a format
+// already picked and one carrying fewer parts.  Last, the site's own order, which the offer keeps: it already
 // weighs what the rule leaves tied, such as a direct file over its
 // streamed copy or a premium stream, and a streamed format's bitrate may
 // be its manifest's peak, which no bitrate tie-break could compare with a
@@ -161,6 +162,12 @@ const toward = (v: number | undefined, cap: number | undefined) =>
 const fitScore = (f: Fit) => ({ copy: 3, copy_poorly: 2, convert_sound: 1, no: 0 })[f];
 const lossless = (f: Format) =>
   f.audioCodec === "flac" || f.audioCodec === "alac" || f.audioCodec === "pcm";
+// Whether a file for `target` keeps surround most receivers play as such:
+// Dolby that goes in as it is, or lossless sound, which no Dolby outranks.
+const reachesReceivers = (f: Format, target: Container | undefined) =>
+  lossless(f) ||
+  ((f.audioCodec === "eac3" || f.audioCodec === "ac3") &&
+    (target === undefined || fits(target, undefined, f.audioCodec) === "copy"));
 const capChoices: ReadonlySet<string> = new Set(["quality.height", "quality.frameRate"]);
 
 // A cap's `honor`, none when it only steers.
@@ -308,9 +315,11 @@ const sound = (
               ? f.channels === undefined || f.channels <= 2
                 ? 1
                 : 0
-              : f.channels !== undefined && f.channels > 2
-                ? 1
-                : 0,
+              : f.channels === undefined || f.channels <= 2
+                ? 0
+                : rule.sound === "best" && reachesReceivers(f, target)
+                  ? 2
+                  : 1,
           reads: (f: Format) => f.channels,
           full: 1,
         },

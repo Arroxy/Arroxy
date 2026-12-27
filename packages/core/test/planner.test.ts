@@ -289,6 +289,19 @@ describe("quality ranking", () => {
       ],
     );
     expect(soundOf({ add: { "quality.channels": "surround" } }, low)).toBe("surround");
+    // Dolby before AAC, which receivers often play in stereo, even at a
+    // slightly lower bitrate, as YouTube serves them.
+    const both = offer(
+      [en],
+      [
+        f("dolby", ["sound:en"], { audioCodec: "eac3", channels: 6, audioBitrate: 384_105 }),
+        f("aac", ["sound:en"], { audioCodec: "aac", channels: 6, audioBitrate: 387_853 }),
+      ],
+    );
+    expect(soundOf({ add: { "quality.channels": "surround" } }, both)).toBe("dolby");
+    // An M4A holds no Dolby, which would be converted.
+    const m4a = { kind: "audio", "quality.channels": "surround", "container.audio": "m4a" };
+    expect(soundOf({ add: m4a }, both)).toBe("aac");
   });
 });
 
