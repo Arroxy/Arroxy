@@ -10,18 +10,20 @@ import { openDatabase } from "../src/db.ts";
 import { type ItemOrder, type ItemPlace, makeLibraryPage } from "../src/library-page.ts";
 
 const S = "fixture";
+const opened = Effect.gen(function* () {
+  const dir = yield* Effect.acquireRelease(
+    Effect.sync(() => fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-page-"))),
+    (d) => Effect.sync(() => fs.rmSync(d, { recursive: true, force: true })),
+  );
+  const db = yield* openDatabase(dir, 1, () => Effect.void);
+  return db._tag === "open" ? db : yield* Effect.die(db.failure);
+});
 
 it.effect(
   "the Library read page by page gives each thing once, by name with numbers by their value and by size with a list by all it holds, and turned around keeps those without files last",
   () =>
     Effect.gen(function* () {
-      const dir = yield* Effect.acquireRelease(
-        Effect.sync(() => fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-page-"))),
-        (d) => Effect.sync(() => fs.rmSync(d, { recursive: true, force: true })),
-      );
-      const db = yield* openDatabase(dir, 1, () => Effect.void);
-      if (db._tag !== "open") return yield* Effect.die(db.failure);
-      const { sql } = db;
+      const { sql } = yield* opened;
       // Two of one size and one name, but for case, have the newest first.
       const things = [
         { id: "ten", title: "Part 10", newest: 1, size: 40 },
@@ -71,5 +73,32 @@ it.effect(
       const first = yield* page({}, { by: "name" }, undefined, 2);
       if (first === "not_a_page") return yield* Effect.die(first);
       expect(yield* page({}, { by: "largest" }, first.after(2), 2)).toBe("not_a_page");
+    }),
+);
+
+it.effect(
+  "a few letters find a thing by its title, never by the letters of its link or its site's id, which four or more find it by",
+  () =>
+    Effect.gen(function* () {
+      const { sql } = yield* opened;
+      for (const [id, title] of [
+        ["xCatQ7rZ", "Dusk"],
+        ["b81", "Cats"],
+        ["harbour-1", undefined],
+      ] as const)
+        yield* sql`INSERT INTO library_items (site, id, link, catalog, newest)
+          VALUES (${S}, ${id}, ${`https://fixture.test/w/${id}`}, ${JSON.stringify({ title })}, 1)`;
+      const { keys } = makeLibraryPage(
+        sql,
+        () => new Set(),
+        () => Effect.succeed(new Map()),
+      );
+      const found = (text: string) => Effect.map(keys({ text }), (ks) => ks.map((k) => k.id));
+      expect(yield* found("cat")).toEqual(["b81"]);
+      expect(yield* found("catq")).toEqual(["xCatQ7rZ"]);
+      expect(yield* found("fixture.test/w/x")).toEqual(["xCatQ7rZ"]);
+      expect(yield* found("b81")).toEqual(["b81"]);
+      // One without a title shows its id in its place.
+      expect(yield* found("har")).toEqual(["harbour-1"]);
     }),
 );

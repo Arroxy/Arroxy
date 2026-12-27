@@ -3480,39 +3480,45 @@ it.effect.each([
     }),
 );
 
-it.effect("entries are found by what their add's decisions say, scoped to that add", () =>
-  Effect.gen(function* () {
-    const h = yield* setup;
-    const pl = yield* playlistOf(h, [...four, ["trailer", "away"]], {
-      "filter.title": { excludes: ["trailer"] },
-    });
-    const found = (w: Obj) => Effect.map(h.tasks().entries.select(entryWhere(w)), pl.named);
-    const add = [pl.key];
-    expect(yield* found({ add, duplicate: true })).toEqual(["v1"]);
-    expect(yield* found({ add, gone: true })).toEqual(["v3"]);
-    expect(yield* found({ add, taskRemoved: true })).toEqual(["v4"]);
-    expect(yield* found({ add, counts: false })).toEqual(["v2", "v4"]);
-    expect(yield* found({ add, result: ["present"] })).toEqual(["v1"]);
-    expect(yield* found({ add, reason: ["filter"] })).toEqual(["trailer"]);
-    expect(yield* found({ add, reason: ["wrong_kind"] })).toEqual([]);
-    // By the kind kept under, the add's Automatic one, never the kind made.
-    expect(yield* found({ add, kind: ["as_served"] })).toEqual(["v1", "v2", "v3", "v4"]);
-    expect(yield* found({ add, kind: ["video"] })).toEqual([]);
-    expect(yield* found({ add, number: { by: "site", from: "#v2", to: "#v3" } })).toEqual([
-      "v2",
-      "v3",
-    ]);
-    // A second add of the list decides nothing yet: its scope sees every
-    // entry undecided, and its record shows none of the first add's decisions.
-    const other = yield* h.add(linkOf("PL"));
-    const oc = yield* h.probeOf(other.id);
-    yield* oc.walk!.list({ site: SITE, id: "PL" }, header("PL"));
-    expect(
-      yield* found({ list: [{ site: SITE, id: "PL" }], add: [other.key], decision: ["kept"] }),
-    ).toEqual([]);
-    const both = strict(yield* h.tasks().entries.entryRecord(pl.entryOf("v1")));
-    expect(both["decisions"].map((d: Rec) => d["add"])).toEqual([pl.key]);
-  }),
+it.effect(
+  "entries are found by what their add's decisions say, scoped to that add, and by a few letters of their titles alone",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const pl = yield* playlistOf(h, [...four, ["trailer", "away"]], {
+        "filter.title": { excludes: ["trailer"] },
+      });
+      const found = (w: Obj) => Effect.map(h.tasks().entries.select(entryWhere(w)), pl.named);
+      const add = [pl.key];
+      expect(yield* found({ add, duplicate: true })).toEqual(["v1"]);
+      // Three letters are a title's: none of the entry's own random id.
+      expect(yield* found({ add, text: "rai" })).toEqual(["trailer"]);
+      expect(yield* found({ add, text: pl.entryOf("v1").slice(2, 5) })).toEqual([]);
+      expect(yield* found({ add, text: pl.entryOf("v1") })).toEqual(["v1"]);
+      expect(yield* found({ add, gone: true })).toEqual(["v3"]);
+      expect(yield* found({ add, taskRemoved: true })).toEqual(["v4"]);
+      expect(yield* found({ add, counts: false })).toEqual(["v2", "v4"]);
+      expect(yield* found({ add, result: ["present"] })).toEqual(["v1"]);
+      expect(yield* found({ add, reason: ["filter"] })).toEqual(["trailer"]);
+      expect(yield* found({ add, reason: ["wrong_kind"] })).toEqual([]);
+      // By the kind kept under, the add's Automatic one, never the kind made.
+      expect(yield* found({ add, kind: ["as_served"] })).toEqual(["v1", "v2", "v3", "v4"]);
+      expect(yield* found({ add, kind: ["video"] })).toEqual([]);
+      expect(yield* found({ add, number: { by: "site", from: "#v2", to: "#v3" } })).toEqual([
+        "v2",
+        "v3",
+      ]);
+      // A second add of the list decides nothing yet: its scope sees every
+      // entry undecided, and its record shows none of the first add's decisions.
+      const other = yield* h.add(linkOf("PL"));
+      const oc = yield* h.probeOf(other.id);
+      yield* oc.walk!.list({ site: SITE, id: "PL" }, header("PL"));
+      expect(
+        yield* found({ list: [{ site: SITE, id: "PL" }], add: [other.key], decision: ["kept"] }),
+      ).toEqual([]);
+      const both = strict(yield* h.tasks().entries.entryRecord(pl.entryOf("v1")));
+      expect(both["decisions"].map((d: Rec) => d["add"])).toEqual([pl.key]);
+    }),
 );
 
 it.effect(

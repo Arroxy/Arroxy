@@ -53,6 +53,7 @@ import {
   titleOfEntry,
 } from "./library.ts";
 import { type Change, itemKeyOf, itemOfKey } from "./hub.ts";
+import { meant } from "./ids.ts";
 import { type DecisionRow, type Lists, type NotThere, sized } from "./lists.ts";
 import { isByOffer, joinLayers, type Layers } from "./planner.ts";
 import { type Micros, rfc3339 } from "./time.ts";
@@ -205,9 +206,11 @@ const catalogOf = (e: EntryRow): Obj => {
 // Each field the filter names equals the record's.
 const catalogMatches = (catalog: Obj, filter: Obj) =>
   Object.entries(filter).every(([k, v]) => catalog[k] === v);
-const textMatches = (text: string, ...hay: ReadonlyArray<string | undefined>) => {
+// Its title has the text, or the item's id it is shown by without one; or
+// that id or its own is meant by it.
+const textMatches = (text: string, title: string | undefined, item: string, own: string) => {
   const t = text.toLowerCase();
-  return hay.some((h) => h !== undefined && h.toLowerCase().includes(t));
+  return (title ?? item).toLowerCase().includes(t) || meant(t, [item], own);
 };
 const removedWithout = (d: DecisionRow) => d.removed !== undefined && !d.removed.withResult;
 const has = (xs: ReadonlyArray<string> | undefined, x: string) => xs?.includes(x) === true;

@@ -11,6 +11,7 @@ import type { ItemGroupKey, ItemWhere as ItemWhereSchema } from "@arroxy/contrac
 import { compareNames } from "@arroxy/contract/order";
 import { catalogOf, type ItemKey } from "./library.ts";
 import { itemKeyOf } from "./hub.ts";
+import { meant } from "./ids.ts";
 import { fromRfc3339 } from "./time.ts";
 
 export type ItemWhere = typeof ItemWhereSchema.strict.Type;
@@ -115,9 +116,9 @@ export const makeLibraryPage = (
   ];
 
   // The rows SQL narrowed that hold the text and are in a state asked for:
-  // the text in an item's id, link, catalog fields that are text, and its
-  // files' names, ignoring case as JavaScript folds it, which SQLite's
-  // `lower` does for ASCII alone.
+  // the text in an item's catalog fields that are text and its files' names,
+  // or its id or link meant by it (`meant`), ignoring case as JavaScript folds
+  // it, which SQLite's `lower` does for ASCII alone.
   const exactly = (w: ItemWhere, conds: ReadonlyArray<Statement.Fragment>) =>
     w.text === undefined && w.result === undefined
       ? Effect.succeed(undefined)
@@ -140,8 +141,14 @@ export const makeLibraryPage = (
             const names = (JSON.parse(r.files ?? "[]") as ReadonlyArray<string>).map((p) =>
               p.slice(Math.max(p.lastIndexOf("/"), p.lastIndexOf("\\")) + 1),
             );
-            return [r.id, r.link, ...Object.values(catalogOf(r.catalog)).flat(), ...names].some(
-              (h) => typeof h === "string" && h.toLowerCase().includes(text),
+            const catalog = catalogOf(r.catalog);
+            // One without a title is shown by its id.
+            const shown = typeof catalog["title"] === "string" ? [] : [r.id];
+            return (
+              meant(text, [r.id, r.link]) ||
+              [...shown, ...Object.values(catalog).flat(), ...names].some(
+                (h) => typeof h === "string" && h.toLowerCase().includes(text),
+              )
             );
           };
           const said = rows.filter(holds);

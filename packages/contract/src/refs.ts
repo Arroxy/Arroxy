@@ -292,6 +292,10 @@ export const AddWhere = where("Add", AddKey, {
 });
 
 export const EntryWhere = where("Entry", EntryId, {
+  text: optDescribed(
+    OwnText,
+    "Whose title contains this, or, from 4 characters on, whose item's id at its site does or whose key starts with it",
+  ),
   list: opt(arr(ItemKey)), // entries of these lists, nested lists included
   item: opt(arr(ItemKey)), // entries that lead to these items
   add: optDescribed(arr(AddKey), "As these adds decided them"),
@@ -321,7 +325,7 @@ export const EntryWhere = where("Entry", EntryId, {
 export const ItemWhere = where("Item", ItemKey, {
   text: optDescribed(
     OwnText,
-    "Whose title, artist or other catalog field, file name, key or link contains this",
+    "Whose title, artist or other catalog field or file name contains this, or, from 4 characters on, whose link or id at its site does",
   ),
   site: atSites,
   isList: optDescribed(Schema.Boolean, "Lists only, or none of them"),
