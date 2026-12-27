@@ -99,7 +99,7 @@ import {
   type ResultPlace,
   type ResultWhere,
 } from "./library.ts";
-import { goesForGood, type Held } from "./library-trash.ts";
+import { type AskedTogether, goesForGood, type Held } from "./library-trash.ts";
 import type { EncoderNumbers, EncoderRow } from "./media.ts";
 import { isBuilt, libraryTypes, ofOneLink, subtitleAsks } from "./planner.ts";
 import {
@@ -4373,7 +4373,7 @@ export const makeFront = (deps: {
     dryRun: boolean,
     session: Session,
     at: Micros,
-    counted: Set<string>,
+    together: AskedTogether,
   ): Effect.Effect<
     { readonly report: Obj; readonly trash?: Effect.Effect<Obj, unknown> },
     unknown
@@ -4414,7 +4414,7 @@ export const makeFront = (deps: {
       };
       // It looks at each file that would go, which may take a while.
       const question = Effect.gen(function* () {
-        const asked = yield* deps.results.trashes.ask(x.key, at, tasks, counted);
+        const asked = yield* deps.results.trashes.ask(x.key, at, tasks, together);
         if (asked === undefined) return refused("not_found").report;
         const { held, ...q } = asked;
         const yes = (code: "trash_listed" | "trash_unknown_too", more: Obj) => {
@@ -4609,8 +4609,7 @@ export const makeFront = (deps: {
       // What the call's removals of results share, those its checks passed
       // among it: known whole before the first is trashed.
       let removals: Removing | undefined;
-      // The files the batch's trash questions counted.
-      const counted = new Set<string>();
+      let together: AskedTogether | undefined; // what the batch's trash questions share
       if (p["managedBy"] !== undefined)
         return yield* refuse(notBuilt(["managedBy"], "configuration as code"));
       // A call that must not delete is refused whole before anything is
@@ -5489,7 +5488,13 @@ export const makeFront = (deps: {
             continue;
           }
           if (x._tag === "itemRemove") {
-            const r = yield* itemRemoval(x, dryRun, session, at, counted);
+            const r = yield* itemRemoval(
+              x,
+              dryRun,
+              session,
+              at,
+              (together ??= deps.results.trashes.askedTogether()),
+            );
             if (r.trash !== undefined) after.push({ n: results.length, run: r.trash });
             results.push(r.report);
             continue;

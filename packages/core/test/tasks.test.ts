@@ -275,6 +275,8 @@ const setup = Effect.gen(function* () {
     bin: false,
     // Why, on any system, its trash takes nothing, if it doesn't.
     noTrash: undefined as Exclude<TrashTakes, "takes"> | undefined,
+    // How many looks at what trashes take began, each asking a drive anew.
+    looks: 0,
     // Real, as the paths Host matches against its mounts are.
     point: path.join(fs.realpathSync(dir), "drive"),
     plugged: true,
@@ -383,12 +385,15 @@ const setup = Effect.gen(function* () {
           : process.platform === "win32" && drive.bin
             ? Effect.tryPromise(() => recycle(file))
             : host.trash(file),
-      trashLook: () => (file, size) =>
-        drive.noTrash !== undefined
-          ? Effect.succeed(drive.noTrash)
-          : drive.bin
-            ? Effect.succeed("takes")
-            : host.trashLook()(file, size),
+      trashLook: () => {
+        drive.looks++;
+        return (file, size) =>
+          drive.noTrash !== undefined
+            ? Effect.succeed(drive.noTrash)
+            : drive.bin
+              ? Effect.succeed("takes")
+              : host.trashLook()(file, size);
+      },
       // No folder watch tells of a change: a test's own act or read starts
       // each check.  It watches the folders that are there, as Host does,
       // and `watches` keeps each set.
@@ -13535,7 +13540,7 @@ it.effect(
 );
 
 it.effect(
-  "Move to trash of a playlist on a drive with no trash names its files, its .m3u among them, and leaves them, asked or done, and offers Delete for good, whose call takes them and the playlist",
+  "Move to trash of a playlist on a drive with no trash names its files, its .m3u among them, and leaves them, asked or done, and offers Delete for good, whose call takes them and the playlist; asked of several things together, it asks each drive once",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -13556,6 +13561,13 @@ it.effect(
         return offered(r, "delete_for_good");
       };
       const trash = offered(yield* h.call("get", { ref: list.ref }), "move_to_trash");
+      const videos = yield* shownIn(h, "inside");
+      expect(videos).toHaveLength(2);
+      h.drive.looks = 0;
+      const both = videos.map((v) => ({ ref: v["ref"] }));
+      const asked = (yield* h.call("remove", { batch: both, dryRun: true }))["results"];
+      expect(asked.map((r: Rec) => r["trash"]["staying"])).toEqual([1, 1]);
+      expect(h.drive.looks).toBe(1);
       const question = (yield* send(h, trash))["results"][0];
       expect(question["trash"]).toMatchObject({ things: 0, staying: 2 });
       expect(asksFor(question)).toMatchObject({ deletes: true, confirm: true });

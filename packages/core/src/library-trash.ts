@@ -331,15 +331,22 @@ export const makeTrash = ({
       WHERE deleted IS NULL AND (item_site, item_id) IN ${among(things)} ORDER BY made, rowid`;
 
   /**
+   * What the questions of one call share: the files counted by one, by where
+   * they are, which the next count no more, and what each drive's trash takes,
+   * asked once for all of them, as Windows takes most of a second to say.
+   */
+  const askedTogether = () => ({ counted: new Set<string>(), trashTakes: trashLook() });
+
+  /**
    * What a trash of `item` would take, listed for the yes; undefined for an
-   * item the library doesn't have.  `counted`: the files the questions asked
-   * with this one counted, by where they are, which it counts no more.
+   * item the library doesn't have.  `together`: what the questions asked with
+   * this one share.
    */
   const ask = (
     item: ItemKey,
     at: Micros,
     downloads: Downloads,
-    counted = new Set<string>(),
+    together = askedTogether(),
   ): Effect.Effect<TrashQuestion | undefined, unknown> =>
     Effect.gen(function* () {
       const key = itemKeyOf(item);
@@ -359,7 +366,7 @@ export const makeTrash = ({
       const ids = new Set(rows.map((r) => r.id));
       const look = {
         goesToo: (id: string) => Effect.succeed(ids.has(id)),
-        trashTakes: trashLook(),
+        trashTakes: together.trashTakes,
         checked: true,
       };
       // Each file by where it is, once however many results record it; one
@@ -402,9 +409,9 @@ export const makeTrash = ({
       for (const r of goes) (r.unknown ? going.unknown : going.sure).things.add(r.thing);
       const shared = yield* sharedBy(goes.map((r) => r.id));
       for (const [at, f] of files) {
-        if (shared.has(at) || counted.has(at)) continue;
+        if (shared.has(at) || together.counted.has(at)) continue;
         // One left to its box here may be sure to go with another.
-        if (!f.unknown) counted.add(at);
+        if (!f.unknown) together.counted.add(at);
         const n = f.unknown ? going.unknown : going.sure;
         n.files++;
         if (f.gone) n.notFound++;
@@ -723,8 +730,10 @@ export const makeTrash = ({
       };
     });
 
-  return { ask, trash, finishCutShort };
+  return { askedTogether, ask, trash, finishCutShort };
 };
+/** What the trash questions of one call share. */
+export type AskedTogether = ReturnType<ReturnType<typeof makeTrash>["askedTogether"]>;
 
 const count = () => ({ things: new Set<string>(), files: 0, notFound: 0 });
 const tallied = ({ things, ...n }: ReturnType<typeof count>): Going => ({
