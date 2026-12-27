@@ -6,7 +6,7 @@
 // Every path reaches FFmpeg as a `file:` URL, so a name that starts with
 // `-` or holds a `:` is never read as an option or a protocol.
 
-import { Effect, FileSystem, type PlatformError, Stream, type Scope } from "effect";
+import { Effect, FileSystem, PlatformError, Stream, type Scope } from "effect";
 import type { Report } from "@arroxy/engine/downloader";
 import { ONLY_ITSELF } from "@arroxy/engine/formats";
 import { audioCodec, languageNow, languageTag, videoCodec } from "@arroxy/engine/media";
@@ -30,16 +30,10 @@ import type {
   SubtitleCodec,
 } from "@arroxy/engine/processor";
 import { LOUDNESS_TARGET, replayGain } from "@arroxy/engine/processor";
-import {
-  ARTISTS_TAG,
-  artistsWay,
-  namesOf,
-  packArtists,
-  type Patch,
-  splitArtists,
-} from "./artists-tag.ts";
+import { ARTISTS_TAG, artistsWay, namesOf, packArtists, splitArtists } from "./artists-tag.ts";
 import { asLink, asLinkFrame, holdsLink, LINK_TAG, linkIn, plainLink } from "./link-tag.ts";
 import { asLyricsFrame, isLyricsKey, LYRICS_LANGUAGE, lyricsKey } from "./lyrics-tag.ts";
+import type { Patch } from "./patch.ts";
 import {
   boxAt,
   freeformEdit,
@@ -2664,42 +2658,46 @@ const exactPicture = (
 
 // ---- make
 
+// Not flushed: whoever puts the file in its place flushes it whole, and some
+// drives, such as some shares, can't flush at all.
+const writeOver = (f: FileSystem.File, patch: Patch) =>
+  Effect.andThen(f.seek(BigInt(patch.at), "start"), f.writeAll(patch.bytes));
+
+// What `use` does with the file at `path`, opened to be changed.  A drive may
+// tell only as the file closes that it lost a write, which Effect makes a
+// defect; here it fails as the write would.
+const editing = <A, E>(
+  fsys: FileSystem.FileSystem,
+  path: string,
+  use: (f: FileSystem.File) => Effect.Effect<A, E>,
+) =>
+  Effect.scoped(Effect.flatMap(fsys.open(path, { flag: "r+" }), use)).pipe(
+    Effect.catchDefect((d) => (PlatformError.isPlatformError(d) ? Effect.fail(d) : Effect.die(d))),
+  );
+
 // Divides the artists FFmpeg wrote as one value in `m`'s file
 // (artists-tag.ts); false where that can't be done, true where there are
 // none to divide.
 const divideArtists = (fsys: FileSystem.FileSystem, m: Make) => {
   const apart = artistsApart(m);
   if (apart === undefined || apart.way === "mp4") return Effect.succeed(true);
-  return Effect.scoped(
+  return editing(fsys, m.output, (f) =>
     Effect.gen(function* () {
-      const f = yield* fsys.open(m.output, { flag: "r+" });
       const patches = yield* splitArtists(m.container, (at, n) => readFull(f, at, n));
       if (patches === undefined) return false;
-      for (const p of patches) {
-        yield* f.seek(BigInt(p.at), "start");
-        yield* f.writeAll(p.bytes);
-      }
-      yield* f.sync;
+      for (const p of patches) yield* writeOver(f, p);
       return true;
     }),
   ).pipe(Effect.catch(() => Effect.succeed(false)));
 };
-
-const writeOver = (f: FileSystem.File, patch: Patch) =>
-  Effect.gen(function* () {
-    yield* f.seek(BigInt(patch.at), "start");
-    yield* f.writeAll(patch.bytes);
-    yield* f.sync;
-  });
 
 // Makes the words of an MP3 just made its lyrics (`asLyricsFrame`); false
 // when it couldn't.
 const frameLyrics = (fsys: FileSystem.FileSystem, m: Make) =>
   m.container !== "mp3" || !tagPairs(m).some(([k]) => k === LYRICS_LANGUAGE)
     ? Effect.succeed(true)
-    : Effect.scoped(
+    : editing(fsys, m.output, (f) =>
         Effect.gen(function* () {
-          const f = yield* fsys.open(m.output, { flag: "r+" });
           const patch = yield* asLyricsFrame((at, n) => readFull(f, at, n));
           if (patch === undefined) return false;
           yield* writeOver(f, patch);
@@ -2710,20 +2708,18 @@ const frameLyrics = (fsys: FileSystem.FileSystem, m: Make) =>
 // Makes the link of an MP3 just made its URL (`asLinkFrame`).  One it can't
 // make so stays a tag of its own by that name, which is no harm; only a write
 // that stops halfway leaves a broken tag, and fails the pass.
-const frameLink = (fsys: FileSystem.FileSystem, m: Making) =>
-  m.container !== "mp3" || m.tags === "none"
-    ? Effect.void
-    : Effect.scoped(
-        Effect.gen(function* () {
-          const f = yield* fsys.open(m.output, { flag: "r+" });
-          const patch = yield* asLinkFrame((at, n) => readFull(f, at, n));
-          return patch === undefined ? Effect.void : writeOver(f, patch);
-        }).pipe(
-          Effect.orElseSucceed(() => Effect.void),
-          Effect.flatten,
-          Effect.mapError((e) => unwritten(m, e)),
-        ),
-      );
+const frameLink = (fsys: FileSystem.FileSystem, m: Making) => {
+  if (m.container !== "mp3" || m.tags === "none") return Effect.void;
+  let touched = false;
+  return editing(fsys, m.output, (f) =>
+    Effect.gen(function* () {
+      const patch = yield* asLinkFrame((at, n) => readFull(f, at, n));
+      if (patch === undefined) return;
+      touched = true;
+      yield* writeOver(f, patch);
+    }),
+  ).pipe(Effect.catch((e) => (touched ? Effect.fail(unwritten(m, e)) : Effect.void)));
+};
 
 // The link in the URL frame of the file at `path`, where it is an MP3 with one.
 const mp3Link = (fsys: FileSystem.FileSystem, path: string) =>

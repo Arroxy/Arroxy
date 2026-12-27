@@ -8,8 +8,8 @@
 
 import type { Effect } from "effect";
 import type { Container } from "@arroxy/engine/processor";
-import type { Patch } from "./artists-tag.ts";
-import { type Read, reframe, UTF16_BOM } from "./id3-frame.ts";
+import { reframe, UTF16_BOM } from "./id3-frame.ts";
+import type { Patch, Read } from "./patch.ts";
 
 /** A USLT frame's language where none is known (ID3v2.4 §4.8), and so the words' key in an MP3. */
 export const LYRICS_LANGUAGE = "XXX";

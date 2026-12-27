@@ -10,8 +10,8 @@
 
 import { Effect } from "effect";
 import type { Container } from "@arroxy/engine/processor";
-import type { Patch } from "./artists-tag.ts";
-import { findFrame, latin1, type Read, reframe } from "./id3-frame.ts";
+import { findFrame, reframe } from "./id3-frame.ts";
+import { latin1, type Patch, type Read } from "./patch.ts";
 
 /** FFmpeg's key for the link in a container `holdsLink` says yes to. */
 export const LINK_TAG = "URL";

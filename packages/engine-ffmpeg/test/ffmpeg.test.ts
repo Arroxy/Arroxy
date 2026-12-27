@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 import { NodeFileSystem } from "@effect/platform-node";
-import { Effect, Layer, Sink, Stream } from "effect";
+import { Effect, FileSystem, Layer, Sink, Stream } from "effect";
 import type { Progress, Report } from "@arroxy/engine/downloader";
 import type { Make, ProcessorRun } from "@arroxy/engine/processor";
 import { type Command, Spawner } from "@arroxy/engine/values";
@@ -1015,6 +1015,106 @@ describe("make embeds", () => {
         if (process.platform !== "win32") expect(mode & 0o077).toBe(0);
         expect(fs.existsSync(meta)).toBe(false);
       }),
+  );
+
+  // An MP3 as FFmpeg 9.0 writes its tags, by hand after its real output: the
+  // artists, the words and the link each in a text frame of its own.
+  const frame = (id: string, ...body: ReadonlyArray<string>) => {
+    const text = Buffer.from(`\x03${body.join("\0")}\0`);
+    return Buffer.concat([Buffer.from([...Buffer.from(id), 0, 0, 0, text.length, 0, 0]), text]);
+  };
+  const link = "https://a.test/watch?v=1";
+  const samples = Buffer.from("the sound");
+  const tagged = Buffer.concat([
+    frame("TXXX", "ARTISTS", "Ana\x1fBjörn"),
+    frame("TXXX", "URL", link),
+    frame("TXXX", "XXX", "Рядок"),
+    frame("TSSE", "Lavf63"),
+    Buffer.alloc(10),
+  ]);
+  const mp3 = Buffer.concat([
+    Buffer.from([0x49, 0x44, 0x33, 4, 0, 0, 0, 0, tagged.length >> 7, tagged.length & 0x7f]),
+    tagged,
+    samples,
+  ]);
+  // Makes it on a drive that fails one kind of call on an open file, a write
+  // once half its bytes are there.
+  const onDrive = (fails: "sync" | "writeAll" | "close", more: Partial<Make>) =>
+    Effect.gen(function* () {
+      const output = path.join(tempFolder("ffmpeg"), "out.mp3");
+      const { commands, layer } = fake(() => {
+        fs.writeFileSync(output, mp3);
+        return {};
+      });
+      const drive = Layer.effect(
+        FileSystem.FileSystem,
+        Effect.map(FileSystem.FileSystem, (real) => {
+          const refused = real.access(path.join(output, "none"));
+          return {
+            ...real,
+            open: (...a: Parameters<typeof real.open>) =>
+              Effect.gen(function* () {
+                if (fails === "close") yield* Effect.addFinalizer(() => Effect.orDie(refused));
+                const file = yield* real.open(...a);
+                return new Proxy(file, {
+                  get: (t, k) => {
+                    if (k === fails)
+                      return k === "sync"
+                        ? refused
+                        : (b: Uint8Array) =>
+                            Effect.andThen(t.writeAll(b.subarray(0, b.length / 2)), refused);
+                    const v: unknown = Reflect.get(t, k, t);
+                    return typeof v === "function" ? v.bind(t) : v;
+                  },
+                });
+              }),
+          };
+        }),
+      ).pipe(Layer.provideMerge(layer));
+      const ended = yield* Effect.gen(function* () {
+        const p = yield* ffmpeg.open();
+        const { report } = recording();
+        const make: Make = {
+          inputs: [{ path: "/w/a.webm", streams: [{ index: 0, kind: "sound" }] }],
+          container: "mp3",
+          sound: "copy",
+          output,
+          ...more,
+        };
+        return yield* Effect.result(Effect.scoped(p.make({ make, run, report })));
+      }).pipe(Effect.provide(drive));
+      return { ended: ended._tag, runs: commands.length, file: fs.readFileSync(output) };
+    });
+
+  // Bug: on such a drive a song lost its words, and its artists one by one.
+  it.effect(
+    "an MP3 made on a drive that can't flush, as some shares can't, has its artists one by one, its words and its link, its sound where it was",
+    () =>
+      Effect.gen(function* () {
+        const { ended, runs, file } = yield* onDrive("sync", {
+          tags: { title: "T", artists: ["Ana", "Björn"], link },
+          lyrics: { text: "Рядок" },
+        });
+        expect([ended, runs]).toEqual(["Success", 1]);
+        expect(file.includes("ARTISTS\0Ana\0Björn\0")).toBe(true);
+        expect(file.includes("\x03XXX\0Рядок\0")).toBe(true);
+        expect(file.includes("USLT")).toBe(true);
+        expect(file.includes(`\0\0${link}`)).toBe(true);
+        expect(file.includes("WXXX")).toBe(true);
+        expect(file.length).toBe(mp3.length);
+        expect(file.subarray(-samples.length)).toEqual(samples);
+      }),
+  );
+
+  // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+  it.effect.each([
+    ["stops writing halfway", "writeAll"],
+    ["loses, and tells only as the file closes,", "close"],
+  ] as const)("an MP3 whose link the drive %s fails, and is never called made", ([, fails]) =>
+    Effect.gen(function* () {
+      const { ended } = yield* onDrive(fails, { tags: { title: "T", link } });
+      expect(ended).toBe("Failure");
+    }),
   );
 
   // Bug: a file `make` couldn't write kept the person's folder in its failure.

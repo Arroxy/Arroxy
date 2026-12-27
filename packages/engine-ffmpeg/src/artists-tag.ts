@@ -18,6 +18,8 @@
 
 import { Effect } from "effect";
 import type { Container } from "@arroxy/engine/processor";
+import { findFrame } from "./id3-frame.ts";
+import { latin1, type Patch, type Read } from "./patch.ts";
 
 export const ARTISTS_TAG = "ARTISTS";
 
@@ -48,15 +50,6 @@ export const namesOf = (artists: ReadonlyArray<string>): ReadonlyArray<string> =
 export const packArtists = (names: ReadonlyArray<string>, way: "vorbis" | "id3"): string =>
   names.join(way === "vorbis" ? NEXT_COMMENT : MARK);
 
-/** Bytes to write over the file's own, at `at`. */
-export interface Patch {
-  readonly at: number;
-  readonly bytes: Uint8Array;
-}
-/** Reads up to `length` bytes from `at`; fewer only at the file's end. */
-type Read<E> = (at: number, length: number) => Effect.Effect<Uint8Array, E>;
-
-const latin1 = new TextDecoder("latin1");
 const MARK_BYTE = MARK.charCodeAt(0);
 const viewOf = (b: Uint8Array) => new DataView(b.buffer, b.byteOffset, b.byteLength);
 
@@ -181,33 +174,19 @@ const ogg = <E>(read: Read<E>) =>
     });
   });
 
-// ID3v2.4's sizes hold 7 bits a byte.
-const syncsafe = (b: Uint8Array, at: number) =>
-  (b[at]! << 21) | (b[at + 1]! << 14) | (b[at + 2]! << 7) | b[at + 3]!;
 const id3 = <E>(read: Read<E>) =>
-  Effect.gen(function* () {
-    const h = yield* read(0, 10);
-    if (h.length < 10 || latin1.decode(h.subarray(0, 3)) !== "ID3" || h[3] !== 4) return undefined;
-    const end = 10 + syncsafe(h, 6);
-    for (let at = 10; at + 10 <= end;) {
-      const f = yield* read(at, 10);
-      if (f.length < 10 || f[0] === 0) return undefined;
-      const size = syncsafe(f, 4);
-      if (latin1.decode(f.subarray(0, 4)) === "TXXX" && size < MOST) {
-        const body = yield* read(at + 10, size);
-        // The encoding (UTF-8), the name, a NUL, the value.
-        const value = 1 + ARTISTS_TAG.length + 1;
-        if (body[0] === 3 && latin1.decode(body.subarray(1, value)) === `${ARTISTS_TAG}\0`) {
-          if (!body.subarray(value).includes(MARK_BYTE)) return undefined;
-          return [
-            { at: at + 10, bytes: body.map((x, i) => (i >= value && x === MARK_BYTE ? 0 : x)) },
-          ];
-        }
-      }
-      at += 10 + size;
-    }
-    return undefined;
-  });
+  Effect.map(
+    findFrame(read, "TXXX", (body) => {
+      // The encoding (UTF-8, which ID3v2.3 hasn't), the name, a NUL, the value.
+      const value = 1 + ARTISTS_TAG.length + 1;
+      return body[0] === 3 &&
+        latin1.decode(body.subarray(1, value)) === `${ARTISTS_TAG}\0` &&
+        body.subarray(value).includes(MARK_BYTE)
+        ? body.map((x, i) => (i >= value && x === MARK_BYTE ? 0 : x))
+        : undefined;
+    }),
+    (f) => (f === undefined ? undefined : [{ at: f.at + 10, bytes: f.picked }]),
+  );
 
 /**
  * What to write over a file of `container`, whose bytes `read` gives, so the

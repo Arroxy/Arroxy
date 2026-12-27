@@ -5,12 +5,8 @@
 // song.
 
 import { Effect } from "effect";
-import type { Patch } from "./artists-tag.ts";
+import { latin1, type Patch, type Read } from "./patch.ts";
 
-/** Reads up to `length` bytes from `at`; fewer only at the file's end. */
-export type Read<E> = (at: number, length: number) => Effect.Effect<Uint8Array, E>;
-
-export const latin1 = new TextDecoder("latin1");
 export const UTF16_BOM = [0xff, 0xfe];
 
 // ID3v2.4 holds 7 bits a byte in a frame's size, ID3v2.3 all 8; the whole
