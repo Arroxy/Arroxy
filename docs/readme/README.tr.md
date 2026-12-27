@@ -1,8 +1,8 @@
-<!-- Translated from README.md at b98f1530c4459d39c567eb7cf01824238b42a817. -->
+<!-- Translated from README.md at 2033a15074aa01540b230576a5359095765ca1aa. -->
 
 <div align="center">
 
-<img src="../../build/banners/en-f6c800798b.jpg" alt="Arroxy. Bağlantı yapıştırın ya da yalnızca gezinin. Oynatma listesindeki bir videonun yapıştırılmış bağlantısı, video ile listenin tamamı arasında seçim, yanında da bir kanalın sayfasında Keşfet" width="1200">
+<img src="../../build/banners/en-5ca9d735cf.jpg" alt="Arroxy. Bağlantı yapıştırın ya da yalnızca gezinin. Oynatma listesindeki bir videonun yapıştırılmış bağlantısı, video ile listenin tamamı arasında seçim, yanında da bir kanalın sayfasında Keşfet" width="1200">
 
 # Arroxy
 
@@ -49,7 +49,7 @@ Arroxy size zaman kazandırıyorsa bir ⭐ başkalarının da onu bulmasına yar
 
 </div>
 
-[yt-dlp](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) ve [gallery-dl](https://github.com/mikf/gallery-dl/blob/master/docs/supportedsites.md) listelerindeki her siteden video, müzik ve daha fazlası. Bağlantıyı yapıştırıp doğru dosyayı alın ya da uygulamanın içinde gezinip bulunduğunuz sayfayı indirin.
+[yt-dlp](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) ve [gallery-dl](https://github.com/mikf/gallery-dl/blob/master/docs/supportedsites.md) listelerindeki her siteden video, müzik ve daha fazlası; ayrıca doğrudan bağlantısı olan her dosya. Bağlantıyı yapıştırıp doğru dosyayı alın ya da uygulamanın içinde gezinip bulunduğunuz sayfayı indirin.
 
 ## İçindekiler
 
@@ -73,14 +73,15 @@ Arroxy size zaman kazandırıyorsa bir ⭐ başkalarının da onu bulmasına yar
   <img src="tr/several-dark.webp" alt="Aynı anda yapıştırılmış dört bağlantı: bir kanalın sorgulanıp işaretlenmiş dört videosu, hepsi için tek profil ve “İndir (4)” düğmesi">
   </p>
 
+- **Dilediğiniz dosyayı kaydedin.** Doğrudan bir disk görüntüsüne, uygulamaya, arşive veya belgeye giden bir bağlantı yapıştırın; Arroxy dosyayı olduğu gibi ve kendi adıyla kaydeder. Bağlantı indirmenin ortasında çalışmaz olursa Arroxy indirdiği kısmı saklar: Aynı dosya için yeni bir bağlantı verdiğinizde Arroxy indirmeye kaldığı yerden devam eder. Site indirmeyi sürdürmeye izin vermiyorsa yeni bağlantıyla baştan başlar.
 - **Uygulamanın içinde gezinin.** Keşfet, yerleşik bir tarayıcıdır: bir sayfaya gidin ve tek tıkla indirin. İndirmelerinizi sayfanın yanındaki bir panelde görürsünüz.
 
   <p>
-  <img src="tr/explore-dark.webp" alt="Bir kanalın videolar sayfasında Keşfet, adresin yanında “İndir” düğmesi">
+  <img src="tr/explore-dark.webp" alt="Bir kanalın videolar sayfasında Keşfet, adresin yanında “İndir” düğmesi, sayfanın yanındaki panelde “İndirmeler”">
   </p>
 
 - **Bir kez oturum açın**; özel videolar gibi hesabınızın görebildiği her şeyi indirin. Arroxy oturumu kullandığınız bir tarayıcıdan, bir çerez dosyasından veya Keşfet'ten alabilir. Siteler çok indirme yapan bir hesabı kısıtlayabilir veya yasaklayabilir; bu yüzden yedek bir hesapla oturum açmak daha güvenlidir.
-- **Tercihlerinizi profil olarak kaydedin**: video veya yalnızca ses, kalite, biçim, klasör. Her indirme için bir profil seçin ya da varsayılanlarınızı belirleyin. Profilin yanındaki **Bu seferlik** ile bir seçeneği yalnızca o anda ekledikleriniz için değiştirirsiniz; profil olduğu gibi kalır.
+- **Tercihlerinizi profil olarak kaydedin**: video veya yalnızca ses, kalite, biçim, klasör. Her indirme için bir profil seçin ya da varsayılanlarınızı belirleyin. Profilin altındaki **Bu seferlik** ile bir seçeneği yalnızca o anda ekledikleriniz için değiştirirsiniz; profil olduğu gibi kalır.
 
   <p>
   <img src="tr/profiles-dark.webp" alt="Bağlantı eklerken açılan profil seçici: video için, TV'ler için ve yalnızca ses, altyazı veya görseller için olan profiller sütunlar halinde">
@@ -185,6 +186,8 @@ Arroxy size zaman kazandırıyorsa bir ⭐ başkalarının da onu bulmasına yar
   </p>
 
 - **Her bağlantı için doğru profil**: müzik ve podcast'ler ses olarak, resimler görsel olarak indirilir; bir site ona verdiğiniz profili, diğer tüm bağlantılar ise her zamanki profilinizi alır. **Ayarlar › Bağlantılar için profiller** bölümünde hangi bağlantının hangi profili aldığını görür ve değiştirebilirsiniz; Arroxy'yi 1.3 sürümünden önce kullandıysanız bunu oradan açın.
+- **Bir videoda söylenenleri okuyun**: tamamlanan video ve ses indirmelerinde bir **Transkript** sekmesi vardır. **Transkripti al** düğmesine basın; Arroxy, sitedeki altyazıların metnini zaman kodlarıyla birlikte, videoyu yeniden indirmeden saklar. Metinde sözcük arayabilir, metni kopyalayabilir, metin veya altyazı olarak kaydedebilirsiniz; yapay zekâ ajanınız da okuyabilir.
+- **Bir siteye ulaşamıyor musunuz?** Site yanıt vermediğinde bilgisayarınızda bir proxy uygulaması çalışıyorsa Arroxy bu proxy'yi indirmede önerir. Tek tıklamayla site bu proxy üzerinden denenir; Arroxy yalnızca site yanıt verirse proxy'ye geçer.
 - **Siteye göre oturum seçimi**: her sitenin oturumunun nereden alınacağını (tarayıcı profili, çerez dosyası veya Keşfet) ve ne zaman kullanılacağını belirleyin: yalnızca gerektiğinde, daha iyi bir dosya için de veya her indirme için.
 
   <p>
@@ -261,6 +264,7 @@ Arroxy size zaman kazandırıyorsa bir ⭐ başkalarının da onu bulmasına yar
 - Videoda varsa Dolby ve surround ses parçaları.
 - **Sabit ses seviyesi** (sitenin dengelenmiş sürümü) ve **Eşit ses yüksekliği**.
 - Müzik ve podcast'ler için kare kapaklar.
+- **Oynatıcınıza uygun etiketlenmiş şarkılar**: albümler bir arada kalır, site belirtiyorsa tarih şarkının çıktığı gündür, sanatçının kendi kanalındaki bir müzik videosu da yalnızca şarkının adıyla görünebilir.
 
 </details>
 
@@ -268,7 +272,7 @@ Arroxy size zaman kazandırıyorsa bir ⭐ başkalarının da onu bulmasına yar
 <summary><strong>📝 Altyazılar ve ekstralar</strong></summary>
 
 - SRT, WebVTT, ASS veya LRC olarak altyazılar: insanların yazdığı veya otomatik, videoda bulunan her dilde ya da tam olarak işaretlediğiniz parçalar.
-- **Altyazılar nereye kaydedilsin**: videonun içine, ayrı dosyalara (videonun yanına veya bir altyazı klasörüne) ya da her ikisine. **Yalnızca altyazı** ise sadece altyazıları indirir.
+- **Altyazılar nereye kaydedilsin**: videonun içine, ayrı dosyalara (videonun yanına veya bir altyazı klasörüne) ya da her ikisine; **Yalnızca Transkriptler ekranına** seçildiğinde Arroxy yalnızca altyazı metnini saklar. Metni **Transkript** sekmesinde okuyabilirsiniz. **Yalnızca altyazı** ise sadece altyazıları indirir.
 - **Altyazılar açık olarak oynat**: çoğu oynatıcı böylece videonun içindeki ilk dili kendiliğinden gösterir.
 - **SponsorBlock**: sponsorlu kısımları, girişleri ve diğer parçaları olduğu gibi bırakın, bölüm olarak işaretleyin veya kesip çıkarın.
 - Videonun bir parçası: zaman çizelgesinde bölümleri seçin veya zamanları yazın; en yakın anahtar kareden veya tam yerinden kesin.
@@ -295,6 +299,8 @@ Arroxy size zaman kazandırıyorsa bir ⭐ başkalarının da onu bulmasına yar
 - Bir podcast'in YouTube Music'teki sayfasından veya bir kanalın “Podcast'ler” sekmesinden her program kendi klasörüne indirilir.
 - Bir kanalın oynatma listeleri veya bir sanatçının albümleri gibi liste içindeki listeler de taranır.
 - Kaç tane, hangilerini ve hangi sırayla indireceğinizi seçin ya da kendiniz işaretleyin ve bazılarına farklı bir profil verin.
+- **İndir** düğmesinin yanındaki satır, her videonun hangi kalite ve biçimde ineceğini gösterir: örneğin “en fazla 1080p, MP4”.
+- **YouTube başlıkları sizin dilinizde**: bir oynatma listesinden, kanaldan veya aramadan seçim yaparken, yükleyenlerin Arroxy'yi kullandığınız dilde ya da Ayarlar'da seçtiğiniz başka bir dilde yazdığı başlıkları görürsünüz. Dosyalar özgün başlığı korur.
 - Zaten sizde olanlar yeniden indirilmez.
 - Uzun listeler parça parça gelir; **Daha fazla listele** ve **Tümünü listele** ile devamını getirirsiniz. Çok sayıda indirme başlatmadan önce Arroxy size sorar.
 
@@ -303,9 +309,10 @@ Arroxy size zaman kazandırıyorsa bir ⭐ başkalarının da onu bulmasına yar
 <details>
 <summary><strong>🎛 Profiller</strong></summary>
 
-- Yerleşik profiller: video için (en iyi kalite, 4K'dan 480p'ye, daha küçük dosyalar için AV1), TV'ler için, paylaşım için, “Yalnızca ses”, “Yalnızca altyazı”, “Görseller”, “Belgeler” ve “Her şey”.
+- Yerleşik profiller: video için (en iyi kalite, 4K'dan 480p'ye, daha küçük dosyalar için AV1), TV'ler için, paylaşım için, “Yalnızca ses”, “Yalnızca altyazı”, “Transkript”, “Görseller”, “Belgeler” ve “Her şey”.
 - Kendi profillerinizi oluşturun, gruplayın, simge verin; yerleşik profilleri çoğaltın, gizleyin veya sıfırlayın.
 - **Varsayılanlarınız**, profilin boş bıraktığı seçenekleri doldurur; her seçenek **Her seferinde sor** olarak ayarlanabilir.
+- Sık değiştirdiğiniz birkaç seçenek en başta yer alır; istediğiniz seçenekleri siz de oraya sabitleyebilirsiniz. Gerisini arama bulur, yazım hatası yapsanız bile.
 - Her seçeneğin nereden geldiği görünür: otomatik, varsayılanlarınız, profil veya bu indirme.
 - Bir indirmenin seçeneklerini değiştirin, ardından profilini güncelleyin veya yeni bir profil olarak kaydedin.
 - Bir profili düzenlediğinizde kuyruktaki indirmeler eklendikleri andaki seçenekleri korur.
@@ -316,11 +323,14 @@ Arroxy size zaman kazandırıyorsa bir ⭐ başkalarının da onu bulmasına yar
 <summary><strong>⏯ İndirmeler ve kontrol</strong></summary>
 
 - Duraklatın, devam ettirin, şimdi başlatın, sıraya geri alın, yeniden deneyin, iptal edin ya da tüm indirmeleri bir kerede duraklatın.
+- **Aynı anda binlerce bağlantı veya indirme**: hızla yapıştırın, işaretleyin, duraklatın, devam ettirin ve kaldırın; geri kalanlar yüklenirken pencere ilk indirmelerinizi gösterir.
 - İndirmelerinizde arama yapın; tümünü ya da yalnızca sizi bekleyenleri, devam edenleri, tamamlananları veya iptal edilenleri gösterin; siteye, türe veya bitiş tarihine göre filtreleyin.
-- Kartlar veya geniş bir pencerede tablo: sütunları seçin, taşıyın, genişliklerini değiştirin; indirmeleri ada, boyuta, kaliteye, kanala, siteye veya tarihe göre sıralayın.
+- Kartlar veya geniş bir pencerede tablo: sütunları seçin, taşıyın, genişliklerini değiştirin; indirmeleri ada, duruma, ilerlemeye, boyuta, kaliteye, kanala, siteye, klasöre veya tarihe göre sıralayın.
 - Birkaç indirmeyi seçip birlikte yönetin; örneğin henüz başlamamış olanların klasörünü değiştirin.
+- Menüsünü açmak için bir indirmeye sağ tıklayın; seçili birkaç indirmeye sağ tıkladığınızda ise hepsine birlikte uygulayabileceğiniz işlemleri görürsünüz.
 - Başlatmadan ekleyin.
 - İndirmeleri seçtiğiniz saatte (örneğin gece) başlatın ve tamamlandıklarında bilgisayarın uyku moduna geçmesini sağlayın.
+- **Tüm indirmeler için tek bir ortak hız sınırı**: bir indirme tek başına sınırın tamamını kullanabilir, yeni bir sınır da süren indirmelere, onları yeniden başlatmadan saniyeler içinde yansır. Bazı yayınlar ile kendi yt-dlp veya gallery-dl aracınız bu sınıra uymayabilir.
 - Tek bir indirme veya oynatma listesinin tamamı için ayrı bir hız sınırı belirleyin.
 - Her indirmenin ayrıntıları: dosyaları, seçenekleri (beklerken değiştirebilirsiniz) ve adımları.
 - Site bildiriyorsa, daha indirme başlamadan tam boyutu tabloda görürsünüz.
@@ -329,7 +339,7 @@ Arroxy size zaman kazandırıyorsa bir ⭐ başkalarının da onu bulmasına yar
 - Kendiliğinden yeniden dener, her seferinde biraz daha uzun bekler; bir indirme bir gün boyunca aynı şekilde başarısız olursa denemeyi bırakır; sitenin diğer indirmeleri başarılı oluyorsa daha erken bırakır. Ne kadar süre deneyeceğini siz seçersiniz.
 - Aynı nedenle takılan indirmeler tek satırda toplanır ve hepsi için tek düğme vardır; başarısız olanları tek tıklamayla yeniden deneyin.
 - Başarısız bir indirmedeki **Sorunu bildir** düğmesi, o indirmenin zaten belirtildiği geri bildirim formunu açar; hesap gerekmez.
-- **Aynı anda indirme sayısı**, **Aynı anda sorgulanan bağlantı sayısı** ve **Aynı anda dönüştürme sayısı**, tüm indirmeler için ortak bir **Hız sınırı** ve bir siteye giden isteklerin arasını açan **Siteleri yormadan indir**.
+- **Aynı anda indirme sayısı**, **Aynı anda sorgulanan bağlantı sayısı** ve **Aynı anda dönüştürme sayısı** ile bir siteye giden isteklerin arasını açan **Siteleri yormadan indir**.
 
 </details>
 
@@ -370,7 +380,9 @@ Arroxy size zaman kazandırıyorsa bir ⭐ başkalarının da onu bulmasına yar
 - Bu bilgisayardaki gibi, doğrudan veya bir proxy (HTTP, HTTPS veya SOCKS5) üzerinden bağlanın.
 - 16 dil; siz seçmedikçe sisteminizin dili kullanılır. Açık, koyu veya sistemle aynı tema; metin ve denetimler istediğiniz boyutta.
 - Ayarlarda arama ve bu cihazda Arroxy'nin kendi ayarlarına dönme olanağı.
+- **Arroxy'yi sıfırla** seçeneği işaretlediklerinizi temizler: ayarlarınız, kendi profilleriniz, oturumlarınız veya indirme listesi. İndirilen dosyalar kalır.
 - **Günlükler sayfası**: neyin başarısız olduğunu, Arroxy'nin neyi beklediğini ve hangi araçları kurduğunu gösterir; bir satırını olduğu gibi paylaşabilirsiniz. Sitelerin adları yer alır, başlıklar ve bağlantılar yer almaz.
+- Arroxy her saat ve Ayarlar'da **Güncellemeler ve araçlar** bölümünü açtığınız anda yeni sürüm olup olmadığını denetler.
 - Güncellemeden önce ve sonra, kaçırdığınız sürümler de dahil olmak üzere yenilikler; araçlar yeni bir Arroxy sürümü gerekmeden güncellenir ve Arroxy'nin imzasıyla doğrulanır.
 
 </details>
@@ -408,7 +420,7 @@ Windows ve Linux sürümleri 64 bit Intel ve AMD işlemciler (x64) içindir.
 
   `curl` yok mu? Yerine `wget -qO-` kullanın.
 
-Yükleyiciyle kurulan sürüm, Mac uygulaması ve AppImage kendini günceller. Kurulumsuz sürüm ve `tar.gz`, yenisini nereden alacağınızı söyler; Flatpak ise `flatpak update` ile güncellenir.
+Yükleyiciyle kurulan sürüm, Mac uygulaması ve AppImage kendini günceller. Kurulumsuz sürüm kendini güncellemez. Kurulu sürüme geçebilir veya yeni dosyayı indirebilirsiniz. `tar.gz`, yeni sürümü nereden alacağınızı söyler; Flatpak ise `flatpak update` ile güncellenir.
 
 <details>
 <summary><strong><a id="windows-first-launch"></a>🪟 Windows'ta ilk açılış</strong></summary>
@@ -432,7 +444,7 @@ Arroxy'yi yalnızca kendi [sürümler sayfasından](https://github.com/Arroxy/ar
 | | Yükleyici (Setup) | Kurulumsuz sürüm |
 | --- | :---: | :---: |
 | Yükleme yapar | Evet | Hayır: her yerden çalışır |
-| Kendini günceller | Evet | Hayır: yenisini nereden alacağınızı söyler |
+| Kendini günceller | Evet | Hayır: kurulu sürümü veya yeni dosyayı sunar |
 | Başlat menüsünde | Evet | Hayır |
 | Kaldırma | Windows ayarlarından | Ayarlar'da **Oturum açtığınızda Arroxy'yi aç** seçeneğini kapatın, ardından dosyayı silin |
 | Ayarlar, oturumlar ve indirme listesi | `%LOCALAPPDATA%\Arroxy Core` | `%LOCALAPPDATA%\Arroxy Core` |
@@ -459,6 +471,8 @@ Yine de açılmıyorsa sisteminizde FUSE eksik olabilir (`fuse3`, çoğu masaüs
 ```sh
 ./Arroxy-linux-x64.AppImage --appimage-extract-and-run
 ```
+
+Bir kez başlatıldıktan sonra Arroxy uygulamalar menünüzde de yer alır. Bunu kapatmak için Ayarlar'daki **Arroxy'yi uygulamalar menüsünde göster** seçeneğini kullanın.
 
 `tar.gz`, AppImage paketi olmadan aynı uygulamadır ve FUSE gerektirmez: istediğiniz yere açıp çalıştırın.
 
@@ -527,7 +541,7 @@ Ajanınız Arroxy'yi Windows, macOS ve Linux'ta kullanabilir.
 - **Claude Desktop** (Windows ve macOS), **VS Code**, **VSCodium**, **LM Studio**, **Grok Build** veya **Kiro**: Arroxy'de **Ajanlar** ekranını açıp uygulamanın düğmesine tıklayın. Uygulama açılır ve Arroxy'yi eklemeden önce onayınızı ister.
 
 <p>
-<img src="tr/agents-dark.webp" alt="Ajanlar ekranı: Claude Desktop, Grok Build, VS Code, LM Studio ve Kiro için birer düğme, Claude Code ve Codex gibi kodlama ajanları için de “İstemi kopyala” düğmesi">
+<img src="tr/agents-dark.webp" alt="Ajanlar ekranı: Claude Desktop, Grok Build, VS Code, VSCodium, LM Studio ve Kiro için birer düğme, Claude Code ve Codex gibi kodlama ajanları için de “İstemi kopyala” düğmesi">
 </p>
 
 Sonra kendi cümlelerinizle isteyin, örneğin:
@@ -536,7 +550,7 @@ Sonra kendi cümlelerinizle isteyin, örneğin:
 - “Hangi indirmeler başarısız oldu, neden? Şu an indirilebilecek olanları yeniden dene.”
 - “Ben söyleyene kadar tüm indirmeleri duraklat.”
 
-Arroxy'nin açık olması gerekmez: ajanınızın ilk isteği Arroxy'yi pencere açmadan başlatır (Flatpak'ta önce Arroxy'yi açın). Windows için kurulumsuz sürümü ajana bağlayamazsınız: yükleyiciyi kullanın. Silme ayrı bir adımdır. Böylece ajanınızın uygulaması her seferinde önceden onayınızı isteyebilir.
+Arroxy'nin açık olması gerekmez: ajanınızın ilk isteği Arroxy'yi pencere açmadan başlatır (Flatpak'ta önce Arroxy'yi açın). Windows için kurulumsuz sürümü ajana bağlayamazsınız: yükleyiciyi kullanın. Silme ayrı bir adımdır. Böylece ajanınızın uygulaması her seferinde önceden onayınızı isteyebilir. Ajan, örneğin proxy kullanmak için Arroxy'nin bağlantı ayarlarını değiştirmeden önce size sorar. Arroxy'yi bilgisayarınızda bulunan bir yt-dlp, gallery-dl ya da FFmpeg kopyasına geçirmeden önce de onayınızı ister.
 
 **Elle**, MCP destekleyen başka herhangi bir uygulama için: uygulamanın ayarlarındaki MCP sunucularına şunu ekleyin. `you` yazan yere kendi kullanıcı adınızı girin. Kurulumunuz için gereken girdinin tam hâlini **Ajanlar** ekranında bulabilirsiniz.
 
@@ -670,7 +684,7 @@ Henüz tarih yok. Son altısı için henüz karar verilmedi: uygulamada vereceğ
 
 ## <a id="privacy"></a>🔒 Gizlilik
 
-Arroxy hesap gerektirmez; indirmelerinizi, profillerinizi ve oturumlarınızı bilgisayarınızda tutar. Anonim kullanım raporları gönderir: yasaların gerektirdiği yerlerde önce sorar, diğer yerlerde raporlar açıktır. Raporları istediğiniz zaman kapatabilirsiniz. Bu raporlar Arroxy'nin sürümünü, nasıl ve ne zaman yüklendiğini, sisteminizi, dilinizi, indirmelerin her sitede ne sıklıkta başarılı olduğunu, bazılarının neden başarısız olduğunu, o sitede oturumunuzun açık olup olmadığını ve Arroxy'nin araçlarının hazırlanmasının nasıl sonuçlandığını içerir. Arroxy'yi nasıl kullandığınızı da bildirir ve bunun için yalnızca adları kullanır: kullandığınız özellikler ve düğmeler (komut satırı ve yapay zekâ ajanı uygulamaları dahil), video, ses, resim veya başka dosyalar indirip indirmediğiniz, değiştirdiğiniz ayarlar ve Arroxy'nin isteklerinin (örneğin GitHub'da yıldız verme veya geri bildirim gönderme isteğinin) gösterilip gösterilmediği ile bu isteklere evet deyip demediğiniz. Bu raporlar bağlantılarınızı, dosyalarınızı, oturum açma bilgilerinizi veya bir ayarın değerini asla içermez. Sunucumuz ülkenizi de sayıma katar. Geri bildirim yalnızca “Gönder” düğmesine bastığınızda gönderilir ve form, tam olarak ne gönderildiğini gösterir; tanılama bilgilerini kapatmadığınız sürece Arroxy günlüğünün son satırları da bunların arasındadır. Herhangi bir bağlantı eklemeden önce size sorar. SponsorBlock'u açarsanız veya zaten sizde olan bir videoda kullanırsanız SponsorBlock'un sunucusu her YouTube videosunun kimliğini (ID) ve IP adresinizi alır. “Şarkı sözleri” seçeneğini açarsanız veya bir şarkının sözlerini alırsanız lrclib.net'e ilgili şarkının adı, sanatçısı ve süresi ile IP adresiniz iletilir.
+Arroxy hesap gerektirmez; indirmelerinizi, profillerinizi ve oturumlarınızı bilgisayarınızda tutar. Anonim kullanım raporları gönderir: yasaların gerektirdiği yerlerde önce sorar, diğer yerlerde raporlar açıktır. Raporları istediğiniz zaman kapatabilirsiniz. Bu raporlar Arroxy'nin sürümünü, nasıl ve ne zaman yüklendiğini, sisteminizi, dilinizi, indirmelerin her sitede ne sıklıkta başarılı olduğunu, bazılarının neden başarısız olduğunu, o sitede oturumunuzun açık olup olmadığını ve Arroxy'nin araçlarının hazırlanmasının nasıl sonuçlandığını içerir. Arroxy'yi nasıl kullandığınızı da bildirir ve bunun için yalnızca adları kullanır: kullandığınız özellikler ve düğmeler (komut satırı ve yapay zekâ ajanı uygulamaları dahil), video, ses, resim veya başka dosyalar indirip indirmediğiniz (diğer dosyalar için ZIP veya PDF gibi dosya türleri de bildirilir, dosya adları ise hiçbir zaman bildirilmez), değiştirdiğiniz ayarlar ve Arroxy'nin isteklerinin (örneğin GitHub'da yıldız verme veya geri bildirim gönderme isteğinin) gösterilip gösterilmediği ile bu isteklere evet deyip demediğiniz. Bu raporlar bağlantılarınızı, dosyalarınızı, oturum açma bilgilerinizi veya bir ayarın değerini asla içermez. Sunucumuz ülkenizi de sayıma katar. Geri bildirim yalnızca “Gönder” düğmesine bastığınızda gönderilir ve form, tam olarak ne gönderildiğini gösterir; tanılama bilgilerini kapatmadığınız sürece Arroxy günlüğünün son satırları da bunların arasındadır. Herhangi bir bağlantı eklemeden önce size sorar. SponsorBlock'u açarsanız veya zaten sizde olan bir videoda kullanırsanız Arroxy, SponsorBlock'un sunucusundan küçük bir grup YouTube videosu için bilgi ister ve sizinkini aralarından kendisi seçer. Böylece sunucuya bunun hangi video olduğu söylenmez; ancak sunucu IP adresinizi alır. “Şarkı sözleri” seçeneğini açarsanız veya bir şarkının sözlerini alırsanız lrclib.net'e ilgili şarkının adı, sanatçısı ve süresi ile IP adresiniz iletilir.
 
 ## <a id="help"></a>💬 Yardım ve geri bildirim
 

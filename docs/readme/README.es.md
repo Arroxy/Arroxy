@@ -1,8 +1,8 @@
-<!-- Translated from README.md at b98f1530c4459d39c567eb7cf01824238b42a817. -->
+<!-- Translated from README.md at 2033a15074aa01540b230576a5359095765ca1aa. -->
 
 <div align="center">
 
-<img src="../../build/banners/en-f6c800798b.jpg" alt="Arroxy. Pega un enlace o simplemente navega. Un enlace recién pegado, de un video que está en una lista de reproducción, con la opción de descargar el video o la lista completa; al lado, Explorar en la página de un canal" width="1200">
+<img src="../../build/banners/en-5ca9d735cf.jpg" alt="Arroxy. Pega un enlace o simplemente navega. Un enlace recién pegado, de un video que está en una lista de reproducción, con la opción de descargar el video o la lista completa; al lado, Explorar en la página de un canal" width="1200">
 
 # Arroxy
 
@@ -49,7 +49,7 @@ Si Arroxy te ahorra tiempo, una ⭐ ayuda a que otros lo encuentren.
 
 </div>
 
-Videos, música y más, de todos los sitios que figuran en las listas de [yt-dlp](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) y [gallery-dl](https://github.com/mikf/gallery-dl/blob/master/docs/supportedsites.md). Pega un enlace y obtén el archivo correcto, o navega dentro de la aplicación y descarga la página en la que estás.
+Videos, música y más, de todos los sitios que figuran en las listas de [yt-dlp](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) y [gallery-dl](https://github.com/mikf/gallery-dl/blob/master/docs/supportedsites.md), y también cualquier archivo con un enlace directo. Pega un enlace y obtén el archivo correcto, o navega dentro de la aplicación y descarga la página en la que estás.
 
 ## Contenido
 
@@ -73,14 +73,15 @@ Videos, música y más, de todos los sitios que figuran en las listas de [yt-dlp
   <img src="es/several-dark.webp" alt="Cuatro enlaces pegados a la vez: cuatro videos de un canal, ya consultados y marcados, un solo perfil para todos y el botón Descargar 4">
   </p>
 
+- **Guarda cualquier archivo.** Pega un enlace que lleve directamente a una imagen de disco, una aplicación, un archivo comprimido o un documento, y Arroxy lo guarda tal cual, con su propio nombre. Si el enlace deja de funcionar a mitad de la descarga, Arroxy conserva lo que ya tiene: dale un nuevo enlace al mismo archivo. Arroxy reanudará la descarga desde donde se quedó. Si el sitio no permite reanudarla, empezará de cero con el nuevo enlace.
 - **Navega dentro de la aplicación.** Explorar es un navegador integrado: abre una página y descárgala con un clic. Tus descargas aparecen en un panel junto a la página.
 
   <p>
-  <img src="es/explore-dark.webp" alt="Explorar en la página Videos de un canal, con el botón Descargar junto a la dirección">
+  <img src="es/explore-dark.webp" alt="La pantalla Explorar en la página Videos de un canal, con el botón Descargar junto a la dirección y Descargas en un panel junto a la página">
   </p>
 
 - **Inicia sesión una vez** para descargar lo que tu cuenta puede ver, como los videos privados. Arroxy puede tomar el inicio de sesión de un navegador que uses, de un archivo de cookies o de Explorar. Un sitio puede limitar o bloquear una cuenta que descarga mucho, así que es más seguro usar una cuenta secundaria.
-- **Guarda tus preferencias en un perfil**: video o solo audio, calidad, formato, carpeta. Elige un perfil para cada descarga o define tus valores predeterminados. **Solo esta vez**, junto al perfil, cambia una opción para lo que estás agregando ahora y deja el perfil como está.
+- **Guarda tus preferencias en un perfil**: video o solo audio, calidad, formato, carpeta. Elige un perfil para cada descarga o define tus valores predeterminados. **Solo esta vez**, debajo del perfil, cambia una opción para lo que estás agregando ahora y deja el perfil como está.
 
   <p>
   <img src="es/profiles-dark.webp" alt="El selector de perfil de la barra para agregar enlaces: los perfiles en columnas, para video, para televisores y para solo audio, solo subtítulos o solo imágenes">
@@ -185,6 +186,8 @@ Videos, música y más, de todos los sitios que figuran en las listas de [yt-dlp
   </p>
 
 - **El perfil adecuado para cada enlace**: la música y los pódcasts se descargan como audio, las imágenes como archivos de imagen, un sitio recibe el perfil que le asignes y todos los demás enlaces, el tuyo de siempre. **Configuración › Perfiles para enlaces** muestra qué perfil recibe cada enlace, y ahí puedes cambiarlo; si usaste Arroxy antes de la versión 1.3, activa ahí esta función.
+- **Lee lo que se dice en un video**: una descarga terminada de video o audio tiene la pestaña **Transcripción**. Haz clic en **Obtener la transcripción** y Arroxy guarda el texto de los subtítulos del sitio, con los tiempos, sin volver a descargar el video. Busca palabras en él, cópialo o guárdalo como texto o como subtítulos; tu agente de IA también puede leerlo.
+- **¿No puedes acceder a un sitio?** Cuando no responde y hay una aplicación de proxy en ejecución en tu equipo, Arroxy te ofrece ese proxy en la descarga. Con un clic, Arroxy prueba la conexión al sitio mediante ese proxy. Solo lo usa para la descarga si el sitio responde.
 - **Inicios de sesión por sitio**: de dónde sale el de cada sitio (un perfil del navegador, un archivo de cookies o Explorar) y cuándo se usa: solo cuando se exija, también para un archivo mejor o para cada descarga.
 
   <p>
@@ -261,6 +264,7 @@ Videos, música y más, de todos los sitios que figuran en las listas de [yt-dlp
 - Pistas Dolby y de sonido envolvente cuando el video las tiene.
 - **Volumen estable** (la versión nivelada que ofrece el sitio) y **Volumen uniforme**.
 - Portadas cuadradas para música y pódcasts.
+- **Canciones etiquetadas para tu reproductor**: los álbumes se mantienen juntos, la fecha es la de lanzamiento de la canción, si el sitio la indica, y un video musical del canal del propio artista puede llevar solo el título de la canción.
 
 </details>
 
@@ -268,7 +272,7 @@ Videos, música y más, de todos los sitios que figuran en las listas de [yt-dlp
 <summary><strong>📝 Subtítulos y extras</strong></summary>
 
 - Subtítulos en SRT, WebVTT, ASS o LRC, hechos por personas o automáticos, en cualquier idioma que tenga el video, o las pistas exactas que marques.
-- **Dónde van los subtítulos**: dentro del video, en archivos aparte (junto a él o en una carpeta de subtítulos) o en ambos. **Solo subtítulos** descarga únicamente eso.
+- **Dónde van los subtítulos**: dentro del video, en archivos aparte (junto a él o en una carpeta de subtítulos) o en ambos; **Solo en Transcripciones** conserva únicamente su texto, para la pestaña **Transcripción**. **Solo subtítulos** descarga únicamente eso.
 - **Reproducir con los subtítulos activados**: la mayoría de los reproductores muestran entonces por sí solos el primer idioma incluido en el video.
 - **SponsorBlock**: deja los segmentos de patrocinio, las introducciones y otras partes, márcalos como capítulos o quítalos.
 - Parte de un video: elige capítulos en una línea de tiempo o escribe los tiempos; corta en el fotograma clave más cercano o con exactitud.
@@ -295,6 +299,8 @@ Videos, música y más, de todos los sitios que figuran en las listas de [yt-dlp
 - Desde la página de un podcast en YouTube Music o la pestaña Podcasts de un canal, cada programa se descarga en su propia carpeta.
 - Si una lista contiene otras, como las listas de reproducción de un canal o los álbumes de un artista, Arroxy también las recorre.
 - Elige cuántos elementos, cuáles y en qué orden; o márcalos tú y dales a algunos un perfil distinto.
+- Una línea junto a **Descargar** indica cómo se descargará cada video, por ejemplo, “hasta 1080p, MP4”.
+- **Los títulos de YouTube en tu idioma**: cuando eliges videos de una lista de reproducción, un canal o una búsqueda, ves los títulos que escribieron sus autores en el idioma de Arroxy o en otro que elijas en Configuración. Los archivos conservan el título original.
 - Lo que ya tienes no se vuelve a descargar.
 - Las listas largas llegan por partes, con **Listar más** y **Listar todas**; Arroxy pregunta antes de iniciar una cantidad muy grande de descargas.
 
@@ -303,9 +309,10 @@ Videos, música y más, de todos los sitios que figuran en las listas de [yt-dlp
 <details>
 <summary><strong>🎛 Perfiles</strong></summary>
 
-- Perfiles integrados para video (Máxima calidad, de 4K a 480p, AV1 para archivos más pequeños), para televisores, para compartir, Solo audio, Solo subtítulos, Imágenes, Documentos y Todo.
+- Perfiles integrados para video (Máxima calidad, de 4K a 480p, AV1 para archivos más pequeños), para televisores, para compartir, Solo audio, Solo subtítulos, Transcripción, Imágenes, Documentos y Todo.
 - Crea los tuyos, agrúpalos y ponles iconos; duplica, oculta o restablece los integrados.
 - **Tus valores predeterminados** completan lo que un perfil deja sin definir; cualquier opción puede quedar en **Preguntar cada vez**.
+- Las pocas opciones que cambias con frecuencia aparecen primero, y puedes fijar las que quieras. La búsqueda encuentra el resto, aunque te equivoques al escribir.
 - Cada opción muestra de dónde viene: Automático, tus valores predeterminados, el perfil o esta descarga.
 - Cambia las opciones de una descarga y luego actualiza su perfil o guárdalas como uno nuevo.
 - Si editas un perfil, las descargas en cola conservan las opciones con las que empezaron.
@@ -316,11 +323,14 @@ Videos, música y más, de todos los sitios que figuran en las listas de [yt-dlp
 <summary><strong>⏯ Descargas y control</strong></summary>
 
 - Pausa, reanuda, empieza ahora, devuelve a la cola, reintenta y cancela; o pausa todas las descargas a la vez.
+- **Miles de enlaces o descargas a la vez**: pega, marca, pausa, reanuda y quita con rapidez; la ventana muestra tus primeras descargas mientras se cargan las demás.
 - Busca entre tus descargas y muéstralas todas o solo las que te necesitan, las que están en curso, las terminadas o las canceladas; fíltralas por sitio, por tipo o por la fecha en que terminaron.
-- Tarjetas o, en una ventana ancha, una tabla: elige sus columnas, muévelas, cambia su ancho y ordena por nombre, tamaño, calidad, canal, sitio o fecha.
+- Tarjetas o, en una ventana ancha, una tabla: elige sus columnas, muévelas, cambia su ancho y ordena por nombre, estado, progreso, tamaño, calidad, canal, sitio, carpeta o fecha.
 - Selecciona varias descargas y aplica una acción a todas a la vez, como cambiar la carpeta de las que aún no han empezado.
+- Haz clic derecho en una descarga para abrir su menú, o en varias seleccionadas para ver lo que puedes hacer con todas a la vez.
 - Agrega sin iniciar.
 - Inicia las descargas a la hora que elijas, por ejemplo de noche, y deja que el equipo se suspenda cuando terminen.
+- **Un solo límite de velocidad para todas las descargas juntas**: una descarga sola puede usarlo por completo, y un límite nuevo llega en segundos a las descargas en curso, sin volver a iniciarlas. Es posible que algunas transmisiones no respeten el límite. Lo mismo puede pasar si usas tu propia copia de yt-dlp o gallery-dl.
 - Fija un límite de velocidad propio para una descarga o una lista de reproducción entera.
 - Los detalles de cada descarga: sus archivos, sus opciones (puedes cambiarlas mientras espera) y sus pasos.
 - El tamaño exacto antes de que empiece una descarga, en la tabla, siempre que el sitio lo indique.
@@ -329,7 +339,7 @@ Videos, música y más, de todos los sitios que figuran en las listas de [yt-dlp
 - Reintenta sola, con esperas cada vez más largas, y se detiene tras un día fallando de la misma forma, o antes si las demás descargas del sitio funcionan; tú eliges durante cuánto tiempo lo intenta.
 - Las descargas atascadas por el mismo motivo comparten una fila, con un solo botón para todas; las que fallaron se reintentan con un clic.
 - **Reportar este problema**, en una descarga que falló, abre el formulario de comentarios, que ya indica de qué descarga se trata; no hace falta una cuenta.
-- **Descargas a la vez**, **Enlaces consultados a la vez** y **Conversiones a la vez**, un **Límite de velocidad** para el conjunto de las descargas y **No sobrecargar los sitios** para espaciar las solicitudes a un sitio.
+- **Descargas a la vez**, **Enlaces consultados a la vez** y **Conversiones a la vez**, además de **No sobrecargar los sitios** para espaciar las solicitudes a un sitio.
 
 </details>
 
@@ -370,7 +380,9 @@ Videos, música y más, de todos los sitios que figuran en las listas de [yt-dlp
 - Conéctate como este equipo, directamente o a través de un proxy (HTTP, HTTPS o SOCKS5).
 - 16 idiomas, con el de tu sistema salvo que elijas otro; tema claro, oscuro o como el sistema; texto y controles del tamaño que quieras.
 - Búsqueda en la configuración y una forma de restablecer los valores propios de Arroxy en este dispositivo.
+- **Restablecer Arroxy** borra lo que marques: tu configuración, tus propios perfiles, tus inicios de sesión o la lista de descargas. Los archivos descargados se conservan.
 - **Una página de registros**: qué falló, a qué esperó Arroxy y qué herramientas preparó, así que puedes publicar una línea tal como está. Menciona sitios, pero no títulos ni enlaces.
+- Arroxy busca una versión más reciente de sí mismo cada hora, y también en cuanto abres **Actualizaciones y herramientas** en Configuración.
 - Las novedades antes y después de una actualización, incluidas las de versiones que te saltaste; las herramientas se actualizan sin necesidad de un Arroxy nuevo y se comprueban con la firma de Arroxy.
 
 </details>
@@ -408,7 +420,7 @@ Las versiones para Windows y Linux son para procesadores Intel y AMD de 64 bits 
 
   ¿No tienes `curl`? Usa `wget -qO-` en su lugar.
 
-El instalador, la aplicación para Mac y el AppImage se actualizan solos; la versión sin instalación y el `tar.gz` te dicen dónde conseguir la nueva, y el Flatpak se actualiza con `flatpak update`.
+El instalador, la aplicación para Mac y el AppImage se actualizan solos; la versión sin instalación no se actualiza sola y te permite elegir entre cambiar a la versión instalada y descargar el archivo nuevo; el `tar.gz` te dice dónde conseguir la nueva versión, y el Flatpak se actualiza con `flatpak update`.
 
 <details>
 <summary><strong><a id="windows-first-launch"></a>🪟 Primer inicio en Windows</strong></summary>
@@ -432,7 +444,7 @@ Descarga Arroxy solo desde su [página de versiones](https://github.com/Arroxy/a
 | | Instalador (Setup) | Versión sin instalación |
 | --- | :---: | :---: |
 | Se instala | Sí | No: se ejecuta desde cualquier lugar |
-| Se actualiza sola | Sí | No: te dice dónde conseguir la nueva |
+| Se actualiza sola | Sí | No: te ofrece la versión instalada o el archivo nuevo |
 | En el menú Inicio | Sí | No |
 | Para desinstalar | Desde la configuración de Windows | Desactiva **Abrir Arroxy al iniciar sesión** en Configuración y luego elimina el archivo |
 | Configuración, inicios de sesión y lista de descargas | `%LOCALAPPDATA%\Arroxy Core` | `%LOCALAPPDATA%\Arroxy Core` |
@@ -459,6 +471,8 @@ Si aun así no se abre, puede que a tu sistema le falte FUSE (`fuse3`, que la ma
 ```sh
 ./Arroxy-linux-x64.AppImage --appimage-extract-and-run
 ```
+
+Una vez iniciado, Arroxy también está en tu menú de aplicaciones. Para desactivarlo, usa **Mostrar Arroxy en el menú de aplicaciones** en Configuración.
 
 El `tar.gz` es la misma aplicación sin el AppImage que la envuelve y no necesita FUSE: descomprímelo donde quieras y ejecuta Arroxy.
 
@@ -527,7 +541,7 @@ Tu agente puede usar Arroxy en Windows, macOS y Linux.
 - **Claude Desktop** (Windows y macOS), **VS Code**, **VSCodium**, **LM Studio**, **Grok Build** o **Kiro**: abre **Agentes** en Arroxy y haz clic en su botón. La aplicación se abre y te pide confirmación antes de agregar Arroxy.
 
 <p>
-<img src="es/agents-dark.webp" alt="Agentes: un botón para cada aplicación (Claude Desktop, Grok Build, VS Code, LM Studio y Kiro) y Copiar prompt para agentes de programación como Claude Code y Codex">
+<img src="es/agents-dark.webp" alt="Agentes: un botón para cada aplicación (Claude Desktop, Grok Build, VS Code, VSCodium, LM Studio y Kiro) y Copiar prompt para agentes de programación como Claude Code y Codex">
 </p>
 
 Después, pide lo que quieras con tus propias palabras, por ejemplo:
@@ -536,7 +550,7 @@ Después, pide lo que quieras con tus propias palabras, por ejemplo:
 - “¿Qué descargas fallaron y por qué? Reintenta las que ahora se puedan completar.”
 - “Pausa todas las descargas hasta que te avise.”
 
-No hace falta tener Arroxy abierto: la primera solicitud de tu agente lo inicia sin abrir una ventana (con el Flatpak, abre Arroxy antes). No puedes conectar al agente la versión de Windows sin instalación: usa el instalador. Eliminar es un paso aparte, así que la aplicación de tu agente puede pedirte permiso cada vez.
+No hace falta tener Arroxy abierto: la primera solicitud de tu agente lo inicia sin abrir una ventana (con el Flatpak, abre Arroxy antes). No puedes conectar al agente la versión de Windows sin instalación: usa el instalador. Eliminar es un paso aparte, así que la aplicación de tu agente puede pedirte permiso cada vez. Un agente también te pregunta antes de cambiar la forma en que Arroxy se conecta, por ejemplo, a través de un proxy, o de hacer que use una copia de yt-dlp, gallery-dl o FFmpeg encontrada en tu equipo.
 
 **A mano**, para cualquier otra aplicación compatible con MCP: agrega esto a los servidores MCP en su configuración. Donde dice `you`, pon tu nombre de usuario. **Agentes** muestra la entrada exacta para tu instalación.
 
@@ -670,7 +684,7 @@ Todavía no hay fechas. Las seis últimas funciones aún no están decididas: tu
 
 ## <a id="privacy"></a>🔒 Privacidad
 
-Arroxy no usa cuentas y guarda tus descargas, perfiles e inicios de sesión en tu equipo. Envía informes de uso anónimos: donde la ley lo exige, primero te pide permiso; en los demás lugares están activados. Puedes desactivarlos cuando quieras. Indican la versión de Arroxy, cómo y cuándo se instaló, tu sistema e idioma, con qué frecuencia funcionaron las descargas en cada sitio, por qué fallaron algunas y si habías iniciado sesión en él, y cómo resultó la preparación de las herramientas de Arroxy. También indican cómo lo usas, solo por nombre: las funciones y los botones que usaste (también la línea de comandos y las aplicaciones de agentes de IA), si descargaste videos, audio, imágenes u otros archivos, los ajustes que cambiaste y si Arroxy te mostró solicitudes, como la de dar una estrella en GitHub o la de dejar comentarios, y si las aceptaste. Nunca contienen tus enlaces, archivos, datos de inicio de sesión ni el valor de un ajuste. Nuestro servidor también contabiliza tu país. Los comentarios solo se envían cuando presionas Enviar, y el formulario muestra exactamente qué incluyen, también las últimas líneas del registro de Arroxy, salvo que desactives los datos de diagnóstico. Te pide permiso antes de agregar cualquier enlace. Si activas SponsorBlock, o lo usas en un video que ya tienes, el servidor de SponsorBlock recibe el ID de cada video de YouTube y tu dirección IP. Si activas Letra de la canción u obtienes la letra de una canción, lrclib.net recibe el título, el artista y la duración de esa canción, además de tu dirección IP.
+Arroxy no usa cuentas y guarda tus descargas, perfiles e inicios de sesión en tu equipo. Envía informes de uso anónimos: donde la ley lo exige, primero te pide permiso; en los demás lugares están activados. Puedes desactivarlos cuando quieras. Indican la versión de Arroxy, cómo y cuándo se instaló, tu sistema e idioma, con qué frecuencia funcionaron las descargas en cada sitio, por qué fallaron algunas y si habías iniciado sesión en él, y cómo resultó la preparación de las herramientas de Arroxy. También indican cómo lo usas, solo por nombre: las funciones y los botones que usaste (también la línea de comandos y las aplicaciones de agentes de IA), si descargaste videos, audio, imágenes u otros archivos (y el tipo de esos otros archivos, como ZIP o PDF, nunca los nombres de los archivos), los ajustes que cambiaste y si Arroxy te mostró solicitudes, como la de dar una estrella en GitHub o la de dejar comentarios, y si las aceptaste. Nunca contienen tus enlaces, archivos, datos de inicio de sesión ni el valor de un ajuste. Nuestro servidor también contabiliza tu país. Los comentarios solo se envían cuando presionas Enviar, y el formulario muestra exactamente qué incluyen, también las últimas líneas del registro de Arroxy, salvo que desactives los datos de diagnóstico. Te pide permiso antes de agregar cualquier enlace. Si activas SponsorBlock, o lo usas en un video que ya tienes, Arroxy le pide al servidor de SponsorBlock los datos de un pequeño grupo de videos de YouTube e identifica tu video dentro de ese grupo sin decirle al servidor cuál es. El servidor sí recibe tu dirección IP. Si activas Letra de la canción u obtienes la letra de una canción, lrclib.net recibe el título, el artista y la duración de esa canción, además de tu dirección IP.
 
 ## <a id="help"></a>💬 Ayuda y comentarios
 

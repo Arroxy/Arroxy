@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="build/banners/en-f6c800798b.jpg" alt="Arroxy. Paste a link, or just browse. A pasted link to a video in a playlist, offering the video or the whole playlist, beside Explore on a channel's page" width="1200">
+<img src="build/banners/en-5ca9d735cf.jpg" alt="Arroxy. Paste a link, or just browse. A pasted link to a video in a playlist, offering the video or the whole playlist, beside Explore on a channel's page" width="1200">
 
 # Arroxy
 
@@ -47,7 +47,7 @@ If Arroxy saves you time, a ⭐ helps others find it.
 
 </div>
 
-Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) and [gallery-dl](https://github.com/mikf/gallery-dl/blob/master/docs/supportedsites.md) list. Paste a link and get the right file, or browse inside the app and download the page you're on.
+Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) and [gallery-dl](https://github.com/mikf/gallery-dl/blob/master/docs/supportedsites.md) list, and any file a link leads straight to. Paste a link and get the right file, or browse inside the app and download the page you're on.
 
 ## Contents
 
@@ -74,6 +74,7 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
   </picture>
   </p>
 
+- **Save any file.** Paste a link that leads straight to a disk image, an app, an archive or a document, and Arroxy saves it as it is, under its own name. If the link stops working midway, Arroxy keeps what it has: give it a new link to the same file, and it continues from there, or starts over where the site can't continue a file.
 - **Browse inside the app.** Explore is a built-in browser: go to a page and download it with one click. Your downloads show in a panel beside the page.
 
   <p>
@@ -84,7 +85,7 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
   </p>
 
 - **Sign in once** to download what your account can see, such as private videos. Arroxy can take the sign-in from a browser you use, from a cookies file or from Explore. A site can limit or ban an account that downloads a lot, so a spare account is the safer one to sign in with.
-- **Save how you like it as a profile**: video or sound only, quality, format, folder. Pick a profile per download, or set your defaults. **Just this once**, beside the profile, changes a choice for what you're adding now and leaves the profile as it is.
+- **Save how you like it as a profile**: video or sound only, quality, format, folder. Pick a profile per download, or set your defaults. **Just this once**, under the profile, changes a choice for what you're adding now and leaves the profile as it is.
 
   <p>
   <picture>
@@ -234,6 +235,8 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
   </p>
 
 - **The right profile for each link**: music and podcasts come as sound, pictures as images, a site gets the profile you give it, and every other link your usual one. **Settings › Profiles for links** lists which link gets what, for you to change. If you used Arroxy before 1.3, turn this choice by link on there first.
+- **Read what a video says**: a finished video or audio download has a **Transcript** tab. Press **Get the transcript**, and Arroxy keeps the text of the captions on the site, with times, without downloading the video again. Find words in it, copy it, or save it as text or subtitles; your AI agent can read it too.
+- **Can't reach a site?** When it gives no answer and a proxy app is running on your computer, Arroxy offers that proxy on the download. One press tries the site through it, and Arroxy switches only if the site answers.
 - **Sign-ins chosen per site**: where each site's sign-in comes from (a browser profile, a cookies file or Explore), and when it's used: only when required, also for a better file, or for every download.
 
   <p>
@@ -316,6 +319,7 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
 - Dolby and surround tracks when a video has them.
 - **Stable volume** (the site's evened version) and **Even loudness**.
 - Square covers for music and podcasts.
+- **Songs tagged for your player**: albums stay together, the date is the day a song came out, where the site says it, and a music video from the artist's own channel can have just the song's title.
 
 </details>
 
@@ -323,7 +327,7 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
 <summary><strong>📝 Subtitles and extras</strong></summary>
 
 - Subtitles as SRT, WebVTT, ASS or LRC, made by people or automatic, in any language the video has, or exact tracks you tick.
-- **Where subtitles go**: inside the video, as separate files (beside it or in a subtitles folder), or both. **Subtitles only** downloads just them.
+- **Where subtitles go**: inside the video, as separate files (beside it or in a subtitles folder), or both; **Only in Transcripts** keeps just their text, for the **Transcript** tab. **Subtitles only** downloads just them.
 - **Play with subtitles on**: most players then show the first language inside the video by themselves.
 - **SponsorBlock**: leave sponsor segments, intros and other parts in, mark them as chapters, or cut them out.
 - Part of a video: pick chapters on a timeline or type the times; cut at the nearest keyframe, or exactly.
@@ -350,6 +354,8 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
 - A podcast's page on YouTube Music, or a channel's Podcasts tab, downloads each show into its own folder.
 - A list inside a list, such as a channel's playlists or an artist's albums, is looked through too.
 - Choose how many, which and in what order; or tick them yourself, and give some a different profile.
+- A line beside **Download** says what each video comes as, such as "up to 1080p, MP4".
+- **YouTube titles in your language**: when you choose from a playlist, channel or search, you see the titles uploaders wrote in the language you use Arroxy in, or in another you pick in Settings. Files keep the original title.
 - What you already have isn't downloaded again.
 - Long lists come in parts, with **List more** and **List all**; Arroxy asks before starting a very large number of downloads.
 
@@ -358,9 +364,10 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
 <details>
 <summary><strong>🎛 Profiles</strong></summary>
 
-- Built-in profiles for video (Best quality, 4K down to 480p, AV1 for smaller files), for TVs, for sharing, Audio only, Subtitles only, Images, Documents and Everything.
+- Built-in profiles for video (Best quality, 4K down to 480p, AV1 for smaller files), for TVs, for sharing, Audio only, Subtitles only, Transcript, Images, Documents and Everything.
 - Make your own, group them, give them icons, duplicate, hide or reset a built-in one.
 - **Your defaults** fill what a profile leaves unset; any choice can be **Ask every time**.
+- The few choices you change often come first, and you can pin your own. Search finds the rest, even with a typo.
 - Every choice shows where it comes from: Automatic, your defaults, the profile, or this download.
 - Change a download's choices, then update its profile or save them as a new one.
 - Queued downloads keep the choices they started with when you edit a profile.
@@ -371,11 +378,14 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
 <summary><strong>⏯ Downloads and control</strong></summary>
 
 - Pause, resume, start now, put back in line, retry and cancel; or pause all downloads at once.
+- **Thousands of links or downloads at once**: paste, tick, pause, resume and remove them quickly; the window shows your first downloads while the rest still load.
 - Search your downloads, and show them all or only those that need you, are in progress, finished or were cancelled; filter by site, by kind, or by when they ended.
 - Cards, or a table in a wide window: pick its columns, move and resize them, and sort by name, status, progress, size, quality, channel, site, folder or date.
 - Select several downloads and act on them together, such as changing the folder of those that haven't started.
+- Right-click a download for its menu, or several picked ones for what they can do together.
 - Add without starting.
 - Start downloads at a time you pick, such as at night, and let the computer sleep when they're done.
+- **One speed limit for all downloads together**: a single download can use all of it, and a new limit reaches running downloads within seconds, without starting them again. Some streams, and a yt-dlp or gallery-dl of your own, may not follow it.
 - Give one download, or a whole playlist, a speed limit of its own.
 - Each download's details: its files, its choices (change them while it waits) and its steps.
 - The exact size before a download starts, in the table, wherever its site gives it.
@@ -384,7 +394,7 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
 - Retries by itself, waiting longer each time, and stops after a day of failing the same way, or sooner if the site's other downloads work; you choose how long it tries.
 - Downloads stuck for the same reason share one row, with one button for all of them; retry what failed with one click.
 - **Report this** on a failed download opens the feedback form, already about that download; no account needed.
-- **Downloads at once**, **Links looked up at once** and **Conversions at once**, a **Speed limit** for all downloads together, and **Go easy on sites** to space a site's requests.
+- **Downloads at once**, **Links looked up at once** and **Conversions at once**, and **Go easy on sites** to space a site's requests.
 
 </details>
 
@@ -425,7 +435,9 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
 - Connect like this computer, directly, or through a proxy (HTTP, HTTPS or SOCKS5).
 - 16 languages, following your system's unless you pick one; light, dark or like the system; text and controls at the size you like.
 - Settings search, and a way to put back Arroxy's own settings on this device.
+- **Reset Arroxy** clears what you tick: your settings, your own profiles, your sign-ins or the downloads list. Downloaded files stay.
 - **A page of logs**: what failed, what Arroxy waited on and which tools it set up, so you can post a line of it as it is. It names sites, but no titles or links.
+- Arroxy looks for a newer version of itself every hour, and at once when you open **Updates and tools** in Settings.
 - What's new before you update and after it, including releases you missed; the tools update without a new Arroxy, checked against Arroxy's signature.
 
 </details>
@@ -463,7 +475,7 @@ Windows and Linux builds are for 64-bit Intel and AMD processors (x64).
 
   No `curl`? Use `wget -qO-` in its place.
 
-The installer, the Mac app and the AppImage update themselves; the no-install version can't, so it offers to switch you to the installed one or downloads the new file; the `tar.gz` tells you where to get the new one, and the Flatpak updates with `flatpak update`.
+The installer, the Mac app and the AppImage update themselves; the no-install version can't, so it offers to switch you to the installed one or to download the new file; the `tar.gz` tells you where to get the new one, and the Flatpak updates with `flatpak update`.
 
 <details>
 <summary><strong><a id="windows-first-launch"></a>🪟 Windows first launch</strong></summary>
@@ -514,6 +526,8 @@ If it still doesn't open, your system may lack FUSE (`fuse3`, which most desktop
 ```sh
 ./Arroxy-linux-x64.AppImage --appimage-extract-and-run
 ```
+
+Once it has started, Arroxy is in your app menu too. To turn that off, use **Show Arroxy in the app menu** in Settings.
 
 The `tar.gz` is the same app with no AppImage around it and needs no FUSE: unpack it anywhere and run it.
 
@@ -603,7 +617,7 @@ Then ask in your own words, for example:
 - "Which downloads failed, and why? Retry the ones that can work now."
 - "Pause all downloads until I say so."
 
-Arroxy needn't be open: your agent's first request starts it, with no window (with the Flatpak, open Arroxy first). The no-install Windows version can't be connected: use the installer. Deleting is a step of its own, so your agent's app can ask you first each time.
+Arroxy needn't be open: your agent's first request starts it, with no window (with the Flatpak, open Arroxy first). The no-install Windows version can't be connected: use the installer. Deleting is a step of its own, so your agent's app can ask you first each time. An agent also asks you before it changes how Arroxy connects, such as through a proxy, or switches it to a copy of yt-dlp, gallery-dl or FFmpeg found on your computer.
 
 **By hand**, for any other app that speaks MCP: add this to the MCP servers in its settings. Where it says `you`, put your own user name. **Agents** shows the exact entry for your install.
 
@@ -737,7 +751,7 @@ No dates yet. The last six aren't decided yet: a vote in the app helps.
 
 ## <a id="privacy"></a>🔒 Privacy
 
-Arroxy has no account and keeps your downloads, profiles and sign-ins on your computer. It sends anonymous usage reports: where the law asks, it asks first; elsewhere they are on. You can turn them off at any time. They say its version, how and when it was installed, your system and language, how often downloads worked on each site, why some failed and whether you were signed in, and how setting up its tools went. They also say how you use it, by name only: the features and buttons you used (command line and agent apps too), whether you downloaded videos, sound, pictures or other files, the settings you changed, and whether its requests, such as for a star on GitHub or for feedback, came up and got a yes. They never hold your links, files, sign-ins or a setting's value. Our server also counts your country. Feedback is sent only when you press Send, and the form shows exactly what it carries, the last lines of Arroxy's log among it unless you turn diagnostics off. It asks before it adds any link. If you turn on SponsorBlock, or use it on a video you have, SponsorBlock's server gets each YouTube video's ID and your IP address. If you turn on Lyrics or get them for a song, lrclib.net receives that song's title, artist and length, and your IP address.
+Arroxy has no account and keeps your downloads, profiles and sign-ins on your computer. It sends anonymous usage reports: where the law asks, it asks first; elsewhere they are on. You can turn them off at any time. They say its version, how and when it was installed, your system and language, how often downloads worked on each site, why some failed and whether you were signed in, and how setting up its tools went. They also say how you use it, by name only: the features and buttons you used (command line and agent apps too), whether you downloaded videos, sound, pictures or other files (and the type of those other files, such as ZIP or PDF, never their names), the settings you changed, and whether its requests, such as for a star on GitHub or for feedback, came up and got a yes. They never hold your links, files, sign-ins or a setting's value. Our server also counts your country. Feedback is sent only when you press Send, and the form shows exactly what it carries, the last lines of Arroxy's log among it unless you turn diagnostics off. It asks before it adds any link. If you turn on SponsorBlock, or use it on a video you have, Arroxy asks SponsorBlock's server about a small group of YouTube videos and picks yours out itself, so the server isn't told which one it is; it does get your IP address. If you turn on Lyrics or get them for a song, lrclib.net receives that song's title, artist and length, and your IP address.
 
 ## <a id="help"></a>💬 Help and feedback
 

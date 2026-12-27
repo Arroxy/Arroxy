@@ -1,8 +1,8 @@
-<!-- Translated from README.md at b98f1530c4459d39c567eb7cf01824238b42a817. -->
+<!-- Translated from README.md at 2033a15074aa01540b230576a5359095765ca1aa. -->
 
 <div align="center">
 
-<img src="../../build/banners/en-f6c800798b.jpg" alt="Arroxy. Collez un lien, ou naviguez, tout simplement. Un lien collé vers une vidéo d'une playlist, avec le choix entre la vidéo et toute la playlist, à côté d'« Explorer » ouvert sur la page d'une chaîne" width="1200">
+<img src="../../build/banners/en-5ca9d735cf.jpg" alt="Arroxy. Collez un lien, ou naviguez, tout simplement. Un lien collé vers une vidéo d'une playlist, avec le choix entre la vidéo et toute la playlist, à côté d'« Explorer » ouvert sur la page d'une chaîne" width="1200">
 
 # Arroxy
 
@@ -49,7 +49,7 @@ Si Arroxy vous fait gagner du temps, une ⭐ aide d'autres personnes à le trouv
 
 </div>
 
-Vidéos, musique et plus encore, depuis tous les sites pris en charge par [yt-dlp](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) et [gallery-dl](https://github.com/mikf/gallery-dl/blob/master/docs/supportedsites.md). Collez un lien et obtenez le bon fichier, ou naviguez dans l'application et téléchargez la page où vous êtes.
+Vidéos, musique et plus encore, depuis tous les sites pris en charge par [yt-dlp](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) et [gallery-dl](https://github.com/mikf/gallery-dl/blob/master/docs/supportedsites.md). Vous pouvez aussi enregistrer tout fichier accessible par un lien direct. Collez un lien et obtenez le bon fichier, ou naviguez dans l'application et téléchargez la page où vous êtes.
 
 ## Sommaire
 
@@ -73,14 +73,15 @@ Vidéos, musique et plus encore, depuis tous les sites pris en charge par [yt-dl
   <img src="fr/several-dark.webp" alt="Quatre liens collés d'un coup : quatre vidéos d'une chaîne analysées et cochées, un même profil pour toutes, et le bouton Télécharger 4">
   </p>
 
+- **Enregistrez n'importe quel fichier.** Collez un lien qui mène directement à une image disque, une application, une archive ou un document, et Arroxy l'enregistre tel quel, sous son propre nom. Si le lien cesse de fonctionner en cours de route, Arroxy garde ce qui est déjà téléchargé : donnez-lui un nouveau lien vers le même fichier, et Arroxy reprend le téléchargement là où il s'est arrêté. Si le site ne permet pas la reprise, Arroxy repart de zéro avec le nouveau lien.
 - **Naviguez dans l'application.** « Explorer » est un navigateur intégré : ouvrez une page et téléchargez-la en un clic. Vos téléchargements s'affichent dans un panneau à côté de la page.
 
   <p>
-  <img src="fr/explore-dark.webp" alt="« Explorer » sur la page Vidéos d'une chaîne, avec le bouton Télécharger à côté de l'adresse">
+  <img src="fr/explore-dark.webp" alt="« Explorer » sur la page Vidéos d'une chaîne, avec le bouton Télécharger à côté de l'adresse et Téléchargements dans un panneau à côté de la page">
   </p>
 
 - **Connectez-vous une seule fois** pour télécharger ce que votre compte peut voir, comme des vidéos privées. Arroxy peut reprendre la connexion d'un navigateur que vous utilisez, d'un fichier de cookies ou d'« Explorer ». Un site peut limiter ou bannir un compte qui télécharge beaucoup : mieux vaut donc se connecter avec un compte secondaire.
-- **Enregistrez vos préférences dans un profil** : vidéo ou audio seul, qualité, format, dossier. Choisissez un profil à chaque téléchargement, ou définissez vos valeurs par défaut. **Cette fois-ci**, à côté du profil, change une option pour ce que vous ajoutez maintenant et laisse le profil tel quel.
+- **Enregistrez vos préférences dans un profil** : vidéo ou audio seul, qualité, format, dossier. Choisissez un profil à chaque téléchargement, ou définissez vos valeurs par défaut. **Cette fois-ci**, sous le profil, change une option pour ce que vous ajoutez maintenant et laisse le profil tel quel.
 
   <p>
   <img src="fr/profiles-dark.webp" alt="Le choix du profil dans la barre d'ajout : les profils en colonnes, pour la vidéo, pour les téléviseurs et pour l'audio, les sous-titres ou les images seuls">
@@ -185,6 +186,8 @@ Vidéos, musique et plus encore, depuis tous les sites pris en charge par [yt-dl
   </p>
 
 - **Le bon profil pour chaque lien** : la musique et les podcasts arrivent en audio, les images restent des images, un site reçoit le profil que vous lui donnez, et tous les autres liens votre profil habituel. **Paramètres › Profils pour les liens** montre quel lien reçoit quel profil, et vous pouvez le changer ; si vous utilisiez déjà Arroxy avant la version 1.3, c'est là qu'il faut activer cette fonction.
+- **Lisez ce que dit une vidéo** : un téléchargement vidéo ou audio terminé a un onglet **Transcription**. Cliquez sur **Récupérer la transcription**, et Arroxy conserve le texte des sous-titres du site, avec le minutage, sans télécharger à nouveau la vidéo. Cherchez-y des mots, copiez-le ou enregistrez-le sous forme de texte ou de sous-titres ; votre agent IA peut le lire aussi.
+- **Un site est inaccessible ?** Quand il ne répond pas et qu'une application de proxy est active sur votre ordinateur, Arroxy vous propose d'utiliser ce proxy pour le téléchargement concerné. Un clic suffit pour tenter de joindre le site via ce proxy, et Arroxy ne l'adopte que si le site répond.
 - **Des connexions réglées site par site** : d'où vient la connexion (un profil de navigateur, un fichier de cookies ou « Explorer ») et quand elle sert : seulement si le site l'exige, aussi pour un meilleur fichier, ou pour chaque téléchargement.
 
   <p>
@@ -261,6 +264,7 @@ Vidéos, musique et plus encore, depuis tous les sites pris en charge par [yt-dl
 - Les pistes Dolby et surround quand une vidéo en a.
 - **Volume stable** (la version du site au volume égalisé) et **Volume uniforme**.
 - Des pochettes carrées pour la musique et les podcasts.
+- **Des chansons bien étiquetées pour votre lecteur** : les chansons restent regroupées par album et leur date de sortie est indiquée quand le site la fournit, et un clip provenant de la chaîne de l'artiste peut n'avoir que le titre de la chanson.
 
 </details>
 
@@ -268,7 +272,7 @@ Vidéos, musique et plus encore, depuis tous les sites pris en charge par [yt-dl
 <summary><strong>📝 Sous-titres et suppléments</strong></summary>
 
 - Des sous-titres en SRT, WebVTT, ASS ou LRC, créés par des humains ou automatiques, dans toutes les langues disponibles pour la vidéo, ou les pistes précises que vous cochez.
-- **Où vont les sous-titres** : dans la vidéo, dans des fichiers séparés (à côté ou dans un dossier de sous-titres), ou les deux. **Sous-titres uniquement** ne télécharge qu'eux.
+- **Où vont les sous-titres** : dans la vidéo, dans des fichiers séparés (à côté ou dans un dossier de sous-titres), ou les deux ; **Uniquement dans Transcriptions** ne garde que leur texte, pour l'onglet **Transcription**. **Sous-titres uniquement** ne télécharge qu'eux.
 - **Lire avec les sous-titres activés** : la plupart des lecteurs affichent alors d'eux-mêmes la première langue présente dans la vidéo.
 - **SponsorBlock** : laissez les passages sponsorisés, les intros et d'autres parties dans la vidéo, marquez-les comme chapitres ou coupez-les.
 - Une partie d'une vidéo : choisissez des chapitres sur une frise ou saisissez le début et la fin ; coupez à l'image clé la plus proche, ou exactement.
@@ -295,6 +299,8 @@ Vidéos, musique et plus encore, depuis tous les sites pris en charge par [yt-dl
 - Depuis la page d'un podcast sur YouTube Music ou l'onglet Podcasts d'une chaîne, chaque émission se télécharge dans son propre dossier.
 - Une liste dans une liste, comme les playlists d'une chaîne ou les albums d'un artiste, est parcourue elle aussi.
 - Choisissez combien d'éléments prendre, lesquels et dans quel ordre ; ou cochez-les vous-même et donnez un autre profil à certains.
+- Une ligne à côté de **Télécharger** indique la qualité et le format de chaque vidéo, par exemple « jusqu'à 1080p, MP4 ».
+- **Les titres YouTube dans votre langue** : quand vous choisissez dans une playlist, une chaîne ou une recherche, vous voyez les titres que les auteurs ont écrits dans la langue d'Arroxy, ou dans une autre que vous choisissez dans « Paramètres ». Les fichiers gardent le titre d'origine.
 - Ce que vous avez déjà n'est pas téléchargé à nouveau.
 - Les longues listes arrivent en plusieurs fois, avec **En lister plus** et **Tout lister** ; Arroxy demande confirmation avant de lancer un très grand nombre de téléchargements.
 
@@ -303,9 +309,10 @@ Vidéos, musique et plus encore, depuis tous les sites pris en charge par [yt-dl
 <details>
 <summary><strong>🎛 Profils</strong></summary>
 
-- Des profils intégrés pour la vidéo (Meilleure qualité, de la 4K à la 480p, AV1 pour des fichiers plus légers), pour les téléviseurs, pour le partage, Audio uniquement, Sous-titres uniquement, Images, Documents et Tout.
+- Des profils intégrés pour la vidéo (Meilleure qualité, de la 4K à la 480p, AV1 pour des fichiers plus légers), pour les téléviseurs, pour le partage, Audio uniquement, Sous-titres uniquement, Transcription, Images, Documents et Tout.
 - Créez les vôtres, regroupez-les, donnez-leur des icônes ; dupliquez, masquez ou réinitialisez un profil intégré.
 - **Vos valeurs par défaut** complètent ce qu'un profil ne définit pas ; toute option peut être réglée sur **Demander à chaque fois**.
+- Les quelques options que vous changez souvent viennent en premier, et vous pouvez épingler celles de votre choix. La recherche trouve les autres, même avec une faute de frappe.
 - Chaque option indique d'où elle vient : Automatique, vos valeurs par défaut, le profil ou ce téléchargement.
 - Modifiez les options d'un téléchargement, puis mettez à jour son profil ou enregistrez-les dans un nouveau.
 - Quand vous modifiez un profil, les téléchargements en file d'attente gardent leurs options de départ.
@@ -316,11 +323,14 @@ Vidéos, musique et plus encore, depuis tous les sites pris en charge par [yt-dl
 <summary><strong>⏯ Téléchargements et contrôle</strong></summary>
 
 - Mettre en pause, reprendre, démarrer maintenant, remettre à sa place dans la file, réessayer, annuler ; ou mettre tous les téléchargements en pause d'un coup.
+- **Des milliers de liens ou de téléchargements à la fois** : collez-les, cochez-les, mettez-les en pause, reprenez-les et retirez-les rapidement ; la fenêtre affiche vos premiers téléchargements pendant que les autres se chargent encore.
 - Recherchez parmi vos téléchargements et affichez-les tous, ou seulement ceux qui ont besoin de vous, sont en cours, terminés ou annulés ; filtrez-les par site, par type ou par date de fin.
-- Des cartes ou, dans une fenêtre large, un tableau : choisissez ses colonnes, déplacez-les, redimensionnez-les, et triez par nom, taille, qualité, chaîne, site ou date.
+- Des cartes ou, dans une fenêtre large, un tableau : choisissez ses colonnes, déplacez-les, redimensionnez-les, et triez par nom, état, progression, taille, qualité, chaîne, site, dossier ou date.
 - Sélectionnez plusieurs téléchargements pour agir sur tous à la fois, par exemple pour changer le dossier de ceux qui n'ont pas commencé.
+- Faites un clic droit sur un téléchargement pour ouvrir son menu, ou sur plusieurs téléchargements sélectionnés pour voir les actions groupées disponibles.
 - Ajouter sans démarrer.
 - Lancer les téléchargements à l'heure de votre choix, la nuit par exemple, et laisser l'ordinateur se mettre en veille quand ils sont terminés.
+- **Une seule limite de vitesse pour tous les téléchargements réunis** : un téléchargement seul peut l'utiliser en entier, et une nouvelle limite s'applique en quelques secondes aux téléchargements en cours, sans les relancer. Certains flux, ainsi que votre propre yt-dlp ou gallery-dl, peuvent ne pas la respecter.
 - Définir une limite de vitesse propre à un téléchargement ou à une playlist entière.
 - Les détails de chaque téléchargement : ses fichiers, ses options (modifiables tant qu'il attend) et ses étapes.
 - La taille exacte avant le début d'un téléchargement, dans le tableau, quand le site la donne.
@@ -329,7 +339,7 @@ Vidéos, musique et plus encore, depuis tous les sites pris en charge par [yt-dl
 - De nouveaux essais automatiques, de plus en plus espacés, qui s'arrêtent après un jour d'échecs identiques, ou plus tôt si les autres téléchargements du site fonctionnent ; vous choisissez pendant combien de temps Arroxy réessaie.
 - Les téléchargements bloqués pour la même raison partagent une ligne, avec un seul bouton pour tous ; ceux qui ont échoué se relancent en un clic.
 - **Signaler ce problème**, sur un téléchargement qui a échoué, ouvre le formulaire de commentaires, où ce téléchargement est déjà indiqué ; aucun compte n'est nécessaire.
-- **Téléchargements simultanés**, **Liens analysés simultanément** et **Conversions simultanées**, une **Limite de vitesse** pour l'ensemble des téléchargements, et **Ménager les sites** pour espacer les requêtes envoyées à un site.
+- **Téléchargements simultanés**, **Liens analysés simultanément** et **Conversions simultanées**, ainsi que **Ménager les sites** pour espacer les requêtes envoyées à un site.
 
 </details>
 
@@ -370,7 +380,9 @@ Vidéos, musique et plus encore, depuis tous les sites pris en charge par [yt-dl
 - Connexion au réseau comme cet ordinateur, directement ou par un proxy (HTTP, HTTPS ou SOCKS5).
 - 16 langues, celle de votre système sauf si vous en choisissez une autre ; thème clair, sombre ou comme le système ; texte et boutons à la taille qui vous convient.
 - Une recherche dans les paramètres, et un moyen de rétablir les réglages d'origine d'Arroxy sur cet appareil.
+- **Réinitialiser Arroxy** efface ce que vous cochez : vos paramètres, vos propres profils, vos connexions ou la liste des téléchargements. Les fichiers téléchargés sont conservés.
 - **Une page de journaux** : ce qui a échoué, ce qu'Arroxy a attendu et les outils qu'il a mis en place, pour que vous puissiez en publier une ligne telle quelle. Elle mentionne des sites, mais aucun titre ni lien.
+- Arroxy cherche une version plus récente de lui-même toutes les heures, et tout de suite quand vous ouvrez **Mises à jour et outils** dans « Paramètres ».
 - Les nouveautés avant et après une mise à jour, y compris celles des versions que vous avez manquées ; les outils se mettent à jour sans nouvelle version d'Arroxy, après vérification de la signature d'Arroxy.
 
 </details>
@@ -408,7 +420,7 @@ Les versions Windows et Linux sont destinées aux processeurs Intel et AMD 64 bi
 
   Pas de `curl` ? Utilisez `wget -qO-` à la place.
 
-Le programme d'installation, l'application Mac et l'AppImage se mettent à jour tout seuls ; la version sans installation et le `tar.gz` vous indiquent où trouver la nouvelle version, et le Flatpak se met à jour avec `flatpak update`.
+La version installée, l'application Mac et l'AppImage se mettent à jour automatiquement. La version sans installation vous propose de passer à la version installée ou de télécharger le nouveau fichier. Le `tar.gz` vous indique où trouver la nouvelle version et le Flatpak se met à jour avec `flatpak update`.
 
 <details>
 <summary><strong><a id="windows-first-launch"></a>🪟 Premier lancement sous Windows</strong></summary>
@@ -432,7 +444,7 @@ Téléchargez Arroxy uniquement depuis sa [page des versions](https://github.com
 | | Programme d'installation (Setup) | Version sans installation |
 | --- | :---: | :---: |
 | S'installe | Oui | Non : se lance de n'importe où |
-| Se met à jour | Oui | Non : vous indique où trouver la nouvelle version |
+| Se met à jour | Oui | Non : propose la version installée ou le nouveau fichier |
 | Dans le menu Démarrer | Oui | Non |
 | Désinstallation | Depuis les paramètres de Windows | Désactivez **Ouvrir Arroxy à l'ouverture de session** dans « Paramètres », puis supprimez le fichier |
 | Paramètres, connexions et liste de téléchargements | `%LOCALAPPDATA%\Arroxy Core` | `%LOCALAPPDATA%\Arroxy Core` |
@@ -459,6 +471,8 @@ Si elle ne s'ouvre toujours pas, il manque peut-être FUSE à votre système (`f
 ```sh
 ./Arroxy-linux-x64.AppImage --appimage-extract-and-run
 ```
+
+Une fois lancé, Arroxy figure aussi dans le menu de vos applications. Pour l'en retirer, désactivez **Afficher Arroxy dans le menu des applications** dans « Paramètres ».
 
 Le `tar.gz` contient la même application sans AppImage autour et n'a pas besoin de FUSE : décompressez-le où vous voulez et lancez-la.
 
@@ -527,7 +541,7 @@ Votre agent peut utiliser Arroxy sous Windows, macOS et Linux.
 - **Claude Desktop** (Windows et macOS), **VS Code**, **VSCodium**, **LM Studio**, **Grok Build** ou **Kiro** : ouvrez **Agents** dans Arroxy et cliquez sur son bouton. L'application s'ouvre et vous demande confirmation avant d'ajouter Arroxy.
 
 <p>
-<img src="fr/agents-dark.webp" alt="Agents : un bouton par application (Claude Desktop, Grok Build, VS Code, LM Studio et Kiro), et Copier le prompt pour les agents de programmation comme Claude Code et Codex">
+<img src="fr/agents-dark.webp" alt="Agents : un bouton par application (Claude Desktop, Grok Build, VS Code, VSCodium, LM Studio et Kiro), et Copier le prompt pour les agents de programmation comme Claude Code et Codex">
 </p>
 
 Demandez ensuite ce que vous voulez, avec vos propres mots. Par exemple :
@@ -536,7 +550,7 @@ Demandez ensuite ce que vous voulez, avec vos propres mots. Par exemple :
 - « Quels téléchargements ont échoué et pourquoi ? Relance ceux qui peuvent aboutir maintenant. »
 - « Mets tous les téléchargements en pause jusqu'à nouvel ordre. »
 
-Arroxy n'a pas besoin d'être ouvert : la première demande de votre agent le démarre sans ouvrir de fenêtre (avec le Flatpak, ouvrez d'abord Arroxy). La version Windows sans installation ne peut pas être connectée à votre agent : utilisez le programme d'installation. La suppression est une étape à part : l'application de votre agent peut ainsi vous demander votre accord à chaque fois.
+Arroxy n'a pas besoin d'être ouvert : la première demande de votre agent le démarre sans ouvrir de fenêtre (avec le Flatpak, ouvrez d'abord Arroxy). La version Windows sans installation ne peut pas être connectée à votre agent : utilisez le programme d'installation. La suppression est une étape à part : l'application de votre agent peut ainsi vous demander votre accord à chaque fois. Un agent vous demande aussi votre accord avant de changer la façon dont Arroxy se connecte, par exemple via un proxy, ou de configurer Arroxy pour utiliser un exemplaire de yt-dlp, de gallery-dl ou de FFmpeg trouvé sur votre ordinateur.
 
 **À la main**, pour toute autre application compatible MCP : ajoutez ceci aux serveurs MCP dans ses paramètres. Là où figure `you`, mettez votre propre nom d'utilisateur. **Agents** affiche l'entrée exacte pour votre installation.
 
@@ -670,7 +684,7 @@ Pas encore de dates. Les six dernières fonctionnalités ne sont pas encore déc
 
 ## <a id="privacy"></a>🔒 Confidentialité
 
-Arroxy fonctionne sans compte et garde vos téléchargements, vos profils et vos connexions sur votre ordinateur. Il envoie des rapports d'utilisation anonymes : là où la loi l'exige, il demande d'abord votre accord ; ailleurs, ils sont activés. Vous pouvez les désactiver à tout moment. Ils indiquent la version d'Arroxy, comment et quand il a été installé, votre système et votre langue, à quelle fréquence les téléchargements ont fonctionné sur chaque site, pourquoi certains ont échoué et si vous étiez connecté au site, et comment s'est passée la mise en place de ses outils. Ils indiquent aussi comment vous l'utilisez, en se limitant aux noms : les fonctionnalités et les boutons que vous avez utilisés (y compris la ligne de commande et les applications d'agents IA), si vous avez téléchargé des vidéos, de l'audio, des images ou d'autres fichiers, les paramètres que vous avez modifiés, et si ses demandes, par exemple de donner une étoile sur GitHub ou de laisser un commentaire, se sont affichées et si vous les avez acceptées. Ils ne contiennent jamais vos liens, vos fichiers, vos identifiants de connexion ni la valeur d'un paramètre. Notre serveur comptabilise aussi votre pays. Vos commentaires ne partent que lorsque vous cliquez sur Envoyer, et le formulaire montre exactement ce qui est envoyé, dont les dernières lignes du journal d'Arroxy, sauf si vous désactivez les diagnostics. Il demande votre accord avant d'ajouter le moindre lien. Si vous activez SponsorBlock, ou si vous l'utilisez sur une vidéo que vous avez déjà, le serveur de SponsorBlock reçoit l'identifiant de chaque vidéo YouTube et votre adresse IP. Si vous activez « Paroles » ou si vous récupérez les paroles d'une chanson, lrclib.net reçoit le titre, l'artiste et la durée de cette chanson, ainsi que votre adresse IP.
+Arroxy fonctionne sans compte et garde vos téléchargements, vos profils et vos connexions sur votre ordinateur. Il envoie des rapports d'utilisation anonymes : là où la loi l'exige, il demande d'abord votre accord ; ailleurs, ils sont activés. Vous pouvez les désactiver à tout moment. Ils indiquent la version d'Arroxy, comment et quand il a été installé, votre système et votre langue, à quelle fréquence les téléchargements ont fonctionné sur chaque site, pourquoi certains ont échoué et si vous étiez connecté au site, et comment s'est passée la mise en place de ses outils. Ils indiquent aussi comment vous l'utilisez, en se limitant aux noms : les fonctionnalités et les boutons que vous avez utilisés (y compris la ligne de commande et les applications d'agents IA), si vous avez téléchargé des vidéos, de l'audio, des images ou d'autres fichiers (et le type de ces autres fichiers, comme ZIP ou PDF, jamais leur nom), les paramètres que vous avez modifiés, et si ses demandes, par exemple de donner une étoile sur GitHub ou de laisser un commentaire, se sont affichées et si vous les avez acceptées. Ils ne contiennent jamais vos liens, vos fichiers, vos identifiants de connexion ni la valeur d'un paramètre. Notre serveur comptabilise aussi votre pays. Vos commentaires ne partent que lorsque vous cliquez sur Envoyer, et le formulaire montre exactement ce qui est envoyé, dont les dernières lignes du journal d'Arroxy, sauf si vous désactivez les diagnostics. Il demande votre accord avant d'ajouter le moindre lien. Si vous activez SponsorBlock, ou si vous l'utilisez sur une vidéo que vous avez déjà, Arroxy demande au serveur de SponsorBlock les informations d'un petit groupe de vidéos YouTube et y trouve lui-même la vôtre : Arroxy ne lui indique donc pas quelle vidéo vous avez choisie, mais le serveur reçoit bien votre adresse IP. Si vous activez « Paroles » ou si vous récupérez les paroles d'une chanson, lrclib.net reçoit le titre, l'artiste et la durée de cette chanson, ainsi que votre adresse IP.
 
 ## <a id="help"></a>💬 Aide et commentaires
 

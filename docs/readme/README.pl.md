@@ -1,8 +1,8 @@
-<!-- Translated from README.md at b98f1530c4459d39c567eb7cf01824238b42a817. -->
+<!-- Translated from README.md at 2033a15074aa01540b230576a5359095765ca1aa. -->
 
 <div align="center">
 
-<img src="../../build/banners/en-f6c800798b.jpg" alt="Arroxy. Wklej link albo po prostu przeglądaj. Wklejony link do filmu z playlisty, z wyborem między filmem a całą playlistą, a obok „Odkrywaj” na stronie kanału" width="1200">
+<img src="../../build/banners/en-5ca9d735cf.jpg" alt="Arroxy. Wklej link albo po prostu przeglądaj. Wklejony link do filmu z playlisty, z wyborem między filmem a całą playlistą, a obok „Odkrywaj” na stronie kanału" width="1200">
 
 # Arroxy
 
@@ -49,7 +49,7 @@ Jeśli Arroxy oszczędza Ci czas, ⭐ pomoże innym je znaleźć.
 
 </div>
 
-Filmy, muzyka i nie tylko, z każdej witryny z list [yt-dlp](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) i [gallery-dl](https://github.com/mikf/gallery-dl/blob/master/docs/supportedsites.md). Wklej link i odbierz właściwy plik albo przeglądaj internet w aplikacji i pobierz stronę, na której jesteś.
+Filmy, muzyka i nie tylko, z każdej witryny z list [yt-dlp](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) i [gallery-dl](https://github.com/mikf/gallery-dl/blob/master/docs/supportedsites.md), a także każdy plik, do którego link prowadzi bezpośrednio. Wklej link i odbierz właściwy plik albo przeglądaj internet w aplikacji i pobierz stronę, na której jesteś.
 
 ## Spis treści
 
@@ -73,14 +73,15 @@ Filmy, muzyka i nie tylko, z każdej witryny z list [yt-dlp](https://github.com/
   <img src="pl/several-dark.webp" alt="Cztery linki wklejone naraz: cztery sprawdzone i zaznaczone filmy z jednego kanału, jeden profil dla wszystkich i przycisk „Pobierz 4”">
   </p>
 
+- **Zapisz dowolny plik.** Wklej bezpośredni link do obrazu dysku, aplikacji, archiwum lub dokumentu, a Arroxy zapisze plik bez zmian, pod oryginalną nazwą. Jeśli link przestanie działać w trakcie, Arroxy zachowa to, co już pobrało: podaj nowy link do tego samego pliku, a pobieranie będzie kontynuowane od tego miejsca albo zacznie się od nowa, jeśli witryna nie pozwala wznowić pobierania pliku.
 - **Przeglądaj w aplikacji.** „Odkrywaj” to wbudowana przeglądarka: wejdź na stronę i pobierz ją jednym kliknięciem. Twoje pobierania widać w panelu obok strony.
 
   <p>
-  <img src="pl/explore-dark.webp" alt="„Odkrywaj” na stronie z filmami kanału, z przyciskiem „Pobierz” obok adresu">
+  <img src="pl/explore-dark.webp" alt="„Odkrywaj” na stronie z filmami kanału, z przyciskiem „Pobierz” obok adresu i sekcją „Pobieranie” w panelu obok strony">
   </p>
 
 - **Zaloguj się raz**, aby pobierać to, do czego ma dostęp Twoje konto, na przykład prywatne filmy. Arroxy może użyć logowania z Twojej przeglądarki, z pliku cookie albo z „Odkrywaj”. Witryna może ograniczyć lub zablokować konto, które dużo pobiera, więc bezpieczniej zalogować się na konto zapasowe.
-- **Zapisz swoje ulubione ustawienia jako profil**: film lub sam dźwięk, jakość, format, folder. Wybieraj profil przy każdym pobieraniu albo ustaw własne opcje domyślne. **Ten jeden raz**, obok profilu, zmienia opcję tylko dla tego, co właśnie dodajesz, a profil zostaje bez zmian.
+- **Zapisz swoje ulubione ustawienia jako profil**: film lub sam dźwięk, jakość, format, folder. Wybieraj profil przy każdym pobieraniu albo ustaw własne opcje domyślne. **Ten jeden raz**, pod profilem, zmienia opcję tylko dla tego, co właśnie dodajesz, a profil zostaje bez zmian.
 
   <p>
   <img src="pl/profiles-dark.webp" alt="Wybór profilu przy dodawaniu linku: profile w kolumnach, do filmów, dla telewizorów oraz do samego dźwięku, samych napisów lub samych grafik">
@@ -185,6 +186,8 @@ Filmy, muzyka i nie tylko, z każdej witryny z list [yt-dlp](https://github.com/
   </p>
 
 - **Właściwy profil dla każdego linku**: muzyka i podcasty pobierają się jako dźwięk, obrazy jako grafiki, witryna dostaje profil, który jej przypiszesz, a każdy inny link dostaje Twój zwykły profil. W sekcji **Ustawienia › Profile dla linków** widać, który link jaki profil dostaje, i możesz to zmienić; jeśli używasz Arroxy od wersji starszej niż 1.3, włącz tam automatyczny wybór profilu.
+- **Przeczytaj, co mówią w filmie**: ukończone pobieranie filmu lub dźwięku ma kartę **Transkrypcja**. Naciśnij **Pobierz transkrypcję**, a Arroxy zachowa tekst napisów z witryny ze znacznikami czasu, bez ponownego pobierania filmu. Możesz szukać w nim słów, skopiować go albo zapisać jako tekst lub napisy; może go też czytać Twój agent AI.
+- **Nie możesz połączyć się z witryną?** Gdy nie odpowiada, a na Twoim komputerze działa aplikacja z serwerem proxy, Arroxy proponuje ten serwer przy pobieraniu. Wystarczy kliknąć: Arroxy spróbuje połączyć się z witryną przez ten serwer i przełączy się na niego tylko wtedy, gdy witryna odpowie.
 - **Logowanie ustawiane osobno dla każdej witryny**: skąd pochodzi (z profilu przeglądarki, pliku cookie lub „Odkrywaj”) i kiedy jest używane: tylko gdy jest wymagane, także dla lepszego pliku albo przy każdym pobieraniu.
 
   <p>
@@ -261,6 +264,7 @@ Filmy, muzyka i nie tylko, z każdej witryny z list [yt-dlp](https://github.com/
 - Ścieżki Dolby i dźwięk przestrzenny, jeśli film je ma.
 - **Stabilna głośność** (wyrównana wersja z witryny) i **Wyrównana głośność**.
 - Kwadratowe okładki muzyki i podcastów.
+- **Tagi utworów dla Twojego odtwarzacza**: utwory z tego samego albumu pozostają razem, data to dzień, w którym utwór się ukazał, jeśli witryna go podaje, a teledysk z własnego kanału wykonawcy może mieć sam tytuł utworu.
 
 </details>
 
@@ -268,7 +272,7 @@ Filmy, muzyka i nie tylko, z każdej witryny z list [yt-dlp](https://github.com/
 <summary><strong>📝 Napisy i dodatki</strong></summary>
 
 - Napisy w formacie SRT, WebVTT, ASS lub LRC, tworzone przez ludzi lub automatyczne, w każdym języku dostępnym dla filmu, albo dokładnie te ścieżki, które zaznaczysz.
-- **Gdzie trafiają napisy**: w pliku filmu, w osobnych plikach (obok niego lub w folderze na napisy) albo tu i tu. **Tylko napisy** pobiera same napisy.
+- **Gdzie trafiają napisy**: w pliku filmu, w osobnych plikach (obok niego lub w folderze na napisy) albo tu i tu; opcja **Tylko w sekcji „Transkrypcje”** zapisuje sam tekst napisów na karcie **Transkrypcja**. **Tylko napisy** pobiera same napisy.
 - **Odtwarzaj z włączonymi napisami**: większość odtwarzaczy sama pokazuje wtedy napisy w pierwszym języku zapisanym w filmie.
 - **SponsorBlock**: zostaw segmenty sponsorowane, czołówki i inne części, oznacz je jako rozdziały albo wytnij.
 - Fragment filmu: wybierz rozdziały na osi czasu lub wpisz czasy; cięcie na najbliższej klatce kluczowej albo dokładnie we wskazanym miejscu.
@@ -295,6 +299,8 @@ Filmy, muzyka i nie tylko, z każdej witryny z list [yt-dlp](https://github.com/
 - Ze strony podcastu w YouTube Music lub z karty „Podcasty” na kanale każdy podcast pobiera się do własnego folderu.
 - Arroxy zagląda też do list w listach, takich jak playlisty kanału czy albumy wykonawcy.
 - Wybierz, ile pozycji pobrać, które i w jakiej kolejności, albo zaznacz je samodzielnie i ustaw niektórym inny profil.
+- Obok przycisku **Pobierz** widać, w jakiej jakości i w jakim formacie będzie każdy film, na przykład „do 1080p, MP4”.
+- **Tytuły z YouTube w Twoim języku**: gdy wybierasz filmy z playlisty, kanału lub wyników wyszukiwania, widzisz tytuły, które autorzy napisali w języku interfejsu Arroxy albo w innym języku, który wybierzesz w ustawieniach. Pliki zachowują oryginalny tytuł.
 - To, co już masz, nie pobiera się ponownie.
 - Długie listy wczytują się partiami, z przyciskami **Wczytaj więcej** i **Wczytaj wszystkie**; przed rozpoczęciem bardzo dużej liczby pobierań Arroxy pyta o zgodę.
 
@@ -303,9 +309,10 @@ Filmy, muzyka i nie tylko, z każdej witryny z list [yt-dlp](https://github.com/
 <details>
 <summary><strong>🎛 Profile</strong></summary>
 
-- Wbudowane profile filmów (najlepsza jakość, od 4K do 480p, AV1 dla mniejszych plików), dla telewizorów, do udostępniania, „Tylko audio”, „Tylko napisy”, „Grafiki”, „Dokumenty” i „Wszystko”.
+- Wbudowane profile filmów (najlepsza jakość, od 4K do 480p, AV1 dla mniejszych plików), dla telewizorów, do udostępniania, „Tylko audio”, „Tylko napisy”, „Transkrypcja”, „Grafiki”, „Dokumenty” i „Wszystko”.
 - Twórz własne, grupuj je, nadawaj im ikony, a wbudowane kopiuj, ukrywaj lub resetuj.
 - **Twoje ustawienia domyślne** uzupełniają to, czego profil nie określa; każda opcja może mieć wartość **Pytaj za każdym razem**.
+- Te kilka opcji, które często zmieniasz, jest na początku, a obok możesz przypiąć własne. Resztę znajdziesz w wyszukiwarce, nawet jeśli wpiszesz nazwę z literówką.
 - Przy każdej opcji widać, skąd pochodzi: automatycznie, z Twoich ustawień domyślnych, z profilu czy z tego pobierania.
 - Zmień opcje pobierania, a potem zaktualizuj jego profil lub zapisz je jako nowy.
 - Gdy edytujesz profil, pobierania w kolejce zachowują opcje, z którymi zostały dodane.
@@ -316,11 +323,14 @@ Filmy, muzyka i nie tylko, z każdej witryny z list [yt-dlp](https://github.com/
 <summary><strong>⏯ Pobieranie i sterowanie</strong></summary>
 
 - Wstrzymaj, wznów, uruchom teraz, przywróć do kolejki, ponów i anuluj, albo wstrzymaj wszystkie pobierania naraz.
+- **Tysiące linków lub pobierań naraz**: szybko je wkleisz, zaznaczysz, wstrzymasz, wznowisz i usuniesz z listy, a okno pokazuje pierwsze pobierania, gdy reszta jeszcze się wczytuje.
 - Wyszukuj pobierania i pokazuj wszystkie albo tylko te, które czekają na Ciebie, są w toku, zostały ukończone lub anulowane; filtruj je według witryny, rodzaju lub daty zakończenia.
-- Kafelki albo, w szerokim oknie, tabela: wybieraj kolumny, przesuwaj je, zmieniaj ich szerokość i sortuj pobierania według nazwy, rozmiaru, jakości, kanału, witryny lub daty.
+- Kafelki albo, w szerokim oknie, tabela: wybieraj kolumny, przesuwaj je, zmieniaj ich szerokość i sortuj pobierania według nazwy, stanu, postępu, rozmiaru, jakości, kanału, witryny, folderu lub daty.
 - Zaznacz kilka pobierań i wykonaj na nich jedną czynność naraz, na przykład zmień folder tych, które jeszcze się nie rozpoczęły.
+- Kliknij pobieranie prawym przyciskiem myszy, aby otworzyć jego menu, a jeśli zaznaczysz kilka, zobaczysz, co można zrobić z nimi wszystkimi naraz.
 - Dodawaj bez uruchamiania.
 - Rozpoczynaj pobieranie o wybranej godzinie, na przykład w nocy, i ustaw przejście komputera w tryb uśpienia po jego zakończeniu.
+- **Jeden limit prędkości dla wszystkich pobierań łącznie**: pojedyncze pobieranie może wykorzystać go w całości, a nowy limit zaczyna działać w trwających pobieraniach w ciągu kilku sekund, bez rozpoczynania ich od nowa. Niektóre strumienie oraz Twój własny yt-dlp lub gallery-dl mogą go nie przestrzegać.
 - Ustaw osobny limit prędkości dla jednego pobierania albo dla całej playlisty.
 - Szczegóły każdego pobierania: pliki, opcje (możesz je zmienić, dopóki czeka) i etapy.
 - Dokładny rozmiar jeszcze przed rozpoczęciem pobierania, w tabeli, o ile witryna go podaje.
@@ -329,7 +339,7 @@ Filmy, muzyka i nie tylko, z każdej witryny z list [yt-dlp](https://github.com/
 - Samo ponawia próby, za każdym razem po dłuższej przerwie, i przestaje, gdy pobieranie przez dobę nie udaje się z tego samego powodu, albo wcześniej, jeśli inne pobierania z tej witryny działają; to Ty wybierasz, jak długo ma próbować.
 - Pobierania zablokowane z tego samego powodu mają wspólny wiersz i jeden przycisk dla wszystkich, a nieudane ponowisz jednym kliknięciem.
 - **Zgłoś ten problem** przy nieudanym pobieraniu otwiera formularz opinii, w którym to pobieranie jest już wskazane; konto nie jest potrzebne.
-- **Jednoczesne pobierania**, **Jednocześnie sprawdzane linki** i **Jednoczesne konwersje**, wspólny **Limit prędkości** dla wszystkich pobierań oraz opcja **Nie obciążaj witryn**, która robi przerwy między żądaniami do witryny.
+- **Jednoczesne pobierania**, **Jednocześnie sprawdzane linki** i **Jednoczesne konwersje** oraz opcja **Nie obciążaj witryn**, która robi przerwy między żądaniami do witryny.
 
 </details>
 
@@ -370,7 +380,9 @@ Filmy, muzyka i nie tylko, z każdej witryny z list [yt-dlp](https://github.com/
 - Połączenie takie jak na tym komputerze, bezpośrednie albo przez serwer proxy (HTTP, HTTPS lub SOCKS5).
 - 16 języków, domyślnie ten co w systemie, chyba że wybierzesz inny; motyw jasny, ciemny lub jak w systemie; tekst i przyciski w takim rozmiarze, jaki lubisz.
 - Wyszukiwanie w ustawieniach i możliwość przywrócenia domyślnych ustawień Arroxy na tym urządzeniu.
+- **Resetuj Arroxy** czyści to, co zaznaczysz: ustawienia, własne profile, logowania lub listę pobierań. Pobrane pliki pozostaną.
 - **Strona z dziennikiem**: co się nie udało, na co Arroxy czekało i które narzędzia skonfigurowało; każdy wiersz możesz opublikować bez zmian. Zawiera nazwy witryn, ale nie tytuły ani linki.
+- Arroxy sprawdza dostępność nowej wersji co godzinę, a także od razu po otwarciu sekcji **Aktualizacje i narzędzia** w ustawieniach.
 - Lista nowości przed aktualizacją i po niej, także z pominiętych wydań; narzędzia aktualizują się bez nowej wersji Arroxy, po sprawdzeniu podpisu Arroxy.
 
 </details>
@@ -408,7 +420,7 @@ Wersje dla systemów Windows i Linux są przeznaczone na 64-bitowe procesory Int
 
   Nie masz `curl`? Użyj zamiast niego `wget -qO-`.
 
-Wersja z instalatora, aplikacja na Maca i AppImage aktualizują się same; wersja bez instalacji i `tar.gz` podpowiadają, skąd pobrać nową, a Flatpak zaktualizujesz poleceniem `flatpak update`.
+Wersja z instalatora, aplikacja na Maca i AppImage aktualizują się same; wersja bez instalacji nie aktualizuje się sama, więc proponuje przejście na wersję z instalatorem lub pobranie nowego pliku; `tar.gz` podpowiada, skąd pobrać nową wersję, a Flatpak zaktualizujesz poleceniem `flatpak update`.
 
 <details>
 <summary><strong><a id="windows-first-launch"></a>🪟 Pierwsze uruchomienie w Windows</strong></summary>
@@ -432,7 +444,7 @@ Pobieraj Arroxy tylko ze strony [wydań](https://github.com/Arroxy/arroxy/releas
 | | Instalator (Setup) | Wersja bez instalacji |
 | --- | :---: | :---: |
 | Instaluje się | Tak | Nie: działa z dowolnego miejsca |
-| Aktualizuje się samo | Tak | Nie: podpowiada, skąd pobrać nową wersję |
+| Aktualizuje się samo | Tak | Nie: proponuje wersję z instalatorem albo nowy plik |
 | W menu Start | Tak | Nie |
 | Odinstalowanie | W ustawieniach systemu Windows | Wyłącz **Otwieraj Arroxy przy logowaniu do systemu** na ekranie „Ustawienia”, a potem usuń plik |
 | Ustawienia, logowania i lista pobierań | `%LOCALAPPDATA%\Arroxy Core` | `%LOCALAPPDATA%\Arroxy Core` |
@@ -459,6 +471,8 @@ Jeśli nadal się nie otwiera, w systemie może brakować FUSE (pakiet `fuse3`, 
 ```sh
 ./Arroxy-linux-x64.AppImage --appimage-extract-and-run
 ```
+
+Po pierwszym uruchomieniu Arroxy jest też w menu aplikacji. Aby to wyłączyć, użyj opcji **Pokazuj Arroxy w systemowym menu aplikacji** w ustawieniach.
 
 `tar.gz` to ta sama aplikacja bez opakowania AppImage i nie wymaga FUSE: rozpakuj ją w dowolnym miejscu i uruchom.
 
@@ -527,7 +541,7 @@ Twój agent może korzystać z Arroxy w systemach Windows, macOS i Linux.
 - **Claude Desktop** (Windows i macOS), **VS Code**, **VSCodium**, **LM Studio**, **Grok Build** lub **Kiro**: otwórz w Arroxy ekran **Agenci** i kliknij przycisk tej aplikacji. Aplikacja się otworzy i poprosi Cię o zgodę na dodanie Arroxy.
 
 <p>
-<img src="pl/agents-dark.webp" alt="Ekran „Agenci”: osobne przyciski dla Claude Desktop, Grok Build, VS Code, LM Studio i Kiro oraz „Kopiuj prompt” dla agentów programistycznych, takich jak Claude Code i Codex">
+<img src="pl/agents-dark.webp" alt="Ekran „Agenci”: osobne przyciski dla Claude Desktop, Grok Build, VS Code, VSCodium, LM Studio i Kiro oraz „Kopiuj prompt” dla agentów programistycznych, takich jak Claude Code i Codex">
 </p>
 
 Potem poproś własnymi słowami, na przykład:
@@ -536,7 +550,7 @@ Potem poproś własnymi słowami, na przykład:
 - „Co się nie pobrało i dlaczego? Ponów te pobrania, które teraz mogą się udać.”
 - „Wstrzymaj wszystkie pobierania, dopóki nie dam znać.”
 
-Arroxy nie musi być otwarte: agent uruchomi je bez otwierania okna, gdy użyje go po raz pierwszy (w przypadku Flatpaka najpierw otwórz Arroxy). Wersji bez instalacji dla Windows nie da się połączyć z agentem: użyj instalatora. Usuwanie to osobny krok, więc aplikacja Twojego agenta może za każdym razem najpierw zapytać Cię o zgodę.
+Arroxy nie musi być otwarte: agent uruchomi je bez otwierania okna, gdy użyje go po raz pierwszy (w przypadku Flatpaka najpierw otwórz Arroxy). Wersji bez instalacji dla Windows nie da się połączyć z agentem: użyj instalatora. Usuwanie to osobny krok, więc aplikacja Twojego agenta może za każdym razem najpierw zapytać Cię o zgodę. Agent pyta Cię też, zanim zmieni sposób łączenia się Arroxy, na przykład skieruje połączenie przez serwer proxy, albo przełączy Arroxy na kopię yt-dlp, gallery-dl lub FFmpeg znalezioną na Twoim komputerze.
 
 **Ręcznie**, w każdej innej aplikacji obsługującej MCP: dodaj to do serwerów MCP w jej ustawieniach. Tam, gdzie jest `you`, wpisz swoją nazwę użytkownika. Dokładny wpis dla Twojej instalacji znajdziesz na ekranie **Agenci**.
 
@@ -670,7 +684,7 @@ Na razie bez dat. W sprawie sześciu ostatnich pozycji decyzja jeszcze nie zapad
 
 ## <a id="privacy"></a>🔒 Prywatność
 
-Arroxy nie wymaga konta i przechowuje pobierania, profile i logowania na Twoim komputerze. Wysyła anonimowe statystyki użytkowania: tam, gdzie wymaga tego prawo, najpierw pyta o zgodę, a gdzie indziej są one włączone. W każdej chwili możesz je wyłączyć. Zawierają wersję Arroxy, Twój system i język, informacje o tym, jak i kiedy zainstalowano Arroxy, jak często pobieranie działało w poszczególnych witrynach, dlaczego czasem się nie udało i czy odbywało się po zalogowaniu oraz jak przebiegła konfiguracja narzędzi Arroxy. Mówią też, jak korzystasz z Arroxy, tylko w postaci nazw: użyte funkcje i przyciski (w tym wiersz polecenia i aplikacje agentów AI), to, czy pobrano filmy, dźwięk, obrazy lub inne pliki, zmienione ustawienia oraz to, czy prośby Arroxy, na przykład o gwiazdkę na GitHubie lub o opinię, pojawiły się i czy zostały zaakceptowane. Nigdy nie zawierają Twoich linków, plików, danych logowania ani wartości ustawień. Nasz serwer zlicza też kraje, w tym Twój. Opinia jest wysyłana dopiero po naciśnięciu „Wyślij”, a formularz pokazuje dokładnie, co zawiera, w tym ostatnie wiersze dziennika Arroxy, chyba że wyłączysz diagnostykę. Przed dodaniem jakiegokolwiek linku pyta o zgodę. Jeśli włączysz SponsorBlock lub zastosujesz go do filmu, który już masz, serwer SponsorBlock otrzyma identyfikator każdego filmu z YouTube i Twój adres IP. Jeśli włączysz opcję „Tekst piosenki” lub pobierzesz tekst wybranej piosenki, lrclib.net otrzyma tytuł, wykonawcę i czas trwania tej piosenki oraz Twój adres IP.
+Arroxy nie wymaga konta i przechowuje pobierania, profile i logowania na Twoim komputerze. Wysyła anonimowe statystyki użytkowania: tam, gdzie wymaga tego prawo, najpierw pyta o zgodę, a gdzie indziej są one włączone. W każdej chwili możesz je wyłączyć. Zawierają wersję Arroxy, Twój system i język, informacje o tym, jak i kiedy zainstalowano Arroxy, jak często pobieranie działało w poszczególnych witrynach, dlaczego czasem się nie udało i czy odbywało się po zalogowaniu oraz jak przebiegła konfiguracja narzędzi Arroxy. Mówią też, jak korzystasz z Arroxy, tylko w postaci nazw: użyte funkcje i przyciski (w tym wiersz polecenia i aplikacje agentów AI), to, czy pobrano filmy, dźwięk, obrazy lub inne pliki (oraz typ tych innych plików, na przykład ZIP lub PDF, nigdy ich nazwy), zmienione ustawienia oraz to, czy prośby Arroxy, na przykład o gwiazdkę na GitHubie lub o opinię, pojawiły się i czy zostały zaakceptowane. Nigdy nie zawierają Twoich linków, plików, danych logowania ani wartości ustawień. Nasz serwer zlicza też kraje, w tym Twój. Opinia jest wysyłana dopiero po naciśnięciu „Wyślij”, a formularz pokazuje dokładnie, co zawiera, w tym ostatnie wiersze dziennika Arroxy, chyba że wyłączysz diagnostykę. Przed dodaniem jakiegokolwiek linku pyta o zgodę. Jeśli włączysz SponsorBlock lub zastosujesz go do filmu, który już masz, Arroxy poprosi serwer SponsorBlock o dane dotyczące niewielkiej grupy filmów z YouTube i samo wybierze z nich dane Twojego filmu. Serwer otrzyma Twój adres IP, ale Arroxy nie wskaże mu, o który film chodzi. Jeśli włączysz opcję „Tekst piosenki” lub pobierzesz tekst wybranej piosenki, lrclib.net otrzyma tytuł, wykonawcę i czas trwania tej piosenki oraz Twój adres IP.
 
 ## <a id="help"></a>💬 Pomoc i opinie
 
