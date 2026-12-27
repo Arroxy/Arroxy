@@ -3734,6 +3734,8 @@ it.effect(
       );
       expect(yield* codes).toEqual([]);
       yield* h.add();
+      // Its look-up has reached the site, so the stop set below is the next one's.
+      yield* Queue.take(h.probes);
       const ends = {
         _tag: "edit",
         batch: [{ ref: { _tag: "queue" }, patch: { dismiss: ["tip:file"] } }],
