@@ -2,26 +2,37 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { afterEach, beforeEach, expect, it } from "vitest";
-import { launchFor, NotTaken, type Opener, openFile, runLaunch } from "../src/opening.ts";
+import {
+  chooserFor,
+  launchFor,
+  NotTaken,
+  type Opener,
+  openFile,
+  runLaunch,
+} from "../src/opening.ts";
 
 // Hand-written, modeled on the system opener: what it was handed to start
 // and to reveal, and `start` failing when no program takes the target.
 const opener = (noApp = false, noManager = false, typed?: string) => {
   const started: Array<string> = [];
   const revealed: Array<string> = [];
+  const asked: Array<string> = [];
   const to: Opener = {
     ...(typed === undefined ? {} : { typeOf: () => Promise.resolve(typed) }),
     start: (t) => (
       started.push(t),
-      noApp ? Promise.reject(new NotTaken("no app")) : Promise.resolve()
+      noApp ? Promise.reject(new NotTaken("no app", 4)) : Promise.resolve()
     ),
     reveal: (t) => (
       revealed.push(t),
       noManager ? Promise.reject(new Error("no file manager")) : Promise.resolve()
     ),
+    ask: (t) => (asked.push(t), Promise.resolve()),
   };
-  return { to, started, revealed };
+  return { to, started, revealed, asked };
 };
+
+const words = { title: (name: string) => `Open ${name} with`, open: "Open", cancel: "Cancel" };
 
 let folder = "";
 beforeEach(() => {
@@ -76,8 +87,10 @@ it.each([
     const o = opener();
     const f = file(name);
     expect(await openFile(f, o.to)).toBe("shown");
-    expect(o.started).toEqual([]);
-    expect(o.revealed).toEqual([f]);
+    // Nor is the person asked for an app that opens it.
+    expect(await openFile(f, o.to, words)).toBe("shown");
+    expect([o.started, o.asked]).toEqual([[], []]);
+    expect(o.revealed).toEqual([f, f]);
   },
 );
 
@@ -142,13 +155,21 @@ it("says no app took a file when the opener's own exit says so, its folder shown
     start: () =>
       runLaunch({ command: process.execPath, args: ["-e", "process.exit(4)"], reads: true }),
     reveal: async (t) => void shown.push(t),
+    ask: () => Promise.reject(new NotTaken("no app", 4)),
   };
   expect(await openFile(f, noApp)).toBe("no_app");
-  expect(shown).toEqual([f]);
+  expect(await openFile(f, noApp, words)).toBe("no_app");
+  expect(shown).toEqual([f, f]);
+  // Nothing on this computer asks which app: there is no file to go looking for.
+  const silent = { ...noApp, ask: () => Promise.reject(new Error("no portal")) };
+  expect(await openFile(f, silent, words)).toBe("no_chooser");
+  expect(shown).toEqual([f, f]);
   // A Linux computer with no display, as a server is.
   const headless: Opener = {
     start: (t) => runLaunch(launchFor("linux", "start", t, {})),
     reveal: (t) => runLaunch(launchFor("linux", "reveal", t, {})),
+    ask: (t) => runLaunch(chooserFor("linux", t, words, {})),
   };
   expect(await openFile(f, headless)).toBe("no_display");
+  expect(await openFile(f, headless, words)).toBe("no_display");
 });

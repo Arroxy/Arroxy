@@ -1899,8 +1899,12 @@ A few rules describe features designed but not built yet, such as subscriptions,
   On Linux, where the opener may type a file by its content, the type it acts on (`opening.ts`, `xdgType`) must be one an app only shows or plays (a usual picture, not a drawing such as SVG or PostScript; not XML or a playlist), or the file is only revealed, so a site-written `.txt` that starts with `#!` is never handed to what runs scripts.
   A Linux computer with no display answers `failed` rather than let `xdg-open` start `$BROWSER` or a text browser, and an atomic edit holding an `open` is refused, since it starts a program no rollback takes back.
   The desktop app's window sends the same edit as the CLI.
+  Open with… (`open_with`, the edit's `open` as `ask`) keeps every one of these rules but the type Linux's opener would act on, since nothing starts by it.
+  The computer itself asks the person at its screen which app opens the file: Windows in its own window, Linux through the desktop's portal, and macOS, which has no such window, in one of Arroxy's with the apps it registers for the file (`opening.ts`, `chooserFor`), in the person's language (`words.ts`).
+  The report says only that it asks (`asked_on_screen`), since no system tells what was picked, and nothing is remembered: which app is the usual one stays the system's setting.
+  No client is given the apps or names one, so no agent picks a program for a file a site wrote, and a client needs no menu that differs by system.
   Why: a paired phone must not make the computer open files, while every client on the computer reaches Open once, through the contract.
-  Ruled out: the shell opening files for its window alone, which left the CLI and MCP without it, and a CLI-side opener, right only on the core's own computer.
+  Ruled out: the shell opening files for its window alone, which left the CLI and MCP without it, a CLI-side opener, right only on the core's own computer, and for Open with… a list of apps in the contract, whose ids each open would check again and which Windows and the Flatpak can't give.
 - **Engines spawn only through Host's spawner,** a `Spawner` service the `engine` package defines; an engine never sees a PID.
   Every tool on the list runs in its own process, which the spawner starts, never inside the daemon.
   Each spawn belongs to the Effect scope of the step that started it, a Sites attempt or a Media step, and closing the scope stops the process tree with its grace; the module running the step names it (`SpawnScope`), and the start after a crash kills what a crashed daemon left (`spawner.ts`).

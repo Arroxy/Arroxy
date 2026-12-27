@@ -1600,6 +1600,12 @@ export const notices = {
   // A result's transcript saved as a file beside its own (writes.ts,
   // `ResultW`), new or there already with the same text.
   file_saved: c("library", "Saved as {path}", { path: SitePathText }),
+  // Open with…'s report: what the person picks there is never told, so nothing
+  // says the file was opened.
+  asked_on_screen: c(
+    "library",
+    "Choose the app in the window that opened on the computer Arroxy runs on",
+  ),
   // Find it with a file in a folder no look-in folder holds: the folder
   // joined the setting `library.look_in`, so later searches look there.
   look_in_added: c("library", "Arroxy now looks in {folder} for moved files", {
@@ -2470,6 +2476,10 @@ export const actions = {
   // edit's `open`, which refuses with `not_opened` and its reason when the
   // file can't be opened.
   open_file: a("Open it"),
+  // The same file, offered wherever `open_file` is, in an app the person picks in
+  // a window of the computer's own (the edit's `open` as `ask`).  The desktop
+  // app's list of a playlist's entries leaves it out: its rows have no menu.
+  open_with: a("Open with…"),
   // Find it, on a result whose media file is missing: the core searches the
   // folders it looks in now (writes.ts, `ResultW`).  Offered beside
   // `pick_result_file`, and its report offers that and `use_this_file`.
@@ -2998,6 +3008,7 @@ export const actionOn = {
   install_tool: ["queue_notice"],
   show_folder: ["task", "queue", "queue_notice", "listed"],
   open_file: ["task", "result", "listed"],
+  open_with: ["task", "result", "listed"],
   find_it: ["result", "task"],
   get_transcript: ["result"],
   stop_transcript: ["result"],
@@ -3159,6 +3170,7 @@ export const ownComputerOnly: ReadonlySet<keyof typeof actions> = new Set([
   "pick_cookies_file",
   "use_cookies_file",
   "open_file",
+  "open_with",
   "pick_result_file",
   "use_this_file",
 ]);
@@ -3469,7 +3481,8 @@ export const skips = {
   // that isn't only shown or played, so it was revealed in its folder instead,
   // `no_app` no app on the computer takes its kind, so it was revealed instead,
   // `no_display` the computer has no display to open it on, as a server hasn't,
-  // `failed` the computer's opener couldn't be started.
+  // `no_chooser` no window came that asks which app opens it, as on a small
+  // Linux desktop, `failed` the computer's opener couldn't be started.
   not_opened: e("Not opened: {why}", {
     why: phrasesOf("NotOpened", {
       not_here: "only a client on the computer Arroxy runs on can open a file",
@@ -3480,6 +3493,7 @@ export const skips = {
       shown: "it was shown in its folder instead",
       no_app: "no app on this computer opens this kind of file, so its folder was shown",
       no_display: "the computer Arroxy runs on has no screen to open it on",
+      no_chooser: "this computer couldn't show a window to choose an app in",
       failed: "the computer's opener couldn't be started",
     }).strict,
   }),

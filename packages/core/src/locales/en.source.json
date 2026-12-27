@@ -1,4 +1,18 @@
 {
+  "openWith": {
+    "title": {
+      "text": "Open “{name}” with",
+      "note": "Title of a small window on a Mac, after the command “Open with…” on a downloaded file (client action.open_with). Under it are a menu of the Mac's apps and the buttons Cancel and Open, so it reads on into the app's name: Open “Song.mp3” with [VLC]. {name} is the file's name. Use the language's own quotation marks; where the language can't end there, word it as a short question or request that the menu answers."
+    },
+    "open": {
+      "text": "Open",
+      "note": "The button that opens the file in the app picked, in the window titled “Open “Song.mp3” with” on a Mac. The word macOS has on such a button."
+    },
+    "cancel": {
+      "text": "Cancel",
+      "note": "The button that closes the window titled “Open “Song.mp3” with” on a Mac and opens nothing. The word macOS has on such a button."
+    }
+  },
   "notes": {
     "v1_2_0": {
       "any-file_lead": {

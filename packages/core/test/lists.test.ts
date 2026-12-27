@@ -5481,6 +5481,7 @@ it.effect(
       expect(yield* placesOf(pl)).toEqual([
         [
           ["open_file", undefined],
+          ["open_with", undefined],
           ["show_folder", "v1"],
         ],
         [],

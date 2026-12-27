@@ -142,11 +142,14 @@ export const actionHelp: {
   listed: {
     show_folder: "Show where the file of one you have is",
     open_file: "Open the file of one you have",
+    open_with: "Open the file of one you have in an app you choose on the screen",
   },
   result: {
+    open_with: "Open it in an app you choose on the screen",
     use_this_file: "Use a file found by its name as this result's file",
   },
   task: {
+    open_with: "Open it in an app you choose on the screen",
     take_kind: "Download the entries it turned away as the kind they are, such as images",
     use_container: "Make it in the file format offered, such as mkv",
     take_languages: "Download the subtitles in the languages the site has",

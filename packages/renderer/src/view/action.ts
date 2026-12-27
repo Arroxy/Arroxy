@@ -458,7 +458,8 @@ export function useAct(task?: string) {
     const standing = [...standingFills(a, word), ...fills];
     // Open is the core's: on this computer it starts the file's app, and
     // anywhere else, or when the file can't be opened, its reason shows.
-    if (a.code === "open_file") {
+    // Open with… says nothing more: its window is on this screen.
+    if (a.code === "open_file" || a.code === "open_with") {
       const r = await said(s.send(a, standing), undefined, false);
       const why = skipsOf((r?.results ?? []).flatMap((k) => k.skipped));
       // The core's one reason already says Not opened, so it is the heading.

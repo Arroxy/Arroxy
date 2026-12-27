@@ -442,6 +442,10 @@
       "text": "Saved as {path}",
       "note": "Brief message after a video's transcript was saved as a file beside the video. {path} is the new file, with its folder."
     },
+    "asked_on_screen": {
+      "text": "Choose the app in the window that opened on the computer Arroxy runs on",
+      "note": "Brief message after the command “Open with…” (action.open_with): the computer now shows a window of its own that lists its apps, where the person picks the one that opens the file. Read on the command line or by an AI agent, perhaps far from that screen, so it says which computer."
+    },
     "look_in_added": {
       "text": "Arroxy now looks in {folder} for moved files",
       "note": "Notice after the person pointed Find it at a file in a folder Arroxy didn't search before: the folder was added to the folders Arroxy searches for moved or renamed files. {folder} is that folder's path."
@@ -1598,6 +1602,10 @@
       "text": "Open it",
       "note": "Button on a finished download, or a file in the library, that opens it in the app the computer uses for that kind of file, such as a video player. Only on the computer Arroxy runs on."
     },
+    "open_with": {
+      "text": "Open with…",
+      "note": "Menu item under “Open it” on a finished download, or a file in the library: the computer then asks, in a window of its own, which app opens the file. Use the words the computer's own file manager has for this command in the language. Keep the … at the end."
+    },
     "find_it": {
       "text": "Find it",
       "note": "Button on a downloaded file Arroxy can't find where it saved it, and on a download made from that file that failed because the file is gone: Arroxy searches the folders it knows for the file, which may have been moved or renamed."
@@ -2386,8 +2394,8 @@
       "note": "Answer of Find it, or of Move to trash, for a downloaded file it could not locate. {path} is where the file used to be; {why} says why: no folder Arroxy searches has it, the folder it was in is gone too (then the person can take the download off Arroxy's list, which deletes nothing), its drive isn't connected, a folder Arroxy searches is on a drive that didn't respond, or the file the person chose ({file}) could not be read, isn't there or is a folder, or already belongs to another download. {candidates}, files with the same name, is not shown."
     },
     "not_opened": {
-      "text": "Not opened: {why, select, not_here {only a client on the computer Arroxy runs on can open a file} not_done {the download isn't finished} no_file {its file isn't there} offline {its drive isn't connected} refused {this computer won't open that path} shown {its folder was shown instead} no_app {no app on this computer opens this kind of file, so its folder was shown} no_display {the computer Arroxy runs on has no screen to open it on} failed {the computer's opener couldn't be started} other {{why}}}",
-      "note": "Reason a finished download's file was not opened in its app. {why} says why: the client is not on the computer running Arroxy, the download isn't finished, the file is gone, its drive isn't connected, the path is one the computer won't open, the file's folder was shown instead because the file isn't a kind that only shows or plays, no app on the computer opens files of its kind (so its folder was shown), the computer Arroxy runs on has no screen at all (such as a server), or the computer's opener couldn't start."
+      "text": "Not opened: {why, select, not_here {only a client on the computer Arroxy runs on can open a file} not_done {the download isn't finished} no_file {its file isn't there} offline {its drive isn't connected} refused {this computer won't open that path} shown {its folder was shown instead} no_app {no app on this computer opens this kind of file, so its folder was shown} no_display {the computer Arroxy runs on has no screen to open it on} no_chooser {this computer couldn't show a window to choose an app in} failed {the computer's opener couldn't be started} other {{why}}}",
+      "note": "Reason a finished download's file was not opened in its app. {why} says why: the client is not on the computer running Arroxy, the download isn't finished, the file is gone, its drive isn't connected, the path is one the computer won't open, the file's folder was shown instead because the file isn't a kind that only shows or plays, no app on the computer opens files of its kind (so its folder was shown), the computer Arroxy runs on has no screen at all (such as a server), no window came after “Open with…” (action.open_with) that asks which app to use, or the computer's opener couldn't start."
     },
     "not_saved": {
       "text": "Not saved: {why, select, no_transcript {this download has no such transcript} offline {its drive isn't connected} path_too_long {its name would be too long for that folder} failed {its folder couldn't be written to} other {{why}}}",

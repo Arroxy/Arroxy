@@ -187,6 +187,7 @@ import {
   type Library,
   type ListTarget,
   mayOpen,
+  openActions,
   type ReplaceAnswer,
   type ResultRecord,
   type MadeFrom,
@@ -22952,7 +22953,6 @@ export const makeTasks = (
         const es = yield* lists.listedEntries(c, entries && new Set(entries));
         // An entry the person has offers a done download's own actions on its file.
         const pathOf = yield* library.pathsOf(es.flatMap((e) => e.hadBy ?? []));
-        const open = english(actionEntry("open_file"), {});
         return es.map((e) => {
           const has = e.hadBy;
           const at = has && pathOf(has);
@@ -22967,20 +22967,7 @@ export const makeTasks = (
               has === undefined || at === undefined
                 ? []
                 : [
-                    ...(has.opens
-                      ? [
-                          {
-                            code: "open_file",
-                            message: open,
-                            call: {
-                              _tag: "edit",
-                              batch: [
-                                { ref: { _tag: "result", id: has.result }, patch: { open: true } },
-                              ],
-                            },
-                          },
-                        ]
-                      : []),
+                    ...(has.opens ? openActions({ _tag: "result", id: has.result }) : []),
                     {
                       code: "show_folder",
                       params: { path: at },
@@ -24223,18 +24210,7 @@ export const makeTasks = (
         actions: [
           ...(state === "done" && leads !== undefined
             ? [
-                ...(mayOpen(made?.sort)
-                  ? [
-                      {
-                        code: "open_file",
-                        message: english(actionEntry("open_file"), {}),
-                        call: {
-                          _tag: "edit",
-                          batch: [{ ref: { _tag: "task", id: t.id }, patch: { open: true } }],
-                        },
-                      },
-                    ]
-                  : []),
+                ...(mayOpen(made?.sort) ? openActions({ _tag: "task", id: t.id }) : []),
                 {
                   code: "show_folder",
                   params: { path: leads },

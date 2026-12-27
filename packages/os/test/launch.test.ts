@@ -1,12 +1,21 @@
 import { expect, it, vi } from "vitest";
 import * as fs from "node:fs";
+import * as net from "node:net";
 import * as os from "node:os";
 import * as path from "node:path";
 import { daemonEnvironment } from "../src/environment.ts";
-import { launchFor, openFile, runLaunch, xdgType, xdgTypesAsOpener } from "../src/opening.ts";
+import {
+  chooserFor,
+  launchFor,
+  openFile,
+  runLaunch,
+  xdgType,
+  xdgTypesAsOpener,
+} from "../src/opening.ts";
 
 it("a launcher is read by its own exit: a file no app takes rejects, a launcher that can't start rejects", async () => {
   const node = process.execPath;
+  const ownFile = import.meta.filename;
   await expect(
     runLaunch({ command: node, args: ["-e", "process.exit(0)"], reads: true }),
   ).resolves.toBeUndefined();
@@ -17,6 +26,17 @@ it("a launcher is read by its own exit: a file no app takes rejects, a launcher 
   await expect(
     runLaunch({ command: node, args: ["-e", "process.exit(1)"], reads: false }),
   ).resolves.toBeUndefined();
+  // A window that asks is up once it says so, while its program goes on, and
+  // isn't once that has left without a word.
+  const says = (body: string) =>
+    runLaunch({ command: node, args: ["-e", body], reads: true, asks: "says", hands: ownFile });
+  // The file it asks about is its own file 3, open for it to read.
+  await expect(
+    says(
+      "if (fs.readFileSync(3, 'utf8').includes('hands: ownFile')) console.log('up'); else process.exit(1); setInterval(() => {}, 1000)",
+    ),
+  ).resolves.toBeUndefined();
+  await expect(says("process.exit(93)")).rejects.toMatchObject({ code: 93 });
   await expect(
     runLaunch({ command: "arroxy-no-such-launcher", args: [], reads: true }),
   ).rejects.toThrow("ENOENT");
@@ -36,6 +56,71 @@ it("on Windows the path reaches the launcher as one literal argument, brackets a
     verbatim: true,
   });
 });
+
+const words = { title: (name: string) => `Open ${name} with`, open: "Open", cancel: "Cancel" };
+
+// Seen on Windows 11: its window opens nothing for a path in quotes, and takes
+// one with spaces, commas and `&` to the end of the line.
+it("Windows is asked which app opens a file by its path as written, never quoted", () => {
+  const f = "C:\\Users\\a b\\Título [id], one & two.mp4";
+  expect(chooserFor("win32", f, words, {})).toMatchObject({
+    args: [`shell32.dll,OpenAs_RunDLL ${f}`],
+    verbatim: true,
+  });
+});
+
+// The bus is hand-written, modeled on dbus-daemon's answers and the portal's as
+// seen on Ubuntu 26.04 (xdg-desktop-portal 1.21): it takes the handshake,
+// answers each call, or refuses the second, the portal's, as a desktop with no
+// chooser does, and tells the answer as the portal's signal, 2 where a chooser
+// failed.  Node can't read the file handed over, only that the call says it
+// brings one.
+it.skipIf(process.platform === "win32")(
+  "a Linux desktop's portal is asked with the file open, and its window is up once the portal took the call; refused or failed, no window came",
+  async () => {
+    const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-ask-")));
+    const file = path.join(dir, "Título [id].mp4");
+    fs.writeFileSync(file, "the video");
+    const message = (type: number, member = "", answer?: number) => {
+      const field = member === "" ? Buffer.alloc(0) : Buffer.from(`\x03\x01s\0\0\0\0\0${member}\0`);
+      if (member !== "") field.writeUInt32LE(member.length, 4);
+      const head = Buffer.from([0x6c, type, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, field.length, 0, 0, 0]);
+      if (answer !== undefined) head[4] = 4;
+      const body = answer === undefined ? [] : [Buffer.from([answer, 0, 0, 0])];
+      return Buffer.concat([head, field, Buffer.alloc(-field.length & 7), ...body]);
+    };
+    // What the portal does: refuses the call, or takes it and tells this answer.
+    let portal: "refuses" | 0 | 2 = 0;
+    const calls: Array<string> = [];
+    const bus = net.createServer((s) => {
+      s.on("data", (d) => {
+        const said = d.toString("latin1");
+        if (said.includes("NEGOTIATE_UNIX_FD")) return void s.write("OK 0\r\nAGREE_UNIX_FD\r\n");
+        calls.push(said);
+        if (said.includes("Hello")) return void s.write(message(2));
+        if (portal === "refuses") return void s.write(message(3));
+        s.write(message(2));
+        s.write(message(4, "Response", portal));
+      });
+    });
+    await new Promise<void>((up) => bus.listen(path.join(dir, "bus"), up));
+    vi.stubEnv("DBUS_SESSION_BUS_ADDRESS", `unix:path=${dir}/bus,guid=0`);
+    try {
+      const ask = () => runLaunch(chooserFor("linux", file, words, { DISPLAY: ":0" }));
+      await ask();
+      const asked = calls.find((c) => c.includes("OpenFile"))!;
+      expect(asked).toContain("sha{sv}");
+      // The header's count of files, 1, and the option by which the person is asked.
+      expect(asked).toContain("\x09\x01u\0\x01\0\0\0");
+      expect(asked).toContain("ask\0\x01b\0\0\x01\0\0\0");
+      for (portal of ["refuses", 2] as const) await expect(ask()).rejects.toThrow("exited 1");
+    } finally {
+      vi.unstubAllEnvs();
+      bus.close();
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  },
+);
 
 it("with no display, Linux has no launcher to start or reveal with, instead of xdg-open's fallbacks", () => {
   for (const verb of ["start", "reveal"] as const) {
@@ -138,6 +223,7 @@ it.skipIf(process.platform === "win32")(
           typeOf: (target) => xdgType(target, (f) => f === "/.flatpak-info"),
           start: () => Promise.resolve(),
           reveal: () => Promise.resolve(),
+          ask: () => Promise.resolve(),
         });
       };
       expect(await open("Title [id].mp4", "video/mp4")).toBe("opened");

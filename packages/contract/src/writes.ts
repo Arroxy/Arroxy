@@ -184,6 +184,8 @@ const UseCurrent = struct({ to: Pin });
 const dismiss = { dismiss: arr(NoticeId) };
 // ARCHITECTURE.md, Choices, profiles and settings, "Configuration as code".
 const created = { new: Yes, adopt: Yes };
+// Opens a file in its usual app, or, as `ask`, in one the person at the computer picks.
+const OpenHow = anyOf([Yes, tagged("ask", {})]);
 
 // `once`, or a subscription: `every` fixes the interval, absent adapts it.
 // `at`: the add's start time, before which none of its tasks starts making
@@ -466,7 +468,10 @@ export const TaskW = writable(
     // done task's file, for a client on the core's own computer only"); a
     // client elsewhere, or a file that can't be opened, gets `not_opened` and
     // its reason.  Beside another intent, or in an atomic call, it is refused.
-    open: Yes,
+    // As `ask`, Open with…: the computer asks the person at its screen which app
+    // opens the file, for the same kinds alone, and `asked_on_screen` says so.
+    // No client names an app, so none can pick a program for a file a site wrote.
+    open: OpenHow,
     // Stop seeding, End recording: stamped on the task's current epoch, so a
     // Retry (Seed again) seeds afresh; the limit and end stay as set.
     stop: enumOf("Stop", {
@@ -562,7 +567,7 @@ export const ResultW = writable(
     // done task's, so a result whose task was removed still opens; on the
     // core's own computer only, with `not_opened` and its reason otherwise.
     // Beside another intent, or in an atomic call, it is refused.
-    open: Yes,
+    open: OpenHow,
   },
 );
 

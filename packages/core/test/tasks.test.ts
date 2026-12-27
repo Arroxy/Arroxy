@@ -305,6 +305,7 @@ const setup = Effect.gen(function* () {
   const opener = {
     started: [] as Array<string>,
     revealed: [] as Array<string>,
+    asked: [] as Array<string>,
     noApp: false,
     noDisplay: false,
   };
@@ -321,12 +322,17 @@ const setup = Effect.gen(function* () {
     opener: {
       start: async (target) => {
         if (opener.noDisplay) throw new NoDisplay();
-        if (opener.noApp) throw new NotTaken("no app");
+        if (opener.noApp) throw new NotTaken("no app", 4);
         opener.started.push(target);
       },
       reveal: async (target) => {
         if (opener.noDisplay) throw new NoDisplay();
         opener.revealed.push(target);
+      },
+      ask: async (target) => {
+        if (opener.noDisplay) throw new NoDisplay();
+        if (opener.noApp) throw new Error("nothing asks");
+        opener.asked.push(target);
       },
     },
     recycle,
@@ -5152,6 +5158,56 @@ it.effect(
     }),
 );
 
+it.effect(
+  "Open with… has the computer ask which app opens a finished download, from its record or its file's, on the computer Arroxy runs on only, and opens nothing itself",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const { id } = yield* h.add();
+      yield* h.probe(separate);
+      yield* h.fetched(yield* Queue.take(h.fetches));
+      const done = yield* h.until(id, (x) => x["state"]["_tag"] === "done");
+      const file = fs.realpathSync(done["outputs"][0]["files"][0] as string);
+      const [result] = (yield* h.call("find", { of: { _tag: "result", where: {} } }))["records"];
+      const send = (call: typeof h.call, record: Rec, more: Rec = {}) => {
+        const a = (record["actions"] as ReadonlyArray<Rec>).find((x) => x["code"] === "open_with")!;
+        const { batch } = a["call"] as Rec;
+        return call("edit", { batch, ...more });
+      };
+      const first = (x: Rec) => (x["results"] as ReadonlyArray<Rec>)[0]!;
+      for (const record of [done, result]) {
+        h.opener.asked.length = 0;
+        // A dry run asks nobody.
+        expect(first(yield* send(h.call, record, { dryRun: true }))["notices"]).toEqual([]);
+        expect(first(yield* send(h.callFromPhone, record))).toMatchObject({
+          outcome: "refused",
+          skipped: [{ code: "not_opened", params: { why: "not_here" } }],
+        });
+        // It starts a program no rollback takes back.
+        expect(yield* Effect.flip(send(h.call, record, { atomic: true }))).toMatchObject({
+          problems: [{ code: "open_never_atomic" }],
+        });
+        expect(h.opener.asked).toEqual([]);
+        // What the person picks is never told, so nothing says it was opened.
+        expect(first(yield* send(h.call, record))).toMatchObject({
+          outcome: "unchanged",
+          skipped: [],
+          notices: [{ code: "asked_on_screen" }],
+        });
+        expect(h.opener.asked).toEqual([file]);
+        expect(codesOf(yield* h.callFromPhone("get", { ref: record["ref"] }))).not.toContain(
+          "open_with",
+        );
+      }
+      h.opener.noApp = true;
+      expect(first(yield* send(h.call, done))).toMatchObject({
+        outcome: "refused",
+        skipped: [{ code: "not_opened", params: { why: "no_chooser" } }],
+      });
+      expect([h.opener.started, h.opener.revealed]).toEqual([[], []]);
+    }),
+);
+
 // Bug: SQLite refused each write of a row whose stored offer a drive had
 // damaged, as an index worked its words out from it.
 it.effect(
@@ -5259,6 +5315,7 @@ it.effect(
       const ref = result["ref"];
       expect(codesOf(result)).toEqual([
         "open_file",
+        "open_with",
         ...onFinishedVideo,
         "get_transcript",
         "remove",
@@ -5415,6 +5472,7 @@ it.effect(
       // A wrong relocation has its way back: the pick, while the file is there.
       expect(codesOf(yield* h.call("get", { ref }))).toEqual([
         "open_file",
+        "open_with",
         "pick_result_file",
         ...onFinishedVideo,
         "get_transcript",
@@ -14864,6 +14922,7 @@ it.effect(
       // Its site has its own SponsorBlock, so SponsorBlock is listed too.
       expect(codesOf(result!)).toEqual([
         "open_file",
+        "open_with",
         ...onFinishedVideo,
         "sponsorblock",
         "get_transcript",
@@ -25126,6 +25185,7 @@ it.effect(
       const result = yield* h.call("get", { ref });
       expect(result["actions"].map((a: Rec) => a["code"])).toEqual([
         "open_file",
+        "open_with",
         "get_transcript",
         "remove",
       ]);

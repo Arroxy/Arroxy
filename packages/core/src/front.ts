@@ -529,10 +529,15 @@ export const makeFront = (deps: {
   // that keeps failing.
   readonly tools: () => ReadonlyArray<ToolRow>;
   readonly retryTool: (tool: string) => Effect.Effect<void>;
-  // Host's `open`: a file in its app, or revealed in its folder; a dry run
+  // Host's `open`: a file in its app, with `ask` in one the person picks,
+  // asked in that language, or revealed in its folder; a dry run
   // asks the same policy and starts nothing.  Without it no file opens, as
   // `failed`.
-  readonly open?: (file: string, dryRun: boolean) => Effect.Effect<Opened>;
+  readonly open?: (
+    file: string,
+    dryRun: boolean,
+    ask?: { readonly language?: string | undefined },
+  ) => Effect.Effect<Opened>;
   // Media's encoders on this computer, as the queue's record lists them;
   // Test again of one; and the user's numbers, whose rows Restore drops.
   readonly encoders?: () => ReadonlyArray<EncoderRow>;
@@ -1597,14 +1602,18 @@ export const makeFront = (deps: {
     keptReports.set(key, shown);
     if (keptReports.size > REPORTS_KEPT) keptReports.delete(keptReports.keys().next().value!);
   };
+  // The language a session's person reads Arroxy in, else the computer's.
+  const languageFor = (session: Session) =>
+    Effect.map(
+      settings.languageOf(session.device),
+      (language) => language ?? Intl.DateTimeFormat().resolvedOptions().locale,
+    );
   const feedbackRecord = (session: Session, about?: string) =>
     Effect.gen(function* () {
       if (deps.feedback === undefined) return undefined;
       const ref = { _tag: "feedback", ...(about === undefined ? {} : { about }) };
       const { host, body, recent } = yield* diagnosticsBody(LOG_SENT, (yield* now) - WEEK, about);
-      const language =
-        (yield* settings.languageOf(session.device)) ??
-        Intl.DateTimeFormat().resolvedOptions().locale;
+      const language = yield* languageFor(session);
       const shown: Shown = {
         app: deps.app,
         platform: {
@@ -1850,11 +1859,8 @@ export const makeFront = (deps: {
     });
   // The language a session's person reads titles in.
   const titlesFor = (session: Session) =>
-    Effect.flatMap(settings.languageOf(session.device), (language) =>
-      settings.titleLanguage(
-        language ?? Intl.DateTimeFormat().resolvedOptions().locale,
-        session.device,
-      ),
+    Effect.flatMap(languageFor(session), (language) =>
+      settings.titleLanguage(language, session.device),
     ).pipe(Effect.orDie);
   const sitePageRecord = (ref: Obj, session: Session) =>
     Effect.gen(function* () {
@@ -2806,6 +2812,7 @@ export const makeFront = (deps: {
     | {
         readonly _tag: "open";
         readonly ref: TaskRef | { readonly _tag: "result"; readonly id: string };
+        readonly how: "usual" | "ask";
         readonly item: Item;
       }
     // Find it on a result (`locate`), with the file the user picked, if any.
@@ -2847,20 +2854,32 @@ export const makeFront = (deps: {
     | { readonly _tag: "resultRemove"; readonly target: string | Obj; readonly item: Item }
   );
 
+  const openHow = (open: unknown) => (open === true ? "usual" : "ask");
+
   // `open`: a done task's main file, the first of its record's media, or a
   // result's (Library's `mainFile`), in its app, on the core's own computer
   // alone.  Opened is a change; the file revealed instead is
   // unchanged, and any other answer refused, each with its reason
   // (`not_opened`); a result never recorded, or removed, is `not_found`.
-  const openItem = (x: Extract<Planned, { _tag: "open" }>, dryRun: boolean, own: boolean) =>
+  // Asked with which app, it is unchanged too: what the person picks isn't told.
+  const openItem = (
+    x: Extract<Planned, { _tag: "open" }>,
+    dryRun: boolean,
+    session: Session,
+    own: boolean,
+  ) =>
     Effect.gen(function* () {
-      const report = (outcome: string, skipped: ReadonlyArray<Obj>) => ({
+      const report = (
+        outcome: string,
+        skipped: ReadonlyArray<Obj>,
+        told: ReadonlyArray<Obj> = [],
+      ) => ({
         ref: x.item.ref,
         outcome,
         changed: outcome === "changed" ? [["open"]] : [],
         skipped,
         reach: noReach,
-        notices: [],
+        notices: told,
       });
       const not = (why: string, outcome = "refused") =>
         report(outcome, [skipEntry("not_opened", { why }, ["patch", "open"], 1, x.item.ref)]);
@@ -2888,7 +2907,30 @@ export const makeFront = (deps: {
           .flatMap((o) => o["files"] as ReadonlyArray<unknown>)[0];
       }
       if (typeof file !== "string") return not("no_file");
-      const opened = yield* deps.open?.(file, dryRun) ?? Effect.succeed("failed" as const);
+      const opened = yield* (
+        deps.open?.(
+          file,
+          dryRun,
+          x.how === "ask" ? { language: yield* languageFor(session) } : undefined,
+        ) ?? Effect.succeed("failed" as const)
+      );
+      if (opened === "asked")
+        return report(
+          "unchanged",
+          [],
+          dryRun
+            ? []
+            : [
+                {
+                  id: randomId("n"),
+                  code: "asked_on_screen",
+                  message: notices.asked_on_screen.message,
+                  cause: notices.asked_on_screen.cause,
+                  at: rfc3339(yield* now),
+                  actions: [],
+                },
+              ],
+        );
       return opened === "opened"
         ? report("changed", [])
         : opened === "shown" || opened === "no_app"
@@ -3690,8 +3732,14 @@ export const makeFront = (deps: {
             item,
             skips: asked.map((k) => skipEntry("not_settable", {}, ["patch", k], 1, item.ref)),
           } as Planned;
-        if (patch["open"] === true)
-          return { _tag: "open", ref: { _tag: "result", id }, item, skips: [] } as Planned;
+        if (patch["open"] !== undefined)
+          return {
+            _tag: "open",
+            ref: { _tag: "result", id },
+            how: openHow(patch["open"]),
+            item,
+            skips: [],
+          } as Planned;
         const act = patch["transcript"] as TranscriptAct | undefined;
         if (act !== undefined) return { _tag: "transcript", id, act, item, skips: [] } as Planned;
         const file = (patch["locate"] as { readonly file?: string } | undefined)?.file;
@@ -3700,11 +3748,11 @@ export const makeFront = (deps: {
       if (tag === "task") {
         const ref = yield* taskRef(item.ref, [...at, "ref"]);
         // Open is a write of its own: beside another intent, none is done.
-        if (patch["open"] === true) {
+        if (patch["open"] !== undefined) {
           const others = Object.keys(patch).filter((k) => k !== "open");
           return (
             others.length === 0
-              ? { _tag: "open", ref, item, skips: [] }
+              ? { _tag: "open", ref, how: openHow(patch["open"]), item, skips: [] }
               : {
                   _tag: "skip",
                   item,
@@ -4506,7 +4554,7 @@ export const makeFront = (deps: {
         // Nor an Open, which starts a program on this computer that no
         // rollback takes back, while the call holds its task locks.
         const opens = batch.flatMap((item, n) =>
-          (item.patch as Obj | undefined)?.["open"] === true
+          (item.patch as Obj | undefined)?.["open"] !== undefined
             ? [
                 {
                   path: ["batch", n, "patch", "open"],
@@ -5295,7 +5343,12 @@ export const makeFront = (deps: {
             continue;
           }
           if (x._tag === "open") {
-            results.push(yield* openItem(x, dryRun, own));
+            const run = openItem(x, dryRun, session, own);
+            // The window that asks may take seconds to come, and holds up no other edit.
+            if (x.how === "ask" && !dryRun) {
+              after.push({ n: results.length, run });
+              results.push({});
+            } else results.push(yield* run);
             continue;
           }
           if (x._tag === "transcript") {

@@ -14,12 +14,18 @@ import * as path from "node:path";
  * rejects when no app takes it (`NotTaken`), when the computer has no display
  * to open it on (`NoDisplay`), or when none could be started; `reveal` shows
  * `target`, a file or a folder, in the computer's file manager, selecting it
- * where the manager can, and never runs it, whatever its kind.
+ * where the manager can, and never runs it, whatever its kind; `ask` has the
+ * computer ask the person at its screen, in a window of its own, which app
+ * opens `target`, and resolves once that window is on its way: what they pick
+ * is never told.  It rejects when no app opens the file (`NotTaken`), when
+ * there is no display (`NoDisplay`), and for any other reason where nothing on
+ * this computer asks.
  * `systemOpener` is the real one, a test's is a stand-in.
  */
 export interface Opener {
   readonly start: (target: string) => Promise<void>;
   readonly reveal: (target: string) => Promise<void>;
+  readonly ask: (target: string, words: AskWords) => Promise<void>;
   /**
    * The type the computer's opener will give `target`, where it types by the
    * file's content rather than its name (Linux's `xdg-open` does, without
@@ -40,8 +46,14 @@ export class NoDisplay extends Error {
   }
 }
 
-/** The opener ran and said no app took the file, by its exit code. */
-export class NotTaken extends Error {}
+/** The opener ran and said no app took the file, by its exit `code`. */
+export class NotTaken extends Error {
+  readonly code: number | null;
+  constructor(command: string, code: number | null) {
+    super(`${command} exited ${code}`);
+    this.code = code;
+  }
+}
 
 /** A command line for the computer's opener. */
 export interface Launch {
@@ -51,7 +63,17 @@ export interface Launch {
   readonly reads: boolean;
   /** The arguments are one command line to pass as written (Windows). */
   readonly verbatim?: true;
+  /**
+   * It has the computer ask which app and lives as long as that window, which is
+   * up once it `starts`, or once it `says` a line.
+   */
+  readonly asks?: "starts" | "says";
+  /** A file the command is handed open, as its file 3. */
+  readonly hands?: string;
 }
+
+const hasDisplay = (env: NodeJS.ProcessEnv) =>
+  (env["DISPLAY"] ?? "") !== "" || (env["WAYLAND_DISPLAY"] ?? "") !== "";
 
 /**
  * The command that starts `target` (`start`) or reveals it (`reveal`) on
@@ -97,8 +119,7 @@ export const launchFor = (
           reads: false,
         };
   }
-  if ((env["DISPLAY"] ?? "") === "" && (env["WAYLAND_DISPLAY"] ?? "") === "")
-    return new NoDisplay();
+  if (!hasDisplay(env)) return new NoDisplay();
   return {
     command: "xdg-open",
     args: [verb === "reveal" ? path.dirname(target) : target],
@@ -111,28 +132,215 @@ export const launchFor = (
 // and the edit that asked holds the write lock meanwhile.
 const LAUNCH_MS = 2000;
 
+// How long what asks which app may take to show its window: past it nothing
+// says the window came, so it is ended and nobody is told to look for one.
+const ASK_MS = 10_000;
+
+/** What a window of Arroxy's own says as it asks which app opens a file: only a Mac's, whose system has none. */
+export interface AskWords {
+  /** Its title, for the file's name; the menu of apps follows it. */
+  readonly title: (name: string) => string;
+  readonly open: string;
+  readonly cancel: string;
+}
+
+// macOS has no window of its own that asks: Finder's Open With is a menu.  So
+// this one lists the apps macOS registers for the file, the usual one first,
+// each by its icon, and opens the file in the one picked by that app's own
+// path, so two of one name stay apart.  It leaves with `NO_APP` before it shows
+// anything where no app is registered, and prints a line once it is up.  A
+// background process gets the keyboard only as an app, one without a Dock icon
+// (activation policy 1).
+const NO_APP = 93;
+const macChooser = `ObjC.import("AppKit");
+ObjC.import("stdlib");
+function run([file, title, open, cancel]) {
+  const ws = $.NSWorkspace.sharedWorkspace, url = $.NSURL.fileURLWithPath(file);
+  const usual = ws.URLForApplicationToOpenURL(url), all = ws.URLsForApplicationsToOpenURL(url);
+  const apps = usual.isNil() ? [] : [usual.path.js];
+  for (let i = 0; i < all.count; i++) {
+    const at = all.objectAtIndex(i).path.js;
+    if (!apps.includes(at)) apps.push(at);
+  }
+  if (apps.length === 0) $.exit(${NO_APP});
+  const ns = $.NSApplication.sharedApplication;
+  ns.setActivationPolicy(1);
+  const list = $.NSPopUpButton.alloc.initWithFramePullsDown($.NSMakeRect(0, 0, 230, 26), false);
+  for (const at of apps) {
+    const item = $.NSMenuItem.alloc.init, icon = ws.iconForFile(at);
+    icon.size = $.NSMakeSize(16, 16);
+    item.title = $($.NSFileManager.defaultManager.displayNameAtPath(at).js.replace(/\\.app$/, ""));
+    item.image = icon;
+    item.representedObject = $(at);
+    list.menu.addItem(item);
+    if (!usual.isNil() && at === apps[0] && apps.length > 1)
+      list.menu.addItem($.NSMenuItem.separatorItem);
+  }
+  const alert = $.NSAlert.alloc.init;
+  alert.messageText = $(title);
+  alert.icon = ws.iconForFile(file);
+  alert.addButtonWithTitle($(open));
+  alert.addButtonWithTitle($(cancel)).keyEquivalent = $("\\u001b");
+  alert.accessoryView = list;
+  alert.layout;
+  alert.window.initialFirstResponder = list;
+  ns.activateIgnoringOtherApps(true);
+  $.NSFileHandle.fileHandleWithStandardOutput.writeData($("up\\n").dataUsingEncoding(4));
+  if (alert.runModal != 1000) return;
+  const app = list.selectedItem.representedObject.js;
+  $.NSTask.launchedTaskWithLaunchPathArguments("/usr/bin/open", ["-a", app, file]).waitUntilExit;
+}`;
+
+// Asks the desktop's portal (`OpenURI.OpenFile` with `ask`), which takes the
+// file, its own file 3, only as an open one: Node can't hand one over, so this
+// speaks D-Bus itself in Python's standard library, all that the Flatpak's
+// runtime and every desktop have in common.  The portal takes the call before
+// it has a window, and answers 2 at once where the desktop then shows none, so
+// a line says the window is up only half a second later.  It stays on the bus
+// until the person has answered, since a portal may take back what a caller
+// that left had asked.  The Flatpak's proxy drops a caller that sends a file
+// before its greeting is answered.
+// Ruled out: `busctl`, which hands over files only from systemd 257 on (Ubuntu
+// 24.04 has 255), and `xdg-open --ask`, which the Flatpak's runtime 25.08 lacks.
+const portalChooser = `import os, socket, struct, sys, threading, urllib.parse
+
+def pad(b):
+    return b + bytes(-len(b) % 8)
+
+def call(serial, to, path, interface, member, body=b"", signature="", files=0):
+    fields = b""
+    for code, kind, value in (1, "o", path), (2, "s", interface), (3, "s", member), (6, "s", to), (8, "g", signature), (9, "u", files):
+        if value:
+            text = str(value).encode() + b"\\0"
+            size = struct.pack("B" if kind == "g" else "<I", len(text) - 1)
+            fields = pad(fields) + bytes([code, 1]) + kind.encode() + b"\\0" + (struct.pack("<I", value) if kind == "u" else size + text)
+    return pad(b"l\\1\\0\\1" + struct.pack("<III", len(body), serial, len(fields)) + fields) + body
+
+where = os.environ.get("DBUS_SESSION_BUS_ADDRESS") or "unix:path=" + os.environ["XDG_RUNTIME_DIR"] + "/bus"
+at = dict(p.split("=", 1) for p in where.split(";")[0].split(":", 1)[1].split(","))
+bus = socket.socket(socket.AF_UNIX)
+bus.connect(urllib.parse.unquote(at["path"]) if "path" in at else "\\0" + urllib.parse.unquote(at["abstract"]))
+said = bus.makefile("rb")
+bus.sendall(b"\\0AUTH EXTERNAL " + str(os.getuid()).encode().hex().encode() + b"\\r\\nNEGOTIATE_UNIX_FD\\r\\n")
+if not said.readline().startswith(b"OK") or not said.readline().startswith(b"AGREE"):
+    sys.exit(1)
+
+def heard():
+    head = said.read(16)
+    if not head or head[1] == 3:
+        sys.exit(1)
+    order = "<" if head[:1] == b"l" else ">"
+    size, _, fields = struct.unpack(order + "III", head[4:])
+    rest = said.read(fields + -fields % 8 + size)
+    return head[1], rest[:fields], rest[-size:], order
+
+def answered():
+    while heard()[0] != 2:
+        pass
+
+name = "org.freedesktop.DBus"
+bus.sendall(b"BEGIN\\r\\n" + call(1, name, "/org/freedesktop/DBus", name, "Hello"))
+answered()
+# No window of ours, the first file handed over, and one option: ask.
+body = bytes(12) + struct.pack("<II", 16, 3) + b"ask\\0\\1b\\0\\0" + struct.pack("<I", 1)
+to = "org.freedesktop.portal."
+bus.sendmsg([call(2, to + "Desktop", "/org/freedesktop/portal/desktop", to + "OpenURI", "OpenFile", body, "sha{sv}", 1)],
+            [(socket.SOL_SOCKET, socket.SCM_RIGHTS, struct.pack("i", 3))])
+answered()
+up = threading.Timer(0.5, print, ["up"], {"flush": True})
+up.daemon = True
+up.start()
+while True:
+    _, fields, body, order = heard()
+    if b"Response\\0" in fields:
+        sys.exit(struct.unpack(order + "I", body[:4])[0] == 2)`;
+
+/**
+ * The command that has `platform` ask the person which app opens `target`,
+ * or why there is none.  Windows' own window takes the path as written, to the
+ * end of the line and without quotes: a quoted one opens nothing.
+ */
+export const chooserFor = (
+  platform: NodeJS.Platform,
+  target: string,
+  words: AskWords,
+  env: NodeJS.ProcessEnv,
+): Launch | Error => {
+  if (platform === "darwin")
+    return {
+      command: "/usr/bin/osascript",
+      args: [
+        "-l",
+        "JavaScript",
+        "-e",
+        macChooser,
+        target,
+        words.title(path.basename(target)),
+        words.open,
+        words.cancel,
+      ],
+      reads: true,
+      asks: "says",
+    };
+  if (platform === "win32")
+    return {
+      command: `${env["SystemRoot"] ?? "C:\\Windows"}\\System32\\rundll32.exe`,
+      args: [`shell32.dll,OpenAs_RunDLL ${target}`],
+      reads: false,
+      verbatim: true,
+      asks: "starts",
+    };
+  return hasDisplay(env)
+    ? {
+        command: "python3",
+        args: ["-I", "-c", portalChooser],
+        reads: true,
+        hands: target,
+        asks: "says",
+      }
+    : new NoDisplay();
+};
+
 /** Runs `launch`, resolving when the launcher says the file was taken. */
-export const runLaunch = (launch: Launch | Error): Promise<void> =>
-  launch instanceof Error
-    ? Promise.reject(launch)
-    : new Promise<void>((resolve, reject) => {
-        const { BROWSER: _ignored, ...env } = process.env;
-        const child = spawn(launch.command, launch.args, {
-          stdio: "ignore",
-          windowsVerbatimArguments: launch.verbatim === true,
-          env,
-        });
-        const timer = setTimeout(() => {
-          child.unref();
-          resolve();
-        }, LAUNCH_MS);
-        child.once("error", (e) => (clearTimeout(timer), reject(e)));
-        child.once("close", (code) => {
-          clearTimeout(timer);
-          if (code === 0 || !launch.reads) resolve();
-          else reject(new NotTaken(`${launch.command} exited ${code}`));
-        });
+export const runLaunch = async (launch: Launch | Error): Promise<void> => {
+  if (launch instanceof Error) throw launch;
+  const { BROWSER: _ignored, ...env } = process.env;
+  const file = launch.hands === undefined ? undefined : await fs.promises.open(launch.hands);
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const child = spawn(launch.command, launch.args, {
+        stdio: [
+          "ignore",
+          launch.asks === "says" ? "pipe" : "ignore",
+          "ignore",
+          ...(file === undefined ? [] : [file.fd]),
+        ],
+        windowsVerbatimArguments: launch.verbatim === true,
+        env,
       });
+      const up = () => {
+        clearTimeout(timer);
+        child.unref();
+        resolve();
+      };
+      const late = () => {
+        child.kill();
+        reject(new Error(`${launch.command} showed nothing in time`));
+      };
+      const timer = launch.asks ? setTimeout(late, ASK_MS) : setTimeout(up, LAUNCH_MS);
+      if (launch.asks === "starts") child.once("spawn", up);
+      child.stdout?.once("data", () => (child.stdout?.destroy(), up()));
+      child.once("error", (e) => (clearTimeout(timer), reject(e)));
+      child.once("close", (code) => {
+        clearTimeout(timer);
+        if (code === 0 || !launch.reads) resolve();
+        else reject(new NotTaken(launch.command, code));
+      });
+    });
+  } finally {
+    await file?.close();
+  }
+};
 
 // The desktop xdg-utils' `xdg-open` and `xdg-mime` take this session for, by
 // the environment they read (`detectDE` in xdg-utils' xdg-utils-common.in,
@@ -316,6 +524,11 @@ export const xdgType = async (
 export const systemOpener: Opener = {
   start: (target) => runLaunch(launchFor(process.platform, "start", target, process.env)),
   reveal: (target) => runLaunch(launchFor(process.platform, "reveal", target, process.env)),
+  ask: (target, words) =>
+    runLaunch(chooserFor(process.platform, target, words, process.env)).catch((e: unknown) => {
+      // Any other exit says that nothing asks, not that no app opens the file.
+      throw e instanceof NotTaken && e.code !== NO_APP ? new Error(e.message) : e;
+    }),
   ...(process.platform === "linux" ? { typeOf: (target) => xdgType(target) } : {}),
 };
 
@@ -323,23 +536,28 @@ export const systemOpener: Opener = {
 export const inertOpener: Opener = {
   start: () => Promise.resolve(),
   reveal: () => Promise.resolve(),
+  ask: () => Promise.resolve(),
 };
 
 /**
- * What `openFile` did: `opened` in its app; `shown` revealed in its folder
+ * What `openFile` did: `opened` in its app; `asked` the computer asks the
+ * person which app; `shown` revealed in its folder
  * instead, because the file is not a kind that only an app shows or plays;
  * `no_app` revealed instead, because no app took it; `missing` nothing is
  * there; `refused` a path this computer may not look up; `no_display` there
- * is no display to open or show it on, as on a Linux server; `failed`
+ * is no display to open or show it on, as on a Linux server; `no_chooser`
+ * no window that asks which app came; `failed`
  * neither the opener nor the file manager could be started.
  */
 export type Opened =
   | "opened"
+  | "asked"
   | "shown"
   | "no_app"
   | "missing"
   | "refused"
   | "no_display"
+  | "no_chooser"
   | "failed";
 
 // The path a client gave, as one this computer looks up: absolute, with a
@@ -443,8 +661,12 @@ const isShown = (type: string) =>
  * `missing`.  A link swapped in between the check and the open is not
  * caught: that needs write access to the folder within milliseconds, and on
  * Windows the name given still picks the app.
+ *
+ * With `ask`, the person at the computer picks the app instead, for the same
+ * kinds alone.  The type the opener would give it isn't asked then,
+ * since nothing starts by it.
  */
-export const openFile = async (given: unknown, to: Opener): Promise<Opened> => {
+export const openFile = async (given: unknown, to: Opener, ask?: AskWords): Promise<Opened> => {
   const file = localPath(given);
   if (file === undefined) return "refused";
   let real: string;
@@ -459,6 +681,10 @@ export const openFile = async (given: unknown, to: Opener): Promise<Opened> => {
   let notTaken = false;
   if (isFile && viewOnly.has(path.extname(real).slice(1).toLowerCase())) {
     try {
+      if (ask !== undefined) {
+        await to.ask(real, ask);
+        return "asked";
+      }
       // A type that isn't only shown, or none, reveals the file below.
       if (to.typeOf !== undefined && !isShown(await to.typeOf(real))) throw new Error("type");
       await to.start(real);
@@ -466,6 +692,7 @@ export const openFile = async (given: unknown, to: Opener): Promise<Opened> => {
     } catch (e) {
       if (e instanceof NoDisplay) return "no_display";
       notTaken = e instanceof NotTaken;
+      if (ask !== undefined && !notTaken) return "no_chooser";
       // Revealed below.
     }
   }

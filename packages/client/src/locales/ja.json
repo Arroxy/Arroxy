@@ -619,7 +619,6 @@
     "cleared_here": "「探索」が {site} の Cookie を消去したため、Arroxy 内で {site} からログアウトしました",
     "token_sign_in_not_supported_yet": "このリリースでは {site} のログインに対応していません：Arroxy がログインに使う Cookie を {site} が受け付けません",
     "not_located": "{path} が見つかりませんでした：{why, select, not_found {Arroxy が探すフォルダーのどこにもありません} folder_gone {フォルダーがありません。フォルダーを削除した場合は、代わりにこのダウンロードをリストから削除してください} offline {ドライブが接続されていません} folder_offline {Arroxy が探すフォルダーの 1 つが応答しませんでした} unreadable {{file} を読み取れませんでした} missing {{file} にファイルがありません} taken {{file} は別のダウンロード、またはこのダウンロードの別のパートのファイルです} other {{why}}}",
-    "not_opened": "開きませんでした：{why, select, not_here {ファイルを開けるのは、Arroxy が実行されているコンピューター上のクライアントだけです} not_done {ダウンロードが完了していません} no_file {ファイルが見つかりません} offline {ドライブが接続されていません} refused {このコンピューターではそのパスを開けません} shown {代わりにフォルダーを表示しました} no_app {このコンピューターにはこの種類のファイルを開けるアプリがないため、フォルダーを表示しました} no_display {Arroxy が実行されているコンピューターには、開くための画面がありません} failed {コンピューターのファイルを開くプログラムを起動できませんでした} other {{why}}}",
     "not_saved": "保存されませんでした：{why, select, no_transcript {このダウンロードに該当する文字起こしはありません} offline {ドライブが接続されていません} path_too_long {このフォルダーに保存するには名前が長すぎます} failed {フォルダーに書き込めませんでした} other {{why}}}",
     "sleep_unavailable": "{why, select, server {完了後にスリープできません：Arroxy はサーバーで動作しており、サーバーをスリープさせることはありません} no_app {ダウンロードを行うコンピューターで Arroxy アプリを開くと、完了後にスリープできます} other {完了後にスリープできません：{why}}}",
     "not_sleeping": "スリープしませんでした：{why, select, off {「完了後にスリープ」がオフです} not_done {ダウンロードが完了していません} too_soon {カウントダウンが終わっていません} too_late {カウントダウンが終わってから時間が経ちすぎています} other {{why}}}",

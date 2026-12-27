@@ -57,6 +57,7 @@ export const tagMessages: { readonly [tag: string]: string } = {
     "What changed in the running version and in each release since the one last seen, and what an offered update brings",
   absent: "No record has this key",
   // values
+  ask: "The person at the computer Arroxy runs on is asked, on its screen",
   link: "A link",
   file: "A file on the core's machine",
   explore: "Explore, the desktop app's browser",

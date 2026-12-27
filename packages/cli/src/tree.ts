@@ -516,6 +516,7 @@ const makesNoDownload: ReadonlySet<string> = new Set([
   "pick_result_file",
   "use_this_file",
   "open_file",
+  "open_with",
   "get_transcript",
   "stop_transcript",
   "save_transcript",

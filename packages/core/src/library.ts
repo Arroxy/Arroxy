@@ -690,6 +690,19 @@ export interface WorkFile extends Omit<DeliveryFile, "from"> {
 export const mayOpen = (sort: string | undefined): boolean =>
   sort === undefined || sort === "document";
 
+/** Open and Open with…, as a record offers them for the file of `ref`, a task or a result. */
+export const openActions = (ref: { readonly _tag: "task" | "result"; readonly id: string }) =>
+  (
+    [
+      ["open_file", true],
+      ["open_with", { _tag: "ask" }],
+    ] as const
+  ).map(([code, open]) => ({
+    code,
+    message: actions[code].message,
+    call: { _tag: "edit", batch: [{ ref, patch: { open } }] },
+  }));
+
 // The files a delivery moved, each where it landed.
 export interface Moved {
   readonly files: ReadonlyArray<{
@@ -9961,13 +9974,7 @@ export const makeLibrary = (
               ? []
               : [
                   ...(v.state === "present" && mayOpen(v.sort)
-                    ? [
-                        {
-                          code: "open_file",
-                          message: actions.open_file.message,
-                          call: { _tag: "edit", batch: [{ ref, patch: { open: true } }] },
-                        },
-                      ]
+                    ? openActions({ _tag: "result", id })
                     : []),
                   ...(v.state === "not_found" &&
                   v.files.some((f) => f.output === "media" && f.state === "not_found")

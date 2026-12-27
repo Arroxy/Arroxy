@@ -79,7 +79,7 @@ import type { BrowserSetting, Mode, SignInsSettings, Use } from "./signins.ts";
 import { type Micros, now as clockNow, rfc3339 } from "./time.ts";
 import { matchLanguage } from "@arroxy/contract/language";
 import { WORDS } from "./consent.ts";
-import { shippedLanguages } from "./release-notes.ts";
+import { shippedLanguages } from "./words.ts";
 import { type OwnToolName, ownToolNames } from "./tools.ts";
 import { youtubeLanguages } from "@arroxy/youtube-links/languages";
 import { distance } from "./nearest.ts";

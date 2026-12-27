@@ -14,7 +14,7 @@ import { Effect } from "effect";
 import { languageOnly, languageShown, matchLanguage } from "@arroxy/contract/language";
 import type { Feedback, Voted } from "./feedback.ts";
 import type { Hub } from "./hub.ts";
-import { shippedLanguages } from "./release-notes.ts";
+import { shippedLanguages } from "./words.ts";
 
 /** A vote as the write names it. */
 export type VoteWrite =

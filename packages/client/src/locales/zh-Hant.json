@@ -619,7 +619,6 @@
     "cleared_here": "已在 Arroxy 中登出 {site}：「探索」會清除其 Cookie",
     "token_sign_in_not_supported_yet": "此版本不支援 {site} 登入：它不接受 Arroxy 用來登入的 Cookie",
     "not_located": "找不到 {path}：{why, select, not_found {Arroxy 搜尋的資料夾中都沒有它} folder_gone {它所在的資料夾不存在。如果是您刪除的，請改為從清單中移除此下載} offline {它所在的磁碟機未連接} folder_offline {Arroxy 搜尋的某個資料夾沒有回應} unreadable {無法讀取 {file}} missing {{file} 這個位置沒有檔案} taken {{file} 屬於另一個下載，或屬於此下載的另一個部分} other {{why}}}",
-    "not_opened": "未開啟：{why, select, not_here {只有執行 Arroxy 的電腦上的用戶端才能開啟檔案} not_done {下載尚未完成} no_file {找不到檔案} offline {檔案所在的磁碟機未連接} refused {這台電腦不會開啟該路徑} shown {已改為顯示檔案所在的資料夾} no_app {這台電腦上沒有能開啟這類檔案的應用程式，因此顯示了檔案所在的資料夾} no_display {執行 Arroxy 的電腦沒有可用來開啟它的螢幕} failed {無法啟動電腦上用來開啟檔案的程式} other {{why}}}",
     "not_saved": "未儲存：{why, select, no_transcript {此下載沒有這份轉錄稿} offline {它所在的磁碟機未連接} path_too_long {檔案名稱太長，超出該資料夾允許的長度} failed {無法寫入它所在的資料夾} other {{why}}}",
     "sleep_unavailable": "{why, select, server {無法在完成後睡眠：Arroxy 在伺服器上執行，而它絕不會讓伺服器進入睡眠} no_app {請在執行下載的電腦上開啟 Arroxy 應用程式，這樣電腦就能在完成後睡眠} other {無法在完成後睡眠：{why}}}",
     "not_sleeping": "未讓電腦進入睡眠：{why, select, off {「完成後睡眠」已關閉} not_done {下載尚未完成} too_soon {倒數計時尚未結束} too_late {倒數計時早已結束} other {{why}}}",

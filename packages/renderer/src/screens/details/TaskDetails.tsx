@@ -15,6 +15,7 @@ import {
   useState,
 } from "react";
 import {
+  AppWindow,
   ChevronLeft,
   ChevronRight,
   CircleAlert,
@@ -474,6 +475,7 @@ export function TaskDetails({
     <>
       {a.code === "show_folder" ? <FolderOpen aria-hidden /> : null}
       {a.code === "open_file" ? <Play aria-hidden /> : null}
+      {a.code === "open_with" ? <AppWindow aria-hidden /> : null}
       {label(a)}
     </>
   );

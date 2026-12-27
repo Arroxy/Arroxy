@@ -134,6 +134,7 @@ import {
   shippedNotes,
   unreadNotes,
 } from "./release-notes.ts";
+import { askWords } from "./words.ts";
 import {
   type AskPortal,
   isDocument,
@@ -3400,10 +3401,21 @@ export const makeHost = (
       volumes.lower(key, Math.max(1, Math.floor(bytes))),
 
     // Opens a file in its app, or reveals it in its folder (`openFile`, which
-    // holds the policy); the answer says which, or why neither.  A dry run
-    // starts nothing and answers by the same policy.
-    open: (file: string, dryRun: boolean): Effect.Effect<Opened> =>
-      Effect.promise(() => openFile(file, dryRun ? inertOpener : (options.opener ?? systemOpener))),
+    // holds the policy); the answer says which, or why neither.  With `ask`,
+    // the person at the computer picks the app, asked in `language`.  A dry
+    // run starts nothing and answers by the same policy.
+    open: (
+      file: string,
+      dryRun: boolean,
+      ask?: { readonly language?: string | undefined },
+    ): Effect.Effect<Opened> =>
+      Effect.promise(() =>
+        openFile(
+          file,
+          dryRun ? inertOpener : (options.opener ?? systemOpener),
+          ask && askWords(ask.language),
+        ),
+      ),
 
     // Moves a file to the OS's trash (`trashFile`, or in the Flatpak
     // `trashFromSandbox`); fails when it refuses.  The desktop's trash takes

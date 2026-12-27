@@ -3,6 +3,7 @@
 // code; `copy_link`, `open_at_site` and `move_to_trash` are the menu's own
 // verbs, which the core's task actions don't name.
 import {
+  AppWindow,
   ArrowRightLeft,
   AudioLines,
   Ban,
@@ -52,6 +53,7 @@ export const actionIcons: Readonly<Record<string, LucideIcon>> = {
   limit_speed: Gauge,
   change_folder: FolderInput,
   open_file: File,
+  open_with: AppWindow,
   show_folder: FolderOpen,
   download_again: Download,
   // Off the list, its files kept: only what takes files shows a bin.

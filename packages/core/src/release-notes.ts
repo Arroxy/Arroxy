@@ -12,26 +12,10 @@
 // has no English, so what the core serves is what it checked.
 
 import { Schema } from "effect";
-import { matchLanguage } from "@arroxy/contract/language";
 import { NoteKind, NotesRelease } from "@arroxy/contract/records";
 import { isNewerVersion } from "./update.ts";
 import structure from "./release-notes.json" with { type: "json" };
-import ar from "./locales/ar.json" with { type: "json" };
-import en from "./locales/en.json" with { type: "json" };
-import uk from "./locales/uk.json" with { type: "json" };
-import ko from "./locales/ko.json" with { type: "json" };
-import ja from "./locales/ja.json" with { type: "json" };
-import it from "./locales/it.json" with { type: "json" };
-import nl from "./locales/nl.json" with { type: "json" };
-import tr from "./locales/tr.json" with { type: "json" };
-import de from "./locales/de.json" with { type: "json" };
-import es from "./locales/es.json" with { type: "json" };
-import ptBR from "./locales/pt-BR.json" with { type: "json" };
-import fr from "./locales/fr.json" with { type: "json" };
-import zhHans from "./locales/zh-Hans.json" with { type: "json" };
-import ru from "./locales/ru.json" with { type: "json" };
-import zhHant from "./locales/zh-Hant.json" with { type: "json" };
-import pl from "./locales/pl.json" with { type: "json" };
+import { languageIn, shippedWords, wordAt, type Words } from "./words.ts";
 
 /** One release's notes as the record serves them: paragraphs of news above it all, then each kind's entries. */
 export type ReleaseNotes = typeof NotesRelease.strict.Type;
@@ -60,9 +44,6 @@ export const NotesStructure = Schema.Array(
 export type ReleaseStructure =
   typeof NotesStructure.Type extends ReadonlyArray<infer R> ? R : never;
 
-/** The words of notes, by language: a catalog's plain JSON, each string under `notes.<version>.<slug>`. */
-export type Words = { readonly [language: string]: unknown };
-
 /** What a build ships, or a test core is given: releases' structure and their words. */
 export type NotesData = {
   readonly structure: ReadonlyArray<ReleaseStructure>;
@@ -80,32 +61,8 @@ export const decodeReleases = Schema.decodeUnknownSync(Schema.Array(NotesRelease
 /** The build's notes; its words are English's, and a language joins them as its catalog does. */
 export const shippedNotes: NotesData = {
   structure: decodeStructure(structure),
-  words: {
-    en,
-    uk,
-    ar,
-    ru,
-    "zh-Hans": zhHans,
-    fr,
-    "pt-BR": ptBR,
-    es,
-    de,
-    tr,
-    nl,
-    it,
-    ja,
-    ko,
-    "zh-Hant": zhHant,
-    pl,
-  },
+  words: shippedWords,
 };
-
-/**
- * The languages Arroxy has words for: the core's catalog's, which every
- * client's catalogs match (scripts/release-notes.test.ts holds them to the
- * client's list), so a language a build adds counts here with no edit.
- */
-export const shippedLanguages: ReadonlyArray<string> = Object.keys(shippedNotes.words);
 
 /** A version as a catalog key: its dots can't be, since a key's path is dotted. */
 export const versionKey = (version: string) => `v${version.replaceAll(/[.-]/g, "_")}`;
@@ -113,15 +70,6 @@ export const versionKey = (version: string) => `v${version.replaceAll(/[.-]/g, "
 /** Where a note's words are in the catalog: `notes.<version key>.<slug>`, a highlight's lead-in at `<slug>_lead`. */
 export const noteKey = (version: string, slug: string, part: "text" | "lead" = "text") =>
   ["notes", versionKey(version), part === "lead" ? `${slug}_lead` : slug] as const;
-
-const wordAt = (words: unknown, key: ReadonlyArray<string>): string | undefined => {
-  const text = key.reduce<unknown>(
-    (at, k) =>
-      typeof at === "object" && at !== null ? (at as { [k: string]: unknown })[k] : undefined,
-    words,
-  );
-  return typeof text === "string" ? text : undefined;
-};
 
 /** What of `data`'s structure has no English words: each missing key, as its dotted path. */
 export const missingWords = (data: NotesData): ReadonlyArray<string> =>
@@ -138,7 +86,7 @@ export const missingWords = (data: NotesData): ReadonlyArray<string> =>
 
 /** The language `data` has words in for `language`: the best match, else English. */
 export const languageOf = (data: NotesData, language?: string): string =>
-  (language === undefined ? undefined : matchLanguage([language], Object.keys(data.words))) ?? "en";
+  languageIn(data.words, language);
 
 /**
  * `releases` worded in the language `languageOf` names; a string a
