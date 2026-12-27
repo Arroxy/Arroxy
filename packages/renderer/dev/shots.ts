@@ -138,8 +138,7 @@ export type State = "readme" | "readme-asks" | "finished-video";
  * the daemon holds, as Look up does, so it runs on a daemon of its own for
  * each theme, and no other shot sees the change; `sidebar` to show it open;
  * `size`, of the window, where it has its own.  `cut` for a picture that is no
- * window but only the part `to` answers, unframed; `english` for one whose
- * words aren't all the app's, taken in English alone.
+ * window but only the part `to` answers, unframed.
  */
 export type Shot = {
   readonly to: (p: Page, up: Up) => Promise<(() => Promise<Rect | void>) | void>;
@@ -147,7 +146,6 @@ export type Shot = {
   readonly alone?: true;
   readonly sidebar?: true;
   readonly cut?: true;
-  readonly english?: true;
   readonly size?: Size;
 };
 
@@ -306,7 +304,6 @@ export const take = async (
     const lights = await shot.to(page, up);
     for (const language of languages) {
       if (language !== "en") {
-        if (shot.english) continue;
         await setLanguage(up.data, language);
         await page.waitForFunction((l) => document.documentElement.lang === l, language);
       }
@@ -342,8 +339,8 @@ export const take = async (
   }
 };
 
-/** `png` as lossy WebP of `quality`, which the browser encodes. */
-export const webp = async (b: Browser, png: Buffer, quality: number) => {
+// `png` as lossy WebP of `quality`, which the browser encodes.
+const webp = async (b: Browser, png: Buffer, quality: number) => {
   const page = await b.newPage();
   try {
     const data = await page.evaluate(
@@ -366,17 +363,17 @@ export const webp = async (b: Browser, png: Buffer, quality: number) => {
   }
 };
 
-/** Saves a picture of the README's as docs/readme/<name>-<scheme>.webp, a translation's in its language's folder there. */
+/** Saves a picture of the README's as docs/readme/<name>.webp, a translation's in its language's folder there. */
 export const savePicture = async (
   b: Browser,
   name: string,
-  scheme: Scheme,
   language: string,
   png: Buffer,
+  quality = 0.85,
 ) => {
-  const file = path.join(README, language === "en" ? "" : language, `${name}-${scheme}.webp`);
+  const file = path.join(README, language === "en" ? "" : language, `${name}.webp`);
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, await webp(b, png, 0.85));
+  fs.writeFileSync(file, await webp(b, png, quality));
   console.log(
     `${path.relative(process.cwd(), file)}  ${Math.round(fs.statSync(file).size / 1024)} kB`,
   );
@@ -431,8 +428,8 @@ export const withWindow = async (b: Browser, state: State, use: (up: Up) => Prom
 /**
  * Takes `shots` in each of `themes` and `languages`, handing each to `save`:
  * each state built once for the shots of it that leave it as it was, and
- * once more for each theme of each shot that doesn't.  `last` runs on the
- * `readme` scenario after its shots.
+ * once more for each theme of each shot that doesn't; `save` is told the
+ * window it is of too.
  */
 export const takeAll = async (
   b: Browser,
@@ -440,7 +437,6 @@ export const takeAll = async (
   {
     themes,
     save,
-    last,
     ...look
   }: {
     readonly themes: ReadonlyArray<Scheme>;
@@ -448,8 +444,13 @@ export const takeAll = async (
     readonly size: Size;
     readonly shadow?: boolean;
     readonly dim?: boolean;
-    readonly save: (name: string, scheme: Scheme, language: string, png: Buffer) => Promise<void>;
-    readonly last?: (up: Up) => Promise<void>;
+    readonly save: (
+      name: string,
+      scheme: Scheme,
+      language: string,
+      png: Buffer,
+      up: Up,
+    ) => Promise<void>;
   },
 ) => {
   const scenarioOf = (s: Shot): State => s.scenario ?? "readme";
@@ -457,7 +458,6 @@ export const takeAll = async (
     scenario,
     themes,
     its: shots.filter(([, s]) => scenarioOf(s) === scenario && !s.alone),
-    after: scenario === "readme" ? last : undefined,
   }));
   const alone = shots
     .filter(([, s]) => s.alone)
@@ -466,17 +466,15 @@ export const takeAll = async (
         scenario: scenarioOf(s),
         themes: [scheme],
         its: [[n, s] as const],
-        after: undefined,
       })),
     );
-  for (const { scenario, themes: on, its, after } of [...together, ...alone]) {
-    if (its.length === 0 && !after) continue;
+  for (const { scenario, themes: on, its } of [...together, ...alone]) {
+    if (its.length === 0) continue;
     await withWindow(b, scenario, async (up) => {
       for (const scheme of on)
         for (const [name, shot] of its)
           for (const [language, png] of await take(b, up, scheme, shot, look))
-            await save(name, scheme, language, png);
-      await after?.(up);
+            await save(name, scheme, language, png, up);
     });
   }
 };

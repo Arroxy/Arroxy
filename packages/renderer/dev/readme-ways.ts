@@ -12,7 +12,7 @@
 // Writes docs/readme/<way>-<light|dark>.webp in English, and
 // docs/readme/<language>/<way>-dark.webp in each other language named, dark
 // alone as all of a translation's pictures are.  The words are in
-// readme-ways.json, one entry per language of the app's.
+// readme-words.json, one entry per language of the app's.
 
 import * as fs from "node:fs";
 import path from "node:path";
@@ -25,9 +25,9 @@ import { buildRenderer } from "@arroxy/dev/app";
 import { shippedLanguages } from "@arroxy/client/language";
 import { readme, readmeAsked } from "@arroxy/dev/catalog";
 import { launch } from "../test/screens/window.ts";
+import { escaped, onPage, pictureUrl, type Words, wordsFit, wordsIn } from "./readme-pages.ts";
 import { chooseVideo } from "./screens.ts";
 import {
-  appCss,
   held,
   languagesNamed,
   pointAway,
@@ -40,7 +40,6 @@ import {
   withWindow,
 } from "./shots.ts";
 
-type Words = Record<"paste" | "pasteLine" | "ask" | "request" | "used" | "answer", string>;
 type Film = {
   /** What the request calls it. */
   readonly name: string;
@@ -53,14 +52,13 @@ type Film = {
 
 const here = import.meta.dirname;
 const read = (file: string) => fs.readFileSync(path.join(here, file));
-const words: Record<string, Words> = JSON.parse(read("readme-ways.json").toString());
 const session: {
   readonly request: string;
   readonly answer: string;
   readonly films: ReadonlyArray<Film>;
 } = JSON.parse(read("agent-session/session.json").toString());
-if (words.en!.request !== session.request || !session.answer.startsWith(words.en!.answer))
-  throw new Error("readme-ways.json's English request or answer isn't the recorded session's");
+if (wordsIn("en").request !== session.request || !session.answer.startsWith(wordsIn("en").answer))
+  throw new Error("readme-words.json's English request or answer isn't the recorded session's");
 // The agents the README names, by the name of its mark.
 const agents = [
   ["Claude", "ClaudeMark"],
@@ -95,11 +93,6 @@ const agentsLine = async () => {
   }
 };
 
-const escaped = (s: string) =>
-  s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll('"', "&quot;");
-const data = (type: string, bytes: Buffer) =>
-  `data:image/${type};base64,${bytes.toString("base64")}`;
-
 const askBox = (w: Words, line: string) =>
   `<h2>${escaped(w.ask)}</h2><div class="agents">${line}</div>` +
   `<p class="request">${escaped(w.request)}</p>` +
@@ -110,15 +103,15 @@ const askBox = (w: Words, line: string) =>
 const filmCard = ({ name, thumbnail, licence }: Film) => {
   const [terms, owner] = licence.split(", ");
   return (
-    `<li><img src="${data("webp", read(`agent-session/${thumbnail}`))}" alt="">` +
+    `<li><img src="${pictureUrl("webp", read(`agent-session/${thumbnail}`))}" alt="">` +
     `<bdi>${escaped(name)}</bdi><small><bdi>© ${owner}</bdi><br><bdi>${terms}</bdi></small></li>`
   );
 };
 
 const pasteBox = (w: Words, link: Buffer, sizes: Buffer) =>
   `<div><h2>${escaped(w.paste)}</h2><p class="line">${escaped(w.pasteLine)}</p></div>` +
-  `<div class="link"><img src="${data("png", link)}" alt=""></div>` +
-  `<div class="sizes"><img src="${data("png", sizes)}" alt=""></div>`;
+  `<div class="link"><img src="${pictureUrl("png", link)}" alt=""></div>` +
+  `<div class="sizes"><img src="${pictureUrl("png", sizes)}" alt=""></div>`;
 
 // The add bar's field holding the link of the video whose sizes the box shows.
 const LINK = `https://${readme.host}/item/${readmeAsked.quality.id}`;
@@ -168,14 +161,6 @@ const sizes: Shot = {
   },
 };
 
-// TypeScript's Intl.Locale has no getTextInfo yet; Node's does.
-const directionOf = (language: string) =>
-  (
-    new Intl.Locale(language) as Intl.Locale & {
-      getTextInfo(): { readonly direction: "ltr" | "rtl" };
-    }
-  ).getTextInfo().direction;
-
 // The boxes' sizes: as high as each other, and at the README's widths for
 // them (462 and 368) at the same scale.  Each of those widths fills a phone,
 // so there the two stand one under the other, as wide as each other.
@@ -185,58 +170,23 @@ const SIZES = {
 } as const;
 type Way = keyof typeof SIZES;
 
-/** The box `name` drawn in `scheme` on the window's server at `url`, which has the app's stylesheet and font. */
-const drawn = async (
-  b: Browser,
-  url: string,
-  scheme: Scheme,
-  language: string,
-  name: Way,
-  box: string,
-) => {
-  const context = await b.newContext({
-    viewport: SIZES[name],
-    deviceScaleFactor: 2,
-    colorScheme: scheme,
-  });
-  try {
-    const page = await context.newPage();
-    await page.goto(new URL("/404", url).href);
-    await page.setContent(
-      read("readme-ways.html")
-        .toString()
-        .replace("{{LANG}}", language)
-        .replace("{{DIR}}", directionOf(language))
-        .replace("{{CSS}}", appCss())
-        .replace("{{WAY}}", name)
-        .replace("{{BOX}}", () => box),
-    );
-    await page.evaluate(async () => {
-      await document.fonts.ready;
-      await Promise.all([...document.images].map((i) => i.decode()));
-    });
-    // A longer translation must not push anything out of its box, or out of its line.
-    const cut = await page.locator(".box, .box *:not(svg *)").evaluateAll((all) =>
-      all
-        .filter((e) => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1)
-        .filter((e) => getComputedStyle(e).display !== "inline")
-        .map((e) => e.className || e.textContent),
-    );
-    if (cut.length > 0)
-      throw new Error(`${language}: the words of ${name} don't fit: ${cut.join(", ")}`);
-    return await page.locator(".box").screenshot({ omitBackground: true });
-  } finally {
-    await context.close();
-  }
-};
+/** The box `name` drawn in `scheme`, on the window's server at `url`. */
+const drawn = (b: Browser, url: string, scheme: Scheme, language: string, name: Way, box: string) =>
+  onPage(
+    b,
+    url,
+    "readme-ways.html",
+    { language, scheme, size: SIZES[name], slots: { WAY: name, BOX: box } },
+    async (p) => {
+      await wordsFit(p, ".box, .box *:not(svg *)");
+      return p.locator(".box").screenshot({ omitBackground: true });
+    },
+  );
 
 const { values } = parseArgs({ options: { lang: { type: "string", default: "en" } } });
 const languages = languagesNamed(
   values.lang === "all" ? shippedLanguages : values.lang.split(",").filter((l) => l !== ""),
 );
-const wordless = languages.filter((l) => !(l in words));
-if (wordless.length > 0)
-  throw new Error(`readme-ways.json has no words for ${wordless.join(", ")}`);
 
 await buildRenderer();
 const line = await agentsLine();
@@ -251,15 +201,14 @@ try {
       const offered = await take(browser, up, scheme, sizes, look);
       const pasted = await take(browser, up, scheme, link, look);
       for (const language of its) {
-        const w = words[language]!;
+        const w = wordsIn(language);
         for (const [name, box] of [
           ["way-ask", askBox(w, line)],
           ["way-paste", pasteBox(w, pasted.get(language)!, offered.get(language)!)],
         ] as const)
           await savePicture(
             browser,
-            name,
-            scheme,
+            `${name}-${scheme}`,
             language,
             await drawn(browser, up.url, scheme, language, name, box),
           );

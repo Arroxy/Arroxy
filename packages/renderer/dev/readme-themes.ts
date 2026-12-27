@@ -1,35 +1,39 @@
-// The README's picture of the themes, docs/readme/themes.webp: Downloads in
+// The README's picture of the themes, docs/readme/themes.webp, and in each
+// other language named docs/readme/<language>/themes.webp: Downloads in
 // Aurora, dark and light, and below it in six more themes, each window cut
 // into its dark and its light half, some of them in glass.  Arroxy's own theme
-// is left out, as every other picture is in it.  One picture for every
-// language and for both of GitHub's themes: its ground is clear, and its words
-// are too small to be read.
+// is left out, as every other picture is in it.  One picture for both of
+// GitHub's themes, since its ground is clear.
 //
-//   node packages/renderer/dev/readme-themes.ts
+//   node packages/renderer/dev/readme-themes.ts [--lang <language>,...|all]
 //
 // Aurora's sky and glass are a graphics card's work, which the window refuses
 // to have a program do, so it is run on a computer whose headless Chromium
 // has one, such as a Mac.
 
-import * as fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
 import type { Browser } from "playwright";
 import { pageColours } from "@arroxy/client/themes";
+import { shippedLanguages } from "@arroxy/client/language";
 import { buildRenderer } from "@arroxy/dev/app";
 import { launch } from "../test/screens/window.ts";
+import { pictureUrl } from "./readme-pages.ts";
 import {
   editDevices,
+  languagesNamed,
   pointAway,
+  savePicture,
   type Scheme,
   schemes,
   take,
   type Up,
-  webp,
   withWindow,
 } from "./shots.ts";
 
-const out = fileURLToPath(new URL("../../../docs/readme/themes.webp", import.meta.url));
+const { values } = parseArgs({ options: { lang: { type: "string", default: "en" } } });
+const languages = languagesNamed(
+  values.lang === "all" ? shippedLanguages : values.lang.split(",").filter((l) => l !== ""),
+);
 
 /** The themes below Aurora, in their order, and whether each is in glass. */
 const cut = [
@@ -47,9 +51,9 @@ const size = { width: 900, height: 600 };
 /** The picture's width, as wide as GitHub shows a README, at twice its pixels. */
 const WIDTH = 830;
 
-// The window in `look`, as a PNG.
-const wearing = async (b: Browser, up: Up, look: Look, scheme: Scheme) => {
-  const taken = await take(
+// The window in `look`, in each language, as the PNG `take` answers.
+const wearing = (b: Browser, up: Up, look: Look, scheme: Scheme) =>
+  take(
     b,
     up,
     scheme,
@@ -62,18 +66,22 @@ const wearing = async (b: Browser, up: Up, look: Look, scheme: Scheme) => {
           .locator(`meta[name="theme-color"][content="${background}"]`)
           .waitFor({ state: "attached" });
         await p.locator(`html${look.glass ? "[data-glass]" : ":not([data-glass])"}`).waitFor();
-        // Aurora's sky is blurred behind the panes a frame after there is glass.
-        await p.evaluate(
-          () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))),
-        );
         await pointAway(p);
+        // Aurora's sky is blurred behind the panes a frame after there is
+        // glass, or after other words have moved them.
+        return () =>
+          p.evaluate(
+            () =>
+              new Promise<void>((r) =>
+                requestAnimationFrame(() => requestAnimationFrame(() => r())),
+              ),
+          );
       },
     },
-    { size, shadow: false },
+    { size, shadow: false, languages },
   );
-  return `data:image/png;base64,${taken.get("en")!.toString("base64")}`;
-};
 
+/** A look in one language, dark and light, as addresses a page can show it from. */
 type Pair = Readonly<Record<Scheme, string>>;
 const whole = (src: string) => `<div class="two"><img src="${src}"></div>`;
 const halves = ({ dark, light }: Pair) =>
@@ -98,8 +106,8 @@ const browser = await launch([
 ]);
 try {
   // Each theme on a daemon of its own: the demo's stopped downloads go on after some minutes.
-  const pair = async (look: Look): Promise<Pair> => {
-    const of: Partial<Record<Scheme, string>> = {};
+  const pairs = async (look: Look): Promise<ReadonlyMap<string, Pair>> => {
+    const of = {} as Record<Scheme, ReadonlyMap<string, Buffer>>;
     await withWindow(browser, "readme", async (up) => {
       await editDevices(up.data, {
         lightTheme: look.theme,
@@ -108,19 +116,24 @@ try {
       });
       for (const scheme of schemes) of[scheme] = await wearing(browser, up, look, scheme);
     });
-    return of as Pair;
+    const url = (scheme: Scheme, l: string) => pictureUrl("png", of[scheme].get(l)!);
+    return new Map(languages.map((l) => [l, { dark: url("dark", l), light: url("light", l) }]));
   };
-  const aurora = await pair({ theme: "aurora", glass: true });
-  const others: Array<Pair> = [];
-  for (const look of cut) others.push(await pair(look));
+  const aurora = await pairs({ theme: "aurora", glass: true });
+  const others: Array<ReadonlyMap<string, Pair>> = [];
+  for (const look of cut) others.push(await pairs(look));
   const p = await browser.newPage({ deviceScaleFactor: 2 });
-  await p.setContent(page(aurora, others));
-  await p.evaluate(() => Promise.all([...document.images].map((i) => i.decode())));
-  const png = await p.locator("main").screenshot({ omitBackground: true });
-  fs.writeFileSync(out, await webp(browser, png, 0.8));
-  console.log(
-    `${path.relative(process.cwd(), out)}  ${Math.round(fs.statSync(out).size / 1024)} kB`,
-  );
+  for (const language of languages) {
+    await p.setContent(
+      page(
+        aurora.get(language)!,
+        others.map((o) => o.get(language)!),
+      ),
+    );
+    await p.evaluate(() => Promise.all([...document.images].map((i) => i.decode())));
+    const png = await p.locator("main").screenshot({ omitBackground: true });
+    await savePicture(browser, "themes", language, png, 0.8);
+  }
 } finally {
   await browser.close();
 }

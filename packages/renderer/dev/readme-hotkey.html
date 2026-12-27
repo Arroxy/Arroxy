@@ -3,8 +3,9 @@
      download it started, a row of the app's own Downloads. readme.ts fills the
      {{…}} slots and opens it on the window's server, so the app's stylesheet
      gives it the app's colours in the reader's theme. It stands on nothing, as the
-     README's framed windows do. -->
-<html lang="en">
+     README's framed windows do. In a language read from right to left it is
+     mirrored, all but the keys, which are pressed in the same order. -->
+<html lang="{{LANG}}" dir="{{DIR}}">
   <head>
     <meta charset="utf-8" />
     {{CSS}}
@@ -26,7 +27,7 @@
         display: inline-flex;
         align-items: center;
         gap: 40px;
-        font-family: "Inter Variable", sans-serif;
+        font-family: var(--font-sans);
         color: var(--foreground);
       }
       .keys {
@@ -43,6 +44,8 @@
         margin-bottom: 10px;
       }
       .combo {
+        direction: ltr;
+        width: fit-content;
         display: flex;
         align-items: center;
         gap: 10px;
@@ -52,8 +55,10 @@
         font-size: 18px;
       }
       kbd {
+        /* Keys are in Latin letters in every language, and their marks alike. */
         font:
           600 20px "Inter Variable",
+          system-ui,
           sans-serif;
         min-width: 26px;
         padding: 12px 16px;
@@ -73,6 +78,9 @@
         flex: none;
         color: var(--muted-foreground);
       }
+      [dir="rtl"] .arrow {
+        transform: scaleX(-1);
+      }
       .card {
         flex: none;
         border: 1px solid var(--border);
@@ -89,6 +97,10 @@
         color: var(--muted-foreground);
         margin: 0 12px 6px;
       }
+      /* Its letters are joined. */
+      .label:lang(ar) {
+        letter-spacing: 0;
+      }
       .card img {
         display: block;
       }
@@ -103,17 +115,17 @@
     <div class="frame">
       <div class="keys">
         <div>
-          <div class="system">Windows · Linux</div>
+          <div class="system"><bdi>Windows · Linux</bdi></div>
           <div class="combo">
-            <kbd>Ctrl</kbd><span class="plus">+</span><kbd>Shift</kbd><span class="plus">+</span
-            ><kbd class="go">D</kbd>
+            <kbd>{{CTRL}}</kbd><span class="plus">+</span><kbd>{{SHIFT}}</kbd
+            ><span class="plus">+</span><kbd class="go">D</kbd>
           </div>
         </div>
         <div>
-          <div class="system">macOS</div>
+          <div class="system"><bdi>macOS</bdi></div>
           <div class="combo">
-            <kbd>⇧ Shift</kbd><span class="plus">+</span><kbd>⌘ Cmd</kbd><span class="plus">+</span
-            ><kbd class="go">D</kbd>
+            <kbd>⇧ {{SHIFT}}</kbd><span class="plus">+</span><kbd>⌘ Cmd</kbd
+            ><span class="plus">+</span><kbd class="go">D</kbd>
           </div>
         </div>
       </div>
@@ -133,9 +145,10 @@
         />
       </svg>
       <div class="card">
-        <div class="label">Downloads</div>
-        <img src="{{ROW}}" width="{{WIDTH}}" alt="" />
-        <div class="note">From the link you copied, with Arroxy's window closed</div>
+        <div class="label">{{DOWNLOADS}}</div>
+        <!-- At its own size, from twice its pixels. -->
+        <img srcset="{{ROW}} 2x" alt="" />
+        <div class="note">{{NOTE}}</div>
       </div>
     </div>
   </body>

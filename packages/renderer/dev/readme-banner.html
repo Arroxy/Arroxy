@@ -1,8 +1,9 @@
 <!doctype html>
 <!-- The share card, 1200×630: the README's banner, GitHub's social preview and the
-     site's. readme.ts fills the {{…}} slots: the mark and the name, the slogan, and
-     two of the app's windows overlapping. -->
-<html class="dark" lang="en">
+     site's, one in each language. readme.ts fills the {{…}} slots: the mark and the
+     name, the slogan, and two of the app's windows overlapping, all of it mirrored
+     in a language read from right to left. -->
+<html class="dark" lang="{{LANG}}" dir="{{DIR}}">
   <head>
     <meta charset="utf-8" />
     {{CSS}}
@@ -17,7 +18,7 @@
         height: 630px;
         position: relative;
         overflow: hidden;
-        font-family: "Inter Variable", sans-serif;
+        font-family: var(--font-sans);
         color: #f1f1f9;
       }
       .aurora {
@@ -39,12 +40,15 @@
           radial-gradient(1px 1px at 91% 22%, #fff7, transparent),
           radial-gradient(1px 1px at 24% 46%, #fff5, transparent);
       }
+      [dir="rtl"] :is(.aurora, .stars) {
+        transform: scaleX(-1);
+      }
       .copy {
         position: absolute;
-        left: 66px;
+        inset-inline-start: 66px;
         top: 0;
         bottom: 0;
-        width: 470px;
+        width: 400px;
         display: flex;
         flex-direction: column;
         justify-content: center;
@@ -63,12 +67,19 @@
         font-weight: 700;
         letter-spacing: -0.03em;
       }
+      /* readme.ts makes it smaller where a language's slogan is longer. */
       .head {
+        width: fit-content;
         font-size: 52px;
         line-height: 1.12;
         font-weight: 600;
         letter-spacing: -0.025em;
         white-space: nowrap;
+      }
+      /* Room for its marks, and letters that stay joined. */
+      .head:lang(ar) {
+        line-height: 1.4;
+        letter-spacing: 0;
       }
       .head em {
         font-style: normal;
@@ -89,8 +100,18 @@
         <div class="brand"><img src="{{MASCOT}}" alt="" /><span>Arroxy</span></div>
         <div class="head">{{HEAD}}</div>
       </div>
-      <img class="win" style="left: 470px; top: 26px; width: 560px" src="{{BROWSE}}" alt="" />
-      <img class="win" style="left: 706px; top: 92px; width: 500px" src="{{PASTE}}" alt="" />
+      <img
+        class="win"
+        style="inset-inline-start: 470px; top: 26px; width: 560px"
+        src="{{BROWSE}}"
+        alt=""
+      />
+      <img
+        class="win"
+        style="inset-inline-start: 706px; top: 92px; width: 500px"
+        src="{{PASTE}}"
+        alt=""
+      />
     </div>
   </body>
 </html>

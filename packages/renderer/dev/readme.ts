@@ -1,8 +1,9 @@
 // The README's screenshots and its share card, all but the two boxes at its top
-// (readme-ways.ts) and the themes (readme-themes.ts), made from the window the app ships: the `readme` and
-// `readme-asks` dev scenarios (@arroxy/dev/scenarios), and a finished video
-// made with the real tools (finished.ts), each on its own daemon and fixture
-// site, offline, its window opened headless (shots.ts).
+// (readme-ways.ts) and the themes (readme-themes.ts), made from the window the
+// app ships: the `readme` and `readme-asks` dev scenarios
+// (@arroxy/dev/scenarios), and a finished video made with the real tools
+// (finished.ts), each on its own daemon and fixture site, offline, its window
+// opened headless (shots.ts).
 //
 // Each shot is in light and dark (docs/readme/<shot>-<theme>.webp, lossy
 // WebP), which GitHub shows by the reader's theme through <picture>, dark
@@ -11,9 +12,9 @@
 // (readme-hotkey.html), which lays a row of it beside the keys.  The card
 // (readme-banner.html, 1200×630) is the README's banner and the site's: the
 // mark, the name and the slogan beside two dark windows, as JPEG at
-// build/banners/en-<its hash>.jpg, listed in build/banners/manifest.json
-// ({ <language>: { image, slogan, sha256 } }), which the site imports; the
-// reference to it in the README of each language is updated here.
+// build/banners/<language>-<its hash>.jpg, listed in
+// build/banners/manifest.json ({ <language>: { image, slogan, sha256 } }),
+// which the site imports; the README in its language is pointed at it here.
 //
 //   node packages/renderer/dev/readme.ts [--lang <language>,...|all] [<shot>...]
 //   node packages/renderer/dev/readme.ts --card <file.png>
@@ -22,13 +23,14 @@
 // the shots named (`shots` below, and `banner`); without a dev tools cache
 // (`ARROXY_DEV_TOOLS`), every shot is all but those of the finished video.
 // Run it again after a change to what a shot shows, and commit the files.
-// `--lang` takes the shots in other languages of the app's, `all` for every one and English, each
-// into a folder of its own (docs/readme/<language>/), for the README in that
-// language beside it: the window's words change, and the demo's titles stay.  Those are dark alone, which halves what fifteen languages add to the
-// repository.  The shortcut's picture and the card have words of their own, so
-// they are made in English alone.  `--card` writes only the card, as a PNG at
-// twice its size, for a post of its own, and touches nothing of the README's.
-// GitHub's social preview, 1280×640, is its middle:
+// `--lang` takes them in other languages of the app's, `all` for every one and
+// English, each into a folder of its own (docs/readme/<language>/), for the
+// README in that language beside it: the window's words change, and the demo's
+// titles stay.  Those are dark alone, which halves what fifteen languages add
+// to the repository.  What the shortcut's picture and the card say beside the
+// app's own words is in readme-words.json.  `--card` writes only the English
+// card, as a PNG at twice its size, for a post of its own, and touches nothing
+// of the README's.  GitHub's social preview, 1280×640, is its middle:
 //
 //   magick <file.png> -resize 1280x -gravity center -crop 1280x640+0+0 +repage social.png
 
@@ -44,7 +46,9 @@ import { buildRenderer } from "@arroxy/dev/app";
 import { readme, readmeAsked } from "@arroxy/dev/catalog";
 import { shippedLanguages } from "@arroxy/client/language";
 import { devToolsFolder } from "@arroxy/os/devTools";
+import { blobOf, readmeIn } from "../../../scripts/readme-check.ts";
 import { launch } from "../test/screens/window.ts";
+import { escaped, onPage, pictureUrl, wordsIn } from "./readme-pages.ts";
 import {
   AGENTS_SIZE,
   agentsScreen,
@@ -66,7 +70,6 @@ import {
   videoMenu,
 } from "./screens.ts";
 import {
-  appCss,
   headed,
   held,
   languagesNamed,
@@ -79,6 +82,7 @@ import {
   scrolledTo,
   sectionOf,
   type Shot,
+  type Size,
   sidebar,
   take,
   takeAll,
@@ -88,10 +92,7 @@ import {
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const checkout = path.join(root, "..", "..");
-const out = path.join(checkout, "docs", "readme");
 const banners = path.join(checkout, "build", "banners");
-// The card's words, in English: it is the site's and every README's.
-const SLOGAN = ["Paste a link,", "or just browse."] as const;
 // Under 768 pixels a question or an open download has the whole window, and
 // at this width the README shows the window at nearly its own size.
 const windowSize = { width: 766, height: 740 };
@@ -206,26 +207,15 @@ const shots: Record<string, Shot> = {
       return over(await held(pasted));
     },
   },
-  // The download shortcut: its keys beside a running row of Downloads, cut
-  // from a narrow window, so the row fits beside them (readme-hotkey.html).
+  // The download shortcut's running row of Downloads, cut from a narrow
+  // window, so it fits beside the keys, where `besideKeys` lays it.
   hotkey: {
     cut: true,
-    english: true,
+    size: narrow,
     to: async (p) => {
-      await p.setViewportSize(narrow);
-      const running = row(p, readme.running[0].title);
-      await running.waitFor();
+      const running = await held(row(p, readme.running[0].title));
       await pointAway(p);
-      const png = await running.screenshot();
-      const html = fs
-        .readFileSync(path.join(import.meta.dirname, "readme-hotkey.html"), "utf8")
-        .replace("{{CSS}}", appCss())
-        .replace("{{ROW}}", `data:image/png;base64,${png.toString("base64")}`)
-        .replace("{{WIDTH}}", String((await running.boundingBox())!.width));
-      // Wide enough for the picture, which takes its own width.
-      await p.setViewportSize({ width: 1400, height: 760 });
-      await p.setContent(html);
-      return async () => (await p.locator(".frame").boundingBox())!;
+      return async () => (await running.boundingBox())!;
     },
   },
   // A profile's picture choices, converting to H.265.
@@ -381,92 +371,140 @@ const shots: Record<string, Shot> = {
   part: { scenario: "readme-asks", alone: true, to: chaptersPicked },
 };
 
-// The card, as JPEG, and `big`, the PNG at twice its size that is made from:
+// The download shortcut's picture: its keys beside `png`, the row it started.
+const besideKeys = (b: Browser, up: Up, scheme: Scheme, language: string, png: Buffer) => {
+  const w = wordsIn(language);
+  const { nav } = JSON.parse(
+    fs.readFileSync(path.join(root, "src", "locales", `${language}.json`), "utf8"),
+  ) as { readonly nav: { readonly queue: string } };
+  return onPage(
+    b,
+    up.url,
+    "readme-hotkey.html",
+    {
+      language,
+      scheme,
+      // Wide enough for the picture, which takes its own width.
+      size: { width: 1600, height: 760 },
+      slots: {
+        CTRL: escaped(w.ctrl),
+        SHIFT: escaped(w.shift),
+        DOWNLOADS: escaped(nav.queue),
+        ROW: pictureUrl("png", png),
+        NOTE: escaped(w.note),
+      },
+    },
+    (p) => p.locator(".frame").screenshot({ omitBackground: true }),
+  );
+};
+
+// The smallest the card's slogan may get, in pixels of its 52, to be read at a phone's width.
+const SMALLEST = 40;
+
+// The card in each of `languages`, as JPEG, and `big`, the PNG at twice its size that is made from:
 // the slogan's two ways in, as two dark windows of the app with the sidebar
 // collapsed, so they show mostly what each is about: Downloads just after a
 // paste of a video in a playlist, looked up, its row offering the video and
 // the playlist; and Explore on a channel's page.  Drawn at twice its pixels,
 // so small text stays sharp in the JPEG.
-const cardOf = async (b: Browser, up: Up) => {
-  const dark = async (shot: Shot, size: { readonly width: number; readonly height: number }) =>
-    (await take(b, up, "dark", shot, { size })).get("en")!;
-  const png = (data: Buffer) => `data:image/png;base64,${data.toString("base64")}`;
+const cardsOf = async (
+  b: Browser,
+  up: Up,
+  languages: ReadonlyArray<string>,
+): Promise<ReadonlyMap<string, { readonly big: Buffer; readonly jpg: Buffer }>> => {
+  const dark = (shot: Shot, size: Size) => take(b, up, "dark", shot, { size, languages });
   // Down to the end of a row, so the card cuts none.
   const paste = await dark({ to: pasteInList }, { width: narrow.width, height: 672 });
   const browse = await dark({ to: explore }, { width: EXPLORE_WIDTH, height: 780 });
   const mascot = fs.readFileSync(path.join(root, "src", "assets", "mascot", "main.png"));
-  const html = fs
-    .readFileSync(path.join(import.meta.dirname, "readme-banner.html"), "utf8")
-    .replace("{{CSS}}", appCss())
-    .replace("{{MASCOT}}", png(mascot))
-    .replace("{{HEAD}}", `${SLOGAN[0]}<br><em>${SLOGAN[1]}</em>`)
-    .replace("{{BROWSE}}", png(browse))
-    .replace("{{PASTE}}", png(paste));
-  const context = await b.newContext({
-    viewport: { width: 1200, height: 630 },
-    deviceScaleFactor: 2,
-    // The window sets the app's colours for the scheme it finds.
-    colorScheme: "dark",
-  });
-  try {
-    const page = await context.newPage();
-    // On the window's server, so the card reaches its stylesheet and font.
-    await page.goto(new URL("/404", up.url).href);
-    await page.setContent(html);
-    await page.evaluate(() => document.fonts.ready);
-    const big = await page.locator(".frame").screenshot();
-    // At its own size, drawn down from twice it.
-    const data = await page.evaluate(async (src) => {
-      const img = new Image();
-      img.src = src;
-      await img.decode();
-      const canvas = document.createElement("canvas");
-      canvas.width = 1200;
-      canvas.height = 630;
-      const g = canvas.getContext("2d")!;
-      g.imageSmoothingQuality = "high";
-      g.drawImage(img, 0, 0, 1200, 630);
-      return canvas.toDataURL("image/jpeg", 0.88);
-    }, png(big));
-    return { big, jpg: Buffer.from(data.slice(data.indexOf(",") + 1), "base64") };
-  } finally {
-    await context.close();
+  const cards = new Map<string, { big: Buffer; jpg: Buffer }>();
+  for (const language of languages) {
+    const [first, second] = wordsIn(language).slogan;
+    const slots = {
+      MASCOT: pictureUrl("png", mascot),
+      HEAD: `${escaped(first)}<br><em>${escaped(second)}</em>`,
+      BROWSE: pictureUrl("png", browse.get(language)!),
+      PASTE: pictureUrl("png", paste.get(language)!),
+    };
+    const size = { width: 1200, height: 630 };
+    const card = await onPage(
+      b,
+      up.url,
+      "readme-banner.html",
+      { language, scheme: "dark", size, slots },
+      async (page) => {
+        // The slogan as large as the design has it, or as its longer line leaves room for.
+        const fits = await page.locator(".head").evaluate((head) => {
+          const full = parseFloat(getComputedStyle(head).fontSize);
+          const room = head.parentElement!.clientWidth;
+          const px = Math.min(full, Math.floor((full * room) / head.offsetWidth));
+          head.style.fontSize = `${px}px`;
+          return px;
+        });
+        if (fits < SMALLEST)
+          throw new Error(`${language}: the slogan fits the card only at ${fits} pixels`);
+        const big = await page.locator(".frame").screenshot();
+        // At its own size, drawn down from twice it.
+        const data = await page.evaluate(
+          async (src) => {
+            const img = new Image();
+            img.src = src;
+            await img.decode();
+            const canvas = document.createElement("canvas");
+            canvas.width = 1200;
+            canvas.height = 630;
+            const g = canvas.getContext("2d")!;
+            g.imageSmoothingQuality = "high";
+            g.drawImage(img, 0, 0, 1200, 630);
+            return canvas.toDataURL("image/jpeg", 0.88);
+          },
+          pictureUrl("png", big),
+        );
+        return { big, jpg: Buffer.from(data.slice(data.indexOf(",") + 1), "base64") };
+      },
+    );
+    cards.set(language, card);
   }
+  return cards;
 };
 
-// Writes the card under its hash, drops the one it replaces, lists it in the
-// manifest and points the README of each language at it.
-const saveCard = (jpg: Buffer) => {
-  const sha256 = createHash("sha256").update(jpg).digest("hex");
-  const image = `build/banners/en-${sha256.slice(0, 10)}.jpg`;
-  const readmes = [
-    path.join(checkout, "README.md"),
-    ...fs
-      .readdirSync(out)
-      .filter((f) => /^README\..+\.md$/.test(f))
-      .map((f) => path.join(out, f)),
-  ].map((file) => ({ file, text: fs.readFileSync(file, "utf8") }));
-  for (const { file, text } of readmes)
-    if (!/build\/banners\/en-[a-f0-9]{10}\.jpg/.test(text))
-      throw new Error(
-        `${path.relative(checkout, file)} shows no card (build/banners/en-<hash>.jpg) to update`,
-      );
-  fs.mkdirSync(banners, { recursive: true });
-  for (const f of fs.readdirSync(banners))
-    if (/^en-.*\.jpg$/.test(f)) fs.rmSync(path.join(banners, f));
-  fs.writeFileSync(path.join(checkout, image), jpg);
-  const manifest = { en: { image, slogan: SLOGAN.join("<br>"), sha256 } };
-  fs.writeFileSync(path.join(banners, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`);
+const CARD = /build\/banners\/[A-Za-z-]+-[a-f0-9]{10}\.jpg/g;
+
+// Writes each language's card under its hash, drops the one it replaces, lists
+// it in the manifest and points the README in its language at it.
+const saveCards = (cards: ReadonlyMap<string, { readonly jpg: Buffer }>) => {
+  const listed = path.join(banners, "manifest.json");
+  const manifest: Record<string, { image: string; slogan: string; sha256: string }> = JSON.parse(
+    fs.readFileSync(listed, "utf8"),
+  );
+  const readmes = new Map(
+    shippedLanguages.map((l) => {
+      const file = path.join(checkout, readmeIn(l));
+      const text = fs.readFileSync(file, "utf8");
+      if (cards.has(l) && text.match(CARD)?.length !== 1)
+        throw new Error(
+          `${readmeIn(l)} shows no card (build/banners/<language>-<hash>.jpg) to update`,
+        );
+      return [l, { file, text }];
+    }),
+  );
+  const english = blobOf(readmes.get("en")!.text);
+  for (const [language, { jpg }] of cards) {
+    const sha256 = createHash("sha256").update(jpg).digest("hex");
+    const image = `build/banners/${language}-${sha256.slice(0, 10)}.jpg`;
+    const was = manifest[language]?.image;
+    if (was !== undefined) fs.rmSync(path.join(checkout, was), { force: true });
+    fs.writeFileSync(path.join(checkout, image), jpg);
+    manifest[language] = { image, slogan: wordsIn(language).slogan.join("<br>"), sha256 };
+    const page = readmes.get(language)!;
+    page.text = page.text.replace(CARD, image);
+    console.log(`${image}  ${Math.round(jpg.length / 1024)} kB`);
+  }
+  fs.writeFileSync(listed, `${JSON.stringify(manifest, null, 2)}\n`);
   // A translation names the README.md it was made from by its git blob
   // (scripts/readme-check.ts); a new card leaves it nothing to translate.
-  const blob = (text: string) =>
-    createHash("sha1")
-      .update(`blob ${Buffer.byteLength(text)}\0${text}`)
-      .digest("hex");
-  const pointed = (text: string) => text.replace(/build\/banners\/en-[a-f0-9]{10}\.jpg/g, image);
-  const [was, is] = [blob(readmes[0]!.text), blob(pointed(readmes[0]!.text))];
-  for (const { file, text } of readmes) fs.writeFileSync(file, pointed(text).replace(was, is));
-  console.log(`${image}  ${Math.round(jpg.length / 1024)} kB`);
+  const now = blobOf(readmes.get("en")!.text);
+  for (const { file, text } of readmes.values()) fs.writeFileSync(file, text.replace(english, now));
 };
 
 const { values, positionals: only } = parseArgs({
@@ -487,15 +525,12 @@ if (card !== undefined && (only.length > 0 || values.lang !== ""))
 const wanted = (n: string) => only.length === 0 || only.includes(n);
 const english = languages.includes("en");
 const others = languages.filter((l) => l !== "en");
-const inEnglish = only.filter((n) => n === "banner" || shots[n]?.english);
-if (!english && inEnglish.length > 0)
-  throw new Error(`${inEnglish.join(" and ")}: made in English alone`);
 await buildRenderer();
 const browser = await launch();
 try {
   if (card !== undefined)
     await withWindow(browser, "readme", async (up) =>
-      fs.writeFileSync(card, (await cardOf(browser, up)).big),
+      fs.writeFileSync(card, (await cardsOf(browser, up, ["en"])).get("en")!.big),
     );
   else {
     // Those that need the real tools are left out where there are none, unless named.
@@ -507,23 +542,20 @@ try {
       console.log(
         `Not taken, as they need a dev tools cache (ARROXY_DEV_TOOLS): ${left.map(([n]) => n).join(", ")}`,
       );
-    const save = (name: string, scheme: Scheme, language: string, png: Buffer) =>
-      savePicture(browser, name, scheme, language, png);
-    const look = { size: windowSize, save };
-    if (english)
-      await takeAll(browser, taken, {
-        ...look,
-        themes: schemes,
-        languages: ["en"],
-        ...(wanted("banner")
-          ? { last: async (up: Up) => saveCard((await cardOf(browser, up)).jpg) }
-          : {}),
-      });
-    if (others.length > 0)
-      await takeAll(
+    const save = async (name: string, scheme: Scheme, language: string, png: Buffer, up: Up) =>
+      savePicture(
         browser,
-        taken.filter(([, s]) => !s.english),
-        { ...look, themes: ["dark"], languages: others },
+        `${name}-${scheme}`,
+        language,
+        name === "hotkey" ? await besideKeys(browser, up, scheme, language, png) : png,
+      );
+    const look = { size: windowSize, save };
+    if (english) await takeAll(browser, taken, { ...look, themes: schemes, languages: ["en"] });
+    if (others.length > 0)
+      await takeAll(browser, taken, { ...look, themes: ["dark"], languages: others });
+    if (wanted("banner"))
+      await withWindow(browser, "readme", async (up) =>
+        saveCards(await cardsOf(browser, up, languages)),
       );
   }
 } finally {
