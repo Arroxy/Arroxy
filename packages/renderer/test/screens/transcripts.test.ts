@@ -43,8 +43,8 @@ test("Transcripts finds the videos that say a word, and a press on a place opens
   const last = p.getByRole("list", { name: "Where it says it" }).last().getByRole("button");
   await last.scrollIntoViewIfNeeded();
   await last.click();
-  // By itself, as Downloads has no details of it any more.
-  const pane = p.getByRole("complementary", { name: "Transcript" });
+  // In the Library's details, as Downloads has none of it any more.
+  const pane = p.getByRole("complementary", { name: "Details from the Library" });
   await expect(pane.locator("mark")).toHaveText("workshop");
   await expect(pane.getByText("Thanks for watching.")).toBeAttached();
   await a11y("a place found");

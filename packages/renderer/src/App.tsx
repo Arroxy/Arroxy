@@ -39,7 +39,8 @@ import { dirOf, useText } from "@/i18n";
 import { useTranslation } from "react-i18next";
 import { showLanguage } from "@/lib/i18n";
 import { QueueScreen } from "@/screens/queue/QueueScreen";
-import { ItemPane } from "@/screens/library/ItemPane";
+import { ItemPane, ResultPane } from "@/screens/library/ItemPane";
+import { useLibraryOn } from "@/view/libraryEntries";
 import { LibraryScreen } from "@/screens/library/LibraryScreen";
 import { LibraryTrash } from "@/view/libraryTrash";
 import { ProfilesScreen } from "@/screens/profiles/ProfilesScreen";
@@ -57,7 +58,6 @@ import { UpgradeImport } from "@/screens/upgrade/UpgradeImport";
 import { GoBack } from "@/screens/upgrade/GoBack";
 import { WhatsNew } from "@/screens/upgrade/WhatsNew";
 import { ActionPane } from "@/screens/actions/ActionPane";
-import { TranscriptPane } from "@/screens/transcripts/TranscriptPane";
 import { TranscriptsScreen } from "@/screens/transcripts/TranscriptsScreen";
 import { GetSubtitles, GetSubtitlesOfSeveral } from "@/screens/actions/GetSubtitles";
 import { SpeedPane } from "@/screens/actions/SpeedPane";
@@ -468,11 +468,14 @@ function Frame({
       }),
     [explore],
   );
+  // Whether the side pane shows a result by itself, which an action opened from there leaves
+  // there again as it closes.
+  const byItself = useRef(false);
   const actionPane = useMemo(
     () => ({
       shown: actionShown,
       show: (a: ActionShown) => {
-        setSelected(undefined);
+        if (!byItself.current) setSelected(undefined);
         setSteps(undefined);
         setPasteShows(undefined);
         setFeedbackOpen(false);
@@ -488,6 +491,7 @@ function Frame({
   // The Library entry whose details show, beside the Library alone. Opening one takes the
   // pane; what opens after covers it, and leaves it there again as it closes.
   const { shown: itemShown, show: showItem } = useItemPane();
+  const library = useLibraryOn();
   const item = screen === "library" ? itemShown : undefined;
   useEffect(() => {
     if (itemShown === undefined) return;
@@ -622,7 +626,7 @@ function Frame({
   }, [gone]);
   const picked = selected === undefined ? undefined : taskOf(selected);
   const ledTo = at !== left && at.task === picked?.ref.id ? at : undefined;
-  // A result's transcript by itself, where no download here shows that result: it was removed
+  // A result by itself, on its transcript, where no download here shows it: it was removed
   // from Downloads, or its file was changed into another since.
   const alone =
     at !== left &&
@@ -632,6 +636,9 @@ function Frame({
     picked?.result?.ref.id !== at.result
       ? at.result
       : undefined;
+  useEffect(() => {
+    byItself.current = alone !== undefined;
+  });
   // A side pane already open stays open, empty, while a picked download no list here holds is
   // read, so picking another never closes the pane; that it is gone, or can't be read, does.
   // A closed one waits, since the download may be gone.
@@ -691,7 +698,7 @@ function Frame({
             : actionShown
               ? x.t(actionShown.result ? "actionPane.label" : "speedPane.label")
               : alone !== undefined
-                ? x.t("details.tab.transcript")
+                ? x.t(library ? "library.pane.label" : "details.tab.transcript")
                 : !picked && pasteShows
                   ? x.t(
                       pasteShows === "several"
@@ -773,7 +780,7 @@ function Frame({
               onClose={() => setActionShown(undefined)}
             />
           ) : alone !== undefined ? (
-            <TranscriptPane key={alone} id={alone} at={at.moment} onClose={closeSide} />
+            <ResultPane key={alone} id={alone} at={at} onClose={closeSide} />
           ) : picked ? (
             <TaskDetails
               key={picked.ref.id}

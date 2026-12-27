@@ -4,7 +4,7 @@
 // its own actions, which are its result's, those that change or copy it
 // under one menu as everywhere, and its transcript, on a tab of its own.
 import { ExternalLink } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { ActionIcon } from "@/components/action-icon";
 import { Pane, SplitButton, type More } from "@/components/pane";
 import { PathText } from "@/components/coded";
@@ -13,6 +13,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useText } from "@/i18n";
 import { useFormatsText } from "@/screens/details/FormatGrid";
 import { Transcript, useTranscriptIn } from "@/screens/details/Transcript";
+import { DetailsReading } from "@/screens/details/TaskDetails";
+import { TranscriptPane } from "@/screens/transcripts/TranscriptPane";
 import {
   type Action,
   type Entry,
@@ -24,25 +26,87 @@ import {
 import { useActionText } from "@/view/action";
 import { fileActions } from "@/view/fileActions";
 import { itemOfKey, keyOf } from "@/view/itemKey";
-import { arrivedOf, isList, makerOf, resultOf, sortOf, wordOf } from "@/view/libraryEntries";
-import { itemPaneShows, useActionPane } from "@/view/nav";
+import {
+  arrivedOf,
+  isList,
+  makerOf,
+  resultOf,
+  sortOf,
+  useLibraryOn,
+  wordOf,
+} from "@/view/libraryEntries";
+import { type At, itemPaneShows, useActionPane } from "@/view/nav";
 import { Picture, SaidLine, useItemWords } from "./bits";
 import { actionOf } from "./ItemMenu";
 import { type ItemActs, useItemActs } from "./useItemActs";
 
 export function ItemPane({ of, onClose }: { of: string; onClose: () => void }) {
+  // Another thing opened while a write was on its way stays.
+  return <Details of={of} shows={() => itemPaneShows(of)} onClose={onClose} />;
+}
+
+/** The result whose transcript the details open on, and the go that led there: each new one shows it, at its moment. */
+type Found = { readonly result: string; readonly at: At };
+
+/**
+ * What a search found in result `id`, which no download in Downloads shows
+ * any more: the details of the thing it is a file of, on that file's
+ * transcript; the transcript by itself where the Library is off or doesn't
+ * hold the thing.
+ */
+export function ResultPane({ id, at, onClose }: { id: string; at: At; onClose: () => void }) {
+  const library = useLibraryOn();
+  const result = useResultNow(id);
+  const { items, read } = useItems(library && result ? [result.item] : []);
+  const item = items[0];
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => void (mounted.current = false);
+  }, []);
+  // Settled as it opens, so what someone reads never turns into the other.
+  const [of, setOf] = useState<string | null>();
+  useEffect(() => {
+    if (of !== undefined || result === undefined || !read) return;
+    setOf(item?.library !== undefined && !isList(item) ? keyOf(item.ref) : null);
+  }, [of, result, read, item]);
+  if (of === undefined) return <DetailsReading onClose={onClose} />;
+  if (of === null) return <TranscriptPane id={id} at={at.moment} onClose={onClose} />;
+  // The file removed meanwhile, the thing's details go on with what else it has.
+  const there = result && result.state !== "deleted";
+  return (
+    <Details
+      of={of}
+      found={there ? { result: id, at } : undefined}
+      shows={() => mounted.current}
+      onClose={onClose}
+    />
+  );
+}
+
+/** `shows`: whether these details still show, asked once a write that takes the thing away has ended. */
+function Details({
+  of,
+  found,
+  shows,
+  onClose,
+}: {
+  of: string;
+  found?: Found | undefined;
+  shows: () => boolean;
+  onClose: () => void;
+}) {
   const x = useText();
   const { items, read } = useItems([itemOfKey(of)]);
   const item = items.find((i) => keyIs(i, of));
-  // Another thing opened while a write was on its way stays.
-  const { acts, dialog } = useItemActs(() => itemPaneShows(of) && onClose());
+  const { acts, dialog } = useItemActs(() => shows() && onClose());
   return (
     <>
       {item ? (
         isList(item) ? (
           <ListDetails item={item} acts={acts} onClose={onClose} />
         ) : (
-          <ThingDetails item={item} acts={acts} onClose={onClose} />
+          <ThingDetails item={item} acts={acts} onClose={onClose} found={found} />
         )
       ) : (
         <Pane title={x.t("details.label")} closeLabel={x.t("library.pane.close")} onClose={onClose}>
@@ -77,6 +141,7 @@ function Shell({
   main,
   more,
   transcript,
+  found,
   children,
 }: {
   item: LibraryItem;
@@ -86,12 +151,17 @@ function Shell({
   more: ReadonlyArray<More>;
   /** What stands on the Transcript tab; without one there are no tabs. */
   transcript?: ReactNode;
+  found?: Found | undefined;
   children: ReactNode;
 }) {
   const x = useText();
   const label = useActionText();
   const { corner, line } = useItemWords();
-  const [tab, setTab] = useState("about");
+  const [tab, setTab] = useState(found ? "transcript" : "about");
+  const at = found?.at;
+  useEffect(() => {
+    if (at) setTab("transcript");
+  }, [at]);
   const page = /^https?:\/\//i.test(item.link) ? item.link : undefined;
   const last = (["put_back", "take_out", "move_to_trash"] as const).flatMap((code): More[] => {
     const a = actionOf(item, code);
@@ -284,16 +354,19 @@ function ThingDetails({
   item,
   acts,
   onClose,
+  found,
 }: {
   item: LibraryItem;
   acts: ItemActs;
   onClose: () => void;
+  found: Found | undefined;
 }) {
-  const id = resultOf(item);
+  // A thing may have several files: the one found is the one shown.
+  const id = found?.result ?? resultOf(item);
   return id === undefined ? (
-    <ThingFacts item={item} acts={acts} onClose={onClose} result={undefined} />
+    <ThingFacts item={item} acts={acts} onClose={onClose} result={undefined} found={undefined} />
   ) : (
-    <OfResult key={id} id={id} item={item} acts={acts} onClose={onClose} />
+    <OfResult key={id} id={id} item={item} acts={acts} onClose={onClose} found={found} />
   );
 }
 function OfResult({
@@ -308,11 +381,13 @@ function ThingFacts({
   acts,
   onClose,
   result,
+  found,
 }: {
   item: LibraryItem;
   acts: ItemActs;
   onClose: () => void;
   result: NonNullable<ReturnType<typeof useResultNow>> | undefined;
+  found: Found | undefined;
 }) {
   const x = useText();
   const label = useActionText();
@@ -347,7 +422,10 @@ function ThingFacts({
       acts={acts}
       onClose={onClose}
       main={main ? { label: label(main), run: () => acts.run(main) } : undefined}
-      transcript={spoken && <Transcript key={spoken.ref.id} result={spoken} />}
+      transcript={
+        spoken && <Transcript key={spoken.ref.id} result={spoken} at={found?.at.moment} />
+      }
+      found={found}
       more={[
         ...others.map((a) => row(a)),
         ...(result === undefined
