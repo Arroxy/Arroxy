@@ -580,7 +580,9 @@ describe("where files go", () => {
   // suite passed on from the runner, so a folder left Automatic was the
   // runner's own.
   it("serves the daemon's own home and puts a folder left Automatic under it", async () => {
-    const schema = await run(call("get", { ref: { _tag: "schema" } }));
+    const { fields: schema } = await run(
+      call("get", { ref: { _tag: "schema" }, fields: ["places", "home"] }),
+    );
     // Each ships a place, which the daemon finds under its home.
     const places = schema["places"] as ReadonlyArray<{ place: string; path: string }>;
     expect(places).not.toEqual([]);

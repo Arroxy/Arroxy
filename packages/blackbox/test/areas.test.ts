@@ -23,7 +23,7 @@ it("a daemon started as a user's core turns the release's areas off and refuses 
     run(
       Effect.scoped(Effect.flatMap(connect(data, "cli"), (s) => s.call(method, payload))),
     ) as Promise<Record<string, any>>;
-  const schema = await call("get", { ref: { _tag: "schema" } });
+  const { fields: schema } = await call("get", { ref: { _tag: "schema" }, fields: ["off"] });
   expect([...schema["off"]].sort()).toEqual([...offInRelease].sort());
   const page = await run(
     Effect.flip(

@@ -20,9 +20,16 @@ test("Settings' Folder is one field that opens Save to: the usual places each wi
     Effect.scoped(
       Effect.gen(function* () {
         const c = yield* connect(scenario.data, "cli");
-        const schema = (yield* c.call("get", { ref: { _tag: "schema" } } as never)) as {
-          readonly places: ReadonlyArray<{ readonly place: string; readonly path: string }>;
-          readonly home: string;
+        // These alone, as the window asks: the whole record takes the core
+        // seconds to build on a slow machine, in which it answers no one.
+        const { fields: schema } = (yield* c.call("get", {
+          ref: { _tag: "schema" },
+          fields: ["places", "home"],
+        } as never)) as {
+          readonly fields: {
+            readonly places: ReadonlyArray<{ readonly place: string; readonly path: string }>;
+            readonly home: string;
+          };
         };
         // As the window shows a path: the home folder at its start as `~`
         // (DESIGN.md), a folder outside it, as a moved one on Windows, whole.
