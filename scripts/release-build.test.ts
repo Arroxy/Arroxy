@@ -9,6 +9,7 @@ import {
   feedFiles,
   flatpakOrder,
   feedProblems,
+  feedRelease,
   mergeSums,
   oldArroxyProblems,
   publishProblems,
@@ -271,6 +272,27 @@ describe("the release build", () => {
       expect(publishProblems(assets, sums, hash(sums))).toEqual([problem]);
     });
   });
+  it("the update feed takes a full release, never a pre-release, and an older one than it holds only by hand", () => {
+    const release = {
+      id: 9,
+      tag: "v1.3.1",
+      draft: false,
+      prerelease: false,
+      commit: "0".repeat(40),
+      immutable: true,
+    };
+    const takes = (held: string, byHand: boolean, r = release) =>
+      feedRelease(r.tag, r, held, byHand);
+    const pre = { ...release, prerelease: true };
+    expect(() => takes("1.3.0", false, pre)).toThrow("v1.3.1 is a pre-release");
+    expect(() => takes("1.3.0", true, pre)).toThrow("v1.3.1 is a pre-release");
+    expect(() => takes("1.10.0", false)).toThrow("the feed holds 1.10.0, newer than 1.3.1");
+    expect(() => takes("1.10.0", true)).not.toThrow();
+    expect(() => takes("1.3.0", false)).not.toThrow();
+    // A run that failed half-way runs again.
+    expect(() => takes("1.3.1", false)).not.toThrow();
+  });
+
   it("never puts either Flatpak tar at the feed's root", () => {
     expect(
       feedFiles([

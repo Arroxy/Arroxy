@@ -24,6 +24,8 @@ export interface Release {
   readonly id: number;
   readonly tag: string;
   readonly draft: boolean;
+  /** Whether it is published for checks only: the host never names it the latest release. */
+  readonly prerelease: boolean;
   /** The commit its tag names, or will name once it is published. */
   readonly commit: string;
   /** Whether the host locks its tag and files for good (GitHub's immutable releases). */
@@ -89,6 +91,7 @@ interface RawRelease {
   readonly id: number;
   readonly tag_name: string;
   readonly draft: boolean;
+  readonly prerelease: boolean;
   readonly immutable?: boolean;
   readonly target_commitish: string;
   readonly upload_url?: string;
@@ -155,6 +158,7 @@ export const releaseHost = (
     id: r.id,
     tag: r.tag_name,
     draft: r.draft,
+    prerelease: r.prerelease,
     commit: r.target_commitish,
     immutable: r.immutable === true,
   });

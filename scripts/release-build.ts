@@ -57,16 +57,20 @@
 //       file's own size and SHA-512 (`oldArroxyProblems`); once published,
 //       also that it is immutable and that
 //       `gh release verify` and `verify-asset` attest it and each file
-//   node scripts/release-build.ts feed <tag>
-//       on GitHub, once release <tag> is published: checks it is
-//       immutable, downloads each file `SHA256SUMS` lists, checks it
-//       against the sums and GitHub's attestation, checks the feed files
-//       name only files beside them, and puts them in the update feed's
-//       store (`FEED_URL` and `FEED_STORE_TOKEN` in the environment): first
-//       the Flatpak repo, unpacked, at its `flatpak/`, with the descriptors
-//       that install from it, then every other file but the redirect for
-//       old Arroxy's repo, installers included, the feed files last; then
-//       checks the feed serves each file as put
+//   node scripts/release-build.ts feed <tag> [--dry-run]
+//       on GitHub, once release <tag> is a full one, not a pre-release:
+//       checks it is immutable and, unless the workflow was started by
+//       hand, not older than the one the feed holds, downloads each file
+//       `SHA256SUMS` lists, checks it against the sums and GitHub's
+//       attestation, checks the feed files name only files beside them,
+//       and puts them in the update feed's store (`FEED_URL` and
+//       `FEED_STORE_TOKEN` in the environment): first the Flatpak repo,
+//       unpacked, at its `flatpak/`, with the descriptors that install
+//       from it, then every other file but the redirect for old Arroxy's
+//       repo, installers included, the feed files last; then checks the
+//       feed serves each file as put.  With `--dry-run` it needs neither
+//       variable and puts nothing: it names each file it would put, in
+//       order, and whether the feed serves the same bytes now
 //   node scripts/release-build.ts channels <tag>
 //       on GitHub, once release <tag> is published: checks it is
 //       immutable and GitHub attests its `SHA256SUMS`, then writes Scoop's
@@ -116,8 +120,8 @@ import { type Os, type Package, PACKAGES } from "../packages/shell/package/packa
 import { PRODUCT_NAME } from "../packages/shell/src/identity.ts";
 import { caskVersion, homebrewCask, refuseOlder, scoopManifest, wingetLocale } from "./channels.ts";
 import { git } from "./git.ts";
-import { type Asset, releaseHost } from "./release-host.ts";
-import { httpRun, store } from "./tools/hosts.ts";
+import { type Asset, type Release, releaseHost } from "./release-host.ts";
+import { httpRun, servedHost, store } from "./tools/hosts.ts";
 import * as tools from "./tools/shipped.ts";
 
 const root = path.resolve(fileURLToPath(new URL("..", import.meta.url)));
@@ -692,6 +696,7 @@ const publishCheck = async (argv: ReadonlyArray<string>) => {
   const problems = [
     ...publishProblems(await host.assets(r.id), text, await sha256Of(path.join(folder, SUMS))),
     ...feedProblems(feeds, listed),
+    ...portableProblems(feeds, listed),
     ...oldArroxyProblems(feeds, tag.replace(/^v/, ""), (n) => hashes.get(n)),
   ];
   const what = r.draft ? `don't publish ${tag}` : `${tag} isn't what the gate tested`;
@@ -712,24 +717,32 @@ const publishCheck = async (argv: ReadonlyArray<string>) => {
  * What keeps the files `feeds` (name to text) from serving updates from
  * the feed alone: each file a feed file names (`url:`, `path:`) must be a
  * bare name among `files`, so it resolves beside the feed file, on the
- * feed's own host, whatever happens to the release's.  The portable file
- * among them must be listed, or the portable version could offer its new
- * file to no one.
+ * feed's own host, whatever happens to the release's.
  */
 export const feedProblems = (
   feeds: ReadonlyMap<string, string>,
   files: ReadonlySet<string>,
-): ReadonlyArray<string> => [
-  ...[...feeds].flatMap(([feed, text]) =>
+): ReadonlyArray<string> =>
+  [...feeds].flatMap(([feed, text]) =>
     [...text.matchAll(/^[\s-]*(?:url|path):\s*['"]?([^'"\s]+)/gm)]
       .map((m) => m[1] ?? "")
       .filter((name) => name.includes("/") || !files.has(name))
       .map((name) => `${feed} names ${name}, which isn't a file beside it on the feed`),
-  ),
-  ...PACKAGES.filter((p) => p.name === "portable" && files.has(p.file))
+  );
+
+/**
+ * The portable file among `files` that no feed file lists, so the portable
+ * version could offer its new file to no one.  A new release's check alone:
+ * releases up to 1.3.0 list none, and one of them can still go back on the
+ * feed.
+ */
+const portableProblems = (
+  feeds: ReadonlyMap<string, string>,
+  files: ReadonlySet<string>,
+): ReadonlyArray<string> =>
+  PACKAGES.filter((p) => p.name === "portable" && files.has(p.file))
     .filter((p) => ![...feeds.values()].some((t) => filesListed(t).some((f) => f.name === p.file)))
-    .map((p) => `no feed file lists ${p.file}`),
-];
+    .map((p) => `no feed file lists ${p.file}`);
 
 /**
  * What keeps old Arroxy from being stranded by the release: its updater (0.7.4
@@ -865,23 +878,59 @@ export const feedOrder = (names: Iterable<string>): ReadonlyArray<string> => {
   return [...all.filter((n) => !isFeedFile(n)), ...all.filter(isFeedFile)];
 };
 
+/**
+ * Release `tag`, as the host has it (`r`).  Throws unless the update feed,
+ * which holds version `held` (undefined where it holds none), takes it: a
+ * published, immutable one, never a pre-release, which on the feed would
+ * reach every Flatpak at once.  An older one than `held` it takes only
+ * `byHand`, the way back from a bad release: one made full again later must
+ * not take users back by itself.
+ */
+export const feedRelease = (
+  tag: string,
+  r: Release | undefined,
+  held: string | undefined,
+  byHand: boolean,
+): Release => {
+  if (r === undefined || r.draft) throw new Error(`${tag} isn't published`);
+  if (r.prerelease)
+    throw new Error(`${tag} is a pre-release: the feed takes it once it is a full release`);
+  if (!r.immutable) throw new Error(`${tag} isn't immutable`);
+  if (!byHand) refuseOlder("the feed", held, tag.slice(1));
+  return r;
+};
+
+/** The update feed's address, as the hosts take one: with no slash at its end. */
+const feedUrl = RELEASE_FEED.replace(/\/$/, "");
+
+/** The version the update feed serves, if it serves one. */
+const feedHolds = async (): Promise<string | undefined> => {
+  const bytes = await servedHost(feedUrl).get("latest.yml");
+  if (bytes === undefined) return undefined;
+  const version = /^version: (\S+)$/m.exec(new TextDecoder().decode(bytes))?.[1];
+  if (version === undefined) throw new Error(`${RELEASE_FEED}latest.yml names no version`);
+  return version;
+};
+
 // The update feed is the store the `feed` environment names (its key
 // can push code to every Windows and AppImage install), filled only from a
-// published, immutable release whose files GitHub attests and `SUMS`
-// lists.  What its web server must do: serve each file as stored, with no
-// compression, and let clients keep none but a Flatpak object, which is
-// named by its content's hash (or a commit's signatures by that commit's)
-// and so never changes; every other name keeps its bytes only until the
-// next release.
+// release it takes (`feedRelease`), whose files GitHub attests and
+// `SUMS` lists.  What its web server must do: serve each file as stored,
+// with no compression, and let clients keep none but a Flatpak object,
+// which is named by its content's hash (or a commit's signatures by that
+// commit's) and so never changes; every other name keeps its bytes only
+// until the next release.
 const feed = async (argv: ReadonlyArray<string>) => {
-  const [tag] = argv;
-  if (tag === undefined || argv.length !== 1 || !/^v\d+\.\d+\.\d+$/.test(tag))
-    throw new Error("usage: release-build.ts feed v<x.y.z>");
+  const [tag, flag] = argv;
+  const dryRun = flag === "--dry-run";
+  if (tag === undefined || argv.length !== (dryRun ? 2 : 1) || !/^v\d+\.\d+\.\d+$/.test(tag))
+    throw new Error("usage: release-build.ts feed v<x.y.z> [--dry-run]");
   const host = releaseHost();
   if (!host.github) throw new Error("the feed is filled from GitHub's releases");
-  const r = await host.byTag(tag);
-  if (r === undefined || r.draft) throw new Error(`${tag} isn't published`);
-  if (!r.immutable) throw new Error(`${tag} isn't immutable`);
+  const byHand = process.env["GITHUB_EVENT_NAME"] === "workflow_dispatch";
+  // By hand even a feed whose files can't be read is filled again.
+  const held = byHand ? undefined : await feedHolds();
+  const r = feedRelease(tag, await host.byTag(tag), held, byHand);
   const assets = new Map((await host.assets(r.id)).map((a) => [a.name, a]));
   const folder = fs.mkdtempSync(path.join(process.env.RUNNER_TEMP ?? root, "feed-"));
   const fetchFile = async (name: string) => {
@@ -902,16 +951,8 @@ const feed = async (argv: ReadonlyArray<string>) => {
   const names = new Set(listed.keys());
   const bad = feedProblems(feedsIn(folder, names), names);
   if (bad.length > 0) throw new Error(bad.join("\n"));
-  // The address every package names, the Flatpak bundle's remote among
-  // them (build.ts), so the files go where the installs look.
-  if (need("FEED_URL").replace(/\/*$/, "/") !== RELEASE_FEED)
-    throw new Error(`FEED_URL isn't ${RELEASE_FEED}, the feed the release's packages name`);
-  const feedUrl = need("FEED_URL").replace(/\/*$/, "");
-  const feedStore = store({
-    url: feedUrl,
-    run: httpRun({ url: feedUrl, token: need("FEED_STORE_TOKEN") }),
-  });
-  const put: Array<[string, string]> = [];
+  // Each file's name on the feed and its place here, in the order they go up.
+  const files: Array<readonly [string, string]> = [];
   if (listed.has(FLATPAK_REPO_TAR)) {
     const flatpak = path.join(folder, "flatpak");
     fs.mkdirSync(flatpak);
@@ -921,25 +962,44 @@ const feed = async (argv: ReadonlyArray<string>) => {
     if (unpacked.status !== 0) throw new Error(`${FLATPAK_REPO_TAR} doesn't unpack`);
     for (const [name, text] of repoDescriptors(RELEASE_FEED))
       fs.writeFileSync(path.join(flatpak, name), text);
-    for (const name of flatpakOrder(filesUnder(flatpak))) {
-      await feedStore.put(`flatpak/${name}`, fs.readFileSync(path.join(flatpak, name)));
-      put.push([`flatpak/${name}`, path.join(flatpak, name)]);
-    }
-    console.log("release-build: the Flatpak repo is on the feed");
+    for (const name of flatpakOrder(filesUnder(flatpak)))
+      files.push([`flatpak/${name}`, path.join(flatpak, name)]);
   }
-  for (const name of feedFiles(listed.keys())) {
-    await feedStore.put(name, fs.readFileSync(path.join(folder, name)));
-    put.push([name, path.join(folder, name)]);
+  for (const name of feedFiles(listed.keys())) files.push([name, path.join(folder, name)]);
+  if (dryRun) {
+    let same = 0;
+    for (const [name, file] of files) {
+      const bytes = fs.readFileSync(file);
+      const served = await servedHost(feedUrl).get(name);
+      const now = served === undefined ? "new" : bytes.equals(served) ? "as served now" : "changed";
+      if (now === "as served now") same++;
+      console.log(`release-build: would put ${name}, ${bytes.length} bytes: ${now}`);
+    }
+    console.log(
+      `release-build: a rehearsal, so nothing was put: ${files.length} files would go up, ${same} of them as the feed serves them now`,
+    );
+    return;
+  }
+  // The address every package names, the Flatpak bundle's remote among
+  // them (build.ts), so the files go where the installs look.
+  if (need("FEED_URL").replace(/\/*$/, "/") !== RELEASE_FEED)
+    throw new Error(`FEED_URL isn't ${RELEASE_FEED}, the feed the release's packages name`);
+  const feedStore = store({
+    url: feedUrl,
+    run: httpRun({ url: feedUrl, token: need("FEED_STORE_TOKEN") }),
+  });
+  for (const [name, file] of files) {
+    await feedStore.put(name, fs.readFileSync(file));
     console.log(`release-build: ${name} is on the feed`);
   }
   // As installs fetch them: the store checked each file's bytes as it
   // took them, and this checks what the web server in front gives out.
-  for (const [name, file] of put) {
+  for (const [name, file] of files) {
     const served = await feedStore.served(name);
     if (served === undefined || !Buffer.from(served).equals(fs.readFileSync(file)))
       throw new Error(`${RELEASE_FEED}${name} doesn't serve the file put there`);
   }
-  console.log(`release-build: the feed serves all ${put.length} files as put`);
+  console.log(`release-build: the feed serves all ${files.length} files as put`);
 };
 
 // Writes `file` in `repo` on GitHub, as `text` makes it from what is
@@ -1083,7 +1143,7 @@ if (
   const step = steps[command ?? ""];
   if (step === undefined) {
     process.stderr.write(
-      "usage: release-build.ts draft [<prefix>] [--version x.y.z] [--feed <url>] | tools <folder> | build … | upload <folder> | session <file> | sums | publish-check <tag> <commit> <folder> | feed <tag> | channels <tag>\n",
+      "usage: release-build.ts draft [<prefix>] [--version x.y.z] [--feed <url>] | tools <folder> | build … | upload <folder> | session <file> | sums | publish-check <tag> <commit> <folder> | feed <tag> [--dry-run] | channels <tag>\n",
     );
     process.exit(2);
   }

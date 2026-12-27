@@ -2,10 +2,10 @@
 # Arroxy's users install from: Scoop's bucket and Homebrew's tap
 # beside this repository (scripts/release-build.ts channels), and WinGet,
 # through a pull request Microsoft's own wingetcreate opens on
-# microsoft/winget-pkgs.  The `publish` environment waits for the
-# maintainer's approval and admits the release tags; its PUBLISH_TOKEN may
-# write only the bucket and the tap, its WINGET_TOKEN only fork
-# winget-pkgs and open the request.  No actions and no cache.
+# microsoft/winget-pkgs.  The `publish` environment admits only the release
+# tags; its PUBLISH_TOKEN may write only the bucket and the tap, its
+# WINGET_TOKEN only fork winget-pkgs and open the request.  No actions and
+# no cache.
 #
 # It runs once the release is a full one (`released`: published as one, or
 # a pre-release made one), not when a pre-release is published: a release

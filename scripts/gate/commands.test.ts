@@ -306,6 +306,7 @@ const fakeGitHub = () => {
         id,
         tag,
         draft: true,
+        prerelease: false,
         commit: "",
         immutable: false,
         files: new Map(

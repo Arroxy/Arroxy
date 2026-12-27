@@ -1952,6 +1952,12 @@ Everyone means the window, on a line at the top of Downloads, under All, unless 
   The feed lists the portable file in a list of its own, `portable:`, never in `files:`.
   Its file stays where the person put it, so a portable that finds Arroxy installed for this user, as new as itself or newer, opens that one and ends before it starts a core.
   Why: every Arroxy released before, old Arroxy included, installs an `.exe` that `files:` lists; and an old file opened out of habit would run an older core on the data the installed one wrote, and take start at login back.
+- **The shipping feed holds only a full release, never a pre-release:** it is filled once a release is made the full one (`.github/workflows/feed.yml`), and the step that fills it refuses a pre-release.
+  A release goes out as a pre-release first, for the checks on its published files, so no check before it is made full can read it from the feed.
+  For some minutes after, the feed still holds the version before, and an install that reads it alone hears of the new one later.
+  A bad release is taken back by making it a pre-release again, so GitHub's latest is the one before, and filling the feed from that one by hand, the only way an older release gets on it, so an old one made full again takes nobody back; an install that took it stays on it until a newer one, since Flatpak goes to no older version by itself.
+  Why: a Flatpak reads our host alone, never GitHub, and software centres update by themselves, so whatever the feed holds is out for all of them at once.
+  Ruled out: a mark in the feed's files that their release is a pre-release, which neither the versions already out nor Flatpak would read, and a second feed for the checks, since installs read only the shipping one, so it would prove nothing about them.
 - **What's new shows the notes the build ships, for every release the person missed, on every client, in the person's language.**
   The notes are written as one plain-text fragment per change in `release-notes/next/`, so open branches never conflict.
   A release assembles them: each release's structure, which notes it has under which kind, goes into `packages/core/src/release-notes.json`, and their words into the core's own catalog (`packages/core/src/locales`, under `notes.<version key>.<slug>`), where the translation pipeline finds them pending like any catalog's strings.
