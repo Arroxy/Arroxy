@@ -26,6 +26,7 @@ import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
 import {
   foundIn,
+  isProtected,
   groupsOf,
   isHad,
   readFiles,
@@ -42,6 +43,14 @@ import {
 } from "@/view/several";
 
 type InputPlan = NonNullable<Plan["inputs"]>[number];
+
+const LACKS = {
+  columns: "several.fileColumns",
+  unpacking: "several.filePacked",
+  saving: "several.fileSaving",
+} as const;
+/** Where a person saves a Spotify playlist as a file. */
+const EXPORTIFY = "https://github.com/watsonbox/exportify";
 
 /**
  * The bar's Several links, pressed while its composer is open. One small
@@ -235,11 +244,17 @@ export function SeveralLinksPane({
     ["in_downloads", "continues"].includes(verdicts.get(l)?._tag ?? ""),
   ).length;
   const groups = groupsOf(draft, found.links, plans);
+  // Said once for all of a music service's links.
+  const protectedLinks = found.links.flatMap((l) => {
+    const ip = plans.get(l);
+    return ip !== undefined && isProtected(ip) ? [ip] : [];
+  });
+  const locked = protectedLinks[0]?.ignored;
   const sorting = unsorted(found.links, plans);
   const ticked = tickedLinks(draft, found.links, plans);
   const asked = tickedNames(draft, found);
   const sends = ticked.length + asked.names.length;
-  const left = found.links.length - sorting - ticked.length;
+  const left = found.links.length - protectedLinks.length - sorting - ticked.length;
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
   const box = useRef<HTMLTextAreaElement>(null);
   const keys = useId();
@@ -266,11 +281,13 @@ export function SeveralLinksPane({
   };
   const fileText = (f: SeveralFile) =>
     f.names?.length
-      ? x.t("several.fileNames", { name: f.name, count: f.names.length })
-      : x.t(f.unread ? "several.fileUnread" : "several.file", {
-          name: f.name,
-          count: f.links.length,
-        });
+      ? x.t("several.fileNames", { name: f.list ?? f.name, count: f.names.length })
+      : f.lacks !== undefined
+        ? x.t(LACKS[f.lacks], { name: f.name })
+        : x.t(f.unread ? "several.fileUnread" : "several.file", {
+            name: f.name,
+            count: f.links.length,
+          });
   const lookUp = () => onLookUp(ticked, { ...asked, on: searches?.on });
   const canLookUp = sends > 0 && sorting === 0 && !looking;
   const fromFiles = found.links.length - found.typed;
@@ -374,10 +391,18 @@ export function SeveralLinksPane({
                 key={f.name}
                 className="flex items-center gap-1 rounded-md border bg-muted/50 py-0.5 ps-2 pe-0.5 text-xs"
               >
-                {/* A long name never cuts off that the file couldn't be read. */}
+                {/* A long name never cuts off what is wrong with the file. */}
                 <bdi
+                  title={f.name}
                   className={
-                    f.unread ? "[overflow-wrap:anywhere] text-destructive" : "max-w-48 truncate"
+                    f.unread || f.lacks !== undefined
+                      ? cn(
+                          "[overflow-wrap:anywhere]",
+                          // Beside a file's other lists, which were read, it is
+                          // often no song list at all, as Exportify's saved albums.
+                          f.from === undefined && "text-destructive",
+                        )
+                      : "max-w-48 truncate"
                   }
                 >
                   {fileText(f)}
@@ -403,7 +428,7 @@ export function SeveralLinksPane({
             ref={file}
             type="file"
             multiple
-            accept=".txt,.csv,.html,.htm,text/plain,text/csv,text/html"
+            accept=".txt,.csv,.tsv,.json,.zip,.html,.htm,text/plain,text/csv,text/html"
             hidden
             onChange={(e) => {
               const files = [...(e.target.files ?? [])];
@@ -412,9 +437,31 @@ export function SeveralLinksPane({
             }}
           />
         </div>
+        {/* Said as one line, its link inside it wherever a language puts it. */}
+        <p className="-mt-1 text-xs text-muted-foreground">
+          {x
+            .t("several.fromSpotify", { exportify: "<exportify>" })
+            .split(/(<exportify>)/)
+            .map((part, i) =>
+              part === "<exportify>" ? (
+                <a
+                  key={i}
+                  className="rounded-sm underline underline-offset-2 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+                  href={EXPORTIFY}
+                  target="_blank"
+                  rel="noreferrer"
+                  title={EXPORTIFY}
+                >
+                  Exportify
+                </a>
+              ) : (
+                part
+              ),
+            )}
+        </p>
         <div role="status" className="sr-only">
           {draft.files
-            .filter((f) => f.unread)
+            .filter((f) => f.unread || f.lacks !== undefined)
             .map((f) => (
               <p key={f.name}>{fileText(f)}</p>
             ))}
@@ -527,10 +574,15 @@ export function SeveralLinksPane({
             })}
           </ul>
         ) : null}
+        {locked ? (
+          <p role="status" className="text-xs text-muted-foreground">
+            {x.code("ignored", locked)}
+          </p>
+        ) : null}
         {found.names.length ? (
           <SeveralNames draft={draft} setDraft={setDraft} found={found} searches={searches} />
         ) : null}
-        {found.tooLong && !found.links.length ? (
+        {found.tooLong && (!found.links.length || found.listed.size) ? (
           <p role="status" className="text-xs text-muted-foreground">
             {x.t("several.tooLong", { count: found.tooLong })}
           </p>

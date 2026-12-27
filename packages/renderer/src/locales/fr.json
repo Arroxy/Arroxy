@@ -2641,13 +2641,6 @@
       "point1": "Utilisez un modèle sur votre ordinateur, ou un modèle en ligne avec votre propre clé API",
       "point2": "Le résumé est conservé avec le téléchargement"
     },
-    "musicServices": {
-      "name": "Services de musique",
-      "heading": "Téléchargez depuis YouTube les chansons de vos playlists Spotify",
-      "body": "Collez le lien d'une piste, d'un album ou d'une playlist Spotify, Apple Music ou Deezer. Arroxy trouve chaque chanson sur YouTube et l'enregistre avec les tags du service de musique.",
-      "point1": "Le titre, l'artiste, la pochette et le numéro de piste viennent du service de musique",
-      "point2": "Pour chaque chanson, vous voyez le résultat YouTube retenu et pouvez en choisir un autre s'il ne correspond pas"
-    },
     "themes": {
       "name": "Vos propres thèmes",
       "heading": "Créez un thème ou ajoutez-en un à partir d'un fichier",

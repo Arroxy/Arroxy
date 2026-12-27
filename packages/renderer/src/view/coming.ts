@@ -10,7 +10,6 @@ import {
   FileText,
   HardDriveDownload,
   Library,
-  ListMusic,
   Magnet,
   Music,
   Newspaper,
@@ -57,7 +56,6 @@ export const COMING = [
   { id: "vocalSeparation", stage: "later", icon: AudioLines },
   { id: "songIdentification", stage: "later", icon: Music },
   { id: "aiSummary", stage: "later", icon: Sparkles },
-  { id: "musicServices", stage: "later", icon: ListMusic },
   { id: "themes", stage: "later", icon: Palette },
   { id: "torrents", stage: "later", icon: Magnet },
   { id: "cloudDrives", stage: "later", icon: Cloud },
@@ -71,7 +69,7 @@ export const COMING = [
 
 export type ComingId = (typeof COMING)[number]["id"];
 // The ones that have come: the contract keeps their ids, as votes for them were sent.
-type Came = "scheduler" | "textSearch";
+type Came = "scheduler" | "textSearch" | "musicServices";
 // Every other feature the contract can vote for is on the list, and only those.
 const _everyFeature: Exclude<ComingFeatureId, Came> extends ComingId ? true : never = true;
 void _everyFeature;

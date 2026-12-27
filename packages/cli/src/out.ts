@@ -10,6 +10,7 @@ import { Data, Effect, Option, Stream } from "effect";
 import { Flag, GlobalFlag } from "effect/cli";
 import { type Names, ownPathsIn } from "@arroxy/client/names";
 import { Refused, type Session } from "@arroxy/client/session";
+import { textOf } from "@arroxy/client/text-file";
 
 export const Json = GlobalFlag.Setting("json")({
   flag: Flag.Boolean("json").pipe(
@@ -247,23 +248,17 @@ export const confirmed = (message: string, yes: boolean) =>
     return /^y(es)?$/i.test((yield* ask(`${message} [y/N] `)).trim());
   });
 
-// A text file's bytes as text: UTF-8, or UTF-16 where they start with its
-// byte order mark, as Windows PowerShell's `>` saves it; the mark left out.
-export const textOf = (bytes: Uint8Array) => {
-  const starts = (a: number, b: number) => bytes[0] === a && bytes[1] === b;
-  const as = starts(0xff, 0xfe) ? "utf-16le" : starts(0xfe, 0xff) ? "utf-16be" : "utf-8";
-  return new TextDecoder(as).decode(bytes);
-};
-
-// Everything piped in on stdin, as text: waits for a writer that is slower
+// Everything piped in on stdin: waits for a writer that is slower
 // than this reader, which `fs.readFileSync(0)` fails on once anything has
 // touched `process.stdin`.  Input has ended after it, so nothing is asked.
-export const stdinText = async () => {
+export const stdinBytes = async (): Promise<Uint8Array> => {
   const chunks: Array<Buffer> = [];
   for await (const c of process.stdin) chunks.push(c as Buffer);
   ended = true;
-  return textOf(Buffer.concat(chunks));
+  return Buffer.concat(chunks);
 };
+/** The same as text. */
+export const stdinText = async () => textOf(await stdinBytes());
 
 // A secret, typed or piped: never an argument, which every process list and
 // shell history shows.  From stdin when asked (`fromStdin`) or when stdin

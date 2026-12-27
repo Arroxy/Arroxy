@@ -2593,6 +2593,10 @@
       "text": "Arroxy can't search {search}",
       "note": "Message about a search that was left out because Arroxy has no such search. {search} is the search's name or key."
     },
+    "copy_protected": {
+      "text": "{service} serves this only with copy protection, which Arroxy can't download. Save a playlist as a file, and Arroxy looks for its songs on other sites",
+      "note": "Said of a pasted link to a music service, such as Spotify, whose songs no program can download as files. {service} is its name. The second sentence says what works: the person saves their playlist as a file with another tool, and Arroxy searches for each of its songs on sites such as YouTube. The words must not read as if Arroxy downloads from the service."
+    },
     "unsupported_scheme": {
       "text": "Arroxy doesn't open {scheme} links",
       "note": "Message about a pasted link ignored because of its type. {scheme} is the link's protocol, such as ftp or mailto."
@@ -8555,6 +8559,26 @@
       "pipeNames": {
         "text": "--names - reads the names piped in: name a file, or pipe them, as in cat songs.txt | arroxy add --names -",
         "note": "Error of `arroxy add` when --names is given - but nothing is piped into the command. Keep the flag names and the command unchanged."
+      },
+      "namesColumns": {
+        "text": "No songs in {from}: a song list needs a column named Title or Song",
+        "note": "Error of `arroxy add` when the file given to --names is a table, such as one saved from Excel, with no column Arroxy knows to hold the songs' titles. Name the two headings as a person would write them in a table in your language. {from} is the file's name."
+      },
+      "namesSaving": {
+        "text": "Can't read {from} as it is: save it as CSV UTF-8, and name that file",
+        "note": "Error of `arroxy add` when the file given to --names is a spreadsheet, such as Excel's, or a table saved with letters only the computer it was made on knows. CSV UTF-8 is a kind of file in Excel's Save As list: use its name there in your language. {from} is the file's name."
+      },
+      "songList": {
+        "text": "To look for the songs of a playlist saved as a file: {command}",
+        "note": "Hint after `arroxy add` or `arroxy plan` refused a link to a music service, such as Spotify. {command} is the command that searches for each song in the file on other sites."
+      },
+      "namesPacked": {
+        "text": "No song list found in {from}: unpack it, and name a file in it",
+        "note": "Error of `arroxy add` when the file given to --names is a ZIP archive in which Arroxy found no song list it can read. {from} is the file's name."
+      },
+      "namesUnread": {
+        "text": "No songs found in {files}, which {count, plural, one {is} other {are}} left out",
+        "note": "Said when the ZIP file given to `arroxy add --names` holds song lists and also tables with no songs Arroxy can read, while the rest are searched for. {files} names those tables, joined as a list, and {count} is how many they are."
       },
       "noNames": {
         "text": "No names in {from}: it takes one name a line, and leaves out lines with a link, which --from adds",

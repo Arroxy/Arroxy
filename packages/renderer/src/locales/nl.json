@@ -2641,13 +2641,6 @@
       "point1": "Gebruik een model op je computer, of een online model met je eigen API-sleutel",
       "point2": "De samenvatting wordt bij de download bewaard"
     },
-    "musicServices": {
-      "name": "Muziekdiensten",
-      "heading": "Download de nummers van je Spotify-afspeellijsten vanaf YouTube",
-      "body": "Plak de link van een nummer, album of afspeellijst op Spotify, Apple Music of Deezer. Arroxy vindt elk nummer op YouTube en slaat het op met de tags van de muziekdienst.",
-      "point1": "Titel, artiest, hoes en tracknummer komen van de muziekdienst",
-      "point2": "Bij elk nummer zie je welk YouTube-resultaat is gekozen, zodat je een verkeerde keuze kunt herstellen"
-    },
     "themes": {
       "name": "Je eigen thema's",
       "heading": "Maak zelf een thema of voeg er een toe vanuit een bestand",

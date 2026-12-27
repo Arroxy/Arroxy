@@ -1,4 +1,4 @@
-<!-- Translated from README.md at cec012a148fd4216d166ae68825bdba309a75ed4. -->
+<!-- Translated from README.md at 10b2796c880356416f5721e5dda1ca8ed8ecabc1. -->
 
 <div align="center">
 
@@ -191,6 +191,7 @@ En verder:
 
 - **Meld je één keer aan** om te downloaden wat je account mag zien, zoals privévideo's. Arroxy kan de aanmelding overnemen uit een browser die je gebruikt, uit een cookiebestand of uit Verkennen. Een site kan een account dat veel downloadt beperken of blokkeren, dus je kunt je beter aanmelden met een reserveaccount.
 - **Sla elk bestand op.** Plak een link die rechtstreeks naar een schijfkopie, een app, een archief of een document leidt, en Arroxy slaat het bestand ongewijzigd op, onder de oorspronkelijke naam. Werkt de link halverwege niet meer, dan bewaart Arroxy wat het al heeft: geef Arroxy een nieuwe link naar hetzelfde bestand. Daarmee hervat Arroxy de download. Ondersteunt de site hervatten niet, dan begint Arroxy met de nieuwe link opnieuw.
+- **Zoek op titel of plak een hele lijst met titels.** Typ wat je zoekt in het vak voor de link. Arroxy doorzoekt YouTube, YouTube Music, SoundCloud, X of Bluesky en toont de resultaten waaruit je kunt kiezen. Plak titels van nummers of video's, één per regel, of open een lijst met nummers uit een bestand, zoals een Spotify-afspeellijst die je met [Exportify](https://github.com/watsonbox/exportify) hebt opgeslagen. Arroxy vindt bij elke titel een resultaat op YouTube of een andere site, geeft aan welke resultaten je beter kunt controleren en laat je een verkeerde match vervangen voordat er iets wordt gedownload.
 - **Houd zelf de regie.** Pauzeer en hervat downloads of probeer ze opnieuw. Moet je iets beslissen, dan vraagt Arroxy om je antwoord en wacht daarop.
 - **Gebruik het vanaf de opdrachtregel**, in een script of in de terminal van een AI-agent, met dezelfde downloads en dezelfde keuzes als in de app.
 
@@ -779,7 +780,7 @@ In [CONTRIBUTING.md](../../CONTRIBUTING.md) staat hoe Arroxy is gebouwd en welke
 
 ## <a id="terms"></a>📜 Voorwaarden
 
-Arroxy downloadt wat jij opgeeft. Je bent zelf verantwoordelijk voor wat je downloadt en voor het naleven van de voorwaarden van elke site en de wetten van het land waar je woont. Arroxy is gebouwd op [yt-dlp](https://github.com/yt-dlp/yt-dlp), [gallery-dl](https://github.com/mikf/gallery-dl) en [FFmpeg](https://ffmpeg.org).
+Arroxy downloadt wat jij opgeeft. Je bent zelf verantwoordelijk voor wat je downloadt en voor het naleven van de voorwaarden van elke site en de wetten van het land waar je woont. Arroxy is gebouwd op [yt-dlp](https://github.com/yt-dlp/yt-dlp), [gallery-dl](https://github.com/mikf/gallery-dl) en [FFmpeg](https://ffmpeg.org). Arroxy gebruikt ideeën van [spotDL](https://github.com/spotDL/spotify-downloader) om de juiste video's bij een lijst met titels te vinden. Er zit geen code van spotDL in Arroxy.
 
 ## <a id="licence"></a>⚖ Licentie
 

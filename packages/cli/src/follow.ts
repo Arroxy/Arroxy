@@ -13,7 +13,8 @@ import { type FileTask, profileUnused } from "@arroxy/client/file";
 import { eachWords, soundTilesOf, unusualSound } from "@arroxy/client/formats";
 import { lengthText, lengthTyped } from "@arroxy/client/length";
 import { linksFoundIn, typedLink } from "@arroxy/client/links";
-import { namesIn } from "@arroxy/client/pasted-names";
+import { songsIn } from "@arroxy/client/song-list";
+import { textOf } from "@arroxy/client/text-file";
 import { actsUnder, wholeOver } from "@arroxy/client/question";
 import type { SchemaView } from "@arroxy/client/schema";
 import { checksLink, keptOf } from "@arroxy/client/status";
@@ -41,9 +42,8 @@ import {
   exitCodes,
   Json,
   stderr,
-  stdinText,
+  stdinBytes,
   stdout,
-  textOf,
 } from "./out.ts";
 import { type FieldFlags, fieldFlags, overFlags } from "./flags.ts";
 import {
@@ -1547,28 +1547,54 @@ const searchOf = (i: Obj, named: ReadonlyArray<string>, from: boolean) =>
     return { _tag: "search", words, ...(on === undefined ? {} : { on }) } as Obj;
   });
 
-// The text of `file`, or of what is piped in for `-`; `pipe`: what to say
-// where nothing is.
-const textFrom = (file: string, pipe: string) =>
+// What `file` holds, or what is piped in for `-`; `pipe`: what to say where
+// nothing is.
+const bytesFrom = (file: string, pipe: string) =>
   file === "-" && process.stdin.isTTY === true
     ? usageSay(pipe)
     : Effect.tryPromise(async () =>
-        file === "-" ? stdinText() : textOf(fs.readFileSync(file)),
+        file === "-" ? stdinBytes() : new Uint8Array(fs.readFileSync(file)),
       ).pipe(Effect.catch(() => usageSay("follow.cantReadFile", { from: file })));
 
+const songListHint = () =>
+  say("follow.songList", { command: commandLine(["arroxy", "add", "--names", "playlist.csv"]) });
+
 // `--names`: a search for each name in its file, or in what is piped in for
-// `-`, one a line, or undefined without it.  `beside`: something else to add
+// `-`, one a line or a song list's, or undefined without it.  `beside`: something else to add
 // was named too, which names go without.
 const namesFrom = (i: Obj, beside: boolean) =>
   Effect.gen(function* () {
     const file = Option.getOrUndefined(i["names"] as Option.Option<string>);
     if (file === undefined) return undefined;
     if (beside) return yield* usageSay("follow.namesAlone");
-    const text = yield* textFrom(file, "follow.pipeNames");
+    const read = songsIn(file, yield* bytesFrom(file, "follow.pipeNames"));
     const on = Option.getOrUndefined(i["site"] as Option.Option<string>);
-    const names = namesIn(text);
+    if (!("lists" in read))
+      return yield* usageSay(
+        read.lacks === undefined
+          ? "follow.noNames"
+          : (
+              {
+                columns: "follow.namesColumns",
+                unpacking: "follow.namesPacked",
+                saving: "follow.namesSaving",
+              } as const
+            )[read.lacks],
+        { from: file },
+      );
+    const { unread } = read;
+    if (unread !== undefined)
+      yield* emit("status", { code: "names_unread", params: { files: unread } }, () =>
+        say("follow.namesUnread", {
+          files: new Intl.ListFormat(language(), { type: "conjunction" }).format(unread),
+          count: unread.length,
+        }),
+      );
+    // Each once, whichever of its lists hold it.
+    const names = [
+      ...new Map(read.lists.flatMap((l) => l.songs).map((n) => [n.words, n])).values(),
+    ];
     const fit = names.filter((n) => [...n.words].length <= SEARCH_WORDS_MAX);
-    if (names.length === 0) return yield* usageSay("follow.noNames", { from: file });
     if (fit.length === 0) return yield* usageSay("follow.namesTooLong", { count: names.length });
     if (fit.length < names.length)
       yield* emit(
@@ -1667,7 +1693,7 @@ const tellTaken = (ref: Obj) =>
 // Downloads (`InputPlan.verdict`), which the add still sends.
 const linksFrom = (from: string, all: boolean) =>
   Effect.gen(function* () {
-    const text = yield* textFrom(from, "follow.pipeLinks");
+    const text = textOf(yield* bytesFrom(from, "follow.pipeLinks"));
     // A plain list, one word to a line, means each line as a link, those
     // that hold none too, which the core says why it leaves out, as it does
     // an `add <word>`: anything else, a page, a CSV or notes, is read for
@@ -1858,6 +1884,8 @@ export const reportAdded = (
     yield* searchHint(leftOut("not_a_link").flatMap((n) => o.typed?.[n] ?? [])).pipe(
       Effect.catch(() => Effect.void),
     );
+    if (leftOut("copy_protected").length > 0)
+      yield* emit("status", { code: "song_list", params: {} }, songListHint);
     if (o.search !== undefined && leftOut("not_searchable").length > 0)
       yield* searchesHint(o.search).pipe(Effect.catch(() => Effect.void));
     yield* sayStopped(report.skipped, o.noWait);
@@ -1921,7 +1949,7 @@ export const addCommand = (view: SchemaView) => {
       ),
       names: Flag.String("names").pipe(
         Flag.withDescription(
-          "Search for each name in this text file, one a line, such as a list of songs, or - for stdin, and download the result that fits it best; the ones to check are listed at the end",
+          "Search for each name in this file, one a line or a song list saved as a table, such as a Spotify playlist saved with Exportify or the ZIP of all of them, or - for stdin, and download the result that fits it best; the ones to check are listed at the end",
         ),
         Flag.optional,
       ),
@@ -2313,7 +2341,10 @@ export const planCommand = (view: SchemaView) => {
         // own: why, in the catalog's words, in place of a plan (the reason the core gave it).
         const leftOut = (p: (typeof answer.planned)[number]) =>
           p.input?.ignored !== undefined
-            ? w.code("ignored", p.input.ignored)
+            ? [
+                w.code("ignored", p.input.ignored),
+                ...(p.input.ignored.code === "copy_protected" ? [songListHint()] : []),
+              ].join("\n")
             : p.input?.repeatOf !== undefined
               ? w.code("skip", {
                   code: "repeat",

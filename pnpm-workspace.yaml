@@ -21,6 +21,7 @@ catalog:
   '@tanstack/react-virtual': ^3.14.26
   '@types/jsdom': ^30.0.0
   '@types/node': ^24.19.2
+  '@types/papaparse': ^5.5.3
   '@types/react': ^19.3.0
   '@types/react-dom': ^19.3.0
   '@url-sanitize/brave': ^2.0.6
@@ -37,6 +38,7 @@ catalog:
   electron-context-menu: 5.1.0
   electron-builder: ^26.18.0
   electron-updater: ^6.8.11
+  fflate: ^0.8.3
   i18next: ^26.7.1
   i18next-icu: ^2.6.1
   intl-messageformat: ^12.1.4
@@ -44,6 +46,7 @@ catalog:
   lucide-react: ^1.68.0
   oxfmt: ^0.75.0
   oxlint: ^1.90.0
+  papaparse: ^5.7.2
   playwright: 1.64.1
   react: ^19.3.1
   react-dom: ^19.3.1

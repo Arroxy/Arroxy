@@ -216,6 +216,9 @@ An add's input of some words and the site's search they go to, which takes that 
 **name**:
 Words that stand for one video or song, such as a line of a pasted list of songs: a search that takes the one result that fits them, and says so where the person should check it.
 
+**song list**:
+A file that gives names of songs: a table with a column of titles, as Exportify saves a Spotify playlist, or the playlists in the copy of their data Spotify sends a person, alone or in a ZIP.
+
 **look-up**:
 An add, marked so in its facts, that a client makes to show what a link holds before any choice.
 

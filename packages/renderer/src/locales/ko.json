@@ -2641,13 +2641,6 @@
       "point1": "컴퓨터에 있는 모델을 사용하거나, 본인의 API 키로 온라인 모델을 사용할 수 있습니다",
       "point2": "요약은 다운로드와 함께 보관됩니다"
     },
-    "musicServices": {
-      "name": "음악 서비스",
-      "heading": "Spotify 재생목록의 노래를 YouTube에서 받기",
-      "body": "Spotify, Apple Music, Deezer의 트랙, 앨범, 재생목록 링크를 붙여넣으면 Arroxy가 각 노래를 YouTube에서 찾아 음악 서비스의 태그와 함께 저장합니다.",
-      "point1": "제목, 아티스트, 표지, 트랙 번호는 음악 서비스에서 가져옵니다",
-      "point2": "노래마다 YouTube에서 찾은 결과가 표시되므로, 잘못 찾은 경우 바로잡을 수 있습니다"
-    },
     "themes": {
       "name": "나만의 테마",
       "heading": "테마를 직접 만들거나 파일에서 추가하기",

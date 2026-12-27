@@ -2321,6 +2321,10 @@
       "text": "They wait, paused, in Downloads",
       "note": "Hint line under the add-without-starting menu item: the items wait in a paused state in the Downloads screen."
     },
+    "importSongs": {
+      "text": "Import a song list",
+      "note": "Button under the line that says a pasted Spotify link can't be downloaded. It opens the panel where the person opens a playlist saved as a file, whose songs Arroxy then searches for on other sites."
+    },
     "noLinks": {
       "text": "No link found. A link starts with https://, such as https://www.youtube.com/watch?v=…",
       "note": "Message when pasted text has no web address. The example link must stay as written; keep 'https://' unchanged."
@@ -3053,8 +3057,8 @@
       "note": "Button that opens a file chooser so the person can load a file containing links instead of pasting."
     },
     "fileTypes": {
-      "text": ".txt, .csv, .html, bookmarks: Arroxy finds the links in it",
-      "note": "Small hint next to the open-file button. Lists file types it accepts (the extensions stay as they are) and says the app extracts the links from them. Arroxy is the app name."
+      "text": ".txt, .csv, .html, bookmarks, a ZIP of song lists: Arroxy finds the links or song names in it",
+      "note": "Small hint next to the open-file button. Lists file types it accepts (the extensions stay as they are) and says the app extracts the links, or the names of the songs, from them. Arroxy is the app name."
     },
     "file": {
       "text": "{name} · {count, plural, one {# link} other {# links}}",
@@ -3066,7 +3070,23 @@
     },
     "fileNames": {
       "text": "{name} · {count, plural, one {# name} other {# names}}",
-      "note": "Row for a plain text file the person loaded that holds no link: its file name, then how many names of songs or videos were found in it, one per line. {name} is a file name, {count} the number of names."
+      "note": "Row for a list of songs the person loaded, a table or a plain text: its file name, then how many names of songs or videos were found in it. {name} is a file name, {count} the number of names."
+    },
+    "fileColumns": {
+      "text": "{name} · no links or songs found. A song list needs a column named Title or Song",
+      "note": "Label of a file the person opened or dropped, such as a table saved from Excel, in which Arroxy found neither links nor songs: it knows a list of songs by the heading of the column their titles are in. Name the two headings as a person would write them in a table in your language. {name} is the file name."
+    },
+    "filePacked": {
+      "text": "{name} · no song list found in this ZIP file. Unpack it, then open the files in it",
+      "note": "Label of a ZIP archive the person opened or dropped, in which Arroxy found no song list it can read. {name} is the file name."
+    },
+    "fileSaving": {
+      "text": "{name} · Arroxy can't read it as it is. Save it as CSV UTF-8, then open that file",
+      "note": "Label of a file the person opened or dropped that is a spreadsheet, such as Excel's, or a table saved with letters only their computer knows. CSV UTF-8 is a kind of file in Excel's Save As list: use its name there in your language. {name} is the file name."
+    },
+    "fromSpotify": {
+      "text": "Playlist on Spotify? {exportify} saves it as a file.",
+      "note": "Hint under the button that opens a file of links or song names. {exportify} is the name of a free website, Exportify, shown as a link: it saves a person's Spotify playlist as a file, whose songs Arroxy then searches for on other sites. Arroxy itself never downloads from Spotify, and the words must not read as if it did."
     },
     "dropFile": {
       "text": "Leave out the links from {name}",
@@ -9561,29 +9581,6 @@
       "point2": {
         "text": "The summary is kept with the download",
         "note": "Second of two short bullet points on the preview page for a feature Arroxy does not have yet: summaries: a short text saying what a video is about, written by an AI model from the video's transcript. A fact the person can rely on, not a sentence of promotion."
-      }
-    },
-    "musicServices": {
-      "name": {
-        "text": "Music services",
-        "note": "Sidebar item and page name of a feature Arroxy does not have yet: music services: the person pastes a link from Spotify, Apple Music or Deezer, and Arroxy finds the same songs on YouTube and downloads those. Nothing is ever downloaded from the music service itself, and the words must not read as if it were. Shown in the Coming group; a short name, not a sentence.",
-        "limit": 20
-      },
-      "heading": {
-        "text": "Get your Spotify playlists from YouTube",
-        "note": "Heading of the preview page for a feature Arroxy does not have yet: music services: the person pastes a link from Spotify, Apple Music or Deezer, and Arroxy finds the same songs on YouTube and downloads those. Nothing is ever downloaded from the music service itself, and the words must not read as if it were. Says what it will do for the person; never the feature's own name. The README's list of what's coming shows it after the name."
-      },
-      "body": {
-        "text": "Paste a track, album or playlist from Spotify, Apple Music or Deezer, and Arroxy finds each song on YouTube and saves it with the service's tags.",
-        "note": "Plain sentence under the heading of the preview page for a feature Arroxy does not have yet: music services: the person pastes a link from Spotify, Apple Music or Deezer, and Arroxy finds the same songs on YouTube and downloads those. Nothing is ever downloaded from the music service itself, and the words must not read as if it were. Written to the person, saying what it will do."
-      },
-      "point1": {
-        "text": "Title, artist, cover and track numbers come from the service",
-        "note": "First of two short bullet points on the preview page for a feature Arroxy does not have yet: music services: the person pastes a link from Spotify, Apple Music or Deezer, and Arroxy finds the same songs on YouTube and downloads those. Nothing is ever downloaded from the music service itself, and the words must not read as if it were. A fact the person can rely on, not a sentence of promotion."
-      },
-      "point2": {
-        "text": "Each song shows what it was matched with, so you can fix a wrong match",
-        "note": "Second of two short bullet points on the preview page for a feature Arroxy does not have yet: music services: the person pastes a link from Spotify, Apple Music or Deezer, and Arroxy finds the same songs on YouTube and downloads those. Nothing is ever downloaded from the music service itself, and the words must not read as if it were. A fact the person can rely on, not a sentence of promotion."
       }
     },
     "themes": {

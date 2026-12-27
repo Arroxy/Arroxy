@@ -2100,7 +2100,12 @@ export type Recognized =
     }
   | {
       readonly _tag: "ignored";
-      readonly code: "not_media" | "not_a_link" | "unsupported_scheme" | "site_refused";
+      readonly code:
+        | "not_media"
+        | "not_a_link"
+        | "unsupported_scheme"
+        | "site_refused"
+        | "copy_protected";
       readonly params: object;
     };
 
@@ -2190,6 +2195,15 @@ const isWords = (text: string) => {
     !t.split(/\s+/).some(isAddress)
   );
 };
+
+// The music service a link leads to that serves its songs with copy
+// protection alone, by its name, so nothing is asked of it.
+const protectedService = (link: string): string | undefined =>
+  /^(?:https?:\/\/(?:open\.spotify\.com|play\.spotify\.com|spotify\.link)(?:[/?#]|$)|spotify:(?:track|album|artist|playlist|user|show|episode):\S)/i.test(
+    link.trim(),
+  )
+    ? "Spotify"
+    : undefined;
 
 // What one core reads from its rules: Sites' own lookups and the ones
 // `SiteRules` lets other modules make.
@@ -12408,9 +12422,13 @@ export const makeSites = Effect.fn(function* (deps: {
     // The rules this core goes by (`siteRules`).
     rules: deps.rules,
     // An input's link as an add and a plan read it: `recognize`'s answer,
-    // except that a link at a refused site is `ignored`, `site_refused`.
+    // except that a link at a refused site is `ignored`, `site_refused`, and
+    // so is one of a music service nobody can download from, `copy_protected`.
     asInput: (link: string): Recognized => {
       const r = recognize(link);
+      const service = protectedService(r._tag === "link" ? r.cleaned : link);
+      if (service !== undefined)
+        return { _tag: "ignored", code: "copy_protected", params: { service } };
       return r._tag === "link" && refused(r.cleaned)
         ? { _tag: "ignored", code: "site_refused", params: { site: r.site } }
         : r;

@@ -2641,13 +2641,6 @@
       "point1": "Use um modelo no seu computador ou um modelo on-line com sua própria chave",
       "point2": "O resumo fica guardado junto com o download"
     },
-    "musicServices": {
-      "name": "Serviços de música",
-      "heading": "Baixe do YouTube as músicas das suas playlists do Spotify",
-      "body": "Cole o link de uma faixa, um álbum ou uma playlist do Spotify, do Apple Music ou do Deezer, e o Arroxy encontra cada música no YouTube e a salva com as tags do serviço de música.",
-      "point1": "Título, artista, capa e números das faixas vêm do serviço de música",
-      "point2": "Cada música mostra o que foi encontrado para ela no YouTube, e você pode corrigir uma correspondência errada"
-    },
     "themes": {
       "name": "Seus próprios temas",
       "heading": "Crie o seu ou adicione um a partir de um arquivo",

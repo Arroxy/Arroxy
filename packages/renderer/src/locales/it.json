@@ -2641,13 +2641,6 @@
       "point1": "Usa un modello sul tuo computer, o uno online con la tua chiave API",
       "point2": "Il riassunto viene conservato insieme al download"
     },
-    "musicServices": {
-      "name": "Servizi musicali",
-      "heading": "Scarica da YouTube i brani delle tue playlist di Spotify",
-      "body": "Incolla il link di un brano, un album o una playlist di Spotify, Apple Music o Deezer. Arroxy trova ogni brano su YouTube e lo salva con i tag del servizio musicale.",
-      "point1": "Titolo, artista, copertina e numero di traccia arrivano dal servizio musicale",
-      "point2": "Per ogni brano vedi il risultato di YouTube abbinato, così puoi correggere un abbinamento sbagliato"
-    },
     "themes": {
       "name": "I tuoi temi",
       "heading": "Crea il tuo tema o aggiungine uno da un file",

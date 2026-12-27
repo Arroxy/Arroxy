@@ -2641,13 +2641,6 @@
       "point1": "Bilgisayarınızdaki bir modeli veya kendi API anahtarınızla çevrimiçi bir modeli kullanın",
       "point2": "Özet, indirmeyle birlikte saklanır"
     },
-    "musicServices": {
-      "name": "Müzik servisleri",
-      "heading": "Spotify oynatma listelerinizdeki şarkıları YouTube'dan indirin",
-      "body": "Spotify, Apple Music veya Deezer'dan bir şarkı, albüm ya da oynatma listesi bağlantısı yapıştırın; Arroxy her şarkıyı YouTube'da bulur ve müzik servisindeki etiketlerle kaydeder.",
-      "point1": "Şarkı adı, sanatçı, kapak ve şarkı numarası müzik servisinden alınır",
-      "point2": "Her şarkının neyle eşleştirildiği görünür; yanlış eşleşmeyi düzeltebilirsiniz"
-    },
     "themes": {
       "name": "Kendi temalarınız",
       "heading": "Kendi temanızı oluşturun veya dosyadan bir tema ekleyin",

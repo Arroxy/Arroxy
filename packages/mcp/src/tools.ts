@@ -9,8 +9,11 @@
 // part of that would delete something that can't come back, a remake of a
 // downloaded file in place included (ARCHITECTURE.md, Agents).
 
+import * as fs from "node:fs";
 import { forGoodOf } from "@arroxy/client/forGood";
 import { type Names, names, namesQuery, noNames } from "@arroxy/client/names";
+import { songsIn } from "@arroxy/client/song-list";
+import { SEARCH_WORDS_MAX } from "@arroxy/contract/values";
 import { readSchema, type SchemaView } from "@arroxy/client/schema";
 import { decodeStrict, forward } from "@arroxy/contract/decode";
 import { catalog } from "@arroxy/contract/codes";
@@ -131,7 +134,7 @@ const JOBS = [
   "See what a link holds, its title and a list's size, without downloading it: write plan's look_up action, wait on its add, then get its task. The look-up is this session's: a second replaces it, and it goes when the session ends.",
   `Download a link or a playlist: add ${ADD_EXAMPLE}. ${FOLLOW}`,
   `Download a list's first N, or all of it: add ${FIRST_N_EXAMPLE}, then wait as above; howMany takes a number or all; under all, a list no one has seen yet keeps at most 1,000, and its task then offers take_rest, which asks the person past that. For a link that doesn't say whether it is a list (plan's names: unsaid), howMany 1 takes just one item. A paste's Download, its add's accept action, takes it in its howMany slot.`,
-  `Find a video or song by its name: add ${SEARCH_EXAMPLE}, then wait as above: it takes the top result. choices {"entries":"ask"} lists the results as its task's question instead, to pick from, and howMany takes more of them. Its on names the site, by a key plan's searches lists. For a list of names, one input each with match {}: each takes the one result that fits its name, and a check_match notice says what to look at where none does.`,
+  `Find a video or song by its name: add ${SEARCH_EXAMPLE}, then wait as above: it takes the top result. choices {"entries":"ask"} lists the results as its task's question instead, to pick from, and howMany takes more of them. Its on names the site, by a key plan's searches lists. For a list of names, one input each with match {}: each takes the one result that fits its name, and a check_match notice says what to look at where none does. For a song list saved as a file, such as a Spotify playlist saved with Exportify, add's songs in place of inputs.`,
   "Answer what a download asks: get its task, then write the question's answer action with its slots filled.",
   "Find out why something is stuck or failed: find tasks, or get one task.",
   "Fix what holds many downloads at once: get the queue and read its troubles, each a hold or failure about one site, tool or folder with how many it holds; find a trouble's of, then write the fix action that set offers, which reaches every download in it. Retry all failed is the queue's own retry action.",
@@ -498,6 +501,70 @@ const wait: Tool = {
 
 // ---- the writes
 
+// `add`'s schema, with `songs`, which this adapter reads and the contract has
+// no field for.
+const withSongs = (o: Parameters<typeof shallow>[1]) => {
+  const schema = shallow("add", o);
+  return {
+    ...schema,
+    properties: {
+      ...(schema["properties"] as Obj),
+      songs: {
+        type: "object",
+        description:
+          "In place of inputs, a song list saved as a file on this computer, such as a Spotify playlist saved with Exportify, the ZIP of all of them, or a table with columns named Title and Artist: each song is searched for by name, as an input with match is. on names the site, by a key plan's searches lists.",
+        properties: { file: { type: "string" }, on: { type: "string" } },
+        required: ["file"],
+      },
+    },
+  };
+};
+/**
+ * `args` with the songs of its `songs.file` as inputs, and what the answer
+ * tells of those left out: how many are longer than a search takes, and which
+ * of a ZIP's tables gave none.  Only what can be nothing but songs is
+ * read, a table with titles and artists or Spotify's data: its words go to a
+ * site, and an agent may be told by a page to send it something private.
+ */
+const songsRead = (args: Obj): { readonly payload: Obj; readonly told: Obj } => {
+  const { songs, ...own } = args;
+  if (songs === undefined) return { payload: args, told: {} };
+  if (own["inputs"] !== undefined) throw new Bad("give inputs or songs, not both");
+  const { file, on } = object(songs, "songs");
+  if (typeof file !== "string" || !/\.(?:csv|tsv|json|zip)$/i.test(file))
+    throw new Bad("songs.file must be the path of a .csv, .tsv, .json or .zip file");
+  let read;
+  try {
+    read = songsIn(file, new Uint8Array(fs.readFileSync(file)));
+  } catch {
+    throw new Bad(`can't read ${file}`);
+  }
+  if (!("lists" in read) || read.by !== "songs")
+    throw new Bad(
+      "lacks" in read && read.lacks === "saving"
+        ? `can't read ${file} as it is: it has to be saved as CSV UTF-8`
+        : `no song list in ${file}: it needs a column named Title or Song and one named Artist`,
+    );
+  const names = new Map(read.lists.flatMap((l) => l.songs).map((s) => [s.words, s]));
+  const fit = [...names.values()].filter((s) => [...s.words].length <= SEARCH_WORDS_MAX);
+  if (fit.length === 0) throw new Bad(`every song in ${file} is too long to search for`);
+  return {
+    payload: {
+      ...own,
+      inputs: fit.map(({ words, length }) => ({
+        _tag: "search",
+        words,
+        ...(on === undefined ? {} : { on }),
+        match: length === undefined ? {} : { length },
+      })),
+    },
+    told: {
+      ...(fit.length === names.size ? {} : { songsTooLong: names.size - fit.length }),
+      ...(read.unread === undefined ? {} : { filesWithoutSongs: read.unread }),
+    },
+  };
+};
+
 const add: Tool = {
   name: "add",
   description: `Download links: add one or more links, a playlist or channel, or words to search a site for ({"_tag":"search","words":"…"}, with on for another site than the person's own), to Arroxy's queue. A key is required, so a retried call never adds twice. ${FOLLOW} A big add answers its first tasks, and made.of lists all of them through find. An action on a downloaded file (a result's trim, extract audio, convert) is an add too: one that would change the file itself, sending the old one to the OS trash, is refused would_delete: send that action's call through delete.`,
@@ -507,7 +574,7 @@ const add: Tool = {
     idempotentHint: true,
     openWorldHint: true,
   },
-  inputSchema: shallow("add", {
+  inputSchema: withSongs({
     required: ["key"],
     omit: ["noDelete", "serverOk"],
     say: {
@@ -526,9 +593,11 @@ const add: Tool = {
       limit !== undefined && typeof limit !== "number"
         ? {}
         : { page: { limit: limit === undefined ? PAGE : Math.min(limit, 50) } };
-    return withServers({ ...args, noDelete: true, ...page }, host, (p) =>
-      answer(core, "add", p, host.signal),
-    );
+    const { payload, told } = songsRead(args);
+    return withServers({ ...payload, noDelete: true, ...page }, host, async (p) => ({
+      ...(await answer(core, "add", p, host.signal)),
+      ...told,
+    }));
   },
 };
 

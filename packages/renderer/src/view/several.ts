@@ -8,6 +8,9 @@
 // screen.
 import { linksFoundIn } from "@arroxy/client/links";
 import { NAMES_AT_ONCE, namesIn, type PastedName } from "@arroxy/client/pasted-names";
+import { type SongList, songsIn, stemOf, unzipped } from "@arroxy/client/song-list";
+import { textOf } from "@arroxy/client/text-file";
+import { hostOf as hostOfLink } from "@arroxy/contract/order";
 import { SEARCH_WORDS_MAX } from "@arroxy/contract/values";
 import type { Plan } from "@/store";
 
@@ -20,8 +23,15 @@ type InputPlan = NonNullable<Plan["inputs"]>[number];
 export type SeveralFile = {
   readonly name: string;
   readonly links: ReadonlyArray<string>;
-  /** The names in a plain text file with no link in it. */
+  /** The names in a song list, or in a plain text file with no link in it. */
   readonly names?: ReadonlyArray<PastedName>;
+  /** The names are a song list's, not lines taken for names. */
+  readonly listed?: true;
+  /** The file it was in, where it is one of that file's lists or tables, and its own name there. */
+  readonly from?: string;
+  readonly list?: string;
+  /** What a file with neither would need to give names (`SongFile`). */
+  readonly lacks?: "columns" | "unpacking" | "saving";
   readonly unread?: true;
 };
 
@@ -35,43 +45,99 @@ export type SeveralDraft = {
 
 export const emptyDraft: SeveralDraft = { text: "", files: [], turned: {} };
 
-/**
- * Each file's links, as `linksFoundIn` reads a text file, a CSV, a page or a bookmarks export, or
- * a plain text file's names where it holds no link;
- * none for one that can't be read, such as a dropped folder, which costs the others nothing.
- */
-export const readFiles = (files: ReadonlyArray<File>): Promise<ReadonlyArray<SeveralFile>> =>
-  Promise.all(
-    files.map((f) =>
-      f.text().then(
-        (text): SeveralFile => {
-          const links = linksFoundIn(text);
-          const plain = f.type === "text/plain" || /\.txt$/i.test(f.name);
-          return {
-            name: f.name,
-            links,
-            ...(plain && links.length === 0 ? { names: namesIn(text) } : {}),
-          };
-        },
-        (): SeveralFile => ({ name: f.name, links: [], unread: true }),
-      ),
-    ),
-  );
+// A song list's own links, to its songs at Spotify, are nothing to download,
+// and their pictures there never are.
+const ofSpotify = (link: string) => /^(?:.+\.)?spotify\.com$/.test(hostOfLink(link) ?? "");
+const pictureOfSpotify = (link: string) =>
+  /^(?:.+\.)?(?:scdn\.co|spotifycdn\.com)$/.test(hostOfLink(link) ?? "");
+// The files a list of songs may be: a page or a stream's list of parts is none.
+const mayList = (f: File) =>
+  f.type === "text/plain" || /\.(?:txt|csv|tsv|json|zip|xlsx?|xlsm|ods|numbers)$/i.test(f.name);
+
+// What one file, never a ZIP, holds: `list`, the name of a list in it that has one.
+type Held = Omit<SeveralFile, "name" | "from">;
+const heldIn = (file: string, bytes: Uint8Array, lists: boolean): ReadonlyArray<Held> => {
+  const found = linksFoundIn(textOf(bytes)).filter((l) => !pictureOfSpotify(l));
+  const linked = [{ links: found }];
+  if (!lists) return linked;
+  const links = found.filter((l) => !ofSpotify(l));
+  const read = songsIn(file, bytes);
+  if (!("lists" in read)) {
+    // Links read the same in any old letters, but not in a file of no letters.
+    const kept = read.lacks === "columns" ? found : bytes.includes(0) ? [] : links;
+    return read.lacks === undefined || kept.length > 0
+      ? linked
+      : [{ links: [], lacks: read.lacks }];
+  }
+  if (read.by === "lines")
+    return found.length > 0 ? linked : [{ links: [], names: read.lists[0]!.songs }];
+  // Titles beside a link each, as a table of videos has: the links are what it lists.
+  const songs = read.lists.reduce((n, l) => n + l.songs.length, 0);
+  if (links.length >= songs / 2) return linked;
+  return read.lists.map(({ name, songs: names }: SongList, i) => ({
+    ...(name === undefined ? {} : { list: name }),
+    links: i === 0 ? links : [],
+    names,
+    listed: true,
+  }));
+};
+const readOne = (f: File, bytes: Uint8Array): ReadonlyArray<SeveralFile> => {
+  const inside = mayList(f) ? unzipped(f.name, bytes) : undefined;
+  const held: ReadonlyArray<Held> =
+    inside === undefined
+      ? heldIn(f.name, bytes, mayList(f))
+      : inside.flatMap((i) =>
+          heldIn(i.file, i.bytes, true)
+            .filter((h) => h.links.length > 0 || h.names !== undefined || h.lacks !== undefined)
+            .map((h) => ({ list: h.names === undefined ? i.file : stemOf(i.file), ...h })),
+        );
+  if (inside !== undefined && held.every((h) => h.lacks !== undefined))
+    return [{ name: f.name, links: [], lacks: "unpacking" }];
+  // Two playlists may have one name, and each is a file of its own here.
+  const taken = new Set<string>();
+  return held.map(({ list, ...h }) => {
+    if (list === undefined) return { name: f.name, ...h };
+    let own = list;
+    for (let n = 2; taken.has(own); n++) own = `${list} ${n}`;
+    taken.add(own);
+    return { name: `${own} (${f.name})`, from: f.name, list: own, ...h };
+  });
+};
 
 /**
- * The draft with these files opened; a file opened again under its name takes its place, one that
- * can't be read keeping the links found in it before.
+ * What each file holds: its links, as `linksFoundIn` reads a text file, a CSV, a page or a
+ * bookmarks export; or its songs by name (song-list.ts), each of its lists, and each table in a
+ * ZIP, as a file of its own; none for one that can't be read, such as a dropped folder, which
+ * costs the others nothing.
+ */
+export const readFiles = async (files: ReadonlyArray<File>): Promise<ReadonlyArray<SeveralFile>> =>
+  (
+    await Promise.all(
+      files.map((f) =>
+        f.arrayBuffer().then(
+          (b) => readOne(f, new Uint8Array(b)),
+          (): ReadonlyArray<SeveralFile> => [{ name: f.name, links: [], unread: true }],
+        ),
+      ),
+    )
+  ).flat();
+
+/**
+ * The draft with these files opened; a file opened again takes the place of all it held before,
+ * and one that can't be read again keeps it.
  */
 export const withFiles = (d: SeveralDraft, read: ReadonlyArray<SeveralFile>): SeveralDraft => {
-  const names = new Set(read.map((f) => f.name));
-  const before = new Map(d.files.map((f) => [f.name, f]));
+  const sourceOf = (f: SeveralFile) => f.from ?? f.name;
+  const had = new Set(d.files.map(sourceOf));
+  const unread = new Set(read.filter((f) => f.unread && had.has(f.name)).map((f) => f.name));
+  const again = new Set(read.map(sourceOf).filter((s) => !unread.has(s)));
   return {
     ...d,
     files: [
-      ...d.files.filter((f) => !names.has(f.name)),
-      ...read.map((f) =>
-        f.unread && !f.links.length ? { ...f, ...before.get(f.name), unread: true as const } : f,
-      ),
+      ...d.files
+        .filter((f) => !again.has(sourceOf(f)))
+        .map((f) => (unread.has(sourceOf(f)) ? { ...f, unread: true as const } : f)),
+      ...read.filter((f) => !unread.has(f.name)),
     ],
   };
 };
@@ -83,6 +149,8 @@ export type Found = {
   readonly typed: number;
   /** The lines with no link, each a name to search for, once: the box's, then each file's. */
   readonly names: ReadonlyArray<PastedName>;
+  /** The words of those a song list gives, which are songs whatever they read like. */
+  readonly listed: ReadonlySet<string>;
   /** How many more such lines are longer than a search takes. */
   readonly tooLong: number;
 };
@@ -94,17 +162,23 @@ export const foundIn = (d: SeveralDraft): Found => {
     [...namesIn(d.text), ...d.files.flatMap((f) => f.names ?? [])].map((n) => [n.words, n]),
   );
   const names = [...byWords.values()].filter((n) => [...n.words].length <= SEARCH_WORDS_MAX);
-  return { links, typed: typed.length, names, tooLong: byWords.size - names.length };
+  const listed = new Set(
+    d.files.flatMap((f) => (f.listed ? (f.names ?? []).map((n) => n.words) : [])),
+  );
+  return { links, typed: typed.length, names, listed, tooLong: byWords.size - names.length };
 };
 
 /** Past this many words, a line is a sentence more often than a name. */
 const NAME_WORDS = 12;
 /**
- * Whether a name is ticked: as the person turned it, else where the draft holds no link at all,
- * since the lines around links are mostly a note's or an email's, and none that reads as a sentence.
+ * Whether a name is ticked: as the person turned it, else a song list's, and a line where the
+ * draft holds no link at all, since the lines around links are mostly a note's or an email's, and
+ * none that reads as a sentence.
  */
 export const nameTicked = (d: SeveralDraft, found: Found, n: PastedName) =>
-  d.turned[n.words] ?? (found.links.length === 0 && n.words.split(" ").length <= NAME_WORDS);
+  d.turned[n.words] ??
+  (found.listed.has(n.words) ||
+    (found.links.length === 0 && n.words.split(" ").length <= NAME_WORDS));
 
 /** The names Look up sends, the first ticked ones, and those past what one look-up takes. */
 export const tickedNames = (d: SeveralDraft, found: Found) => {
@@ -133,6 +207,9 @@ export type SiteGroup = {
 // A link no known site claims, which the light plan gives the generic site
 // of its host, or one that names no site at all.
 export const isOther = (ip: InputPlan) => ip.site === undefined || ip.unclaimed === true;
+
+/** A link of a music service nobody can download from, which is told of but never asked for. */
+export const isProtected = (ip: InputPlan) => ip.ignored?.code === "copy_protected";
 
 const hostOf = (link: string, ip: InputPlan) => {
   if (ip.site !== undefined) return ip.site;
@@ -163,7 +240,7 @@ export const reachOf = <A>(rows: ReadonlyArray<A>, had: (row: A) => boolean) => 
  * it or the person has it. One they have and tick downloads again.
  */
 export const tickedOf = (d: SeveralDraft, link: string, ip: InputPlan) =>
-  d.turned[link] ?? !(isOther(ip) || isHad(ip));
+  !isProtected(ip) && (d.turned[link] ?? !(isOther(ip) || isHad(ip)));
 
 /** The light plan's answer for each link it has planned, by the link as sent. */
 export type SitePlans = ReadonlyMap<string, InputPlan>;
@@ -171,7 +248,7 @@ export type SitePlans = ReadonlyMap<string, InputPlan>;
 /**
  * The found links grouped by site: each known site's group, most links
  * first, then the other sites' group last. A link the light plan hasn't
- * answered for yet is in no group (`unsorted`).
+ * answered for yet is in no group (`unsorted`), nor is one of a music service (`isProtected`).
  */
 export const groupsOf = (
   d: SeveralDraft,
@@ -181,7 +258,7 @@ export const groupsOf = (
   const by = new Map<string, { links: Array<string>; hosts: Set<string>; ticked: number }>();
   for (const link of links) {
     const ip = plans.get(link);
-    if (ip === undefined) continue;
+    if (ip === undefined || isProtected(ip)) continue;
     const key = isOther(ip) ? otherSites : ip.site!;
     const g = by.get(key) ?? { links: [], hosts: new Set(), ticked: 0 };
     g.links.push(link);

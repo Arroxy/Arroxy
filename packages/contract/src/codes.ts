@@ -3084,6 +3084,12 @@ export const ignored = {
   not_a_link: c("site", "Not a link"),
   not_searchable: c("site", "Arroxy can't search {search}", { search: OwnText }),
   unsupported_scheme: c("site", "Arroxy doesn't open {scheme} links", { scheme: OwnText }),
+  // A music service whose songs no downloader can have, so nothing is asked of it.
+  copy_protected: c(
+    "site",
+    "{service} serves this only with copy protection, which Arroxy can't download. Save a playlist as a file, and Arroxy looks for its songs on other sites",
+    { service: OwnText },
+  ),
   local_unreachable: c("folder", "The core can't reach this file", { path: PathText }),
   // A site Arroxy's manifest refuses; no reason given.
   site_refused: c("site", "Arroxy doesn't download from {site}", site),

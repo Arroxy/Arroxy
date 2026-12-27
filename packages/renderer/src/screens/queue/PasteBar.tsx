@@ -42,6 +42,7 @@ import {
   ClipboardList,
   ClipboardPaste,
   Download,
+  FileUp,
   Link as LinkIcon,
   ListChecks,
   ListVideo,
@@ -1491,6 +1492,15 @@ function Panel({
         >
           <Said said={typedOne} show={show} />
         </p>
+      ) : null}
+      {/* What works in its place: Several links takes a playlist saved as a file. */}
+      {typedOne?._tag === "notTaken" &&
+      typedOne.why?.code === "copy_protected" &&
+      side.shows !== "several" ? (
+        <Button size="xs" variant="outline" className="mx-1 self-start" onClick={onSeveral}>
+          <FileUp aria-hidden />
+          {x.t("add.importSongs")}
+        </Button>
       ) : null}
       {words !== undefined && !searches ? (
         <p className="px-1 text-sm text-muted-foreground" role="status">

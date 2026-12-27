@@ -1,4 +1,4 @@
-<!-- Translated from README.md at cec012a148fd4216d166ae68825bdba309a75ed4. -->
+<!-- Translated from README.md at 10b2796c880356416f5721e5dda1ca8ed8ecabc1. -->
 
 <div align="center">
 
@@ -191,6 +191,7 @@
 
 - **登录一次**，就能下载你的账号能看到的内容，例如私享视频。登录状态可以取自你在用的浏览器、Cookie 文件或“探索”。下载量大的账号可能会被网站限制或封禁，所以用备用账号登录更稳妥。
 - **什么文件都能保存**。粘贴直接指向镜像文件、应用、压缩包或文档的链接，Arroxy 就会原样保存，并保留原来的文件名。如果链接中途失效，已下载的部分会保留：给它同一文件的新链接，就会从中断处继续；如果网站不支持续传，则会重新开始。
+- **按名称搜索，或一次粘贴一整份名称清单**。在粘贴链接的地方输入你想找的内容，Arroxy 就会在 YouTube、YouTube Music、SoundCloud、X 或 Bluesky 上搜索，并列出结果供你挑选。也可以粘贴歌曲或视频的名称，每行一个，或者打开存成文件的歌单，例如用 [Exportify](https://github.com/watsonbox/exportify) 保存的 Spotify 播放列表。Arroxy 会在 YouTube 或其他网站上逐一查找，标出需要你核对的结果；找错了的，可以在开始下载之前换掉。
 - **一切由你掌控**。下载可以暂停、继续和重试。需要你做决定时，它会先询问，再等你回答。
 - **在命令行中使用**，也可以写进脚本，或在 AI 智能体的终端里运行，下载和选项都与应用中的一样。
 
@@ -779,7 +780,7 @@ Arroxy 没有账号系统，你的下载、预设和登录都保存在你自己�
 
 ## <a id="terms"></a>📜 使用条款
 
-Arroxy 会下载你指定的内容。你需要对自己下载的内容负责，并遵守各网站的条款和你所在地的法律。Arroxy 基于 [yt-dlp](https://github.com/yt-dlp/yt-dlp)、[gallery-dl](https://github.com/mikf/gallery-dl) 和 [FFmpeg](https://ffmpeg.org) 构建。
+Arroxy 会下载你指定的内容。你需要对自己下载的内容负责，并遵守各网站的条款和你所在地的法律。Arroxy 基于 [yt-dlp](https://github.com/yt-dlp/yt-dlp)、[gallery-dl](https://github.com/mikf/gallery-dl) 和 [FFmpeg](https://ffmpeg.org) 构建。Arroxy 参考了 [spotDL](https://github.com/spotDL/spotify-downloader) 的思路来匹配列表中的名称和视频，但没有使用它的任何代码。
 
 ## <a id="licence"></a>⚖ 许可证
 

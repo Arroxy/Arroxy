@@ -1,6 +1,7 @@
 // Several links before Look up: the links a draft holds, grouped by the
 // site the core's light plan says claims each, and which of them Look up
 // sends. The links no known site claims start unticked, and so do those you have.
+import { zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import type { Plan } from "../src/store.ts";
 import {
@@ -8,6 +9,7 @@ import {
   foundIn,
   groupsOf,
   otherSites,
+  readFiles,
   type SeveralDraft,
   type SitePlans,
   tickedAgain,
@@ -16,6 +18,7 @@ import {
   turn,
   unsorted,
   wantsSeveral,
+  withFiles,
 } from "../src/view/several.ts";
 
 type InputPlan = NonNullable<Plan["inputs"]>[number];
@@ -49,6 +52,7 @@ describe("Several links", () => {
       links: [yt(1), yt(2), bc(1), bc(2), "https://example.org/page/17"],
       typed: 3,
       names: [{ words: "Notes from Tuesday:" }],
+      listed: new Set(),
       tooLong: 0,
     });
     expect(tickedNames(emptyDraft, found).names).toEqual([]);
@@ -57,6 +61,100 @@ describe("Several links", () => {
     const words = (d: SeveralDraft) => tickedNames(d, foundIn(d)).names.map((n) => n.words);
     expect(words(list)).toEqual(["Paper Moon", "Glass River"]);
     expect(words(turn(list, ["Paper Moon"], false))).toEqual(["Glass River"]);
+  });
+
+  it("opens a song list as its songs' names, all ticked, not as the links to Spotify beside them, each of a file's or a ZIP's lists apart, a table of other links as those, and says what one with neither lacks; opened again, it takes the place of all it held", async () => {
+    const file = (name: string, text: string) => new File([text], name);
+    const songs =
+      'Track URI,Track Name,Artist URI(s),Artist Name(s),Image\n"spotify:track:1","Paper Moon","spotify:artist:1","Ana Vale","https://i.scdn.co/image/1"\n';
+    const playlists = {
+      playlists: ["Road", "Road"].map((name) => ({
+        name,
+        items: [{ track: { trackName: "Harbour", artistName: "Bo Li", trackUri: "spotify:x" } }],
+      })),
+    };
+    const harbour = [{ words: "Bo Li - Harbour" }];
+    const long = "Symphony No. 5 in C Minor, Op. 67: I. Allegro con brio, as it was played";
+    const read = await readFiles([
+      file(
+        "road.csv",
+        `${songs}"spotify:track:2","${long}","spotify:artist:1","Bo Li",""\n"spotify:track:3","Harbour","spotify:artist:1","Bo Li","www.foorecords.com"\n`,
+      ),
+      file("Playlist1.json", JSON.stringify(playlists)),
+      file("videos.csv", `Title,Link\nPaper Moon,${yt(1)}\n`),
+      file("sales.csv", "Month,Sum\nMay,12\n"),
+      file("parts.m3u8", "#EXTM3U\n#EXTINF:9\n"),
+      // Its tables stored as they are, as Exportify's ZIP has them.
+      new File(
+        [
+          zipSync(
+            {
+              "rain.csv": new TextEncoder().encode(songs),
+              "b/rain.csv": new TextEncoder().encode(songs),
+              "videos.csv": new TextEncoder().encode(`Title,Link\nPaper Moon,${yt(2)}\n`),
+              "sales.csv": new TextEncoder().encode("Month,Sum\nMay,12\n"),
+            },
+            { level: 0 },
+          ),
+        ],
+        "all.zip",
+      ),
+      // In a computer's old letters, its links read all the same.
+      new File([new Uint8Array(Buffer.from(`M\xe4dchen ${yt(3)}\n`, "latin1"))], "old.txt"),
+    ]);
+    const road = [{ words: "Ana Vale - Paper Moon" }, { words: `Bo Li - ${long}` }, ...harbour];
+    // A link among its songs takes nothing from them, however long a title reads.
+    const links = ["https://www.foorecords.com"];
+    expect(tickedNames(emptyDraft, foundIn(withFiles(emptyDraft, read))).names).toEqual(road);
+    expect(read).toEqual([
+      { name: "road.csv", links, names: road, listed: true },
+      {
+        name: "Road (Playlist1.json)",
+        from: "Playlist1.json",
+        list: "Road",
+        links: [],
+        names: harbour,
+        listed: true,
+      },
+      {
+        name: "Road 2 (Playlist1.json)",
+        from: "Playlist1.json",
+        list: "Road 2",
+        links: [],
+        names: harbour,
+        listed: true,
+      },
+      { name: "videos.csv", links: [yt(1)] },
+      { name: "sales.csv", links: [], lacks: "columns" },
+      { name: "parts.m3u8", links: [] },
+      ...["rain", "rain 2"].map((name) => ({
+        name: `${name} (all.zip)`,
+        from: "all.zip",
+        list: name,
+        links: [],
+        names: [road[0]],
+        listed: true,
+      })),
+      { name: "videos.csv (all.zip)", from: "all.zip", list: "videos.csv", links: [yt(2)] },
+      {
+        name: "sales.csv (all.zip)",
+        from: "all.zip",
+        list: "sales.csv",
+        links: [],
+        lacks: "columns",
+      },
+      { name: "old.txt", links: [yt(3)] },
+    ]);
+    // Opened again, a file takes the place of all it held; one that can't be read keeps it.
+    const draft = withFiles(emptyDraft, read);
+    const names = (d: SeveralDraft) => d.files.map((f) => f.name);
+    const rest = names(draft).filter((n) => !n.includes("all.zip"));
+    const lost = { name: "all.zip", links: [], unread: true } as const;
+    expect(names(withFiles(draft, [lost]))).toEqual(names(draft));
+    expect(names(withFiles(draft, [{ name: "all.zip", links: [yt(4)] }]))).toEqual([
+      ...rest,
+      "all.zip",
+    ]);
   });
 
   it("keeps what the person turned, a group's ticks or one link's, and Look up sends the ticked links in the order found, never one the light plan hasn't answered for", () => {

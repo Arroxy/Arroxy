@@ -2641,13 +2641,6 @@
       "point1": "Nutzen Sie ein Modell auf Ihrem Computer oder ein Online-Modell mit Ihrem eigenen API-Schlüssel",
       "point2": "Die Zusammenfassung wird zusammen mit dem Download gespeichert"
     },
-    "musicServices": {
-      "name": "Musikdienste",
-      "heading": "Die Songs Ihrer Spotify-Playlists von YouTube herunterladen",
-      "body": "Fügen Sie den Link zu einem Titel, einem Album oder einer Playlist bei Spotify, Apple Music oder Deezer ein. Arroxy findet jeden Song auf YouTube und speichert ihn mit den Tags des Musikdienstes.",
-      "point1": "Songtitel, Interpret, Cover und Titelnummer kommen vom Musikdienst",
-      "point2": "Bei jedem Song sehen Sie, welcher YouTube-Treffer ihm zugeordnet wurde, und können eine falsche Zuordnung korrigieren"
-    },
     "themes": {
       "name": "Eigene Designs",
       "heading": "Ein Design selbst erstellen oder eines aus einer Datei hinzufügen",

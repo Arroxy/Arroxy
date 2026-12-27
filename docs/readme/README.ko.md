@@ -1,4 +1,4 @@
-<!-- Translated from README.md at cec012a148fd4216d166ae68825bdba309a75ed4. -->
+<!-- Translated from README.md at 10b2796c880356416f5721e5dda1ca8ed8ecabc1. -->
 
 <div align="center">
 
@@ -191,6 +191,7 @@ Arroxy 덕분에 시간을 아꼈다면 ⭐를 눌러 주세요. 다른 사람�
 
 - **한 번만 로그인하면** 비공개 동영상처럼 내 계정으로 볼 수 있는 것을 다운로드할 수 있습니다. 로그인은 평소 쓰는 브라우저, 쿠키 파일 또는 ‘탐색’에서 가져옵니다. 다운로드를 많이 하는 계정은 사이트에서 제한하거나 차단할 수 있으니 예비 계정으로 로그인하는 편이 안전합니다.
 - **어떤 파일이든 저장하세요.** 디스크 이미지, 앱, 압축 파일, 문서로 바로 연결되는 링크를 붙여 넣으면 Arroxy가 파일을 원래 이름으로, 있는 그대로 저장합니다. 도중에 링크가 작동하지 않게 되어도 이미 받은 부분은 그대로 유지됩니다. 같은 파일의 새 링크를 넣으면 중단된 지점부터 이어서 다운로드하고, 사이트가 이어받기를 지원하지 않으면 새 링크로 처음부터 다시 다운로드합니다.
+- **이름으로 검색하거나, 이름 목록을 통째로 붙여 넣으세요.** 링크를 넣는 곳에 찾는 것을 입력하면 Arroxy가 YouTube, YouTube Music, SoundCloud, X 또는 Bluesky에서 검색해 결과를 보여 주니, 그중에서 고르면 됩니다. 노래나 동영상 이름을 한 줄에 하나씩 붙여 넣거나, [Exportify](https://github.com/watsonbox/exportify)로 저장한 Spotify 재생목록처럼 파일로 저장해 둔 노래 목록을 열 수도 있습니다. Arroxy가 YouTube나 다른 사이트에서 하나하나 찾아 확인이 필요한 것을 표시하며, 잘못 찾은 것은 다운로드가 시작되기 전에 바꿀 수 있습니다.
 - **다운로드는 원하는 대로 조절하세요.** 다운로드를 일시 중지하거나 재개할 수 있고, 다시 시도할 수도 있습니다. 사용자 결정이 필요하면 Arroxy가 묻고 답을 기다립니다.
 - **명령줄에서도 쓸 수 있습니다.** 스크립트나 AI 에이전트의 터미널에서도 앱과 똑같은 다운로드와 옵션을 그대로 사용합니다.
 
@@ -779,7 +780,7 @@ Arroxy에는 회원 가입이 없으며 다운로드, 프로필, 로그인은 �
 
 ## <a id="terms"></a>📜 이용 조건
 
-Arroxy는 사용자가 지정한 것을 다운로드합니다. 다운로드하는 내용에 대한 책임과 각 사이트의 약관 및 거주 지역의 법률을 지킬 책임은 사용자에게 있습니다. Arroxy는 [yt-dlp](https://github.com/yt-dlp/yt-dlp), [gallery-dl](https://github.com/mikf/gallery-dl), [FFmpeg](https://ffmpeg.org)를 기반으로 만들어졌습니다.
+Arroxy는 사용자가 지정한 것을 다운로드합니다. 다운로드하는 내용에 대한 책임과 각 사이트의 약관 및 거주 지역의 법률을 지킬 책임은 사용자에게 있습니다. Arroxy는 [yt-dlp](https://github.com/yt-dlp/yt-dlp), [gallery-dl](https://github.com/mikf/gallery-dl), [FFmpeg](https://ffmpeg.org)를 기반으로 만들어졌습니다. 이름 목록에 맞는 동영상을 찾는 방식은 [spotDL](https://github.com/spotDL/spotify-downloader)의 아이디어를 참고했지만, 코드는 전혀 가져오지 않았습니다.
 
 ## <a id="licence"></a>⚖ 라이선스
 

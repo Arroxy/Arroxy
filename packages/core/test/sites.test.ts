@@ -9358,13 +9358,22 @@ it.effect(
 // What an add and a plan read of a link: one at a refused site is ignored,
 // naming the site, read without its trackers as every link is.
 it.effect(
-  "an input's link at a refused site is ignored, naming its site, read without its trackers",
+  "an input's link at a refused site is ignored, naming its site, read without its trackers, and so is one of a music service that serves only copy-protected songs, which nothing is asked of",
   () =>
     Effect.gen(function* () {
       const { sites, refusing } = yield* setup;
       refusing.patterns = ["example\\.org/drm/"];
       const ignored = { _tag: "ignored", code: "site_refused", params: { site: "example.org" } };
       expect(sites.asInput("https://example.org/drm/film")).toEqual(ignored);
+      for (const link of ["https://open.spotify.com/playlist/37i9dQZF1DX?si=1", "spotify:track:4u"])
+        expect(sites.asInput(link)).toEqual({
+          _tag: "ignored",
+          code: "copy_protected",
+          params: { service: "Spotify" },
+        });
+      // Its other pages are no songs, and words are words.
+      expect(sites.asInput("https://newsroom.spotify.com/a")).toMatchObject({ _tag: "link" });
+      expect(sites.asInput("Spotify: best of 2024")).toMatchObject({ code: "not_a_link" });
       expect(
         sites.asInput("https://www.google.com/url?q=https%3A%2F%2Fexample.org%2Fdrm%2Ffilm&sa=D"),
       ).toEqual(ignored);

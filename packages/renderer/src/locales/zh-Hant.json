@@ -2641,13 +2641,6 @@
       "point1": "可以使用您電腦上的模型，也可以透過自己的 API 金鑰使用線上模型",
       "point2": "摘要會與下載一起保留"
     },
-    "musicServices": {
-      "name": "音樂服務",
-      "heading": "從 YouTube 取得您 Spotify 播放清單中的歌曲",
-      "body": "貼上 Spotify、Apple Music 或 Deezer 的曲目、專輯或播放清單連結，Arroxy 會在 YouTube 上找到每首歌曲，並連同音樂服務提供的標籤一起儲存。",
-      "point1": "標題、演出者、封面和曲目編號都來自音樂服務",
-      "point2": "每首歌曲都會列出 YouTube 上的相符結果，如果有誤，您可以更正"
-    },
     "themes": {
       "name": "自訂佈景主題",
       "heading": "製作自己的佈景主題，或從檔案新增",

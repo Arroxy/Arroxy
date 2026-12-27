@@ -1,4 +1,4 @@
-<!-- Translated from README.md at cec012a148fd4216d166ae68825bdba309a75ed4. -->
+<!-- Translated from README.md at 10b2796c880356416f5721e5dda1ca8ed8ecabc1. -->
 
 <div align="center">
 
@@ -191,6 +191,7 @@ Dahası da var:
 
 - **Bir kez oturum açın**; özel videolar gibi hesabınızın görebildiği her şeyi indirin. Arroxy oturumu kullandığınız bir tarayıcıdan, bir çerez dosyasından veya Keşfet'ten alabilir. Siteler çok indirme yapan bir hesabı kısıtlayabilir veya yasaklayabilir; bu yüzden yedek bir hesapla oturum açmak daha güvenlidir.
 - **Dilediğiniz dosyayı kaydedin.** Doğrudan bir disk görüntüsüne, uygulamaya, arşive veya belgeye giden bir bağlantı yapıştırın; Arroxy dosyayı olduğu gibi ve kendi adıyla kaydeder. Bağlantı indirmenin ortasında çalışmaz olursa Arroxy indirdiği kısmı saklar: Aynı dosya için yeni bir bağlantı verdiğinizde Arroxy indirmeye kaldığı yerden devam eder. Site indirmeyi sürdürmeye izin vermiyorsa yeni bağlantıyla baştan başlar.
+- **Adıyla arayın ya da bir ad listesi yapıştırın.** Aradığınızı bağlantı kutusuna yazın. Arroxy YouTube, YouTube Music, SoundCloud, X veya Bluesky'da arama yapar ve sonuçları seçiminize sunar. Şarkı veya video adlarını her satıra bir tane gelecek şekilde yapıştırın. [Exportify](https://github.com/watsonbox/exportify) ile dışa aktardığınız bir Spotify oynatma listesi gibi, şarkı adlarını içeren bir dosyayı da açabilirsiniz. Arroxy her başlığın karşılığını YouTube'da veya başka bir sitede bulur, kontrol etmeniz gereken eşleşmeleri işaretler ve indirmeye başlamadan önce yanlış eşleşmeleri değiştirmenizi sağlar.
 - **Kontrol sizde olsun.** İndirmeleri duraklatın, devam ettirin, yeniden deneyin. Karar vermeniz gerektiğinde Arroxy sorar ve yanıtınızı bekler.
 - **Komut satırından kullanın**: bir betikten veya yapay zekâ ajanının terminalinden, uygulamadakiyle aynı indirmeler ve aynı seçeneklerle.
 
@@ -779,7 +780,7 @@ Bağış isteğe bağlıdır; bkz. [DONATE.md](../../DONATE.md).
 
 ## <a id="terms"></a>📜 Koşullar
 
-Arroxy, ona gösterdiğiniz şeyi indirir. İndirdiklerinizden, her sitenin koşullarına ve yaşadığınız yerin yasalarına uymaktan siz sorumlusunuz. Arroxy; [yt-dlp](https://github.com/yt-dlp/yt-dlp), [gallery-dl](https://github.com/mikf/gallery-dl) ve [FFmpeg](https://ffmpeg.org) üzerine kuruludur.
+Arroxy, ona gösterdiğiniz şeyi indirir. İndirdiklerinizden, her sitenin koşullarına ve yaşadığınız yerin yasalarına uymaktan siz sorumlusunuz. Arroxy; [yt-dlp](https://github.com/yt-dlp/yt-dlp), [gallery-dl](https://github.com/mikf/gallery-dl) ve [FFmpeg](https://ffmpeg.org) üzerine kuruludur. Bir listedeki adları videolarla eşleştirme yöntemi [spotDL](https://github.com/spotDL/spotify-downloader) projesindeki fikirlerden yararlanır, ancak projenin kodunu kullanmaz.
 
 ## <a id="licence"></a>⚖ Lisans
 

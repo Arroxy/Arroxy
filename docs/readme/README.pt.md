@@ -1,4 +1,4 @@
-<!-- Translated from README.md at cec012a148fd4216d166ae68825bdba309a75ed4. -->
+<!-- Translated from README.md at 10b2796c880356416f5721e5dda1ca8ed8ecabc1. -->
 
 <div align="center">
 
@@ -191,6 +191,7 @@ E mais:
 
 - **Faça login uma vez** para baixar o que a sua conta pode ver, como vídeos privados. O Arroxy pode usar o login de um navegador seu, de um arquivo de cookies ou do Explorar. Um site pode limitar ou banir uma conta que baixa muito, então é mais seguro usar uma conta reserva.
 - **Salve qualquer arquivo.** Cole um link que leva direto a uma imagem de disco, um aplicativo, um arquivo compactado ou um documento, e o Arroxy o salva como ele é, com o próprio nome. Se o link parar de funcionar no meio do download, o Arroxy guarda o que já tem: dê ao Arroxy um novo link para o mesmo arquivo. Ele retoma o download de onde parou. Se o site não permitir retomar, o Arroxy recomeça com o novo link.
+- **Pesquise pelo nome ou cole uma lista inteira de nomes.** Digite o que você procura na caixa do link. O Arroxy pesquisa no YouTube, no YouTube Music, no SoundCloud, no X ou no Bluesky e mostra os resultados para você escolher. Cole os títulos das músicas ou dos vídeos, um por linha. Você também pode abrir um arquivo com uma lista de músicas, como uma playlist do Spotify exportada com o [Exportify](https://github.com/watsonbox/exportify). O Arroxy encontra cada título no YouTube ou em outro site, marca os resultados que vale a pena conferir e deixa você trocar os incorretos antes de baixar qualquer coisa.
 - **Você no controle.** Pause e retome downloads, ou tente de novo os que falharam. Quando um download precisa de uma decisão sua, ele pergunta e espera.
 - **Use pela linha de comando**, em um script ou no terminal de um agente de IA, com os mesmos downloads e as mesmas opções do aplicativo.
 
@@ -779,7 +780,7 @@ As doações são opcionais; veja [DONATE.md](../../DONATE.md).
 
 ## <a id="terms"></a>📜 Termos
 
-O Arroxy baixa o que você indicar. Você é responsável pelo que baixa, por seguir os termos de cada site e por cumprir as leis de onde mora. O Arroxy é feito com base no [yt-dlp](https://github.com/yt-dlp/yt-dlp), no [gallery-dl](https://github.com/mikf/gallery-dl) e no [FFmpeg](https://ffmpeg.org).
+O Arroxy baixa o que você indicar. Você é responsável pelo que baixa, por seguir os termos de cada site e por cumprir as leis de onde mora. O Arroxy é feito com base no [yt-dlp](https://github.com/yt-dlp/yt-dlp), no [gallery-dl](https://github.com/mikf/gallery-dl) e no [FFmpeg](https://ffmpeg.org). Para associar os nomes de uma lista aos vídeos correspondentes, o Arroxy se inspira em ideias do [spotDL](https://github.com/spotDL/spotify-downloader), sem usar seu código.
 
 ## <a id="licence"></a>⚖ Licença
 

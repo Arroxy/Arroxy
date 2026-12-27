@@ -64,7 +64,7 @@ export function SeveralNames({
   const s = useStore();
   const on = useId();
   const { names } = found;
-  const among = found.links.length > 0;
+  const among = found.links.length > 0 && found.listed.size === 0;
   // A text of names alone shows them; beside links they are mostly a note's lines, and wait closed.
   const [opened, setOpened] = useState<boolean>();
   const open = opened ?? !among;

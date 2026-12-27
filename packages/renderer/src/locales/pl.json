@@ -2641,13 +2641,6 @@
       "point1": "Użyj modelu na swoim komputerze albo modelu online z własnym kluczem",
       "point2": "Streszczenie jest przechowywane razem z pobranym plikiem"
     },
-    "musicServices": {
-      "name": "Serwisy muzyczne",
-      "heading": "Pobieraj z YouTube utwory ze swoich playlist Spotify",
-      "body": "Wklej link do utworu, albumu lub playlisty z serwisu Spotify, Apple Music lub Deezer, a Arroxy znajdzie każdy utwór w YouTube i zapisze go z tagami z serwisu muzycznego.",
-      "point1": "Tytuł, wykonawca, okładka i numery utworów pochodzą z serwisu muzycznego",
-      "point2": "Przy każdym utworze widać, co do niego dopasowano, więc błędne dopasowanie możesz poprawić"
-    },
     "themes": {
       "name": "Własne motywy",
       "heading": "Stwórz swój motyw lub dodaj inny z pliku",

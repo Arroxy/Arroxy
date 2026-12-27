@@ -4,6 +4,10 @@
 // process boundary, with a real core, is in the black-box suite
 // (packages/blackbox/test/mcp.test.ts).
 
+import * as fs from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
+import { zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import { ConnectError } from "@arroxy/client/session";
 import { CallFailed, type Core, failed } from "../src/core.ts";
@@ -64,6 +68,67 @@ const cancel = {
   _tag: "edit",
   batch: [{ ref: { _tag: "task", id: "t1" }, revision: "3", patch: { want: "cancelled" } }],
 };
+
+// What is in the file goes to a site as search words, and a page may tell an
+// agent to send it something private.
+it("add searches for each song of a song list's file, says how many are too long to, and sends nothing of a file that isn't songs and their artists", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-mcp-songs-"));
+  const file = (name: string, text: string) => {
+    fs.writeFileSync(path.join(dir, name), text);
+    return path.join(dir, name);
+  };
+  const table = "Title,Artist\nPaper Moon,Ana Vale\n";
+  const zip = (name: string, files: Readonly<Record<string, string>>) => {
+    const texts = Object.entries(files).map(([f, text]) => [f, new TextEncoder().encode(text)]);
+    fs.writeFileSync(path.join(dir, name), zipSync(Object.fromEntries(texts)));
+    return path.join(dir, name);
+  };
+  const { core, sent } = recording();
+  const road = file(
+    "road.csv",
+    "Title,Artist,Length\nPaper Moon,Ana Vale,3:41\n" + `${"x".repeat(300)},Bo,\n`,
+  );
+  const { result: added } = await run(
+    "add",
+    { key: "k", songs: { file: road, on: "youtube-music" } },
+    core,
+  );
+  expect(sent.map((s) => s.payload)).toEqual([
+    expect.objectContaining({
+      key: "k",
+      inputs: [
+        {
+          _tag: "search",
+          words: "Ana Vale - Paper Moon",
+          on: "youtube-music",
+          match: { length: 221_000 },
+        },
+      ],
+    }),
+  ]);
+  expect(sent[0]!.payload).not.toHaveProperty("songs");
+  expect(added.structuredContent).toMatchObject({ songsTooLong: 1 });
+  const all = zip("all.zip", { "road.csv": table, "contacts.csv": "Name,Phone\nAna,12\n" });
+  const zipped = await run("add", { key: "z", songs: { file: all } }, core);
+  expect(zipped.result.structuredContent).toMatchObject({ filesWithoutSongs: ["contacts.csv"] });
+  expect(sent.pop()!.payload).toMatchObject({
+    inputs: [{ _tag: "search", words: "Ana Vale - Paper Moon" }],
+  });
+  const secret = "TOKEN=abc";
+  for (const f of [
+    file(".env", secret),
+    file("notes.txt", secret),
+    file("lines.csv", secret),
+    file("titles.csv", "Title,Password\nBank,abc\n"),
+    file("contacts.csv", "Name,Phone\nAna,12\n"),
+    file("bands.csv", "Name,Band,Phone\nAna,3,12\n"),
+    zip("mixed.zip", { "road.csv": table, "diary.csv": "Title,By\nFire Bob,Ana\n" }),
+  ]) {
+    const { result } = await run("add", { key: "k", songs: { file: f } }, core);
+    expect(result.isError, f).toBe(true);
+  }
+  expect(sent).toHaveLength(1);
+});
 
 describe("write and delete", () => {
   // An action's slots name a need; an agent learns what each takes, such as

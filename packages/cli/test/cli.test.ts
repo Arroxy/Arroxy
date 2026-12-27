@@ -3875,7 +3875,7 @@ describe("add --search", () => {
     ]);
   });
 
-  it("adds a search for each name in --names' file, one a line, on the site --site names, with the length the list gives, and refuses names beside a link and a file with none", async () => {
+  it("adds a search for each name in --names' file, one a line or a song list's, on the site --site names, with the length the list gives, and refuses names beside a link and a file with none, saying what a table lacks", async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-cli-names-"));
     const file = (name: string, text: string) => {
       fs.writeFileSync(path.join(dir, name), text);
@@ -3909,6 +3909,14 @@ describe("add --search", () => {
     expect(await sent("--names", file("links.txt", "https://x.test/a\n"))).toEqual([
       2,
       expect.stringContaining("one name a line"),
+    ]);
+    const table = "Track Name,Artist Name(s),Duration (ms)\nPaper Moon,Ana Vale,221000\n";
+    expect(await sent("--names", file("road.csv", table))).toEqual([
+      { _tag: "search", words: "Ana Vale - Paper Moon", match: { length: 221_000 } },
+    ]);
+    expect(await sent("--names", file("sales.csv", "Month,Sum\nMay,12\n"))).toEqual([
+      2,
+      expect.stringContaining("a column named Title or Song"),
     ]);
   });
 

@@ -638,6 +638,7 @@
     "embedFacts": "A page · 1 {word, select, videos {video} tracks {track} posts {post} other {item}} (embedded from {host})",
     "pausedVideoHint": "Adds it paused; Resume starts it",
     "pausedAllHint": "They wait, paused, in Downloads",
+    "importSongs": "Import a song list",
     "noLinks": "No link found. A link starts with https://, such as https://www.youtube.com/watch?v=…",
     "pausedHint": "Adds them paused; Resume starts them",
     "with": {
@@ -837,10 +838,14 @@
     "keysHint": "{enter} looks them up; {shiftEnter} starts a new line.",
     "placeholder": "One link or name per line, or any text with links in it: notes, an email, a page you saved",
     "openFile": "Open a file…",
-    "fileTypes": ".txt, .csv, .html, bookmarks: Arroxy finds the links in it",
+    "fileTypes": ".txt, .csv, .html, bookmarks, a ZIP of song lists: Arroxy finds the links or song names in it",
     "file": "{name} · {count, plural, one {# link} other {# links}}",
     "fileUnread": "{name} · {count, plural, =0 {couldn't be read} one {couldn't be read again, # link kept} other {couldn't be read again, # links kept}}",
     "fileNames": "{name} · {count, plural, one {# name} other {# names}}",
+    "fileColumns": "{name} · no links or songs found. A song list needs a column named Title or Song",
+    "filePacked": "{name} · no song list found in this ZIP file. Unpack it, then open the files in it",
+    "fileSaving": "{name} · Arroxy can't read it as it is. Save it as CSV UTF-8, then open that file",
+    "fromSpotify": "Playlist on Spotify? {exportify} saves it as a file.",
     "dropFile": "Leave out the links from {name}",
     "dropNames": "Leave out the names from {name}",
     "found": "{count, plural, one {# link found} other {# links found}}",
@@ -2697,13 +2702,6 @@
       "body": "Arroxy writes a short summary of a video from its transcript, with the AI provider you choose.",
       "point1": "Use a model on your computer, or your own key for an online one",
       "point2": "The summary is kept with the download"
-    },
-    "musicServices": {
-      "name": "Music services",
-      "heading": "Get your Spotify playlists from YouTube",
-      "body": "Paste a track, album or playlist from Spotify, Apple Music or Deezer, and Arroxy finds each song on YouTube and saves it with the service's tags.",
-      "point1": "Title, artist, cover and track numbers come from the service",
-      "point2": "Each song shows what it was matched with, so you can fix a wrong match"
     },
     "themes": {
       "name": "Your own themes",

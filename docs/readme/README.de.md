@@ -1,4 +1,4 @@
-<!-- Translated from README.md at cec012a148fd4216d166ae68825bdba309a75ed4. -->
+<!-- Translated from README.md at 10b2796c880356416f5721e5dda1ca8ed8ecabc1. -->
 
 <div align="center">
 
@@ -191,6 +191,7 @@ Und außerdem:
 
 - **Einmal anmelden** und herunterladen, was Ihr Konto sehen darf, zum Beispiel private Videos. Arroxy kann die Anmeldung aus einem Browser übernehmen, den Sie verwenden, aus einer Cookie-Datei oder aus „Erkunden“. Eine Website kann ein Konto, das viel herunterlädt, einschränken oder sperren. Melden Sie sich deshalb besser mit einem Zweitkonto an.
 - **Beliebige Dateien speichern.** Fügen Sie einen Link ein, der direkt zu einem Disk-Image, einer App, einem Archiv oder einem Dokument führt, und Arroxy speichert die Datei unverändert und unter ihrem eigenen Namen. Funktioniert der Link mittendrin nicht mehr, behält Arroxy, was schon heruntergeladen ist: Geben Sie Arroxy einen neuen Link zur selben Datei. Damit setzt es den Download fort. Wenn die Website keine Fortsetzung erlaubt, startet Arroxy den Download mit dem neuen Link von vorn.
+- **Nach Titel suchen oder gleich eine ganze Titelliste einfügen.** Geben Sie im Linkfeld ein, was Sie suchen. Arroxy durchsucht YouTube, YouTube Music, SoundCloud, X oder Bluesky und zeigt die Treffer zur Auswahl an. Fügen Sie die Titel von Songs oder Videos ein, einen pro Zeile, oder öffnen Sie eine als Datei gespeicherte Songliste, etwa eine mit [Exportify](https://github.com/watsonbox/exportify) gespeicherte Spotify-Playlist. Arroxy findet zu jedem Titel einen Treffer auf YouTube oder einer anderen Website, markiert die Treffer, die Sie prüfen sollten, und lässt Sie falsche austauschen, bevor etwas heruntergeladen wird.
 - **Alles im Griff behalten.** Pausieren Sie Downloads, setzen Sie sie fort oder wiederholen Sie sie. Braucht ein Download eine Entscheidung von Ihnen, fragt er nach und wartet.
 - **Über die Befehlszeile verwenden**, in einem Skript oder im Terminal eines KI-Agenten, mit denselben Downloads und denselben Optionen wie in der App.
 
@@ -779,7 +780,7 @@ Spenden sind freiwillig; siehe [DONATE.md](../../DONATE.md).
 
 ## <a id="terms"></a>📜 Nutzungsbedingungen
 
-Arroxy lädt herunter, was Sie ihm vorgeben. Sie sind selbst dafür verantwortlich, was Sie herunterladen, und dafür, die Bedingungen der jeweiligen Website und die Gesetze an Ihrem Wohnort einzuhalten. Arroxy baut auf [yt-dlp](https://github.com/yt-dlp/yt-dlp), [gallery-dl](https://github.com/mikf/gallery-dl) und [FFmpeg](https://ffmpeg.org) auf.
+Arroxy lädt herunter, was Sie ihm vorgeben. Sie sind selbst dafür verantwortlich, was Sie herunterladen, und dafür, die Bedingungen der jeweiligen Website und die Gesetze an Ihrem Wohnort einzuhalten. Arroxy baut auf [yt-dlp](https://github.com/yt-dlp/yt-dlp), [gallery-dl](https://github.com/mikf/gallery-dl) und [FFmpeg](https://ffmpeg.org) auf. Die Zuordnung einer Titelliste zu Videos greift Ideen von [spotDL](https://github.com/spotDL/spotify-downloader) auf, enthält aber nichts von dessen Code.
 
 ## <a id="licence"></a>⚖ Lizenz
 
