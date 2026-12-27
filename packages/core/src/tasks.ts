@@ -18212,6 +18212,12 @@ export const makeTasks = (
   // Why each task's last rework verdict refused it, and the target it found.
   const reworkWhy = new Map<string, string>();
   const reworkTarget = new Map<string, ReworkOf>();
+  // The choices an edit not yet written says, as a remake reads them
+  // (`followedIfSaid`): a clear of the whole layer unsets each it holds.
+  const choicesSaid = (t: TaskFacts, a: AddRow, choices: Obj | null) =>
+    choices === null
+      ? Effect.map(ownLayerOf(t, a), (own) => setOver(own.layer.values ?? {}, null, {}))
+      : Effect.succeed(choices);
   // Whether a rework can run on a done task: its result's media file there
   // and unchanged, and something for it to remake once the patch's choices
   // apply; a cut asked of a result already cut is refused.
@@ -18263,6 +18269,7 @@ export const makeTasks = (
       const r = recorded ?? (found as Exclude<typeof found, { readonly _tag: "refused" }>);
       // Subtitles alone, images and documents have no pass to make them again.
       if (!passes(r.kind)) return refused("nothing");
+      const says = p.choices === undefined ? {} : yield* choicesSaid(t, a, p.choices);
       const c =
         p.choices === undefined
           ? undefined
@@ -18275,7 +18282,7 @@ export const makeTasks = (
         ...layers
       } = yield* layersOf(t, a, c === undefined ? {} : { own: c.own });
       const plan = resolve(layers, offer, knownOf(t, a));
-      const picks = ["subtitles.languages", "subtitles.tracks"].some((k) => k in (p.choices ?? {}));
+      const picks = ["subtitles.languages", "subtitles.tracks"].some((k) => k in says);
       const given = (key: string) =>
         (plan.choices[key] ?? plan.inactive?.[key]?.choice)?.value ?? null;
       const chose: ChosenSubtitles = {
@@ -18299,11 +18306,11 @@ export const makeTasks = (
         kind: r.kind,
         ...(r.codec === undefined ? {} : { codec: r.codec }),
         ...(r.frameRate === undefined ? {} : { frameRate: r.frameRate }),
-        subtitles: Object.keys(p.choices ?? {}).some(aboutSubtitles),
+        subtitles: Object.keys(says).some(aboutSubtitles),
         noSubtitles: picks
-          ? same(p.choices?.["subtitles.languages"], []) && p.choices?.["subtitles.tracks"] == null
-          : unmade?.noSubtitles === true && p.choices?.["embed.subtitles"] !== true,
-        ...("embed.showSubtitles" in (p.choices ?? {}) ||
+          ? same(says["subtitles.languages"], []) && says["subtitles.tracks"] == null
+          : unmade?.noSubtitles === true && says["embed.subtitles"] !== true,
+        ...("embed.showSubtitles" in says ||
         (last?.showsSubtitles === true && last.hash !== undefined && last.hash === hash)
           ? { showsSubtitles: true as const }
           : {}),
@@ -18358,10 +18365,11 @@ export const makeTasks = (
       const now = judgedOf(resolve(layers, parse<Offer>(t.offer), knownOf(t, a)));
       const { made, madeOwn } = (yield* library.recordOf(result))?.record ?? {};
       const read = made ?? startedLayer(t) ?? {};
+      const mine = (k: string) =>
+        now[k]?.layer === "task" || (now[k]?.layer === "add" && own.at === "add");
       const differs = (k: string) => {
         const c = now[k];
-        const mine = c?.layer === "task" || (c?.layer === "add" && own.at === "add");
-        if (!mine && madeOwn?.includes(k) !== true) return false;
+        if (!mine(k) && madeOwn?.includes(k) !== true) return false;
         const v = setTo(k, c?.value);
         if (k in read) return !same(setTo(k, read[k]), v);
         // An older core's record doesn't name every choice it read.
@@ -18375,15 +18383,16 @@ export const makeTasks = (
       const says = Object.fromEntries([
         ...Object.entries(own.layer.values ?? {}).filter(
           ([k, v]) =>
-            followedIfSaid(k) &&
+            aboutSubtitles(k) &&
             asked.includes(k) &&
             own.layer.saved?.[k] === undefined &&
             decides(k, v),
         ),
-        // Taken back, it is said as unset.
+        // Said as it reads now: as unset where it was taken back, or where the
+        // profile or your defaults it was saved to give it.
         ...asked
-          .filter((k) => k === "embed.showSubtitles" && !(k in (own.layer.values ?? {})))
-          .map((k) => [k, null]),
+          .filter((k) => k === "embed.showSubtitles")
+          .map((k) => [k, mine(k) ? (own.layer.values?.[k] ?? null) : null]),
       ]);
       const v = yield* reworkCheck(
         { rework: ["media"], ...(Object.keys(says).length === 0 ? {} : { choices: says }) },
@@ -19500,7 +19509,9 @@ export const makeTasks = (
           let answered: OwnLayers | undefined;
           let drafted: OwnLayers | undefined;
           let moved: ReadonlyArray<string> = [];
+          let says: Obj = {};
           if (p.choices !== undefined && next("choices") === "apply") {
+            says = yield* choicesSaid(t, a, p.choices);
             const c = yield* writeTaskChoices(
               t,
               a,
@@ -19540,7 +19551,7 @@ export const makeTasks = (
             // rather than offered and then refused.
             if (rework) {
               const v = yield* reworkCheck(
-                { choices: p.choices, rework: ["media"] },
+                { choices: says, rework: ["media"] },
                 t,
                 a,
                 "done",
@@ -19990,7 +20001,7 @@ export const makeTasks = (
             ...(rework
               ? {
                   rework: Object.fromEntries(
-                    Object.entries(p.choices ?? {}).filter(([k]) => followedIfSaid(k)),
+                    Object.entries(says).filter(([k]) => followedIfSaid(k)),
                   ),
                 }
               : {}),
@@ -20242,8 +20253,8 @@ export const makeTasks = (
     const fixedMoved: Array<string> = [];
     const kept = new Set<string>();
     const own: Array<Obj> = [];
-    const reworks: Array<string> = [];
-    const reworkSays: Obj = {}; // one edit's, so the same of each
+    // By what its remake says: a clear unsets what each layer held.
+    const reworks = new Map<string, { readonly says: Obj; readonly ids: Array<string> }>();
     const anew: Array<string> = [];
     const lost: Array<string> = [];
     let playback: PlaybackPaths | undefined;
@@ -20252,8 +20263,9 @@ export const makeTasks = (
     for (const [id, o] of w.outcomes) {
       if (o._tag === "skipped" && o.code === "rework_refused" && id !== "") anew.push(id);
       if (o._tag !== "skipped" && o.rework !== undefined) {
-        reworks.push(id);
-        Object.assign(reworkSays, o.rework);
+        const g = reworks.get(canon(o.rework)) ?? { says: o.rework, ids: [] };
+        g.ids.push(id);
+        reworks.set(canon(o.rework), g);
       }
       if (o._tag === "skipped") {
         skippedWhole += 1;
@@ -20335,22 +20347,26 @@ export const makeTasks = (
         ...[...agains.values()].map(({ patch, ids }) =>
           copyAgain(ids.length === 1 ? { _tag: "task", id: ids[0] } : idsRef(ids), patch),
         ),
-        ...(reworks.length === 0
+        ...(reworks.size === 0
           ? []
           : [
               (() => {
+                const remade = [...reworks.values()].flatMap((g) => g.ids);
                 const call = {
                   _tag: "edit",
-                  batch: [{ ref: idsRef(reworks), patch: reworkPatch(reworkSays) }],
+                  batch: [...reworks.values()].map((g) => ({
+                    ref: idsRef(g.ids),
+                    patch: reworkPatch(g.says),
+                  })),
                 };
                 return {
                   code: "rework",
                   params: { output: "media" },
                   message: english(actionEntry("rework"), { output: "media" }),
-                  ...(reworks.length === 1
+                  ...(remade.length === 1
                     ? {}
-                    : { reach: { count: reworks.length, of: idsRef(reworks) } }),
-                  ...deletesMarkOver(call, reworks.length),
+                    : { reach: { count: remade.length, of: idsRef(remade) } }),
+                  ...deletesMarkOver(call, remade.length),
                   call,
                 };
               })(),
@@ -27205,20 +27221,17 @@ export const makeTasks = (
             // A done task's change that rework would remake nothing of is shown
             // fixed as delivered, as the edit will report it, not as a remake;
             // one of which subtitles come, by whether those in its file change.
-            const remakes =
+            const says =
               ref["_tag"] === "task" &&
               state === "done" &&
               ctx.owns !== false &&
-              choices !== undefined &&
-              choices !== null &&
-              Object.keys(choices).some((k) => reworked(k) || picksSubtitles(k))
-                ? yield* reworkCheck(
-                    { choices, rework: ["media"] },
-                    t,
-                    a,
-                    "done",
-                    Object.keys(choices).filter((k) => reworked(k) || picksSubtitles(k)),
-                  )
+              choices !== undefined
+                ? yield* choicesSaid(t, a, choices)
+                : {};
+            const asked = Object.keys(says).filter((k) => reworked(k) || picksSubtitles(k));
+            const remakes =
+              asked.length > 0
+                ? yield* reworkCheck({ choices: says, rework: ["media"] }, t, a, "done", asked)
                 : undefined;
             const none = remakes?.verdict === "rework_refused" && remakes.why === "nothing";
             const inFile =
@@ -27233,9 +27246,9 @@ export const makeTasks = (
                 pin,
                 plan: p.plan,
                 editable: (k) =>
-                  none && reworked(k) && k in (choices ?? {})
+                  none && reworked(k) && k in says
                     ? ({ code: "fixed", params: { why: "delivered" } } satisfies Editable)
-                    : remakes !== undefined && picksSubtitles(k) && k in (choices ?? {})
+                    : remakes !== undefined && picksSubtitles(k) && k in says
                       ? ({ code: inFile ? "rework" : "at_retry" } satisfies Editable)
                       : editabilityOf(state, k, ctx),
                 step: taskStep(t),
