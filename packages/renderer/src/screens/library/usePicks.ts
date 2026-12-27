@@ -4,7 +4,7 @@
 // then acts on.
 import { useEffect, useRef, useState } from "react";
 import { useSame } from "@/lib/same";
-import { itemOfKey } from "@/view/libraryEntries";
+import { itemOfKey } from "@/view/itemKey";
 import { useItemPane } from "@/view/nav";
 import {
   all,

@@ -21,6 +21,7 @@ import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useText } from "@/i18n";
 import { type LibraryItem, useCounts, useCountsOnce, usePaged, useTextSize } from "@/store";
+import { keyOf } from "@/view/itemKey";
 import {
   type Chip,
   chipCounts,
@@ -28,7 +29,6 @@ import {
   filtered,
   inOrder,
   itemOrder,
-  keyOf,
   kinds,
   pick,
   type Picked,
@@ -186,7 +186,7 @@ function Entries({
         {items.length > 0 ? (
           <EntryGrid
             // Another pick or order is another list, read from its top.
-            key={JSON.stringify([picked, table, sort])}
+            key={JSON.stringify([picked, sort])}
             table={
               table
                 ? {

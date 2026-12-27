@@ -134,6 +134,7 @@
       "title": "{count, plural, one {Move # file to the trash?} other {Move # files to the trash?}}",
       "none": "Nothing of it can go to the trash",
       "body": "{count, plural, one {It leaves the Library too.} other {They leave the Library too.}}",
+      "bodySome": "What goes leaves the Library too.",
       "gone": "{count, plural, one {# file is no longer there.} other {# files are no longer there.}}",
       "staying": "{count, plural, one {# stays} other {# stay}}",
       "stays": "{title}: {why}",
@@ -147,10 +148,14 @@
         "held": "another playlist has it",
         "busy": "it is still downloading",
         "offline": "its drive isn't connected",
-        "unseen": "its file wasn't found, nor the folder it was in",
+        "unseen": "its file wasn't found, and Arroxy can't look into the folder it was in",
+        "folder_gone": "the folder its file was in isn't there",
         "changed": "its file changed since Arroxy made it, and the trash won't take it",
         "no_trash": "the trash takes no files from its folder",
-        "too_large": "it is too large for its drive's trash"
+        "trash_off": "its drive's trash is turned off",
+        "too_large": "it is too large for its drive's trash",
+        "long_path": "its file's path is too long for the trash",
+        "odd_name": "a name in its file's path ends in a dot or a space, which the trash can't take"
       }
     },
     "toast": {

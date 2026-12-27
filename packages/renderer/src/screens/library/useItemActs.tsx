@@ -13,7 +13,8 @@ import {
   useStoreNow,
 } from "@/store";
 import { useAct, useReveal } from "@/view/action";
-import { isList, keyOf, place, resultOf } from "@/view/libraryEntries";
+import { keyOf } from "@/view/itemKey";
+import { isList, place, resultOf } from "@/view/libraryEntries";
 import { useItemTrash } from "@/view/libraryTrash";
 import { useSame } from "@/lib/same";
 import { useGo, useItemPane } from "@/view/nav";

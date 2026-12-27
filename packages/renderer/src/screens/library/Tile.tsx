@@ -10,7 +10,8 @@ import { DropdownMenu, DropdownMenuTrigger } from "@/components/ui/dropdown-menu
 import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
 import type { LibraryItem } from "@/store";
-import { isAway, isList, keyOf } from "@/view/libraryEntries";
+import { keyOf } from "@/view/itemKey";
+import { isAway, isList } from "@/view/libraryEntries";
 import type { How } from "@/view/selection";
 import { isPlain, ListMark, Picture, SaidLine, useItemWords } from "./bits";
 import { ItemMenu } from "./ItemMenu";

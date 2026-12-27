@@ -131,14 +131,6 @@ export const chipCounts = (
   return out;
 };
 
-/** The key the window knows an item by, on a row and in a selection. */
-export const keyOf = (i: { readonly site: string; readonly id: string }) =>
-  JSON.stringify([i.site, i.id]);
-export const itemOfKey = (key: string): { readonly site: string; readonly id: string } => {
-  const [site, id] = JSON.parse(key) as [string, string];
-  return { site, id };
-};
-
 // Two entries in the order the core pages them in, those alike the newest first; one without files last by size.
 const compareItems = (sort: LibrarySort) => (a: LibraryItem, b: LibraryItem) => {
   const at = (i: LibraryItem) => Date.parse(i.library?.newest ?? "") || 0;

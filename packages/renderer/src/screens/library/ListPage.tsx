@@ -37,11 +37,11 @@ import {
   usePaged,
 } from "@/store";
 import { useActionText } from "@/view/action";
+import { keyOf } from "@/view/itemKey";
 import {
   arrivedOf,
   isAway,
   isList,
-  keyOf,
   makerOf,
   sortOf,
   type Standing,
@@ -52,7 +52,7 @@ import { type At, useGo, useItemPane } from "@/view/nav";
 import { statusOf } from "@/view/task";
 import { Picture, useItemWords } from "./bits";
 import { ItemMenu } from "./ItemMenu";
-import { enter, useFileKeys } from "./keys";
+import { enter, useFileKeys, useFocusBack } from "./keys";
 import { useTyped } from "./LibraryScreen";
 import { PickedBar, PickedMenu } from "./PickedBar";
 import { type ItemActs, useItemActs } from "./useItemActs";
@@ -86,6 +86,7 @@ export function ListPage({ list }: { list: NonNullable<At["list"]> }) {
     () => entries.map((e) => ({ key: keyOf(e.leadsTo), ids: [keyOf(e.leadsTo)] })),
     [entries],
   );
+  const shown = useMemo(() => new Map(entries.map((e) => [keyOf(e.leadsTo), e])), [entries]);
   const picks = usePicks(rows, { complete: page !== undefined && more === undefined, more });
   const { acts, dialog } = useItemActs(picks.drop);
   // Read, and nothing of it in the Library, as after its trash: there is no page to show.
@@ -167,13 +168,14 @@ export function ListPage({ list }: { list: NonNullable<At["list"]> }) {
         ) : item ? (
           <>
             <ListHead item={item} only={only} onOnly={setOnly} text={text} />
-            {picks.bulk ? <Several picks={picks} acts={acts} /> : null}
+            {picks.bulk ? <Several picks={picks} acts={acts} shown={shown} /> : null}
             {entries.length > 0 ? (
               <EntryRows
                 // Another set starts from its top.
                 key={`${only} ${text}`}
                 list={item}
                 entries={entries}
+                shown={shown}
                 rows={rows}
                 acts={acts}
                 picks={picks}
@@ -286,27 +288,48 @@ function ListHead({
 }
 
 /** The bar for several picked, whose records are read for what each offers. */
-function Several({ picks, acts }: { picks: Picks; acts: ItemActs }) {
-  const items = useActedOn(picks.items);
+function Several({ picks, acts, shown }: { picks: Picks; acts: ItemActs; shown: Shown }) {
+  const { of, hidden } = shownOf(picks, shown);
+  const items = useActedOn(of, shown);
   return (
     <div className={cn("pb-2", column)}>
       <PickedBar
         items={items ?? []}
         busy={items === undefined}
         count={picks.sel.picked.size}
+        hidden={hidden}
         acts={acts}
         onDrop={picks.drop}
       />
     </div>
   );
 }
-function SeveralMenu({ picks, acts, place }: { picks: Picks; acts: ItemActs; place: object }) {
-  return <PickedMenu items={useActedOn(picks.items) ?? []} acts={acts} place={place} />;
+function SeveralMenu({
+  picks,
+  acts,
+  shown,
+  place,
+}: {
+  picks: Picks;
+  acts: ItemActs;
+  shown: Shown;
+  place: object;
+}) {
+  const items = useActedOn(shownOf(picks, shown).of, shown);
+  return <PickedMenu items={items ?? []} acts={acts} place={place} />;
 }
+/** The entries on rows, by their things' keys. */
+type Shown = ReadonlyMap<string, Entry>;
+/** Those picked that a row shows, which alone are acted on, and how many none does, such as after a search. */
+const shownOf = (picks: Picks, shown: Shown) => {
+  const of = picks.items.filter((i) => shown.has(keyOf(i)));
+  return { of, hidden: picks.items.length - of.length };
+};
 
 function EntryRows({
   list,
   entries,
+  shown,
   rows,
   acts,
   picks,
@@ -316,6 +339,7 @@ function EntryRows({
 }: {
   list: LibraryItem;
   entries: ReadonlyArray<Entry>;
+  shown: Shown;
   rows: ReadonlyArray<{ readonly key: string; readonly ids: ReadonlyArray<string> }>;
   acts: ItemActs;
   picks: Picks;
@@ -347,6 +371,7 @@ function EntryRows({
         : out;
     },
   });
+  useFocusBack(grid, picks.bulk);
   // Opened from the keyboard or by a click, whose entry went with the pictures, focus starts here.
   useEffect(() => {
     const on = document.activeElement;
@@ -356,9 +381,9 @@ function EntryRows({
   }, []);
   const drawn = v.getVirtualItems();
   // The blocks the view is in, read whole, so a scroll within one asks nothing.
-  const shown = drawn.map((d) => d.index).filter((i) => i !== focused);
-  const from = Math.floor((shown[0] ?? 0) / BLOCK) * BLOCK;
-  const to = (Math.floor((shown.at(-1) ?? 0) / BLOCK) + 1) * BLOCK;
+  const inView = drawn.map((d) => d.index).filter((i) => i !== focused);
+  const from = Math.floor((inView[0] ?? 0) / BLOCK) * BLOCK;
+  const to = (Math.floor((inView.at(-1) ?? 0) / BLOCK) + 1) * BLOCK;
   const near = entries.slice(from, to);
   const { items } = useItems(near.map((e) => e.leadsTo));
   const itemOf = new Map(items.map((i) => [keyOf(i.ref), i]));
@@ -463,7 +488,7 @@ function EntryRows({
                   (rowOf(grid.current, menu.key) ?? true),
               };
               return picks.bulk ? (
-                <SeveralMenu picks={picks} acts={acts} place={where} />
+                <SeveralMenu picks={picks} acts={acts} shown={shown} place={where} />
               ) : menuOf ? (
                 <ItemMenu item={menuOf} acts={acts} {...where} />
               ) : null;

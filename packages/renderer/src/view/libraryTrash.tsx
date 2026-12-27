@@ -170,7 +170,8 @@ function Asked({ said, open }: { said: Asking; open: boolean }) {
   const [ticked, setTicked] = useState<number>();
   const unknownToo = ticked === said.id;
   const { id } = said;
-  const readable = useReadable(`${id} ${said._tag === "for_good"}`);
+  // Each answer of the core is another question, also one about more files after a yes.
+  const readable = useReadable(said._tag === "counting" ? undefined : said.report);
   const close = () => {
     drop(id);
     if (said._tag === "for_good") tell(said.report.results);
@@ -218,7 +219,11 @@ function Asked({ said, open }: { said: Asking; open: boolean }) {
           <DialogDescription>
             {said._tag === "for_good"
               ? x.t("confirm.forGood.body", { count: forGood.length })
-              : x.t("library.trash.body", { count: said.count })}
+              : onlyTells
+                ? null
+                : listed !== undefined && listed.staying > 0
+                  ? x.t("library.trash.bodySome")
+                  : x.t("library.trash.body", { count: said.count })}
             {listed !== undefined && listed.gone > 0 ? (
               <span className="block">{x.t("library.trash.gone", { count: listed.gone })}</span>
             ) : null}

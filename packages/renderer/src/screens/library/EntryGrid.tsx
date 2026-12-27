@@ -19,13 +19,14 @@ import { useWidth } from "@/components/split";
 import { DropdownMenu } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { type LibraryItem, useTextSize } from "@/store";
-import { keyOf, place } from "@/view/libraryEntries";
+import { keyOf } from "@/view/itemKey";
+import { place } from "@/view/libraryEntries";
 import type { Row } from "@/view/selection";
 import { useItemPane } from "@/view/nav";
 import { ItemMenu } from "./ItemMenu";
 import { EntryLine } from "./EntryLine";
 import { Tile } from "./Tile";
-import { enter, useFileKeys } from "./keys";
+import { enter, focusFromNowhere, useFileKeys, useFocusBack } from "./keys";
 import type { ItemActs } from "./useItemActs";
 import type { Picks } from "./usePicks";
 
@@ -36,7 +37,8 @@ const GAP = 8;
 // line's height before it is measured.
 const EDGE = 6;
 const WORDS = 36;
-// A line of the table before it is measured, at the usual text size, in px.
+// A line of the table before it is measured, at the usual text size, in px; its headings have a
+// border more.
 const LINE = 32;
 
 export function EntryGrid({
@@ -87,6 +89,8 @@ export function EntryGrid({
   const focused = Math.floor((at.get(focusAt ?? "") ?? -1) / across);
   const tile = (width - 20 - (across - 1) * GAP) / across;
   const tall = table ? LINE * text : (tile - 2 * EDGE) * (9 / 16) + 3 * EDGE + WORDS * text;
+  // The headings stay over the lines, so a line scrolled to the bottom goes that much further.
+  const heads = table ? LINE * text + 1 : 0;
   const v = useVirtualizer({
     count: width === 0 ? 0 : lines,
     getScrollElement: () => grid.current,
@@ -94,6 +98,7 @@ export function EntryGrid({
     gap,
     paddingStart: 2,
     paddingEnd: 8,
+    scrollPaddingEnd: heads,
     initialOffset: place.top,
     initialRect: { width: 0, height: window.innerHeight },
     overscan: 2,
@@ -110,21 +115,55 @@ export function EntryGrid({
       return out.sort((a, b) => a - b);
     },
   });
-  // Another width is another height for every line, and what was at the top stays there.
+  // How far they were scrolled, until they are back there.
+  const [toTop, setToTop] = useState(place.top);
+  // The entries in view as last drawn, and the first of the topmost line that shows whole.
+  const inView = useRef<ReadonlyArray<string>>([]);
+  const first = useRef<string>(undefined);
+  // Another number side by side, as between the table and the pictures or once the details take
+  // room, is another height for every line: what was at the top stays there, and still after a
+  // change back, unless the row the details show, or the one with the Tab stop, would then leave
+  // the view.  Focus, whose row may be drawn anew, goes back to it.
+  const kept = useRef<string>(undefined);
   const was = useRef(across);
   useLayoutEffect(() => {
     v.measure();
     for (const el of grid.current?.querySelectorAll<HTMLElement>("[data-index]") ?? [])
       v.measureElement(el);
     if (was.current === across) return;
-    const first = Math.round((v.scrollOffset ?? 0) / (tall + gap)) * was.current;
     was.current = across;
-    v.scrollToIndex(Math.floor(first / across), { align: "start" });
+    const lineOf = (key: string | undefined) => {
+      const n = key === undefined ? undefined : at.get(key);
+      return n === undefined ? undefined : Math.floor(n / across);
+    };
+    // One taken out meanwhile gives its place to the first that shows.
+    kept.current = [kept.current, first.current, ...inView.current].find(
+      (k) => k !== undefined && at.has(k),
+    );
+    const top = lineOf(kept.current);
+    if (top === undefined) return;
+    const own = [pane.shown, focusAt].find((k) => k !== undefined && inView.current.includes(k));
+    const line = lineOf(own);
+    const whole = Math.floor(((grid.current?.clientHeight ?? 0) - heads) / (tall + gap));
+    setToTop(0);
+    if (line !== undefined && line >= top + whole) v.scrollToIndex(line, { align: "end" });
+    else v.scrollToIndex(Math.min(top, line ?? top), { align: "start" });
+    if (own !== undefined) focusFromNowhere(() => rowOf(grid.current, own));
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- runs as the room changes
   }, [across, tall]);
+  useEffect(() => {
+    const range = v.range;
+    if (range === null) return;
+    inView.current = items
+      .slice(range.startIndex * across, (range.endIndex + 1) * across)
+      .map((i) => keyOf(i.ref));
+    const from = (v.scrollOffset ?? 0) - 1;
+    const whole = v.getVirtualItems().find((l) => l.start >= from)?.index ?? range.startIndex;
+    first.current = inView.current[(whole - range.startIndex) * across];
+  });
+  useFocusBack(grid, picks.bulk);
   // Back to how far they were scrolled, reading on until that much is there, unless the person
   // moves first.
-  const [toTop, setToTop] = useState(place.top);
   useEffect(() => {
     const el = grid.current;
     if (!el || width === 0 || toTop === 0) return;
@@ -133,7 +172,10 @@ export function EntryGrid({
     else more();
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- once for each page read
   }, [width === 0, toTop, more]);
-  const stay = () => setToTop(0);
+  const stay = () => {
+    setToTop(0);
+    kept.current = undefined;
+  };
   // Back from a list's page, focus is on that list again, unless the person put it elsewhere.
   const [opened] = useState(place.opened);
   const back = opened === undefined ? undefined : at.get(opened);

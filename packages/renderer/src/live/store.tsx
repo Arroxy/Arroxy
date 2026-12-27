@@ -94,6 +94,7 @@ import { liveExplore } from "./explore";
 import { playBase, reachOf } from "./reach";
 import { onlyAdded, sendAdd } from "../view/added";
 import { finishedUnder } from "../view/downloads";
+import { keyOf } from "../view/itemKey";
 import { skipsOf, unsaved, unsavedToast } from "../view/refused";
 import { heldPrefs } from "./heldPrefs";
 import { lastShown } from "../view/theme";
@@ -1598,21 +1599,32 @@ const NAMED = 200;
 /**
  * What each of the items `keys` name offers, read once as it joins them, so
  * thousands picked one page after another are each read once: undefined until
- * all are in.  One the library has no record of is absent.
+ * all are in.  One the library has no record of is absent.  `shown` holds, by
+ * an item's key, the record its row shows: another one, as once its file
+ * arrived, has the item read again, what it offered standing meanwhile.
  */
 export function useActedOn(
   keys: ReadonlyArray<{ readonly site: string; readonly id: string }>,
+  shown?: ReadonlyMap<string, object>,
 ): ReadonlyArray<ActedOn> | undefined {
   const l = useCore();
   const [known, setKnown] = useState<ReadonlyMap<string, ActedOn | undefined>>(new Map());
-  const asked = useRef(new Set<string>());
+  // Each asked for, with the record its row showed then.
+  const asked = useRef(new Map<string, object | undefined>());
+  const [tries, setTries] = useState(0);
+  const retry = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(retry.current), []);
   const names = keys.map((k) => refKey({ site: k.site, id: k.id }));
   const all = names.join(" ");
+  const rowOf = (k: { readonly site: string; readonly id: string }) => shown?.get(keyOf(k));
   useEffect(() => {
-    const fresh = keys.filter((_, i) => !asked.current.has(names[i]!));
+    const fresh = keys.filter(
+      (k, i) => !asked.current.has(names[i]!) || asked.current.get(names[i]!) !== rowOf(k),
+    );
     for (let at = 0; at < fresh.length; at += NAMED) {
       const some = fresh.slice(at, at + NAMED).map(({ site, id }) => ({ site, id }));
-      for (const k of some) asked.current.add(refKey(k));
+      const rowsThen = some.map(rowOf);
+      for (const [n, k] of some.entries()) asked.current.set(refKey(k), rowsThen[n]);
       const page = async (after?: string): Promise<ReadonlyArray<ActedOn>> => {
         const r = (await l.call("find", {
           of: { _tag: "item", where: { ids: some } },
@@ -1633,18 +1645,23 @@ export function useActedOn(
         (got) =>
           setKnown((was) => {
             const now = new Map(was);
-            for (const k of some) now.set(refKey(k), undefined);
-            for (const i of got) now.set(refKey({ site: i.ref.site, id: i.ref.id }), i);
+            // Read again meanwhile, a thing takes that later answer alone.
+            const by = new Map(got.map((i) => [refKey({ site: i.ref.site, id: i.ref.id }), i]));
+            for (const [n, k] of some.entries())
+              if (asked.current.get(refKey(k)) === rowsThen[n])
+                now.set(refKey(k), by.get(refKey(k)));
             return now;
           }),
-        // Asked for again with the next pick.
+        // Asked for again a moment later, unless a later read is under way.
         () => {
-          for (const k of some) asked.current.delete(refKey(k));
+          for (const [n, k] of some.entries())
+            if (asked.current.get(refKey(k)) === rowsThen[n]) asked.current.delete(refKey(k));
+          retry.current = setTimeout(() => setTries((n) => n + 1), 1_000);
         },
       );
     }
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- `all` stands for `keys`
-  }, [l, all]);
+  }, [l, all, shown, tries]);
   return useMemo(
     () =>
       names.every((k) => known.has(k))

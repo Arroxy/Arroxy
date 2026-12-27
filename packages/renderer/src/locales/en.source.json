@@ -503,6 +503,10 @@
         "text": "{count, plural, one {It leaves the Library too.} other {They leave the Library too.}}",
         "note": "Under the heading of the trash question: the picked things won't show in the Library after."
       },
+      "bodySome": {
+        "text": "What goes leaves the Library too.",
+        "note": "Under the heading of the trash question when some of the picked things stay, named below it: those that go won't show in the Library after."
+      },
       "gone": {
         "text": "{count, plural, one {# file is no longer there.} other {# files are no longer there.}}",
         "note": "In the trash question: how many of the files can't be found, so nothing of them goes to the trash."
@@ -553,8 +557,12 @@
           "note": "Why a thing stays when it or its list goes to the trash. Part of a line after its name; lowercase, no full stop."
         },
         "unseen": {
-          "text": "its file wasn't found, nor the folder it was in",
-          "note": "Why a thing stays when it or its list goes to the trash. Part of a line after its name; lowercase, no full stop."
+          "text": "its file wasn't found, and Arroxy can't look into the folder it was in",
+          "note": "Why a thing stays when it or its list goes to the trash: the file isn't there, and its folder can't be read now, so the file may still be somewhere. Part of a line after its name; lowercase, no full stop."
+        },
+        "folder_gone": {
+          "text": "the folder its file was in isn't there",
+          "note": "Why a thing stays when it or its list goes to the trash: the whole folder is gone, moved or renamed, so the file may be with it. Part of a line after its name; lowercase, no full stop."
         },
         "changed": {
           "text": "its file changed since Arroxy made it, and the trash won't take it",
@@ -564,9 +572,21 @@
           "text": "the trash takes no files from its folder",
           "note": "Why a thing stays when it or its list goes to the trash. Part of a line after its name; lowercase, no full stop."
         },
+        "trash_off": {
+          "text": "its drive's trash is turned off",
+          "note": "Why a thing stays when it or its list goes to the trash: the person turned the recycle bin off for that drive. Part of a line after its name; lowercase, no full stop."
+        },
         "too_large": {
           "text": "it is too large for its drive's trash",
           "note": "Why a thing stays when it or its list goes to the trash. Part of a line after its name; lowercase, no full stop."
+        },
+        "long_path": {
+          "text": "its file's path is too long for the trash",
+          "note": "Why a thing stays when it or its list goes to the trash: Windows' recycle bin takes no file whose folder and name together are that long. Part of a line after its name; lowercase, no full stop."
+        },
+        "odd_name": {
+          "text": "a name in its file's path ends in a dot or a space, which the trash can't take",
+          "note": "Why a thing stays when it or its list goes to the trash: the file's own name or a folder's ends in a dot or a space, which Windows' recycle bin refuses. Part of a line after its name; lowercase, no full stop."
         }
       }
     },

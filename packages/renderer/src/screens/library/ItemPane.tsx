@@ -23,17 +23,9 @@ import {
 } from "@/store";
 import { useActionText } from "@/view/action";
 import { fileActions } from "@/view/fileActions";
-import {
-  arrivedOf,
-  isList,
-  itemOfKey,
-  keyOf,
-  makerOf,
-  resultOf,
-  sortOf,
-  wordOf,
-} from "@/view/libraryEntries";
-import { useActionPane } from "@/view/nav";
+import { itemOfKey, keyOf } from "@/view/itemKey";
+import { arrivedOf, isList, makerOf, resultOf, sortOf, wordOf } from "@/view/libraryEntries";
+import { itemPaneShows, useActionPane } from "@/view/nav";
 import { Picture, SaidLine, useItemWords } from "./bits";
 import { actionOf } from "./ItemMenu";
 import { type ItemActs, useItemActs } from "./useItemActs";
@@ -42,7 +34,8 @@ export function ItemPane({ of, onClose }: { of: string; onClose: () => void }) {
   const x = useText();
   const { items, read } = useItems([itemOfKey(of)]);
   const item = items.find((i) => keyIs(i, of));
-  const { acts, dialog } = useItemActs(onClose);
+  // Another thing opened while a write was on its way stays.
+  const { acts, dialog } = useItemActs(() => itemPaneShows(of) && onClose());
   return (
     <>
       {item ? (

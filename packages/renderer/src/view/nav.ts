@@ -156,6 +156,8 @@ export const useNotesPane = () => useContext(NotesPaneCtx);
 
 // The Library entry whose details the side pane shows, by its key (view/libraryEntries.ts).
 const itemShown = shared<string | undefined>(undefined);
+/** Whether that entry's details show now, asked once something it waited for ended. */
+export const itemPaneShows = (key: string) => itemShown.get() === key;
 /** The Library entry whose details show beside the Library, and what shows another's, or with none closes them. */
 export const useItemPane = () => ({ shown: itemShown.use(), show: itemShown.set });
 
