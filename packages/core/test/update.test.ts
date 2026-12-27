@@ -231,14 +231,15 @@ const checked = (o: Parameters<typeof checking>[0]) =>
 
 // Goes on to the start of the hourly look after one that just ended, and says
 // how many minutes that took.  Each step ends before a request the look sends
-// would be given up on the test's clock, which real answers don't move.
+// would be given up on the test's clock, which real answers don't move: the
+// shortest wait is the 10 seconds for the release's page.
 const untilLooking = (check: UpdateCheck) =>
   Effect.gen(function* () {
     yield* TestClock.adjust("53 minutes");
     let steps = 0;
     for (; (yield* check.lookNow(true)) === "started"; steps++)
-      yield* TestClock.adjust("20 seconds");
-    return 53 + steps / 3;
+      yield* TestClock.adjust("5 seconds");
+    return 53 + steps / 12;
   });
 
 // What a release brings is its page's own text, which the maintainer may still
@@ -320,7 +321,7 @@ it.effect(
         yield* c.next;
       }
       expect(Math.min(...waits)).toBeGreaterThanOrEqual(54);
-      expect(Math.max(...waits)).toBeLessThanOrEqual(66 + 1 / 3);
+      expect(Math.max(...waits)).toBeLessThanOrEqual(66 + 1 / 12);
       expect(new Set(waits).size).toBeGreaterThan(1);
     }).pipe(Random.withSeed("looks")),
 );
