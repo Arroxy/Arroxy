@@ -22,7 +22,8 @@
 // It builds the renderer first, and replaces the files of every shot, or of
 // the shots named (`shots` below, and `banner`); without a dev tools cache
 // (`ARROXY_DEV_TOOLS`), every shot is all but those of the finished video.
-// Run it again after a change to what a shot shows, and commit the files.
+// Run it again after a change to what a shot shows, and commit the files;
+// docs/readme/pictures.json says which version each was taken of.
 // `--lang` takes them in other languages of the app's, `all` for every one and
 // English, each into a folder of its own (docs/readme/<language>/), for the
 // README in that language beside it: the window's words change, and the demo's
@@ -47,6 +48,7 @@ import { readme, readmeAsked } from "@arroxy/dev/catalog";
 import { shippedLanguages } from "@arroxy/client/language";
 import { devToolsFolder } from "@arroxy/os/devTools";
 import { blobOf, readmeIn } from "../../../scripts/readme-check.ts";
+import { oneAtATime, picturesWereTaken } from "../../../scripts/readme-pictures.ts";
 import { launch } from "../test/screens/window.ts";
 import { escaped, onPage, pictureUrl, wordsIn } from "./readme-pages.ts";
 import {
@@ -437,7 +439,7 @@ const cardsOf = async (
         const fits = await page.locator(".head").evaluate((head) => {
           const full = parseFloat(getComputedStyle(head).fontSize);
           const room = head.parentElement!.clientWidth;
-          const px = Math.min(full, Math.floor((full * room) / head.offsetWidth));
+          const px = Math.min(full, Math.floor((full * room) / head.getBoundingClientRect().width));
           head.style.fontSize = `${px}px`;
           return px;
         });
@@ -470,41 +472,42 @@ const cardsOf = async (
 
 const CARD = /build\/banners\/[A-Za-z-]+-[a-f0-9]{10}\.jpg/g;
 
-// Writes each language's card under its hash, drops the one it replaces, lists
-// it in the manifest and points the README in its language at it.
+// Writes each language's card under its hash, lists it in the manifest, points
+// the README in its language at it, and last drops the one it replaces.
 const saveCards = (cards: ReadonlyMap<string, { readonly jpg: Buffer }>) => {
   const listed = path.join(banners, "manifest.json");
   const manifest: Record<string, { image: string; slogan: string; sha256: string }> = JSON.parse(
     fs.readFileSync(listed, "utf8"),
   );
-  const readmes = new Map(
-    shippedLanguages.map((l) => {
-      const file = path.join(checkout, readmeIn(l));
-      const text = fs.readFileSync(file, "utf8");
-      if (cards.has(l) && text.match(CARD)?.length !== 1)
-        throw new Error(
-          `${readmeIn(l)} shows no card (build/banners/<language>-<hash>.jpg) to update`,
-        );
-      return [l, { file, text }];
-    }),
+  const texts = new Map(
+    shippedLanguages.map((l) => [l, fs.readFileSync(path.join(checkout, readmeIn(l)), "utf8")]),
   );
-  const english = blobOf(readmes.get("en")!.text);
   for (const [language, { jpg }] of cards) {
+    if (texts.get(language)!.match(CARD)?.length !== 1)
+      throw new Error(
+        `${readmeIn(language)} shows no card (build/banners/<language>-<hash>.jpg) to update`,
+      );
     const sha256 = createHash("sha256").update(jpg).digest("hex");
     const image = `build/banners/${language}-${sha256.slice(0, 10)}.jpg`;
-    const was = manifest[language]?.image;
-    if (was !== undefined) fs.rmSync(path.join(checkout, was), { force: true });
     fs.writeFileSync(path.join(checkout, image), jpg);
     manifest[language] = { image, slogan: wordsIn(language).slogan.join("<br>"), sha256 };
-    const page = readmes.get(language)!;
-    page.text = page.text.replace(CARD, image);
     console.log(`${image}  ${Math.round(jpg.length / 1024)} kB`);
   }
   fs.writeFileSync(listed, `${JSON.stringify(manifest, null, 2)}\n`);
+  const pointed = (l: string) =>
+    cards.has(l) ? texts.get(l)!.replace(CARD, manifest[l]!.image) : texts.get(l)!;
   // A translation names the README.md it was made from by its git blob
   // (scripts/readme-check.ts); a new card leaves it nothing to translate.
-  const now = blobOf(readmes.get("en")!.text);
-  for (const { file, text } of readmes.values()) fs.writeFileSync(file, text.replace(english, now));
+  const [was, is] = [blobOf(texts.get("en")!), blobOf(pointed("en"))];
+  for (const [l, text] of texts) {
+    const now = pointed(l).replace(was, is);
+    if (now !== text) fs.writeFileSync(path.join(checkout, readmeIn(l)), now);
+  }
+  const kept = new Set(Object.values(manifest).map(({ image }) => path.basename(image)));
+  for (const f of fs.readdirSync(banners))
+    if (f.endsWith(".jpg") && cards.has(f.slice(0, -"-0123456789.jpg".length)) && !kept.has(f))
+      fs.rmSync(path.join(banners, f));
+  picturesWereTaken([...cards.keys()].map((l) => path.join(checkout, manifest[l]!.image)));
 };
 
 const { values, positionals: only } = parseArgs({
@@ -554,9 +557,10 @@ try {
     if (others.length > 0)
       await takeAll(browser, taken, { ...look, themes: ["dark"], languages: others });
     if (wanted("banner"))
-      await withWindow(browser, "readme", async (up) =>
-        saveCards(await cardsOf(browser, up, languages)),
-      );
+      await withWindow(browser, "readme", async (up) => {
+        const cards = await cardsOf(browser, up, languages);
+        oneAtATime(() => saveCards(cards));
+      });
   }
 } finally {
   await browser.close();

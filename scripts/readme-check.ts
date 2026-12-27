@@ -12,11 +12,18 @@
 // which translations are behind, with the command that shows what to
 // translate, and passes: they may follow later.
 //
-//   node scripts/readme-check.ts
+//   node scripts/readme-check.ts [--release <version>]
+//
+// With a version, which the release build gives it (release-build.ts), each
+// picture must also have been taken of that version (readme-pictures.ts), but
+// for those no script takes, and no translation may be behind: a picture of an
+// older Arroxy, or a page that lacks what is new, fails no other check.
 
 import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { parseArgs } from "node:util";
+import { picturesTaken } from "./readme-pictures.ts";
 
 const ENGLISH = "README.md";
 const TRANSLATIONS = "docs/readme";
@@ -31,7 +38,7 @@ export const readmeIn = (language: string): string => {
   return `${TRANSLATIONS}/README.${short}.md`;
 };
 
-/** The pictures a translation shows in English too, and why. */
+/** The pictures a translation shows in English too, which no script of ours takes, and why. */
 const ENGLISH_EVERYWHERE: Readonly<Record<string, string>> = {
   [`${TRANSLATIONS}/win-smartscreen-more-info.png`]: "Windows' own window, not Arroxy's",
   [`${TRANSLATIONS}/win-smartscreen-run-anyway.png`]: "Windows' own window, not Arroxy's",
@@ -53,6 +60,11 @@ const targets = (file: string, page: string): ReadonlyArray<string> => {
     /^(?:#|https?:)/.test(to) ? to : path.posix.join(path.posix.dirname(file), to),
   );
 };
+
+/** The pictures the page at `file` shows from the checkout, from its root; the web's left out. */
+export const picturesShown = (file: string, page: string): ReadonlyArray<string> => [
+  ...new Set(targets(file, page).filter((to) => /^(?!https?:).*\.(?:webp|png|jpg)$/.test(to))),
+];
 
 const anchors = (page: string): ReadonlyArray<string> =>
   [...page.matchAll(/<a id="([^"]+)">/g)].map(([, id = ""]) => id);
@@ -147,7 +159,21 @@ export const readmeFaults = (
   return { wrong, behind };
 };
 
+/** The pictures `files` (as in `readmeFaults`) show that weren't taken of `version`, each with what `taken` says it is of. */
+export const picturesBehind = (
+  files: Readonly<Record<string, string>>,
+  taken: Readonly<Record<string, string>>,
+  version: string,
+): Readonly<Record<string, string>> =>
+  Object.fromEntries(
+    Object.entries(files)
+      .flatMap(([file, page]) => picturesShown(file, page))
+      .filter((p) => !(p in ENGLISH_EVERYWHERE) && taken[p] !== version)
+      .map((p) => [p, taken[p] === undefined ? "of no known version" : `of ${taken[p]}`]),
+  );
+
 if (process.argv[1] === import.meta.filename) {
+  const { values } = parseArgs({ options: { release: { type: "string" } } });
   const pages = [
     ENGLISH,
     ...fs
@@ -157,16 +183,25 @@ if (process.argv[1] === import.meta.filename) {
   ];
   // Line ends as git stores them, where a checkout on Windows changed them.
   const read = (f: string) => fs.readFileSync(f, "utf8").replaceAll("\r\n", "\n");
-  const { wrong, behind } = readmeFaults(
-    Object.fromEntries(pages.map((f) => [f, read(f)])),
-    fs.existsSync,
-  );
+  const files = Object.fromEntries(pages.map((f) => [f, read(f)]));
+  const { wrong, behind } = readmeFaults(files, fs.existsSync);
+  const old =
+    values.release === undefined
+      ? []
+      : Object.entries(picturesBehind(files, picturesTaken(), values.release)).map(
+          ([picture, was]) => `${picture}: ${was}`,
+        );
   if (behind.length > 0)
     console.log(
       `${ENGLISH} has changed since these were translated. Translate what changed, then name today's in the first line (git hash-object ${ENGLISH}):\n  ${behind.join("\n  ")}`,
     );
   if (wrong.length > 0) {
     console.error(`The README's links and pictures:\n  ${wrong.join("\n  ")}`);
-    process.exit(1);
   }
+  if (old.length > 0)
+    console.error(
+      `Pictures not taken of ${values.release}. Take them again (node packages/renderer/dev/readme-all.ts) and look through its page:\n  ${old.join("\n  ")}`,
+    );
+  if (wrong.length > 0 || old.length > 0 || (values.release !== undefined && behind.length > 0))
+    process.exit(1);
 }

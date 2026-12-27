@@ -19,6 +19,7 @@ import { APP_VERSION } from "@arroxy/contract/handshake";
 import { endScenario, openScenario } from "@arroxy/dev/journey";
 import { connect } from "@arroxy/client/node/connect";
 import { shippedLanguages } from "@arroxy/client/language";
+import { newestVersion, oneAtATime, picturesWereTaken } from "../../../scripts/readme-pictures.ts";
 import { lay, overlaid } from "../test/screens/overlay.ts";
 import { standInScript } from "../test/screens/shell.ts";
 import { corePath } from "./core.ts";
@@ -184,14 +185,6 @@ export const editDevices = (data: string, patch: object) =>
 // Shows every window of the daemon on `data` in `language`, or in the system's when null.
 const setLanguage = (data: string, language: string | null) => editDevices(data, { language });
 
-// The version a core run from source gives itself, and the newest release's, whose window this is.
-const newest = () =>
-  (
-    JSON.parse(
-      fs.readFileSync(path.join(root, "..", "core", "src", "release-notes.json"), "utf8"),
-    ) as ReadonlyArray<{ readonly version: string }>
-  )[0]!.version;
-
 // Puts what an installed Arroxy's window says where a dev core's says its
 // own: the fixture site by its name or its host, where a person's site with
 // no name of its own goes by its host, here `readme.host`; and the version.
@@ -215,7 +208,7 @@ const asShown = (p: Page, data: string) =>
     },
     [
       ...readme.ownNames.map((n) => [n, readme.host] as const),
-      [APP_VERSION, newest()] as const,
+      [APP_VERSION, newestVersion()] as const,
       [path.join(path.dirname(data), "home"), "~"] as const,
     ],
   );
@@ -316,6 +309,7 @@ export const take = async (
       // First, as other words may take another room; then again, for what came since.
       await asShown(page, up.data);
       const lit = (await lights?.()) ?? undefined;
+      if (shot.cut && !lit) throw new Error("the part the shot cuts is gone");
       const left = await asShown(page, up.data);
       if (left.length > 0) throw new Error(`the shot shows ${left.join(" | ")}`);
       taken.set(
@@ -374,6 +368,7 @@ export const savePicture = async (
   const file = path.join(README, language === "en" ? "" : language, `${name}.webp`);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, await webp(b, png, quality));
+  oneAtATime(() => picturesWereTaken([file]));
   console.log(
     `${path.relative(process.cwd(), file)}  ${Math.round(fs.statSync(file).size / 1024)} kB`,
   );

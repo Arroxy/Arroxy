@@ -21,8 +21,10 @@
 //       refuses a commit whose contract isn't the one `released.json`
 //       saved (contract-check `--released`), that has no saved database of
 //       the version's (saved-databases.ts `--released`), no release notes
-//       for it (release-notes.ts `check <version>`) or a text that waits for
-//       its translation (i18n.ts `check --release`), which needs the install
+//       for it (release-notes.ts `check <version>`), a text that waits for
+//       its translation (i18n.ts `check --release`) or a README that shows
+//       an older Arroxy or is behind in a language (readme-check.ts
+//       `--release`), which needs the install
 //   node scripts/release-build.ts tools <folder>
 //       writes the tools folder this run's packages carry from the list
 //       on the draft RELEASE_ID names, with `shipped.json`'s key
@@ -598,6 +600,17 @@ const draft = async (argv: ReadonlyArray<string>) => {
     }).status !== 0
   )
     throw new Error(`${tag}'s translations aren't finished; the reason is above`);
+  // The README is the page most people meet Arroxy on, and nothing else
+  // notices a picture of an older one.
+  if (
+    release &&
+    spawnSync(process.execPath, ["scripts/readme-check.ts", "--release", values.version ?? ""], {
+      cwd: root,
+      stdio: "inherit",
+      env,
+    }).status !== 0
+  )
+    throw new Error(`the README isn't ready for ${tag}; the reason is above`);
   const carried = host.github ? await tools.fetchCarried(tools.readShipped()) : undefined;
   if (carried !== undefined) {
     const problems = tools.carriedProblems(

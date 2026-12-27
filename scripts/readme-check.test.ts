@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { readmeFaults } from "./readme-check.ts";
+import { picturesBehind, readmeFaults } from "./readme-check.ts";
 
 const english = `<img src="build/banners/en-0123456789.jpg" alt="">
 <img src="docs/readme/a-dark.webp" alt="é">
@@ -88,5 +88,21 @@ it("a translation README.md has left behind, by a word or by a section and a lin
   expect(check(`${english}\n## <a id="new"></a>[New](https://example.com)\n`, german)).toEqual({
     wrong: [],
     behind,
+  });
+});
+
+it("a release refuses a picture of an older Arroxy, or of no known version, and not Windows' own window", () => {
+  const files = {
+    "README.md": `${english}<img src="docs/readme/win-smartscreen-more-info.png" alt="">`,
+    "docs/readme/README.de.md": german,
+  };
+  const taken = {
+    "build/banners/en-0123456789.jpg": "1.4.0",
+    "build/banners/de-abcdef0123.jpg": "1.4.0",
+    "docs/readme/a-dark.webp": "1.3.1",
+  };
+  expect(picturesBehind(files, taken, "1.4.0")).toEqual({
+    "docs/readme/a-dark.webp": "of 1.3.1",
+    "docs/readme/de/a-dark.webp": "of no known version",
   });
 });
