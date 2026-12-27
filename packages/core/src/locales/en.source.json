@@ -619,6 +619,10 @@
         "text": "When a finished download's file can't go to the Recycle Bin, Arroxy now gives the real reason before it asks to delete it for good, such as a path that is too long.",
         "note": "A fix in Arroxy 1.3.1's release notes, shown in What's new as one bullet under its heading: one or two plain sentences."
       },
+      "usage-file-type": {
+        "text": "Usage reports can now also say which type of other file you downloaded, such as ZIP or PDF, never its name. You can turn them off in Settings.",
+        "note": "A thing worth knowing in Arroxy 1.3.1's release notes, shown in What's new as one bullet under its heading: one or two plain sentences."
+      },
       "window-opens-first_lead": {
         "text": "Less waiting for a long list.",
         "note": "The lead-in of a highlight in Arroxy 1.3.1's release notes, shown in medium weight before its sentences in What's new: a short phrase."

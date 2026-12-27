@@ -166,6 +166,7 @@
       "transcript_lead": "Read what a video says.",
       "transcript": "A finished video or audio download now has a Transcript tab: press Get the transcript, and Arroxy keeps the text of the captions on the site, with times, without downloading the video again. Find words in it, copy it, or save it as text or subtitles. While it gets the text, a line on top of Downloads says so and lets you stop it.",
       "trash-true-reason": "When a finished download's file can't go to the Recycle Bin, Arroxy now gives the real reason before it asks to delete it for good, such as a path that is too long.",
+      "usage-file-type": "Usage reports can now also say which type of other file you downloaded, such as ZIP or PDF, never its name. You can turn them off in Settings.",
       "window-opens-first_lead": "Less waiting for a long list.",
       "window-opens-first": "The window now shows your first downloads while the rest still load, instead of waiting for all of them. A line at the bottom says how far it is."
     }

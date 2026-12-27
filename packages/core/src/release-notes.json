@@ -89,6 +89,10 @@
       {
         "slug": "agent-uses-found-tool",
         "kind": "note"
+      },
+      {
+        "slug": "usage-file-type",
+        "kind": "note"
       }
     ]
   },
