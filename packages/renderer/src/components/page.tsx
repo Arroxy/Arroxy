@@ -160,28 +160,27 @@ export function ScreenBar({
  * stands under an empty row instead (index.css, `.top-panel`). `title` is the
  * screen's, which screen readers always hear, and which shows as a bar's does,
  * but only in that row. In a window too low for the panel and the screen's
- * list, the panel scrolls by itself, so that nothing goes under the buttons.
+ * list, the panel scrolls by itself, below that row where it is there, so that
+ * nothing goes under the buttons.
  */
 export function TopPanel({ title, children }: { title: string; children: ReactNode }) {
   const { state, isMobile } = useSidebar();
   const top = useTopPanel();
   const folded = isMobile || state === "collapsed";
   return (
-    <div className="top-panel-scroll min-h-0 overflow-y-auto">
-      <div data-lead={folded || undefined} className={cn("relative", top)}>
-        <header className="absolute start-(--clear-start,0px) top-0 z-10 flex h-12 items-center gap-2 ps-2">
-          <SidebarToggle />
-          <h1
-            className={cn(
-              "text-base font-semibold",
-              folded && top ? "top-panel-title truncate" : "sr-only",
-            )}
-          >
-            {title}
-          </h1>
-        </header>
-        {children}
-      </div>
+    <div data-lead={folded || undefined} className={cn("relative flex min-h-0 flex-col", top)}>
+      <header className="absolute start-(--clear-start,0px) top-0 z-10 flex h-12 items-center gap-2 ps-2">
+        <SidebarToggle />
+        <h1
+          className={cn(
+            "text-base font-semibold",
+            folded && top ? "top-panel-title truncate" : "sr-only",
+          )}
+        >
+          {title}
+        </h1>
+      </header>
+      <div className="top-panel-scroll min-h-0 overflow-y-auto">{children}</div>
     </div>
   );
 }

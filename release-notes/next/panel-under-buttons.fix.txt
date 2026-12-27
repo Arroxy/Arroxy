@@ -1,0 +1,1 @@
+In a narrow, low window, the add panel's Paste and Profile no longer slide under the window's own buttons when it is scrolled.

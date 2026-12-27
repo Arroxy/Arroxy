@@ -247,10 +247,14 @@
   &[data-lead] {
     --lead: 3rem;
   }
-  > :not(header) {
-    padding-inline: max(1rem, (100cqi - 60rem) / 2, var(--room-start) - var(--short))
-      max(1rem, (100cqi - 60rem) / 2, var(--room-end) - var(--short));
-    padding-top: max(0.5rem, min(var(--short), 3.5rem));
+  /* In a low window it scrolls, under that row and never into it, where the window's buttons are. */
+  > .top-panel-scroll {
+    margin-top: min(var(--short), 3rem);
+    > * {
+      padding-inline: max(1rem, (100cqi - 60rem) / 2, var(--room-start) - var(--short))
+        max(1rem, (100cqi - 60rem) / 2, var(--room-end) - var(--short));
+      padding-top: 0.5rem;
+    }
   }
 }
 /* Its title shows in that row alone, and else to a screen reader. */
@@ -304,8 +308,6 @@
 [data-one-bar] .top-row :is(a, button, input, form, [role="group"]),
 /* A panel's card whole: what is in it is worked with, and its words can be selected. */
 [data-one-bar] .top-panel :is(button, [data-add-bar] > *),
-/* What stands under a panel that scrolls lies over the rest of it, which would move the window through it. */
-[data-one-bar] .top-panel-scroll ~ *,
 [data-one-bar]
   :is([role="dialog"], [role="alertdialog"], [role="menu"], [data-slot="select-content"]) {
   app-region: no-drag;
