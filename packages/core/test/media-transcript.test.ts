@@ -52,10 +52,12 @@ part
 
 describe("caption tracks as lines", () => {
   it("say each line of rolling automatic captions once, drop cues that are only sound labels, and keep a label inside a line and every digit", () => {
-    expect(linesOf("vtt", rolling, { automatic: true })).toEqual([
-      { at: 2000, end: 4010, text: "in 2024 we" },
-      { at: 4010, end: 6010, text: "moved [laughs] house" },
-    ]);
+    // Of a person's own file, nobody says they are automatic.
+    for (const options of [{ automatic: true }, {}])
+      expect(linesOf("vtt", rolling, options)).toEqual([
+        { at: 2000, end: 4010, text: "in 2024 we" },
+        { at: 4010, end: 6010, text: "moved [laughs] house" },
+      ]);
   });
 
   // Each note more doubled the ways this line was read in, so these took minutes, 40 an hour.

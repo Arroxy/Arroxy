@@ -63,7 +63,7 @@ import {
   AddField,
   DefaultsField,
   DeviceField,
-  FolderField,
+  OwnFolderField,
   EntryField,
   ItemField,
   ProfileField,
@@ -105,9 +105,9 @@ import {
   DefaultsOne,
   DeviceGroupKey,
   DeviceMany,
-  FolderMany,
+  OwnFolderMany,
   DeviceOne,
-  FolderOne,
+  OwnFolderOne,
   VoteOne,
   EntryGroupKey,
   EntryMany,
@@ -164,7 +164,7 @@ import {
   DeviceNew,
   EditItem,
   EditPayload,
-  FolderNew,
+  OwnFolderNew,
   ProfileGroupNew,
   ProfileNew,
   RemovePayload,
@@ -272,7 +272,7 @@ export const PlaybackPaths = struct({
 });
 
 // The ref an item named: any ref, or a create under a generated key.
-const ItemRef = opaque(anyOf([Ref, ProfileNew, ProfileGroupNew, DeviceNew, FolderNew]));
+const ItemRef = opaque(anyOf([Ref, ProfileNew, ProfileGroupNew, DeviceNew, OwnFolderNew]));
 
 // The question before an item's files go to the trash, a list's among them
 // (core, standing.ts): how many files go, of how many things, with those no
@@ -487,6 +487,8 @@ const findExtras = {
       largest:
         "By the size of the files a finished task made, or of an item's, a list's of all it holds, largest first; those without files, and tasks that haven't finished, come last",
       name: "By name, A to Z, numbers in it by their value",
+      relevance:
+        "Of items found by a text: those whose name holds it, then those whose transcript says it, then those whose site's description does, the best match first in each",
       site: "By the site it is from, A to Z as by name; tasks from no site come last",
       channel:
         "By who made it, such as its channel, A to Z as by name, a link's own file by its host; tasks that name no one come last",
@@ -525,8 +527,8 @@ type Queries = typeof queries;
 // Last in both calls, after what a release serves: the check of the contract
 // (scripts/contract-check.ts) knows a member by its place.
 const folderQuery = {
-  of: ofRecords(oneOf([FolderMany, FolderOne])),
-  fields: onlyFields(FolderField),
+  of: ofRecords(oneOf([OwnFolderMany, OwnFolderOne])),
+  fields: onlyFields(OwnFolderField),
 } as const;
 type Query = Queries[number] | typeof folderQuery;
 const findOf = <Qx extends Query>(q: Qx) =>
@@ -789,7 +791,7 @@ export const GetPayload = annotate(
     getOf(SignInOne, SignInField),
     getOf(SiteOne, SiteField),
     getOf(DeviceOne, DeviceField),
-    getOf(FolderOne, FolderField),
+    getOf(OwnFolderOne, OwnFolderField),
     getOf(SitePageOne, SitePageField),
     getOf(SearchSuggestionsOne, SearchSuggestionsField),
     getOf(SchemaOne, SchemaField),

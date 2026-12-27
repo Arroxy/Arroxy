@@ -49,6 +49,7 @@ import {
   inRange,
   type ItemKey,
   type Library,
+  openActions,
   type ResultState,
   titleOfEntry,
 } from "./library.ts";
@@ -925,6 +926,7 @@ export const makeEntries = (deps: EntriesDeps) => {
       const files =
         view === undefined || !asked("library") ? undefined : yield* library.filesHeld(key);
       const found = view === undefined || !asked("found") ? [] : yield* library.foundFiles(key);
+      const texts = yield* Effect.forEach(found, (f) => library.foundTexts(f.id));
       // Only what Arroxy downloaded goes to the trash, never a file of the person's own folder.
       const trashes =
         view !== undefined &&
@@ -986,44 +988,32 @@ export const makeEntries = (deps: EntriesDeps) => {
         ...(found.length === 0
           ? {}
           : {
-              found: found.map((f) => {
-                const { container: _, subtitles, ...arrived } = f.holds;
+              found: found.map((f, n) => {
                 return {
-                  id: f.id,
+                  ref: { _tag: "found_file", id: f.id },
                   folder: f.folder,
                   path: f.path,
                   kind: f.kind,
                   size: f.size,
                   state: f.state,
                   readable: f.readable,
-                  arrived,
+                  arrived: f.holds.arrived,
                   subtitles: [
                     ...f.beside.map((b) => ({
                       beside: true,
                       ...(b.language === undefined ? {} : { language: b.language }),
                       ...(b.forced === undefined ? {} : { forced: true }),
                     })),
-                    ...((subtitles ?? []) as ReadonlyArray<{ readonly language?: string }>).map(
-                      (s) => (s.language === undefined ? {} : { language: s.language }),
+                    ...(f.holds.subtitles ?? []).map((s) =>
+                      s.language === undefined ? {} : { language: s.language },
                     ),
                   ],
+                  ...(texts[n]!.length === 0 ? {} : { transcripts: texts[n]! }),
                   actions:
                     f.state !== "present"
                       ? []
                       : [
-                          {
-                            code: "open_file",
-                            message: english(actions.open_file, {}),
-                            call: {
-                              _tag: "edit",
-                              batch: [
-                                {
-                                  ref: { _tag: "own_folder", id: f.folder },
-                                  patch: { open: f.id },
-                                },
-                              ],
-                            },
-                          },
+                          ...openActions({ _tag: "found_file", id: f.id }),
                           {
                             code: "show_folder",
                             params: { path: f.path },

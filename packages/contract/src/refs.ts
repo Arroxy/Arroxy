@@ -23,8 +23,9 @@ import {
   Cause,
   ClientKind,
   DeviceId,
-  FolderId,
   EntryId,
+  FoundFileId,
+  OwnFolderId,
   GroupWant,
   Instant,
   ItemId,
@@ -323,16 +324,29 @@ export const EntryWhere = where("Entry", EntryId, {
   catalog: optDescribed(CatalogIs, "Whose catalog field is exactly this, as read from its site"),
 });
 
+// Where a `text` is looked for in what the Library keeps.
+export const TextIn = enumOf("TextIn", {
+  name: "Titles, artists and other catalog fields, links and ids",
+  transcript: "What transcripts say",
+  description: "What its site says of it",
+});
 export const ItemWhere = where("Item", ItemKey, {
   text: optDescribed(
     OwnText,
     "Whose title, artist or other catalog field or file name contains this, or, from 4 characters on, whose link or id at its site does; a shorter one skips that id in a file name too",
   ),
+  textIn: optDescribed(
+    arr(TextIn),
+    "With text: looked for in these; absent: in names alone, those of its files among them",
+  ),
   site: atSites,
   isList: optDescribed(Schema.Boolean, "Lists only, or none of them"),
   gone: optDescribed(Schema.Boolean, "Removed at its site"),
   following: optDescribed(Schema.Boolean, "Followed by the person, or not"),
-  inFolder: optDescribed(arr(FolderId), "With a file in one of these folders of the person's own"),
+  inFolder: optDescribed(
+    arr(OwnFolderId),
+    "With a file in one of these folders of the person's own",
+  ),
   result: filesIn,
   kind: optDescribed(arr(Kind), "Having a result of this kind"),
   catalog: optDescribed(CatalogIs, "Whose catalog field is exactly this, as read from its site"),
@@ -344,12 +358,6 @@ export const ItemWhere = where("Item", ItemKey, {
   ),
 });
 
-// Where a `text` is looked for in what the Library keeps.
-export const TextIn = enumOf("TextIn", {
-  name: "Titles, artists and other catalog fields, links and ids",
-  transcript: "What transcripts say",
-  description: "What its site says of it",
-});
 export const ResultWhere = where("Result", ResultId, {
   text: optDescribed(
     OwnText,
@@ -438,9 +446,9 @@ export const DeviceWhere = where("Device", DeviceId, {
   paired: optDescribed(Schema.Boolean, "Paired from another device"),
   thisSession: optDescribed(Schema.Boolean, "The device asking"),
 });
-export const FolderWhere = annotate(
-  struct({ ids: optDescribed(arr(FolderId), "Only these, by their keys") }),
-  { identifier: "FolderWhere" },
+export const OwnFolderWhere = annotate(
+  struct({ ids: optDescribed(arr(OwnFolderId), "Only these, by their keys") }),
+  { identifier: "OwnFolderWhere" },
 );
 
 // An entry is one place in a list: by id once Arroxy recorded it, by the
@@ -469,6 +477,7 @@ export const ResultOne = tagged("result", { id: ResultId });
 export const TranscriptSource = enumOf("TranscriptSource", {
   uploaded: "The uploader's captions",
   automatic: "The site's automatic captions",
+  file: "The subtitles a file of the person's own came with",
 });
 // A file a kept transcript is saved as.
 export const TranscriptFormat = enumOf("TranscriptFormat", {
@@ -481,9 +490,12 @@ export const TranscriptFormat = enumOf("TranscriptFormat", {
   lrc: "LRC, lyrics with a time a line",
 });
 export const WhichTranscript = struct({ source: TranscriptSource, language: opt(SiteText) });
-// One passage of a result's transcript, by when it starts in its file.
+// One passage of a transcript, by when it starts in its file.
 export const PassageOne = tagged("passage", {
-  result: ResultId,
+  result: reqDescribed(
+    ResultId,
+    "Whose transcript: a result's id, or that of a file in a folder of the person's own",
+  ),
   at: Offset,
   transcript: optDescribed(WhichTranscript, "Of this transcript; absent: its current one"),
 });
@@ -499,7 +511,9 @@ export const SignInOne = tagged("signin", { site: SiteKey });
 // record").
 export const SiteOne = tagged("site", { site: SiteKey });
 export const DeviceOne = tagged("device", { id: DeviceId });
-export const FolderOne = tagged("own_folder", { id: FolderId });
+export const OwnFolderOne = tagged("own_folder", { id: OwnFolderId });
+// A file found in one, which only a write names: its thing's record says the rest.
+export const FoundFileOne = tagged("found_file", { id: FoundFileId });
 // What a site shows at an address, as the core reads it (ARCHITECTURE.md,
 // Site pages): the address any link to it may be written as, which the
 // record's canonical form keys.  Only `get` takes it, and a read writes
@@ -588,7 +602,10 @@ export const ResultMany = tagged("result", { where: ResultWhere });
 // where they are marked.
 export const PassageWhere = annotate(
   struct({
-    result: reqDescribed(arr(ResultId), "Of these results' transcripts"),
+    result: reqDescribed(
+      arr(ResultId),
+      "Of the transcripts of these: results, or files in folders of the person's own, by their ids",
+    ),
     from: optDescribed(Offset, "Ending after this time, in milliseconds from the start"),
     to: optDescribed(Offset, "Starting before this time, in milliseconds from the start"),
     text: optDescribed(OwnText, "Saying these words"),
@@ -608,7 +625,7 @@ export const SettingMany = tagged("setting", { where: SettingWhere });
 export const SignInMany = tagged("signin", { where: SignInWhere });
 export const SiteMany = tagged("site", { where: SiteWhere });
 export const DeviceMany = tagged("device", { where: DeviceWhere });
-export const FolderMany = tagged("own_folder", { where: FolderWhere });
+export const OwnFolderMany = tagged("own_folder", { where: OwnFolderWhere });
 export const SitePageRowMany = tagged("site_page_row", { where: SitePageRowWhere });
 export const SiteCommentMany = tagged("site_comment", { where: SiteCommentWhere });
 
@@ -629,7 +646,7 @@ export const OneRef = annotate(
     SignInOne,
     SiteOne,
     DeviceOne,
-    FolderOne,
+    OwnFolderOne,
     SitePageOne,
     SearchSuggestionsOne,
     SchemaOne,
@@ -663,7 +680,7 @@ export const Ref = annotate(
     SignInMany,
     SiteMany,
     DeviceMany,
-    FolderMany,
+    OwnFolderMany,
     SitePageRowMany,
     SiteCommentMany,
     TaskOne,
@@ -681,7 +698,7 @@ export const Ref = annotate(
     SignInOne,
     SiteOne,
     DeviceOne,
-    FolderOne,
+    OwnFolderOne,
     SitePageOne,
     SearchSuggestionsOne,
     SchemaOne,
@@ -723,7 +740,7 @@ export const RemovableRef = annotate(
     ProfileGroupOne,
     SignInOne,
     DeviceOne,
-    FolderOne,
+    OwnFolderOne,
     ItemOne,
   ]),
   { identifier: "RemovableRef" },

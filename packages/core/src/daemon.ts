@@ -57,7 +57,7 @@ import { itemKeyOf, makeHub } from "./hub.ts";
 import { exploreWasOff, findOldArroxy, oldArroxyQuestion, oldStyle } from "./old-arroxy.ts";
 import { oldDownloads } from "./old-downloads.ts";
 import { makeOldFiles } from "./old-files.ts";
-import { hideOwnFolders, itemOfTag, makeOwnFolders, type OwnFolders } from "./own-folders.ts";
+import { itemOfTag, makeOwnFolders, type OwnFolders } from "./own-folders.ts";
 import { oldLook } from "./old-look.ts";
 import { goBackSteps } from "./go-back.ts";
 import { serversOf } from "./servers.ts";
@@ -749,12 +749,18 @@ export const runDaemon = (
         Effect.andThen(
           key.startsWith(toolKey("")) ? newer.open : Effect.void,
           Effect.andThen(
-            // Files that waited for FFmpeg to be read.
-            key === toolKey("ffmpeg") && personFolders !== undefined
-              ? Effect.asVoid(
-                  Effect.forkIn(Effect.ignoreCause(personFolders.goOn, { log: true }), core),
-                )
-              : Effect.void,
+            // Files that waited for FFmpeg to be read, and folders on a drive that came or went.
+            personFolders === undefined || (key !== toolKey("ffmpeg") && key !== mountsKey)
+              ? Effect.void
+              : Effect.asVoid(
+                  Effect.forkIn(
+                    Effect.ignoreCause(
+                      key === mountsKey ? personFolders.drivesMoved : personFolders.goOn,
+                      { log: true },
+                    ),
+                    core,
+                  ),
+                ),
             dispatcher === undefined ? Effect.void : dispatcher.wake(key),
           ),
         );
@@ -831,7 +837,10 @@ export const runDaemon = (
           // Where the OS says the computer is, which decides whether usage
           // reports ask first; a test names its own.
           region: osMounts.region ?? (() => readOsRegion()),
-          waiting: Effect.sync(() => dispatcher?.waitsOn(mountsKey) === true),
+          waiting: Effect.sync(
+            () =>
+              dispatcher?.waitsOn(mountsKey) === true || personFolders?.waitsForDrive() === true,
+          ),
           dispatcher: () => dispatcher,
           // Old Arroxy's folder, found as the database was built, is in
           // Host's record, so the question needs no flag of its own.
@@ -910,8 +919,7 @@ export const runDaemon = (
         !areasOff.includes("transcripts") && !areasOff.includes("transcript_search"),
         () => tasks.transcript.results(),
       );
-      if (areasOff.includes("own_folders")) yield* hideOwnFolders(sql);
-      else
+      if (!areasOff.includes("own_folders"))
         personFolders = yield* makeOwnFolders({
           sql,
           host,
@@ -923,6 +931,10 @@ export const runDaemon = (
               : media.lookAt(file, (link, fromComment) =>
                   itemOfTag(rules.recognize, link, fromComment),
                 ),
+          readText: (a) =>
+            media === undefined || areasOff.includes("transcripts")
+              ? Effect.succeed({ _tag: "later" } as const)
+              : media.ownText(a),
           told: (folder) => Effect.asVoid(hub.publish({ type: "own_folder", key: folder })),
         }).pipe(Scope.provide(core));
       // As with old downloads: only a user's own core looks (`--old-arroxy`).

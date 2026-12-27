@@ -184,6 +184,7 @@ import {
   type EntryNumbers,
   type ItemKey,
   type Landed,
+  type Lasting,
   type Library,
   type ListTarget,
   mayOpen,
@@ -4146,7 +4147,7 @@ export const makeTasks = (
   // repeat one, as of a link the site leads elsewhere, and you have that
   // item or have it in Downloads.  Nothing its own add made counts, such as
   // an entry of a list added beside it.
-  const copyOnceKnown = (t: TaskFacts, a: AddRow, item: ItemKey) =>
+  const copyOnceKnown = (t: TaskFacts, a: AddRow, item: Lasting) =>
     Effect.gen(function* () {
       if (t.input_index === null || t.item_site !== null || !(yield* asksCopy(t, a))) return;
       const v = (yield* verdictsOf([item], a.key)).verdict(item);
@@ -9586,7 +9587,11 @@ export const makeTasks = (
               const link = linkStateOf(t);
               if (link.first === true) yield* writeLinkState(t, fileFound(link));
               yield* lineUp(t, as);
-              if (offer.list === undefined) yield* copyOnceKnown(as, a, item);
+              if (offer.list === undefined)
+                yield* copyOnceKnown(as, a, {
+                  ...item,
+                  ...(offer.duration === undefined ? {} : { length: offer.duration }),
+                });
               if (
                 offer.list === undefined &&
                 t.input_index !== null &&
@@ -14643,7 +14648,7 @@ export const makeTasks = (
         return item === undefined ? [] : [{ t, r, item }];
       });
       const { verdict } = yield* verdictsOf(
-        items.map((i) => i.item),
+        items.map((i) => lastingAs(i.t, i.item)),
         a.key,
       );
       const had: Array<TaskFacts> = [];
@@ -23742,23 +23747,11 @@ export const makeTasks = (
                 : [
                     ...(!has.opens
                       ? []
-                      : has.inFolder === undefined
-                        ? openActions({ _tag: "result", id: has.result! })
-                        : [
-                            {
-                              code: "open_file",
-                              message: actions.open_file.message,
-                              call: {
-                                _tag: "edit",
-                                batch: [
-                                  {
-                                    ref: { _tag: "own_folder", id: has.inFolder.folder },
-                                    patch: { open: has.inFolder.file },
-                                  },
-                                ],
-                              },
-                            },
-                          ]),
+                      : openActions(
+                          has.inFolder === undefined
+                            ? { _tag: "result", id: has.result! }
+                            : has.inFolder.file,
+                        )),
                     {
                       code: "show_folder",
                       params: { path: at },
@@ -27003,6 +26996,11 @@ export const makeTasks = (
     return r._tag === "link" ? r.item : undefined;
   };
 
+  /** `item`, which task `t` is of, with how long it lasts once `t` was looked up. */
+  const lastingAs = (t: TaskFacts, item: ItemKey): Lasting => {
+    const length = parse<Offer>(t.offer)?.duration;
+    return length === undefined ? item : { ...item, length };
+  };
   // Whether a task whose link names both, waiting for the probe that keys
   // it, makes no copy of the link's item: it takes its list, or still asks
   // which it takes, so another of the link's tasks asking too may take the
@@ -27144,7 +27142,7 @@ export const makeTasks = (
    * a result of.  `except`: an add whose tasks don't count, the judged
    * task's own, whose repeats the fold settles.
    */
-  const verdictsOf = (items: ReadonlyArray<ItemKey>, except?: string) =>
+  const verdictsOf = (items: ReadonlyArray<Lasting>, except?: string) =>
     Effect.gen(function* () {
       const tasks = yield* unendedOf(items);
       const shown = (i: ItemKey) => tasks(i).find((t) => t.shown && t.add !== except);
@@ -27192,13 +27190,17 @@ export const makeTasks = (
     known?: Verdicts,
     keyed?: ItemKey,
     except?: string,
+    lookedUp?: TaskFacts, // the task it is judged for, which may know how long it lasts
   ) => {
     const item = takenItem(r, asList, keyed);
     return item === undefined
       ? Effect.succeed(undefined)
       : known !== undefined
         ? Effect.succeed(known(item))
-        : Effect.map(verdictsOf([item], except), ({ verdict }) => verdict(item));
+        : Effect.map(
+            verdictsOf([lookedUp === undefined ? item : lastingAs(lookedUp, item)], except),
+            ({ verdict }) => verdict(item),
+          );
   };
   // `verdictsOf`'s answer, asked of many items at once.
   type Verdicts = Effect.Success<ReturnType<typeof verdictsOf>>["verdict"];
@@ -27422,7 +27424,7 @@ export const makeTasks = (
       const r = sites().rules.recognize(inputUrl(t));
       if (r._tag !== "link") return undefined;
       const asList = takesItsList(t, (yield* planOf(t, a)).choices, r.names);
-      const v = yield* verdictOfLink(r, asList, undefined, itemOfTaskRow(t));
+      const v = yield* verdictOfLink(r, asList, undefined, itemOfTaskRow(t), undefined, t);
       if (v?._tag === "in_downloads") return v;
       const u = yield* continuedBy(t);
       if (u !== undefined) return { _tag: "continues", task: u.id } as const;

@@ -368,8 +368,23 @@ const shows = (text: string): boolean =>
     .replace(/[\u00AD\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/g, "")
     .trim() !== "";
 
+const shownLines = (c: Cue) => c.text.split("\n").filter((l) => plain(l) !== "");
 // The most lines of a cue looked for in the next one, far past what captions show.
 const ROLLED = 20;
+// How many of a cue's first lines the one before it ended with.
+const shownAgain = (own: ReadonlyArray<string>, previous: ReadonlyArray<string>): number => {
+  for (let n = Math.min(own.length, previous.length, ROLLED); n > 0; n--) {
+    const tail = previous.slice(previous.length - n).map(plain);
+    if (own.slice(0, n).every((l, i) => plain(l) === tail[i])) return n;
+  }
+  return 0;
+};
+/** Whether most cues begin with what the one before ended with, as those of rolling captions do and a person's rarely. */
+export const rolls = (cues: ReadonlyArray<Cue>): boolean => {
+  const shown = [...cues].sort((a, b) => a.start - b.start).map(shownLines);
+  const again = shown.filter((own, i) => i > 0 && shownAgain(own, shown[i - 1]!) > 0);
+  return cues.length > 2 && again.length > cues.length / 2;
+};
 // Rolling automatic captions, as YouTube's are, show each line again in
 // the next cue below the one that follows it, with a few milliseconds'
 // cue repeating the last: each line is kept once, in the cue where it
@@ -379,17 +394,8 @@ export const dedupeRolling = (cues: ReadonlyArray<Cue>): ReadonlyArray<Cue> => {
   const out: Array<{ start: number; end: number; lines: Array<string> }> = [];
   let previous: ReadonlyArray<string> = [];
   for (const c of [...cues].sort((a, b) => a.start - b.start)) {
-    const own = c.text.split("\n").filter((l) => plain(l) !== "");
-    // The longest run of this cue's first lines the last cue ended with.
-    let shown = 0;
-    for (let n = Math.min(own.length, previous.length, ROLLED); n > 0; n--) {
-      const tail = previous.slice(previous.length - n).map(plain);
-      if (own.slice(0, n).every((l, i) => plain(l) === tail[i])) {
-        shown = n;
-        break;
-      }
-    }
-    const added = own.slice(shown);
+    const own = shownLines(c);
+    const added = own.slice(shownAgain(own, previous));
     previous = own;
     const last = out.at(-1);
     if (added.length === 0) {

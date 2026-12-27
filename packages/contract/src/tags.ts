@@ -31,6 +31,7 @@ export const tagMessages: { readonly [tag: string]: string } = {
   site: "A site's own settings, such as the profile its links get",
   device: "A device",
   own_folder: "A folder of the person's own in the Library",
+  found_file: "A file in a folder of the person's own",
   schema: "The contract this core serves",
   thumbnail: "An item's thumbnail",
   lyrics: "A song's lyrics, from its file",

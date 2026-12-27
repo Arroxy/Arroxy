@@ -6,9 +6,12 @@
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { expect, it } from "@effect/vitest";
 import { Effect } from "effect";
+import { migrations } from "../src/db.ts";
 import type { Line } from "../src/media-transcript.ts";
+import { folders } from "../src/migrations/folders.ts";
 import { type Held, makeTranscripts, type Outcome } from "../src/transcripts.ts";
 import type { Micros } from "../src/time.ts";
 import { openFresh } from "./fresh.ts";
@@ -155,5 +158,52 @@ it.effect(
       const second = top[1]!;
       expect(second.matches.map((m) => second.text.slice(m.from, m.to))).toContain("fox");
       expect(second.text.endsWith("fox")).toBe(true);
+    }),
+);
+
+it.effect(
+  "an upgrade to a schema that keeps what a person's own files say too carries every transcript over, found by a search as before, its index whole",
+  () =>
+    Effect.sync(() => {
+      const old = new DatabaseSync(":memory:");
+      const until = migrations.indexOf(folders);
+      for (const s of migrations.slice(0, until).flat()) old.exec(s);
+      old.exec(`INSERT INTO library_items (site, id, link) VALUES ('fake', 'a', 'x');
+        INSERT INTO library_results (id, item_site, item_id, kind, part_copy, library_type, made, volume, stem)
+          VALUES ('r1', 'fake', 'a', 'video', 0, 'general', 1, 'mount:/', 'a')`);
+      const add = old.prepare(`INSERT INTO library_transcripts
+        (id, result, source, language, in_spoken_language, made_by, made, current, text, times)
+        VALUES (?, 'r1', ?, 'en', 1, '{"track":"en"}', 5, ?, ?, x'0000000001000000')`);
+      add.run(7, "uploaded", 1, "a quick fox");
+      add.run(9, "automatic", 0, "a slow fox");
+      for (const s of folders) old.exec(s);
+      expect(
+        old
+          .prepare("SELECT id, owner, found, source, current, made_by FROM library_transcripts")
+          .all(),
+      ).toEqual([
+        {
+          id: 7,
+          owner: "r1",
+          found: null,
+          source: "uploaded",
+          current: 1,
+          made_by: '{"track":"en"}',
+        },
+        {
+          id: 9,
+          owner: "r1",
+          found: null,
+          source: "automatic",
+          current: 0,
+          made_by: '{"track":"en"}',
+        },
+      ]);
+      const said = old.prepare("SELECT rowid AS id FROM library_text WHERE library_text MATCH ?");
+      expect(said.all("quick")).toEqual([{ id: 7 }]);
+      old.exec("PRAGMA foreign_keys = ON; DELETE FROM library_results WHERE id = 'r1'");
+      expect(said.all("fox")).toEqual([]);
+      old.exec("INSERT INTO library_text (library_text, rank) VALUES ('integrity-check', 1)");
+      old.close();
     }),
 );

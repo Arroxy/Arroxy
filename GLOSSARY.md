@@ -293,7 +293,7 @@ Hiding a thing from the Library while its files stay; it shows under Taken out u
 A folder of videos or music a person added to the Library, on the core's machine. Its files show there, and Arroxy never changes anything in it. _Avoid_: look-in folder, which Arroxy searches for its own downloads; a list's own folder, which holds what the list downloads.
 
 **found file**:
-A video or music file in an own folder, with the subtitle files beside it. It is no result: Arroxy didn't make it.
+A video or music file in an own folder, with the subtitle files beside it. It is no result: Arroxy didn't make it. What it says by its own subtitles is its transcript.
 
 **Sync**:
 Looking through an own folder for new, changed and gone files, which only a person starts.

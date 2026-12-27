@@ -12,8 +12,7 @@ import {
   Count,
   Day,
   EntryId,
-  FolderId,
-  FoundId,
+  OwnFolderId,
   LiveKind,
   FormatId,
   Instant,
@@ -65,7 +64,7 @@ import {
   rankReasons,
 } from "./codes.ts";
 import { Action, Notice } from "./outcomes.ts";
-import { TaskOne } from "./refs.ts";
+import { FoundFileOne, TaskOne } from "./refs.ts";
 import {
   Catalog,
   ConvertTarget,
@@ -258,7 +257,7 @@ export const InputPlan = struct({
       tagged("continues", { task: TaskId }),
       tagged("had", {
         result: opt(ResultId),
-        inFolder: opt(struct({ folder: FolderId, file: FoundId, path: SitePath })),
+        inFolder: opt(struct({ folder: OwnFolderId, file: FoundFileOne, path: SitePath })),
         title: opt(SiteText),
       }),
     ]),

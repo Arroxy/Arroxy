@@ -21,7 +21,6 @@ import {
   EntryId,
   FEEDBACK_IMAGE_BYTES,
   FEEDBACK_IMAGES_COUNT,
-  FoundId,
   GroupWant,
   Instant,
   NoticeId,
@@ -82,7 +81,8 @@ import {
   AddOne,
   DefaultsMany,
   DeviceOne,
-  FolderOne,
+  OwnFolderOne,
+  FoundFileOne,
   ItemOne,
   DiagnosticsOne,
   FeedbackOne,
@@ -1436,17 +1436,19 @@ export const DeviceNew = tagged("device", {});
 // A folder of the person's own: `path`, on the core's machine, is added to the
 // Library and looked through at once.  Refused where it is there already, by
 // itself or in another, holds one that is, or can't be read.
-export const FolderNew = tagged("own_folder", {});
-export const FolderAdd = vstruct({ path: OwnText });
+export const OwnFolderNew = tagged("own_folder", {});
+export const OwnFolderAdd = vstruct({ path: OwnText });
 // `sync` looks through it again, or goes on with a sync the person stopped;
 // `forgetNotFound` drops the files its last whole sync missed.  Neither
 // touches a file.  `readAgain` tries again to read those it couldn't, and
-// `open` opens one of its files, as a result's `open` does.  One of these
-// at a time.
-export const FolderW = writable(
+// `stopSync` ends a sync, or the reading of subtitles behind it.  One of
+// these at a time.
+export const OwnFolderW = writable(
   {},
-  { sync: Yes, stopSync: Yes, forgetNotFound: Yes, readAgain: Yes, open: FoundId },
+  { sync: Yes, stopSync: Yes, forgetNotFound: Yes, readAgain: Yes },
 );
+// Opens a file found in one, as a result's `open` does.
+export const FoundFileW = writable({}, { open: OpenHow });
 // The defaults' two ref forms, each taking its own layer.
 export const DefaultsGlobal = tagged("defaults", {});
 export const DefaultsTyped = tagged("defaults", { libraryType: LibraryType });
@@ -1484,8 +1486,9 @@ export const EditItem = annotate(
     item(SiteOne, SiteW.patch),
     item(DeviceOne, DeviceW.patch),
     item(DeviceNew, DeviceW.patch),
-    item(FolderOne, FolderW.patch),
-    item(FolderNew, FolderAdd),
+    item(OwnFolderOne, OwnFolderW.patch),
+    item(FoundFileOne, FoundFileW.patch),
+    item(OwnFolderNew, OwnFolderAdd),
     item(ItemOne, ItemW.patch),
     item(DiagnosticsOne, DiagnosticsW.patch),
     item(FeedbackOne, FeedbackSend),

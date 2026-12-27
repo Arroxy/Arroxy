@@ -39,7 +39,7 @@ it("a folder of the person's own is added and listed as a watch tells, waits ove
   const added = (await call("edit", add))["results"][0];
   expect(added).toMatchObject({ outcome: "changed", ref: { _tag: "own_folder" } });
   const listed = await until((f) => f["state"] === "reading");
-  expect(listed).toMatchObject({ path: folder, files: 2, toRead: 2, found: { new: 2 } });
+  expect(listed).toMatchObject({ path: folder, files: 2, toRead: 2, lastSync: { new: 2 } });
   const again = (await call("edit", add))["results"][0];
   expect(again).toMatchObject({
     outcome: "refused",

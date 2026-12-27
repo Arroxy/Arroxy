@@ -30,9 +30,9 @@ export const ResultId = OwnText.pipe(Schema.brand("ResultId"));
 export const EntryId = OwnText.pipe(Schema.brand("EntryId"));
 export const DeviceId = OwnText.pipe(Schema.brand("DeviceId"));
 // A folder of the person's own in the Library.
-export const FolderId = OwnText.pipe(Schema.brand("FolderId"));
+export const OwnFolderId = OwnText.pipe(Schema.brand("OwnFolderId"));
 // A file found in one.
-export const FoundId = OwnText.pipe(Schema.brand("FoundId"));
+export const FoundFileId = OwnText.pipe(Schema.brand("FoundFileId"));
 export const NoticeId = OwnText.pipe(Schema.brand("NoticeId"));
 export const StepId = OwnText.pipe(Schema.brand("StepId"));
 // Named from the site's own names for its tracks and formats, so a site's

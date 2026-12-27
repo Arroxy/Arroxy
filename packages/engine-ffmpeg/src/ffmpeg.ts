@@ -3303,6 +3303,56 @@ const still = (spawn: Spawn, s: Still, run: ProcessorRun) =>
     );
   });
 
+const words = (
+  spawn: Spawn,
+  a: {
+    readonly path: string;
+    readonly stream: number;
+    readonly codec: SubtitleCodec | undefined;
+    readonly most: number;
+  },
+  run: ProcessorRun,
+) =>
+  Effect.gen(function* () {
+    const tool = yield* toolOf(run);
+    const lines: Array<string> = [];
+    let size = 0;
+    // As they are, or in a format that keeps a cue's lines in one: FFmpeg reads
+    // no word of an SRT cue whose first line is blank, as those of YouTube's
+    // automatic captions are, and writes such a line as one that ends the cue.
+    const { exit, stderr } = yield* execute(
+      spawn,
+      {
+        tool,
+        file: "ffmpeg",
+        args: [
+          "-nostdin",
+          "-hide_banner",
+          "-v",
+          "error",
+          ...toOpen(a.path),
+          "-map",
+          `0:${a.stream}`,
+          "-c:s",
+          ...(a.codec === "srt" || a.codec === "vtt"
+            ? ["copy", "-f", a.codec === "srt" ? "srt" : "webvtt"]
+            : ["ass", "-f", "ass"]),
+          "pipe:1",
+        ],
+        cwd: folderOf(a.path),
+      },
+      (l) =>
+        Effect.sync(() => {
+          size += l.length + 1;
+          if (size <= a.most) lines.push(l);
+        }),
+    );
+    if (exit === 0 && size <= a.most) return lines.join("\n");
+    return yield* Effect.fail(
+      final("unreadable", { params: { path: a.path }, raw: stderr.join("\n") }),
+    );
+  });
+
 export const ffmpeg: Processor = {
   id: "ffmpeg",
   tools: ["ffmpeg"],
@@ -3325,6 +3375,7 @@ export const ffmpeg: Processor = {
           ),
         make: ({ make: m, run, report }) => make(spawn, fsys, m, run, report),
         still: ({ still: s, run }) => still(spawn, s, run),
+        words: ({ run, ...a }) => words(spawn, a, run),
         loudness: ({ path, stream, keep, run }) => loudness(spawn, path, stream, keep, run),
         starts: ({ run }) => startsOf(spawn, run),
         encoders: ({ run }) => encodersOf(spawn, run),

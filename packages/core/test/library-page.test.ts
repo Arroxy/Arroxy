@@ -51,6 +51,7 @@ it.effect(
         sql,
         () => new Set(),
         () => Effect.succeed(new Map()),
+        () => Effect.succeed(new Map()),
       );
       const read = (by: ItemOrder["by"], reverse = false) =>
         Effect.gen(function* () {
@@ -97,6 +98,7 @@ it.effect(
       const { keys } = makeLibraryPage(
         sql,
         () => new Set(),
+        () => Effect.succeed(new Map()),
         () => Effect.succeed(new Map()),
       );
       const found = (text: string) => Effect.map(keys({ text }), (ks) => ks.map((k) => k.id));

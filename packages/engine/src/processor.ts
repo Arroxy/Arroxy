@@ -353,6 +353,18 @@ export interface ProcessorInstance {
     readonly still: Still;
     readonly run: ProcessorRun;
   }) => Effect.Effect<void, ProcessorError, Scope.Scope>;
+  // The words of `path`'s subtitle stream `stream`, of `codec`, as a subtitle
+  // file holds them (SRT, WebVTT or ASS), on the file's own clock.  It may read
+  // the whole file.  Fails `final`, code `unreadable`, on
+  // a file the tool can't read, a stream of pictures, or more than `most`
+  // characters.
+  readonly words: (a: {
+    readonly path: string;
+    readonly stream: number;
+    readonly codec: SubtitleCodec | undefined;
+    readonly most: number;
+    readonly run: ProcessorRun;
+  }) => Effect.Effect<string, ProcessorError, Scope.Scope>;
   // The loudness of `path`'s sound stream `stream` (absent, its first),
   // of its `keep` stretches only when given, in the input's own time;
   // none for a sound too quiet to measure, such as silence.  Fails `final`

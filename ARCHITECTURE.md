@@ -1038,6 +1038,10 @@ A few rules describe features designed but not built yet, such as subscriptions,
   A drive that is away leaves the last sync's word.
   No extra is made, since Arroxy puts nothing in a person's folder.
   Why: whoever deleted the file must get the video, and whoever has it on a shelf must not get it twice.
+- **What a found file says is read from its own subtitles behind the syncs, one file at a time,** those beside it, else one inside it.
+  Those inside a large file take a read of all of it, minutes over a network, so a Sync waits for none of them; Stop and Take out end the read of that folder's files, and those on a drive that is away are read once it is back.
+  Its lines are on the file's own clock, where a download's are on its item's, which a cut moves (`transcripts.ts`, `Held`).
+  One index holds what downloads and found files say, by the owner of each transcript, so one search ranks both; two indexes would rank each by its own words alone.
 - **`where.list` finds the results of the items the named lists hold, nested lists included,** one rule that Entries resolves (`entries.ts`, `heldBy`) and the daemon hands Library, which sits below the walks that know which lists a list holds.
 - **A remake makes the new file from the file itself, asks no site, and sends the old file to the OS trash once the new one is delivered:**
   it fails `source_not_found` when the file isn't found or its result was removed, `result_split` for a result split into chapters, and `source_changed` for a file the user changed since Arroxy delivered it, or a rework that ended first, which Arroxy never rewrites.

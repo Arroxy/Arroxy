@@ -28,8 +28,7 @@ import {
   Count,
   DaemonState,
   DeviceId,
-  FolderId,
-  FoundId,
+  OwnFolderId,
   EntryId,
   GroupWant,
   Instant,
@@ -116,7 +115,8 @@ import {
   AddOne,
   CoreRef,
   DeviceOne,
-  FolderOne,
+  OwnFolderOne,
+  FoundFileOne,
   EntryOne,
   Group,
   ItemOne,
@@ -1251,6 +1251,43 @@ export const Arrived = struct({
   duration: opt(Schema.Finite),
 });
 
+// One transcript a result or a found file has.  `current` is the one search and passages
+// read: one in the language spoken before one that isn't, then the
+// uploader's captions before the site's automatic ones.
+// `inSpokenLanguage`: its downloader said its track is in the language the
+// item is spoken in; false when it was the item's one track and no one
+// said.  `duration`, in milliseconds, runs to its last line's end, on the
+// item's own clock, which its file's is not once it is cut.
+export const Transcript = struct({
+  source: TranscriptSource,
+  language: opt(SiteText),
+  inSpokenLanguage: Schema.Boolean,
+  made: Instant,
+  current: Schema.Boolean,
+  duration: Offset,
+});
+
+// Where a text found something: `from` and `to` count UTF-16 code units
+// in `text`, `to` not included.
+const Marked = struct({ from: Tallied, to: Tallied });
+// A moment a transcript says what a search asked: from its first line's
+// start to its last line's end, in milliseconds, with the words around it.
+export const Hit = struct({
+  at: Offset,
+  end: Offset,
+  text: SiteText,
+  matches: arr(Marked),
+});
+// How many moments a result's transcript says the words in, and
+// the first few in time order, those a few seconds apart told as one: the
+// core chooses them, so every client shows the same.  `transcript`: the one
+// that says them, where the current one doesn't.
+export const Hits = struct({
+  count: Tallied,
+  top: arr(Hit),
+  transcript: opt(WhichTranscript),
+});
+
 export const ItemRecord = record("item", SiteText, ItemOne, {
   link: SiteText,
   catalog: Catalog,
@@ -1267,8 +1304,8 @@ export const ItemRecord = record("item", SiteText, ItemOne, {
   found: opt(
     arr(
       struct({
-        id: FoundId,
-        folder: FolderId,
+        ref: FoundFileOne,
+        folder: OwnFolderId,
         path: SitePath,
         kind: Kind,
         size: Bytes,
@@ -1277,7 +1314,23 @@ export const ItemRecord = record("item", SiteText, ItemOne, {
         arrived: Arrived,
         // Its own subtitles: `beside`, a file next to it; else a stream of its.
         subtitles: arr(struct({ beside: opt(Yes), language: opt(SiteText), forced: opt(Yes) })),
-        actions: arr(Action), // Open and Show in folder, while it is there
+        // What they say, on the file's own clock; absent until they were read, and for none.
+        transcripts: opt(arr(Transcript)),
+        actions: arr(Action), // Open, Open with… and Show in folder, while it is there
+      }),
+    ),
+  ),
+  // On a `find` whose `where.text` is looked for beyond names (`textIn`): which
+  // of its files say it, each a result or one in the person's own folders, and
+  // where; or, `described`, the words around the first place its site's
+  // description says it.
+  said: opt(
+    arr(
+      struct({
+        result: opt(ResultOne),
+        found: opt(FoundFileOne),
+        hits: opt(Hits),
+        described: opt(struct({ text: SiteText, matches: arr(Marked) })),
       }),
     ),
   ),
@@ -1348,42 +1401,6 @@ export const TranscriptMissing = enumOf("TranscriptMissing", {
   had: "It has all that was asked for already",
   not_inside: "They couldn't be put inside its file, as `failure` says",
 });
-// One transcript a result has.  `current` is the one search and passages
-// read: one in the language spoken before one that isn't, then the
-// uploader's captions before the site's automatic ones.
-// `inSpokenLanguage`: its downloader said its track is in the language the
-// item is spoken in; false when it was the item's one track and no one
-// said.  `duration`, in milliseconds, runs to its last line's end, on the
-// item's own clock, which its file's is not once it is cut.
-export const Transcript = struct({
-  source: TranscriptSource,
-  language: opt(SiteText),
-  inSpokenLanguage: Schema.Boolean,
-  made: Instant,
-  current: Schema.Boolean,
-  duration: Offset,
-});
-// Where a text found something: `from` and `to` count UTF-16 code units
-// in `text`, `to` not included.
-const Marked = struct({ from: Tallied, to: Tallied });
-// A moment a transcript says what a search asked: from its first line's
-// start to its last line's end, in milliseconds, with the words around it.
-export const Hit = struct({
-  at: Offset,
-  end: Offset,
-  text: SiteText,
-  matches: arr(Marked),
-});
-// How many moments a result's transcript says the words in, and
-// the first few in time order, those a few seconds apart told as one: the
-// core chooses them, so every client shows the same.  `transcript`: the one
-// that says them, where the current one doesn't.
-export const Hits = struct({
-  count: Tallied,
-  top: arr(Hit),
-  transcript: opt(WhichTranscript),
-});
-
 // How a song's lyrics were last looked up: at its own site, where that serves
 // them, else at lrclib.net by its title, artist and length.
 export const LyricsState = enumOf("LyricsState", {
@@ -1493,6 +1510,8 @@ export const ResultRecord = record("result", SiteText, ResultOne, {
 // transcript it was read from is replaced.
 export const PassageRecord = record("passage", SiteText, PassageOne, {
   result: ResultOne,
+  // Of a file in a folder of the person's own, whose id `result` holds: no result has it.
+  found: opt(FoundFileOne),
   at: Offset,
   end: Offset,
   text: SiteText,
@@ -1671,14 +1690,14 @@ export const DeviceRecord = record("device", OwnText, DeviceOne, {
 });
 
 /** What a folder of the person's own is doing. */
-export const FolderState = enumOf("FolderState", {
+export const OwnFolderState = enumOf("OwnFolderState", {
   idle: "Nothing",
   looking: "Looking for new and changed files in it",
   reading: "Reading the files it found",
   stopped: "Stopped by the person; Sync goes on from there",
 });
 /** Why a sync couldn't see all of its folder. */
-export const FolderTrouble = enumOf("FolderTrouble", {
+export const OwnFolderTrouble = enumOf("OwnFolderTrouble", {
   drive_away: "Its drive isn't connected",
   not_there: "The folder isn't there",
   failed: "The folder couldn't be read, or something went wrong; Sync tries again",
@@ -1688,20 +1707,23 @@ export const FolderTrouble = enumOf("FolderTrouble", {
 // there (core, own-folders.ts).  Arroxy looks in it as it is added and at
 // Sync, and changes nothing in it.  What a sync couldn't see is never counted
 // as `gone`.
-export const FolderRecord = record("own_folder", SiteText, FolderOne, {
+export const OwnFolderRecord = record("own_folder", SiteText, OwnFolderOne, {
   path: SitePath,
   driveAway: Schema.Boolean,
-  state: FolderState,
+  state: OwnFolderState,
   synced: opt(Instant), // when a sync last went through the whole of it
   // What the sync going on has found so far, or the last one found.
-  found: struct({ seen: Schema.Int, new: Schema.Int, changed: Schema.Int, gone: Schema.Int }),
+  lastSync: struct({ seen: Schema.Int, new: Schema.Int, changed: Schema.Int, gone: Schema.Int }),
   files: Schema.Int,
   toRead: Schema.Int, // of `files`, those still to be read
+  // Of `files`, those whose own subtitles are still to be read, which goes on
+  // behind the sync.
+  subtitlesToRead: Schema.Int,
   notFound: Schema.Int, // of `files`, those not there when last looked for
   unreadable: Schema.Int, // of `files`, those FFmpeg couldn't read
   trouble: opt(
     struct({
-      code: FolderTrouble,
+      code: OwnFolderTrouble,
       // `parts_unseen`: the first of them, from the folder.
       unread: opt(arr(SiteText)),
       drives: opt(arr(SiteText)),
@@ -2326,7 +2348,7 @@ const known = [
   SignInRecord,
   SiteRecord,
   DeviceRecord,
-  FolderRecord,
+  OwnFolderRecord,
   SchemaRecord,
   ThumbnailRecord,
   LyricsRecord,
@@ -2371,7 +2393,7 @@ export const SettingField = fieldsOf("SettingField", ...SettingRecords);
 export const SignInField = fieldsOf("SignInField", SignInRecord);
 export const SiteField = fieldsOf("SiteField", SiteRecord);
 export const DeviceField = fieldsOf("DeviceField", DeviceRecord);
-export const FolderField = fieldsOf("FolderField", FolderRecord);
+export const OwnFolderField = fieldsOf("OwnFolderField", OwnFolderRecord);
 export const SchemaField = fieldsOf("SchemaField", SchemaRecord);
 // The fields `get` alone may name, of the records `find` doesn't list.
 export const ListedField = fieldsOf("ListedField", ListedRecord);
@@ -2404,7 +2426,7 @@ export const recordTypes = {
   signin: [SignInRecord],
   site: [SiteRecord],
   device: [DeviceRecord],
-  own_folder: [FolderRecord],
+  own_folder: [OwnFolderRecord],
   schema: [SchemaRecord],
   site_page: [SitePageRecord],
   site_page_row: [SitePageRowRecord],

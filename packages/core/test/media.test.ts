@@ -91,7 +91,7 @@ it.effect(
       expect(yield* media.lookAt("/m/bare.opus", byLink)).toEqual({
         _tag: "read",
         kind: "audio",
-        holds: {},
+        holds: { arrived: {} },
         catalog: {},
       });
     }).pipe(Effect.scoped),
@@ -160,6 +160,7 @@ const breaking: Processor = {
         }),
       look: () => Effect.succeed({ about: {}, inspected: { streams: [] } }),
       still: () => Effect.void,
+      words: () => Effect.succeed(""),
       loudness: () => Effect.succeed(undefined),
       keyframes: () => Effect.succeed({ times: [] }),
       starts: () => Effect.void,

@@ -751,7 +751,7 @@ const keyIn = (file: string, linked = false) =>
 
 describe("Media with the real FFmpeg", () => {
   it.live(
-    "a person's own video, song and broken file are read as the Library shows them: the thing its link names, its quality and subtitles, a song's artist and album beside its cover",
+    "a person's own video, song and broken file are read as the Library shows them: the thing its link names, its quality and subtitles, a song's artist and album beside its cover, and what the video says, inside it or beside it",
     () =>
       Effect.gen(function* () {
         const own = tempFolder("own");
@@ -788,23 +788,47 @@ describe("Media with the real FFmpeg", () => {
           item: { ...item, link },
           catalog: { title: "Clip", uploader: "Channel", year: 2024 },
           holds: {
-            height: 360,
-            videoCodec: "h264",
-            audioCodec: "aac",
+            arrived: { height: 360, videoCodec: "h264", audioCodec: "aac" },
             subtitles: [{ language: "en" }],
           },
         });
-        const holds = clip._tag === "read" ? (clip.holds as Obj) : {};
-        expect(holds["duration"]).toBeCloseTo(4, 0);
+        if (clip._tag !== "read") return yield* Effect.die(clip);
+        expect(clip.holds.arrived.duration).toBeCloseTo(4, 0);
         const song = yield* look("Song.mp3");
         expect(song).toMatchObject({
           _tag: "read",
           kind: "audio",
           catalog: { title: "Song", artist: "Band", album: "Record", year: 1999 },
-          holds: { audioCodec: "mp3" },
+          holds: { arrived: { audioCodec: "mp3" } },
         });
         expect(song).not.toHaveProperty("item");
         expect(yield* look("Broken.mp4")).toEqual({ _tag: "unreadable" });
+        // What it says: by the subtitles inside, and by those beside it alone where there are any.
+        const say = (name: string, beside: ReadonlyArray<{ file: string; language?: string }>) =>
+          Effect.gen(function* () {
+            const l = yield* look(name);
+            const inside = l._tag === "read" ? l.holds.subtitles?.[0] : { index: 0 };
+            const t = yield* m.ownText({ file: at(name), beside, inside, spoken: ["en"] });
+            return t._tag === "texts"
+              ? t.texts.map((x) => [x.source, x.language, x.inSpokenLanguage, ...x.lines])
+              : t._tag;
+          });
+        // Rolling captions, whose first cue begins with a blank line, in each format a file keeps them.
+        const said = [
+          { at: 0, end: 2010, text: "hello there" },
+          { at: 2010, end: 4000, text: "how are you" },
+        ];
+        const again = ["-i", at("Clip.mkv"), "-i", s("subtitle.en.vtt")];
+        const kept = "-map 0:v -map 1 -c copy -metadata:s:s:0 language=eng".split(" ");
+        run([...again, ...kept, "-c:s", "mov_text", at("Clip.mp4")]);
+        run([...again, ...kept, at("Web.mkv")]);
+        for (const name of ["Clip.mkv", "Clip.mp4", "Web.mkv"])
+          expect(yield* say(name, []), name).toEqual([["file", "en", true, ...said]]);
+        fs.writeFileSync(at("Clip.de.srt"), "1\n00:00:01,000 --> 00:00:02,000\n<i>Guten Tag</i>\n");
+        expect(yield* say("Clip.mkv", [{ file: at("Clip.de.srt"), language: "de" }])).toEqual([
+          ["file", "de", false, { at: 1000, end: 2000, text: "Guten Tag" }],
+        ]);
+        expect(yield* say("Broken.mp4", [])).toEqual([]);
       }).pipe(Effect.scoped),
   );
 

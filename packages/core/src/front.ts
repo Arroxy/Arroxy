@@ -86,7 +86,7 @@ import {
 import { isItemGroupKey, isItemSort, type ItemWhere } from "./library-page.ts";
 import { isLineSetting } from "./link-profiles.ts";
 import type { SizeOk } from "./lists.ts";
-import { type Behind, type Change, type Hub, isBehind, type Logged } from "./hub.ts";
+import { itemKeyOf, type Behind, type Change, type Hub, isBehind, type Logged } from "./hub.ts";
 import { madeKinds, uses } from "./kindUses.ts";
 import { type Log, sitesIn } from "./log.ts";
 import { linesOf } from "./lyrics.ts";
@@ -170,7 +170,7 @@ import {
   type SetupLine,
 } from "./host.ts";
 import { SIGN_INS } from "./old-data.ts";
-import type { Folder, OwnFolders } from "./own-folders.ts";
+import type { Act as FolderAct, Folder, OwnFolders } from "./own-folders.ts";
 import { lookKeys, wearAurora, wearOwn } from "./old-look.ts";
 import { lengthOf, LONGEST_RECORD, MESSAGE_ROOM } from "./messages.ts";
 import { placeOfToken, tokenOf } from "./page-token.ts";
@@ -500,18 +500,7 @@ export const makeFront = (deps: {
   readonly settings: Settings;
   readonly signIns: SignIns;
   // The person's own folders in the Library; absent, there are none.
-  readonly folders?: Pick<
-    OwnFolders,
-    | "add"
-    | "sync"
-    | "stop"
-    | "forgetNotFound"
-    | "readAgain"
-    | "remove"
-    | "folder"
-    | "folders"
-    | "fileAt"
-  >;
+  readonly folders?: Pick<OwnFolders, "add" | "act" | "folder" | "folders" | "fileAt">;
   readonly hub: Hub;
   // What Arroxy did and what went wrong (log.ts), which the diagnostics carry.
   readonly log: Pick<Log, "tell" | "recent">;
@@ -726,6 +715,7 @@ export const makeFront = (deps: {
     | "described"
     | "description"
     | "passages"
+    | "itemsSaid"
     | "saveTranscript"
     | "resultsTouchedBy"
     | "removeResult"
@@ -943,44 +933,44 @@ export const makeFront = (deps: {
         return record === undefined ? undefined : { record, view };
       }),
     );
+  // What each of a folder's acts is offered as, in the order they show.
+  const folderActs = {
+    sync: { code: "sync_folder", patch: { sync: true } },
+    stopSync: { code: "stop_sync", patch: { stopSync: true } },
+    forgetNotFound: { code: "forget_not_found", patch: { forgetNotFound: true } },
+    readAgain: { code: "read_again", patch: { readAgain: true } },
+    remove: { code: "remove_folder", patch: undefined },
+  } as const satisfies Readonly<
+    Record<FolderAct, { readonly code: string; readonly patch: Obj | undefined }>
+  >;
   // A folder of the person's own as its record says it.
   const asFolder = (f: Folder): Obj => {
     const ref = { _tag: "own_folder", id: f.id };
-    const does = (
-      code: "sync_folder" | "stop_sync" | "forget_not_found" | "read_again",
-      patch: Obj,
-    ) => ({
-      code,
-      message: actions[code].message,
-      call: { _tag: "edit", batch: [{ ref, patch }] },
-    });
     const { trouble } = f;
     const record = {
       _tag: "own_folder",
       ref,
       message: path.basename(f.path) || f.path,
       notices: [],
-      actions: [
-        f.state === "syncing"
-          ? does("stop_sync", { stopSync: true })
-          : does("sync_folder", { sync: true }),
-        ...(f.notFound > 0 ? [does("forget_not_found", { forgetNotFound: true })] : []),
-        ...(f.unreadable > 0 && f.state !== "syncing"
-          ? [does("read_again", { readAgain: true })]
-          : []),
-        {
-          code: "remove_folder",
-          message: actions.remove_folder.message,
-          call: { _tag: "remove", batch: [{ ref }] },
-        },
-      ],
+      actions: f.can.map((act) => {
+        const { code, patch } = folderActs[act];
+        return {
+          code,
+          message: actions[code].message,
+          call:
+            patch === undefined
+              ? { _tag: "remove", batch: [{ ref }] }
+              : { _tag: "edit", batch: [{ ref, patch }] },
+        };
+      }),
       path: f.path,
       driveAway: f.driveAway,
       state: f.state !== "syncing" ? f.state : f.looking ? "looking" : "reading",
       ...(f.synced === undefined ? {} : { synced: rfc3339(f.synced) }),
-      found: f.counts,
+      lastSync: f.counts,
       files: f.files,
       toRead: f.toRead,
+      subtitlesToRead: f.subtitlesToRead,
       notFound: f.notFound,
       unreadable: f.unreadable,
       ...(trouble === undefined ? {} : { trouble }),
@@ -1037,30 +1027,10 @@ export const makeFront = (deps: {
           ...(dryRun ? {} : { ref: { _tag: "own_folder", id: r.folder } }),
         };
       }
-      const f = yield* folders.folder(id);
-      if (f === undefined) return no("not_found");
-      const applies =
-        act._tag === "sync"
-          ? f.state !== "syncing"
-          : act._tag === "stopSync"
-            ? f.state === "syncing"
-            : act._tag === "forgetNotFound"
-              ? f.notFound > 0
-              : act._tag === "readAgain"
-                ? f.unreadable > 0 && f.state !== "syncing"
-                : true;
-      if (applies && !dryRun)
-        yield* act._tag === "sync"
-          ? folders.sync(id)
-          : act._tag === "stopSync"
-            ? folders.stop(id)
-            : act._tag === "forgetNotFound"
-              ? folders.forgetNotFound(id)
-              : act._tag === "readAgain"
-                ? folders.readAgain(id)
-                : folders.remove(id);
+      const did = yield* folders.act(id, act._tag, dryRun);
+      if (did === undefined) return no("not_found");
       if (act._tag === "remove") return report("removed", []);
-      return applies
+      return did
         ? report("changed", [[act._tag === "forgetNotFound" ? "notFound" : "state"]])
         : report("unchanged", []);
     });
@@ -1960,7 +1930,13 @@ export const makeFront = (deps: {
         state: ["queued", "active"],
         quietLookUp: false,
       });
-      const had = yield* deps.results.hadItems(items);
+      const had = yield* deps.results.hadItems(
+        rows.flatMap((r) =>
+          r.item === undefined
+            ? []
+            : [{ ...r.item, ...(r.length === undefined ? {} : { length: r.length * 1000 }) }],
+        ),
+      );
       const keyOf = (i: ItemKey) => JSON.stringify([i.site, i.id]);
       const going = new Map<string, number>();
       for (const { t, f } of open) {
@@ -2981,7 +2957,7 @@ export const makeFront = (deps: {
         readonly id: string; // empty for a new one
         readonly act:
           | { readonly _tag: "add"; readonly path: string }
-          | { readonly _tag: "sync" | "stopSync" | "forgetNotFound" | "readAgain" | "remove" };
+          | { readonly _tag: FolderAct };
         readonly item: Item;
       }
     | {
@@ -3024,7 +3000,7 @@ export const makeFront = (deps: {
         readonly ref:
           | TaskRef
           | { readonly _tag: "result"; readonly id: string }
-          | { readonly _tag: "own_folder"; readonly id: string; readonly file: string };
+          | { readonly _tag: "found_file"; readonly id: string };
         readonly how: "usual" | "ask";
         readonly item: Item;
       }
@@ -3115,8 +3091,8 @@ export const makeFront = (deps: {
         if (main.state === "offline") return not("offline");
         if (main.state !== "present") return not("no_file");
         file = main.path;
-      } else if (x.ref._tag === "own_folder") {
-        const at = yield* deps.folders?.fileAt(x.ref.id, x.ref.file) ?? Effect.succeed(undefined);
+      } else if (x.ref._tag === "found_file") {
+        const at = yield* deps.folders?.fileAt(x.ref.id) ?? Effect.succeed(undefined);
         if (at === undefined) return notFound;
         if (at.driveAway) return not("offline");
         file = at.path;
@@ -3890,17 +3866,16 @@ export const makeFront = (deps: {
         Object.keys(patch)
           .filter((k) => !allowed.includes(k))
           .map((k) => skip(["patch", k]));
+      if (tag === "found_file")
+        return {
+          _tag: "open",
+          ref: { _tag: "found_file", id: String(item.ref["id"]) },
+          how: openHow(patch["open"]),
+          item,
+          skips: [],
+        } as Planned;
       // A new folder is one with a path; else one of these at a time.
       if (tag === "own_folder") {
-        const file = patch["open"];
-        if (item.ref["id"] !== undefined && file !== undefined)
-          return {
-            _tag: "open",
-            ref: { _tag: "own_folder", id: String(item.ref["id"]), file: String(file) },
-            how: "usual",
-            item,
-            skips: beside(["open"]),
-          } as Planned;
         const act = (["sync", "stopSync", "forgetNotFound", "readAgain"] as const).find(
           (k) => patch[k] !== undefined,
         );
@@ -6147,8 +6122,18 @@ export const makeFront = (deps: {
           limit,
         );
         if (got === "not_a_page") return yield* notAPage();
+        // As with results: of the whole page at once.
+        const { text, textIn } = where as ItemWhere;
+        const beyond = (textIn ?? []).filter((x) => x !== "name");
+        const said =
+          text === undefined || beyond.length === 0
+            ? undefined
+            : yield* deps.results.itemsSaid(got.keys, text, beyond);
         const { records, held } = yield* filled(got.keys, (k) =>
-          Effect.flatMap(tasks.entries.itemRecord(k, fields), withNewest),
+          Effect.map(Effect.flatMap(tasks.entries.itemRecord(k, fields), withNewest), (r) => {
+            const its = said?.get(itemKeyOf(k));
+            return r && its !== undefined ? { ...r, said: its } : r;
+          }),
         );
         const next = got.after(held);
         return page(
@@ -6199,13 +6184,13 @@ export const makeFront = (deps: {
           const r = yield* get(of, session);
           return page(r["_tag"] === "absent" ? [] : [r], {});
         }
-        // Each named result's passages in time order, placed by the result's
-        // place in the list and the passage's start.
-        const results = where["result"] as ReadonlyArray<string>;
+        // Each named one's passages in time order, placed by its place in the
+        // list and the passage's start.
+        const owners = where["result"] as ReadonlyArray<string>;
         const words = where["text"] as string | undefined;
-        const rows = (yield* Effect.forEach(results, (result, n) =>
+        const rows = (yield* Effect.forEach(owners, (owner, n) =>
           Effect.map(
-            deps.results.passages(result, {
+            deps.results.passages(owner, {
               from: where["from"] as number | undefined,
               to: where["to"] as number | undefined,
               words,

@@ -36,7 +36,8 @@ export type Area = keyof typeof areaMessages;
 type RefTag = keyof typeof recordTypes;
 /** What one area owns, as the contract names it. */
 export interface Parts {
-  readonly refs: ReadonlyArray<RefTag>;
+  // `found_file` is no record: only a write names one.
+  readonly refs: ReadonlyArray<RefTag | "found_file">;
   readonly choices: ReadonlyArray<keyof typeof choiceMessages>;
   // Values of a choice that stays on without them, by its key (`valuesEnum`).
   readonly values: { readonly [K in keyof typeof choiceMessages]?: ReadonlyArray<string> };
@@ -117,8 +118,8 @@ export const areaParts: { readonly [S in Area]: Parts } = {
   },
   own_folders: {
     ...nothing,
-    refs: ["own_folder"],
-    fields: { item: ["found"] },
+    refs: ["own_folder", "found_file"],
+    fields: { item: ["found"], passage: ["found"] },
     where: { item: ["inFolder"] },
     actions: ["sync_folder", "stop_sync", "forget_not_found", "read_again", "remove_folder"],
     codes: [
@@ -133,6 +134,7 @@ export const areaParts: { readonly [S in Area]: Parts } = {
   transcripts: {
     ...nothing,
     refs: ["passage"],
+    sorts: ["relevance"],
     choices: ["extras.transcript", "extras.subtitleText"],
     values: { kind: ["transcript"] },
     fields: {
@@ -145,9 +147,14 @@ export const areaParts: { readonly [S in Area]: Parts } = {
         "described",
         "description",
       ],
+      item: ["said"],
       queue: ["gettingText"],
     },
-    where: { result: ["transcript", "gettingText", "textMissing", "textIn"], task: ["transcript"] },
+    where: {
+      result: ["transcript", "gettingText", "textMissing", "textIn"],
+      item: ["textIn"],
+      task: ["transcript"],
+    },
     patch: {
       result: ["transcript", "subtitles"],
       task: ["subtitles"],
@@ -172,7 +179,7 @@ export const areaParts: { readonly [S in Area]: Parts } = {
   },
   transcript_search: {
     ...nothing,
-    fields: { result: ["hits", "described", "description"] },
+    fields: { result: ["hits", "described", "description"], item: ["said"] },
   },
   drop_extras: { ...nothing, actions: ["drop_extra"] },
   // No core makes one yet: the planner refuses them by this list, on or off

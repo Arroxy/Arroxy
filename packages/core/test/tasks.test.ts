@@ -72,7 +72,7 @@ import {
 import type { Lyrics, Song } from "../src/lyrics.ts";
 import type { OutputInput } from "../src/media-outputs.ts";
 import { servedOf } from "../src/media-subtitles.ts";
-import { linesOf, placedLines, transcriptFile } from "../src/media-transcript.ts";
+import { type Line, linesOf, placedLines, transcriptFile } from "../src/media-transcript.ts";
 import {
   type Ended,
   type Failed,
@@ -457,11 +457,25 @@ const setup = Effect.gen(function* () {
         return {
           _tag: "read",
           kind: file.endsWith(".webm") ? "audio" : "video",
-          holds: { duration: Number(seconds) },
+          holds: { arrived: { duration: Number(seconds) } },
           item: { site: site!, id: id!, link: `https://fake.test/${id}` },
           catalog: {},
         } as const;
       }),
+    // Its subtitles are the files beside it.
+    readText: ({ beside }) =>
+      Effect.sync(() => ({
+        _tag: "texts",
+        texts: beside.map((b) => ({
+          source: "file" as const,
+          ...(b.language === undefined ? {} : { language: b.language }),
+          inSpokenLanguage: b.language === undefined,
+          madeBy: {},
+          lines: linesOf("srt", fs.readFileSync(b.file, "utf8"), {
+            automatic: false,
+          }) as Array<Line>,
+        })),
+      })),
     told: () => Effect.void,
   });
   type Gate = { readonly entered: Deferred.Deferred<void>; readonly go: Deferred.Deferred<void> };
@@ -13475,6 +13489,81 @@ const inOwnFolder = (
   });
 
 it.effect(
+  "what a file of the person's own says by the subtitles beside it is read as passages and finds its thing by its words, after one whose name holds them, until its folder is taken out",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const own = path.join(fs.realpathSync(h.dir), "Movies");
+      fs.mkdirSync(own);
+      fs.writeFileSync(path.join(own, "One.mp4"), "fake.test /one 120");
+      fs.writeFileSync(path.join(own, "Fox.mp4"), "fake.test /named 120");
+      fs.writeFileSync(
+        path.join(own, "One.srt"),
+        "1\n00:00:05,000 --> 00:00:07,000\nA quick fox jumps\n\n2\n00:01:00,000 --> 00:01:02,000\nand sleeps\n",
+      );
+      const added = yield* h.persons.add(own);
+      if (added._tag !== "added") return yield* Effect.die(added);
+      yield* h.persons.settled;
+      const item = { _tag: "item", site: "fake.test", id: "/one" };
+      const [file] = (yield* h.call("get", { ref: item }))["found"];
+      expect(file["transcripts"]).toMatchObject([{ source: "file", current: true }]);
+      const passages = h.call("find", {
+        of: { _tag: "passage", where: { result: [file["ref"]["id"]], text: "fox" } },
+      });
+      const { records } = yield* passages;
+      expect(records).toMatchObject([
+        {
+          ref: { result: file["ref"]["id"], at: 5000 },
+          found: file["ref"],
+          text: "A quick fox jumps",
+        },
+      ]);
+      expect(yield* h.call("get", { ref: records[0].ref })).toMatchObject({
+        text: "A quick fox jumps",
+      });
+      // Things are found by what their files say, one whose name holds the words first.
+      const search = (textIn?: ReadonlyArray<string>) =>
+        Effect.map(
+          h.call("find", {
+            of: { _tag: "item", where: { text: "fox", ...(textIn && { textIn }) } },
+            sort: "relevance",
+          }),
+          ({ records: rs }) =>
+            rs.map((r: Rec) => [
+              r["ref"]["id"],
+              r["said"]?.map((x: Rec) => [x["found"]["id"], x["hits"]["count"]]),
+            ]),
+        );
+      expect(yield* search(["name", "transcript"])).toEqual([
+        ["/named", undefined],
+        ["/one", [[file["ref"]["id"], 1]]],
+      ]);
+      expect(yield* search(["transcript"])).toEqual([["/one", [[file["ref"]["id"], 1]]]]);
+      expect(yield* search()).toEqual([["/named", undefined]]);
+      // A watch of such a search lets it go once its subtitles do.
+      const saying = yield* openedOn(h, {
+        _tag: "item",
+        where: { text: "fox", textIn: ["transcript"] },
+      });
+      expect(saying.records.map((r) => r["ref"]["id"])).toEqual(["/one"]);
+      fs.renameSync(path.join(own, "One.srt"), path.join(own, "Other.srt"));
+      yield* h.persons.act(added.folder, "sync");
+      yield* h.persons.settled;
+      expect(yield* saying.next).toMatchObject({ _tag: "left", ref: item });
+      fs.renameSync(path.join(own, "Other.srt"), path.join(own, "One.srt"));
+      yield* h.persons.act(added.folder, "sync");
+      yield* h.persons.settled;
+      expect((yield* passages).records).toHaveLength(1);
+      yield* h.persons.act(added.folder, "remove");
+      yield* h.persons.settled;
+      expect((yield* passages).records).toEqual([]);
+      // The index over all that is said went along.
+      yield* h.sql`INSERT INTO library_text (library_text, rank) VALUES ('integrity-check', 1)`;
+      expect(yield* h.sql`SELECT count(*) AS n FROM library_transcripts`).toEqual([{ n: 0 }]);
+    }),
+);
+
+it.effect(
   "a video that lies in a folder of the person's own isn't downloaded again unless they ask, and the download says where it is, but one gone from there, of which only a clip or only the sound lies there, or asked for as sound is downloaded",
   () =>
     Effect.gen(function* () {
@@ -13553,9 +13642,9 @@ it.effect(
       expect(yield* says).toEqual([1, 1]);
       fs.rmSync(path.join(own, "One.mp4"));
       const [folder] = yield* h.persons.folders;
-      yield* h.persons.sync(folder!.id);
+      yield* h.persons.act(folder!.id, "sync");
       yield* h.persons.settled;
-      yield* h.persons.forgetNotFound(folder!.id);
+      yield* h.persons.act(folder!.id, "forgetNotFound");
       expect(yield* says).toEqual([0, 2]);
     }),
 );

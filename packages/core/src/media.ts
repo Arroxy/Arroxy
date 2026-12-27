@@ -115,12 +115,13 @@ import {
 import { type Song, tagsHold, wordsOf } from "./lyrics.ts";
 import {
   captionText,
+  MAX_CAPTION_BYTES,
   isJpeg,
   type OutputInput,
   type OutputKey,
   outputMakers,
 } from "./media-outputs.ts";
-import type { Transcribed } from "./media-transcript.ts";
+import { linesOf, type Transcribed } from "./media-transcript.ts";
 import {
   type Ended,
   type Failed,
@@ -509,6 +510,14 @@ const itemIn = (
 };
 // How long a look at one file's header may take, in ms.
 const LOOK_MS = 60_000;
+// How long the words inside a file may take to come, in ms: a large one on a
+// share is read whole for them.
+const WORDS_MS = 60 * 60_000;
+/** The words a file the person had already comes with, as `Media.ownText` reads them. */
+export type OwnText =
+  | { readonly _tag: "texts"; readonly texts: ReadonlyArray<Transcribed> }
+  /** Nobody can say yet: FFmpeg isn't set up or can't run, or a file isn't there or can't be read. */
+  | { readonly _tag: "later" };
 
 export const arrivedOf = (i: Inspected): Arrived => {
   const pic = i.streams.find((s) => s.kind === "picture");
@@ -3891,9 +3900,8 @@ export const makeMedia = Effect.fn(function* (
       ),
     /**
      * What a file Arroxy didn't make holds and says of itself, from its
-     * header alone: `later` while FFmpeg isn't set up or can't run,
-     * `unreadable` where it can't read the file, or gives no answer for a
-     * minute.  `itemOfLink` keys the link its tags name; `fromComment`: a
+     * header alone: `later` while FFmpeg isn't set up, `unreadable` where it
+     * can't read the file, be run on it, or answer within a minute.  `itemOfLink` keys the link its tags name; `fromComment`: a
      * comment alone names it, which may be any site's.
      */
     lookAt: (
@@ -3911,11 +3919,8 @@ export const makeMedia = Effect.fn(function* (
           (inst, run) => inst.look({ path: file, run }),
           "media:found",
         ).pipe(Effect.timeoutOption(LOOK_MS), Effect.result);
-        if (looked._tag === "Failure") {
-          const { code } = looked.failure as { readonly code?: string };
-          return { _tag: code === "unreadable" ? "unreadable" : "later" } as const;
-        }
-        if (Option.isNone(looked.success)) return { _tag: "unreadable" } as const;
+        if (looked._tag === "Failure" || Option.isNone(looked.success))
+          return { _tag: "unreadable" } as const;
         const { about, inspected } = looked.success.value;
         const item =
           about.link === undefined
@@ -3941,7 +3946,7 @@ export const makeMedia = Effect.fn(function* (
           _tag: "read",
           kind: video ? "video" : "audio",
           holds: {
-            ...arrivedOf(inspected),
+            arrived: arrivedOf(inspected),
             ...(inspected.container === undefined ? {} : { container: inspected.container }),
             ...(subtitles.length === 0 ? {} : { subtitles }),
           },
@@ -3954,6 +3959,81 @@ export const makeMedia = Effect.fn(function* (
             ).filter(([, v]) => v !== undefined),
           ),
         } as const;
+      }),
+    /**
+     * What a file the person had already says, by its own subtitles: those
+     * `beside` it, each of which is read whole, else those `inside` it, whose
+     * read may go through the whole file.  The first says best what it says
+     * (`Transcripts.keep`).  Those that hold no words, are too large or take
+     * over an hour are left out.  Fails with `Offline` once a drive is away.
+     */
+    ownText: (a: {
+      readonly file: string;
+      readonly beside: ReadonlyArray<{ readonly file: string; readonly language?: string }>;
+      readonly inside:
+        | { readonly index: number; readonly codec?: string; readonly language?: string }
+        | undefined;
+      /** The languages of its sound. */
+      readonly spoken: ReadonlyArray<string>;
+    }): Effect.Effect<OwnText, unknown> =>
+      Effect.gen(function* () {
+        const base = (tag: string | undefined) => tag?.split("-")[0]!.toLowerCase();
+        const spoken = new Set(a.spoken.map(base));
+        const texts: Array<Transcribed> = [];
+        const add = (
+          language: string | undefined,
+          format: string,
+          lines: ReturnType<typeof linesOf>,
+        ) => {
+          if (lines === undefined || lines === "too_large" || lines.length === 0) return;
+          texts.push({
+            source: "file",
+            ...(language === undefined ? {} : { language }),
+            inSpokenLanguage: language !== undefined && spoken.has(base(language)),
+            madeBy: { format },
+            lines,
+          });
+        };
+        for (const b of a.beside) {
+          const text = yield* Effect.result(captionText(host.files, b.file));
+          if (text._tag === "Failure") {
+            if (isOffline(text.failure)) return yield* Effect.fail(text.failure);
+            return { _tag: "later" } as const;
+          }
+          if (text.success === undefined) return { _tag: "later" } as const;
+          if (text.success === "too_large") continue;
+          const served = servedOf(b.file, text.success);
+          add(b.language, served, linesOf(served, text.success, {}));
+        }
+        const { inside } = a;
+        if (texts.length > 0 || inside === undefined) return { _tag: "texts", texts } as const;
+        const ffmpeg = yield* host.readyTool("ffmpeg", yield* now);
+        if (ffmpeg === undefined) return { _tag: "later" } as const;
+        const words = yield* processing(
+          ffmpeg,
+          (inst, run) =>
+            inst.words({
+              path: a.file,
+              stream: inside.index,
+              codec: inside.codec as SubtitleCodec | undefined,
+              most: MAX_CAPTION_BYTES,
+              run,
+            }),
+          "media:found",
+        ).pipe(Effect.timeoutOption(WORDS_MS), Effect.result);
+        if (words._tag === "Success") {
+          // One that takes longer is given up until it changes, or each start would take as long again.
+          if (Option.isSome(words.success)) {
+            const text = words.success.value;
+            add(inside.language, "inside", linesOf(servedOf("", text), text, {}));
+          }
+        } else {
+          const { code } = words.failure as { readonly code?: string };
+          if (code !== "unreadable") return { _tag: "later" } as const;
+          // Nothing reads one that went, nor one whose drive left.
+          if ((yield* host.files.stat(a.file)) === undefined) return { _tag: "later" } as const;
+        }
+        return { _tag: "texts", texts } as const;
       }),
     drain: Effect.suspend(() => {
       draining = true;

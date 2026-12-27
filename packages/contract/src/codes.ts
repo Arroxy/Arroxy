@@ -3070,7 +3070,7 @@ export const actionOn = {
   install_tool: ["queue_notice"],
   show_folder: ["task", "queue", "queue_notice", "result", "listed", "item"],
   open_file: ["task", "result", "listed", "item"],
-  open_with: ["task", "result", "listed"],
+  open_with: ["task", "result", "listed", "item"],
   find_it: ["result", "task"],
   get_transcript: ["result"],
   get_subtitles: ["result", "task"], // of a set of downloads

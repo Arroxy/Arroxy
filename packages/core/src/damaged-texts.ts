@@ -1,8 +1,8 @@
 // The JSON texts of downloads and their adds, of the Library's items, of its
-// lists' entries and of why a finished download got no subtitles, that a drive
-// damaged, given a value an upgrade can read.  SQLite reads every row's JSON
-// again when a migration adds a column to these tables or an index over such a
-// text, so one text that is no JSON any more would stop the upgrade at every
+// lists' entries, of what made a transcript and of why a finished download got
+// no subtitles, that a drive damaged, given a value an upgrade can read.  SQLite reads every row's JSON
+// again when a migration adds a column to these tables, makes one anew or adds
+// an index over such a text, so one text that is no JSON any more would stop the upgrade at every
 // start.  A migration that does so to another table with JSON adds it here.
 
 import { Effect } from "effect";
@@ -59,6 +59,7 @@ const MISSING: { readonly [table: string]: { readonly [column: string]: string }
   },
   // Its title is a column of its own.
   library_entries: { catalog: "'{}'" },
+  library_transcripts: { made_by: "'{}'" },
   // The reason it goes with stays, and says so without its details.
   library_transcript_checks: {
     failure: "NULL",

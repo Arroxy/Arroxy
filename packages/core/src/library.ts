@@ -66,6 +66,7 @@ import {
   type TrashTakes,
 } from "./host.ts";
 import { barredCode, type FolderBar } from "./start-places.ts";
+import type { Holds } from "./own-folders.ts";
 import { type GroupLevel, groupLevelsOf, type LibraryType, libraryTypes } from "./shipped.ts";
 import type { Beside as SubtitleFile } from "./beside.ts";
 import { meant, randomId } from "./ids.ts";
@@ -91,7 +92,12 @@ import {
   type Which,
   type TranscriptMissing,
 } from "./transcripts.ts";
-import { savedAs, sourceLine, type TranscriptFormat } from "./media-transcript.ts";
+import {
+  savedAs,
+  sourceLine,
+  type Transcribed,
+  type TranscriptFormat,
+} from "./media-transcript.ts";
 import {
   type Files,
   type FileStat,
@@ -724,8 +730,11 @@ export interface WorkFile extends Omit<DeliveryFile, "from"> {
 export const mayOpen = (sort: string | undefined): boolean =>
   sort === undefined || sort === "document";
 
-/** Open and Open with…, as a record offers them for the file of `ref`, a task or a result. */
-export const openActions = (ref: { readonly _tag: "task" | "result"; readonly id: string }) =>
+/** Open and Open with…, as a record offers them for the file of `ref`, a task, a result or a found file. */
+export const openActions = (ref: {
+  readonly _tag: "task" | "result" | "found_file";
+  readonly id: string;
+}) =>
   (
     [
       ["open_file", true],
@@ -1107,8 +1116,23 @@ interface Found {
   readonly sort?: string; // what sort of file its link led straight to (contract `FileSort`)
 }
 
+// A thing found files are of, as `foundMoved` records it: by its link or,
+// with none, by itself, and what the file says of it.
+export interface FoundThing {
+  readonly item: ItemKey;
+  readonly link: string;
+  readonly catalog: { readonly [field: string]: unknown };
+}
 // The person's own file an item is had by where no result has it, and its folder.
-export type InFolder = { readonly folder: string; readonly file: string };
+export type InFolder = {
+  readonly folder: string;
+  readonly file: { readonly _tag: "found_file"; readonly id: string };
+};
+/**
+ * An item, with how long it lasts, in ms, where the caller knows it: what
+ * tells a whole file of it in the person's folders from a clip (`heldWhole`).
+ */
+export type Lasting = ItemKey & { readonly length?: number };
 // What an item is had by, the result or, with no such result, the file in a
 // folder of the person's own, and the title its item goes by.
 export type Had = { readonly title?: string } & (
@@ -3145,7 +3169,12 @@ export const makeLibrary = (
               by: {
                 ...(had!._tag === "result"
                   ? { result: had!.r.id }
-                  : { inFolder: { folder: had!.file.folder, file: had!.file.id } }),
+                  : {
+                      inFolder: {
+                        folder: had!.file.folder,
+                        file: { _tag: "found_file" as const, id: had!.file.id },
+                      },
+                    }),
                 volume: main.volume,
                 path: main.path,
                 opens: had!._tag === "in_folder" || mayOpen(had!.r.sort),
@@ -3200,7 +3229,7 @@ export const makeLibrary = (
           path: path.join(top.path, r.path),
           size: r.size,
           state,
-          holds: jsonOr<{ readonly [k: string]: unknown }>(r.holds, {}),
+          holds: jsonOr<Holds>(r.holds, { arrived: {} }),
           beside: jsonOr<ReadonlyArray<SubtitleFile>>(r.beside, []),
           readable: r.inspect !== "failed",
         });
@@ -3318,10 +3347,10 @@ export const makeLibrary = (
   // shipped duplicates choice, one whose files are there before one on a
   // drive that is away, the newest of those, a result before a file in the
   // person's own folders, with its item's title when it has one.
-  const hadResultOf = (item: { readonly site: string; readonly id: string }) =>
+  const hadResultOf = (item: Lasting) =>
     Effect.gen(function* () {
       const each = yield* Effect.forEach(yield* kindsOf(item), ({ kind }) =>
-        hadOf(item, kind, undefined, SHIPPED_DUPLICATES),
+        hadOf(item, kind, undefined, SHIPPED_DUPLICATES, undefined, undefined, item.length),
       );
       const had = each.flatMap((h) => (h.had === undefined ? [] : [h.had]));
       const top = best(had.map((h) => h.state));
@@ -3342,7 +3371,7 @@ export const makeLibrary = (
           : {
               inFolder: {
                 folder: own!.folder,
-                file: own!.id,
+                file: { _tag: "found_file", id: own!.id },
                 path: path.join((yield* host.at(own!.volume, "", 0, false)).path, own!.path),
               },
             }),
@@ -9057,6 +9086,47 @@ export const makeLibrary = (
       for (const { id } of placed) if (!still.has(id)) out.delete(id);
       return out;
     });
+  // What may say something of these items: their results, and their files in
+  // the person's own folders, newest first.
+  const filesOfItems = (items: ReadonlyArray<ItemKey>) => {
+    const keys = JSON.stringify(items.map((i) => [i.site, i.id]));
+    return sql<{ site: string; item: string; id: string; found: 0 | 1 }>`
+      WITH asked (site, id) AS (SELECT value ->> '$[0]', value ->> '$[1]' FROM json_each(${keys}))
+      SELECT a.site, a.id AS item, r.id, 0 AS found, r.made AS at FROM asked a
+        CROSS JOIN library_results r ON r.item_site = a.site AND r.item_id = a.id
+        WHERE r.deleted IS NULL
+      UNION ALL SELECT a.site, a.id, f.id, 1, f.since FROM asked a
+        CROSS JOIN library_found_files f ON f.item_site = a.site AND f.item_id = a.id
+      ORDER BY at DESC`;
+  };
+  // The items whose files say `text`, each with its place (library-page.ts).
+  const itemsSaying = (text: string, places: ReadonlyArray<"transcript" | "description">) =>
+    Effect.gen(function* () {
+      const out = new Map<string, readonly [number, number]>();
+      if (!searchesSaid) return out;
+      const spoken = places.includes("transcript") ? yield* saying(text) : undefined;
+      const described = places.includes("description")
+        ? yield* transcripts.describing(text)
+        : undefined;
+      for (const [tier, found] of [
+        [1, spoken],
+        [2, described],
+      ] as const) {
+        if (found === undefined || found.size === 0) continue;
+        const of = yield* sql<ItemKey & { owner: string }>`
+          SELECT r.item_site AS site, r.item_id AS id, r.id AS owner FROM json_each(${JSON.stringify([...found.keys()])}) k
+            CROSS JOIN library_results r ON r.id = k.value WHERE r.deleted IS NULL
+          UNION ALL SELECT f.item_site, f.item_id, f.id FROM json_each(${JSON.stringify([...found.keys()])}) k
+            CROSS JOIN library_found_files f ON f.id = k.value WHERE f.item_site IS NOT NULL`;
+        for (const o of of) {
+          const key = itemKeyOf(o);
+          const rank = found.get(o.owner)!;
+          const had = out.get(key);
+          if (had === undefined || (had[0] === tier && rank < had[1])) out.set(key, [tier, rank]);
+        }
+      }
+      return out as ReadonlyMap<string, readonly [number, number]>;
+    });
   // Whether a row SQL narrowed holds the `text` a `where` asks, with its
   // place in the set's order; undefined when it asks none.  `text` looks in
   // the result's id and the item's id, link and catalog fields that are
@@ -9323,43 +9393,48 @@ export const makeLibrary = (
     settleShown: shown.countAll,
 
     // ---- A person's own folders (own-folders.ts), whose found files give a
-    // thing files as results do.  Both are called in the caller's transaction.
+    // thing files as results do.  Both are called in the caller's transaction,
+    // once its own records say what is found where.
     /**
-     * The thing a found file is, by its link or by itself: recorded with
-     * these unless the library has it, which keeps its own.
+     * Found files changed, went from the things of `left` or came to those of
+     * `came`, each recorded with what its file says unless the library has
+     * it, which keeps its own.  A thing known only by such a file goes with
+     * the last of them.
      */
-    foundOf: (
-      item: ItemKey,
-      link: string,
-      catalog: { readonly [k: string]: unknown },
+    foundMoved: (
+      left: ReadonlyArray<ItemKey>,
+      came: ReadonlyArray<FoundThing> = [],
     ): Effect.Effect<void, unknown> =>
-      Effect.flatMap(
-        sql`SELECT 1 FROM library_items WHERE site = ${item.site} AND id = ${item.id}`,
-        (known) =>
-          known.length > 0 && item.site !== OWN_SITE
-            ? Effect.void
-            : recordItem(item, link, catalog as never, "keeps"),
-      ),
-    /**
-     * Found files came to these things or left them.  One known only by such
-     * a file goes with the last of them.
-     */
-    foundMoved: (items: ReadonlyArray<ItemKey>): Effect.Effect<void, unknown> =>
       shown.settledOnce(
         Effect.gen(function* () {
+          for (const { item, link, catalog } of came) {
+            const known =
+              item.site !== OWN_SITE &&
+              (yield* sql`SELECT 1 FROM library_items
+                WHERE site = ${item.site} AND id = ${item.id}`).length > 0;
+            if (!known) yield* recordItem(item, link, catalog as never, "keeps");
+          }
+          const items = [
+            ...new Map(
+              [...left, ...came.map((c) => c.item)].map((i) => [
+                itemKeyOf(i),
+                { site: i.site, id: i.id },
+              ]),
+            ).values(),
+          ];
           const keys = JSON.stringify(items);
-          const left = yield* sql<ItemKey>`SELECT i.site, i.id FROM library_items i
+          const none = yield* sql<ItemKey>`SELECT i.site, i.id FROM library_items i
             JOIN json_each(${keys}) k ON i.site = k.value ->> 'site' AND i.id = k.value ->> 'id'
             WHERE i.site = ${OWN_SITE} AND NOT EXISTS (SELECT 1 FROM library_has h
               WHERE h.item_site = i.site AND h.item_id = i.id)`;
-          for (const item of left) {
+          for (const item of none) {
             yield* sql`DELETE FROM library_item_catalog
               WHERE site = ${item.site} AND id = ${item.id}`;
             yield* sql`DELETE FROM library_items WHERE site = ${item.site} AND id = ${item.id}`;
           }
           for (const item of items) yield* itemChanged(item);
           // One the person took out and that has no file left shows when one comes back.
-          const gone = new Set(left.map(itemKeyOf));
+          const gone = new Set(none.map(itemKeyOf));
           for (const item of items) if (!gone.has(itemKeyOf(item))) yield* shown.removed(item);
         }),
       ),
@@ -9412,7 +9487,7 @@ export const makeLibrary = (
                 JOIN library_files f ON f.result = r.id
               UNION ALL
               SELECT u.site, u.id, f.id, f.volume, f.path, f.size, f.not_found,
-                f.holds ->> 'duration', 1
+                f.holds ->> '$.arrived.duration', 1
               FROM under u CROSS JOIN library_found_files f
                 ON f.item_site = u.site AND f.item_id = u.id),
             made AS (
@@ -9465,18 +9540,78 @@ export const makeLibrary = (
           ...(drive === undefined ? {} : { drive }),
         };
       }),
-    items: makeLibraryPage(sql, siteKeys, (items) =>
-      Effect.gen(function* () {
-        const states = new Map(yield* statesOfItems(items));
-        for (const f of yield* foundOfItems(items)) {
-          const key = itemKeyOf(f.item);
-          states.set(key, [...(states.get(key) ?? []), f.state]);
-        }
-        return states;
-      }),
+    items: makeLibraryPage(
+      sql,
+      siteKeys,
+      (items) =>
+        Effect.gen(function* () {
+          const states = new Map(yield* statesOfItems(items));
+          for (const f of yield* foundOfItems(items)) {
+            const key = itemKeyOf(f.item);
+            states.set(key, [...(states.get(key) ?? []), f.state]);
+          }
+          return states;
+        }),
+      itemsSaying,
     ),
+    /** Which files of each of `items`, by `itemKeyOf`, say `text`, and where (contract `ItemRecord.said`). */
+    itemsSaid: (
+      items: ReadonlyArray<ItemKey>,
+      text: string,
+      places: ReadonlyArray<"transcript" | "description">,
+    ) =>
+      Effect.gen(function* () {
+        const owners = yield* filesOfItems(items);
+        const results = owners.flatMap((o) => (o.found === 1 ? [] : [o.id]));
+        const hits =
+          searchesSaid && places.includes("transcript")
+            ? yield* Effect.flatMap(
+                Effect.forEach(owners, ({ id, found }) =>
+                  Effect.map(found === 1 ? Effect.succeed({}) : heldOf(id), (held) => ({
+                    id,
+                    held,
+                  })),
+                ),
+                (placed) => transcripts.hits(placed, text),
+              )
+            : new Map<string, never>();
+        const described =
+          searchesSaid && places.includes("description")
+            ? yield* transcripts.described(results, text)
+            : new Map<string, never>();
+        const out = new Map<string, Array<object>>();
+        for (const o of owners) {
+          if (!hits.has(o.id) && !described.has(o.id)) continue;
+          const key = itemKeyOf({ site: o.site, id: o.item });
+          out.set(key, [
+            ...(out.get(key) ?? []),
+            {
+              ...(o.found === 1
+                ? { found: { _tag: "found_file", id: o.id } }
+                : { result: { _tag: "result", id: o.id } }),
+              ...(hits.has(o.id) ? { hits: hits.get(o.id) } : {}),
+              ...(described.has(o.id) ? { described: described.get(o.id) } : {}),
+            },
+          ]);
+        }
+        return out as ReadonlyMap<string, ReadonlyArray<object>>;
+      }),
     /** The files of `item` in the person's own folders, and whether it has results a trash may take. */
     foundFiles: (item: ItemKey) => foundOfItems([item]),
+    /** Keeps `texts`, the first the one that says best, as all a found file says; none forgets what it said. */
+    foundSays: (found: string, texts: ReadonlyArray<Transcribed>): Effect.Effect<void, unknown> =>
+      Effect.gen(function* () {
+        if (texts.length === 0 && (yield* transcripts.of(found)).length === 0) return;
+        yield* transcripts.keep(
+          found,
+          texts.toReversed().map((t) => ({ _tag: "made", ...t })),
+          yield* now,
+        );
+        const [item] = yield* sql<ItemKey>`SELECT item_site AS site, item_id AS id
+          FROM library_found_files WHERE id = ${found} AND item_site IS NOT NULL`;
+        if (item !== undefined) yield* itemChanged(item);
+      }),
+    foundTexts: transcripts.of,
     hasResults: (item: ItemKey): Effect.Effect<boolean, unknown> =>
       Effect.map(
         sql`SELECT 1 FROM library_results WHERE item_site = ${item.site} AND item_id = ${item.id}
@@ -11155,9 +11290,13 @@ export const makeLibrary = (
     describeAsSource: transcripts.describeAsSource,
     description: transcripts.description,
     described: transcripts.described,
-    // The result's transcript as passages, at the times its file has.
-    passages: (result: string, where: Parameters<typeof transcripts.passages>[1]) =>
-      Effect.flatMap(heldOf(result), (held) => transcripts.passages(result, where, held)),
+    // A result's transcript, or a found file's, as passages, at the times its file has.
+    passages: (owner: string, where: Parameters<typeof transcripts.passages>[1]) =>
+      Effect.flatMap(
+        sql`SELECT 1 FROM library_found WHERE id = ${owner}`,
+        (own): Effect.Effect<Held, unknown> =>
+          own.length > 0 ? Effect.succeed({}) : heldOf(owner),
+      ).pipe(Effect.flatMap((held) => transcripts.passages(owner, where, held))),
     // The stretches of its item a result's file holds.
     stretchesOf,
     // Saves a kept transcript as a file beside the result's own, at the
@@ -11241,7 +11380,7 @@ export const makeLibrary = (
     // (`hadResultOf`): one read finds the items with any result or file in
     // their folders, and only those are judged.
     hadItems: (
-      items: ReadonlyArray<{ readonly site: string; readonly id: string }>,
+      items: ReadonlyArray<Lasting>,
     ): Effect.Effect<
       (item: { readonly site: string; readonly id: string }) => Had | undefined,
       unknown
@@ -11250,6 +11389,9 @@ export const makeLibrary = (
         const keyOf = (i: { readonly site: string; readonly id: string }) =>
           JSON.stringify([i.site, i.id]);
         const had = new Map<string, Had>();
+        const lasting = new Map(
+          items.flatMap((i) => (i.length === undefined ? [] : [[keyOf(i), i] as const])),
+        );
         const asked = sql`(SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]')
           FROM json_each(${JSON.stringify(items.map((i) => [i.site, i.id]))}))`;
         if (items.length > 0)
@@ -11259,7 +11401,7 @@ export const makeLibrary = (
             UNION SELECT item_site, item_id FROM library_found_files
               WHERE (item_site, item_id) IN ${asked}`) {
             const item = { site: r.item_site, id: r.item_id };
-            const one = yield* hadResultOf(item);
+            const one = yield* hadResultOf(lasting.get(keyOf(item)) ?? item);
             if (one !== undefined) had.set(keyOf(item), one);
           }
         return (item) => had.get(keyOf(item));

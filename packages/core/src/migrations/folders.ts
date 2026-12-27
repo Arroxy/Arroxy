@@ -36,13 +36,14 @@ export const folders: ReadonlyArray<string> = [
   item_id    TEXT,
   holds      TEXT CHECK (holds IS NULL OR json_type(holds) = 'object'), -- what reading it found
   inspect    TEXT NOT NULL DEFAULT 'due' CHECK (inspect IN ('due', 'done', 'failed')),
-  text       TEXT NOT NULL DEFAULT 'due' CHECK (text IN ('due', 'done', 'failed')), -- its own subtitles
+  text       TEXT NOT NULL DEFAULT 'due' CHECK (text IN ('due', 'done')), -- whether its own subtitles were read
   UNIQUE (folder, path),
   CHECK ((item_site IS NULL) = (item_id IS NULL))
 ) STRICT`,
   `CREATE INDEX library_found_of_item ON library_found (item_site, item_id)`,
   `CREATE INDEX library_found_by_file ON library_found (folder, file_id) WHERE file_id IS NOT NULL`,
   `CREATE INDEX library_found_to_read ON library_found (folder) WHERE inspect = 'due'`,
+  `CREATE INDEX library_found_text_due ON library_found (folder) WHERE text = 'due'`,
   // What gives a thing files, Arroxy's results and the person's own found
   // files alike: whether it shows, where, and how new it is are asked here.
   // An old file is no newer for being found today.  What a trash may take is
@@ -57,6 +58,45 @@ export const folders: ReadonlyArray<string> = [
   `CREATE VIEW library_found_files AS
     SELECT f.id, f.folder, d.volume, CASE d.path WHEN '' THEN '' ELSE d.path || '/' END || f.path AS path,
       f.item_site, f.item_id, f.kind, f.size, f.not_found, f.holds, f.beside, f.inspect, f.since,
-      (f.holds ->> '$.duration') * 1000 AS lasts
+      (f.holds ->> '$.arrived.duration') * 1000 AS lasts
     FROM library_found f JOIN library_folders d ON d.id = f.folder`,
+  // A transcript is of a result or of a found file, its `owner`.  Made anew,
+  // since SQLite before 3.53 lets no column go without a value it had to
+  // have; each row keeps its id, so the index over their text stays as it is.
+  `CREATE TABLE library_transcripts_anew (
+  id        INTEGER PRIMARY KEY,                           -- the index's rowid
+  result    TEXT REFERENCES library_results (id) ON DELETE CASCADE,
+  found     TEXT REFERENCES library_found (id) ON DELETE CASCADE,
+  owner     TEXT GENERATED ALWAYS AS (coalesce(result, found)) VIRTUAL,
+  source    TEXT NOT NULL,                                 -- uploaded, automatic, file
+  language  TEXT,                                          -- BCP 47, as its source says
+  in_spoken_language INTEGER NOT NULL CHECK (in_spoken_language IN (0, 1)),
+  made_by   TEXT NOT NULL CHECK (json_type(made_by) = 'object'),
+  timed_to  TEXT,                                          -- the file whose timeline it follows; NULL: the site's
+  made      INTEGER NOT NULL,
+  current   INTEGER NOT NULL CHECK (current IN (0, 1)),
+  text      TEXT NOT NULL,                                 -- each line's text, one per line, as indexed
+  times     BLOB NOT NULL,                                 -- per line: start and end ms, int32 little-endian
+  words     BLOB,                                          -- per word, where its source times words
+  CHECK ((result IS NULL) <> (found IS NULL))
+) STRICT`,
+  `INSERT INTO library_transcripts_anew
+    (id, result, source, language, in_spoken_language, made_by, timed_to, made, current, text, times, words)
+    SELECT id, result, source, language, in_spoken_language, made_by, timed_to, made, current, text, times, words
+    FROM library_transcripts`,
+  `DROP TABLE library_transcripts`,
+  `ALTER TABLE library_transcripts_anew RENAME TO library_transcripts`,
+  `CREATE INDEX library_transcripts_by_owner ON library_transcripts (owner)`,
+  // For what each reference takes along as its row goes.
+  `CREATE INDEX library_transcripts_by_result ON library_transcripts (result) WHERE result IS NOT NULL`,
+  `CREATE INDEX library_transcripts_by_found ON library_transcripts (found) WHERE found IS NOT NULL`,
+  `CREATE TRIGGER library_transcripts_indexed AFTER INSERT ON library_transcripts BEGIN
+  INSERT INTO library_text (rowid, text) VALUES (new.id, new.text);
+END`,
+  `CREATE TRIGGER library_transcripts_unindexed AFTER DELETE ON library_transcripts BEGIN
+  INSERT INTO library_text (library_text, rowid, text) VALUES ('delete', old.id, old.text);
+END`,
+  `CREATE TRIGGER library_transcripts_text_fixed BEFORE UPDATE OF text ON library_transcripts BEGIN
+  SELECT raise(ABORT, 'a transcript is replaced, never edited');
+END`,
 ];

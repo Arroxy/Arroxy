@@ -9,6 +9,7 @@ import type { Kept } from "@arroxy/engine/processor";
 import { mapSpan } from "./media-cuts.ts";
 import {
   dedupeRolling,
+  rolls,
   readSubtitles,
   type Served,
   type SubtitleFormat,
@@ -26,7 +27,7 @@ export interface Line {
 // What a caption track made: a transcript's lines and what made them, as
 // Library keeps them (transcripts.ts, `Outcome`).
 export interface Transcribed {
-  readonly source: "uploaded" | "automatic";
+  readonly source: "uploaded" | "automatic" | "file";
   readonly language?: string | undefined;
   readonly inSpokenLanguage: boolean;
   readonly madeBy: { readonly [k: string]: unknown };
@@ -115,17 +116,18 @@ const onlyLabels = (said: string): boolean => {
 // clock whatever its file was cut to (`placedLines`): the cues read as
 // subtitle files read them, an automatic track's rolling repeats undone,
 // markup and line breaks gone, and a cue that is only sound labels dropped; a label inside a line, and every
-// digit, kept.  `too_large` past `MAX_CUES`; undefined for a track
+// digit, kept.  Whether it is automatic is left out where nobody said, and told
+// by its cues.  `too_large` past `MAX_CUES`; undefined for a track
 // with no text, such as a bitmap one.
 export const linesOf = (
   served: Served,
   text: string,
-  options: { readonly automatic: boolean },
+  options: { readonly automatic?: boolean },
 ): ReadonlyArray<Line> | "too_large" | undefined => {
   const parsed = readSubtitles(served, text);
   if (parsed === undefined) return undefined;
   if (parsed.cues.length > MAX_CUES) return "too_large";
-  const cues = options.automatic ? dedupeRolling(parsed.cues) : parsed.cues;
+  const cues = (options.automatic ?? rolls(parsed.cues)) ? dedupeRolling(parsed.cues) : parsed.cues;
   return cues.flatMap((c) => {
     const said = c.text
       .replace(/<\/?[ibu]>/g, "")
@@ -157,11 +159,13 @@ export const placedLines = (
 // The transcript file's line saying where its text came from.  English: the
 // core keeps no catalog of its own for the words of a file it writes.
 export const sourceLine = (t: {
-  readonly source: "uploaded" | "automatic";
+  readonly source: "uploaded" | "automatic" | "file";
   readonly language?: string | undefined;
   readonly inSpokenLanguage: boolean;
 }) =>
-  `From the ${t.source === "automatic" ? "site's automatic" : "uploader's"} captions` +
+  (t.source === "file"
+    ? "From the file's own subtitles"
+    : `From the ${t.source === "automatic" ? "site's automatic" : "uploader's"} captions`) +
   `${t.language === undefined ? "" : `, ${t.language}`}` +
   `${t.inSpokenLanguage ? "" : " (not confirmed as the spoken language)"}`;
 

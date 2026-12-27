@@ -5893,12 +5893,14 @@ it.effect(
         VALUES ('d1', 'v', 'Movies', 1, 'idle')`;
       const found = (item: { site: string; id: string }) =>
         Effect.gen(function* () {
-          yield* h.library.foundOf(item, "", { title: "Its file's name" });
           yield* h.db
             .sql`INSERT INTO library_found (id, folder, path, size, mtime, kind, since, seen_in,
               item_site, item_id)
             VALUES (${item.id}, 'd1', ${item.id}, 1, 1, 'video', 9, 1, ${item.site}, ${item.id})`;
-          yield* h.library.foundMoved([item]);
+          yield* h.library.foundMoved(
+            [],
+            [{ item, link: "", catalog: { title: "Its file's name" } }],
+          );
         });
       const lost = (item: { site: string; id: string }) =>
         Effect.andThen(
@@ -5920,6 +5922,19 @@ it.effect(
       expect(yield* named({ inFolder: ["d2"] })).toEqual([]);
       expect(yield* named({ text: "file's name" })).toEqual(["f1"]);
       expect(yield* named({ kind: ["video"], inFolder: ["d1"] })).toEqual(["f1", "one"]);
+      // Only a clip of it lies there, as who knows how long it lasts can tell.
+      const has = (length?: number) =>
+        Effect.map(
+          h.library.hadItems([{ ...alone, ...(length === undefined ? {} : { length }) }]),
+          (had) => had(alone)?.inFolder?.file.id,
+        );
+      yield* h.db
+        .sql`UPDATE library_found SET holds = '{"arrived":{"duration":20}}' WHERE id = 'f1'`;
+      expect([yield* has(), yield* has(30_000), yield* has(120_000)]).toEqual([
+        "f1",
+        "f1",
+        undefined,
+      ]);
       expect(yield* h.library.hasResults(alone)).toBe(false);
       expect(yield* h.library.foundFiles(alone)).toMatchObject([{ id: "f1", folder: "d1" }]);
       expect(yield* says(h, "PL", (yield* asks(h, "PL")).listed)).toMatchObject({ removed: 2 });

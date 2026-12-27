@@ -15,7 +15,7 @@ import { meant, nameHolds } from "./ids.ts";
 import { fromRfc3339 } from "./time.ts";
 
 export type ItemWhere = typeof ItemWhereSchema.strict.Type;
-const itemSorts = ["newest", "largest", "name"] as const;
+const itemSorts = ["newest", "largest", "name", "relevance"] as const;
 export type ItemSort = (typeof itemSorts)[number];
 export const isItemSort = (s: unknown): s is ItemSort =>
   (itemSorts as ReadonlyArray<unknown>).includes(s);
@@ -24,7 +24,10 @@ export const isItemSort = (s: unknown): s is ItemSort =>
  * their newest file, newest first.  `largest`: by the size of their files,
  * a list's of all it holds, as its record gives it (`ItemRecord.library`).
  * `name`: by title, or its id without one, as `compareNames` has it.
- * `reverse` turns the last three around; those without files come last by
+ * `relevance`: those whose name holds the text, then those whose transcript
+ * says it, then those whose description does, the best first in each; `newest`
+ * where no text is asked for; it moves as transcripts are recorded, so a page
+ * after one may repeat or skip a thing.  `reverse` turns the last four around; those without files come last by
  * when and by size either way, and those alike have the newest first.
  */
 export type ItemOrder = { readonly by: "recorded" | ItemSort; readonly reverse?: boolean };
@@ -62,6 +65,12 @@ export const makeLibraryPage = (
   statesOf: (
     items: ReadonlyArray<ItemKey>,
   ) => Effect.Effect<ReadonlyMap<string, ReadonlyArray<string>>, unknown>,
+  // The items a transcript or a description of whose files says `text`, by
+  // `itemKeyOf`, each with its place among them: which of the two, then how well.
+  itemsSaying: (
+    text: string,
+    places: ReadonlyArray<"transcript" | "description">,
+  ) => Effect.Effect<ReadonlyMap<string, readonly [number, number]>, unknown>,
 ) => {
   const listed = (xs: Iterable<unknown>) =>
     sql`(SELECT value FROM json_each(${JSON.stringify([...xs])}))`;
@@ -123,8 +132,9 @@ export const makeLibraryPage = (
     ),
   ];
 
-  // The rows SQL narrowed that hold the text and are in a state asked for:
-  // the text in an item's catalog fields that are text and its files' names,
+  // The rows SQL narrowed that hold the text where it is looked for, each with
+  // its place by `relevance`, and are in a state asked for: by name, the text
+  // in an item's catalog fields that are text and its files' names,
   // or its id or link meant by it (`meant`), ignoring case as JavaScript folds
   // it, which SQLite's `lower` does for ASCII alone.
   const exactly = (w: ItemWhere, conds: ReadonlyArray<Statement.Fragment>) =>
@@ -132,6 +142,12 @@ export const makeLibraryPage = (
       ? Effect.succeed(undefined)
       : Effect.gen(function* () {
           const text = w.text?.toLowerCase();
+          const { textIn = ["name"] } = w;
+          const beyond = textIn.filter((x) => x !== "name");
+          const said =
+            w.text === undefined || beyond.length === 0
+              ? undefined
+              : yield* itemsSaying(w.text, beyond);
           const rows = yield* sql<
             Row & { readonly link: string; readonly catalog: string; readonly files: string | null }
           >`
@@ -162,10 +178,16 @@ export const makeLibraryPage = (
               )
             );
           };
-          const said = rows.filter(holds);
-          if (w.result === undefined) return said;
-          const states = yield* statesOf(said);
-          return said.filter((r) =>
+          const those = rows.flatMap((r) => {
+            const place =
+              textIn.includes("name") && holds(r) ? ([0, 0] as const) : said?.get(itemKeyOf(r));
+            return place === undefined && text !== undefined
+              ? []
+              : [{ ...r, place: place ?? [0, 0] }];
+          });
+          if (w.result === undefined) return those;
+          const states = yield* statesOf(those);
+          return those.filter((r) =>
             (states.get(itemKeyOf(r)) ?? ["none"]).some((s) => w.result!.includes(s as never)),
           );
         });
@@ -236,7 +258,8 @@ export const makeLibraryPage = (
      */
     page: (w: ItemWhere, order: ItemOrder, from: ItemPlace | undefined, limit: number) =>
       Effect.gen(function* () {
-        const { by, reverse = false } = order;
+        const { reverse = false } = order;
+        const by = order.by === "relevance" && w.text === undefined ? "newest" : order.by;
         const name = reverse ? `-${by}` : by;
         const back = reverse ? -1 : 1;
         const at = from?.slice(1);
@@ -247,14 +270,18 @@ export const makeLibraryPage = (
             at!.length !== (by === "recorded" ? 1 : by === "newest" ? 3 : 4))
         )
           return "not_a_page" as const;
-        const conds = yield* condsOf(w);
         const pageOf = (rows: ReadonlyArray<ItemKey>, place: (n: number) => ItemPlace) => ({
           keys: rows.slice(0, limit).map(({ site, id }): ItemKey => ({ site, id })),
           after: (taken: number): ItemPlace | undefined =>
             taken > 0 && taken < rows.length ? [name, ...place(taken - 1)] : undefined,
         });
-        if (by === "largest" || by === "name") {
-          const all = yield* placed(conds, by, back);
+        if (by === "largest" || by === "name" || by === "relevance") {
+          const all =
+            by === "relevance"
+              ? (yield* exactly(w, narrowed(w)))!
+                  .map((r) => ({ r, at: [...r.place, -(r.newest ?? 0), -r.rowid] as const }))
+                  .sort((a, b) => comparePlaces(a.at, b.at, back))
+              : yield* placed(yield* condsOf(w), by, back);
           const start =
             at === undefined ? 0 : all.findIndex((x) => comparePlaces(x.at, at, back) > 0);
           const rest = start < 0 ? [] : all.slice(start, start + limit + 1);
@@ -266,6 +293,7 @@ export const makeLibraryPage = (
             ...(from === undefined ? { total: all.length } : {}),
           };
         }
+        const conds = yield* condsOf(w);
         // Every item shown somewhere has a newest file, so the index orders
         // those; any other set may hold some without, which come last.
         const some = w.shown === undefined;

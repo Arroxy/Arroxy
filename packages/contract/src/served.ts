@@ -210,8 +210,17 @@ const ownedFields = (node: Node, off: OffParts): ReadonlyArray<string> => {
   if (isNode(p["ref"]) && p["ref"]["$ref"] === "#/$defs/RemovableRef") return off.removal;
   return p["outcome"] !== undefined && p["reach"] !== undefined ? off.report : [];
 };
+// Whether a value is an off ref, or can't be given without one, as what it needs is.
+const needsOff = (v: unknown, off: OffParts): boolean => {
+  if (!isNode(v) || !isNode(v["properties"])) return false;
+  const p = v["properties"];
+  return (
+    off.refs.has(onlyTag(v) ?? "") ||
+    ((v["required"] ?? []) as ReadonlyArray<string>).some((k) => needsOff(p[k], off))
+  );
+};
 // `node` without what `off` owns, within the definition named `name`: each
-// union member of an off ref, each property of an off choice or setting, an
+// union member of an off ref, each property that needs one (`needsOff`), each property of an off choice or setting, an
 // off field of a ref's `where`, of its record, of its edit's patch, of a
 // removal or of a report, and an off value of the enums `offValues` names.
 const strip = (node: unknown, off: OffParts, name: string): unknown => {
@@ -221,6 +230,9 @@ const strip = (node: unknown, off: OffParts, name: string): unknown => {
   const fields = new Set([
     ...[...off.where].flatMap(([tag, fs]) => (`${pascal(tag)}Where` === name ? fs : [])),
     ...ownedFields(node, off),
+    ...(isNode(node["properties"])
+      ? Object.entries(node["properties"]).flatMap(([p, v]) => (needsOff(v, off) ? [p] : []))
+      : []),
   ]);
   for (const [k, v] of Object.entries(node)) {
     if (k === "anyOf" && Array.isArray(v)) {
