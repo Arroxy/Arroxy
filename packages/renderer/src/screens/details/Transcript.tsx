@@ -72,15 +72,18 @@ type Kept = NonNullable<Result["transcripts"]>[number];
 const actionOf = (result: Result, code: string) => result.actions.find((a) => a.code === code);
 const keyOf = (c: Kept) => `${c.source}:${c.language ?? ""}`;
 
+/** The result of a finished download, where its details have a Transcript tab (`useTranscriptIn`). */
+export const useTranscriptOf = (t: Task) => useTranscriptIn(t.result?.ref.id);
+
 /**
- * The result of a finished download whose details have a Transcript tab: it
- * has a transcript, one is being got, it says why it has none, or one can be
- * got.  None while the core turns transcripts off.
+ * Result `id`, where what shows it has a Transcript tab: it has a transcript,
+ * one is being got, it says why it has none, or one can be got.  None while
+ * the core turns transcripts off.
  */
-export const useTranscriptOf = (t: Task): Result | undefined => {
+export const useTranscriptIn = (id: string | undefined): Result | undefined => {
   const off = useOff();
   const on = off !== undefined && !off.has("transcripts");
-  const result = useResultNow(on ? t.result?.ref.id : undefined);
+  const result = useResultNow(on ? id : undefined);
   return result &&
     ((result.transcripts ?? []).length > 0 ||
       result.transcriptGetting !== undefined ||

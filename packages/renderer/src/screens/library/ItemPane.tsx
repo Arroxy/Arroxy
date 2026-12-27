@@ -2,21 +2,32 @@
 // its files are and how they stand, and what can be done with it.  A list
 // says what it has and lacks and leads to its page; a thing's file offers
 // its own actions, which are its result's, those that change or copy it
-// under one menu as everywhere.
+// under one menu as everywhere, and its transcript, on a tab of its own.
 import { ExternalLink } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { ActionIcon } from "@/components/action-icon";
 import { Pane, SplitButton, type More } from "@/components/pane";
 import { PathText } from "@/components/coded";
 import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useText } from "@/i18n";
-import { type Action, type LibraryItem, useItems, useResultNow } from "@/store";
+import { useFormatsText } from "@/screens/details/FormatGrid";
+import { Transcript, useTranscriptIn } from "@/screens/details/Transcript";
+import {
+  type Action,
+  type Entry,
+  type LibraryItem,
+  useItems,
+  useRead,
+  useResultNow,
+} from "@/store";
 import { useActionText } from "@/view/action";
 import { fileActions } from "@/view/fileActions";
 import {
   arrivedOf,
   isList,
   itemOfKey,
+  keyOf,
   makerOf,
   resultOf,
   sortOf,
@@ -72,6 +83,7 @@ function Shell({
   onClose,
   main,
   more,
+  transcript,
   children,
 }: {
   item: LibraryItem;
@@ -79,11 +91,14 @@ function Shell({
   onClose: () => void;
   main: { readonly label: string; readonly run: () => unknown; readonly off?: boolean } | undefined;
   more: ReadonlyArray<More>;
+  /** What stands on the Transcript tab; without one there are no tabs. */
+  transcript?: ReactNode;
   children: ReactNode;
 }) {
   const x = useText();
   const label = useActionText();
   const { corner, line } = useItemWords();
+  const [tab, setTab] = useState("about");
   const page = /^https?:\/\//i.test(item.link) ? item.link : undefined;
   const last = (["put_back", "take_out", "move_to_trash"] as const).flatMap((code): More[] => {
     const a = actionOf(item, code);
@@ -98,6 +113,20 @@ function Shell({
       },
     ];
   });
+  const about = (
+    <div className="flex flex-col gap-3">
+      <Picture
+        item={item.ref}
+        chip={item.library?.chip}
+        corner={corner(item)}
+        className="aspect-video w-full"
+      />
+      {/* As wide as the longest label, in any language and text size, and never half the pane. */}
+      <dl className="grid grid-cols-[fit-content(45%)_minmax(0,1fr)] gap-x-4 divide-y">
+        {children}
+      </dl>
+    </div>
+  );
   return (
     <Pane
       title={item.message}
@@ -128,19 +157,56 @@ function Shell({
         ) : undefined
       }
     >
-      <div className="flex flex-col gap-3 p-4">
-        <Picture
-          item={item.ref}
-          chip={item.library?.chip}
-          corner={corner(item)}
-          className="aspect-video w-full"
-        />
-        {/* As wide as the longest label, in any language and text size, and never half the pane. */}
-        <dl className="grid grid-cols-[fit-content(45%)_minmax(0,1fr)] gap-x-4 divide-y">
-          {children}
-        </dl>
-      </div>
+      {transcript === undefined ? (
+        <div className="p-4">{about}</div>
+      ) : (
+        <Tabs value={tab} onValueChange={(v) => setTab(String(v))} className="p-4">
+          <TabsList>
+            <TabsTrigger value="about">{x.t("library.pane.about")}</TabsTrigger>
+            <TabsTrigger value="transcript">{x.t("details.tab.transcript")}</TabsTrigger>
+          </TabsList>
+          <TabsContent value="about" className="pt-2">
+            {about}
+          </TabsContent>
+          <TabsContent value="transcript" className="pt-2">
+            {transcript}
+          </TabsContent>
+        </Tabs>
+      )}
     </Pane>
+  );
+}
+
+/** How many of a thing's places in lists are read: more than a pane is read for. */
+const PLACES = 50;
+
+/** The lists in the Library that hold `item`, each leading to its page. */
+function PartOf({ item, acts }: { item: LibraryItem; acts: ItemActs }) {
+  const x = useText();
+  const { site, id } = item.ref;
+  const { records } = useRead<Entry>(
+    { _tag: "entry", where: { item: [{ site, id }] } },
+    item.library?.newest,
+    PLACES,
+  );
+  const lists = new Map((records ?? []).map((e) => [keyOf(e.ref.list), e.ref.list]));
+  const held = useItems([...lists.values()]).items.filter((i) => i.library !== undefined);
+  return held.length === 0 ? null : (
+    <Fact label={x.t("library.fact.lists")}>
+      <ul className="flex flex-col gap-1">
+        {held.map((l) => (
+          <li key={keyOf(l.ref)}>
+            <Button
+              variant="link"
+              className="h-auto min-h-0 max-w-full border-0 p-0 text-start font-normal whitespace-normal"
+              onClick={() => acts.open(l)}
+            >
+              <bdi>{l.message}</bdi>
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </Fact>
   );
 }
 
@@ -271,6 +337,9 @@ function ThingFacts({
   const wrong = away(item);
   const maker = makerOf(item);
   const files = result?.files ?? [];
+  const arrived = result?.formats.find((f) => f.output === "media")?.formats ?? [];
+  const formatsText = useFormatsText();
+  const spoken = useTranscriptIn(result?.ref.id);
   const row = (a: Action, onClick = () => acts.run(a)): More => ({
     key: a.code,
     label: label(a),
@@ -284,6 +353,7 @@ function ThingFacts({
       acts={acts}
       onClose={onClose}
       main={main ? { label: label(main), run: () => acts.run(main) } : undefined}
+      transcript={spoken && <Transcript key={spoken.ref.id} result={spoken} />}
       more={[
         ...others.map((a) => row(a)),
         ...(result === undefined
@@ -306,6 +376,12 @@ function ThingFacts({
         <Fact label={x.t("library.fact.length")}>{x.length(l.length)}</Fact>
       )}
       {l?.size ? <Fact label={x.t("library.fact.size")}>{x.bytes(l.size)}</Fact> : null}
+      {arrived.length > 0 ? (
+        <Fact label={x.t("library.fact.arrived")}>
+          <bdi>{formatsText(arrived)}</bdi>
+        </Fact>
+      ) : null}
+      <PartOf item={item} acts={acts} />
       {files.length > 0 ? (
         <Fact label={x.t("library.fact.files", { count: files.length })}>
           <ul className="flex flex-col gap-1">

@@ -455,6 +455,14 @@
         "text": "Size",
         "note": "Label in a Library entry's details: how much room its files take."
       },
+      "arrived": {
+        "text": "Arrived as",
+        "note": "Label in a thing's details in the Library: the quality and formats the site sent it in, such as 1080p H.264, AAC 128 kbps, before Arroxy changed anything."
+      },
+      "lists": {
+        "text": "Part of",
+        "note": "Label in a thing's details in the Library: the playlists, albums or courses in the Library that hold it, each a link to its page."
+      },
       "folder": {
         "text": "Folder",
         "note": "Label in a list's details in the Library: the folder its files are in."
@@ -465,6 +473,10 @@
       }
     },
     "pane": {
+      "about": {
+        "text": "About",
+        "note": "Tab in a thing's details in the Library, beside Transcript: its picture, who made it, its size and where its files are."
+      },
       "close": {
         "text": "Close details",
         "note": "Name of the button that closes the details beside the Library."

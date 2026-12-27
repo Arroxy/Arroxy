@@ -119,10 +119,13 @@
       "newest": "Downloaded",
       "length": "Length",
       "size": "Size",
+      "arrived": "Arrived as",
+      "lists": "Part of",
       "folder": "Folder",
       "files": "{count, plural, one {File} other {Files}}"
     },
     "pane": {
+      "about": "About",
       "close": "Close details",
       "label": "Details from the Library"
     },
