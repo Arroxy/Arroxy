@@ -1409,18 +1409,18 @@ const minutes = (n: number) => n * 60;
 
 // The person's own line or drive, bad for a quarter of an hour, gives every
 // download the tool's general error, but lets none through meanwhile.
-it.effect(
-  "a line that is bad for a quarter of an hour ends no download, whenever it goes bad while downloads come in and get through",
-  () =>
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each([0, 1, 6, 36, 61, 156, 400, 756])(
+  "a line that is bad for a quarter of an hour, from second %s on, ends no download while others come in and get through",
+  (from) =>
     Effect.gen(function* () {
       const adds = Array.from({ length: 40 }, (_, i) => [`t${i}`, minutes(i)] as const);
-      for (const from of [0, 1, 6, 36, 61, 156, 400, 756])
-        for (const long of [13, 15]) {
-          const bad = (at: number) => at >= from && at < from + minutes(long);
-          const { failures, waiting } = yield* goingOn((_, at) => !bad(at), adds, minutes(120));
-          expect([from, long, [...failures]]).toEqual([from, long, []]);
-          expect(waiting.size).toBe(0);
-        }
+      for (const long of [13, 15]) {
+        const bad = (at: number) => at >= from && at < from + minutes(long);
+        const { failures, waiting } = yield* goingOn((_, at) => !bad(at), adds, minutes(120));
+        expect([long, [...failures]]).toEqual([long, []]);
+        expect(waiting.size).toBe(0);
+      }
     }),
 );
 
