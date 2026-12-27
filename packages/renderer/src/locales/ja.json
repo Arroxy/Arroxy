@@ -1897,7 +1897,6 @@
   "sites": {
     "forgetAll": "{count, plural, =1 {サイト # 件の行を削除} other {サイト # 件の行をすべて削除}}",
     "forgetAllTitle": "{count, plural, =1 {サイト # 件の行を削除しますか？} other {サイト # 件の行をすべて削除しますか？}}",
-    "forgetAllText": "{count, plural, other {{sites} の行が削除され、そのリンクにはリストでそれより下にある行が適用されます。}}追加済みのダウンロードのプロファイルは変わりません。「元に戻す」で行を復元できます。",
     "forgotToast": "{count, plural, =1 {{sites} の行を削除しました} other {サイト # 件の行を削除しました}}",
     "setFor": "サイトにプロファイルを設定…",
     "setTitle": "サイトにプロファイルを設定",

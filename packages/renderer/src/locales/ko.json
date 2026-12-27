@@ -1897,7 +1897,6 @@
   "sites": {
     "forgetAll": "{count, plural, =1 {사이트 #개의 줄 제거} other {사이트 #개의 줄 모두 제거}}",
     "forgetAllTitle": "{count, plural, =1 {사이트 #개의 줄을 제거하시겠습니까?} other {사이트 #개의 줄을 모두 제거하시겠습니까?}}",
-    "forgetAllText": "{count, plural, other {{sites}의 줄이 제거되고, 해당 링크에는 아래 줄이 적용됩니다.}} 이미 추가한 다운로드의 프로필은 그대로 유지됩니다. 제거한 후 “실행 취소”를 누르면 줄이 되돌아옵니다.",
     "forgotToast": "{count, plural, =1 {{sites}의 줄을 제거했습니다} other {사이트 #개의 줄을 제거했습니다}}",
     "setFor": "사이트에 프로필 지정…",
     "setTitle": "사이트에 프로필 지정",

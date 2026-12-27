@@ -1897,7 +1897,6 @@
   "sites": {
     "forgetAll": "{count, plural, one {Zeile für # Website entfernen} other {Alle # entfernen}}",
     "forgetAllTitle": "{count, plural, one {Zeile für # Website entfernen?} other {Zeilen für alle # Websites entfernen?}}",
-    "forgetAllText": "{count, plural, one {{sites} verliert die eigene Zeile, und die Links dieser Website richten sich nach den Zeilen darunter.} other {{sites} verlieren ihre Zeilen, und die Links dieser Websites richten sich nach den Zeilen darunter.}} Bereits hinzugefügte Downloads behalten ihre Profile. „Rückgängig machen“ stellt die Zeilen wieder her.",
     "forgotToast": "{count, plural, one {Zeile für {sites} entfernt} other {Zeilen für # Websites entfernt}}",
     "setFor": "Einer Website ein Profil zuweisen…",
     "setTitle": "Einer Website ein Profil zuweisen",

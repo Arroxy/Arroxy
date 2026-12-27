@@ -1897,7 +1897,6 @@
   "sites": {
     "forgetAll": "{count, plural, =1 {移除 # 个网站的行} other {移除全部 # 个网站的行}}",
     "forgetAllTitle": "{count, plural, =1 {要移除 # 个网站的行吗？} other {要移除全部 # 个网站的行吗？}}",
-    "forgetAllText": "{count, plural, other {{sites} 的行将被移除，其链接改按下面的行选择预设。}}已添加的下载保留各自的预设。如需恢复，之后可点击“撤销”。",
     "forgotToast": "{count, plural, =1 {已移除 {sites} 的行} other {已移除 # 个网站的行}}",
     "setFor": "为网站指定预设…",
     "setTitle": "为网站指定预设",

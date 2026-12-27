@@ -1897,7 +1897,6 @@
   "sites": {
     "forgetAll": "{count, plural, one {Quitar la línea de # sitio} many {Quitar las # de líneas} other {Quitar las # líneas}}",
     "forgetAllTitle": "{count, plural, one {¿Quitar la línea de # sitio?} many {¿Quitar las líneas de los # de sitios?} other {¿Quitar las líneas de los # sitios?}}",
-    "forgetAllText": "{count, plural, one {{sites} pierde su línea, y sus enlaces se rigen por las líneas de abajo.} many {{sites} pierden sus líneas, y sus enlaces se rigen por las líneas de abajo.} other {{sites} pierden sus líneas, y sus enlaces se rigen por las líneas de abajo.}} Las descargas ya agregadas conservan sus perfiles. Deshacer recupera las líneas.",
     "forgotToast": "{count, plural, one {Se quitó la línea «{sites}»} many {Se quitaron las líneas de # de sitios} other {Se quitaron las líneas de # sitios}}",
     "setFor": "Asignar un perfil a un sitio…",
     "setTitle": "Asignar un perfil a un sitio",

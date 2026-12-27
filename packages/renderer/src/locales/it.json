@@ -1897,7 +1897,6 @@
   "sites": {
     "forgetAll": "{count, plural, one {Rimuovi la riga di # sito} many {Rimuovi le # di righe} other {Rimuovi le # righe}}",
     "forgetAllTitle": "{count, plural, one {Rimuovere la riga di # sito?} many {Rimuovere le righe dei # di siti?} other {Rimuovere le righe dei # siti?}}",
-    "forgetAllText": "{count, plural, one {{sites} perde la sua riga, e i suoi link seguono le righe sotto.} many {{sites} perdono le loro righe, e i loro link seguono le righe sotto.} other {{sites} perdono le loro righe, e i loro link seguono le righe sotto.}} I download già aggiunti mantengono i loro profili. Dopo la conferma potrai ancora tornare indietro con “Annulla”.",
     "forgotToast": "{count, plural, one {Riga «{sites}» rimossa} many {Righe di # di siti rimosse} other {Righe di # siti rimosse}}",
     "setFor": "Assegna un profilo a un sito…",
     "setTitle": "Assegna un profilo a un sito",

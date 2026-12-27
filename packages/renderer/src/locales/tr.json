@@ -1897,7 +1897,6 @@
   "sites": {
     "forgetAll": "{count, plural, one {# sitenin satırını kaldır} other {# satırın tümünü kaldır}}",
     "forgetAllTitle": "{count, plural, one {# sitenin satırı kaldırılsın mı?} other {# sitenin tüm satırları kaldırılsın mı?}}",
-    "forgetAllText": "{count, plural, one {{sites} satırı kaldırılacak ve bu sitenin bağlantılarına aşağıdaki satırlar uygulanacak.} other {{sites} satırları kaldırılacak ve bu sitelerin bağlantılarına aşağıdaki satırlar uygulanacak.}} Önceden eklenen indirmeler profillerini korur. “Geri al” satırları geri getirir.",
     "forgotToast": "{count, plural, one {{sites} satırı kaldırıldı} other {# sitenin satırları kaldırıldı}}",
     "setFor": "Siteye profil ata…",
     "setTitle": "Siteye profil ata",

@@ -9659,7 +9659,7 @@ it("setting show and setting list print under a setting the line Settings shows 
     `setting usage_reports: Send anonymous usage reports\n  ${sends}\n  value: On (true), what Arroxy ships\n`,
   );
   expect(await show(unsetSetting("usage_reports", false, "unanswered"))).toContain(
-    `\n  Not answered yet, so nothing is sent. ${sends}\n`,
+    `\n  Not answered yet, so nothing is sent. If you say yes, ${sends}\n`,
   );
   // Where a login can't start Arroxy, Settings says why instead (records.ts, `unsupported`).
   const login = (
@@ -9678,7 +9678,7 @@ it("setting show and setting list print under a setting the line Settings shows 
   expect(listed.printed).toContain(
     [
       "usage_reports  Send anonymous usage reports: Off (false), Not answered yet",
-      `  Not answered yet, so nothing is sent. ${sends}`,
+      `  Not answered yet, so nothing is sent. If you say yes, ${sends}`,
       "connections  Connections per file: 2 (what Arroxy ships)",
     ].join("\n"),
   );

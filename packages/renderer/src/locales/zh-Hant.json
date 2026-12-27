@@ -1897,7 +1897,6 @@
   "sites": {
     "forgetAll": "{count, plural, =1 {移除 # 個網站的列} other {移除全部 # 個網站的列}}",
     "forgetAllTitle": "{count, plural, =1 {要移除 # 個網站的列嗎？} other {要移除全部 # 個網站的列嗎？}}",
-    "forgetAllText": "{count, plural, other {{sites} 的列將被移除，其連結改依下方的列選擇預設集。}}已加入的下載會保留各自的預設集。如要恢復，之後可以按「復原」。",
     "forgotToast": "{count, plural, =1 {已移除 {sites} 的列} other {已移除 # 個網站的列}}",
     "setFor": "為網站指定預設集…",
     "setTitle": "為網站指定預設集",

@@ -215,7 +215,7 @@
     "own_tool_missing": "Your own {tool} isn't at {path}",
     "route_through": "{by, select, app {Arroxy now connects through {address}, for every site} computer {Arroxy now connects like this computer, through {address}} other {Arroxy now connects through {address}}}",
     "tool_unreachable": "{tool} can't be set up: Arroxy can't download it and keeps trying. If you're online, a VPN or proxy may be needed: turn on its system proxy or TUN mode, or set a proxy in Arroxy's settings.",
-    "tool_no_room": "{tool} can't be set up or updated: the drive with {path} is full. Free up about {missing}, and Arroxy does it by itself.",
+    "tool_no_room": "{tool} can't be set up or updated: the drive with {path} is full. Free up about {missing}, and Arroxy tries again by itself.",
     "subtitle_tracks_gone": "The site didn't offer some subtitle tracks you picked: {tracks}",
     "only_dubbed_sound": "Every sound track is dubbed by AI or describes the picture, so Arroxy took the first",
     "subtitle_too_large": "The captions are too large to make a transcript from",
@@ -243,7 +243,7 @@
     "proxy_refused": "{account, select, true {The proxy at {address} didn't accept the name and password} other {The proxy at {address} wants a name and password}}",
     "proxy_unusable": "{why, select, socks4 {Arroxy doesn't support SOCKS4 proxies} kind {Arroxy doesn't support this type of proxy} unreadable {Arroxy can't read your proxy's address} other {Arroxy can't use your proxy}}",
     "system_proxy_down": "This computer's proxy isn't answering",
-    "sign_in": "{why, select, sign_in {Waiting for a sign-in to {site}} age {Age-restricted: sign in to {site}} members {Members only: sign in to {site}} premium {Premium only: sign in to {site}} private {Private: sign in to {site}} unknown {Waiting for a sign-in to {site}} link_refused {{site} refused this link} link_refused_signed_in {{site} refused this link} connection {Waiting for a sign-in to {site}} expired {Waiting for a new sign-in to {site}} chosen {Waiting for a sign-in to {site}} own_list {Waiting for a sign-in to {site}} refused {Waiting for another sign-in to {site}} no_access {Waiting for another account at {site}} account_age {Waiting for another account at {site}} account_members {Waiting for another account at {site}} user_agent {Waiting for a sign-in to {site} from its browser} other {Waiting for a sign-in to {site}}}",
+    "sign_in": "{why, select, sign_in {Waiting for a sign-in to {site}} age {Age-restricted: sign in to {site}} members {Members only: sign in to {site}} premium {Premium only: sign in to {site}} private {Private: sign in to {site}} unknown {Waiting for a sign-in to {site}} link_refused {{site} refused this link} link_refused_signed_in {{site} refused this link} connection {Waiting for a sign-in to {site}} expired {Waiting for a new sign-in to {site}} chosen {Waiting for a sign-in to {site}} own_list {Waiting for a sign-in to {site}} refused {Waiting for another sign-in to {site}} no_access {Waiting for a sign-in to {site} with another account} account_age {Waiting for a sign-in to {site} with another account} account_members {Waiting for a sign-in to {site} with another account} user_agent {Waiting for a sign-in to {site} through Explore} other {Waiting for a sign-in to {site}}}",
     "page_unread": "Can't read {site} yet",
     "turned_away": "{limit, select, true {{site} limits how many pages this network may open without an account} other {{site} didn't let us in}}",
     "account_check": "{site} wants you to confirm it's you",
@@ -1040,7 +1040,7 @@
       "no_access": "The account you're signed in to {site} with can't see this. If it can by now, try again. Or sign in with another account, and the download goes on by itself.",
       "account_age": "{site} shows this only to accounts old enough to see it, and yours isn't one. Confirm your age at {site} and try again. Or sign in with another account, and the download goes on by itself.",
       "account_members": "{site} shows this only to the channel's members, and your account isn't one. Join the channel and try again. Or sign in with a member's account, and the download goes on by itself.",
-      "user_agent": "{site} wants a sign-in from a source that knows its browser. Sign in through Explore, and the download goes on by itself."
+      "user_agent": "{site} accepts only a sign-in made in Arroxy's own browser. Sign in through Explore, and the download goes on by itself."
     },
     "page_unread": {
       "newer": "Waiting for a {tool} update.",
@@ -1585,7 +1585,7 @@
       "no_spoken_captions": "no captions in the language it's spoken in",
       "captions_not_sent": "the site didn't send its captions; try again later",
       "too_large": "its captions are too big to read",
-      "failed": "they couldn't be got"
+      "failed": "the site's captions couldn't be fetched"
     },
     "RemakeNotBuilt": {
       "untag_loudness": "taking its loudness tags out",
@@ -1983,9 +1983,9 @@
     "title_languageHint": "Shows YouTube titles in this language when the uploader has translated them. Title filters use these titles too. Files keep the original title.",
     "usage_reports": "Send anonymous usage reports",
     "usage_reportsHint": "Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site, why some failed and whether you were signed in, and how setting up its tools went. It also sends how you use it, by name only: the features and buttons you used (command line and agent apps too), whether you downloaded videos, sound, pictures or other files (and the type of those other files, such as ZIP or PDF, never their names), the settings you changed, and whether its requests, such as for a star on GitHub or for feedback, came up and got a yes. Our server also counts your country. The reports never hold your links, files, sign-ins or a setting's value.",
-    "usage_reportsUnanswered": "Not answered yet, so nothing is sent. Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site, why some failed and whether you were signed in, and how setting up its tools went. It also sends how you use it, by name only: the features and buttons you used (command line and agent apps too), whether you downloaded videos, sound, pictures or other files (and the type of those other files, such as ZIP or PDF, never their names), the settings you changed, and whether its requests, such as for a star on GitHub or for feedback, came up and got a yes. Our server also counts your country. The reports never hold your links, files, sign-ins or a setting's value.",
+    "usage_reportsUnanswered": "Not answered yet, so nothing is sent. If you say yes, Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site, why some failed and whether you were signed in, and how setting up its tools went. It also sends how you use it, by name only: the features and buttons you used (command line and agent apps too), whether you downloaded videos, sound, pictures or other files (and the type of those other files, such as ZIP or PDF, never their names), the settings you changed, and whether its requests, such as for a star on GitHub or for feedback, came up and got a yes. Our server also counts your country. The reports never hold your links, files, sign-ins or a setting's value.",
     "incoming_port": "Incoming port",
-    "cookies_fileHint": "Exported from a browser. Used for sites set to it, and after Explore for sites on “Whichever works”.",
+    "cookies_fileHint": "Exported from a browser. Used for sites whose sign-in is set to this file, and for sites on “Whichever works” when Explore has no working sign-in for them.",
     "browserHint": "A browser profile that isn't your everyday one, for the sites you set to it.",
     "encoder": "Convert video on the graphics card",
     "encoderHint": "Automatic uses the graphics card when it passed Arroxy's test.",
@@ -2032,7 +2032,7 @@
       "addsAsk": "{label} adds {size} paused. Add them?",
       "addsYes": "{label} adds {size} paused: add --yes",
       "startsAsk": "{label} starts {size}. Start them?",
-      "remakeAsk": "{label} makes this file again and sends the old one to the trash. Go on?",
+      "remakeAsk": "{label}: this makes a new version of the file and moves the old one to the trash. Go on?",
       "forGoodAsk": "Delete {count, plural, one {this file} other {these # files}} for good? {count, plural, one {It} other {They}} can't be brought back.",
       "remakeNotBuilt": "{label} can't change this file in place yet: {why}",
       "startsYes": "{label} starts {size}: add --yes",
@@ -2384,7 +2384,7 @@
       "updateMove": "{intro, select, no {} other {Version {version} is out. }}To update, move Arroxy to the Applications folder on the computer Arroxy runs on, then open it from there.",
       "updateDownload": "{intro, select, no {} other {Version {version} is out. }}To update, download it from {link}",
       "updateOther": "{intro, select, no {} other {Version {version} is out. }}{how}",
-      "updatePortable": "{state, select, downloading {Version {version} is downloading.} ready {Version {version} is downloaded. Restart Arroxy in its window to install it.} saved {Arroxy {version} is in the Downloads folder of the computer Arroxy runs on. Open it there, then delete the old file.} other {{intro, select, no {} other {Version {version} is out. }}The portable version doesn't update itself. Switch to the installed version, or download the new file.}}"
+      "updatePortable": "{state, select, downloading {Version {version} is downloading.} ready {The installer for version {version} is downloaded. To install it, restart Arroxy from its own window.} saved {Arroxy {version} is in the Downloads folder of the computer Arroxy runs on. Open it there, then delete the old file.} other {{intro, select, no {} other {Version {version} is out. }}The portable version doesn't update itself. Switch to the installed version, or download the new file.}}"
     },
     "follow": {
       "stateCount": "{count} {state}",

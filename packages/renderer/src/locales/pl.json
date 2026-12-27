@@ -1897,7 +1897,6 @@
   "sites": {
     "forgetAll": "{count, plural, one {Usuń wiersz witryny} few {Usuń wszystkie (#)} many {Usuń wszystkie (#)} other {Usuń wszystkie (#)}}",
     "forgetAllTitle": "{count, plural, one {Usunąć wiersz witryny?} few {Usunąć wiersze wszystkich # witryn?} many {Usunąć wiersze wszystkich # witryn?} other {Usunąć wiersze wszystkich # witryn?}}",
-    "forgetAllText": "{count, plural, one {{sites}: wiersz tej witryny zostanie usunięty, a do jej linków będą stosowane wiersze poniżej.} few {{sites}: wiersze tych witryn zostaną usunięte, a do ich linków będą stosowane wiersze poniżej.} many {{sites}: wiersze tych witryn zostaną usunięte, a do ich linków będą stosowane wiersze poniżej.} other {{sites}: wiersze tych witryn zostaną usunięte, a do ich linków będą stosowane wiersze poniżej.}} Dodane już pobierania zachowają swoje profile. „Cofnij” przywróci wiersze.",
     "forgotToast": "{count, plural, one {Usunięto wiersz witryny {sites}} few {Usunięto wiersze # witryn} many {Usunięto wiersze # witryn} other {Usunięto wiersze # witryny}}",
     "setFor": "Przypisz profil do witryny…",
     "setTitle": "Przypisz profil do witryny",

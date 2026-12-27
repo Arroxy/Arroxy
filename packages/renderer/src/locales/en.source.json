@@ -1887,8 +1887,8 @@
         "note": "Status of one finished download in its table row, after a tick and an 'i' mark. Short, as its cell holds about 20 letters; the row's hint says it in full: 'The item has no video part, so Arroxy took whatever it is'. {kind}: what the person asked for and the page didn't have."
       },
       "nothing_kept": {
-        "text": "Nothing kept",
-        "note": "Status of one finished download in its table row, after a tick and an 'i' mark. Short, as its cell holds about 20 letters; the row's hint says it in full: 'Nothing kept to download: Length turned 12 videos away'. Nothing in the list was downloaded: the person's own filters turned some of it away, and the rest wasn't picked."
+        "text": "Nothing downloaded",
+        "note": "Status of one finished list, such as a playlist, in its table row, after a tick and an 'i' mark. Short, as its cell holds about 20 letters; the row's hint says it in full: 'Nothing kept to download: Length turned 12 videos away'. Nothing in the list was downloaded: the person's own filters turned some of it away, and the rest wasn't picked. Don't write that the filters did it all."
       },
       "only_previews": {
         "text": "Only previews",
@@ -1999,8 +1999,8 @@
         "note": "Order of the downloads, picked from a table heading: sounds by bitrate, the lowest first, then videos by picture size, 480p before 1080p."
       },
       "status": {
-        "text": "By status, what lacks something first",
-        "note": "Order of the downloads, picked from the table's Status heading: among those that finished, the ones with a file gone or something missing come first and the cancelled last."
+        "text": "By status, downloads with something missing first",
+        "note": "Order of the downloads, picked from the table's Status heading: among those no longer running, the ones with a file gone or something missing come first and the cancelled last."
       },
       "status_back": {
         "text": "By status, the cancelled first",
@@ -2168,8 +2168,8 @@
       "note": "Message shown in a browser or other remote window, where restarting to install an update is impossible; it must be done in the desktop app on the computer running Arroxy."
     },
     "installHere": {
-      "text": "Restart to install in the desktop app, on the computer Arroxy runs on.",
-      "note": "The same, once the installer of the installed version has downloaded: shown in a browser or other remote window, where installing is impossible."
+      "text": "To install the new version, restart Arroxy in its desktop app, on the computer where Arroxy runs.",
+      "note": "Message shown in a browser or other remote window once the installer of the installed version has downloaded: installing is impossible there, so it must be done in the desktop app on the computer running Arroxy."
     },
     "notUpdated": {
       "text": "Arroxy didn't restart to update: {reason}",
@@ -4329,7 +4329,7 @@
       },
       "found": {
         "text": "{count, plural, one {# paragraph. Click it} other {# paragraphs. Click one}} to see it in the full text.",
-        "note": "Line under the find box of a transcript once words are typed: how many paragraphs say them. A click on a paragraph shows it in its place in the whole transcript."
+        "note": "Line under the find box of a transcript once words are typed: how many paragraphs say them. A click on a paragraph shows it in its place in the whole transcript. Never shown when none do."
       },
       "back": {
         "text": "{count, plural, one {Back to the paragraph} other {Back to the # paragraphs}} with “{words}”",
@@ -4465,7 +4465,7 @@
       "note": "Line in the steps tab describing one try at downloading. {n} is the attempt number, {engine} the download tool's name; then whether signed in, and whether through the person's proxy or direct."
     },
     "convertItFoot": {
-      "text": "Convert it makes the file again from the one you have, without downloading anything.",
+      "text": "Converting makes a new file from the one you have, without downloading anything.",
       "note": "Small print under the notice that a finished video may not play on some TVs, explaining its Convert it button: it makes the file again with its picture in H.264, from the file already on the computer, with no new download."
     },
     "took": {
@@ -7063,8 +7063,8 @@
       "note": "Title of the question before removing every website's line from the list Profiles for links; the text under it says what follows. {count} is how many websites have one."
     },
     "forgetAllText": {
-      "text": "{count, plural, one {{sites} loses its line, and its links go by the lines below.} other {{sites} lose their lines, and their links go by the lines below.}} Downloads already added keep their profiles. Undo brings them back.",
-      "note": "Text of the question before removing every website's line from the list Profiles for links. {sites} is a list of websites and {count} how many."
+      "text": "{count, plural, one {{sites} is removed from this list, and its links get their profile from the lines below.} other {{sites} are removed from this list, and their links get their profiles from the lines below.}} Downloads already added keep their profiles. Undo brings {count, plural, one {the line} other {the lines}} back.",
+      "note": "Text of the question before removing every website's line from the list Profiles for links. {sites} is a list of websites and {count} how many. Undo is the button in the message that follows, which puts back what was removed. A line is a row of the list: which links, and the profile they get. The lines below the websites' are those for kinds of links, such as music, and for every other link."
     },
     "forgotToast": {
       "text": "{count, plural, one {Removed the line for {sites}} other {Removed the lines for # sites}}",
@@ -8869,8 +8869,8 @@
         "note": "Note under the unchecked convert option: if the site has no file in {codec} (a codec name), another codec is downloaded as is; with only a frame rate limit set (rate), the higher frame rate is kept. Nothing is converted."
       },
       "on": {
-        "text": "{makes, select, rate {Every file ends up at {fps} fps or less: where the site has only a higher frame rate, the card says so and Arroxy converts after the download, which takes time and loses a little quality.} both {Every file ends up in {codec} at {fps} fps or less: where the site has none, the card says so and Arroxy converts after the download, which takes time and loses a little quality.} other {Every file ends up in {codec}: where the site has none, the card says so and Arroxy converts after the download, which takes time and loses a little quality.}}",
-        "note": "Note under the checked convert option. {codec} is a codec name. Where the site lacks it, the choice card says so and Arroxy converts afterwards, slower with a little quality loss. With a frame rate limit alone (rate) or beside the codec (both), {fps} is that limit."
+        "text": "{makes, select, rate {Every file ends up at {fps} fps or less: where the site has only a higher frame rate, the card says so and Arroxy converts after the download, which takes time and loses a little quality.} both {Every file ends up in {codec} at {fps} fps or less: where the site has no such file, the card says so and Arroxy converts after the download, which takes time and loses a little quality.} other {Every file ends up in {codec}: where the site has no such file, the card says so and Arroxy converts after the download, which takes time and loses a little quality.}}",
+        "note": "Note under the checked convert option. {codec} is a codec name. Where the site lacks it, the choice card says so and Arroxy converts afterwards, slower with a little quality loss. With a frame rate limit alone (rate) or beside the codec (both), {fps} is that limit. The card is the box of one choice in the picker, such as 1080p."
       },
       "slow": {
         "text": "The processor converts this one, which can take longer than the video itself.",

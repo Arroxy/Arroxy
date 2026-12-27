@@ -525,7 +525,7 @@
       "check_match": "Check this one",
       "better_signed_in": "{what, select, quality {Better if signed in} original {Better if signed in} other {More if signed in}}",
       "taken_as_served": "No {kind, select, as_served {media} video {video} audio {sound} picture {picture} images {image} documents {document} files {file} subtitles {subtitle} transcript {sound} other {{kind}}} in it",
-      "nothing_kept": "Nothing kept",
+      "nothing_kept": "Nothing downloaded",
       "only_previews": "Only previews",
       "entries_wrong_kind": "{count, number} left out"
     }
@@ -558,7 +558,7 @@
       "channel_back": "Channel, Z to A",
       "best": "Best quality first",
       "worst": "Lowest quality first",
-      "status": "By status, what lacks something first",
+      "status": "By status, downloads with something missing first",
       "status_back": "By status, the cancelled first",
       "folder": "Folder",
       "folder_back": "Folder, Z to A",
@@ -607,7 +607,7 @@
     "atSource": "{action}.",
     "notSaved": "Not saved: {reason}",
     "restartHere": "Restart to update in the desktop app, on the computer Arroxy runs on.",
-    "installHere": "Restart to install in the desktop app, on the computer Arroxy runs on.",
+    "installHere": "To install the new version, restart Arroxy in its desktop app, on the computer where Arroxy runs.",
     "notUpdated": "Arroxy didn't restart to update: {reason}",
     "notInstalled": "Arroxy didn't restart to install: {reason}",
     "revealHere": "Files open from the desktop app on the computer Arroxy runs on.",
@@ -1259,7 +1259,7 @@
     "now": "Now",
     "bytesOf": "{done} of {total}",
     "attempt": "Try {n}, with {engine} · {signedIn, select, yes {signed in} other {not signed in}} · {route, select, proxy {through your proxy} other {direct connection}}",
-    "convertItFoot": "Convert it makes the file again from the one you have, without downloading anything.",
+    "convertItFoot": "Converting makes a new file from the one you have, without downloading anything.",
     "took": {
       "seconds": "{s} s",
       "minutesSeconds": "{m} min {s} s",
@@ -1990,7 +1990,7 @@
   "sites": {
     "forgetAll": "{count, plural, one {Remove the line for # site} other {Remove all #}}",
     "forgetAllTitle": "{count, plural, one {Remove the line for # site?} other {Remove the lines for all # sites?}}",
-    "forgetAllText": "{count, plural, one {{sites} loses its line, and its links go by the lines below.} other {{sites} lose their lines, and their links go by the lines below.}} Downloads already added keep their profiles. Undo brings them back.",
+    "forgetAllText": "{count, plural, one {{sites} is removed from this list, and its links get their profile from the lines below.} other {{sites} are removed from this list, and their links get their profiles from the lines below.}} Downloads already added keep their profiles. Undo brings {count, plural, one {the line} other {the lines}} back.",
     "forgotToast": "{count, plural, one {Removed the line for {sites}} other {Removed the lines for # sites}}",
     "setFor": "Give a site a profile…",
     "setTitle": "Give a site a profile",
@@ -2510,7 +2510,7 @@
       "box": "Convert to {makes, select, rate {{fps} fps} both {{codec} at {fps} fps} other {{codec}}} when the site doesn't have it",
       "best": "Nothing is converted.",
       "off": "{makes, select, rate {Where the site has only a higher frame rate, the file keeps it; nothing is converted.} other {Where the site has no {codec}, another codec is taken; nothing is converted.}}",
-      "on": "{makes, select, rate {Every file ends up at {fps} fps or less: where the site has only a higher frame rate, the card says so and Arroxy converts after the download, which takes time and loses a little quality.} both {Every file ends up in {codec} at {fps} fps or less: where the site has none, the card says so and Arroxy converts after the download, which takes time and loses a little quality.} other {Every file ends up in {codec}: where the site has none, the card says so and Arroxy converts after the download, which takes time and loses a little quality.}}",
+      "on": "{makes, select, rate {Every file ends up at {fps} fps or less: where the site has only a higher frame rate, the card says so and Arroxy converts after the download, which takes time and loses a little quality.} both {Every file ends up in {codec} at {fps} fps or less: where the site has no such file, the card says so and Arroxy converts after the download, which takes time and loses a little quality.} other {Every file ends up in {codec}: where the site has no such file, the card says so and Arroxy converts after the download, which takes time and loses a little quality.}}",
       "slow": "The processor converts this one, which can take longer than the video itself."
     }
   },

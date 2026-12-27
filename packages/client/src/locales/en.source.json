@@ -795,7 +795,7 @@
       "note": "Notice that a helper tool could not be downloaded and set up; Arroxy keeps retrying. {tool} is the tool's name. The second sentence is a hint for people whose network blocks the download server (as in some countries): Arroxy can't tell that from being offline, so keep it conditional and never say anything is blocked. 'its system proxy or TUN mode' are the two ways a VPN app can carry other apps' traffic; keep 'TUN' as is. A Settings button sits beside it in the app."
     },
     "tool_no_room": {
-      "text": "{tool} can't be set up or updated: the drive with {path} is full. Free up about {missing}, and Arroxy does it by itself.",
+      "text": "{tool} can't be set up or updated: the drive with {path} is full. Free up about {missing}, and Arroxy tries again by itself.",
       "note": "Notice that a helper tool, such as FFmpeg, could not be set up or updated because the drive holding Arroxy's tools has no free space. {tool} is the tool's name, {path} the folder, {missing} how much more must be free, such as 430 MB. Arroxy tries again by itself once there is room."
     },
     "subtitle_tracks_gone": {
@@ -901,8 +901,8 @@
       "note": "Queue status: Arroxy follows the computer's own proxy setting (often turned on by a VPN app), and that proxy doesn't accept connections, so downloads wait until it does or the setting changes."
     },
     "sign_in": {
-      "text": "{why, select, sign_in {Waiting for a sign-in to {site}} age {Age-restricted: sign in to {site}} members {Members only: sign in to {site}} premium {Premium only: sign in to {site}} private {Private: sign in to {site}} unknown {Waiting for a sign-in to {site}} link_refused {{site} refused this link} link_refused_signed_in {{site} refused this link} connection {Waiting for a sign-in to {site}} expired {Waiting for a new sign-in to {site}} chosen {Waiting for a sign-in to {site}} own_list {Waiting for a sign-in to {site}} refused {Waiting for another sign-in to {site}} no_access {Waiting for another account at {site}} account_age {Waiting for another account at {site}} account_members {Waiting for another account at {site}} user_agent {Waiting for a sign-in to {site} from its browser} other {Waiting for a sign-in to {site}}}",
-      "note": "Queue status: the task waits for the person to sign in. {why} is why: age, members, premium and private name in a word or two what the site said of the video, then what to do, and are kept as short as the English; premium is the site's paid plan, such as YouTube Music Premium; expired means a sign-in that worked has stopped working, so a new one is needed; link_refused and link_refused_signed_in mean the site turned down a link to a file, which has probably expired. {site} is the website's name."
+      "text": "{why, select, sign_in {Waiting for a sign-in to {site}} age {Age-restricted: sign in to {site}} members {Members only: sign in to {site}} premium {Premium only: sign in to {site}} private {Private: sign in to {site}} unknown {Waiting for a sign-in to {site}} link_refused {{site} refused this link} link_refused_signed_in {{site} refused this link} connection {Waiting for a sign-in to {site}} expired {Waiting for a new sign-in to {site}} chosen {Waiting for a sign-in to {site}} own_list {Waiting for a sign-in to {site}} refused {Waiting for another sign-in to {site}} no_access {Waiting for a sign-in to {site} with another account} account_age {Waiting for a sign-in to {site} with another account} account_members {Waiting for a sign-in to {site} with another account} user_agent {Waiting for a sign-in to {site} through Explore} other {Waiting for a sign-in to {site}}}",
+      "note": "Queue status: the task waits for the person to sign in. {why} is why: age, members, premium and private name in a word or two what the site said of the video, then what to do, and are kept as short as the English; premium is the site's paid plan, such as YouTube Music Premium; expired means a sign-in that worked has stopped working, so a new one is needed; link_refused and link_refused_signed_in mean the site turned down a link to a file, which has probably expired. {site} is the website's name. user_agent means that only a sign-in made in Explore, Arroxy's built-in browser, works there. refused, no_access, account_age and account_members mean the site turned down the account that is signed in, so the person signs in again or with another one. The two link_refused branches name no sign-in."
     },
     "page_unread": {
       "text": "Can't read {site} yet",
@@ -3728,8 +3728,8 @@
         "note": "Help sentence under a download waiting for a sign-in: the item is for a channel's paying members, and the signed-in account isn't one. {site} is the website's name. \"Try again\" is the button beside it, which asks the site once more with the same account."
       },
       "user_agent": {
-        "text": "{site} wants a sign-in from a source that knows its browser. Sign in through Explore, and the download goes on by itself.",
-        "note": "Help sentence under a download waiting for a sign-in: the site accepts only a sign-in made in a browser it knows; Explore is Arroxy's built-in browser. {site} is the website's name."
+        "text": "{site} accepts only a sign-in made in Arroxy's own browser. Sign in through Explore, and the download goes on by itself.",
+        "note": "Help sentence under a download waiting for a sign-in: the sign-in Arroxy has, such as one from a cookies file, doesn't work at this site, and one made in Explore, Arroxy's built-in browser, does. {site} is the website's name."
       }
     },
     "page_unread": {
@@ -5476,7 +5476,7 @@
         "note": "Why a result has no transcript, in its details: the site's caption file is larger than Arroxy reads."
       },
       "failed": {
-        "text": "they couldn't be got",
+        "text": "the site's captions couldn't be fetched",
         "note": "Why a result has no transcript, in its details: asking the site for its captions failed. What failed follows after a colon."
       }
     },
@@ -6688,16 +6688,16 @@
       "note": "Explanation under the usage reports switch. It says what is sent: the version; how and when Arroxy was installed (the way, such as an installer or a package manager, and roughly how long ago); the system and language; for each site roughly how often downloads worked there, why some of them failed (only the sort of reason, such as the connection or a needed sign-in), and whether the person was signed in there; and how setting up Arroxy's own tools (the programs it runs, such as yt-dlp) went. Then how the person uses Arroxy, where \"by name only\" covers all that follows: only names are sent, of the features and buttons they used (the command line and AI agent apps such as Claude or Cursor count as features), of the sorts of things they downloaded (video, sound, pictures, or any other files, and of those other files alone their type, such as ZIP or PDF, never which ones), of the settings they changed, and of the requests Arroxy itself makes of the person: whether one came up in the window, and whether the person said yes to it (\"got a yes\"). The server the reports reach also counts countries, from the connection. Keep it short. The reports never hold links, files, sign-ins or a setting's value: say it of the reports, not of Arroxy, since feedback can carry links."
     },
     "usage_reportsUnanswered": {
-      "text": "Not answered yet, so nothing is sent. Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site, why some failed and whether you were signed in, and how setting up its tools went. It also sends how you use it, by name only: the features and buttons you used (command line and agent apps too), whether you downloaded videos, sound, pictures or other files (and the type of those other files, such as ZIP or PDF, never their names), the settings you changed, and whether its requests, such as for a star on GitHub or for feedback, came up and got a yes. Our server also counts your country. The reports never hold your links, files, sign-ins or a setting's value.",
-      "note": "Same explanation as the usage reports hint, shown when the person has not yet decided. It starts by saying nothing is sent until they answer."
+      "text": "Not answered yet, so nothing is sent. If you say yes, Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site, why some failed and whether you were signed in, and how setting up its tools went. It also sends how you use it, by name only: the features and buttons you used (command line and agent apps too), whether you downloaded videos, sound, pictures or other files (and the type of those other files, such as ZIP or PDF, never their names), the settings you changed, and whether its requests, such as for a star on GitHub or for feedback, came up and got a yes. Our server also counts your country. The reports never hold your links, files, sign-ins or a setting's value.",
+      "note": "Same explanation as the usage reports hint, shown when the person has not yet decided. It starts by saying nothing is sent until they answer. After the first two sentences it says what the usage reports hint says. It says what is sent: the version; how and when Arroxy was installed (the way, such as an installer or a package manager, and roughly how long ago); the system and language; for each site roughly how often downloads worked there, why some of them failed (only the sort of reason, such as the connection or a needed sign-in), and whether the person was signed in there; and how setting up Arroxy's own tools (the programs it runs, such as yt-dlp) went. Then how the person uses Arroxy, where \"by name only\" covers all that follows: only names are sent, of the features and buttons they used (the command line and AI agent apps such as Claude or Cursor count as features), of the sorts of things they downloaded (video, sound, pictures, or any other files, and of those other files alone their type, such as ZIP or PDF, never which ones), of the settings they changed, and of the requests Arroxy itself makes of the person: whether one came up in the window, and whether the person said yes to it (\"got a yes\"). The server the reports reach also counts countries, from the connection. Keep it short. The reports never hold links, files, sign-ins or a setting's value: say it of the reports, not of Arroxy, since feedback can carry links."
     },
     "incoming_port": {
       "text": "Incoming port",
       "note": "Label of a setting for the network port number that torrent peers use to connect in."
     },
     "cookies_fileHint": {
-      "text": "Exported from a browser. Used for sites set to it, and after Explore for sites on “Whichever works”.",
-      "note": "Explanation under the cookies file setting: a file exported from a browser. A site uses it where its sign-in source is set to this file, and also, once Explore has no working sign-in, where its source is “Whichever works”: name that option as it is translated."
+      "text": "Exported from a browser. Used for sites whose sign-in is set to this file, and for sites on “Whichever works” when Explore has no working sign-in for them.",
+      "note": "Explanation under the cookies file setting: a file exported from a browser. A site uses it where its sign-in source is set to this file, and also where its source is “Whichever works” and Explore, Arroxy's built-in browser, has no sign-in that works there, because there is none or it has expired: name that option as it is translated."
     },
     "browserHint": {
       "text": "A browser profile that isn't your everyday one, for the sites you set to it.",
@@ -6857,8 +6857,8 @@
         "note": "Question asked on the terminal before an action that starts many downloads; the answer is typed y or n after it. {label} is the action; {size} says how many and how big."
       },
       "remakeAsk": {
-        "text": "{label} makes this file again and sends the old one to the trash. Go on?",
-        "note": "Question asked on the terminal before an action on a downloaded file that changes the file itself; the answer is typed y or n after it. {label} is the action as the command line names it."
+        "text": "{label}: this makes a new version of the file and moves the old one to the trash. Go on?",
+        "note": "Question asked on the terminal before an action on a downloaded file that changes the file itself; the answer is typed y or n after it. {label} is the action as the command line names it. The new version is made from the file already there."
       },
       "forGoodAsk": {
         "text": "Delete {count, plural, one {this file} other {these # files}} for good? {count, plural, one {It} other {They}} can't be brought back.",
@@ -8151,7 +8151,7 @@
         "note": "Update offer on the command line whose steps the core words itself. {version} is the new version number, {how} the steps already in the user's language. {intro} is no when a notice above already says the version is out, so the first sentence is left out, and yes otherwise."
       },
       "updatePortable": {
-        "text": "{state, select, downloading {Version {version} is downloading.} ready {Version {version} is downloaded. Restart Arroxy in its window to install it.} saved {Arroxy {version} is in the Downloads folder of the computer Arroxy runs on. Open it there, then delete the old file.} other {{intro, select, no {} other {Version {version} is out. }}The portable version doesn't update itself. Switch to the installed version, or download the new file.}}",
+        "text": "{state, select, downloading {Version {version} is downloading.} ready {The installer for version {version} is downloaded. To install it, restart Arroxy from its own window.} saved {Arroxy {version} is in the Downloads folder of the computer Arroxy runs on. Open it there, then delete the old file.} other {{intro, select, no {} other {Version {version} is out. }}The portable version doesn't update itself. Switch to the installed version, or download the new file.}}",
         "note": "Update offer on the command line of Windows' portable version, which is one file that runs without being installed and never updates itself; the text must not read as if it did. {state} says where it stands: downloading; ready, once the installer of the installed version is downloaded; saved, once the new portable file is in the Downloads folder; anything else, that it is only offered; the two commands that take it are listed further down. {version} is the new version number. {intro} is no when a notice above already says the version is out, so that sentence is left out, and yes otherwise."
       }
     },

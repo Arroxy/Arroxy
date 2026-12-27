@@ -1897,7 +1897,6 @@
   "sites": {
     "forgetAll": "{count, plural, one {Remover a linha de # site} many {Remover as # de linhas} other {Remover as # linhas}}",
     "forgetAllTitle": "{count, plural, one {Remover a linha de # site?} many {Remover as linhas dos # de sites?} other {Remover as linhas dos # sites?}}",
-    "forgetAllText": "{count, plural, one {A linha de {sites} será removida, e os links desse site passarão a seguir as linhas abaixo.} many {As linhas de {sites} serão removidas, e os links desses sites passarão a seguir as linhas abaixo.} other {As linhas de {sites} serão removidas, e os links desses sites passarão a seguir as linhas abaixo.}} Os downloads já adicionados mantêm seus perfis. Depois, “Desfazer” reverte a remoção.",
     "forgotToast": "{count, plural, =1 {Linha de {sites} removida} one {Linhas de # sites removidas} many {Linhas de # de sites removidas} other {Linhas de # sites removidas}}",
     "setFor": "Definir perfil de um site…",
     "setTitle": "Definir perfil de um site",

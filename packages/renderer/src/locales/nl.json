@@ -1897,7 +1897,6 @@
   "sites": {
     "forgetAll": "{count, plural, one {De regel voor # site verwijderen} other {Alle # verwijderen}}",
     "forgetAllTitle": "{count, plural, one {De regel voor # site verwijderen?} other {De regels voor alle # sites verwijderen?}}",
-    "forgetAllText": "{count, plural, one {{sites} verliest de eigen regel, en de links van die site volgen de regels eronder.} other {{sites} verliezen hun regels, en hun links volgen de regels eronder.}} Downloads die al zijn toegevoegd, houden hun profiel. Met “Ongedaan maken” komen de regels terug.",
     "forgotToast": "{count, plural, one {De regel voor {sites} is verwijderd} other {De regels voor # sites zijn verwijderd}}",
     "setFor": "Profiel aan een site toewijzen…",
     "setTitle": "Profiel aan een site toewijzen",

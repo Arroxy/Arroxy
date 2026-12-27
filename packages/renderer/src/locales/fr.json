@@ -1897,7 +1897,6 @@
   "sites": {
     "forgetAll": "{count, plural, one {Retirer la ligne de # site} many {Retirer les # de lignes} other {Retirer les # lignes}}",
     "forgetAllTitle": "{count, plural, one {Retirer la ligne de # site ?} many {Retirer les lignes des # de sites ?} other {Retirer les lignes des # sites ?}}",
-    "forgetAllText": "{count, plural, one {{sites} perd sa ligne, et ses liens suivent les lignes ci-dessous.} many {{sites} perdent leurs lignes, et leurs liens suivent les lignes ci-dessous.} other {{sites} perdent leurs lignes, et leurs liens suivent les lignes ci-dessous.}} Les téléchargements déjà ajoutés gardent leurs profils. Vous pourrez encore rétablir les lignes juste après.",
     "forgotToast": "{count, plural, =1 {Ligne « {sites} » retirée} one {Ligne de # site retirée} many {Lignes de # de sites retirées} other {Lignes de # sites retirées}}",
     "setFor": "Attribuer un profil à un site…",
     "setTitle": "Attribuer un profil à un site",

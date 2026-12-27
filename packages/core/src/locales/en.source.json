@@ -391,7 +391,7 @@
       },
       "facebook-pictures": {
         "text": "Paste a Facebook post with pictures, or a link to a photo, and Arroxy downloads them all. If some of a post's pictures don't come, it says so. Whole albums and profiles don't work yet.",
-        "note": "A highlight in Arroxy 1.3.0's release notes, shown in What's new as one bullet under its heading: one or two plain sentences."
+        "note": "A highlight in Arroxy 1.3.0's release notes, shown in What's new as one bullet under its heading: one or two plain sentences. 'Them all' is every picture of the post. 'Profiles' are people's pages on Facebook, not Arroxy's profiles, and 'it says so' is said of Arroxy."
       },
       "fat-stick-whole": {
         "text": "On Linux, a file finished on a FAT32 USB stick is no longer empty when the stick is pulled out soon after.",
@@ -427,7 +427,7 @@
       },
       "login-agent": {
         "text": "On a Mac, Arroxy started at login waits in the menu bar at every login, unless macOS reopens the window you had open.",
-        "note": "A fix in Arroxy 1.3.0's release notes, shown in What's new as one bullet under its heading: one or two plain sentences."
+        "note": "A fix in Arroxy 1.3.0's release notes, shown in What's new as one bullet under its heading: one or two plain sentences. Arroxy that the Mac opens by itself at login stays in the menu bar, with no window. The exception: Arroxy's window, where it was open at logout and macOS opens it again."
       },
       "logs": {
         "text": "Settings has a page of logs: what failed, what Arroxy waited on and which tools it set up. It holds no titles or links, so you can post a line as it is.",
@@ -467,7 +467,7 @@
       },
       "profiles-for-links": {
         "text": "Arroxy can pick a profile by the link: music and podcasts come as sound, photos as images, and any site can have a profile of its own. After an update your links keep the profiles they have until you turn this on, in Downloads or in Settings under Profiles for links, where you can also change each one.",
-        "note": "A highlight in Arroxy 1.3.0's release notes, shown in What's new as one bullet under its heading: one or two plain sentences."
+        "note": "A highlight in Arroxy 1.3.0's release notes, shown in What's new as one bullet under its heading: one or two plain sentences. After an update nothing changes by itself: 'this' is picking by the link, which the person turns on. 'Each one' is the profile of each kind of link or site."
       },
       "settings-pages_lead": {
         "text": "Settings in short pages.",
@@ -503,7 +503,7 @@
       },
       "wait-counts-downloads": {
         "text": "For scripts and agents: a wait for downloads now says how many came, where their files are and what came out less than you asked for. On a playlist, arroxy task wait and arroxy add count its downloads alone, no longer the playlist itself.",
-        "note": "A thing worth knowing in Arroxy 1.3.0's release notes, shown in What's new as one bullet under its heading: one or two plain sentences."
+        "note": "A thing worth knowing in Arroxy 1.3.0's release notes, shown in What's new as one bullet under its heading: one or two plain sentences. For people who write scripts and for AI agents. The two commands wait until downloads are finished; for a playlist they now count the downloads in it, and the playlist itself no longer counts as one more. 'Came' means arrived."
       },
       "waiting-links": {
         "text": "A link that waits says what to do on its row, such as Sign in or Try now, and See why tells you the reason.",
@@ -545,7 +545,7 @@
       },
       "explore-ad-boxes": {
         "text": "In Explore, blocking ads now also hides the empty boxes they leave on a page. After this update it can take up to a week to begin.",
-        "note": "A fix in Arroxy 1.3.1's release notes, shown in What's new as one bullet under its heading: one or two plain sentences."
+        "note": "A fix in Arroxy 1.3.1's release notes, shown in What's new as one bullet under its heading: one or two plain sentences. 'To begin' is said of hiding the boxes."
       },
       "filters-keep-sound": {
         "text": "A filter by language no longer saves a video without its sound. The download now says that your filters leave it out.",
@@ -565,7 +565,7 @@
       },
       "own-files-left-alone": {
         "text": "A downloaded film you move to the exact place of a deleted one is no longer taken for that download, and a file you already had stays where it is when a drive keeps failing after a restart.",
-        "note": "A fix in Arroxy 1.3.1's release notes, shown in What's new as one bullet under its heading: one or two plain sentences."
+        "note": "A fix in Arroxy 1.3.1's release notes, shown in What's new as one bullet under its heading: one or two plain sentences. The restart is Arroxy's. The drive is one that reports errors while a file is being saved to it. First half: the person puts a film of their own where a file that Arroxy downloaded, since deleted, used to be, and Arroxy no longer takes it for its own. Second half: a file that was there before the download is no longer moved away."
       },
       "picks-in-sight": {
         "text": "Closing a playlist in Downloads, or a row of downloads that failed alike, now unticks the single downloads you ticked in it, so the next action doesn't take them unseen.",
@@ -585,7 +585,7 @@
       },
       "speed-limit-shared": {
         "text": "One speed limit now holds for all downloads together: a single download can use all of it, and a new limit reaches running downloads within seconds, without starting them again. Some streams, and a yt-dlp or gallery-dl of your own, may not follow it.",
-        "note": "A thing worth knowing in Arroxy 1.3.1's release notes, shown in What's new as one bullet under its heading: one or two plain sentences."
+        "note": "A thing worth knowing in Arroxy 1.3.1's release notes, shown in What's new as one bullet under its heading: one or two plain sentences. Streams are live videos and others that a site sends as a stream, not music services. 'A yt-dlp or gallery-dl of your own' is a copy the person chose in place of the one Arroxy sets up."
       },
       "sponsorblock-by-hash": {
         "text": "When SponsorBlock is on, its server is no longer told which video you download: Arroxy asks for a group of videos and picks yours out itself.",
@@ -617,7 +617,7 @@
       },
       "trash-true-reason": {
         "text": "When a finished download's file can't go to the Recycle Bin, Arroxy now gives the real reason before it asks to delete it for good, such as a path that is too long.",
-        "note": "A fix in Arroxy 1.3.1's release notes, shown in What's new as one bullet under its heading: one or two plain sentences."
+        "note": "A fix in Arroxy 1.3.1's release notes, shown in What's new as one bullet under its heading: one or two plain sentences. The path that is too long is an example of a reason, not of deleting."
       },
       "usage-file-type": {
         "text": "Usage reports can now also say which type of other file you downloaded, such as ZIP or PDF, never its name. You can turn them off in Settings.",
