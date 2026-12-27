@@ -53,6 +53,7 @@ import {
   type ItemKey,
   type Library,
   type ResultState,
+  titleOfEntry,
 } from "./library.ts";
 import { type Change, itemOfKey } from "./hub.ts";
 import type { DecisionRow, Lists } from "./lists.ts";
@@ -187,10 +188,10 @@ export interface EntriesDeps {
 // An item's key as the hub's changes name it (`itemKeyOf`).
 const keyStr = (k: { readonly site: string; readonly id: string }) => `${k.site}\u0000${k.id}`;
 const sameKey = (a: ItemKey, b: ItemKey) => a.site === b.site && a.id === b.id;
-// The title is the one its list shows, which its own catalog has in English
-// where the person reads titles in another language.
-const catalogOf = (e: EntryRow): Obj =>
-  e.title === undefined ? (e.catalog as Obj) : { ...e.catalog, title: e.title };
+const catalogOf = (e: EntryRow): Obj => {
+  const title = titleOfEntry(e);
+  return title === undefined ? (e.catalog as Obj) : { ...e.catalog, title };
+};
 // Each field the filter names equals the record's.
 const catalogMatches = (catalog: Obj, filter: Obj) =>
   Object.entries(filter).every(([k, v]) => catalog[k] === v);

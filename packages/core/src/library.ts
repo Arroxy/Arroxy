@@ -1333,7 +1333,8 @@ export interface EntryRow {
   readonly numbers: EntryNumbers;
   readonly listKind?: string;
   readonly tab?: string;
-  readonly title?: string;
+  readonly title?: string; // as its list shows it, in the language the list was last listed for
+  readonly translated?: true; // `title` is a translation of the one the list gives
   readonly catalog: Catalog;
   readonly duration?: number;
   readonly views?: number;
@@ -1341,6 +1342,10 @@ export interface EntryRow {
   readonly gone: boolean; // what it leads to is gone at its site
   readonly firstListed: Micros;
 }
+
+/** The title to show for an entry: a translation, else its own as looked up, else its list's. */
+export const titleOfEntry = (e: EntryRow): string | undefined =>
+  e.translated === true ? e.title : (e.catalog.title ?? e.title);
 
 // What Library keeps of a list, its entries aside.
 export interface KeptList {
@@ -1384,6 +1389,7 @@ interface EntryDb {
   readonly date_count: number | null;
   readonly place: number | null;
   readonly title: string | null;
+  readonly english_title: string | null;
   readonly catalog: string;
   readonly duration: number | null;
   readonly views: number | null;
@@ -1430,6 +1436,7 @@ const rowOf = (e: EntryDb): EntryRow => ({
   ...(e.list_kind === null ? {} : { listKind: e.list_kind }),
   ...(e.tab === null ? {} : { tab: e.tab }),
   ...(e.title === null ? {} : { title: e.title }),
+  ...(e.english_title === null ? {} : { translated: true }),
   catalog: catalogOf(e.catalog),
   ...(e.duration === null ? {} : { duration: e.duration }),
   ...(e.views === null ? {} : { views: e.views }),
@@ -1508,7 +1515,7 @@ const makeLists = (
 ) => {
   const entryCols = sql.literal(`e.id, e.list_site, e.list_id, e.leads_site, e.leads_id,
     e.is_list, e.list_kind, e.tab, e.site_number, e.date_day, e.date_count, e.place, e.title,
-    e.catalog, e.duration, e.views, e.live, e.first_listed, i.gone`);
+    e.english_title, e.catalog, e.duration, e.views, e.live, e.first_listed, i.gone`);
 
   const listRow = (list: ItemKey) =>
     Effect.map(
@@ -1639,7 +1646,6 @@ const makeLists = (
 
   // Fills in what an entry lacks; views and whether it is live follow the
   // latest word, since they change at the site.  Never a number it has.
-  // `retitled`: the title that takes the place of the one it has.
   const fill = (
     id: string,
     f: {
@@ -1653,12 +1659,11 @@ const makeLists = (
       readonly views?: number;
       readonly live?: string;
     },
-    retitled?: string,
   ) =>
     sql`UPDATE library_entries SET
       site_number = COALESCE(site_number, ${f.siteNumber ?? null}),
       date_day = COALESCE(date_day, ${dayOf(f.date)}),
-      title = COALESCE(${retitled ?? null}, title, ${f.title ?? null}),
+      title = COALESCE(title, ${f.title ?? null}),
       catalog = json_patch(${JSON.stringify(f.catalog ?? {})}, catalog),
       duration = COALESCE(duration, ${whole(f.duration)}),
       list_kind = COALESCE(list_kind, ${f.listKind ?? null}),
@@ -1755,13 +1760,16 @@ const makeLists = (
             for (const r of rows) {
               const known = yield* byLeads(list, r.leadsTo);
               if (known !== undefined) {
-                // Its title follows the language the list is listed for: the
-                // catalog's is the English one, so any other is a translation.
-                const english = catalogOf(known.catalog).title;
-                const retitled =
-                  r.englishTitle !== undefined ||
-                  (english !== undefined && known.title !== english);
-                yield* fill(known.id, r, retitled ? r.title : undefined);
+                yield* fill(known.id, r);
+                // Its title follows the language the list is listed for, and
+                // the one the list first gave it comes back with English.
+                const own = known.english_title ?? known.title ?? r.englishTitle ?? null;
+                if (r.englishTitle !== undefined)
+                  yield* sql`UPDATE library_entries
+                    SET title = ${r.title ?? own}, english_title = ${own} WHERE id = ${known.id}`;
+                else if (known.english_title !== null)
+                  yield* sql`UPDATE library_entries
+                    SET title = ${own}, english_title = NULL WHERE id = ${known.id}`;
                 noted.push({ id: known.id, isNew: false });
                 continue;
               }
@@ -1774,12 +1782,13 @@ const makeLists = (
               yield* sql`
               INSERT INTO library_entries (id, list_site, list_id, leads_site, leads_id, is_list,
                 recorded, list_kind, tab, site_number, date_day, place, first_position,
-                last_position, last_listing, title, catalog, duration, views, live, first_listed)
+                last_position, last_listing, title, english_title, catalog, duration, views, live,
+                first_listed)
               VALUES (${id}, ${list.site}, ${list.id}, ${r.leadsTo.site}, ${r.leadsTo.id},
                 ${r.isList ? 1 : 0}, ${yield* nextRecorded(list)}, ${r.listKind ?? null},
                 ${r.tab ?? null}, ${r.siteNumber ?? null}, ${dayOf(r.date)}, ${place},
                 ${r.position}, ${r.position}, ${listing.id}, ${r.title ?? null},
-                ${JSON.stringify(r.catalog ?? {})},
+                ${r.englishTitle ?? null}, ${JSON.stringify(r.catalog ?? {})},
                 ${whole(r.duration)}, ${whole(r.views)}, ${r.live ?? null}, ${at})`;
               noted.push({ id, isNew: true });
             }
@@ -6871,7 +6880,7 @@ export const makeLibrary = (
   const inNumberOrder = (list: ItemKey) =>
     sql<{ leads_site: string; leads_id: string; title: string | null; duration: number | null }>`
       SELECT leads_site, leads_id, duration,
-        COALESCE(json_extract(catalog, '$.title'), title) AS title
+        COALESCE(english_title, title) AS title
       FROM library_entries
       WHERE list_site = ${list.site} AND list_id = ${list.id} AND is_list = 0
         AND NOT (leads_site = list_site AND leads_id = list_id)

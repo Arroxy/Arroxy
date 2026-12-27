@@ -183,6 +183,7 @@ import {
   type ReplaceAnswer,
   type ResultRecord,
   type MadeFrom,
+  titleOfEntry,
 } from "./library.ts";
 import {
   asksFor,
@@ -14833,7 +14834,7 @@ export const makeTasks = (
           const catalog =
             entry === undefined
               ? item && known.get(itemKeyOf(item))
-              : { ...entry.catalog, title: entry.title ?? entry.catalog.title };
+              : { ...entry.catalog, title: titleOfEntry(entry) };
           out.set(t.id, {
             url: inputUrl(t),
             link: undefined,
@@ -22159,7 +22160,7 @@ export const makeTasks = (
       const entry =
         kept === undefined || kept.isList ? undefined : yield* library.entry(kept.entry);
       if (kept !== undefined && entry !== undefined) {
-        const title = entry.title ?? entry.catalog.title;
+        const title = titleOfEntry(entry);
         return {
           ...summaryOf(
             inputUrl(t),

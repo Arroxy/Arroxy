@@ -2119,6 +2119,54 @@ it.effect("a list listed again for another language shows its entries' titles in
   }),
 );
 
+// Bug: a video's own title, which its look-up found, took the place of the one its list gives it.
+it.effect(
+  "a list's .m3u names each video as the list first did, whatever title its look-up found and whatever language the list was listed for since",
+  () =>
+    Effect.gen(function* () {
+      const { library, folder, making, work } = yield* setup;
+      const named = [
+        ["a", "First", "Перший"],
+        ["b", "Second", undefined],
+      ] as const;
+      const list = (language: "en" | "uk") =>
+        library.noteEntries(
+          five,
+          named.map(([id, title, translated], i) => ({
+            leadsTo: { site: "fixture", id },
+            isList: false,
+            position: i + 1,
+            ...(language === "uk" && translated !== undefined
+              ? { title: translated, englishTitle: title }
+              : { title }),
+          })),
+          1,
+          { id: `for ${language}`, fromTop: true },
+        );
+      const made = (id: string) =>
+        Effect.gen(function* () {
+          yield* library.begin(entryOf(making, `t-${id}`, id, five, "Five"), 1);
+          yield* deliverEntry(library, work, `t-${id}`, id);
+          return fs.readFileSync(path.join(folder, "Five", "Five.m3u"), "utf8");
+        });
+      yield* listed(library, five, "Five", []);
+      const entries = yield* list("en");
+      for (const e of entries)
+        yield* library.fillEntry(e.id, { title: "Its own", catalog: { title: "Its own" } });
+      const titles = Effect.forEach(entries, (e) =>
+        Effect.map(library.entry(e.id), (kept) => kept?.title),
+      );
+      expect(yield* made("a")).toBe(m3u([-1, "First", "Title a.mp4"]));
+      yield* list("uk");
+      expect(yield* titles).toEqual(["Перший", "Second"]);
+      expect(yield* made("b")).toBe(
+        m3u([-1, "First", "Title a.mp4"], [-1, "Second", "Title b.mp4"]),
+      );
+      yield* list("en");
+      expect(yield* titles).toEqual(["First", "Second"]);
+    }),
+);
+
 // An entry's making: its item, the list it lands under, its folder's levels
 // rendered as the planner renders `{list}`, and the list whose playlist it joins.
 const entryOf = (
