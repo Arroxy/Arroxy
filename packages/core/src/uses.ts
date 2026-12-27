@@ -31,7 +31,8 @@
 //   fails until the example, which both sides pin, has it.
 // - Is its name one the question a person answered covers (`usageReportsSend`,
 //   values.ts)?  A feature or a button used, an agent app, a setting changed,
-//   what sort of thing a download made, the sort of cause one failed for, and
+//   what sort of thing a download made, a file's type off a fixed list, the
+//   sort of cause one failed for, and
 //   a request of Arroxy's that came up or got a yes are, so another of these
 //   needs no new answer.  A new sort of thing needs new words there, the next
 //   number of `WORDS` (consent.ts) and its own line in `wordsOf`; what holds a
@@ -42,6 +43,7 @@ import type { SqlClient } from "effect/sql";
 import { type Area, partsOff } from "@arroxy/contract/areas";
 import { failures } from "@arroxy/contract/codes";
 import { choiceMessages, settingKeyMessages } from "@arroxy/contract/values";
+import { fileGroups, fileTypeOf, fileTypes } from "./fileTypes.ts";
 import { isLineSetting } from "./link-profiles.ts";
 import type { Made } from "./planner.ts";
 import type { DevicePref } from "./settings.ts";
@@ -65,6 +67,9 @@ const things = [
   // a yes to earlier words lets out the second alone (`wordsOf`).
   "download_done",
   "download_failed",
+  // A download that made a file or a document finished that day, which the
+  // shares of file types are of.
+  "file_done",
   "window",
   "cli",
   "mcp",
@@ -142,17 +147,20 @@ const madeNames = {
  * The first words about usage reports that named a mark (consent.ts, `WORDS`),
  * so that no yes to earlier ones lets it out: a use since what was used was
  * named, Arroxy's requests and buttons since the words after, what was
- * downloaded since the latest.  A mark others are shares of goes with them.
+ * downloaded since 1.3's, the type of a file since the latest.  A mark others
+ * are shares of goes with them.
  * The sort of cause a download failed for goes with the older "how often
  * downloads worked on each site", by a decision for it alone: no precedent for
  * another mark the words only come near.
  */
 export const wordsOf = (mark: string): number =>
-  mark === "download_done" || mark.startsWith("made.")
-    ? 4
-    : ([...askMarks, ...firstStartMarks] as ReadonlyArray<string>).includes(mark)
-      ? 3
-      : 2;
+  mark === "file_done" || mark.startsWith("file_type.") || mark.startsWith("file_group.")
+    ? 5
+    : mark === "download_done" || mark.startsWith("made.")
+      ? 4
+      : ([...askMarks, ...firstStartMarks] as ReadonlyArray<string>).includes(mark)
+        ? 3
+        : 2;
 
 type FailureCode = keyof typeof failures;
 /** Why a download failed, only by the sort of its cause: never its code, which can tell of an item. */
@@ -253,6 +261,8 @@ export const marks: ReadonlySet<string> = new Set([
   ...askMarks,
   ...firstStartMarks,
   ...Object.values(madeNames).map((m) => `made.${m}`),
+  ...fileTypes.map((t) => `file_type.${t}`),
+  ...fileGroups.map((g) => `file_group.${g}`),
   ...(Object.keys(failures) as ReadonlyArray<FailureCode>).map(failedMark),
   ...[...Object.keys(agents), "other"].map((a) => `agent.${a}`),
   ...Object.keys(settingKeyMessages).flatMap((k) => {
@@ -409,6 +419,8 @@ export const usesOf = (c: Call): ReadonlyArray<string> => {
 export interface Downloaded {
   /** What it made, where its plan knows. */
   readonly made?: Made;
+  /** The names it saved its files under, where it made documents or files. */
+  readonly files?: ReadonlyArray<string>;
   /** Each resolved choice's value, why it has it, and `automatic` for one nobody set (the planner's `Source`). */
   readonly choices: {
     readonly [key: string]: {
@@ -422,6 +434,19 @@ export interface Downloaded {
   /** It came from a list. */
   readonly fromList: boolean;
 }
+
+/** The marks of files saved as they are: their types and groups off the fixed list, never a name or an ending it lacks. */
+const usesOfFiles = (names: ReadonlyArray<string>): ReadonlyArray<string> =>
+  names.length === 0
+    ? []
+    : [
+        "file_done",
+        ...names.map(fileTypeOf).flatMap(({ type, group }) => [
+          `file_type.${type}`,
+          // A group's own mark, as adding up its types would count a person twice.
+          ...(group === undefined ? [] : [`file_group.${group}`]),
+        ]),
+      ];
 
 /** The marks a finished download makes. */
 export const usesOfDownload = (d: Downloaded): ReadonlyArray<string> => {
@@ -457,6 +482,7 @@ export const usesOfDownload = (d: Downloaded): ReadonlyArray<string> => {
   return [
     "download_done",
     ...(d.made === undefined ? [] : [`made.${madeNames[d.made]}`]),
+    ...usesOfFiles(d.files ?? []),
     ...Object.entries(uses).flatMap(([t, is]) => (is === true ? [t] : [])),
   ];
 };

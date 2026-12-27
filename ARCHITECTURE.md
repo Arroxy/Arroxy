@@ -1404,9 +1404,10 @@ A few rules describe features designed but not built yet, such as subscriptions,
   A site with a rule goes by its key, any other by its main domain by the public suffix list, so a name in a subdomain never leaves, and a host no public site can be (one label, an IP address, a port of its own, `.local`, `.lan`, `.internal`, `.home.arpa`, `.onion`) as `private`; a day's forty most used answers are hits of their own and the rest one `more`.
   Why: the collector counts install-days, so one heavy user can't bend a site's numbers, and a reader that broke for everyone shows the next day as `ok` falling and `unreadable` rising for one tool version.
   What was used goes as usage marks, each at most once a day in a hit of its own, true or absent (`uses.ts`, which holds the one list of them).
-  A mark is a way in, a feature, a changed setting's or default's name, an agent app, what sort of thing a finished download made, or the sort of cause one failed for;
+  A mark is a way in, a feature, a changed setting's or default's name, an agent app, what sort of thing a finished download made, the type of a file it made, or the sort of cause one failed for;
   or it is one of the buttons that end the first start and answer the import, or what came of Arroxy's asks for a star and for feedback in a person's own window.
   A mark's hit carries its name, its day and what let it go out, never the version or anything else two marks could be matched by, and a name that could hold the user's own word goes under a fixed one (`site_key`).
+  A file's type is a mark only off a fixed list of well-known endings (`fileTypes.ts`), and any other is `other`, since an ending can be a site's or a person's own words.
   The core makes the marks from the calls it answers and the downloads that finish or fail, so no client counts anything; a client only says what the core can't see (`AddFacts.from`, a device's `opened`, the agent app's name in the session frame).
   A setting, look or default that came over from old Arroxy counts as changed only once it differs from what came: Host's record of the import keeps each one's fingerprint, never its value (`uses.ts`, `broughtBy`).
   Ruled out: how often a thing was used, or one hit that lists a day's marks, since either can tell one install from the rest.

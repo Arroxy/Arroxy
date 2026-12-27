@@ -4271,8 +4271,15 @@ export const makeTasks = (
       if (a === undefined) return undefined;
       const profile = profileOf(t, a);
       const { made, choices } = yield* planOf(t, a);
+      const files =
+        made !== "files" && made !== "documents"
+          ? []
+          : yield* sql<{ path: string }>`SELECT DISTINCT f.path FROM tasks_outputs o
+              JOIN library_files f ON f.result = o.result AND f.output = 'media'
+              WHERE o.task = ${t.id} AND o.epoch = ${t.epoch} AND o.output = 'media'`;
       return {
         ...(made === undefined ? {} : { made }),
+        files: files.map((f) => f.path),
         choices,
         ownProfile: profile !== "" && !profile.startsWith(BUILT_IN_PREFIX),
         fromList: (yield* lists.originOf(t.id)).length > 0,

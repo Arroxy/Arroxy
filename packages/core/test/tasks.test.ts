@@ -110,6 +110,7 @@ import { makeTasks, type TaskPatch, type Tasks, type TaskWhere } from "../src/ta
 import { makeStampClock } from "../src/clock.ts";
 import { type Micros, now } from "../src/time.ts";
 import { makeTranscripts } from "../src/transcripts.ts";
+import { type Downloaded, usesOfDownload } from "../src/uses.ts";
 import { damage } from "./damage.ts";
 import { openFresh } from "./fresh.ts";
 import { type Area, areaParts, partsOff } from "@arroxy/contract/areas";
@@ -1438,6 +1439,7 @@ const setup = Effect.gen(function* () {
   const queueWants: Array<"go" | "paused"> = [];
   // How many item tasks ended done, as Host counts them for feedback asks.
   const finishedCount = { n: 0 };
+  const finished: Array<Downloaded> = [];
   // Why each download failed, as Host hears it for usage reports.
   const failedCodes: Array<string> = [];
   // The update Host's check found, which the queue's record carries.
@@ -1585,7 +1587,11 @@ const setup = Effect.gen(function* () {
         at,
         files,
         queueWant: (want) => Effect.sync(() => void queueWants.push(want)),
-        itemDone: () => Effect.sync(() => void finishedCount.n++),
+        itemDone: (made) =>
+          Effect.map(Effect.orDie(made), (d) => {
+            finishedCount.n++;
+            if (d !== undefined) finished.push(d);
+          }),
         itemFailed: (code) => Effect.sync(() => void failedCodes.push(code)),
         holdProgress: (hold) => holdProgress.get(hold.code),
         driveIs: (p) =>
@@ -2129,6 +2135,7 @@ const setup = Effect.gen(function* () {
     watch,
     queueWants,
     finishedCount,
+    finished,
     failedCodes,
     update,
     attempts,
@@ -8887,6 +8894,42 @@ it.effect.each([["Invoice.URL"], ["Report.lnk"], ["Player.desktop"], ["Offer.web
       const saved = done["outputs"][0]["files"][0] as string;
       expect(path.basename(saved)).toBe(`${name}.download`);
       expect(planned).toBe(saved);
+    }),
+);
+
+// What goes out is promised to say a file's type, never its name, and an ending
+// may be a site's or a person's own words.
+// oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
+it.effect.each([
+  ["Harbor.ZIP", ["file_done", "file_type.zip", "file_group.archives"]],
+  ["Harbor.pdf", ["file_done", "file_type.pdf", "file_group.documents"]],
+  // As Arroxy saves a second file its link alone names and it can't tell.
+  ["Harbor.psd (2).bin", ["file_done", "file_type.psd", "file_group.design"]],
+  ["Letter.annasmith", ["file_done", "file_type.other"]],
+  ["Letter.anna-2026.bin", ["file_done", "file_type.other"]],
+] as const)(
+  "usage reports tell the type of a finished file off a fixed list, and nothing of an ending that isn't on it: %s",
+  ([name, told]) =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const { id } = yield* h.add();
+      const ending = name.split(".").at(-1)!;
+      const file = fileOfName(name) ?? ({ name, ending, sort: "other" } as const);
+      const part = partOfFile(file);
+      yield* h.probe({
+        link: "https://fake.test/one",
+        file,
+        catalog: { title: name },
+        parts: [part],
+        formats: [{ id: "f", carries: [part.id], container: ending.toLowerCase(), size: 10 }],
+        outputs: ["media"],
+      });
+      yield* h.fetched(yield* Queue.take(h.fetches));
+      yield* h.until(id, (r) => r["state"]["_tag"] === "done");
+      expect(h.finished).toHaveLength(1);
+      const marks = usesOfDownload(h.finished[0]!);
+      expect(marks.filter((m) => m.startsWith("file_"))).toEqual(told);
+      expect(marks.join(" ")).not.toMatch(/letter|anna|harbor/i);
     }),
 );
 

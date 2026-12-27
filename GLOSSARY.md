@@ -70,7 +70,7 @@ A user's thumb or "I want this" on a coming feature, or "Ask for {language}" for
 The lines of what Arroxy did and what went wrong, such as a download that failed, trouble one waits on or a tool that was set up, which a person can read, copy and post: they name sites, never a title, a link, a file or a folder. The core's own log is another thing, for the people who work on Arroxy, and holds what sites and tools said.
 
 **usage mark**:
-One thing's name in a usage report, saying it was used on a day, never how often: a way in, a feature, a setting changed from what Arroxy ships, or an agent app; or saying what sort of thing a finished download made, that a download failed and by what sort of cause, that the first start was finished or old Arroxy's settings brought over or left, or that Arroxy asked for a star or for feedback that day, or that the person said yes.
+One thing's name in a usage report, saying it was used on a day, never how often: a way in, a feature, a setting changed from what Arroxy ships, or an agent app; or saying what sort of thing a finished download made and, of a file, its type off a fixed list, that a download failed and by what sort of cause, that the first start was finished or old Arroxy's settings brought over or left, or that Arroxy asked for a star or for feedback that day, or that the person said yes.
 
 **app**:
 The desktop app as shipped: shell, renderer and the daemon, which it starts or adopts.

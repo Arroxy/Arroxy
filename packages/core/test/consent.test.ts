@@ -28,8 +28,10 @@ const updated = (release: string, answer: boolean | undefined) =>
     fs.copyFileSync(path.join(saved, release), file);
     if (answer !== undefined) {
       const db = new DatabaseSync(file);
+      // From 1.3.0 on, an answer is kept with the number of its words.
+      const [column, words] = release === "1.3.0.db" ? [", words", ", 4"] : ["", ""];
       db.prepare(
-        "INSERT INTO settings_values (key, value, at, revision) VALUES ('usage_reports', ?, 1, 1)",
+        `INSERT INTO settings_values (key, value, at, revision${column}) VALUES ('usage_reports', ?, 1, 1${words})`,
       ).run(JSON.stringify(answer));
       db.close();
     }
@@ -66,15 +68,16 @@ it.effect.each(releases)(
     }).pipe(Effect.scoped),
 );
 
-// 1.1.0's words named what was used, 1.2.0's Arroxy's own asks too, and neither
-// what was downloaded.
+// 1.1.0's words named what was used, 1.2.0's Arroxy's own asks too, 1.3.0's what
+// was downloaded, and none a file's type.
 // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside a curried it.effect.each
 it.effect.each([
-  ["1.1.0", "default"],
-  ["1.2.0", "answer"],
+  ["1.1.0", "default", "default"],
+  ["1.2.0", "answer", "default"],
+  ["1.3.0", "answer", "answer"],
 ] as const)(
   "after an update from %s, a yes goes on for all its words named, lets out what later words added only where no question is asked, and is asked or told nothing more anywhere",
-  ([release, asks]) =>
+  ([release, asks, made]) =>
     Effect.gen(function* () {
       const { usageReports: yes } = yield* (yield* updated(`${release}.db`, true)).host;
       for (const place of ["DE", "GB", "US"]) {
@@ -88,6 +91,9 @@ it.effect.each([
             asked: consent.permitMark(yes, wordsOf("star_ask")),
             made: consent.permitMark(yes, wordsOf("made.video")),
             madeOf: consent.permitMark(yes, wordsOf("download_done")),
+            type: consent.permitMark(yes, wordsOf("file_type.zip")),
+            group: consent.permitMark(yes, wordsOf("file_group.archives")),
+            typesOf: consent.permitMark(yes, wordsOf("file_done")),
             notice: consent.notice(yes),
           },
           place,
@@ -96,8 +102,11 @@ it.effect.each([
           used: "answer",
           failed: "answer",
           asked: waits(asks),
-          made: waits("default"),
-          madeOf: waits("default"),
+          made: waits(made),
+          madeOf: waits(made),
+          type: waits("default"),
+          group: waits("default"),
+          typesOf: waits("default"),
           notice: undefined,
         });
       }
@@ -124,7 +133,7 @@ it.effect(
         );
       const uses = Effect.map(settings.host, (h) => [
         consent.permitMark(h.usageReports, wordsOf("cli")),
-        consent.permitMark(h.usageReports, wordsOf("made.video")),
+        consent.permitMark(h.usageReports, wordsOf("file_type.zip")),
       ]);
       expect(yield* yes(true)).toMatchObject({ results: [{ outcome: "changed" }] });
       expect(yield* uses).toEqual([undefined, undefined]);
