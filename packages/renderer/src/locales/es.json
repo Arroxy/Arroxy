@@ -452,12 +452,6 @@
       "cards": "Tarjetas",
       "table": "Tabla"
     },
-    "tableHint": {
-      "lead": "Hay espacio para la tabla.",
-      "text": "Muestra más descargas a la vez, con tamaño, velocidad y carpeta.",
-      "try": "Probar la tabla",
-      "close": "No volver a mostrar esto"
-    },
     "sortFinished": "Orden de las descargas terminadas",
     "more": "Más",
     "clearFinished": "Quitar las terminadas…",

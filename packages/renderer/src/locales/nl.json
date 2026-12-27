@@ -452,12 +452,6 @@
       "cards": "Kaarten",
       "table": "Tabel"
     },
-    "tableHint": {
-      "lead": "Je hebt genoeg ruimte voor de tabel.",
-      "text": "Die toont meer downloads tegelijk, met grootte, snelheid en map.",
-      "try": "Tabel proberen",
-      "close": "Niet meer tonen"
-    },
     "sortFinished": "Volgorde van voltooide downloads",
     "more": "Meer acties",
     "clearFinished": "Voltooide downloads uit de lijst verwijderen…",

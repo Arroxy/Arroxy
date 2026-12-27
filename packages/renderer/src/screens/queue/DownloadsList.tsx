@@ -3,34 +3,29 @@
 // section, and below them what finished or was cancelled, by day
 // (`useDownloads`).  What is picked, the order and cards or table are the
 // window's, the same wherever the list stands.
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Mascot } from "@/components/mascot";
 import { ColumnHeads, useColumns } from "@/components/downloads-table";
 import { useWidth } from "@/components/split";
 import { BulkBar, TaskGrid } from "@/components/task-list";
 import { Button } from "@/components/ui/button";
 import { useText } from "@/i18n";
+import { cn } from "@/lib/utils";
 import { type Action, useAhead, useStore } from "@/store";
 import { keepSort, readSort } from "@/view/doneSort";
 import { finishedRows, narrows, type Picked, withSpan } from "@/view/downloads";
 import { pick, usePicked } from "@/view/picked";
 import { isPicked } from "@/view/selection";
-import {
-  keepHinted,
-  keepView,
-  readHinted,
-  readView,
-  type View,
-  WIDE_ROOM,
-} from "@/view/tableColumns";
+import { keepHinted, keepView, readView, type View, WIDE_ROOM } from "@/view/tableColumns";
 import { bareWords, valueText } from "@/view/value";
-import { DownloadsBar, PickedLine, showAll, TableHint } from "./DownloadsBar";
+import { DownloadsBar, PickedLine, showAll } from "./DownloadsBar";
+import { AnyFile } from "./AnyFile";
 import { firstAsks, useDownloads } from "./useDownloads";
 
 /**
  * The room the table needs, in rem at the usual text size, of the place the
  * list stands in: under it, cards show whatever is picked.  From
- * `WIDE_ROOM` the line that offers the table shows.
+ * `WIDE_ROOM` a tip offers the table.
  */
 const TABLE_ROOM = 45;
 /** How long Find's words wait for the core's answer, or for the next key, in ms. */
@@ -77,15 +72,10 @@ export function useDownloadsList({
   // Larger text needs more room for the same columns.
   const room = width / (s.prefs.textSize / 14);
   const [view, setView] = useState(readView);
-  const [hinted, setHinted] = useState(readHinted);
-  const onHinted = () => {
-    setHinted(true);
-    keepHinted();
-  };
   const onView = (to: View) => {
     setView(to);
     keepView(to);
-    if (to === "table") onHinted();
+    if (to === "table") keepHinted();
   };
   const table = view === "table" && room >= TABLE_ROOM;
   const columns = useColumns(room);
@@ -143,32 +133,39 @@ export function useDownloadsList({
     onView: room >= TABLE_ROOM ? onView : undefined,
     table,
     columns,
-    hint:
-      view === "cards" && !hinted && room >= WIDE_ROOM && shows.any
-        ? { onTry: () => onView("table"), onClose: onHinted }
-        : undefined,
+    /** For the tip about the table (`useDayTip`). */
+    forTip:
+      width === 0
+        ? undefined
+        : {
+            on: view === "table",
+            take: room >= WIDE_ROOM ? () => onView("table") : undefined,
+            rows: shows.any,
+          },
   };
 }
 
 /**
  * The filters, the lines under them and the rows, or the words for none.
  * `actions`: what the queue offers of every download, beside the filters.
- * `pasted` and `quiet`: as `NoDownloads` has them.
+ * `tip`: the day's, over the rows.  `pasted` and `quiet`: as `NoDownloads` has them.
  */
 export function DownloadsList({
   of: shows,
   actions,
+  tip,
   pasted,
   quiet = false,
 }: {
   of: ReturnType<typeof useDownloadsList>;
   actions: ReadonlyArray<Action>;
+  tip?: ReactNode;
   pasted?: number | undefined;
   quiet?: boolean;
 }) {
   const s = useStore();
   const x = useText();
-  const { list, told, clear, picked, table, sort, onSort, columns, hint } = shows;
+  const { list, told, clear, picked, table, sort, onSort, columns } = shows;
   const clearing = useClearing(picked);
   const total = shows.counts[picked.chip];
   const { coming } = shows;
@@ -236,7 +233,7 @@ export function DownloadsList({
         unread={list.bulk && shows.more && list.rows.every((r) => isPicked(list.sel, r))}
         refused={shows.refused !== undefined && shows.any}
       />
-      {hint ? <TableHint {...hint} /> : null}
+      {tip}
       {shows.any ? (
         <TaskGrid
           list={list}
@@ -334,16 +331,24 @@ export function NoDownloads({
                     ? "queue.empty.pasted"
                     : "queue.empty.all",
               );
+  const anyFile = pasted === 0 && !narrows(picked) && !refused && !quiet;
   return (
-    <div className="flex flex-col items-center gap-3 px-4 py-20 text-center text-sm text-muted-foreground">
+    <div
+      className={cn(
+        "flex flex-col items-center gap-3 px-4 py-20 text-center text-sm text-muted-foreground",
+        // What it says has to show in a small window too, so the room over it gives way first.
+        anyFile && "pt-14 pb-8 @max-2xl/list:pt-3",
+      )}
+    >
       {found || refused || needed ? null : (
         <Mascot
           pose={picked.chip === "needsYou" ? "finished" : "hi"}
           waves={waves && !narrows(picked) ? "downloads" : undefined}
-          className="h-24"
+          className={cn("h-24", anyFile && "@max-2xl/list:h-16")}
         />
       )}
       {text === undefined ? null : <p>{text}</p>}
+      {anyFile ? <AnyFile /> : null}
       {narrows(picked) ? (
         <Button variant="outline" size="sm" onClick={showAll}>
           {x.t("queue.showAll")}

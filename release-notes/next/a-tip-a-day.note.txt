@@ -1,0 +1,1 @@
+Downloads can show a short tip about something Arroxy can do that you have not used yet, one a day at most. Settings, Tips turns them off.

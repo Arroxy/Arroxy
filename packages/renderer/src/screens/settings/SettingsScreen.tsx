@@ -43,7 +43,7 @@ import {
   Undo2,
 } from "lucide-react";
 import { servesLinks } from "@/view/links";
-import { type At, type SettingsAt, useGoBackPane } from "@/view/nav";
+import { type At, type SettingsAt, useGo, useGoBackPane } from "@/view/nav";
 import { useUpdate, useUpdateLine } from "@/view/update";
 import {
   FindCtx,
@@ -170,6 +170,7 @@ const placed = new Set([
   "remove_done",
   "give_up_after",
   "related_videos",
+  "show_tips",
   "title_language",
   "incoming_port",
   "usage_reports",
@@ -796,13 +797,25 @@ function ExploreSettings() {
 function Computer() {
   const s = useStore();
   const x = useText();
+  const go = useGo();
+  const tips = (
+    <Group title={x.t("settings.tips")}>
+      <SettingRow k="show_tips" />
+      <Row label={x.t("nav.canDo")} hint={x.t("settings.canDoHint")}>
+        <Button size="sm" variant="outline" onClick={() => go("canDo")}>
+          {x.t("settings.canDoOpen")}
+        </Button>
+      </Row>
+    </Group>
+  );
   return s.shell ? (
-    <ThisComputer shell={s.shell}>
+    <ThisComputer shell={s.shell} tips={tips}>
       <LoginRow shell={s.shell} />
       <AppMenuRow />
     </ThisComputer>
   ) : (
     <>
+      {tips}
       <Questions />
       <p className="text-sm text-muted-foreground">{x.t("settings.desktopOnlyComputer")}</p>
     </>

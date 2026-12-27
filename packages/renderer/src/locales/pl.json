@@ -452,12 +452,6 @@
       "cards": "Kafelki",
       "table": "Tabela"
     },
-    "tableHint": {
-      "lead": "Masz tu miejsce na tabelę.",
-      "text": "Pokazuje więcej pobierań naraz, wraz z rozmiarem, prędkością i folderem.",
-      "try": "Wypróbuj",
-      "close": "Nie pokazuj ponownie"
-    },
     "sortFinished": "Kolejność ukończonych pobierań",
     "more": "Więcej",
     "clearFinished": "Wyczyść ukończone…",

@@ -1673,24 +1673,6 @@
         "note": "Name and tooltip of the button that shows the downloads as a table, one line each, with columns such as Size and Channel."
       }
     },
-    "tableHint": {
-      "lead": {
-        "text": "You have room for the table.",
-        "note": "First words of a one-line offer over the downloads list in a wide window; the table is another way to show the downloads, one line each with columns."
-      },
-      "text": {
-        "text": "It shows more downloads at once, with size, speed and folder.",
-        "note": "Second sentence of that offer. It is the table."
-      },
-      "try": {
-        "text": "Try the table",
-        "note": "Button in that offer that switches the downloads list to the table."
-      },
-      "close": {
-        "text": "Don't show this again",
-        "note": "Spoken name of the small close button on that offer; once closed, the offer never comes back."
-      }
-    },
     "sortFinished": {
       "text": "Order of finished downloads",
       "note": "Name of the button and heading of the menu that picks the order of finished and cancelled downloads: Newest first, Oldest first, Largest first, Name."
@@ -1722,6 +1704,94 @@
     "showTranscript": {
       "text": "Show the transcript",
       "note": "Entry in the menu of a finished download that has a transcript: opens the download's details on the Transcript tab."
+    },
+    "anyFile": {
+      "lead": {
+        "text": "It can be a video, a song or nearly any other file:",
+        "note": "On the empty downloads screen. Follows 'Paste a link above to download it.' and stands over buttons for sorts of files. It is the link."
+      },
+      "press": {
+        "text": "Press one to see how to copy its link.",
+        "note": "On the empty downloads screen. Under the buttons, until one is pressed."
+      },
+      "paste": {
+        "text": "Then paste it above.",
+        "note": "On the empty downloads screen. Last line under how to copy the link. It is the link."
+      },
+      "more": {
+        "text": "What else can Arroxy do?",
+        "note": "On the empty downloads screen. Button that opens the page 'What Arroxy can do'."
+      },
+      "video": {
+        "name": {
+          "text": "Video",
+          "note": "On the empty downloads screen. Button for this sort of file."
+        },
+        "how": {
+          "text": "Open the video's page and copy its address.",
+          "note": "On the empty downloads screen. How to copy the link, once Video is pressed."
+        }
+      },
+      "music": {
+        "name": {
+          "text": "Music",
+          "note": "On the empty downloads screen. Button for this sort of file."
+        },
+        "how": {
+          "text": "Open the song's page and copy its address.",
+          "note": "On the empty downloads screen. How to copy the link, once Music is pressed."
+        }
+      },
+      "pictures": {
+        "name": {
+          "text": "Pictures",
+          "note": "On the empty downloads screen. Button for this sort of file."
+        },
+        "how": {
+          "text": "Open the post with the pictures and copy its address.",
+          "note": "On the empty downloads screen. How to copy the link, once Pictures is pressed."
+        }
+      },
+      "app": {
+        "name": {
+          "text": "App",
+          "note": "On the empty downloads screen. Button for this sort of file."
+        },
+        "how": {
+          "text": "On its web page, right-click the Download button and copy its link.",
+          "note": "On the empty downloads screen. How to copy the link, once App is pressed. It is copied from the web browser's own right-click menu, whose item each browser words its own way."
+        }
+      },
+      "archive": {
+        "name": {
+          "text": "ZIP archive",
+          "note": "On the empty downloads screen. Button for this sort of file."
+        },
+        "how": {
+          "text": "On a web page, right-click the link to the ZIP and copy it.",
+          "note": "On the empty downloads screen. How to copy the link, once ZIP archive is pressed. It is copied from the web browser's own right-click menu, whose item each browser words its own way."
+        }
+      },
+      "disk": {
+        "name": {
+          "text": "Disk image",
+          "note": "On the empty downloads screen. Button for this sort of file."
+        },
+        "how": {
+          "text": "It's an ISO or a DMG. Right-click its Download button and copy its link.",
+          "note": "On the empty downloads screen. How to copy the link, once Disk image is pressed. It is copied from the web browser's own right-click menu, whose item each browser words its own way."
+        }
+      },
+      "document": {
+        "name": {
+          "text": "Document",
+          "note": "On the empty downloads screen. Button for this sort of file."
+        },
+        "how": {
+          "text": "On a web page, right-click the link to the PDF and copy it.",
+          "note": "On the empty downloads screen. How to copy the link, once Document is pressed. It is copied from the web browser's own right-click menu, whose item each browser words its own way."
+        }
+      }
     }
   },
   "table": {
@@ -2154,11 +2224,11 @@
       "note": "Accessible name (read by screen readers) of the big text box where the person pastes links to download, or types words, such as a song's name, to search a website for."
     },
     "placeholder": {
-      "text": "Paste links, or type what to search for",
+      "text": "Paste a link to nearly any file, or type to search",
       "note": "Grey hint text inside the empty box where links are pasted, or words, such as a song's name, typed to search a website for them."
     },
     "placeholderNarrow": {
-      "text": "Paste links or search",
+      "text": "Paste a link or search",
       "note": "Grey hint text inside the empty paste box while a side pane is open beside the queue and the box is narrow. A shorter form of the box's usual hint."
     },
     "paste": {
@@ -6969,6 +7039,18 @@
     "pinnedNone": {
       "text": "Nothing is pinned.",
       "note": "Shown on the Settings page Pinned when the person has taken every option off it. A button beside the heading brings back the ones Arroxy starts with."
+    },
+    "tips": {
+      "text": "Tips",
+      "note": "Heading of a group of rows in Settings: Show tips, and a row that opens the page 'What Arroxy can do'."
+    },
+    "canDoHint": {
+      "text": "What you may not know yet, with a short animation for each.",
+      "note": "Under the row that opens the page 'What Arroxy can do'."
+    },
+    "canDoOpen": {
+      "text": "Open",
+      "note": "Button on that row."
     }
   },
   "sites": {
@@ -10102,6 +10184,158 @@
       "line5": {
         "text": "Leave it for one hour.",
         "note": "In an animation of the page 'What Arroxy can do'. A line said in the same video."
+      }
+    },
+    "used": {
+      "text": "You use this",
+      "note": "Beside a tick on the page 'What Arroxy can do': the person has used this feature."
+    }
+  },
+  "tip": {
+    "label": {
+      "text": "Tip",
+      "note": "Spoken name of the box above the downloads that tells of one thing Arroxy can do."
+    },
+    "new": {
+      "text": "New",
+      "note": "Small mark on a tip about something the last update brought."
+    },
+    "file": {
+      "lead": {
+        "text": "Arroxy isn't only for videos.",
+        "note": "In the tip above the downloads, one a day. Its first words, in bold."
+      },
+      "text": {
+        "text": "It downloads apps, ZIP archives, PDFs and nearly any other file too.",
+        "note": "In the tip above the downloads, one a day. Follows the bold words."
+      }
+    },
+    "shortcut": {
+      "lead": {
+        "text": "You don't have to paste.",
+        "note": "In the tip above the downloads, one a day. Its first words, in bold."
+      },
+      "text": {
+        "text": "Copy a link in any app and press {keys}: the download starts.",
+        "note": "In the tip above the downloads, one a day. Follows the bold words. {keys} is the person's own shortcut, such as Ctrl+Shift+D."
+      },
+      "off": {
+        "text": "Set a shortcut for Arroxy: copy a link in any app, press it, and the download starts.",
+        "note": "In the tip above the downloads, one a day. Follows the bold words where the person has no shortcut set."
+      }
+    },
+    "part": {
+      "lead": {
+        "text": "Need only a part of a video?",
+        "note": "In the tip above the downloads, one a day. Its first words, in bold."
+      },
+      "text": {
+        "text": "Paste its link, press Choose first and set where it starts and ends.",
+        "note": "In the tip above the downloads, one a day. Follows the bold words. Choose first is a button (add.bar.chooseFirst); use its translation."
+      }
+    },
+    "explore": {
+      "lead": {
+        "text": "You don't have to open a video.",
+        "note": "In the tip above the downloads, one a day. Its first words, in bold."
+      },
+      "text": {
+        "text": "In Explore, right-click its link and press Download.",
+        "note": "In the tip above the downloads, one a day. Follows the bold words. Explore is a screen, Download an item of the menu; use their translations."
+      }
+    },
+    "transcript": {
+      "lead": {
+        "text": "You can read a video's words.",
+        "note": "In the tip above the downloads, one a day. Its first words, in bold."
+      },
+      "text": {
+        "text": "Open a finished download, then its Transcript tab.",
+        "note": "In the tip above the downloads, one a day. Follows the bold words. Transcript is a tab (details.tab.transcript)."
+      }
+    },
+    "sound": {
+      "lead": {
+        "text": "Want only the sound?",
+        "note": "In the tip above the downloads, one a day. Its first words, in bold."
+      },
+      "text": {
+        "text": "Pick Audio only as the profile, and you get a sound file.",
+        "note": "In the tip above the downloads, one a day. Follows the bold words. Audio only is a profile's name; use its translation."
+      }
+    },
+    "several_links": {
+      "lead": {
+        "text": "Many links?",
+        "note": "In the tip above the downloads, one a day. Its first words, in bold."
+      },
+      "text": {
+        "text": "Press Several links and paste them all at once.",
+        "note": "In the tip above the downloads, one a day. Follows the bold words. Several links is a button (several.button)."
+      }
+    },
+    "start_time": {
+      "lead": {
+        "text": "Big download? Let it start at night.",
+        "note": "In the tip above the downloads, one a day. Its first words, in bold."
+      },
+      "text": {
+        "text": "Paste its link, press the arrow beside Download and set Start at.",
+        "note": "In the tip above the downloads, one a day. Follows the bold words. Start at is a field of that menu, Download the button."
+      }
+    },
+    "agent": {
+      "lead": {
+        "text": "Use an AI agent?",
+        "note": "In the tip above the downloads, one a day. Its first words, in bold."
+      },
+      "text": {
+        "text": "Connect Claude or Codex under Agents, and ask it to download for you.",
+        "note": "In the tip above the downloads, one a day. Follows the bold words. Agents is a screen; Claude and Codex are product names."
+      }
+    },
+    "change": {
+      "lead": {
+        "text": "You can cut or convert a finished video.",
+        "note": "In the tip above the downloads, one a day. Its first words, in bold."
+      },
+      "text": {
+        "text": "Open its ⋯ menu: Trim, Extract audio or Convert.",
+        "note": "In the tip above the downloads, one a day. Follows the bold words. Trim, Extract audio and Convert are items of the menu; use their translations."
+      }
+    },
+    "sleep": {
+      "lead": {
+        "text": "Going to bed?",
+        "note": "In the tip above the downloads, one a day. Its first words, in bold."
+      },
+      "text": {
+        "text": "Open More and turn on Sleep when done: the computer sleeps after the last download.",
+        "note": "In the tip above the downloads, one a day. Follows the bold words. More is a button (queue.more), Sleep when done an item of its menu."
+      }
+    },
+    "playlist": {
+      "lead": {
+        "text": "A playlist or a channel works too.",
+        "note": "In the tip above the downloads, one a day. Its first words, in bold."
+      },
+      "text": {
+        "text": "Paste its link, and take all of it or only the videos you want.",
+        "note": "In the tip above the downloads, one a day. Follows the bold words."
+      }
+    },
+    "table": {
+      "lead": {
+        "text": "You have room for the table.",
+        "note": "In the tip above the downloads, one a day. Its first words, in bold."
+      },
+      "text": {
+        "text": "It shows more downloads at once, with size, speed and folder.",
+        "note": "In the tip above the downloads, one a day. Follows the bold words. The table is another way to show the downloads, one line each with columns."
+      },
+      "try": {
+        "text": "Try the table",
+        "note": "Button in the tip about the table: switches the downloads list to it."
       }
     }
   },

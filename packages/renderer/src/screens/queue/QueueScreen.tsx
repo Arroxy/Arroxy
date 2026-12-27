@@ -15,6 +15,7 @@ import { useStore } from "@/store";
 import { useActionText } from "@/view/action";
 import { pasteIsOne } from "@/view/paste";
 import { questionOf } from "@/view/task";
+import { DayTip, useDayTip } from "./DayTip";
 import { DownloadsList, useDownloadsList } from "./DownloadsList";
 import { GettingText } from "./GettingText";
 import { LinksOffer } from "./LinksOffer";
@@ -38,6 +39,7 @@ export function QueueScreen({
   const buttonsComing = pasteIsOne(paste) && reading;
   const shows = useDownloadsList({ selected, onSelect });
   const { list, told } = shows;
+  const tip = useDayTip(shows.forTip);
   // The paused queue's way back, which the banner holds, and what the going
   // queue offers of every download, in the core's order, on the chips' line.
   const resume = s.queue.actions.find((a) => a.code === "resume_downloads");
@@ -136,7 +138,13 @@ export function QueueScreen({
             );
           })}
         </div>
-        <DownloadsList of={shows} actions={ofAll} pasted={paste.length} quiet={buttonsComing} />
+        <DownloadsList
+          of={shows}
+          actions={ofAll}
+          tip={tip ? <DayTip of={tip} /> : undefined}
+          pasted={paste.length}
+          quiet={buttonsComing}
+        />
       </div>
       {list.dialog}
     </div>

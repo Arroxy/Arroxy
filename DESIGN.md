@@ -672,6 +672,13 @@ The page lists the features in groups named by what the person wants, not by whe
 Where the page has no room for both (under 45 rem), a feature unfolds under its own row.
 Smaller features stand under And more as buttons alone: a loop for each would bury the ones that need showing.
 
+**The day's tip is a box over the downloads, between their filters and the first row**: the mascot, one or two sentences, Show me and Got it.
+It stands where a person looks as they open Downloads; at the list's foot it was missed.
+It comes only as Downloads opens or a window out of sight comes back, never while the list is in use, so no row moves under the pointer, and it stays until it is answered.
+Show me opens the feature on the page What Arroxy can do, its loop playing; the table's own button, Try it, turns the table on, since doing it says more than a loop.
+New marks one an update brought.
+Settings, Tips turns them off, beside the way to the page.
+
 **Sleep when done sits under More, with a moon on the line while it is on, and its last minute is a bar on every screen.**
 Under More it is an item with a check, and where the core doesn't offer it, dimmed with why under its name.
 The moon's hint says what it still waits for, and pressing it turns Sleep when done off.
@@ -1024,6 +1031,7 @@ Why: a question answered the same way every time teaches people to press yes unr
   A wait whose length isn't known starts at nothing and moves up the ladder as time passes.
 
 **An empty screen says what to do next**, such as how to add the first link.
+Downloads with nothing in it also says that a link may lead to nearly any file: seven sorts as buttons, each telling in a sentence how to copy such a link, since most people take Arroxy for a downloader of videos alone.
 
 **Focus** is a 1 px border in the ring colour plus a soft 3 px halo, except on a resize line, whose focus is its 3 px bar (Layout), and on a list's row, whose focus is an outline inside its edge (2 px in the queue), so a marked row's ring and a neighbour or the list's clip never cut it.
 Under Windows' contrast themes, which drop shadows, a solid outline in the system's highlight colour shows instead (`index.css`).

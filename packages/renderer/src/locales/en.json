@@ -456,12 +456,6 @@
       "cards": "Cards",
       "table": "Table"
     },
-    "tableHint": {
-      "lead": "You have room for the table.",
-      "text": "It shows more downloads at once, with size, speed and folder.",
-      "try": "Try the table",
-      "close": "Don't show this again"
-    },
     "sortFinished": "Order of finished downloads",
     "more": "More",
     "clearFinished": "Clear finished…",
@@ -469,7 +463,41 @@
     "unread": "More finished downloads further down aren't selected. Scroll down to load them.",
     "showAll": "Show all",
     "finishedPart": "Finished and cancelled",
-    "showTranscript": "Show the transcript"
+    "showTranscript": "Show the transcript",
+    "anyFile": {
+      "lead": "It can be a video, a song or nearly any other file:",
+      "press": "Press one to see how to copy its link.",
+      "paste": "Then paste it above.",
+      "more": "What else can Arroxy do?",
+      "video": {
+        "name": "Video",
+        "how": "Open the video's page and copy its address."
+      },
+      "music": {
+        "name": "Music",
+        "how": "Open the song's page and copy its address."
+      },
+      "pictures": {
+        "name": "Pictures",
+        "how": "Open the post with the pictures and copy its address."
+      },
+      "app": {
+        "name": "App",
+        "how": "On its web page, right-click the Download button and copy its link."
+      },
+      "archive": {
+        "name": "ZIP archive",
+        "how": "On a web page, right-click the link to the ZIP and copy it."
+      },
+      "disk": {
+        "name": "Disk image",
+        "how": "It's an ISO or a DMG. Right-click its Download button and copy its link."
+      },
+      "document": {
+        "name": "Document",
+        "how": "On a web page, right-click the link to the PDF and copy it."
+      }
+    }
   },
   "table": {
     "columns": "Columns",
@@ -596,8 +624,8 @@
   },
   "add": {
     "label": "Links to download, or words to search for",
-    "placeholder": "Paste links, or type what to search for",
-    "placeholderNarrow": "Paste links or search",
+    "placeholder": "Paste a link to nearly any file, or type to search",
+    "placeholderNarrow": "Paste a link or search",
     "paste": "Paste",
     "pasteHint": "Look up the links you copied",
     "pasteKeys": "Arroxy can't read the clipboard here. Press {keys} to paste.",
@@ -1954,7 +1982,10 @@
       }
     },
     "pinnedHint": "The pin beside a choice keeps it on this page, in Just this once, and at the top of every profile and download.",
-    "pinnedNone": "Nothing is pinned."
+    "pinnedNone": "Nothing is pinned.",
+    "tips": "Tips",
+    "canDoHint": "What you may not know yet, with a short animation for each.",
+    "canDoOpen": "Open"
   },
   "sites": {
     "forgetAll": "{count, plural, one {Remove the line for # site} other {Remove all #}}",
@@ -2869,6 +2900,65 @@
       "line3": "Now the water, not too cold.",
       "line4": "More flour on the table, so it doesn't stick.",
       "line5": "Leave it for one hour."
+    },
+    "used": "You use this"
+  },
+  "tip": {
+    "label": "Tip",
+    "new": "New",
+    "file": {
+      "lead": "Arroxy isn't only for videos.",
+      "text": "It downloads apps, ZIP archives, PDFs and nearly any other file too."
+    },
+    "shortcut": {
+      "lead": "You don't have to paste.",
+      "text": "Copy a link in any app and press {keys}: the download starts.",
+      "off": "Set a shortcut for Arroxy: copy a link in any app, press it, and the download starts."
+    },
+    "part": {
+      "lead": "Need only a part of a video?",
+      "text": "Paste its link, press Choose first and set where it starts and ends."
+    },
+    "explore": {
+      "lead": "You don't have to open a video.",
+      "text": "In Explore, right-click its link and press Download."
+    },
+    "transcript": {
+      "lead": "You can read a video's words.",
+      "text": "Open a finished download, then its Transcript tab."
+    },
+    "sound": {
+      "lead": "Want only the sound?",
+      "text": "Pick Audio only as the profile, and you get a sound file."
+    },
+    "several_links": {
+      "lead": "Many links?",
+      "text": "Press Several links and paste them all at once."
+    },
+    "start_time": {
+      "lead": "Big download? Let it start at night.",
+      "text": "Paste its link, press the arrow beside Download and set Start at."
+    },
+    "agent": {
+      "lead": "Use an AI agent?",
+      "text": "Connect Claude or Codex under Agents, and ask it to download for you."
+    },
+    "change": {
+      "lead": "You can cut or convert a finished video.",
+      "text": "Open its ⋯ menu: Trim, Extract audio or Convert."
+    },
+    "sleep": {
+      "lead": "Going to bed?",
+      "text": "Open More and turn on Sleep when done: the computer sleeps after the last download."
+    },
+    "playlist": {
+      "lead": "A playlist or a channel works too.",
+      "text": "Paste its link, and take all of it or only the videos you want."
+    },
+    "table": {
+      "lead": "You have room for the table.",
+      "text": "It shows more downloads at once, with size, speed and folder.",
+      "try": "Try the table"
     }
   },
   "crash": {

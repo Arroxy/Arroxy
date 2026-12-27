@@ -452,12 +452,6 @@
       "cards": "Cartões",
       "table": "Tabela"
     },
-    "tableHint": {
-      "lead": "Há espaço para a tabela.",
-      "text": "Ela mostra mais downloads de uma vez, com tamanho, velocidade e pasta.",
-      "try": "Testar a tabela",
-      "close": "Não mostrar novamente"
-    },
     "sortFinished": "Ordem dos downloads concluídos",
     "more": "Mais",
     "clearFinished": "Limpar concluídos…",

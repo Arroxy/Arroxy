@@ -67,6 +67,7 @@ import { ChoiceEditor } from "@/screens/choices/ChoiceEditor";
 import { SaveOffer } from "@/screens/choices/SaveOffer";
 import { useMakeDefault } from "@/view/makeDefault";
 import { usePastePane } from "@/screens/queue/pastePane";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { useLanding } from "@/view/nav";
 import { SeveralLinksPane } from "@/screens/queue/SeveralLinks";
 import { readFiles, withFiles } from "@/view/several";
@@ -195,8 +196,9 @@ export function PasteBar({
   // A file of links dropped anywhere on the queue, while no pane is open beside it, opens the
   // composer with it; with a pane open its own box takes drops, or it takes none.
   const idle = side.shows === undefined && shown === undefined;
-  // The queue narrows while any pane stands beside it.
-  const narrow = !idle;
+  // A small window leaves the box little room, as does any pane beside the queue.
+  const small = useIsMobile();
+  const narrow = small || !idle;
   const { show } = side;
   useEffect(() => {
     const over = (e: DragEvent) => {

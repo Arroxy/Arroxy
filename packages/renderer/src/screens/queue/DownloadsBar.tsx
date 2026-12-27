@@ -5,17 +5,7 @@
 // chip for each site and kind and the time picked, which its ✕ takes off, and what the
 // picks hide of what needs the person.
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
-import {
-  ArrowDownUp,
-  Moon,
-  MoreHorizontal,
-  Pause,
-  Play,
-  Rows3,
-  Table2,
-  ListX,
-  X,
-} from "lucide-react";
+import { ArrowDownUp, Moon, MoreHorizontal, Pause, Play, Rows3, Table2, ListX } from "lucide-react";
 import {
   Chips,
   type FilterGroup,
@@ -577,38 +567,6 @@ export function PickedLine({
           {x.t("done.empty.refused")}
         </span>
       ) : null}
-    </div>
-  );
-}
-
-/**
- * The line that offers the table where there is room for it, until the
- * person tries it or closes the line: more downloads fit there, and nothing
- * else on the screen says so.
- */
-export function TableHint({ onTry, onClose }: { onTry: () => void; onClose: () => void }) {
-  const x = useText();
-  return (
-    <div className={cn("pb-3", column)}>
-      <div className="flex items-center gap-2 rounded-md bg-muted px-3 py-1.5 text-xs">
-        <Table2 aria-hidden className="size-4 shrink-0 text-primary" />
-        <span>
-          <span className="font-medium">{x.t("queue.tableHint.lead")}</span>{" "}
-          {x.t("queue.tableHint.text")}
-        </span>
-        <Button variant="outline" size="xs" className="ms-auto shrink-0" onClick={onTry}>
-          {x.t("queue.tableHint.try")}
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon-xs"
-          className="shrink-0"
-          aria-label={x.t("queue.tableHint.close")}
-          onClick={onClose}
-        >
-          <X aria-hidden />
-        </Button>
-      </div>
     </div>
   );
 }

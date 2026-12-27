@@ -452,12 +452,6 @@
       "cards": "Riquadri",
       "table": "Tabella"
     },
-    "tableHint": {
-      "lead": "C'è spazio per la tabella.",
-      "text": "Mostra più download alla volta, con dimensione, velocità e cartella.",
-      "try": "Prova la tabella",
-      "close": "Non mostrare più"
-    },
     "sortFinished": "Ordine dei download completati",
     "more": "Altro",
     "clearFinished": "Rimuovi i completati…",

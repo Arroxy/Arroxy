@@ -452,12 +452,6 @@
       "cards": "Cartes",
       "table": "Tableau"
     },
-    "tableHint": {
-      "lead": "Vous avez assez de place pour le tableau.",
-      "text": "Il affiche plus de téléchargements à la fois, avec la taille, la vitesse et le dossier.",
-      "try": "Essayer le tableau",
-      "close": "Ne plus afficher"
-    },
     "sortFinished": "Ordre des téléchargements terminés",
     "more": "Plus d'actions",
     "clearFinished": "Retirer les téléchargements terminés…",

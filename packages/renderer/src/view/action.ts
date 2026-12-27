@@ -1,5 +1,6 @@
 // Actions as every screen runs them: one label, and one way to carry each
 // out, whatever the action is.
+import type { Feature } from "@arroxy/contract/features";
 import {
   type Action,
   type Fill,
@@ -323,6 +324,9 @@ export function useAct(task?: string) {
     // A folder only the person's own computer can show, so it has no call.
     const path = (a.params as { readonly path?: unknown } | undefined)?.path;
     if (a.code === "show_folder" && typeof path === "string") return void (await reveal(path));
+    // The tip's feature, on the page of what Arroxy can do; the call then ends the tip.
+    const feature = (a.params as { readonly tip?: Feature } | undefined)?.tip;
+    if (a.code === "show_tip" && feature !== undefined) go("canDo", { feature });
     // What's new, which the side pane lists, with the running version's page at its top.
     if (a.code === "release_notes") return void notesPane.show();
     // A page: in the system browser.

@@ -72,8 +72,16 @@ export function SystemSettingsHint({
   );
 }
 
-/** `children`: the core's settings that belong here, such as start at login. */
-export function ThisComputer({ shell, children }: { shell: Shell; children: ReactNode }) {
+/** `children`: the core's settings that belong here, such as start at login; `tips`: the tips' group. */
+export function ThisComputer({
+  shell,
+  tips,
+  children,
+}: {
+  shell: Shell;
+  tips: ReactNode;
+  children: ReactNode;
+}) {
   const s = useStore();
   const x = useText();
   const tray = useTray(shell);
@@ -141,6 +149,7 @@ export function ThisComputer({ shell, children }: { shell: Shell; children: Reac
       <Group title={x.t("settings.commandLine")}>
         <CommandRow shell={shell} />
       </Group>
+      {tips}
       <Questions />
     </>
   );
@@ -432,12 +441,13 @@ export function useHotkeyState(shell: Shell) {
 
 /**
  * `useHotkeyState`, and whether the shell failed to say how the shortcut
- * stands, which leaves the state undefined for good.
+ * stands, which leaves the state undefined for good, as no shell does.
  */
-export function useHotkeyReading(shell: Shell) {
+export function useHotkeyReading(shell: Shell | undefined) {
   const [state, setState] = useState<HotkeyState>();
   const [failed, setFailed] = useState(false);
   useEffect(() => {
+    if (shell === undefined) return;
     let shown = true;
     // The bridge's order: listen, then read. A change heard before the
     // answer is newer than it, so it wins.

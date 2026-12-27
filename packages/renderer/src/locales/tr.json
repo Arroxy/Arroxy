@@ -452,12 +452,6 @@
       "cards": "Kartlar",
       "table": "Tablo"
     },
-    "tableHint": {
-      "lead": "Pencere tablo için yeterince geniş.",
-      "text": "Boyut, hız ve klasör bilgileriyle aynı anda daha çok indirme gösterir.",
-      "try": "Tabloyu dene",
-      "close": "Bunu bir daha gösterme"
-    },
     "sortFinished": "Tamamlanan indirmelerin sırası",
     "more": "Diğer",
     "clearFinished": "Tamamlananları temizle…",

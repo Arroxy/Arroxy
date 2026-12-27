@@ -218,7 +218,7 @@ function Rows({
           run={none}
         />
       </div>
-      <div data-aim="list" className="flex min-h-0 flex-1 flex-col overflow-hidden">
+      <div data-aim="list" className="@container/list flex min-h-0 flex-1 flex-col overflow-hidden">
         {rows.length > 0 ? (
           <TaskGrid list={list} label={x.t("queue.label")} />
         ) : (

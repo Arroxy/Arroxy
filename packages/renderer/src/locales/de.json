@@ -452,12 +452,6 @@
       "cards": "Karten",
       "table": "Tabelle"
     },
-    "tableHint": {
-      "lead": "Im Fenster ist genug Platz für die Tabelle.",
-      "text": "Sie zeigt mehr Downloads auf einmal, mit Größe, Geschwindigkeit und Ordner.",
-      "try": "Tabelle ausprobieren",
-      "close": "Nicht mehr anzeigen"
-    },
     "sortFinished": "Reihenfolge abgeschlossener Downloads",
     "more": "Weitere Aktionen",
     "clearFinished": "Abgeschlossene entfernen…",

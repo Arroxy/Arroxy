@@ -8,6 +8,7 @@ import {
   AudioLines,
   BedDouble,
   Bot,
+  Check,
   ChevronDown,
   ClipboardList,
   Compass,
@@ -133,6 +134,11 @@ function Shown({ feature, under = false }: { feature: Feature; under?: boolean }
         {under ? null : <h2 className="text-base font-semibold">{x.t(`canDo.${feature}.name`)}</h2>}
         <p className="text-sm text-pretty text-muted-foreground">{x.t(`canDo.${feature}.what`)}</p>
       </div>
+      {s.queue.usedFeatures?.includes(feature) ? (
+        <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          <Check className="size-4 text-success" aria-hidden /> {x.t("canDo.used")}
+        </p>
+      ) : null}
       {way ? (
         <Button size="sm" className="self-start" onClick={() => go(...way.to)}>
           {x.t(`canDo.go.${way.label}`)}
@@ -193,6 +199,20 @@ export default function CanDoPage({ at }: { at?: Feature | undefined }) {
   useEffect(() => {
     if (placed && at !== undefined) row.current?.scrollIntoView({ block: "start" });
   }, [placed, at]);
+  // What the page showed needs no tip any more.
+  const { edit, queue } = useStore();
+  const told = useRef(new Set<Feature>());
+  const tips = queue.usedFeatures !== undefined;
+  useEffect(() => {
+    if (!tips || shown === undefined || told.current.has(shown)) return;
+    told.current.add(shown);
+    edit([
+      {
+        ref: { _tag: "queue" },
+        patch: { dismiss: [`tip:${shown}` as (typeof queue.notices)[number]["id"]] },
+      },
+    ]).catch(() => {});
+  }, [edit, shown, tips]);
   return (
     <Page title={x.t("nav.canDo")}>
       <div
@@ -240,6 +260,9 @@ export default function CanDoPage({ at }: { at?: Feature | undefined }) {
                       <span className="min-w-0 flex-1 text-start">
                         {x.t(`canDo.${feature}.name`)}
                       </span>
+                      {queue.usedFeatures?.includes(feature) ? (
+                        <Check role="img" aria-label={x.t("canDo.used")} className="text-success" />
+                      ) : null}
                       {beside ? null : (
                         <ChevronDown
                           aria-hidden

@@ -216,6 +216,6 @@ export const readView = (): View => (read(viewKey) === "table" ? "table" : "card
 export const keepView = (v: View) => keep(viewKey, v);
 
 const hintKey = "arroxy.downloads.tableHint";
-/** Whether the line that offers the table was answered, by trying it or closing it. */
+/** Whether the table was tried on this device, or the line that offered it before its tip did was closed. */
 export const readHinted = (): boolean => read(hintKey) === true;
 export const keepHinted = () => keep(hintKey, true);
