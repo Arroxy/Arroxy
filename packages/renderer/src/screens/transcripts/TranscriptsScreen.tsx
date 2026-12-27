@@ -22,27 +22,15 @@ import { type Result, useClock, useMatches, usePages, useStore, useStoreNow } fr
 import { useAct } from "@/view/action";
 import { windowName } from "@/view/language";
 import { type Moment, useGo } from "@/view/nav";
+import { keepSearch, lastSearch, saying } from "@/view/transcriptSearch";
 
 /** How long typing rests before the core is asked. */
 const REST_MS = 250;
 
 const having = { _tag: "result", where: { transcript: true } };
 const lacking = { _tag: "result", where: { transcript: false } };
-// A search looks through the same, whatever Downloads still shows, but what is deleted and what says nothing, such as a document.
-const saying = (text: string) => ({
-  _tag: "result",
-  where: {
-    text,
-    kind: ["video", "audio", "subtitles", "transcript"],
-    state: ["present", "offline", "being_made", "not_found"],
-  },
-});
 // Their downloads, those without one with what gets it for all of them.
 const asDownloads = (transcript: boolean) => ({ _tag: "task", where: { transcript } });
-
-type Show = "with" | "without";
-// What was typed and shown last, which the screen opens with again until the window closes.
-let last: { words: string; show: Show | undefined } = { words: "", show: undefined };
 
 export function TranscriptsScreen({
   shown,
@@ -52,11 +40,11 @@ export function TranscriptsScreen({
   const x = useText();
   const go = useGo();
   const act = useAct();
-  const [typed, setTyped] = useState(last.words);
-  const [words, setWords] = useState(last.words.trim());
-  const [picked, setPicked] = useState(last.show);
+  const [typed, setTyped] = useState(() => lastSearch().words);
+  const [words, setWords] = useState(() => lastSearch().words.trim());
+  const [picked, setPicked] = useState(() => lastSearch().show);
   useEffect(() => {
-    last = { words: typed, show: picked };
+    keepSearch({ words: typed, show: picked });
     const id = setTimeout(() => setWords(typed.trim()), REST_MS);
     return () => clearTimeout(id);
   }, [typed, picked]);

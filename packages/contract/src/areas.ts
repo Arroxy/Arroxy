@@ -130,7 +130,7 @@ export const areaParts: { readonly [S in Area]: Parts } = {
       ],
       queue: ["gettingText"],
     },
-    where: { result: ["transcript", "gettingText", "textMissing"], task: ["transcript"] },
+    where: { result: ["transcript", "gettingText", "textMissing", "textIn"], task: ["transcript"] },
     patch: {
       result: ["transcript", "subtitles"],
       task: ["subtitles"],

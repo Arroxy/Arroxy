@@ -317,6 +317,10 @@
       "text": "Hidden",
       "note": "Heading in the Library's filter menu over the filter Taken out: things the person hid from the Library."
     },
+    "saidIn": {
+      "text": "Said in {count, plural, one {# video} other {# videos}}",
+      "note": "Button under the Library's search box once words are typed: in how many downloaded videos somebody says these words, by their transcripts. It opens the Transcripts screen with the search done."
+    },
     "inAll": {
       "text": "{count, number} in all",
       "note": "Line under the last picture in the Library: how many things there are."

@@ -8868,13 +8868,17 @@ export const makeLibrary = (
   // the result's id and the item's id, link and catalog fields that are
   // text (title, artist, album…), ignoring case as JavaScript folds it,
   // which SQLite's `lower` does for ASCII alone, then in the words its
-  // transcripts say, then in its description's (transcripts.ts).
+  // transcripts say, then in its description's (transcripts.ts).  With `textIn`,
+  // in those of the three alone.
   const exactly = (w: ResultWhere) =>
     Effect.gen(function* () {
       if (w.text === undefined) return undefined;
       const t = w.text.toLowerCase();
-      const said = searchesSaid ? yield* saying(w.text) : undefined;
-      const described = searchesSaid ? yield* transcripts.describing(w.text) : undefined;
+      const looks = (place: "name" | "transcript" | "description") =>
+        w.textIn?.includes(place) ?? true;
+      const said = searchesSaid && looks("transcript") ? yield* saying(w.text) : undefined;
+      const described =
+        searchesSaid && looks("description") ? yield* transcripts.describing(w.text) : undefined;
       return (r: {
         readonly rowid: number;
         readonly id: string;
@@ -8886,8 +8890,9 @@ export const makeLibrary = (
         const catalog = catalogOf(r.catalog) as { readonly [k: string]: unknown };
         const fields = Object.values(catalog).filter((v) => typeof v === "string");
         if (
-          meant(t, [r.item_id, r.link], r.id) ||
-          fields.some((h) => (h as string).toLowerCase().includes(t))
+          looks("name") &&
+          (meant(t, [r.item_id, r.link], r.id) ||
+            fields.some((h) => (h as string).toLowerCase().includes(t)))
         )
           return [0, 0, -r.made, -r.rowid];
         for (const [n, found] of [said, described].entries()) {

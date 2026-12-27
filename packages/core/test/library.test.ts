@@ -1104,6 +1104,12 @@ it.effect(
       expect((yield* library.resultRecord(d.result))!["transcripts"]).toEqual([]);
       expect(yield* library.resultRecord(none.result)).not.toHaveProperty("transcriptChecked");
       expect(yield* library.selectResults({ text: "fox" })).toEqual([kept.result]);
+      // What is said can be asked for alone, a name left out.
+      expect(yield* library.selectResults({ text: "two" })).toEqual([kept.result]);
+      expect(yield* library.selectResults({ text: "two", textIn: ["transcript"] })).toEqual([]);
+      expect(yield* library.selectResults({ text: "fox", textIn: ["transcript"] })).toEqual([
+        kept.result,
+      ]);
       // One made after the removal, as a late caption step would, is dropped.
       expect(yield* library.recordTranscript(d.result, said("a fox again"), 6 as never)).toBe(
         false,

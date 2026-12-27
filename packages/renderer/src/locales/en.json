@@ -81,6 +81,7 @@
     "countGone": "{count, plural, one {# gone at its site} other {# gone at their site}}",
     "when": "Downloaded",
     "hidden": "Hidden",
+    "saidIn": "Said in {count, plural, one {# video} other {# videos}}",
     "inAll": "{count, number} in all",
     "selection": "Picked in the Library",
     "takes": "{label} ({count})",

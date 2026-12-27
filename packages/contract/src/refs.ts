@@ -342,6 +342,12 @@ export const ItemWhere = where("Item", ItemKey, {
   ),
 });
 
+// Where a `text` is looked for in what the Library keeps.
+export const TextIn = enumOf("TextIn", {
+  name: "Titles, artists and other catalog fields, links and ids",
+  transcript: "What transcripts say",
+  description: "What its site says of it",
+});
 export const ResultWhere = where("Result", ResultId, {
   text: optDescribed(
     OwnText,
@@ -372,6 +378,7 @@ export const ResultWhere = where("Result", ResultId, {
     Yes,
     "Left without some of its subtitles by the last Get subtitles for several",
   ),
+  textIn: optDescribed(arr(TextIn), "With text: looked for in these alone; absent: in all"),
 });
 
 export const ProfileWhere = where("Profile", ProfileKey, {

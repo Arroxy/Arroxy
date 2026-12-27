@@ -3,7 +3,7 @@
 // page.  The search stands in the top row, the chips, the filters and the
 // switch between the two over the entries.
 import { type ReactNode, useEffect, useMemo, useState } from "react";
-import { LayoutGrid, Table2 } from "lucide-react";
+import { LayoutGrid, ScrollText, Table2 } from "lucide-react";
 import {
   type ChipOption,
   Chips,
@@ -20,7 +20,7 @@ import { useWidth } from "@/components/split";
 import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useText } from "@/i18n";
-import { type LibraryItem, useCounts, useCountsOnce, usePaged, useTextSize } from "@/store";
+import { type LibraryItem, useCounts, useCountsOnce, useOff, usePaged, useTextSize } from "@/store";
 import { keyOf } from "@/view/itemKey";
 import {
   type Chip,
@@ -40,9 +40,10 @@ import {
   usePicked,
   withSpan,
 } from "@/view/libraryEntries";
-import type { At } from "@/view/nav";
+import { type At, useGo } from "@/view/nav";
 import { type Span, spans } from "@/view/span";
 import { libraryTable } from "@/view/tableColumns";
+import { keepSearch, spoken } from "@/view/transcriptSearch";
 import { EntryGrid } from "./EntryGrid";
 import { ListPage } from "./ListPage";
 import { PickedBar, PickedMenu } from "./PickedBar";
@@ -87,6 +88,7 @@ function Entries({
   read: ReturnType<typeof usePaged<LibraryItem>>;
 }) {
   const x = useText();
+  const off = useOff();
   const [typed, setTyped] = useTyped(picked.text, (text) => pick({ text }));
   // A span's start holds until this computer's next midnight: Today is then the new day.
   useEffect(() => {
@@ -183,6 +185,9 @@ function Entries({
           )}
         </div>
         <PickedLine picked={picked} />
+        {picked.text !== "" && off?.has("transcripts") === false ? (
+          <SaidIn words={picked.text} />
+        ) : null}
         {items.length > 0 ? (
           <EntryGrid
             // Another pick or order is another list, read from its top.
@@ -305,6 +310,26 @@ function PickedLine({ picked }: { picked: Picked }) {
         <PickedChip key={t.name} name={t.name} onOff={() => pick({ ...t.without })} />
       ))}
       {picked.takenOut ? <span>{x.t("library.takenOutHint")}</span> : null}
+    </div>
+  );
+}
+
+/** In how many videos the words searched here are spoken, which leads to them on the Transcripts screen; nothing for none. */
+function SaidIn({ words }: { words: string }) {
+  const x = useText();
+  const go = useGo();
+  const count = (useCounts(spoken(words), "kind") ?? []).reduce((n, g) => n + g.count, 0);
+  if (count === 0) return null;
+  const show = () => {
+    keepSearch({ words, show: undefined });
+    go("transcripts");
+  };
+  return (
+    <div className="px-2 pb-2">
+      <Button variant="ghost" size="sm" onClick={show}>
+        <ScrollText aria-hidden />
+        {x.t("library.saidIn", { count })}
+      </Button>
     </div>
   );
 }
