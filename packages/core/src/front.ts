@@ -49,6 +49,7 @@ import {
   type ResetPart,
   skips,
 } from "@arroxy/contract/codes";
+import type { TipId } from "@arroxy/contract/features";
 import { commandLine, jsonWord } from "@arroxy/os/commandLine";
 import { english, putIn, said } from "./english.ts";
 import { decodeRequest, decodeStrict } from "@arroxy/contract/decode";
@@ -149,6 +150,7 @@ import { holdView } from "./hold-view.ts";
 import type { Channel, Feed, FeedReaderOf, Refresh } from "./feed.ts";
 import { fitted, leftOutOf, type Unfit } from "./fitted.ts";
 import { type Micros, now, rfc3339 } from "./time.ts";
+import type { Tips } from "./tips.ts";
 import type { Call } from "./uses.ts";
 import { type CrashReport, makeCrashes } from "./crashes.ts";
 import { makeWhenDone, type WhenDoneView } from "./whenDone.ts";
@@ -567,8 +569,10 @@ export const makeFront = (deps: {
     dryRun: boolean,
     by: Audience,
   ) => Effect.Effect<boolean>;
-  // Told of each call answered and each watch opened, which usage reports
-  // count as use where it is (uses.ts).
+  // The day's tip, which features were used and that a tip was shown (tips.ts).
+  readonly tips?: Pick<Tips, "due" | "used" | "shown"> | undefined;
+  // Told of each call answered and each watch opened, which the tips and usage
+  // reports count as use where it is (uses.ts).
   readonly called?: (c: Call) => Effect.Effect<void>;
   // Host's part of the diagnostics record, and how it leaves out
   // who the person is.
@@ -1122,6 +1126,21 @@ export const makeFront = (deps: {
     code: "send_feedback",
     message: actions.send_feedback.message,
   });
+  // Show me, for a tip whose feature has a page a client opens, and Got it:
+  // both end the tip.
+  const tipActions = (id: string, page: HostNotice["page"]) => [
+    ...(page === undefined
+      ? []
+      : [
+          {
+            code: "show_tip",
+            params: { tip: page },
+            message: actions.show_tip.message,
+            call: dismissCall(id),
+          },
+        ]),
+    { code: "got_it", message: actions.got_it.message, call: dismissCall(id) },
+  ];
   // Star on GitHub: the client opens `page` and sends the call, which ends
   // the ask for good.
   const starAction = (page: string, starred: string) => ({
@@ -1178,6 +1197,7 @@ export const makeFront = (deps: {
             starAction(n.starAsk.page, n.starAsk.starred),
             { code: "not_now", message: actions.not_now.message, call: dismissCall(n.id) },
           ]),
+      ...(n.code === "tip" ? tipActions(n.id, n.page) : []),
       ...(n.dismiss === true
         ? [{ code: "dismiss", message: actions.dismiss.message, call: dismissCall(n.id) }]
         : []),
@@ -1255,7 +1275,7 @@ export const makeFront = (deps: {
   // `counted`: false for a read cut to none of `queueCounted`, which then
   // aren't what they say.
   const queueRecord = (session: Session, counted = true) =>
-    Effect.map(
+    Effect.flatMap(
       Effect.all([
         counted ? tasks.queueView : Effect.map(tasks.queueBrief, (q) => ({ ...uncounted, ...q })),
         deps.notices(audienceOf(session)),
@@ -1266,7 +1286,29 @@ export const makeFront = (deps: {
         Effect.map(now, whenDone.view),
         tasks.transcript.all,
       ]),
-      ([q, told, found, numbers, own, ofReset, { sleepAt, ...sleep }, text]) => {
+      (read) => {
+        const [q, told, , , , ofReset] = read;
+        const reader = audienceOf(session);
+        const tips = deps.tips;
+        // What the tip gives way to is known once the downloads are counted.
+        return Effect.map(
+          Effect.all([
+            tips === undefined || !counted
+              ? Effect.succeed([])
+              : tips.due(reader, {
+                  needPerson: q.needsPerson.count,
+                  notices: [...ofReset, ...told].map((n) => n.code),
+                  downloads: q.sections.some((g) => g.count > 0),
+                }),
+            tips?.used(reader) ?? Effect.succeed(undefined),
+          ]),
+          ([tip, used]) => ({ read, tip, used }),
+        );
+      },
+    ).pipe(
+      Effect.map(({ read, tip, used }) => {
+        const [q, core, found, numbers, own, ofReset, { sleepAt, ...sleep }, text] = read;
+        const told: ReadonlyArray<HostNotice> = [...core, ...tip];
         const enc = deps.encoders === undefined ? undefined : encoderView(numbers, q.revision);
         const need = needsYou(q, told);
         return {
@@ -1389,8 +1431,9 @@ export const makeFront = (deps: {
               ? []
               : [lossOf("getting_text", { count: text.count, of: text.of })]),
           ],
+          ...(used === undefined ? {} : { usedFeatures: used }),
         };
-      },
+      }),
     );
 
   // ---- Settings' records.
@@ -2743,6 +2786,7 @@ export const makeFront = (deps: {
     | { readonly _tag: "encoder"; readonly encoder: string; readonly item: Item }
     | { readonly _tag: "restore_encoder"; readonly encoder: string; readonly item: Item }
     | { readonly _tag: "look_for_update"; readonly item: Item }
+    | { readonly _tag: "tip_shown"; readonly tip: typeof TipId.strict.Type; readonly item: Item }
     | {
         readonly _tag: "update";
         readonly version: string | null;
@@ -3766,6 +3810,13 @@ export const makeFront = (deps: {
           _tag: "look_for_update",
           item,
           skips: beside(["lookForUpdate"]),
+        } as Planned;
+      if (tag === "queue" && patch["tipShown"] !== undefined)
+        return {
+          _tag: "tip_shown",
+          tip: patch["tipShown"] as typeof TipId.strict.Type,
+          item,
+          skips: beside(["tipShown"]),
         } as Planned;
       for (const [field, take] of [
         ["switchToInstalled", "install"],
@@ -4954,6 +5005,22 @@ export const makeFront = (deps: {
               outcome: known ? "changed" : "refused",
               changed: [],
               skipped: known ? [] : [skipEntry("not_found", {}, undefined, 1, x.item.ref)],
+              reach: noReach,
+              notices: [],
+            });
+            continue;
+          }
+          if (x._tag === "tip_shown") {
+            // It conflicts with nothing, and a dry run shows no one anything.
+            const spent =
+              !dryRun &&
+              (yield* deps.tips?.shown(audienceOf(session), x.tip) ?? Effect.succeed(false)) ===
+                true;
+            results.push({
+              ref: x.item.ref,
+              outcome: spent ? "changed" : "unchanged",
+              changed: spent ? [["tipShown"]] : [],
+              skipped: [],
               reach: noReach,
               notices: [],
             });

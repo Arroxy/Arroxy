@@ -341,11 +341,14 @@ export function useDownloads({
   // asks for feedback and a star show here only where the sidebar's card
   // doesn't (collapsed), and never while the feedback form is open. The
   // update's are the bar's over every screen.  Before them, that this
-  // device's profile was removed, which its own record tells.
+  // device's profile was removed, which its own record tells.  The day's tip
+  // is no line of these.
   const asks = useAskPlace();
   const notices = [
     ...(s.device?.notices ?? []).filter((n) => n.code === "device_profile_removed"),
-    ...s.queue.notices.filter((n) => !isUpdateNotice(n) && (!isAsk(n) || asks === "line")),
+    ...s.queue.notices.filter(
+      (n) => !isUpdateNotice(n) && n.code !== "tip" && (!isAsk(n) || asks === "line"),
+    ),
   ];
   const told = notices.filter(
     (n) => isAsk(n) || picked.chip === "all" || (picked.chip === "needsYou" && n.needsPerson),

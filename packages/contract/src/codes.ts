@@ -53,6 +53,7 @@ import {
   OwnText,
   SiteText,
 } from "./codec.ts";
+import { Feature, TipId } from "./features.ts";
 import * as handshake from "./handshake.ts";
 import { holdsSiteText } from "./marks.ts";
 import { takes, takesNote, whys } from "./takes.ts";
@@ -2041,6 +2042,13 @@ export const notices = {
   star_ask: c("config", "Enjoying Arroxy? A star on GitHub helps others find it.", {
     milestone: Schema.Int,
   }), // actions star_on_github, not_now
+  // The tip due now (packages/core/src/tips.ts), for a person's own client
+  // alone, which words each `tip` itself; `fresh`: an update brought what it
+  // tells of, which a client marks New.
+  tip: c("config", "A tip about something Arroxy can do", {
+    tip: TipId.strict,
+    fresh: Schema.Boolean,
+  }), // actions show_tip (none on the table's), got_it
   // On a device's own record, while its window's first start is open:
   // `steps` the window walks in order before its last, Done, and `asks` the
   // core's own choices it asks within them, so a second device is asked
@@ -2727,6 +2735,10 @@ export const actions = {
   // which sends the feedback record's `send_report`.
   send_feedback: a("Send feedback", {}, "none"),
   not_now: a("Not now"),
+  // The due tip's: a client opens its page at `tip`, the feature, and sends
+  // the call, which ends the tip as Got it does.
+  show_tip: a("Show me", { tip: Feature.strict }),
+  got_it: a("Got it"),
   // Opens `page`; its call dismisses `star_ask:starred`, which ends star asks
   // for good.
   star_on_github: a("Star on GitHub", {
@@ -3051,6 +3063,8 @@ export const actionOn = {
   report_download: ["task"],
   send_feedback: ["queue_notice"],
   not_now: ["queue_notice"],
+  show_tip: ["queue_notice"],
+  got_it: ["queue_notice"],
   star_on_github: ["queue_notice"],
   pick_folder: ["task"],
   new_link: ["task"],

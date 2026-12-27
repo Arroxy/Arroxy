@@ -1349,6 +1349,9 @@ export const settingFields = {
   // that only confirms the user's choices, such as a picture converted to
   // H.264, doesn't keep it (core's tasks.ts, `removedAnyway`).
   remove_done: Schema.Boolean,
+  // The tips above Downloads, one a day at most (core's tips.ts); off, an
+  // update brings none either.
+  show_tips: Schema.Boolean,
   // The language of a site's titles in lists and on site pages, by the
   // site's own code: one of the record's `values`, and any other is refused.
   // Unset, they come in the language Arroxy is shown in, else in English.
@@ -1452,6 +1455,8 @@ export const settingKeyMessages = {
   start_at_login: "Start Arroxy at login",
   remove_done:
     "Remove downloads that finish after this is on from Downloads 5 seconds later, unless one ends with a problem; their files stay",
+  show_tips:
+    "Show a tip about something Arroxy can do above Downloads, one a day at most, and first one about what an update brought",
   title_language:
     "The language of the titles in a YouTube list, such as a playlist, a channel or a search, where the uploader wrote them in it, else the original; title filters use these titles too, and files keep the original title",
   related_videos: "List the videos a site relates to a video on its page: a watch page's rows",

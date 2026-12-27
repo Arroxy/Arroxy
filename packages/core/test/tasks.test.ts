@@ -110,6 +110,7 @@ import type { AppUpdate, UpdateState } from "../src/update.ts";
 import { makeTasks, type TaskPatch, type Tasks, type TaskWhere } from "../src/tasks.ts";
 import { makeStampClock } from "../src/clock.ts";
 import { type Micros, now } from "../src/time.ts";
+import { makeTips } from "../src/tips.ts";
 import { makeTranscripts } from "../src/transcripts.ts";
 import { type Downloaded, usesOfDownload } from "../src/uses.ts";
 import { damage } from "./damage.ts";
@@ -1551,6 +1552,15 @@ const setup = Effect.gen(function* () {
     readonly over: Deferred.Deferred<void>;
   } = { reached: yield* Queue.unbounded<string>(), over: yield* Deferred.make<void>() };
   const dismissed: Array<{ ids: ReadonlyArray<string>; dryRun: boolean }> = [];
+  // Whether the day's tip shows, off unless a test is about it.
+  const tipsOn = { value: false };
+  const tips = makeTips({
+    sql: db.sql,
+    version: "1.4.0",
+    on: () => tipsOn.value,
+    off: [],
+    onChange: Effect.void,
+  });
   const setupLines: Array<SetupLine> = [];
   // What Host's diagnostics says came over from old Arroxy, if anything.
   const imported: {
@@ -1713,6 +1723,7 @@ const setup = Effect.gen(function* () {
             ? Effect.andThen(Queue.offer(resetStops.reached, part), Deferred.await(resetStops.over))
             : Effect.void,
       },
+      tips,
       dismiss: (ids, dryRun) =>
         Effect.sync(() => {
           dismissed.push({ ids, dryRun });
@@ -2208,6 +2219,7 @@ const setup = Effect.gen(function* () {
     toolRows,
     toolNotices,
     dismissed,
+    tipsOn,
     setupLines,
     imported,
     probeHolds,
@@ -3702,6 +3714,64 @@ it.effect("the star ask offers Star on GitHub with the core's page and Not now",
       ],
     });
   }),
+);
+
+it.effect(
+  "the queue record carries the day's tip with its buttons for a person's client alone, until a download needs the person, and the window's word that it showed spends the day",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      h.tipsOn.value = true;
+      const queue = (client: string) => h.callAs(client, "get", { ref: { _tag: "queue" } });
+      const codes = Effect.map(queue("renderer"), (q) =>
+        (q["notices"] as ReadonlyArray<Rec>).map((n) => n["code"]),
+      );
+      expect(yield* codes).toEqual([]);
+      yield* h.add();
+      const ends = {
+        _tag: "edit",
+        batch: [{ ref: { _tag: "queue" }, patch: { dismiss: ["tip:file"] } }],
+      };
+      expect(yield* queue("renderer")).toMatchObject({
+        needsYou: 0,
+        usedFeatures: [],
+        notices: [
+          {
+            id: "tip:file",
+            params: { tip: "file", fresh: false },
+            actions: [
+              { code: "show_tip", message: "Show me", params: { tip: "file" }, call: ends },
+              { code: "got_it", message: "Got it", call: ends },
+            ],
+          },
+        ],
+      });
+      const agent = yield* queue("mcp");
+      expect(agent["notices"]).toEqual([]);
+      expect(agent).not.toHaveProperty("usedFeatures");
+      const show = Effect.map(
+        h.call("edit", { batch: [{ ref: { _tag: "queue" }, patch: { tipShown: "file" } }] }),
+        (r) => (r["results"] as ReadonlyArray<Rec>)[0]!["outcome"],
+      );
+      // An agent shows a person nothing, so its word spends no day.
+      const said = yield* h.callAs("mcp", "edit", {
+        batch: [{ ref: { _tag: "queue" }, patch: { tipShown: "file" } }],
+      });
+      expect(said["results"]).toMatchObject([{ outcome: "unchanged" }]);
+      expect(yield* show).toBe("changed");
+      expect(yield* show).toBe("unchanged");
+      h.probeHolds.next = {
+        code: "sign_in",
+        params: { site: "fake.test", why: "unknown", tried: [] },
+        since: 0,
+        keys: ["signin:fake.test"],
+        startNow: false,
+        tryNow: false,
+      };
+      const signIn = yield* h.add();
+      yield* h.until(signIn.id, (r) => r["state"]["wait"]?.["hold"]?.["code"] === "sign_in");
+      expect(yield* codes).toEqual([]);
+    }),
 );
 
 // After the upgrade from old Arroxy, What's new carries what came over

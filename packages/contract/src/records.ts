@@ -82,6 +82,7 @@ import {
   OwnJsonObject,
   SiteJsonObject,
 } from "./codec.ts";
+import { Feature } from "./features.ts";
 import {
   CatalogKind,
   coded,
@@ -1131,6 +1132,9 @@ export const QueueRecord = record("queue", OwnText, QueueOne, {
   // all.  Named for the text, not for transcripts, as other text got for
   // finished downloads counts here too.  Absent while none goes on.
   gettingText: opt(struct({ count: Schema.Int, since: Instant, wait: opt(Wait), of: ResultMany })),
+  // The features used on the core's computer, which the page that lists what
+  // Arroxy can do ticks: told to a person's own client alone, and sent nowhere.
+  usedFeatures: opt(arr(Feature)),
   // What a `stop` would cost now, which Quit shows first: checks that stop
   // until Arroxy runs again, live recordings that get a gap, ….
   ifStopped: arr(coded("IfStoppedCode", ifStopped, IfStoppedCode, { onUpdate: Schema.Boolean })),
@@ -1139,7 +1143,8 @@ export const QueueRecord = record("queue", OwnText, QueueOne, {
  * What of the queue's record the core tells only once it has found where each
  * download stands, which takes seconds for thousands after a start.  A read cut
  * to other fields is answered at once; a paused queue's Resume then may come
- * without its `reach`, and Retry may not come at all.
+ * without its `reach`, and Retry may not come at all, nor the day's tip among its
+ * notices, which gives way to what the counts say.
  */
 export const queueCounted: ReadonlyArray<string> = [
   "message",

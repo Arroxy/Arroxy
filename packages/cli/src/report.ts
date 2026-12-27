@@ -115,6 +115,7 @@ export const actionHelp: {
     use_found_tool: "Use the copy of the tool found on this computer as your own",
     dismiss: "Dismiss one of its notices",
     not_now: "Answer an ask, such as for feedback or a star, with not now",
+    got_it: "End a tip, which only Arroxy's window shows",
     keep_usage_reports: "Keep usage reports on, as their notice offers",
     decline_usage_reports: "Don't allow usage reports",
     look_for_update: "Check now whether a newer Arroxy is out",

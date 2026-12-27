@@ -97,6 +97,7 @@ import {
   usesOfDownload,
   usesOfFailure,
 } from "./uses.ts";
+import { makeTips, type TipNotice } from "./tips.ts";
 import type { Area } from "@arroxy/contract/areas";
 import { dotNetOnly, osProgram } from "@arroxy/os/processes";
 import type { OsRegion } from "@arroxy/os/region";
@@ -208,6 +209,7 @@ export interface HostSettings {
   readonly slots?: Partial<Record<Resource, number>>;
   readonly speedLimit?: number;
   readonly usageReports?: ReportsAnswer;
+  readonly showTips?: boolean;
   readonly ownTools?: OwnTools;
   // When each own tool's setting was last written, as its notice says.
   readonly ownToolsSince?: { readonly [T in OwnToolName]?: Micros };
@@ -711,7 +713,8 @@ export type HostNotice = Omit<ToolsNotice, "code"> & {
     | "usage_reports_on"
     | "download_folder_unanswered"
     | "start_at_login_unanswered"
-    | AskNotice["code"];
+    | AskNotice["code"]
+    | TipNotice["code"];
   // A first-start question's actions: `folder`, Keep sorted by kind and
   // Put every download in one folder; `login`, Start at login and Don't.
   readonly firstStartAsk?: "folder" | "login";
@@ -722,6 +725,8 @@ export type HostNotice = Omit<ToolsNotice, "code"> & {
   // The asks' actions (asks.ts).
   readonly feedbackAsk?: AskNotice["feedbackAsk"];
   readonly starAsk?: AskNotice["starAsk"];
+  // A tip's: the feature whose page its Show me opens (tips.ts).
+  readonly page?: TipNotice["page"];
   readonly releaseNotes?: true;
   // The offered update's actions: Install, Stop or Restart to update.
   readonly offersUpdate?: true;
@@ -1672,6 +1677,17 @@ export const makeHost = (
     onChange: machine?.onChange,
     note: uses?.note,
   });
+  // The day's tip (tips.ts), kept off until Settings has said whether to show any.
+  const tips =
+    machine === undefined
+      ? undefined
+      : makeTips({
+          sql: machine.sql,
+          version,
+          on: () => settings.showTips === true,
+          off: options.off ?? [],
+          onChange: machine.onChange ?? Effect.void,
+        });
   const feedback: Feedback | undefined =
     machine === undefined || route === undefined || options.feedback === undefined
       ? undefined
@@ -3123,6 +3139,7 @@ export const makeHost = (
         const before = resources.map(slots);
         const ownBefore = own();
         const answerBefore = settings.usageReports;
+        const tipsBefore = settings.showTips;
         settings = next;
         yield* shares.moved;
         // An answer, or its change, takes the question's notice off, or
@@ -3133,6 +3150,7 @@ export const makeHost = (
           machine?.onChange !== undefined
         )
           yield* machine.onChange;
+        if (tipsBefore !== next.showTips) yield* machine?.onChange ?? Effect.void;
         yield* Effect.forEach(
           resources.filter((r, i) => slots(r) > before[i]!),
           freed,
@@ -3623,26 +3641,34 @@ export const makeHost = (
     // version that has it is ready, that build's notice stays, with its fix
     // but not `needsPerson`, as the user's own still downloads, only without
     // that file; with no build for this computer there is never one to borrow.
-    // Tasks tells Asks of each finished download, and usage reports what it
-    // was made with, read only where they may say it.
+    // Tasks tells Asks of each finished download, and the tips and usage
+    // reports what it was made with: the reports only where they may say it.
     itemDone: (made?: Effect.Effect<Downloaded | undefined, unknown>): Effect.Effect<void> =>
       Effect.andThen(
         asks.itemDone(),
-        uses === undefined || made === undefined || mayMark("counted") === undefined
+        tips === undefined || made === undefined
           ? Effect.void
           : Effect.flatMap(made, (d) =>
-              d === undefined ? Effect.void : uses.note(usesOfDownload(d)),
+              d === undefined
+                ? Effect.void
+                : Effect.andThen(
+                    tips.finished(d),
+                    uses === undefined || mayMark("counted") === undefined
+                      ? Effect.void
+                      : uses.note(usesOfDownload(d)),
+                  ),
             ).pipe(Effect.ignoreCause),
       ),
     itemFailed: (code: Failed["code"]): Effect.Effect<void> =>
       uses?.note(usesOfFailure(code)) ?? Effect.void,
-    // A client's call was answered, which usage reports count as use where it is (uses.ts).
+    // A client's call was answered, which the tips and usage reports count as use where it is (uses.ts).
     // An ask up while the person did something in the window was asked then;
     // what answered it Asks notes itself.
     called: (c: Call): Effect.Effect<void> => {
-      if (uses === undefined) return Effect.void;
+      const used = tips?.called(c) ?? Effect.void;
+      if (uses === undefined) return used;
       const names = usesOf(c);
-      const noted = uses.noteBeside(names);
+      const noted = Effect.andThen(used, uses.noteBeside(names));
       if (!names.includes("window") || mayMark("star_ask") === undefined) return noted;
       // Beside the call, too: the read waits behind the core's own writes.
       const asked = Effect.flatMap(asks.upNow, uses.noteBeside).pipe(Effect.ignoreCause);
@@ -3651,9 +3677,11 @@ export const makeHost = (
       );
     },
     notices: noticesFor,
+    // The day's tip, what was used and what was shown (tips.ts).
+    tips,
     // A client dismissed these notices: What's new goes for every client and
     // every later start of this version, the offered update's goes for that
-    // version, and Asks answers its own.  Answers whether one went, or in a
+    // version, and Asks and the tips answer their own.  Answers whether one went, or in a
     // dry run whether it would.
     dismiss: (
       ids: ReadonlyArray<string>,
@@ -3684,9 +3712,10 @@ export const makeHost = (
           ["given", "offered"].includes(Option.getOrUndefined(t.upgrade)?.look ?? "") &&
           (dryRun || (yield* changeUpgrade((u) => Effect.succeed({ ...u, look: "told" }))));
         const asked = yield* asks.dismiss(ids, dryRun, by);
+        const tipEnded = (yield* tips?.dismiss(ids, dryRun) ?? Effect.succeed(false)) === true;
         const firstStartAnswered =
           options.firstStart === undefined ? false : yield* options.firstStart.answer(ids, dryRun);
-        const answered = asked || firstStartAnswered || oldDataTold || lookTold;
+        const answered = asked || tipEnded || firstStartAnswered || oldDataTold || lookTold;
         if (!tells && !updateTold) return answered;
         if (dryRun) return true;
         if (tells) {
@@ -4209,6 +4238,10 @@ export const makeHost = (
       // Which What's new this database has told, read before any client
       // asks: a database's first start takes the running version.
       yield* toldNow;
+      if (tips !== undefined) {
+        yield* tips.start;
+        yield* Effect.forkScoped(tips.days);
+      }
       // Where this computer is, before any report or the notice about them;
       // a core that reports nowhere never needs it, and reading it costs
       // each start a registry query on Windows.

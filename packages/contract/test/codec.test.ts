@@ -35,6 +35,7 @@ import {
   lineSettings,
 } from "../src/values.ts";
 import { Failure, Hold, Notice, Wait } from "../src/outcomes.ts";
+import { Feature, TipId } from "../src/features.ts";
 
 // mulberry32: a small seeded generator, so a failure replays from its seed.
 const rng = (seed: number) => () => {
@@ -329,6 +330,9 @@ const byCode: { readonly [codeParam: string]: (r: Rng) => Json } = {
   "better_signed_in.what": (r) => one(r, signedInGives),
   "not_split_on_keyframes.value": str,
   "disk_full.downloads": (r) => r() < 0.5,
+  "tip.tip": (r) => one(r, TipId.strict.literals),
+  "tip.fresh": (r) => r() < 0.5,
+  "show_tip.tip": (r) => one(r, Feature.strict.literals),
   "copy_had.file": str,
   "container_forced.kind": (r) => one(r, subtitleKinds),
   "track_dropped.kind": (r) => one(r, subtitleKinds),

@@ -114,7 +114,7 @@ const things = [
   // Windows' portable version was told to switch to the installed one.
   "switch_to_installed",
 ] as const;
-type Thing = (typeof things)[number];
+export type Thing = (typeof things)[number];
 
 /**
  * What came of the asks for a star and for feedback (asks.ts), in a person's
@@ -334,6 +334,18 @@ const timingOf = (write: Obj): ReadonlyArray<string> => {
   ];
 };
 
+// Whether the window sends a write as it shows something, which nobody
+// pressed for.  A tip's Got it can't be told from its page read, so it counts
+// as neither.
+const byItself = (patch: Obj): boolean => {
+  const gone = patch["dismiss"];
+  return (
+    patch["lookForUpdate"] === true ||
+    patch["tipShown"] !== undefined ||
+    (Array.isArray(gone) && gone.length > 0 && gone.every((id) => String(id).startsWith("tip:")))
+  );
+};
+
 /** The marks a call makes. */
 export const usesOf = (c: Call): ReadonlyArray<string> => {
   const p = objOf(c.payload);
@@ -346,7 +358,8 @@ export const usesOf = (c: Call): ReadonlyArray<string> => {
   const answer = objOf(c.answer);
   if (p["dryRun"] === true || answer["outcome"] === "refused") return [];
   // A write's items that did something, but a crash the window reports by
-  // itself, and the look for an update it asks for as its page opens.
+  // itself, the look for an update it asks for as its page opens, and a tip
+  // it showed, or ended as the page about its feature came up (tips.ts).
   const results = listOf(answer["results"]);
   const did =
     c.method === "edit" || c.method === "remove"
@@ -354,7 +367,7 @@ export const usesOf = (c: Call): ReadonlyArray<string> => {
           (item, i) =>
             DID.has(String(results[i]?.["outcome"])) &&
             objOf(item["ref"])["_tag"] !== "diagnostics" &&
-            !(c.client === "renderer" && objOf(item["patch"])["lookForUpdate"] === true),
+            !(c.client === "renderer" && byItself(objOf(item["patch"]))),
         )
       : [];
   // Or an add told to ask.  The window's own look-up tells every add to ask,
@@ -453,6 +466,8 @@ export interface Downloaded {
   readonly ownProfile: boolean;
   /** It came from a list. */
   readonly fromList: boolean;
+  /** It was made from a finished download's file, as Trim or Extract audio does. */
+  readonly ofResult: boolean;
 }
 
 /** The marks of files saved as they are: their types and groups off the fixed list, never a name or an ending it lacks. */

@@ -134,7 +134,11 @@ export const areaParts: { readonly [S in Area]: Parts } = {
       "subtitle_too_large",
       "getting_text",
     ],
-    enums: { SubtitlesWhere: ["transcripts"] },
+    enums: {
+      SubtitlesWhere: ["transcripts"],
+      Feature: ["transcript"],
+      TipId: ["transcript"],
+    },
   },
   transcript_search: {
     ...nothing,

@@ -24,5 +24,11 @@ export const fromRfc3339 = (s: string): Micros => {
   return ms * 1000 + Number((m![2] ?? "").padEnd(6, "0").slice(0, 6));
 };
 
+/** The day of a time by this computer's own clock and time zone, as `YYYY-MM-DD`. */
+export const localDay = (at: Micros): string => {
+  const d = new Date(Math.floor(at / 1000));
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
+};
 /** The UTC day of a time, as `YYYY-MM-DD`. */
 export const utcDay = (at: Micros) => new Date(Math.floor(at / 1000)).toISOString().slice(0, 10);

@@ -2196,6 +2196,50 @@ describe("usage reports", () => {
       }).pipe(Effect.scoped),
   );
 
+  // What a person used is told to their own window alone (tips.ts): it is kept
+  // whatever they said of reports, and a report never tells more for it.
+  it.effect(
+    "what was used is kept for the tips here also after a no to usage reports, and reports get their own marks alone",
+    () =>
+      Effect.gen(function* () {
+        const srv = yield* collector;
+        for (const [allow, marks] of [
+          [false, []],
+          [true, ["cli", "used"]],
+        ] as const) {
+          const { host, db } = yield* machine(srv.url);
+          const core = host({ allow, words: WORDS }, ["US"]);
+          yield* Effect.scoped(
+            Effect.gen(function* () {
+              yield* core.start;
+              if (allow) yield* Queue.take(srv.hits);
+              yield* core.called({
+                method: "add",
+                client: "cli",
+                payload: {
+                  inputs: ["1", "2"].map((n) => ({ _tag: "link", url: `https://a.example/${n}` })),
+                },
+                answer: { outcome: "changed" },
+              });
+              // A tip the window shows, or ends as its page comes up, is no use of the window.
+              for (const patch of [{ tipShown: "file" }, { dismiss: ["tip:part"] }])
+                yield* core.called({
+                  method: "edit",
+                  client: "renderer",
+                  payload: { batch: [{ ref: { _tag: "queue" }, patch }] },
+                  answer: { results: [{ outcome: "changed" }] },
+                });
+              expect(yield* core.tips!.used("person")).toEqual(["several_links"]);
+              expect(
+                (yield* db.sql<{ mark: string }>`SELECT mark FROM host_uses
+                  WHERE mark != 'counted' ORDER BY mark`).map((r) => r.mark),
+              ).toEqual(marks);
+            }),
+          );
+        }
+      }).pipe(Effect.scoped),
+  );
+
   // One first-start question at a time, the import first: the import
   // carries old Arroxy's reports choice, so its answer may settle the
   // reports question, which waits (nothing sent) until the import is

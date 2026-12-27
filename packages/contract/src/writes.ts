@@ -74,6 +74,7 @@ import {
   OwnText,
   SiteText,
 } from "./codec.ts";
+import { TipId } from "./features.ts";
 import {
   AddMany,
   AddOne,
@@ -178,7 +179,8 @@ const writable = <const R extends Rows, const I extends Fields>(rows: R, intents
 // made since it looked is never read without being seen.  Nothing lowers a pin.
 const UseCurrent = struct({ to: Pin });
 // Clears notices this record carries, such as the import's; the queue's also
-// takes `star_ask:starred`, Star on GitHub's own id, which ends star asks for good.
+// takes `star_ask:starred`, Star on GitHub's own id, which ends star asks for good,
+// and `tip:<id>` of any tip, due or not, as a page that told of its feature sends.
 const dismiss = { dismiss: arr(NoticeId) };
 // ARCHITECTURE.md, Choices, profiles and settings, "Configuration as code".
 const created = { new: Yes, adopt: Yes };
@@ -668,6 +670,9 @@ export const QueueW = writable(
     restoreEncoder: EncoderId,
     update: nullOr(OwnText),
     lookForUpdate: Yes,
+    // Sent as a window shows the due tip (codes.ts, notice `tip`): its day is
+    // spent from then, never before a person could see it.
+    tipShown: TipId,
     switchToInstalled: OwnText,
     newFile: OwnText,
     ...dismiss,

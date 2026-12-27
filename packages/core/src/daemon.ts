@@ -1105,6 +1105,7 @@ export const runDaemon = (
         releaseNotes: host.releaseNotes,
         notes: host.notes,
         dismiss: host.dismiss,
+        tips: host.tips,
         called: host.called,
         goBack: Effect.gen(function* () {
           const from = yield* host.upgradedFrom;

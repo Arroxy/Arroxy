@@ -674,6 +674,10 @@
       "text": "Enjoying Arroxy? A star on GitHub helps others find it.",
       "note": "Friendly prompt suggesting the person star the project on GitHub. GitHub is the site and star its rating feature."
     },
+    "tip": {
+      "text": "A tip about something Arroxy can do",
+      "note": "Rarely seen: a line that stands in for a tip about one of the app's features where the window has no words of its own for it."
+    },
     "usage_reports_on": {
       "text": "Anonymous usage reports are on. Arroxy sends its version, how and when it was installed, your system and language, how often downloads worked on each site, why some failed and whether you were signed in, and how setting up its tools went. It also sends how you use it, by name only: the features and buttons you used (command line and agent apps too), whether you downloaded videos, sound, pictures or other files (and the type of those other files, such as ZIP or PDF, never their names), the settings you changed, and whether its requests, such as for a star on GitHub or for feedback, came up and got a yes. Our server also counts your country. The reports never hold your links, files, sign-ins or a setting's value",
       "note": "Notice confirming anonymous usage reports are on. It says what is sent: the version; how and when Arroxy was installed (the way, such as an installer or a package manager, and roughly how long ago); the system and language; for each site roughly how often downloads worked there, why some of them failed (only the sort of reason, such as the connection or a needed sign-in), and whether the person was signed in there; and how setting up Arroxy's own tools (the programs it runs, such as yt-dlp) went. Then how the person uses Arroxy, where \"by name only\" covers all that follows: only names are sent, of the features and buttons they used (the command line and AI agent apps such as Claude or Cursor count as features), of the sorts of things they downloaded (video, sound, pictures, or any other files, and of those other files alone their type, such as ZIP or PDF, never which ones), of the settings they changed, and of the requests Arroxy itself makes of the person: whether one came up in the window, and whether the person said yes to it (\"got a yes\"). The server the reports reach also counts countries, from the connection. Keep it short. The reports never hold links, files, sign-ins or a setting's value: say it of the reports, not of Arroxy, since feedback can carry links."
@@ -1853,6 +1857,14 @@
     "not_now": {
       "text": "Not now",
       "note": "Button that postpones a suggestion or request; it may be shown again later."
+    },
+    "show_tip": {
+      "text": "Show me",
+      "note": "Button on a tip about one of the app's features: opens the page that shows how the feature works."
+    },
+    "got_it": {
+      "text": "Got it",
+      "note": "Button on a tip about one of the app's features: closes that tip for good."
     },
     "star_on_github": {
       "text": "Star on GitHub",
@@ -6642,6 +6654,14 @@
     "remove_doneHint": {
       "text": "Downloads that finish after you turn this on leave Downloads 5 seconds later; their files stay. A playlist's own row stays, and so does a download that ends with a problem.",
       "note": "Explanation under that switch. Downloads is the name of the screen that lists them. Only downloads that finish after the switch is turned on leave the list, 5 seconds after they finish. Two kinds stay in the list: the row of a playlist itself, and a download that ends with a problem to see, such as a part not made. Files always stay on disk."
+    },
+    "show_tips": {
+      "text": "Show tips",
+      "note": "Label of an on/off switch in Settings: whether a short tip about one of the app's features may show above the downloads."
+    },
+    "show_tipsHint": {
+      "text": "One a day at most, above your downloads. After an update, a tip about what's new.",
+      "note": "Explanation under the switch Show tips. One tip a day is the most a person sees."
     },
     "related_videos": {
       "text": "Show related videos",

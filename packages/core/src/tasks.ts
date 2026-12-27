@@ -4358,6 +4358,7 @@ export const makeTasks = (
         choices,
         ownProfile: profile !== "" && !profile.startsWith(BUILT_IN_PREFIX),
         fromList: (yield* lists.originOf(t.id)).length > 0,
+        ofResult: resultOf(t) !== undefined,
       };
     });
   // The lists on a task's origin as its names read them (ARCHITECTURE.md,

@@ -332,6 +332,7 @@ const resetWith: { readonly [K in SettingKey]: "settings" | "sign_ins" | "keep" 
   connections: "settings",
   start_at_login: "keep",
   remove_done: "settings",
+  show_tips: "settings",
   title_language: "settings",
   related_videos: "settings",
   incoming_port: "settings",
@@ -365,6 +366,7 @@ export const shippedSettings: Obj = {
   // The app's own app-menu entry, where it adds one (an AppImage's).
   app_menu_entry: true,
   remove_done: false,
+  show_tips: true,
   related_videos: true,
   sign_in_mode: "auto",
   sign_in_use: "needed",
@@ -4239,6 +4241,7 @@ export const makeSettings = (
         }
       }
       const reports = yield* read("usage_reports");
+      const tips = yield* valueOf("show_tips");
       return {
         slots,
         ...(typeof limit === "number" ? { speedLimit: limit } : {}),
@@ -4248,6 +4251,7 @@ export const makeSettings = (
           : {}),
         ownTools,
         ownToolsSince,
+        showTips: tips === true,
       };
     }),
     // The clients proving with the daemon's own token are this one device

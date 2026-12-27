@@ -1,12 +1,6 @@
 import { enumOf } from "./codec.ts";
 
-/**
- * What Arroxy can do, as the page "What Arroxy can do" lists it and a tip
- * tells of it, in the page's order.  The core and every client name a
- * feature by these ids alone, so no tip can lead to a feature the page
- * lacks.
- */
-export const Feature = enumOf("Feature", {
+const features = {
   file: "Nearly any file",
   playlist: "A whole playlist or channel",
   several_links: "Many links at once",
@@ -19,5 +13,18 @@ export const Feature = enumOf("Feature", {
   sleep: "Sleep when done",
   transcript: "Read a video's words",
   change: "Cut or convert a file",
+} as const;
+/**
+ * What Arroxy can do, as the page "What Arroxy can do" lists it and a tip
+ * tells of it, in the page's order.  The core and every client name a
+ * feature by these ids alone, so no tip can lead to a feature the page
+ * lacks.
+ */
+export const Feature = enumOf("Feature", features);
+
+/** What a tip tells of: a feature, or the table Downloads turns into in a wide window, which is on no page. */
+export const TipId = enumOf("TipId", {
+  ...features,
+  table: "Your downloads as a table",
 });
 export type Feature = (typeof Feature.strict)["Type"];

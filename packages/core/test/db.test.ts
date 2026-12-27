@@ -10,6 +10,7 @@ import { Deferred, Duration, Effect, Fiber, Logger, Scheduler } from "effect";
 import type { SqlClient } from "effect/sql";
 import { TestClock } from "effect/testing";
 import { onTestFinished, vi } from "vitest";
+import { tips } from "../src/migrations/tips.ts";
 import { migrations, ON_CREATE_LIMIT, openDatabase } from "../src/db.ts";
 import { fileOps } from "../src/files.ts";
 import { linkProfiles } from "../src/migrations/link-profiles.ts";
@@ -595,3 +596,41 @@ it("an upgrade gives each folder picked in the Flatpak a volume of its own and t
     all("SELECT volume, point FROM host_mount_points").map(([k, p]) => on.get(k as string) === p),
   ).toEqual([true, true]);
 });
+
+// Someone who updates isn't told of what they do every day, and what an
+// update brought is New only to who came from before it.
+it.each([
+  ["used before", true, "1.2.2", ["agent", "several_links", "shortcut", "start_time"]],
+  ["new", false, null, []],
+] as const)(
+  "the tips come to a database %s with what it holds of the features used, a damaged text telling nothing, and the version it came from",
+  (_, before, version, used) => {
+    const at = migrations.indexOf(tips);
+    const db = new DatabaseSync(":memory:");
+    for (const s of migrations.slice(0, at).flat()) db.exec(s);
+    if (before)
+      db.exec(`INSERT INTO settings_devices (id, name, active_profile)
+          VALUES ('d', 'This computer', 'builtin.1080p');
+        UPDATE host_heartbeat SET told_version = '1.2.2';
+        INSERT INTO tasks_adds (key, inputs, profile, facts, client, added, start_at) VALUES
+          ('a', '[{"_tag":"link","url":"https://a.example/1"},{"_tag":"link","url":"https://a.example/2"}]',
+            'builtin.1080p', '{"from":"hotkey"}', 'shell', 1, NULL),
+          ('b', '[{"_tag":"link","url":"https://a.example/3"}]', 'builtin.1080p', '{}', 'mcp', 2, 9);
+        -- One whose texts a drive damaged, which SQLite refuses to read as JSON.
+        PRAGMA ignore_check_constraints = 1;
+        INSERT INTO tasks_adds (key, inputs, profile, facts, client, added)
+          VALUES ('0', '[{"_t', 'builtin.1080p', '{"fr', 'renderer', 3);
+        PRAGMA ignore_check_constraints = 0`);
+    for (const s of migrations[at]!) db.exec(s);
+    expect(db.prepare("SELECT version, first_day FROM tips_since").all()).toEqual([
+      { version, first_day: null },
+    ]);
+    expect(
+      db
+        .prepare("SELECT tip FROM tips WHERE used = 1 ORDER BY tip")
+        .all()
+        .map((r) => r["tip"]),
+    ).toEqual(used);
+    db.close();
+  },
+);
