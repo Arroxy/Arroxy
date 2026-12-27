@@ -2465,7 +2465,7 @@ it("queue show tells which Arroxy is installed and lists its release notes once,
       {
         id: "updated:1.2.0",
         code: "updated",
-        message: "Arroxy 1.2.0 is installed",
+        message: "You now have Arroxy 1.2.0",
         actions: [whatsNew, dismiss],
       },
     ],
@@ -2473,7 +2473,7 @@ it("queue show tells which Arroxy is installed and lists its release notes once,
     tools: [],
   };
   const r = await run(["queue", "show"], () => queue);
-  expect(r.printed).toContain("notice: Arroxy 1.2.0 is installed");
+  expect(r.printed).toContain("notice: You now have Arroxy 1.2.0");
   expect(r.printed.split("\n").filter((l) => l.includes("See what's new"))).toEqual([
     "  arroxy queue release-notes  See what's new",
   ]);
@@ -2547,7 +2547,7 @@ it("queue show prints that this is the new Arroxy and what came over from the ea
       {
         id: "updated:1.0.0",
         code: "updated",
-        message: "Arroxy 1.0.0 is installed",
+        message: "You now have Arroxy 1.0.0",
         params: {
           version: "1.0.0",
           imported: {
@@ -2575,7 +2575,7 @@ it("queue show prints that this is the new Arroxy and what came over from the ea
   const shown = await run(["queue", "show"], () => queue, [], undefined, view);
   expect(shown.printed).toContain(
     [
-      "  notice: Arroxy 1.0.0 is installed",
+      "  notice: You now have Arroxy 1.0.0",
       "    This is the new Arroxy, rebuilt from the ground up, so some things work differently.",
       "    Brought over from your earlier Arroxy: your settings, 1 profile, and where your sign-ins come from",
       "    Unless you set a folder, new downloads go to Downloads or Movies, sorted by kind",
@@ -3580,6 +3580,27 @@ it("queue look-for-update waits for the look to end and says what it found, or w
   expect(none.printed).toMatch(/update: Up to date\n {2}Last checked: .*:33/);
   const recent = await look("unchanged", [queue({})]);
   expect(recent.printed).toMatch(/update: Up to date\n {2}Last checked: .*:15/);
+  // The portable version has two ways to a newer Arroxy, and no update.
+  const way = (code: string, message: string, field: string) => ({
+    code,
+    message,
+    params: { version: "2.0.0" },
+    call: { _tag: "edit", batch: [{ ref: { _tag: "queue" }, patch: { [field]: "2.0.0" } }] },
+  });
+  const portable = await look("changed", [
+    queue({
+      updateLookedAt: later,
+      portable: true,
+      update: { version: "2.0.0", how: { code: "steps", message: "By hand" }, state: "offered" },
+      actions: [
+        way("switch_to_installed", "Switch to the installed version", "switchToInstalled"),
+        way("download_new_file", "Download the new file", "newFile"),
+      ],
+    }),
+  ]);
+  expect(portable.printed).toMatch(
+    /doesn't update itself.*\n.*arroxy queue switch-to-installed.*\n.*arroxy queue download-new-file/,
+  );
 });
 
 // The offered update is also a notice (its actions are the notice's), so the
@@ -3639,6 +3660,27 @@ it("queue show says an update the core offers once, as its notice, with how to t
   }));
   expect(failed.printed.match(/2\.0\.0/g)).toHaveLength(1);
   expect(failed.printed).toContain("To update, download it from https://example.test/r");
+  // The portable version never updates itself, whatever its steps' link says.
+  const portable = async (state: string) =>
+    (
+      await run(["queue", "show"], () => ({
+        _tag: "queue",
+        ref: { _tag: "queue" },
+        message: "Idle",
+        notices: [],
+        actions: [],
+        portable: true,
+        update: {
+          version: "2.0.0",
+          how: { code: "steps", params: { link: "https://example.test/r" }, message: "By hand" },
+          state,
+        },
+      }))
+    ).printed;
+  expect(await portable("offered")).toContain("The portable version doesn't update itself.");
+  expect(await portable("saved")).toContain("Arroxy 2.0.0 is in the Downloads folder");
+  for (const state of ["offered", "downloading", "ready", "saved"])
+    expect(await portable(state)).not.toMatch(/To update|example\.test/);
 });
 
 // A link already in Downloads is left out until the person says to add it

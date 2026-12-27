@@ -14,12 +14,12 @@
 // Arroxy's own update, the anonymous usage reports it sends on its route
 // (reports.ts), process trees and OS differences.
 
+import { readRegistry } from "@arroxy/os/registry";
 import { type FolderShare, folderShare, thisFlatpak, writableXdgPlaces } from "@arroxy/os/flatpak";
 import { inertOpener, type Opened, type Opener, openFile, systemOpener } from "@arroxy/os/opening";
 import { spawn } from "@arroxy/os/spawn";
 import { type Place, placeNames } from "@arroxy/contract/base";
 import { type ChildProcessWithoutNullStreams, execFile } from "node:child_process";
-import { randomUUID } from "node:crypto";
 import * as os from "node:os";
 import * as path from "node:path";
 import { createInterface } from "node:readline";
@@ -4245,6 +4245,7 @@ export const makeHost = (
           machine.update.watch({
             route,
             agents,
+            files,
             onChange: machine.onChange ?? Effect.void,
           }),
         );
@@ -5346,65 +5347,9 @@ const windowsFolders = (
   };
 };
 
-/**
- * A Windows registry key's text values, REG_SZ and REG_EXPAND_SZ (left
- * unexpanded), in the lines `reg query` prints
- * (`    <name>    REG_SZ|REG_EXPAND_SZ    <value>`), or undefined when it
- * can't be read.  Read through `reg export`, whose file is UTF-16 and loses
- * no letter: `reg query` prints in the console's OEM code page, which turns
- * a letter that page lacks into `?` (any Cyrillic under 437, the Ukrainian
- * `і` under 866), and PowerShell, which reads the registry whole, adds
- * about a second to every start.
- */
-export const readRegistryText = (key: string): Effect.Effect<string | undefined> => {
-  const file = path.join(os.tmpdir(), `arroxy-registry-${randomUUID()}.reg`);
-  return run(system32("reg.exe"), ["export", key, file, "/y"], {}).pipe(
-    Effect.flatMap(() => plainFiles.read(file)),
-    Effect.map((b) => (b === undefined ? undefined : registryLines(b.toString("utf16le")))),
-    Effect.ensuring(Effect.ignore(plainFiles.remove(file))),
-    Effect.orElseSucceed(() => undefined),
-  );
-};
-
-/**
- * The text values of the first key in a `reg export` file's text, in the
- * lines `reg query` prints.  REG_SZ is quoted with `\\` and `\"` escaped, or
- * `hex(1):` when its data has no single string; REG_EXPAND_SZ is `hex(2):`;
- * both hex forms are UTF-16LE bytes ending in NULs, wrapped over lines that
- * end in `\`.  Values of other types are left out.
- */
-export const registryLines = (text: string): string => {
-  const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/);
-  const out: Array<string> = [];
-  let keys = 0;
-  for (let i = 0; i < lines.length; i++) {
-    let line = lines[i]!;
-    if (line.startsWith("[")) {
-      if (++keys > 1) break;
-      continue;
-    }
-    while (line.endsWith("\\") && i + 1 < lines.length)
-      line = line.slice(0, -1) + lines[++i]!.trim();
-    const m = /^"((?:[^"\\]|\\.)*)"=(.*)$/.exec(line);
-    if (m === null) continue;
-    const name = m[1]!.replace(/\\(.)/g, "$1");
-    const raw = m[2]!;
-    const sz = /^"((?:[^"\\]|\\.)*)"$/.exec(raw);
-    if (sz !== null) out.push(`    ${name}    REG_SZ    ${sz[1]!.replace(/\\(.)/g, "$1")}`);
-    else if (raw.startsWith("hex(1):") || raw.startsWith("hex(2):")) {
-      const bytes = Buffer.from(
-        raw
-          .slice(7)
-          .split(",")
-          .filter((x) => x !== "")
-          .map((x) => parseInt(x, 16)),
-      );
-      const type = raw.startsWith("hex(1):") ? "REG_SZ" : "REG_EXPAND_SZ";
-      out.push(`    ${name}    ${type}    ${bytes.toString("utf16le").replace(/\0+$/, "")}`);
-    }
-  }
-  return out.join("\r\n");
-};
+/** `readRegistry` (`@arroxy/os/registry`) as an effect. */
+export const readRegistryText = (key: string): Effect.Effect<string | undefined> =>
+  Effect.promise(() => readRegistry(key));
 
 const readUserDirs = (platform: string): Effect.Effect<string | undefined> => {
   if (platform === "win32") return readRegistryText(windowsFoldersKey);

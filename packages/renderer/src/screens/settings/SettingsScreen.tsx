@@ -44,7 +44,7 @@ import {
 } from "lucide-react";
 import { servesLinks } from "@/view/links";
 import { type At, type SettingsAt, useGoBackPane } from "@/view/nav";
-import { useUpdate } from "@/view/update";
+import { useUpdate, useUpdateLine } from "@/view/update";
 import {
   FindCtx,
   FindScope,
@@ -87,6 +87,7 @@ import { SavedInput } from "@/components/saved-input";
 import { SpeedField } from "@/components/speed-field";
 import { keysText } from "@/components/shortcut";
 import { OfferedRow } from "@/components/offered-notes";
+import { UpdateButtons } from "@/components/update-buttons";
 import { UpdateDetails } from "@/components/update-details";
 import { keysOf, useCommand } from "@/commands/dispatch";
 import {
@@ -1225,13 +1226,11 @@ function Updates() {
   const x = useText();
   const label = useActionText();
   const act = useAct();
+  const line = useUpdateLine();
   const q = s.queue;
   const u = useUpdate();
-  const next = u?.next;
   // The running version's release notes, also once What's new's line is dismissed.
   const notes = q.actions.find((a) => a.code === "release_notes");
-  // Whether an action is under way, such as a Restart to update whose download runs first.
-  const [busy, setBusy] = useState(false);
   // Opening the page asks whether a newer version is out: the core looks at
   // once unless it just did, and the row says when it last looked.
   useEffect(() => {
@@ -1246,56 +1245,43 @@ function Updates() {
           also={x.t("settings.also.version")}
           label={x.t("settings.version", { version: q.daemon.app })}
           hint={
-            u ? (
-              <>
-                <span className="block">
-                  {x.t(
-                    `settings.update.${u.byHand ? "steps" : u.state === "failed" ? "offered" : u.state}`,
-                    {
-                      version: u.version,
-                    },
-                  )}
-                </span>
-                <UpdateDetails />
-                {u.failure ? (
-                  // It stays here once dismissed, and the row's button tries again.
-                  <NoticeLine
-                    n={{ ...u.failure, actions: [] }}
-                    className="mt-1 text-xs text-foreground"
-                  />
-                ) : null}
-              </>
-            ) : q.updateCheck !== undefined ? (
-              <>
-                <span className="block">
-                  {x.t(codeKey("value", `UpdateCheck.${q.updateCheck}`), { defaultValue: "" })}
-                </span>
-                {q.updateCheck === "current" && q.updateLookedAt !== undefined ? (
+            <>
+              {q.portable === true ? (
+                // Also while nothing new is out, so nobody waits for an update that never comes.
+                <span className="block text-foreground">{x.t("settings.update.portable")}</span>
+              ) : null}
+              {u ? (
+                <>
+                  <span className="block">{line(u)}</span>
+                  <UpdateDetails />
+                  {u.failure ? (
+                    // It stays here once dismissed, and the row's button tries again.
+                    <NoticeLine
+                      n={{ ...u.failure, actions: [] }}
+                      className="mt-1 text-xs text-foreground"
+                    />
+                  ) : null}
+                </>
+              ) : q.updateCheck !== undefined ? (
+                <>
                   <span className="block">
-                    {x.t("settings.update.checked", { time: x.time(q.updateLookedAt) })}
+                    {x.t(codeKey("value", `UpdateCheck.${q.updateCheck}`), { defaultValue: "" })}
                   </span>
-                ) : null}
-              </>
-            ) : null
+                  {q.updateCheck === "current" && q.updateLookedAt !== undefined ? (
+                    <span className="block">
+                      {x.t("settings.update.checked", { time: x.time(q.updateLookedAt) })}
+                    </span>
+                  ) : null}
+                </>
+              ) : null}
+            </>
           }
         >
           <span className="flex flex-wrap gap-2">
+            {u ? <UpdateButtons u={u} all /> : null}
             {notes ? (
               <Button size="sm" variant="outline" onClick={() => void act(notes)}>
                 {label(notes)}
-              </Button>
-            ) : null}
-            {next ? (
-              <Button
-                size="sm"
-                variant={u?.state === "downloading" ? "outline" : "default"}
-                disabled={busy}
-                onClick={() => {
-                  setBusy(true);
-                  void act(next).finally(() => setBusy(false));
-                }}
-              >
-                {label(next)}
               </Button>
             ) : null}
           </span>

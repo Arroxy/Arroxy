@@ -180,6 +180,7 @@ import type { ToolRow } from "./tools.ts";
 import {
   type AppUpdate,
   type InstallStart,
+  type Take,
   type NotDownloaded,
   offerOf,
   type LookStart,
@@ -627,7 +628,13 @@ export const makeFront = (deps: {
   readonly lookForUpdate?: ((dryRun: boolean) => Effect.Effect<LookStart>) | undefined;
   // Its download (see docs/adr/0011-every-request-on-the-users-route.md): where it stands, Install of a version, and its stop.
   readonly updateState?: () => UpdateState;
-  readonly installUpdate?: (version: string, dryRun: boolean) => Effect.Effect<InstallStart>;
+  readonly installUpdate?: (
+    version: string,
+    dryRun: boolean,
+    take?: Take,
+  ) => Effect.Effect<InstallStart>;
+  // This is Windows' portable version, which never updates itself.
+  readonly portable?: boolean;
   readonly cancelUpdate?: Effect.Effect<void>;
   // Host's own downloads move to the new route, as running steps do.
   readonly routeChanged: Effect.Effect<void>;
@@ -933,23 +940,40 @@ export const makeFront = (deps: {
   // update, which only the app on the core's own computer carries out
   // (`ownComputerOnly`).
   const updateActions = (u: AppUpdate, st: UpdateState, revision: string) => {
-    if (u.how.code !== "from_app") return [];
-    const edit = (update: string | null) => ({
+    if (u.how.code !== "from_app" && u.portable === undefined) return [];
+    const edit = (patch: Obj) => ({
       _tag: "edit",
-      batch: [{ ref: { _tag: "queue" }, patch: { update }, revision }],
+      batch: [{ ref: { _tag: "queue" }, patch, revision }],
     });
-    const install = {
-      code: "update",
+    const offer = (code: "update" | "switch_to_installed" | "download_new_file", patch: Obj) => ({
+      code,
       params: { version: u.version },
-      message: actions.update.message,
-      call: edit(u.version),
-    };
+      message: actions[code].message,
+      call: edit(patch),
+    });
+    // The portable version is never offered an update, only its two ways out.
+    const toInstalled = offer("switch_to_installed", { switchToInstalled: u.version });
+    const newFile = u.portable?.includes("file")
+      ? [offer("download_new_file", { newFile: u.version })]
+      : [];
     if (st.phase === "downloading")
-      return [{ code: "cancel_update", message: actions.cancel_update.message, call: edit(null) }];
-    if (st.phase === "offered") return [install];
+      return [
+        {
+          code: "cancel_update",
+          message: actions.cancel_update.message,
+          call: edit({ update: null }),
+        },
+      ];
+    if (st.phase === "offered")
+      return u.portable === undefined
+        ? [offer("update", { update: u.version })]
+        : [toInstalled, ...newFile];
+    // The other way stays open to a person who changes their mind.
+    if (st.phase === "saved") return [showFolderAction(st.file), toInstalled];
     // Downloaded: Install has nothing left to do.
     const params = { version: u.version, file: st.file, size: st.size, sha512: st.sha512 };
-    return [{ code: "restart_to_update", params, message: actions.restart_to_update.message }];
+    const restart = u.portable === undefined ? "restart_to_update" : "restart_to_install";
+    return [{ code: restart, params, message: actions[restart].message }, ...newFile];
   };
   // The update's view on the queue's record.
   const updateView = (u: AppUpdate, st: UpdateState) => ({
@@ -1336,6 +1360,7 @@ export const makeFront = (deps: {
             u === undefined ? {} : { update: updateView(u, deps.updateState?.() ?? offeredState) })(
             deps.update(),
           ),
+          ...(deps.portable === true ? { portable: true } : {}),
           ...((c) => (c === undefined ? {} : { updateCheck: c }))(deps.updateCheck?.()),
           ...((at) => (at === undefined ? {} : { updateLookedAt: rfc3339(at) }))(
             deps.updateLookedAt?.(),
@@ -2660,8 +2685,14 @@ export const makeFront = (deps: {
     | { readonly _tag: "playing"; readonly plays: boolean; readonly item: Item }
     | { readonly _tag: "encoder"; readonly encoder: string; readonly item: Item }
     | { readonly _tag: "restore_encoder"; readonly encoder: string; readonly item: Item }
-    | { readonly _tag: "update"; readonly version: string | null; readonly item: Item }
     | { readonly _tag: "look_for_update"; readonly item: Item }
+    | {
+        readonly _tag: "update";
+        readonly version: string | null;
+        // The portable version's way of taking it; none for an `update`.
+        readonly portable?: Take;
+        readonly item: Item;
+      }
     | { readonly _tag: "dismiss"; readonly ids: ReadonlyArray<string>; readonly item: Item }
     | {
         readonly _tag: "task";
@@ -3645,6 +3676,18 @@ export const makeFront = (deps: {
           item,
           skips: beside(["lookForUpdate"]),
         } as Planned;
+      for (const [field, take] of [
+        ["switchToInstalled", "install"],
+        ["newFile", "file"],
+      ] as const)
+        if (tag === "queue" && typeof patch[field] === "string")
+          return {
+            _tag: "update",
+            version: patch[field],
+            portable: take,
+            item,
+            skips: beside([field]),
+          } as Planned;
       if (tag === "queue" && typeof patch["restoreEncoder"] === "string")
         return {
           _tag: "restore_encoder",
@@ -4547,9 +4590,14 @@ export const makeFront = (deps: {
                 ? dryRun
                   ? "started"
                   : (yield* deps.cancelUpdate ?? Effect.void, "started")
-                : yield* (
-                    deps.installUpdate?.(x.version, dryRun) ?? Effect.succeed("stale" as const)
-                  );
+                : // An `update` never installs over the portable version unasked,
+                  // nor does its switch do anything elsewhere.
+                  (x.portable !== undefined) !== (deps.portable === true)
+                  ? "stale"
+                  : yield* (
+                      deps.installUpdate?.(x.version, dryRun, x.portable) ??
+                        Effect.succeed("stale" as const)
+                    );
             const stale = started === "stale";
             results.push({
               ref: x.item.ref,

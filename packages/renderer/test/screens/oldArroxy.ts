@@ -5,7 +5,7 @@ import { expect } from "./window.ts";
 
 export const bringEverythingOver = async (p: Page): Promise<void> => {
   const notice = p
-    .getByText(/^Arroxy .+ is installed(\.|$)/)
+    .getByText(/^You now have Arroxy .+(\.|$)/)
     .locator("xpath=ancestor::*[.//button][1]");
   await notice.getByRole("button", { name: "Choose what comes over…" }).click();
   const pane = p.locator("[data-pane]");
@@ -21,6 +21,6 @@ export const openRow = (of: Page | Locator, title: string | RegExp): Promise<voi
 export const openAccount = async (p: Page): Promise<Locator> => {
   await p.getByRole("button", { name: "Details", exact: true }).click();
   return p
-    .getByText(/^Arroxy .+ is installed$/)
+    .getByText(/^You now have Arroxy \S+$/)
     .locator("xpath=ancestor::*[.//button[starts-with(., 'Details')]][1]");
 };

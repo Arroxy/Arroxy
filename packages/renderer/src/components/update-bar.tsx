@@ -3,7 +3,6 @@
 // sidebar's foot for as long as the update is offered.  Settings, Updates and
 // tools says the rest (update-details.tsx).
 import { CircleAlert, CircleArrowUp, RotateCw, X } from "lucide-react";
-import { useState } from "react";
 import { CodedText } from "@/components/coded";
 import { DownloadProgress } from "@/components/download-progress";
 import { Hinted } from "@/components/hint";
@@ -13,10 +12,10 @@ import { Button } from "@/components/ui/button";
 import { SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
 import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
-import type { Action } from "@/store";
 import { useAct, useActionText } from "@/view/action";
 import { useGo } from "@/view/nav";
-import { type Update, useUpdate } from "@/view/update";
+import { UpdateButtons } from "@/components/update-buttons";
+import { type Update, useUpdate, useUpdateLine } from "@/view/update";
 
 /** The bar (top-bar.tsx). */
 export function UpdateBar() {
@@ -29,14 +28,8 @@ function Bar({ u, notice }: { u: Update; notice: NonNullable<Update["notice"]> }
   const label = useActionText();
   const act = useAct();
   const go = useGo();
-  // Whether an action is under way, such as a Restart to update whose download runs first.
-  const [busy, setBusy] = useState(false);
-  const press = (a: Action) => {
-    setBusy(true);
-    void act(a).finally(() => setBusy(false));
-  };
+  const line = useUpdateLine();
   const dismiss = notice.actions.find((a) => a.code === "dismiss");
-  const { next } = u;
   const failed = u.state === "failed";
   const Icon = failed ? CircleAlert : CircleArrowUp;
   return (
@@ -48,16 +41,18 @@ function Bar({ u, notice }: { u: Update; notice: NonNullable<Update["notice"]> }
       />
       <span className="min-w-0 flex-1 basis-[min(16rem,calc(100%-1.75rem))]">
         <bdi>
-          {u.state === "downloading" ? (
-            x.t("settings.update.downloading", { version: u.version })
-          ) : u.state === "ready" ? (
-            x.t("settings.update.ready", { version: u.version })
+          {u.state === "downloading" || u.state === "ready" || u.state === "saved" ? (
+            line(u)
+          ) : u.portable && !failed ? (
+            x.t("update.portable", { version: u.version })
           ) : (
             <CodedText kind="notice" c={notice} />
           )}
         </bdi>
         {u.state === "downloading" && u.hold ? <> {x.code("hold", u.hold)}</> : null}
-        {u.state === "ready" && !u.next && !u.byHand ? <> {x.t("action.restartHere")}</> : null}
+        {u.state === "ready" && u.next.length === 0 && !u.byHand ? (
+          <> {x.t(u.portable ? "action.installHere" : "action.restartHere")}</>
+        ) : null}
       </span>
       {u.state === "downloading" && u.progress?.total ? (
         <span className="flex w-64 max-w-full shrink items-center gap-3 text-xs [&_[role=progressbar]]:bg-primary/25">
@@ -68,7 +63,7 @@ function Bar({ u, notice }: { u: Update; notice: NonNullable<Update["notice"]> }
           />
         </span>
       ) : null}
-      <span className="ms-auto flex shrink-0 items-center gap-1">
+      <span className="ms-auto flex flex-wrap items-center justify-end gap-1">
         {u.byHand ? (
           <WithOffered
             off={!u.toTake}
@@ -79,22 +74,9 @@ function Bar({ u, notice }: { u: Update; notice: NonNullable<Update["notice"]> }
               </Button>
             )}
           />
-        ) : next ? (
-          <WithOffered
-            off={!u.toTake}
-            align="end"
-            render={() => (
-              <Button
-                size="sm"
-                variant={u.state === "downloading" ? "outline" : "default"}
-                disabled={busy}
-                onClick={() => press(next)}
-              >
-                {label(next)}
-              </Button>
-            )}
-          />
-        ) : null}
+        ) : (
+          <UpdateButtons u={u} card />
+        )}
         {dismiss ? (
           <Hinted
             hint={label(dismiss)}
@@ -103,7 +85,7 @@ function Bar({ u, notice }: { u: Update; notice: NonNullable<Update["notice"]> }
                 size="icon-sm"
                 variant="ghost"
                 aria-label={label(dismiss)}
-                onClick={() => press(dismiss)}
+                onClick={() => void act(dismiss)}
               />
             }
           >
@@ -123,7 +105,10 @@ export function UpdateItem() {
   if (u === undefined) return null;
   const failed = u.state === "failed";
   const Icon = failed ? CircleAlert : u.state === "ready" ? RotateCw : CircleArrowUp;
-  const words = x.t(`update.item.${u.state}`, {
+  // On the portable version none of it is an update of the Arroxy that runs.
+  const own =
+    u.portable && (u.state === "offered" || u.state === "downloading" || u.state === "failed");
+  const words = x.t(own ? `update.portableItem.${u.state}` : `update.item.${u.state}`, {
     version: u.version,
     percent: x.percent((u.progress?.done ?? 0) / (u.progress?.total || 1)),
   });

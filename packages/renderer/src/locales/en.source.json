@@ -1233,6 +1233,64 @@
       "text": "How to update",
       "note": "Button on that bar where the app can't update itself: opens the Settings page with the steps, such as a command to run."
     },
+    "portable": {
+      "text": "Arroxy {version} is available. The portable version doesn't update itself.",
+      "note": "The bar over every screen in Windows' portable version, when a newer Arroxy is out. The buttons Switch to the installed version… and Download the new file follow. {version} is the new version number. Windows' portable version is one file that runs without being installed; it never updates itself, and the text must not read as if it did."
+    },
+    "saved": {
+      "text": "Arroxy {version} is in your Downloads folder. Open it, then delete the old file.",
+      "note": "The same bar, and a line in Settings, once the new portable file has downloaded. A Show in folder button follows. {version} is the new version number."
+    },
+    "savedThere": {
+      "text": "Arroxy {version} is in the Downloads folder of the computer Arroxy runs on. Open it there, then delete the old file.",
+      "note": "The same in a browser on another device, such as a phone."
+    },
+    "install": {
+      "title": {
+        "text": "Install Arroxy on this computer?",
+        "note": "Title of the window that opens on Switch to the installed version…, before anything downloads."
+      },
+      "titleThere": {
+        "text": "Install Arroxy on the computer it runs on?",
+        "note": "The same title in a browser on another device, such as a phone."
+      },
+      "body": {
+        "text": "Arroxy is then installed like your other apps, and you can delete the portable file.",
+        "note": "First text of that window. The portable file is the one file the person has started Arroxy from until now."
+      },
+      "list": {
+        "text": "The installed version:",
+        "note": "Leads into a list of what the installed version does and the portable one doesn't. Each entry goes on from this line."
+      },
+      "updates": {
+        "text": "Updates itself",
+        "note": "Entry of that list, after \"The installed version:\"."
+      },
+      "menu": {
+        "text": "Is in the Start menu",
+        "note": "Entry of that list. The Start menu is Windows' own."
+      },
+      "agents": {
+        "text": "Can be used by your AI agents",
+        "note": "Entry of that list. AI agents are apps such as Claude or Cursor that Arroxy can be connected to."
+      },
+      "command": {
+        "text": "Has the arroxy command for the terminal",
+        "note": "Entry of that list. arroxy is the command's name and stays as it is."
+      },
+      "stays": {
+        "text": "Your settings, sign-ins and downloads stay.",
+        "note": "Text under that list: nothing is lost by installing."
+      },
+      "unfinished": {
+        "text": "Unfinished downloads go on afterwards.",
+        "note": "Follows the sentence before it, only while downloads are running."
+      },
+      "yes": {
+        "text": "Install Arroxy",
+        "note": "Button of that window that starts the installer's download."
+      }
+    },
     "brings": {
       "text": "What's new in {version}",
       "note": "Heading above what a newer version of the app brings, shown before it is installed: in a small card on the update's buttons and in Settings. {version} is the new version, such as 1.2.0. The text under it is always English."
@@ -1254,9 +1312,28 @@
         "text": "{version} is ready",
         "note": "The same sidebar item once the new version of the app is downloaded and only a restart is left. {version} is the version number. The sidebar is narrow: about 22 characters fit."
       },
+      "saved": {
+        "text": "{version} is ready",
+        "note": "The same sidebar item in Windows' portable version once the new file is in the Downloads folder. {version} is the version number. The sidebar is narrow: about 22 characters fit."
+      },
       "failed": {
         "text": "Update failed",
         "note": "The same sidebar item, in red, when the new version of the app didn't download. The sidebar is narrow.",
+        "limit": 22
+      }
+    },
+    "portableItem": {
+      "offered": {
+        "text": "{version} is available",
+        "note": "Sidebar item while a newer version of the app is out: opens Settings, where it can be taken. {version} is the new version number, such as 1.3.0. In Windows' portable version, which never updates itself, so the text must not read as if it did. The sidebar is narrow: about 22 characters fit."
+      },
+      "downloading": {
+        "text": "Downloading · {percent}",
+        "note": "The same sidebar item while the new version downloads. {percent} is how much has come, such as 54%. In Windows' portable version, which never updates itself, so the text must not read as if it did. The sidebar is narrow: about 22 characters fit."
+      },
+      "failed": {
+        "text": "Download failed",
+        "note": "The same sidebar item, in red, when the new version didn't download. In Windows' portable version, which never updates itself, so the text must not read as if it did. The sidebar is narrow: about 22 characters fit.",
         "limit": 22
       }
     }
@@ -1980,9 +2057,17 @@
       "text": "Restart to update in the desktop app, on the computer Arroxy runs on.",
       "note": "Message shown in a browser or other remote window, where restarting to install an update is impossible; it must be done in the desktop app on the computer running Arroxy."
     },
+    "installHere": {
+      "text": "Restart to install in the desktop app, on the computer Arroxy runs on.",
+      "note": "The same, once the installer of the installed version has downloaded: shown in a browser or other remote window, where installing is impossible."
+    },
     "notUpdated": {
       "text": "Arroxy didn't restart to update: {reason}",
       "note": "Toast shown when the app could not restart to install an update. {reason} is a short sentence saying why."
+    },
+    "notInstalled": {
+      "text": "Arroxy didn't restart to install: {reason}",
+      "note": "Toast shown when Windows' portable version could not start the installer. {reason} is a short sentence saying why."
     },
     "revealHere": {
       "text": "Files open from the desktop app on the computer Arroxy runs on.",
@@ -6031,6 +6116,10 @@
       "ready": {
         "text": "Version {version} is downloaded.",
         "note": "Status line: the new app version is downloaded and ready to install. {version} is its version number."
+      },
+      "portable": {
+        "text": "The portable Arroxy doesn't update itself. The installed one does.",
+        "note": "Line under the version number in Settings, always shown in Windows' portable version, also when nothing new is out. Windows' portable version is one file that runs without being installed; it never updates itself, and the text must not read as if it did."
       },
       "steps": {
         "text": "Version {version} is out. To update:",

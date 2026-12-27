@@ -2,6 +2,7 @@
 // and how this install takes it.
 
 import { createHash } from "node:crypto";
+import { dataFolderFiles } from "../src/files.ts";
 import * as fs from "node:fs";
 import * as http from "node:http";
 import type { AddressInfo } from "node:net";
@@ -197,6 +198,7 @@ const checking = (o: {
               : route.downAfter(urls, at),
         },
         agents,
+        files: dataFolderFiles,
         onChange: Effect.andThen(
           Deferred.succeed(changed, undefined),
           Queue.offer(changes, undefined),
@@ -360,10 +362,13 @@ it.effect(
   () =>
     Effect.gen(function* () {
       const fromApp = { code: "from_app" };
-      const offered = (how: object) => ({ current: { version: "1.2.0", how }, answer: how });
+      const offered = (how: object, more: object = {}) => ({
+        current: { version: "1.2.0", how, ...more },
+        answer: how,
+      });
       const command = (c: string) => ({ code: "steps", params: { command: c } });
       const rows: ReadonlyArray<
-        [string, Omit<Parameters<typeof checking>[0], "listed" | "version">, object]
+        [string, Omit<Parameters<typeof checking>[0], "listed" | "version">, object, object?]
       > = [
         ["Windows' installer", { platform: "win32" }, fromApp],
         // Old Arroxy's WinGet installs updated themselves like direct ones.
@@ -413,6 +418,8 @@ it.effect(
           "a portable",
           { platform: "win32", install: { kind: "portable", file: "D:\\Arroxy.exe" } },
           byLink,
+          // By the installer, and here by no new file, which this feed doesn't list.
+          { portable: ["install"] },
         ],
         [
           "a tar.gz",
@@ -422,10 +429,10 @@ it.effect(
         ["a Snap", { platform: "linux", install: { kind: "snap" } }, byLink],
         ["no package", { platform: "linux", install: { kind: "none" } }, byLink],
       ];
-      for (const [name, o, how] of rows)
+      for (const [name, o, how, more] of rows)
         expect([name, yield* checked({ listed: "1.2.0", version: "1.1.0", ...o })]).toEqual([
           name,
-          offered(how),
+          offered(how, more),
         ]);
     }).pipe(Effect.scoped),
 );
@@ -510,7 +517,12 @@ it.effect(
 
 // A release's `latest*.yml` as electron-builder writes it, hand-written:
 // the `files:` list, then the top-level fields older updaters read.
-const releaseYml = (version: string, files: ReadonlyArray<{ name: string; bytes: Buffer }>) =>
+const releaseYml = (
+  version: string,
+  files: ReadonlyArray<{ name: string; bytes: Buffer }>,
+  // Our build's own list (packages/shell/package/feed.ts).
+  portable?: { name: string; bytes: Buffer },
+) =>
   [
     `version: ${version}`,
     "files:",
@@ -522,6 +534,14 @@ const releaseYml = (version: string, files: ReadonlyArray<{ name: string; bytes:
     `path: ${files[0]!.name}`,
     `sha512: ${sha512(files[0]!.bytes)}`,
     "releaseDate: '2026-11-13T00:00:00.000Z'",
+    ...(portable === undefined
+      ? []
+      : [
+          "portable:",
+          `  - url: ${portable.name}`,
+          `    sha512: ${sha512(portable.bytes)}`,
+          `    size: ${portable.bytes.length}`,
+        ]),
     "",
   ].join("\n");
 const sha512 = (b: Buffer) => createHash("sha512").update(b).digest("base64");
@@ -555,6 +575,7 @@ const fileAsksOf = (asked: ReadonlyArray<{ url: string }>, name: string) =>
 const PRIMARY = "http://arroxy-github.invalid/Arroxy/arroxy/releases/latest/download/";
 const TAGGED = "http://arroxy-github.invalid/Arroxy/arroxy/releases/download/";
 const FALLBACK = "http://arroxy-feed.invalid/feed/";
+const SETUP = { name: "Arroxy-win-x64-Setup.exe", bytes: Buffer.alloc(64 * 1024, 3) };
 const downloading = (o: {
   readonly primary?: string;
   readonly fallback?: string;
@@ -574,6 +595,9 @@ const downloading = (o: {
   // How long, on Host's clock, each look at GitHub's feed takes once
   // `slowLooks` is called.
   readonly slowLook?: Duration.Input;
+  // Windows' portable install, whose feed lists the installer (`SETUP`) and
+  // `name`, its new file.
+  readonly portable?: boolean;
 }) =>
   Effect.gen(function* () {
     const asked: Array<{ url: string; range?: string | undefined }> = [];
@@ -606,11 +630,16 @@ const downloading = (o: {
       const base = [PRIMARY, FALLBACK].find((b) => req.url?.startsWith(b));
       const listed = tag !== null ? tag[1] : base === undefined ? undefined : lists.get(base);
       if (listed === undefined || listed === "down") return res.writeHead(404).end();
+      const file = { name, bytes: bytesOf(listed) };
+      if (tag === null && o.portable === true && req.url === `${base}latest.yml`)
+        return res.end(releaseYml(listed, [SETUP], file));
+      if (tag === null && o.portable === true && req.url === `${base}${SETUP.name}`)
+        return res.end(SETUP.bytes);
       if (tag === null && req.url === `${base}latest-linux.yml`)
         return res.end(
           listed === "no file"
             ? "version: 1.3.0\nfiles:\nreleaseDate: '2026-11-13T00:00:00.000Z'\n"
-            : releaseYml(listed, [{ name, bytes: bytesOf(listed) }]),
+            : releaseYml(listed, [file]),
         );
       if (tag !== null ? !tags.has(listed) || tag[2] !== name : req.url !== `${base}${name}`)
         return res.writeHead(404).end();
@@ -705,10 +734,14 @@ const downloading = (o: {
     const make = Effect.gen(function* () {
       const check = yield* makeUpdateCheck({
         file,
-        install: { kind: "appimage", file: "/a/Arroxy.AppImage" },
+        install:
+          o.portable === true
+            ? { kind: "portable", file: "D:\\Arroxy.exe" }
+            : { kind: "appimage", file: "/a/Arroxy.AppImage" },
         replaceable: () => true,
         version: "1.1.0",
-        platform: "linux",
+        platform: o.portable === true ? "win32" : "linux",
+        downloads: Effect.succeed(path.join(dir, "Downloads")),
         arch: "x64",
         folder,
         retry: o.retry ?? "0 millis",
@@ -745,6 +778,7 @@ const downloading = (o: {
                   : asked;
               }),
           },
+          files: dataFolderFiles,
           onChange: Queue.offer(changes, undefined),
         }),
       );
@@ -773,6 +807,7 @@ const downloading = (o: {
       watches,
       asked,
       folder,
+      downloads: path.join(dir, "Downloads"),
       name,
       route,
       live,
@@ -1383,4 +1418,49 @@ it.effect("reads a Mac bundle as unsigned when codesign can't run", () =>
       ]),
     ).toBe(false);
   }),
+);
+
+// The person's Downloads folder is theirs: what lies there stays, and the
+// new file is told from the one they started by its version.
+it.effect(
+  "a portable's new file lands in the Downloads folder under its version's name, beside a file that has that name already, is found there after a restart, and is offered again once it is gone; the installer downloads the same way it does for an installed Arroxy",
+  () =>
+    Effect.gen(function* () {
+      const d = yield* downloading({
+        portable: true,
+        name: "Arroxy-win-x64-Portable.exe",
+        fakeWatch: true,
+      });
+      const theirs = path.join(d.downloads, "Arroxy-1.2.0-win-x64-Portable.exe");
+      const ours = path.join(d.downloads, "Arroxy-1.2.0-win-x64-Portable (2).exe");
+      fs.mkdirSync(d.downloads);
+      fs.writeFileSync(theirs, "the person's own");
+      const check = yield* d.make;
+      yield* d.offered(check);
+      expect(check.current()?.portable).toEqual(["install", "file"]);
+      expect(yield* check.install("1.2.0", false, "file")).toBe("started");
+      expect(yield* d.until(check, (s) => s.phase === "saved")).toEqual({
+        phase: "saved",
+        file: ours,
+      });
+      expect(fs.readFileSync(theirs, "utf8")).toBe("the person's own");
+      expect(fs.readFileSync(ours).equals(RELEASE)).toBe(true);
+      expect(fs.readdirSync(d.downloads).toSorted()).toEqual(
+        [theirs, ours].map((f) => path.basename(f)).toSorted(),
+      );
+
+      const again = yield* d.make;
+      yield* d.until(again, (s) => s.phase === "saved");
+      fs.rmSync(ours);
+      for (const w of d.watches) w.fire();
+      expect(yield* d.until(again, (s) => s.phase !== "saved")).toEqual({ phase: "offered" });
+
+      expect(yield* again.install("1.2.0")).toBe("started");
+      // Told to the person who asks for the other way meanwhile, not swallowed.
+      expect(yield* again.install("1.2.0", false, "file")).toBe("stale");
+      expect(yield* d.until(again, (s) => s.phase === "ready")).toMatchObject({
+        file: path.join(d.folder, "1.2.0", SETUP.name),
+        size: SETUP.bytes.length,
+      });
+    }).pipe(Effect.scoped),
 );

@@ -675,6 +675,7 @@ A newer Arroxy shows as a bar under the top row on every screen, over the whole 
 × closes it for that version on every client, whatever the update does next; the sidebar's item goes on saying it.
 An item in the sidebar's foot, above Settings, stays while there is an update and says where it stands ("Update to 1.2.0", "Updating · 54%", "1.2.0 is ready", in red "Update failed"); it opens Settings, Updates and tools, where the update can always be taken.
 An install that updates by hand, such as by a package manager's command, has How to update in the bar, which opens Settings too, where the steps are.
+Windows' portable version never updates itself, so nothing there may read as if it did: the bar says so and offers Switch to the installed version…, whose dialog says what changes and what stays before anything downloads, and Download the new file; Settings says it even while nothing new is out, and the sidebar's item says "1.3.0 is available", then "Downloading · 54%".
 Downloads doesn't say it again.
 Under the pointer or with the keyboard's focus, the item and the bar's button show what the update brings in a card beside them, never over them, scrolled within a height, with Full changelog, a link to the release's page, always in sight at its foot; a press shuts it.
 The card holds nothing of its own: Settings, Updates and tools has the same text as a row, for a finger, the keyboard and a screen reader.

@@ -13,8 +13,10 @@ export function UpdateDetails() {
   const x = useText();
   const u = s.queue.update;
   if (!u) return null;
-  const inApp = !s.shell && u.state === "ready" && u.how.code === "from_app";
-  const steps = u.how.code === "steps" ? u.how.params : undefined;
+  const portable = s.queue.portable === true;
+  const inApp = !s.shell && u.state === "ready" && (u.how.code === "from_app" || portable);
+  // The portable's buttons say more than its link, which older clients show.
+  const steps = u.how.code === "steps" && !portable ? u.how.params : undefined;
   const command = typeof steps?.["command"] === "string" ? steps["command"] : undefined;
   const move = command === undefined && steps?.["move"] === true;
   const link =
@@ -54,7 +56,9 @@ export function UpdateDetails() {
         label={x.t("settings.update.downloading", { version: u.version })}
       />
       {u.hold ? <span className="block">{x.code("hold", u.hold)}</span> : null}
-      {inApp ? <span className="block">{x.t("action.restartHere")}</span> : null}
+      {inApp ? (
+        <span className="block">{x.t(portable ? "action.installHere" : "action.restartHere")}</span>
+      ) : null}
     </>
   );
 }

@@ -463,7 +463,7 @@ Windows and Linux builds are for 64-bit Intel and AMD processors (x64).
 
   No `curl`? Use `wget -qO-` in its place.
 
-The installer, the Mac app and the AppImage update themselves; the no-install version and the `tar.gz` tell you where to get the new one, and the Flatpak updates with `flatpak update`.
+The installer, the Mac app and the AppImage update themselves; the no-install version can't, so it offers to switch you to the installed one or downloads the new file; the `tar.gz` tells you where to get the new one, and the Flatpak updates with `flatpak update`.
 
 <details>
 <summary><strong><a id="windows-first-launch"></a>🪟 Windows first launch</strong></summary>
@@ -487,7 +487,7 @@ Download Arroxy only from its [releases](https://github.com/Arroxy/arroxy/releas
 | | Installer (Setup) | No-install version |
 | --- | :---: | :---: |
 | Installs | Yes | No: runs from anywhere |
-| Updates itself | Yes | No: tells you where to get the new one |
+| Updates itself | Yes | No: offers the installed version or the new file |
 | In the Start menu | Yes | No |
 | Uninstall | From Windows' settings | Turn off **Open Arroxy when you log in** in Settings, then delete the file |
 | Settings, sign-ins and downloads list | `%LOCALAPPDATA%\Arroxy Core` | `%LOCALAPPDATA%\Arroxy Core` |

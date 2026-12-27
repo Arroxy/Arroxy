@@ -70,7 +70,9 @@ export interface LoginItems {
     readonly openAtLogin: boolean;
     readonly status?: string;
   };
-  readonly set: (s: LoginItemOf & { readonly openAtLogin: boolean }) => void;
+  readonly set: (
+    s: LoginItemOf & { readonly openAtLogin: boolean; readonly enabled?: boolean },
+  ) => void;
 }
 /** One of them: by default the app itself, on Windows as `path` with `args`. */
 type LoginItemOf = {
@@ -87,19 +89,22 @@ type LoginItemOf = {
  * macOS agent isn't added beside an earlier Arroxy's item, the app itself,
  * that was switched off.  Otherwise the agent, once macOS has it on, replaces
  * that item, so a login starts the app once.  An agent switched off in System
- * Settings can be turned on only there.
+ * Settings can be turned on only there.  `off`: Windows has the item's name
+ * switched off (`startupOff`), which it keeps whatever program the item
+ * starts, so one written anew for another path is written as switched off.
  */
 export const applyLoginItem = (
   item: Extract<LoginItem, { _tag: "item" }>,
   on: boolean,
   turnedOn: boolean,
   items: LoginItems,
+  off = false,
 ) => {
   const kept = on && !turnedOn;
   if (item.agent === undefined) {
     const own = { ...(item.path === undefined ? {} : { path: item.path }), args: [...item.args] };
     if (kept && items.get(own).openAtLogin) return;
-    return items.set({ openAtLogin: on, ...own });
+    return items.set({ openAtLogin: on, ...own, ...(kept && off ? { enabled: false } : {}) });
   }
   const agent = { type: "agentService", serviceName: item.agent } as const;
   // Never added, macOS says either of one.
@@ -152,7 +157,7 @@ export const readStartupApproval = (platform: NodeJS.Platform, systemRoot = "C:\
       );
 // Its first byte is odd for one switched off (03, 07) and even for one that
 // runs (02, 06), of which Electron's own answer takes 06 for switched off.
-const startupOff = (approval: string | undefined) => {
+export const startupOff = (approval: string | undefined) => {
   const first = /REG_BINARY\s+([0-9A-F]{2})/i.exec(approval ?? "")?.[1];
   return first !== undefined && parseInt(first, 16) % 2 === 1;
 };

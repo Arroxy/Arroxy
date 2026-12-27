@@ -2025,7 +2025,8 @@ export const notices = {
   // notice yet, once per version for every client.
   // After old Arroxy, while the import's question is open, it asks it in
   // place of its Dismiss; `imported`: once answered, what came over.
-  updated: c("update", "Arroxy {version} is installed", {
+  // Never "is installed": the portable tells it too.
+  updated: c("update", "You now have Arroxy {version}", {
     version: OwnText,
     imported: Schema.optionalKey(Imported.strict),
   }), // actions release_notes, dismiss, choose_sites
@@ -2034,7 +2035,7 @@ export const notices = {
   // of Dismiss, and it is the one first-start question until answered.
   updated_asks: c(
     "update",
-    "Arroxy {version} is installed. What you had in your earlier Arroxy hasn't come over: choose what comes over, or start fresh",
+    "You now have Arroxy {version}. What you had in your earlier Arroxy hasn't come over: choose what comes over, or start fresh",
     { version: OwnText },
   ), // actions release_notes, preview_import, bring_over_everything, start_fresh
   // The core's record: the import's second question, for a person who
@@ -2069,7 +2070,8 @@ export const notices = {
   }),
   // The core's record: Arroxy `version`, newer than the `current` one that
   // runs, is offered, until a client dismisses it; its actions are the
-  // update's (the queue's `update`, `cancel_update`, `restart_to_update`)
+  // update's (the queue's `update`, `cancel_update`, `restart_to_update`, or
+  // the portable version's `switch_to_installed` and `download_new_file`)
   // and dismiss, and the queue's `update` says how this install takes it.
   update_available: c("update", "Arroxy {version} is available; you have {current}", {
     version: OwnText,
@@ -2193,6 +2195,18 @@ export const waits = {
   held: c("of_reason", "Held"),
   turn: c("queue", "Waiting for its turn"),
   quiet: c("network", "No answer from {site} yet", site),
+};
+
+// The installer the core downloaded, which only the app there runs.
+const downloadedInstaller = {
+  version: OwnText.annotateKey({ description: "The downloaded release, such as 1.4.0" }),
+  file: OwnText.annotateKey({
+    description: "The downloaded installer, on the core's machine",
+  }),
+  size: Schema.Int.annotateKey({ description: "The installer's size in bytes" }),
+  sha512: OwnText.annotateKey({
+    description: "The installer's SHA-512 in base64, as the feed lists it",
+  }),
 };
 
 // `carries`: `call`, sent unread; `input`, a call with a slot the client
@@ -2673,23 +2687,24 @@ export const actions = {
   update: a("Download the update", {
     version: OwnText.annotateKey({ description: "The newer release, such as 1.4.0" }),
   }),
+  // Windows' portable version, which never updates itself (the queue's
+  // `portable`): the installed version of the newer release downloads, and
+  // `restart_to_install` then installs it, a client asking the person first,
+  // since Arroxy is then an installed app; or the release's own portable
+  // file goes into the Downloads folder of the core's computer, for the
+  // person to open in place of this one.
+  switch_to_installed: a("Switch to the installed version", {
+    version: OwnText.annotateKey({ description: "The newer release, such as 1.4.0" }),
+  }),
+  download_new_file: a("Download the new file", {
+    version: OwnText.annotateKey({ description: "The newer release, such as 1.4.0" }),
+  }),
   cancel_update: a("Stop downloading the update"),
   // Looks at once whether a newer Arroxy is out (QueueW's `lookForUpdate`).
   look_for_update: a("Check for updates"),
-  restart_to_update: a(
-    "Restart to update",
-    {
-      version: OwnText.annotateKey({ description: "The downloaded release, such as 1.4.0" }),
-      file: OwnText.annotateKey({
-        description: "The downloaded installer, on the core's machine",
-      }),
-      size: Schema.Int.annotateKey({ description: "The installer's size in bytes" }),
-      sha512: OwnText.annotateKey({
-        description: "The installer's SHA-512 in base64, as the feed lists it",
-      }),
-    },
-    "none",
-  ),
+  restart_to_update: a("Restart to update", downloadedInstaller, "none"),
+  // The same on the portable version, where it is no update of this one.
+  restart_to_install: a("Restart to install", downloadedInstaller, "none"),
   // A link's adds, on its plan (plan.ts, InputPlan): each an `add` of that
   // link alone under the plan's pin, and its profile where the plan's draft
   // named one; else the link gets what its line gives as it is added. A link that names an item
@@ -2890,7 +2905,7 @@ export const actionOn = {
   use_found_tool: ["queue"],
   use_found_tool_and_retry: ["task"],
   install_tool: ["queue_notice"],
-  show_folder: ["task", "queue_notice", "listed"],
+  show_folder: ["task", "queue", "queue_notice", "listed"],
   open_file: ["task", "result", "listed"],
   find_it: ["result", "task"],
   get_transcript: ["result"],
@@ -2970,9 +2985,12 @@ export const actionOn = {
   test_encoder: ["queue"],
   restore_encoder: ["queue"],
   update: ["queue", "queue_notice"],
+  switch_to_installed: ["queue", "queue_notice"],
+  download_new_file: ["queue", "queue_notice"],
   cancel_update: ["queue", "queue_notice"],
   look_for_update: ["queue"],
   restart_to_update: ["queue", "queue_notice"],
+  restart_to_install: ["queue", "queue_notice"],
   download: ["link"],
   download_item: ["link", "add"],
   download_item_paused: ["add"],
@@ -3024,7 +3042,7 @@ export const ignored = {
  * The actions only a session of the core's own computer is offered: those
  * that set a tool's file, which that computer alone may, those that
  * point Arroxy at that computer's browser, a cookies file or a result's
- * file on it, Open, and Restart to update, which only the app there carries out (see docs/adr/0011-every-request-on-the-users-route.md).  The core leaves
+ * file on it, Open, and Restart to update or to install, which only the app there carries out (see docs/adr/0011-every-request-on-the-users-route.md).  The core leaves
  * each of them out of everything it sends any other device, wherever it
  * stands.
  */
@@ -3033,6 +3051,7 @@ export const ownComputerOnly: ReadonlySet<keyof typeof actions> = new Set([
   "use_found_tool_and_retry",
   "install_tool",
   "restart_to_update",
+  "restart_to_install",
   "use_browser",
   "use_browser_profile",
   "pick_cookies_file",

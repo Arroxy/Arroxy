@@ -236,6 +236,8 @@ export const updateStates = {
   offered: "Not downloaded",
   downloading: "Downloading",
   ready: "Downloaded",
+  // The portable version's new file, which the person opens.
+  saved: "In the Downloads folder",
 } as const;
 
 // What each tool state means, which a client shows beside the tool.
@@ -1050,6 +1052,11 @@ export const QueueRecord = record("queue", OwnText, QueueOne, {
       hold: opt(Hold),
     }),
   ),
+  // This is Windows' portable version, which never updates itself: of a
+  // newer release it offers the installed version, which does, or the new
+  // file (`switch_to_installed`, `download_new_file`).  Present whether or
+  // not one is out, so a client can always say so.
+  portable: opt(Yes),
   // What the core's latest finished look at its update feeds found while
   // `update` offers nothing: `current`, a feed answered with nothing newer
   // for this computer; `unanswered`, none answered, as on a network that

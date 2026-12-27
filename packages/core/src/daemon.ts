@@ -432,6 +432,8 @@ export const runDaemon = (
       ...(signed === undefined ? {} : { signed: () => Effect.succeed(signed) }),
       version: APP_VERSION,
       folder: path.join(dataFolder, "update"),
+      // Windows', where alone a portable is.
+      downloads: Effect.map(homes(process.platform, false), (h) => h.downloads),
     });
     const startId = randomToken()
       .replace(/[^A-Za-z0-9]/g, "")
@@ -1138,6 +1140,7 @@ export const runDaemon = (
         server: unknown,
         installUpdate: update.install,
         cancelUpdate: update.cancel,
+        portable: update.portable,
         routeChanged,
         settingsChanged: Effect.all(
           [hostSettings, signIns.settingsChanged, media.settingsChanged, tasks.settingsChanged],

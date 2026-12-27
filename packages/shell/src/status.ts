@@ -114,7 +114,10 @@ const skipWords = (s: {
   readonly params?: unknown;
 }) => skipText(translate(), s, name());
 
-const restartToUpdate: keyof typeof actions = "restart_to_update";
+const restarts: ReadonlySet<string> = new Set([
+  "restart_to_update",
+  "restart_to_install",
+] satisfies ReadonlyArray<keyof typeof actions>);
 const downloadUpdate: keyof typeof actions = "update";
 const sleepOn: keyof typeof actions = "sleep_when_done";
 const sleepOff: keyof typeof actions = "dont_sleep";
@@ -163,7 +166,7 @@ export const trayStatus = (q: QueueSeen): TrayStatus => {
       on: sleep.code === sleepOff,
     },
     restart: (() => {
-      const a = q.actions?.find((x) => x.code === restartToUpdate);
+      const a = q.actions?.find((x) => restarts.has(x.code));
       return a === undefined ? undefined : actionLabel(a);
     })(),
   };

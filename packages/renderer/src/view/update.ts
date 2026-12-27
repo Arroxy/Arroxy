@@ -2,6 +2,7 @@
 // and the sidebar's item (components/update-bar.tsx) and Settings, Updates
 // and tools.
 import { useEffect, useState } from "react";
+import { useText } from "@/i18n";
 import { type NotesRead, useStore } from "@/store";
 
 /** The update's notices, which its bar and Settings show in place of a line of Downloads. */
@@ -15,17 +16,32 @@ export function useUpdate() {
   if (u === undefined) return undefined;
   const failure = queue.notices.find((n) => n.code === "update_not_downloaded");
   const state =
-    u.state === "downloading" || u.state === "ready"
+    u.state === "downloading" || u.state === "ready" || u.state === "saved"
       ? u.state
       : failure !== undefined
         ? ("failed" as const)
         : // A state a newer core sends too: that a newer version is out.
           ("offered" as const);
-  const action = (code: string) => queue.actions.find((a) => a.code === code);
+  const offered = (...codes: ReadonlyArray<string>) =>
+    codes.flatMap((code) => queue.actions.find((a) => a.code === code) ?? []);
+  // The portable version's two ways to a newer Arroxy, neither an update of itself.
+  const ways = offered("switch_to_installed", "download_new_file");
+  const next =
+    state === "ready"
+      ? shell
+        ? offered("restart_to_update", "restart_to_install")
+        : []
+      : state === "downloading"
+        ? offered("cancel_update")
+        : state === "saved"
+          ? shell
+            ? offered("show_folder")
+            : []
+          : [...offered("update"), ...ways];
   return {
     ...u,
     state,
-    /** Whether it is there to take, neither downloading nor failed, so a button of it may tell what it brings. */
+    /** Whether it is there to take, not downloading, failed or saved, so a button of it may tell what it brings. */
     toTake: state === "offered" || state === "ready",
     /** Why its last download ended without a copy. */
     failure,
@@ -33,15 +49,14 @@ export function useUpdate() {
     notice: queue.notices.find(
       (n) => isUpdateNotice(n) && n.actions.some((a) => a.code === "dismiss"),
     ),
+    /** Windows' portable version, which never updates itself. */
+    portable: queue.portable === true,
     /** The person updates by steps the core gives, such as a command: there is no `next`. */
-    byHand: u.how.code === "steps",
-    /** What comes next, as the core offers it; a browser window can't restart the app. */
-    next:
-      state === "ready"
-        ? shell && action("restart_to_update")
-        : state === "downloading"
-          ? action("cancel_update")
-          : action("update"),
+    byHand: u.how.code === "steps" && queue.portable !== true,
+    /** What comes next, as the core offers it, the first most likely; a browser window can't restart the app. */
+    next,
+    /** The portable version's other way, while one is taken. */
+    others: ways.filter((a) => !next.includes(a)),
   };
 }
 export type Update = NonNullable<ReturnType<typeof useUpdate>>;
@@ -74,4 +89,16 @@ export function useOffered(): readonly [Offered | undefined, () => void] {
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- read for each version offered and each time they are shown
   }, [version, round]);
   return [got?.version === version ? got : undefined, () => setRound((n) => n + 1)];
+}
+
+/** Where the offered update stands, in a sentence; the portable version's own where it is no update of it. */
+export function useUpdateLine() {
+  const { shell } = useStore();
+  const x = useText();
+  return (u: Update) =>
+    u.state === "saved"
+      ? x.t(shell ? "update.saved" : "update.savedThere", { version: u.version })
+      : x.t(`settings.update.${u.byHand ? "steps" : u.state === "failed" ? "offered" : u.state}`, {
+          version: u.version,
+        });
 }

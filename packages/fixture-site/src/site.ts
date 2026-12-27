@@ -1530,6 +1530,9 @@ export const toolsLink = (file: string) => `http://${HOST}/tools/${file}`;
 export const UPDATE_VERSION = "99.0.0";
 /** The feed's address, as an `app-update.yml`'s generic `url` names it. */
 export const updateFeed = `http://${HOST}/update/`;
+// Windows' portable file, which our build lists apart (packages/shell/package/feed.ts);
+// every feed here does, so a dev core taken for a portable has it on any OS.
+const PORTABLE = "Arroxy-win-x64-Portable.exe";
 // Each OS's release file, as electron-builder names them; its bytes install nothing.
 const releaseFiles = [
   `Arroxy-${UPDATE_VERSION}-arm64-mac.zip`,
@@ -1537,6 +1540,7 @@ const releaseFiles = [
   `Arroxy-${UPDATE_VERSION}.AppImage`,
   `Arroxy-${UPDATE_VERSION}-arm64.AppImage`,
   `Arroxy-Setup-${UPDATE_VERSION}.exe`,
+  PORTABLE,
 ];
 const releaseBytes = (name: string) => new TextEncoder().encode(`fixture release ${name}\n`);
 // GitHub's list of releases, which the core reads beside the feed for what the
@@ -1568,22 +1572,25 @@ const releasesAtom = `<?xml version="1.0" encoding="UTF-8"?>
 // its generic feed): the `files:` list, then the fields older updaters read.
 const feedOf = (names: ReadonlyArray<string>) => {
   const sha512 = (name: string) => createHash("sha512").update(releaseBytes(name)).digest("base64");
+  const listed = (n: string) => [
+    `  - url: ${n}`,
+    `    sha512: ${sha512(n)}`,
+    `    size: ${releaseBytes(n).length}`,
+  ];
   return [
     `version: ${UPDATE_VERSION}`,
     "files:",
-    ...names.flatMap((n) => [
-      `  - url: ${n}`,
-      `    sha512: ${sha512(n)}`,
-      `    size: ${releaseBytes(n).length}`,
-    ]),
+    ...names.flatMap(listed),
     `path: ${names[0]}`,
     `sha512: ${sha512(names[0]!)}`,
     "releaseDate: '2026-11-14T00:00:00.000Z'",
+    "portable:",
+    ...listed(PORTABLE),
     "",
   ].join("\n");
 };
 const feeds: Record<string, string> = {
-  "latest.yml": feedOf(releaseFiles.filter((n) => n.endsWith(".exe"))),
+  "latest.yml": feedOf([`Arroxy-Setup-${UPDATE_VERSION}.exe`]),
   "latest-mac.yml": feedOf(releaseFiles.filter((n) => n.endsWith(".zip"))),
   "latest-linux.yml": feedOf([`Arroxy-${UPDATE_VERSION}.AppImage`]),
   "latest-linux-arm64.yml": feedOf([`Arroxy-${UPDATE_VERSION}-arm64.AppImage`]),

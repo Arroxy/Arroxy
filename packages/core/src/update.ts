@@ -24,6 +24,13 @@
 // itself, since only the Docker socket could, and it gives root on the
 // host.
 //
+// Windows won't replace a program's file while it runs, so the portable
+// never updates itself.  Beside the link it takes a release in one of two
+// ways (`Take`): the installer, which the app runs, and Arroxy is an
+// installed app from then on, on the same data folder; or the release's own
+// portable file, saved in the user's Downloads folder, which the person
+// opens in place of this one.
+//
 // Host looks at its start, about every hour and when a person asks
 // (`lookNow`), on the route the user set, as it does for the tools manifest
 // (looks.ts), reading the feeds in turn (ARCHITECTURE.md, Updates, "Host reads
@@ -47,6 +54,7 @@ import { DOWNLOAD_LINK, RELEASE_FEEDS } from "./feeds.ts";
 import { type CurrentRoute, lookAgainAt } from "./routes.ts";
 import {
   dataFolderFiles as files,
+  type Files,
   type FileStat,
   type WatchDir,
   watchDir as osWatchDir,
@@ -54,6 +62,8 @@ import {
 import { type Agents, fetchFile, type FetchFailure, readBody, type Wanted } from "./http.ts";
 import { askedGap, untilHourlyLook } from "./looks.ts";
 import type { Hold } from "./model.ts";
+import { randomId } from "./ids.ts";
+import { numbered } from "./names.ts";
 import { offeredIn, type OfferedLines, RELEASES_LIMIT, releasesBeside } from "./offered-notes.ts";
 import { type Micros, now } from "./time.ts";
 
@@ -82,7 +92,16 @@ export interface AppUpdate {
   readonly how: How;
   /** What it brings, as its release's page says, once a look has read that page. */
   readonly notes?: OfferedLines | undefined;
+  // How the portable takes it, `file` only where the feed lists one; absent
+  // on every other install.
+  readonly portable?: ReadonlyArray<Take>;
 }
+
+/**
+ * What is downloaded of a release: the file the app installs from, or
+ * Windows' portable file for the person to open.
+ */
+export type Take = "install" | "file";
 
 /** What the latest look at the feeds found while no newer release is offered. */
 export type UpdateCheckState = "current" | "unanswered";
@@ -209,17 +228,18 @@ export interface ReleaseFile {
   readonly sha512: string;
 }
 
-// The feed's `files:` list, as electron-builder writes it: `- url:` opens
-// an entry, its indented `sha512:` and `size:` follow.  An entry whose name
-// isn't one path part is no file.
-const releaseFiles = (text: string): Array<ReleaseFile> => {
+// The feed's `files:` list, as electron-builder writes it, or its
+// `portable:` one, which our build adds (packages/shell/package/feed.ts):
+// `- url:` opens an entry, its indented `sha512:` and `size:` follow.  An
+// entry whose name isn't one path part is no file.
+const releaseFiles = (text: string, list: "files" | "portable" = "files"): Array<ReleaseFile> => {
   const out: Array<{ name: string; size?: number; sha512?: string }> = [];
   let entry: { name: string; size?: number; sha512?: string } | undefined;
   let inFiles = false;
   for (const line of text.split(/\r?\n/)) {
     const value = (v: string) => v.trim().replace(/^(['"])(.*)\1$/, "$2");
     if (/^\S/.test(line)) {
-      inFiles = /^files:\s*$/.test(line);
+      inFiles = line.trimEnd() === `${list}:`;
       entry = undefined;
       continue;
     }
@@ -262,6 +282,18 @@ export const releaseFile = (
   }
   return (platform === "linux" ? ext(".appimage") : ext(".exe"))[0];
 };
+
+/** Windows' portable file of a feed's release, where the feed lists it. */
+export const portableFile = (feed: string): ReleaseFile | undefined =>
+  releaseFiles(feed, "portable").find((f) => f.name.toLowerCase().endsWith(".exe"));
+
+/**
+ * The name a release's portable file is saved under, its version after the
+ * app's name: a release's files carry none, and the person has to tell the
+ * new file from the one they started.
+ */
+export const savedName = (name: string, version: string) =>
+  name.replace(/-|(?=\.)/, `-${version}$&`);
 
 // Semantic versions, a pre-release below its release; `build` is whether
 // it carries build metadata, which orders nothing.
@@ -322,6 +354,9 @@ export interface UpdateConfig {
   // Where downloaded releases are kept, one folder per version: the data
   // folder's `update`.
   readonly folder: string;
+  // The user's Downloads folder, where a portable's new file is saved, read
+  // when one is.
+  readonly downloads?: Effect.Effect<string>;
   // The wait before a failed download's next try: a minute.
   readonly retry?: Duration.Input;
   // The OS's `watchDir` unless given.
@@ -354,7 +389,9 @@ export type UpdateState =
       readonly file: string;
       readonly size: number;
       readonly sha512: string;
-    };
+    }
+  // The portable's new file, at `file` in the Downloads folder.
+  | { readonly phase: "saved"; readonly file: string };
 
 /** What `lookNow` did: `under_way`, a look goes on already; `recent`, one just ended. */
 export type LookStart = "started" | "under_way" | "recent" | "no_feed";
@@ -366,10 +403,14 @@ export type InstallStart = "started" | "already" | "stale";
 export interface WatchDeps {
   readonly route: CurrentRoute;
   readonly agents: Agents;
+  // Host's guarded service, for the user's Downloads folder.
+  readonly files: Files;
   // `current()`, `checked()`, `lookedAt()` or `state()` changed.
   readonly onChange: Effect.Effect<void>;
 }
 
+// How many numbered names a portable's new file tries in the Downloads folder.
+const NAMES = 100;
 // Tries of one download before Install ends in a failure: those in a row that
 // brought no more of it, or those whose copy failed its check.
 const TRIES = 3;
@@ -406,6 +447,7 @@ export const makeUpdateCheck = (config: UpdateConfig) =>
                   ? { code: "from_app" }
                   : { code: "steps", params: { link: DOWNLOAD_LINK, move: true } }
                 : byHand;
+    const portable = install.kind === "portable";
     const arch = config.arch ?? process.arch;
     const own = bytes === undefined ? undefined : feedOf(bytes.toString("utf8"), platform, arch);
     const published = (config.feeds ?? RELEASE_FEEDS).map((f) => new URL(f).href);
@@ -452,6 +494,8 @@ export const makeUpdateCheck = (config: UpdateConfig) =>
     let phaseVersion: string | undefined;
     let phase: UpdateState = { phase: "offered" };
     let running: Fiber.Fiber<void> | undefined;
+    // What `running` downloads.
+    let taking: Take = "install";
     // Each download's number: only the latest one's end clears `running`.
     let downloads = 0;
     // Stops the download `f`, and clears it from `running`: one stopped
@@ -484,8 +528,27 @@ export const makeUpdateCheck = (config: UpdateConfig) =>
         for (const v of there)
           if (v !== keep) yield* Effect.ignore(files.remove(path.join(config.folder, v)));
       });
-    const wanted = () => {
-      const f = feedText === undefined ? undefined : releaseFile(feedText, platform, arch);
+    // How this install takes the release the feed lists, but by hand.
+    const takes = (): ReadonlyArray<Take> =>
+      how.code === "from_app"
+        ? ["install"]
+        : !portable || bytes === undefined
+          ? []
+          : [
+              "install",
+              ...(config.downloads !== undefined &&
+              feedText !== undefined &&
+              portableFile(feedText) !== undefined
+                ? (["file"] as const)
+                : []),
+            ];
+    const wanted = (take: Take = "install") => {
+      const f =
+        feedText === undefined
+          ? undefined
+          : take === "file"
+            ? portableFile(feedText)
+            : releaseFile(feedText, platform, arch);
       return f === undefined || answered === undefined || listed === undefined
         ? undefined
         : { file: f, url: new URL(f.name, releaseFolder(answered, listed)).href };
@@ -501,16 +564,34 @@ export const makeUpdateCheck = (config: UpdateConfig) =>
     const ready = (version: string, file: string, w: ReleaseFile, kept: FileStat) =>
       Effect.gen(function* () {
         yield* set(version, { phase: "ready", file, size: w.size, sha512: w.sha512 });
+        yield* guardWith(guard(version, "ready", file, kept, w.sha512));
+      });
+    // The portable's new file, at `file` in the Downloads folder as `kept`
+    // found it, until the person moves or deletes it: the release is then
+    // offered again, which is no failure.
+    const saved = (version: string, file: string, kept: FileStat) =>
+      Effect.gen(function* () {
+        yield* set(version, { phase: "saved", file });
+        yield* guardWith(guard(version, "saved", file, kept));
+      });
+    // The one guard of the copy that is down, which the next replaces.
+    let guarding: Fiber.Fiber<void> | undefined;
+    const guardWith = (next: Effect.Effect<void>) =>
+      Effect.gen(function* () {
         const before = guarding;
-        guarding =
-          scope === undefined
-            ? undefined
-            : yield* Effect.forkIn(guard(version, file, w, kept), scope);
+        guarding = scope === undefined ? undefined : yield* Effect.forkIn(next, scope);
         if (before !== undefined) yield* Fiber.interrupt(before);
       });
-    // The one guard of the ready copy, which `ready` replaces.
-    let guarding: Fiber.Fiber<void> | undefined;
-    const guard = (version: string, file: string, w: ReleaseFile, kept: FileStat) =>
+    // `sha512` for a copy the app will run; without it only whether the file
+    // is there unchanged is looked at, since the user's Downloads folder
+    // changes often and each look would read the whole file.
+    const guard = (
+      version: string,
+      as: "ready" | "saved",
+      file: string,
+      kept: FileStat,
+      sha512?: string,
+    ) =>
       Effect.gen(function* () {
         const changed = yield* Queue.unbounded<void>();
         const look = () => void Queue.offerUnsafe(changed, undefined);
@@ -525,16 +606,17 @@ export const makeUpdateCheck = (config: UpdateConfig) =>
           }),
           (watch) => Effect.sync(() => watch.close()),
         );
-        const guarded = () =>
-          phaseVersion === version && phase.phase === "ready" && phase.file === file;
+        const guarded = () => phaseVersion === version && phase.phase === as && phase.file === file;
         // Whether the copy is as it was kept: its size, mtime and inode,
         // and then its sha512, as a rewrite in place may keep them.
         const asKept = Effect.gen(function* () {
-          const st = yield* Effect.orElseSucceed(files.stat(file), () => undefined);
+          const by = as === "saved" ? (deps?.files ?? files) : files;
+          const st = yield* Effect.orElseSucceed(by.stat(file), () => undefined);
           if (st?.size !== kept.size || st.mtime !== kept.mtime || st.ino !== kept.ino)
             return false;
+          if (sha512 === undefined) return true;
           const hash = yield* Effect.orElseSucceed(files.hash(file, "sha512"), () => "");
-          return hash === w.sha512;
+          return hash === sha512;
         });
         // A change before the watch began counts too, so the first look
         // reads the copy whole as well.
@@ -543,6 +625,7 @@ export const makeUpdateCheck = (config: UpdateConfig) =>
           const intact = yield* asKept;
           // A hash takes a while, in which the copy may stop being ready.
           if (!guarded()) return;
+          if (!intact && as === "saved") return yield* set(version, { phase: "offered" });
           if (!intact) {
             yield* Effect.logWarning(`The update ${version}'s copy was removed or changed on disk`);
             return yield* set(version, {
@@ -554,7 +637,65 @@ export const makeUpdateCheck = (config: UpdateConfig) =>
           yield* Queue.takeAll(changed);
         }
       }).pipe(Effect.scoped);
-    // A copy a former start finished, which the offer still lists: ready.
+    // `file` as it lies on disk, where it is the release's `f` whole.
+    const whole = (file: string, f: ReleaseFile, by: Files = files) =>
+      Effect.gen(function* () {
+        const st = yield* Effect.orElseSucceed(by.stat(file), () => undefined);
+        if (st?.size !== f.size) return undefined;
+        const hash = yield* Effect.orElseSucceed(by.hash(file, "sha512"), () => "");
+        return hash === f.sha512 ? st : undefined;
+      });
+    // Where the portable's new file of `version` is in the Downloads folder
+    // (`kept`), or the first name it may take there, which no file has.
+    const placeOf = (version: string, f: ReleaseFile) =>
+      Effect.gen(function* () {
+        if (config.downloads === undefined || deps === undefined) return undefined;
+        const theirs = deps.files;
+        const folder = yield* config.downloads;
+        const { name, ext } = path.parse(savedName(f.name, version));
+        for (let n = 1; n <= NAMES; n++) {
+          const file = path.join(folder, `${numbered(name, n)}${ext}`);
+          if (!(yield* Effect.orElseSucceed(theirs.exists(file), () => false))) return { file };
+          const kept = yield* whole(file, f, theirs);
+          if (kept !== undefined) return { file, kept };
+        }
+        return undefined;
+      });
+    // Puts the checked file at `from` in the Downloads folder, never in
+    // another file's place, and answers where; a disk's refusal fails.  Its
+    // name is taken before anything can be replaced: by the link itself on
+    // the same drive, and on another once a copy beside it is whole.
+    const save = (from: string, version: string, f: ReleaseFile, folder: string, theirs: Files) =>
+      Effect.suspend(() => {
+        const beside = path.join(folder, `${randomId("arroxy")}.partial`);
+        let copied = false;
+        return Effect.gen(function* () {
+          yield* theirs.mkdir(folder);
+          for (let tries = 0; tries < NAMES; tries++) {
+            const place = yield* placeOf(version, f);
+            if (place === undefined) break;
+            if (place.kept !== undefined) return { file: place.file, kept: place.kept };
+            let put: string = copied ? "no_links" : yield* theirs.link(from, place.file);
+            if (put === "no_links") {
+              if (!copied) yield* theirs.copy(from, beside);
+              copied = true;
+              put = yield* theirs.createNew(place.file);
+              if (put === "made")
+                yield* theirs
+                  .rename(beside, place.file)
+                  .pipe(Effect.onError(() => Effect.ignore(theirs.remove(place.file))));
+            }
+            if (put === "taken") continue;
+            if (put === "too_long") return yield* Effect.fail("its path is too long");
+            const kept = yield* theirs.stat(place.file);
+            if (kept === undefined) return yield* Effect.fail("the file was gone once saved");
+            return { file: place.file, kept };
+          }
+          return yield* Effect.fail("no name is free for it");
+        }).pipe(Effect.ensuring(Effect.ignore(theirs.remove(beside))));
+      });
+    // A copy a former start finished, which the offer still lists: ready, or
+    // saved while the portable's new file is where it was put.
     const settle = Effect.gen(function* () {
       const version = offer();
       // Where the download of a version the feed no longer offers stood goes
@@ -574,11 +715,14 @@ export const makeUpdateCheck = (config: UpdateConfig) =>
       const w = wanted();
       if (version === undefined || w === undefined || running !== undefined) return;
       const final = inFolder(version, w.file.name);
-      if (final === undefined) return;
-      const st = yield* Effect.orElseSucceed(files.stat(final), () => undefined);
-      if (st?.size !== w.file.size) return;
-      const hash = yield* Effect.orElseSucceed(files.hash(final, "sha512"), () => "");
-      if (hash === w.file.sha512) yield* ready(version, final, w.file, st);
+      const kept = final === undefined ? undefined : yield* whole(final, w.file);
+      if (final !== undefined && kept !== undefined)
+        return yield* ready(version, final, w.file, kept);
+      const file = takes().includes("file") ? wanted("file")?.file : undefined;
+      const place = file === undefined ? undefined : yield* placeOf(version, file);
+      // A way the person took while the file was read goes on.
+      if (place?.kept !== undefined && running === undefined)
+        yield* saved(version, place.file, place.kept);
     });
     // Waits until the route is to be looked at again, or changes.
     const heldUntil = (hold: Hold, at: number) =>
@@ -587,7 +731,12 @@ export const makeUpdateCheck = (config: UpdateConfig) =>
         Effect.suspend(() => Deferred.await(downloadWake)),
       );
 
-    const download = (version: string, first: { file: ReleaseFile; url: string }, d: WatchDeps) =>
+    const download = (
+      version: string,
+      first: { file: ReleaseFile; url: string },
+      d: WatchDeps,
+      take: Take,
+    ) =>
       Effect.gen(function* () {
         let w = first;
         // A disk error ends the download as a failure, like the network's.
@@ -606,6 +755,11 @@ export const makeUpdateCheck = (config: UpdateConfig) =>
           files.mkdir(path.dirname(final)).pipe(Effect.as(undefined)),
         ).pipe(Effect.orElseSucceed(() => undefined));
         if (unmade !== undefined) return yield* notSaved(unmade);
+        // Down already, as where the person took the release the other way since.
+        const place = take === "file" ? yield* placeOf(version, w.file) : undefined;
+        if (place?.kept !== undefined) return yield* saved(version, place.file, place.kept);
+        const there = take === "install" ? yield* whole(final, w.file) : undefined;
+        if (there !== undefined) return yield* ready(version, final, w.file, there);
         const partial = `${final}.partial`;
         let total = w.file.size;
         let done = 0;
@@ -618,7 +772,7 @@ export const makeUpdateCheck = (config: UpdateConfig) =>
           // Each try reads the file where the offer lists it now: a look
           // since may have moved it to another feed for the same version,
           // as GitHub once it lists a release our host listed first.
-          const listedNow = wanted();
+          const listedNow = wanted(take);
           if (offer() === version && listedNow?.file.name === w.file.name) {
             w = listedNow;
             total = w.file.size;
@@ -647,6 +801,14 @@ export const makeUpdateCheck = (config: UpdateConfig) =>
               },
             ).pipe(Effect.as(undefined)),
           ).pipe(Effect.orElseSucceed(() => undefined));
+          if (tried === undefined && take === "file") {
+            const folder = config.downloads === undefined ? "" : yield* config.downloads;
+            const at = yield* Effect.result(save(partial, version, w.file, folder, d.files));
+            if (at._tag === "Failure") return yield* notSaved(at.failure);
+            // An installer downloaded before is no longer what the person wants.
+            yield* Effect.ignore(files.remove(path.dirname(final)));
+            return yield* saved(version, at.success.file, at.success.kept);
+          }
           if (tried === undefined) {
             const unmoved = yield* Effect.flip(
               files.rename(partial, final).pipe(Effect.as(undefined)),
@@ -856,10 +1018,17 @@ export const makeUpdateCheck = (config: UpdateConfig) =>
       });
 
     return {
+      /** This is Windows' portable version, which never updates itself. */
+      portable,
       /** The newer release the feed lists, if any. */
       current: (): AppUpdate | undefined =>
         listed !== undefined && isNewerVersion(listed, config.version)
-          ? { version: listed, how, ...(notes?.version === listed ? { notes: notes.lines } : {}) }
+          ? {
+              version: listed,
+              how,
+              ...(portable ? { portable: takes() } : {}),
+              ...(notes?.version === listed ? { notes: notes.lines } : {}),
+            }
           : undefined,
       /** The queue record's `updateCheck`, from the latest finished look. */
       checked: (): UpdateCheckState | undefined =>
@@ -900,31 +1069,41 @@ export const makeUpdateCheck = (config: UpdateConfig) =>
       /**
        * Downloads the release of `version`, the offer's, on the route,
        * ending in `ready`; `stale` when the offer is no longer `version`,
-       * this install doesn't update from the app, or the feed lists no file
-       * for this OS.  A second call while one runs, or once it is ready,
+       * this install doesn't take it so (`take`), or the feed lists no file
+       * for it.  With `take` a portable's `file`, it ends in `saved`.  A
+       * second call while one runs, or once its copy is down,
        * changes nothing.  A dry run answers the same and starts nothing.
        */
-      install: (version: string, dryRun = false): Effect.Effect<InstallStart> =>
+      install: (
+        version: string,
+        dryRun = false,
+        take: Take = "install",
+      ): Effect.Effect<InstallStart> =>
         Effect.suspend(() => {
-          const w = wanted();
+          const w = wanted(take);
           if (
-            how.code !== "from_app" ||
+            !takes().includes(take) ||
             offer() !== version ||
             w === undefined ||
             deps === undefined ||
             scope === undefined
           )
             return Effect.succeed("stale" as const);
-          if (phaseVersion === version && (running !== undefined || phase.phase === "ready"))
+          // The other way waits for this one's end or Stop.
+          if (phaseVersion === version && running !== undefined && taking !== take)
+            return Effect.succeed("stale" as const);
+          const down = take === "file" ? "saved" : "ready";
+          if (phaseVersion === version && (running !== undefined || phase.phase === down))
             return Effect.succeed("already" as const);
           if (dryRun) return Effect.succeed("started" as const);
           const d = deps;
+          taking = take;
           phaseVersion = version;
           phase = { phase: "downloading", done: 0, total: w.file.size };
           const mine = ++downloads;
           const ours = <A>(f: () => A) => Effect.sync(() => void (downloads === mine && f()));
           return Effect.forkIn(
-            download(version, w, d).pipe(Effect.ensuring(ours(() => (running = undefined)))),
+            download(version, w, d, take).pipe(Effect.ensuring(ours(() => (running = undefined)))),
             scope,
           ).pipe(
             Effect.tap((f) => ours(() => (running = f))),

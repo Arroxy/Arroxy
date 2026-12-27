@@ -628,6 +628,9 @@ export const AddW = writable(
 // some feed answered, a minute after any other; asked for during a look, it is
 // that look; on a route that is down it looks once that is up.  What it finds
 // comes on the queue's record, whose `updateLookedAt` then moves.
+// `switchToInstalled` and `newFile`: that version for Windows' portable
+// version, which takes no `update` (actions `switch_to_installed`,
+// `download_new_file`).
 export const QueueW = writable(
   {
     // Sleep when done: once the queue is done for now, the app on the
@@ -660,6 +663,8 @@ export const QueueW = writable(
     restoreEncoder: EncoderId,
     update: nullOr(OwnText),
     lookForUpdate: Yes,
+    switchToInstalled: OwnText,
+    newFile: OwnText,
     ...dismiss,
   },
 );

@@ -104,6 +104,8 @@ const things = [
   "logs",
   // A proxy found on the computer taken for a download that got no answer.
   "found_proxy",
+  // Windows' portable version was told to switch to the installed one.
+  "switch_to_installed",
 ] as const;
 type Thing = (typeof things)[number];
 
@@ -371,7 +373,13 @@ export const usesOf = (c: Call): ReadonlyArray<string> => {
   const found = did.some((i) => objOf(i["patch"])["ifAnswers"] !== undefined)
     ? ["found_proxy"]
     : [];
-  const features = [...chose, ...lined, ...reported, ...timing, ...reset, ...found];
+  const switched = did.some(
+    (i) =>
+      objOf(i["ref"])["_tag"] === "queue" && objOf(i["patch"])["switchToInstalled"] !== undefined,
+  )
+    ? ["switch_to_installed"]
+    : [];
+  const features = [...chose, ...lined, ...reported, ...timing, ...reset, ...found, ...switched];
   if (c.client === "cli") return ["used", "cli", ...features];
   if (c.client === "mcp") return ["used", "mcp", `agent.${agentOf(c.agent)}`, ...features];
   const window = c.client === "renderer" ? ["window"] : [];

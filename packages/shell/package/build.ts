@@ -34,6 +34,7 @@ import { APP_VERSION } from "@arroxy/contract/handshake";
 import { writeTools } from "../../../scripts/tools/shipped.ts";
 import { buildLauncher } from "../launcher/build.ts";
 import { bundle } from "./bundle.ts";
+import { listPortable } from "./feed.ts";
 import {
   configuration,
   RELEASE_FEED,
@@ -146,6 +147,8 @@ const make = async (flatpakSigning: ReadonlyArray<string>) => {
     process.stderr.write("build: NSIS couldn't open its output file; building again\n");
     files = await run();
   }
+  const portable = packages.find((p) => p.name === "portable");
+  if (portable !== undefined) await listPortable(out, portable.file);
   // The repo holds this build's Flatpaks alone, whatever an earlier build left in `out`.
   fs.rmSync(path.join(out, FLATPAK_REPO), { recursive: true, force: true });
   for (const p of packages) {

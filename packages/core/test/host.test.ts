@@ -1,4 +1,5 @@
 import { execFileSync, spawnSync } from "node:child_process";
+import { registryLines } from "@arroxy/os/registry";
 import { placeNames } from "@arroxy/contract/base";
 import * as fs from "node:fs";
 import * as http from "node:http";
@@ -26,7 +27,6 @@ import {
   folderWatch,
   watchFolders,
   homesOf,
-  registryLines,
   lettersLook,
   makeHost,
   type Mount,

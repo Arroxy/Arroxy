@@ -47,7 +47,10 @@
       "quitTitle": "Quit Arroxy?",
       "quit": "Quit",
       "restartTitle": "Restart Arroxy to update?",
-      "restart": "Restart"
+      "restart": "Restart",
+      "installTitle": "Install Arroxy now?",
+      "notInstalledTitle": "Arroxy wasn't installed",
+      "notInstalled": "The installer didn't finish, or Windows stopped it. This is still the portable version, with your settings, sign-ins and downloads."
     },
     "question": {
       "restart": "Restart",
@@ -191,9 +194,9 @@
     "choice_retired": "“{choice}” is no longer honored",
     "entry_removed": "Its task was removed without a result",
     "left_out_of_export": "Left out of a portable export: it can't exist without {path}",
-    "updated": "Arroxy {version} is installed",
+    "updated": "You now have Arroxy {version}",
     "welcome": "This device hasn't finished first start",
-    "updated_asks": "Arroxy {version} is installed. What you had in your earlier Arroxy hasn't come over: choose what comes over, or start fresh",
+    "updated_asks": "You now have Arroxy {version}. What you had in your earlier Arroxy hasn't come over: choose what comes over, or start fresh",
     "old_data_asks": "Arroxy can now bring over more from your earlier Arroxy: choose what comes over, or leave it behind",
     "failed_before": "It failed in your earlier Arroxy",
     "aurora_back": "Aurora is back: the moving sky from your earlier Arroxy is your theme again",
@@ -490,6 +493,9 @@
     "update": "Download the update",
     "cancel_update": "Stop downloading the update",
     "restart_to_update": "Restart to update",
+    "restart_to_install": "Restart to install",
+    "switch_to_installed": "Switch to the installed version",
+    "download_new_file": "Download the new file",
     "download": "Download",
     "download_item": "Download this item",
     "download_item_paused": "Add this item without starting",
@@ -2349,7 +2355,8 @@
       "updateRun": "{intro, select, no {} other {Version {version} is out. }}To update, run this in a terminal on the computer Arroxy runs on:",
       "updateMove": "{intro, select, no {} other {Version {version} is out. }}To update, move Arroxy to the Applications folder on the computer Arroxy runs on, then open it from there.",
       "updateDownload": "{intro, select, no {} other {Version {version} is out. }}To update, download it from {link}",
-      "updateOther": "{intro, select, no {} other {Version {version} is out. }}{how}"
+      "updateOther": "{intro, select, no {} other {Version {version} is out. }}{how}",
+      "updatePortable": "{state, select, downloading {Version {version} is downloading.} ready {Version {version} is downloaded. Restart Arroxy in its window to install it.} saved {Arroxy {version} is in the Downloads folder of the computer Arroxy runs on. Open it there, then delete the old file.} other {{intro, select, no {} other {Version {version} is out. }}The portable version doesn't update itself. Switch to the installed version, or download the new file.}}"
     },
     "follow": {
       "stateCount": "{count} {state}",

@@ -333,13 +333,35 @@
   "update": {
     "label": "Update",
     "how": "How to update",
+    "portable": "Arroxy {version} is available. The portable version doesn't update itself.",
+    "saved": "Arroxy {version} is in your Downloads folder. Open it, then delete the old file.",
+    "savedThere": "Arroxy {version} is in the Downloads folder of the computer Arroxy runs on. Open it there, then delete the old file.",
+    "install": {
+      "title": "Install Arroxy on this computer?",
+      "titleThere": "Install Arroxy on the computer it runs on?",
+      "body": "Arroxy is then installed like your other apps, and you can delete the portable file.",
+      "list": "The installed version:",
+      "updates": "Updates itself",
+      "menu": "Is in the Start menu",
+      "agents": "Can be used by your AI agents",
+      "command": "Has the arroxy command for the terminal",
+      "stays": "Your settings, sign-ins and downloads stay.",
+      "unfinished": "Unfinished downloads go on afterwards.",
+      "yes": "Install Arroxy"
+    },
     "brings": "What's new in {version}",
     "changelog": "Full changelog",
     "item": {
       "offered": "Update to {version}",
       "downloading": "Updating · {percent}",
       "ready": "{version} is ready",
+      "saved": "{version} is ready",
       "failed": "Update failed"
+    },
+    "portableItem": {
+      "offered": "{version} is available",
+      "downloading": "Downloading · {percent}",
+      "failed": "Download failed"
     }
   },
   "sleep": {
@@ -547,7 +569,9 @@
     "atSource": "{action}.",
     "notSaved": "Not saved: {reason}",
     "restartHere": "Restart to update in the desktop app, on the computer Arroxy runs on.",
+    "installHere": "Restart to install in the desktop app, on the computer Arroxy runs on.",
     "notUpdated": "Arroxy didn't restart to update: {reason}",
+    "notInstalled": "Arroxy didn't restart to install: {reason}",
     "revealHere": "Files open from the desktop app on the computer Arroxy runs on.",
     "notThere": "{path} isn't there anymore.",
     "cantShow": "Arroxy doesn't open {path}: it isn't a folder on this computer.",
@@ -1699,6 +1723,7 @@
       "offered": "Version {version} is out.",
       "downloading": "Downloading version {version}…",
       "ready": "Version {version} is downloaded.",
+      "portable": "The portable Arroxy doesn't update itself. The installed one does.",
       "steps": "Version {version} is out. To update:",
       "move": "Move Arroxy to the Applications folder on the computer Arroxy runs on, then open it from there to update.",
       "command": "Run this in a terminal on the computer Arroxy runs on:",

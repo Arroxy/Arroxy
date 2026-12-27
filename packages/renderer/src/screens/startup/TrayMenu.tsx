@@ -21,7 +21,7 @@ export function TrayMenu({ c }: { c?: Connection }) {
   const line = useQueueLine();
   const queueActions = [
     ["pause_downloads", "resume_downloads"],
-    ["update", "restart_to_update"],
+    ["update", "restart_to_update", "restart_to_install"],
   ].flatMap((codes) => s.queue.actions.find((a) => codes.includes(a.code)) ?? []);
   const item = (text: string, opts: { hint?: ReactNode; off?: boolean } = {}) => (
     <div

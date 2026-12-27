@@ -712,18 +712,24 @@ const publishCheck = async (argv: ReadonlyArray<string>) => {
  * What keeps the files `feeds` (name to text) from serving updates from
  * the feed alone: each file a feed file names (`url:`, `path:`) must be a
  * bare name among `files`, so it resolves beside the feed file, on the
- * feed's own host, whatever happens to the release's.
+ * feed's own host, whatever happens to the release's.  The portable file
+ * among them must be listed, or the portable version could offer its new
+ * file to no one.
  */
 export const feedProblems = (
   feeds: ReadonlyMap<string, string>,
   files: ReadonlySet<string>,
-): ReadonlyArray<string> =>
-  [...feeds].flatMap(([feed, text]) =>
+): ReadonlyArray<string> => [
+  ...[...feeds].flatMap(([feed, text]) =>
     [...text.matchAll(/^[\s-]*(?:url|path):\s*['"]?([^'"\s]+)/gm)]
       .map((m) => m[1] ?? "")
       .filter((name) => name.includes("/") || !files.has(name))
       .map((name) => `${feed} names ${name}, which isn't a file beside it on the feed`),
-  );
+  ),
+  ...PACKAGES.filter((p) => p.name === "portable" && files.has(p.file))
+    .filter((p) => ![...feeds.values()].some((t) => filesListed(t).some((f) => f.name === p.file)))
+    .map((p) => `no feed file lists ${p.file}`),
+];
 
 /**
  * What keeps old Arroxy from being stranded by the release: its updater (0.7.4
@@ -779,7 +785,8 @@ export const oldArroxyProblems = (
 const OLD_ARROXY_FEEDS = ["latest.yml", "latest-linux.yml", "latest-mac.yml"];
 
 /**
- * The entries of a feed's `files:` list, each with the `sha512` and `size`
+ * The entries of a feed's `files:` list and of its `portable:` one
+ * (packages/shell/package/feed.ts), each with the `sha512` and `size`
  * it gives, in whatever order its fields come.
  */
 export const filesListed = (
@@ -789,7 +796,7 @@ export const filesListed = (
   let inFiles = false;
   for (const line of text.split(/\r?\n/)) {
     if (/^\S/.test(line)) {
-      inFiles = /^files:\s*$/.test(line);
+      inFiles = /^(files|portable):\s*$/.test(line);
       continue;
     }
     if (!inFiles) continue;

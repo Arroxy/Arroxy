@@ -636,18 +636,25 @@ export const shownInTerminal = (
  * Applications there, else the download link.  `kind`
  * is the catalog the offer's `how` is in: the queue's or the hello's.
  * `intro: false` leaves out the sentence that says the version is out, for
- * lines under a notice that says so.
+ * lines under a notice that says so.  `portable`: of Windows' portable
+ * version, which never updates itself: where its two ways stand, which are
+ * the queue's actions, shown with their commands.
  */
 export const updateLines = (
   u: Obj,
   kind: Extract<CodeKind, "update_how" | "handshake_update_how">,
   w: Words,
   intro = true,
+  portable = false,
 ): ReadonlyArray<string> => {
   const how = u["how"] as Coded;
   const p = (how.params ?? {}) as Obj;
   const version = String(u["version"]);
   const shown = intro ? "yes" : "no";
+  if (portable)
+    return [
+      say("report.updatePortable", { version, intro: shown, state: String(u["state"] ?? "") }),
+    ];
   if (how.code === "steps" && typeof p["command"] === "string")
     return [
       say(p["quit"] === true ? "report.updateQuitRun" : "report.updateRun", {

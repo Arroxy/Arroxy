@@ -170,6 +170,18 @@
       "restart": {
         "text": "Restart",
         "note": "Button of the Restart Arroxy to update? box that restarts the app anyway and installs the update."
+      },
+      "installTitle": {
+        "text": "Install Arroxy now?",
+        "note": "Title of the question box shown after the person chose Restart to install in Windows' portable version, when restarting would cut something short, such as a download in progress. Its detail lists what. Windows' portable version is one file that runs without being installed; it never updates itself, and the text must not read as if it did."
+      },
+      "notInstalledTitle": {
+        "text": "Arroxy wasn't installed",
+        "note": "Title of a box shown when Arroxy opens again after its installer failed. The person had chosen to switch from Windows' portable version to the installed one."
+      },
+      "notInstalled": {
+        "text": "The installer didn't finish, or Windows stopped it. This is still the portable version, with your settings, sign-ins and downloads.",
+        "note": "Text of that box: why, and that nothing is lost. Windows' portable version is one file that runs without being installed; it never updates itself, and the text must not read as if it did."
       }
     },
     "question": {
@@ -699,15 +711,15 @@
       "note": "Notice that a profile was left out of an export meant to be moved to another computer, because it depends on a local path. {path} is that path."
     },
     "updated": {
-      "text": "Arroxy {version} is installed",
-      "note": "Notice after an update that the new version is installed. {version} is the version number."
+      "text": "You now have Arroxy {version}",
+      "note": "Notice when a newer Arroxy than before runs for the first time: after an update, or when the person opened the newer portable file, which is not installed. So it never says that it was installed. {version} is the version number."
     },
     "welcome": {
       "text": "This device hasn't finished first start",
       "note": "Notice on a device that is still going through the first-start steps. It lists the steps and has no other use for a person to read."
     },
     "updated_asks": {
-      "text": "Arroxy {version} is installed. What you had in your earlier Arroxy hasn't come over: choose what comes over, or start fresh",
+      "text": "You now have Arroxy {version}. What you had in your earlier Arroxy hasn't come over: choose what comes over, or start fresh",
       "note": "Notice after an update from the earlier Arroxy, while the question of what comes over is unanswered. {version} is the version number. Ends with no full stop, like the other notices."
     },
     "old_data_asks": {
@@ -1845,6 +1857,18 @@
     "restart_to_update": {
       "text": "Restart to update",
       "note": "Button shown once an update has downloaded; closes and reopens Arroxy to install it."
+    },
+    "restart_to_install": {
+      "text": "Restart to install",
+      "note": "Button shown in Windows' portable version once the installer of the installed version has downloaded; closes Arroxy, runs the installer and opens the installed Arroxy. Windows' portable version is one file that runs without being installed; it never updates itself, and the text must not read as if it did."
+    },
+    "switch_to_installed": {
+      "text": "Switch to the installed version",
+      "note": "Button in Windows' portable version when a newer Arroxy is out: installs that release as an ordinary app, which updates itself from then on. A window that explains it follows. Windows' portable version is one file that runs without being installed; it never updates itself, and the text must not read as if it did."
+    },
+    "download_new_file": {
+      "text": "Download the new file",
+      "note": "Button beside Switch to the installed version: downloads the new portable file into the Downloads folder, for the person to open in place of the old one. Windows' portable version is one file that runs without being installed; it never updates itself, and the text must not read as if it did."
     },
     "download": {
       "text": "Download",
@@ -8013,6 +8037,10 @@
       "updateOther": {
         "text": "{intro, select, no {} other {Version {version} is out. }}{how}",
         "note": "Update offer on the command line whose steps the core words itself. {version} is the new version number, {how} the steps already in the user's language. {intro} is no when a notice above already says the version is out, so the first sentence is left out, and yes otherwise."
+      },
+      "updatePortable": {
+        "text": "{state, select, downloading {Version {version} is downloading.} ready {Version {version} is downloaded. Restart Arroxy in its window to install it.} saved {Arroxy {version} is in the Downloads folder of the computer Arroxy runs on. Open it there, then delete the old file.} other {{intro, select, no {} other {Version {version} is out. }}The portable version doesn't update itself. Switch to the installed version, or download the new file.}}",
+        "note": "Update offer on the command line of Windows' portable version, which is one file that runs without being installed and never updates itself; the text must not read as if it did. {state} says where it stands: downloading; ready, once the installer of the installed version is downloaded; saved, once the new portable file is in the Downloads folder; anything else, that it is only offered; the two commands that take it are listed further down. {version} is the new version number. {intro} is no when a notice above already says the version is out, so that sentence is left out, and yes otherwise."
       }
     },
     "follow": {

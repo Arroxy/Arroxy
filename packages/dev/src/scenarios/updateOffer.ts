@@ -78,6 +78,14 @@ export const updateMove = offering(
   "that a Mac app still on its disk image takes once moved into Applications",
   "mac_not_moved",
 );
+/**
+ * Windows' portable version, on any OS: the switch to the installed one, or
+ * the new file, which lands in this computer's own Downloads folder.
+ */
+export const updatePortable = offering(
+  "which Windows' portable version never installs over itself",
+  "portable",
+);
 /** Scoop's install: the command that updates it. */
 export const updateCommand = offering("that Scoop's install takes by Scoop's command", "scoop");
 /**

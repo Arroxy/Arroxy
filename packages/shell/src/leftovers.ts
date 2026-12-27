@@ -3,7 +3,8 @@
 // the app at each start into its own folder in TEMP, `ns<random>.tmp\app`,
 // and deletes that folder once the app's main process ends; the files a
 // process of the app still maps then stay (the binary and the GPU's DLLs),
-// about 200 MB a start. So each start removes what earlier ones left.
+// about 200 MB a start. So each start removes what earlier ones left, and
+// so does the installed app's, after which the portable may be deleted.
 
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -21,20 +22,25 @@ const LAUNCHERS = /^(app-.*|7z-out)$/i;
 const STARTING_MS = 10 * 60_000;
 
 /**
- * Removes the copies of the app that earlier starts of the portable left
- * beside the one `exe`, this start's binary, runs from: when `exe` runs
- * from a launcher's `<TEMP>\ns*.tmp\app`, every other `ns*.tmp` there
- * whose launcher isn't still starting (at `now`) and whose `app` holds a
- * binary of `exe`'s name that no process runs. Does nothing for a binary
- * anywhere else.  A copy a process that has just ended still holds is
- * removed once it has let go: `fs.promises.rm` retries that refusal, which
- * Node 24's `fs.rmSync` on Windows doesn't whatever its `maxRetries`.
+ * Removes the copies of the app that earlier starts of the portable left:
+ * where `exe`, this start's binary, runs from a launcher's
+ * `<TEMP>\ns*.tmp\app`, beside its own; for the installed app, in `temp`.
+ * Those are every other `ns*.tmp` there whose launcher isn't still starting
+ * (at `now`) and whose `app` holds a binary of `exe`'s name that no process
+ * runs. Does nothing for a binary anywhere else without `temp`.  A copy a
+ * process that has just ended still holds is removed once it has let go:
+ * `fs.promises.rm` retries that refusal, which Node 24's `fs.rmSync` on
+ * Windows doesn't whatever its `maxRetries`.
  */
-export const sweepLeftovers = async (exe: string, now = Date.now()): Promise<void> => {
+export const sweepLeftovers = async (
+  exe: string,
+  { temp: given, now = Date.now() }: { readonly temp?: string; readonly now?: number } = {},
+): Promise<void> => {
   const app = path.dirname(exe);
   const own = path.dirname(app);
-  if (path.basename(app).toLowerCase() !== "app" || !LAUNCHER.test(path.basename(own))) return;
-  const temp = path.dirname(own);
+  const launched = path.basename(app).toLowerCase() === "app" && LAUNCHER.test(path.basename(own));
+  const temp = launched ? path.dirname(own) : given;
+  if (temp === undefined) return;
   let names: ReadonlyArray<string>;
   try {
     names = fs.readdirSync(temp);
@@ -42,7 +48,8 @@ export const sweepLeftovers = async (exe: string, now = Date.now()): Promise<voi
     return;
   }
   for (const name of names) {
-    if (!LAUNCHER.test(name) || name.toLowerCase() === path.basename(own).toLowerCase()) continue;
+    if (!LAUNCHER.test(name)) continue;
+    if (launched && name.toLowerCase() === path.basename(own).toLowerCase()) continue;
     const folder = path.join(temp, name);
     try {
       if (

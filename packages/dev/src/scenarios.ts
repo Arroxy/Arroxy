@@ -81,6 +81,7 @@ import {
   updateCommand,
   updateMove,
   updateOffer,
+  updatePortable,
   updateUnanswered,
 } from "./scenarios/updateOffer.ts";
 import {
@@ -183,6 +184,7 @@ export const scenarios: Readonly<Record<string, Scenario>> = {
   "usage-reports-told": usageReportsTold,
   "update-move": updateMove,
   "update-command": updateCommand,
+  "update-portable": updatePortable,
   readme: readmeShots,
   "readme-asks": readmeAsks,
 };
@@ -279,6 +281,7 @@ export const areas: ReadonlyArray<readonly [area: string, names: ReadonlyArray<s
       "old-downloads",
       "update-move",
       "update-command",
+      "update-portable",
     ],
   ],
   [

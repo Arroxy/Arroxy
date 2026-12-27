@@ -1692,9 +1692,14 @@ const setup = Effect.gen(function* () {
       redact: (v) => redact(v, path.join(dir, "home")),
       update: () => update.found,
       updateState: () => update.state,
-      installUpdate: (version, dryRun) =>
+      get portable() {
+        return update.found?.portable !== undefined;
+      },
+      installUpdate: (version, dryRun, take) =>
         Effect.sync(() => {
-          update.asked.push(dryRun ? `dry run ${version}` : version);
+          update.asked.push(
+            dryRun ? `dry run ${version}` : take === "file" ? `file ${version}` : version,
+          );
           return update.found?.version === version ? "started" : "stale";
         }),
       cancelUpdate: Effect.sync(() => void update.asked.push(null)),
@@ -3427,7 +3432,7 @@ it.effect(
         {
           id: "updated:0.0.0",
           code: "updated",
-          message: "Arroxy 0.0.0 is installed",
+          message: "You now have Arroxy 0.0.0",
           actions: [
             {
               code: "release_notes",
@@ -3719,7 +3724,7 @@ it.effect(
         {
           code: "updated",
           params: { version: "0.0.0" },
-          message: "Arroxy 0.0.0 is installed",
+          message: "You now have Arroxy 0.0.0",
           at: "1970-01-01T00:00:01.000000Z",
         },
       ]);
@@ -22957,6 +22962,69 @@ it.effect(
           },
         },
         fromPhone: [],
+      });
+    }),
+);
+
+// The portable version never updates itself, so nothing may read as if it
+// did, and no plain update, as an older client's, installs unasked.
+it.effect(
+  "the portable version offers the switch to the installed version and its new file, never an update, and takes no plain one; with the installer or the file down, the other way stays open",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const get = () => h.call("get", { ref: { _tag: "queue" } });
+      const taken = new Set([
+        "update",
+        "switch_to_installed",
+        "download_new_file",
+        "cancel_update",
+        "restart_to_update",
+        "restart_to_install",
+        "show_folder",
+      ]);
+      const offers = (q: Rec) =>
+        (q["actions"] as ReadonlyArray<Rec>).filter((a) => taken.has(a["code"]));
+      const codes = (q: Rec) => offers(q).map((a) => a["code"]);
+      const edit = (patch: Rec) =>
+        Effect.map(
+          h.call("edit", { batch: [{ ref: { _tag: "queue" }, patch }] }),
+          (r) => (r["results"] as ReadonlyArray<Rec>)[0]!["outcome"],
+        );
+      const how = { code: "steps", params: { link: "https://d" } } as const;
+      h.update.found = { version: "1.4.0", how, portable: ["install", "file"] };
+      const offered = yield* get();
+      const sent: Array<unknown> = [];
+      for (const a of offers(offered)) sent.push(yield* edit((a["call"] as Rec)["batch"][0].patch));
+      const plain = yield* edit({ update: "1.4.0" });
+      h.update.state = { phase: "ready", file: "C:\\d\\Setup.exe", size: 1, sha512: "x" };
+      const ready = yield* get();
+      h.update.state = { phase: "saved", file: "C:\\Users\\a\\Downloads\\Arroxy-1.4.0.exe" };
+      const saved = yield* get();
+      // Any other install takes neither.
+      h.update.found = { version: "1.4.0", how: { code: "from_app" } };
+      const elsewhere = [
+        yield* edit({ switchToInstalled: "1.4.0" }),
+        yield* edit({ newFile: "1.4.0" }),
+      ];
+      expect({
+        portable: offered["portable"],
+        offered: codes(offered),
+        sent,
+        plain,
+        asked: h.update.asked,
+        ready: codes(ready),
+        saved: codes(saved),
+        elsewhere,
+      }).toEqual({
+        portable: true,
+        offered: ["switch_to_installed", "download_new_file"],
+        sent: ["changed", "changed"],
+        plain: "refused",
+        asked: ["1.4.0", "file 1.4.0"],
+        ready: ["restart_to_install", "download_new_file"],
+        saved: ["show_folder", "switch_to_installed"],
+        elsewhere: ["refused", "refused"],
       });
     }),
 );

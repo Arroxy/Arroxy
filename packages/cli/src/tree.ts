@@ -74,6 +74,7 @@ import {
   reportWrite,
   showExamples,
   sizeText,
+  actionText,
   updateLines,
 } from "./report.ts";
 import { language, say, wordsFor } from "./say.ts";
@@ -1133,12 +1134,28 @@ const reportLook = (ref: Obj, answer: unknown, lookedBefore: unknown) =>
       // As while the route is down.
       const now = (yield* core.call("get", { ref })) as Obj;
       yield* emit("status", { code: "looking_for_update" }, () =>
-        [say("follow.stillGoing"), ...updateStands(now, w)].join("\n"),
+        [say("follow.stillGoing"), ...found(now, w)].join("\n"),
       );
       return yield* new Exit({ code: exitCodes.timedOut });
     }
-    yield* emit("record", got.value, () => updateStands(got.value, w).join("\n"));
+    yield* emit("record", got.value, () => found(got.value, w).join("\n"));
   });
+
+// What a look found, from the queue's record `r`: how it stands on updates
+// and, on the portable version, the commands of its two ways to a newer
+// Arroxy, which `queue show` lists with the queue's other actions.
+const found = (r: Obj, w: Wording): ReadonlyArray<string> => {
+  const ways = r["portable"] === true ? ["switch_to_installed", "download_new_file"] : [];
+  return [
+    ...updateStands(r, w),
+    ...((r["actions"] ?? []) as ReadonlyArray<Obj>)
+      .filter((a) => ways.includes(String(a["code"])))
+      .map((a) => {
+        const verb = String(a["code"]).replaceAll("_", "-");
+        return `  ${actionText(w, a, commandLine(["arroxy", "queue", verb]))}`;
+      }),
+  ];
+};
 
 // How the queue's record `r` stands on updates: the one the core offers and
 // how to take it, or, while none is offered, what the core's last look at the
@@ -1147,7 +1164,7 @@ const reportLook = (ref: Obj, answer: unknown, lookedBefore: unknown) =>
 const updateStands = (r: Obj, w: Wording): ReadonlyArray<string> => {
   const update = r["update"] as Obj | undefined;
   if (update !== undefined) {
-    const [first, ...rest] = updateLines(update, "update_how", w);
+    const [first, ...rest] = updateLines(update, "update_how", w, true, r["portable"] === true);
     return [`update: ${first}`, ...rest];
   }
   const checked = r["updateCheck"];
@@ -3052,6 +3069,7 @@ const recordText = (
   // stands, says it is out, and the way to take it goes under that notice, so
   // the update is never said twice.
   const update = r["update"] as Obj | undefined;
+  const portable = r["portable"] === true;
   const noticed = ((r["notices"] as ReadonlyArray<Obj> | undefined) ?? []).some((notice) =>
     updateNotices.has(String(notice["code"])),
   );
@@ -3072,7 +3090,7 @@ const recordText = (
     if (toolOf(notice) === undefined) {
       lines.push(...noticeLines(w, notice).map((l) => `  ${l}`));
       if (updateNotices.has(String(notice["code"])) && update !== undefined)
-        lines.push(...updateLines(update, "update_how", w, false).map((l) => `    ${l}`));
+        lines.push(...updateLines(update, "update_how", w, false, portable).map((l) => `    ${l}`));
       // What the upgrade from old Arroxy brought over, under its notice.
       const imported = (notice["params"] as Obj | undefined)?.["imported"];
       if (typeof imported === "object" && imported !== null) {

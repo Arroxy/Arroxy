@@ -25,6 +25,7 @@ import {
 import electronUpdater from "electron-updater";
 import { WriteReport } from "@arroxy/contract/calls";
 import type { Read } from "@arroxy/contract/codec";
+import { APP_VERSION } from "@arroxy/contract/handshake";
 import { QueueRecord } from "@arroxy/contract/records";
 import { read } from "@arroxy/contract/decode";
 import { Cause, Effect, Exit, Schema } from "effect";
@@ -56,6 +57,13 @@ import { installOnceDrained, stopHeld } from "./drain.ts";
 import { askedMemory, ozoneOf } from "./hotkey.ts";
 import { openNotificationSettings } from "./notifications.ts";
 import { sweepLeftovers } from "./leftovers.ts";
+import {
+  givesWay,
+  installedArroxy,
+  NOT_INSTALLED,
+  open as openApp,
+  portableUpdater,
+} from "./portable.ts";
 import { live, servesAgain, type Started } from "./life.ts";
 import { answerDialogs } from "./dialogs.ts";
 import { displayThere } from "./display.ts";
@@ -69,6 +77,7 @@ import {
   type LoginItems,
   loginSwitchedOff,
   readStartupApproval,
+  startupOff,
 } from "./loginItem.ts";
 import { applyMenuEntry, dataDirs, dataHome } from "./menuEntry.ts";
 import { oldArroxyArgs } from "./oldArroxy.ts";
@@ -101,7 +110,7 @@ import { SESSION_MODULE, shutdownBlocker } from "./sessionBlock.ts";
 import { quitLosses } from "./stopLosses.ts";
 import { commandArgs, runCommand } from "./appImageCommand.ts";
 import { appImageUpdater, clearBeside, openAppImage } from "./appImageUpdater.ts";
-import { clearUpdaterCache, makeUpdater, type Updater } from "./updater.ts";
+import { clearUpdaterCache, makeUpdater, type Updater, WHOLE_INSTALL } from "./updater.ts";
 import {
   answerMembers,
   answerRenderer,
@@ -219,6 +228,9 @@ app.setName(PRODUCT_NAME);
 if (process.platform === "win32") app.setAppUserModelId(APP_ID);
 // The AppImage file this app runs from, if it does.
 const appImage = appImageFile(process.env, process.execPath);
+// Windows' portable file, which the person started (portable.ts).
+const own = thisInstall();
+const portable = own.kind === "portable" ? own.file : undefined;
 // Before Electron loads its libnotify, at the first notification.
 if (appImage !== undefined) preferSystemLibnotify();
 // Chromium downloads a spelling dictionary for the system's language from
@@ -247,6 +259,9 @@ let browser: Explore | undefined;
 let quitting = false;
 // A Quit that ends in the installer: the app stays up until it runs.
 let installing = false;
+// An answer that never comes.  Held here for good: Electron refuses a
+// renderer's call once the promise it waits for is garbage-collected.
+const unanswered = new Promise<never>(() => {});
 // The device's Close to tray, as its record says.
 let closeToTray = true;
 // Listening from the start: Chromium may answer before the app is ready.
@@ -386,7 +401,8 @@ const quit = async (ask = true, install = false) => {
   const stopped = await stopCore();
   stopping = false;
   // With no session, as when a boot failed while Quit asked, none ends the app.
-  if (Exit.isFailure(stopped) || (!install && coreCall === undefined)) return app.exit(0);
+  if (Exit.isFailure(stopped) || (!install && coreCall === undefined))
+    return install ? notUpdated() : app.exit(0);
   if (!install) return;
   // `stop` answers once the drain has begun: the installer waits for the
   // daemon to let go of the data folder, so nothing runs on the binary it replaces.
@@ -403,7 +419,7 @@ const quit = async (ask = true, install = false) => {
   if (ran !== true) {
     if (ran === false)
       console.error("The update wasn't installed: the daemon didn't let go of the data folder");
-    return app.exit(0);
+    return notUpdated();
   }
   // A started installer ends the app, so past here none started and the
   // daemon is gone.
@@ -414,6 +430,19 @@ const quit = async (ask = true, install = false) => {
   const args = process.argv.slice(1).filter((a) => a !== HIDDEN);
   if (appImage !== undefined) openAppImage(appImage, args);
   else if (process.platform === "darwin") app.relaunch({ args });
+  return notUpdated();
+};
+
+// Ends an app whose Quit for an update installed nothing.  No install
+// touches the portable's own file: it opens again and says so, rather than
+// be gone without a word.
+const notUpdated = async () => {
+  if (portable !== undefined) {
+    const args = process.argv.slice(1).filter((a) => a !== HIDDEN && a !== NOT_INSTALLED);
+    await openApp(portable, [...args, NOT_INSTALLED]).catch((e: unknown) =>
+      console.error("The portable couldn't be opened again:", e),
+    );
+  }
   app.exit(0);
 };
 
@@ -439,7 +468,13 @@ const quitAnyway = async (forUpdate: boolean) => {
   if (lost.length === 0) return true;
   const { response } = await dialog.showMessageBox({
     type: "question",
-    message: say(forUpdate ? "dialog.restartTitle" : "dialog.quitTitle"),
+    message: say(
+      !forUpdate
+        ? "dialog.quitTitle"
+        : portable === undefined
+          ? "dialog.restartTitle"
+          : "dialog.installTitle",
+    ),
     detail: lost.join("\n"),
     buttons: [say(forUpdate ? "dialog.restart" : "dialog.quit"), say("dialog.cancel")],
     defaultId: 0,
@@ -501,8 +536,12 @@ const assets = fileURLToPath(new URL("../assets/", import.meta.url));
 const appIcon = path.join(assets, "icon.png");
 
 // Start at login as the core's setting says, wherever a login can start
-// this app again (loginItem.ts).
+// this app again (loginItem.ts).  Unless the setting was just turned on, an
+// item the user switched off in the system stays off: on Windows one that is
+// already right is left alone, and one written anew, as when the installed
+// app takes the portable's place, is written as switched off.
 let loginOn: boolean | undefined;
+let loginChanges = 0;
 const thisLoginItem = () =>
   loginItem({
     packaged: app.isPackaged,
@@ -515,16 +554,24 @@ const loginItems: LoginItems = {
   get: (of) => app.getLoginItemSettings(of),
   set: (s) => app.setLoginItemSettings(s),
 };
-const applyStartAtLogin = (on: boolean) => {
+const applyStartAtLogin = async (on: boolean) => {
   const turnedOn = on && loginOn === false;
   loginOn = on;
+  const change = ++loginChanges;
   const item = thisLoginItem();
   if (item._tag === "autostart")
     linuxAutostart(configHome(process.env, os.homedir()), on ? item.exec : undefined, {
       turnedOn,
       written: path.join(app.getPath("userData"), "login-entry"),
     });
-  else if (item._tag === "item") applyLoginItem(item, on, turnedOn, loginItems);
+  else if (item._tag === "item") {
+    const off =
+      on &&
+      !turnedOn &&
+      startupOff(await readStartupApproval(process.platform, process.env["SystemRoot"]));
+    // A later change, made while Windows was asked, has the last word.
+    if (change === loginChanges) applyLoginItem(item, on, turnedOn, loginItems, off);
+  }
   tellRenderer(window, "arroxy:login-applied", undefined);
 };
 
@@ -638,15 +685,26 @@ let cacheCleared: Promise<void> = Promise.resolve();
 // app's start: nothing about updates can keep the app from starting.
 let updater: Updater | undefined;
 const ownUpdater = () =>
-  appImage === undefined ? electronUpdater.autoUpdater : appImageUpdater(appImage);
+  appImage !== undefined
+    ? appImageUpdater(appImage)
+    : portable !== undefined
+      ? portableUpdater(APP_VERSION, () => app.exit(0))
+      : electronUpdater.autoUpdater;
 const updaterNow = () =>
-  (updater ??= makeUpdater(ownUpdater(), {
-    latest: () => typedQueue,
-    onRecord: (f) => (queueWatchers.add(f), () => void queueWatchers.delete(f)),
-    read: async () => read(QueueRecord, await (await ownCall())("get", { ref: { _tag: "queue" } })),
-    send: async ({ _tag, ...payload }) =>
-      read(WriteReport, await (await ownCall())(String(_tag), payload)),
-  }));
+  (updater ??= makeUpdater(
+    ownUpdater(),
+    {
+      latest: () => typedQueue,
+      onRecord: (f) => (queueWatchers.add(f), () => void queueWatchers.delete(f)),
+      read: async () =>
+        read(QueueRecord, await (await ownCall())("get", { ref: { _tag: "queue" } })),
+      send: async ({ _tag, ...payload }) =>
+        read(WriteReport, await (await ownCall())(String(_tag), payload)),
+    },
+    undefined,
+    undefined,
+    portable === undefined ? undefined : WHOLE_INSTALL,
+  ));
 // Install, from the window or the tray's Restart to update: the core's
 // copy goes to the updater, then Quit installs it.  Declined at Quit's
 // question, the update stays downloaded for the next Install.
@@ -757,6 +815,7 @@ const session = Effect.scoped(
       const d = record as unknown as DeviceSeen;
       const prefs = devicePrefs(d);
       if (speak(prefs.language, app.getPreferredSystemLanguages())) spoke();
+      tellNotInstalled();
       closeToTray = prefs.closeToTray;
       followLook?.(prefs);
       void watch.use(prefs.clipboardWatch);
@@ -771,7 +830,9 @@ const session = Effect.scoped(
     for (const w of browser?.watches ?? []) yield* follow(s, w.of, w.f);
     yield* follow(s, { _tag: "setting", key: "start_at_login" }, (r) => {
       const v = (r["spec"] as { readonly value?: unknown } | undefined)?.value ?? r["shipped"];
-      applyStartAtLogin(v === true);
+      applyStartAtLogin(v === true).catch((e: unknown) =>
+        console.error("Start at login couldn't be set:", e),
+      );
     });
     yield* follow(s, { _tag: "setting", key: "app_menu_entry" }, (r) => {
       const v = (r["spec"] as { readonly value?: unknown } | undefined)?.value ?? r["shipped"];
@@ -889,9 +950,41 @@ const spoke = () => {
   shown?.spoke();
 };
 
+// A switch to the installed version that installed nothing ended the app, so
+// the start after it says so, once it knows the person's language.
+let notInstalled = process.argv.includes(NOT_INSTALLED);
+const tellNotInstalled = () => {
+  if (!notInstalled) return;
+  notInstalled = false;
+  const box: MessageBoxOptions = {
+    type: "warning",
+    message: say("dialog.notInstalledTitle"),
+    detail: say("dialog.notInstalled"),
+  };
+  void (window === undefined ? dialog.showMessageBox(box) : dialog.showMessageBox(window, box));
+};
+
+// Whether the installed Arroxy opened in this portable's place (portable.ts).
+// Never on a data folder of a test's own, which no installed app opens.
+const gaveWay = async () => {
+  if (portable === undefined || notInstalled || !isUserDataFolder(dataFolder)) return false;
+  const installed = await installedArroxy();
+  if (installed === undefined || !givesWay(installed, APP_VERSION)) return false;
+  if (path.relative(installed.exe, process.execPath) === "") return false;
+  return openApp(installed.exe, process.argv.slice(1)).then(
+    () => true,
+    (e: unknown) => {
+      console.error("The installed Arroxy couldn't be opened:", e);
+      return false;
+    },
+  );
+};
+
 const main = async () => {
   // The portable's earlier starts' copies of the app, beside this one's.
   if (process.platform === "win32") await sweepLeftovers(process.execPath);
+  // Before this app starts a core or writes anything.
+  if (await gaveWay()) return app.exit(0);
   // Before the single-instance lock, so a newer app stops an older one.
   // A drain at launch, such as a Quit moments ago, is waited out; any later
   // one is a client's stop.  A Quit meanwhile waits for it (startQuit.ts).
@@ -967,7 +1060,7 @@ const main = async () => {
   // Once an update installs, the window never hears that no core is left,
   // which would tell the user to start Arroxy again under the installer.
   serveRenderer(rendererFolder, dataFolder, () =>
-    installing ? new Promise(() => {}) : Effect.runPromise(loopbackEndpoint(dataFolder, "shell")),
+    installing ? unanswered : Effect.runPromise(loopbackEndpoint(dataFolder, "shell")),
   );
   const tray = presence({
     xwayland: await xwayland,
@@ -1046,6 +1139,8 @@ const main = async () => {
     node: process.versions.node,
   }));
   answerRenderer("arroxy:no-graphics", noGraphics);
+  // Only now, as the portable this app was just installed from has ended.
+  if (own.kind === "installer") void sweepLeftovers(process.execPath, { temp: os.tmpdir() });
   opens = true;
   if (asked && !quitting) show();
   if (!(await startsHidden) || !hasTray) show();

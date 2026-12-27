@@ -43,7 +43,7 @@ test("after an earlier Arroxy, What's new asks in place of Dismiss, above an emp
   // The scenario's old settings (dev/src/scenarios/upgrade.ts): a proxy and
   // a speed limit, a download folder, and profiles such as “Lectures”.
   const notice = p
-    .getByText(/^Arroxy .+ is installed(\.|$)/)
+    .getByText(/^You now have Arroxy .+(\.|$)/)
     .locator("xpath=ancestor::*[.//button][1]");
   await expect(notice.getByRole("button", { name: "Start fresh" })).toBeVisible();
   // The core's own words, which `queue show` says too.

@@ -6,7 +6,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import {
   applyLoginItem,
   autostartFile,
@@ -306,6 +306,27 @@ it("a Mac's start at login goes through its launch agent alone, in place of the 
     turnedOn: { agent: "enabled" },
     off: {},
   });
+});
+
+// The installed Arroxy takes the portable's place with a path of its own, so
+// Windows has no item for it yet, only the name the person switched off.
+it("start at login written anew on Windows, as by the installed Arroxy in the portable's place, stays switched off where the person switched it off, and comes on once they turn the setting on", () => {
+  const item = loginItem({
+    ...installed,
+    platform: "win32",
+    execPath: "C:\\Arroxy\\Arroxy.exe",
+  });
+  if (item._tag !== "item") throw new Error("no login item");
+  const written = (turnedOn: boolean, off: boolean) => {
+    const set = vi.fn<LoginItems["set"]>();
+    applyLoginItem(item, true, turnedOn, { get: () => ({ openAtLogin: false }), set }, off);
+    return set.mock.calls.map(([s]) => [s.openAtLogin, s.enabled ?? true]);
+  };
+  expect({
+    off: written(false, true),
+    on: written(false, false),
+    turnedOn: written(true, true),
+  }).toEqual({ off: [[true, false]], on: [[true, true]], turnedOn: [[true, true]] });
 });
 
 // Bug: Settings showed Start at login on, with no word on it, after the

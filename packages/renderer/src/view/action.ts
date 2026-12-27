@@ -423,13 +423,15 @@ export function useAct(task?: string) {
       return void go("signIns", { site });
     // The downloaded update, which only the desktop app installs, on the
     // core's own computer (see docs/adr/0011-every-request-on-the-users-route.md).
-    if (a.code === "restart_to_update") {
-      if (!s.shell) return void s.toast({ key: "action.restartHere" });
+    if (a.code === "restart_to_update" || a.code === "restart_to_install") {
+      const [there, not] =
+        a.code === "restart_to_update"
+          ? (["action.restartHere", "action.notUpdated"] as const)
+          : (["action.installHere", "action.notInstalled"] as const);
+      if (!s.shell) return void s.toast({ key: there });
       return void (await s.shell
         .restartToUpdate()
-        .catch((e: unknown) =>
-          s.toast({ key: "action.notUpdated", values: { reason: x.failure(e) } }),
-        ));
+        .catch((e: unknown) => s.toast({ key: not, values: { reason: x.failure(e) } })));
     }
     // A speed limit: one download's, or a list's, is a row of its details; several's, the side
     // pane asks for and sends back here filled, as it does for one whose details ask a question.

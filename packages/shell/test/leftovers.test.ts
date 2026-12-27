@@ -19,7 +19,7 @@ const left = (temp: string, name: string, files: ReadonlyArray<string>) => {
 const holds = (folder: string) =>
   fs.readdirSync(folder, { recursive: true }).map(String).toSorted();
 
-it("the portable's start removes the copies of the app earlier starts' launchers left in TEMP, and a killed launcher's, and nothing else there: not its own copy, a launcher's still starting, another app's or a file outside a launcher's folder; a binary started from anywhere else removes nothing", async () => {
+it("the portable's start removes the copies of the app earlier starts' launchers left in TEMP, and a killed launcher's, and nothing else there: not its own copy, a launcher's still starting, another app's or a file outside a launcher's folder; the installed app's start removes them too, which a binary started from anywhere else never does", async () => {
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-leftovers-"));
   onTestFinished(() => fs.rmSync(temp, { recursive: true, force: true }));
   // What an ended launcher leaves: the files the app still mapped.
@@ -47,4 +47,8 @@ it("the portable's start removes the copies of the app earlier starts' launchers
   expect(holds(temp)).toEqual(before);
   await sweepLeftovers(path.join(temp, "nsE5.tmp", "app", "Arroxy.exe"));
   expect(holds(temp)).toEqual(kept);
+  // The installed app's, once the portable it was installed from has ended.
+  left(temp, "nsA1.tmp", leftover);
+  await sweepLeftovers(path.join(temp, "Programs", "Arroxy.exe"), { temp });
+  expect(holds(temp)).toEqual(kept.filter((f) => !f.startsWith("nsE5.tmp")));
 });

@@ -15,11 +15,11 @@ import type { AppAnswer, AppQuestion } from "@arroxy/client/bridge";
 import { notKilledText } from "@arroxy/client/text";
 import { Mascot } from "@/components/mascot";
 import { Button } from "@/components/ui/button";
+import { UpdateButtons } from "@/components/update-buttons";
 import { UpdateDetails } from "@/components/update-details";
 import { type AppResult, type Coded, type Connection, type Shell, useStore } from "@/store";
 import { useText } from "@/i18n";
-import { useAct, useActionText } from "@/view/action";
-import { useUpdate } from "@/view/update";
+import { useUpdate, useUpdateLine } from "@/view/update";
 
 type NotReady = Exclude<Connection, { _tag: "ready" }>;
 
@@ -70,10 +70,8 @@ const STUCK_MS = 5000;
 function NewerArroxy() {
   const x = useText();
   const u = useUpdate();
-  const act = useAct();
-  const label = useActionText();
+  const line = useUpdateLine();
   const [stuck, setStuck] = useState(false);
-  const [busy, setBusy] = useState(false);
   // The offer comes with the queue's record, the core's first answer here.
   const answered = u !== undefined;
   useEffect(() => {
@@ -82,34 +80,23 @@ function NewerArroxy() {
     return () => clearTimeout(timer);
   }, [answered]);
   if (!stuck || u === undefined) return null;
-  const next = u.next;
   return (
     <section
       aria-label={x.t("update.label")}
       className="flex w-full flex-col items-center gap-2 text-sm"
     >
       <p role="status">
-        {x.t(`settings.update.${u.byHand ? "steps" : u.state === "failed" ? "offered" : u.state}`, {
-          version: u.version,
-        })}
+        {u.portable && u.state === "offered"
+          ? x.t("update.portable", { version: u.version })
+          : line(u)}
       </p>
       <div className="flex w-full flex-col items-center text-xs text-muted-foreground">
         <UpdateDetails />
         {u.failure ? <p>{x.code("notice", u.failure)}</p> : null}
       </div>
-      {next ? (
-        <Button
-          size="sm"
-          variant={u.state === "downloading" ? "outline" : "default"}
-          disabled={busy}
-          onClick={() => {
-            setBusy(true);
-            void act(next).finally(() => setBusy(false));
-          }}
-        >
-          {label(next)}
-        </Button>
-      ) : null}
+      <div className="flex flex-wrap justify-center gap-2">
+        <UpdateButtons u={u} />
+      </div>
     </section>
   );
 }

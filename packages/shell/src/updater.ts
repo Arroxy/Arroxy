@@ -36,7 +36,7 @@ export interface AutoUpdater {
 type Queue = Read<typeof QueueRecord>;
 
 const CopyParams = Schema.Struct(actions.restart_to_update.params);
-/** What `restart_to_update` carries: the core's checked copy. */
+/** What `restart_to_update` and `restart_to_install` carry: the core's checked copy. */
 export type Copy = typeof CopyParams.Type;
 
 /** The core as the updater reads and drives it. */
@@ -54,9 +54,9 @@ export interface CoreUpdate {
 
 const actionOf = (q: Queue | undefined, code: keyof typeof actions) =>
   q?.actions.find((a) => a.code === code);
-// A `restart_to_update` whose params this app can't read offers it nothing.
+// One whose params this app can't read offers it nothing.
 const copyOf = (q: Queue | undefined) => {
-  const a = actionOf(q, "restart_to_update");
+  const a = actionOf(q, "restart_to_update") ?? actionOf(q, "restart_to_install");
   return a === undefined
     ? undefined
     : Option.getOrUndefined(Schema.decodeUnknownOption(CopyParams)(a.params));
@@ -180,7 +180,7 @@ export interface Updater {
   /**
    * Runs the downloaded installer silently and relaunches the app: an
    * install that starts ends this process, so an answer is always why none
-   * did, as soon as the updater says so or once `installerStarts` is over.
+   * did, as soon as the updater says so or once `within` is over.
    */
   quitAndInstall(): Promise<Error>;
 }
@@ -191,7 +191,9 @@ export interface Updater {
 // busy one, and cutting it short would do so again at each Install; it says
 // when it fails, so this ends only one that hangs.
 const installerStarts = (platform: NodeJS.Platform) =>
-  platform === "darwin" ? 8 * 60_000 : 30_000;
+  platform === "darwin" ? WHOLE_INSTALL : 30_000;
+/** Longer than a whole install takes, for an updater that says how it ended. */
+export const WHOLE_INSTALL = 8 * 60_000;
 
 /** Sets the updater up for this app's rules and wraps it. */
 export const makeUpdater = (
@@ -199,6 +201,7 @@ export const makeUpdater = (
   core: CoreUpdate,
   serve: typeof serveCopy = serveCopy,
   platform: NodeJS.Platform = process.platform,
+  within: number = installerStarts(platform),
 ): Updater => {
   au.autoDownload = false;
   au.autoInstallOnAppQuit = false;
@@ -336,10 +339,7 @@ export const makeUpdater = (
           clearTimeout(late);
           resolve(e instanceof Error ? e : new Error(String(e)));
         };
-        const late = setTimeout(
-          () => failed("the installer didn't start in time"),
-          installerStarts(platform),
-        );
+        const late = setTimeout(() => failed("the installer didn't start in time"), within);
         au.once("error", failed);
         try {
           au.quitAndInstall(true, true);
