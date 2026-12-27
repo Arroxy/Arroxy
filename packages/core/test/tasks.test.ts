@@ -9362,10 +9362,14 @@ it.effect.each([
         yield* h.write(f.id, { retry: true });
         yield* answered;
       } else yield* answered;
-      const over = (f.hold(yield* refusedAs(why))["actions"] as ReadonlyArray<Rec>).find(
-        (a) => a["code"] === "start_over",
+      yield* refusedAs(why);
+      // A record reads its task before the hold in memory, so one read just
+      // then may say why without the action; the change that follows has both.
+      yield* h.until(f.id, (r) =>
+        ((r["state"]["wait"]?.["hold"]?.["actions"] ?? []) as ReadonlyArray<Rec>).some(
+          (a) => a["code"] === "start_over" && a["deletes"] === true,
+        ),
       );
-      expect(over?.["deletes"]).toBeDefined();
       const B = path.join(h.dir, "B");
       yield* h.write(f.id, { choices: { folder: B } });
       yield* h.write(f.id, { startOver: true });
