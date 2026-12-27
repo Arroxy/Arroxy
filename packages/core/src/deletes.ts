@@ -139,8 +139,9 @@ export const deletesMark = (call: Obj, facts: DeleteFacts = {}): { readonly dele
 
 /**
  * An action's `deletes` mark and, for a call that deletes and reaches more
- * than one task (`reaches`), or one that failed and would lose what it had
- * downloaded (`loses`), its `confirm` (the contract's outcomes.ts).
+ * than one task (`reaches`), or takes files of the one record it reaches
+ * (`loses`: what a failed task had downloaded, a result's own files), its
+ * `confirm` (the contract's outcomes.ts).
  */
 export const deletesMarkOver = (
   call: Obj,

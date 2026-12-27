@@ -433,7 +433,8 @@ export const fixAfterText = (
 // the catalog's `action_on` may give, since one code, such as `remove`,
 // does something different to each record (a built-in profile is hidden,
 // a user's own deleted, a result's files go to the trash).  A user's own
-// profile is `own_profile`: a built-in's key carries `BUILT_IN_PREFIX`.
+// profile is `own_profile`: a built-in's key carries `BUILT_IN_PREFIX`.  A
+// result none of whose files is left is `result_without_files`.
 const recordOf = (c: Coded): string | undefined => {
   const call = (c as { readonly call?: { readonly batch?: ReadonlyArray<unknown> } }).call;
   const ref = (
@@ -444,6 +445,13 @@ const recordOf = (c: Coded): string | undefined => {
   const tag = ref?._tag;
   if (tag === "profile" && typeof ref?.key === "string" && !ref.key.startsWith(BUILT_IN_PREFIX))
     return "own_profile";
+  // Then its Remove asks nothing (contract `Action`, `confirm`).
+  if (
+    tag === "result" &&
+    c.code === "remove" &&
+    (c as { readonly confirm?: unknown }).confirm !== true
+  )
+    return "result_without_files";
   return typeof tag === "string" ? tag : undefined;
 };
 

@@ -2145,6 +2145,12 @@
         "note": "Button on a finished download's file; moves the file to the system trash or recycle bin."
       }
     },
+    "result_without_files": {
+      "remove": {
+        "text": "Mark as removed",
+        "note": "In place of Move to trash, on a finished download whose file is gone already, such as deleted by hand: Arroxy stops looking for the file and says it was removed. Nothing is deleted from the disk."
+      }
+    },
     "signin": {
       "remove": {
         "text": "Sign out",

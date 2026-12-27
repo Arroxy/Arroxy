@@ -575,6 +575,9 @@
     "result": {
       "remove": "Move to trash"
     },
+    "result_without_files": {
+      "remove": "Mark as removed"
+    },
     "signin": {
       "remove": "Sign out"
     }

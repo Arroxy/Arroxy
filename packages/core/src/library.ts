@@ -35,7 +35,7 @@
 // and an offline drive must not erase the library
 // (docs/adr/0007-library-indexes-users-own-folders.md).
 
-import { deletesMark } from "./deletes.ts";
+import { deletesMark, deletesMarkOver } from "./deletes.ts";
 import { createHash } from "node:crypto";
 import * as path from "node:path";
 import {
@@ -10225,10 +10225,13 @@ export const makeLibrary = (
                     : []),
                   (() => {
                     const call = { _tag: "remove", batch: [{ ref, revision }] };
+                    // With no file of it left, it is only marked as
+                    // removed, and there is nothing to ask.
+                    const left = v.files.some((f) => f.state !== "not_found");
                     return {
                       code: "remove",
                       message: actions.remove.message,
-                      ...deletesMark(call),
+                      ...deletesMarkOver(call, 1, {}, left),
                       call,
                     };
                   })(),

@@ -15414,6 +15414,7 @@ it.effect(
       ] as ReadonlyArray<Rec>;
       const ref = result!["ref"];
       const remove = result!["actions"].find((a: Rec) => a["code"] === "remove");
+      expect(remove).toMatchObject({ deletes: true, confirm: true });
       expect(remove["call"]).toEqual({
         _tag: "remove",
         batch: [{ ref, revision: result!["revision"] }],
@@ -15468,6 +15469,41 @@ it.effect(
           "results"
         ][0],
       ).toMatchObject({ outcome: "refused", skipped: [{ code: "not_found" }] });
+    }),
+);
+
+it.effect(
+  "a result none of whose files is left is removed with nothing to ask, and one put back meanwhile stays",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      h.drive.bin = true;
+      const { file } = yield* doneTask(h, h.drive.point);
+      const [result] = (yield* h.call("find", { of: { _tag: "result", where: {} } }))[
+        "records"
+      ] as ReadonlyArray<Rec>;
+      const ref = result!["ref"];
+      const aside = path.join(h.dir, "aside");
+      fs.renameSync(file, aside);
+      yield* TestClock.adjust("2 minutes");
+      let gone: Rec = {};
+      for (let i = 0; i < 100 && gone["state"] !== "not_found"; i++) {
+        yield* TestClock.adjust("61 seconds");
+        gone = (yield* h.call("get", { ref })) as Rec;
+      }
+      const [remove, ...others] = (gone["actions"] as ReadonlyArray<Rec>).filter((x) =>
+        String(x["code"]).startsWith("remove"),
+      );
+      expect(others).toEqual([]);
+      expect(remove).toMatchObject({ code: "remove", deletes: true });
+      expect(remove).not.toHaveProperty("confirm");
+      const { _tag, ...call } = remove!["call"];
+      fs.renameSync(aside, file);
+      expect((yield* h.call(_tag, call))["results"][0]).toMatchObject({
+        outcome: "refused",
+        skipped: [{ code: "changed_since" }],
+      });
+      expect(fs.existsSync(file)).toBe(true);
     }),
 );
 
