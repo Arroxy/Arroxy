@@ -134,8 +134,10 @@ const setName = (ids: ReadonlyArray<string>) => `set:${[...ids].sort().join(" ")
 /** The watch of a ref the core composed, by the ref. */
 const refName = (of: unknown, only?: "actions") => `${only ?? "ref"}:${refKey(of)}`;
 
-// The queue record until the core's first answer: nothing queued, no actions.
-const noQueue = {
+// The queue record until the core's first answer: nothing queued, no actions.  That answer comes
+// without `queueCounted`, whose fields stay as they are here until the counts are in.  The type
+// leaves out only what comes with that answer, before which no screen that reads it is drawn.
+const noQueue: Omit<Queue, "_tag" | "revision" | "daemon" | "thisDevice"> = {
   ref: { _tag: "queue" },
   want: "go",
   actions: [],
@@ -145,7 +147,10 @@ const noQueue = {
   sections: [],
   needsPerson: { count: 0, of: { _tag: "task", where: { needsPerson: true } } },
   needsYou: 0,
-} as unknown as Queue;
+  message: "",
+  troubles: [],
+  ifStopped: [],
+};
 const noDefaults = { ref: { _tag: "defaults" }, spec: {}, actions: [] } as unknown as Defaults;
 const noFileDefaults = {
   ref: { _tag: "defaults", libraryType: "files" },
@@ -413,7 +418,7 @@ const queueOf = (s: LiveState): Queue => {
   return whole !== undefined
     ? (whole as unknown as Queue)
     : first === undefined
-      ? noQueue
+      ? (noQueue as Queue)
       : ({ ...noQueue, ...first } as unknown as Queue);
 };
 // How many downloads the core has still to come, failed ones too, by its counts of their states.
