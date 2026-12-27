@@ -96,6 +96,7 @@ import { sign } from "../../packages/manifest/src/sign.ts";
 import { launch } from "../launch.ts";
 import { packTarBr } from "../../packages/manifest/src/tar.ts";
 import { inputsName, treeHash } from "./inputs.ts";
+import { fetched } from "./fetch.ts";
 import { consentAddingOnly, servedFiles, withdrawnIn, withPrevious } from "./previous.ts";
 import { ordersOf } from "./orders.ts";
 import { refusedPatterns } from "./refused.ts";
@@ -109,7 +110,6 @@ import {
   sourceName,
   withSources,
 } from "./sources.ts";
-import { mirrored as mirroredBy } from "./mirror.ts";
 import { type Pin, printHashes, stageBuild } from "./stage.ts";
 import { deployArgs, scriptSource, stageScript } from "./workspace.ts";
 
@@ -184,13 +184,13 @@ const work = fs.mkdtempSync(path.join(out, ".work-"));
 const sha256 = (file: string) =>
   crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 
-const mirrored = (url: string) => mirroredBy(args.mirror, url);
-
-const download = async (url: string, to: string) => {
-  const res = await fetch(mirrored(url), { redirect: "follow" });
-  if (!res.ok || res.body === null) throw new Error(`${url}: HTTP ${res.status}`);
-  fs.writeFileSync(to, Buffer.from(await res.arrayBuffer()));
-};
+const { mirror } = args;
+const pinned = !args["print-hashes"];
+const download = async (url: string, to: string) =>
+  fs.writeFileSync(
+    to,
+    await fetched(url, async (a) => Buffer.from(await a.arrayBuffer()), { mirror, pinned }),
+  );
 
 const licenceOf = (licence: string | undefined) => (licence === undefined ? {} : { licence });
 
@@ -393,12 +393,15 @@ function buildOf(
 }
 
 // Before anything is fetched or built: each source this build packs can be
-// fetched, so one that can't costs minutes, not the builds' hour.
-const reach = async (url: string) => {
-  const res = await fetch(mirrored(url), { redirect: "follow", headers: { range: "bytes=0-0" } });
-  await res.body?.cancel();
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-};
+// fetched, so one that can't costs minutes, not the builds' hour.  Asked once
+// each: `checkParts` asks again itself.
+const reach = (url: string) =>
+  fetched(url, async (a) => a.body?.cancel(), {
+    mirror,
+    pinned,
+    rounds: 1,
+    headers: { range: "bytes=0-0" },
+  });
 const unreachable = (
   await Promise.allSettled(
     [
