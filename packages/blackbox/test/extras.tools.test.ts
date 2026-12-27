@@ -14,7 +14,7 @@ import { Effect, Stream } from "effect";
 import { connect } from "@arroxy/client/node/connect";
 import * as fixture from "@arroxy/fixture-site/site";
 import { devToolsCache, unpackDevTool } from "@arroxy/dev/tools";
-import { type Daemon, startDaemon, tempFolder } from "./daemon.ts";
+import { type Daemon, installedFolders, startDaemon, tempFolder } from "./daemon.ts";
 
 type Obj = { readonly [k: string]: any };
 
@@ -137,7 +137,7 @@ beforeAll(async () => {
   };
   site = await fixture.start(
     [
-      ...["warm", "subbed", "covered", "cut", "section", "late", "acted"].map((id) =>
+      ...["warm", "subbed", "covered", "cut", "section", "late", "acted", "said"].map((id) =>
         itemOf(id, bytes),
       ),
       recording,
@@ -153,8 +153,11 @@ beforeAll(async () => {
       })),
     },
   );
-  data = tempFolder("data");
-  daemon = startDaemon(data, ["--tools", cache]);
+  // Where the installed app keeps its data, which no download may go to
+  // (start-places.ts) and Arroxy's own work does.
+  const at = installedFolders();
+  data = at.data;
+  daemon = startDaemon(data, ["--tools", cache], { home: at.home });
   await daemon.next("ready");
   await Effect.runPromise(
     call("edit", {
@@ -310,6 +313,26 @@ describe("extras with the real tools", () => {
         const first = (items["records"] as ReadonlyArray<Obj>).find((i) => i["ref"].id === "first");
         expect(first?.["catalog"]).toMatchObject(song);
       }),
+  );
+
+  // Bug: in the installed app it always failed, "This folder is Arroxy's own",
+  // since what it fetches goes to the data folder, where no download may.
+  it.live("Get the transcript keeps what a finished video says, and leaves its file alone", () =>
+    Effect.gen(function* () {
+      const { record, file, out } = yield* download("said", { "embed.cover": false });
+      const result = record["result"]["ref"] as Obj;
+      const before = fs.readFileSync(file);
+      const offered = (yield* call("get", { ref: result }))["actions"] as ReadonlyArray<Obj>;
+      yield* send(offered.find((a) => a["code"] === "get_transcript")!);
+      yield* call("wait", { ref: result });
+      const got = yield* call("get", { ref: result });
+      expect(got["transcriptChecked"]?.["failure"]).toBeUndefined();
+      expect(got["transcripts"]).toMatchObject([{ language: "en", current: true }]);
+      const said = yield* call("find", { of: { _tag: "result", where: { text: "cut once" } } });
+      expect((said["records"] as ReadonlyArray<Obj>).map((r) => r["ref"])).toContainEqual(result);
+      expect(fs.readdirSync(out)).toEqual([path.basename(file)]);
+      expect(fs.readFileSync(file).equals(before)).toBe(true);
+    }),
   );
 
   it.live("cuts SponsorBlock's segments out, shifting the chapters", () =>

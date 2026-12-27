@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll } from "@effect/vitest";
 import { Effect, Stream } from "effect";
 import { connect, forceStop } from "@arroxy/client/node/connect";
+import { userDataFolder } from "@arroxy/os/dataFolder";
 import { daemonEnvironment } from "@arroxy/os/environment";
 
 const main = fileURLToPath(new URL("../../core/src/main.ts", import.meta.url));
@@ -49,6 +50,20 @@ export const tempFolder = (name: string) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), `${PREFIX}${process.pid}-${name}-`));
   made.push(dir);
   return dir;
+};
+const usersDataIn = (home: string) =>
+  userDataFolder(process.platform, daemonEnvironment(home), home);
+/**
+ * A home of its own and, in it, the data folder the installed app keeps
+ * there, for `startDaemon(data, args, { home })`: the core treats the user's
+ * own data folder otherwise than one someone named, such as `tempFolder`'s,
+ * as no download may go anywhere in it.
+ */
+export const installedFolders = (): { readonly home: string; readonly data: string } => {
+  const home = tempFolder("home");
+  const data = usersDataIn(home);
+  fs.mkdirSync(data, { recursive: true });
+  return { home, data };
 };
 
 // What each daemon its file starts says on standard output and error, kept
@@ -149,7 +164,11 @@ export const sweepLeftovers = async (
   });
   for (const name of left) {
     const dir = path.join(tmp, name);
-    const stopped = await Effect.runPromise(forceStop(dir, fs.realpathSync.native(runtime)));
+    // Its daemon's data folder, or a home with one in it (`installedFolders`).
+    const inHome = usersDataIn(dir);
+    const stopped = await Effect.runPromise(
+      forceStop(fs.existsSync(inHome) ? inHome : dir, fs.realpathSync.native(runtime)),
+    );
     // A daemon force stop couldn't stop keeps its folder, so a later run can
     // still find it, as can a person.
     if (stopped._tag === "not_killed") {

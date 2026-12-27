@@ -305,7 +305,7 @@ const flaky = (
     const inUse: Array<string> = [];
     const host = {
       ...base,
-      folderState: (folder: string, at: number, need = 0): Effect.Effect<FolderState> =>
+      runFolderState: (folder: string, at: number, need = 0): Effect.Effect<FolderState> =>
         disk.full
           ? Effect.succeed({
               _tag: "hold",
@@ -313,7 +313,7 @@ const flaky = (
               free: 0,
               hold: folderFull(folder, at, need),
             })
-          : base.folderState(folder, at, need),
+          : base.runFolderState(folder, at, need),
       ensureTool: () =>
         Effect.succeed({
           _tag: "ready" as const,
@@ -996,7 +996,7 @@ it.effect("a pass that fails while its folder is held or unusable ends as the fo
       const answer = yield* Deferred.make<void>();
       const host = {
         ...base,
-        folderState: () =>
+        runFolderState: () =>
           Effect.andThen(
             Effect.andThen(Deferred.succeed(asked, undefined), Deferred.await(answer)),
             Effect.succeed(state),
@@ -1064,7 +1064,7 @@ it.effect(
       const media = yield* makeMedia(
         {
           ...hostOf(),
-          folderState: (folder, at, need = 0) =>
+          runFolderState: (folder, at, need = 0) =>
             Effect.succeed(
               disk.free < need
                 ? { _tag: "hold", state: "full", hold: folderFull(folder, at, need) }

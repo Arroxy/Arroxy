@@ -717,6 +717,9 @@ export interface TasksEnv {
     need?: number,
     largest?: number,
   ) => Effect.Effect<FolderState>;
+  // The same look at `ownWork` and the work folders in it, which `folderState`
+  // refuses as it does every folder of Arroxy's own.
+  readonly runFolderState: Host["runFolderState"];
   readonly follow: (folder: string) => Effect.Effect<string>;
   // A work folder is kept as its volume and its path within it, which `at`
   // puts where the volume is mounted now, and `volumeOf` takes apart.
@@ -767,6 +770,7 @@ export const machineEnv = (
     Host,
     | "homes"
     | "folderState"
+    | "runFolderState"
     | "follow"
     | "volumeOf"
     | "at"
@@ -786,6 +790,7 @@ export const machineEnv = (
     homes,
     locale: Intl.DateTimeFormat().resolvedOptions().locale,
     folderState: host.folderState,
+    runFolderState: host.runFolderState,
     follow: host.follow,
     volumeOf: host.volumeOf,
     at: host.at,
@@ -1114,6 +1119,7 @@ interface WorkFolder {
   readonly folder: string | null;
   readonly library_type: string | null;
   readonly moving: string | null; // `Moving`
+  readonly of_result: string | null; // its task's: set, the folder is in `ownWork`
 }
 // Where a work folder goes (migrations/moved-work.ts).
 interface Moving {
@@ -3534,8 +3540,9 @@ export const makeTasks = (
   ) => outs.find((o) => o.output === "media" && o.part === "");
   const workFolderOf = (id: string) =>
     Effect.map(
-      sql<WorkFolder>`SELECT path, volume, made_by, folder, library_type, moving
-        FROM tasks_work_folders WHERE task = ${id}`,
+      sql<WorkFolder>`SELECT w.path, w.volume, w.made_by, w.folder, w.library_type, w.moving,
+          t.of_result
+        FROM tasks_work_folders w JOIN tasks_tasks t ON t.id = w.task WHERE w.task = ${id}`,
       (r) => r[0],
     );
   // Where a work folder is now: its path where its volume is
@@ -10829,6 +10836,10 @@ export const makeTasks = (
           under: lf.under,
         };
   };
+  // How a task's folder is looked at: a result's own work goes on in
+  // Arroxy's own (`ownWork`), where no download may.
+  const stateFor = (t: { readonly of_result: string | null }) =>
+    t.of_result === null ? env.folderState : env.runFolderState;
   // A work folder whose volume isn't mounted holds its step, never read or
   // written at the point it was last mounted at; the same when its
   // drive doesn't answer.  On a drive that is there it is made, should a
@@ -10836,12 +10847,12 @@ export const makeTasks = (
   // the task's, under the lock sweeps take, so one its task just let go of
   // is never made again.  Where it is, as a step's `work`.  One with less than
   // `need` bytes free holds its step too, and one no download goes to
-  // (start-places.ts) fails.
+  // (start-places.ts) fails, but for a result's own (`stateFor`).
   const workFolderGate = (w: WorkFolder, need = 0) =>
     Effect.gen(function* () {
       const at = yield* workAt(w);
       if (at._tag === "offline") return { _tag: "hold", hold: at.hold } as const;
-      const s = yield* env.folderState(at.path, yield* now, need);
+      const s = yield* stateFor(w)(at.path, yield* now, need);
       if (s._tag === "hold") return { _tag: "hold", hold: s.hold } as const;
       // One a version that took such a folder left: its files would be lost.
       if (s._tag === "failed" && s.state === "not_shared")
@@ -11129,7 +11140,7 @@ export const makeTasks = (
               : media === undefined || !begun.present
                 ? yield* env.follow(fixed)
                 : path.dirname(media.path);
-          const v = yield* env.folderState(dir, at);
+          const v = yield* stateFor(t)(dir, at, 0);
           // A folder that isn't ready holds the step, or leaves its extras
           // unmade where it can't be used: they go beside the result's files,
           // so no other folder would do.  It never takes a work folder on no

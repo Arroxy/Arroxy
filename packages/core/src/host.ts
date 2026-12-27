@@ -3170,9 +3170,10 @@ export const makeHost = (
     // One the computer starts things from fails too.
     folderState: (folder: string, at: Micros, need = 0, largest = 0): Effect.Effect<FolderState> =>
       downloadLook(folder, at, need, largest),
-    // The same look at a folder a run writes in already, which may be one in
-    // Arroxy's own data: a download's was asked for by `folderState` before
-    // its run began, and is again before the next.
+    // The same look at a folder a run writes in already, or one Arroxy picks for
+    // work of its own, which may be one in Arroxy's own data: a download's was
+    // asked for by `folderState` before its run began, and is again before the
+    // next.
     runFolderState: (folder: string, at: Micros, need: number): Effect.Effect<FolderState> =>
       look(folder, at, need, 0),
     barred,

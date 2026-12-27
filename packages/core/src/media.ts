@@ -2500,7 +2500,7 @@ export const makeMedia = Effect.fn(function* (
   // Failures).  Undefined while the folder is ready with `room` bytes.
   const folderEnd = (work: string, room: number): Effect.Effect<Stopped | undefined> =>
     Effect.gen(function* () {
-      const state = yield* host.folderState(work, yield* now, room);
+      const state = yield* host.runFolderState(work, yield* now, room);
       return state._tag === "ready" ? undefined : heldBy(state);
     });
   const heldBy = (state: Exclude<FolderState, { readonly _tag: "ready" }>): Stopped =>
@@ -2529,7 +2529,7 @@ export const makeMedia = Effect.fn(function* (
   const fullEnd = (step: StepRef, key: string, work: string, need: number, wrote: number) =>
     Effect.gen(function* (): Effect.fn.Return<Stopped> {
       const at = yield* now;
-      const state = yield* host.folderState(work, at);
+      const state = yield* host.runFolderState(work, at, 0);
       if (state._tag !== "ready") return heldBy(state);
       const room = Math.ceil(Math.max(need, wrote * 1.25, 1));
       const runs = (full.get(key)?.runs ?? 0) + 1;

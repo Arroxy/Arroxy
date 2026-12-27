@@ -191,6 +191,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
 - **No download goes where the computer starts things from:** a folder it reads by itself at sign-in, on a timer or as a shell opens, such as `~/Library/LaunchAgents`, is one no download can use (`start-places.ts`), whichever client chose it and whether by its path, through a link or in the Flatpak's dialog:
   the plan says why and asks for another folder, and a download ends with `folder_starts_things`.
   Arroxy's own folders are barred the same way, as `folder_arroxys_own`: the user's data folder, the tools in any other, and the app's, unless a folder downloads usually go to lies in it, as where the app was unpacked right into Downloads. Of the folder a tar.gz was unpacked into, only the folder itself and its `resources`, which holds the code, are: the user may have made another in it.
+  Get the transcript works in the data folder and is not barred (`stateFor`): Arroxy picked that folder, and no file of it stays there.
   A file added to a video an earlier version saved in one ends as not made for the same reason (`library.ts`, `besideResult`).
   A name or a list whose folders would lead into one loses them, and its files go to the folder chosen.
   Why: a site names the files Arroxy saves, so one saved there would run as the person, and Arroxy's next update would take one in the app's folder with it.

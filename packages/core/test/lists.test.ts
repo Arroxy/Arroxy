@@ -612,6 +612,7 @@ const setup = Effect.gen(function* () {
         ownWork: path.join(dir, "data", "work"),
         locale: "en-US",
         folderState: host.folderState,
+        runFolderState: host.runFolderState,
         follow: host.follow,
         volumeOf: host.volumeOf,
         takeBack: host.takeBack,

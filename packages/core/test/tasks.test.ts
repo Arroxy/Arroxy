@@ -36,6 +36,7 @@ import { CONTRACT_VERSION } from "@arroxy/contract/calls";
 import {
   driveWriting,
   folderOffline,
+  type FolderState,
   type HostNotice,
   homesOf,
   type Marked,
@@ -307,7 +308,8 @@ const setup = Effect.gen(function* () {
   };
   const host = makeHost(wake, undefined, {
     home: path.join(dir, "home"),
-    own: [{ at: path.join(dir, "Arroxy Core") }],
+    // As a user's: the data folder whole, which `ownWork` lies in.
+    own: [{ at: path.join(dir, "Arroxy Core") }, { at: path.join(dir, "data") }],
     opener: {
       start: async (target) => {
         if (opener.noDisplay) throw new NoDisplay();
@@ -1326,6 +1328,11 @@ const setup = Effect.gen(function* () {
     );
   };
   const folderStateNow: typeof host.folderState = (folder, at, need, largest) =>
+    troubleOf(folder, at) ?? host.folderState(folder, at, need, largest);
+  const runFolderState: typeof host.runFolderState = (folder, at, need) =>
+    troubleOf(folder, at) ?? host.runFolderState(folder, at, need);
+  // What a test made of a folder, if anything.
+  const troubleOf = (folder: string, at: Micros): Effect.Effect<FolderState> | undefined =>
     broken.has(folder)
       ? Effect.succeed({ _tag: "failed", path: folder, state: "invalid" })
       : under(starting, folder)
@@ -1343,7 +1350,7 @@ const setup = Effect.gen(function* () {
                 tryNow: false,
               },
             })
-          : host.folderState(folder, at, need, largest);
+          : undefined;
   // A path within a volume reads as the folders do: offline where they are.
   // Each fresh look that finds a volume mounted runs the next of
   // `afterFreshAt` once it has answered, as a drive that goes right after.
@@ -1558,6 +1565,7 @@ const setup = Effect.gen(function* () {
         locale: "en-US",
         off: areasOff,
         folderState,
+        runFolderState,
         follow: host.follow,
         volumeOf: host.volumeOf,
         takeBack: host.takeBack,
