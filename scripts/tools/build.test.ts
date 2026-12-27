@@ -139,17 +139,15 @@ beforeAll(async () => {
   served = await build(inputs());
 });
 
-// `tool`'s archive is named in SOURCES.txt, so a new one repacks its source.
-const toolAnew = ["check /tool-1.0-src.tar.gz", "get /tool-1.0", "get /tool-1.0-src.tar.gz"];
 it.each<{ case: string; change?: Change; own?: string; spoil?: true; fetched: Array<string> }>([
   { case: "nothing", fetched: [] },
   { case: "a bump of one tool", change: { other: "2.1" }, fetched: ["get /other-2.1"] },
-  { case: "a pin's kept files", change: { keepAll: true }, fetched: toolAnew },
-  { case: "an added file's content", own: "own 2\n", fetched: toolAnew },
+  { case: "a pin's kept files", change: { keepAll: true }, fetched: ["get /tool-1.0"] },
+  { case: "an added file's content", own: "own 2\n", fetched: ["get /tool-1.0"] },
   {
     case: "a source's note",
     change: { note: "Built from the tarball, as its README says." },
-    fetched: ["check /tool-1.0-src.tar.gz", "get /tool-1.0-src.tar.gz"],
+    fetched: [],
   },
   { case: "a host's archive of other bytes", spoil: true, fetched: ["get /tool-1.0"] },
 ])(

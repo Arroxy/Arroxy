@@ -70,6 +70,23 @@ export const servedFiles = (
 };
 
 /**
+ * The source files of `tool` that `dir`'s list, signed by `publicKey`, names
+ * and `dir` holds as listed, its newest version's first.
+ */
+export const servedSources = (
+  dir: string,
+  publicKey: string,
+  tool: string,
+): ReadonlyArray<string> => {
+  const t = signedList(dir, publicKey).tools[tool];
+  return (t === undefined ? [] : everyVersion(t)).flatMap(({ source }) => {
+    if (source === undefined) return [];
+    const file = path.join(dir, fileOf(source.url));
+    return fs.existsSync(file) && sha256(file) === source.sha256 ? [file] : [];
+  });
+};
+
+/**
  * `regions`, the consent regions a new list carries, once `dir`'s list
  * (signed by `publicKey`) is known to leave none out: a list only ever adds
  * a place where the core asks before it reports, so no update makes a core

@@ -31,6 +31,8 @@ export const RECIPE_CODE = [
 export const WRITES_NO_BYTES: { readonly [file: string]: string } = {
   "packages/manifest/src/manifest.ts": "checks paths and names the platforms",
   "scripts/tools/inputs.ts": "names the files",
+  "scripts/tools/published.ts":
+    "copies parts as they were packed, each known by what it comes from",
 };
 
 const sha256 = (data: string | Uint8Array) =>

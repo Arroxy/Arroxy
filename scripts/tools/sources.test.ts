@@ -6,6 +6,7 @@ import * as path from "node:path";
 import { pathToFileURL } from "node:url";
 import { beforeAll, expect, it, vi } from "vitest";
 import { tempFolder } from "../../packages/dev/src/temp.ts";
+import { publishedParts } from "./published.ts";
 import {
   btbnItems,
   buildsOf,
@@ -205,7 +206,12 @@ beforeAll(() => {
   shared = upstream();
 });
 
-const pack = (dir: string, pin: SourcePin, out = tempFolder("out")) =>
+const pack = (
+  dir: string,
+  pin: SourcePin,
+  out = tempFolder("out"),
+  published: ReadonlyArray<string> = [],
+) =>
   packSource({
     tool: "tool",
     version: "1.0",
@@ -221,6 +227,7 @@ const pack = (dir: string, pin: SourcePin, out = tempFolder("out")) =>
     recipe: "Arroxy repacks each build with scripts/tools/build.ts.",
     work: tempFolder("work"),
     out,
+    published: publishedParts(published),
     // As the mirror would serve it: the file of that name in `dir`.
     download: async (url, to) => fs.copyFileSync(path.join(dir, path.basename(url)), to),
   });
@@ -312,6 +319,28 @@ it("packs each part at its pin, a repository with its submodules unpacking into 
   ])
     expect(cratesPart).toContain(fact);
   expect(libPart + subPart + cratesPart).not.toContain("not the exact one");
+});
+
+it("takes the parts a published source file holds just as pinned from there, once upstream is gone, to the same bytes, and any other from upstream", async () => {
+  const { dir, lib, pin, plainGitItem } = upstream();
+  const out = tempFolder("out");
+  const first = await pack(dir, pin, out);
+  const served = [path.join(out, first.name)];
+  for (const gone of ["sub", "model.tar.gz", "demo-1.2.0.crate"])
+    fs.renameSync(path.join(dir, gone), path.join(dir, `${gone}.gone`));
+  const away = `${lib}.gone`;
+  fs.renameSync(lib, away);
+  expect((await pack(dir, pin, undefined, served)).sha256).toBe(first.sha256);
+
+  // The same commit, without its submodules: another part.
+  fs.renameSync(away, lib);
+  const fewer = { ...pin, items: [plainGitItem, ...pin.items.slice(1)] };
+  const again = tempFolder("out");
+  const { name } = await pack(dir, fewer, again, served);
+  const into = unpack(path.join(again, name));
+  expect(fs.readFileSync(path.join(into, "lib", "lib.c"), "utf8")).toBe("lib at its pin\n");
+  expect(fs.readdirSync(into)).not.toContain("lib+third_party+sub.tar.gz");
+  expect(fs.readFileSync(path.join(into, "model.tar.gz"), "utf8")).toBe("a release tarball");
 });
 
 it("packs a repository's files as its commit holds them, whatever its .gitattributes say about export", async () => {

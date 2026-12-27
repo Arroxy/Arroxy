@@ -28,6 +28,7 @@ import * as zlib from "node:zlib";
 import { type Platform, platforms } from "../../packages/manifest/src/manifest.ts";
 import { packTar } from "../../packages/manifest/src/tar.ts";
 import { inputsName, treeHash } from "./inputs.ts";
+import type { Part as PackedPart, PublishedParts } from "./published.ts";
 
 interface Part {
   readonly path: string;
@@ -443,6 +444,44 @@ const crateOf = (tool: string, crate: string) => {
   return { file, url: `https://static.crates.io/crates/${m[1]}/${file}`, sha256: m[3] };
 };
 
+/**
+ * The file `packSource` packs `item` of `tool`'s source as, and what
+ * SOURCES.txt says of it: all its bytes come from, so that a part published
+ * under the same words is the same part (`published.ts`).
+ */
+export const partOf = (tool: string, item: SourceItem): PackedPart => {
+  const base = item.path.replace(/\//g, "+");
+  if ("git" in item) {
+    const { paths: only = [], submodules } = item;
+    const what = [
+      `git repository ${item.git}`,
+      `commit ${item.commit}`,
+      ...(only.length === 0 ? [] : [`only ${only.join(", ")}`]),
+      ...(submodules === undefined
+        ? []
+        : [
+            submodules === true
+              ? "with all its submodules"
+              : `with its submodules ${submodules.join(", ")}`,
+          ]),
+    ].join(", ");
+    return { file: `${base}.tar.gz`, what };
+  }
+  if ("crates" in item)
+    return {
+      file: `${base}.tar`,
+      what: [
+        "crates as https://static.crates.io/crates/<name>/<name>-<version>.crate serves them, each checked against its SHA-256:",
+        ...item.crates.map((crate) => {
+          const { file, sha256 } = crateOf(tool, crate);
+          return `    ${file} ${sha256}`;
+        }),
+      ].join("\n"),
+    };
+  if ("url" in item) return { file: item.path, what: `${item.url}, SHA-256 ${item.sha256}` };
+  return { file: `${base}.tar`, what: `Subversion ${item.svn}, revision ${item.rev}` };
+};
+
 /** What a tool's source file is packed from (`packSource`). */
 export interface SourceOf {
   readonly tool: string;
@@ -469,7 +508,8 @@ export const sourceName = (o: SourceOf): string =>
   });
 
 /**
- * Fetches each part of `pin` into `work`, then packs them and a SOURCES.txt
+ * Fetches each part of `pin` into `work`, or takes it from `published` when
+ * that holds the very one pinned, then packs them and a SOURCES.txt
  * into `<out>/<name>`, `sourceName`'s, deterministically, and returns
  * its name, SHA-256 and size.  `own` is a folder of Arroxy's own source,
  * packed first as `<tool>.tar`, for a tool Arroxy writes.  Throws, writing
@@ -482,6 +522,7 @@ export const packSource = async (
     readonly work: string;
     readonly out: string;
     readonly download: (url: string, to: string) => Promise<void>;
+    readonly published?: PublishedParts;
     readonly log?: (line: string) => void;
   },
 ): Promise<{ readonly name: string; readonly sha256: string; readonly size: number }> => {
@@ -506,7 +547,7 @@ export const packSource = async (
     base: string,
     submodules: true | ReadonlyArray<string> | undefined,
     platforms: ReadonlyArray<Platform> | undefined,
-    of: string,
+    what: string,
     only: ReadonlyArray<string> = [],
   ) => {
     log(`${o.tool} source: ${url} ${commit}`);
@@ -514,7 +555,7 @@ export const packSource = async (
     const file = `${base}.tar.gz`;
     add({
       file,
-      what: `git repository ${url}, commit ${commit}${of}${only.length === 0 ? "" : `, only ${only.join(", ")}`}`,
+      what,
       ...(platforms === undefined ? {} : { platforms }),
     });
     const tar = path.join(o.work, `${base}.tar`);
@@ -541,7 +582,7 @@ export const packSource = async (
         `${base}+${s.path.replace(/\//g, "+")}`,
         true,
         platforms,
-        `, submodule ${s.path} of ${file}`,
+        `git repository ${s.url}, commit ${s.commit}, submodule ${s.path} of ${file}`,
       );
   };
 
@@ -567,11 +608,21 @@ export const packSource = async (
       !("url" in item || "crates" in item ? isName(item.path) : item.path.split("/").every(isName))
     )
       throw new Error(`${o.tool}: source part ${item.path} isn't a name it can take`);
+    if ("git" in item && !isCommit(item.commit))
+      throw new Error(`${o.tool}: ${item.git} is pinned to ${item.commit}, not a full commit`);
+    if ("svn" in item && !/^\d+$/.test(item.rev))
+      throw new Error(`${o.tool}: ${item.svn} is pinned to ${item.rev}, not a revision`);
     const platforms = item.platforms;
     const base = item.path.replace(/\//g, "+");
+    const { file, what } = partOf(o.tool, item);
+    const part = { file, what, ...(platforms === undefined ? {} : { platforms }) };
+    const taken = (await o.published?.take(part, stage)) ?? [];
+    if (taken.length > 0) {
+      log(`${o.tool} source: ${file}, as the hosts serve it`);
+      for (const { file, what } of taken) add({ ...part, file, what });
+      return;
+    }
     if ("git" in item) {
-      if (!isCommit(item.commit))
-        throw new Error(`${o.tool}: ${item.git} is pinned to ${item.commit}, not a full commit`);
       await archiveGit(
         item.git,
         item.commit,
@@ -579,31 +630,21 @@ export const packSource = async (
         base,
         item.submodules,
         platforms,
-        "",
+        what,
         item.paths,
       );
     } else if ("crates" in item) {
       log(`${o.tool} source: ${item.crates.length} crates`);
       const tree = path.join(o.work, `crates-${base}`);
       fs.mkdirSync(tree);
-      const lines: Array<string> = [];
       for (const crate of item.crates) {
         const { file, url, sha256 } = crateOf(o.tool, crate);
         const to = path.join(tree, file);
         await o.download(url, to);
         const got = await sha256Of(to);
         if (got !== sha256) throw new Error(`${url}: SHA-256 ${got}, pinned ${sha256}`);
-        lines.push(`    ${file} ${sha256}`);
       }
-      const file = `${base}.tar`;
-      add({
-        file,
-        what: [
-          "crates as https://static.crates.io/crates/<name>/<name>-<version>.crate serves them, each checked against its SHA-256:",
-          ...lines,
-        ].join("\n"),
-        ...(platforms === undefined ? {} : { platforms }),
-      });
+      add(part);
       await packTar(tree, path.join(stage, file), `${item.path}/`);
       fs.rmSync(tree, { recursive: true, force: true });
     } else if ("url" in item) {
@@ -613,14 +654,8 @@ export const packSource = async (
       const got = await sha256Of(to);
       if (got !== item.sha256)
         throw new Error(`${item.url}: SHA-256 ${got}, pinned ${item.sha256}`);
-      add({
-        file: item.path,
-        what: `${item.url}, SHA-256 ${item.sha256}`,
-        ...(platforms === undefined ? {} : { platforms }),
-      });
+      add(part);
     } else {
-      if (!/^\d+$/.test(item.rev))
-        throw new Error(`${o.tool}: ${item.svn} is pinned to ${item.rev}, not a revision`);
       log(`${o.tool} source: ${item.svn} r${item.rev}`);
       const at = `${item.svn}@${item.rev}`;
       // An external is fetched at its own HEAD, not at the revision pinned.
@@ -648,12 +683,7 @@ export const packSource = async (
           tree,
         ]);
       });
-      const file = `${base}.tar`;
-      add({
-        file,
-        what: `Subversion ${item.svn}, revision ${item.rev}`,
-        ...(platforms === undefined ? {} : { platforms }),
-      });
+      add(part);
       await packTar(tree, path.join(stage, file), `${item.path}/`);
       fs.rmSync(tree, { recursive: true, force: true });
     }

@@ -97,7 +97,14 @@ import { launch } from "../launch.ts";
 import { packTarBr } from "../../packages/manifest/src/tar.ts";
 import { inputsName, treeHash } from "./inputs.ts";
 import { fetched } from "./fetch.ts";
-import { consentAddingOnly, servedFiles, withdrawnIn, withPrevious } from "./previous.ts";
+import {
+  consentAddingOnly,
+  servedFiles,
+  servedSources,
+  withdrawnIn,
+  withPrevious,
+} from "./previous.ts";
+import { type PublishedParts, publishedParts } from "./published.ts";
 import { ordersOf } from "./orders.ts";
 import { refusedPatterns } from "./refused.ts";
 import {
@@ -105,6 +112,7 @@ import {
   checkParts,
   isCopyleft,
   packSource,
+  partOf,
   type SourceOf,
   type Sources,
   sourceName,
@@ -255,6 +263,17 @@ const served =
     ? { take: () => undefined, listed: () => undefined }
     : servedFiles(path.resolve(args.previous), publicKey, out);
 const take = served.take;
+// The parts of a tool's source the hosts serve already, each tool's read once.
+const partsServed = new Map<string, PublishedParts>();
+const published = (tool: string): PublishedParts => {
+  const known = partsServed.get(tool);
+  if (known !== undefined) return known;
+  const parts = publishedParts(
+    args.previous === undefined ? [] : servedSources(path.resolve(args.previous), publicKey, tool),
+  );
+  partsServed.set(tool, parts);
+  return parts;
+};
 // A file just built, its hash and size.  One the served list names under
 // the same name must be the same bytes: if not, something its bytes come
 // from is missing from its name (`inputs.ts`), and a later build would take
@@ -412,7 +431,10 @@ const unreachable = (
           ? []
           : [{ tool, pin }];
       }),
-    ].map((s) => checkParts({ ...s, reach })),
+    ].map(({ tool, pin }) => {
+      const items = pin.items.filter((item) => !published(tool).has(partOf(tool, item)));
+      return checkParts({ tool, pin: { ...pin, items }, reach });
+    }),
   )
 ).flatMap((r) => (r.status === "rejected" ? [String((r.reason as Error).message)] : []));
 if (unreachable.length > 0) {
@@ -509,6 +531,7 @@ for (const source of toPack) {
     work: fs.mkdtempSync(path.join(work, `${source.tool}-source-`)),
     out,
     download,
+    published: published(source.tool),
     log: (line) => console.error(line),
   });
   const entry = entries.get(source.tool);
