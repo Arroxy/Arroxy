@@ -1015,7 +1015,7 @@ it("a press in a frame of another site opens the one window its page asks for th
   const { scenario, app, page } = await open("held-step");
   const told = new Map<string, () => void>();
   const tells = (what: string) => new Promise<void>((ok) => told.set(what, ok));
-  const [ready, asked, answered] = [tells("?ready"), tells("?asked"), tells("?answered")];
+  const [ready, felt, asked, answered] = ["?ready", "?felt", "?asked", "?answered"].map(tells);
   const site = await siteOf(scenario, {
     "/": html(
       `<iframe id="frame" style="position:fixed;inset:0;width:100%;height:100%"></iframe><script>
@@ -1024,6 +1024,7 @@ it("a press in a frame of another site opens the one window its page asks for th
         const tell = (what) => fetch("/told?" + what);
         const { port1, port2 } = new MessageChannel();
         port1.onmessage = ({ data }) => {
+          if (data === "felt") return tell(data);
           signIn("first");
           if (data === "ready") return tell(data);
           setTimeout(() => (signIn("second"), tell("asked")), 300);
@@ -1037,6 +1038,7 @@ it("a press in a frame of another site opens the one window its page asks for th
       `Sign in<script>
         onmessage = ({ ports: [page] }) => {
           onmousedown = () => page.postMessage("pressed");
+          onmousemove = () => page.postMessage("felt");
           ${painted('page.postMessage("ready");')}
         };
       </script>`,
@@ -1049,14 +1051,23 @@ it("a press in a frame of another site opens the one window its page asks for th
   });
   await explore(page, "place", { _tag: "show", bounds, home: `${site}/` });
   await ready;
-  await app.evaluate(async ({ webContents }, url) => {
-    const { debugger: page } = webContents.getAllWebContents().find((w) => w.getURL() === url)!;
-    const mouse = (type: string, button: string) =>
-      page.sendCommand("Input.dispatchMouseEvent", { type, button, x: 100, y: 100, clickCount: 1 });
-    await mouse("mouseMoved", "none");
-    await mouse("mousePressed", "left");
-    await mouse("mouseReleased", "left");
-  }, `${site}/`);
+  const mouse = (type: string, button: string, x = 100) =>
+    app.evaluate(
+      ({ webContents }, [url, event]) =>
+        webContents
+          .getAllWebContents()
+          .find((w) => w.getURL() === url)!
+          .debugger.sendCommand("Input.dispatchMouseEvent", event),
+      [`${site}/`, { type, button, x, y: 100, clickCount: 1 }] as const,
+    );
+  // A moment after the frame has painted, the mouse may still go to the page
+  // around it, and a press with it.  Nothing says when that ends but the frame
+  // feeling the mouse move.
+  let there = false;
+  void felt!.then(() => (there = true));
+  for (let x = 100; !there; x = 201 - x) await mouse("mouseMoved", "none", x);
+  await mouse("mousePressed", "left");
+  await mouse("mouseReleased", "left");
   await Promise.all([asked, answered]);
   const opened = await app.evaluate(({ BrowserWindow }) =>
     BrowserWindow.getAllWindows()
