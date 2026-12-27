@@ -230,6 +230,28 @@ describe("who is given a new version", () => {
     const l = everything(before, main, said({ "1.0.0": true, "1.0.1": true }));
     expect([seen(l, "1.0.0"), seen(l, "1.0.1")]).toEqual([[OLD], [NEXT, OLD]]);
     expect(l?.tools["ffmpeg"]?.versions[0]?.version).toBe("2");
+    // A changed build of it is no more for 1.0.0 than it was, though another
+    // tool's change goes out beside it.
+    const again = { ...main.tools, "yt-dlp": { versions: [at(`${NEXT}-2`), at(OLD)] } };
+    const changed = everything(
+      before,
+      { ...main, tools: again },
+      said({ "1.0.0": true, "1.0.1": true }),
+    );
+    expect([seen(changed, "1.0.0"), seen(changed, "1.0.1")]).toEqual([
+      [OLD],
+      [`${NEXT}-2`, NEXT, OLD],
+    ]);
+    // One that then fails with a release between is for those after it, which
+    // takes nothing from the others, and one that fails with 1.0.0 alone, which
+    // didn't get it, is for no more than before.
+    const build = (n: number) =>
+      list([], { tools: { "yt-dlp": { versions: [at(`${NEXT}-${n}`), at(OLD)] } } });
+    const some = place(before, build(2), said({ "1.0.0": true, "1.1.0": false, "1.2.0": true }))!;
+    const next = place(some, build(3), said({ "1.0.0": true, "1.1.0": true, "1.2.0": true }));
+    expect([seen(next, "1.0.1"), seen(next, "1.2.0")?.[0]]).toEqual([[NEXT, OLD], `${NEXT}-3`]);
+    const none = place(some, build(3), said({ "1.0.0": false, "1.1.0": true, "1.2.0": true }));
+    expect(seen(none, "1.1.0")).toEqual([NEXT, OLD]);
     // A new yt-dlp beside it can't take the blame either.
     const plain = { ...before, tools: { ...before.tools, "yt-dlp": { versions: [at(OLD)] } } };
     expect(everything(plain, main, fails)).toBeUndefined();

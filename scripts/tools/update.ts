@@ -50,6 +50,7 @@ import {
   encodeList,
   everyVersion,
   forCore,
+  type Gated,
   type Manifest,
   type Platform,
   type Tool,
@@ -148,11 +149,27 @@ export const renewal = (
   return undefined;
 };
 
+// What stays gated behind a new version that is gated itself: the one that led,
+// to fall back to, and those for other cores than it, which some of them may
+// have nothing newer than.
+const behind = (was: Tool): ReadonlyArray<Gated> =>
+  (was.gated ?? []).filter((g, i, [leads]) => i === 0 || !isDeepStrictEqual(g.if, leads!.if));
+
 // `tool` as a list made on one that has it as `was` lists it, from `is`, what
-// the build made of it: every version `was` gates still gated.
+// the build made of it: every version `was` gates still gated, and a changed
+// build of the one that leads for the cores it is for gated as that one is,
+// since it is the same upstream version that broke something in the others.
 const updated = (tool: string, before: Manifest, is: Tool): Pick<Tool, "versions" | "gated"> => {
   const was = before.tools[tool]!;
   const next = is.versions[0]!;
+  const [leads] = was.gated ?? [];
+  if (
+    leads !== undefined &&
+    leads.after === undefined &&
+    isNew(before, tool, next.version) &&
+    upstreamOf(leads.version) === upstreamOf(next.version)
+  )
+    return { versions: was.versions, gated: [{ ...next, if: leads.if }, ...behind(was)] };
   const inPlace = <V extends Version>(all: ReadonlyArray<V>) =>
     all.map((v) => (v.version === next.version ? { ...v, ...next } : v));
   const under = is.versions[1]?.version ?? "0";
@@ -173,7 +190,8 @@ const updated = (tool: string, before: Manifest, is: Tool): Pick<Tool, "versions
  * `build.ts` made on `before`, with every version `before` gates still gated.
  * With `alone`, only that tool's new version is taken from `built`: anything
  * else main has changed since waits for a run asked for it.  A version `before`
- * already lists takes its new builds in its place, for the same cores; a new one
+ * already lists takes its new builds in its place, for the same cores; a changed
+ * build of a gated one leads for the cores that one is for; any other new one
  * leads for all, the gated one before it stays listed to fall back to while it
  * is newer than what every core falls back to.
  */
@@ -224,7 +242,9 @@ export const placed = (
   const was = tool === undefined ? undefined : before.tools[tool];
   if (tool === undefined || others.length > 0 || was === undefined || UPDATED[tool] === undefined)
     return undefined;
-  const version = next.tools[tool]!.versions[0]!;
+  const { versions, gated: held = [] } = next.tools[tool]!;
+  const already = held.find((v) => isNew(before, tool, v.version));
+  const version = already ?? versions[0]!;
   const rest = (l: Manifest) => ({
     ...l,
     sequence: 0,
@@ -237,7 +257,11 @@ export const placed = (
     !isDeepStrictEqual(rest(before), rest(next))
   )
     return undefined;
-  const gated = [{ ...version, if: { core: from } }, ...(was.gated ?? []).slice(0, 1)];
+  // Never for an older core than it was held back to: that one's tests ran
+  // without it.
+  const least = already?.if["core"] ?? from;
+  const core = compareVersions(least, from) > 0 ? least : from;
+  const gated = [{ ...version, if: { core } }, ...behind(was)];
   return { ...next, tools: { ...next.tools, [tool]: { ...was, gated } } };
 };
 
@@ -768,7 +792,7 @@ const commands: Readonly<Record<string, (args: Record<string, string>) => Promis
       // Shown on the run's page, since the run is green.
       if (only !== undefined)
         console.log(
-          `::warning::${tool} ${version} goes only to Arroxy with ${JSON.stringify(only)}: an older release's tests failed`,
+          `::warning::${tool} ${version} goes only to Arroxy with ${JSON.stringify(only)}: an older release's tests fail with it`,
         );
     }
     const after = encodeList(next);
