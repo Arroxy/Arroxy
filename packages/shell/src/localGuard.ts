@@ -24,6 +24,11 @@
 // anew once this computer's addresses changed, as on another network.  All are
 // forgotten with the browsing data.
 //
+// **What was kept of a name a device answered for lasts one run:** the names go
+// on to the next (`led`), which drops the files and service workers of each as
+// it starts, before a page or file is asked of it (`ready`, and each request).
+// Cookies and what a page stored stay, so a home server keeps its sign-in.
+//
 // It covers the requests Electron's hooks show; WebRTC's connections are
 // Chromium's to refuse, as far as it does (`chromiumLook.ts`).  Behind a proxy the names are the proxy's to
 // look up.  A name that answers this look-up with one address and Chromium's
@@ -62,6 +67,13 @@ export interface Network {
   readonly loading: (besides: number | undefined) => boolean;
   /** Drops the files kept of this origin alone, and its service workers. */
   readonly drop: (origin: string) => Promise<void>;
+  /** The origins a local address answered for, kept from one run to the next. */
+  readonly led: {
+    /** As the last run left them, whatever its file held. */
+    readonly was: unknown;
+    /** Called with all of them after each change, to keep. */
+    readonly changed: (now: ReadonlyArray<string>) => void;
+  };
 }
 
 /** What Electron tells of a request, as the guard needs it. */
@@ -88,11 +100,13 @@ export type Verdict = "passes" | "as a site's" | "refused" | "again";
 
 /** The checks; neither fails. */
 export interface LocalGuard {
+  /** Resolves once what an earlier run kept of devices was dropped or couldn't be: a page a service worker answers makes no request to hold. */
+  readonly ready: Promise<void>;
   /** Whether the request is to be cancelled. */
   readonly refusesRequest: (r: GuardedRequest) => Promise<boolean>;
   /** `ip` is the address that answered.  Electron gives it, though its types don't say so; none for a socket. */
   readonly checkAnswer: (r: GuardedRequest & { readonly ip?: string }) => Promise<Verdict>;
-  /** Forgets the side of every name. */
+  /** Forgets the side of every name, the ones kept for the next run too. */
   readonly forget: () => void;
 }
 
@@ -162,6 +176,15 @@ const homeOnly = (host: string): boolean =>
   /^[^.:]+\.?$|\.(local|lan|home\.arpa|internal|localdomain|home|corp|intranet|private)\.?$/.test(
     host,
   );
+
+// The origins of web pages in what a file held.
+const originsIn = (kept: unknown): ReadonlyArray<string> =>
+  Array.isArray(kept)
+    ? kept.filter(
+        (o): o is string =>
+          typeof o === "string" && /^https?:/.test(o) && URL.parse(o)?.origin === o,
+      )
+    : [];
 
 // `ask`, whose calls for a key share the one still under way for it; one that
 // ended is asked again.
@@ -257,7 +280,16 @@ export const localGuard = (network: Network, waitMs: number): LocalGuard => {
   // answered, or that no answer told it and a page of it only asked.
   const sides = new Map<string, { readonly side: Side; readonly told: number | undefined }>();
   const { sideOf, written, placeNow } = sidesAround(network.own);
-  const keep = (origin: string, side: Side) => void sides.set(origin, { side, told: placeNow() });
+  // The origins to keep for the next run: those a device answered for in this
+  // one, and the last run's until what was kept of them is dropped.
+  const led = new Set(originsIn(network.led.was));
+  const keep = (origin: string, side: Side) => {
+    sides.set(origin, { side, told: placeNow() });
+    if (led.has(origin) === (side === "local")) return;
+    if (side === "local") led.add(origin);
+    else led.delete(origin);
+    network.led.changed([...led]);
+  };
 
   // A page asks for many files at once, each of which needs its route.  A
   // proxy script is told only the origin of an https address, but the whole of
@@ -267,6 +299,23 @@ export const localGuard = (network: Network, waitMs: number): LocalGuard => {
     route(/^(https|wss):$/.test(protocol) ? `${origin}/` : href).catch(() => true);
   const addresses = sharing(network.addresses);
   const drop = sharing(network.drop);
+
+  // The last run's origins until what was kept of them is dropped: begun at
+  // once, and where that failed again at each request, which is refused till
+  // it works.
+  const stale = new Set(led);
+  const fresh = async (origin: string): Promise<boolean> => {
+    if (!stale.has(origin)) return true;
+    try {
+      await drop(origin);
+      if (stale.delete(origin) && led.delete(origin)) network.led.changed([...led]);
+      return true;
+    } catch (e) {
+      console.error("What Explore kept of a name:", e);
+      return false;
+    }
+  };
+  const ready = Promise.all([...stale].map(fresh)).then(() => {});
 
   const targetIsLocal = async (r: GuardedRequest): Promise<boolean> => {
     const url = new URL(r.url);
@@ -340,7 +389,9 @@ export const localGuard = (network: Network, waitMs: number): LocalGuard => {
   };
 
   return {
+    ready,
     refusesRequest: async (r) => {
+      if (!(await fresh(URL.parse(r.url)?.origin ?? ""))) return true;
       const refused =
         /^(http|ws)s?:/.test(r.url) && siteAsks(r) && (asksHome(r) || (await targetIsLocal(r)));
       if (refused) dropsKept(r);
@@ -386,6 +437,9 @@ export const localGuard = (network: Network, waitMs: number): LocalGuard => {
     forget: () => {
       sides.clear();
       dropped.clear();
+      stale.clear();
+      led.clear();
+      network.led.changed([]);
     },
   };
 };

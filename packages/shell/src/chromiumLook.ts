@@ -38,7 +38,7 @@ import { networkInterfaces } from "node:os";
 import { fileURLToPath } from "node:url";
 import { workersSpeak } from "./workerLanguage.ts";
 import { type AskedFrame, frameAnswers } from "./frameAnswers.ts";
-import { isPage, loadedAhead, localGuard } from "./localGuard.ts";
+import { isPage, loadedAhead, localGuard, type Network } from "./localGuard.ts";
 import {
   type Connection,
   type Container,
@@ -171,6 +171,8 @@ export interface Surroundings {
     readonly was: unknown;
     readonly changed: (now: Record<string, ReadonlyArray<string>>) => void;
   };
+  /** The origins a local address answered for in an earlier run, and where to put them now (`localGuard.ts`). */
+  readonly led: Network["led"];
   /** The session's windows, a popup's included. */
   readonly pages: () => ReadonlyArray<WebContents>;
   /** A web contents of the session that shows no page, to ask `navigator` of. */
@@ -182,7 +184,7 @@ export type Ads = Pick<ElectronBlocker, "onBeforeRequest" | "onHeadersReceived">
 
 /** What a session set up by the look gives its owner. */
 export interface Look {
-  /** Resolves once the session's pages get the look. */
+  /** Resolves once the session's pages get the look and what an earlier run kept of devices was dropped, or couldn't be within `droppedWaitMs` (`localGuard.ts`). */
   readonly ready: Promise<void>;
   /** Puts the ad blocker's hooks in or, with none, takes them out. */
   readonly ads: (blocker: Ads | undefined) => void;
@@ -216,6 +218,10 @@ const frameWaitMs = 250;
 
 // How long a request waits to learn whether a name leads to a local address.
 const localNameWaitMs = 2_000;
+
+// How long the first page waits for what an earlier run kept of devices to be
+// dropped.  A request to such a name waits on, whatever this is.
+const droppedWaitMs = 5_000;
 
 /**
  * Sets the app-wide parts, which must come before the app is ready, and
@@ -289,6 +295,7 @@ export const chromiumLook = (app: App): ((ses: Session, around: Surroundings) =>
             // This origin's in another site's page too, and no other's in its own.
             originMatchingMode: "origin-in-all-contexts",
           }),
+        led: around.led,
       },
       localNameWaitMs,
     );
@@ -562,7 +569,10 @@ export const chromiumLook = (app: App): ((ses: Session, around: Surroundings) =>
     });
 
     return {
-      ready: ses.extensions.loadExtension(extension).then(() => {}),
+      ready: Promise.all([
+        ses.extensions.loadExtension(extension),
+        Promise.race([guard.ready, new Promise((late) => setTimeout(late, droppedWaitMs))]),
+      ]).then(() => {}),
       watch: (page) => {
         const { id } = page;
         page.on("did-start-navigation", (d) => {

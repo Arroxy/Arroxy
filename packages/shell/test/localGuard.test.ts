@@ -6,7 +6,14 @@ afterEach(() => void vi.useRealTimers());
 
 // A home network: a router, a player and a store by name, two sites, what each
 // name leads to (`names`), and this computer's own addresses.
-const home = (over: { readonly direct?: boolean } = {}) => {
+const home = (
+  over: {
+    readonly direct?: boolean;
+    // The names the last run kept, and what each drop then waits for.
+    readonly led?: unknown;
+    readonly drops?: Promise<void>;
+  } = {},
+) => {
   const names = new Map([
     ["router.test", ["192.168.1.1"]],
     ["player.test", ["fd12::7"]],
@@ -32,6 +39,8 @@ const home = (over: { readonly direct?: boolean } = {}) => {
   // origins whose kept files were dropped.
   const shown = { origins: new Set<string>(), loading: false };
   const dropped: Array<string> = [];
+  // The names kept for the next run.
+  const led = { now: over.led };
   const guard = localGuard(
     {
       addresses: (host) => {
@@ -43,7 +52,11 @@ const home = (over: { readonly direct?: boolean } = {}) => {
       own: () => own.addresses,
       open: (origin) => shown.origins.has(origin),
       loading: () => shown.loading,
-      drop: (origin) => Promise.resolve(void dropped.push(origin)),
+      drop: (origin) => {
+        dropped.push(origin);
+        return over.drops ?? Promise.resolve();
+      },
+      led: { was: over.led, changed: (now) => void (led.now = now) },
     },
     2_000,
   );
@@ -69,6 +82,7 @@ const home = (over: { readonly direct?: boolean } = {}) => {
     own,
     shown,
     dropped,
+    led,
     from,
     opens,
     refusesAnswer,
@@ -242,7 +256,7 @@ it("a name turns local only once what was kept of it is dropped, none of its pag
   expect(await guard.checkAnswer(page)).toBe("passes");
 });
 
-// As a router's page that Chromium kept from the last run, or one a home
+// As a router's page that Chromium kept from earlier in the run, or one a home
 // server's service worker answers.
 it("a device's page from the cache can ask for nothing, but what was kept of it is dropped then, so its next opening reaches the device; till one does, a site's request that writes is still looked up", async () => {
   const { guard, shown, dropped, from, opens } = home();
@@ -352,4 +366,34 @@ it("a guard that forgot learns a name's side anew, and reads this computer's add
   guard.forget();
   expect(await opens("http://store.test/", "203.0.113.77")).toBe(true);
   expect(await opens("http://store.test/", "203.0.113.5")).toBe(false);
+});
+
+it("what was kept of a name a device answered for is dropped as the next run starts, and nothing is asked of that name before, nor after a drop that failed; a name a site answered for or the browsing data's clear took is kept for no run", async () => {
+  const first = home();
+  expect(await first.opens("http://store.test/", "192.168.1.7")).toBe(true);
+  expect(await first.opens("http://site.test/", "203.0.113.5")).toBe(true);
+  const last = { led: first.led.now };
+  expect(last.led).toEqual(["http://store.test"]);
+  first.guard.forget();
+  expect(first.led.now).toEqual([]);
+
+  let end = () => {};
+  const next = home({ ...last, drops: new Promise<void>((done) => (end = done)) });
+  expect(next.dropped).toEqual(last.led);
+  const goes: Array<boolean> = [];
+  const page = next.from("http://site.test", "http://store.test/", "mainFrame");
+  const asked = next.guard.refusesRequest(page).then((refused) => goes.push(!refused));
+  void next.guard.ready.then(() => goes.push(true));
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect([goes, next.led.now]).toEqual([[], last.led]);
+  end();
+  await Promise.all([asked, next.guard.ready]);
+  expect([goes, next.led.now]).toEqual([[true, true], []]);
+
+  const said = vi.spyOn(console, "error").mockImplementation(() => {});
+  const failing = home({ ...last, drops: Promise.reject(new Error("busy")) });
+  await failing.guard.ready;
+  expect(await failing.guard.refusesRequest(page)).toBe(true);
+  expect(failing.led.now).toEqual(last.led);
+  said.mockRestore();
 });

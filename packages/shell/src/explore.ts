@@ -131,6 +131,47 @@ interface Kept {
   readonly spared?: ReadonlyArray<string> | undefined;
 }
 
+// A value kept in a file of its own across starts: `was`, as the last run left
+// it, none where no file can be read, and `changed`, which keeps another.
+const keptJson = (file: string) => {
+  let writing = Promise.resolve();
+  let latest = "";
+  let written = "";
+  // One write at a time, each through a file moved into place, so a crash
+  // leaves the whole of one write or the whole of the one before.
+  const write = () => {
+    writing = writing
+      .then(async () => {
+        const text = latest;
+        if (text === written) return;
+        await fs.promises.writeFile(`${file}.tmp`, text);
+        await fs.promises.rename(`${file}.tmp`, file);
+        written = text;
+      })
+      .catch((e: unknown) => console.error("What Explore keeps:", e));
+  };
+  const read = (): unknown => {
+    try {
+      return JSON.parse(fs.readFileSync(file, "utf8"));
+    } catch {
+      return undefined;
+    }
+  };
+  return {
+    was: read(),
+    changed: (now: unknown) => {
+      latest = JSON.stringify(now);
+      write();
+    },
+    /** Whether the file holds the last value, tried once more where its write failed. */
+    written: async (): Promise<boolean> => {
+      write();
+      await writing;
+      return written === latest;
+    },
+  };
+};
+
 /**
  * Explore, made once the app is ready.  `window` is the renderer's window
  * once it exists; `folder` is the shell's own (`<data>/shell`); `add`
@@ -167,29 +208,14 @@ export const explore = (opts: {
     };
   };
   // What each site asked for, which Chromium keeps until the site's data is
-  // cleared: one file in the shell's folder, written one at a time.
-  const hintsFile = path.join(opts.folder, "client-hints.json");
+  // cleared.
+  const hintsKept = keptJson(path.join(opts.folder, "client-hints.json"));
+  // The names a device at home answered for (`localGuard.ts`).
+  const ledKept = keptJson(path.join(opts.folder, "local-names.json"));
   const ratio = () =>
     placed === undefined
       ? screen.getPrimaryDisplay().scaleFactor
       : screen.getDisplayMatching(placed).scaleFactor * (pageZoom / 100);
-  let hintsWrite = Promise.resolve();
-  let latest = "";
-  let written = "";
-  const keepHints = (now: Record<string, ReadonlyArray<string>>) => {
-    latest = JSON.stringify(now);
-    // Through a file of its own moved into place, so a crash leaves the whole
-    // of one write or the whole of the one before.
-    hintsWrite = hintsWrite
-      .then(async () => {
-        const text = latest;
-        if (text === written) return;
-        await fs.promises.writeFile(`${hintsFile}.tmp`, text);
-        await fs.promises.rename(`${hintsFile}.tmp`, hintsFile);
-        written = text;
-      })
-      .catch(() => {});
-  };
   let probe: WebContentsView | undefined;
   const look = opts.look(ses, {
     viewport,
@@ -197,16 +223,8 @@ export const explore = (opts: {
     ratio,
     reducedMotion: () => systemPreferences.getAnimationSettings().prefersReducedMotion,
     reducedTransparency: () => nativeTheme.prefersReducedTransparency,
-    kept: {
-      was: (() => {
-        try {
-          return JSON.parse(fs.readFileSync(hintsFile, "utf8")) as unknown;
-        } catch {
-          return undefined;
-        }
-      })(),
-      changed: keepHints,
-    },
+    kept: hintsKept,
+    led: ledKept,
     pages: () => [...pages],
     probe: () => {
       // Held while it works: a view nothing holds is collected, and its page
@@ -1039,8 +1057,8 @@ export const explore = (opts: {
     await within(5_000, pushes.now());
     // With no cookie left, no host holds a part of a copy cut short (`spared`).
     await write({ url: undefined, spared: undefined });
-    await hintsWrite;
-    if (written !== latest) throw new Error("what sites asked for couldn't be cleared");
+    if (!(await hintsKept.written())) throw new Error("what sites asked for couldn't be cleared");
+    if (!(await ledKept.written())) throw new Error("the names of devices couldn't be cleared");
   };
   const reload = () => {
     const wc = view?.webContents;
@@ -1255,6 +1273,7 @@ export const explore = (opts: {
       pushes.stop();
       await within(2_000, push());
       await ses.cookies.flushStore().catch(() => {});
+      await within(1_000, ledKept.written());
     },
   };
 };
