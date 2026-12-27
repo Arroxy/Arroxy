@@ -68,7 +68,8 @@ it.effect(
         open: () =>
           Effect.map(breaking.open(), (inst) => ({
             ...inst,
-            about: ({ path: p }) => Effect.succeed(abouts[p] ?? {}),
+            look: ({ path: p }) =>
+              Effect.succeed({ about: abouts[p] ?? {}, inspected: { streams: [] } }),
           })),
       };
       const ffmpeg = { tool: "ffmpeg" as const, version: "8.0", dir: "/t", files: {} };
@@ -82,6 +83,17 @@ it.effect(
       expect(yield* media.keyOf("/m/keyed.mp4", byLink)).toEqual({ site: "example", id: "v/1" });
       expect(yield* media.keyOf("/m/linked.mp3", byLink)).toEqual({ site: "example", id: "v/2" });
       expect(yield* media.keyOf("/m/bare.opus", byLink)).toBeUndefined();
+      // As a file in the person's own folder is read.
+      expect(yield* media.lookAt("/m/linked.mp3", byLink)).toMatchObject({
+        _tag: "read",
+        item: { site: "example", id: "v/2", link: "https://example.test/v/2" },
+      });
+      expect(yield* media.lookAt("/m/bare.opus", byLink)).toEqual({
+        _tag: "read",
+        kind: "audio",
+        holds: {},
+        catalog: {},
+      });
     }).pipe(Effect.scoped),
 );
 
@@ -146,7 +158,7 @@ const breaking: Processor = {
           fs.writeFileSync(make.output, "half a file");
           return Effect.fail({ _tag: "engine_error", code: "broken", class: "final" } as never);
         }),
-      about: () => Effect.succeed({}),
+      look: () => Effect.succeed({ about: {}, inspected: { streams: [] } }),
       still: () => Effect.void,
       loudness: () => Effect.succeed(undefined),
       keyframes: () => Effect.succeed({ times: [] }),

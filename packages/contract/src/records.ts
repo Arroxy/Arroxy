@@ -28,6 +28,8 @@ import {
   Count,
   DaemonState,
   DeviceId,
+  FolderId,
+  FoundId,
   EntryId,
   GroupWant,
   Instant,
@@ -114,6 +116,7 @@ import {
   AddOne,
   CoreRef,
   DeviceOne,
+  FolderOne,
   EntryOne,
   Group,
   ItemOne,
@@ -1232,6 +1235,22 @@ export const ListedRecord = record("listed", SiteText, ListedOne, {
   pastedAs: opt(struct({ input: Schema.Int })),
 });
 
+// The quality a delivered file holds, read from the file itself, never
+// from what the fetch asked for.
+export const Arrived = struct({
+  width: opt(Schema.Int),
+  height: opt(Schema.Int),
+  frameRate: opt(Schema.Finite),
+  hdr: opt(Schema.Boolean),
+  videoCodec: opt(VideoCodec),
+  audioCodec: opt(AudioCodec),
+  bitrate: opt(Schema.Int),
+  audioBitrate: opt(Schema.Int),
+  channels: opt(Schema.Int),
+  languages: opt(arr(SiteText)),
+  duration: opt(Schema.Finite),
+});
+
 export const ItemRecord = record("item", SiteText, ItemOne, {
   link: SiteText,
   catalog: Catalog,
@@ -1243,6 +1262,25 @@ export const ItemRecord = record("item", SiteText, ItemOne, {
   // can show the channel with the newest upload first.
   newestUpload: opt(Instant),
   results: arr(struct({ kind: Kind, state: ResultState, results: arr(ResultOne) })),
+  // Its files in the person's own folders, as each folder's last sync left
+  // them: Arroxy only reads them.
+  found: opt(
+    arr(
+      struct({
+        id: FoundId,
+        folder: FolderId,
+        path: SitePath,
+        kind: Kind,
+        size: Bytes,
+        state: ResultState,
+        readable: Schema.Boolean, // whether FFmpeg could read it
+        arrived: Arrived,
+        // Its own subtitles: `beside`, a file next to it; else a stream of its.
+        subtitles: arr(struct({ beside: opt(Yes), language: opt(SiteText), forced: opt(Yes) })),
+        actions: arr(Action), // Open and Show in folder, while it is there
+      }),
+    ),
+  ),
   // How the Library shows it; absent while it has no files, its own or, for
   // a list, of what it holds.
   library: opt(
@@ -1293,22 +1331,6 @@ export const ItemRecord = record("item", SiteText, ItemOne, {
       folders: arr(struct({ libraryType: LibraryType, folder: SitePath })),
     }),
   ),
-});
-
-// The quality a delivered file holds, read from the file itself, never
-// from what the fetch asked for.
-export const Arrived = struct({
-  width: opt(Schema.Int),
-  height: opt(Schema.Int),
-  frameRate: opt(Schema.Finite),
-  hdr: opt(Schema.Boolean),
-  videoCodec: opt(VideoCodec),
-  audioCodec: opt(AudioCodec),
-  bitrate: opt(Schema.Int),
-  audioBitrate: opt(Schema.Int),
-  channels: opt(Schema.Int),
-  languages: opt(arr(SiteText)),
-  duration: opt(Schema.Finite),
 });
 
 // ---- Transcripts (core, transcripts.ts): what an item says, as text with
@@ -1646,6 +1668,45 @@ export const DeviceRecord = record("device", OwnText, DeviceOne, {
   // it, or nothing names a language.  While no vote for it went and this
   // core has a feedback address, the record offers `ask_for_language`.
   lacking: opt(OwnText),
+});
+
+/** What a folder of the person's own is doing. */
+export const FolderState = enumOf("FolderState", {
+  idle: "Nothing",
+  looking: "Looking for new and changed files in it",
+  reading: "Reading the files it found",
+  stopped: "Stopped by the person; Sync goes on from there",
+});
+/** Why a sync couldn't see all of its folder. */
+export const FolderTrouble = enumOf("FolderTrouble", {
+  drive_away: "Its drive isn't connected",
+  not_there: "The folder isn't there",
+  failed: "The folder couldn't be read, or something went wrong; Sync tries again",
+  parts_unseen: "Some folders in it couldn't be read, or are drives of their own",
+});
+// A folder the person added to the Library, whose video and music files show
+// there (core, own-folders.ts).  Arroxy looks in it as it is added and at
+// Sync, and changes nothing in it.  What a sync couldn't see is never counted
+// as `gone`.
+export const FolderRecord = record("own_folder", SiteText, FolderOne, {
+  path: SitePath,
+  driveAway: Schema.Boolean,
+  state: FolderState,
+  synced: opt(Instant), // when a sync last went through the whole of it
+  // What the sync going on has found so far, or the last one found.
+  found: struct({ seen: Schema.Int, new: Schema.Int, changed: Schema.Int, gone: Schema.Int }),
+  files: Schema.Int,
+  toRead: Schema.Int, // of `files`, those still to be read
+  notFound: Schema.Int, // of `files`, those not there when last looked for
+  unreadable: Schema.Int, // of `files`, those FFmpeg couldn't read
+  trouble: opt(
+    struct({
+      code: FolderTrouble,
+      // `parts_unseen`: the first of them, from the folder.
+      unread: opt(arr(SiteText)),
+      drives: opt(arr(SiteText)),
+    }),
+  ),
 });
 
 // One code of the catalog (codes.ts) as served.
@@ -2265,6 +2326,7 @@ const known = [
   SignInRecord,
   SiteRecord,
   DeviceRecord,
+  FolderRecord,
   SchemaRecord,
   ThumbnailRecord,
   LyricsRecord,
@@ -2309,6 +2371,7 @@ export const SettingField = fieldsOf("SettingField", ...SettingRecords);
 export const SignInField = fieldsOf("SignInField", SignInRecord);
 export const SiteField = fieldsOf("SiteField", SiteRecord);
 export const DeviceField = fieldsOf("DeviceField", DeviceRecord);
+export const FolderField = fieldsOf("FolderField", FolderRecord);
 export const SchemaField = fieldsOf("SchemaField", SchemaRecord);
 // The fields `get` alone may name, of the records `find` doesn't list.
 export const ListedField = fieldsOf("ListedField", ListedRecord);
@@ -2341,6 +2404,7 @@ export const recordTypes = {
   signin: [SignInRecord],
   site: [SiteRecord],
   device: [DeviceRecord],
+  own_folder: [FolderRecord],
   schema: [SchemaRecord],
   site_page: [SitePageRecord],
   site_page_row: [SitePageRowRecord],
@@ -2372,6 +2436,7 @@ export const RecordType = enumOf("RecordType", {
   signin: "A sign-in",
   site: "A site's own settings",
   device: "A device",
+  own_folder: "A folder of the person's own",
   schema: "The served contract",
   site_page: "A page a site shows at an address",
   site_page_row: "A row of a site page",

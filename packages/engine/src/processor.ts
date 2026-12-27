@@ -90,9 +90,16 @@ export interface Inspected {
 // What a file's tags say of the item it holds: Arroxy's key for it
 // (`Tags.item`), and its page as a link, as `Tags.link` writes it or
 // yt-dlp's `purl` does, or as a file's URL names it.  Absent where no tag says.
+// `fromComment`: only a comment holds the link, as in an MP4, which may be any site's.
 export interface About {
   readonly item?: string;
   readonly link?: string;
+  readonly fromComment?: boolean;
+}
+
+export interface Looked {
+  readonly about: About;
+  readonly inspected: Inspected;
 }
 
 // The containers a pass can write, by Arroxy's names.  `m4a` holds only AAC
@@ -326,13 +333,13 @@ export interface ProcessorInstance {
     readonly path: string;
     readonly run: ProcessorRun;
   }) => Effect.Effect<Inspected, ProcessorError, Scope.Scope>;
-  // What `path`'s tags say of its item, from its tags alone, so it costs a
-  // look at the file's header, not its media.  Fails `final` with code
-  // `unreadable` on a file the tool can't read.
-  readonly about: (a: {
+  // What `path`'s tags say of its item, and what it holds as `inspect` tells
+  // it but for a varying frame rate: one look at the file's header, not its
+  // media.  Fails `final` with code `unreadable` on a file the tool can't read.
+  readonly look: (a: {
     readonly path: string;
     readonly run: ProcessorRun;
-  }) => Effect.Effect<About, ProcessorError, Scope.Scope>;
+  }) => Effect.Effect<Looked, ProcessorError, Scope.Scope>;
   // A failure on an input the tool found corrupt has code `corrupt_input`,
   // and `params.path`, the file of `make`'s it is, when the tool's words say
   // which, so the fetch can make that file again.

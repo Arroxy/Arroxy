@@ -106,8 +106,16 @@ export const makeLibraryPage = (
     ...(w.kind === undefined
       ? []
       : [
-          sql`EXISTS (SELECT 1 FROM library_results r WHERE r.item_site = i.site
-            AND r.item_id = i.id AND r.part_copy = 0 AND r.kind IN ${listed(w.kind)})`,
+          sql`(EXISTS (SELECT 1 FROM library_results r WHERE r.item_site = i.site
+            AND r.item_id = i.id AND r.part_copy = 0 AND r.kind IN ${listed(w.kind)})
+            OR EXISTS (SELECT 1 FROM library_found_files f WHERE f.item_site = i.site
+              AND f.item_id = i.id AND f.kind IN ${listed(w.kind)}))`,
+        ]),
+    ...(w.inFolder === undefined
+      ? []
+      : [
+          sql`EXISTS (SELECT 1 FROM library_found_files f WHERE f.item_site = i.site
+            AND f.item_id = i.id AND f.folder IN ${listed(w.inFolder)})`,
         ]),
     ...Object.entries(w.catalog ?? {}).map(
       ([field, value]) => sql`EXISTS (SELECT 1 FROM library_item_catalog c
@@ -131,9 +139,11 @@ export const makeLibraryPage = (
               ${
                 text === undefined
                   ? sql`NULL`
-                  : sql`(SELECT json_group_array(f.path) FROM library_results r
-                      JOIN library_files f ON f.result = r.id
-                      WHERE r.item_site = i.site AND r.item_id = i.id AND r.deleted IS NULL)`
+                  : sql`(SELECT json_group_array(path) FROM (
+                      SELECT f.path FROM library_results r JOIN library_files f ON f.result = r.id
+                      WHERE r.item_site = i.site AND r.item_id = i.id AND r.deleted IS NULL
+                      UNION ALL SELECT f.path FROM library_found_files f
+                      WHERE f.item_site = i.site AND f.item_id = i.id))`
               } AS files
             FROM library_items i WHERE ${sql.and(conds)}`;
           const holds = (r: (typeof rows)[number]) => {
@@ -165,9 +175,13 @@ export const makeLibraryPage = (
   const sizes = (conds: ReadonlyArray<Statement.Fragment>) => sql<{ rowid: number; size: number }>`
     WITH RECURSIVE
       own (site, id, size) AS MATERIALIZED (
-        SELECT r.item_site, r.item_id, sum(f.size) FROM library_results r
-          JOIN library_files f ON f.result = r.id
-        WHERE r.deleted IS NULL AND f.not_found IS NULL GROUP BY r.item_site, r.item_id),
+        SELECT item_site, item_id, sum(size) FROM (
+          SELECT r.item_site, r.item_id, f.size FROM library_results r
+            JOIN library_files f ON f.result = r.id
+          WHERE r.deleted IS NULL AND f.not_found IS NULL
+          UNION ALL SELECT item_site, item_id, size FROM library_found_files
+          WHERE item_site IS NOT NULL AND not_found IS NULL)
+        GROUP BY item_site, item_id),
       under (top, site, id) AS (
         SELECT i.rowid, i.site, i.id FROM library_items i WHERE ${sql.and(conds)}
         UNION

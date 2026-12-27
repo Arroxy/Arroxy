@@ -334,6 +334,7 @@ const byCode: { readonly [codeParam: string]: (r: Rng) => Json } = {
   "tip.fresh": (r) => r() < 0.5,
   "show_tip.tip": (r) => one(r, Feature.strict.literals),
   "copy_had.file": str,
+  "in_own_folder.file": str,
   "container_forced.kind": (r) => one(r, subtitleKinds),
   "track_dropped.kind": (r) => one(r, subtitleKinds),
   "kept_first.of": (r) => int(r, 0, 1000),

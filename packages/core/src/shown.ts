@@ -116,8 +116,8 @@ export const makeShown = (
         SELECT h.list_site, h.list_id FROM up
           JOIN library_holds h ON h.site = up.site AND h.id = up.id)
       SELECT i.site, i.id, i.rowid AS recorded, i.came, i.taken_out, i.shown, i.newest,
-        EXISTS (SELECT 1 FROM library_results r
-          WHERE r.item_site = i.site AND r.item_id = i.id AND r.deleted IS NULL) AS own,
+        EXISTS (SELECT 1 FROM library_has r
+          WHERE r.item_site = i.site AND r.item_id = i.id) AS own,
         EXISTS (SELECT 1 FROM library_holds h
           WHERE h.list_site = i.site AND h.list_id = i.id) AS list
       FROM up JOIN library_items i ON i.site = up.site AND i.id = up.id`;
@@ -199,16 +199,15 @@ export const makeShown = (
             SELECT u.top_site, u.top_id, h.site, h.id FROM under u
               JOIN library_holds h ON h.list_site = u.site AND h.list_id = u.id
               JOIN library_items i ON i.site = h.site AND i.id = h.id AND i.taken_out IS NULL),
-          has (top_site, top_id, thing, made, chip) AS (
+          has (top_site, top_id, thing, at, chip) AS (
             SELECT u.top_site, u.top_id,
               CASE WHEN u.site <> u.top_site OR u.id <> u.top_id THEN json_array(u.site, u.id) END,
-              r.made,
+              r.at,
               coalesce(${JSON.stringify(chipOfType)} ->> r.library_type,
                 ${JSON.stringify(chipOfKind)} ->> r.kind, 'videos')
-            FROM under u JOIN library_results r
-              ON r.item_site = u.site AND r.item_id = u.id AND r.deleted IS NULL),
+            FROM under u JOIN library_has r ON r.item_site = u.site AND r.item_id = u.id),
           counted (site, id, newest, things) AS (
-            SELECT top_site, top_id, max(made), count(DISTINCT thing) FROM has
+            SELECT top_site, top_id, max(at), count(DISTINCT thing) FROM has
             GROUP BY top_site, top_id),
           chips (site, id, chip, nth) AS (
             SELECT top_site, top_id, chip, row_number() OVER (PARTITION BY top_site, top_id
@@ -270,10 +269,10 @@ export const makeShown = (
       for (const item of moved) yield* itemChanged(item);
     });
 
-  // An item of `library_items` with no result left and nothing it holds.
-  const nothingLeft = sql`NOT EXISTS (SELECT 1 FROM library_results r
-      WHERE r.item_site = library_items.site AND r.item_id = library_items.id
-        AND r.deleted IS NULL)
+  // An item of `library_items` with no file left and nothing it holds.
+  const noFiles = sql`NOT EXISTS (SELECT 1 FROM library_has r
+      WHERE r.item_site = library_items.site AND r.item_id = library_items.id)`;
+  const nothingLeft = sql`${noFiles}
     AND NOT EXISTS (SELECT 1 FROM library_holds h
       WHERE h.list_site = library_items.site AND h.list_id = library_items.id)`;
 
@@ -530,7 +529,10 @@ export const makeShown = (
             k.value ->> '$.thing.site', k.value ->> '$.thing.id'
           FROM json_each(${JSON.stringify(holds)}) k)`;
         yield* sql`
-          UPDATE library_items SET revision = revision + (taken_out IS NOT NULL), taken_out = NULL,
+          UPDATE library_items SET
+            -- A file in the person's own folder keeps the thing, so its mark too.
+            revision = revision + (taken_out IS NOT NULL AND ${noFiles}),
+            taken_out = CASE WHEN NOT ${noFiles} THEN taken_out END,
             came = CASE WHEN f.theirs THEN came END, came_at = CASE WHEN f.theirs THEN came_at END
           FROM (SELECT k.value ->> '$.item.site' AS site, k.value ->> '$.item.id' AS id,
               k.value ->> 'theirs' AS theirs

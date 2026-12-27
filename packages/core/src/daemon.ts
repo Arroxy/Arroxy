@@ -57,6 +57,7 @@ import { itemKeyOf, makeHub } from "./hub.ts";
 import { exploreWasOff, findOldArroxy, oldArroxyQuestion, oldStyle } from "./old-arroxy.ts";
 import { oldDownloads } from "./old-downloads.ts";
 import { makeOldFiles } from "./old-files.ts";
+import { hideOwnFolders, itemOfTag, makeOwnFolders, type OwnFolders } from "./own-folders.ts";
 import { oldLook } from "./old-look.ts";
 import { goBackSteps } from "./go-back.ts";
 import { serversOf } from "./servers.ts";
@@ -650,6 +651,7 @@ export const runDaemon = (
     const start = Effect.gen(function* () {
       const hub = yield* makeHub;
       let dispatcher: Dispatcher | undefined;
+      let personFolders: OwnFolders | undefined;
       const fullDisk = makeFullDisk({
         folder: dataFolder,
         now,
@@ -746,7 +748,15 @@ export const runDaemon = (
       const wake = (key: string) =>
         Effect.andThen(
           key.startsWith(toolKey("")) ? newer.open : Effect.void,
-          dispatcher === undefined ? Effect.void : dispatcher.wake(key),
+          Effect.andThen(
+            // Files that waited for FFmpeg to be read.
+            key === toolKey("ffmpeg") && personFolders !== undefined
+              ? Effect.asVoid(
+                  Effect.forkIn(Effect.ignoreCause(personFolders.goOn, { log: true }), core),
+                )
+              : Effect.void,
+            dispatcher === undefined ? Effect.void : dispatcher.wake(key),
+          ),
         );
       const host = makeHost(
         wake,
@@ -879,6 +889,11 @@ export const runDaemon = (
                   const r = rules.recognize(link);
                   return r._tag === "link" ? r.item : undefined;
                 }),
+          // The person's folders are made below, before any task goes on.
+          lookAgain: (item, dry) =>
+            personFolders === undefined
+              ? Effect.succeed(new Set())
+              : Effect.orDie(personFolders.lookAgain(item, dry)),
         },
         (key) => (dispatcher === undefined ? Effect.void : dispatcher.wake(key)),
         (c) => Effect.asVoid(hub.publish(c)),
@@ -895,6 +910,21 @@ export const runDaemon = (
         !areasOff.includes("transcripts") && !areasOff.includes("transcript_search"),
         () => tasks.transcript.results(),
       );
+      if (areasOff.includes("own_folders")) yield* hideOwnFolders(sql);
+      else
+        personFolders = yield* makeOwnFolders({
+          sql,
+          host,
+          platform: process.platform,
+          library,
+          read: ({ file }) =>
+            media === undefined
+              ? Effect.succeed({ _tag: "later" } as const)
+              : media.lookAt(file, (link, fromComment) =>
+                  itemOfTag(rules.recognize, link, fromComment),
+                ),
+          told: (folder) => Effect.asVoid(hub.publish({ type: "own_folder", key: folder })),
+        }).pipe(Scope.provide(core));
       // As with old downloads: only a user's own core looks (`--old-arroxy`).
       const oldFiles =
         oldArroxy === undefined
@@ -1057,6 +1087,7 @@ export const runDaemon = (
       const front = makeFront({
         log: activity,
         resetSql: sql,
+        ...(personFolders === undefined ? {} : { folders: personFolders }),
         forgetAccounts: Effect.suspend(() => sites.forgetAccounts),
         unfit: (left) => {
           const key = JSON.stringify(left);
@@ -1200,6 +1231,8 @@ export const runDaemon = (
         core,
       );
       yield* Effect.forkIn(dropFiles, core);
+      if (personFolders !== undefined)
+        yield* Effect.forkIn(Effect.ignoreCause(personFolders.goOn, { log: true }), core);
       become({ code: "ready", front, device });
       yield* activity.tell({ of: "start", version: APP_VERSION });
       yield* log("ready");

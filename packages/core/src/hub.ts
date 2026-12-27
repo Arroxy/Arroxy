@@ -32,7 +32,9 @@ export interface Change {
     | "result"
     | "item"
     // Library's: an entry's row or its decisions, by its id.
-    | "entry";
+    | "entry"
+    // Own folders': a person's folder, by its id.
+    | "own_folder";
   readonly key: string;
   readonly progress?: true; // only its progress changed
 }

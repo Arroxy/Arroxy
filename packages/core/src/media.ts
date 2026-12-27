@@ -36,6 +36,7 @@ import {
 } from "effect";
 import { languageKey, takesLanguage } from "@arroxy/engine/media";
 import type {
+  About,
   Chapter,
   Container,
   Encode,
@@ -51,6 +52,7 @@ import type {
   SongTags,
   Tags,
 } from "@arroxy/engine/processor";
+import type { Read } from "./own-folders.ts";
 import { artistLine, dayIn, named, songDate, yearIn } from "./media-text.ts";
 import type {
   AudioCodec,
@@ -494,6 +496,19 @@ export interface Made {
   // whether or not a file of one is delivered (`files`).
   readonly transcripts?: ReadonlyArray<Transcribed>;
 }
+
+// The item a file's tags name: Arroxy's key for it, else its link's.
+const itemIn = (
+  about: About,
+  itemOfLink: (link: string) => { readonly site: string; readonly id: string } | undefined,
+) => {
+  const at = about.item?.indexOf("/") ?? -1;
+  if (at > 0 && at < about.item!.length - 1)
+    return { site: about.item!.slice(0, at), id: about.item!.slice(at + 1) };
+  return about.link === undefined ? undefined : itemOfLink(about.link);
+};
+// How long a look at one file's header may take, in ms.
+const LOOK_MS = 60_000;
 
 export const arrivedOf = (i: Inspected): Arrived => {
   const pic = i.streams.find((s) => s.kind === "picture");
@@ -3871,14 +3886,75 @@ export const makeMedia = Effect.fn(function* (
       itemOfLink: (link: string) => { readonly site: string; readonly id: string } | undefined,
     ) =>
       Effect.map(
-        onProcessor((inst, run) => inst.about({ path: file, run }), "media:tags"),
-        (i) => {
-          const at = i?.item?.indexOf("/") ?? -1;
-          if (at > 0 && at < i!.item!.length - 1)
-            return { site: i!.item!.slice(0, at), id: i!.item!.slice(at + 1) };
-          return i?.link === undefined ? undefined : itemOfLink(i.link);
-        },
+        onProcessor((inst, run) => inst.look({ path: file, run }), "media:tags"),
+        (l) => (l === undefined ? undefined : itemIn(l.about, itemOfLink)),
       ),
+    /**
+     * What a file Arroxy didn't make holds and says of itself, from its
+     * header alone: `later` while FFmpeg isn't set up or can't run,
+     * `unreadable` where it can't read the file, or gives no answer for a
+     * minute.  `itemOfLink` keys the link its tags name; `fromComment`: a
+     * comment alone names it, which may be any site's.
+     */
+    lookAt: (
+      file: string,
+      itemOfLink: (
+        link: string,
+        fromComment: boolean,
+      ) => { readonly site: string; readonly id: string } | undefined,
+    ): Effect.Effect<Read> =>
+      Effect.gen(function* () {
+        const ffmpeg = yield* host.readyTool("ffmpeg", yield* now);
+        if (ffmpeg === undefined) return { _tag: "later" } as const;
+        const looked = yield* processing(
+          ffmpeg,
+          (inst, run) => inst.look({ path: file, run }),
+          "media:found",
+        ).pipe(Effect.timeoutOption(LOOK_MS), Effect.result);
+        if (looked._tag === "Failure") {
+          const { code } = looked.failure as { readonly code?: string };
+          return { _tag: code === "unreadable" ? "unreadable" : "later" } as const;
+        }
+        if (Option.isNone(looked.success)) return { _tag: "unreadable" } as const;
+        const { about, inspected } = looked.success.value;
+        const item =
+          about.link === undefined
+            ? undefined
+            : itemIn(about, (l) => itemOfLink(l, about.fromComment === true));
+        const { title, artist, album, albumArtist, track, date } = inspected.song ?? {};
+        const said = date === undefined ? undefined : yearIn(date);
+        const year = said === undefined ? undefined : Number(said);
+        // A video's artist is whoever put it up, as yt-dlp writes it.
+        const video = inspected.streams.some((s) => s.kind === "picture");
+        const subtitles = inspected.streams.flatMap((s) =>
+          s.kind !== "subtitle"
+            ? []
+            : [
+                {
+                  index: s.index,
+                  ...(s.codec === undefined ? {} : { codec: s.codec }),
+                  ...(s.language === undefined ? {} : { language: s.language }),
+                },
+              ],
+        );
+        return {
+          _tag: "read",
+          kind: video ? "video" : "audio",
+          holds: {
+            ...arrivedOf(inspected),
+            ...(inspected.container === undefined ? {} : { container: inspected.container }),
+            ...(subtitles.length === 0 ? {} : { subtitles }),
+          },
+          ...(item === undefined ? {} : { item: { ...item, link: about.link! } }),
+          catalog: Object.fromEntries(
+            Object.entries(
+              video
+                ? { title, uploader: artist, year }
+                : { title, artist, album, albumArtist, track, year },
+            ).filter(([, v]) => v !== undefined),
+          ),
+        } as const;
+      }),
     drain: Effect.suspend(() => {
       draining = true;
       return FiberMap.clear(fibers);

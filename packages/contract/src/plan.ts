@@ -12,6 +12,8 @@ import {
   Count,
   Day,
   EntryId,
+  FolderId,
+  FoundId,
   LiveKind,
   FormatId,
   Instant,
@@ -246,13 +248,19 @@ export const InputPlan = struct({
   // row's `downloaded` (`RowHave`) counts one: `result`, the newest whose
   // files are there, else the newest on a drive that is away, and the
   // `title` of what it is, so a client can name it with no look-up; an
-  // older core gives neither.  A second add still goes by its duplicates
-  // choice; this only says so first.  A light plan gives it too, though not `item`.
+  // older core gives neither.  With no such result, `inFolder` is the
+  // person's own file in a folder of theirs, there when that was last
+  // synced.  A second add still goes by its duplicates choice; this only says
+  // so first.  A light plan gives it too, though not `item`.
   verdict: opt(
     oneOf([
       tagged("in_downloads", { task: TaskId }),
       tagged("continues", { task: TaskId }),
-      tagged("had", { result: opt(ResultId), title: opt(SiteText) }),
+      tagged("had", {
+        result: opt(ResultId),
+        inFolder: opt(struct({ folder: FolderId, file: FoundId, path: SitePath })),
+        title: opt(SiteText),
+      }),
     ]),
   ),
   // Where the answer's links share plans (`PlanPayload.alike`): its plan's place

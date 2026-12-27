@@ -29,6 +29,10 @@ export const ProfileGroupId = OwnText.pipe(Schema.brand("ProfileGroupId")).annot
 export const ResultId = OwnText.pipe(Schema.brand("ResultId"));
 export const EntryId = OwnText.pipe(Schema.brand("EntryId"));
 export const DeviceId = OwnText.pipe(Schema.brand("DeviceId"));
+// A folder of the person's own in the Library.
+export const FolderId = OwnText.pipe(Schema.brand("FolderId"));
+// A file found in one.
+export const FoundId = OwnText.pipe(Schema.brand("FoundId"));
 export const NoticeId = OwnText.pipe(Schema.brand("NoticeId"));
 export const StepId = OwnText.pipe(Schema.brand("StepId"));
 // Named from the site's own names for its tracks and formats, so a site's
@@ -38,7 +42,8 @@ export const FormatId = SiteText.pipe(Schema.brand("FormatId"));
 // A site key: a known site's name, one label with no dot, or the host
 // without `www.` for the generic site, a host of one label written with
 // its trailing dot (`nas.`) so it never spells a known site's.  `fixture`,
-// `local` and `bittorrent` are Arroxy's own.
+// `local` and `bittorrent` are Arroxy's own, as is `folder`, of a file in a
+// person's own folder that names no link.
 export const SiteKey = OwnText.pipe(Schema.brand("SiteKey"));
 // A search's key: a site's search Arroxy can send words to (`youtube`,
 // `youtube-music`), apart from site keys since one site can offer several.

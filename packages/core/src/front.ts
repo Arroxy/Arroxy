@@ -170,6 +170,7 @@ import {
   type SetupLine,
 } from "./host.ts";
 import { SIGN_INS } from "./old-data.ts";
+import type { Folder, OwnFolders } from "./own-folders.ts";
 import { lookKeys, wearAurora, wearOwn } from "./old-look.ts";
 import { lengthOf, LONGEST_RECORD, MESSAGE_ROOM } from "./messages.ts";
 import { placeOfToken, tokenOf } from "./page-token.ts";
@@ -320,6 +321,7 @@ type Watched =
   | { readonly _tag: "queue" }
   | { readonly _tag: "vote" }
   | { readonly _tag: "device"; readonly id: string }
+  | { readonly _tag: "own_folder"; readonly id: string }
   | { readonly _tag: "site"; readonly site: string }
   | { readonly _tag: "setting" | "profile" | "profile_group"; readonly key: string }
   | { readonly _tag: "defaults"; readonly libraryType?: string }
@@ -334,6 +336,10 @@ const keyed = {
   device: {
     keyOf: (r: Obj) => String(r["id"]),
     refOf: (k: string): Watched => ({ _tag: "device", id: k }),
+  },
+  own_folder: {
+    keyOf: (r: Obj) => String(r["id"]),
+    refOf: (k: string): Watched => ({ _tag: "own_folder", id: k }),
   },
   setting: {
     keyOf: (r: Obj) => String(r["key"]),
@@ -493,6 +499,19 @@ export const makeFront = (deps: {
   readonly tasks: Tasks;
   readonly settings: Settings;
   readonly signIns: SignIns;
+  // The person's own folders in the Library; absent, there are none.
+  readonly folders?: Pick<
+    OwnFolders,
+    | "add"
+    | "sync"
+    | "stop"
+    | "forgetNotFound"
+    | "readAgain"
+    | "remove"
+    | "folder"
+    | "folders"
+    | "fileAt"
+  >;
   readonly hub: Hub;
   // What Arroxy did and what went wrong (log.ts), which the diagnostics carry.
   readonly log: Pick<Log, "tell" | "recent">;
@@ -924,6 +943,127 @@ export const makeFront = (deps: {
         return record === undefined ? undefined : { record, view };
       }),
     );
+  // A folder of the person's own as its record says it.
+  const asFolder = (f: Folder): Obj => {
+    const ref = { _tag: "own_folder", id: f.id };
+    const does = (
+      code: "sync_folder" | "stop_sync" | "forget_not_found" | "read_again",
+      patch: Obj,
+    ) => ({
+      code,
+      message: actions[code].message,
+      call: { _tag: "edit", batch: [{ ref, patch }] },
+    });
+    const { trouble } = f;
+    const record = {
+      _tag: "own_folder",
+      ref,
+      message: path.basename(f.path) || f.path,
+      notices: [],
+      actions: [
+        f.state === "syncing"
+          ? does("stop_sync", { stopSync: true })
+          : does("sync_folder", { sync: true }),
+        ...(f.notFound > 0 ? [does("forget_not_found", { forgetNotFound: true })] : []),
+        ...(f.unreadable > 0 && f.state !== "syncing"
+          ? [does("read_again", { readAgain: true })]
+          : []),
+        {
+          code: "remove_folder",
+          message: actions.remove_folder.message,
+          call: { _tag: "remove", batch: [{ ref }] },
+        },
+      ],
+      path: f.path,
+      driveAway: f.driveAway,
+      state: f.state !== "syncing" ? f.state : f.looking ? "looking" : "reading",
+      ...(f.synced === undefined ? {} : { synced: rfc3339(f.synced) }),
+      found: f.counts,
+      files: f.files,
+      toRead: f.toRead,
+      notFound: f.notFound,
+      unreadable: f.unreadable,
+      ...(trouble === undefined ? {} : { trouble }),
+    };
+    const digest = createHash("sha256").update(JSON.stringify(record)).digest("hex");
+    return { ...record, revision: digest.slice(0, 16) };
+  };
+  const folderRecord = (id: string) =>
+    Effect.map(deps.folders?.folder(id) ?? Effect.succeed(undefined), (f) =>
+      f === undefined ? undefined : asFolder(f),
+    );
+  const foldersIn = (where: Obj) =>
+    Effect.map(deps.folders?.folders ?? Effect.succeed([]), (fs) => {
+      const named = where["ids"] as ReadonlyArray<string> | undefined;
+      return named === undefined ? fs : fs.filter((f) => named.includes(f.id));
+    });
+  // Adds, syncs, stops or takes out a folder, as `x` says.
+  const writeFolder = (x: Extract<Planned, { _tag: "own_folder" }>, dryRun: boolean) =>
+    Effect.gen(function* () {
+      const { item, id, act } = x;
+      const report = (outcome: string, changed: ReadonlyArray<Path>, skipped = x.skips) => ({
+        ref: item.ref,
+        outcome,
+        changed,
+        skipped,
+        reach: noReach,
+        notices: [],
+      });
+      const no = (code: keyof typeof skips, params: Obj = {}, of = item.ref) =>
+        report("refused", [], [skipEntry(code, params, undefined, 1, of)]);
+      const folders = deps.folders;
+      if (folders === undefined) return no("not_built");
+      if (act._tag === "add") {
+        const r = yield* folders.add(act.path, dryRun);
+        // Of no folder there is: a skip can't name one still to be made.
+        if (r._tag === "unreadable")
+          return no(
+            "folder_unreadable",
+            { path: act.path },
+            {
+              _tag: "own_folder",
+              where: { ids: [] },
+            },
+          );
+        const f = yield* folders.folder(r.folder);
+        if (r._tag !== "added")
+          return no(
+            `folder_${r._tag}`,
+            { path: f?.path ?? act.path },
+            { _tag: "own_folder", id: r.folder },
+          );
+        return {
+          ...report("changed", [["path"]]),
+          ...(dryRun ? {} : { ref: { _tag: "own_folder", id: r.folder } }),
+        };
+      }
+      const f = yield* folders.folder(id);
+      if (f === undefined) return no("not_found");
+      const applies =
+        act._tag === "sync"
+          ? f.state !== "syncing"
+          : act._tag === "stopSync"
+            ? f.state === "syncing"
+            : act._tag === "forgetNotFound"
+              ? f.notFound > 0
+              : act._tag === "readAgain"
+                ? f.unreadable > 0 && f.state !== "syncing"
+                : true;
+      if (applies && !dryRun)
+        yield* act._tag === "sync"
+          ? folders.sync(id)
+          : act._tag === "stopSync"
+            ? folders.stop(id)
+            : act._tag === "forgetNotFound"
+              ? folders.forgetNotFound(id)
+              : act._tag === "readAgain"
+                ? folders.readAgain(id)
+                : folders.remove(id);
+      if (act._tag === "remove") return report("removed", []);
+      return applies
+        ? report("changed", [[act._tag === "forgetNotFound" ? "notFound" : "state"]])
+        : report("unchanged", []);
+    });
   const readRecord = (
     ref: Watched,
     withOffer: boolean,
@@ -942,6 +1082,8 @@ export const makeFront = (deps: {
         return voteRecord;
       case "device":
         return settings.deviceRecord(ref.id, session.device);
+      case "own_folder":
+        return folderRecord(ref.id);
       case "site":
         return settings.siteRecord(ref.site);
       case "setting":
@@ -2398,6 +2540,8 @@ export const makeFront = (deps: {
         return (
           (yield* settings.deviceRecord(String(ref["id"]), session.device)) ?? absent(ref, "device")
         );
+      if (tag === "own_folder")
+        return (yield* folderRecord(String(ref["id"]))) ?? absent(ref, "own_folder");
       if (tag === "entry") {
         const add = ref["add"] as string | undefined;
         const r = yield* tasks.entries.resolve(ref["list"] as ItemKey, ref["at"] as EntryAt, add);
@@ -2833,6 +2977,14 @@ export const makeFront = (deps: {
     | { readonly _tag: "put_back"; readonly key: ItemKey; readonly item: Item }
     | { readonly _tag: "itemRemove"; readonly key: ItemKey; readonly item: Item }
     | {
+        readonly _tag: "own_folder";
+        readonly id: string; // empty for a new one
+        readonly act:
+          | { readonly _tag: "add"; readonly path: string }
+          | { readonly _tag: "sync" | "stopSync" | "forgetNotFound" | "readAgain" | "remove" };
+        readonly item: Item;
+      }
+    | {
         readonly _tag: "get_missing";
         readonly key: ItemKey;
         readonly sizeOk?: SizeOk;
@@ -2865,10 +3017,14 @@ export const makeFront = (deps: {
         readonly item: Item;
       }
     | { readonly _tag: "add"; readonly key: string; readonly patch: AddPatch; readonly item: Item }
-    // A done task's or a result's main file opened in its app (`open`).
+    // A done task's or a result's main file, or one in a folder of the
+    // person's own, opened in its app (`open`).
     | {
         readonly _tag: "open";
-        readonly ref: TaskRef | { readonly _tag: "result"; readonly id: string };
+        readonly ref:
+          | TaskRef
+          | { readonly _tag: "result"; readonly id: string }
+          | { readonly _tag: "own_folder"; readonly id: string; readonly file: string };
         readonly how: "usual" | "ask";
         readonly item: Item;
       }
@@ -2922,7 +3078,7 @@ export const makeFront = (deps: {
   const openHow = (open: unknown) => (open === true ? "usual" : "ask");
 
   // `open`: a done task's main file, the first of its record's media, or a
-  // result's (Library's `mainFile`), in its app, on the core's own computer
+  // result's (Library's `mainFile`), or a file in a folder of the person's own, in its app, on the core's own computer
   // alone.  Opened is a change; the file revealed instead is
   // unchanged, and any other answer refused, each with its reason
   // (`not_opened`); a result never recorded, or removed, is `not_found`.
@@ -2959,6 +3115,11 @@ export const makeFront = (deps: {
         if (main.state === "offline") return not("offline");
         if (main.state !== "present") return not("no_file");
         file = main.path;
+      } else if (x.ref._tag === "own_folder") {
+        const at = yield* deps.folders?.fileAt(x.ref.id, x.ref.file) ?? Effect.succeed(undefined);
+        if (at === undefined) return notFound;
+        if (at.driveAway) return not("offline");
+        file = at.path;
       } else {
         const rec = yield* tasks.taskRecord(x.ref.id, false);
         if (rec === undefined) return notFound;
@@ -3627,6 +3788,14 @@ export const makeFront = (deps: {
             item,
             skips: [],
           } as Planned;
+        if (tag === "own_folder")
+          return {
+            _tag: "own_folder",
+            id: String(item.ref["id"]),
+            act: { _tag: "remove" },
+            item,
+            skips: [],
+          } as Planned;
         // A list's results never go by what the list has: its own trash
         // keeps what the person also got by itself.
         if (
@@ -3721,6 +3890,30 @@ export const makeFront = (deps: {
         Object.keys(patch)
           .filter((k) => !allowed.includes(k))
           .map((k) => skip(["patch", k]));
+      // A new folder is one with a path; else one of these at a time.
+      if (tag === "own_folder") {
+        const file = patch["open"];
+        if (item.ref["id"] !== undefined && file !== undefined)
+          return {
+            _tag: "open",
+            ref: { _tag: "own_folder", id: String(item.ref["id"]), file: String(file) },
+            how: "usual",
+            item,
+            skips: beside(["open"]),
+          } as Planned;
+        const act = (["sync", "stopSync", "forgetNotFound", "readAgain"] as const).find(
+          (k) => patch[k] !== undefined,
+        );
+        if (item.ref["id"] !== undefined && act === undefined)
+          return { _tag: "skip", item, skips: beside([]) } as Planned;
+        return {
+          _tag: "own_folder",
+          id: String(item.ref["id"] ?? ""),
+          act: act === undefined ? { _tag: "add", path: String(patch["path"]) } : { _tag: act },
+          item,
+          skips: beside(act === undefined ? ["path"] : [act]),
+        } as Planned;
+      }
       // What a person writes of an item: one of these at a time.
       if (tag === "item") {
         const p = patch as {
@@ -4771,6 +4964,18 @@ export const makeFront = (deps: {
             message: "An atomic call holds no Get all that is missing",
             problems: gets,
           });
+        // Nor a folder of the person's own, whose sync no rollback stops.
+        const folders = batch.flatMap((item, n) =>
+          (item.ref as Obj | undefined)?.["_tag"] === "own_folder"
+            ? [{ path: ["batch", n, "ref"], ...said("folder_never_atomic") }]
+            : [],
+        );
+        if (folders.length > 0)
+          return yield* refuse({
+            _tag: "invalid",
+            message: "An atomic call holds no folder of your own",
+            problems: folders,
+          });
         const seen = new Set<string>();
         const twice = batch.flatMap((item, n) => {
           const key = refKey(item.ref);
@@ -5154,6 +5359,13 @@ export const makeFront = (deps: {
               reach: noReach,
               notices: [],
             });
+            continue;
+          }
+          if (x._tag === "own_folder") {
+            // Once `writes` is let go: an add waits for the person's yes to
+            // macOS, and forgetting thousands of files takes seconds.
+            after.push({ n: results.length, run: writeFolder(x, dryRun) });
+            results.push({});
             continue;
           }
           if (x._tag === "stopText") {
@@ -6016,7 +6228,8 @@ export const makeFront = (deps: {
           of["_tag"] === "profile_group" ||
           of["_tag"] === "defaults" ||
           of["_tag"] === "setting" ||
-          of["_tag"] === "device")
+          of["_tag"] === "device" ||
+          of["_tag"] === "own_folder")
       ) {
         const r = yield* get(of, session);
         return page(r["_tag"] === "absent" ? [] : [r], {});
@@ -6076,6 +6289,8 @@ export const makeFront = (deps: {
         }
         return yield* pageOf(yield* settings.sitePlaces(where as never), settings.siteRecord);
       }
+      if (of["_tag"] === "own_folder")
+        return page((yield* foldersIn(where ?? {})).map(asFolder), {});
       if (of["_tag"] === "device") {
         const records = yield* Effect.forEach(yield* settings.devicePlaces(where as never), (d) =>
           Effect.map(settings.deviceRecord(d.key, session.device), (r) => ({ key: r, at: d.at })),
@@ -6598,17 +6813,19 @@ export const makeFront = (deps: {
           const select =
             of["where"] === undefined
               ? Effect.succeed([keyOf(of)])
-              : type === "profile"
-                ? keysOf(settings.profilePlaces(w))
-                : type === "profile_group"
-                  ? keysOf(settings.groupPlaces(w))
-                  : type === "site"
-                    ? keysOf(settings.sitePlaces(w))
-                    : Effect.map(find({ of, page: { limit: Infinity } }, session), (pg) =>
-                        ((pg as { records?: ReadonlyArray<Obj> }).records ?? []).map((r) =>
-                          keyOf(r["ref"] as Obj),
-                        ),
-                      );
+              : type === "own_folder"
+                ? Effect.map(foldersIn(w), (fs) => fs.map((f) => f.id))
+                : type === "profile"
+                  ? keysOf(settings.profilePlaces(w))
+                  : type === "profile_group"
+                    ? keysOf(settings.groupPlaces(w))
+                    : type === "site"
+                      ? keysOf(settings.sitePlaces(w))
+                      : Effect.map(find({ of, page: { limit: Infinity } }, session), (pg) =>
+                          ((pg as { records?: ReadonlyArray<Obj> }).records ?? []).map((r) =>
+                            keyOf(r["ref"] as Obj),
+                          ),
+                        );
           ({ matches, members, snapshot } = setWatch(
             type,
             (key) => Effect.map(select, (keys) => keys.includes(key)),

@@ -209,9 +209,12 @@ const ITEM_TAG = "ARROXY_ITEM";
 const aboutOf = (p: Probed): About => {
   const all = [p.format?.tags, ...(p.streams ?? []).map((x) => x.tags)];
   const read = (key: string) => readTag(all, key);
+  const purl = asLink(read("purl"));
+  const comment = purl === undefined ? asLink(read("comment")) : undefined;
   return present<About>({
     item: read(ITEM_TAG.toLowerCase()),
-    link: asLink(read("purl")) ?? asLink(read("comment")) ?? asLink(read(LINK_TAG.toLowerCase())),
+    link: purl ?? comment ?? asLink(read(LINK_TAG.toLowerCase())),
+    fromComment: comment === undefined ? undefined : true,
   });
 };
 
@@ -3309,12 +3312,15 @@ export const ffmpeg: Processor = {
       const fsys = yield* FileSystem.FileSystem;
       return {
         inspect: ({ path, run }) => inspect(spawn, path, run),
-        about: ({ path, run }) =>
+        look: ({ path, run }) =>
           Effect.flatMap(toolOf(run), (tool) =>
             Effect.flatMap(probeStreams(spawn, tool, path), ({ about, parsed }) =>
-              about.link !== undefined || parsed.container !== "mp3"
-                ? Effect.succeed(about)
-                : Effect.map(mp3Link(fsys, path), (link) => present<About>({ ...about, link })),
+              Effect.map(
+                about.link !== undefined || parsed.container !== "mp3"
+                  ? Effect.succeed(about)
+                  : Effect.map(mp3Link(fsys, path), (link) => present<About>({ ...about, link })),
+                (about) => ({ about, inspected: parsed }),
+              ),
             ),
           ),
         make: ({ make: m, run, report }) => make(spawn, fsys, m, run, report),

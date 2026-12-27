@@ -145,6 +145,7 @@ const inRow: ReadonlySet<string> = new Set([
   "duplicate",
   "copy_had",
   "check_match",
+  "in_own_folder",
 ]);
 /**
  * Whether a finished task's row says this notice under its state, since a

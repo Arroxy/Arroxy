@@ -63,6 +63,7 @@ import {
   AddField,
   DefaultsField,
   DeviceField,
+  FolderField,
   EntryField,
   ItemField,
   ProfileField,
@@ -104,7 +105,9 @@ import {
   DefaultsOne,
   DeviceGroupKey,
   DeviceMany,
+  FolderMany,
   DeviceOne,
+  FolderOne,
   VoteOne,
   EntryGroupKey,
   EntryMany,
@@ -161,6 +164,7 @@ import {
   DeviceNew,
   EditItem,
   EditPayload,
+  FolderNew,
   ProfileGroupNew,
   ProfileNew,
   RemovePayload,
@@ -268,7 +272,7 @@ export const PlaybackPaths = struct({
 });
 
 // The ref an item named: any ref, or a create under a generated key.
-const ItemRef = opaque(anyOf([Ref, ProfileNew, ProfileGroupNew, DeviceNew]));
+const ItemRef = opaque(anyOf([Ref, ProfileNew, ProfileGroupNew, DeviceNew, FolderNew]));
 
 // The question before an item's files go to the trash, a list's among them
 // (core, standing.ts): how many files go, of how many things, with those no
@@ -518,9 +522,16 @@ const findExtras = {
   ),
 };
 type Queries = typeof queries;
-const findOf = <Qx extends Queries[number]>(q: Qx) =>
+// Last in both calls, after what a release serves: the check of the contract
+// (scripts/contract-check.ts) knows a member by its place.
+const folderQuery = {
+  of: ofRecords(oneOf([FolderMany, FolderOne])),
+  fields: onlyFields(FolderField),
+} as const;
+type Query = Queries[number] | typeof folderQuery;
+const findOf = <Qx extends Query>(q: Qx) =>
   checked(struct({ ...q, ...findExtras }), oneMode as never);
-const watchOf = <Qx extends Queries[number]>(q: Qx) =>
+const watchOf = <Qx extends Query>(q: Qx) =>
   checked(
     struct({
       ...q,
@@ -559,9 +570,12 @@ const commentsFind = struct({
   page: Paging,
 });
 
-export const FindQuery = annotate(anyOf([...finds, schemaFind, rowsFind, commentsFind]), {
-  identifier: "FindQuery",
-});
+export const FindQuery = annotate(
+  anyOf([...finds, schemaFind, rowsFind, commentsFind, findOf(folderQuery)]),
+  {
+    identifier: "FindQuery",
+  },
+);
 
 const next = opt(PageToken);
 // On a set's first page: how many records the set holds, and its actions,
@@ -606,7 +620,9 @@ export const FindPage = oneOf([
 // snapshot is empty.  Its client pages the set with `find`, after `live`, and
 // the watch sends each record that changes, or `left` for one that isn't in the
 // set, whether the client has it or not.
-export const WatchPayload = annotate(anyOf(watches), { identifier: "WatchPayload" });
+export const WatchPayload = annotate(anyOf([...watches, watchOf(folderQuery)]), {
+  identifier: "WatchPayload",
+});
 
 // A watch sends these until its session ends.  It ends by itself only
 // when its core stops, once it sent the queue's record saying so if it
@@ -773,6 +789,7 @@ export const GetPayload = annotate(
     getOf(SignInOne, SignInField),
     getOf(SiteOne, SiteField),
     getOf(DeviceOne, DeviceField),
+    getOf(FolderOne, FolderField),
     getOf(SitePageOne, SitePageField),
     getOf(SearchSuggestionsOne, SearchSuggestionsField),
     getOf(SchemaOne, SchemaField),

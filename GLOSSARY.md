@@ -289,6 +289,15 @@ That a list's add kept a thing, so the Library shows it inside the list; it ends
 **Take out**:
 Hiding a thing from the Library while its files stay; it shows under Taken out until Put back. _Avoid_: remove, which takes files or a download's row.
 
+**own folder**:
+A folder of videos or music a person added to the Library, on the core's machine. Its files show there, and Arroxy never changes anything in it. _Avoid_: look-in folder, which Arroxy searches for its own downloads; a list's own folder, which holds what the list downloads.
+
+**found file**:
+A video or music file in an own folder, with the subtitle files beside it. It is no result: Arroxy didn't make it.
+
+**Sync**:
+Looking through an own folder for new, changed and gone files, which only a person starts.
+
 **Move to trash**:
 Sending a thing's files, or those that only a list brought, to the system's trash, after a question that lists what goes and what stays.
 
@@ -308,7 +317,7 @@ A song's words, timed line by line where they can be, from the song's own site w
 The language an item's sound is in, as its downloader or its sound tells it; the language a transcript made as a file is in.
 
 **duplicate**:
-A task whose item already has a result of the kind it wants, in a state its duplicates choice or its subscription's rule skips. An action's task is one only of a copy that would be the same file made from the same result.
+A task whose item already has a result of the kind it wants, in a state its duplicates choice or its subscription's rule skips, or a found file of that kind. An action's task is one only of a copy that would be the same file made from the same result.
 
 **Add it again**:
 What a user answers when Arroxy says a link they add is already in Downloads, another task waiting for it or downloading it: the add goes ahead as another download, which makes another copy whatever its duplicates choice says. Without it, Arroxy leaves the link out and points to the task already there. An entry's Add it again, for a video its list left out, makes a copy too.

@@ -21,6 +21,7 @@ import {
   EntryId,
   FEEDBACK_IMAGE_BYTES,
   FEEDBACK_IMAGES_COUNT,
+  FoundId,
   GroupWant,
   Instant,
   NoticeId,
@@ -81,6 +82,7 @@ import {
   AddOne,
   DefaultsMany,
   DeviceOne,
+  FolderOne,
   ItemOne,
   DiagnosticsOne,
   FeedbackOne,
@@ -1431,6 +1433,20 @@ export const ResetAnswer = vstruct({ parts: arr(ResetPart), shown: opt(Revision)
 export const ProfileNew = tagged("profile", {});
 export const ProfileGroupNew = tagged("profile_group", {});
 export const DeviceNew = tagged("device", {});
+// A folder of the person's own: `path`, on the core's machine, is added to the
+// Library and looked through at once.  Refused where it is there already, by
+// itself or in another, holds one that is, or can't be read.
+export const FolderNew = tagged("own_folder", {});
+export const FolderAdd = vstruct({ path: OwnText });
+// `sync` looks through it again, or goes on with a sync the person stopped;
+// `forgetNotFound` drops the files its last whole sync missed.  Neither
+// touches a file.  `readAgain` tries again to read those it couldn't, and
+// `open` opens one of its files, as a result's `open` does.  One of these
+// at a time.
+export const FolderW = writable(
+  {},
+  { sync: Yes, stopSync: Yes, forgetNotFound: Yes, readAgain: Yes, open: FoundId },
+);
 // The defaults' two ref forms, each taking its own layer.
 export const DefaultsGlobal = tagged("defaults", {});
 export const DefaultsTyped = tagged("defaults", { libraryType: LibraryType });
@@ -1468,6 +1484,8 @@ export const EditItem = annotate(
     item(SiteOne, SiteW.patch),
     item(DeviceOne, DeviceW.patch),
     item(DeviceNew, DeviceW.patch),
+    item(FolderOne, FolderW.patch),
+    item(FolderNew, FolderAdd),
     item(ItemOne, ItemW.patch),
     item(DiagnosticsOne, DiagnosticsW.patch),
     item(FeedbackOne, FeedbackSend),

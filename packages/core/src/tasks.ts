@@ -4151,7 +4151,7 @@ export const makeTasks = (
       if (t.input_index === null || t.item_site !== null || !(yield* asksCopy(t, a))) return;
       const v = (yield* verdictsOf([item], a.key)).verdict(item);
       if (v === undefined) return;
-      if (v._tag === "had") {
+      if (v._tag === "had" && v.result !== undefined) {
         const by = yield* library.madeBy(v.result);
         if (by !== undefined && (yield* taskRow(by))?.add_key === a.key) return;
       }
@@ -11431,6 +11431,7 @@ export const makeTasks = (
             wf === undefined || to !== undefined ? workPathOf(fixed, t.id) : yield* workPathNow(wf),
           ...(t.wf_moves === 1 ? { moves: true as const } : {}),
           ...(w.plan.section === undefined ? {} : { partCopy: true }),
+          ...(w.offer.duration === undefined ? {} : { length: w.offer.duration }),
           ...(w.source === undefined || copy === undefined
             ? {}
             : {
@@ -11460,6 +11461,34 @@ export const makeTasks = (
       }
       // A list's entry decision records what its task passed `begin` for.
       yield* lists.noteParts(t.id, kind, w.plan.parts ?? []);
+      if (begun._tag === "in_folder") {
+        const at = yield* now;
+        // The person's own file is its media.  It has no result, and Arroxy
+        // puts nothing beside it, so no extra is made.
+        yield* sql.withTransaction(
+          Effect.gen(function* () {
+            yield* recordStarted(t.id, "begin", w.plan);
+            const main = mainStepOf(w.plan);
+            for (const s of main === "fetch" ? [main, "pass"] : [main])
+              yield* recordStarted(t.id, s, w.plan);
+            yield* sql`
+              INSERT OR IGNORE INTO tasks_outputs (task, epoch, output, part, required, state, at)
+              VALUES (${t.id}, ${t.epoch}, 'media', '', 1, 'delivered', ${at})`;
+            yield* notice(t.id, t.epoch, "in_own_folder", { kind, file: begun.path });
+            yield* notMadeOutputs(
+              t,
+              w,
+              w.outputs.filter((x) => !isMainOutput(w.plan, x.o) && x.state !== "not_made"),
+              { code: "had" },
+              "none",
+            );
+          }),
+        );
+        yield* hub.publish({ type: "task", key: t.id });
+        yield* dispatcher().withdraw(step);
+        yield* advanceU(t.id);
+        return { _tag: "ended" } as const;
+      }
       if (begun._tag === "had") {
         const inside = yield* startInside(t, w, step, begun.result);
         if (inside !== undefined) return inside;
@@ -18071,7 +18100,8 @@ export const makeTasks = (
       // A main output Library is still delivering counts as made.
       const made =
         (yield* delivered(id, t.epoch)).some(
-          (o) => o.output === "media" && o.state === "delivered",
+          // With no result it is the person's own file, not one it made.
+          (o) => o.output === "media" && o.state === "delivered" && o.result !== null,
         ) || (yield* library.deliveringResult(id));
       const up = yield* ancestorsOf(id);
       // Its list's layer stays for the entries under it; so does the profile
@@ -18571,6 +18601,7 @@ export const makeTasks = (
           parts: plan.parts ?? [],
           ...(duplicates === undefined ? {} : { duplicates }),
           ...(plan.section === undefined ? {} : { partCopy: true }),
+          ...(offer.duration === undefined ? {} : { length: offer.duration }),
           ...(plan.convert?.to === undefined ? {} : { codec: plan.convert.to }),
         },
         dry,
@@ -22379,6 +22410,7 @@ export const makeTasks = (
           : [];
       case "duplicate":
       case "copy_had":
+      case "in_own_folder":
         return [verbAction("download_again", t)];
       case "rework_not_made":
         switch ((params["reason"] as Obj | undefined)?.["code"]) {
@@ -23708,7 +23740,25 @@ export const makeTasks = (
               has === undefined || at === undefined
                 ? []
                 : [
-                    ...(has.opens ? openActions({ _tag: "result", id: has.result }) : []),
+                    ...(!has.opens
+                      ? []
+                      : has.inFolder === undefined
+                        ? openActions({ _tag: "result", id: has.result! })
+                        : [
+                            {
+                              code: "open_file",
+                              message: actions.open_file.message,
+                              call: {
+                                _tag: "edit",
+                                batch: [
+                                  {
+                                    ref: { _tag: "own_folder", id: has.inFolder.folder },
+                                    patch: { open: has.inFolder.file },
+                                  },
+                                ],
+                              },
+                            },
+                          ]),
                     {
                       code: "show_folder",
                       params: { path: at },

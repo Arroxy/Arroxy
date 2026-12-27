@@ -30,6 +30,7 @@ export const tagMessages: { readonly [tag: string]: string } = {
   signin: "A site's sign-in",
   site: "A site's own settings, such as the profile its links get",
   device: "A device",
+  own_folder: "A folder of the person's own in the Library",
   schema: "The contract this core serves",
   thumbnail: "An item's thumbnail",
   lyrics: "A song's lyrics, from its file",
@@ -95,7 +96,7 @@ export const tagMessages: { readonly [tag: string]: string } = {
   links: "Links a client picked out of a text",
   sample: "A sample offer for a library type",
   input: "The offer of one input",
-  had: "The library has a result of the item, its file in place or on a drive that is away",
+  had: "The person has the item: a result in the library or a file in a folder of their own, in place or on a drive that is away",
   in_downloads: "Another task in Downloads makes the item",
   continues: "A task in Downloads holds part of the file and goes on with this link",
   // calls

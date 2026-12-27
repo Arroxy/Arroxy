@@ -145,6 +145,10 @@ export const actionHelp: {
     open_file: "Open the file of one you have",
     open_with: "Open the file of one you have in an app you choose on the screen",
   },
+  item: {
+    show_folder: "Show where your own file of it is",
+    open_file: "Open your own file of it",
+  },
   result: {
     open_with: "Open it in an app you choose on the screen",
     show_folder: "Show its file in its folder, or where it is",

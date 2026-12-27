@@ -235,7 +235,7 @@ describe("inspect", () => {
           );
           return Effect.gen(function* () {
             const p = yield* ffmpeg.open();
-            return { about: yield* p.about({ path: "/w/a.mp4", run }), commands };
+            return { about: (yield* p.look({ path: "/w/a.mp4", run })).about, commands };
           }).pipe(Effect.provide(layer));
         };
         const keyed = yield* about({
@@ -245,6 +245,7 @@ describe("inspect", () => {
         expect(keyed.about).toEqual({
           item: "youtube/abc",
           link: "https://www.youtube.com/watch?v=abc",
+          fromComment: true,
         });
         expect(keyed.commands).toHaveLength(1);
         expect(
@@ -256,7 +257,7 @@ describe("inspect", () => {
         expect((yield* about({ comment: "Ripped from my own CD" })).about).toEqual({});
         expect(
           (yield* about({ URL: "https://a.test/u", comment: "https://a.test/c" })).about,
-        ).toEqual({ link: "https://a.test/c" });
+        ).toEqual({ link: "https://a.test/c", fromComment: true });
         expect((yield* about({ url: "https://a.test/u", comment: "Mine" })).about).toEqual({
           link: "https://a.test/u",
         });

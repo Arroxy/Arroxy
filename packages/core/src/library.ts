@@ -67,6 +67,7 @@ import {
 } from "./host.ts";
 import { barredCode, type FolderBar } from "./start-places.ts";
 import { type GroupLevel, groupLevelsOf, type LibraryType, libraryTypes } from "./shipped.ts";
+import type { Beside as SubtitleFile } from "./beside.ts";
 import { meant, randomId } from "./ids.ts";
 import type { Failed, Hold } from "./model.ts";
 import {
@@ -224,6 +225,10 @@ export interface LibraryHost {
   // undefined where none says or they can't be read now.  Undefined where
   // nothing reads tags.
   readonly keyOf?: (file: string) => Effect.Effect<ItemKey | undefined>;
+  // Looks whether the item's files in the person's own folders are still
+  // where their folder's last sync found them, and records what it saw but
+  // under `dry`; answers those that aren't, by their IDs (own-folders.ts).
+  readonly lookAgain?: (item: ItemKey, dry: boolean) => Effect.Effect<ReadonlySet<string>>;
 }
 
 // What `begin` looks at on the drives, which it records in its first pass
@@ -350,6 +355,8 @@ export interface Making {
   // A copy of part of the item, such as a section: never had, so `begin`
   // never answers it `had` but for this epoch's own delivery.
   readonly partCopy?: boolean;
+  // How long the item is, in ms, where its look-up says.
+  readonly length?: number;
   // The results an action made this from, and the choices it set: recorded
   // on the result it delivers (`ResultView.from`).  With it, the task has
   // only a copy the same choices made from the same results
@@ -656,6 +663,10 @@ export type Begun =
       readonly own: boolean;
       readonly present: boolean;
     }
+  // The person has it in a folder of their own, at `path`, or had it there
+  // at its last sync while its drive is away.  No result: Arroxy makes
+  // nothing, and puts nothing beside it.
+  | { readonly _tag: "in_folder"; readonly path: string }
   | { readonly _tag: "hold"; readonly hold: Hold }
   | { readonly _tag: "failed"; readonly failure: Failed };
 
@@ -1009,6 +1020,21 @@ const makes = (
   as === kind
     ? parts === undefined || coversParts(theirs, parts)
     : isOfKind(kind, as, theirs.length) && (parts?.length ?? 1) === 1;
+/**
+ * In SQL, whether a file in a person's own folder, the row `f` of
+ * library_found_files, holds enough of its item to be had for it: at least
+ * half, since a clip's tags name the whole item too.  `length`: the item's, in
+ * ms, where the caller knows it; else what the last list that listed it says.
+ * One nobody knows the length of is enough.
+ */
+export const heldWhole = (f: string, length?: number) =>
+  `coalesce(${f}.lasts * 2 >= ${
+    length ??
+    `(SELECT e.duration FROM library_entries e
+      WHERE e.leads_site = ${f}.item_site AND e.leads_id = ${f}.item_id
+        AND e.duration IS NOT NULL AND e.live IS NOT 'live'
+      ORDER BY e.first_listed DESC, e.recorded DESC LIMIT 1)`
+  }, 1)`;
 /** `isOfKind` in SQL, of the result row `r` and the kind `kind` gives. */
 export const isOfKindSql = (r: string, kind: string) =>
   `(${r}.kind = ${kind} OR ((SELECT count(*) FROM library_result_parts p
@@ -1028,6 +1054,9 @@ export const makingKey = (site: string, id: string) => `making:${site}/${id}`;
 // The key a `replace_unfinished` hold waits on: the result whose journaled
 // replace is still there, woken once it is gone or revoked.
 export const replacingKey = (result: string) => `replacing:${result}`;
+
+/** The site of a thing known only by a file in a person's own folder; a link's own has a dot. */
+export const OWN_SITE = "folder";
 
 /**
  * Whether a walk of a person's folders never enters the folder `name` in
@@ -1078,14 +1107,21 @@ interface Found {
   readonly sort?: string; // what sort of file its link led straight to (contract `FileSort`)
 }
 
-// The result an item is had by, and the title its item goes by.
-export type Had = { readonly result: string; readonly title?: string };
+// The person's own file an item is had by where no result has it, and its folder.
+export type InFolder = { readonly folder: string; readonly file: string };
+// What an item is had by, the result or, with no such result, the file in a
+// folder of the person's own, and the title its item goes by.
+export type Had = { readonly title?: string } & (
+  | { readonly result: string; readonly inFolder?: undefined }
+  | { readonly result?: undefined; readonly inFolder: InFolder & { readonly path: string } }
+);
 
-// The result an entry is had by, its files there when it was judged: where
-// its main file is recorded, so a verdict kept differs once the file goes
-// elsewhere, and whether Open starts it (`mayOpen`).
+// What an entry is had by, as `Had` tells them apart, its files there when it
+// was judged: where its main file is recorded, so a verdict kept differs once
+// the file goes elsewhere, and whether Open starts it (`mayOpen`).
 export type HadBy = {
-  readonly result: string;
+  readonly result?: string;
+  readonly inFolder?: InFolder;
   readonly volume: string;
   readonly path: string;
   readonly opens: boolean;
@@ -1480,6 +1516,14 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const dayOf = (d: string | undefined) => (d !== undefined && DAY.test(d) ? d : null);
 const whole = (n: number | undefined) => (n === undefined ? null : Math.max(0, Math.round(n)));
 
+/** What a file's own record wrote as JSON; `none` where a failing drive damaged it. */
+const jsonOr = <A>(json: string | null, none: A): A => {
+  try {
+    return json === null ? none : (JSON.parse(json) as A);
+  } catch {
+    return none;
+  }
+};
 // Stored catalogs are read leniently: one a newer core wrote may hold
 // fields this one doesn't know, and only an object is a catalog.
 export const catalogOf = (json: string): Catalog => {
@@ -2114,7 +2158,7 @@ const makeLists = (
 
 // The part of a file's ID that stays with it on its volume, since macOS gives a
 // drive another device number at each mount.
-const inoOf = (id: string) => id.slice(id.indexOf(":") + 1);
+export const inoOf = (id: string) => id.slice(id.indexOf(":") + 1);
 /**
  * Whether Library recorded the file at `within` on `volume`, of `size` and
  * with the identity `id`, there or before a rename.  Reads the database alone,
@@ -2865,6 +2909,17 @@ export const makeLibrary = (
         return true;
       }),
     );
+  // Whether a path on a volume lies in a folder of the person's own.
+  const inOwnFolders = Effect.map(
+    sql<{ volume: string; path: string }>`SELECT volume, path FROM library_folders`,
+    (own) => {
+      const folders = own.map((o) => ({ volume: o.volume, path: clashKey(o.path) }));
+      return (volume: string, within: string) =>
+        folders.some(
+          (o) => o.volume === volume && (o.path === "" || isWithin(clashKey(within), o.path)),
+        );
+    },
+  );
   // Whether `dest`, spelled exactly so, holds the member's very file and no
   // result or journal claims it.
   const holdsUnrecorded = (dest: string, g: Member) =>
@@ -2888,6 +2943,8 @@ export const makeLibrary = (
         (yield* spelledAt(v.key, [{ within: rel, at: dest }]))(rel).length > 1
       )
         return false;
+      // Nor is it in a folder of the person's own, where it may be theirs.
+      if ((yield* inOwnFolders)(v.key, rel)) return false;
       // Nor one that may be of this file by a way round no check could put
       // right (`putRight`).
       const name = path.sep + path.basename(dest);
@@ -3075,19 +3132,23 @@ export const makeLibrary = (
         if (makes(kind, parts, m.kind, yield* makingParts(m.task))) states.push("being_made");
       const gone = yield* sql<{ gone: number | null }>`
         SELECT gone FROM library_items WHERE site = ${item.site} AND id = ${item.id}`;
-      const main = h.had?.state === "present" ? h.had.r.media[0] : undefined;
+      const { had } = h;
+      const main =
+        had?.state !== "present" ? undefined : had._tag === "result" ? had.r.media[0] : had.file;
       return {
         state: best(states),
         gone: gone[0]?.gone != null,
-        ...(h.had === undefined ? {} : { had: h.had.state }),
+        ...(had === undefined ? {} : { had: had.state }),
         ...(main === undefined
           ? {}
           : {
               by: {
-                result: h.had!.r.id,
+                ...(had!._tag === "result"
+                  ? { result: had!.r.id }
+                  : { inFolder: { folder: had!.file.folder, file: had!.file.id } }),
                 volume: main.volume,
                 path: main.path,
-                opens: mayOpen(h.had!.r.sort),
+                opens: had!._tag === "in_folder" || mayOpen(had!.r.sort),
               },
             }),
       };
@@ -3101,6 +3162,51 @@ export const makeLibrary = (
       state: j.state,
       gone: j.gone,
     }));
+
+  // The files of `items` found in the person's own folders, each with where
+  // it is and its state, as its folder's last sync left it, but for its drive.
+  const foundOfItems = (items: ReadonlyArray<ItemKey>) =>
+    Effect.gen(function* () {
+      const rows = yield* sql<{
+        site: string;
+        item: string;
+        id: string;
+        folder: string;
+        kind: "video" | "audio";
+        volume: string;
+        path: string;
+        size: number;
+        not_found: number | null;
+        holds: string | null;
+        beside: string;
+        inspect: "due" | "done" | "failed";
+      }>`SELECT f.item_site AS site, f.item_id AS item, f.id, f.folder, f.kind, f.volume, f.path,
+          f.size, f.not_found, f.holds, f.beside, f.inspect
+        FROM json_each(${JSON.stringify(items)}) k CROSS JOIN library_found_files f
+          ON f.item_site = k.value ->> 'site' AND f.item_id = k.value ->> 'id'
+        ORDER BY f.since DESC, f.path`;
+      const volumes = new Map<string, Effect.Success<ReturnType<typeof host.at>>>();
+      const out = [];
+      for (const r of rows) {
+        const top = volumes.get(r.volume) ?? (yield* host.at(r.volume, "", 0, false));
+        volumes.set(r.volume, top);
+        const state: ResultState =
+          top._tag === "offline" ? "offline" : r.not_found !== null ? "not_found" : "present";
+        out.push({
+          item: { site: r.site, id: r.item },
+          id: r.id,
+          folder: r.folder,
+          kind: r.kind,
+          path: path.join(top.path, r.path),
+          size: r.size,
+          state,
+          holds: jsonOr<{ readonly [k: string]: unknown }>(r.holds, {}),
+          beside: jsonOr<ReadonlyArray<SubtitleFile>>(r.beside, []),
+          readable: r.inspect !== "failed",
+        });
+      }
+      return out;
+    });
 
   // `state` of each kind each of `items` has results of, by `itemKeyOf`, in
   // two reads whatever their number: a filter by state asks it of every item
@@ -3208,10 +3314,10 @@ export const makeLibrary = (
         ...(by === undefined ? {} : { by }),
       };
     });
-  // The result that makes `judgeEntry` say an item is had under "as served"
-  // and Arroxy's shipped duplicates choice, one whose files are there before
-  // one on a drive that is away, the newest of those, with its item's title
-  // when it has one.
+  // What makes `judgeEntry` say an item is had under "as served" and Arroxy's
+  // shipped duplicates choice, one whose files are there before one on a
+  // drive that is away, the newest of those, a result before a file in the
+  // person's own folders, with its item's title when it has one.
   const hadResultOf = (item: { readonly site: string; readonly id: string }) =>
     Effect.gen(function* () {
       const each = yield* Effect.forEach(yield* kindsOf(item), ({ kind }) =>
@@ -3219,23 +3325,38 @@ export const makeLibrary = (
       );
       const had = each.flatMap((h) => (h.had === undefined ? [] : [h.had]));
       const top = best(had.map((h) => h.state));
-      const ids = had.filter((h) => h.state === top).map((h) => h.r.id);
+      const tops = had.filter((h) => h.state === top);
+      const ids = tops.flatMap((h) => (h._tag === "result" ? [h.r.id] : []));
       const [one] = yield* sql<{ id: string }>`
         SELECT id FROM library_results WHERE id IN (SELECT value FROM json_each(${JSON.stringify(ids)}))
         ORDER BY made DESC LIMIT 1`;
-      if (one === undefined) return undefined;
+      const own = tops.find((h) => h._tag === "in_folder")?.file;
+      if (one === undefined && own === undefined) return undefined;
       const [i] = yield* sql<{ title: string | null }>`
         SELECT catalog ->> '$.title' AS title FROM library_items
         WHERE site = ${item.site} AND id = ${item.id}`;
-      return { result: one.id, ...(i?.title == null ? {} : { title: i.title }) };
+      return {
+        ...(i?.title == null ? {} : { title: i.title }),
+        ...(one !== undefined
+          ? { result: one.id }
+          : {
+              inFolder: {
+                folder: own!.folder,
+                file: own!.id,
+                path: path.join((yield* host.at(own!.volume, "", 0, false)).path, own!.path),
+              },
+            }),
+      } satisfies Had;
     });
-  // Every kind the library has a result of, or is making, of the item,
-  // part copies left out.
+  // Every kind the library has a result of, or is making, of the item, part
+  // copies left out, or the person has in a folder of their own.
   const kindsOf = (item: { readonly site: string; readonly id: string }) =>
     sql<{ kind: string }>`
       SELECT kind FROM library_results WHERE item_site = ${item.site} AND item_id = ${item.id} AND part_copy = 0
       UNION SELECT kind FROM library_making
-        WHERE item_site = ${item.site} AND item_id = ${item.id} AND part_copy = 0`;
+        WHERE item_site = ${item.site} AND item_id = ${item.id} AND part_copy = 0
+      UNION SELECT kind FROM library_found_files
+        WHERE item_site = ${item.site} AND item_id = ${item.id}`;
 
   // A file's path from its volume's mount point, as library_files keeps it.
   const relOf = (file: string) =>
@@ -3720,6 +3841,25 @@ export const makeLibrary = (
         ),
     );
 
+  // The item's files of `kind` in the person's own folders that count as had
+  // (`heldWhole`), newest first.
+  interface InPlace {
+    readonly id: string;
+    readonly folder: string;
+    readonly volume: string;
+    readonly path: string;
+    readonly not_found: number | null;
+  }
+  const inPlaceOf = (
+    item: { readonly site: string; readonly id: string },
+    kind: string,
+    length: number | undefined,
+  ) =>
+    sql<InPlace>`SELECT id, folder, volume, path, not_found FROM library_found_files f
+      WHERE item_site = ${item.site} AND item_id = ${item.id} AND kind = ${kind}
+        AND ${sql.literal(heldWhole("f", length))}
+      ORDER BY since DESC, path`;
+
   // The rules that read the drives (a result's state, what a duplicates
   // choice counts as had, where a name fits), over the `looks` they ask,
   // which `begin` answers from a record in its transaction.
@@ -3756,6 +3896,11 @@ export const makeLibrary = (
     // which results count at all, for an action's copy (`sameCopyAs`), which
     // compares what converted it, so a copy whose codec wasn't read counts;
     // a copy of one region's sound is never one that holds another's too.
+    //
+    // With no such result, the person's own files in their folders count by
+    // the same states, by their kind alone as `holdsParts` takes a result that
+    // doesn't say its parts, where they hold enough of the item (`heldWhole`,
+    // its `length`), but never for an action's copy.
     const hadOf = (
       item: { readonly site: string; readonly id: string },
       kind: string,
@@ -3763,9 +3908,13 @@ export const makeLibrary = (
       duplicates: Duplicates,
       codec?: string,
       counts?: (r: Found) => Effect.Effect<boolean, unknown>,
+      length?: number,
     ) =>
       Effect.gen(function* () {
-        const found: Array<{ readonly r: Found; readonly state: ResultState }> = [];
+        const found: Array<
+          | { readonly _tag: "result"; readonly r: Found; readonly state: ResultState }
+          | { readonly _tag: "in_folder"; readonly file: InPlace; readonly state: ResultState }
+        > = [];
         for (const r of yield* resultsOf(item.site, item.id, kind))
           if (
             (parts === undefined ||
@@ -3777,7 +3926,7 @@ export const makeLibrary = (
               r.parts.length === 0) &&
             (counts === undefined || (yield* counts(r)))
           )
-            found.push({ r, state: yield* stateOf(r) });
+            found.push({ _tag: "result", r, state: yield* stateOf(r) });
         const other = alsoKept[kind];
         if (other !== undefined && (parts?.length ?? 1) === 1)
           for (const r of yield* resultsOf(item.site, item.id, other))
@@ -3785,10 +3934,17 @@ export const makeLibrary = (
               isOfKind(kind, other, r.parts.length) &&
               (counts === undefined || (yield* counts(r)))
             )
-              found.push({ r, state: yield* stateOf(r) });
+              found.push({ _tag: "result", r, state: yield* stateOf(r) });
         const skips = skippedBy(duplicates);
-        const top = best(found.map((f) => f.state).filter((s) => skips.includes(s)));
-        return { had: found.find((f) => f.state === top), found };
+        const had = () => {
+          const top = best(found.map((f) => f.state).filter((s) => skips.includes(s)));
+          return found.find((f) => f.state === top);
+        };
+        const result = had();
+        if (result !== undefined || counts !== undefined) return { had: result, found };
+        for (const file of yield* inPlaceOf(item, kind, length))
+          found.push({ _tag: "in_folder", file, state: yield* fileState(file) });
+        return { had: had(), found };
       });
 
     // The file a task's own epochs of `own` made that holds what it asks for
@@ -5167,12 +5323,23 @@ export const makeLibrary = (
     const at = (f: Spotted) => places.get(pathKey(f.volume, f.within)) ?? [];
     const withId = (f: Spotted) => inos.get(inoKey(f.volume, f.ino)) ?? [];
     const making = (f: Spotted) => arriving.has(pathKey(f.volume, f.within));
+    // Whether a file in a folder of the person's own may be theirs: any but
+    // `own` itself, moved there or renamed, which its ID on the volume tells.
+    const owned = yield* inOwnFolders;
+    const ofPerson = (f: Spotted, own: Missing) =>
+      owned(f.volume, f.within) &&
+      (own.file_id === null ||
+        f.ino === "0" ||
+        own.volume !== f.volume ||
+        inoOf(own.file_id) !== f.ino);
     return {
       at,
       withId,
       making,
-      keeps: (f: Spotted, own?: Missing, hash?: string) =>
+      ofPerson,
+      keeps: (f: Spotted, own?: Missing, hash?: string, picked?: true) =>
         making(f) ||
+        (own !== undefined && picked !== true && ofPerson(f, own)) ||
         at(f).some((o) => !yieldsTo(own, o, f)) ||
         withId(f).some((o) => keepsFile(own, o, f, hash)),
       moved: (own: Missing, f: Spotted, lost: ReadonlyArray<Holder>) => {
@@ -5187,7 +5354,8 @@ export const makeLibrary = (
   // it lost the place (`lostPlace`) or gives it up (`yieldsTo`), and its file
   // ID there (`keepsFile`); and every place a delivery is putting a file
   // before it records it.  A file's own ID never keeps it from itself, and a
-  // removed result keeps nothing.  Without proof whose a file is nobody takes
+  // removed result keeps nothing.  Nor what may be the person's in a folder of
+  // their own, unless they `picked` it.  Without proof whose a file is nobody takes
   // it, since removing a result that took another's file would trash it.  A
   // caller that takes the file only once it has read `own`'s contents in it
   // asks with their hash.
@@ -5500,6 +5668,7 @@ export const makeLibrary = (
     readonly changed: boolean;
     // Written only where this one landed, whose result's file it is.
     readonly beside?: Relocation;
+    readonly picked?: true; // by the person
   }
   // A way a found file is known to be a missing one: its relocation, or a
   // file that may be it, offered as a candidate; `unread` where its ID names
@@ -5924,6 +6093,7 @@ export const makeLibrary = (
               if (r.beside !== undefined && !landed.has(r.beside)) continue;
               const there = holders.at(to).filter((o) => !isSame(o, m));
               if (holders.making(to) || there.some((o) => !yieldsTo(m, o, to))) continue;
+              if (r.picked !== true && holders.ofPerson(to, m)) continue;
               // `stillMatches` has just read these contents again.
               const hash = r.by === "hash" ? m.hash : undefined;
               if (holders.withId(to).some((o) => keepsFile(m, o, to, hash))) continue;
@@ -6540,11 +6710,11 @@ export const makeLibrary = (
           (m.file_id !== null && inoOf(m.file_id) === to.ino))
       )
         return { _tag: "own" } as const;
-      if (recorded(to, m, m.hash)) return not("taken");
+      if (recorded(to, m, m.hash, true)) return not("taken");
       const h = yield* Effect.result(known === undefined ? disk.hash(file) : Effect.succeed(known));
       if (h._tag === "Failure") return not(isOffline(h.failure) ? "offline" : "unreadable");
       const same = h.success === m.hash;
-      if (!same && recorded(to, m)) return not("taken");
+      if (!same && recorded(to, m, undefined, true)) return not("taken");
       const keyed =
         !same && host.keyOf !== undefined
           ? yield* Effect.map(
@@ -6555,7 +6725,13 @@ export const makeLibrary = (
       return {
         _tag: "relocation",
         hash: h.success,
-        r: { m, to, by: same ? "hash" : keyed ? "key" : "pick", changed: !same && !neverRead(m) },
+        r: {
+          m,
+          to,
+          by: same ? "hash" : keyed ? "key" : "pick",
+          changed: !same && !neverRead(m),
+          picked: true,
+        },
       } as const;
     });
 
@@ -7744,7 +7920,7 @@ export const makeLibrary = (
     const j = onDrives(looks);
     const answer = (begun: Begun): Decided => ({
       begun,
-      apply: begun._tag === "had" ? noteBy(m) : Effect.void,
+      apply: begun._tag === "had" || begun._tag === "in_folder" ? noteBy(m) : Effect.void,
     });
     return Effect.gen(function* () {
       const duplicates = m.duplicates ?? SHIPPED_DUPLICATES;
@@ -7835,7 +8011,22 @@ export const makeLibrary = (
       }
       let notFound: string | undefined;
       if (duplicates !== "again" && !begun && m.partCopy !== true) {
-        const { had, found } = yield* j.hadOf(m.item, m.kind, m.parts, duplicates, m.codec, counts);
+        const { had, found } = yield* j.hadOf(
+          m.item,
+          m.kind,
+          m.parts,
+          duplicates,
+          m.codec,
+          counts,
+          m.length,
+        );
+        if (had?._tag === "in_folder") {
+          const mount = yield* looks.mountOf(had.file.volume);
+          return answer({
+            _tag: "in_folder",
+            path: mount === undefined ? had.file.path : path.join(mount, had.file.path),
+          });
+        }
         if (had !== undefined)
           return answer({
             _tag: "had",
@@ -7843,7 +8034,9 @@ export const makeLibrary = (
             own: had.r.task === m.task && (had.r.epoch ?? 0) >= ownFrom,
             present: had.state === "present",
           });
-        notFound = found.find((f) => f.state === "not_found")?.r.id;
+        notFound = found.flatMap((f) =>
+          f._tag === "result" && f.state === "not_found" ? [f.r.id] : [],
+        )[0];
         const others = yield* sql<{ task: string; kind: string; made_from: string | null }>`
               SELECT task, kind, made_from FROM library_making
               WHERE item_site = ${m.item.site} AND item_id = ${m.item.id} AND task <> ${m.task}
@@ -8024,6 +8217,7 @@ export const makeLibrary = (
     Effect.gen(function* () {
       // An act checks the files it judges first, outside the transaction.
       yield* checkOf(m);
+      if (host.lookAgain !== undefined) yield* host.lookAgain(m.item, false);
       const seen = new Map<string, unknown>();
       yield* decide(m, at, memoed(host, seen, "record"));
       return yield* sql.withTransaction(
@@ -9060,7 +9254,10 @@ export const makeLibrary = (
     // file or another's, so that it makes no media: it looks for the files
     // first, as `begin` does; `dry` stores nothing.
     wouldHave: (
-      m: Pick<Making, "task" | "kind" | "parts" | "duplicates" | "codec" | "partCopy"> & {
+      m: Pick<
+        Making,
+        "task" | "kind" | "parts" | "duplicates" | "codec" | "partCopy" | "length"
+      > & {
         readonly item: ItemKey;
         readonly ownFrom: number;
       },
@@ -9073,8 +9270,22 @@ export const makeLibrary = (
         if (own !== undefined && there(own.r)) return true;
         const duplicates = m.duplicates ?? SHIPPED_DUPLICATES;
         if (duplicates === "again" || m.partCopy === true) return false;
-        const { had } = yield* hadOf(m.item, m.kind, m.parts, duplicates, m.codec);
-        return had !== undefined && (duplicates === "skip_ever_had" || there(had.r));
+        const left =
+          (yield* host.lookAgain?.(m.item, dry) ?? Effect.succeed(undefined)) ?? new Set();
+        const { had } = yield* hadOf(
+          m.item,
+          m.kind,
+          m.parts,
+          duplicates,
+          m.codec,
+          undefined,
+          m.length,
+        );
+        return (
+          had !== undefined &&
+          (duplicates === "skip_ever_had" ||
+            (had._tag === "result" ? there(had.r) : !left.has(had.file.id)))
+        );
       }),
 
     // How things came, what each list holds, and where each item shows
@@ -9110,6 +9321,48 @@ export const makeLibrary = (
       ),
     settledOnce: shown.settledOnce,
     settleShown: shown.countAll,
+
+    // ---- A person's own folders (own-folders.ts), whose found files give a
+    // thing files as results do.  Both are called in the caller's transaction.
+    /**
+     * The thing a found file is, by its link or by itself: recorded with
+     * these unless the library has it, which keeps its own.
+     */
+    foundOf: (
+      item: ItemKey,
+      link: string,
+      catalog: { readonly [k: string]: unknown },
+    ): Effect.Effect<void, unknown> =>
+      Effect.flatMap(
+        sql`SELECT 1 FROM library_items WHERE site = ${item.site} AND id = ${item.id}`,
+        (known) =>
+          known.length > 0 && item.site !== OWN_SITE
+            ? Effect.void
+            : recordItem(item, link, catalog as never, "keeps"),
+      ),
+    /**
+     * Found files came to these things or left them.  One known only by such
+     * a file goes with the last of them.
+     */
+    foundMoved: (items: ReadonlyArray<ItemKey>): Effect.Effect<void, unknown> =>
+      shown.settledOnce(
+        Effect.gen(function* () {
+          const keys = JSON.stringify(items);
+          const left = yield* sql<ItemKey>`SELECT i.site, i.id FROM library_items i
+            JOIN json_each(${keys}) k ON i.site = k.value ->> 'site' AND i.id = k.value ->> 'id'
+            WHERE i.site = ${OWN_SITE} AND NOT EXISTS (SELECT 1 FROM library_has h
+              WHERE h.item_site = i.site AND h.item_id = i.id)`;
+          for (const item of left) {
+            yield* sql`DELETE FROM library_item_catalog
+              WHERE site = ${item.site} AND id = ${item.id}`;
+            yield* sql`DELETE FROM library_items WHERE site = ${item.site} AND id = ${item.id}`;
+          }
+          for (const item of items) yield* itemChanged(item);
+          // One the person took out and that has no file left shows when one comes back.
+          const gone = new Set(left.map(itemKeyOf));
+          for (const item of items) if (!gone.has(itemKeyOf(item))) yield* shown.removed(item);
+        }),
+      ),
     // How the Library shows an item, and pages, sets and counts of items,
     // each read after `countDue`.
     shownView: (item: ItemKey): Effect.Effect<ShownView | undefined, unknown> => shown.view(item),
@@ -9156,7 +9409,12 @@ export const makeLibrary = (
               FROM under u
                 CROSS JOIN library_results r
                   ON r.item_site = u.site AND r.item_id = u.id AND r.deleted IS NULL
-                JOIN library_files f ON f.result = r.id),
+                JOIN library_files f ON f.result = r.id
+              UNION ALL
+              SELECT u.site, u.id, f.id, f.volume, f.path, f.size, f.not_found,
+                f.holds ->> 'duration', 1
+              FROM under u CROSS JOIN library_found_files f
+                ON f.item_site = u.site AND f.item_id = u.id),
             made AS (
               SELECT site, id, sum(size) FILTER (WHERE not_found IS NULL) AS size,
                 sum(duration) FILTER (WHERE decides) AS length
@@ -9207,7 +9465,24 @@ export const makeLibrary = (
           ...(drive === undefined ? {} : { drive }),
         };
       }),
-    items: makeLibraryPage(sql, siteKeys, statesOfItems),
+    items: makeLibraryPage(sql, siteKeys, (items) =>
+      Effect.gen(function* () {
+        const states = new Map(yield* statesOfItems(items));
+        for (const f of yield* foundOfItems(items)) {
+          const key = itemKeyOf(f.item);
+          states.set(key, [...(states.get(key) ?? []), f.state]);
+        }
+        return states;
+      }),
+    ),
+    /** The files of `item` in the person's own folders, and whether it has results a trash may take. */
+    foundFiles: (item: ItemKey) => foundOfItems([item]),
+    hasResults: (item: ItemKey): Effect.Effect<boolean, unknown> =>
+      Effect.map(
+        sql`SELECT 1 FROM library_results WHERE item_site = ${item.site} AND item_id = ${item.id}
+          AND deleted IS NULL LIMIT 1`,
+        (r) => r.length > 0,
+      ),
     countDue: shown.countDue,
 
     // The gate before each step that makes the main output (ARCHITECTURE.md,
@@ -10962,9 +11237,9 @@ export const makeLibrary = (
           return mount === undefined ? undefined : path.join(mount, f.path);
         };
       }),
-    // The result the library has of each of `items`, if any, with its title
-    // (`hadResultOf`): one read finds the items with any result, and only
-    // those are judged.
+    // What the person has each of `items` by, if anything, with its title
+    // (`hadResultOf`): one read finds the items with any result or file in
+    // their folders, and only those are judged.
     hadItems: (
       items: ReadonlyArray<{ readonly site: string; readonly id: string }>,
     ): Effect.Effect<
@@ -10975,13 +11250,14 @@ export const makeLibrary = (
         const keyOf = (i: { readonly site: string; readonly id: string }) =>
           JSON.stringify([i.site, i.id]);
         const had = new Map<string, Had>();
+        const asked = sql`(SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]')
+          FROM json_each(${JSON.stringify(items.map((i) => [i.site, i.id]))}))`;
         if (items.length > 0)
           for (const r of yield* sql<{ item_site: string; item_id: string }>`
-            SELECT DISTINCT item_site, item_id FROM library_results
-            WHERE (item_site, item_id) IN (
-                SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]')
-                FROM json_each(${JSON.stringify(items.map((i) => [i.site, i.id]))}))
-              AND part_copy = 0`) {
+            SELECT item_site, item_id FROM library_results
+              WHERE (item_site, item_id) IN ${asked} AND part_copy = 0
+            UNION SELECT item_site, item_id FROM library_found_files
+              WHERE (item_site, item_id) IN ${asked}`) {
             const item = { site: r.item_site, id: r.item_id };
             const one = yield* hadResultOf(item);
             if (one !== undefined) had.set(keyOf(item), one);
@@ -11016,6 +11292,10 @@ export const makeLibrary = (
         // playlist of thousands took tens of thousands of queries each time.
         // CROSS JOIN keeps SQLite from starting at the results, which goes
         // through a whole large library for a short list.
+        const ofList = sql`((e.list_site = ${list.site} AND e.list_id = ${list.id})
+          OR (${own === true ? 0 : 1} = 1 AND EXISTS (SELECT 1 FROM library_entries t
+            WHERE t.list_site = ${list.site} AND t.list_id = ${list.id} AND t.is_list = 1
+              AND t.leads_site = e.list_site AND t.leads_id = e.list_id)))`;
         const rows = holdsLists
           ? []
           : yield* sql<{
@@ -11036,10 +11316,12 @@ export const makeLibrary = (
             ON r.item_site = e.leads_site AND r.item_id = e.leads_id AND r.part_copy = 0
           LEFT JOIN library_files f ON f.result = r.id AND f.output = 'media'
           WHERE e.is_list = 0
-            AND ((e.list_site = ${list.site} AND e.list_id = ${list.id})
-              OR (${own === true ? 0 : 1} = 1 AND EXISTS (SELECT 1 FROM library_entries t
-                WHERE t.list_site = ${list.site} AND t.list_id = ${list.id} AND t.is_list = 1
-                  AND t.leads_site = e.list_site AND t.leads_id = e.list_id)))`;
+            AND ${ofList}
+          UNION ALL SELECT e.id, f.id, f.kind, NULL, 0, '', f.volume, f.not_found
+          FROM library_entries e
+          CROSS JOIN library_found_files f
+            ON f.item_site = e.leads_site AND f.item_id = e.leads_id
+          WHERE e.is_list = 0 AND ${ofList} AND ${sql.literal(heldWhole("f"))}`;
         // An item with no picture or sound is taken as served, as a document,
         // a file or images, whatever media kind the choices ask for.
         const kinds =

@@ -272,7 +272,7 @@ import type {
   NumberRange,
   ResultState,
 } from "./library.ts";
-import { isOfKindSql } from "./library.ts";
+import { heldWhole, isOfKindSql } from "./library.ts";
 import { type Ended, type Failed, goneAt, type Hold, type StepRef } from "./model.ts";
 import { type Doubt, LOOKED_AT, matchOf, type Named } from "./match.ts";
 import { makerOf } from "./media-text.ts";
@@ -5799,6 +5799,7 @@ export const makeLists = (deps: ListsDeps) => {
           AND decision = 'kept' AND walks_site IS NOT NULL`,
 
     // What these lists kept that has no file of a kind they kept it under,
+    // in the person's own folders neither,
     // whatever became of its task, in the order decided: each that never had
     // one, and of those whose every one was removed, each a list holds
     // `otherwise`.  No list, nor one whose download found another item than
@@ -5837,7 +5838,13 @@ export const makeLists = (deps: ListsDeps) => {
               AND ((d.leads_site = d.list_site AND d.leads_id = d.list_id)
                 OR NOT EXISTS (SELECT 1 FROM library_lists l
                   WHERE l.site = d.leads_site AND l.id = d.leads_id))
-              AND NOT EXISTS (${asKept} AND r.deleted IS NULL))
+              AND NOT EXISTS (${asKept} AND r.deleted IS NULL)
+              AND NOT EXISTS (SELECT 1 FROM library_found_files f
+                WHERE f.item_site = d.leads_site AND f.item_id = d.leads_id
+                  AND ${sql.literal(heldWhole("f"))}
+                  AND f.kind IN (SELECT coalesce(o.made, o.kind) FROM tasks_decisions o
+                    WHERE (o.list_site, o.list_id) IN asked AND o.decision = 'kept'
+                      AND o.leads_site = d.leads_site AND o.leads_id = d.leads_id)))
           SELECT * FROM lacked WHERE NOT came OR otherwise ORDER BY at, position`,
           (rows) =>
             rows.map((d): NotThere => ({

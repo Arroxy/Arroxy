@@ -3995,6 +3995,38 @@ it.effect(
     }),
 );
 
+// Taken for the download, it would go to the trash with it.
+it.effect(
+  "a search for a missing download never takes a copy of it in a folder of the person's own, listed yet or not, also a whole drive, which Find it takes once the person picks it, but follows the file itself there",
+  () =>
+    Effect.gen(function* () {
+      const s = yield* setup;
+      yield* s.library.begin(s.making("t1"), 1);
+      const one = yield* s.deliver("t1", "One", big("one"));
+      const was = one.files[0]!.path;
+      const to = path.join(s.folder, "Mine", "One.mp4");
+      fs.mkdirSync(path.dirname(to));
+      fs.copyFileSync(was, to);
+      const away = path.join(s.dir, "away.mp4");
+      moveTo(was, away);
+      yield* s.db.sql`INSERT INTO library_folders (id, volume, path, added, state)
+        VALUES ('d1', 'mount:usb', 'Mine', 1, 'idle')`;
+      const search = Effect.gen(function* () {
+        yield* s.library.locate(one.result, undefined, false);
+        const r = (yield* s.library.resultRecord(one.result)) as Rec;
+        return r["state"] === "present" ? pathOf(r) : r["state"];
+      });
+      expect(yield* search).toBe("not_found");
+      yield* s.db.sql`UPDATE library_folders SET path = ''`;
+      expect(yield* search).toBe("not_found");
+      yield* s.library.locate(one.result, to, false);
+      expect(yield* search).toBe(to);
+      const renamed = path.join(s.folder, "Mine", "Renamed.mp4");
+      moveTo(to, renamed);
+      expect(yield* search).toBe(renamed);
+    }),
+);
+
 // Another result or a delivery can take a file between the search and the
 // write: the write itself refuses it.
 it.effect(
@@ -5322,6 +5354,7 @@ const gotFor = (
     readonly part?: true;
     readonly folder?: string;
     readonly task?: string;
+    readonly again?: true; // whatever the person has
   } = {},
 ) =>
   Effect.gen(function* () {
@@ -5333,6 +5366,7 @@ const gotFor = (
         catalog: { title: id },
         ...(more.folder === undefined ? {} : { folder: more.folder }),
         ...(more.part === true ? { partCopy: true } : {}),
+        ...(more.again === true ? { duplicates: "again" as const } : {}),
         ...(more.own === true ? { by: { at: 1 as Micros, own: "added" as const } } : {}),
         ...(more.brought === true ? { by: { at: 1 as Micros } } : {}),
       }),
@@ -5847,5 +5881,62 @@ it.effect(
         );
         expect(there(cover)).toEqual([changed]);
       }
+    }),
+);
+
+it.effect(
+  "a file in the person's own folder shows its thing in the Library, which a trash of its download leaves there with its mark, and a thing known by such a file alone goes with the last of them",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      yield* h.db.sql`INSERT INTO library_folders (id, volume, path, added, state)
+        VALUES ('d1', 'v', 'Movies', 1, 'idle')`;
+      const found = (item: { site: string; id: string }) =>
+        Effect.gen(function* () {
+          yield* h.library.foundOf(item, "", { title: "Its file's name" });
+          yield* h.db
+            .sql`INSERT INTO library_found (id, folder, path, size, mtime, kind, since, seen_in,
+              item_site, item_id)
+            VALUES (${item.id}, 'd1', ${item.id}, 1, 1, 'video', 9, 1, ${item.site}, ${item.id})`;
+          yield* h.library.foundMoved([item]);
+        });
+      const lost = (item: { site: string; id: string }) =>
+        Effect.andThen(
+          h.db.sql`DELETE FROM library_found WHERE id = ${item.id}`,
+          h.library.foundMoved([item]),
+        );
+      yield* keeping(h, "PL", ["one", "two"]);
+      const one = yield* gotFor(h, "one");
+      const two = yield* gotFor(h, "two");
+      const alone = { site: "folder", id: "f1" };
+      yield* found(keyOf("one"));
+      yield* found(alone);
+      expect(yield* shows(h, "one")).toBe("inside");
+      expect(yield* h.library.shownView(alone)).toMatchObject({ shown: "entry", chip: "videos" });
+
+      const named = (w: object) =>
+        Effect.map(h.library.items.keys(w as never), (ks) => ks.map((k) => k.id).toSorted());
+      expect(yield* named({ inFolder: ["d1"] })).toEqual(["f1", "one"]);
+      expect(yield* named({ inFolder: ["d2"] })).toEqual([]);
+      expect(yield* named({ text: "file's name" })).toEqual(["f1"]);
+      expect(yield* named({ kind: ["video"], inFolder: ["d1"] })).toEqual(["f1", "one"]);
+      expect(yield* h.library.hasResults(alone)).toBe(false);
+      expect(yield* h.library.foundFiles(alone)).toMatchObject([{ id: "f1", folder: "d1" }]);
+      expect(yield* says(h, "PL", (yield* asks(h, "PL")).listed)).toMatchObject({ removed: 2 });
+      expect([one, two].map((r) => fs.existsSync(r.file))).toEqual([false, false]);
+      expect(yield* shows(h, "one")).toBe("entry");
+      expect(yield* shows(h, "two")).toBeUndefined();
+
+      yield* gotFor(h, "one", { own: true, task: "again", again: true });
+      yield* h.library.takeOut(keyOf("one"), 5 as Micros);
+      expect(yield* says(h, "one", (yield* asks(h, "one")).listed)).toMatchObject({ removed: 1 });
+      expect(yield* shows(h, "one")).toBe("taken_out");
+
+      yield* lost(keyOf("one"));
+      yield* lost(alone);
+      expect(yield* shows(h, "one")).toBeUndefined();
+      expect(yield* h.db.sql`SELECT id FROM library_items WHERE id IN ('one', 'f1')`).toEqual([
+        { id: "one" },
+      ]);
     }),
 );

@@ -54,6 +54,7 @@ import { type Change, isBehind, KEEP, makeHub } from "../src/hub.ts";
 import { dataFolderFiles, type FileStat, fileOps, makeFiles, Offline } from "../src/files.ts";
 import { manualTimers } from "./timers.ts";
 import { type Library, makeLibrary } from "../src/library.ts";
+import { makeOwnFolders, type OwnFolders } from "../src/own-folders.ts";
 import { oldDownloads } from "../src/old-downloads.ts";
 import {
   type Arrived,
@@ -366,10 +367,15 @@ const setup = Effect.gen(function* () {
     folders: [] as Array<ReadonlyArray<string>>,
     armed: [] as Array<() => void>,
   };
+  let persons: OwnFolders | undefined;
   const real = makeLibrary(
     db.sql,
     {
       ...host,
+      lookAgain: (item, dry) =>
+        persons === undefined
+          ? Effect.succeed(new Set())
+          : Effect.orDie(persons.lookAgain(item, dry)),
       // It looks for a file as Tasks does: a drive that left fails offline.
       files: {
         ...host.files,
@@ -438,6 +444,26 @@ const setup = Effect.gen(function* () {
     undefined,
     () => tasks.transcript.results(),
   );
+  // A person's own folders, read by the test: a file's text names its item and
+  // how many seconds of it it holds.
+  persons = yield* makeOwnFolders({
+    sql: db.sql,
+    host,
+    platform: process.platform,
+    library: real,
+    read: ({ file }) =>
+      Effect.sync(() => {
+        const [site, id, seconds] = fs.readFileSync(file, "utf8").split(" ");
+        return {
+          _tag: "read",
+          kind: file.endsWith(".webm") ? "audio" : "video",
+          holds: { duration: Number(seconds) },
+          item: { site: site!, id: id!, link: `https://fake.test/${id}` },
+          catalog: {},
+        } as const;
+      }),
+    told: () => Effect.void,
+  });
   type Gate = { readonly entered: Deferred.Deferred<void>; readonly go: Deferred.Deferred<void> };
   const gates: {
     begin?: Gate;
@@ -2289,6 +2315,7 @@ const setup = Effect.gen(function* () {
     homes,
     dir,
     library: real,
+    persons,
     session,
     device,
     callFromPhone,
@@ -13340,6 +13367,7 @@ const playlistOf = (
         holds: ["picture", "sound"] as const,
         position: i + 1,
         link: `https://fake.test/${id}`,
+        duration: 120_000,
       })),
       "c1",
       [],
@@ -13372,7 +13400,20 @@ const playlistOf = (
         }),
         h.until(task(name), (r) => r["state"]["_tag"] === "failed"),
       );
-    return { ref: { _tag: "item", site: "fake", id: "PL" }, root: list.id, task, got, failed };
+    // Looks one of them up, which ends it with no download.
+    const look = (name: string) =>
+      Effect.andThen(
+        probedAs(probes.get(name)!, name, separate),
+        h.until(task(name), (r) => r["state"]["_tag"] === "done"),
+      );
+    return {
+      ref: { _tag: "item", site: "fake", id: "PL" },
+      root: list.id,
+      task,
+      got,
+      look,
+      failed,
+    };
   });
 
 it.effect(
@@ -13414,6 +13455,108 @@ it.effect(
       yield* h.call("remove", { batch: [{ ref: { _tag: "task", id: list.root } }] });
       const now = yield* hears(list.failed("v4"), says(1, 1));
       yield* hears(send(h, offered(now, "take_out")), (e) => e["_tag"] === "left");
+    }),
+);
+// Puts files in a folder of the person's own, each holding so many seconds of
+// its item, and adds the folder to the Library; answers where it is.
+const inOwnFolder = (
+  h: Effect.Success<typeof setup>,
+  held: { readonly [file: string]: readonly [item: string, seconds: number] },
+) =>
+  Effect.gen(function* () {
+    const own = path.join(fs.realpathSync(h.dir), "Movies");
+    fs.mkdirSync(own);
+    for (const [name, [item, seconds]] of Object.entries(held))
+      fs.writeFileSync(path.join(own, name), `${item} ${seconds}`);
+    const added = yield* h.persons.add(own);
+    expect(added._tag).toBe("added");
+    yield* h.persons.settled;
+    return own;
+  });
+
+it.effect(
+  "a video that lies in a folder of the person's own isn't downloaded again unless they ask, and the download says where it is, but one gone from there, of which only a clip or only the sound lies there, or asked for as sound is downloaded",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const own = yield* inOwnFolder(h, {
+        "One.mp4": ["fake.test /one", 120],
+        "Two.mp4": ["fake.test /two", 120],
+        "Gone.mp4": ["fake.test /gone", 120],
+        "Clip.mp4": ["fake.test /clip", 20],
+        "Sound.webm": ["fake.test /sound", 120],
+      });
+      fs.rmSync(path.join(own, "Gone.mp4"));
+      const plan = yield* h.call("plan", {
+        of: { _tag: "add", inputs: [{ _tag: "link", url: "https://fake.test/one" }] },
+      });
+      expect(plan["planned"][0]["input"]["verdict"]).toMatchObject({
+        _tag: "had",
+        inFolder: { path: path.join(own, "One.mp4") },
+      });
+      const add = (id: string, kind: string, more: Rec = {}) =>
+        Effect.gen(function* () {
+          const link = `https://fake.test/${id}`;
+          const task = (yield* h.call("add", {
+            inputs: [{ _tag: "link", url: link }],
+            choices: { folder: path.join(h.dir, "new"), kind, "extras.description": true, ...more },
+          }))["tasks"][0]["ref"]["id"] as string;
+          yield* h.probe(rich({ link }), "fake.test", `/${id}`);
+          return yield* Effect.raceFirst(
+            Effect.gen(function* () {
+              for (;;)
+                if ((yield* Queue.take(h.fetches)).step.task === task) return "downloads" as const;
+            }),
+            h.until(task, (r) => r["state"]["_tag"] === "done"),
+          );
+        });
+      const had = yield* add("one", "video");
+      if (had === "downloads") return expect(had).toBe("had");
+      expect(had["notices"].filter((n: Rec) => n["code"] === "in_own_folder")).toMatchObject([
+        {
+          params: { file: path.join(own, "One.mp4") },
+          actions: [{ code: "download_again" }],
+        },
+      ]);
+      expect(fs.readdirSync(own)).toEqual(["Clip.mp4", "One.mp4", "Sound.webm", "Two.mp4"]);
+      expect(yield* add("one", "video", { duplicates: "again" })).toBe("downloads");
+      expect(yield* add("two", "audio")).toBe("downloads");
+      expect(yield* add("gone", "video")).toBe("downloads");
+      expect(yield* add("clip", "video")).toBe("downloads");
+      expect(yield* add("sound", "video")).toBe("downloads");
+      const [folder] = yield* h.persons.folders;
+      expect(folder).toMatchObject({ files: 5, notFound: 1 });
+    }),
+);
+
+it.effect(
+  "a playlist skips the videos that lie in a folder of the person's own, and counts them as ones it has, not as missing, until the file goes, their download cleared from Downloads or not, but one of which only a clip lies there is missing",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const own = yield* inOwnFolder(h, {
+        "One.mp4": ["fake v1", 120],
+        "Clip.mp4": ["fake v3", 10],
+      });
+      const list = yield* playlistOf(h, ["v1", "v2", "v3"], undefined, { kind: "video" });
+      const probes = yield* list.look("v1");
+      expect(noticeCodes(probes)).toEqual(["in_own_folder"]);
+      yield* list.failed("v2");
+      yield* h.write(list.task("v3"), { want: "cancelled" });
+      yield* h.until(list.task("v3"), (r) => r["state"]["_tag"] === "cancelled");
+      const says = Effect.map(h.call("get", { ref: list.ref }), (r) => [
+        r["list"]["completeness"][0]["completeness"]["have"]["count"],
+        r["library"]["missing"],
+      ]);
+      expect(yield* says).toEqual([1, 1]);
+      yield* h.call("remove", { batch: [{ ref: { _tag: "task", id: list.task("v1") } }] });
+      expect(yield* says).toEqual([1, 1]);
+      fs.rmSync(path.join(own, "One.mp4"));
+      const [folder] = yield* h.persons.folders;
+      yield* h.persons.sync(folder!.id);
+      yield* h.persons.settled;
+      yield* h.persons.forgetNotFound(folder!.id);
+      expect(yield* says).toEqual([0, 2]);
     }),
 );
 const lastOf = (p: Call<SiteEnded<Probed>>) => p.link.slice(p.link.lastIndexOf("/") + 1);

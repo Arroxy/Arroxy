@@ -52,6 +52,7 @@ import {
   type ResultState,
   titleOfEntry,
 } from "./library.ts";
+import { english } from "./english.ts";
 import { type Change, itemKeyOf, itemOfKey } from "./hub.ts";
 import { meant } from "./ids.ts";
 import { type DecisionRow, type Lists, type NotThere, sized } from "./lists.ts";
@@ -923,6 +924,12 @@ export const makeEntries = (deps: EntriesDeps) => {
       const removed = (view?.removed ?? 0) + (lacks?.removed ?? 0);
       const files =
         view === undefined || !asked("library") ? undefined : yield* library.filesHeld(key);
+      const found = view === undefined || !asked("found") ? [] : yield* library.foundFiles(key);
+      // Only what Arroxy downloaded goes to the trash, never a file of the person's own folder.
+      const trashes =
+        view !== undefined &&
+        asked("actions") &&
+        (l !== undefined || (yield* library.hasResults(key)));
       const taking =
         view === undefined
           ? []
@@ -931,11 +938,15 @@ export const makeEntries = (deps: EntriesDeps) => {
                 ? itemAction("take_out", key, { takeOut: true }, revision)
                 : itemAction("put_back", key, { putBack: true }, revision),
               // Its call only asks: the answer offers the yes.
-              {
-                code: "move_to_trash",
-                message: actions.move_to_trash.message,
-                call: { _tag: "remove", batch: [{ ref, revision }], dryRun: true },
-              },
+              ...(trashes
+                ? [
+                    {
+                      code: "move_to_trash",
+                      message: actions.move_to_trash.message,
+                      call: { _tag: "remove", batch: [{ ref, revision }], dryRun: true },
+                    },
+                  ]
+                : []),
             ];
       const record = {
         _tag: "item",
@@ -971,6 +982,56 @@ export const makeEntries = (deps: EntriesDeps) => {
                 ...(lacks === undefined || lacks.coming === 0 ? {} : { coming: lacks.coming }),
                 ...(lacks === undefined || lacks.gone === 0 ? {} : { gone: lacks.gone }),
               },
+            }),
+        ...(found.length === 0
+          ? {}
+          : {
+              found: found.map((f) => {
+                const { container: _, subtitles, ...arrived } = f.holds;
+                return {
+                  id: f.id,
+                  folder: f.folder,
+                  path: f.path,
+                  kind: f.kind,
+                  size: f.size,
+                  state: f.state,
+                  readable: f.readable,
+                  arrived,
+                  subtitles: [
+                    ...f.beside.map((b) => ({
+                      beside: true,
+                      ...(b.language === undefined ? {} : { language: b.language }),
+                      ...(b.forced === undefined ? {} : { forced: true }),
+                    })),
+                    ...((subtitles ?? []) as ReadonlyArray<{ readonly language?: string }>).map(
+                      (s) => (s.language === undefined ? {} : { language: s.language }),
+                    ),
+                  ],
+                  actions:
+                    f.state !== "present"
+                      ? []
+                      : [
+                          {
+                            code: "open_file",
+                            message: english(actions.open_file, {}),
+                            call: {
+                              _tag: "edit",
+                              batch: [
+                                {
+                                  ref: { _tag: "own_folder", id: f.folder },
+                                  patch: { open: f.id },
+                                },
+                              ],
+                            },
+                          },
+                          {
+                            code: "show_folder",
+                            params: { path: f.path },
+                            message: english(actions.show_folder, { path: f.path }),
+                          },
+                        ],
+                };
+              }),
             }),
         tasks: tasks.map((id) => ({ _tag: "task", id })),
         ...(listView === undefined ? {} : { list: listView }),

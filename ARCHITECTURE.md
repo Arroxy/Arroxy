@@ -1024,6 +1024,20 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Trashing a list cut short leaves the list with what wasn't reached, and trashing it again finishes; the holds and marks it left without a reason end at once, or at the next start after a crash.
   A file that two results record goes with the last of them, so it stays when that one does.
   With the area `library` on, results can't be removed by the list that holds them (`where.list`), since that would take what the person got by itself too.
+- **A person's own folder shows in the Library, and only the person changes it** (`own-folders.ts`): a file found in it is a record of its own, never a result.
+  Arroxy checks, searches for, remakes and trashes results by itself, and an exception to each of those, forgotten once, would touch a person's file; a separate record can't be reached by them.
+  What gives a thing files, for how it shows, is asked of the view `library_has`, results and found files alike; what a trash may take is asked of results alone.
+  In such a folder the search for moved downloads follows only the missing file itself, known by its ID on the volume, never a copy with the same contents or tags, which a trash would then take; a copy becomes the result's only when the person picks it in Find it.
+- **Arroxy looks through an own folder only when the person adds it or presses Sync,** in steps, each its own transaction, so a restart goes on where it was and others are answered between.
+  Nothing it couldn't see counts as gone: not a part it couldn't read, not a drive mounted inside, nothing at all once the folder or its drive is away.
+  Why: a folder may hold tens of thousands of files on a disk that sleeps, and a list that empties itself as a drive is unplugged loses the person's trust.
+- **A found file names its thing by the link in its tags, as Arroxy and yt-dlp write it, so a video had both ways shows once;** without one it is a thing by itself, by its name, gone with its last file.
+  A link in a comment alone counts only for a site Arroxy knows, since a song's comment often names its label's site, which would make one thing of a whole folder.
+- **A found file counts as had, by its kind alone, as an old Arroxy download's result does:** `begin` looks first whether that one file is still there, and the task ends with a notice that names it.
+  One that holds less than half of the item doesn't count, since a clip's tags name the whole video (`library.ts`, `heldWhole`).
+  A drive that is away leaves the last sync's word.
+  No extra is made, since Arroxy puts nothing in a person's folder.
+  Why: whoever deleted the file must get the video, and whoever has it on a shelf must not get it twice.
 - **`where.list` finds the results of the items the named lists hold, nested lists included,** one rule that Entries resolves (`entries.ts`, `heldBy`) and the daemon hands Library, which sits below the walks that know which lists a list holds.
 - **A remake makes the new file from the file itself, asks no site, and sends the old file to the OS trash once the new one is delivered:**
   it fails `source_not_found` when the file isn't found or its result was removed, `result_split` for a result split into chapters, and `source_changed` for a file the user changed since Arroxy delivered it, or a rework that ended first, which Arroxy never rewrites.

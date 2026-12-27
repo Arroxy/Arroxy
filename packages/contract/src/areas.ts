@@ -19,6 +19,8 @@ import type { BuiltInCode, choiceMessages, settingKeyMessages } from "./values.t
 const areaMessages = {
   library:
     "The media library: browsing results by their library type's levels, and the folders Arroxy looks in for moved files",
+  own_folders:
+    "Folders of the person's own: their video and music files in the Library, beside what Arroxy downloaded",
   transcripts:
     "Transcripts: what an item says, kept from the subtitles it comes with and read in Arroxy, or as a text file",
   transcript_search: "Finding a moment in what downloads say",
@@ -113,6 +115,21 @@ export const areaParts: { readonly [S in Area]: Parts } = {
     removal: ["listed", "unknownToo"],
     report: ["trash"],
   },
+  own_folders: {
+    ...nothing,
+    refs: ["own_folder"],
+    fields: { item: ["found"] },
+    where: { item: ["inFolder"] },
+    actions: ["sync_folder", "stop_sync", "forget_not_found", "read_again", "remove_folder"],
+    codes: [
+      "in_own_folder",
+      "folder_never_atomic",
+      "folder_listed",
+      "folder_inside",
+      "folder_holds",
+      "folder_unreadable",
+    ],
+  },
   transcripts: {
     ...nothing,
     refs: ["passage"],
@@ -187,6 +204,7 @@ export const choicesNotBuilt: ReadonlyArray<keyof typeof choiceMessages> = [
 /** The areas a release build's core turns off. */
 export const offInRelease: ReadonlyArray<Area> = [
   "library",
+  "own_folders",
   "drop_extras",
   "file_packing",
   "youtube_view",

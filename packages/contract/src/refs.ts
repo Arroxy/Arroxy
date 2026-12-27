@@ -23,6 +23,7 @@ import {
   Cause,
   ClientKind,
   DeviceId,
+  FolderId,
   EntryId,
   GroupWant,
   Instant,
@@ -331,6 +332,7 @@ export const ItemWhere = where("Item", ItemKey, {
   isList: optDescribed(Schema.Boolean, "Lists only, or none of them"),
   gone: optDescribed(Schema.Boolean, "Removed at its site"),
   following: optDescribed(Schema.Boolean, "Followed by the person, or not"),
+  inFolder: optDescribed(arr(FolderId), "With a file in one of these folders of the person's own"),
   result: filesIn,
   kind: optDescribed(arr(Kind), "Having a result of this kind"),
   catalog: optDescribed(CatalogIs, "Whose catalog field is exactly this, as read from its site"),
@@ -436,6 +438,10 @@ export const DeviceWhere = where("Device", DeviceId, {
   paired: optDescribed(Schema.Boolean, "Paired from another device"),
   thisSession: optDescribed(Schema.Boolean, "The device asking"),
 });
+export const FolderWhere = annotate(
+  struct({ ids: optDescribed(arr(FolderId), "Only these, by their keys") }),
+  { identifier: "FolderWhere" },
+);
 
 // An entry is one place in a list: by id once Arroxy recorded it, by the
 // site's number before (to ask why an entry no check reached isn't here),
@@ -493,6 +499,7 @@ export const SignInOne = tagged("signin", { site: SiteKey });
 // record").
 export const SiteOne = tagged("site", { site: SiteKey });
 export const DeviceOne = tagged("device", { id: DeviceId });
+export const FolderOne = tagged("own_folder", { id: FolderId });
 // What a site shows at an address, as the core reads it (ARCHITECTURE.md,
 // Site pages): the address any link to it may be written as, which the
 // record's canonical form keys.  Only `get` takes it, and a read writes
@@ -601,6 +608,7 @@ export const SettingMany = tagged("setting", { where: SettingWhere });
 export const SignInMany = tagged("signin", { where: SignInWhere });
 export const SiteMany = tagged("site", { where: SiteWhere });
 export const DeviceMany = tagged("device", { where: DeviceWhere });
+export const FolderMany = tagged("own_folder", { where: FolderWhere });
 export const SitePageRowMany = tagged("site_page_row", { where: SitePageRowWhere });
 export const SiteCommentMany = tagged("site_comment", { where: SiteCommentWhere });
 
@@ -621,6 +629,7 @@ export const OneRef = annotate(
     SignInOne,
     SiteOne,
     DeviceOne,
+    FolderOne,
     SitePageOne,
     SearchSuggestionsOne,
     SchemaOne,
@@ -654,6 +663,7 @@ export const Ref = annotate(
     SignInMany,
     SiteMany,
     DeviceMany,
+    FolderMany,
     SitePageRowMany,
     SiteCommentMany,
     TaskOne,
@@ -671,6 +681,7 @@ export const Ref = annotate(
     SignInOne,
     SiteOne,
     DeviceOne,
+    FolderOne,
     SitePageOne,
     SearchSuggestionsOne,
     SchemaOne,
@@ -694,7 +705,8 @@ export const Ref = annotate(
 // drops its token.  An item's is Move to trash of a thing of the Library or
 // of a whole list, which asks first (core, library-trash.ts): a dry run
 // answers the question, `RefReport.trash`, and only a call that sends its
-// `listed` back removes anything.
+// `listed` back removes anything.  A folder's forgets it and what was found
+// in it, and leaves its files as they are (core, own-folders.ts).
 export const RemovableRef = annotate(
   oneOf([
     TaskMany,
@@ -711,6 +723,7 @@ export const RemovableRef = annotate(
     ProfileGroupOne,
     SignInOne,
     DeviceOne,
+    FolderOne,
     ItemOne,
   ]),
   { identifier: "RemovableRef" },

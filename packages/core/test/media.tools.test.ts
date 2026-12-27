@@ -750,6 +750,64 @@ const keyIn = (file: string, linked = false) =>
   );
 
 describe("Media with the real FFmpeg", () => {
+  it.live(
+    "a person's own video, song and broken file are read as the Library shows them: the thing its link names, its quality and subtitles, a song's artist and album beside its cover",
+    () =>
+      Effect.gen(function* () {
+        const own = tempFolder("own");
+        const at = (name: string) => path.join(own, name);
+        const link = "https://example.test/v/1";
+        const tag = (o: Obj) => Object.entries(o).flatMap(([k, v]) => ["-metadata", `${k}=${v}`]);
+        const picture = ["-f", "lavfi", "-i", "testsrc2=size=640x360:rate=25:duration=4"];
+        const sound = ["-f", "lavfi", "-i", "sine=duration=4"];
+        // As yt-dlp tags one with `--embed-metadata --embed-subs`.
+        run([
+          ...picture,
+          ...sound,
+          "-i",
+          s("subtitle.en.vtt"),
+          ..."-t 4 -c:v libx264 -c:a aac -c:s srt -metadata:s:s:0 language=eng".split(" "),
+          ...tag({ title: "Clip", artist: "Channel", date: "20240501", purl: link, comment: link }),
+          at("Clip.mkv"),
+        ]);
+        run([
+          ...sound,
+          "-i",
+          s("thumbnail.webp"),
+          ..."-map 0 -map 1 -c:v mjpeg -c:a libmp3lame -disposition:v attached_pic".split(" "),
+          ...tag({ title: "Song", artist: "Band", album: "Record", track: "3/9", date: "1999" }),
+          at("Song.mp3"),
+        ]);
+        fs.writeFileSync(at("Broken.mp4"), "no video at all");
+        const m = yield* media;
+        const look = (name: string) => m.lookAt(at(name), (l) => (l === link ? item : undefined));
+        const clip = yield* look("Clip.mkv");
+        expect(clip).toMatchObject({
+          _tag: "read",
+          kind: "video",
+          item: { ...item, link },
+          catalog: { title: "Clip", uploader: "Channel", year: 2024 },
+          holds: {
+            height: 360,
+            videoCodec: "h264",
+            audioCodec: "aac",
+            subtitles: [{ language: "en" }],
+          },
+        });
+        const holds = clip._tag === "read" ? (clip.holds as Obj) : {};
+        expect(holds["duration"]).toBeCloseTo(4, 0);
+        const song = yield* look("Song.mp3");
+        expect(song).toMatchObject({
+          _tag: "read",
+          kind: "audio",
+          catalog: { title: "Song", artist: "Band", album: "Record", year: 1999 },
+          holds: { audioCodec: "mp3" },
+        });
+        expect(song).not.toHaveProperty("item");
+        expect(yield* look("Broken.mp4")).toEqual({ _tag: "unreadable" });
+      }).pipe(Effect.scoped),
+  );
+
   it.live("runs FFmpeg under the pass's own step", () =>
     Effect.gen(function* () {
       scopes.length = 0;

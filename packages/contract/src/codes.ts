@@ -1384,6 +1384,11 @@ export const notices = {
     ...kind,
     file: SitePathText,
   }), // action download_again
+  // The same where the person has it in a folder of their own.  `file`: that file.
+  in_own_folder: c("library", "Already in your folder as {file}: not downloaded", {
+    ...kind,
+    file: SitePathText,
+  }), // action download_again
   // `entry`: the nested list it stopped, absent for the task's own list.
   // `entryWord`: what the list's site calls its entries, which a client labels.
   // In a paste's Download report: how many downloads it started, entries
@@ -2252,10 +2257,12 @@ export const endingNotices = [
   "started_over_drive",
   "mark_not_kept",
 ] as const satisfies ReadonlyArray<keyof typeof notices>;
-/** The notices of a task that ended as a duplicate; a filter by one finds none of the other. */
-export const duplicateNotices = ["duplicate", "copy_had"] as const satisfies ReadonlyArray<
-  keyof typeof notices
->;
+/** The notices of a task that ended as a duplicate; a filter by one finds none of the others. */
+export const duplicateNotices = [
+  "duplicate",
+  "copy_had",
+  "in_own_folder",
+] as const satisfies ReadonlyArray<keyof typeof notices>;
 /** The same of a list's own task: why it made nothing, which entries it left out, or kept unjudged. */
 export const listEndingNotices = [
   "nothing_kept",
@@ -2367,6 +2374,12 @@ export const actions = {
   take_out: a("Take out of the Library"), // an item's: hidden, its files kept
   put_back: a("Put back"), // the same, once taken out
   get_missing: a("Get all that is missing"), // a list's, of what it kept
+  // A folder's of the person's own; none touches its files.
+  sync_folder: a("Sync"),
+  stop_sync: a("Stop"),
+  forget_not_found: a("Forget files not found"),
+  read_again: a("Try again"), // to read the files it couldn't
+  remove_folder: a("Take out of the Library; its files stay"),
   // An item's: asks first, its call being a dry run, whose report offers the
   // yes: what it listed goes, with or without what is unknown.
   move_to_trash: a("Move to trash"),
@@ -2971,6 +2984,7 @@ type OnType =
   | "signin"
   | "site"
   | "device"
+  | "own_folder"
   | "import"
   | "rollback"
   | "reset_arroxy"
@@ -3001,6 +3015,11 @@ export const actionOn = {
   put_back: ["item"],
   get_missing: ["item"],
   move_to_trash: ["item"],
+  sync_folder: ["own_folder"],
+  stop_sync: ["own_folder"],
+  forget_not_found: ["own_folder"],
+  read_again: ["own_folder"],
+  remove_folder: ["own_folder"],
   trash_listed: [], // a dry run's report's alone, as `undo` is a write's
   trash_unknown_too: [],
   pause_downloads: ["queue", "task"],
@@ -3049,8 +3068,8 @@ export const actionOn = {
   use_found_tool: ["queue"],
   use_found_tool_and_retry: ["task"],
   install_tool: ["queue_notice"],
-  show_folder: ["task", "queue", "queue_notice", "result", "listed"],
-  open_file: ["task", "result", "listed"],
+  show_folder: ["task", "queue", "queue_notice", "result", "listed", "item"],
+  open_file: ["task", "result", "listed", "item"],
   open_with: ["task", "result", "listed"],
   find_it: ["result", "task"],
   get_transcript: ["result"],
@@ -3403,6 +3422,13 @@ export const skips = {
   // never applied over a change the caller didn't see.  An `atomic` call is
   // refused whole instead.
   changed_since: e("Changed since you last saw it; look again"),
+  // A folder the person adds to the Library: `path`, the one there already.
+  folder_listed: e("{path} is in the Library already", { path: SitePathText }),
+  folder_inside: e("It is in {path}, which is in the Library already", { path: SitePathText }),
+  folder_holds: e("It holds {path}, which is in the Library already: take that out first", {
+    path: SitePathText,
+  }),
+  folder_unreadable: e("Arroxy can't read the folder {path}", { path: SitePathText }),
   // An item's removal without what its question listed, or after that
   // question went, as when Arroxy started again: a dry run asks it again.
   asks_first: e("Moving this to the trash asks first: send a dry run, then what it listed"),
@@ -3626,6 +3652,7 @@ export const problems = {
   get_missing_never_atomic: e(
     "Get all that is missing can't be part of an all-or-nothing (atomic) change",
   ),
+  folder_never_atomic: e("A folder of your own can't be part of an all-or-nothing (atomic) change"),
   named_twice: e("Named twice"),
   not_with_own_profile: e(
     "A task goes back to its add's profile or takes one of its own, not both",
