@@ -89,7 +89,7 @@ export interface Inspected {
 }
 // What a file's tags say of the item it holds: Arroxy's key for it
 // (`Tags.item`), and its page as a link, as `Tags.link` writes it or
-// yt-dlp's `purl` does.  Absent where no tag says.
+// yt-dlp's `purl` does, or as a file's URL names it.  Absent where no tag says.
 export interface About {
   readonly item?: string;
   readonly link?: string;
@@ -108,9 +108,10 @@ export interface Chapter {
 
 // Tags written into a file, in Arroxy's terms; the processor maps each to
 // the container's own key.  `date` is an RFC 3339 full-date or a year;
-// `link` is the item's own page.  `item` is Arroxy's key for the item, in a
-// tag of Arroxy's own that `about` reads back, so a
-// file another app moved and retagged is still known as the item's.  MP4
+// `link` is the item's own page, written as the file's comment and, where the
+// container has one, its URL (`link-tag.ts` in engine-ffmpeg).  `item` is
+// Arroxy's key for the item, in a tag of Arroxy's own that `about` reads back,
+// so a file another app moved and retagged is still known as the item's.  MP4
 // and M4A carry the item only as `link`: a tag of Arroxy's own there would
 // cost a copy of the whole file after the pass.  WAV keeps neither.
 // `artist` is the line a player shows; `artists`, two or more, each by

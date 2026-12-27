@@ -1233,6 +1233,71 @@ describe("Media with the real FFmpeg", () => {
       }).pipe(Effect.scoped, Effect.runPromise),
   );
 
+  // FFmpeg neither writes an MP3's URL frame nor carries one into a copy, so
+  // it is read in the file's own bytes: no description, then the link, in
+  // either version of the tag, which a cover picks.
+  const urlIn = (file: string): unknown => {
+    const bytes = fs.readFileSync(file);
+    if (!file.endsWith(".mp3")) return tags(probe(file))["url"];
+    const at = bytes.indexOf("WXXX");
+    if (at < 0) return undefined;
+    // A size under 128 reads the same in both versions.
+    const body = bytes.subarray(at + 10, at + 10 + bytes.readUInt32BE(at + 4));
+    expect(bytes.indexOf("WXXX", at + 1)).toBe(-1);
+    return body.subarray(0, 2).equals(Buffer.alloc(2)) ? body.toString("latin1", 2) : body;
+  };
+  it.each([
+    ["flac", true],
+    ["opus", true],
+    ["ogg", false],
+    ["mp3", true],
+    ["mp3", false],
+  ] as const)(
+    "a song's page is its URL in %s (with a cover: %s), beside its words, its cover and its comment, in a remake and in each chapter's file too, and in none made with tags off",
+    (audio, cover) =>
+      Effect.gen(function* () {
+        const link = "https://example.test/v/1";
+        const words = path.join(tempFolder("words"), "words.lrc");
+        fs.writeFileSync(words, "[00:01.00]Рядок ü\n");
+        const { embed, ...rest } = song(audio, cover);
+        const linked = { ...embed, tags: { ...byBoth, link, item } };
+        const out = yield* pass({ ...rest, embed: linked, lyrics: { path: words } });
+        const whole = (file: string) => {
+          expect(urlIn(file)).toBe(link);
+          const p = probe(file);
+          const got = tags(p);
+          expect(got).toMatchObject({ title: "Clip", comment: link });
+          expect(Object.entries(got).filter(([k]) => k.startsWith("lyrics"))).toHaveLength(1);
+          expect(streams(p).filter((x) => x.cover === true)).toHaveLength(cover ? 1 : 0);
+          expect(decodeErrors(file)).toBe("");
+        };
+        whole(out.path);
+
+        const kept = path.join(path.dirname(words), `kept.${audio}`);
+        fs.copyFileSync(out.path, kept);
+        const again = { ...rest, files: [{ path: kept, parts: ["sound:en"] }], own: {} };
+        whole((yield* pass({ ...again, embed: linked })).path);
+
+        const parts = yield* splitInto({ path: kept, container: audio });
+        expect(parts.files.map((f) => urlIn(f.path))).toEqual(chapters.map(() => link));
+
+        // Ogg's sound track brings its tags with it even then.
+        if (audio !== "flac" && audio !== "mp3") return;
+        const bare = yield* pass({ ...again, embed: {} });
+        expect(fs.readFileSync(bare.path).includes("example.test")).toBe(false);
+
+        // Known by its URL once its owner writes a comment of their own.
+        const edited = path.join(path.dirname(words), `edited.${audio}`);
+        const text = fs.readFileSync(kept).toString("latin1");
+        fs.writeFileSync(
+          edited,
+          text.replace(/(comment[=\0])https/i, "$1xxxxx").replace("ARROXY_ITEM", "ARROXY_ITEX"),
+          "latin1",
+        );
+        expect(yield* keyIn(edited, true)).toEqual(item);
+      }).pipe(Effect.scoped, Effect.runPromise),
+  );
+
   // Bug: every such video was written to its drive a second time.
   it.live(
     "gives an MP4 video of several artists the line shown, and each by itself only with loudness tags, which write it a second time anyway",

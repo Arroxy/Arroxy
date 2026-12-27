@@ -4,12 +4,12 @@
 // carries them into a copy as a TXXX frame, which no player shows as lyrics.
 //
 // So for an MP3 FFmpeg writes the words as a TXXX frame described by
-// `LYRICS_LANGUAGE`, and `asLyricsFrame` makes that frame a USLT one in place:
-// the tag keeps its size, so nothing after it moves, however long the song.
+// `LYRICS_LANGUAGE`, and `asLyricsFrame` makes that frame a USLT one in place.
 
-import { Effect } from "effect";
+import type { Effect } from "effect";
 import type { Container } from "@arroxy/engine/processor";
 import type { Patch } from "./artists-tag.ts";
+import { type Read, reframe, UTF16_BOM } from "./id3-frame.ts";
 
 /** A USLT frame's language where none is known (ID3v2.4 §4.8), and so the words' key in an MP3. */
 export const LYRICS_LANGUAGE = "XXX";
@@ -30,9 +30,6 @@ export const lyricsKey = (c: Container): string | undefined =>
  */
 export const isLyricsKey = (key: string): boolean =>
   /^(?:lyrics|unsyncedlyrics|lyrics-.*)$/i.test(key);
-
-const latin1 = new TextDecoder("latin1");
-const UTF16_BOM = [0xff, 0xfe];
 
 // Where the text starts in the body of a TXXX frame described by
 // `LYRICS_LANGUAGE`; undefined for any other TXXX frame.
@@ -59,54 +56,13 @@ const lyricsBody = (body: Uint8Array, from: number): Uint8Array => {
   ]);
 };
 
-// ID3v2.4 holds 7 bits a byte in a frame's size, ID3v2.3 all 8; the whole
-// tag's size holds 7 in both.
-const sizeAt = (b: Uint8Array, at: number, bits: 7 | 8) =>
-  b[at]! * 2 ** (3 * bits) + b[at + 1]! * 2 ** (2 * bits) + b[at + 2]! * 2 ** bits + b[at + 3]!;
-const sizeBytes = (n: number, bits: 7 | 8) =>
-  [3, 2, 1, 0].map((i) => Math.floor(n / 2 ** (i * bits)) % 2 ** bits);
-
 /**
  * What to write over an MP3, whose bytes `read` gives, so the words FFmpeg
  * wrote under `LYRICS_LANGUAGE` are its lyrics; undefined where it holds none
- * such.  `read` answers fewer bytes than asked only at the file's end.
+ * such.
  */
-export const asLyricsFrame = <E>(
-  read: (at: number, length: number) => Effect.Effect<Uint8Array, E>,
-): Effect.Effect<Patch | undefined, E> =>
-  Effect.gen(function* () {
-    const h = yield* read(0, 10);
-    if (h.length < 10 || latin1.decode(h.subarray(0, 3)) !== "ID3") return undefined;
-    if (h[3] !== 3 && h[3] !== 4) return undefined;
-    const bits = h[3] === 4 ? 7 : 8;
-    const end = 10 + sizeAt(h, 6, 7);
-    for (let at = 10; at + 10 <= end;) {
-      const f = yield* read(at, 10);
-      if (f.length < 10 || f[0] === 0) return undefined;
-      const size = sizeAt(f, 4, bits);
-      const next = at + 10 + size;
-      if (next > end) return undefined;
-      if (latin1.decode(f.subarray(0, 4)) === "TXXX") {
-        const body = yield* read(at + 10, size);
-        const from = body.length === size ? textIn(body) : undefined;
-        if (from !== undefined) {
-          const made = lyricsBody(body, from);
-          // As long as the frame it takes the place of, or a few bytes
-          // shorter: then the frames after it move up, and the tag's
-          // padding, zeros, takes what they leave.
-          const spare = size - made.length;
-          const rest = spare === 0 ? new Uint8Array(0) : yield* read(next, end - next);
-          if (spare < 0 || rest.length < (spare === 0 ? 0 : end - next)) return undefined;
-          const bytes = new Uint8Array(10 + made.length + rest.length + spare);
-          bytes.set(new TextEncoder().encode("USLT"), 0);
-          bytes.set(sizeBytes(made.length, bits), 4);
-          bytes.set(f.subarray(8, 10), 8);
-          bytes.set(made, 10);
-          bytes.set(rest, 10 + made.length);
-          return { at, bytes };
-        }
-      }
-      at = next;
-    }
-    return undefined;
+export const asLyricsFrame = <E>(read: Read<E>): Effect.Effect<Patch | undefined, E> =>
+  reframe(read, "USLT", (body) => {
+    const from = textIn(body);
+    return from === undefined ? undefined : lyricsBody(body, from);
   });

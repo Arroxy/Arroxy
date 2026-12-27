@@ -30,7 +30,15 @@ import type {
   SubtitleCodec,
 } from "@arroxy/engine/processor";
 import { LOUDNESS_TARGET, replayGain } from "@arroxy/engine/processor";
-import { ARTISTS_TAG, artistsWay, namesOf, packArtists, splitArtists } from "./artists-tag.ts";
+import {
+  ARTISTS_TAG,
+  artistsWay,
+  namesOf,
+  packArtists,
+  type Patch,
+  splitArtists,
+} from "./artists-tag.ts";
+import { asLink, asLinkFrame, holdsLink, LINK_TAG, linkIn, plainLink } from "./link-tag.ts";
 import { asLyricsFrame, isLyricsKey, LYRICS_LANGUAGE, lyricsKey } from "./lyrics-tag.ts";
 import {
   boxAt,
@@ -202,15 +210,14 @@ const lyricsOf = (p: Probed): Inspected["lyrics"] => {
 const ITEM_TAG = "ARROXY_ITEM";
 // What `p`'s tags say of its item (`About`), by any case of
 // a key: the container's tags first, then each stream's, where Ogg keeps
-// them.  A comment counts as the item's link only when it is one.
+// them.  A tag counts as the item's link only when it is one, and `URL`,
+// where another app may keep its own site, only when nothing else says it.
 const aboutOf = (p: Probed): About => {
   const all = [p.format?.tags, ...(p.streams ?? []).map((x) => x.tags)];
   const read = (key: string) => readTag(all, key);
-  const isLink = (v: string | undefined) =>
-    v !== undefined && /^https?:\/\/\S+$/i.test(v) ? v : undefined;
   return present<About>({
     item: read(ITEM_TAG.toLowerCase()),
-    link: isLink(read("purl")) ?? isLink(read("comment")),
+    link: asLink(read("purl")) ?? asLink(read("comment")) ?? asLink(read(LINK_TAG.toLowerCase())),
   });
 };
 
@@ -1404,7 +1411,10 @@ type InputCut = {
 const firstPicture = (m: Pick<Make, "inputs">): number =>
   m.inputs.findIndex((input) => input.streams.some((s) => s.kind === "picture"));
 
-type Tagged = Pick<Make, "tags" | "lyrics" | "container" | "cover">;
+// `url`: the link the first input has where FFmpeg doesn't read it, for a
+// file given none (`make`).
+type Making = Make & { readonly url?: string };
+type Tagged = Pick<Making, "tags" | "lyrics" | "container" | "cover" | "url">;
 // An MP3 with a cover is given ID3v2.3 tags, any other ID3v2.4's.
 const olderId3 = (m: Tagged): boolean => m.cover !== undefined && m.container === "mp3";
 // The artists `m` writes one by one, and how its container holds them; none
@@ -1423,9 +1433,15 @@ const tagPairs = (m: Tagged): ReadonlyArray<readonly [string, string]> => {
   const key = lyricsKey(m.container);
   const text = m.lyrics?.text?.replaceAll("\0", "") ?? "";
   const words = m.tags === "none" || key === undefined || text === "" ? [] : [[key, text] as const];
-  if (m.tags === undefined || m.tags === "none") return words;
-  const t = m.tags;
+  if (m.tags === "none") return words;
   const c = m.container;
+  const link = m.tags?.link ?? m.url;
+  const url =
+    link === undefined || link === "" || !holdsLink(c)
+      ? []
+      : [[LINK_TAG, plainLink(link)] as const];
+  if (m.tags === undefined) return [...url, ...words];
+  const t = m.tags;
   const apart = artistsApart(m);
   const mp4 = c === "mp4" || c === "m4a";
   const pairs: Array<readonly [string, string | number | undefined]> = [
@@ -1458,6 +1474,7 @@ const tagPairs = (m: Tagged): ReadonlyArray<readonly [string, string]> => {
       const out = v === "" && (k === "artist" || k === "album_artist");
       return text === "" && !out ? [] : [[k, text] as const];
     }),
+    ...url,
     ...words,
   ];
 };
@@ -1750,7 +1767,8 @@ export const makeArgs = (make: Make, run: ProcessorRun, prepared: Prepared = {})
     if (v === "") args.push("-metadata", `${k}=`);
     // Ogg keeps the file's tags on its sound track, and FFmpeg writes those a
     // track brings from its input over the file's.  Its other tags stay.
-    if (isOgg(c) && (songKeys.has(k) || k === lyricsKey(c))) args.push("-metadata:s:a:0", `${k}=`);
+    if (isOgg(c) && (songKeys.has(k) || k === LINK_TAG || k === lyricsKey(c)))
+      args.push("-metadata:s:a:0", `${k}=`);
   }
   // The words the first input's tags hold go where others take their place,
   // under whatever key it has them, and where they are taken out.
@@ -2667,6 +2685,13 @@ const divideArtists = (fsys: FileSystem.FileSystem, m: Make) => {
   ).pipe(Effect.catch(() => Effect.succeed(false)));
 };
 
+const writeOver = (f: FileSystem.File, patch: Patch) =>
+  Effect.gen(function* () {
+    yield* f.seek(BigInt(patch.at), "start");
+    yield* f.writeAll(patch.bytes);
+    yield* f.sync;
+  });
+
 // Makes the words of an MP3 just made its lyrics (`asLyricsFrame`); false
 // when it couldn't.
 const frameLyrics = (fsys: FileSystem.FileSystem, m: Make) =>
@@ -2677,12 +2702,34 @@ const frameLyrics = (fsys: FileSystem.FileSystem, m: Make) =>
           const f = yield* fsys.open(m.output, { flag: "r+" });
           const patch = yield* asLyricsFrame((at, n) => readFull(f, at, n));
           if (patch === undefined) return false;
-          yield* f.seek(BigInt(patch.at), "start");
-          yield* f.writeAll(patch.bytes);
-          yield* f.sync;
+          yield* writeOver(f, patch);
           return true;
         }),
       ).pipe(Effect.catch(() => Effect.succeed(false)));
+
+// Makes the link of an MP3 just made its URL (`asLinkFrame`).  One it can't
+// make so stays a tag of its own by that name, which is no harm; only a write
+// that stops halfway leaves a broken tag, and fails the pass.
+const frameLink = (fsys: FileSystem.FileSystem, m: Making) =>
+  m.container !== "mp3" || m.tags === "none"
+    ? Effect.void
+    : Effect.scoped(
+        Effect.gen(function* () {
+          const f = yield* fsys.open(m.output, { flag: "r+" });
+          const patch = yield* asLinkFrame((at, n) => readFull(f, at, n));
+          return patch === undefined ? Effect.void : writeOver(f, patch);
+        }).pipe(
+          Effect.orElseSucceed(() => Effect.void),
+          Effect.flatten,
+          Effect.mapError((e) => unwritten(m, e)),
+        ),
+      );
+
+// The link in the URL frame of the file at `path`, where it is an MP3 with one.
+const mp3Link = (fsys: FileSystem.FileSystem, path: string) =>
+  Effect.scoped(
+    Effect.flatMap(fsys.open(path, { flag: "r" }), (f) => linkIn((at, n) => readFull(f, at, n))),
+  ).pipe(Effect.orElseSucceed(() => undefined));
 
 // Makes `m`'s file.  One whose artists can't be written one by one is made
 // again with the line alone, and one whose words can't be made its lyrics
@@ -2695,7 +2742,12 @@ const make = (
   report: Report,
 ) =>
   Effect.gen(function* () {
-    let making = m;
+    const own =
+      m.tags === "none" || m.tags?.link !== undefined || !holdsLink(m.container)
+        ? undefined
+        : m.inputs[0];
+    const url = own === undefined ? undefined : yield* mp3Link(fsys, own.path);
+    let making: Making = url === undefined ? m : { ...m, url };
     for (;;) {
       const done = yield* makeFile(spawn, fsys, making, run, report);
       if (!(yield* divideArtists(fsys, making)) && typeof making.tags === "object") {
@@ -2704,7 +2756,10 @@ const make = (
       } else if (!(yield* frameLyrics(fsys, making)) && making.lyrics !== undefined) {
         const { text: _, ...lyrics } = making.lyrics;
         making = { ...making, lyrics };
-      } else return done;
+      } else {
+        yield* frameLink(fsys, making);
+        return done;
+      }
     }
   });
 
@@ -3260,7 +3315,11 @@ export const ffmpeg: Processor = {
         inspect: ({ path, run }) => inspect(spawn, path, run),
         about: ({ path, run }) =>
           Effect.flatMap(toolOf(run), (tool) =>
-            Effect.map(probeStreams(spawn, tool, path), (p) => p.about),
+            Effect.flatMap(probeStreams(spawn, tool, path), ({ about, parsed }) =>
+              about.link !== undefined || parsed.container !== "mp3"
+                ? Effect.succeed(about)
+                : Effect.map(mp3Link(fsys, path), (link) => present<About>({ ...about, link })),
+            ),
           ),
         make: ({ make: m, run, report }) => make(spawn, fsys, m, run, report),
         still: ({ still: s, run }) => still(spawn, s, run),

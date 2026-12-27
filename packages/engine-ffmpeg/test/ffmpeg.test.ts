@@ -220,7 +220,7 @@ describe("inspect", () => {
   );
 
   it.effect(
-    "tells what a file's tags say of its item from one look at its format and streams: Arroxy's key in any case, yt-dlp's purl before a comment, a stream's tags as Ogg keeps them, and never a comment that isn't a link",
+    "tells what a file's tags say of its item from one look at its format and streams: Arroxy's key in any case, yt-dlp's purl before a comment and a comment before the URL field, a stream's tags as Ogg keeps them, and never a comment that isn't a link",
     () =>
       Effect.gen(function* () {
         const about = (format: object, streamTags?: object) => {
@@ -254,6 +254,12 @@ describe("inspect", () => {
           )).about,
         ).toEqual({ item: "a/1", link: "https://a.test/p" });
         expect((yield* about({ comment: "Ripped from my own CD" })).about).toEqual({});
+        expect(
+          (yield* about({ URL: "https://a.test/u", comment: "https://a.test/c" })).about,
+        ).toEqual({ link: "https://a.test/c" });
+        expect((yield* about({ url: "https://a.test/u", comment: "Mine" })).about).toEqual({
+          link: "https://a.test/u",
+        });
       }),
   );
 
