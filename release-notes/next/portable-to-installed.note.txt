@@ -1,1 +1,0 @@
-On Windows, the portable version now offers two ways to a newer Arroxy: switch to the installed version, which updates itself, or download the new file.

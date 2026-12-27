@@ -88,7 +88,7 @@
     },
     "v1_2_1": {
       "agents-ask-you_lead": "Agents ask you.",
-      "agents-ask-you": "An AI agent connected to Arroxy can't choose which programs Arroxy uses. It shows you the command instead, and you decide.",
+      "agents-ask-you": "An AI agent connected to Arroxy can't choose by itself which programs Arroxy uses. It asks you first, or shows you the command, and you decide.",
       "care-with-files_lead": "More care with files.",
       "care-with-files": "Arroxy is stricter about which files it opens and converts, and a file that could start something on your computer gets .download at the end of its name.",
       "commands-paste-anywhere": "On Windows, commands Arroxy shows you to copy now work in Command Prompt too.",
@@ -141,6 +141,33 @@
       "proxy-offer_lead": "Can't reach a site? Use the proxy you already run.",
       "proxy-offer": "When a site gives no answer and a proxy app is running on your computer, Arroxy offers it on the download. One press tries the site through it, and Arroxy switches only if the site answers.",
       "agents-ask-before-proxy": "An AI agent asks you before it changes how Arroxy connects, such as through a proxy."
+    },
+    "v1_3_1": {
+      "agent-uses-found-tool": "An AI agent can now switch Arroxy to a copy of yt-dlp, gallery-dl or FFmpeg found on your computer, once you say yes to that copy. Where the agent's app can't show you Arroxy's question, you choose the copy yourself in Settings.",
+      "clip-picture-in-step": "A part cut from a video no longer plays its picture seconds ahead of its sound, as it could from some sites.",
+      "cookies-file-help": "Where a sign-in can come from a cookies.txt file, Arroxy now says how to get one, and how to keep one for YouTube working.",
+      "cut-text-times": "Subtitles or a transcript added by Retry to a video that was cut now have the times of the cut video, not of the whole one.",
+      "explore-ad-boxes": "In Explore, blocking ads now also hides the empty boxes they leave on a page. After this update it can take up to a week to begin.",
+      "filters-keep-sound": "A filter by language no longer saves a video without its sound. The download now says that your filters leave it out.",
+      "hourly-update-look": "Arroxy looks for a newer version of itself every hour instead of once a day, and at once when you open Updates and tools. Under Up to date it says when it last looked.",
+      "login-switched-off": "Settings now says when Arroxy is set to open as you log in but is switched off in your system's own settings, and how to turn it on again.",
+      "network-folder": "While a network folder gives no answer, the details of your other downloads open at once. A downloaded file you move to a network folder is found there, even if you had deleted another download's file from that folder.",
+      "own-files-left-alone": "A downloaded film you move to the exact place of a deleted one is no longer taken for that download, and a file you already had stays where it is when a drive keeps failing after a restart.",
+      "picks-in-sight": "Closing a playlist in Downloads, or a row of downloads that failed alike, now unticks the single downloads you ticked in it, so the next action doesn't take them unseen.",
+      "portable-to-installed": "On Windows, the portable version now offers two ways to a newer Arroxy: switch to the installed version, which updates itself, or download the new file.",
+      "refused-subtitles": "Subtitles a site keeps refusing no longer hold up a video for good or cost you its other languages. After a few minutes it comes with those the site gives, and says which are missing, with a button to try them again.",
+      "remove-finished-goes": "With Remove finished downloads on, downloads whose messages only confirm what you chose, such as a conversion, now leave the list too. One with a problem stays.",
+      "speed-limit-shared": "One speed limit now holds for all downloads together: a single download can use all of it, and a new limit reaches running downloads within seconds, without starting them again. Some streams, and a yt-dlp or gallery-dl of your own, may not follow it.",
+      "sponsorblock-by-hash": "When SponsorBlock is on, its server is no longer told which video you download: Arroxy asks for a group of videos and picks yours out itself.",
+      "subtitles-spoken": "Subtitles set to come in your language now come in the language a video is spoken in when it has none in yours. To get only that one, pick the new choice The language it's spoken in.",
+      "table-last-orders": "The Downloads table also sorts by status, folder and progress, which has a column you can turn on.",
+      "title-language_lead": "YouTube titles in your language.",
+      "title-language": "When you choose from a YouTube playlist, channel or search, you see the titles uploaders wrote in the language you use Arroxy in, or in another you pick in Settings. Files keep the original title.",
+      "transcript_lead": "Read what a video says.",
+      "transcript": "A finished video or audio download now has a Transcript tab: press Get the transcript, and Arroxy keeps the text of the captions on the site, with times, without downloading the video again. Find words in it, copy it, or save it as text or subtitles. While it gets the text, a line on top of Downloads says so and lets you stop it.",
+      "trash-true-reason": "When a finished download's file can't go to the Recycle Bin, Arroxy now gives the real reason before it asks to delete it for good, such as a path that is too long.",
+      "window-opens-first_lead": "Less waiting for a long list.",
+      "window-opens-first": "The window now shows your first downloads while the rest still load, instead of waiting for all of them. A line at the bottom says how far it is."
     }
   }
 }

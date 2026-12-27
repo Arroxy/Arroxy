@@ -1,5 +1,98 @@
 [
   {
+    "version": "1.3.1",
+    "notes": [
+      {
+        "slug": "transcript",
+        "kind": "highlight"
+      },
+      {
+        "slug": "window-opens-first",
+        "kind": "highlight"
+      },
+      {
+        "slug": "title-language",
+        "kind": "highlight"
+      },
+      {
+        "slug": "clip-picture-in-step",
+        "kind": "fix"
+      },
+      {
+        "slug": "own-files-left-alone",
+        "kind": "fix"
+      },
+      {
+        "slug": "remove-finished-goes",
+        "kind": "fix"
+      },
+      {
+        "slug": "refused-subtitles",
+        "kind": "fix"
+      },
+      {
+        "slug": "cut-text-times",
+        "kind": "fix"
+      },
+      {
+        "slug": "filters-keep-sound",
+        "kind": "fix"
+      },
+      {
+        "slug": "network-folder",
+        "kind": "fix"
+      },
+      {
+        "slug": "picks-in-sight",
+        "kind": "fix"
+      },
+      {
+        "slug": "trash-true-reason",
+        "kind": "fix"
+      },
+      {
+        "slug": "explore-ad-boxes",
+        "kind": "fix"
+      },
+      {
+        "slug": "speed-limit-shared",
+        "kind": "note"
+      },
+      {
+        "slug": "portable-to-installed",
+        "kind": "note"
+      },
+      {
+        "slug": "hourly-update-look",
+        "kind": "note"
+      },
+      {
+        "slug": "subtitles-spoken",
+        "kind": "note"
+      },
+      {
+        "slug": "cookies-file-help",
+        "kind": "note"
+      },
+      {
+        "slug": "table-last-orders",
+        "kind": "note"
+      },
+      {
+        "slug": "login-switched-off",
+        "kind": "note"
+      },
+      {
+        "slug": "sponsorblock-by-hash",
+        "kind": "note"
+      },
+      {
+        "slug": "agent-uses-found-tool",
+        "kind": "note"
+      }
+    ]
+  },
+  {
     "version": "1.3.0",
     "notes": [
       {

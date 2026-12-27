@@ -1,1 +1,0 @@
-A filter by language no longer saves a video without its sound. The download now says that your filters leave it out.

@@ -1,1 +1,0 @@
-Arroxy looks for a newer version of itself every hour instead of once a day, and at once when you open Updates and tools. Under Up to date it says when it last looked.

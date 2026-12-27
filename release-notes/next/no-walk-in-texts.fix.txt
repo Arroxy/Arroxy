@@ -1,1 +1,0 @@
-Arroxy no longer says "walk" where it means looking through a list.

@@ -1,1 +1,0 @@
-Settings now say when a cover, lyrics or a list's own files can't be made, and where Remove finished downloads and Also for a better file don't reach.

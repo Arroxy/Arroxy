@@ -1,1 +1,0 @@
-A file you moved to a network folder is now found there even when you had deleted another download from that folder.

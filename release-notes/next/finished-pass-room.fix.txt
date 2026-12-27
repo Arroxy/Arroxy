@@ -1,1 +1,0 @@
-After a crash just as a conversion ends, its file no longer takes the room that the next try waits for.

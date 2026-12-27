@@ -1,1 +1,0 @@
-On a network folder, Arroxy no longer takes a changed file for a missing download by itself. Find it suggests it instead.

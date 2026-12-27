@@ -1,1 +1,0 @@
-A video whose format you picked by hand now says which choices that format overrides.

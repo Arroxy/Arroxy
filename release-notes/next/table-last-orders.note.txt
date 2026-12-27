@@ -1,1 +1,0 @@
-The Downloads table also sorts by status, folder and progress, which has a column you can turn on.

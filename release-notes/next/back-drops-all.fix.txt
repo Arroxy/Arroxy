@@ -1,1 +1,0 @@
-Back to a profile on a download now drops all your changes, even one that did nothing at the time, such as a quality set before you picked sound alone.

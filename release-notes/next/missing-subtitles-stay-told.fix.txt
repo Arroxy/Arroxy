@@ -1,1 +1,0 @@
-When Retry or Embed now brings a download's missing subtitles beside the video or into it, but not both, Arroxy goes on saying what is still missing, with the button that brings it.

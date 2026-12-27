@@ -1,1 +1,0 @@
-One speed limit now holds for all downloads together: a single download can use all of it, and a new limit slows or speeds up what already runs within seconds, without starting it again.

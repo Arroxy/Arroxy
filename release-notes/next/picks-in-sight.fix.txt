@@ -1,1 +1,0 @@
-Closing a playlist in Downloads, or a row of downloads that failed alike, lets go of the ones ticked in it, so no action takes one you don't see.

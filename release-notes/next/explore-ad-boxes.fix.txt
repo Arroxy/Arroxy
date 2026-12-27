@@ -1,1 +1,0 @@
-In Explore, blocking ads now also hides the empty boxes they leave on a page.
