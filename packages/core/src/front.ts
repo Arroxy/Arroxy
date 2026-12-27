@@ -17,7 +17,7 @@ import * as path from "node:path";
 import { createHash } from "node:crypto";
 import { viewOf } from "./db.ts";
 import type { SqlClient } from "effect/sql";
-import { Deferred, Duration, Effect, Exit, Result, Schema, Semaphore, Stream } from "effect";
+import { Clock, Deferred, Duration, Effect, Exit, Result, Schema, Semaphore, Stream } from "effect";
 import {
   AddReport,
   FindPage,
@@ -4520,12 +4520,27 @@ export const makeFront = (deps: {
                   { device: session.device, client: session.client },
                 ),
               );
-        const report = yield* Effect.scoped(
-          Effect.andThen(
-            restore(writes.takeScoped(1)),
-            goesOn(writeLocked(p, session, removing, after, proved)),
-          ),
-        );
+        const locked = (part: Obj, run = writeLocked(part, session, removing, after, proved)) =>
+          Effect.scoped(Effect.andThen(restore(writes.takeScoped(1)), goesOn(run)));
+        if (!removing && p["atomic"] !== true && marksItems(p["batch"] as ReadonlyArray<Item>)) {
+          // Thousands may be picked at once: a slice at a time, each told of
+          // once, with every other call answered between two.
+          const batch = p["batch"] as ReadonlyArray<Item>;
+          const results: Array<Obj> = [];
+          for (let i = 0; i < batch.length; i += MARKS) {
+            const part = { ...p, batch: batch.slice(i, i + MARKS) };
+            const r = yield* locked(
+              part,
+              tasks.entries.marking(
+                writeLocked(part, session, removing, after, proved),
+              ) as ReturnType<typeof writeLocked>,
+            );
+            results.push(...(r.results as ReadonlyArray<Obj>));
+            yield* Effect.yieldNow;
+          }
+          return { dryRun: p["dryRun"] === true, results, notices: [] };
+        }
+        const report = yield* locked(p);
         if (after.length === 0) return report;
         const goes = removing ? restore : goesOn;
         yield* busy(
@@ -4557,6 +4572,16 @@ export const makeFront = (deps: {
     readonly run: Effect.Effect<Obj, unknown>;
     readonly removing?: Removing; // the call's, on each removal of results
   }
+  // How many items a slice of a write that only takes things out of the
+  // Library, or puts them back, marks.
+  const MARKS = 200;
+  const marksItems = (batch: ReadonlyArray<Item>) =>
+    batch.length > 1 &&
+    batch.every(
+      ({ ref, patch }) =>
+        ref["_tag"] === "item" &&
+        Object.keys(patch ?? {}).every((k) => k === "takeOut" || k === "putBack"),
+    );
   // `write`'s part that holds `writes`, which its caller takes.
   // `proved`: the routes a site answered through just before (`askRoutes`).
   const writeLocked = (
@@ -6174,9 +6199,18 @@ export const makeFront = (deps: {
       yield* find(q, session);
       const cursor = (seq: number) => `${startId}:${seq}:${hub.timeOf(seq)}`;
       let last: string | undefined;
+      // A count reads the whole set, so counting takes a fifth of the time at
+      // most: what changes while it rests, as when thousands of things are
+      // taken out, is counted once.  In ms.
+      let restsUntil = 0;
       const counts = (seq: number) =>
         Effect.gen(function* () {
+          const from = yield* Clock.currentTimeMillis;
+          if (restsUntil > from) yield* Effect.sleep(restsUntil - from);
+          const began = yield* Clock.currentTimeMillis;
           const { groups } = (yield* find(q, session)) as { groups: ReadonlyArray<Obj> };
+          const ended = yield* Clock.currentTimeMillis;
+          restsUntil = ended + 4 * (ended - began);
           const stamp = JSON.stringify(groups);
           if (stamp === last) return [];
           last = stamp;

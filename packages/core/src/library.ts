@@ -9085,6 +9085,9 @@ export const makeLibrary = (
         ),
       ),
     takeOut: (item: ItemKey, at: Micros) => sql.withTransaction(shown.takeOut(item, at)),
+    /** Runs `writes`, many of `takeOut` or `putBack` and nothing that waits, as one, which works out what they moved once. */
+    marking: <A>(writes: Effect.Effect<A, unknown>): Effect.Effect<A, unknown> =>
+      sql.withTransaction(shown.settledOnce(writes)),
     putBack: (item: ItemKey) => sql.withTransaction(shown.putBack(item)),
     hold: shown.hold,
     became: shown.became,

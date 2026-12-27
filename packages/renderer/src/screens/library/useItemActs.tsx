@@ -47,10 +47,14 @@ const together = (items: ReadonlyArray<ActedOn>, code: string): Action | undefin
   return batch.length === 0 ? undefined : editOf(batch, code);
 };
 
+// How many of what is picked one write takes out or puts back: thousands in
+// one would hold the core for most of a second.
+const SLICE = 500;
+
 /** The keys of those of `items` that `r` says changed, as some may stay, refused. */
-const changedIn = (r: WriteReport | undefined, items: ReadonlyArray<ActedOn>) => {
+const changedIn = (r: WriteReport, items: ReadonlyArray<ActedOn>) => {
   const changed = new Set(
-    r?.results.flatMap((q) =>
+    r.results.flatMap((q) =>
       q.outcome === "changed" && q.ref?._tag === "item" ? [keyOf(q.ref as LibraryItem["ref"])] : [],
     ),
   );
@@ -108,6 +112,21 @@ export function useItemActs(after: () => void = () => {}): {
         show: () => go("queue"),
       });
   };
+  // Runs what these offer under `code`, a slice at a time, so that others are
+  // answered between two and the entries leave as it goes; answers those it
+  // changed, up to a slice that failed, which says so itself.
+  const inSlices = async (items: ReadonlyArray<ActedOn>, code: string) => {
+    const changed: Array<ActedOn> = [];
+    for (let i = 0; i < items.length; i += SLICE) {
+      const some = items.slice(i, i + SLICE);
+      const a = together(some, code);
+      if (a === undefined) continue;
+      const r = await act(a);
+      if (r === undefined) break;
+      changed.push(...changedIn(r, some));
+    }
+    return changed;
+  };
   const verbs: ItemActs = {
     open: (i) => {
       if (!isList(i)) return void onFile(i, "open_file", "show_folder");
@@ -130,8 +149,7 @@ export function useItemActs(after: () => void = () => {}): {
       return getMissing(a);
     },
     takeOut: async (items) => {
-      const a = together(items, "take_out");
-      const out = a === undefined ? [] : changedIn(await act(a), items);
+      const out = await inSlices(items, "take_out");
       if (out.length === 0) return;
       after();
       now().toast({
@@ -147,8 +165,7 @@ export function useItemActs(after: () => void = () => {}): {
       });
     },
     putBack: async (items) => {
-      const a = together(items, "put_back");
-      if (a !== undefined && changedIn(await act(a), items).length > 0) after();
+      if ((await inSlices(items, "put_back")).length > 0) after();
     },
     trash: (items) => trash(items, after),
   };

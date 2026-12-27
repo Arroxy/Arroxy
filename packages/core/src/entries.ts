@@ -1297,6 +1297,7 @@ export const makeEntries = (deps: EntriesDeps) => {
     countDue: library.countDue,
     takeOut: library.takeOut,
     putBack: library.putBack,
+    marking: library.marking,
     ofAdd,
     // Following, as Library keeps it (the front's Follow channel, and the
     // feed Following shows).

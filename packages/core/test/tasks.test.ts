@@ -13238,7 +13238,17 @@ it.effect(
       expect((yield* send(h, offered(video!, "take_out")))["results"]).toMatchObject([
         { outcome: "refused", skipped: [{ code: "changed_since" }] },
       ]);
-      yield* send(h, offered(out!, "put_back"));
+      // Among hundreds of others, unknown here, each is answered in its place.
+      const others = Array.from({ length: 450 }, (_, n) => ({
+        ref: { ...out!["ref"], id: `other-${n}` },
+        patch: { putBack: true },
+      }));
+      const batch = [...others, ...offered(out!, "put_back")["call"]["batch"]];
+      const { results } = yield* h.call("edit", { batch });
+      expect(results.map((r: Rec) => [r["ref"]["id"], r["outcome"]])).toEqual([
+        ...others.map((o) => [o.ref.id, "refused"]),
+        [out!["ref"]["id"], "changed"],
+      ]);
       expect(fs.existsSync(file)).toBe(true);
 
       const [back] = yield* shownIn(h, "entry");
