@@ -5410,6 +5410,18 @@ const viewOf = (library: H["library"], id: string) =>
 const shows = (h: H, id: string) => Effect.map(viewOf(h.library, id), (v) => v?.shown);
 
 it.effect(
+  "a video only a clip of which was downloaded has that clip to open, and still isn't had",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const clip = yield* gotFor(h, "v", { part: true });
+      expect(yield* h.library.partsOf(keyOf("v"))).toEqual([
+        { id: clip.result, kind: "video", state: "present" },
+      ]);
+      expect(yield* h.library.item(keyOf("v"))).toMatchObject({ results: [] });
+    }),
+);
+it.effect(
   "a list's trash takes the files only it brought, and leaves a video the person cut or added, with its cut",
   () =>
     Effect.gen(function* () {

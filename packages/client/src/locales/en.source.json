@@ -7040,6 +7040,10 @@
         "text": "has {have, number} of the {kept, number} you chose",
         "note": "Under a playlist's name in the command line's `library show`: of the videos or songs the person chose from it, how many Arroxy has files of."
       },
+      "itemPart": {
+        "text": "{kind}, only a part of it: {state}",
+        "note": "Under a thing's name in the command line's `library show`: a file that holds only a part of it, such as a clip of a video. {kind} is what it is, such as video; {state} says whether the file is there."
+      },
       "foundFile": {
         "text": "{kind} in your folder: {path}{state, select, not_found { (not found)} offline { (its drive is not connected)} unreadable { (couldn't be read)} other {}}",
         "note": "Under a thing's name in the command line's `library show`: a file of it in a folder of the person's own. {kind} is what it is, such as Video; {path} is the file; {state} says what keeps it from being opened, in brackets, or nothing."

@@ -1299,6 +1299,9 @@ export const ItemRecord = record("item", SiteText, ItemOne, {
   // can show the channel with the newest upload first.
   newestUpload: opt(Instant),
   results: arr(struct({ kind: Kind, state: ResultState, results: arr(ResultOne) })),
+  // Its results that hold only a part of it, as a clip does, newest first,
+  // those removed aside: files to open, though it isn't had by them.
+  parts: opt(arr(struct({ kind: Kind, state: ResultState, result: ResultOne }))),
   // Its files in the person's own folders, as each folder's last sync left
   // them: Arroxy only reads them.
   found: opt(

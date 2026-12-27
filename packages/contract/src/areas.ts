@@ -100,7 +100,7 @@ export const areaParts: { readonly [S in Area]: Parts } = {
     settings: ["library.look_in"],
     where: { item: ["shown", "chip", "newest"] },
     patch: { item: ["takeOut", "putBack", "getMissing"] },
-    fields: { item: ["library"] },
+    fields: { item: ["library", "parts"] },
     groupBy: ["levels", "shown", "chip"],
     actions: [
       "take_out",

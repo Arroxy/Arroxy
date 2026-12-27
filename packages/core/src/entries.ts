@@ -921,12 +921,16 @@ export const makeEntries = (deps: EntriesDeps) => {
                 slots: [{ at: ["batch", 0, "patch", "getMissing", "sizeOk"], need: "sizeOk" }],
               },
             ];
-      const view = asked("actions") || asked("library") ? yield* library.shownView(key) : undefined;
+      const view =
+        asked("actions") || asked("library") || asked("parts")
+          ? yield* library.shownView(key)
+          : undefined;
       const removed = (view?.removed ?? 0) + (lacks?.removed ?? 0);
       const files =
         view === undefined || !asked("library") ? undefined : yield* library.filesHeld(key);
       const found = view === undefined || !asked("found") ? [] : yield* library.foundFiles(key);
       const texts = yield* Effect.forEach(found, (f) => library.foundTexts(f.id));
+      const parts = view === undefined || !asked("parts") ? [] : yield* library.partsOf(key);
       // Only what Arroxy downloaded goes to the trash, never a file of the person's own folder.
       const trashes =
         view !== undefined &&
@@ -966,6 +970,15 @@ export const makeEntries = (deps: EntriesDeps) => {
           state: r.state,
           results: r.ids.map((id) => ({ _tag: "result", id })),
         })),
+        ...(parts.length === 0
+          ? {}
+          : {
+              parts: parts.map(({ id, kind, state }) => ({
+                kind,
+                state,
+                result: { _tag: "result", id },
+              })),
+            }),
         ...(view === undefined || files === undefined
           ? {}
           : {

@@ -11582,6 +11582,22 @@ export const makeLibrary = (
         };
       }),
 
+    // The item's results that hold only a part of it, newest first, each
+    // with its state, deleted ones left out.
+    partsOf: (item: { readonly site: string; readonly id: string }) =>
+      Effect.gen(function* () {
+        const rows = yield* sql<{ id: string; kind: string }>`
+          SELECT id, kind FROM library_results
+          WHERE item_site = ${item.site} AND item_id = ${item.id}
+            AND part_copy = 1 AND deleted IS NULL ORDER BY made DESC`;
+        return yield* Effect.forEach(rows, (r) =>
+          Effect.gen(function* () {
+            const media = yield* mediaOf(r.id);
+            return { ...r, state: yield* stateOf({ deleted: false, media }) };
+          }),
+        );
+      }),
+
     // Looks for the files of a download an earlier Arroxy finished, then
     // answers what it found of its main file (`EarlierFile`), and the writes
     // that record it, for the caller's transaction (`write`): its item, or

@@ -2081,6 +2081,7 @@
       "noMatch": "No {words} matches",
       "itemFolder": "in {folder}",
       "itemHas": "has {have, number} of the {kept, number} you chose",
+      "itemPart": "{kind}, only a part of it: {state}",
       "foundFile": "{kind} in your folder: {path}{state, select, not_found { (not found)} offline { (its drive is not connected)} unreadable { (couldn't be read)} other {}}",
       "nothingToOpen": "No file of it is here to open",
       "libraryEmpty": "Nothing here yet: what you download shows here",

@@ -3182,6 +3182,13 @@ const recordText = (
           `  ${w.value("Kind", String(g["kind"]))}: ${w.value("RecordedState", at, stateWords(at))}  (arroxy result ${verb} ${refText(x)})`,
         );
       }
+    for (const p of (r["parts"] as ReadonlyArray<Obj> | undefined) ?? []) {
+      const at = String(p["state"]);
+      const verb = at === "not_found" ? "find-it" : "show";
+      lines.push(
+        `  ${say("tree.itemPart", { kind: w.value("Kind", String(p["kind"])), state: w.value("RecordedState", at, stateWords(at)) })}  (arroxy result ${verb} ${refText(p["result"] as Obj)})`,
+      );
+    }
     for (const f of (r["found"] as ReadonlyArray<Obj> | undefined) ?? []) {
       const at = f["readable"] === false ? "unreadable" : String(f["state"]);
       lines.push(
@@ -3927,6 +3934,7 @@ const library: Shelf = {
             (g["results"] as ReadonlyArray<Obj>).map((x) => ({ state: g["state"], ref: x })),
           ),
           ...list("found").map((f) => ({ state: f["state"], ref: f["ref"] as Obj })),
+          ...list("parts").map((p) => ({ state: p["state"], ref: p["result"] as Obj })),
         ];
         const file = files.find((f) => f.state === "present");
         if (file === undefined) {

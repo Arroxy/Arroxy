@@ -236,9 +236,10 @@ export const isAway = (i: LibraryItem) => {
   return things > 0 && (l?.notFound ?? 0) + (l?.offline ?? 0) >= things;
 };
 
-/** The result its Open and Show in folder act on: its newest that is there, else its newest. */
+/** The result its Open and Show in folder act on: its newest that is there, else its newest, else one of a part of it, as a clip. */
 export const resultOf = (i: LibraryItem): string | undefined =>
-  (i.results.find((r) => r.state === "present") ?? i.results[0])?.results[0]?.id;
+  (i.results.find((r) => r.state === "present") ?? i.results[0])?.results[0]?.id ??
+  (i.parts?.find((p) => p.state === "present") ?? i.parts?.[0])?.result.id;
 
 /**
  * Its file in a folder of the person's own that Open and Show in folder act
