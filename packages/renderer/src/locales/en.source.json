@@ -6058,8 +6058,8 @@
     },
     "loginOff": {
       "system": {
-        "text": "Arroxy is switched off in this Mac's settings, so it doesn't open at login. Switch it on in System Settings, under General, Login Items.",
-        "note": "Explanatory line under the switch that opens Arroxy when the person logs in, while that switch is on but the person turned Arroxy off in macOS itself, where alone it can be turned on again. System Settings, General and Login Items are macOS's names: use the ones macOS shows in this language."
+        "text": "Arroxy is switched off in this Mac's settings, so it doesn't open at login. Switch it on in System Settings, under General, Login Items & Extensions.",
+        "note": "Explanatory line under the switch that opens Arroxy when the person logs in, while that switch is on but the person turned Arroxy off in macOS itself, where alone it can be turned on again. System Settings, General and Login Items & Extensions are macOS's names: use the ones macOS 15 and later show in this language."
       },
       "setting": {
         "text": "Arroxy is switched off in this computer's own startup settings, so it doesn't open at login. Turn this off and on again to bring it back.",
