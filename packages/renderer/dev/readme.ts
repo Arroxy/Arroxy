@@ -330,7 +330,7 @@ const shots: Record<string, Shot> = {
   // Your defaults' picture choices, on Settings' Video and sound, converting to H.265.
   encoding: {
     alone: true,
-    size: { width: 1040, height: 700 },
+    size: { width: 1040, height: 760 },
     to: async (p) => {
       await sidebar(p).getByRole("button", { name: "Settings" }).click();
       await p.getByRole("option", { name: "Video and sound" }).click();

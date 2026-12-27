@@ -221,4 +221,4 @@ export const videoMenu = async (p: Page) => {
  * The window for `videoMenu`, tall enough for the languages whose longer words
  * take two lines in it: a lower one cuts the menu off without an error.
  */
-export const VIDEO_MENU_SIZE = { width: 766, height: 950 };
+export const VIDEO_MENU_SIZE = { width: 766, height: 1000 };
