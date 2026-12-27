@@ -27,6 +27,15 @@ import { describeCode, describeType, index } from "./describe.ts";
 import { sizeSkip, sizeWorded } from "./form.ts";
 import { enumWords, payloadWords, shallow } from "./schemas.ts";
 import { RESULT_LIMIT, WAIT_LIMIT_MS } from "./limits.ts";
+import {
+  answeredTrash,
+  MOST,
+  resultsAsked,
+  resultsForm,
+  thingsNamed,
+  trashAsked,
+  trashForm,
+} from "./trash.ts";
 import { answerOf, unwrap, wrap, wrapPlanPayload } from "./untrusted.ts";
 import { answeredForGood, forGoodForm, noOwnForGood } from "./forGood.ts";
 import { resets, resetWith } from "./reset.ts";
@@ -159,7 +168,7 @@ const JOBS = [
 const libraryJobs = (view: SchemaView): ReadonlyArray<string> =>
   view.types.some((t) => t.type === "item" && t.actions.some((a) => a.code === "move_to_trash"))
     ? [
-        `See what the person has: find ${LIBRARY_EXAMPLE}: each video, song or document once, and each playlist with what it holds; where also takes text, chip and site. Get one for its actions: take_out hides it and keeps its files, put_back brings it back. Its move_to_trash, sent through delete, only asks: tell the person how many files would go and what stays and why (askPerson.trash), and on their yes send the answer's trash_listed action through delete, or trash_unknown_too where they want what is of unknown origin gone too.`,
+        `See what the person has: find ${LIBRARY_EXAMPLE}: each video, song or document once, and each playlist with what it holds; where also takes text, chip and site. Get one for its actions: take_out hides it and keeps its files, put_back brings it back. Its move_to_trash, sent through delete, only asks: tell the person how many files would go and what stays and why (askPerson.trash), and on their yes send the answer's trash_listed action through delete, or trash_unknown_too where they want what is of unknown origin gone too; a host with forms then asks the person itself.`,
       ]
     : [];
 
@@ -701,14 +710,43 @@ const written = async (
     );
     if (finished !== undefined) return finished;
   }
+  // What goes to the trash is the person's to say (trash.ts): the yes sent is theirs.
+  const said = round === undefined ? undefined : answeredTrash(round.state, round.response);
+  if (said === "kept") return { asked: { outcome: "kept" } };
+  const things = destroys && forms === true && method === "remove" && said === undefined;
+  const asking = things ? trashAsked(own) : undefined;
+  if (asking === "mixed")
+    throw new Bad("move things of the Library to the trash in a call of its own");
+  const find = async (p: Obj) => (await core.call("find", p, signal)) as Obj;
+  if (asking !== undefined) {
+    const found = await answer(core, "remove", asking, signal);
+    const form = trashForm(unwrap(found) as Obj, await thingsNamed(asking, find));
+    if (form !== undefined) return new Ask(...form);
+    const forGood = forGoodOf(unwrap(found) as Obj);
+    return forGood === undefined
+      ? found
+      : new Ask(...forGoodForm(forGood, found, await namesOf(core)));
+  }
+  let sends = own;
+  if (things && own["dryRun"] !== true) {
+    const of = await resultsAsked(own, find);
+    if (of === "mixed")
+      throw new Bad("remove results, whose files go to the trash, in a call of their own");
+    if (of === "many")
+      throw new Bad(`remove at most ${MOST} results in one call, since the person is asked`);
+    if (of?.named !== undefined) return new Ask(...resultsForm({ ...of, named: of.named }));
+    if (of !== undefined) sends = of.payload;
+  }
   const payload =
-    round === undefined
-      ? own
-      : (askedSetting(round.state) ? answeredSetting : answeredLinks)(
-          own,
-          round.state,
-          round.response,
-        );
+    said !== undefined
+      ? said.payload
+      : round === undefined
+        ? sends
+        : (askedSetting(round.state) ? answeredSetting : answeredLinks)(
+            sends,
+            round.state,
+            round.response,
+          );
   if (payload === undefined) return { asked: { outcome: "not_sent" } };
   // The core refuses a whole call, naming each ref, when any part of it
   // deletes something that can't come back: an additive tool can't destroy.
@@ -720,7 +758,12 @@ const written = async (
   // whose answer can't be asked again: its tasks are asked for a page at a
   // time, as the add tool asks.
   const sent = method === "add" ? { ...guarded, page: { limit: PAGE } } : guarded;
-  const report = await answer(core, method, sent, signal);
+  const answered = await answer(core, method, sent, signal);
+  // What the core refused before the person was asked is said beside what their yes did.
+  const report =
+    said === undefined || said.refused.length === 0
+      ? answered
+      : { ...answered, results: [...(answered["results"] as ReadonlyArray<Obj>), ...said.refused] };
   // Files the trash won't take (forGood.ts); `write` never deletes them.
   const forGood = destroys && method === "remove" ? forGoodOf(unwrap(report) as Obj) : undefined;
   if (forGood !== undefined && payload["dryRun"] !== true)

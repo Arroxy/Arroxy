@@ -54,7 +54,7 @@ A record too big for one result, or a link's plan among several, comes without i
 
 describe explains the rest: the record types, their filters, fields and actions, a download's choices, and what a code means.
 
-Only delete destroys anything: write never does, and refuses what would. A removed result's files go to the trash; where an answer has askPerson.forGood, that many can't, each a goes_for_good skip: name them to the person, and only on their yes send the report's delete_for_good action through delete.
+Only delete destroys anything: write never does, and refuses what would. Removing a result moves its files to the trash: ask the person first; where an answer has askPerson.forGood, that many can't, each a goes_for_good skip: name them to the person, and only on their yes send the report's delete_for_good action through delete.
 
 A write whose answer has askPerson.sizeOk starts many downloads, or an unknown number, or adds them paused where that size's paused is true: ask the person, and only on their yes send it again with that size in the action's sizeOk slot.
 

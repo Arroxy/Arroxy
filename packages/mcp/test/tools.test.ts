@@ -1669,8 +1669,17 @@ describe("a removal of files their drive's trash won't take", () => {
   });
   const agreed = { ...item("two"), forGood: ["/usb/Two.mp4"] };
   const library = () =>
-    recording(({ payload }) => ({
-      results: (payload.batch as ReadonlyArray<any>).map((i) =>
+    recording(({ method, payload }) => ({
+      ...(method === "find"
+        ? {
+            total: 2,
+            projected: ["one", "two"].map((id) => ({
+              ...item(id),
+              fields: { message: id, state: "present" },
+            })),
+          }
+        : {}),
+      results: ((payload.batch ?? []) as ReadonlyArray<any>).map((i) =>
         i.ref.id === "one" || i.forGood !== undefined
           ? report(i.ref.id, "removed")
           : report(i.ref.id, "skipped", {
@@ -1700,7 +1709,9 @@ describe("a removal of files their drive's trash won't take", () => {
     const answered = async (r: Response) => {
       const { core, sent } = library();
       const removals = () => sent.filter((s) => s.method === "remove").map((s) => s.payload);
-      const ask = await asks(args, core, forms, "delete");
+      const first = await asks(args, core, forms, "delete");
+      expect(removals()).toEqual([]);
+      const ask = await asks(args, core, accept(first.state, { trash: "move" }), "delete");
       // Its name came from a page's title.
       expect(ask.form.message).toContain("“/usb/Two.mp4” would be deleted for good");
       expect(removals()).toEqual([{ batch: [item("one"), item("two")] }]);
@@ -1758,6 +1769,127 @@ it("puts to the person what moving a playlist to the trash would take and leave,
   ];
   expect(r.result.structuredContent.askPerson).toEqual({ trash: [{ ...trash, stays }] });
   expect(sent.map((x) => (x.payload as { dryRun?: true }).dryRun)).toEqual([true]);
+});
+
+it("asks the person in a form before anything of the Library goes to the trash, whatever yes the agent wrote, and sends the yes they gave alone", async () => {
+  // Hand-written, modeled on the core's removal of a playlist (front.ts, `itemRemoval`).
+  const ref = { _tag: "item", site: "youtube", id: "PL1" };
+  const yes = (listed: string, more: object = {}) => ({
+    _tag: "remove",
+    batch: [{ ref, revision: "3", listed, ...more }],
+  });
+  const trash = {
+    listed: "q_2",
+    things: 4,
+    files: 4,
+    notFound: 0,
+    unknown: { things: 2, files: 2, notFound: 0 },
+    stays: [{ item: { ...ref, id: "v2" }, title: "Rolls", why: "direct" }],
+    staying: 1,
+  };
+  const answered = async (r: Response) => {
+    const { core, sent } = recording(({ method, payload }) =>
+      method === "find"
+        ? { total: 1, projected: [{ fields: { message: "Study beats" } }] }
+        : payload.dryRun === true
+          ? {
+              dryRun: true,
+              results: [
+                {
+                  ref,
+                  trash,
+                  actions: [
+                    { code: "trash_listed", call: yes("q_2") },
+                    { code: "trash_unknown_too", call: yes("q_2", { unknownToo: true }) },
+                  ],
+                },
+              ],
+            }
+          : { dryRun: false, results: [{ ref, outcome: "removed", skipped: [] }] },
+    );
+    const args = { call: yes("q_1", { unknownToo: true }) };
+    const ask = await asks(args, core, forms, "delete");
+    expect(ask.form.message).toContain("Move 4 files to the trash?");
+    expect(ask.form.message).toContain("Asked for: “Study beats”");
+    expect(ask.form.message).toContain("Stays: “Rolls” (you got it by itself too)");
+    const removals = () => sent.filter((s) => s.method === "remove").map((s) => s.payload);
+    expect(removals()).toEqual([{ batch: [{ ref, revision: "3" }], dryRun: true }]);
+    await run("delete", args, core, response(ask.state, r));
+    return removals().slice(1);
+  };
+  const batch = (more: object = {}) => [{ batch: yes("q_2", more).batch }];
+  expect(await answered({ action: "accept", content: { trash: "move" } })).toEqual(batch());
+  expect(await answered({ action: "accept", content: { trash: "all" } })).toEqual(
+    batch({ unknownToo: true }),
+  );
+  expect(await answered({ action: "accept", content: { trash: "keep" } })).toEqual([]);
+  expect(await answered({ action: "decline" })).toEqual([]);
+});
+
+it("asks the person in a form before results' files go to the trash, and removes on their yes only what the form counted, each as it was read", async () => {
+  // Hand-written, modeled on a page of results cut to two fields (calls.ts, `FindPage`).
+  const row = (id: string, state = "present") => ({
+    ref: { _tag: "result", id },
+    revision: `r-${id}`,
+    fields: { message: `Talk ${id}`, state },
+  });
+  const removals = (sent: ReadonlyArray<Sent>) =>
+    sent.filter((s) => s.method === "remove").map((s) => s.payload);
+  const where = { item: [{ site: "youtube", id: "v1" }] };
+  // A second page, a file moved that still has its subtitles, and one removed before.
+  const { core, sent } = recording(({ method, payload }) =>
+    method !== "find"
+      ? { dryRun: false, results: [] }
+      : payload.of.where.ids !== undefined
+        ? { projected: payload.of.where.ids.flatMap((i: string) => (i === "no" ? [] : [row(i)])) }
+        : payload.page.after === undefined
+          ? { projected: [row("a"), row("gone", "deleted")], next: "p2" }
+          : { projected: [row("b", "not_found")] },
+  );
+  const set = { remove: { batch: [{ ref: { _tag: "result", where } }] } };
+  const ask = await asks(set, core, forms, "delete");
+  expect(ask.form.message).toContain("these 2 downloads");
+  expect(ask.form.message).toContain("“Talk b”");
+  await run("delete", set, core, accept(ask.state, { trash: "keep" }));
+  expect(removals(sent)).toEqual([]);
+  await run("delete", set, core, accept(ask.state, { trash: "move" }));
+  expect(removals(sent)).toEqual([
+    {
+      batch: ["a", "b"].map((id) => ({ ref: { _tag: "result", id }, revision: `r-${id}` })),
+    },
+  ]);
+
+  // By id, as the agent read it; one unknown to the core is its to refuse, and asks nobody.
+  const byId = (id: string) => ({ ref: { _tag: "result", id }, revision: "old" });
+  sent.length = 0;
+  const args = { remove: { batch: [byId("a"), byId("no")] } };
+  const one = await asks(args, core, forms, "delete");
+  expect(one.form.message).toContain("this download's files");
+  await run("delete", args, core, accept(one.state, { trash: "move" }));
+  await run("delete", { remove: { batch: [byId("no")] } }, core, forms);
+  expect(removals(sent)).toEqual([args.remove, { batch: [byId("no")] }]);
+
+  // A set with no files left to lose asks nobody, and takes none that came since, however many were removed before.
+  const old = Array.from({ length: 600 }, (_, n) => row(`${n}`, "deleted"));
+  const none = recording(({ method }) =>
+    method === "find" ? { projected: old } : { results: [] },
+  );
+  await run("delete", set, none.core, forms);
+  expect(removals(none.sent)).toEqual([{ batch: [] }]);
+});
+
+it("refuses a removal of results where the form couldn't say all it takes: with other records, or when the core can't be asked", async () => {
+  const task = { ref: { _tag: "task", id: "t1" } };
+  const result = { ref: { _tag: "result", id: "r1" } };
+  const { core, sent } = recording(({ method }) => {
+    if (method === "find") throw new CallFailed({ code: "core_stopped" });
+    return {};
+  });
+  for (const batch of [[task, result], [result]]) {
+    const r = await run("delete", { remove: { batch } }, core, forms);
+    expect(r.result.isError).toBe(true);
+  }
+  expect(sent.filter((s) => s.method === "remove")).toEqual([]);
 });
 
 describe("Reset Arroxy", () => {
