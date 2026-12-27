@@ -262,7 +262,7 @@
     "allowed": "Ik heb het toegestaan",
     "newLead": "Twee dingen die je vorige versie van Arroxy niet had:",
     "newLeadOne": "Eén ding dat je vorige versie van Arroxy niet had:",
-    "reportsWhat": "Arroxy verstuurt zijn versie, je systeem en taal en meldt hoe en wanneer Arroxy is geïnstalleerd, hoe vaak downloads per site zijn gelukt, waarom sommige zijn mislukt, of je er was aangemeld en hoe het klaarzetten van zijn hulpprogramma's verliep. Arroxy geeft ook door hoe je de app gebruikt en vermeldt daarbij alleen namen: de functies en knoppen die je hebt gebruikt (ook de opdrachtregel en apps van AI-agents), of je video's, audio, afbeeldingen of andere bestanden hebt gedownload (en het type van die andere bestanden, zoals ZIP of PDF, nooit hun namen), de instellingen die je hebt gewijzigd en of je een verzoek van Arroxy te zien kreeg, bijvoorbeeld om een ster op GitHub of om feedback, en of je daarop ja hebt gezegd. Onze server telt ook je land mee. De gebruiksrapporten bevatten nooit je links, bestanden, aanmeldgegevens of de waarden van instellingen. De rapporten laten zien welke sites niet meer werken, zodat ze sneller worden gerepareerd. Er wordt niets verstuurd totdat je antwoordt, en je kunt later antwoorden in Downloads.",
+    "reportsWhat": "Arroxy verstuurt zijn versie, je systeem en taal en meldt hoe en wanneer de app is geïnstalleerd, hoe vaak downloads per site zijn gelukt, waarom sommige zijn mislukt, of je er was aangemeld en hoe het klaarzetten van zijn hulpprogramma's verliep. Arroxy geeft ook door hoe je de app gebruikt en vermeldt daarbij alleen namen: de functies en knoppen die je hebt gebruikt (ook de opdrachtregel en apps van AI-agents), of je video's, audio, afbeeldingen of andere bestanden hebt gedownload (en het type van die andere bestanden, zoals ZIP of PDF, nooit hun namen), de instellingen die je hebt gewijzigd en of je een verzoek van Arroxy te zien kreeg, bijvoorbeeld om een ster op GitHub of om feedback, en of je daarop ja hebt gezegd. Onze server telt ook je land mee. De gebruiksrapporten bevatten nooit je links, bestanden, aanmeldgegevens of de waarden van instellingen. De rapporten laten zien welke sites niet meer werken, zodat ze sneller worden gerepareerd. Er wordt niets verstuurd totdat je antwoordt, en je kunt later antwoorden in Downloads.",
     "fromEarlier": "Uit je vorige versie van Arroxy",
     "reportsWait": "De vraag over gebruiksrapporten wacht in Downloads.",
     "inSettings": "Alles wat je hebt gekozen, staat in Instellingen.",
@@ -412,7 +412,7 @@
     "moreActions": "Meer",
     "dropExtras": "Overslaan",
     "reachMore": "{names} en nog {count, plural, one {# andere} other {# andere}}",
-    "leftOut": "{count, plural, one {# weggelaten: het bestand staat al gepland om opnieuw te worden gemaakt} other {# weggelaten: de bestanden staan al gepland om opnieuw te worden gemaakt}}",
+    "leftOut": "{count, plural, one {# weggelaten: er is al een taak om het bestand opnieuw te maken} other {# weggelaten: voor elk bestand is er al een taak om het opnieuw te maken}}",
     "showEntries": "Downloads in deze lijst tonen",
     "hideEntries": "Downloads in deze lijst verbergen",
     "selectOne": "{title} selecteren",
@@ -486,7 +486,7 @@
     "told": {
       "better_signed_in": "{what, select, quality {Beter na aanmelden} original {Beter na aanmelden} other {Meer na aanmelden}}",
       "taken_as_served": "Zonder {kind, select, as_served {media} video {video} audio {audio} picture {beeld} images {afbeeldingen} documents {document} files {bestand} subtitles {ondertiteling} transcript {audio} other {{kind}}}",
-      "nothing_kept": "Alles weggefilterd",
+      "nothing_kept": "Niets gedownload",
       "entries_wrong_kind": "{count, number} overgeslagen"
     }
   },
@@ -518,7 +518,7 @@
       "channel_back": "Kanaal, van Z naar A",
       "best": "Beste kwaliteit eerst",
       "worst": "Laagste kwaliteit eerst",
-      "status": "Status, met ontbrekende bestanden of onderdelen eerst",
+      "status": "Status (eerst downloads waaraan iets ontbreekt)",
       "status_back": "Status, geannuleerde eerst",
       "folder": "Map",
       "folder_back": "Map, van Z naar A",
@@ -566,7 +566,7 @@
     "atSource": "{action}.",
     "notSaved": "Niet opgeslagen: {reason}",
     "restartHere": "Gebruik “Herstarten om bij te werken” in de desktop-app, op de computer waarop Arroxy draait.",
-    "installHere": "Gebruik “Herstarten om te installeren” in de desktop-app, op de computer waarop Arroxy draait.",
+    "installHere": "Om de nieuwe versie te installeren, herstart je Arroxy in de desktop-app, op de computer waarop Arroxy draait.",
     "notUpdated": "Arroxy is niet opnieuw opgestart om bij te werken: {reason}",
     "notInstalled": "Arroxy is niet opnieuw opgestart om te installeren: {reason}",
     "revealHere": "Bestanden worden geopend vanuit de desktop-app op de computer waarop Arroxy draait.",
@@ -1042,7 +1042,7 @@
     "backToSuggestion": "Terug naar het voorstel",
     "exactTracks": "De gekozen sporen",
     "videosOnly": "Video's, geen Shorts",
-    "whereSubtitlesGo": "Waar ondertiteling komt",
+    "whereSubtitlesGo": "Waar de ondertiteling komt",
     "bySwitches": "Uit de keuzes in het gedeelte “Ondertiteling”",
     "tickInstead": "Nu: {value}. Vink iets aan om hier zelf te kiezen.",
     "pickLanguages": "Of vink talen aan:",
@@ -1182,7 +1182,7 @@
     "now": "Nu",
     "bytesOf": "{done} van {total}",
     "attempt": "Poging {n}, met {engine} · {signedIn, select, yes {aangemeld} other {niet aangemeld}} · {route, select, proxy {via je proxy} other {directe verbinding}}",
-    "convertItFoot": "“Converteren” maakt het bestand opnieuw op basis van het bestand dat je al hebt, zonder iets te downloaden.",
+    "convertItFoot": "Bij het converteren wordt een nieuw bestand gemaakt van het bestand dat je al hebt, zonder iets te downloaden.",
     "took": {
       "seconds": "{s} s",
       "minutesSeconds": "{m} min {s} s",
@@ -1528,7 +1528,7 @@
     },
     "removeSitesTitleDelete": "{name} verwijderen?",
     "removeSitesTitleHide": "{name} verbergen?",
-    "removeSites": "“Profielen voor links” gebruikt het voor {sites}, en {count, plural, one {die regel wordt} other {die regels worden}} uitgeschakeld. Downloads die al zijn toegevoegd, houden {name}. Met “Ongedaan maken” {count, plural, one {komt de regel} other {komen de regels}} terug.",
+    "removeSites": "“Profielen voor links” gebruikt het voor {sites}, en {count, plural, one {die regel wordt} other {die regels worden}} uitgeschakeld. Downloads die al zijn toegevoegd, houden {name}. Met “Ongedaan maken” {count, plural, one {wordt de regel} other {worden de regels}} weer ingeschakeld.",
     "devices": "{count, plural, one {# apparaat gebruikt het voor nieuwe downloads} other {# apparaten gebruiken het voor nieuwe downloads}}",
     "versions": "Downloads die al zijn toegevoegd, behouden hun keuzes.",
     "action": {
@@ -1633,7 +1633,7 @@
     "closeToTrayHint": "Arroxy blijft in de menubalk of het systeemvak. Sluit het daar af.",
     "hotkeyHint": "Downloadt de gekopieerde link vanuit elke app, met het profiel dat voor die link geldt.",
     "loginOff": {
-      "system": "Arroxy is uitgeschakeld in de instellingen van deze Mac en wordt dus niet geopend wanneer je inlogt. Zet het aan in Systeeminstellingen, onder Algemeen › Inlogonderdelen.",
+      "system": "Arroxy is uitgeschakeld in de instellingen van deze Mac en wordt dus niet geopend wanneer je inlogt. Zet het aan in Systeeminstellingen, onder Algemeen › Inlogonderdelen en extensies.",
       "setting": "Arroxy is uitgeschakeld in de opstartinstellingen van deze computer zelf en wordt dus niet geopend wanneer je inlogt. Zet dit uit en weer aan om dat te herstellen."
     },
     "loginHintNoShortcut": "Arroxy wacht in de menubalk of het systeemvak.",
@@ -1744,7 +1744,7 @@
     "toolUse": "Jouw {tool} gebruiken",
     "diagnosticsHint": "Versies, deze computer, de hulpprogramma's, hun recente fouten, hoe je laatste downloads zijn verlopen en de laatste regels van het logboek van Arroxy, zonder titels, links of aanmeldingen.",
     "logs": {
-      "hint": "Het logboek noemt sites, maar geen titels of links. Een feedbackrapport bevat de laatste regels ervan, tenzij je de diagnostische gegevens uitzet.",
+      "hint": "Het logboek noemt sites, maar geen titels of links. Een feedbackrapport bevat de laatste regels ervan, tenzij je “Diagnostische gegevens meesturen” uitzet.",
       "problems": "Alleen problemen"
     },
     "other": "Overig",
@@ -1896,6 +1896,7 @@
   "sites": {
     "forgetAll": "{count, plural, one {De regel voor # site verwijderen} other {Alle # verwijderen}}",
     "forgetAllTitle": "{count, plural, one {De regel voor # site verwijderen?} other {De regels voor alle # sites verwijderen?}}",
+    "forgetAllText": "{count, plural, one {{sites} wordt uit deze lijst verwijderd. Links van die site krijgen een profiel volgens de regels onder de sites.} other {{sites} worden uit deze lijst verwijderd. Links van die sites krijgen een profiel volgens de regels onder de sites.}} Downloads die al zijn toegevoegd, houden hun profiel. Met “Ongedaan maken” {count, plural, one {komt de regel} other {komen de regels}} terug.",
     "forgotToast": "{count, plural, one {De regel voor {sites} is verwijderd} other {De regels voor # sites zijn verwijderd}}",
     "setFor": "Profiel aan een site toewijzen…",
     "setTitle": "Profiel aan een site toewijzen",
@@ -2406,7 +2407,7 @@
       "box": "Converteren naar {makes, select, rate {{fps} fps} both {{codec} met {fps} fps} other {{codec}}} als de site het niet heeft",
       "best": "Er wordt niets geconverteerd.",
       "off": "{makes, select, rate {Heeft de site alleen een hogere framerate, dan houdt het bestand die; er wordt niets geconverteerd.} other {Heeft de site geen {codec}, dan wordt een bestand in een andere codec gedownload; er wordt niets geconverteerd.}}",
-      "on": "{makes, select, rate {Elk bestand wordt opgeslagen met maximaal {fps} fps: heeft de site alleen een hogere framerate, dan staat dat bij de keuze en converteert Arroxy na het downloaden. Dat kost tijd en er gaat wat kwaliteit verloren.} both {Elk bestand wordt opgeslagen in {codec} met maximaal {fps} fps: heeft de site dat niet, dan staat dat bij de keuze en converteert Arroxy na het downloaden. Dat kost tijd en er gaat wat kwaliteit verloren.} other {Elk bestand wordt opgeslagen in {codec}: heeft de site die codec niet, dan staat dat bij de keuze en converteert Arroxy na het downloaden. Dat kost tijd en er gaat wat kwaliteit verloren.}}",
+      "on": "{makes, select, rate {Elk bestand wordt opgeslagen met maximaal {fps} fps: heeft de site alleen een hogere framerate, dan staat dat bij de keuze en converteert Arroxy na het downloaden. Dat kost tijd en er gaat wat kwaliteit verloren.} both {Elk bestand wordt opgeslagen in {codec} met maximaal {fps} fps: heeft de site zo'n bestand niet, dan staat dat bij de keuze en converteert Arroxy na het downloaden. Dat kost tijd en er gaat wat kwaliteit verloren.} other {Elk bestand wordt opgeslagen in {codec}: heeft de site zo'n bestand niet, dan staat dat bij de keuze en converteert Arroxy na het downloaden. Dat kost tijd en er gaat wat kwaliteit verloren.}}",
       "slow": "Hier converteert de processor, wat langer kan duren dan de video zelf."
     }
   },
@@ -2648,7 +2649,7 @@
     },
     "videoDetails": {
       "name": "Info over een video",
-      "heading": "Bewaar de beschrijving en reacties van een video zonder de video",
+      "heading": "Bewaar de beschrijving en reacties van een video zonder de video zelf te downloaden",
       "body": "Je kunt de beschrijving van een video, of een infobestand met de titel en de datum, nu al naast een download opslaan. Met deze functie zou je die ook los kunnen opslaan, en de reacties op de video erbij. Er is nog niets besloten: jouw stem helpt.",
       "point1": "De video zelf zou niet worden gedownload, dus het zou weinig ruimte innemen",
       "point2": "Het lezen van de reacties op een populaire video zou even kunnen duren"

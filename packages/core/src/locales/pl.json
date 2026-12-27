@@ -26,7 +26,7 @@
       "start-and-limit": "Po kliknięciu strzałki obok przycisku „Pobierz” ustawisz godzinę rozpoczęcia, na przykład dziś w nocy o 2:00, albo limit prędkości tylko dla tego pobierania. Limit można zmienić także w trakcie pobierania.",
       "sleep-when-done_lead": "Uśpij po zakończeniu.",
       "sleep-when-done": "Włącz tę opcję w menu sekcji Pobieranie, a komputer przejdzie w stan uśpienia, gdy pobieranie się zakończy. Masz minutę, aby to anulować.",
-      "reset-arroxy": "„Resetuj Arroxy” w sekcji Ustawienia › Informacje i prywatność czyści to, co zaznaczysz: ustawienia, własne profile, logowania lub listę pobierań. Pobrane pliki pozostaną, a Arroxy nadal będzie wiedzieć, które masz.",
+      "reset-arroxy": "„Resetuj Arroxy” w sekcji Ustawienia › Informacje i prywatność czyści to, co zaznaczysz: „Ustawienia i wartości domyślne”, „Moje własne profile”, „Logowania” lub „Lista pobierań”. Pobrane pliki pozostaną, a Arroxy nadal będzie wiedzieć, które masz.",
       "sign-in-once": "Gdy witryna, dla której Arroxy nie ma specjalnej obsługi, odrzuca Twoje pobierania, a masz w niej już aktywną sesję, Arroxy próbuje teraz jednego z nich z użyciem Twojego logowania, chyba że wybrano opcję „Nigdy się nie loguj”.",
       "app-menu": "W systemie Linux AppImage dodaje teraz Arroxy do menu aplikacji, dzięki czemu powiadomienia pokazują nazwę i ikonę Arroxy. Aby to wyłączyć, użyj opcji „Pokazuj Arroxy w systemowym menu aplikacji” w sekcji Ustawienia.",
       "ask-marks": "Statystyki użytkowania mogą teraz też mówić, tylko w postaci nazw, czy prośby Arroxy, na przykład o gwiazdkę na GitHubie lub o opinię, pojawiły się i czy zostały zaakceptowane. Możesz je wyłączyć w sekcji Ustawienia."
@@ -133,7 +133,7 @@
       "subtitles-where": "„Gdzie trafiają napisy” to teraz jedno ustawienie: w osobnych plikach, w filmie albo tu i tu. Zastępuje dwa przełączniki, a Twoje dotychczasowe ustawienia pozostają. W przypadku napisów w filmie „Odtwarzaj z włączonymi napisami” decyduje, czy widać je od początku.",
       "surround-gives-way": "Gdy nie można pobrać dźwięku surround filmu, Arroxy bierze teraz dźwięk stereo i o tym informuje, zamiast przerywać całe pobieranie.",
       "table-more-orders": "Tabelę na ekranie „Pobieranie” możesz teraz sortować także według witryny, kanału i jakości. Rozmiar pobierania widać w niej jeszcze przed rozpoczęciem, jeśli witryna podaje go dokładnie.",
-      "update-says-what-it-brings": "Wskaż przycisk aktualizacji albo otwórz Ustawienia › Aktualizacje i narzędzia, aby przed instalacją przeczytać, co nowego w następnej wersji Arroxy.",
+      "update-says-what-it-brings": "Najedź kursorem na przycisk aktualizacji albo otwórz Ustawienia › Aktualizacje i narzędzia, aby przed instalacją przeczytać, co nowego w następnej wersji Arroxy.",
       "usage-reports-say-more": "Statystyki użytkowania mogą teraz też mówić, czy pobrano filmy, dźwięk, obrazy lub inne pliki, dlaczego niektóre pobierania się nie udały i czy otwarto „Odkrywaj”. Możesz je wyłączyć w sekcji Ustawienia.",
       "wait-counts-downloads": "Dla skryptów i agentów: po oczekiwaniu na pobierania Arroxy podaje teraz, ile z nich się udało, gdzie są ich pliki i co wyszło gorzej, niż proszono. W przypadku playlisty arroxy task wait i arroxy add liczą tylko jej pobierania, a samej playlisty już nie.",
       "waiting-links": "Oczekujący link pokazuje w swoim wierszu, co zrobić, na przykład „Zaloguj się” lub „Spróbuj teraz”, a „Zobacz powód” wyjaśnia, dlaczego link czeka.",

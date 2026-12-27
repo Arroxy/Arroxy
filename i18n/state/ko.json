@@ -613,7 +613,7 @@
       "hash": "c9435c1d7cf8119f",
       "meaning": "061928db835c7883",
       "review": "ok",
-      "back": "Arroxy left the previous file at {path}. Before deleting it, check that the new file opens properly."
+      "back": "Arroxy has left the previous file at {path}. Before deleting the previous file, check that there is no problem with the new file."
     },
     "notice.result_not_found": {
       "hash": "ad4f63276461511e",
@@ -959,7 +959,7 @@
         "usage reports": "사용 현황 보고"
       },
       "review": "ok",
-      "back": "Do you allow anonymous usage reports? Arroxy sends its own version, the way and time of installation, the user's system and language, the download success rate per site, the reasons some downloads failed, whether signed in, and the result of preparing its tools. On the manner of use it sends only th"
+      "back": "Would you permit anonymous usage reports? Arroxy sends its own version, the way and time it was installed, the user's system and language, and the result of preparing its tools. It also sends, site by site, how often downloads succeeded, for what kind of reason some of them failed, and whether the u"
     },
     "notice.feedback_ask": {
       "hash": "4e3b3da2d51f69da",
@@ -992,7 +992,7 @@
         "usage reports": "사용 현황 보고"
       },
       "review": "ok",
-      "back": "Anonymous usage reports are switched on. Arroxy sends its own version, the way and time of installation, the user's system and language, the download success rate per site, the reasons some downloads failed, whether signed in, and the result of preparing its tools. On the manner of use it sends only"
+      "back": "Anonymous usage reports are switched on. Arroxy sends its own version, the way and time it was installed, the user's system and language, and the result of preparing its tools. It also sends, site by site, how often downloads succeeded, for what kind of reason some of them failed, and whether the us"
     },
     "notice.profile_removed_active": {
       "hash": "16822590e67f945d",
@@ -1229,17 +1229,16 @@
       "back": "The proxy {address} is not responding / The proxy you set is not responding"
     },
     "hold.sign_in": {
-      "hash": "055d2d850870927f",
-      "meaning": "f065580aa4bb882e",
+      "hash": "034e353e5d8c16a4",
+      "meaning": "d309ea50b61da423",
       "terms": {
         "sign-in": "로그인",
         "link": "링크",
-        "browser": "브라우저",
-        "account": "계정"
+        "account": "계정",
+        "Explore": "탐색"
       },
       "review": "ok",
-      "back": "Waiting for {site} sign-in / Age restriction: {site} sign-in needed / For members only: {site} sign-in needed / Premium only: {site} sign-in needed / Private: {site} sign-in needed / {site} rejected this link / Waiting for new {site} sign-in / Waiting for signing in to {site} again / Waiting for a d",
-      "polished": true
+      "back": "sign_in, unknown, connection, chosen, own_list, other: waiting for {site} login. age: age limit, {site} login needed. members: members only, {site} login needed. premium: Premium only, {site} login needed. private: private, {site} login needed. link_refused and link_refused_signed_in: {site} refused"
     },
     "hold.account_check": {
       "hash": "e4109a3ddcf9227c",
@@ -7287,11 +7286,11 @@
         "command line": "명령줄"
       },
       "review": "ok",
-      "back": "Arroxy sends its own version, the way and time of installation, the user's system and language, the download success rate per site, the reasons some downloads failed, whether signed in, and the result of preparing its tools. On the manner of use it sends only the names of these: features and buttons"
+      "back": "Arroxy sends its own version, the way and time it was installed, the user's system and language, and the result of preparing its tools. It also sends, site by site, how often downloads succeeded, for what kind of reason some of them failed, and whether the user was logged in. About the way of use, i"
     },
     "setting.usage_reportsUnanswered": {
-      "hash": "e862d968d5825539",
-      "meaning": "d56b792918aa917a",
+      "hash": "26803d55951c81e4",
+      "meaning": "854e5d14d8ac057e",
       "terms": {
         "download": "다운로드",
         "sign-in": "로그인",
@@ -7305,7 +7304,7 @@
         "command line": "명령줄"
       },
       "review": "ok",
-      "back": "You have not answered yet, so nothing is being sent. Arroxy sends its own version, the way and time of installation, the user's system and language, the download success rate per site, the reasons some downloads failed, whether signed in, and the result of preparing its tools. On the manner of use i"
+      "back": "You have not replied yet, so nothing is sent. If you permit it: Arroxy sends its own version, the way and time it was installed, the user's system and language, and the result of preparing its tools. It also sends, site by site, how often downloads succeeded, for what kind of reason some of them fai"
     },
     "setting.incoming_port": {
       "hash": "a4bc6e17cb7e7d2f",
@@ -7313,14 +7312,15 @@
       "meaning": "093313011c4e377a"
     },
     "setting.cookies_fileHint": {
-      "hash": "3a8bd9fb07fa335a",
-      "meaning": "5bb19fbf2db9176f",
+      "hash": "73ca45054f16aa69",
+      "meaning": "a4e2257befc280fb",
       "terms": {
+        "sign-in": "로그인",
         "browser": "브라우저",
         "Explore": "탐색"
       },
       "review": "ok",
-      "back": "A file exported from a browser. It is used for sites set to use this file, and for sites set to “Available source” it is used next after “Explore”."
+      "back": "A file exported from a browser. It is used for sites whose login source is set to this file, and for sites set to 'Available source' it is used when 'Explore' has no valid login."
     },
     "setting.browserHint": {
       "hash": "152923c6cde51871",
@@ -10107,8 +10107,8 @@
       "back": "{site} shows this content only to channel members, and your current account isn't a member. Join the channel membership, then press “Try again”. Or sign in with a member account and the download continues automatically."
     },
     "hold_help.sign_in.user_agent": {
-      "hash": "ce03cc5d1f92e2a7",
-      "meaning": "e71a32a98667d68b",
+      "hash": "0c4647adcd1c74b0",
+      "meaning": "42fbc966e31a3be1",
       "terms": {
         "download": "다운로드",
         "sign-in": "로그인",
@@ -10116,7 +10116,7 @@
         "Explore": "탐색"
       },
       "review": "ok",
-      "back": "{site} requires logging in from a browser it can recognize. Log in on the Explore screen and the download continues automatically."
+      "back": "{site} recognises only a login made in Arroxy's own browser. If you log in through \"Explore\", the download continues automatically."
     },
     "trouble.after_trial": {
       "hash": "d34850a0e0bce88c",
@@ -10602,10 +10602,10 @@
       "polished": true
     },
     "cli.tree.remakeAsk": {
-      "hash": "cf1e39731eef2ab8",
-      "meaning": "3dbaf96c6dd1593c",
+      "hash": "7d9931d55307ef23",
+      "meaning": "6baddecc13082c87",
       "review": "ok",
-      "back": "The {label} action makes this file again and sends the old file to the trash. Continue?"
+      "back": "{label}: makes a new version from the existing file, then moves the previous file to the trash. Do you want to continue?"
     },
     "cli.tree.remakeNotBuilt": {
       "hash": "adfdf0333a41ecae",
@@ -12353,7 +12353,7 @@
         "usage reports": "사용 현황 보고"
       },
       "review": "ok",
-      "back": "What the usage reports include has grown. Do you go on allowing them? Arroxy sends its own version, the way and time of installation, the user's system and language, the download success rate per site, the reasons some downloads failed, whether signed in, and the result of preparing its tools. On th"
+      "back": "What the usage reports include has grown. Would you go on permitting them? Arroxy sends its own version, the way and time it was installed, the user's system and language, and the result of preparing its tools. It also sends, site by site, how often downloads succeeded, for what kind of reason some "
     },
     "cli.follow.reportsNotice": {
       "hash": "930e282a9340443b",
@@ -14193,7 +14193,7 @@
         "video": "동영상"
       },
       "review": "ok",
-      "back": "{site} allows this video to play only on the web page where it is embedded",
+      "back": "This {site} video can be played only on the web page it is embedded in",
       "polished": true
     },
     "failure.kept_failing": {
@@ -14209,7 +14209,7 @@
       "hash": "20edb3eeb5d0c3e1",
       "meaning": "c606d2452513ab9c",
       "review": "ok",
-      "back": "There is no dialogue in the subtitles",
+      "back": "There is nothing spoken by a person in the subtitles",
       "polished": true
     },
     "extra_end.none_found": {
@@ -14601,7 +14601,7 @@
         "link": "링크"
       },
       "review": "ok",
-      "back": "The profile used for a link: the first line that matches applies"
+      "back": "Profile used for a link: the first line that meets the condition applies"
     },
     "cli.links.oneProfile": {
       "hash": "38ce21ed3ffc4ab2",
@@ -14843,7 +14843,7 @@
         "duplicate": "중복"
       },
       "review": "ok",
-      "back": "Already exists as {file}: finished as a duplicate"
+      "back": "The same file already exists, so it ended as a duplicate: {file}"
     },
     "notice.disk_full": {
       "hash": "07020f8906df0da8",
@@ -14928,13 +14928,13 @@
       "back": "Surround audio can't be downloaded, so this file contains stereo audio"
     },
     "notice.tool_no_room": {
-      "hash": "f0e790b118227383",
-      "meaning": "0ec17139b331c73f",
+      "hash": "8d41fa47eda13e66",
+      "meaning": "b1590db1b63ad050",
       "terms": {
         "drive": "드라이브"
       },
       "review": "ok",
-      "back": "The {tool} tool can't be installed or updated. The drive with the path {path} is full. Free about {missing} of space and Arroxy proceeds automatically."
+      "back": "The tool {tool} can't be installed or updated. The drive that holds the folder {path} is full. If you free about {missing} of space, Arroxy tries again automatically."
     },
     "action.change_folder": {
       "hash": "a1f612926492ab1b",
@@ -15297,7 +15297,7 @@
         "update": "업데이트"
       },
       "review": "ok",
-      "back": "New features of {version} that you can use once you update:"
+      "back": "What changes when you update to version {version}:"
     },
     "cli.follow.waitsToAsk": {
       "hash": "9e9387cd36e5f6ab",
@@ -15315,7 +15315,7 @@
         "download": "다운로드"
       },
       "review": "ok",
-      "back": "This would use a server that this Arroxy has never used. Only the user can allow that. The user can run the command supplied with this. If there is no command, the call is too long to be made into one. In that case, after the user saves a download to that server in the Arroxy window, you can send th"
+      "back": "This call is about to use a server that has never been used in this Arroxy, and only the user can allow that. If a command is provided with it, the user can run that command. If there is no command, the call was too long to be made into one. In that case ask the user to save one download to that ser"
     },
     "value.SubtitlesWhere.files": {
       "hash": "a4431acd25b6ec2a",
@@ -15525,10 +15525,10 @@
       "back": "Subtitle file too large to read"
     },
     "value.TranscriptMissing.failed": {
-      "hash": "e4f24a9b1040e86b",
-      "meaning": "7a3563a53cb73dd7",
+      "hash": "f1c8811ea9b1a358",
+      "meaning": "524b825b92dc6ff0",
       "review": "ok",
-      "back": "Unable to fetch subtitles"
+      "back": "Couldn't fetch the site's subtitles"
     },
     "choice.subtitles.languages.spoken": {
       "hash": "8fb0dd3161220af7",
@@ -15618,8 +15618,8 @@
       "back": "There is no spoken content."
     },
     "cli.report.updatePortable": {
-      "hash": "e8edacc4f7930a0b",
-      "meaning": "c50d114c2a53637a",
+      "hash": "6a5aabc5415beb32",
+      "meaning": "d89259698fd34b5d",
       "terms": {
         "download": "다운로드",
         "folder": "폴더",
@@ -15627,7 +15627,7 @@
         "computer": "컴퓨터"
       },
       "review": "ok",
-      "back": "Downloading {version}; downloaded {version}, restart Arroxy from its window to install it; or the Arroxy {version} file is in Downloads on Arroxy's host, open it on that machine before deleting the old one. Otherwise, optionally announce {version} and say the portable edition does not auto-update, s"
+      "back": "downloading: Currently downloading version {version}. / ready: The installer of version {version} has been downloaded. To install, start Arroxy again in the Arroxy window. / saved: The Arroxy {version} file is in the download folder of the computer where Arroxy runs. Open the file on that computer, "
     }
   },
   "renderer": {
@@ -16620,7 +16620,7 @@
         "Downloads": "다운로드"
       },
       "review": "ok",
-      "back": "Arroxy sends its own version, the way and time of installation, the user's system and language, the download success rate per site, the reasons some downloads failed, whether signed in, and the result of preparing its tools. On the manner of use it sends only the names of these: features and buttons"
+      "back": "Arroxy sends its own version, the way and time it was installed, the user's system and language, and the result of preparing its tools. It also sends, site by site, how often downloads succeeded, for what kind of reason some of them failed, and whether the user was logged in. About the way of use, i"
     },
     "firstStart.fromEarlier": {
       "hash": "9b158df26fb73734",
@@ -17889,7 +17889,7 @@
         "link": "링크"
       },
       "review": "ok",
-      "back": "Each link uses its own profile. If you choose one profile below, it is used for {all of these downloads / this download / all # downloads}, for this paste only."
+      "back": "Each link uses its own profile. If you choose one profile below, it is used, for this paste only, for: list, all downloads in this list; one, this download; other, all # downloads."
     },
     "add.site.siteMenu": {
       "hash": "fc653697882cc13a",
@@ -19364,14 +19364,10 @@
       "meaning": "29cbe38dbca5cf57"
     },
     "details.convertItFoot": {
-      "hash": "8dab17643630a391",
-      "meaning": "97763474b529e9b4",
-      "terms": {
-        "convert": "변환"
-      },
+      "hash": "93c0871aac89c0a7",
+      "meaning": "5f3c32bc30f9b942",
       "review": "ok",
-      "back": "Converting makes a new file based on the file already on the computer, and downloads nothing.",
-      "polished": true
+      "back": "Converting makes a new file based on the one that is already there, and downloads nothing."
     },
     "details.took.seconds": {
       "hash": "c6b53a7f3c005566",
@@ -22044,15 +22040,16 @@
       "back": "Remove the line of # site? / Remove all the lines of # sites?"
     },
     "sites.forgetAllText": {
-      "hash": "f8a108ed891ba588",
-      "meaning": "1fc65f4c720c3545",
+      "hash": "ac1587f763040476",
+      "meaning": "e85a20c364e10fe2",
       "terms": {
         "download": "다운로드",
         "profile": "프로필",
+        "list": "목록",
         "link": "링크"
       },
       "review": "ok",
-      "back": "The line(s) of {sites} will be removed, and the lines below apply to those links. The profiles of downloads already added stay as they are. If you press 'Undo' after removing, the lines come back."
+      "back": "The lines of {sites} are removed from this list, and those links use the profile of the lines below. The profiles of downloads already added stay as they are. After removing, pressing \"Undo\" brings the lines back."
     },
     "sites.forgotToast": {
       "hash": "d566b6743bef2d30",
@@ -23985,15 +23982,15 @@
       "back": "If the site has only a higher frame rate, it is downloaded as is, with no conversion. / If the site has no {codec} version, a file in another codec is downloaded as is, with no conversion."
     },
     "picker.convert.on": {
-      "hash": "bc70feee712a5ff6",
-      "meaning": "9f3e8e9ee4de74b9",
+      "hash": "b0ded5ecccb90473",
+      "meaning": "a9155ef186267f47",
       "terms": {
         "download": "다운로드",
         "quality": "품질",
         "convert": "변환"
       },
       "review": "ok",
-      "back": "Every file is saved at {fps} fps or below. If the site has only a higher frame rate, the card shows it and Arroxy converts after downloading. / Every file is saved in the {codec} codec at {fps} fps or below. If the site doesn't have it, the card shows it and Arroxy converts after downloading. / Ever"
+      "back": "rate: every file is saved at {fps} fps or less; if the site offers only a file with a higher frame rate, the option card shows it and Arroxy converts after the download. both: every file is saved in the {codec} codec at no more than {fps} fps; if the site offers no file meeting this, the option card"
     },
     "codec.av1": {
       "hash": "725ff8d0e9c95b9c",
@@ -24888,7 +24885,7 @@
         "recording": "녹화본"
       },
       "review": "ok",
-      "back": "For a stream that hasn't begun yet it waits, and when the stream starts it starts recording too"
+      "back": "For a stream that hasn't started yet, it waits until it starts and records as soon as it does"
     },
     "coming.live.point2": {
       "hash": "37f0574ad1e7a623",
@@ -30642,7 +30639,7 @@
         "download": "다운로드"
       },
       "review": "ok",
-      "back": "Applies only to these downloads. / Applies only to this download. / Applies only to these # downloads."
+      "back": "list: applies only to the downloads in this list. One: applies only to this download. Other: applies only to these # downloads."
     },
     "add.site.scope": {
       "hash": "d6be7bb3d4b04642",
@@ -30651,7 +30648,7 @@
         "download": "다운로드"
       },
       "review": "ok",
-      "back": "Applies only to these downloads / this download / these # downloads. After choosing, you can widen what it applies to."
+      "back": "list: applies only to the downloads in this list. One: applies only to this download. Other: applies only to these # downloads. After choosing, you can widen what it applies to."
     },
     "add.site.itsLine": {
       "hash": "c529efacdea41d75",
@@ -31021,7 +31018,7 @@
         "link": "링크"
       },
       "review": "ok",
-      "back": "Site names are recorded in the log, but titles and links are not. Unless you turn off diagnostics, a feedback report includes the last part of the log."
+      "back": "The log records site names but not titles or links. If you don't turn off \"Include diagnostics\", the last few lines of the log are included in a feedback report."
     },
     "settings.logs.problems": {
       "hash": "1cbec3ad2abbb139",
@@ -31646,7 +31643,7 @@
         "link": "링크"
       },
       "review": "ok",
-      "back": "A link uses the profile of the first line here that matches it. A profile you choose yourself when downloading takes priority over all the lines."
+      "back": "A link uses the profile of the first line in this list whose condition it meets. If you choose a profile yourself when downloading, that choice takes priority over any line in the list."
     },
     "links.introOne": {
       "hash": "fa36f18c5b3346d2",
@@ -31899,7 +31896,7 @@
         "download": "다운로드"
       },
       "review": "ok",
-      "back": "{profile}, used for these downloads only"
+      "back": "{profile}, used only for the downloads being added this time"
     },
     "links.backToEach": {
       "hash": "eb803376d869b3cd",
@@ -32089,7 +32086,7 @@
         "part": "부분"
       },
       "review": "ok",
-      "back": "Paste a link to the same file as the original one, or start over. Starting over deletes the part that was downloaded and downloads the whole new file."
+      "back": "Paste a link that leads to the file you were getting before, or start again from the beginning. Starting from the beginning deletes the part already downloaded and downloads the whole new file."
     },
     "settings.downloadsPanel.title": {
       "hash": "12f2a9bfefecc713",
@@ -32375,13 +32372,13 @@
         "video": "동영상"
       },
       "review": "ok",
-      "back": "Describing in my own words what to do with a video"
+      "back": "Describing in my own words how to change a video"
     },
     "coming.editByAsking.body": {
       "hash": "9398666b60fbe313",
       "meaning": "a6b5ff3dd1dafd49",
       "review": "ok",
-      "back": "We are considering a feature where, if you write something like “make it an MP3 twice as fast”, Arroxy does just that even if you have no AI agent. It has not been decided to build it yet, and your vote helps."
+      "back": "We are considering a feature where you write something like \"make it an MP3 and at double speed\" and Arroxy does just that, even without an AI agent. It has not been decided to build it yet, and your vote helps."
     },
     "coming.editByAsking.point1": {
       "hash": "a24f9bb9908a67c1",
@@ -32443,10 +32440,10 @@
       "back": "No {media / video / audio / picture / images / documents / files / subtitles / audio}"
     },
     "table.told.nothing_kept": {
-      "hash": "ee37c1e4f75c1f27",
-      "meaning": "5c8187c16849f4d6",
+      "hash": "38224fc4a00cc7f6",
+      "meaning": "1f2db528415bfc86",
       "review": "ok",
-      "back": "Everything excluded by filters"
+      "back": "No items downloaded"
     },
     "table.told.entries_wrong_kind": {
       "hash": "584dd8fce331147b",
@@ -32810,10 +32807,13 @@
       "back": "Percent progress"
     },
     "done.sort.status": {
-      "hash": "83fb19a14c6a3910",
-      "meaning": "5423551e4171e3a1",
+      "hash": "d269db19f8f72b25",
+      "meaning": "fca8e19428f8e24b",
+      "terms": {
+        "download": "다운로드"
+      },
       "review": "ok",
-      "back": "In order of status, items with something missing first"
+      "back": "By status, downloads with something missing first"
     },
     "done.sort.status_back": {
       "hash": "8479436c8e119190",
@@ -32864,14 +32864,14 @@
       "back": "Loading: {read} of {count} unfinished items"
     },
     "action.installHere": {
-      "hash": "7d79bd71fd724ca3",
-      "meaning": "8b6455ca66f5cce9",
+      "hash": "c2f54eccfe3e68ab",
+      "meaning": "c8d7fb1482a839a6",
       "terms": {
         "desktop app": "데스크톱 앱",
         "computer": "컴퓨터"
       },
       "review": "ok",
-      "back": "Restart to install using the desktop app on the computer running Arroxy."
+      "back": "In order to install the new version, start Arroxy again from the desktop app of the computer on which Arroxy is running."
     },
     "action.notInstalled": {
       "hash": "2b8b8a41209ae752",
@@ -33072,12 +33072,6 @@
       "review": "ok",
       "back": "Text with times displayed"
     },
-    "details.transcript.format.markdown": {
-      "hash": "6b90e701b6684225",
-      "meaning": "421e215a9abeac21",
-      "review": "ok",
-      "back": "Markdown format"
-    },
     "details.transcript.saved": {
       "hash": "12eb7d1585d9c4ec",
       "meaning": "4106e3111e1a647c",
@@ -33085,7 +33079,7 @@
       "back": "Written as {name}"
     },
     "details.transcript.found": {
-      "hash": "bd4d8e41ada56302",
+      "hash": "cc960cd27c7d6a9f",
       "meaning": "2d7e7f683ec61900",
       "review": "ok",
       "back": "Found # paragraphs. Click to see it in the whole text."
@@ -33103,14 +33097,14 @@
       "back": "See it in the full text"
     },
     "settings.loginOff.system": {
-      "hash": "e23e46135c91e441",
-      "meaning": "63dcf800e420b26d",
+      "hash": "dcf516828d3656b9",
+      "meaning": "bfc479f80c391126",
       "terms": {
         "item": "항목",
         "login": "로그인"
       },
       "review": "ok",
-      "back": "Arroxy is disabled in this Mac's settings so it does not open at login. Enable it in Login Items under General in System Settings."
+      "back": "Arroxy is turned off in this Mac's settings, so it doesn't open when you log in. Turn it on in \"Login Items & Extensions\" under \"General\" in System Settings."
     },
     "settings.loginOff.setting": {
       "hash": "f8bf0e203ff456be",
@@ -33914,7 +33908,7 @@
         "Settings": "설정"
       },
       "review": "ok",
-      "back": "“Reset Arroxy” under “Settings › Information and privacy” erases the items you chose (settings, profiles you made yourself, login details, download list). Downloaded files are kept, and Arroxy goes on remembering which files there are."
+      "back": "'Reset Arroxy' in 'Settings › Information and privacy' erases the items you select (settings and defaults, profiles you made yourself, login details, the download list). Downloaded files are kept, and Arroxy goes on remembering which files there are."
     },
     "notes.v1_2_0.sign-in-once": {
       "hash": "b8d745c5c0bfd9e3",
@@ -34078,7 +34072,7 @@
         "Explore": "탐색"
       },
       "review": "ok",
-      "back": "The page zoom of 'Explore' now opens in the toolbar, so you can adjust it from 25% up to 500% while still seeing the page. You can also enter the size you want directly."
+      "back": "You can now open the page zoom menu in the toolbar of 'Explore'. While looking at the page you can adjust the scale from 25% to 500%, or type in the scale you want."
     },
     "notes.v1_3_0.facebook-pictures_lead": {
       "hash": "6c8bf7ea9dacfaf2",
@@ -34090,7 +34084,7 @@
       "back": "Download Facebook images too."
     },
     "notes.v1_3_0.facebook-pictures": {
-      "hash": "96aba44ea5545683",
+      "hash": "2cf94161834820d6",
       "meaning": "ab16d6e44efb1329",
       "terms": {
         "download": "다운로드",
@@ -34175,7 +34169,7 @@
       "back": "When selecting items to download from a list such as a playlist or channel, it is now displayed next to 'Download' in what quality and format each video will be saved, like 'up to 1080p, MP4'."
     },
     "notes.v1_3_0.login-agent": {
-      "hash": "1740c46b3fc15b6c",
+      "hash": "39e0bd0776f168b1",
       "meaning": "ab649c3d2254f81e",
       "terms": {
         "login": "로그인"
@@ -34226,7 +34220,7 @@
         "profile": "프로필"
       },
       "review": "ok",
-      "back": "Turn on 'Lyrics' in a profile, or select 'Get lyrics from lrclib.net' on a song you already have. The lyrics are saved in the song's tags and in a separate file next to the song, and where possible are matched to the song's time line by line."
+      "back": "Turn on 'Lyrics' in a profile, or choose 'Get lyrics from lrclib.net' on a song you already have. The lyrics go into the song's tags and are also saved as a separate file in the same folder, with timing for each line where possible."
     },
     "notes.v1_3_0.moved-file-found-again": {
       "hash": "154c932d5a017f68",
@@ -34271,7 +34265,7 @@
       "back": "A fitting profile for every link."
     },
     "notes.v1_3_0.profiles-for-links": {
-      "hash": "7df9d60d29cf5341",
+      "hash": "ba403ad91d198c54",
       "meaning": "37aac00e71b0bca4",
       "terms": {
         "download": "다운로드",
@@ -34354,7 +34348,7 @@
       "back": "Usage reports can now also contain whether you downloaded videos, audio, images or other files, why some downloads failed, and whether you opened 'Explore'. Reports can be turned off in 'Settings'."
     },
     "notes.v1_3_0.wait-counts-downloads": {
-      "hash": "407ef8aecec07481",
+      "hash": "052ec524f3840393",
       "meaning": "73f695997a5551d5",
       "terms": {
         "download": "다운로드",
@@ -34432,7 +34426,7 @@
         "computer": "컴퓨터"
       },
       "review": "ok",
-      "back": "When a site doesn't respond, if a proxy app is running on the computer, Arroxy suggests that proxy on the download. Press once and it tries connecting to the site through the proxy, and changes over only when the site responds."
+      "back": "When a site doesn't respond and a proxy app is running on the computer, Arroxy offers to use that proxy for the download. One press tries connecting to the site through the proxy, and it switches only when the site responds."
     },
     "notes.v1_3_0.agents-ask-before-proxy": {
       "hash": "3d54e24f020103f3",
@@ -34490,7 +34484,7 @@
       "back": "Subtitles or transcripts added to a clip with Retry now show times for the edited clip instead of the full original video."
     },
     "notes.v1_3_1.explore-ad-boxes": {
-      "hash": "4b8e2418389f6974",
+      "hash": "f0bb8a25b055c682",
       "meaning": "311513ccc7b8168d",
       "terms": {
         "update": "업데이트",
@@ -34540,7 +34534,7 @@
       "back": "The details of other downloads open right away even when a network folder won't respond. Arroxy can also find a file moved there even if a different download's file had been deleted from that folder."
     },
     "notes.v1_3_1.own-files-left-alone": {
-      "hash": "06d4eab95638321b",
+      "hash": "dda3bd84aa476f36",
       "meaning": "744454b8021d34b4",
       "terms": {
         "download": "다운로드",
@@ -34593,7 +34587,7 @@
       "back": "With Remove finished downloads enabled, entries with messages only confirming choices such as conversion also disappear from the list. Downloads with problems remain."
     },
     "notes.v1_3_1.speed-limit-shared": {
-      "hash": "b95d6c5fbcfac78f",
+      "hash": "c95aee84b37f3cde",
       "meaning": "30ce4559dbaa4456",
       "terms": {
         "download": "다운로드",
@@ -34680,7 +34674,7 @@
       "back": "A completed video or audio download now has a Transcript tab. Fetch transcript keeps the site's subtitle text and times in Arroxy without downloading the video again. You can find words, copy or save as text or subtitles. A line at the top of Downloads shows the fetch and lets you stop it."
     },
     "notes.v1_3_1.trash-true-reason": {
-      "hash": "d83594e60fd9ea82",
+      "hash": "e6c87196a060e828",
       "meaning": "809d9951c180a58f",
       "terms": {
         "download": "다운로드"

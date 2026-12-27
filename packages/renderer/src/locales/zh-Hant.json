@@ -262,7 +262,7 @@
     "allowed": "我已允許",
     "newLead": "以下兩項是舊版 Arroxy 沒有的：",
     "newLeadOne": "以下一項是舊版 Arroxy 沒有的：",
-    "reportsWhat": "Arroxy 會傳送其版本、安裝方式和時間、您的系統和語言、各網站上下載成功的頻率、部分下載失敗的原因和您當時是否已登入該網站，以及其工具的準備過程是否順利。它也會傳送使用情況，但只列出名稱：您使用過的功能和按鈕（包括命令列和 AI 代理應用程式），您是否下載過影片、音訊、圖片或其他檔案（以及這些其他檔案的類型，例如 ZIP 或 PDF，但絕不包含檔案名稱），您變更過的設定，以及 Arroxy 向您提出的請求（例如在 GitHub 上加星號或提供意見回饋）是否顯示過、您是否同意。我們的伺服器也會統計您所在的國家/地區。使用情況報告絕不包含您的連結、檔案、登入資料或設定的值。這些報告能顯示哪些網站原本可以下載、現在卻不行了，讓問題更快修好。在您回答前不會傳送任何內容，您也可以稍後在「下載」中回答。",
+    "reportsWhat": "Arroxy 會傳送其版本、安裝方式和時間、您的系統和語言、各網站上下載成功的頻率、部分下載失敗的原因類別和您當時是否已登入該網站，以及其工具的準備過程是否順利。它也會傳送使用情況，但只列出名稱：您使用過的功能和按鈕（包括命令列和 AI 代理應用程式），您是否下載過影片、音訊、圖片或其他檔案（以及這些其他檔案的類型，例如 ZIP 或 PDF，但絕不包含檔案名稱），您變更過的設定，以及 Arroxy 向您提出的請求（例如在 GitHub 上加星號或提供意見回饋）是否顯示過、您是否同意。我們的伺服器也會統計您所在的國家/地區。使用情況報告絕不包含您的連結、檔案、登入資料或設定的值。這些報告能顯示哪些網站原本可以下載、現在卻不行了，讓問題更快修好。在您回答前不會傳送任何內容，您也可以稍後在「下載」中回答。",
     "fromEarlier": "來自舊版 Arroxy",
     "reportsWait": "您可以在「下載」中回答使用情況報告的提問。",
     "inSettings": "您所做的選擇都在「設定」中。",
@@ -486,7 +486,7 @@
     "told": {
       "better_signed_in": "{what, select, quality {登入後品質更高} original {登入後品質更高} other {登入後內容更多}}",
       "taken_as_served": "不含{kind, select, as_served {媒體} video {影片} audio {音訊} picture {畫面} images {圖片} documents {文件} files {檔案} subtitles {字幕} transcript {音訊} other {{kind}}}",
-      "nothing_kept": "篩選後無可下載內容",
+      "nothing_kept": "未下載任何內容",
       "entries_wrong_kind": "略過 {count, number} 個"
     }
   },
@@ -518,7 +518,7 @@
       "channel_back": "頻道由 Z 到 A",
       "best": "品質由高到低",
       "worst": "品質由低到高",
-      "status": "依狀態，有缺漏的在前",
+      "status": "依狀態，有缺漏的下載在前",
       "status_back": "依狀態，已取消的在前",
       "folder": "資料夾",
       "folder_back": "資料夾由 Z 到 A",
@@ -566,7 +566,7 @@
     "atSource": "{action}。",
     "notSaved": "未儲存：{reason}",
     "restartHere": "請在執行 Arroxy 的電腦上，於桌面應用程式中重新啟動以進行更新。",
-    "installHere": "請在執行 Arroxy 的電腦上，於桌面應用程式中重新啟動以進行安裝。",
+    "installHere": "若要安裝新版本，請在執行 Arroxy 的電腦上，從桌面應用程式重新啟動 Arroxy。",
     "notUpdated": "Arroxy 未重新啟動以進行更新：{reason}",
     "notInstalled": "Arroxy 未能重新啟動以進行安裝：{reason}",
     "revealHere": "檔案只能在執行 Arroxy 的電腦上，從桌面應用程式開啟。",
@@ -666,7 +666,7 @@
       "embedSameProfile": "此網頁位於 {page}，因此其中內嵌自 {host} 的{word, select, videos {影片} tracks {曲目} posts {貼文} other {項目}}會採用與網頁相同的預設集。",
       "scopeOnly": "{of, select, list {僅限這些下載。} other {{count, plural, =1 {僅限此下載。} other {僅限這 # 項下載。}}}}",
       "scope": "{of, select, list {僅限這些下載。} other {{count, plural, =1 {僅限此下載。} other {僅限這 # 項下載。}}}}選好後，可以將它用於更多連結。",
-      "itsLine": "有自己的列"
+      "itsLine": "此網站專屬的列"
     },
     "once": {
       "title": "僅限這次",
@@ -1182,7 +1182,7 @@
     "now": "目前",
     "bytesOf": "{done}，共 {total}",
     "attempt": "第 {n} 次嘗試，使用 {engine} · {signedIn, select, yes {已登入} other {未登入}} · {route, select, proxy {透過您的 Proxy} other {直接連線}}",
-    "convertItFoot": "「轉換」會以現有檔案重新製作檔案，不會下載任何內容。",
+    "convertItFoot": "轉換時會用您現有的檔案製作新檔案，不會下載任何內容。",
     "took": {
       "seconds": "{s} 秒",
       "minutesSeconds": "{m} 分 {s} 秒",
@@ -1528,7 +1528,7 @@
     },
     "removeSitesTitleDelete": "要刪除「{name}」嗎？",
     "removeSitesTitleHide": "要隱藏「{name}」嗎？",
-    "removeSites": "「連結的預設集」將它用於 {sites}，{count, plural, other {對應的列會關閉}}。已加入的下載會繼續使用 {name}。如要恢復，之後可以按「復原」。",
+    "removeSites": "在「連結的預設集」中，{sites} 使用這個預設集，{count, plural, other {對應的列會關閉}}。已加入的下載會繼續使用 {name}。按「復原」即可重新開啟對應的列。",
     "devices": "{count, plural, other {# 台裝置將它用於新的下載}}",
     "versions": "已加入的下載會保留原本的選項。",
     "action": {
@@ -1633,7 +1633,7 @@
     "closeToTrayHint": "Arroxy 會留在選單列或通知區域中。請從那裡結束它。",
     "hotkeyHint": "在任何應用程式中複製連結後，都能用該連結對應的預設集下載。",
     "loginOff": {
-      "system": "Arroxy 在這台 Mac 的設定中已被關閉，因此登入時不會開啟。請在「系統設定 › 一般 › 登入項目」中將它開啟。",
+      "system": "Arroxy 在這台 Mac 的設定中已被關閉，因此登入時不會開啟。請在「系統設定 › 一般 › 登入項目與延伸功能」中將它開啟。",
       "setting": "Arroxy 在這台電腦本身的啟動設定中已被關閉，因此登入時不會開啟。將此開關關閉再重新開啟，即可恢復。"
     },
     "loginHintNoShortcut": "Arroxy 會在選單列或通知區域中待命。",
@@ -1744,7 +1744,7 @@
     "toolUse": "使用您的 {tool}",
     "diagnosticsHint": "版本、這台電腦、各項工具及其最近的錯誤、您最近的下載結果，以及 Arroxy 記錄末尾的內容。以上皆不含標題、連結和登入資訊。",
     "logs": {
-      "hint": "記錄會提到網站名稱，但不含標題或連結。意見回饋報告會附上記錄末尾的內容，除非您關閉診斷資訊。",
+      "hint": "記錄會提到網站名稱，但不含標題或連結。意見回饋報告會附上記錄末尾的內容，除非您取消勾選「包含診斷資訊」。",
       "problems": "只顯示問題"
     },
     "other": "其他",
@@ -1896,6 +1896,7 @@
   "sites": {
     "forgetAll": "{count, plural, =1 {移除 # 個網站的列} other {移除全部 # 個網站的列}}",
     "forgetAllTitle": "{count, plural, =1 {要移除 # 個網站的列嗎？} other {要移除全部 # 個網站的列嗎？}}",
+    "forgetAllText": "{count, plural, other {{sites} 將從此清單中移除，其連結的預設集改由下方的列決定。}}已加入的下載會保留各自的預設集。按「復原」即可恢復移除的列。",
     "forgotToast": "{count, plural, =1 {已移除 {sites} 的列} other {已移除 # 個網站的列}}",
     "setFor": "為網站指定預設集…",
     "setTitle": "為網站指定預設集",
@@ -2035,7 +2036,7 @@
     "zoomOut": "縮小",
     "zoomReset": "重設",
     "zoomPercent": "縮放百分比",
-    "linkMenu": "小提示：在頁面上的影片連結上按一下滑鼠右鍵，不必開啟就能下載影片。",
+    "linkMenu": "小提示：在網頁的影片連結上按一下滑鼠右鍵，不必開啟就能下載影片。",
     "notTaken": "Arroxy 無法從這個頁面下載",
     "openOne": "開啟某個搜尋結果再下載，或按下「選擇…」從結果中挑選",
     "listHint": "使用「{profile}」{action}，而不只是這部影片",
@@ -2406,7 +2407,7 @@
       "box": "網站沒有時轉換為 {makes, select, rate {{fps} fps} both {{fps} fps 的 {codec}} other {{codec}}}",
       "best": "不會轉換任何內容。",
       "off": "{makes, select, rate {網站只有更高的影格速率時，檔案會保留該影格速率；不會轉換任何內容。} other {網站沒有 {codec} 時，會改用其他編解碼器；不會轉換任何內容。}}",
-      "on": "{makes, select, rate {所有檔案最後都不會超過 {fps} fps：網站只有更高的影格速率時，卡片上會註明，Arroxy 會在下載後轉換。轉換需要一些時間，品質也會略為降低。} both {所有檔案最後都會是 {codec}，且不超過 {fps} fps：網站沒有時，卡片上會註明，Arroxy 會在下載後轉換。轉換需要一些時間，品質也會略為降低。} other {所有檔案最後都會是 {codec}：網站沒有時，卡片上會註明，Arroxy 會在下載後轉換。轉換需要一些時間，品質也會略為降低。}}",
+      "on": "{makes, select, rate {所有檔案最後都不會超過 {fps} fps：網站只有更高的影格速率時，卡片上會註明，Arroxy 會在下載後轉換。轉換需要一些時間，品質也會略為降低。} both {所有檔案最後都會是 {codec}，且不超過 {fps} fps：網站沒有這樣的檔案時，卡片上會註明，Arroxy 會在下載後轉換。轉換需要一些時間，品質也會略為降低。} other {所有檔案最後都會是 {codec}：網站沒有這樣的檔案時，卡片上會註明，Arroxy 會在下載後轉換。轉換需要一些時間，品質也會略為降低。}}",
       "slow": "這次由處理器轉換，所需時間可能比影片本身還長。"
     }
   },
@@ -2778,11 +2779,11 @@
     "hint": {
       "music": "例如 YouTube Music、SoundCloud 和 Bandcamp",
       "podcasts": "明確標示為 Podcast 的連結，例如 Apple Podcasts 以及 YouTube Music 上的 Podcast",
-      "pictures": "例如連結是一張相片，而預設集用於下載影片",
-      "sound": "例如連結是一個 MP3，而預設集用於下載影片"
+      "pictures": "例如連結指向一張相片，而預設集用於下載影片",
+      "sound": "例如連結指向一個 MP3 檔案，而預設集用於下載影片"
     },
     "intro": "連結使用哪個預設集：由這裡第一個符合的列決定。您為某項下載選擇的預設集優先於所有列。",
-    "introOne": "所有連結都使用同一個預設集，除非它找不到可下載的內容。您的列會保留，想恢復時隨時可用。",
+    "introOne": "所有連結都使用同一個預設集，但找不到可下載內容時例外。您設定的各列都會保留，隨時可以恢復使用。",
     "how": "連結如何取得預設集",
     "byLink": "依連結選擇",
     "oneProfile": "一律用同一個預設集",
@@ -2796,7 +2797,7 @@
     "restHint": "在此裝置上加入、且上方沒有對應列的所有連結",
     "restHintUsual": "在此裝置上加入、且上方沒有對應列的所有連結。您通常會選擇「{profile}」。",
     "only": "如果該預設集找不到可下載的內容",
-    "onlyHint": "此時，連結中有什麼，Arroxy 就下載什麼。",
+    "onlyHint": "此時，Arroxy 會下載連結中唯一有的那種內容。",
     "onlyAsks": "此時，Arroxy 會詢問您要使用哪個預設集。",
     "files": "應用程式、PDF 等檔案會照原樣儲存。",
     "everyLink": "所有連結",
@@ -2809,7 +2810,7 @@
     "backTo": "返回「{profile}」",
     "change": "變更",
     "changeFor": "變更「{line}」的預設集",
-    "profileOff": "{profile}，已關閉",
+    "profileOff": "此列已關閉（{profile}）",
     "useFor": "將「{profile}」用於：",
     "thisDownload": "此下載",
     "onlyHere": "{profile}，僅用於這些下載",

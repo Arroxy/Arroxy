@@ -262,7 +262,7 @@
     "allowed": "Já permiti",
     "newLead": "Duas coisas que seu Arroxy anterior não tinha:",
     "newLeadOne": "Uma coisa que seu Arroxy anterior não tinha:",
-    "reportsWhat": "O Arroxy envia a versão do aplicativo, o sistema e o idioma que você usa, e informa como e quando o Arroxy foi instalado, com que frequência os downloads funcionaram em cada site, por que alguns falharam e se você tinha feito login nele, e como foi a preparação das ferramentas do Arroxy. Ele também informa como você o usa, indicando só os nomes: os recursos e botões que você usou (incluindo a linha de comando e os aplicativos de agentes de IA), se você baixou vídeos, áudio, imagens ou outros arquivos (e o tipo desses outros arquivos, como ZIP ou PDF, nunca os nomes deles), as configurações que você alterou e se os pedidos dele, como o de dar uma estrela no GitHub ou o de enviar feedback, foram exibidos e se você os aceitou. Nosso servidor também contabiliza seu país. Os relatórios de uso nunca contêm seus links, seus arquivos, seus dados de login nem os valores das configurações. Os relatórios mostram quais sites pararam de funcionar, para que sejam corrigidos mais rápido. Nada é enviado até você responder, e você pode responder depois em Downloads.",
+    "reportsWhat": "O Arroxy envia a versão do aplicativo, o sistema e o idioma que você usa, e informa como e quando o Arroxy foi instalado, com que frequência os downloads funcionaram em cada site, por que alguns falharam e se você tinha feito login no site, e como foi a preparação das ferramentas do Arroxy. Ele também informa como você o usa, indicando só os nomes: os recursos e botões que você usou (incluindo a linha de comando e os aplicativos de agentes de IA), se você baixou vídeos, áudio, imagens ou outros arquivos (e o tipo desses outros arquivos, como ZIP ou PDF, nunca os nomes deles), as configurações que você alterou e se os pedidos dele, como o de dar uma estrela no GitHub ou o de enviar feedback, foram exibidos e se você os aceitou. Nosso servidor também contabiliza seu país. Os relatórios de uso nunca contêm seus links, seus arquivos, seus dados de login nem os valores das configurações. Os relatórios mostram quais sites pararam de funcionar, para que sejam corrigidos mais rápido. Nada é enviado até você responder, e você pode responder depois em Downloads.",
     "fromEarlier": "Do seu Arroxy anterior",
     "reportsWait": "A pergunta sobre relatórios de uso aguarda em Downloads.",
     "inSettings": "Tudo o que você escolheu está em Configurações.",
@@ -433,7 +433,7 @@
     "showTrouble": "Mostrar estes downloads",
     "hideTrouble": "Ocultar estes downloads",
     "moreForTrouble": "Mais ações para estes downloads",
-    "retryFailed": "{count, plural, =1 {Tentar novamente # download com falha} one {Tentar novamente os # com falha} many {Tentar novamente todos os # de downloads com falha} other {Tentar novamente todos os # com falha}}",
+    "retryFailed": "{count, plural, =1 {Tentar novamente # download com falha} one {Tentar novamente os # com falha} many {Tentar novamente todos os downloads com falha (#)} other {Tentar novamente todos os # com falha}}",
     "retrySomeFailed": "{count, plural, one {Tentar novamente # de {total} com falha} many {Tentar novamente # de {total} com falha} other {Tentar novamente # de {total} com falha}}",
     "retryLeaves": "{count, plural, =1 {Tentar novamente deixa de fora # download com falha.} one {Tentar novamente deixa de fora # downloads com falha.} many {Tentar novamente deixa de fora # de downloads com falha.} other {Tentar novamente deixa de fora # downloads com falha.}}",
     "retryLeavesFix": "{count, plural, one {“{why}” (#): a linha oferece “{fix}”.} many {“{why}” (#): a linha oferece “{fix}”.} other {“{why}” (#): a linha oferece “{fix}”.}}",
@@ -486,7 +486,7 @@
     "told": {
       "better_signed_in": "{what, select, quality {Melhor com login} original {Melhor com login} other {Mais com login}}",
       "taken_as_served": "Sem {kind, select, as_served {mídia} video {vídeo} audio {áudio} picture {imagem} images {imagens} documents {documento} files {arquivo} subtitles {legendas} transcript {áudio} other {{kind}}}",
-      "nothing_kept": "Nada passou no filtro",
+      "nothing_kept": "Nada foi baixado",
       "entries_wrong_kind": "De fora: {count, number}"
     }
   },
@@ -566,7 +566,7 @@
     "atSource": "{action}.",
     "notSaved": "Não salvo: {reason}",
     "restartHere": "Para reiniciar e atualizar, use o aplicativo para computador, na máquina em que o Arroxy está rodando.",
-    "installHere": "Use “Reiniciar para instalar” no aplicativo para computador, na máquina em que o Arroxy está rodando.",
+    "installHere": "Para instalar a nova versão, reinicie o Arroxy pelo aplicativo para computador, no computador em que ele está rodando.",
     "notUpdated": "O Arroxy não reiniciou para atualizar: {reason}",
     "notInstalled": "O Arroxy não reiniciou para a instalação: {reason}",
     "revealHere": "Os arquivos são abertos pelo aplicativo para computador, no computador onde o Arroxy roda.",
@@ -656,16 +656,16 @@
       "chipYours": "seu perfil",
       "chipDownload": "este download",
       "chipSites": "{count, plural, one {# site} many {# de sites} other {# sites}}",
-      "title": "{of, select, list {Perfil para estes downloads} other {{count, plural, =1 {Perfil para este download} one {Perfil para estes # downloads} many {Perfil para estes # de downloads} other {Perfil para estes # downloads}}}}",
+      "title": "{of, select, list {Perfil para estes downloads} other {{count, plural, =1 {Perfil para este download} one {Perfil para estes # downloads} many {Perfil para estes downloads (#)} other {Perfil para estes # downloads}}}}",
       "forget": "Remover",
       "perSite": "Por link",
       "perSiteTitle": "Perfis por link",
-      "perSiteScope": "Cada link recebe o próprio perfil. Escolha um perfil abaixo para usá-lo em {of, select, list {todos estes downloads} other {{count, plural, =1 {este download} one {todos os # downloads} many {todos os # de downloads} other {todos os # downloads}}}}, só para os links colados agora.",
+      "perSiteScope": "Cada link recebe o próprio perfil. Escolha um perfil abaixo para usá-lo em {of, select, list {todos estes downloads} other {{count, plural, =1 {este download} one {todos os # downloads} many {todos os downloads (#)} other {todos os # downloads}}}}, só para os links colados agora.",
       "siteMenu": "Perfil para {site}: {profile}",
       "oneForAll": "{of, select, list {Usar um perfil para todos} other {{count, plural, =1 {Usar um perfil para este download} one {Usar um perfil para todos os #} many {Usar um perfil para todos os #} other {Usar um perfil para todos os #}}}}",
       "embedSameProfile": "A página está em {page}, então {word, select, videos {o vídeo} tracks {a faixa} posts {a publicação} other {o item}} que ela incorpora de {host} usa o mesmo perfil da página.",
-      "scopeOnly": "{of, select, list {Só estes downloads.} other {{count, plural, =1 {Só este download.} one {Só estes # downloads.} many {Só estes # de downloads.} other {Só estes # downloads.}}}}",
-      "scope": "{of, select, list {Só estes downloads.} other {{count, plural, =1 {Só este download.} one {Só estes # downloads.} many {Só estes # de downloads.} other {Só estes # downloads.}}}} Depois de escolher um perfil, você pode usá-lo para mais links.",
+      "scopeOnly": "{of, select, list {Só estes downloads.} other {{count, plural, =1 {Só este download.} one {Só estes # downloads.} many {Só estes downloads (#).} other {Só estes # downloads.}}}}",
+      "scope": "{of, select, list {Só estes downloads.} other {{count, plural, =1 {Só este download.} one {Só estes # downloads.} many {Só estes downloads (#).} other {Só estes # downloads.}}}} Depois de escolher um perfil, você pode usá-lo para mais links.",
       "itsLine": "linha própria"
     },
     "once": {
@@ -752,8 +752,8 @@
     "ticked": "{ticked, number} de {count, plural, =1 {# link marcado} one {# links marcados} many {# de links marcados} other {# links marcados}}{picked, plural, =0 {} one { · # playlist escolhida} many { · # de playlists escolhidas} other { · # playlists escolhidas}}",
     "tickAll": "Marcar todos os links",
     "untickAll": "Desmarcar todos os links",
-    "tickShown": "{count, plural, =1 {Marcar o link exibido} one {Marcar os # links exibidos} many {Marcar os # de links exibidos} other {Marcar os # links exibidos}}",
-    "untickShown": "{count, plural, =1 {Desmarcar o link exibido} one {Desmarcar os # links exibidos} many {Desmarcar os # de links exibidos} other {Desmarcar os # links exibidos}}",
+    "tickShown": "{count, plural, =1 {Marcar o link exibido} one {Marcar os # links exibidos} many {Marcar # de links exibidos} other {Marcar os # links exibidos}}",
+    "untickShown": "{count, plural, =1 {Desmarcar o link exibido} one {Desmarcar os # links exibidos} many {Desmarcar # de links exibidos} other {Desmarcar os # links exibidos}}",
     "hiddenByFind": "{count, plural, one {# link marcado oculto pela busca} many {# de links marcados ocultos pela busca} other {# links marcados ocultos pela busca}}",
     "tickOne": "Marcar {link}",
     "untickOne": "Desmarcar {link}",
@@ -819,7 +819,7 @@
     "nothingYet": "Nada é baixado por enquanto: Consultar mostra o que cada link contém, e você escolhe a partir daí.",
     "empty": "Cole, digite ou abra um arquivo para começar",
     "left": "{count, plural, one {# link ficou desmarcado} many {# de links ficaram desmarcados} other {# links ficaram desmarcados}}",
-    "replaces": "“Consultar” substitui {count, plural, =1 {o link que está aguardando} one {os # links que estão aguardando} many {os # de links que estão aguardando} other {os # links que estão aguardando}}",
+    "replaces": "“Consultar” substitui {count, plural, =1 {o link que está aguardando} one {os # links que estão aguardando} many {# de links que estão aguardando} other {os # links que estão aguardando}}",
     "lookUp": "{count, plural, =0 {Consultar} one {Consultar # link} many {Consultar # de links} other {Consultar # links}}"
   },
   "folder": {
@@ -1145,7 +1145,7 @@
       },
       "saved": "Transcrição salva como {name}",
       "found": "{count, plural, =1 {# parágrafo. Clique nele} one {# parágrafos. Clique em um} many {# de parágrafos. Clique em um} other {# parágrafos. Clique em um}} para vê-lo no texto completo.",
-      "back": "{count, plural, =1 {Voltar ao parágrafo} one {Voltar aos # parágrafos} many {Voltar aos # de parágrafos} other {Voltar aos # parágrafos}} com “{words}”",
+      "back": "{count, plural, =1 {Voltar ao parágrafo} one {Voltar aos # parágrafos} many {Voltar a # de parágrafos} other {Voltar aos # parágrafos}} com “{words}”",
       "inFull": "Mostrar no texto completo"
     },
     "listFiles": "Cada vídeo que você mantiver da lista vira um download separado.",
@@ -1154,9 +1154,9 @@
     "lyrics": {
       "title": "Letra da música",
       "from": "{state} · de {source}",
-      "showAll": "{count, plural, =1 {Mostrar a linha inteira} one {Mostrar todas as # linhas} many {Mostrar todas as # de linhas} other {Mostrar todas as # linhas}}",
+      "showAll": "{count, plural, =1 {Mostrar a linha inteira} one {Mostrar todas as # linhas} many {Mostrar # de linhas} other {Mostrar todas as # linhas}}",
       "showLess": "Mostrar menos",
-      "gone": "O arquivo da letra não está lá no momento"
+      "gone": "O arquivo da letra não está disponível no momento"
     },
     "extra": "(extra)",
     "output": {
@@ -1182,7 +1182,7 @@
     "now": "Agora",
     "bytesOf": "{done} de {total}",
     "attempt": "Tentativa {n}, com {engine} · {signedIn, select, yes {com login} other {sem login}} · {route, select, proxy {pelo seu proxy} other {conexão direta}}",
-    "convertItFoot": "O botão “Converter” gera o arquivo novamente a partir do que você já tem, sem baixar nada.",
+    "convertItFoot": "A conversão gera um arquivo novo a partir do que você já tem, sem baixar nada.",
     "took": {
       "seconds": "{s} s",
       "minutesSeconds": "{m} min {s} s",
@@ -1358,7 +1358,7 @@
     "listHas": "{count, plural, =1 {A lista tem # {entryWord, select, videos {vídeo} tracks {faixa} posts {publicação} items {item} other {item}}.} one {A lista tem # {entryWord, select, videos {vídeos} tracks {faixas} posts {publicações} items {itens} other {itens}}.} many {A lista tem # {entryWord, select, videos {de vídeos} tracks {de faixas} posts {de publicações} items {de itens} other {de itens}}.} other {A lista tem # {entryWord, select, videos {vídeos} tracks {faixas} posts {publicações} items {itens} other {itens}}.}}",
     "haveSome": "{count, plural, =1 {Você já tem um deles; ele não será baixado de novo.} one {Você já tem # deles; esses não serão baixados de novo.} many {Você já tem # deles; esses não serão baixados de novo.} other {Você já tem # deles; esses não serão baixados de novo.}}",
     "keep": "Apenas os primeiros",
-    "eachList": "{count, plural, =1 {Da única lista que ele contém, como um álbum ou uma aba.} one {De cada uma das # listas que ele contém, como cada álbum ou aba.} many {De cada uma das # de listas que ele contém, como cada álbum ou aba.} other {De cada uma das # listas que ele contém, como cada álbum ou aba.}}",
+    "eachList": "{count, plural, =1 {Da única lista que ele contém, como um álbum ou uma aba.} one {De cada uma das # listas que ele contém, como cada álbum ou aba.} many {De cada lista que ele contém (# no total), como um álbum ou uma aba.} other {De cada uma das # listas que ele contém, como cada álbum ou aba.}}",
     "allOfThem": "Todos",
     "noMatch": "{entryWord, select, videos {Nenhum vídeo encontrado} tracks {Nenhuma faixa encontrada} posts {Nenhuma publicação encontrada} items {Nenhum item encontrado} other {Nenhum item encontrado}}.",
     "find": "Buscar por título",
@@ -1528,7 +1528,7 @@
     },
     "removeSitesTitleDelete": "Excluir {name}?",
     "removeSitesTitleHide": "Ocultar {name}?",
-    "removeSites": "A lista “Perfis para links” usa esse perfil para {sites}, e {count, plural, one {essa linha é desativada} many {essas linhas são desativadas} other {essas linhas são desativadas}}. Os downloads já adicionados mantêm {name}. “Desfazer” traz {count, plural, one {a linha} many {as linhas} other {as linhas}} de volta.",
+    "removeSites": "A lista “Perfis para links” usa esse perfil para {sites}, e {count, plural, one {essa linha é desativada} many {essas linhas são desativadas} other {essas linhas são desativadas}}. Os downloads já adicionados mantêm {name}. “Desfazer” reativa {count, plural, one {a linha} many {as linhas} other {as linhas}}.",
     "devices": "{count, plural, =1 {# dispositivo o usa para novos downloads} one {# dispositivos o usam para novos downloads} many {# de dispositivos o usam para novos downloads} other {# dispositivos o usam para novos downloads}}",
     "versions": "Os downloads já adicionados mantêm suas opções.",
     "action": {
@@ -1633,7 +1633,7 @@
     "closeToTrayHint": "O Arroxy continua na barra de menus ou na área de notificação. Encerre-o por lá.",
     "hotkeyHint": "Baixa o link copiado de qualquer aplicativo, com o perfil que corresponde a esse link.",
     "loginOff": {
-      "system": "O Arroxy está desativado nos ajustes deste Mac, então não abre ao iniciar a sessão. Ative-o em Ajustes do Sistema › Geral › Itens de Início de Sessão.",
+      "system": "O Arroxy está desativado nos ajustes deste Mac, então não abre ao iniciar a sessão. Ative-o em Ajustes do Sistema › Geral › Itens de Início de Sessão e Extensões.",
       "setting": "O Arroxy está desativado nas configurações de inicialização deste computador, então não abre ao iniciar a sessão. Desative esta opção e ative-a de novo para que ele volte a abrir."
     },
     "loginHintNoShortcut": "O Arroxy aguarda na barra de menus ou na área de notificação.",
@@ -1744,7 +1744,7 @@
     "toolUse": "Usar o seu {tool}",
     "diagnosticsHint": "Versões, este computador, as ferramentas, os erros recentes delas, o resultado dos seus últimos downloads e as últimas linhas do log do Arroxy, sem títulos, links nem logins.",
     "logs": {
-      "hint": "O log cita sites, mas nenhum título nem link. Um relatório de feedback inclui as últimas linhas do log, a menos que você desative os dados de diagnóstico.",
+      "hint": "O log cita sites, mas nenhum título nem link. Um relatório de feedback inclui as últimas linhas do log, a menos que você desative “Incluir dados de diagnóstico”.",
       "problems": "Só problemas"
     },
     "other": "Outros",
@@ -1894,8 +1894,9 @@
     "pinnedNone": "Nada fixado."
   },
   "sites": {
-    "forgetAll": "{count, plural, one {Remover a linha de # site} many {Remover as # de linhas} other {Remover as # linhas}}",
-    "forgetAllTitle": "{count, plural, one {Remover a linha de # site?} many {Remover as linhas dos # de sites?} other {Remover as linhas dos # sites?}}",
+    "forgetAll": "{count, plural, one {Remover a linha de # site} many {Remover todas as linhas (#)} other {Remover as # linhas}}",
+    "forgetAllTitle": "{count, plural, one {Remover a linha de # site?} many {Remover as linhas de todos os sites (#)?} other {Remover as linhas dos # sites?}}",
+    "forgetAllText": "{count, plural, one {{sites} será removido desta lista, e os links desse site receberão o perfil de acordo com as linhas abaixo.} many {{sites} serão removidos desta lista, e os links desses sites receberão os perfis de acordo com as linhas abaixo.} other {{sites} serão removidos desta lista, e os links desses sites receberão os perfis de acordo com as linhas abaixo.}} Os downloads já adicionados mantêm seus perfis. Depois, “Desfazer” traz {count, plural, one {a linha} many {as linhas} other {as linhas}} de volta.",
     "forgotToast": "{count, plural, =1 {Linha de {sites} removida} one {Linhas de # sites removidas} many {Linhas de # de sites removidas} other {Linhas de # sites removidas}}",
     "setFor": "Definir perfil de um site…",
     "setTitle": "Definir perfil de um site",
@@ -2241,7 +2242,7 @@
     "setsNothing": "Não define nada: só seus padrões",
     "editDefaults": "Editar seus padrões",
     "title": "Trocar perfil",
-    "scopeOne": "{count, plural, =1 {Só para este download.} one {Só para estes # downloads.} many {Só para estes # de downloads.} other {Só para estes # downloads.}}",
+    "scopeOne": "{count, plural, =1 {Só para este download.} one {Só para estes # downloads.} many {Só para estes downloads (#).} other {Só para estes # downloads.}}",
     "scopeSome": "Só para estes downloads.",
     "manage": "Gerenciar perfis",
     "openInProfiles": "Abrir em \"Perfis\"",
@@ -2273,7 +2274,7 @@
     "place": "posição na lista"
   },
   "save": {
-    "changes": "{count, plural, =1 {# alteração} one {# alterações} many {# de alterações} other {# alterações}}, só para {of, select, list {estes downloads} other {{downloads, plural, =1 {este download} one {estes # downloads} many {estes # de downloads} other {estes # downloads}}}}:",
+    "changes": "{count, plural, =1 {# alteração} one {# alterações} many {# de alterações} other {# alterações}}, só para {of, select, list {estes downloads} other {{downloads, plural, =1 {este download} one {estes # downloads} many {estes downloads (#)} other {estes # downloads}}}}:",
     "makeIt": "Usar como seu padrão",
     "back": "Voltar para {profile}",
     "backHint": "Descartar estas alterações e usar {profile} como está",
@@ -2406,7 +2407,7 @@
       "box": "Converter para {makes, select, rate {{fps} fps} both {{codec} a {fps} fps} other {{codec}}} quando o site não tiver",
       "best": "Nada é convertido.",
       "off": "{makes, select, rate {Se o site só tiver uma taxa de quadros maior, o arquivo a mantém, sem conversão.} other {Se o site não tiver {codec}, o arquivo é baixado em outro codec, sem conversão.}}",
-      "on": "{makes, select, rate {Todos os arquivos ficam a {fps} fps ou menos: se o site só tiver uma taxa de quadros maior, o cartão avisa e o Arroxy converte depois do download, o que leva tempo e causa uma pequena perda de qualidade.} both {Todos os arquivos ficam em {codec} a {fps} fps ou menos: se o site não tiver, o cartão avisa e o Arroxy converte depois do download, o que leva tempo e causa uma pequena perda de qualidade.} other {Todos os arquivos ficam em {codec}: se o site não tiver, o cartão avisa e o Arroxy converte depois do download, o que leva tempo e causa uma pequena perda de qualidade.}}",
+      "on": "{makes, select, rate {Todos os arquivos ficam a {fps} fps ou menos: se o site só tiver uma taxa de quadros maior, o cartão avisa e o Arroxy converte depois do download, o que leva tempo e causa uma pequena perda de qualidade.} both {Todos os arquivos ficam em {codec} a {fps} fps ou menos: se o site não tiver um arquivo assim, o cartão avisa e o Arroxy converte depois do download, o que leva tempo e causa uma pequena perda de qualidade.} other {Todos os arquivos ficam em {codec}: se o site não tiver um arquivo assim, o cartão avisa e o Arroxy converte depois do download, o que leva tempo e causa uma pequena perda de qualidade.}}",
       "slow": "Quem faz esta conversão é o processador, o que pode demorar mais que a duração do vídeo."
     }
   },
@@ -2443,11 +2444,11 @@
     "rowName": "{positioned, select, yes {{position}. } other {}}{title}{had, select, yes {, você já tem} other {}}{whyShown, select, yes {, {why}} other {}}",
     "tick": "Marcar",
     "tickAllButHad": "Marcar todos, menos os que você já tem",
-    "tickShown": "{count, plural, =1 {Marcar a entrada exibida, se você ainda não a tiver} one {Marcar as # entradas exibidas, exceto as que você já tem} many {Marcar as # de entradas exibidas, exceto as que você já tem} other {Marcar as # entradas exibidas, exceto as que você já tem}}",
+    "tickShown": "{count, plural, =1 {Marcar a entrada exibida, se você ainda não a tiver} one {Marcar as # entradas exibidas, exceto as que você já tem} many {Marcar # de entradas exibidas, exceto as que você já tem} other {Marcar as # entradas exibidas, exceto as que você já tem}}",
     "untickAll": "Desmarcar todos",
-    "untickShown": "{count, plural, =1 {Desmarcar a entrada exibida} one {Desmarcar as # entradas exibidas} many {Desmarcar as # de entradas exibidas} other {Desmarcar as # entradas exibidas}}",
+    "untickShown": "{count, plural, =1 {Desmarcar a entrada exibida} one {Desmarcar as # entradas exibidas} many {Desmarcar # de entradas exibidas} other {Desmarcar as # entradas exibidas}}",
     "invert": "Inverter as marcações, menos as entradas que você já tem",
-    "invertShown": "{count, plural, =1 {Inverter a marcação da entrada exibida, se você ainda não a tiver} one {Inverter as marcações das # entradas exibidas, exceto as que você já tem} many {Inverter as marcações das # de entradas exibidas, exceto as que você já tem} other {Inverter as marcações das # entradas exibidas, exceto as que você já tem}}",
+    "invertShown": "{count, plural, =1 {Inverter a marcação da entrada exibida, se você ainda não a tiver} one {Inverter as marcações das # entradas exibidas, exceto as que você já tem} many {Inverter as marcações de # de entradas exibidas, exceto as que você já tem} other {Inverter as marcações das # entradas exibidas, exceto as que você já tem}}",
     "rest": "{count, plural, =1 {{entryWord, select, videos {O outro vídeo} tracks {A outra faixa} posts {A outra publicação} items {O outro item} other {O outro item}}} one {Mais # {entryWord, select, videos {vídeos} tracks {faixas} posts {publicações} items {itens} other {itens}}} many {Mais # de {entryWord, select, videos {vídeos} tracks {faixas} posts {publicações} items {itens} other {itens}}} other {Mais # {entryWord, select, videos {vídeos} tracks {faixas} posts {publicações} items {itens} other {itens}}}}",
     "restFrom": "{count, plural, =1 {{from}: {entryWord, select, videos {o outro vídeo} tracks {a outra faixa} posts {a outra publicação} items {o outro item} other {o outro item}}} one {{from}–{to}: mais # {entryWord, select, videos {vídeos} tracks {faixas} posts {publicações} items {itens} other {itens}}} many {{from}–{to}: mais # de {entryWord, select, videos {vídeos} tracks {faixas} posts {publicações} items {itens} other {itens}}} other {{from}–{to}: mais # {entryWord, select, videos {vídeos} tracks {faixas} posts {publicações} items {itens} other {itens}}}}",
     "restUnknown": "O restante da lista",
@@ -2463,7 +2464,7 @@
     "listAllOf": "{count, plural, one {Listar todos (#)} many {Listar todos os #} other {Listar todos os #}}",
     "stopListing": "Parar de listar",
     "listAgain": "Listar de novo",
-    "foundAmong": "{count, plural, =1 {Resultado da única entrada listada até agora.} one {Resultados entre as # entradas listadas até agora.} many {Resultados entre as # de entradas listadas até agora.} other {Resultados entre as # entradas listadas até agora.}}",
+    "foundAmong": "{count, plural, =1 {Resultado da única entrada listada até agora.} one {Resultados entre as # entradas listadas até agora.} many {Resultados entre # de entradas listadas até agora.} other {Resultados entre as # entradas listadas até agora.}}",
     "noneAmong": "{entryWord, select, videos {Nenhum vídeo encontrado entre os {count, number} listados até agora.} tracks {Nenhuma faixa encontrada entre as {count, number} listadas até agora.} posts {Nenhuma publicação encontrada entre as {count, number} listadas até agora.} items {Nenhum item encontrado entre os {count, number} listados até agora.} other {Nenhum item encontrado entre os {count, number} listados até agora.}}",
     "onlyFirst": "Só os primeiros… que você não tem",
     "onlyNewest": "Só os mais novos… que você não tem",
@@ -2492,7 +2493,7 @@
     "tickOldest": "Marcar só os mais antigos",
     "shortFirst": "{count, plural, =1 {O único foi marcado: a lista não tem mais nenhum que você não tenha.} one {# marcados: a lista não tem mais nenhum que você não tenha.} many {# marcados: a lista não tem mais nenhum que você não tenha.} other {# marcados: a lista não tem mais nenhum que você não tenha.}}",
     "shortRange": "{count, plural, =1 {# marcado: a lista termina antes da última posição.} one {# marcados: a lista termina antes da última posição.} many {# marcados: a lista termina antes da última posição.} other {# marcados: a lista termina antes da última posição.}}",
-    "orderedAmong": "{count, plural, =1 {Ordem aplicada à única entrada listada até agora} one {Ordem aplicada às # entradas listadas até agora} many {Ordem aplicada às # de entradas listadas até agora} other {Ordem aplicada às # entradas listadas até agora}}",
+    "orderedAmong": "{count, plural, =1 {Ordem aplicada à única entrada listada até agora} one {Ordem aplicada às # entradas listadas até agora} many {Ordem aplicada a # de entradas listadas até agora} other {Ordem aplicada às # entradas listadas até agora}}",
     "orderIs": "Ordem: {order}",
     "profile": "Perfil",
     "oneForAll": "Um para todos",
@@ -2648,7 +2649,7 @@
     },
     "videoDetails": {
       "name": "Dados do vídeo",
-      "heading": "Salve a descrição e os comentários de um vídeo sem o vídeo",
+      "heading": "Salve a descrição e os comentários de um vídeo sem baixá-lo",
       "body": "Você já pode salvar a descrição de um vídeo, ou um arquivo de informações com o título e a data, ao lado de um download. Com este recurso, daria para salvar isso separadamente, sem o vídeo, e também os comentários. Ainda não está decidido: seu voto ajuda.",
       "point1": "O vídeo em si não seria baixado, então tudo ocuparia pouco espaço",
       "point2": "Ler os comentários de um vídeo popular poderia demorar um pouco"
@@ -2793,8 +2794,8 @@
     "noSites": "Nenhum ainda. Defina o perfil de um site aqui ou quando baixar algo dele.",
     "kinds": "Tipos de link",
     "rest": "Todos os outros links",
-    "restHint": "Todos os links sem uma linha acima, adicionados neste dispositivo",
-    "restHintUsual": "Todos os links sem uma linha acima, adicionados neste dispositivo. Na maioria das vezes, você escolhe {profile}.",
+    "restHint": "Todos os links adicionados neste dispositivo que não se encaixam em nenhuma linha acima",
+    "restHintUsual": "Todos os links adicionados neste dispositivo que não se encaixam em nenhuma linha acima. Na maioria das vezes, você escolhe {profile}.",
     "only": "Se esse perfil não encontrar nada para baixar",
     "onlyHint": "Nesse caso, o Arroxy baixa a única coisa que há.",
     "onlyAsks": "Nesse caso, o Arroxy pergunta qual perfil usar.",

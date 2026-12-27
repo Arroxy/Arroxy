@@ -26,7 +26,7 @@
       "start-and-limit": "Na seta ao lado de Baixar, defina um horário de início, como 2:00 da próxima madrugada, ou um limite de velocidade só para aquele download. O limite pode ser alterado enquanto ele baixa.",
       "sleep-when-done_lead": "Repouso ao terminar.",
       "sleep-when-done": "Ative no menu de Downloads, e o computador entra em repouso quando os downloads terminam. Você tem um minuto para cancelar.",
-      "reset-arroxy": "“Redefinir o Arroxy”, em Configurações › Sobre e privacidade, limpa o que você marcar: suas configurações, seus próprios perfis, seus logins ou a lista de downloads. Os arquivos baixados são mantidos, e o Arroxy continua sabendo quais você tem.",
+      "reset-arroxy": "“Redefinir o Arroxy”, em Configurações › Sobre e privacidade, limpa o que você marcar: suas configurações e padrões, seus próprios perfis, seus logins ou a lista de downloads. Os arquivos baixados são mantidos, e o Arroxy continua sabendo quais você tem.",
       "sign-in-once": "Quando um site para o qual o Arroxy não tem suporte específico recusa seus downloads e você já está com o login ativo nesse site, o Arroxy agora tenta um deles usando essa sessão já ativa, a menos que você tenha escolhido Nunca fazer login.",
       "app-menu": "No Linux, o AppImage agora adiciona o Arroxy ao seu menu de aplicativos, para que as notificações mostrem o nome e o ícone dele. Para desativar, use Mostrar o Arroxy no menu de aplicativos, em Configurações.",
       "ask-marks": "Os relatórios de uso agora também podem informar, indicando só os nomes, se os pedidos do Arroxy, como o de dar uma estrela no GitHub ou o de enviar feedback, foram exibidos e se você os aceitou. Você pode desativá-los em Configurações."
@@ -117,7 +117,7 @@
       "just-this-once": "“Só desta vez”, um novo botão ao lado do perfil, altera uma opção só no que você está adicionando agora e deixa o perfil como está. Nele ficam as opções que você fixou, e todas as outras em “Todas as opções…”.",
       "list-quality": "Quando você escolhe o que baixar de uma playlist, um canal ou outra lista, uma linha ao lado de “Baixar” agora mostra como cada vídeo será baixado, por exemplo, “até 1080p, MP4”.",
       "login-agent": "No Mac, quando o Arroxy abre no início da sessão, ele agora sempre aguarda na barra de menus, a menos que o macOS reabra a janela que você tinha deixado aberta.",
-      "logs": "Configurações tem uma página de logs: o que falhou, o que o Arroxy ficou esperando e quais ferramentas ele instalou. Ela não contém títulos nem links, então você pode publicar uma linha do jeito que está.",
+      "logs": "Em Configurações, há uma página de logs: o que falhou, o que o Arroxy ficou esperando e quais ferramentas ele instalou. Ela não contém títulos nem links, então você pode publicar uma linha do jeito que está.",
       "long-lists_lead": "Milhares de links ou downloads de uma vez.",
       "long-lists": "Colar links, marcar itens e usar “Pausar”, “Retomar” ou “Remover” ficou muito mais rápido, e o Arroxy continua respondendo enquanto isso.",
       "lyrics_lead": "A letra das suas músicas.",
@@ -128,7 +128,7 @@
       "profiles-for-links_lead": "O perfil certo para cada link.",
       "profiles-for-links": "O Arroxy pode escolher o perfil de acordo com o link: músicas e podcasts são baixados como áudio, fotos como imagens, e qualquer site pode ter um perfil próprio. Depois de uma atualização, seus links mantêm os perfis que têm até você ativar essa função, em Downloads ou em Configurações › Perfis para links, onde também dá para escolher outro perfil para cada linha.",
       "settings-pages_lead": "Configurações em páginas curtas.",
-      "settings-pages": "Cada página de Configurações agora responde a uma só pergunta, e as opções que você fixa têm uma página própria. A pesquisa olha dentro de todas: digite vpn para encontrar o proxy, ou o nome de uma opção para ir direto a ela.",
+      "settings-pages": "Cada página de Configurações agora responde a uma só pergunta, e as opções que você fixa têm uma página própria. A pesquisa abrange todas as páginas: digite vpn para encontrar o proxy, ou o nome de uma opção para ir direto a ela.",
       "subtitles-show-at-start": "As legendas dentro de um vídeo aparecem assim que ele começa, também em arquivos Matroska e WebM, em que os players as mantinham ocultas até você escolhê-las.",
       "subtitles-where": "“Onde ficam as legendas” agora é uma única opção: em arquivos separados, dentro do vídeo ou nos dois. Ela substitui duas opções de ligar e desligar, e o que você tinha configurado continua valendo. Para legendas dentro do vídeo, “Reproduzir com as legendas ativadas” define se elas aparecem desde o início.",
       "surround-gives-way": "Quando não dá para baixar o áudio surround de um vídeo, o Arroxy agora baixa o estéreo e avisa, em vez de deixar o download inteiro falhar.",
@@ -139,7 +139,7 @@
       "waiting-links": "Um link em espera mostra na própria linha o que fazer, como “Fazer login” ou “Tentar agora”, e “Ver motivo” explica o porquê.",
       "whole-file-to-another-folder": "Quando um download concluído não pode ser salvo porque a unidade está cheia ou a pasta é somente leitura, escolher outra pasta agora move os arquivos baixados para lá, mesmo em outra unidade, em vez de excluí-los e baixá-los de novo.",
       "proxy-offer_lead": "Não consegue acessar um site? Use o proxy que já está em execução aí.",
-      "proxy-offer": "Quando um site não responde e há um aplicativo de proxy em execução no seu computador, o Arroxy o oferece no download. Com um clique, o site é testado através dele, e o Arroxy só muda se o site responder.",
+      "proxy-offer": "Quando um site não responde e há um aplicativo de proxy em execução no seu computador, o Arroxy o oferece no download. Com um clique, o site é testado através dele, e o Arroxy só passa a usá-lo se o site responder.",
       "agents-ask-before-proxy": "Um agente de IA pergunta a você antes de mudar a forma como o Arroxy se conecta, por exemplo, através de um proxy."
     },
     "v1_3_1": {

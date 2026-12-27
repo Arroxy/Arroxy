@@ -25,7 +25,7 @@
   },
   "agents": {
     "title": "MCP sunucusu",
-    "titleHint": "Claude Desktop, Grok Build veya VS Code gibi bir yapay zeka ajanı uygulaması, Arroxy uygulamanın MCP sunucuları arasına eklendiğinde Arroxy'yi kullanabilir. Uygulama, Arroxy'nin sunucusunu kendisi başlatır.",
+    "titleHint": "Claude Desktop, Grok Build veya VS Code gibi yapay zekâ ajanı uygulamalarında Arroxy'yi MCP sunucuları arasına ekleyerek kullanabilirsiniz. Ajan uygulaması Arroxy'nin sunucusunu kendisi başlatır.",
     "apps": "Bir uygulamaya ekle",
     "appsHint": "Uygulamayı açar; uygulama, Arroxy'yi eklemeden önce size sorar.",
     "addTo": "Arroxy'yi {app} uygulamasına ekle",
@@ -262,7 +262,7 @@
     "allowed": "İzin verdim",
     "newLead": "Önceki Arroxy'nizde olmayan iki özellik:",
     "newLeadOne": "Önceki Arroxy'nizde olmayan bir özellik:",
-    "reportsWhat": "Arroxy; sürümünü, nasıl ve ne zaman yüklendiğini, sisteminizi, dilinizi, indirmelerin her sitede ne sıklıkta başarılı olduğunu, bazılarının neden başarısız olduğunu, o sitede oturumunuzun açık olup olmadığını ve kendi araçlarının kurulumunun nasıl gittiğini gönderir. Arroxy'yi nasıl kullandığınızı da bildirir ve bunun için yalnızca adları kullanır: kullandığınız özellikler ve düğmeler (komut satırı ve yapay zeka ajanı uygulamaları dahil), video, ses, resim veya başka dosyalar indirip indirmediğiniz (diğer dosyalar için ZIP veya PDF gibi dosya türleri de bildirilir, dosya adları ise hiçbir zaman bildirilmez), değiştirdiğiniz ayarlar ve Arroxy'nin isteklerinin (örneğin GitHub'da yıldız verme veya geri bildirim gönderme isteğinin) gösterilip gösterilmediği ile bu isteklere evet deyip demediğiniz. Sunucumuz ülkenizi de sayıma katar. Kullanım raporları bağlantılarınızı, dosyalarınızı, oturum açma bilgilerinizi veya bir ayarın değerini asla içermez. Raporlar hangi sitelerin bozulduğunu gösterir, böylece bu siteler daha çabuk düzeltilir. Siz yanıt verene kadar hiçbir şey gönderilmez; daha sonra İndirmeler ekranında da yanıt verebilirsiniz.",
+    "reportsWhat": "Arroxy; sürümünü, nasıl ve ne zaman yüklendiğini, sisteminizi, dilinizi, indirmelerin her sitede ne sıklıkta başarılı olduğunu, bazılarının neden başarısız olduğunu, o sitede oturumunuzun açık olup olmadığını ve kendi araçlarının kurulumunun nasıl gittiğini gönderir. Arroxy'yi nasıl kullandığınızı da bildirir ve bunun için yalnızca adları kullanır: kullandığınız özellikler ve düğmeler (komut satırı ve yapay zekâ ajanı uygulamaları dahil), video, ses, resim veya başka dosyalar indirip indirmediğiniz (diğer dosyalar için ZIP veya PDF gibi dosya türleri de bildirilir, dosya adları ise hiçbir zaman bildirilmez), değiştirdiğiniz ayarlar ve Arroxy'nin isteklerinin (örneğin GitHub'da yıldız verme veya geri bildirim gönderme isteğinin) gösterilip gösterilmediği ile bu isteklere evet deyip demediğiniz. Sunucumuz ülkenizi de sayıma katar. Kullanım raporları bağlantılarınızı, dosyalarınızı, oturum açma bilgilerinizi veya bir ayarın değerini asla içermez. Raporlar hangi sitelerin bozulduğunu gösterir, böylece bu siteler daha çabuk düzeltilir. Siz yanıt verene kadar hiçbir şey gönderilmez; daha sonra İndirmeler ekranında da yanıt verebilirsiniz.",
     "fromEarlier": "Önceki Arroxy'nizden",
     "reportsWait": "Kullanım raporları sorusu “İndirmeler” ekranında bekliyor.",
     "inSettings": "Tüm seçimleriniz Ayarlar ekranında.",
@@ -341,7 +341,7 @@
       "list": "Yüklü sürüm:",
       "updates": "Kendini günceller",
       "menu": "Başlat menüsünde yer alır",
-      "agents": "Yapay zeka ajanlarınız tarafından kullanılabilir",
+      "agents": "Yapay zekâ ajanlarınız tarafından kullanılabilir",
       "command": "Terminal için arroxy komutunu içerir",
       "stays": "Ayarlarınız, oturumlarınız ve indirmeleriniz korunur.",
       "unfinished": "Tamamlanmamış indirmeler sonrasında devam eder.",
@@ -412,7 +412,7 @@
     "moreActions": "Diğer",
     "dropExtras": "Ek dosyaları atla",
     "reachMore": "{names} ve {count, plural, one {# tane daha} other {# tane daha}}",
-    "leftOut": "{count, plural, one {# tanesi dahil edilmez: dosyasının yeniden oluşturulması zaten planlandı} other {# tanesi dahil edilmez: dosyalarının yeniden oluşturulması zaten planlandı}}",
+    "leftOut": "{count, plural, one {# tanesi dışarıda kalır: dosyasını yeniden oluşturmak için zaten bir görev var} other {# tanesi dışarıda kalır: her birinin dosyasını yeniden oluşturmak için zaten bir görev var}}",
     "showEntries": "İndirmelerini göster",
     "hideEntries": "İndirmelerini gizle",
     "selectOne": "{title} öğesini seç",
@@ -518,7 +518,7 @@
       "channel_back": "Kanal, Z'den A'ya",
       "best": "Önce en iyi kalite",
       "worst": "Önce en düşük kalite",
-      "status": "Durum (önce eksiği olanlar)",
+      "status": "Durum (önce eksiği olan indirmeler)",
       "status_back": "Durum (önce iptal edilenler)",
       "folder": "Klasör",
       "folder_back": "Klasör, Z'den A'ya",
@@ -566,7 +566,7 @@
     "atSource": "{action}.",
     "notSaved": "Kaydedilmedi: {reason}",
     "restartHere": "\"Güncellemek için yeniden başlat\" düğmesini, Arroxy'nin çalıştığı bilgisayardaki masaüstü uygulamasında kullanın.",
-    "installHere": "“Yüklemek için yeniden başlat” düğmesini, Arroxy'nin çalıştığı bilgisayardaki masaüstü uygulamasında kullanın.",
+    "installHere": "Yeni sürümü yüklemek için Arroxy'nin çalıştığı bilgisayarda masaüstü uygulamasını yeniden başlatın.",
     "notUpdated": "Arroxy, güncellemeyi yüklemek için yeniden başlatılamadı: {reason}",
     "notInstalled": "Arroxy, yükleme için yeniden başlatılamadı: {reason}",
     "revealHere": "Dosyalar, Arroxy'nin çalıştığı bilgisayardaki masaüstü uygulamasından açılır.",
@@ -927,7 +927,7 @@
       "convert": {
         "quality": "Arroxy bunu her kodlayıcının kendi ayarına çevirir; böylece ekran kartında da işlemcide de aynı anlama gelir.",
         "speed": "Daha yavaş seçenek işlemciden daha fazlasını çıkarır; ekran kartı her durumda hızlıdır.",
-        "missing": "Bir sitede seçtiğiniz kodekte biçim yoksa veya yalnızca izin verdiğinizden yüksek bir kare hızı varsa Arroxy, indirme tamamlandıktan sonra görüntüyü dönüştürür. Ekran kartı hızlıdır; işlemcide dönüştürme videonun kendisinden uzun sürebilir."
+        "missing": "Site, seçtiğiniz kodekte bir biçim sunmuyorsa veya yalnızca izin verdiğinizden yüksek bir kare hızı sunuyorsa Arroxy, indirme tamamlandıktan sonra görüntüyü dönüştürür. Dönüştürme ekran kartıyla hızlıdır. İşlemciyle yapıldığında videonun süresinden daha uzun sürebilir."
       }
     },
     "mixed": "Bağlantıya göre değişir",
@@ -1110,7 +1110,7 @@
         "uploaded": "Yükleyenin altyazılarından",
         "automatic": "Sitenin otomatik altyazılarından"
       },
-      "made": "oluşturulma: {when}",
+      "made": "oluşturulma tarihi: {when}",
       "find": "Transkriptte bul",
       "copy": "Kopyala",
       "copied": "Transkript kopyalandı",
@@ -1182,7 +1182,7 @@
     "now": "Şimdi",
     "bytesOf": "{done} / {total}",
     "attempt": "Deneme {n}, {engine} ile · {signedIn, select, yes {oturum açık} other {oturum kapalı}} · {route, select, proxy {proxyniz üzerinden} other {doğrudan ağ bağlantısı}}",
-    "convertItFoot": "“Dönüştür”, dosyayı elinizdeki dosyadan yeniden oluşturur; hiçbir şey indirilmez.",
+    "convertItFoot": "Dönüştürme, elinizdeki dosyadan yeni bir dosya oluşturur; hiçbir şey indirilmez.",
     "took": {
       "seconds": "{s} sn",
       "minutesSeconds": "{m} dk {s} sn",
@@ -1528,7 +1528,7 @@
     },
     "removeSitesTitleDelete": "{name} silinsin mi?",
     "removeSitesTitleHide": "{name} gizlensin mi?",
-    "removeSites": "“Bağlantılar için profiller” bunu {sites} için kullanıyor ve {count, plural, one {bu satır kapatılacak} other {bu satırlar kapatılacak}}. Önceden eklenen indirmeler {name} profilini korur. “Geri al” {count, plural, one {satırı} other {satırları}} geri getirir.",
+    "removeSites": "“Bağlantılar için profiller” bunu {sites} için kullanıyor ve {count, plural, one {bu satır kapatılacak} other {bu satırlar kapatılacak}}. Önceden eklenen indirmeler {name} profilini korur. “Geri al” {count, plural, one {satırı} other {satırları}} yeniden etkinleştirir.",
     "devices": "{count, plural, one {# cihaz bunu yeni indirmeler için kullanıyor} other {# cihaz bunu yeni indirmeler için kullanıyor}}",
     "versions": "Önceden eklenen indirmeler kendi seçeneklerini korur.",
     "action": {
@@ -1633,7 +1633,7 @@
     "closeToTrayHint": "Arroxy menü çubuğunda veya bildirim alanında çalışmaya devam eder. Arroxy'den oradan çıkın.",
     "hotkeyHint": "Kopyaladığınız bağlantıyı, hangi uygulamada olursanız olun, o bağlantıya uygun profille indirir.",
     "loginOff": {
-      "system": "Arroxy bu Mac'in ayarlarında kapatılmış, bu yüzden oturum açtığınızda açılmıyor. Arroxy'yi Sistem Ayarları'nda, Genel › Oturum Açma Öğeleri bölümünden etkinleştirin.",
+      "system": "Arroxy bu Mac'in ayarlarında kapatılmış, bu yüzden oturum açtığınızda açılmıyor. Arroxy'yi Sistem Ayarları'nda, Genel › Oturum Açma Öğeleri ve Genişletmeler bölümünden etkinleştirin.",
       "setting": "Arroxy bu bilgisayarın kendi başlangıç ayarlarında kapatılmış, bu yüzden oturum açtığınızda açılmıyor. Yeniden açılması için bu ayarı kapatıp tekrar açın."
     },
     "loginHintNoShortcut": "Arroxy menü çubuğunda veya bildirim alanında bekler.",
@@ -1744,7 +1744,7 @@
     "toolUse": "Kendi {tool} aracımı kullan",
     "diagnosticsHint": "Sürümler, bu bilgisayar, araçlar ve son hataları, son indirmelerinizin nasıl sonuçlandığı ve Arroxy günlüğünün son satırları. Başlıklar, bağlantılar ve oturum açma bilgileri dahil değildir.",
     "logs": {
-      "hint": "Günlükte sitelerin adları yer alır, başlıklar ve bağlantılar yer almaz. Tanılama bilgilerini kapatmadığınız sürece geri bildirim raporları günlüğün son satırlarını içerir.",
+      "hint": "Günlükte sitelerin adları yer alır, başlıklar ve bağlantılar yer almaz. “Tanılama bilgilerini ekle” seçeneğini kapatmadığınız sürece geri bildirim raporları günlüğün son satırlarını içerir.",
       "problems": "Yalnızca sorunlar"
     },
     "other": "Diğer",
@@ -1824,7 +1824,7 @@
     },
     "part": {
       "again": "Yeniden eklediğiniz bağlantılar",
-      "seeding": "Torrentler için varsayılanınız",
+      "seeding": "Torrentler için varsayılan ayarınız",
       "filters": "Yalnızca ölçütlere uyan girdiler",
       "inside": "Dosyanın içinde",
       "beside": "Dosyanın yanında"
@@ -1895,7 +1895,8 @@
   },
   "sites": {
     "forgetAll": "{count, plural, one {# sitenin satırını kaldır} other {# satırın tümünü kaldır}}",
-    "forgetAllTitle": "{count, plural, one {# sitenin satırı kaldırılsın mı?} other {# sitenin tüm satırları kaldırılsın mı?}}",
+    "forgetAllTitle": "{count, plural, one {# sitenin satırı kaldırılsın mı?} other {# site satırının tümü kaldırılsın mı?}}",
+    "forgetAllText": "{count, plural, one {{sites} bu listeden kaldırılacak ve bu sitenin bağlantıları profilini aşağıdaki satırlardan alacak.} other {{sites} bu listeden kaldırılacak ve bu sitelerin bağlantıları profillerini aşağıdaki satırlardan alacak.}} Önceden eklenen indirmeler profillerini korur. “Geri al” {count, plural, one {satırı} other {satırları}} geri getirir.",
     "forgotToast": "{count, plural, one {{sites} satırı kaldırıldı} other {# sitenin satırları kaldırıldı}}",
     "setFor": "Siteye profil ata…",
     "setTitle": "Siteye profil ata",
@@ -2405,8 +2406,8 @@
     "convert": {
       "box": "Sitede yoksa {makes, select, rate {{fps} fps'ye} both {{fps} fps hızında {codec} kodeğine} other {{codec} kodeğine}} dönüştür",
       "best": "Hiçbir şey dönüştürülmez.",
-      "off": "{makes, select, rate {Sitede yalnızca daha yüksek bir kare hızı olduğunda dosya bu hızda kalır; hiçbir şey dönüştürülmez.} other {Sitede {codec} olmadığında başka bir kodek alınır; hiçbir şey dönüştürülmez.}}",
-      "on": "{makes, select, rate {Tüm dosyalar en fazla {fps} fps ile kaydedilir: sitede yalnızca daha yüksek bir kare hızı olduğunda kart bunu belirtir ve Arroxy indirmeden sonra dönüştürür. Bu işlem zaman alır ve kaliteyi biraz düşürür.} both {Tüm dosyalar {codec} kodeğiyle ve en fazla {fps} fps ile kaydedilir: sitede bulunmadığında kart bunu belirtir ve Arroxy indirmeden sonra dönüştürür. Bu işlem zaman alır ve kaliteyi biraz düşürür.} other {Tüm dosyalar {codec} kodeğiyle kaydedilir: sitede bulunmadığında kart bunu belirtir ve Arroxy indirmeden sonra dönüştürür. Bu işlem zaman alır ve kaliteyi biraz düşürür.}}",
+      "off": "{makes, select, rate {Sitede yalnızca daha yüksek bir kare hızı olduğunda dosya bu hızda kalır; hiçbir şey dönüştürülmez.} other {Sitede {codec} kodeğinde bir dosya olmadığında başka bir kodekteki dosya indirilir; hiçbir şey dönüştürülmez.}}",
+      "on": "{makes, select, rate {Tüm dosyalar en fazla {fps} fps ile kaydedilir: sitede yalnızca daha yüksek bir kare hızı olduğunda kart bunu belirtir ve Arroxy indirmeden sonra dönüştürür. Bu işlem zaman alır ve kaliteyi biraz düşürür.} both {Tüm dosyalar {codec} kodeğiyle ve en fazla {fps} fps ile kaydedilir: sitede böyle bir dosya olmadığında kart bunu belirtir ve Arroxy indirmeden sonra dönüştürür. Bu işlem zaman alır ve kaliteyi biraz düşürür.} other {Tüm dosyalar {codec} kodeğiyle kaydedilir: sitede böyle bir dosya olmadığında kart bunu belirtir ve Arroxy indirmeden sonra dönüştürür. Bu işlem zaman alır ve kaliteyi biraz düşürür.}}",
       "slow": "Bunu işlemci dönüştürür; dönüştürme videonun kendisinden uzun sürebilir."
     }
   },
@@ -2644,21 +2645,21 @@
       "heading": "Bir indirmenin altyazılarını düzeltin veya çevirin",
       "body": "Bu özellik eklenirse yanlış sözcükleri düzeltebilir, çok erken veya çok geç görünen satırları kaydırabilir ve altyazıları başka bir dile çevirebilirsiniz. Henüz karar verilmedi: oyunuz karar vermemize yardımcı olur.",
       "point1": "Eklenirse indirdiğiniz altyazılar korunur; böylece onlara geri dönebilirsiniz",
-      "point2": "Eklenirse çeviri için bilgisayarınızdaki bir yapay zeka modeli veya kendi API anahtarınızla çevrimiçi bir model kullanılır"
+      "point2": "Eklenirse çeviri için bilgisayarınızdaki bir yapay zekâ modeli veya kendi API anahtarınızla çevrimiçi bir model kullanılır"
     },
     "videoDetails": {
       "name": "Video bilgileri",
-      "heading": "Bir videonun açıklamasını ve yorumlarını video olmadan kaydedin",
+      "heading": "Bir videonun açıklamasını ve yorumlarını videoyu indirmeden kaydedin",
       "body": "Bir videonun açıklamasını ya da başlık ve tarihin yer aldığı bir bilgi dosyasını şimdiden indirilen dosyanın yanına kaydedebilirsiniz. Bu özellik eklenirse bunları video olmadan, tek başına kaydedebilir, videonun yorumlarını da alabilirsiniz. Henüz karar verilmedi: oyunuz karar vermemize yardımcı olur.",
-      "point1": "Eklenirse videonun kendisi indirilmez; bu yüzden az yer kaplar",
+      "point1": "Eklenirse videonun kendisi indirilmez; kaydedilen bilgiler az yer kaplar",
       "point2": "Eklenirse popüler bir videonun yorumlarının toplanması biraz zaman alabilir"
     },
     "editByAsking": {
       "name": "Yazarak düzenleme",
       "heading": "Bir videoyla ne yapılacağını kendi sözlerinizle söyleyin",
-      "body": "Bu özellik eklenirse “bunu MP3'e dönüştür, iki kat hızlandır” gibi bir şey yazarsınız; yapay zeka ajanınız olmasa bile Arroxy bunu yapar. Henüz karar verilmedi: oyunuz karar vermemize yardımcı olur.",
+      "body": "Bu özellik eklenirse “bunu MP3'e dönüştür, iki kat hızlandır” gibi bir şey yazarsınız; yapay zekâ ajanınız olmasa bile Arroxy bunu yapar. Henüz karar verilmedi: oyunuz karar vermemize yardımcı olur.",
       "point1": "Eklenirse Arroxy ne yapacağını, yapmadan önce gösterir",
-      "point2": "Eklenirse bilgisayarınızdaki bir yapay zeka modeli veya kendi API anahtarınızla çevrimiçi bir model kullanılır"
+      "point2": "Eklenirse bilgisayarınızdaki bir yapay zekâ modeli veya kendi API anahtarınızla çevrimiçi bir model kullanılır"
     },
     "telegram": {
       "heading": "Arroxy'yi Telegram'dan yönetin",
@@ -2778,8 +2779,8 @@
     "hint": {
       "music": "YouTube Music, SoundCloud ve Bandcamp gibi",
       "podcasts": "Podcast olduğu belli olan bağlantılar; örneğin Apple Podcasts ve YouTube Music'teki podcast'ler",
-      "pictures": "Örneğin profil video içinken bağlantıda yalnızca bir fotoğraf varsa",
-      "sound": "Örneğin profil video içinken bağlantıda yalnızca bir MP3 varsa"
+      "pictures": "Örneğin profil video indiriyorsa ama bağlantıda yalnızca bir fotoğraf varsa",
+      "sound": "Örneğin profil video indiriyorsa ama bağlantıda yalnızca bir MP3 varsa"
     },
     "intro": "Bir bağlantının alacağı profil: buradaki satırlardan ona uyan ilkinin profili. Bir indirme için seçtiğiniz profil tüm satırlardan önce gelir.",
     "introOne": "Profilin indirecek bir şey bulamadığı durumlar dışında tüm bağlantılar aynı profili alır. Satırlarınız, yeniden kullanmak istediğinizde hazır olmaları için saklanır.",

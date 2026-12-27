@@ -142,7 +142,7 @@
     "live_gap_ahead": "{count, plural, one {Pausieren hinterlässt eine Lücke in # Live-Aufnahme} other {Pausieren hinterlässt Lücken in # Live-Aufnahmen}}",
     "part_gone": "Ein Teil wurde auf der Website entfernt",
     "quality_below": "Die erhaltene Qualität {arrived} liegt unter der gewählten ({picked})",
-    "stereo_taken": "Das Surround-Audio konnte nicht heruntergeladen werden, daher ist das Audio hier in Stereo",
+    "stereo_taken": "Das Surround-Audio konnte nicht heruntergeladen werden, daher enthält diese Datei Stereo-Audio",
     "picture_converted": "Bild in {to, select, h264 {H.264 konvertiert, damit es überall abspielbar ist} hevc {H.265 konvertiert} av1 {AV1 konvertiert} other {{to} konvertiert}}: Die Website bietet dieses Video nur als {from} an",
     "frame_rate_converted": "Bild auf {to} fps konvertiert: {why, select, site {Die Website bietet {height}p nur mit {from} fps an} download {Der Download hatte {from} fps} other {}}{motion, select, uneven {. Bewegungen können ruckeln, da sich {from} Bilder pro Sekunde nicht gleichmäßig auf {to} verteilen lassen} even {} other {}}",
     "encoder_fallback": "Die Grafikkarte konnte dieses Video nicht konvertieren, daher hat es der Prozessor übernommen; das hat länger gedauert",
@@ -209,7 +209,7 @@
     "own_tool_missing": "Ihr eigenes {tool} befindet sich nicht unter {path}",
     "route_through": "{by, select, app {Arroxy verbindet sich jetzt mit allen Websites über {address}} computer {Arroxy verbindet sich jetzt wie dieser Computer, über {address}} other {Arroxy verbindet sich jetzt über {address}}}",
     "tool_unreachable": "{tool} kann nicht eingerichtet werden: Arroxy kann es nicht herunterladen und versucht es weiter. Wenn Sie online sind, ist eventuell ein VPN oder Proxy nötig: Aktivieren Sie im VPN den Systemproxy oder den TUN-Modus oder legen Sie unter „Einstellungen“ in Arroxy einen Proxy fest.",
-    "tool_no_room": "{tool} kann nicht eingerichtet oder aktualisiert werden: Das Laufwerk mit {path} ist voll. Geben Sie etwa {missing} frei, dann holt Arroxy es automatisch nach.",
+    "tool_no_room": "{tool} kann nicht eingerichtet oder aktualisiert werden: Das Laufwerk mit {path} ist voll. Geben Sie etwa {missing} frei, dann versucht Arroxy es automatisch erneut.",
     "subtitle_tracks_gone": "Die Website hat einige gewählte Untertitelspuren nicht angeboten: {tracks}",
     "only_dubbed_sound": "Jede Audiospur ist KI-synchronisiert oder beschreibt das Bild, daher hat Arroxy die erste genommen",
     "subtitle_too_large": "Die Untertitel sind zu umfangreich, um daraus ein Transkript zu erstellen",
@@ -237,7 +237,7 @@
     "proxy_refused": "{account, select, true {Der Proxy unter {address} hat Benutzername und Passwort nicht akzeptiert} other {Der Proxy unter {address} verlangt Benutzername und Passwort}}",
     "proxy_unusable": "{why, select, socks4 {Arroxy unterstützt keine SOCKS4-Proxys} kind {Arroxy unterstützt diese Art von Proxy nicht} unreadable {Arroxy kann die Adresse Ihres Proxys nicht lesen} other {Arroxy kann Ihren Proxy nicht verwenden}}",
     "system_proxy_down": "Der Proxy dieses Computers antwortet nicht",
-    "sign_in": "{why, select, sign_in {Warten auf Anmeldung bei {site}} age {Altersbeschränkt: bei {site} anmelden} members {Nur für Mitglieder: bei {site} anmelden} premium {Nur mit Premium: bei {site} anmelden} private {Privat: bei {site} anmelden} unknown {Warten auf Anmeldung bei {site}} link_refused {{site} hat diesen Link abgelehnt} link_refused_signed_in {{site} hat diesen Link abgelehnt} connection {Warten auf Anmeldung bei {site}} expired {Warten auf neue Anmeldung bei {site}} chosen {Warten auf Anmeldung bei {site}} own_list {Warten auf Anmeldung bei {site}} refused {Warten auf eine andere Anmeldung bei {site}} no_access {Warten auf ein anderes Konto bei {site}} account_age {Warten auf ein anderes Konto bei {site}} account_members {Warten auf ein anderes Konto bei {site}} user_agent {Warten auf Anmeldung bei {site} über „Erkunden“} other {Warten auf Anmeldung bei {site}}}",
+    "sign_in": "{why, select, sign_in {Warten auf Anmeldung bei {site}} age {Altersbeschränkt: bei {site} anmelden} members {Nur für Mitglieder: bei {site} anmelden} premium {Nur mit Premium: bei {site} anmelden} private {Privat: bei {site} anmelden} unknown {Warten auf Anmeldung bei {site}} link_refused {{site} hat diesen Link abgelehnt} link_refused_signed_in {{site} hat diesen Link abgelehnt} connection {Warten auf Anmeldung bei {site}} expired {Warten auf neue Anmeldung bei {site}} chosen {Warten auf Anmeldung bei {site}} own_list {Warten auf Anmeldung bei {site}} refused {Warten auf eine andere Anmeldung bei {site}} no_access {Warten auf Anmeldung bei {site} mit einem anderen Konto} account_age {Warten auf Anmeldung bei {site} mit einem anderen Konto} account_members {Warten auf Anmeldung bei {site} mit einem anderen Konto} user_agent {Warten auf Anmeldung bei {site} über „Erkunden“} other {Warten auf Anmeldung bei {site}}}",
     "page_unread": "Seite auf {site} lässt sich noch nicht lesen",
     "turned_away": "{limit, select, true {{site} begrenzt, wie viele Seiten dieses Netzwerk ohne Konto öffnen darf} other {{site} lässt uns nicht rein}}",
     "account_check": "{site} möchte, dass Sie bestätigen, dass Sie es sind",
@@ -1013,7 +1013,7 @@
       "no_access": "Das Konto, mit dem Sie bei {site} angemeldet sind, kann dies nicht sehen. Falls es inzwischen Zugriff hat, versuchen Sie es erneut. Oder melden Sie sich mit einem anderen Konto an, dann wird der Download automatisch fortgesetzt.",
       "account_age": "{site} zeigt dies nur Konten, die die Altersanforderung erfüllen, und Ihres gehört nicht dazu. Bestätigen Sie Ihr Alter bei {site} und versuchen Sie es erneut. Oder melden Sie sich mit einem anderen Konto an, dann wird der Download automatisch fortgesetzt.",
       "account_members": "{site} zeigt dies nur Mitgliedern des Kanals, und Ihr Konto gehört nicht dazu. Werden Sie Mitglied des Kanals und versuchen Sie es erneut. Oder melden Sie sich mit einem Mitgliedskonto an, dann wird der Download automatisch fortgesetzt.",
-      "user_agent": "{site} verlangt eine Anmeldung aus einem Browser, den die Website kennt. Melden Sie sich über „Erkunden“ an, dann wird der Download automatisch fortgesetzt."
+      "user_agent": "{site} akzeptiert nur Anmeldungen aus Arroxys eigenem Browser. Melden Sie sich über „Erkunden“ an, dann wird der Download automatisch fortgesetzt."
     },
     "page_unread": {
       "newer": "Wartet auf ein {tool}-Update.",
@@ -1530,7 +1530,7 @@
       "no_spoken_captions": "keine Untertitel in der gesprochenen Sprache",
       "captions_not_sent": "die Website hat ihre Untertitel nicht gesendet; versuchen Sie es später erneut",
       "too_large": "die Untertitel der Website sind zu umfangreich, um sie einzulesen",
-      "failed": "die Untertitel konnten nicht abgerufen werden"
+      "failed": "die Untertitel der Website konnten nicht abgerufen werden"
     },
     "RemakeNotBuilt": {
       "untag_loudness": "das Entfernen ihrer Lautstärke-Tags",
@@ -1879,7 +1879,7 @@
     "gentle": "Websites schonen",
     "gentleHint": "Längere Pausen zwischen Anfragen verringern das Risiko, dass eine Website Sie sperrt.",
     "give_up_after": "Wenn ein Download immer wieder fehlschlägt",
-    "give_up_afterHint": "Arroxy hört früher auf, wenn andere Downloads der Website funktionieren. Eine fehlende Internetverbindung, ein volles Laufwerk oder eine Website, die um langsameres Vorgehen bittet, zählt nie mit.",
+    "give_up_afterHint": "Arroxy hört früher auf, wenn andere Downloads der Website funktionieren. Eine fehlende Internetverbindung, ein volles Laufwerk oder die Bitte einer Website, langsamer vorzugehen, zählt nie mit.",
     "sign_in_mode": "Herkunft der Anmeldungen",
     "sign_in_use": "Ihre Anmeldung verwenden",
     "cookies_file": "cookies.txt-Datei",
@@ -1905,9 +1905,9 @@
     "title_languageHint": "Zeigt YouTube-Titel in dieser Sprache an, wenn der Uploader sie übersetzt hat. Auch Titelfilter verwenden diese Titel. Dateien behalten den Originaltitel.",
     "usage_reports": "Anonyme Nutzungsberichte senden",
     "usage_reportsHint": "Arroxy sendet seine Version, Ihr System und Ihre Sprache und meldet, wie und wann Arroxy installiert wurde, wie oft Downloads auf den einzelnen Websites funktioniert haben, warum einige fehlgeschlagen sind, ob Sie dort angemeldet waren und wie die Einrichtung seiner Tools verlaufen ist. Außerdem meldet Arroxy, wie Sie es nutzen, und nennt dabei nur die Namen: welche Funktionen und Schaltflächen Sie verwendet haben (auch Befehlszeile und KI-Agenten-Apps), ob Sie Videos, Audio, Bilder oder andere Dateien heruntergeladen haben (bei anderen Dateien auch den Dateityp, etwa ZIP oder PDF, jedoch nie Dateinamen), welche Einstellungen Sie geändert haben und ob Bitten von Arroxy angezeigt wurden, etwa um einen Stern auf GitHub oder um Feedback, und ob Sie Ja dazu gesagt haben. Unser Server zählt außerdem Ihr Land mit. Die Nutzungsberichte enthalten niemals Ihre Links, Dateien, Anmeldedaten oder die Werte von Einstellungen.",
-    "usage_reportsUnanswered": "Noch nicht beantwortet, daher wird nichts gesendet. Arroxy sendet seine Version, Ihr System und Ihre Sprache und meldet, wie und wann Arroxy installiert wurde, wie oft Downloads auf den einzelnen Websites funktioniert haben, warum einige fehlgeschlagen sind, ob Sie dort angemeldet waren und wie die Einrichtung seiner Tools verlaufen ist. Außerdem meldet Arroxy, wie Sie es nutzen, und nennt dabei nur die Namen: welche Funktionen und Schaltflächen Sie verwendet haben (auch Befehlszeile und KI-Agenten-Apps), ob Sie Videos, Audio, Bilder oder andere Dateien heruntergeladen haben (bei anderen Dateien auch den Dateityp, etwa ZIP oder PDF, jedoch nie Dateinamen), welche Einstellungen Sie geändert haben und ob Bitten von Arroxy angezeigt wurden, etwa um einen Stern auf GitHub oder um Feedback, und ob Sie Ja dazu gesagt haben. Unser Server zählt außerdem Ihr Land mit. Die Nutzungsberichte enthalten niemals Ihre Links, Dateien, Anmeldedaten oder die Werte von Einstellungen.",
+    "usage_reportsUnanswered": "Noch nicht beantwortet, daher wird nichts gesendet. Wenn Sie zustimmen, sendet Arroxy seine Version, Ihr System und Ihre Sprache und meldet, wie und wann Arroxy installiert wurde, wie oft Downloads auf den einzelnen Websites funktioniert haben, warum einige fehlgeschlagen sind, ob Sie dort angemeldet waren und wie die Einrichtung seiner Tools verlaufen ist. Außerdem meldet Arroxy, wie Sie es nutzen, und nennt dabei nur die Namen: welche Funktionen und Schaltflächen Sie verwendet haben (auch Befehlszeile und KI-Agenten-Apps), ob Sie Videos, Audio, Bilder oder andere Dateien heruntergeladen haben (bei anderen Dateien auch den Dateityp, etwa ZIP oder PDF, jedoch nie Dateinamen), welche Einstellungen Sie geändert haben und ob Bitten von Arroxy angezeigt wurden, etwa um einen Stern auf GitHub oder um Feedback, und ob Sie Ja dazu gesagt haben. Unser Server zählt außerdem Ihr Land mit. Die Nutzungsberichte enthalten niemals Ihre Links, Dateien, Anmeldedaten oder die Werte von Einstellungen.",
     "incoming_port": "Eingehender Port",
-    "cookies_fileHint": "Aus einem Browser exportiert. Wird für Websites verwendet, für die diese Datei ausgewählt ist, und nach „Erkunden“ auch für Websites mit „Funktionierende Quelle“.",
+    "cookies_fileHint": "Aus einem Browser exportiert. Arroxy verwendet diese Datei für Websites, bei denen Sie sie als Quelle für die Anmeldung ausgewählt haben. Bei „Funktionierende Quelle“ wird die Datei nur verwendet, wenn es in „Erkunden“ keine funktionierende Anmeldung für die jeweilige Website gibt.",
     "browserHint": "Ein Browserprofil, das Sie nicht täglich verwenden, für die Websites, die es nutzen sollen.",
     "encoder": "Video auf der Grafikkarte konvertieren",
     "encoderHint": "„Automatisch“ verwendet die Grafikkarte, wenn sie den Test von Arroxy bestanden hat.",
@@ -1954,7 +1954,7 @@
       "addsAsk": "{label} fügt {size} pausiert hinzu. Hinzufügen?",
       "addsYes": "{label} fügt {size} pausiert hinzu: fügen Sie --yes hinzu",
       "startsAsk": "{label} startet {size}. Starten?",
-      "remakeAsk": "{label} erstellt diese Datei erneut und verschiebt die alte in den Papierkorb. Fortfahren?",
+      "remakeAsk": "{label}: Dabei wird eine neue Version der Datei erstellt und die alte in den Papierkorb verschoben. Fortfahren?",
       "forGoodAsk": "{count, plural, one {Diese Datei} other {Diese # Dateien}} endgültig löschen? {count, plural, one {Sie kann} other {Sie können}} nicht wiederhergestellt werden.",
       "remakeNotBuilt": "{label} kann diese Datei noch nicht direkt ändern: {why}",
       "startsYes": "{label} startet {size}: fügen Sie --yes hinzu",
@@ -2306,7 +2306,7 @@
       "updateMove": "{intro, select, no {} other {Version {version} ist erschienen. }}Verschieben Sie Arroxy zum Aktualisieren in den Ordner „Programme“ auf dem Computer, auf dem Arroxy läuft, und öffnen Sie es dann von dort.",
       "updateDownload": "{intro, select, no {} other {Version {version} ist erschienen. }}Laden Sie es zum Aktualisieren von {link} herunter",
       "updateOther": "{intro, select, no {} other {Version {version} ist erschienen. }}{how}",
-      "updatePortable": "{state, select, downloading {Version {version} wird heruntergeladen.} ready {Version {version} ist heruntergeladen. Starten Sie Arroxy in seinem Fenster neu, um sie zu installieren.} saved {Arroxy {version} liegt im Downloads-Ordner des Computers, auf dem Arroxy läuft. Öffnen Sie dort die neue Datei und löschen Sie dann die alte.} other {{intro, select, no {} other {Version {version} ist verfügbar. }}Die portable Version aktualisiert sich nicht selbst. Wechseln Sie zur installierten Version oder laden Sie die neue Datei herunter.}}"
+      "updatePortable": "{state, select, downloading {Version {version} wird heruntergeladen.} ready {Das Installationsprogramm für Version {version} ist heruntergeladen. Um sie zu installieren, starten Sie Arroxy in seinem eigenen Fenster neu.} saved {Arroxy {version} liegt im Downloads-Ordner des Computers, auf dem Arroxy läuft. Öffnen Sie dort die neue Datei und löschen Sie dann die alte.} other {{intro, select, no {} other {Version {version} ist verfügbar. }}Die portable Version aktualisiert sich nicht selbst. Wechseln Sie zur installierten Version oder laden Sie die neue Datei herunter.}}"
     },
     "follow": {
       "taskNeedsYou": "Aufgabe {id}{titled, select, true { „{title}“} other {}} wartet auf Sie{waiting, select, true {: {why}} other {}}",

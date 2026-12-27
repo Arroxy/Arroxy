@@ -18,7 +18,7 @@
       "song-title": "Sanatçının kendi kanalındaki bir müzik videosu artık oynatıcınızda yalnızca şarkının adıyla görünebilir: örneğin “Ana - First Light (Official Video)” yerine “First Light”. Dosya adları eskisi gibi kalır.",
       "subtitles-any-language_lead": "Daha az tıklamayla istediğiniz dilde altyazı.",
       "subtitles-any-language": "“Tüm seçenekler” düğmesine basmadan tek bir indirme için istediğiniz altyazıları işaretleyin.",
-      "table_lead": "Tablo halinde indirmeler.",
+      "table_lead": "Tablo hâlinde indirmeler.",
       "table": "Geniş bir pencerede bir bakışta daha fazlasını görün; boyuta, ada veya tarihe göre sıralayın ve sütunları seçin.",
       "big-lists_lead": "Büyük listeler de hızlı.",
       "big-lists": "Binlerce indirme olsa bile her biri, diğerlerini beklemeden dosyası hazır olur olmaz tamamlanır.",
@@ -26,7 +26,7 @@
       "start-and-limit": "“İndir”in yanındaki oktan bir başlangıç saati, örneğin bu gece 2:00, veya yalnızca o indirme için bir hız sınırı belirleyin. Sınır, indirme sürerken de değiştirilebilir.",
       "sleep-when-done_lead": "Bitince uyku moduna geç.",
       "sleep-when-done": "Bunu İndirmeler menüsünden açın; indirmeler bitince bilgisayarınız uyku moduna geçer. İptal etmek için bir dakikanız olur.",
-      "reset-arroxy": "Ayarlar › Hakkında ve gizlilik bölümündeki “Arroxy'yi sıfırla”, işaretlediklerinizi temizler: ayarlarınız, kendi profilleriniz, oturumlarınız veya indirme listesi. İndirilen dosyalar kalır ve Arroxy hangilerinin sizde olduğunu bilmeye devam eder.",
+      "reset-arroxy": "Ayarlar › Hakkında ve gizlilik bölümündeki “Arroxy'yi sıfırla”, işaretlediklerinizi temizler: “Ayarlar ve varsayılanlar”, “Kendi profillerim”, “Oturumlar” veya “İndirme listesi”. İndirilen dosyalar kalır ve Arroxy hangilerinin sizde olduğunu bilmeye devam eder.",
       "sign-in-once": "Arroxy'nin özel olarak desteklemediği bir site indirmelerinizi reddettiğinde ve o sitede oturumunuz zaten açıksa Arroxy artık indirmelerden birini oturumunuzla dener; “Asla oturum açma”yı seçtiyseniz denemez.",
       "app-menu": "Linux'ta AppImage artık Arroxy'yi uygulamalar menünüze ekler; böylece bildirimlerinde adı ve simgesi görünür. Bunu kapatmak için Ayarlar'daki “Arroxy'yi uygulamalar menüsünde göster” seçeneğini kullanın.",
       "ask-marks": "Kullanım raporları artık Arroxy'nin isteklerinin (örneğin GitHub'da yıldız verme veya geri bildirim gönderme isteğinin) gösterilip gösterilmediğini ve bu isteklere evet deyip demediğinizi de yalnızca adlarla bildirebilir. Raporları Ayarlar'dan kapatabilirsiniz."
@@ -88,7 +88,7 @@
     },
     "v1_2_1": {
       "agents-ask-you_lead": "Ajanlar size sorar.",
-      "agents-ask-you": "Arroxy'ye bağlı bir yapay zeka ajanı, Arroxy'nin hangi programları kullanacağını kendi başına seçemez. Önce size sorar veya komutu gösterir, kararı siz verirsiniz.",
+      "agents-ask-you": "Arroxy'ye bağlı bir yapay zekâ ajanı, Arroxy'nin hangi programları kullanacağını kendi başına seçemez. Önce size sorar veya komutu gösterir, kararı siz verirsiniz.",
       "care-with-files_lead": "Dosyalara daha fazla özen.",
       "care-with-files": "Arroxy, hangi dosyaları açıp dönüştüreceği konusunda daha katı; bilgisayarınızda bir şey başlatabilecek bir dosyanın adının sonuna da .download eklenir.",
       "commands-paste-anywhere": "Windows'ta, Arroxy'nin kopyalamanız için gösterdiği komutlar artık Komut İstemi'nde de çalışıyor.",
@@ -97,7 +97,7 @@
     },
     "v1_2_2": {
       "own-tools-only": "Arroxy, bilgisayarınızda araç ararken yalnızca sizin seçtiğiniz araçları çalıştırır.",
-      "agents-trial-run": "Bir yapay zeka ajanı bir değişikliğin veya silme işleminin denemesini ister ama isteği yanlış ifade ederse Arroxy artık işlemi gerçekten yapmak yerine bunu ajana bildirir.",
+      "agents-trial-run": "Bir yapay zekâ ajanı bir değişikliğin veya silme işleminin denemesini ister ama isteği yanlış ifade ederse Arroxy artık işlemi gerçekten yapmak yerine bunu ajana bildirir.",
       "one-plan-at-a-time": "Bin veya daha fazla bağlantı yapıştırıp beklemeye bıraktığınızda Arroxy artık birkaç dakika sonra kendiliğinden kapanmıyor."
     },
     "v1_3_0": {
@@ -110,7 +110,7 @@
       "facebook-pictures": "Görsel içeren bir Facebook gönderisinin veya bir fotoğrafın bağlantısını yapıştırın; Arroxy hepsini indirir. Bir gönderinin bazı görselleri inmezse bunu size söyler. Albümlerin ve profillerin tamamı henüz indirilemiyor.",
       "fat-stick-whole": "Linux'ta, FAT32 biçimli bir USB belleğe indirilmesi tamamlanan dosya, bellek hemen ardından çıkarıldığında artık boş kalmıyor.",
       "file-too-big-for-drive": "4 GB'tan büyük bir dosya, birçok USB bellek gibi FAT32 kullanan bir sürücüye kaydedilemez. Arroxy, macOS ve Linux'ta bunu artık çoğu zaman daha hiçbir şey indirmeden söylüyor ve başka bir klasör seçmenizi öneriyor.",
-      "flatpak-opens-files": "Flatpak sürümünde “Aç” artık indirmeyi oynatıcınızda, görüntüleyicinizde veya okuyucunuzda açıyor. Masaüstünün iletişim kutusunda seçtiğiniz klasör de Ubuntu 25.10 ve Debian 13 gibi daha yeni masaüstlerinde kendi yoluyla görünüyor.",
+      "flatpak-opens-files": "Flatpak sürümünde “Aç” artık indirmeyi oynatıcınızda, görüntüleyicinizde veya okuyucunuzda açıyor. Ubuntu 25.10 ve Debian 13 gibi daha yeni masaüstü sistemlerinde, sistemin klasör seçme penceresinden seçtiğiniz klasör artık gerçek yoluyla görünüyor.",
       "frame-rate-cap_lead": "Kare hızı istediğiniz gibi.",
       "frame-rate-cap": "“Sitede yoksa dönüştür” artık kare hızını da ayarladığınız değere düşürüyor; hem yeni hem de bitmiş indirmelerde.",
       "give-up": "Sürekli aynı şekilde başarısız olan bir indirme artık bir gün sonra, o sitedeki diğer indirmeler çalışıyorsa daha da erken duruyor ve nedenini söylüyor. Ne kadar süre deneneceğini Ayarlar › İndirmeler bölümünden seçebilirsiniz.",
@@ -127,10 +127,10 @@
       "own-tool-warning": "Arroxy, kendi yt-dlp, gallery-dl veya FFmpeg aracınıza geçmeden önce artık güncellemelerin ve güvenliğin size kalacağını söylüyor. Arroxy'nin bilgisayarınızda bulduğu bir aracı seçen betiklerde --yes gerekiyor.",
       "profiles-for-links_lead": "Her bağlantıya doğru profil.",
       "profiles-for-links": "Arroxy profili bağlantıya göre seçebilir: müzik ve podcast'ler ses, fotoğraflar görsel olarak iner, her sitenin de kendi profili olabilir. Güncellemeden sonra, siz bunu açana kadar bağlantılarınız mevcut profillerini korur. Bunu “İndirmeler” ekranından veya Ayarlar'daki “Bağlantılar için profiller” bölümünden açabilirsiniz; bu bölümde her satır için başka bir profil de seçebilirsiniz.",
-      "settings-pages_lead": "Kısa sayfalar halinde ayarlar.",
+      "settings-pages_lead": "Kısa sayfalar hâlinde ayarlar.",
       "settings-pages": "Ayarlar'ın her sayfası artık tek bir soruyu yanıtlıyor; sabitlediğiniz seçeneklerin de kendi sayfası var. Arama hepsinin içine bakar: proxy'yi bulmak için vpn, bir seçeneğe doğrudan gitmek için de adını yazın.",
       "subtitles-show-at-start": "Bir videonun içindeki altyazılar, video başlayınca görünüyor; oynatıcıların altyazıları siz seçene kadar gizli tuttuğu Matroska ve WebM dosyalarında da öyle.",
-      "subtitles-where": "“Altyazılar nereye kaydedilsin” artık tek bir seçenek: ayrı dosyalara, videonun içine veya her ikisine. İki anahtarın yerini alıyor ve önceki ayarınız korunuyor. Videonun içindeki altyazıların baştan itibaren görünüp görünmeyeceğini “Altyazılar açık olarak oynat” belirliyor.",
+      "subtitles-where": "“Altyazılar nereye kaydedilsin” artık tek bir seçenek: ayrı dosyalara, videonun içine veya her ikisine. İki anahtarın yerini alıyor ve önceki ayarınız korunuyor. Videonun içindeki altyazıların baştan itibaren görünüp görünmeyeceğini “Altyazılar açıkken oynat” belirliyor.",
       "surround-gives-way": "Bir videonun surround sesi indirilemediğinde Arroxy artık indirmenin tamamını başarısız saymak yerine stereo sesi alıyor ve bunu size söylüyor.",
       "table-more-orders": "İndirmeler tablosu artık siteye, kanala ve kaliteye göre de sıralanıyor. Site tam boyutu veriyorsa bir indirmenin ne kadar büyük olacağını daha başlamadan gösteriyor.",
       "update-says-what-it-brings": "Bir sonraki Arroxy'nin neler getirdiğini güncellemeden önce okumak için güncelleme düğmesinin üzerine gelin veya Ayarlar › Güncellemeler ve araçlar bölümünü açın.",
@@ -140,10 +140,10 @@
       "whole-file-to-another-folder": "Biten bir indirme, sürücü dolu veya klasör salt okunur olduğu için kaydedilemezse başka bir klasör seçmeniz yeterli: Arroxy artık indirilen dosyaları silip yeniden indirmek yerine oraya taşıyor, başka bir sürücüye bile.",
       "proxy-offer_lead": "Bir siteye ulaşamıyor musunuz? Zaten çalışan proxy'nizi kullanın.",
       "proxy-offer": "Bir site yanıt vermediğinde bilgisayarınızda bir proxy uygulaması çalışıyorsa Arroxy bunu indirmede öneriyor. Tek tıklamayla site bu proxy üzerinden deneniyor; Arroxy yalnızca site yanıt verirse proxy'ye geçiyor.",
-      "agents-ask-before-proxy": "Bir yapay zeka ajanı, Arroxy'nin bağlanma biçimini, örneğin bir proxy üzerinden bağlanacak şekilde değiştirmeden önce size soruyor."
+      "agents-ask-before-proxy": "Bir yapay zekâ ajanı, örneğin bağlantıyı bir proxy üzerinden yönlendirmek istediğinde, Arroxy'nin bağlanma biçimini değiştirmeden önce size soruyor."
     },
     "v1_3_1": {
-      "agent-uses-found-tool": "Bir yapay zeka ajanı artık Arroxy'nin, bilgisayarınızda bulunan bir yt-dlp, gallery-dl veya FFmpeg kopyasına geçmesini sağlayabiliyor; bunun için o kopyaya onay vermeniz gerekiyor. Ajanın uygulaması Arroxy'nin sorusunu size gösteremiyorsa kopyayı Ayarlar'dan kendiniz seçiyorsunuz.",
+      "agent-uses-found-tool": "Bir yapay zekâ ajanı artık Arroxy'yi bilgisayarınızda bulunan bir yt-dlp, gallery-dl veya FFmpeg kopyasına geçirebiliyor; ancak önce o kopyaya onay vermeniz gerekiyor. Ajanın uygulaması Arroxy'nin sorusunu size gösteremiyorsa kullanmak istediğiniz kopyayı Ayarlar'dan seçin.",
       "clip-picture-in-step": "Bir videodan kesilen parçada görüntü artık sesin saniyelerce önünden gitmiyor; bazı sitelerde bu olabiliyordu.",
       "cookies-file-help": "Oturum için cookies.txt dosyası kullanılabilen yerlerde Arroxy artık bu dosyayı nasıl alacağınızı ve YouTube için geçerli kalmasını nasıl sağlayacağınızı açıklıyor.",
       "cut-text-times": "Kesilmiş bir videoya “Yeniden dene” ile eklenen altyazıların veya transkriptin zamanları artık videonun tamamına değil, kesilmiş hâline uyuyor.",

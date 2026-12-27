@@ -262,7 +262,7 @@
     "allowed": "我已允许",
     "newLead": "以下两项是旧版 Arroxy 没有的：",
     "newLeadOne": "以下一项是旧版 Arroxy 没有的：",
-    "reportsWhat": "Arroxy 会发送它的版本、安装方式和时间、你的系统和语言、各网站上下载成功的频率、部分下载失败的原因和你当时是否已登录该网站，以及其工具的配置结果。它还会发送使用情况，但只列出名称：你使用过的功能和按钮（包括命令行和 AI 智能体应用），你是否下载过视频、音频、图片或其他文件（以及这些其他文件的类型，例如 ZIP 或 PDF，但绝不包含文件名），你更改过的设置，以及 Arroxy 向你提出的请求（例如在 GitHub 上加星标或提供反馈）是否显示过、你是否同意。我们的服务器还会统计你所在的国家/地区。使用情况报告绝不包含你的链接、文件、登录信息或设置值。这些报告能显示哪些网站原本可以下载、现在却不行了，以便更快修复。在你回答之前不会发送任何内容，你也可以稍后在“下载”中回答。",
+    "reportsWhat": "Arroxy 会发送自身的版本、安装方式和时间、你的系统和语言、各网站上下载成功的频率、下载失败的原因类别和你当时是否已登录该网站，以及工具的准备情况。它还会发送使用情况，但只列出名称：你使用过的功能和按钮（包括命令行和 AI 智能体应用），你是否下载过视频、音频、图片或其他文件（以及这些其他文件的类型，例如 ZIP 或 PDF，但绝不包含文件名），你更改过的设置，以及 Arroxy 向你提出的请求（例如在 GitHub 上加星标或提供反馈）是否显示过、你是否同意。我们的服务器还会统计你所在的国家/地区。使用情况报告绝不包含你的链接、文件、登录信息或设置值。这些报告能显示哪些网站原本可以下载、现在却不行了，以便更快修复。在你回答之前不会发送任何内容，你也可以稍后在“下载”中回答。",
     "fromEarlier": "来自旧版 Arroxy",
     "reportsWait": "关于使用情况报告的提问会在“下载”中等你回答。",
     "inSettings": "你所做的选择都在“设置”中。",
@@ -486,7 +486,7 @@
     "told": {
       "better_signed_in": "{what, select, quality {登录后质量更高} original {登录后质量更高} other {登录后内容更多}}",
       "taken_as_served": "不含{kind, select, as_served {媒体} video {视频} audio {音频} picture {画面} images {图片} documents {文档} files {文件} subtitles {字幕} transcript {音频} other {{kind}}}",
-      "nothing_kept": "筛选后无可下载内容",
+      "nothing_kept": "未下载任何内容",
       "entries_wrong_kind": "略过 {count, number} 个"
     }
   },
@@ -518,7 +518,7 @@
       "channel_back": "频道，Z 到 A",
       "best": "质量最高的在前",
       "worst": "质量最低的在前",
-      "status": "按状态，有缺失的在前",
+      "status": "按状态，有文件或内容缺失的在前",
       "status_back": "按状态，已取消的在前",
       "folder": "文件夹",
       "folder_back": "文件夹，Z 到 A",
@@ -566,7 +566,7 @@
     "atSource": "{action}。",
     "notSaved": "未保存：{reason}",
     "restartHere": "请在运行 Arroxy 的电脑上，通过桌面应用重启以完成更新。",
-    "installHere": "请在运行 Arroxy 的电脑上，通过桌面应用重启以进行安装。",
+    "installHere": "要安装新版本，请在运行 Arroxy 的电脑上，通过桌面应用重启 Arroxy。",
     "notUpdated": "Arroxy 未能重启以更新：{reason}",
     "notInstalled": "Arroxy 未能重启以进行安装：{reason}",
     "revealHere": "要在文件夹中显示文件，请使用运行 Arroxy 的电脑上的桌面应用。",
@@ -849,7 +849,7 @@
     "entriesAdded": "{count, plural, other {已添加 # 个项目}}",
     "retrying": "{count, plural, other {正在重试 # 个下载任务}}",
     "folderChanged": "{count, plural, other {# 个下载将保存到 {folder}}}",
-    "listFolderChanged": "此列表现在保存到 {folder}。已开始的下载和单独设置了文件夹的下载保持原来的文件夹。",
+    "listFolderChanged": "此列表的下载现在会保存到 {folder}。已开始的下载和单独设置了文件夹的下载会保留原来的文件夹。",
     "stayed": "{count, plural, other {# 项下载在此期间有变化，因此仍留在列表中}}",
     "signedIn": "已登录 {site}",
     "profileSaved": "预设已保存",
@@ -1182,7 +1182,7 @@
     "now": "当前",
     "bytesOf": "{done}，共 {total}",
     "attempt": "第 {n} 次尝试，使用 {engine} · {signedIn, select, yes {已登录} other {未登录}} · {route, select, proxy {通过你的代理} other {直接连接}}",
-    "convertItFoot": "“转换”会直接用你已有的文件重新生成，不会下载任何内容。",
+    "convertItFoot": "转换时会用你已有的文件生成新文件，不会下载任何内容。",
     "took": {
       "seconds": "{s} 秒",
       "minutesSeconds": "{m} 分 {s} 秒",
@@ -1528,7 +1528,7 @@
     },
     "removeSitesTitleDelete": "删除 {name}？",
     "removeSitesTitleHide": "隐藏 {name}？",
-    "removeSites": "“链接的预设”将它用于 {sites}，{count, plural, other {对应的行会关闭}}。已添加的下载继续使用 {name}。如需恢复，之后可点击“撤销”。",
+    "removeSites": "“链接的预设”中，{sites} 使用此预设，{count, plural, other {对应的行会关闭}}。已添加的下载继续使用 {name}。点击“撤销”即可重新开启对应的行。",
     "devices": "{count, plural, other {# 台设备将其用于新下载}}",
     "versions": "已添加的下载会保留原有选项。",
     "action": {
@@ -1633,7 +1633,7 @@
     "closeToTrayHint": "Arroxy 会留在菜单栏或通知区域中。请在那里退出它。",
     "hotkeyHint": "在任意应用中下载已复制的链接，使用该链接对应的预设。",
     "loginOff": {
-      "system": "Arroxy 在这台 Mac 的设置中已被关闭，因此登录时不会打开。请在“系统设置 › 通用 › 登录项”中将其开启。",
+      "system": "Arroxy 在这台 Mac 的设置中已被关闭，因此登录时不会打开。请在“系统设置 › 通用 › 登录项与扩展”中将其开启。",
       "setting": "Arroxy 在这台电脑自身的启动设置中已被关闭，因此登录时不会打开。将此开关关闭再重新开启，即可恢复。"
     },
     "loginHintNoShortcut": "Arroxy 会在菜单栏或通知区域中等待。",
@@ -1744,7 +1744,7 @@
     "toolUse": "使用你的 {tool}",
     "diagnosticsHint": "版本、这台电脑、各工具及其最近的错误、你最近的下载结果，以及 Arroxy 日志末尾的内容。以上均不含标题、链接和登录信息。",
     "logs": {
-      "hint": "日志会提到网站名称，但不含标题或链接。反馈报告会附带日志末尾的内容，除非你关闭诊断信息。",
+      "hint": "日志会提到网站名称，但不含标题或链接。反馈报告会附带日志末尾的内容，除非你取消勾选“附带诊断信息”。",
       "problems": "仅显示问题"
     },
     "other": "其他",
@@ -1824,7 +1824,7 @@
     },
     "part": {
       "again": "再次添加的链接",
-      "seeding": "你的种子默认设置",
+      "seeding": "种子下载的默认设置",
       "filters": "仅限符合条件的条目",
       "inside": "文件内",
       "beside": "文件旁"
@@ -1896,6 +1896,7 @@
   "sites": {
     "forgetAll": "{count, plural, =1 {移除 # 个网站的行} other {移除全部 # 个网站的行}}",
     "forgetAllTitle": "{count, plural, =1 {要移除 # 个网站的行吗？} other {要移除全部 # 个网站的行吗？}}",
+    "forgetAllText": "{count, plural, other {{sites} 将从此列表中移除，其链接的预设改由下面的行决定。}}已添加的下载保留各自的预设。点击“撤销”即可恢复移除的行。",
     "forgotToast": "{count, plural, =1 {已移除 {sites} 的行} other {已移除 # 个网站的行}}",
     "setFor": "为网站指定预设…",
     "setTitle": "为网站指定预设",
@@ -2406,7 +2407,7 @@
       "box": "网站不提供时转换为 {makes, select, rate {{fps} 帧/秒} both {{fps} 帧/秒的 {codec}} other {{codec}}}",
       "best": "不进行任何转换。",
       "off": "{makes, select, rate {网站只有更高的帧率时，文件会保留该帧率；不进行任何转换。} other {网站没有 {codec} 时改用其他编码；不进行任何转换。}}",
-      "on": "{makes, select, rate {所有文件最终都不超过 {fps} 帧/秒：网站只有更高的帧率时，卡片会注明，Arroxy 会在下载后转换，这需要时间并会略微损失质量。} both {所有文件最终都是 {codec}，且不超过 {fps} 帧/秒：网站没有符合要求的版本时，卡片会注明，Arroxy 会在下载后转换，这需要时间并会略微损失质量。} other {所有文件最终都是 {codec}：网站没有该编码时，卡片会注明，Arroxy 会在下载后转换，这需要时间并会略微损失质量。}}",
+      "on": "{makes, select, rate {所有文件的帧率最终都不超过 {fps} 帧/秒。如果网站只提供更高帧率的版本，卡片会注明，Arroxy 会在下载后转换。转换需要时间，质量也会略有下降。} both {所有文件最终都采用 {codec} 编码，帧率不超过 {fps} 帧/秒。如果网站没有同时满足这两项要求的版本，卡片会注明，Arroxy 会在下载后转换。转换需要时间，质量也会略有下降。} other {所有文件最终都采用 {codec} 编码。如果网站没有采用这种编码的版本，卡片会注明，Arroxy 会在下载后转换。转换需要时间，质量也会略有下降。}}",
       "slow": "这次由处理器转换，所需时间可能比视频本身还长。"
     }
   },
@@ -2778,11 +2779,11 @@
     "hint": {
       "music": "例如 YouTube Music、SoundCloud 和 Bandcamp",
       "podcasts": "明确标明为播客的链接，例如 Apple Podcasts 以及 YouTube Music 上的播客",
-      "pictures": "例如链接是一张照片，而预设用于下载视频",
-      "sound": "例如链接是一个 MP3，而预设用于下载视频"
+      "pictures": "例如链接指向一张照片，而预设用于下载视频",
+      "sound": "例如链接指向一个 MP3 文件，而预设用于下载视频"
     },
     "intro": "链接使用哪个预设：由这里第一个符合的行决定。你为某个下载选择的预设优先于所有行。",
-    "introOne": "所有链接都使用同一个预设，除非它找不到可下载的内容。你的行会保留，想恢复时随时可用。",
+    "introOne": "所有链接都使用同一个预设，除非 Arroxy 用该预设找不到可下载的内容。你设置的各行都会保留，随时可以恢复使用。",
     "how": "链接如何获得预设",
     "byLink": "按链接选择",
     "oneProfile": "始终用同一个预设",
@@ -2796,7 +2797,7 @@
     "restHint": "在此设备上添加、且上方没有对应行的所有链接",
     "restHintUsual": "在此设备上添加、且上方没有对应行的所有链接。你通常选择“{profile}”。",
     "only": "如果该预设找不到可下载的内容",
-    "onlyHint": "此时，Arroxy 会下载链接中仅有的那项内容。",
+    "onlyHint": "此时，如果链接只包含一类内容，Arroxy 就下载这类内容。",
     "onlyAsks": "此时，Arroxy 会询问你使用哪个预设。",
     "files": "应用、PDF 等文件会按原样保存。",
     "everyLink": "所有链接",
@@ -2809,7 +2810,7 @@
     "backTo": "返回“{profile}”",
     "change": "更改",
     "changeFor": "更改“{line}”的预设",
-    "profileOff": "{profile}，已关闭",
+    "profileOff": "此行已关闭（{profile}）",
     "useFor": "将“{profile}”用于：",
     "thisDownload": "此下载",
     "onlyHere": "{profile}，仅用于这些下载",

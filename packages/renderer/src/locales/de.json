@@ -486,7 +486,7 @@
     "told": {
       "better_signed_in": "{what, select, quality {Mit Anmeldung besser} original {Mit Anmeldung besser} other {Mit Anmeldung mehr}}",
       "taken_as_served": "Ohne {kind, select, as_served {Medien} video {Video} audio {Audio} picture {Bild} images {Bilder} documents {Dokument} files {Datei} subtitles {Untertitel} transcript {Audio} other {{kind}}}",
-      "nothing_kept": "Alles herausgefiltert",
+      "nothing_kept": "Nichts heruntergeladen",
       "entries_wrong_kind": "{count, number} ausgelassen"
     }
   },
@@ -518,7 +518,7 @@
       "channel_back": "Kanal, Z bis A",
       "best": "Beste Qualität zuerst",
       "worst": "Niedrigste Qualität zuerst",
-      "status": "Status, mit fehlenden Dateien oder Teilen zuerst",
+      "status": "Status (zuerst Downloads mit fehlenden Dateien oder Teilen)",
       "status_back": "Status, abgebrochene zuerst",
       "folder": "Ordner",
       "folder_back": "Ordner, Z bis A",
@@ -566,7 +566,7 @@
     "atSource": "{action}.",
     "notSaved": "Nicht gespeichert: {reason}",
     "restartHere": "Starten Sie für das Update die Desktop-App auf dem Computer neu, auf dem Arroxy läuft.",
-    "installHere": "Starten Sie zum Installieren die Desktop-App auf dem Computer neu, auf dem Arroxy läuft.",
+    "installHere": "Um die neue Version zu installieren, starten Sie Arroxy in der Desktop-App neu, und zwar auf dem Computer, auf dem Arroxy läuft.",
     "notUpdated": "Arroxy wurde für das Update nicht neu gestartet: {reason}",
     "notInstalled": "Arroxy wurde für die Installation nicht neu gestartet: {reason}",
     "revealHere": "Dateien lassen sich nur in der Desktop-App auf dem Computer öffnen, auf dem Arroxy läuft.",
@@ -1182,7 +1182,7 @@
     "now": "Jetzt",
     "bytesOf": "{done} von {total}",
     "attempt": "Versuch {n}, mit {engine} · {signedIn, select, yes {angemeldet} other {nicht angemeldet}} · {route, select, proxy {über Ihren Proxy} other {direkte Verbindung}}",
-    "convertItFoot": "„Konvertieren“ erstellt die Datei aus der vorhandenen erneut, ohne etwas herunterzuladen.",
+    "convertItFoot": "Beim Konvertieren entsteht aus der vorhandenen Datei eine neue, ohne dass etwas heruntergeladen wird.",
     "took": {
       "seconds": "{s} s",
       "minutesSeconds": "{m} min {s} s",
@@ -1633,7 +1633,7 @@
     "closeToTrayHint": "Arroxy bleibt in der Menüleiste oder im Infobereich. Beenden Sie es dort.",
     "hotkeyHint": "Lädt den kopierten Link aus jeder App mit dem Profil herunter, das für diesen Link gilt.",
     "loginOff": {
-      "system": "Arroxy ist in den Einstellungen dieses Mac deaktiviert und wird daher bei der Anmeldung nicht geöffnet. Aktivieren Sie es in den Systemeinstellungen unter „Allgemein“ › „Anmeldeobjekte“.",
+      "system": "Arroxy ist in den Einstellungen dieses Mac deaktiviert und wird daher bei der Anmeldung nicht geöffnet. Aktivieren Sie es in den Systemeinstellungen unter „Allgemein“ › „Anmeldeobjekte & Erweiterungen“.",
       "setting": "Arroxy ist in den Autostart-Einstellungen dieses Computers deaktiviert und wird daher bei der Anmeldung nicht geöffnet. Schalten Sie diese Option aus und wieder ein, um das zu ändern."
     },
     "loginHintNoShortcut": "Arroxy wartet in der Menüleiste oder im Infobereich.",
@@ -1744,7 +1744,7 @@
     "toolUse": "Ihr {tool} verwenden",
     "diagnosticsHint": "Versionen, dieser Computer, die Tools, ihre letzten Fehler, wie Ihre letzten Downloads verlaufen sind und die letzten Zeilen von Arroxys Protokoll – ohne Titel, Links oder Anmeldungen.",
     "logs": {
-      "hint": "Das Protokoll nennt Websites, aber keine Titel oder Links. Ein Feedback-Bericht enthält die letzten Zeilen, sofern Sie die Diagnosedaten nicht ausschalten.",
+      "hint": "Das Protokoll nennt Websites, aber keine Titel oder Links. Ein Feedback-Bericht enthält die letzten Zeilen, sofern Sie „Diagnosedaten mitsenden“ nicht ausschalten.",
       "problems": "Nur Probleme"
     },
     "other": "Sonstiges",
@@ -1774,7 +1774,7 @@
       "left": "Links",
       "position": "Position",
       "beside": "Neben der Website",
-      "over": "Über der Website"
+      "over": "Über die Website gelegt"
     },
     "gentleCustom": "Benutzerdefiniert: {factor}-mal langsamer",
     "desktopOnlyComputer": "Der Start bei der Anmeldung, der Infobereich, Benachrichtigungen, das Download-Tastenkürzel, kopierte Links und die Befehlszeile gehören zur Desktop-App.",
@@ -1831,7 +1831,7 @@
     },
     "about": "Über Arroxy",
     "otherFiles": "Dateien, die keine Medien sind",
-    "elsewhere": "Sie suchen die Qualitätsoptionen? Siehe",
+    "elsewhere": "Die Qualitätsoptionen finden Sie hier:",
     "also": {
       "theme": "dunkelmodus dunkel hell dark mode nachtmodus tag",
       "lightTheme": "theme design farbschema skin stil aussehen hintergrund",
@@ -1896,6 +1896,7 @@
   "sites": {
     "forgetAll": "{count, plural, one {Zeile für # Website entfernen} other {Alle # entfernen}}",
     "forgetAllTitle": "{count, plural, one {Zeile für # Website entfernen?} other {Zeilen für alle # Websites entfernen?}}",
+    "forgetAllText": "{count, plural, one {{sites} wird aus dieser Liste entfernt. Für Links dieser Website gelten dann die Profile aus den Zeilen unter den Website-Einträgen.} other {{sites} werden aus dieser Liste entfernt. Für Links dieser Websites gelten dann die Profile aus den Zeilen unter den Website-Einträgen.}} Bereits hinzugefügte Downloads behalten ihre Profile. „Rückgängig machen“ stellt {count, plural, one {die Zeile} other {die Zeilen}} wieder her.",
     "forgotToast": "{count, plural, one {Zeile für {sites} entfernt} other {Zeilen für # Websites entfernt}}",
     "setFor": "Einer Website ein Profil zuweisen…",
     "setTitle": "Einer Website ein Profil zuweisen",
@@ -2406,7 +2407,7 @@
       "box": "{makes, select, rate {Auf {fps} fps} both {In {codec} mit {fps} fps} other {In {codec}}} konvertieren, wenn die Website es nicht anbietet",
       "best": "Es wird nichts konvertiert.",
       "off": "{makes, select, rate {Wo die Website nur eine höhere Bildrate anbietet, behält die Datei diese; nichts wird konvertiert.} other {Wo die Website kein {codec} anbietet, wird ein anderer Codec genommen; nichts wird konvertiert.}}",
-      "on": "{makes, select, rate {Jede Datei hat am Ende höchstens {fps} fps: Wo die Website nur eine höhere Bildrate anbietet, weist die Karte darauf hin, und Arroxy konvertiert nach dem Download – das dauert und kostet etwas Qualität.} both {Jede Datei liegt am Ende in {codec} mit höchstens {fps} fps vor: Wo die Website das nicht anbietet, weist die Karte darauf hin, und Arroxy konvertiert nach dem Download – das dauert und kostet etwas Qualität.} other {Jede Datei liegt am Ende in {codec} vor: Wo die Website es nicht anbietet, weist die Karte darauf hin, und Arroxy konvertiert nach dem Download – das dauert und kostet etwas Qualität.}}",
+      "on": "{makes, select, rate {Jede Datei hat am Ende höchstens {fps} fps: Wo die Website nur eine höhere Bildrate anbietet, weist die Karte darauf hin, und Arroxy konvertiert nach dem Download – das dauert und kostet etwas Qualität.} both {Jede Datei liegt am Ende in {codec} mit höchstens {fps} fps vor: Wo die Website keine solche Datei anbietet, weist die Karte darauf hin, und Arroxy konvertiert nach dem Download – das dauert und kostet etwas Qualität.} other {Jede Datei liegt am Ende in {codec} vor: Wo die Website keine solche Datei anbietet, weist die Karte darauf hin, und Arroxy konvertiert nach dem Download – das dauert und kostet etwas Qualität.}}",
       "slow": "Hier konvertiert der Prozessor, was länger dauern kann als das Video selbst."
     }
   },

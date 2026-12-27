@@ -26,7 +26,7 @@
       "start-and-limit": "Dalla freccia accanto a Scarica, imposta un orario di inizio, ad esempio stanotte alle 2:00, o un limite di velocità solo per quel download. Il limite si può cambiare anche durante il download.",
       "sleep-when-done_lead": "Sospendi il computer al termine.",
       "sleep-when-done": "Attiva questa opzione nel menu di Download e il computer va in sospensione quando i download sono finiti. Hai un minuto per annullare la sospensione.",
-      "reset-arroxy": "“Reimposta Arroxy”, in Impostazioni › Informazioni e privacy, cancella ciò che selezioni: le impostazioni, i tuoi profili personali, gli accessi o l'elenco dei download. I file scaricati restano, e Arroxy continua a sapere quali hai.",
+      "reset-arroxy": "“Reimposta Arroxy”, in Impostazioni › Informazioni e privacy, cancella ciò che selezioni: “Impostazioni e opzioni predefinite”, “I miei profili”, “Accessi” o “Elenco dei download”. I file scaricati restano, e Arroxy continua a sapere quali hai.",
       "sign-in-once": "Quando un sito per cui Arroxy non ha un supporto specifico rifiuta i tuoi download e lì hai già effettuato l'accesso, ora Arroxy prova a scaricarne uno usando il tuo accesso, a meno che tu non abbia scelto Non accedere mai.",
       "app-menu": "Su Linux, l'AppImage ora aggiunge Arroxy al menu delle app, così le sue notifiche mostrano il suo nome e la sua icona. Per disattivare questa funzione, usa Mostra Arroxy nel menu delle app, in Impostazioni.",
       "ask-marks": "I report di utilizzo ora possono indicare anche, riportando solo i nomi, se sono comparse richieste di Arroxy, ad esempio di dare una stella su GitHub o di lasciare un feedback, e se hai risposto di sì. Puoi disattivarli in Impostazioni."
@@ -101,7 +101,7 @@
       "one-plan-at-a-time": "Se incolli mille o più link e li lasci in attesa, Arroxy non si chiude più dopo qualche minuto."
     },
     "v1_3_0": {
-      "change-folder-of-several": "I download non ancora iniciati possono andare insieme in un'altra cartella: selezionali, o apri il menu di una playlist, e scegli “Cambia cartella…”.",
+      "change-folder-of-several": "I download non ancora iniziati possono andare insieme in un'altra cartella: selezionali, o apri il menu di una playlist, e scegli “Cambia cartella…”.",
       "drive-error": "Quando un'unità segnala errori durante un download, ora Arroxy te lo dice invece di dare la colpa al sito. Fa altri tentativi per qualche minuto, poi ferma quel download e ti propone “Riprova” e “Scegli una cartella”.",
       "explore-downloads_lead": "I download accanto al sito.",
       "explore-downloads": "In Esplora, i tuoi download ora compaiono in un pannello accanto al sito, così vedi cosa aggiungi senza lasciarlo. In Impostazioni puoi spostare il pannello a sinistra o sovrapporlo al sito.",
@@ -128,7 +128,7 @@
       "profiles-for-links_lead": "Il profilo giusto per ogni link.",
       "profiles-for-links": "Arroxy può scegliere il profilo in base al link: musica e podcast vengono scaricati come audio, le foto come immagini, e qualsiasi sito può avere un profilo tutto suo. Dopo un aggiornamento, i tuoi link mantengono i profili che hanno finché non attivi questa funzione, in Download o in Impostazioni › Profili per i link, dove puoi anche cambiarli uno per uno.",
       "settings-pages_lead": "Impostazioni in pagine brevi.",
-      "settings-pages": "Ogni pagina di Impostazioni ora risponde a una sola domanda, e le opzioni che fissi hanno una pagina tutta loro. La ricerca guarda in tutte le pagine: digita vpn per trovare il proxy, o il nome di un'opzione per raggiungerla subito.",
+      "settings-pages": "Ogni pagina di Impostazioni ora risponde a una sola domanda, e le opzioni che fissi hanno una pagina tutta loro. La ricerca copre tutte le pagine: digita vpn per trovare il proxy, o il nome di un'opzione per raggiungerla subito.",
       "subtitles-show-at-start": "I sottotitoli dentro un video compaiono all'avvio, anche nei file Matroska e WebM, dove i lettori li tenevano nascosti finché non li sceglievi.",
       "subtitles-where": "“Dove vanno i sottotitoli” ora è un'unica scelta: in file separati, nel video o in entrambi i modi. Sostituisce due interruttori, e ciò che avevi impostato resta. Per i sottotitoli nel video, “Riproduci con i sottotitoli attivi” decide se si vedono fin dall'inizio.",
       "surround-gives-way": "Quando l'audio surround di un video non si può scaricare, ora Arroxy scarica quello stereo e te lo dice, invece di far fallire tutto il download.",
@@ -139,7 +139,7 @@
       "waiting-links": "Un link in attesa mostra nella sua riga cosa fare, ad esempio “Accedi” o “Riprova ora”, e “Vedi perché” te ne dice il motivo.",
       "whole-file-to-another-folder": "Se un download completato non si può salvare perché l'unità è piena o la cartella è di sola lettura e scegli un'altra cartella, i file scaricati ora vengono spostati lì, anche su un'altra unità, invece di essere eliminati e scaricati di nuovo.",
       "proxy-offer_lead": "Un sito non è raggiungibile? Usa il proxy che hai già attivo.",
-      "proxy-offer": "Quando un sito non risponde e sul tuo computer è in esecuzione un'app proxy, Arroxy te la propone nel download. Con un clic il sito viene provato tramite quel proxy, e Arroxy passa al proxy solo se il sito risponde.",
+      "proxy-offer": "Quando un sito non risponde e sul tuo computer è in esecuzione un'app proxy, Arroxy ti propone di usarla per il download. Con un clic, Arroxy prova a raggiungere il sito tramite quel proxy e lo usa per il download solo se il sito risponde.",
       "agents-ask-before-proxy": "Un agente IA ti chiede conferma prima di cambiare il modo in cui Arroxy si connette, ad esempio tramite un proxy."
     },
     "v1_3_1": {

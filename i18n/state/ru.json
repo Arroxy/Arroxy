@@ -1025,7 +1025,7 @@
         "description": "описание"
       },
       "review": "ok",
-      "back": "The option “{choice}” was not changed for the already delivered download (subtitles, thumbnail, description, info file, transcript, lyrics, list's own files, playlist file, output “{output}”)"
+      "back": "The change of the setting “{choice}” was not applied to {the already downloaded file / the already saved subtitles / thumbnail / description / information file / transcript / song text / files of the list itself / playlist file / output file “{output}”}."
     },
     "notice.unmanaged": {
       "hash": "c6681573856e46ef",
@@ -1080,7 +1080,7 @@
         "usage reports": "отчёты об использовании"
       },
       "review": "ok",
-      "back": "Allow anonymous usage reporting? Arroxy sends version, system and language, installation details, download outcomes by site, failures and sign-in status, and tool setup results. It sends names of features and buttons used, including CLI and AI agent apps, which settings you changed, whether you down"
+      "back": "Permit anonymous usage reports? Arroxy sends its own version, information on how and when it was installed, your system and language, and data on how the preparation of its tools went. For each site Arroxy reports how often downloads succeeded, why some did not, and whether you were logged in. Infor"
     },
     "notice.feedback_ask": {
       "hash": "4e3b3da2d51f69da",
@@ -1112,7 +1112,7 @@
         "usage reports": "отчёты об использовании"
       },
       "review": "ok",
-      "back": "Anonymous reporting is enabled. Arroxy sends version, system and language, installation data, per-site download and login information and tool setup results. It sends names of the functions and controls used, changed settings, whether you saved videos, sound, images or other files (types of those ot"
+      "back": "Anonymous usage reports are switched on. Arroxy sends its own version, information on how and when it was installed, your system and language, and data on how the preparation of its tools went. For each site Arroxy reports how often downloads succeeded, why some did not, and whether you were logged "
     },
     "notice.profile_removed_active": {
       "hash": "16822590e67f945d",
@@ -1342,16 +1342,16 @@
       "back": "The proxy {address} isn't responding / Your proxy isn't responding"
     },
     "hold.sign_in": {
-      "hash": "055d2d850870927f",
-      "meaning": "f065580aa4bb882e",
+      "hash": "034e353e5d8c16a4",
+      "meaning": "d309ea50b61da423",
       "terms": {
         "sign-in": "вход",
         "link": "ссылка",
-        "browser": "браузер",
-        "account": "аккаунт"
+        "account": "аккаунт",
+        "Explore": "Обзор"
       },
       "review": "ok",
-      "back": "Waiting for a sign-in on {site}; age: Age restriction: sign in on {site}; members: For sponsors (channel members) only: sign in; premium: Only with Premium: sign in; private: Closed access: sign in; link refused: The site {site} rejected this link; expired: Waiting for a new sign-in; refused: Waitin"
+      "back": "Awaiting a login to {site} (sign_in, unknown, connection, chosen, own_list, other). Age restriction: log in to {site}. For sponsors (paying members) only: log in to {site}. Only with Premium: log in to {site}. Closed access: log in to {site}. The site {site} rejected this link (both link branches). "
     },
     "hold.account_check": {
       "hash": "e4109a3ddcf9227c",
@@ -7600,11 +7600,11 @@
         "command line": "командная строка"
       },
       "review": "ok",
-      "back": "Arroxy sends version, system and language, install information, per-site download outcomes and sign-in status, and tool setup results. It also reports only names of actions, changed settings, whether you downloaded videos, audio, images or other files (types of those other files, e.g. ZIP or PDF, ne"
+      "back": "Arroxy sends its own version, information on how and when it was installed, your system and language, and data on how the preparation of its tools went. For each site Arroxy reports how often downloads succeeded, why some did not, and whether you were logged in. Information on use is limited to name"
     },
     "setting.usage_reportsUnanswered": {
-      "hash": "e862d968d5825539",
-      "meaning": "d56b792918aa917a",
+      "hash": "26803d55951c81e4",
+      "meaning": "854e5d14d8ac057e",
       "terms": {
         "download": "загрузка",
         "sign-in": "вход",
@@ -7618,7 +7618,7 @@
         "command line": "командная строка"
       },
       "review": "ok",
-      "back": "There is no answer yet, so nothing is sent. If allowed, Arroxy will send version, OS and language, install and per-site download and login data, tool setup and usage information: action names, changed settings, whether you downloaded video, audio, images or other files (types of those other files, e"
+      "back": "There is no answer so far, therefore nothing is being sent. If you agree, Arroxy will send its own version, information on how and when it was installed, your system and language, and data on how the preparation of its tools went. For each site Arroxy reports how often downloads succeeded, why some "
     },
     "setting.incoming_port": {
       "hash": "a4bc6e17cb7e7d2f",
@@ -7626,14 +7626,15 @@
       "meaning": "093313011c4e377a"
     },
     "setting.cookies_fileHint": {
-      "hash": "3a8bd9fb07fa335a",
-      "meaning": "5bb19fbf2db9176f",
+      "hash": "73ca45054f16aa69",
+      "meaning": "a4e2257befc280fb",
       "terms": {
+        "sign-in": "вход",
         "browser": "браузер",
         "Explore": "Обзор"
       },
       "review": "ok",
-      "back": "Is exported from a browser. Is used for the sites it is assigned to and, if the “Explore” section has no valid sign-in, also for the sites where “Any working source” is chosen."
+      "back": "It is exported from a browser. It is used for sites that have this file chosen as their login source, and also for sites where “Any source that works” is chosen, if the “Explore” section has no valid login to them."
     },
     "setting.browserHint": {
       "hash": "152923c6cde51871",
@@ -10343,8 +10344,8 @@
       "back": "The site {site} shows this only to the channel's sponsors (paying members), and your account isn't among them. Become a sponsor of the channel and press “Retry”. Or sign in with a sponsor's account, and the download will continue by itself."
     },
     "hold_help.sign_in.user_agent": {
-      "hash": "ce03cc5d1f92e2a7",
-      "meaning": "e71a32a98667d68b",
+      "hash": "0c4647adcd1c74b0",
+      "meaning": "42fbc966e31a3be1",
       "terms": {
         "download": "загрузка",
         "sign-in": "вход",
@@ -10352,7 +10353,7 @@
         "Explore": "Обзор"
       },
       "review": "ok",
-      "back": "{site} accepts a sign-in only from a browser it knows. Sign in through Explore and the download continues by itself."
+      "back": "The site {site} takes only a login done in Arroxy's built-in browser. Log in via “Explore”, and the download will continue on its own."
     },
     "trouble.after_trial": {
       "hash": "d34850a0e0bce88c",
@@ -10838,10 +10839,10 @@
       "back": "Repackaging into a container that would require re-encoding or discarding one of its streams"
     },
     "cli.tree.remakeAsk": {
-      "hash": "cf1e39731eef2ab8",
-      "meaning": "3dbaf96c6dd1593c",
+      "hash": "7d9931d55307ef23",
+      "meaning": "6baddecc13082c87",
       "review": "ok",
-      "back": "The action {label} will create this file anew and send the old one to the trash. Continue?"
+      "back": "{label}: a new version of the file will be created, and the old one will go to the trash. Continue?"
     },
     "cli.tree.remakeNotBuilt": {
       "hash": "adfdf0333a41ecae",
@@ -12600,7 +12601,7 @@
         "usage reports": "отчёты об использовании"
       },
       "review": "ok",
-      "back": "Usage reports include more information now. Keep allowing them? Arroxy sends version, system, language, installation and site download data, sign-in status and tool setup results. It sends names of actions, changed settings, whether you downloaded video, audio, pictures or other files (types of thos"
+      "back": "The usage reports now contain more information. Go on permitting them? Arroxy sends its own version, information on how and when it was installed, your system and language, and data on how the preparation of its tools went. For each site Arroxy reports how often downloads succeeded, why some did not"
     },
     "cli.follow.reportsNotice": {
       "hash": "930e282a9340443b",
@@ -15183,13 +15184,13 @@
       "back": "The surround sound couldn't be downloaded, so there is stereo sound here"
     },
     "notice.tool_no_room": {
-      "hash": "f0e790b118227383",
-      "meaning": "0ec17139b331c73f",
+      "hash": "8d41fa47eda13e66",
+      "meaning": "b1590db1b63ad050",
       "terms": {
         "drive": "диск"
       },
       "review": "ok",
-      "back": "{tool} can't be installed or updated: the drive that {path} is on is full. Free up about {missing}, and Arroxy will do it itself."
+      "back": "Unable to install or update {tool}: the disk where {path} is located is full. Free around {missing}, and Arroxy will itself try again."
     },
     "action.change_folder": {
       "hash": "a1f612926492ab1b",
@@ -15407,7 +15408,7 @@
         "download": "загрузка"
       },
       "review": "ok",
-      "back": "Arroxy will itself check again and again, and will download this when it comes out."
+      "back": "Arroxy will keep checking the site itself and will download the material as soon as it appears."
     },
     "hold_help.route_down": {
       "hash": "1ea43b01ec88b58a",
@@ -15437,7 +15438,7 @@
         "recording": "запись"
       },
       "review": "ok",
-      "back": "The broadcast has ended, and the site may need several hours to prepare the recording. Arroxy will itself check again and will download the recording when it appears."
+      "back": "The broadcast is over, and the site may need several hours to prepare the recording. Arroxy will itself keep checking the site and will download the recording when it appears."
     },
     "hold_help.proxy_refused.wrong": {
       "hash": "6ac871cdec649f3b",
@@ -15447,7 +15448,7 @@
         "proxy": "прокси"
       },
       "review": "ok",
-      "back": "Correct the name and password in the proxy address in Arroxy's Settings section, and the downloads will continue."
+      "back": "Fix the user name and password in the proxy address in Arroxy's “Settings” section, and the downloads will continue."
     },
     "hold_help.proxy_refused.missing": {
       "hash": "e7a555916a8d3a7f",
@@ -15456,7 +15457,7 @@
         "proxy": "прокси"
       },
       "review": "ok",
-      "back": "In the proxy address in Arroxy's Settings section, add name:password@ right before {address}."
+      "back": "In the proxy address in Arroxy's “Settings” section, add login:password@ directly in front of {address}."
     },
     "hold_help.proxy_refused.computer_wrong": {
       "hash": "1a28a3676b27870a",
@@ -15466,7 +15467,7 @@
         "computer": "компьютер"
       },
       "review": "ok",
-      "back": "The name and password are taken from the proxy settings on this computer. In Arroxy's Settings section choose “Through a proxy” and enter the address with the right name and password, for example socks5:// or http://name:password@{address}."
+      "back": "The user name and password are taken from the proxy settings on this computer. In Arroxy's “Settings” section choose “Through a proxy” and enter the address with the correct user name and password, for example {socks5:// or http://}login:password@{address}."
     },
     "hold_help.proxy_refused.computer_missing": {
       "hash": "627ddfb9936567f3",
@@ -15476,7 +15477,7 @@
         "computer": "компьютер"
       },
       "review": "ok",
-      "back": "Arroxy can't read the name and password that this computer uses. In Arroxy's Settings section choose “Through a proxy” and enter the address together with them, for example socks5:// or http://name:password@{address}."
+      "back": "Arroxy is unable to read the user name and password that this computer uses. In Arroxy's “Settings” section choose “Through a proxy” and enter the address together with them, for example {socks5:// or http://}login:password@{address}."
     },
     "hold_help.proxy_found.site": {
       "hash": "5ec5ef56dc7cc064",
@@ -15780,10 +15781,10 @@
       "back": "subtitles are too large to read"
     },
     "value.TranscriptMissing.failed": {
-      "hash": "e4f24a9b1040e86b",
-      "meaning": "7a3563a53cb73dd7",
+      "hash": "f1c8811ea9b1a358",
+      "meaning": "524b825b92dc6ff0",
       "review": "ok",
-      "back": "couldn't fetch the subtitles"
+      "back": "failed to get the subtitles from the site"
     },
     "choice.subtitles.languages.spoken": {
       "hash": "8fb0dd3161220af7",
@@ -15873,8 +15874,8 @@
       "back": "nobody speaks there"
     },
     "cli.report.updatePortable": {
-      "hash": "e8edacc4f7930a0b",
-      "meaning": "c50d114c2a53637a",
+      "hash": "6a5aabc5415beb32",
+      "meaning": "d89259698fd34b5d",
       "terms": {
         "download": "загрузка",
         "folder": "папка",
@@ -15882,7 +15883,7 @@
         "computer": "компьютер"
       },
       "review": "ok",
-      "back": "downloading: version {version} is being downloaded. ready: version {version} has been downloaded; to install it, restart Arroxy in its window. saved: Arroxy {version} is in the Downloads folder on the computer where Arroxy runs; open the new file there, then delete the old one. other: (unless intro "
+      "back": "Downloading: version {version} is being downloaded. Ready: the installer of version {version} has been downloaded; to install that version, restart Arroxy from its own window. Saved: Arroxy {version} is in the “Downloads” folder on the computer where Arroxy is running; open the new file there, then "
     }
   },
   "renderer": {
@@ -16998,7 +16999,7 @@
         "Downloads": "Загрузки"
       },
       "review": "ok",
-      "back": "Arroxy sends version, system and language, install information, per-site success, failure and sign-ins and tool setup. It reports usage by names only: features and buttons, including CLI and agent apps, changed settings, whether you downloaded video, audio, images or other files (the type of those o"
+      "back": "Arroxy sends its own version, information on how and when it was installed, your system and language, and data on how the preparation of its tools went. For each site Arroxy reports how often downloads succeeded, why some did not, and whether you were logged in. Information on use is limited to name"
     },
     "firstStart.fromEarlier": {
       "hash": "9b158df26fb73734",
@@ -19765,13 +19766,10 @@
       "meaning": "29cbe38dbca5cf57"
     },
     "details.convertItFoot": {
-      "hash": "8dab17643630a391",
-      "meaning": "97763474b529e9b4",
-      "terms": {
-        "convert": "конвертировать"
-      },
+      "hash": "93c0871aac89c0a7",
+      "meaning": "5f3c32bc30f9b942",
       "review": "ok",
-      "back": "“Convert” creates the file anew from what you already have, downloading nothing."
+      "back": "Conversion creates a new file out of what you already have, downloading nothing."
     },
     "details.took.seconds": {
       "hash": "c6b53a7f3c005566",
@@ -21491,7 +21489,7 @@
         "link": "ссылка"
       },
       "review": "ok",
-      "back": "In the list “Profiles for links” it's used by: {sites}. This line / These lines will be switched off. Downloads already added will keep the profile {name}. Then an “Undo” button will appear, which will bring this line / these lines back."
+      "back": "In the list “Profiles for links” it is used by: {sites}. {This row / These rows} will be switched off. Downloads already added will keep the profile {name}. After that an “Undo” button will appear, which will switch {it / them} on again."
     },
     "profiles.devices": {
       "hash": "5552147cbf23e7be",
@@ -22464,15 +22462,16 @@
       "back": "Take away the site's line? / Take away the lines of all the sites (21, 3, 5)?"
     },
     "sites.forgetAllText": {
-      "hash": "f8a108ed891ba588",
-      "meaning": "1fc65f4c720c3545",
+      "hash": "ac1587f763040476",
+      "meaning": "e85a20c364e10fe2",
       "terms": {
         "download": "загрузка",
         "profile": "профиль",
+        "list": "список",
         "link": "ссылка"
       },
       "review": "ok",
-      "back": "{sites}: the line of this site / the lines of these sites will be removed, and the lines below will apply to its / their links. Downloads already added will keep their profiles. Then an “Undo” button will appear, which will bring the lines back."
+      "back": "{sites}: {the row of this site / the rows of these sites} will be taken off the list, and {its / their} links will receive {a profile / profiles} from the rows below. Downloads already added will keep their profiles. After that an “Undo” button will appear, which will bring back {this row / these ro"
     },
     "sites.forgotToast": {
       "hash": "d566b6743bef2d30",
@@ -24519,16 +24518,15 @@
       "back": "If the site has only a higher frame rate, the file keeps it; nothing is converted. / If the site has no {codec}, another codec is taken; nothing is converted."
     },
     "picker.convert.on": {
-      "hash": "bc70feee712a5ff6",
-      "meaning": "9f3e8e9ee4de74b9",
+      "hash": "b0ded5ecccb90473",
+      "meaning": "a9155ef186267f47",
       "terms": {
         "download": "загрузка",
         "quality": "качество",
         "convert": "конвертировать"
       },
       "review": "ok",
-      "back": "rate: All files will have no more than {fps} frames/s: if the site has only a higher frame rate, the card will say so, and Arroxy will convert the file after the download, which takes time and lowers quality a little. both: All files will be in {codec} and no more than {fps} frames/s: if the site ha",
-      "polished": true
+      "back": "Rate: all files will have at most {fps} frames/s; if the site offers only files with a higher frame rate, the card will state it, and Arroxy will convert the file after downloading; that will take time and lower the quality a little. Both: all files will have the codec {codec} and a rate no higher t"
     },
     "codec.av1": {
       "hash": "725ff8d0e9c95b9c",
@@ -30995,7 +30993,7 @@
         "link": "ссылка"
       },
       "review": "ok",
-      "back": "All links get this profile, including music and podcasts."
+      "back": "All links receive this profile, including links to music and podcasts."
     },
     "firstStart.byLink": {
       "hash": "3070cd202c42bfbb",
@@ -31405,7 +31403,7 @@
         "link": "ссылка"
       },
       "review": "ok",
-      "back": "Sites are named in the log, but there are no titles or links. The last lines of the log are sent together with feedback, unless you turn off the diagnostic data."
+      "back": "The log gives the sites, but has no titles and no links. The last lines of the log are sent along with feedback, unless the option “Attach diagnostic data” is switched off."
     },
     "settings.logs.problems": {
       "hash": "1cbec3ad2abbb139",
@@ -32357,7 +32355,7 @@
         "link": "ссылка"
       },
       "review": "ok",
-      "back": "Used for all links / Used for everything except: {lines}"
+      "back": "None: used for all links. One: used for all links; exception: {lines}. More: used for all links; exceptions: {lines}."
     },
     "links.offerText": {
       "hash": "9d6147ba8d39cb3e",
@@ -32742,7 +32740,7 @@
       "hash": "a9167a8c335d1d35",
       "meaning": "ba96525853d123f1",
       "review": "ok",
-      "back": "Editing with words"
+      "back": "Editing on request"
     },
     "coming.editByAsking.heading": {
       "hash": "ce8153228674daac",
@@ -32817,11 +32815,10 @@
       "back": "Without {media / video / sound / image / images / documents / files / subtitles / sound}"
     },
     "table.told.nothing_kept": {
-      "hash": "ee37c1e4f75c1f27",
-      "meaning": "5c8187c16849f4d6",
+      "hash": "38224fc4a00cc7f6",
+      "meaning": "1f2db528415bfc86",
       "review": "ok",
-      "back": "The filters sifted out everything",
-      "polished": true
+      "back": "Nothing was downloaded"
     },
     "table.told.entries_wrong_kind": {
       "hash": "584dd8fce331147b",
@@ -32866,7 +32863,7 @@
         "folder": "папка"
       },
       "review": "ok",
-      "back": "This list is now saved in {folder}. For downloads already begun and downloads with a folder of their own, the folder doesn't change."
+      "back": "Downloads from this list are now saved to {folder}. Those already begun, and those for which a folder of their own was chosen, are saved to the same place as before."
     },
     "toast.remakeOffered": {
       "hash": "0181ffaff1d27d10",
@@ -32983,7 +32980,7 @@
         "quality": "качество"
       },
       "review": "ok",
-      "back": "Low quality first"
+      "back": "The worst quality first"
     },
     "choices.rowHint.embed.showSubtitles": {
       "hash": "95d115481b1d0a60",
@@ -33185,10 +33182,13 @@
       "back": "How far the download has got"
     },
     "done.sort.status": {
-      "hash": "83fb19a14c6a3910",
-      "meaning": "5423551e4171e3a1",
+      "hash": "d269db19f8f72b25",
+      "meaning": "fca8e19428f8e24b",
+      "terms": {
+        "download": "загрузка"
+      },
       "review": "ok",
-      "back": "By status, those with missing files or parts first"
+      "back": "By status, at the start the downloads with absent files or parts"
     },
     "done.sort.status_back": {
       "hash": "8479436c8e119190",
@@ -33239,14 +33239,14 @@
       "back": "The list is still loading: {read} out of {count} unfinished"
     },
     "action.installHere": {
-      "hash": "7d79bd71fd724ca3",
-      "meaning": "8b6455ca66f5cce9",
+      "hash": "c2f54eccfe3e68ab",
+      "meaning": "c8d7fb1482a839a6",
       "terms": {
         "desktop app": "настольное приложение",
         "computer": "компьютер"
       },
       "review": "ok",
-      "back": "To install, restart the desktop app on the machine running Arroxy."
+      "back": "To install the new version, restart the Arroxy desktop app on the computer where it is running."
     },
     "action.notInstalled": {
       "hash": "2b8b8a41209ae752",
@@ -33447,12 +33447,6 @@
       "review": "ok",
       "back": "Text with timestamps"
     },
-    "details.transcript.format.markdown": {
-      "hash": "6b90e701b6684225",
-      "meaning": "421e215a9abeac21",
-      "review": "ok",
-      "back": "Markdown-formatted text"
-    },
     "details.transcript.saved": {
       "hash": "12eb7d1585d9c4ec",
       "meaning": "4106e3111e1a647c",
@@ -33460,7 +33454,7 @@
       "back": "Saved under the name {name}"
     },
     "details.transcript.found": {
-      "hash": "bd4d8e41ada56302",
+      "hash": "cc960cd27c7d6a9f",
       "meaning": "2d7e7f683ec61900",
       "review": "ok",
       "back": "{count} paragraphs across the applicable forms; click it for exactly one or pick any for the other counts to see it in context in the full text."
@@ -33478,14 +33472,14 @@
       "back": "View in the full text"
     },
     "settings.loginOff.system": {
-      "hash": "e23e46135c91e441",
-      "meaning": "63dcf800e420b26d",
+      "hash": "dcf516828d3656b9",
+      "meaning": "bfc479f80c391126",
       "terms": {
         "item": "элемент",
         "login": "вход в систему"
       },
       "review": "ok",
-      "back": "Arroxy is disabled in this Mac's settings, so it won't launch when you log in. Enable it in System Settings under General, Login Items."
+      "back": "Arroxy is turned off in the settings of this Mac, so it does not open when you log in to the system. Turn it on in the System Settings app: “General”, “Login Items & Extensions”."
     },
     "settings.loginOff.setting": {
       "hash": "f8bf0e203ff456be",
@@ -34296,7 +34290,7 @@
         "Settings": "Настройки"
       },
       "review": "ok",
-      "back": "“Reset Arroxy” in the section Settings › About the app and privacy clears what you mark: settings, your own profiles, sign-ins or the list of downloads. Downloaded files will remain, and Arroxy will still know which ones you already have."
+      "back": "“Reset Arroxy” in the section “Settings › About the app and privacy” clears whatever you mark: “Settings and default values”, “My own profiles”, “Sign-ins” or “Downloads list”. Files already downloaded will remain, and Arroxy will as before know which ones you already have."
     },
     "notes.v1_2_0.sign-in-once": {
       "hash": "b8d745c5c0bfd9e3",
@@ -34472,7 +34466,7 @@
       "back": "Images from Facebook."
     },
     "notes.v1_3_0.facebook-pictures": {
-      "hash": "96aba44ea5545683",
+      "hash": "2cf94161834820d6",
       "meaning": "ab16d6e44efb1329",
       "terms": {
         "download": "загрузка",
@@ -34557,7 +34551,7 @@
       "back": "When you choose what to download from a playlist, channel or other list, next to the “Download” button it now says in what quality and format each video will be, for example “up to 1080p, MP4”."
     },
     "notes.v1_3_0.login-agent": {
-      "hash": "1740c46b3fc15b6c",
+      "hash": "39e0bd0776f168b1",
       "meaning": "ab649c3d2254f81e",
       "terms": {
         "login": "вход в систему"
@@ -34653,7 +34647,7 @@
       "back": "A fitting profile for each link."
     },
     "notes.v1_3_0.profiles-for-links": {
-      "hash": "7df9d60d29cf5341",
+      "hash": "ba403ad91d198c54",
       "meaning": "37aac00e71b0bca4",
       "terms": {
         "download": "загрузка",
@@ -34736,7 +34730,7 @@
       "back": "Usage reports can now also tell whether you downloaded video, sound, images or other files, why some downloads failed and whether Explore was opened. You can turn the reports off in Settings."
     },
     "notes.v1_3_0.wait-counts-downloads": {
-      "hash": "407ef8aecec07481",
+      "hash": "052ec524f3840393",
       "meaning": "73f695997a5551d5",
       "terms": {
         "download": "загрузка",
@@ -34872,7 +34866,7 @@
       "back": "When you add subtitles or a transcript to a trimmed video with Retry, their times now match the trimmed clip instead of the full video."
     },
     "notes.v1_3_1.explore-ad-boxes": {
-      "hash": "4b8e2418389f6974",
+      "hash": "f0bb8a25b055c682",
       "meaning": "311513ccc7b8168d",
       "terms": {
         "update": "обновление",
@@ -34922,7 +34916,7 @@
       "back": "Details of other downloads open immediately while a network folder isn't responding. Arroxy now finds a downloaded file you moved to a network folder even after you deleted another download's file from there."
     },
     "notes.v1_3_1.own-files-left-alone": {
-      "hash": "06d4eab95638321b",
+      "hash": "dda3bd84aa476f36",
       "meaning": "744454b8021d34b4",
       "terms": {
         "download": "загрузка",
@@ -34975,7 +34969,7 @@
       "back": "With Remove completed downloads on, entries whose notices merely confirm your choice, like conversion, now leave the list too. A download with a problem stays."
     },
     "notes.v1_3_1.speed-limit-shared": {
-      "hash": "b95d6c5fbcfac78f",
+      "hash": "c95aee84b37f3cde",
       "meaning": "30ce4559dbaa4456",
       "terms": {
         "download": "загрузка",
@@ -35062,7 +35056,7 @@
       "back": "Completed video or audio downloads now have a Transcript tab. Click Fetch the transcript and Arroxy stores the site's subtitle text with timings without downloading the video again. Search for words, copy it or save it as text or subtitles. While it fetches text, a line above Downloads says so and l"
     },
     "notes.v1_3_1.trash-true-reason": {
-      "hash": "d83594e60fd9ea82",
+      "hash": "e6c87196a060e828",
       "meaning": "809d9951c180a58f",
       "terms": {
         "download": "загрузка"

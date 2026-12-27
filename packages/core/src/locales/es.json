@@ -26,7 +26,7 @@
       "start-and-limit": "Desde la flecha junto a Descargar, establece una hora de inicio, por ejemplo esta noche a las 2:00, o un límite de velocidad solo para esa descarga. El límite se puede cambiar mientras se descarga.",
       "sleep-when-done_lead": "Suspender el equipo al terminar.",
       "sleep-when-done": "Actívalo en el menú de Descargas y el equipo se suspenderá cuando terminen las descargas. Tienes un minuto para cancelar la suspensión.",
-      "reset-arroxy": "«Restablecer Arroxy», en Configuración › Información y privacidad, borra lo que marques: la configuración, tus propios perfiles, los inicios de sesión o la lista de descargas. Los archivos descargados se conservan, y Arroxy sigue sabiendo cuáles tienes.",
+      "reset-arroxy": "«Restablecer Arroxy», en Configuración › Información y privacidad, borra lo que marques: «Configuración y valores predeterminados», «Mis propios perfiles», «Inicios de sesión» o «Lista de descargas». Los archivos descargados se conservan, y Arroxy sigue sabiendo cuáles tienes.",
       "sign-in-once": "Cuando un sitio para el que Arroxy no tiene compatibilidad específica rechaza tus descargas y ya tenías la sesión iniciada en él, Arroxy ahora prueba una de ellas usando tu sesión, a menos que hayas elegido Nunca iniciar sesión.",
       "app-menu": "En Linux, la AppImage ahora agrega Arroxy a tu menú de aplicaciones, para que sus notificaciones muestren su nombre y su icono. Para desactivarlo, usa Mostrar Arroxy en el menú de aplicaciones, en Configuración.",
       "ask-marks": "Los informes de uso ahora también pueden indicar, solo por nombre, si Arroxy te mostró solicitudes, como la de dar una estrella en GitHub o la de dejar comentarios, y si las aceptaste. Puedes desactivarlos en Configuración."
