@@ -1,0 +1,1 @@
+After a restart, Arroxy stays in the Mac's menu bar when macOS reopens it: its window no longer opens by itself.

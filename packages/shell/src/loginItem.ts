@@ -260,10 +260,12 @@ export const configHome = (env: NodeJS.ProcessEnv, home: string) => {
 };
 
 // `lsappinfo`'s answer to `args`, or undefined where it gives none.  By its
-// full path, so no folder on the PATH stands in for it.
+// full path, so no folder on the PATH stands in for it.  Its usual answer takes
+// some 20 ms; in the first seconds after a login, the very start it is asked
+// about, the two it is asked took 8 s together on macOS 27.
 const lsappinfo = (args: ReadonlyArray<string>) =>
   new Promise<string | undefined>((resolve) =>
-    execFile("/usr/bin/lsappinfo", args, { timeout: 2000 }, (e, out) =>
+    execFile("/usr/bin/lsappinfo", args, { timeout: 20_000 }, (e, out) =>
       resolve(e === null ? out : undefined),
     ),
   );
