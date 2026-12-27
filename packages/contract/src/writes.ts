@@ -901,6 +901,7 @@ export const DeviceShipped = struct({
   downloadsSide: opt(DownloadsSide),
   downloadsPosition: opt(DownloadsPosition),
   searchOn: opt(SearchKey),
+  namesOn: opt(SearchKey),
 });
 
 // A device's own preferences; settings are only the core's.  Unset, each
@@ -950,6 +951,7 @@ export const DeviceW = writable(
       "Whether its Downloads stand beside Explore's page or over it",
     ),
     searchOn: unsettable(SearchKey, "The search its typed words go to"),
+    namesOn: unsettable(SearchKey, "The search a list of names goes to"),
   },
   {
     ...dismiss,

@@ -974,6 +974,7 @@ interface DeviceRow {
   readonly downloads_side: string | null;
   readonly downloads_position: string | null;
   readonly search_on: string | null;
+  readonly names_on: string | null;
   readonly removed_profile: string | null;
   readonly removed_at: number | null;
   readonly welcome: "open" | "done" | null;
@@ -1018,6 +1019,7 @@ const devicePrefs = [
   ["downloadsSide", "downloads_side", "text", "restore"],
   ["downloadsPosition", "downloads_position", "text", "restore"],
   ["searchOn", "search_on", "text", "restore"],
+  ["namesOn", "names_on", "text", "restore"],
 ] as const;
 /** The preferences a device's Restore puts back to what Arroxy ships. */
 export type DevicePref = Extract<
@@ -1073,6 +1075,7 @@ export const shippedDevice = {
   downloadsSide: "right",
   downloadsPosition: "beside",
   searchOn: "youtube",
+  namesOn: "youtube",
 } as const;
 
 const parse = (s: string): Obj => {
@@ -1158,7 +1161,7 @@ export const makeSettings = (
         word: string,
       ) => { readonly site: string; readonly hosts: ReadonlyArray<string> } | undefined;
       readonly hostsOf: (site: string) => ReadonlyArray<string>;
-      // The searches there are, by key, which a device's `searchOn` names.
+      // The searches there are, by key, which a device's `searchOn` and `namesOn` name.
       readonly searchKeys: () => ReadonlyArray<string>;
     };
     readonly ownToolCheck?: OwnToolCheck;
@@ -1570,12 +1573,16 @@ export const makeSettings = (
   const shownOn = new Map<string, string>();
   const languageOf = (device: string) =>
     Effect.map(deviceRow(device), (d) => d?.language ?? localeOf(d));
-  // The search a device's words go to where none is named: its own, or the
-  // shipped one when it picked none or this core no longer has it.
-  const searchOnOf = (device: string) =>
+  // The searches a device's words and its names go to where none is named: its
+  // own, or the shipped one when it picked none or this core no longer has it.
+  const searchesOf = (device: string) =>
     Effect.map(deviceRow(device), (d) => {
-      const on = d?.search_on;
-      return on != null && sites.searchKeys().includes(on) ? on : shippedDevice.searchOn;
+      const known = (on: string | null | undefined) =>
+        on != null && sites.searchKeys().includes(on) ? on : undefined;
+      return {
+        searchOn: known(d?.search_on) ?? shippedDevice.searchOn,
+        namesOn: known(d?.names_on) ?? shippedDevice.namesOn,
+      };
     });
   // The language a device's person asked for that this build has no words
   // for: its Language, else the locale its app reports (votes.ts).
@@ -2321,13 +2328,11 @@ export const makeSettings = (
         const no = yield* unusable(ref, active, ["patch", "activeProfile"], row.revision);
         if (no !== undefined) return no;
       }
-      const searchOn = p["searchOn"];
-      if (typeof searchOn === "string" && !["", ...sites.searchKeys()].includes(searchOn))
-        return refused(
-          ref,
-          skipOf("not_found", ref, { key: searchOn }, ["patch", "searchOn"]),
-          row.revision,
-        );
+      for (const pref of ["searchOn", "namesOn"]) {
+        const on = p[pref];
+        if (typeof on === "string" && !["", ...sites.searchKeys()].includes(on))
+          return refused(ref, skipOf("not_found", ref, { key: on }, ["patch", pref]), row.revision);
+      }
       const sets: Array<readonly [string, string | number | null]> = [];
       const changed: Array<Path> = [];
       for (const [f, column, how] of devicePrefs) {
@@ -3823,7 +3828,7 @@ export const makeSettings = (
     used,
     activeProfile,
     languageOf,
-    searchOnOf,
+    searchesOf,
     // The three profiles nearest `key` by key, built-in code or name, for
     // an answer that names none.
     nearestProfiles,

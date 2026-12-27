@@ -354,6 +354,10 @@
       "text": "{count, plural, one {Nothing kept to download: {filters} turned # {entryWord, select, videos {video} tracks {track} posts {post} items {item} other {item}} away} other {Nothing kept to download: {filters} turned # {entryWord, select, videos {videos} tracks {tracks} posts {posts} items {items} other {items}} away}}",
       "note": "Notice that the person's filters rejected every item of a list, so nothing will download. {count} is the number of items; {filters} names the filters; {entryWord} picks the noun."
     },
+    "check_match": {
+      "text": "Check this one: {why, select, other_words {“{words}” isn't in its title} other_version {it may be another version ({version})} other_length {its length isn't the one in your list} much_longer {it is much longer than the other results} other {it may be the wrong one}}",
+      "note": "Notice on the video or song Arroxy found for one name of a list the person pasted, such as 'Ana Doe - Paper Moon': it may be the wrong one, so the person should look at it. {words}: words of that name, as the person typed them, which the found video's title and channel don't have. {version}: an English word from the video's title, such as live, cover, karaoke or remix, kept as it is. 'In your list': the person's list gave a length for it, such as 3:45."
+    },
     "only_previews": {
       "text": "{count, plural, one {Nothing to download: {site} gives only a preview of # {entryWord, select, videos {video} tracks {track} posts {post} items {item} other {item}}} other {Nothing to download: {site} gives only a preview of # {entryWord, select, videos {videos} tracks {tracks} posts {posts} items {items} other {items}}}}. With a membership, sign in and search again to find whole ones",
       "note": "Notice on a finished search that found songs, but the website plays only a short preview of each to people without a paid membership, so nothing was downloaded. The second sentence tells a person who has such a membership at the website to sign in there and search again, which can then find songs that play whole; 'ones' are the songs. {site} is the website's name; {count} is the number of songs; {entryWord} picks the noun."
@@ -8509,8 +8513,8 @@
         "note": "Error of `arroxy add --from -` run in a terminal with nothing piped in. Keep the flag, the shell command and the command name unchanged."
       },
       "cantReadFile": {
-        "text": "Can't read {from}: name a file of links, or - for links piped in",
-        "note": "Error of `arroxy add --from` when the file cannot be read. {from} is the path the user typed."
+        "text": "Can't read {from}: name a file of links or names, or - for what is piped in",
+        "note": "Error of `arroxy add` when the file given to --from (a file of links) or --names (a file of names, one a line) can't be read. {from} is the file's name; - stands for text piped into the command."
       },
       "hostsMore": {
         "text": "{hosts}, {count, plural, one {# more site} other {# more sites}}",
@@ -8533,16 +8537,48 @@
         "note": "Error of `arroxy add` when --all-sites is used without --from. Keep the flag names unchanged."
       },
       "nameToAdd": {
-        "text": "Name a link to add, --search some words, or --from a file of links",
-        "note": "Error of `arroxy add` when it is given nothing to add: it names the three ways to say what to add. Keep the flag names --search and --from unchanged."
+        "text": "Name a link to add, --search some words, --names a file of names, or --from a file of links",
+        "note": "Error of `arroxy add` when it is given nothing to add: it names the ways to say what to add. Keep the flag names --search, --names and --from unchanged."
       },
       "siteNeedsSearch": {
-        "text": "--site goes with --search, which names the words to search for",
-        "note": "Error of `arroxy add` when --site is used without --search. Keep the flag names unchanged."
+        "text": "--site goes with --search or --names, which say what to search for",
+        "note": "Error of `arroxy add` when --site is used without --search or --names. Keep the flag names unchanged."
       },
       "searchAlone": {
         "text": "A search is added alone: --search goes without links or --from",
         "note": "Error of `arroxy add` when --search is given together with links or a file of links. Keep the flag names unchanged."
+      },
+      "namesAlone": {
+        "text": "Names are added alone: --names goes without links, --search or --from",
+        "note": "Error of `arroxy add` when --names is given together with something else to add. Keep the flag names unchanged."
+      },
+      "pipeNames": {
+        "text": "--names - reads the names piped in: name a file, or pipe them, as in cat songs.txt | arroxy add --names -",
+        "note": "Error of `arroxy add` when --names is given - but nothing is piped into the command. Keep the flag names and the command unchanged."
+      },
+      "noNames": {
+        "text": "No names in {from}: it takes one name a line, and leaves out lines with a link, which --from adds",
+        "note": "Error of `arroxy add` when the file given to --names holds no name of a song or video. {from} is the file's name. Keep the flag names unchanged."
+      },
+      "namesTooLong": {
+        "text": "{count, plural, one {# line left out: it is too long to search for} other {# lines left out: they are too long to search for}}",
+        "note": "Said when lines of the file given to --names are longer than a search takes."
+      },
+      "nameTook": {
+        "text": "{name}: {took}",
+        "note": "One line for a name of a song or video from the person's list, and what was found for it. {took} is the found video's title, who made it and its length."
+      },
+      "nameNothing": {
+        "text": "{name}: nothing taken",
+        "note": "One line for a name of a song or video from the person's list for which nothing was found, or whose results couldn't be downloaded; what went wrong is said above it."
+      },
+      "nameWaits": {
+        "text": "{name}: not looked up yet",
+        "note": "One line for a name of a song or video from the person's list that Arroxy hasn't searched for yet: it waits in line, for the website or for something the person does, such as a sign-in."
+      },
+      "namesCheck": {
+        "text": "{count, plural, one {# to check, as it may be the wrong one:} other {# to check, as they may be the wrong ones:}}",
+        "note": "Heading over the found songs or videos Arroxy isn't sure fit the names the person gave; each follows on lines of its own."
       },
       "quoteSearch": {
         "text": "Put the words to search for in quotes: {command}",

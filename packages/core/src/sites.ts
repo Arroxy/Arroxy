@@ -3647,6 +3647,17 @@ interface Elsewhere {
 const identityOf = (tag: Identity["_tag"], site: string): Identity =>
   tag === "signed_in" ? { _tag: "signed_in", site } : { _tag: "anonymous" };
 const HOUR = 60 * 60 * 1_000_000;
+// How many names of lists a site is searched for in an hour.  What a site
+// bears isn't known: YouTube refused a connection after some 500 requests in
+// an evening, and each name found costs it two more to download.  Gentle
+// downloads as it ships keeps this number, since it is cautious already; one
+// set slower asks for as many fewer.
+const NAMES_HOURLY = 100;
+const namesHourly = (g: Gentle) =>
+  Math.max(
+    1,
+    Math.floor((NAMES_HOURLY * factorOf("balanced")) / Math.max(factorOf("balanced"), factorOf(g))),
+  );
 // How long a task keeps its steps' switched identity: a task quiet longer
 // starts anonymous again.
 const KEEP_IDENTITY = 30 * 24 * HOUR;
@@ -6421,6 +6432,7 @@ export const makeSites = Effect.fn(function* (deps: {
       }
       if (turn._tag === "go") {
         trying.set(id, { waiting, key, hold: yield* hold() });
+        if (pressed && tryAt !== undefined) pressSent.set(key, tryAt);
         // A post handed on is looked up again from its ladder's top.
         handing.delete(id);
         trailEnded(id);
@@ -6441,6 +6453,86 @@ export const makeSites = Effect.fn(function* (deps: {
         _tag: "hold",
         hold: yield* hold(turn._tag === "wait" ? turn.until : undefined),
       } as const;
+    });
+  // When each site was asked for a name in the last hour, soonest first.  In
+  // memory alone: after a restart one hundred more may go at once.
+  const namesAsked = new Map<string, ReadonlyArray<Micros>>();
+  const namesIn = (site: string, at: Micros) =>
+    // A start the clock has since gone back past counts as made now.
+    (namesAsked.get(site) ?? []).map((x) => Math.min(x, at)).filter((x) => x > at - HOUR);
+  const nameStarted = (site: string, at: Micros) =>
+    void namesAsked.set(site, [...namesIn(site, at), at]);
+  // The last Try now that sent one of those a site turned away, by their
+  // `triesKey`: it sends no other, however that one ends.
+  const pressSent = new Map<string, Micros>();
+  // Since when each name that hasn't asked yet waits with those its site
+  // turned away, on both clocks, by step.
+  const namesAway = new Map<string, { readonly since: Micros; readonly stamp: Micros }>();
+  // What holds the search for a name (`probe`'s `named`) that waits for
+  // nothing of its own, if anything.  While its site turns this connection
+  // away, it waits with the downloads that met that without asking for itself,
+  // so one of them asks for all; then the site's hour for names.
+  const namesTurn = (
+    step: StepRef,
+    link: string,
+    site: string,
+    route: string,
+    who: Who,
+    tryAt: Micros | undefined,
+  ) =>
+    Effect.gen(function* (): Effect.fn.Return<Hold | undefined> {
+      const id = stepId(step);
+      const at = yield* now;
+      const asked = namesIn(site, at);
+      const most = namesHourly(yield* settings.gentle.pipe(Effect.orDie));
+      const hour: Hold | undefined =
+        asked.length < most
+          ? undefined
+          : {
+              code: "pacing",
+              params: { site, cap: false },
+              since: at,
+              until: asked[asked.length - most]! + HOUR,
+              keys: [pacingKey(site)],
+              startNow: false,
+              tryNow: false,
+            };
+      // First, so a name the hour holds never takes the turn to try.
+      if (hour !== undefined) return hour;
+      const st = who.identity === "signed_in" ? yield* signIns.credential(site) : undefined;
+      const account = st?._tag === "signed_in" ? signInAccount(st.credential) : undefined;
+      const readers = readersOf(link, who.identity, []);
+      const key = triesKey("turned_away", site, route, readers, account);
+      // It has its turn, and waited since for the site's spacing alone.
+      if (trying.get(id)?.key === key) return undefined;
+      const had = namesAway.get(id);
+      if (had !== undefined || tries.turned_away.pace(key) !== undefined) {
+        const w = had ?? { since: at, stamp: yield* stamped };
+        // Try now on all of them lets one go: the rest follow once it gets through.
+        const others = [...trying].some(([other, t]) => other !== id && t.key === key);
+        const asks = tryAt !== undefined && tryAt > Math.max(w.since, pressSent.get(key) ?? 0);
+        if (asks) pressSent.set(key, tryAt);
+        const pressed = asks && !others;
+        const versions = yield* versionsNow(readers);
+        const turn = tries.turned_away.turn(key, { id, ...w, versions, fresh: false, pressed }, at);
+        const wait = { tried: [], since: w.since, lifts: who.identity === "anonymous" };
+        const hold = yield* waitHold(
+          id,
+          site,
+          "turned_away",
+          key,
+          readers,
+          wait,
+          turn._tag === "wait" ? turn.until : undefined,
+        );
+        if (turn._tag !== "go") {
+          namesAway.set(id, w);
+          return hold;
+        }
+        namesAway.delete(id);
+        trying.set(id, { waiting: "turned_away", key, hold });
+      }
+      return undefined;
     });
   // The step's probe read its item, `key`: whatever it waited for is over, a
   // try a restart cut short included, so a later wait of it starts afresh.
@@ -10816,6 +10908,11 @@ export const makeSites = Effect.fn(function* (deps: {
         // `watching`), which is never kept as a fresh offer, so no other
         // probe of the item is answered with it.
         readonly watching?: boolean;
+        // The search for one name of a list (the contract's
+        // `Input.search.match`), of which hundreds may come at once: the site
+        // is asked `namesHourly` an hour, Start now and Try now included, and
+        // none while it turns this connection away (`namesTurn`).
+        readonly named?: boolean;
         // A look-up's own probe, which a person waits on: it keeps Off's
         // pacing whatever Gentle says, and passes the site's request cap
         // (`pacing`).  Never a list's entries': a person waits on none of
@@ -10925,6 +11022,10 @@ export const makeSites = Effect.fn(function* (deps: {
               return { _tag: "ended" } as const;
             }
             if (again !== undefined) who = again.who;
+            else if (what.named === true && !inFiber) {
+              const held = yield* namesTurn(step, link, site, routeKey(route), who, tryAt);
+              if (held !== undefined) return { _tag: "hold", hold: held } as const;
+            }
             // While one download tries the site's sign-in, no other asks a
             // site that may refuse this network.
             const waits =
@@ -11408,6 +11509,8 @@ export const makeSites = Effect.fn(function* (deps: {
         // Out of its fiber it reports its own end: it goes on in no fiber.
         if (n._tag === "run" || n._tag === "end")
           return yield* Effect.die("a probe went on in a fiber it doesn't have");
+        if (n._tag === "started" && what.named === true && asked !== undefined)
+          nameStarted(asked.site, yield* now);
         return yield* leaving(n);
       }),
 
@@ -12182,6 +12285,7 @@ export const makeSites = Effect.fn(function* (deps: {
             backToSignedOut,
             shownMost,
             videosAt,
+            namesAway,
           ])
             for (const id of map.keys()) if (id.startsWith(`${task}.`)) map.delete(id);
         }),

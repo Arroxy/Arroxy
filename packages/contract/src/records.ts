@@ -575,6 +575,25 @@ export const TaskSummary = annotate(
         duration: opt(Offset),
       }),
     ),
+    // The one result a search takes: the entry its question preselects or its
+    // saved answer picked, or the one it kept, as its listing gave it.
+    // `item`'s thumbnail ref gives its picture, `place` where the site listed
+    // it, from 1; `had`, while its question is open, that the library has it,
+    // as the add's duplicates choice skips; `others`, then too, that another
+    // listed result can be taken in its place.  Absent for a search that
+    // takes several, or none yet.
+    taking: opt(
+      struct({
+        entry: EntryId,
+        item: ItemKey,
+        place: Schema.Int,
+        had: opt(Yes),
+        others: opt(Yes),
+        title: opt(SiteText),
+        by: opt(SiteText),
+        duration: opt(Offset),
+      }),
+    ),
     embeddedFrom: opt(
       struct({ site: SiteKey, host: SiteText, entryWord: EntryWord, page: SiteText }),
     ),

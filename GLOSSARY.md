@@ -213,6 +213,9 @@ The look-up a client that shows no paste makes, such as `arroxy plan --look-up` 
 **search**:
 An add's input of some words and the site's search they go to, which takes that search's link; what it finds is a list of kind search.
 
+**name**:
+Words that stand for one video or song, such as a line of a pasted list of songs: a search that takes the one result that fits them, and says so where the person should check it.
+
 **look-up**:
 An add, marked so in its facts, that a client makes to show what a link holds before any choice.
 

@@ -255,7 +255,7 @@ import {
   type Split,
   type SplitInput,
 } from "./media.ts";
-import { artistLine } from "./media-text.ts";
+import { makerOf } from "./media-text.ts";
 import type { Transcribed } from "./media-transcript.ts";
 import type { Outcome as TranscriptOutcome, TranscriptMissing } from "./transcripts.ts";
 import {
@@ -2624,6 +2624,20 @@ const unmarked = (saved: Saved | undefined, keys: Iterable<string>): Saved | und
 // The keys a patch writes, `null` unsetting the whole layer.
 const writtenKeys = (before: Obj, write: Obj | null) =>
   write === null ? Object.keys(before) : Object.keys(write);
+// The input of add `a` that names one video or song, from which its search `t`
+// was made (the contract's `Input.search.match`), if that is what made it.
+const nameInput = (t: Pick<TaskRow, "input_index">, a: Pick<AddRow, "inputs">) => {
+  // Most adds hold none, and one may hold thousands of links.
+  if (t.input_index === null || !a.inputs.includes('"match"')) return undefined;
+  const input = parse<ReadonlyArray<Obj>>(a.inputs)?.[t.input_index];
+  return input?.["match"] === undefined
+    ? undefined
+    : (input as Obj & {
+        readonly _tag: "search";
+        readonly words: string;
+        readonly match: { readonly length?: number };
+      });
+};
 const inputUrl = (t: Pick<TaskRow, "input">) => parse<{ url?: string }>(t.input)?.url ?? "";
 // The result an action's task acts on, when its input is one.
 // Whether a call edits a task to run again: a Retry or a Start over.
@@ -3680,8 +3694,9 @@ export const makeTasks = (
   const taskNameOf = (
     summary: { readonly title?: string | undefined } | undefined,
     t: LightRow,
+    taken?: string,
   ): string => {
-    const title = summary?.title;
+    const title = taken ?? summary?.title;
     if (title !== undefined && title !== "") return title;
     const { url, path: file } = parse<{ url?: string; path?: string }>(t.input) ?? {};
     return url === undefined ? (file ?? "") : (sites().rules.wordsOf(url) ?? url);
@@ -8513,6 +8528,7 @@ export const makeTasks = (
       // the walk decides what it lists (`WalkStep.restAt`).
       const rest = Math.max(t.rest_at ?? -1, (yield* lists.restAtOfWalk(t.id, t.epoch)) ?? -1);
       const asked = askedFor(t, a, yield* now);
+      const named = nameInput(t, a);
       return {
         task: t.id,
         epoch: t.epoch,
@@ -8527,6 +8543,7 @@ export const makeTasks = (
         loadLimit: yield* loadLimit,
         lookUp: markedLookUp(a),
         ...(asked.own === undefined ? {} : { askedAt: asked.at }),
+        ...(named === undefined ? {} : { match: { ...named.match, words: named.words } }),
         howManyAnswered: howManyAnswered(a, t.id, choices["howMany"]?.value),
         pin: t.pin,
         asks: yield* listAsks(t, a, plan),
@@ -8913,6 +8930,16 @@ export const makeTasks = (
       ),
     notice,
     dismiss,
+    doubted: (id, epoch, doubt) =>
+      Effect.gen(function* () {
+        const [now_] = yield* sql<{ params: string }>`SELECT params FROM tasks_notices
+          WHERE task = ${id} AND epoch = ${epoch} AND code = 'check_match' AND dismissed IS NULL`;
+        if (now_ !== undefined && doubt !== undefined && same(JSON.parse(now_.params), doubt))
+          return;
+        if (now_ !== undefined) yield* dismiss(id, epoch, "check_match", {});
+        if (doubt !== undefined) yield* notice(id, epoch, "check_match", { ...doubt });
+      }),
+    picked: (id, epoch) => Effect.map(rounds.saved(id, epoch), (s) => s?.pick !== undefined),
     locked,
     advance: (id) => Effect.andThen(advanceU(id), hub.publish({ type: "task", key: id })),
     advanceLanded: (id) =>
@@ -12283,6 +12310,7 @@ export const makeTasks = (
             // Only while a person waits on it: answered or downloaded, a
             // look-up's task is paced as any other.
             ...(t.covered === null && (yield* lookingUp(t.id)) ? { lookUp: true } : {}),
+            ...(nameInput(t, a) === undefined ? {} : { named: true }),
             // A watch look-up's probe plays a live stream; any other fails it,
             // as does one a Download covers while it waits to be probed.  A
             // probe already watching when the Download came may still find
@@ -19207,6 +19235,7 @@ export const makeTasks = (
             if (!dry) {
               if (!(yield* rounds.save(t.id, t.epoch, saved)))
                 return { _tag: "skipped", code: "no_question" } as const;
+              yield* lists.noteDoubt(t.id);
               yield* hub.publish({ type: "task", key: t.id });
             }
             return { _tag: "changed", paths: [["savedAnswer"]] } as const;
@@ -20020,7 +20049,7 @@ export const makeTasks = (
     if (choices["duplicates"] !== "skip_ever_had") choices["duplicates"] = "skip_present";
     return {
       _tag: "add",
-      inputs: [{ _tag: "link", url: listOffer(t)?.link ?? inputUrl(t) }],
+      inputs: [nameInput(t, a) ?? { _tag: "link", url: listOffer(t)?.link ?? inputUrl(t) }],
       profile: profileOf(t, a),
       choices,
       again: true,
@@ -22252,20 +22281,6 @@ export const makeTasks = (
     return kind === undefined ? undefined : stepId(refOf(t.id, t.epoch, kind));
   };
 
-  // Who made an item, as a row names it (`TaskSummary.by`, `named.by`,
-  // a listed entry's `by`): its artist, else its uploader, unless that only
-  // repeats its title, as a channel's does; an artist never is left out, as
-  // of a self-titled song.  An email address, as the Internet Archive gives
-  // for one, is no name and no one's to show.
-  const makerOf = (
-    c:
-      | {
-          readonly title?: string | undefined;
-          readonly artist?: string | undefined;
-          readonly uploader?: string | undefined;
-        }
-      | undefined,
-  ) => artistLine(c?.artist) ?? (c?.uploader === c?.title ? undefined : artistLine(c?.uploader));
   // What a task's row shows of its item (contract `TaskSummary`), its
   // maker as `makerOf` names it.  `pasted`: the link
   // the task was added by, whose site an embed's media's own link is not
@@ -22400,6 +22415,56 @@ export const makeTasks = (
             ...summaryOf(k.link, k.catalog, k.list, own.site, inputUrl(t)),
             ...lengthOf(k.list !== undefined, k.duration, undefined),
           };
+    });
+
+  // The one result search task `t` takes (the contract's `TaskSummary.taking`);
+  // `pick`, what its open question's saved answer picks.
+  const takenOf = (t: TaskRow, pick: Obj | undefined) =>
+    Effect.gen(function* () {
+      const c = yield* walkContext(t.id);
+      const one = c === undefined ? undefined : yield* lists.taken(c, pick as ListPick | undefined);
+      const e = one === undefined ? undefined : yield* library.entry(one.entry);
+      if (one === undefined || e === undefined) return undefined;
+      const title = e.catalog.title ?? e.title;
+      const by = makerOf({ ...e.catalog, title });
+      return {
+        entry: e.id,
+        item: e.leadsTo,
+        place: one.place,
+        ...("had" in one ? { had: true } : {}),
+        ...("others" in one ? { others: true } : {}),
+        ...(title === undefined ? {} : { title }),
+        ...(by === undefined ? {} : { by }),
+        ...lengthOf(false, e.duration, e.live),
+      };
+    });
+
+  // The title of the one result each search among `ts` downloads, by its task,
+  // which the search goes by (`taskNameOf`), as `takenOf` reads it of one.
+  const takenTitles = (ts: ReadonlyArray<LightRow>) =>
+    Effect.gen(function* () {
+      const { rules } = sites();
+      const searches = ts.flatMap((t) => {
+        const url = parse<{ url?: string }>(t.input)?.url;
+        return url !== undefined && rules.wordsOf(url) !== undefined ? [t.id] : [];
+      });
+      if (searches.length === 0) return new Map<string, string>();
+      const kept = yield* sql<{ task: string; entry: string }>`
+        SELECT d.walk_task AS task, MIN(d.entry) AS entry FROM tasks_decisions d
+        JOIN tasks_tasks t ON t.id = d.walk_task
+        WHERE d.walk_task IN (SELECT value FROM json_each(${JSON.stringify(searches)}))
+          AND d.decision = 'kept' AND d.is_list = 0 AND t.quiet IS NOT 1
+        GROUP BY d.walk_task HAVING COUNT(*) = 1`;
+      const entries = new Map(
+        (yield* library.entriesById(kept.map((k) => k.entry))).map((e) => [e.id, e]),
+      );
+      return new Map(
+        kept.flatMap(({ task, entry }) => {
+          const e = entries.get(entry);
+          const title = e?.catalog.title ?? e?.title;
+          return title === undefined ? [] : [[task, title] as const];
+        }),
+      );
     });
 
   // The list a task's summary says "list" of, when it does: the list its add
@@ -23904,11 +23969,16 @@ export const makeTasks = (
       // The word of the channel's tab its question asks over, which the
       // list's kind alone doesn't say.
       const tab = tq?.list?.q.tab;
+      const taking =
+        withTotal?.list?.kind === "search"
+          ? yield* takenOf(t, tq?.list === undefined ? undefined : tq.asked.saved?.pick)
+          : undefined;
       const summary =
         withTotal?.list === undefined
           ? withTotal
           : {
               ...withTotal,
+              ...(taking === undefined ? {} : { taking }),
               list: {
                 ...withTotal.list,
                 ...(tab === undefined || t.item_site === null
@@ -23927,7 +23997,13 @@ export const makeTasks = (
       // open paste, whose rows clients tell by the link pasted.
       const moved = linkStateOf(t).link !== undefined && t.quiet !== 1;
       const input = moved ? { ...parse<Obj>(t.input), url: linkNow(t) } : parse<Obj>(t.input);
-      const name = taskNameOf(summary, moved ? { ...t, input: JSON.stringify(input) } : t);
+      // A search that downloads one result goes by that result's title; while
+      // it is only looked up it stands for all of them, by its words.
+      const name = taskNameOf(
+        summary,
+        moved ? { ...t, input: JSON.stringify(input) } : t,
+        t.quiet === 1 ? undefined : taking?.title,
+      );
       // The file it made, while it is there.
       const leads =
         made?.state === "present" ? resultFiles.find((f) => f.output === "media")?.path : undefined;
@@ -26486,12 +26562,18 @@ export const makeTasks = (
     });
 
   // Each input as an add keeps it: a search that names no search goes to the
-  // device's, `searchOn`.
-  const searchesOn = <I extends { readonly _tag?: unknown; readonly on?: unknown }>(
+  // device's, `searchOn`, or `namesOn` where it stands for a name.
+  const searchesOn = <
+    I extends { readonly _tag?: unknown; readonly on?: unknown; readonly match?: unknown },
+  >(
     inputs: ReadonlyArray<I>,
-    searchOn: string,
+    to: { readonly searchOn: string; readonly namesOn: string },
   ): ReadonlyArray<I> =>
-    inputs.map((i) => (i._tag === "search" && i.on === undefined ? { ...i, on: searchOn } : i));
+    inputs.map((i) =>
+      i._tag === "search" && i.on === undefined
+        ? { ...i, on: i.match === undefined ? to.searchOn : to.namesOn }
+        : i,
+    );
   // How an add takes each of its inputs (`Taking`), by index, which `plan`
   // reports before it: a link Arroxy doesn't download, a known site's that
   // no downloader takes included (`not_taken`), is left out with its
@@ -26743,10 +26825,10 @@ export const makeTasks = (
 
       if (of._tag === "links" || of._tag === "add") {
         const draft: Obj = of._tag === "add" ? of.draft : {};
-        const searchOn = yield* settings.searchOnOf(session.device);
+        const to = yield* settings.searchesOf(session.device);
         const inputs = searchesOn(
           of._tag === "links" ? of.inputs : (draft["inputs"] as ReadonlyArray<Obj>),
-          searchOn,
+          to,
         );
         const named = draft["profile"] as string | undefined;
         const profile = named ?? (yield* settings.activeProfile(session.device));
@@ -26754,7 +26836,7 @@ export const makeTasks = (
         // A light plan: each link as `recognize` and the skip rules see it,
         // and the Look up, with no plan per link (contract `PlanPayload`).
         if (of.light === true) {
-          const ips = yield* inputPlans(inputs, searchOn, true);
+          const ips = yield* inputPlans(inputs, to.searchOn, true);
           const { "*": _asks, ...kept } = nonEmpty(draft["choices"] as Obj | undefined) ?? {};
           const offered = looksUp(ips);
           return {
@@ -26804,7 +26886,7 @@ export const makeTasks = (
         // The draft's choices the Look up's add keeps: a look-up always starts by
         // asking, so a draft's own `"*"` (an answer's `accepted`) is left out.
         const { "*": _asks, ...bar } = add ?? {};
-        const ips = yield* inputPlans(inputs, searchOn);
+        const ips = yield* inputPlans(inputs, to.searchOn);
         // Each link's profile, as its add would resolve it.
         const resolved = yield* profilesFor(
           named,
@@ -27851,6 +27933,7 @@ export const makeTasks = (
               : new Map(finished.map((r) => [r.id, r.ended]));
         const named =
           sort === "name" || sort === "channel" ? yield* wordsOf(whole.map((r) => r.t)) : undefined;
+        const taken = sort === "name" ? yield* takenTitles(whole.map((r) => r.t)) : undefined;
         const qualities =
           sort === "quality"
             ? yield* qualitiesMade(rows.flatMap((t) => (t.ended === null ? [] : [t.id])))
@@ -27891,7 +27974,7 @@ export const makeTasks = (
             case "added":
               return t.added;
             case "name":
-              return taskNameOf(words, facts.get(t.id)!.t);
+              return taskNameOf(words, facts.get(t.id)!.t, taken!.get(t.id));
             case "channel":
               return words && channelOf(words);
             case "status":
@@ -28511,7 +28594,7 @@ export const makeTasks = (
             if (revision !== undefined) seen.set(i, revision);
             return input;
           }),
-          yield* settings.searchOnOf(session.device),
+          yield* settings.searchesOf(session.device),
         );
         if ((yield* addRow(key)) !== undefined) return { _tag: "key_taken", key } as const;
         // Each kept input's task id is made here, so a repeat names it.

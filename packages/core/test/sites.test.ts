@@ -557,6 +557,7 @@ const setupWith = (
       readonly epoch?: number;
       readonly watching?: true;
       readonly lookUp?: true;
+      readonly named?: boolean;
       readonly fromList?: string | undefined;
       readonly retriedAt?: number;
       // Its step and request when not the media's, and whether it is an
@@ -577,6 +578,7 @@ const setupWith = (
           ...(x.item === undefined ? {} : { item: x.item }),
           ...(x.watching === undefined ? {} : { watching: x.watching }),
           ...(x.lookUp === undefined ? {} : { lookUp: x.lookUp }),
+          ...(x.named === undefined ? {} : { named: x.named }),
           ...(x.fromList === undefined ? {} : { fromList: x.fromList }),
           ...(x.retriedAt === undefined ? {} : { retriedAt: x.retriedAt }),
         },
@@ -5212,6 +5214,7 @@ const toolSetup = Effect.gen(function* () {
       readonly fromList?: string;
       readonly retriedAt?: number;
       readonly epoch?: number;
+      readonly named?: boolean;
     } = {},
   ) => Effect.andThen(TestClock.adjust("1 minute"), h.probe(task, link, x));
   // Its probe goes out signed out: gallery-dl doesn't read the link, which
@@ -5304,6 +5307,76 @@ it.effect(
       yield* h.restart;
       const { hold } = (yield* h.tries("c", h.away)).e as { hold: Hold };
       expect(hold.until! - hold.since).toBe(30 * 60 * S);
+    }),
+);
+
+// A pasted list of names is one search each, asked for in a few minutes: some
+// 500 requests in an evening had YouTube refuse a whole network.
+it.effect(
+  "one site is asked for at most 100 names an hour, while a link asked for meanwhile goes at once",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* toolSetup;
+      const begun = yield* now;
+      const ask = (task: string) => h.probe(task, h.at(task), { named: true });
+      for (let i = 0; i < 100; i++) {
+        yield* TestClock.adjust("5 seconds");
+        expect(yield* ask(`n${i}`)).toEqual({ _tag: "started" });
+        yield* h.answers({ ok: probed(h.at(`n${i}`)) });
+      }
+      yield* TestClock.adjust("5 seconds");
+      const held = (yield* ask("last")) as { hold: Hold };
+      expect(held).toMatchObject({ _tag: "hold", hold: { code: "pacing", startNow: false } });
+      expect(held.hold.until! - begun).toBe(3605 * S);
+      expect(yield* h.tries("link", { ok: probed(h.at("link")) })).toMatchObject({
+        e: { _tag: "done" },
+      });
+      yield* TestClock.adjust("1 hour");
+      expect(yield* ask("last")).toEqual({ _tag: "started" });
+    }),
+);
+
+it.effect(
+  "once a site turns one name away, the names after it wait with it without asking the site, through a restart too; at the next try one alone asks, and once it gets through the others follow; Try now on all of them sends one, too",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* toolSetup;
+      const name = { named: true };
+      yield* h.tries("a", h.away, name);
+      const waits = { _tag: "hold", hold: { code: "turned_away", tryNow: true } };
+      expect(yield* h.offered("b", name)).toMatchObject(waits);
+      yield* h.restart;
+      expect(yield* h.offered("b", name)).toMatchObject(waits);
+      expect(yield* h.offered("c", name)).toMatchObject(waits);
+      yield* TestClock.adjust("30 minutes");
+      expect(yield* h.offered("c", name)).toEqual({ _tag: "started" });
+      expect(yield* h.offered("a", name)).toMatchObject(waits);
+      expect(yield* h.offered("b", name)).toMatchObject(waits);
+      yield* h.answers({ ok: probed(h.at("c")) });
+      expect(yield* h.tries("b", { ok: probed(h.at("b")) }, name)).toMatchObject({
+        e: { _tag: "done" },
+      });
+      expect(yield* h.offered("a", name)).toEqual({ _tag: "started" });
+
+      const p = yield* toolSetup;
+      yield* p.tries("a", p.away, name);
+      for (const task of ["b", "c", "d"]) expect(yield* p.offered(task, name)).toMatchObject(waits);
+      yield* TestClock.adjust("1 minute");
+      const pressed = { ...name, tryAt: Number.MAX_SAFE_INTEGER - 1 };
+      expect(yield* p.offered("b", pressed)).toEqual({ _tag: "started" });
+      expect(yield* p.offered("c", pressed)).toMatchObject(waits);
+      expect(yield* p.offered("d", pressed)).toMatchObject(waits);
+      // Turned away again, it sends no other: the next press does.
+      yield* p.answers(p.away);
+      for (const task of ["c", "d"]) expect(yield* p.offered(task, pressed)).toMatchObject(waits);
+      const again = { ...name, tryAt: pressed.tryAt + 1 };
+      expect(yield* p.offered("c", again)).toEqual({ _tag: "started" });
+      expect(yield* p.offered("d", again)).toMatchObject(waits);
+      yield* p.answers({ ok: probed(p.at("c")) });
+      for (const task of ["b", "d"])
+        expect(yield* p.tries(task, { ok: probed(p.at(task)) }, name)).toMatchObject({
+          e: { _tag: "done" },
+        });
     }),
 );
 

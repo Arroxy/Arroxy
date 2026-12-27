@@ -1327,6 +1327,154 @@ it.effect(
     }),
 );
 
+// A name stands for one song or video, so the first of a search's top results
+// that fits it is taken, not whatever the site puts on top.
+const named = (words: string, match: Obj = {}) => ({
+  inputs: [{ _tag: "search", on: "youtube", words, match }],
+});
+const songs = (...rows: ReadonlyArray<readonly [string, string, number]>): ReadonlyArray<WalkRow> =>
+  rows.map(([title, uploader, seconds], i) => ({
+    ...items(i + 1, i + 1)[0]!,
+    title,
+    catalog: { uploader },
+    duration: seconds * 1000,
+  }));
+it.effect(
+  "a name downloads the first of the top five results that fits it, whatever how many the person set, and where none does the top one, marked to check",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const taken = (list: string, words: string, match: Obj, rows: ReadonlyArray<WalkRow>) =>
+        Effect.gen(function* () {
+          const { id, key } = yield* h.add("", { ...named(words, match), choices: { howMany: 5 } });
+          const c = yield* h.probeOf(id);
+          const l = header(list, { kind: "search" });
+          // Two at a time, as a slow site sends them.
+          const batches = Array.from({ length: Math.ceil(rows.length / 2) }, (_, i) =>
+            rows.slice(2 * i, 2 * i + 2),
+          );
+          yield* walk(c, list, l, batches, true);
+          yield* c.end(listed(list, l));
+          const r = yield* h.until(id, (x) => x["state"]["_tag"] === "done");
+          return {
+            links: linksOf(yield* h.entryTasks(key, id)),
+            place: r["summary"]["taking"]?.["place"],
+            check: notice(r, "check_match")?.["params"],
+            rest: notice(r, "kept_first"),
+          };
+        });
+      const moon = songs(
+        ["Paper Moon (Live in Paris)", "Ana Doe", 260],
+        ["Paper Boats", "Ana Doe", 200],
+        ["Ana Doe - Paper Moon", "Ana Doe", 221],
+        ["Paper Moon", "Ana Doe", 222],
+        ["Paper Moon 1 hour", "Loops", 3600],
+        ["Paper Moon", "Someone", 220],
+      );
+      expect(yield* taken("N1", "ana doe paper moon", {}, moon)).toEqual({
+        links: ["v3"],
+        place: 3,
+        check: undefined,
+        // Nothing offers the results it isn't.
+        rest: undefined,
+      });
+      expect(yield* taken("N2", "Ana Doe - Paper Moon", { length: 60_000 }, moon)).toEqual({
+        links: ["v1"],
+        place: 1,
+        check: { why: "other_version", version: "live" },
+        rest: undefined,
+      });
+      // What a catalog adds to the title is nothing to check.
+      expect(yield* taken("N4", "Ana Doe - Paper Moon - 2009 Remaster", {}, moon)).toMatchObject({
+        links: ["v3"],
+        check: undefined,
+      });
+      // A year that is the title, and a version named after a guest, are.
+      expect(
+        (yield* taken(
+          "N6",
+          "Ana Doe 1953 Remastered 2012",
+          {},
+          songs(["Ana Doe - Today", "Ana Doe", 200]),
+        )).check,
+      ).toEqual({ why: "other_words", words: "1953" });
+      expect(
+        (yield* taken("N9", "Ana Doe - 1953 Remastered", {}, songs(["Today", "Ana Doe", 200])))
+          .check,
+      ).toEqual({ why: "other_words", words: "1953" });
+      expect(
+        yield* taken("N7", "Paper Moon - feat. Bo - Live", {}, songs(["Paper Moon", "Ana", 200])),
+      ).toMatchObject({ check: { why: "other_words", words: "Live" } });
+      expect(
+        (yield* taken("N8", "VE/LU - P.L.M.", {}, songs(["VELU - PLM (Video)", "VELU", 214])))
+          .check,
+      ).toBeUndefined();
+      expect((yield* taken("N3", "Silver Río", {}, moon.slice(0, 2))).check).toEqual({
+        why: "other_words",
+        words: "Silver Río",
+      });
+      // Results that are all lists end it with nothing taken.
+      expect(yield* taken("N5", "paper moon", {}, [listRow("LX", 1)])).toEqual({
+        links: [],
+        place: undefined,
+        check: undefined,
+        rest: undefined,
+      });
+    }),
+);
+
+it.effect(
+  "a looked-up name ticks the result that fits it, another picked instead stays picked through a restart and takes the mark to check with it, and Download takes that one alone",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      const r = yield* h.tasks().add(
+        {
+          ...named("silver river"),
+          choices: { itemOrList: "ask", "*": "ask" },
+          facts: { lookUp: true },
+        } as never,
+        { ...h.session, client: "renderer" },
+      );
+      if (r._tag !== "created") throw new Error(`not created: ${r._tag}`);
+      const id = r.tasks[0]!.id;
+      const c = yield* h.probeOf(id);
+      const l = header("NQ", { kind: "search" });
+      yield* walk(
+        c,
+        "NQ",
+        l,
+        [songs(["Golden River", "Ana Doe", 200], ["Golden Lake", "Ana Doe", 210])],
+        true,
+      );
+      yield* c.end(listed("NQ", l));
+      const shown = yield* listedOf(h, yield* openQuestion(h, id));
+      expect(shown.map((e) => e["preselected"] === true)).toEqual([true, false]);
+      const before = yield* h.record(id);
+      expect(before["summary"]["taking"]).toMatchObject({
+        title: "Golden River",
+        place: 1,
+        others: true,
+      });
+      expect(notice(before, "check_match")?.["params"]).toEqual({
+        why: "other_words",
+        words: "silver",
+      });
+      const save = acting(yield* openQuestion(h, id), "save_answer");
+      yield* send(h, {
+        ...save,
+        patch: { savedAnswer: { ...save.patch.savedAnswer, pick: { keep: [shown[1]!["id"]] } } },
+      });
+      yield* h.restart;
+      const after = yield* h.record(id);
+      expect(after["summary"]["taking"]).toMatchObject({ title: "Golden Lake", place: 2 });
+      expect(notice(after, "check_match")).toBeUndefined();
+      expect((yield* sendAdd(h, yield* addActionOf(h, r.key, "accept"))).outcome).toBe("changed");
+      yield* h.until(id, (x) => x["state"]["_tag"] === "done");
+      expect(linksOf(yield* h.entryTasks(r.key, id))).toEqual(["v2"]);
+    }),
+);
+
 // The library type an entry's download starts under, once its look-up gave
 // `catalog`.
 const startedAs = (

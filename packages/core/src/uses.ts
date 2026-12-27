@@ -88,6 +88,7 @@ const things = [
   "own_profile",
   "list",
   "search",
+  "names",
   "clip",
   "subtitles",
   "transcript",
@@ -219,6 +220,7 @@ const deviceNames = {
   downloadsSide: "downloads_side",
   downloadsPosition: "downloads_position",
   searchOn: "search_on",
+  namesOn: "names_on",
 } as const satisfies { readonly [K in DevicePref]: string };
 
 /** One thing's name, and a short fingerprint of the value it stands at, which tells a later value from it and is too short to tell the value by. */
@@ -380,9 +382,13 @@ export const usesOf = (c: Call): ReadonlyArray<string> => {
     ...(reports.some((i) => objOf(i["ref"])["about"] !== undefined) ? ["report_download"] : []),
     ...(reports.some((i) => listOf(objOf(i["patch"])["links"]).length > 0) ? ["report_links"] : []),
   ];
-  // Words searched for, never a search's link: that is a list.
-  const searched =
-    c.method === "add" && listOf(p["inputs"]).some((i) => i["_tag"] === "search") ? ["search"] : [];
+  // Words searched for, never a search's link: that is a list.  A name of a
+  // list of names has a mark of its own.
+  const words = c.method === "add" ? listOf(p["inputs"]).filter((i) => i["_tag"] === "search") : [];
+  const searched = [
+    ...(words.some((i) => i["match"] === undefined) ? ["search"] : []),
+    ...(words.some((i) => i["match"] !== undefined) ? ["names"] : []),
+  ];
   const timing = (c.method === "add" ? [p] : did.map((i) => objOf(i["patch"]))).flatMap(timingOf);
   const reset = did.some((i) => objOf(i["ref"])["_tag"] === "reset_arroxy") ? ["reset"] : [];
   const found = did.some((i) => objOf(i["patch"])["ifAnswers"] !== undefined)

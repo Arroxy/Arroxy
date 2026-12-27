@@ -298,8 +298,11 @@ A few rules describe features designed but not built yet, such as subscriptions,
   A trial add, an interactive add the caller removes, leaves no add, task or entry decision, but what its probe learned stays, such as a list's fixed numbers and catalog fields.
   Why: a probe's holds, failures and fixes are task states, and a later add numbers a list's entries as the trial showed them.
 - **A search is an input of words, which the site rules turn into the site's own search link, so its task is that link's, the very task the same link pasted makes** (`sites.ts`, `SearchRule`).
-  The add keeps the words and the search they went to, the device's (`searchOn`) where the input names none, so what it searched never changes; the task holds the link alone.
+  The add keeps the words and the search they went to, the device's (`searchOn`, or `namesOn` for a name) where the input names none, so what it searched never changes; the task holds the link alone.
   Its walk, question, how many, order, pacing and waits are a list's: a search adds no step, no wait and no call to a downloader.
+  An input with a `match` names one video or song, such as a line of a pasted list of names: its question preselects, and its walk keeps, the first of the top five results that fits the name, else the top one with the notice `check_match`, whatever how many its choices say (`match.ts`; `lists.ts`, `matched`).
+  Which one that is is worked out whenever it is read, never stored, so it follows what the filters leave out; a person who picks another saves an answer, as at any list.
+  Why: the site's first result is often a live take or a cover, no score can be explained to a person, and a doubt said once in a notice reaches every client.
   Text sent as a link that can only be words is left out as `not_a_link`, with a Search action that looks them up, so the add bar's tile, the CLI's refusal and an agent's next step are one answer of the core's.
   An address without its scheme, a file's path and a link of another scheme are never words (`isWords`).
   Nothing is asked of a site before that action is sent.
@@ -602,6 +605,8 @@ A few rules describe features designed but not built yet, such as subscriptions,
   Why: a transcription never waits for downloads, a pasted link is looked up while downloads fill their slots, and a download's small extras never wait behind the next download's turn.
 - **Sites paces each site's requests, probes included:** a request cap on how many run at once, which Start now, the question lane and a request someone waits on pass (see Start now jumps the queue), and a spacing between starts, from the site rules or a default for a site without one;
   Gentle downloads scales the spacing for every request but a look-up's own probe, which a person waits on (`sites.ts`, "Gentle downloads' factor"); signed in, the account's own spacing and hourly budget apply on top.
+  Names are searched for at most 100 an hour at one site, all lists together, and once a site turns one away no other asks: they wait with it as one, and one goes first when its time comes (`sites.ts`, `namesTurn`).
+  Why: a pasted list is hundreds of requests at once, each found name costs more to download, and a site that has just refused this network refuses it for longer each time it is asked again.
   Each attempt, a probe's or a fetch's, carries the spacing, which the downloader applies to its tool's own requests, and the download connections setting, capped by the site rules and at one signed in.
   One exception: gallery-dl spaces every TikTok request at most 4 s apart, a post's, a profile's walk's and a list's, signed in too, since it answers TikTok's challenge with a cookie that lives 5 s and asks for the page again only after the spacing, so a page read under a longer one comes back empty (`gallerydl.ts`, TikTok's spacing).
   Why: a gallery's listing is spaced like its downloads, adapters never read the site rules, and no setting or total can hammer one site or risk an account.

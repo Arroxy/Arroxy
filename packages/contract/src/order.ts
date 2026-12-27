@@ -144,16 +144,17 @@ const inRow: ReadonlySet<string> = new Set([
   "better_signed_in",
   "duplicate",
   "copy_had",
+  "check_match",
 ]);
 /**
  * Whether a finished task's row says this notice under its state, since a
  * plain Finished would hide it: what a list turned away, that a download whose
  * link lacked what was asked took what the link had, that a signed-in account
  * gets more at the site, which one download says for all of them, that Arroxy
- * had the file already, so none is in the folder this one was for, and that
- * lyrics a click asked for weren't found.  Other notices stay with the task's
- * own page, since many repeat on every download of a profile or only matter
- * while it runs.
+ * had the file already, so none is in the folder this one was for, that the
+ * result taken for a name may be the wrong one, and that lyrics a click asked
+ * for weren't found.  Other notices stay with the task's own page, since many
+ * repeat on every download of a profile or only matter while it runs.
  */
 export const toldInRow = (n: { readonly code: string; readonly params?: unknown }): boolean => {
   const p = (n.params ?? {}) as {

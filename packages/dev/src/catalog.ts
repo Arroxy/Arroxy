@@ -458,14 +458,15 @@ export const catalog = (): {
           counted: true,
           entries: playlist.map((item) => ({ item, title: `Fixture ${item}` })),
         },
-        {
-          // What the site's own search finds for these words.
-          id: "search",
-          kind: "search",
-          title: "lofi mix",
-          words: "lofi mix",
+        // What the site's own search finds for these words, the same whatever
+        // they are: one of its videos goes by the second, none by the third.
+        ...["lofi mix", "Fixture p002", "Paper Moon"].map((words, i) => ({
+          id: i === 0 ? "search" : `search-${i + 1}`,
+          kind: "search" as const,
+          title: words,
+          words,
           entries: playlist.map((item) => ({ item, title: `Fixture ${item}` })),
-        },
+        })),
         {
           // The same videos, two to a page, whose pages after the first get
           // no answer until `release slow-list`: a list whose title and total

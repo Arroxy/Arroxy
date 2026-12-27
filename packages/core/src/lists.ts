@@ -269,6 +269,8 @@ import type {
   ResultState,
 } from "./library.ts";
 import { type Ended, type Failed, goneAt, type Hold, type StepRef } from "./model.ts";
+import { type Doubt, LOOKED_AT, matchOf, type Named } from "./match.ts";
+import { makerOf } from "./media-text.ts";
 import type { OldFiles } from "./old-files.ts";
 import {
   budgetOf,
@@ -333,6 +335,11 @@ export interface WalkContext {
   // When the person asked for the walk's own list itself; none for a list
   // an entry led to, or one brought from old Arroxy.
   readonly askedAt?: Micros;
+  // The name its task's search stands for (the contract's
+  // `Input.search.match`): its own list gives its one place to the result
+  // that fits the name (match.ts), whatever how many its choices say, until
+  // Download the rest lifts that budget.
+  readonly match?: Named;
   // The how many it reads is the one the last how-many answer to the
   // task's question wrote, whose size that answer asked (`planned`); an
   // edit of how many since makes it false.
@@ -636,6 +643,15 @@ export interface ListsDeps {
     code: string,
     match: Obj,
   ) => Effect.Effect<void, unknown>;
+  // The doubt a name's search takes its result with, none where it has none:
+  // the task's one `check_match` says it.
+  readonly doubted: (
+    task: string,
+    epoch: number,
+    doubt: Doubt | undefined,
+  ) => Effect.Effect<void, unknown>;
+  // Whether the open question's saved answer picks its entries itself.
+  readonly picked: (task: string, epoch: number) => Effect.Effect<boolean, unknown>;
   readonly locked: (task: string) => <A, E>(self: Effect.Effect<A, E>) => Effect.Effect<A, E>;
   // What a kept entry's task of the list task would make, as its plan
   // works it out and `begin` judges its duplicates by: under the add's
@@ -1335,10 +1351,17 @@ const withHowMany = (c: WalkContext, n: number | "all"): WalkContext => {
 // with no one having chosen, as a plain add of the link would; its `kind`'s
 // own how many, as a search's top result, holds over both, and a user-set
 // how many over that.
-const preselecting = (
-  c: Pick<WalkContext, "plan" | "loadLimit" | "lookUp">,
-  kind: string | undefined,
-) => budgetOf(c.plan.choices, c.loadLimit, { kind, whole: !c.lookUp });
+const preselecting = (c: Bounded, kind: string | undefined) =>
+  budgetIn(c, { kind, whole: !c.lookUp });
+type Bounded = Pick<WalkContext, "plan" | "loadLimit" | "lookUp" | "match">;
+// `budgetOf` in this walk: a name's search keeps one, but its page is bounded
+// by nothing, so the results beside the one taken can be shown and picked.
+const budgetIn = (c: Omit<Bounded, "lookUp">, list: Parameters<typeof budgetOf>[2]) =>
+  c.match === undefined
+    ? budgetOf(c.plan.choices, c.loadLimit, list)
+    : list?.page === true
+      ? "all"
+      : 1;
 
 // Whether an answer's budget row bounds the lists below it: a look-up's
 // answered by its preselection under a how many (`preselecting`), as a
@@ -1351,7 +1374,7 @@ const boundsBelow = (
 ) => c.lookUp && b?.budget != null && !b.closed;
 
 const answeredBudget = (
-  c: Pick<WalkContext, "plan" | "loadLimit" | "lookUp">,
+  c: Bounded,
   kind: string | undefined,
   asked: EntriesAsked | undefined,
   pick: ListPick,
@@ -1416,9 +1439,10 @@ const placesOf = (budget: number | "all", already: number) => {
 // How the list's how many places fall on the page's rows, in listing order,
 // under the preselection and, with `edit`, an answer that edits it: the one
 // reading the question's preselection, an answer and its Accept share.
-// A row takes a place unless its filters leave it out (`out`) or another
-// link of the paste downloads it (`pasted`), while places are left
-// (`placesOf`); those are the preselection (`placed`), and `rest`/`upTo`
+// A row takes a place unless its filters leave it out (`out`), another
+// link of the paste downloads it (`pasted`) or a name's search takes another
+// result (`only`, the one it takes, null while it can't tell yet), while
+// places are left (`placesOf`); those are the preselection (`placed`), and `rest`/`upTo`
 // say what the places left give the entries not listed yet.  The answer
 // keeps (`kept`) every row but those it leaves out (`but`), which keep the
 // place they took, a pasted row it doesn't name, and those past the places
@@ -1437,6 +1461,7 @@ export const placesOver = (
     readonly also?: ReadonlySet<string>;
     readonly again?: ReadonlySet<string>;
   } = {},
+  only?: string | null,
 ) => {
   const places = placesOf(budget, already);
   const placed: Array<string> = [];
@@ -1445,7 +1470,7 @@ export const placesOver = (
   const outside = new Set<string>();
   let shift = 0;
   for (const r of rows) {
-    const at = !r.pasted && places.take(r.out);
+    const at = !r.pasted && (only === undefined || only === r.entry) && places.take(r.out);
     if (at) placed.push(r.entry);
     if (edit.but?.has(r.entry)) {
       if (at) shift -= 1;
@@ -1859,7 +1884,7 @@ export const makeLists = (deps: ListsDeps) => {
     list: { readonly kind?: string | undefined; readonly page?: true } = {},
   ) => {
     const whole = at === "below" ? true : at === "bounded" ? false : c.asks.which;
-    const b = budgetOf(c.plan.choices, c.loadLimit, { ...list, whole });
+    const b = budgetIn(c, { ...list, whole });
     const typed =
       typeof c.plan.choices["howMany"]?.value === "number" ||
       (c.plan.choices["filter.position"]?.value as { readonly max?: number } | undefined)?.max !==
@@ -2081,18 +2106,101 @@ export const makeLists = (deps: ListsDeps) => {
       readonly leadsTo: ItemKey;
       readonly isList: boolean;
     }>,
+    edit: Parameters<typeof placesOver>[3] = {},
   ) =>
     Effect.gen(function* () {
       const kind = yield* kindOf(c, list);
       const overlap = yield* overlapsOf(c);
       const p = placesOver(
-        c.asks.which
-          ? preselecting(c, kind)
-          : budgetOf(c.plan.choices, c.loadLimit, { kind, whole: false }),
+        c.asks.which ? preselecting(c, kind) : budgetIn(c, { kind, whole: false }),
         yield* keptOf(c.add, list),
         rows.map((r) => ({ entry: r.entry, out: r.out, pasted: overlap(r) !== undefined })),
+        edit,
+        (yield* matched(c, list, rows))?.entry,
       );
-      return { kept: new Set(p.placed), rest: p.rest, upTo: p.upTo };
+      const out = new Set(rows.flatMap((r) => (r.out ? [r.entry] : [])));
+      return {
+        // A row its filters leave out counts as kept in `placesOver`, for them to turn away.
+        kept: new Set([...p.kept].filter((e) => !out.has(e))),
+        rest: p.rest,
+        upTo: p.upTo,
+      };
+    });
+  // Which of `rows`, a list's rows in listing order, a name's search takes,
+  // with the doubt it was taken with; `entry` null where none is, or, with
+  // `more`, while more are to be listed than tell.  Undefined for any other list, and once Download the rest took
+  // its budget off.  Worked out when read, never stored, so it follows what
+  // the filters leave out.
+  const matched = (
+    c: WalkContext,
+    list: ItemKey,
+    rows: ReadonlyArray<{
+      readonly entry: string;
+      readonly out: boolean;
+      readonly isList: boolean;
+    }>,
+  ): Effect.Effect<
+    { readonly entry: string | null; readonly doubt?: Doubt; readonly more?: true } | undefined,
+    unknown
+  > =>
+    Effect.gen(function* () {
+      if (c.match === undefined) return undefined;
+      const l = yield* listRowOf(c.task, c.epoch, "");
+      if (l === undefined || l.list_site !== list.site || l.list_id !== list.id) return undefined;
+      const b = yield* budgetRow(c.add, list);
+      if (b !== undefined && b.budget === null) return undefined;
+      const first = rows.filter((r) => !r.out && !r.isList).slice(0, LOOKED_AT);
+      const data = listDataOf(l);
+      const goesOn =
+        l.state === "open" && data.toEnd !== true && !halted(data) && rows.length < c.loadLimit;
+      if (first.length < LOOKED_AT && goesOn) return { entry: null, more: true };
+      const said = new Map(
+        (yield* sql<{
+          entry: string;
+          title: string | null;
+          catalog: string | null;
+          duration: number | null;
+        }>`
+          SELECT entry, json_extract(data, '$.row.title') AS title,
+            json_extract(data, '$.row.catalog') AS catalog,
+            json_extract(data, '$.row.duration') AS duration
+          FROM tasks_walked WHERE task = ${c.task} AND epoch = ${c.epoch} AND row = 'entry'
+            AND list_site = ${list.site} AND list_id = ${list.id}
+            AND entry IN ${sql.in(first.map((r) => r.entry))}`).map((r) => [r.entry, r]),
+      );
+      const m = matchOf(
+        c.match,
+        first.map((r) => {
+          const x = said.get(r.entry);
+          const by = makerOf(x?.catalog == null ? undefined : (JSON.parse(x.catalog) as Catalog));
+          return {
+            ...(x?.title == null ? {} : { title: x.title }),
+            ...(by === undefined ? {} : { by }),
+            ...(x?.duration == null ? {} : { duration: x.duration }),
+          };
+        }),
+      );
+      if (m === undefined) return { entry: null };
+      return {
+        entry: first[m.at]!.entry,
+        ...(m.doubt === undefined ? {} : { doubt: m.doubt }),
+      };
+    });
+  // The same of the rows a name's search has yet to screen, for a walk no
+  // question holds: those its filters leave out are not among them.
+  const matchedNext = (c: WalkContext, l: WalkedDb) =>
+    Effect.gen(function* () {
+      if (c.match === undefined || l.entry !== "") return undefined;
+      const list = keyOf(l.list_site, l.list_id);
+      const rows = [];
+      let fit = 0;
+      for (const r of yield* entryRowsOf(c.task, c.epoch, list, "unscreened")) {
+        const d = rowDataOf(r);
+        const out = d.row.isList ? false : (yield* judge(c, r, d))._tag === "turned_away";
+        rows.push({ entry: r.entry, out, isList: d.row.isList });
+        if (!out && !d.row.isList && ++fit === LOOKED_AT) break;
+      }
+      return yield* matched(c, list, rows);
     });
   // The page's rows the preselection keeps, read from their `out` column
   // alone, never their data.
@@ -2995,6 +3103,8 @@ export const makeLists = (deps: ListsDeps) => {
       let state = l.state as ListState;
       let full = false;
       const budget = budgetRoom(c, list);
+      const next = (yield* budget.free) ? yield* matchedNext(c, l) : undefined;
+      if (next !== undefined) yield* deps.doubted(c.task, c.epoch, next.doubt);
       // A list listed to its end may still hold rows a stop left, which its
       // budget may have room for now.
       if (state === "open" || state === "ended")
@@ -3016,6 +3126,11 @@ export const makeLists = (deps: ListsDeps) => {
             continue;
           }
           const d = rowDataOf(r);
+          // A result a name's search passes over waits as one past the budget
+          // does, unless its filters leave it out.
+          if (!decided && next !== undefined && next.entry !== r.entry) {
+            if (d.row.isList || (yield* judge(c, r, d))._tag !== "turned_away") continue;
+          }
           yield* screenOne(c, r, added);
           budget.after(d, yield* turnedAway(c, r));
           if (decided) continue;
@@ -3031,13 +3146,15 @@ export const makeLists = (deps: ListsDeps) => {
       const unscreened = yield* countRows(c.task, c.epoch, list, ["unscreened"]);
       if (
         (state === "open" || state === "ended") &&
-        left <= 0 &&
+        // No more is taken of a name whose results are all left out, or lists.
+        (left <= 0 || (next?.entry === null && next.more !== true)) &&
         pending === 0 &&
         unscreened > 0 &&
         !(yield* seeks(c, l))
       ) {
         state = "stopped";
-        if (data.noticed !== true) {
+        // The rest of a name's results are other things than the one it names.
+        if (data.noticed !== true && c.match === undefined) {
           // `entry`: the list Download the rest names, absent for the task's own.
           yield* deps.notice(c.task, c.epoch, "kept_first", {
             count: kept,
@@ -3082,7 +3199,7 @@ export const makeLists = (deps: ListsDeps) => {
   // refused site aside, as a channel's Videos tab the tab filter kept
   // alone, has nothing to choose unless its question asks the tab filter:
   // that entry is kept, writing no answer, and its list asks in its
-  // place.  The page decides as its question's lane runs
+  // place; never for a name, which stands for no list.  The page decides as its question's lane runs
   // (`pausedAsking`), so a pause that doesn't hold that lane doesn't hold
   // its decisions.
   const fillPage = (walk: WalkContext, asking: WalkedDb, added: Array<Added>) =>
@@ -3134,7 +3251,7 @@ export const makeLists = (deps: ListsDeps) => {
         const walked = extendTrail(at, { ...l, data: JSON.stringify(data) }, d);
         data = { ...data, trail: walked.trail, ...(walked.stop ? { bound: r.position } : {}) };
       }
-      if (data.toEnd === true && !asksListEntries(c)) {
+      if (data.toEnd === true && c.match === undefined && !asksListEntries(c)) {
         // Two tell that there is more than one.
         const rows = yield* sql<WalkedDb>`SELECT * FROM tasks_walked
           WHERE task = ${c.task} AND epoch = ${c.epoch} AND row = 'entry'
@@ -3152,6 +3269,21 @@ export const makeLists = (deps: ListsDeps) => {
       ]);
       const ended = l.state === "open" && data.toEnd === true && rest === 0;
       yield* setListData(l, yield* noticeRefused(c, l, data), ended ? "ended" : undefined);
+      yield* doubt(c, list);
+    });
+  // Says on the task what to check of the result a name's search takes on its
+  // question's page, unless a saved answer picks for itself.
+  const doubt = (c: WalkContext, list: ItemKey) =>
+    Effect.gen(function* () {
+      if (c.match === undefined) return;
+      const rows = (yield* pageEntriesOf(c)).map((e) => ({ ...e, entry: e.id }));
+      const m = yield* matched(c, list, rows);
+      if (m === undefined || m.entry === null) return;
+      yield* deps.doubted(
+        c.task,
+        c.epoch,
+        (yield* deps.picked(c.task, c.epoch)) ? undefined : m.doubt,
+      );
     });
   const settleAll = (c: WalkContext, added: Array<Added>) =>
     Effect.gen(function* () {
@@ -3177,8 +3309,9 @@ export const makeLists = (deps: ListsDeps) => {
       const st = yield* standing(c, l, asking, near);
       if (st !== "free") return !waits && st === "asking" && !halted(listDataOf(l));
       if (yield* seeks(c, l)) return true;
-      if (waits) return false;
       const { left, pending } = yield* leftOf(c, list);
+      // A name's search lists on until it can tell which result fits.
+      if (waits) return left > 0 && (yield* matchedNext(c, l))?.more === true;
       return left > 0 || pending === 0;
     });
   // Whether the list lists on for what an answer keeps that no row holds
@@ -3944,7 +4077,7 @@ export const makeLists = (deps: ListsDeps) => {
       const budget =
         entries?._tag === "which"
           ? preselecting(c, ownKindOf(data))
-          : budgetOf(c.plan.choices, c.loadLimit, { kind: ownKindOf(data), whole: false });
+          : budgetIn(c, { kind: ownKindOf(data), whole: false });
       const unfit =
         entries?._tag === "which" && profileKind(c.plan.kind.layer)
           ? page.filter(
@@ -4033,7 +4166,7 @@ export const makeLists = (deps: ListsDeps) => {
         ? ({ _tag: "which" } as const)
         : ({
             _tag: "howMany",
-            preselected: budgetOf(c.plan.choices, c.loadLimit, {
+            preselected: budgetIn(c, {
               kind: yield* kindOf(c, list),
               whole: false,
             }),
@@ -4125,6 +4258,9 @@ export const makeLists = (deps: ListsDeps) => {
       if (o === undefined || o._tag === "refused") return out;
       const { again, profiles, but, also } = o;
       const edited = editedOf(pick.keep) !== undefined;
+      // Whoever names what to keep has looked.
+      if (c.match !== undefined && pick.keep !== undefined)
+        yield* deps.doubted(c.task, c.epoch, undefined);
       // Named by no answer, an entry another link of the paste downloads
       // isn't kept (`overlapsOf`).
       const overlap = yield* overlapsOf(c);
@@ -4162,6 +4298,7 @@ export const makeLists = (deps: ListsDeps) => {
             entry: r.entry,
             out: out !== undefined,
             pasted: overlap(d.row) !== undefined,
+            isList: d.row.isList,
           });
         }
         const p = placesOver(
@@ -4173,6 +4310,7 @@ export const makeLists = (deps: ListsDeps) => {
             also,
             again,
           },
+          (yield* matched(c, list, judged))?.entry,
         );
         keep = p.kept;
         beyond = p.beyond;
@@ -4629,7 +4767,9 @@ export const makeLists = (deps: ListsDeps) => {
         entry: x.entry,
         out: x.out !== undefined,
         pasted: x.pasted,
+        isList: x.d.row.isList,
       }));
+      const only = (yield* matched(after, q.list, placing))?.entry;
       // The rows the answer keeps, within the list's budget once answered,
       // and the room that budget leaves the entries not listed yet: the
       // preselection's places, edited or not (`placesOver`), else in
@@ -4637,7 +4777,7 @@ export const makeLists = (deps: ListsDeps) => {
       const keeps = new Set<string>();
       let room = Math.max(0, budget - already);
       if (edited && q.entries?._tag === "which") {
-        const p = placesOver(budget, already, placing, o);
+        const p = placesOver(budget, already, placing, o, only);
         for (const x of read) if (p.kept.has(x.entry) && x.out === undefined) keeps.add(x.entry);
         room = p.upTo ?? (Number.isFinite(budget) ? 0 : Number.POSITIVE_INFINITY);
       } else
@@ -4673,7 +4813,8 @@ export const makeLists = (deps: ListsDeps) => {
       if (o.later.left.size > 0) rest.known = false;
       // Where the draft gives entries profiles or changes choices, the
       // shown entries its preselection keeps.
-      const pre = preBudget === undefined ? undefined : placesOver(preBudget, already, placing);
+      const pre =
+        preBudget === undefined ? undefined : placesOver(preBudget, already, placing, {}, only);
       if (b?.closed !== true) {
         const t = yield* beyond(c, l, room, {
           ...(taken.profile === undefined ? {} : { profile: taken.profile }),
@@ -5390,6 +5531,49 @@ export const makeLists = (deps: ListsDeps) => {
       Effect.map(listRowOf(task, epoch, ""), (l) =>
         l === undefined ? undefined : keyOf(l.list_site, l.list_id),
       ),
+
+    // The one entry a search's walk takes and where the site listed it: what
+    // its question preselects or `pick`, its saved answer, keeps, else the one
+    // the walk kept; none where that is several, or nothing yet.
+    taken: (c: WalkContext, pick?: ListPick) =>
+      Effect.gen(function* () {
+        const page = (yield* pageEntriesOf(c)).map((e) => ({ ...e, entry: e.id }));
+        const l = page.length === 0 ? undefined : yield* pageList(c);
+        if (l === undefined) {
+          const kept = yield* sql<{ entry: string; position: number }>`
+            SELECT entry, position FROM tasks_decisions
+            WHERE walk_task = ${c.task} AND decision = 'kept' AND is_list = 0 LIMIT 2`;
+          return kept.length === 1
+            ? { entry: kept[0]!.entry, place: kept[0]!.position }
+            : undefined;
+        }
+        const keep = pick?.keep;
+        const edit = editedOf(keep);
+        const kept =
+          edit === undefined
+            ? isAllBut(keep) || !Array.isArray(keep)
+              ? new Set<string>()
+              : namedOf(page, keep as PickEntries)
+            : (yield* preselection(c, keyOf(l.list_site, l.list_id), page, {
+                but: namedOf(page, edit.but ?? []),
+                also: namedOf(page, edit.also ?? []),
+              })).kept;
+        if (kept.size !== 1) return undefined;
+        const e = page.find((x) => kept.has(x.entry))!;
+        return {
+          entry: e.entry,
+          place: e.position,
+          ...(e.had ? { had: true as const } : {}),
+          ...(page.some((x) => x !== e && !x.out && !x.isList) ? { others: true as const } : {}),
+        };
+      }),
+    // Says what to check of a name's result anew, once its saved answer changed.
+    noteDoubt: (task: string) =>
+      Effect.gen(function* () {
+        const c = yield* deps.context(task);
+        const l = c?.match === undefined ? undefined : yield* listRowOf(task, c.epoch, "");
+        if (c !== undefined && l !== undefined) yield* doubt(c, keyOf(l.list_site, l.list_id));
+      }),
 
     // The tasks whose own entry, the innermost level of their origin, has
     // its number of `range.by` in the range.

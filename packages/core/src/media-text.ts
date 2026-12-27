@@ -196,3 +196,19 @@ export const showNfo = (n: ShowNfoInput): string => {
     "",
   ].join("\n");
 };
+/**
+ * Who made an item, as a row names it (`TaskSummary.by`, `named.by`, a listed
+ * entry's `by`): its artist, else its uploader, unless that only repeats its
+ * title, as a channel's does; an artist never is left out, as of a self-titled
+ * song.  An email address, as the Internet Archive gives for one, is no name
+ * and no one's to show.
+ */
+export const makerOf = (
+  c:
+    | {
+        readonly title?: string | undefined;
+        readonly artist?: string | undefined;
+        readonly uploader?: string | undefined;
+      }
+    | undefined,
+) => artistLine(c?.artist) ?? (c?.uploader === c?.title ? undefined : artistLine(c?.uploader));

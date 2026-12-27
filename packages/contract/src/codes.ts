@@ -1055,6 +1055,13 @@ export const ExtraReason = annotate(reasonOf("ExtraReason", [holds, failures, ex
 const EarlierReason = reasonOf("EarlierReason", [holds, failures]);
 const ReworkReason = reasonOf("ReworkReason", [failures, reworkEnds]);
 export const WalkReason = reasonOf("WalkReason", [failures]);
+/** Why the result taken for a name may be the wrong one. */
+export const MatchDoubt = phrasesOf("MatchDoubt", {
+  other_words: "words of the name are in neither its title nor its channel",
+  other_version: "its title marks another version",
+  other_length: "it runs longer or shorter than the name says",
+  much_longer: "it is much longer than the other results",
+});
 export const SeedingProblem = phrasesOf("SeedingProblem", {
   port_closed: "the incoming port is closed",
   tracker_error: "a tracker refused the torrent",
@@ -1420,6 +1427,24 @@ export const notices = {
     "site",
     "Nothing to download: {site} gives only a preview of {count, plural, one {# entry} other {# entries}}. With a membership, sign in and search again to find whole ones",
     { ...site, count: Tallied, entryWord: EntryWord.strict },
+  ),
+  // The result taken for a name (`Input.search.match`) may be the wrong one,
+  // so a person should look at it: `why`, the first doubt the core had of it.
+  // `words`: the name's words neither its title nor its channel has;
+  // `version`: the word of its title that marks another version than the
+  // name asks for; `length`: how long it runs, and `asked`, how long the
+  // name says.  Gone once a person picks another result, or keeps this one
+  // by name.
+  check_match: c(
+    "choice",
+    "Check this one: {why, select, other_words {“{words}” isn't in its title} other_version {it says “{version}”} other_length {its length isn't the one you gave} much_longer {it is much longer than the other results} other {it may be the wrong one}}",
+    {
+      why: MatchDoubt.strict,
+      words: Schema.optionalKey(SiteText),
+      version: Schema.optionalKey(OwnText),
+      length: Schema.optionalKey(Duration),
+      asked: Schema.optionalKey(Duration),
+    },
   ),
   // A list task's complete walk turned `count` entries away `wrong_kind`,
   // those of its incomplete walks before it included, whether or not it

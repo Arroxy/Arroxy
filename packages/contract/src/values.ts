@@ -834,10 +834,21 @@ const taskInputs = [
 // What a task was made from: an add's input, a search as its search's link.
 export const TaskInput = annotate(oneOf(taskInputs), { identifier: "TaskInput" });
 // What an add takes: any of those, or words to search a site for.  `on`: the
-// search's key; absent, the device's `searchOn`, which the add then stores,
-// so what it searched never changes.
+// search's key; absent, the device's `searchOn`, or `namesOn` with `match`,
+// which the add then stores, so what it searched never changes.  `match`: the words name one video or
+// song, such as a line of a pasted list, so the core takes the first of the
+// top results that fits them, and with none that does the top one, saying
+// what to check (the notice `check_match`); `length`, how long the named one
+// runs, where that is known.  Absent, the search keeps its top result.
 export const Input = annotate(
-  oneOf([...taskInputs, vtagged("search", { on: opt(SearchKey), words: SearchWords })]),
+  oneOf([
+    ...taskInputs,
+    vtagged("search", {
+      on: opt(SearchKey),
+      words: SearchWords,
+      match: opt(vstruct({ length: opt(Duration) })),
+    }),
+  ]),
   { identifier: "Input" },
 );
 
