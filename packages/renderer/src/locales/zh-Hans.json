@@ -814,7 +814,6 @@
     "dropFile": "忽略 {name} 中的链接",
     "found": "{count, plural, other {找到 # 个链接}}",
     "from": "{typed, number} 个来自输入的文本，{files, number} 个来自{fileCount, plural, =1 {该文件} other {这些文件}}",
-    "noLink": "{count, plural, other {# 行没有链接}}",
     "had": "其中 {count, plural, other {# 个}}你已有",
     "inDownloads": "{count, plural, other {# 个已在“下载”中}}",
     "sorting": "正在查找每个链接所属的网站…",
@@ -2634,13 +2633,6 @@
       "body": "Arroxy 会聆听曲目，并填入歌名和艺术家。",
       "point1": "音频在你的电脑上分析，只有一个简短的音频指纹会发送出去用于查询",
       "point2": "曲目的标签会保存在你的媒体库中"
-    },
-    "textSearch": {
-      "name": "在线搜索",
-      "heading": "在 YouTube、YouTube Music 等网站上查找视频和音乐",
-      "body": "无需链接，直接输入想找的内容，或粘贴多个名称（每行一个），Arroxy 就会在你选择的网站上搜索，并列出可供下载的结果。",
-      "point1": "一份歌名列表，就能变成一份下载列表",
-      "point2": "每条结果都会显示时长和频道，如果匹配有误，点一下即可换成其他结果"
     },
     "aiSummary": {
       "name": "视频摘要",

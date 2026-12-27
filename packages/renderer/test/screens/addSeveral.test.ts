@@ -24,13 +24,15 @@ test("the Several links tile's hint says it takes a list or a file of links; Sev
   const { page, a11y } = await journey(browser, "fresh");
   const core = await routeCore(page);
   const several = page.getByRole("button", { name: "Several links", exact: true });
-  const pane = page.getByRole("complementary", { name: "Add several links" });
-  const box = pane.getByRole("textbox", { name: "Links, or any text with links in it" });
+  const pane = page.getByRole("complementary", { name: "Several links or names" });
+  const box = pane.getByRole("textbox", {
+    name: "Links or names, one per line, or any text with links in it",
+  });
   const lookUp = pane.getByRole("button", { name: /^Look up/ });
   // Its hint says several links are welcome.
   await several.hover();
   await expect(page.locator("[data-slot=tooltip-content][data-open]")).toHaveText(
-    "Add a list of links, any text with links in it, or a file of them",
+    "Add a list of links or names, any text with links in it, or a file of them",
   );
   await several.click();
   await expect(several).toHaveAttribute("aria-pressed", "true");
@@ -58,9 +60,8 @@ test("the Several links tile's hint says it takes a list or a file of links; Sev
   });
   await box.dispatchEvent("drop", { dataTransfer: dropped });
   await expect(pane.getByText("more.txt · 1 link")).toBeVisible();
-  await expect(
-    pane.getByText("5 links found · 2 typed, 3 from the files · 1 line has no link"),
-  ).toBeVisible();
+  await expect(pane.getByText("5 links found · 2 typed, 3 from the files")).toBeVisible();
+  await expect(pane.getByRole("checkbox", { name: "1 line without a link" })).not.toBeChecked();
   const groups = pane.getByRole("list", { name: "Links by site" });
   await expect(groups.getByRole("checkbox", { name: "Fixture site" })).toBeChecked();
   await expect(groups.getByRole("checkbox", { name: "2 other sites" })).not.toBeChecked();

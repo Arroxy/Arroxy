@@ -814,7 +814,6 @@
     "dropFile": "{name} dosyasındaki bağlantıları dışarıda bırak",
     "found": "{count, plural, one {# bağlantı bulundu} other {# bağlantı bulundu}}",
     "from": "{typed, number} tanesi metinden, {files, number} tanesi {fileCount, plural, one {dosyadan} other {dosyalardan}}",
-    "noLink": "{count, plural, one {# satırda bağlantı yok} other {# satırda bağlantı yok}}",
     "had": "{count, plural, one {# tanesi zaten sizde} other {# tanesi zaten sizde}}",
     "inDownloads": "{count, plural, one {# tanesi zaten İndirmeler ekranında} other {# tanesi zaten İndirmeler ekranında}}",
     "sorting": "Her bağlantının sitesi bulunuyor…",
@@ -2634,13 +2633,6 @@
       "body": "Arroxy bir şarkıyı dinler, adını ve sanatçısını doldurur.",
       "point1": "Ses bilgisayarınızda analiz edilir; sorgulamak için yalnızca kısa bir parmak izi dışarı gönderilir",
       "point2": "Şarkının etiketleri kitaplığınızda korunur"
-    },
-    "textSearch": {
-      "name": "Arama",
-      "heading": "YouTube, YouTube Music ve diğer sitelerde arama yapın",
-      "body": "Bağlantı yapıştırmak yerine aradığınızı yazın veya her satıra bir ad gelecek şekilde bir liste yapıştırın. Arroxy seçtiğiniz sitede arama yapar ve indirebileceğiniz sonuçları listeler.",
-      "point1": "Şarkı adlarından oluşan bir liste, indirme listesine dönüşür",
-      "point2": "Her sonuçta süre ve kanal görünür; yanlış sonucu tek tıklamayla başka bir sonuçla değiştirebilirsiniz"
     },
     "aiSummary": {
       "name": "Özetler",

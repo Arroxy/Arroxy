@@ -814,7 +814,6 @@
     "dropFile": "Links aus {name} auslassen",
     "found": "{count, plural, one {# Link gefunden} other {# Links gefunden}}",
     "from": "{typed, number} eingegeben, {files, number} aus {fileCount, plural, one {der Datei} other {den Dateien}}",
-    "noLink": "{count, plural, one {# Zeile enthält keinen Link} other {# Zeilen enthalten keinen Link}}",
     "had": "{count, plural, one {# davon haben Sie bereits} other {# davon haben Sie bereits}}",
     "inDownloads": "{count, plural, one {# bereits in „Downloads“} other {# bereits in „Downloads“}}",
     "sorting": "Die Website jedes Links wird ermittelt …",
@@ -2634,13 +2633,6 @@
       "body": "Arroxy hört sich einen Track an und trägt Titel und Interpret ein.",
       "point1": "Das Audio wird auf Ihrem Computer analysiert; nur ein kurzer Audio-Fingerabdruck wird zur Erkennung gesendet",
       "point2": "Die Tags des Titels bleiben in Ihrer Bibliothek erhalten"
-    },
-    "textSearch": {
-      "name": "Online-Suche",
-      "heading": "YouTube, YouTube Music und weitere Websites durchsuchen",
-      "body": "Geben Sie statt eines Links ein, wonach Sie suchen, oder fügen Sie mehrere Namen ein, einen pro Zeile. Arroxy durchsucht die Website Ihrer Wahl und listet die Treffer auf, die Sie herunterladen können.",
-      "point1": "Aus einer Liste mit Songtiteln wird eine Liste mit Downloads",
-      "point2": "Jedes Ergebnis zeigt Länge und Kanal, und ein falscher Treffer lässt sich mit einem Klick durch einen anderen ersetzen"
     },
     "aiSummary": {
       "name": "Zusammenfassungen",

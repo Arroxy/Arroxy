@@ -37,6 +37,7 @@ import { isWhole, type Task, type WholeTask } from "@/store";
 import { linksOf, pasteLinkOf } from "@/view/paste";
 import { useAddFlow } from "@/screens/queue/addFlow";
 import { usePastePane } from "@/screens/queue/pastePane";
+import { pasteTitle } from "@/screens/queue/PasteOfSeveral";
 import {
   type Action,
   useHeldNow,
@@ -640,9 +641,7 @@ export function TaskDetails({
   const toPaste =
     q !== undefined && pastedAs !== undefined
       ? {
-          label: x.t("pastePane.title", {
-            count: linksOf(paste),
-          }),
+          label: pasteTitle(x, paste, linksOf(paste)),
           onClick: () => side.show("paste"),
         }
       : undefined;

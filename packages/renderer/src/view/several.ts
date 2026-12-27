@@ -1,11 +1,14 @@
 // Several links before Look up: the window's own draft of typed text and
-// opened files, the links found in it, and those links grouped by the site
-// that claims each, as the core's light plan says. The links no known site
+// opened files, the links found in it, those links grouped by the site
+// that claims each, as the core's light plan says, and the lines with no link,
+// each a name to search for. The links no known site
 // claims are one group that starts unticked, since most such pages hold
 // nothing to download, and so does a link the person has; every other link
 // starts ticked, and the person turns a group or a single link from there. Pure, so a test drives it without a
 // screen.
 import { linksFoundIn } from "@arroxy/client/links";
+import { NAMES_AT_ONCE, namesIn, type PastedName } from "@arroxy/client/pasted-names";
+import { SEARCH_WORDS_MAX } from "@arroxy/contract/values";
 import type { Plan } from "@/store";
 
 type InputPlan = NonNullable<Plan["inputs"]>[number];
@@ -17,6 +20,8 @@ type InputPlan = NonNullable<Plan["inputs"]>[number];
 export type SeveralFile = {
   readonly name: string;
   readonly links: ReadonlyArray<string>;
+  /** The names in a plain text file with no link in it. */
+  readonly names?: ReadonlyArray<PastedName>;
   readonly unread?: true;
 };
 
@@ -24,21 +29,30 @@ export type SeveralFile = {
 export type SeveralDraft = {
   readonly text: string;
   readonly files: ReadonlyArray<SeveralFile>;
-  /** The ticks the person turned, by link; any other link starts as its group does. */
+  /** The ticks the person turned, by link or a name's words; any other starts as its group does. */
   readonly turned: Readonly<Record<string, boolean>>;
 };
 
 export const emptyDraft: SeveralDraft = { text: "", files: [], turned: {} };
 
 /**
- * Each file's links, as `linksFoundIn` reads a text file, a CSV, a page or a bookmarks export;
+ * Each file's links, as `linksFoundIn` reads a text file, a CSV, a page or a bookmarks export, or
+ * a plain text file's names where it holds no link;
  * none for one that can't be read, such as a dropped folder, which costs the others nothing.
  */
 export const readFiles = (files: ReadonlyArray<File>): Promise<ReadonlyArray<SeveralFile>> =>
   Promise.all(
     files.map((f) =>
       f.text().then(
-        (text): SeveralFile => ({ name: f.name, links: linksFoundIn(text) }),
+        (text): SeveralFile => {
+          const links = linksFoundIn(text);
+          const plain = f.type === "text/plain" || /\.txt$/i.test(f.name);
+          return {
+            name: f.name,
+            links,
+            ...(plain && links.length === 0 ? { names: namesIn(text) } : {}),
+          };
+        },
         (): SeveralFile => ({ name: f.name, links: [], unread: true }),
       ),
     ),
@@ -50,13 +64,13 @@ export const readFiles = (files: ReadonlyArray<File>): Promise<ReadonlyArray<Sev
  */
 export const withFiles = (d: SeveralDraft, read: ReadonlyArray<SeveralFile>): SeveralDraft => {
   const names = new Set(read.map((f) => f.name));
-  const before = new Map(d.files.map((f) => [f.name, f.links]));
+  const before = new Map(d.files.map((f) => [f.name, f]));
   return {
     ...d,
     files: [
       ...d.files.filter((f) => !names.has(f.name)),
       ...read.map((f) =>
-        f.unread && !f.links.length ? { ...f, links: before.get(f.name) ?? [] } : f,
+        f.unread && !f.links.length ? { ...f, ...before.get(f.name), unread: true as const } : f,
       ),
     ],
   };
@@ -67,17 +81,35 @@ export type Found = {
   readonly links: ReadonlyArray<string>;
   /** Of them, how many the box's text holds. */
   readonly typed: number;
-  /** The box's lines that hold something but no link. */
-  readonly noLink: number;
+  /** The lines with no link, each a name to search for, once: the box's, then each file's. */
+  readonly names: ReadonlyArray<PastedName>;
+  /** How many more such lines are longer than a search takes. */
+  readonly tooLong: number;
 };
 
 export const foundIn = (d: SeveralDraft): Found => {
   const typed = linksFoundIn(d.text);
   const links = [...new Set([...typed, ...d.files.flatMap((f) => f.links)])];
-  const noLink = d.text
-    .split(/\r?\n/)
-    .filter((line) => line.trim() !== "" && linksFoundIn(line).length === 0).length;
-  return { links, typed: typed.length, noLink };
+  const byWords = new Map(
+    [...namesIn(d.text), ...d.files.flatMap((f) => f.names ?? [])].map((n) => [n.words, n]),
+  );
+  const names = [...byWords.values()].filter((n) => [...n.words].length <= SEARCH_WORDS_MAX);
+  return { links, typed: typed.length, names, tooLong: byWords.size - names.length };
+};
+
+/** Past this many words, a line is a sentence more often than a name. */
+const NAME_WORDS = 12;
+/**
+ * Whether a name is ticked: as the person turned it, else where the draft holds no link at all,
+ * since the lines around links are mostly a note's or an email's, and none that reads as a sentence.
+ */
+export const nameTicked = (d: SeveralDraft, found: Found, n: PastedName) =>
+  d.turned[n.words] ?? (found.links.length === 0 && n.words.split(" ").length <= NAME_WORDS);
+
+/** The names Look up sends, the first ticked ones, and those past what one look-up takes. */
+export const tickedNames = (d: SeveralDraft, found: Found) => {
+  const ticked = found.names.filter((n) => nameTicked(d, found, n));
+  return { names: ticked.slice(0, NAMES_AT_ONCE), rest: ticked.slice(NAMES_AT_ONCE) };
 };
 
 /** The key of the group of links no known site claims, which no site key is. */

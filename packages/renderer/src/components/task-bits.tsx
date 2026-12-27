@@ -73,7 +73,7 @@ export function useStatusText() {
  */
 export function useThumbnail(t: Task): string | undefined {
   const wait = (t.state as { wait?: { _tag?: string } }).wait?._tag;
-  return usePicture(t.item, `${t.state._tag} ${wait} ${t.steps.length}`);
+  return usePicture(takenBy(t)?.item ?? t.item, `${t.state._tag} ${wait} ${t.steps.length}`);
 }
 
 /**
@@ -102,6 +102,12 @@ export function usePicture(
   }, [key, cue, thumbnail]);
   return shown;
 }
+
+// A tint of an item's own, the same wherever it shows.
+const tintOf = (id: string) => {
+  const hue = [...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
+  return `linear-gradient(135deg, oklch(0.62 0.11 ${hue}), oklch(0.4 0.08 ${hue + 40}))`;
+};
 
 /** The icon of each sort of file; a sort a newer core sends reads as any file. */
 const sortIcons: Readonly<Record<string, LucideIcon>> = {
@@ -132,9 +138,8 @@ export function Thumb({
 }) {
   const x = useText();
   const picture = useThumbnail(t);
-  const id = t.item?.id ?? t.ref.id;
-  const hue = [...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
-  const list = t.summary?.list !== undefined;
+  const taken = takenBy(t);
+  const list = t.summary?.list !== undefined && taken === undefined;
   const sort = t.summary?.sort;
   if (sort !== undefined) {
     const Sort = sortIcons[sort] ?? File;
@@ -152,7 +157,8 @@ export function Thumb({
       </div>
     );
   }
-  const total = t.summary?.list?.total;
+  const total = list ? t.summary?.list?.total : undefined;
+  const runs = taken === undefined ? t.summary?.duration : taken.duration;
   const { kind } = t;
   const Icon =
     small && total
@@ -171,9 +177,7 @@ export function Thumb({
         className,
       )}
       data-picture
-      style={{
-        background: `linear-gradient(135deg, oklch(0.62 0.11 ${hue}), oklch(0.4 0.08 ${hue + 40}))`,
-      }}
+      style={{ background: tintOf(taken?.item.id ?? t.item?.id ?? t.ref.id) }}
       aria-hidden
     >
       {Icon ? <Icon className="size-4 text-white/85" /> : null}
@@ -196,11 +200,45 @@ export function Thumb({
         >
           {x.number(total)}
         </span>
-      ) : length && !list && t.summary?.duration ? (
+      ) : length && !list && runs ? (
         // Narrower than the count's, so an hour's length clears a row's checkbox.
         <span className="absolute end-0.5 bottom-0.5 rounded-sm bg-black/70 px-0.5 text-2xs text-white tabular-nums">
-          {x.length(t.summary.duration)}
+          {x.length(runs)}
         </span>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * The one result a search's download took, which it then shows as: its name is that result's too
+ * (the core's). None while it is still looked up, where it stands for all its results.
+ */
+export const takenBy = (t: Task) => (t.quietLookUp ? undefined : t.summary?.taking);
+
+/** An item's picture alone, over a tint from its id until the core has one. */
+export function Picture({
+  item,
+  className,
+}: {
+  item: { readonly site: string; readonly id: string };
+  className?: string;
+}) {
+  const picture = usePicture(item);
+  return (
+    <div
+      className={cn("relative shrink-0 overflow-hidden rounded-md", className)}
+      data-picture
+      style={{ background: tintOf(item.id) }}
+      aria-hidden
+    >
+      {picture ? (
+        <img
+          src={picture}
+          alt=""
+          draggable={false}
+          className="absolute inset-0 size-full object-cover"
+        />
       ) : null}
     </div>
   );
@@ -214,6 +252,9 @@ export function Thumb({
 export function useCountLine() {
   const x = useText();
   return (head: Task | undefined, n: number, of: number | undefined, status: string): string => {
+    const taken = head && takenBy(head);
+    if (taken !== undefined && n <= 1)
+      return x.joined([...(taken.by === undefined ? [] : [taken.by]), status]);
     const part = of !== undefined && of > n;
     const values = { count: n, status, ...(part ? { total: of } : {}) };
     return head?.summary?.list

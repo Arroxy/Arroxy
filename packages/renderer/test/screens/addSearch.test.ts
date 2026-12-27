@@ -1,9 +1,9 @@
-// What is typed in the box where links go, a link or words, is looked up only
-// once the person asks.
+// What is typed or pasted in the box where links go, a link, words or a list
+// of names, is looked up only once the person asks.
 // Shows: choices, details, queue.
 import type { Browser } from "playwright";
 import { afterAll, beforeAll, test } from "vitest";
-import { journey, linkBox, pasteRow, routeCore } from "./journey.ts";
+import { journey, linkBox, pasteLinks, pasteRow, routeCore } from "./journey.ts";
 import { expect, launch } from "./window.ts";
 
 let browser: Browser;
@@ -12,7 +12,7 @@ beforeAll(async () => {
 });
 afterAll(() => browser?.close());
 
-test("a link typed into the box, or words put there, look nothing up until a tile: a link's Download starts it, and words get Search in its place; the site picked in its ▾ is searched at once, its results open with the top one ticked, whose Download downloads it alone, and the next words go to that site with Enter", async () => {
+test("a link typed into the box, or words put there, look nothing up until a tile: a link's Download starts it, and words get Search in its place; the site picked in its ▾ is searched at once, its results open with the top one ticked, whose Download downloads it alone, and the next words go to that site with Enter; names pasted one a line open Several links or names, each ticked, and nothing is looked up before Look up; each gets the result that fits it, and one that fits none its top one, marked to check; Next result takes another in its place, which a reload keeps, and where one found nothing the others download, by the videos taken, while it goes back to the text to search for elsewhere", async () => {
   const { page, a11y } = await journey(browser, "fresh", { everything: true });
   const core = await routeCore(page);
   const adds = () => core.requests().filter((sent) => sent.startsWith('{"method":"add"'));
@@ -44,11 +44,12 @@ test("a link typed into the box, or words put there, look nothing up until a til
   await expect(linkBox(page)).toHaveValue("lofi mix");
   await a11y("a search's results, its top one ticked");
   await results.getByRole("button", { name: /^Download 1/, disabled: false }).click();
-  // One list of the one it took.
+  // It goes by the one it took.
   const grid = page.getByRole("grid", { name: "Downloads" });
-  await expect(grid.getByRole("row").filter({ hasText: "lofi mix" })).toHaveText([
-    /1 video · Finished/,
-  ]);
+  await expect(
+    grid.getByRole("row").filter({ hasText: "Fixture p001" }).filter({ hasText: "Finished" }),
+  ).toHaveCount(1);
+  await expect(grid.getByText("lofi mix")).toHaveCount(0);
 
   await expect(linkBox(page)).toHaveValue("");
   await linkBox(page).fill("lofi mix");
@@ -57,4 +58,48 @@ test("a link typed into the box, or words put there, look nothing up until a til
   ).toBeEnabled();
   await linkBox(page).press("Enter");
   await expect(results.getByRole("row").filter({ hasText: "Fixture p002" })).toBeVisible();
+
+  // A list of names, one a line, goes to a site of its own.
+  const asked = adds().length;
+  await pasteLinks(page, "1. Fixture p002\n2. Paper Moon\n3. Nowhere Song\n");
+  const composer = page.getByRole("complementary", { name: "Several links or names" });
+  const names = composer.getByRole("region", { name: "3 names" });
+  await expect(names.getByRole("checkbox", { name: "Fixture p002" })).toBeChecked();
+  await expect(names.getByRole("checkbox", { name: "Paper Moon" })).toBeChecked();
+  await names.getByRole("combobox", { name: "Search on" }).click();
+  await page.getByRole("option", { name: "Fixture site" }).click();
+  await a11y("a pasted list of names");
+  expect(adds()).toHaveLength(asked);
+  await composer.getByRole("button", { name: "Look up 3 names", disabled: false }).click();
+
+  const pane = page.getByRole("complementary", { name: "Your paste" });
+  const choose = page.getByRole("button", { name: "Choose…" });
+  await expect(pane.or(choose).first()).toBeVisible();
+  if (await choose.isVisible()) await choose.click();
+  await expect(pasteRow(page, "for “Fixture p002”")).toContainText("Fixture p002");
+  const moon = pasteRow(page, "for “Paper Moon”");
+  await expect(moon).toContainText("Fixture p001");
+  await expect(moon).toContainText("Check this one: “Paper Moon” isn't in its title");
+  await expect(pane.getByRole("button", { name: "1 to check" })).toBeVisible();
+  await a11y("the results taken for a list of names");
+  const next = moon.getByRole("button", { name: "Next result for “Paper Moon”" });
+  await next.click();
+  await expect(moon).toContainText("Fixture p002");
+  await next.click();
+  await expect(moon).toContainText("Fixture p003");
+  await expect(moon).not.toContainText("Check this one");
+
+  await page.reload();
+  await choose.click();
+  await expect(moon).toContainText("Fixture p003");
+  // One found nothing: it goes back to the text for another site, the others downloading.
+  await pane.getByRole("button", { name: "Download the others, search for it elsewhere" }).click();
+  await expect(composer.getByRole("checkbox", { name: "Nowhere Song" })).toBeChecked();
+  await composer.getByRole("button", { name: "Close Several links" }).click();
+  for (const title of ["Fixture p002", "Fixture p003"])
+    await expect(
+      grid.getByRole("row").filter({ hasText: title }).filter({ hasText: "Finished" }),
+    ).toHaveCount(1);
+  for (const words of ["Paper Moon", "Nowhere Song"])
+    await expect(grid.getByText(words)).toHaveCount(0);
 });

@@ -214,6 +214,8 @@ export type Prefs = {
   readonly downloadsPosition: "beside" | "over";
   /** The search words typed in the add bar go to, by its key; nothing until the core says. */
   readonly searchOn: string | undefined;
+  /** The same for a list of names. */
+  readonly namesOn: string | undefined;
   /** The preferences the user set, which null puts back to what Arroxy ships. */
   readonly userSet: ReadonlySet<Pref>;
 };
@@ -455,6 +457,8 @@ export type Store = {
   getTask: (id: string) => Promise<WholeTask>;
   /** The revision the core holds now of each of these tasks, by id; one it no longer has is left out. */
   taskRevisions: (ids: ReadonlyArray<string>) => Promise<ReadonlyMap<string, string>>;
+  /** The first records a question's `listed` ref names, in listing order, read once: a search's results. */
+  listedOnce: (of: unknown) => Promise<ReadonlyArray<Listed>>;
   /** Reads one add as `get` does, its actions as they stand now; one the core doesn't have rejects with `AddGone`. */
   getAdd: (key: string) => Promise<Add>;
   /** Reads one result as `get` does, its actions as they stand now. */

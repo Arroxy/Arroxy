@@ -1,0 +1,2 @@
+Turn a list of names into downloads
+Paste songs or videos, one per line, and Arroxy finds each one on YouTube or another site. It marks the ones to check, and you swap a wrong one with Next result before anything downloads.

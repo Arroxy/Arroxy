@@ -814,7 +814,6 @@
     "dropFile": "Links uit {name} weglaten",
     "found": "{count, plural, one {# link gevonden} other {# links gevonden}}",
     "from": "{typed, number} getypt, {files, number} uit {fileCount, plural, one {het bestand} other {de bestanden}}",
-    "noLink": "{count, plural, one {# regel bevat geen link} other {# regels bevatten geen link}}",
     "had": "{count, plural, one {# daarvan heb je al} other {# daarvan heb je al}}",
     "inDownloads": "{count, plural, one {# staat al in Downloads} other {# staan al in Downloads}}",
     "sorting": "De site van elke link zoeken…",
@@ -2634,13 +2633,6 @@
       "body": "Arroxy luistert naar een nummer en vult de titel en artiest in.",
       "point1": "De audio wordt op je computer geanalyseerd; alleen een korte vingerafdruk wordt verstuurd om het nummer op te zoeken",
       "point2": "De tags van het nummer worden in je bibliotheek bewaard"
-    },
-    "textSearch": {
-      "name": "Online zoeken",
-      "heading": "Doorzoek YouTube, YouTube Music en meer",
-      "body": "Typ in plaats van een link wat je zoekt, of plak een aantal namen, één per regel. Arroxy doorzoekt de site die je kiest en toont een lijst met resultaten die je kunt downloaden.",
-      "point1": "Een lijst met songtitels wordt een lijst met downloads",
-      "point2": "Bij elk resultaat zie je de duur en het kanaal, en een verkeerd resultaat vervang je met één klik door een ander"
     },
     "aiSummary": {
       "name": "Samenvattingen",

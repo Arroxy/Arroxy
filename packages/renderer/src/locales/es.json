@@ -814,7 +814,6 @@
     "dropFile": "Excluir los enlaces de {name}",
     "found": "{count, plural, one {# enlace encontrado} many {# de enlaces encontrados} other {# enlaces encontrados}}",
     "from": "{typed, number} escritos, {files, number} {fileCount, plural, one {del archivo} many {de los archivos} other {de los archivos}}",
-    "noLink": "{count, plural, one {# línea no tiene enlace} many {# de líneas no tienen enlace} other {# líneas no tienen enlace}}",
     "had": "{count, plural, one {ya tienes #} many {ya tienes #} other {ya tienes #}}",
     "inDownloads": "{count, plural, one {# ya está en Descargas} many {# ya están en Descargas} other {# ya están en Descargas}}",
     "sorting": "Buscando el sitio de cada enlace…",
@@ -2634,13 +2633,6 @@
       "body": "Arroxy escucha una pista y rellena los campos de título y artista.",
       "point1": "El audio se analiza en tu equipo; solo se envía una breve huella acústica para consultar de qué canción se trata",
       "point2": "Las etiquetas de la pista se guardan en tu biblioteca"
-    },
-    "textSearch": {
-      "name": "Búsqueda en línea",
-      "heading": "Busca en YouTube, YouTube Music y otros sitios",
-      "body": "En lugar de un enlace, escribe lo que buscas o pega varios nombres, uno por línea. Arroxy busca en el sitio que elijas y muestra la lista de resultados para descargar.",
-      "point1": "Una lista de nombres de canciones se convierte en una lista de descargas",
-      "point2": "Cada resultado muestra su duración y su canal, y si no es el correcto, lo cambias por otro con un clic"
     },
     "aiSummary": {
       "name": "Resúmenes",

@@ -138,6 +138,8 @@ import {
 } from "./addFlow";
 import { PastePane, PasteSummary, ReadingLinks } from "./PasteOfSeveral";
 import { linksIn } from "@arroxy/client/links";
+import { namesIn, type PastedName } from "@arroxy/client/pasted-names";
+import { heldBy } from "@/view/names";
 
 type Planned = Plan["planned"][number];
 type InputPlan = NonNullable<Planned["input"]>;
@@ -474,7 +476,8 @@ export function PasteBar({
             const got = e.clipboardData.getData("text");
             // Words pasted among words go where the caret is, as in any box.
             const amongWords = words !== undefined || flow.text === "";
-            if (amongWords && got.trim() !== "" && !linksIn(got).length) return forgetEmpty();
+            if (amongWords && got.trim() !== "" && !linksIn(got).length && namesIn(got).length < 2)
+              return forgetEmpty();
             e.preventDefault();
             void pasted(got);
           }}
@@ -577,6 +580,7 @@ export function PasteBar({
           else side.show(side.shows === "several" ? undefined : "several");
         }}
         onEdit={flow.editPaste}
+        onElsewhere={flow.namesElsewhere}
         shown={shown}
         choicesOf={choicesOf}
         profileTile={
@@ -639,13 +643,14 @@ export function PasteBar({
             draft={several}
             setDraft={setSeveral}
             waiting={paste.reduce((n, a) => n + a.spec.inputs.length, flow.comingLinks)}
+            waitingNames={heldBy(paste).names > 0}
             looking={looking}
             caret={flow.caret}
             onCaret={flow.caretTaken}
-            onLookUp={(ticked) => {
+            onLookUp={(ticked, names) => {
               // The composer closes at once, so one opened meanwhile starts empty.
               side.hide("several");
-              return flow.lookUpSeveral(ticked);
+              return flow.lookUpSeveral(ticked, names);
             }}
             onClose={() => side.hide("several")}
             show={(task) => onChoose([task], task)}
@@ -892,6 +897,7 @@ function Panel({
   onChoose,
   onSeveral,
   onEdit,
+  onElsewhere,
   shown,
   choicesOf,
   profileTile,
@@ -912,6 +918,7 @@ function Panel({
   onSeveral: () => void;
   /** Opens Several links with the paste's links. */
   onEdit: () => void;
+  onElsewhere: (names: ReadonlyArray<PastedName>) => void;
   /** The task the side pane shows, if any. */
   shown: string | undefined;
   /** What a link of the paste resolved, once read (`usePasteChoices`). */
@@ -1574,6 +1581,7 @@ function Panel({
           onChoose={(id) => onChoose(asking, id)}
           onShow={show}
           onEdit={onEdit}
+          onElsewhere={onElsewhere}
           {...(paneSays ? { said: repeatNote } : {})}
         />
       ) : null}
@@ -1607,6 +1615,7 @@ function SeveralPaste({
   onChoose,
   onShow,
   onEdit,
+  onElsewhere,
   said,
 }: {
   paste: ReadonlyArray<Add>;
@@ -1629,6 +1638,7 @@ function SeveralPaste({
   /** Opens a task in Downloads, as a row's Already in Downloads offers. */
   onShow: (task: string) => void;
   onEdit: () => void;
+  onElsewhere: (names: ReadonlyArray<PastedName>) => void;
   /** What the core left out of the last Download, which the pane says over its rows. */
   said?: ReactNode;
 }) {
@@ -1719,6 +1729,7 @@ function SeveralPaste({
   return (
     <>
       <PasteSummary
+        paste={paste}
         figures={figures}
         rows={rows}
         had={had}
@@ -1743,6 +1754,10 @@ function SeveralPaste({
             shown={shown}
             onChoose={onChoose}
             onEdit={onEdit}
+            onElsewhere={(names, others) => {
+              if (others) run("accept");
+              onElsewhere(names);
+            }}
             onClose={() => setPasteOpen(false)}
             foot={downloadPart}
             said={said}

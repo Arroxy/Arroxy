@@ -8,9 +8,11 @@ import {
   foundIn,
   groupsOf,
   otherSites,
+  type SeveralDraft,
   type SitePlans,
   tickedAgain,
   tickedLinks,
+  tickedNames,
   turn,
   unsorted,
   wantsSeveral,
@@ -37,7 +39,7 @@ const yt = (n: number) => `https://www.youtube.com/watch?v=v${n}`;
 const bc = (n: number) => `https://artist.bandcamp.com/track/t${n}`;
 
 describe("Several links", () => {
-  it("finds each link once, typed ones first, then each file's, and counts the box's lines that hold something but no link", () => {
+  it("finds each link once, typed ones first, then each file's, and each line with no link as a name, which starts unticked beside links and ticked where there are none, but for a sentence", () => {
     const found = foundIn({
       ...emptyDraft,
       text: `Notes from Tuesday:\n${yt(1)}\n${yt(2)} (the long one)\n\n${bc(1)}`,
@@ -46,8 +48,15 @@ describe("Several links", () => {
     expect(found).toEqual({
       links: [yt(1), yt(2), bc(1), bc(2), "https://example.org/page/17"],
       typed: 3,
-      noLink: 1,
+      names: [{ words: "Notes from Tuesday:" }],
+      tooLong: 0,
     });
+    expect(tickedNames(emptyDraft, found).names).toEqual([]);
+    const sentence = "I heard these at the harbour last week and would like to have them all";
+    const list = { ...emptyDraft, text: `${sentence}\nPaper Moon\nGlass River` };
+    const words = (d: SeveralDraft) => tickedNames(d, foundIn(d)).names.map((n) => n.words);
+    expect(words(list)).toEqual(["Paper Moon", "Glass River"]);
+    expect(words(turn(list, ["Paper Moon"], false))).toEqual(["Glass River"]);
   });
 
   it("keeps what the person turned, a group's ticks or one link's, and Look up sends the ticked links in the order found, never one the light plan hasn't answered for", () => {

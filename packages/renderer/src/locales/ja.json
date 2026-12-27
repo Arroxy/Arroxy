@@ -814,7 +814,6 @@
     "dropFile": "{name}のリンクを除外",
     "found": "{count, plural, other {#件のリンクが見つかりました}}",
     "from": "入力から{typed, number}件、{fileCount, plural, other {ファイル}}から{files, number}件",
-    "noLink": "{count, plural, other {#行にリンクがありません}}",
     "had": "{count, plural, other {うち#件はダウンロード済み}}",
     "inDownloads": "{count, plural, other {#件はすでに「ダウンロード」にあります}}",
     "sorting": "各リンクのサイトを確認しています…",
@@ -2634,13 +2633,6 @@
       "body": "Arroxy がトラックの音声を聞いて、タイトルとアーティストを入力します。",
       "point1": "音声はお使いのコンピューターで分析され、照合のために送信されるのは短いフィンガープリントだけです",
       "point2": "トラックのタグはライブラリに保存されます"
-    },
-    "textSearch": {
-      "name": "オンライン検索",
-      "heading": "YouTube、YouTube Musicなどから動画や音楽を探す",
-      "body": "リンクの代わりに探したいものを入力するか、名前を1行に1つずつ貼り付けると、選択したサイトをArroxyが検索し、ダウンロードできるものを一覧表示します。",
-      "point1": "曲名のリストが、そのままダウンロードのリストになります",
-      "point2": "検索結果ごとに長さとチャンネルが表示され、違うものが見つかった場合はワンクリックで別の結果に変更できます"
     },
     "aiSummary": {
       "name": "動画の要約",

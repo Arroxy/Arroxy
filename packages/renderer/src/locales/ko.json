@@ -814,7 +814,6 @@
     "dropFile": "{name}의 링크 제외",
     "found": "{count, plural, other {링크 #개 찾음}}",
     "from": "입력 {typed, number}개, {fileCount, plural, other {파일}}에서 {files, number}개",
-    "noLink": "{count, plural, other {#줄에 링크가 없습니다}}",
     "had": "{count, plural, other {그중 #개는 이미 있음}}",
     "inDownloads": "{count, plural, other {#개는 이미 “다운로드”에 있음}}",
     "sorting": "각 링크의 사이트를 찾는 중…",
@@ -2634,13 +2633,6 @@
       "body": "Arroxy가 트랙을 듣고 제목과 아티스트를 채웁니다.",
       "point1": "오디오는 컴퓨터에서 분석되며, 조회를 위해 짧은 오디오 지문만 전송됩니다",
       "point2": "트랙의 태그는 라이브러리에 보관됩니다"
-    },
-    "textSearch": {
-      "name": "온라인 검색",
-      "heading": "YouTube, YouTube Music 등에서 동영상과 음악 찾기",
-      "body": "링크 대신 찾으려는 내용을 입력하거나 이름을 한 줄에 하나씩 붙여넣으세요. 선택한 사이트를 Arroxy가 검색해 다운로드할 수 있는 항목을 목록으로 보여 줍니다.",
-      "point1": "노래 제목 목록이 그대로 다운로드 목록이 됩니다",
-      "point2": "결과마다 길이와 채널이 표시되며, 잘못 찾은 결과는 클릭 한 번으로 다른 결과로 바꿀 수 있습니다"
     },
     "aiSummary": {
       "name": "동영상 요약",

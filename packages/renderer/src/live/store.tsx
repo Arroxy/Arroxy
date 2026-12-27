@@ -190,6 +190,7 @@ const devicePrefs = [
   "downloadsSide",
   "downloadsPosition",
   "searchOn",
+  "namesOn",
 ] as const satisfies ReadonlyArray<Pref>;
 
 const prefsOf = (d: Device | undefined, engine: string | null): Prefs => {
@@ -213,6 +214,7 @@ const prefsOf = (d: Device | undefined, engine: string | null): Prefs => {
     hotkey: NonNullable<Prefs["hotkey"]>;
     zoom: number;
     searchOn: string;
+    namesOn: string;
   }>;
   // Until the core answers, the colours, text, language and zoom it last gave.
   const kept = d === undefined ? lastShown() : undefined;
@@ -239,6 +241,7 @@ const prefsOf = (d: Device | undefined, engine: string | null): Prefs => {
     downloadsPosition:
       (spec.downloadsPosition ?? d?.shipped.downloadsPosition) === "over" ? "over" : "beside",
     searchOn: spec.searchOn ?? d?.shipped.searchOn,
+    namesOn: spec.namesOn ?? d?.shipped.namesOn,
     userSet: new Set<Pref>([
       ...devicePrefs.filter((k) => spec[k] !== undefined),
       ...(engine === null ? [] : (["searchEngine"] as const)),
@@ -676,6 +679,14 @@ const storeFrom = ({ core: l, own }: Held, s: LiveState): Store => {
         after = found.next;
       }
       return out;
+    },
+    listedOnce: async (of) => {
+      const found = read(FindPage, await call("find", { of: of as object }));
+      if (found._tag !== "records")
+        throw new Error("The core's answer to a search's results wasn't a list of records");
+      return found.records.flatMap((r) =>
+        r._tag === "listed" ? [r] : [],
+      ) as unknown as ReadonlyArray<Listed>;
     },
     getAdd: async (key) => {
       const r = await call("get", { ref: { _tag: "add", key } });

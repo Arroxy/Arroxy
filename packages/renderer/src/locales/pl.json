@@ -814,7 +814,6 @@
     "dropFile": "Pomiń linki z {name}",
     "found": "{count, plural, one {Znaleziono # link} few {Znaleziono # linki} many {Znaleziono # linków} other {Znaleziono # linku}}",
     "from": "wpisane: {typed, number}, z {fileCount, plural, one {pliku} few {plików} many {plików} other {plików}}: {files, number}",
-    "noLink": "{count, plural, one {# wiersz nie zawiera linku} few {# wiersze nie zawierają linku} many {# wierszy nie zawiera linku} other {# wiersza nie zawiera linku}}",
     "had": "{count, plural, one {masz już # z nich} few {masz już # z nich} many {masz już # z nich} other {masz już # z nich}}",
     "inDownloads": "{count, plural, one {# już na liście „Pobieranie”} few {# już na liście „Pobieranie”} many {# już na liście „Pobieranie”} other {# już na liście „Pobieranie”}}",
     "sorting": "Ustalanie witryny każdego linku…",
@@ -2634,13 +2633,6 @@
       "body": "Arroxy odsłuchuje utwór i uzupełnia jego tytuł oraz wykonawcę.",
       "point1": "Dźwięk jest analizowany na Twoim komputerze; do sprawdzenia wysyłany jest tylko krótki odcisk dźwięku",
       "point2": "Tagi utworu pozostają w Twojej bibliotece"
-    },
-    "textSearch": {
-      "name": "Wyszukiwanie",
-      "heading": "Szukaj w YouTube, YouTube Music i innych witrynach",
-      "body": "Zamiast wklejać link, wpisz, czego szukasz, albo wklej listę nazw, po jednej w wierszu. Arroxy przeszukuje wybraną witrynę i wyświetla listę znalezionych pozycji do pobrania.",
-      "point1": "Lista tytułów piosenek zamienia się w listę pobierań",
-      "point2": "Przy każdym wyniku widać czas trwania i kanał, a nietrafiony wynik zmienisz na inny jednym kliknięciem"
     },
     "aiSummary": {
       "name": "Streszczenia",

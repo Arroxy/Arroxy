@@ -1800,6 +1800,10 @@
       }
     },
     "told": {
+      "check_match": {
+        "text": "Check this one",
+        "note": "Status of one finished download in its table row, after a tick and an 'i' mark. Short, as its cell holds about 20 letters; the row's hint says it in full: 'Check this one: “river” isn't in its title'. Arroxy found this video for a name in the person's list, and it may be the wrong one."
+      },
       "better_signed_in": {
         "text": "{what, select, quality {Better if signed in} original {Better if signed in} other {More if signed in}}",
         "note": "Status of one finished download in its table row, after a tick and an 'i' mark. Short, as its cell holds about 20 letters; the row's hint says it in full: 'YouTube gives signed-in people a higher quality of this'. {what}: quality, original for the original file, or other for more files or formats."
@@ -2743,6 +2747,10 @@
       "text": "{count, plural, one {# link you pasted} other {# links you pasted}}",
       "note": "Heading of the panel of pasted links. {count} is how many links were pasted."
     },
+    "titleNames": {
+      "text": "{names, plural, one {# name} other {# names}}{links, plural, =0 {} one { and # link} other { and # links}}",
+      "note": "Heading of the panel that lists what the person pasted when it holds names of songs or videos, which Arroxy searched for, maybe with links beside them. {names} is how many names, {links} how many links."
+    },
     "context": {
       "text": "Pasted at {time} · {done, number} of {count, number} looked up",
       "note": "Subtitle in the pasted-links panel. {time} is the clock time of the paste; {done} of {count} links have been read so far."
@@ -2750,6 +2758,10 @@
     "edit": {
       "text": "Edit links",
       "note": "Button that returns to the text box to edit the pasted links."
+    },
+    "editNames": {
+      "text": "Edit the list",
+      "note": "Button that opens the text box with the names and links the person pasted, to change them."
     },
     "close": {
       "text": "Close the paste",
@@ -2767,17 +2779,33 @@
       "text": "Not added {count, number}",
       "note": "Filter button showing only links that were not added to downloads. {count} is how many."
     },
+    "check": {
+      "text": "{count, number} to check",
+      "note": "Filter button over the list of found songs or videos: shows only those Arroxy isn't sure fit the name the person pasted. {count} is how many."
+    },
     "ticked": {
       "text": "{ticked, number} of {count, plural, one {# link ticked} other {# links ticked}}{picked, plural, =0 {} one { · # playlist picked} other { · # playlists picked}}",
       "note": "Summary of ticked checkboxes. {ticked} links are ticked out of {count} pasted links. {picked} is how many of the ticked links are playlists, shown as a second part after the count when it is more than zero."
+    },
+    "tickedNames": {
+      "text": "{ticked, number} of {count, number} ticked",
+      "note": "Count over the list of found songs or videos, and maybe links: how many are ticked to be downloaded, out of all."
     },
     "tickAll": {
       "text": "Tick every link",
       "note": "Accessible name or menu item that ticks the checkbox of every pasted link."
     },
+    "tickAllNames": {
+      "text": "Tick all",
+      "note": "Menu item and checkbox label: ticks every name and link in the list."
+    },
     "untickAll": {
       "text": "Untick every link",
       "note": "Accessible name or menu item that unticks the checkbox of every pasted link."
+    },
+    "untickAllNames": {
+      "text": "Untick all",
+      "note": "Menu item and checkbox label: unticks every name and link in the list."
     },
     "tickShown": {
       "text": "{count, plural, other {Tick the # shown}}",
@@ -2937,18 +2965,68 @@
       "note": "Label of the Pause button on the notice that follows a paste's Download; it pauses every download that paste started. {count} is how many downloads it started: Pause it for one, Pause them for several."
     }
   },
+  "names": {
+    "for": {
+      "text": "for “{name}”",
+      "note": "End of the line under a found song or video, after its channel and its length: the name the person pasted, which it was found for. Starts lowercase: it follows a middle dot."
+    },
+    "nothing": {
+      "text": "Nothing found",
+      "note": "Status of a pasted name of a song or video for which the website's search gave no result."
+    },
+    "next": {
+      "text": "Next result",
+      "note": "Button on a found song or video: takes the search's next result for that name in its place."
+    },
+    "nextFor": {
+      "text": "Next result for “{name}”",
+      "note": "Accessible label of the button Next result. {name} is the name the person pasted."
+    },
+    "allFor": {
+      "text": "All results for “{name}”",
+      "note": "Accessible label of the small arrow button that opens a menu of all results of the search for one name. {name} is the name the person pasted."
+    },
+    "reading": {
+      "text": "Reading the results…",
+      "note": "Shown for a moment in the menu of all results of a search, until they are read. Ends with an ellipsis."
+    },
+    "elsewhere": {
+      "text": "{count, plural, one {Search for it elsewhere} other {Search for them elsewhere}}",
+      "note": "Button beside 'Nothing found for 3 names': puts those names back in the text box, where the person picks another website to search. {count} is how many names."
+    },
+    "restElsewhere": {
+      "text": "{count, plural, one {Download the others, search for it elsewhere} other {Download the others, search for them elsewhere}}",
+      "note": "Button shown while a website makes Arroxy wait, or when some names found nothing: starts the downloads of what was found, and puts the names left back in the text box, where the person picks another website to search. {count} is how many names are left."
+    },
+    "lookedUp": {
+      "text": "{done, number} of {count, plural, one {# name} other {# names}} looked up",
+      "note": "Progress over the list of pasted names of songs or videos: how many have been searched for so far, out of all."
+    },
+    "paced": {
+      "text": "{done, number} of {count, plural, one {# name} other {# names}} looked up. {timed, select, yes {The next ones from {time}} other {The next ones later}}, so that {site} doesn't turn Arroxy away.",
+      "note": "Progress over the list of pasted names once Arroxy has searched for as many as it allows itself in an hour. {time} is the time of day when it goes on, such as 14:40; {site} is a website's name. 'Turn away': the website refuses programs that ask too often."
+    },
+    "turnedAway": {
+      "text": "{site} turned Arroxy away after {done, plural, one {# name} other {# names}}. {left, plural, one {The other one is kept} other {The other # are kept}}{timed, select, yes {, and Arroxy tries again at {time}} other {}}.",
+      "note": "Shown over the list of pasted names when the website refused to answer more searches. {done} is how many names were searched for before that, {left} how many still wait, {time} the time of day of the next try, such as 15:10."
+    },
+    "nothingFor": {
+      "text": "Nothing found for {count, plural, one {# name} other {# names}}",
+      "note": "Line over the list of pasted names of songs or videos once all have been searched for: how many of them had no result."
+    }
+  },
   "several": {
     "button": {
       "text": "Several links",
       "note": "Button in the add-a-download area that opens a panel for adding many links at once. Not the same as pasting a single link."
     },
     "buttonHint": {
-      "text": "Add a list of links, any text with links in it, or a file of them",
-      "note": "Tooltip for the button that opens the multi-link panel. Says what can be given: a list of links, any text containing links, or a file."
+      "text": "Add a list of links or names, any text with links in it, or a file of them",
+      "note": "Tooltip for the button that opens the multi-link panel. Says what can be given: a list of links, a list of names of songs or videos to search for, any text containing links, or a file."
     },
     "title": {
-      "text": "Add several links",
-      "note": "Heading of the panel where the person adds many links at once."
+      "text": "Several links or names",
+      "note": "Heading of the panel where the person adds many links at once, or a list of names of songs or videos, one per line, which Arroxy searches for."
     },
     "context": {
       "text": "Paste or type them, or drop a file anywhere here",
@@ -2959,16 +3037,16 @@
       "note": "Accessible label and tooltip of the close button of the multi-link panel. The words after Close are that panel's name (the button label for opening it)."
     },
     "box": {
-      "text": "Links, or any text with links in it",
-      "note": "Accessible label of the large text box where links or text containing links are pasted. Not visible as text on screen."
+      "text": "Links or names, one per line, or any text with links in it",
+      "note": "Accessible label of the large text box where links, names of songs or videos, or text containing links are pasted. Not visible as text on screen."
     },
     "keysHint": {
-      "text": "{enter} looks up the links; {shiftEnter} starts a new line.",
-      "note": "Small hint under the large text box of the multi-link panel. {enter} and {shiftEnter} are the Enter key and the Shift and Enter keys together, shown as key caps; the first looks the links up, the second starts a new line in the box."
+      "text": "{enter} looks them up; {shiftEnter} starts a new line.",
+      "note": "Small hint under the large text box of the multi-link panel. {enter} and {shiftEnter} are the Enter key and the Shift and Enter keys together, shown as key caps; the first looks up the links and names in the box, the second starts a new line in it."
     },
     "placeholder": {
-      "text": "One link per line, or any text with links in it: notes, an email, a page you saved",
-      "note": "Greyed hint inside the empty text box. Explains that links may be one per line or buried in other text such as notes, an email or a saved web page."
+      "text": "One link or name per line, or any text with links in it: notes, an email, a page you saved",
+      "note": "Greyed hint inside the empty text box. Explains that links, or names of songs or videos to search for, may be one per line, or links buried in other text such as notes, an email or a saved web page."
     },
     "openFile": {
       "text": "Open a file…",
@@ -2986,9 +3064,17 @@
       "text": "{name} · {count, plural, =0 {couldn't be read} one {couldn't be read again, # link kept} other {couldn't be read again, # links kept}}",
       "note": "Label of a file the person opened or dropped that Arroxy could not read, such as a folder. {name} is the file name. {count} is how many links an earlier successful read of the same file found, which are kept; 0 when there was none."
     },
+    "fileNames": {
+      "text": "{name} · {count, plural, one {# name} other {# names}}",
+      "note": "Row for a plain text file the person loaded that holds no link: its file name, then how many names of songs or videos were found in it, one per line. {name} is a file name, {count} the number of names."
+    },
     "dropFile": {
       "text": "Leave out the links from {name}",
       "note": "Tooltip or accessible label of a small remove button on a loaded file. Removing it ignores the links found in that file. {name} is the file name."
+    },
+    "dropNames": {
+      "text": "Leave out the names from {name}",
+      "note": "Tooltip or accessible label of a small remove button on a loaded file. Removing it ignores the names of songs or videos found in that file. {name} is the file name."
     },
     "found": {
       "text": "{count, plural, one {# link found} other {# links found}}",
@@ -2997,10 +3083,6 @@
     "from": {
       "text": "{typed, number} typed, {files, number} from {fileCount, plural, one {the file} other {the files}}",
       "note": "Breakdown after the found count. {typed} links came from text pasted or typed, {files} from loaded files; {fileCount} is how many files, used only to pick singular or plural of the word file."
-    },
-    "noLink": {
-      "text": "{count, plural, one {# line has no link} other {# lines have no link}}",
-      "note": "Warning that some lines of the pasted text contain no link and are ignored. {count} is the number of such lines."
     },
     "had": {
       "text": "you have {count, plural, one {# of them} other {# of them}}",
@@ -3034,9 +3116,29 @@
       "text": "{ticked, number} of {count, number}",
       "note": "Counter shown when only some links are selected: how many are ticked out of the total. {ticked} is the selected count, {count} the total."
     },
+    "names": {
+      "text": "{count, plural, one {# name} other {# names}}",
+      "note": "Heading of the lines of the pasted text when none of them is a link: each is a name of a song or video, such as 'Ana Doe - Paper Moon', which Arroxy will search for. {count} is how many lines."
+    },
+    "namesNote": {
+      "text": "Each one is searched for, and the result that fits it best is ticked for you",
+      "note": "Note under the heading '12 names'. For each name Arroxy searches the chosen website and picks one result, which the person can change later."
+    },
+    "plainLines": {
+      "text": "{count, plural, one {# line without a link} other {# lines without a link}}",
+      "note": "Heading of a closed group: the lines of the pasted text that hold no link, while other lines do. {count} is how many lines."
+    },
+    "plainNote": {
+      "text": "Tick the ones that name a song or a video to search for them",
+      "note": "Note under the heading '12 lines without a link'. The lines start unticked, as most are ordinary text of a note or an email; a ticked line is searched for as the name of a song or video."
+    },
+    "tooLong": {
+      "text": "{count, plural, one {# line is too long to search for} other {# lines are too long to search for}}",
+      "note": "Note that some lines of the pasted text are longer than a search takes, so they are left out. {count} is the number of such lines."
+    },
     "nothingYet": {
-      "text": "Nothing downloads yet: Look up shows what each link holds, and you choose from there.",
-      "note": "Reassurance in the multi-link panel: nothing is downloaded now. The Look up button (named in the text) checks what each link holds, then the person picks what to download."
+      "text": "Nothing downloads yet: Look up shows what each one holds, and you choose from there.",
+      "note": "Note under the found links and names, before the person presses Look up. 'Look up' is the button's label. 'Each one' is each link or name."
     },
     "empty": {
       "text": "Paste, type or open a file to start",
@@ -3046,13 +3148,29 @@
       "text": "{count, plural, one {# link left unticked} other {# links left unticked}}",
       "note": "Notice that some found links are unticked and will be left out. {count} is the number of unticked links."
     },
+    "namesRest": {
+      "text": "{most, number} names at a time: {count, plural, one {the other one stays} other {the other # stay}} here for the next Look up",
+      "note": "Note beside the Look up button when more names are ticked than one look-up takes. {most} is how many it takes, 200; {count} is how many are left in the box. 'Look up' is the button's label."
+    },
     "replaces": {
       "text": "Look up replaces the {count, plural, one {# waiting link} other {# waiting links}}",
       "note": "Warning that the Look up action will replace links already waiting to be reviewed. {count} is the number of those waiting links. Look up is the name of the button."
     },
+    "replacesNames": {
+      "text": "Look up replaces the {count, plural, one {# name} other {# names and links}} waiting: download what you want of them first",
+      "note": "Note beside the Look up button while an earlier list of names of songs or videos still waits to be downloaded: a new look-up takes its place. {count} is how many names and links wait. 'Look up' is the button's label."
+    },
     "lookUp": {
       "text": "{count, plural, =0 {Look up} one {Look up # link} other {Look up # links}}",
       "note": "Main button of the panel. It starts checking what each link holds before anything is downloaded. {count} is the number of selected links; with zero the label has no number."
+    },
+    "lookUpNames": {
+      "text": "{count, plural, one {Look up # name} other {Look up # names}}",
+      "note": "Button that searches a website for each ticked name of a song or video. {count} is how many names are ticked."
+    },
+    "lookUpAll": {
+      "text": "Look up {count, number}",
+      "note": "The same button when both links and names are ticked. {count} is how many of both together."
     }
   },
   "folder": {
@@ -9420,29 +9538,6 @@
       "point2": {
         "text": "The track's tags are kept in your library",
         "note": "Second of two short bullet points on the preview page for a feature Arroxy does not have yet: song identification: finding a track's title and artist from its sound. A fact the person can rely on, not a sentence of promotion."
-      }
-    },
-    "textSearch": {
-      "name": {
-        "text": "Search",
-        "note": "Sidebar item and page name of a feature Arroxy does not have yet: search: finding things to download by typing words, not by pasting a link, on YouTube, YouTube Music and other sites; not the Find box that filters what Arroxy already holds. Shown in the Coming group; a short name, not a sentence.",
-        "limit": 20
-      },
-      "heading": {
-        "text": "Turn a list of names into downloads",
-        "note": "Heading of the preview page for a feature Arroxy does not have yet: search: finding things to download by typing words, not by pasting a link, on YouTube, YouTube Music and other sites; not the Find box that filters what Arroxy already holds. Says what it will do for the person; never the feature's own name. The README's list of what's coming shows it after the name."
-      },
-      "body": {
-        "text": "Paste names one per line, such as a set list, and Arroxy searches for each one and lists what it found to download. One search at a time works today: type it in the box where links go.",
-        "note": "Plain sentence under the heading of the preview page for a feature Arroxy does not have yet: search: finding things to download by typing words, not by pasting a link, on YouTube, YouTube Music and other sites; not the Find box that filters what Arroxy already holds. Written to the person, saying what it will do."
-      },
-      "point1": {
-        "text": "Each line finds its own video or song",
-        "note": "First of two short bullet points on the preview page for a feature Arroxy does not have yet: search: finding things to download by typing words, not by pasting a link, on YouTube, YouTube Music and other sites; not the Find box that filters what Arroxy already holds. A fact the person can rely on, not a sentence of promotion."
-      },
-      "point2": {
-        "text": "Each result shows its length and channel, and a wrong match is one click to swap",
-        "note": "Second of two short bullet points on the preview page for a feature Arroxy does not have yet: search: finding things to download by typing words, not by pasting a link, on YouTube, YouTube Music and other sites; not the Find box that filters what Arroxy already holds. A fact the person can rely on, not a sentence of promotion."
       }
     },
     "aiSummary": {

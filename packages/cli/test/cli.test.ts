@@ -3875,6 +3875,43 @@ describe("add --search", () => {
     ]);
   });
 
+  it("adds a search for each name in --names' file, one a line, on the site --site names, with the length the list gives, and refuses names beside a link and a file with none", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "arroxy-cli-names-"));
+    const file = (name: string, text: string) => {
+      fs.writeFileSync(path.join(dir, name), text);
+      return path.join(dir, name);
+    };
+    const songs = file("songs.txt", "1. Ana Vale - Paper Moon 3:41\n2. Glass River 4:05\n");
+    const created = () => ({
+      outcome: "created",
+      add: { _tag: "add", key: "k" },
+      tasks: [],
+      skipped: [],
+      notices: [],
+    });
+    const sent = async (...args: ReadonlyArray<string>) => {
+      const r = await run(["add", ...args, "--no-wait"], created);
+      return r.calls.find((c) => c.method === "add")?.payload["inputs"] ?? [r.code, r.printed];
+    };
+    expect(await sent("--names", songs, "--site", "youtube-music")).toEqual([
+      {
+        _tag: "search",
+        words: "Ana Vale - Paper Moon",
+        on: "youtube-music",
+        match: { length: 221_000 },
+      },
+      { _tag: "search", words: "Glass River", on: "youtube-music", match: { length: 245_000 } },
+    ]);
+    expect(await sent("--names", songs, "https://x.test/a")).toEqual([
+      2,
+      expect.stringContaining("Names are added alone"),
+    ]);
+    expect(await sent("--names", file("links.txt", "https://x.test/a\n"))).toEqual([
+      2,
+      expect.stringContaining("one name a line"),
+    ]);
+  });
+
   it("says after words with no flag, in add and in plan, the one command that searches for all of them, and after a site it can't search the ones it can", async () => {
     const instead = `To search YouTube Music for it: ${commandLine(["arroxy", "add", "--search", "lofi mix"])}`;
     const added = await run(["add", "lofi", "mix"], refusing);
@@ -10053,7 +10090,7 @@ it.each([
   [
     ["add"],
     [
-      "Name a link to add, --search some words, or --from a file of links",
+      "Name a link to add, --search some words, --names a file of names, or --from a file of links",
       "Everything it takes: arroxy add --help",
     ],
   ],

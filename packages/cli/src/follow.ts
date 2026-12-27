@@ -13,6 +13,7 @@ import { type FileTask, profileUnused } from "@arroxy/client/file";
 import { eachWords, soundTilesOf, unusualSound } from "@arroxy/client/formats";
 import { lengthText, lengthTyped } from "@arroxy/client/length";
 import { linksFoundIn, typedLink } from "@arroxy/client/links";
+import { namesIn } from "@arroxy/client/pasted-names";
 import { actsUnder, wholeOver } from "@arroxy/client/question";
 import type { SchemaView } from "@arroxy/client/schema";
 import { checksLink, keptOf } from "@arroxy/client/status";
@@ -23,12 +24,12 @@ import { commandLine, jsonTyped } from "@arroxy/os/commandLine";
 import { coreStopped, dataFolder } from "./core.ts";
 import { Core, refused } from "./fixed.ts";
 import { recordedStates } from "@arroxy/contract/base";
-import { AddReport, WaitAnswer } from "@arroxy/contract/calls";
+import { AddReport, FindPage, WaitAnswer } from "@arroxy/contract/calls";
 import type { Read } from "@arroxy/contract/codec";
 import { failures, fill, type notices, skips } from "@arroxy/contract/codes";
 import { forward, read } from "@arroxy/contract/decode";
 import { PlanAnswer } from "@arroxy/contract/plan";
-import { searchWordsOf } from "@arroxy/contract/values";
+import { SEARCH_WORDS_MAX, searchWordsOf } from "@arroxy/contract/values";
 import { decidedLegend, picksText } from "./why.ts";
 import {
   ask,
@@ -1527,7 +1528,9 @@ const searchOf = (i: Obj, named: ReadonlyArray<string>, from: boolean) =>
     const typed = Option.getOrUndefined(i["search"] as Option.Option<string>);
     const on = Option.getOrUndefined(i["site"] as Option.Option<string>);
     if (typed === undefined)
-      return on === undefined ? undefined : yield* usageSay("follow.siteNeedsSearch");
+      return on === undefined || Option.isSome(i["names"] as Option.Option<string>)
+        ? undefined
+        : yield* usageSay("follow.siteNeedsSearch");
     const words = searchWordsOf(typed);
     // `--search lofi mix`: the shell gave the rest of the words as links.
     if (!from && named.length > 0 && !named.some((n) => typedLink(n) !== undefined))
@@ -1544,6 +1547,116 @@ const searchOf = (i: Obj, named: ReadonlyArray<string>, from: boolean) =>
     return { _tag: "search", words, ...(on === undefined ? {} : { on }) } as Obj;
   });
 
+// The text of `file`, or of what is piped in for `-`; `pipe`: what to say
+// where nothing is.
+const textFrom = (file: string, pipe: string) =>
+  file === "-" && process.stdin.isTTY === true
+    ? usageSay(pipe)
+    : Effect.tryPromise(async () =>
+        file === "-" ? stdinText() : textOf(fs.readFileSync(file)),
+      ).pipe(Effect.catch(() => usageSay("follow.cantReadFile", { from: file })));
+
+// `--names`: a search for each name in its file, or in what is piped in for
+// `-`, one a line, or undefined without it.  `beside`: something else to add
+// was named too, which names go without.
+const namesFrom = (i: Obj, beside: boolean) =>
+  Effect.gen(function* () {
+    const file = Option.getOrUndefined(i["names"] as Option.Option<string>);
+    if (file === undefined) return undefined;
+    if (beside) return yield* usageSay("follow.namesAlone");
+    const text = yield* textFrom(file, "follow.pipeNames");
+    const on = Option.getOrUndefined(i["site"] as Option.Option<string>);
+    const names = namesIn(text);
+    const fit = names.filter((n) => [...n.words].length <= SEARCH_WORDS_MAX);
+    if (names.length === 0) return yield* usageSay("follow.noNames", { from: file });
+    if (fit.length === 0) return yield* usageSay("follow.namesTooLong", { count: names.length });
+    if (fit.length < names.length)
+      yield* emit(
+        "status",
+        { code: "names_too_long", params: { count: names.length - fit.length } },
+        () => say("follow.namesTooLong", { count: names.length - fit.length }),
+      );
+    return fit.map(({ words, length }): Obj => ({
+      _tag: "search",
+      words,
+      ...(on === undefined ? {} : { on }),
+      match: length === undefined ? {} : { length },
+    }));
+  });
+
+// What each name of the add `ref` took, in the order given, then again those
+// whose result may be the wrong one, with its link and why.
+const tellTaken = (ref: Obj) =>
+  Effect.gen(function* () {
+    const core = yield* Core;
+    const w = yield* Wording;
+    const tasks: Array<Obj> = [];
+    for (let after: string | undefined, first = true; first || after !== undefined; first = false) {
+      const page = read(
+        FindPage,
+        yield* core.call("find", {
+          of: { _tag: "task", where: { add: [ref["key"]] } },
+          ...(after === undefined ? {} : { page: { after } }),
+        }),
+      );
+      if (page._tag !== "records") return;
+      tasks.push(...(page.records as unknown as ReadonlyArray<Obj>));
+      after = page.next;
+    }
+    const added = (yield* recordAt(ref)) as Obj | undefined;
+    const inputs = ((added?.["spec"] as Obj | undefined)?.["inputs"] ?? []) as ReadonlyArray<Obj>;
+    const keyOf = (item: unknown) => JSON.stringify([(item as Obj)["site"], (item as Obj)["id"]]);
+    const links = new Map(
+      tasks.flatMap((t) => {
+        const url = (t["input"] as Obj | undefined)?.["url"];
+        return t["item"] === undefined || typeof url !== "string"
+          ? []
+          : [[keyOf(t["item"]), url] as const];
+      }),
+    );
+    const names = tasks
+      .filter((t) => (t["origin"] as ReadonlyArray<unknown>).length === 0)
+      .toSorted((a, b) => Number(a["inputIndex"] ?? 0) - Number(b["inputIndex"] ?? 0))
+      .map((t) => {
+        const taking = (t["summary"] as Obj | undefined)?.["taking"] as Obj | undefined;
+        const doubt = (t["notices"] as ReadonlyArray<Coded>).find((n) => n.code === "check_match");
+        return {
+          name: String(inputs[Number(t["inputIndex"] ?? 0)]?.["words"] ?? ""),
+          taking,
+          doubt,
+          link: taking && links.get(keyOf(taking["item"])),
+          // Not ended: it waits in line, or for its site.
+          waits: ["queued", "active"].includes(stateOf(t).name ?? ""),
+        };
+      });
+    const took = (taking: Obj) =>
+      labels([
+        String(taking["title"] ?? ""),
+        ...(taking["by"] === undefined ? [] : [String(taking["by"])]),
+        ...(typeof taking["duration"] === "number" ? [lengthText(taking["duration"])] : []),
+      ]);
+    const doubtful = names.filter((n) => n.taking !== undefined && n.doubt !== undefined);
+    yield* emit("status", { code: "names", params: { names } }, () =>
+      [
+        ...names.map(({ name, taking, waits }) =>
+          taking === undefined
+            ? say(waits ? "follow.nameWaits" : "follow.nameNothing", { name })
+            : say("follow.nameTook", { name, took: took(taking) }),
+        ),
+        ...(doubtful.length === 0
+          ? []
+          : [
+              say("follow.namesCheck", { count: doubtful.length }),
+              ...doubtful.flatMap(({ name, taking, doubt, link }) => [
+                `  ${say("follow.nameTook", { name, took: took(taking!) })}`,
+                `    ${w.code("notice", doubt!)}`,
+                ...(link === undefined ? [] : [`    ${link}`]),
+              ]),
+            ]),
+      ].join("\n"),
+    );
+  });
+
 // The links in `--from`'s file, or in what is piped in for `-`, as the
 // core plans them: those it would take, less, unless `all`, the ones on
 // other sites (`InputPlan.unclaimed`), which most often hold nothing to
@@ -1554,10 +1667,7 @@ const searchOf = (i: Obj, named: ReadonlyArray<string>, from: boolean) =>
 // Downloads (`InputPlan.verdict`), which the add still sends.
 const linksFrom = (from: string, all: boolean) =>
   Effect.gen(function* () {
-    if (from === "-" && process.stdin.isTTY === true) return yield* usageSay("follow.pipeLinks");
-    const text = yield* Effect.tryPromise(async () =>
-      from === "-" ? stdinText() : textOf(fs.readFileSync(from)),
-    ).pipe(Effect.catch(() => usageSay("follow.cantReadFile", { from })));
+    const text = yield* textFrom(from, "follow.pipeLinks");
     // A plain list, one word to a line, means each line as a link, those
     // that hold none too, which the core says why it leaves out, as it does
     // an `add <word>`: anything else, a page, a CSV or notes, is read for
@@ -1683,6 +1793,8 @@ export const reportAdded = (
     // for the words, or which searches there are.
     readonly typed?: ReadonlyArray<string>;
     readonly search?: Obj | undefined;
+    // The inputs are names: once followed, what each took is said.
+    readonly names?: boolean;
   },
 ) =>
   Effect.gen(function* () {
@@ -1763,6 +1875,8 @@ export const reportAdded = (
       return;
     }
     const wait = yield* settle(add, o.timeout);
+    // The add stands as it ended, whether or not this could be read.
+    if (o.names === true) yield* tellTaken(add).pipe(Effect.catch(() => Effect.void));
     const code = exitOf(wait, report.outcome);
     if (code !== 0) return yield* new Exit({ code });
   });
@@ -1772,6 +1886,7 @@ export const addCommand = (view: SchemaView) => {
     view.choices,
     [
       "search",
+      "names",
       "site",
       "profile",
       "remember",
@@ -1804,9 +1919,15 @@ export const addCommand = (view: SchemaView) => {
         ),
         Flag.optional,
       ),
+      names: Flag.String("names").pipe(
+        Flag.withDescription(
+          "Search for each name in this text file, one a line, such as a list of songs, or - for stdin, and download the result that fits it best; the ones to check are listed at the end",
+        ),
+        Flag.optional,
+      ),
       site: Flag.String("site").pipe(
         Flag.withDescription(
-          "With --search, where to search, such as youtube-music or bluesky (a name it doesn't know lists them all); else the site last picked in Arroxy's window, or YouTube",
+          "With --search or --names, where to search, such as youtube-music or bluesky (a name it doesn't know lists them all); else the site last picked in Arroxy's window, or YouTube",
         ),
         Flag.optional,
       ),
@@ -1883,7 +2004,11 @@ export const addCommand = (view: SchemaView) => {
         if (from === undefined && i["allSites"] === true)
           return yield* usageSay("follow.allSitesNeedsFrom");
         const search = yield* searchOf(i, named, from !== undefined);
-        if (from === undefined && named.length === 0 && search === undefined)
+        const names = yield* namesFrom(
+          i,
+          from !== undefined || named.length > 0 || search !== undefined,
+        );
+        if (from === undefined && named.length === 0 && search === undefined && names === undefined)
           return yield* usageSay("follow.nameToAdd");
         const found =
           from === undefined
@@ -1942,6 +2067,7 @@ export const addCommand = (view: SchemaView) => {
               ...named.map(inputOf),
               ...found.links.map((url) => ({ _tag: "link", url })),
               ...(search === undefined ? [] : [search]),
+              ...(names ?? []),
             ],
             ...(profile === undefined ? {} : { profile }),
             ...(i["remember"] === true ? { remember: true } : {}),
@@ -1970,7 +2096,8 @@ export const addCommand = (view: SchemaView) => {
         yield* reportAdded(json, {
           said: new Set(found.inDownloadsAt.map((j) => named.length + j)),
           typed: named,
-          search,
+          search: search ?? names?.[0],
+          names: names !== undefined,
           noWait: i["noWait"] === true || i["paused"] === true,
           paused: i["paused"] === true,
           timeout: Option.getOrUndefined(i["timeout"] as Option.Option<number>),
@@ -1995,6 +2122,10 @@ export const addCommand = (view: SchemaView) => {
       {
         command: 'arroxy add --search "daft punk" --site youtube-music --ask',
         description: "Search another site, and pick from its results",
+      },
+      {
+        command: "arroxy add --names songs.txt",
+        description: "Find each song of a list, one name a line, and download it",
       },
       {
         command: "arroxy add --from bookmarks.html",

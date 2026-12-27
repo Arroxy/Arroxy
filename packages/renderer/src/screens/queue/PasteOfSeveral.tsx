@@ -28,10 +28,13 @@ import { RowsInSight } from "@/components/rows-in-sight";
 import { type Action, type Add, type Plan, type PlanPayload, type Task, useStore } from "@/store";
 import { useText } from "@/i18n";
 import { useAct } from "@/view/action";
-import { type Unsaved, unsavedBy, unsavedIn, unsavedToasts } from "@/view/refused";
+import { type Unsaved, unsavedBy, unsavedIn, unsavedToast, unsavedToasts } from "@/view/refused";
 import { usePlan } from "@/view/plan";
 import { questionOf, titleOf } from "@/view/task";
 import { type Figures, linksOf, type NotAdded } from "@/view/paste";
+import { cameOf, doubtOf, heldBy, namesOf, progressOf } from "@/view/names";
+import type { PastedName } from "@arroxy/client/pasted-names";
+import { type NameDoes, NamesFar, PasteName } from "./PasteName";
 import { reachOf } from "@/view/several";
 import { profilePicked } from "@/view/siteProfile";
 import { isListRow, PasteRow, type RowDoes, type Verdict } from "./PasteRow";
@@ -39,6 +42,8 @@ import { isListRow, PasteRow, type RowDoes, type Verdict } from "./PasteRow";
 // A choice of a segmented control that shrinks with its pane, its words wrapping.
 const narrowItem = "h-auto min-h-7 min-w-0 shrink py-1 text-center whitespace-normal";
 
+/** Which of the paste's rows show: all, the names to check, or the links not added. */
+type Show = "all" | "check" | "notAdded";
 type Planned = Plan["planned"][number];
 type Kind = NonNullable<NonNullable<Planned["input"]>["list"]>["kind"] | undefined;
 
@@ -59,6 +64,18 @@ export const totalText = (x: ReturnType<typeof useText>, f: Figures) => {
   const count = f.downloads.count;
   if (count === undefined) return undefined;
   return x.t("pastePane.words", { word: f.word, count: count - (f.downloads.skipped ?? 0) });
+};
+
+/** What a paste of `count` is called: its links, or its names with any links beside them. */
+export const pasteTitle = (
+  x: ReturnType<typeof useText>,
+  paste: ReadonlyArray<Add>,
+  count: number,
+) => {
+  const { names } = heldBy(paste);
+  return names === 0
+    ? x.t("pastePane.title", { count })
+    : x.t("pastePane.titleNames", { names, links: Math.max(0, count - names) });
 };
 
 /** Whether you have every link and none is ticked, so there is nothing to download until you tick one. */
@@ -94,6 +111,7 @@ export function PastePane({
   shown,
   onChoose,
   onEdit,
+  onElsewhere,
   onClose,
   foot,
   said,
@@ -121,6 +139,8 @@ export function PastePane({
   onChoose: (id: string) => void;
   /** Opens Several links with the paste's links. */
   onEdit: () => void;
+  /** Opens Several links with these names, to search for them on another site, once `others`, the rest the paste takes, are sent to download. */
+  onElsewhere: (names: ReadonlyArray<PastedName>, others: boolean) => void;
   onClose: () => void;
   /** Download and its menu, or the size question in their place. */
   foot: ReactNode;
@@ -130,21 +150,31 @@ export function PastePane({
   const x = useText();
   const act = useAct();
   const s = useStore();
+  const names = namesOf(paste, rows);
+  const named = rows.filter((t) => names.has(t.ref.id));
+  const wordsFor = (links: string) => (names.size ? `${links}Names` : links);
+  const far = progressOf(named);
+  // The names Search elsewhere would put aside.
+  const aside = new Set([...far.asking, ...far.nothing].map((t) => t.ref.id));
+  const doubtful = named.filter((t) => cameOf(t) === "found" && doubtOf(t) !== undefined);
   // Showing only the links not added holds for the paste it was chosen on; a new paste shows all.
   const pasteKey = paste.map((a) => a.ref.key).join(" ");
   const [chosen, setChosen] = useState<{
     readonly of: string;
-    readonly show: "all" | "notAdded";
+    readonly show: Show;
   }>();
-  const filter = chosen?.of === pasteKey ? chosen.show : "all";
-  const setFilter = (show: "all" | "notAdded") => setChosen({ of: pasteKey, show });
+  const asked = chosen?.of === pasteKey ? chosen.show : "all";
+  // The last one checked, all show again.
+  const filter = asked === "check" && !doubtful.length ? "all" : asked;
+  const setFilter = (show: Show) => setChosen({ of: pasteKey, show });
   const [find, setFind] = useState("");
   // One profile for all, the add's, or a profile per row, each its task's own.
   const [chosenPerRow, setPerRow] = useState<boolean>();
   // Rows that differ, as the lines of Profiles for links may make them, each show theirs.
   const differ = new Set(rows.map((t) => t.readsProfile)).size > 1;
   const perRow = differ || (chosenPerRow ?? rows.some(profilePicked));
-  const edit = (items: Parameters<typeof s.edit>[0]) =>
+  // Whether all of it was saved; what wasn't is told in a toast.
+  const edit = (items: Parameters<typeof s.edit>[0]): Promise<boolean> =>
     s
       .edit(items)
       .then(
@@ -153,6 +183,7 @@ export function PastePane({
       )
       .then((no) => {
         for (const t of unsavedToasts(no, "download")) s.toast(t);
+        return no.length === 0;
       });
   const oneForAll = async () => {
     setPerRow(false);
@@ -176,11 +207,18 @@ export function PastePane({
   const ticked = rows.filter((t) => !t.unticked);
   const titled = find
     ? rows.filter((t) =>
-        titleOf(t).toLocaleLowerCase(x.lang).includes(find.toLocaleLowerCase(x.lang)),
+        [t.summary?.taking?.title ?? "", titleOf(t)].some((title) =>
+          title.toLocaleLowerCase(x.lang).includes(find.toLocaleLowerCase(x.lang)),
+        ),
       )
     : rows;
   // Not added shows none of them.
-  const shownRows = notAdded.length && filter === "notAdded" ? [] : titled;
+  const shownRows =
+    notAdded.length && filter === "notAdded"
+      ? []
+      : filter === "check"
+        ? titled.filter((t) => doubtful.includes(t))
+        : titled;
   const anyOn = shownRows.some((t) => !t.unticked);
   const anyOff = shownRows.some((t) => t.unticked);
   // The tick over the rows leaves those you have as they are, as a playlist's Tick all does.
@@ -190,10 +228,10 @@ export function PastePane({
   const narrowed = find !== "" && shownRows.length > 0;
   const tickAllText = narrowed
     ? x.t("pastePane.tickShown", { count: shownRows.length })
-    : x.t("pastePane.tickAll");
+    : x.t(wordsFor("pastePane.tickAll"));
   const untickAllText = narrowed
     ? x.t("pastePane.untickShown", { count: shownRows.length })
-    : x.t("pastePane.untickAll");
+    : x.t(wordsFor("pastePane.untickAll"));
   // Of the rows shown, ticks those `want` says and unticks the rest, each by the core's Tick or
   // Untick; one that Find hides keeps its tick. The rows not saved are told together (`unsavedToasts`).
   const tickOnly = (want: (t: Task) => boolean) => {
@@ -220,14 +258,57 @@ export function PastePane({
   const sites = [...new Set(rows.flatMap((t) => (t.item?.site ? [t.item.site] : [])))];
   const profiles = s.profiles.map((p) => ({ value: p.ref.key, label: profileName(x.t, p) }));
   // What a row does, the same functions at every draw, each acting on the pane as it is then.
-  const now = useRef({ act, edit, onChoose, show });
-  now.current = { act, edit, onChoose, show };
+  const take = (t: Task, entry: string) => {
+    const q = questionOf(t);
+    const save = q?.actions.find((a) => a.code === "save_answer");
+    const slot = save?.slots?.find(
+      (sl) =>
+        sl.need === "answer" &&
+        sl.prompt !== undefined &&
+        q?.prompts[sl.prompt]?._tag === "entries",
+    );
+    if (save && slot) void act(save, [{ at: slot.at, value: [entry] }]);
+  };
+  const next = async (t: Task) => {
+    const p = questionOf(t)?.prompts.find((k) => k._tag === "entries");
+    if (p === undefined) return;
+    const results = (await s.listedOnce(p.listed.of)).filter(
+      (e) => !e.isList && e.out === undefined,
+    );
+    const ids = results.map((e) => (e.ref as { readonly entry: string }).entry);
+    const after = ids[(ids.indexOf(t.summary?.taking?.entry ?? "") + 1) % ids.length];
+    if (after !== undefined) take(t, after);
+  };
+  // The paste's Download leaves an unticked name out, so none is searched for and downloaded twice.
+  const elsewhere = async (tasks: ReadonlyArray<string>) => {
+    const away = new Set(tasks);
+    const off = rows.filter((t) => away.has(t.ref.id) && !t.unticked);
+    const put = off.map((t) => ({ ref: t.ref, patch: { ticked: false } }) as never);
+    if (put.length && !(await edit(put))) return;
+    // As the paste is by then.
+    now.current.onElsewhere(
+      tasks.flatMap((id) => names.get(id) ?? []),
+      takesOther(away),
+    );
+  };
+  const takesOther = (away: ReadonlySet<string>) =>
+    ticked.some((t) => !away.has(t.ref.id) && (!names.has(t.ref.id) || cameOf(t) !== "nothing"));
+  const now = useRef({ act, edit, onChoose, show, take, next, elsewhere, onElsewhere });
+  now.current = { act, edit, onChoose, show, take, next, elsewhere, onElsewhere };
   const [does] = useState<RowDoes>(() => ({
     choose: (task) => now.current.onChoose(task),
     show: (task) => now.current.show(task),
     run: (a, at) => void now.current.act(a, [], at),
     edit: (t, patch) =>
       void now.current.edit([{ ref: t.ref, patch, revision: t.revision } as never]),
+  }));
+  const [nameDoes] = useState<NameDoes>(() => ({
+    run: (a) => void now.current.act(a, []),
+    show: (task) => now.current.show(task),
+    take: (t, entry) => now.current.take(t, entry),
+    next: (t) =>
+      void now.current.next(t).catch((e: unknown) => s.toast(unsavedToast(unsavedBy(e)))),
+    elsewhere: (tasks) => void now.current.elsewhere(tasks),
   }));
   // Why each link not added was left out, as the core plans it, for those that don't repeat a row.
   const unrepeated = notAdded.filter((r) => r.repeat === undefined);
@@ -264,7 +345,7 @@ export function PastePane({
       ? x.joined([
           total === undefined
             ? x.t("pastePane.counting")
-            : biggest && figures.biggest
+            : biggest && figures.biggest && !names.has(biggest.ref.id)
               ? x.t("pastePane.biggest", {
                   total,
                   count: figures.biggest.count,
@@ -272,7 +353,9 @@ export function PastePane({
                 })
               : total,
           ...(hadOff ? [x.t("chooser.had", { count: hadOff })] : []),
-          ...(figures.lookingUp ? [x.t("pastePane.lookingUp", { count: figures.lookingUp })] : []),
+          ...(figures.lookingUp && !names.size
+            ? [x.t("pastePane.lookingUp", { count: figures.lookingUp })]
+            : []),
         ])
       : undefined;
   // With a different profile for some, how many ticked links go with each profile, as the
@@ -302,9 +385,10 @@ export function PastePane({
   const lookedUp = Math.max(0, all - (figures?.lookingUp ?? 0));
   return (
     <Pane
-      title={x.t("pastePane.title", { count: figures?.links ?? rows.length + notAdded.length })}
+      title={pasteTitle(x, paste, figures?.links ?? rows.length + notAdded.length)}
       context={
-        added && !reading
+        // The names say over their rows how far they have got.
+        added && !reading && !names.size
           ? x.t("pastePane.context", {
               time: x.timeOfDay(added),
               done: lookedUp,
@@ -315,7 +399,7 @@ export function PastePane({
       extra={
         <Button size="sm" variant="outline" onClick={onEdit}>
           <SquarePen aria-hidden />
-          {x.t("pastePane.edit")}
+          {x.t(wordsFor("pastePane.edit"))}
         </Button>
       }
       closeLabel={x.t("pastePane.close")}
@@ -432,7 +516,7 @@ export function PastePane({
               aria-label={turnAllText}
             />
             <span className="text-xs text-muted-foreground" aria-live="polite">
-              {x.t("pastePane.ticked", {
+              {x.t(wordsFor("pastePane.ticked"), {
                 ticked: figures?.ticked ?? ticked.length,
                 count: all,
                 // A playlist whose picks the person saved in its chooser.
@@ -441,10 +525,10 @@ export function PastePane({
               })}
               {hiddenTicked ? ` · ${x.t("pastePane.hiddenByFind", { count: hiddenTicked })}` : null}
             </span>
-            {notAdded.length ? (
+            {notAdded.length || doubtful.length ? (
               <ToggleGroup
                 value={[filter]}
-                onValueChange={(v) => v[0] && setFilter(v[0] as "all" | "notAdded")}
+                onValueChange={(v) => v[0] && setFilter(v[0] as Show)}
                 size="sm"
                 variant="outline"
                 spacing={0}
@@ -454,13 +538,23 @@ export function PastePane({
                 <ToggleGroupItem value="all">
                   {x.t("pastePane.all", { count: figures?.links ?? rows.length + notAdded.length })}
                 </ToggleGroupItem>
-                <ToggleGroupItem value="notAdded">
-                  {x.t("pastePane.notAddedFilter", { count: notAdded.length })}
-                </ToggleGroupItem>
+                {doubtful.length ? (
+                  <ToggleGroupItem value="check">
+                    {x.t("pastePane.check", { count: doubtful.length })}
+                  </ToggleGroupItem>
+                ) : null}
+                {notAdded.length ? (
+                  <ToggleGroupItem value="notAdded">
+                    {x.t("pastePane.notAddedFilter", { count: notAdded.length })}
+                  </ToggleGroupItem>
+                ) : null}
               </ToggleGroup>
             ) : null}
           </div>
         )}
+        {names.size && !reading ? (
+          <NamesFar far={far} others={takesOther(aside)} does={nameDoes} />
+        ) : null}
         {shownRows.length ? (
           <div data-ground="box" className="rounded-lg bg-background">
             <RowsInSight
@@ -469,6 +563,18 @@ export function PastePane({
               current={shown}
               row={(id) => {
                 const t = byId.get(id)!;
+                const name = names.get(id);
+                if (name !== undefined && cameOf(t) !== "list")
+                  return (
+                    <PasteName
+                      key={id}
+                      t={t}
+                      n={(t.inputIndex ?? 0) + 1}
+                      name={name}
+                      verdict={verdicts.get(id)}
+                      does={nameDoes}
+                    />
+                  );
                 return (
                   <PasteRow
                     key={id}
@@ -539,6 +645,7 @@ export function PastePane({
  * its title and total, the pane being where the choosing goes on.
  */
 export function PasteSummary({
+  paste,
   figures,
   rows,
   had,
@@ -547,6 +654,7 @@ export function PasteSummary({
   chooseRef,
   download,
 }: {
+  paste: ReadonlyArray<Add>;
   figures: Figures | undefined;
   rows: ReadonlyArray<Task>;
   /** As `PastePane`'s. */
@@ -580,9 +688,7 @@ export function PasteSummary({
         </span>
       </div>
       <span className="min-w-0 flex-1 basis-40">
-        <span className="block truncate font-medium">
-          {x.t("pastePane.title", { count: links })}
-        </span>
+        <span className="block truncate font-medium">{pasteTitle(x, paste, links)}</span>
         <span className="block text-xs [overflow-wrap:anywhere] text-muted-foreground">
           {nothingNew(rows, had)
             ? x.t(open ? "pastePane.nothingNew" : "pastePane.nothingNewChoose")

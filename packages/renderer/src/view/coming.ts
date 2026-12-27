@@ -19,7 +19,6 @@ import {
   Radio,
   Rss,
   Scissors,
-  Search,
   Send,
   Server,
   Smartphone,
@@ -52,7 +51,6 @@ export const COMING = [
   { id: "remoteAccess", stage: "planned", icon: Smartphone },
   { id: "selfHosting", stage: "planned", icon: Server },
   { id: "browserExtension", stage: "planned", icon: Puzzle },
-  { id: "textSearch", stage: "planned", icon: Search },
   { id: "studio", stage: "later", icon: Scissors },
   { id: "automations", stage: "later", icon: Workflow },
   { id: "plugins", stage: "later", icon: Blocks },
@@ -73,7 +71,7 @@ export const COMING = [
 
 export type ComingId = (typeof COMING)[number]["id"];
 // The ones that have come: the contract keeps their ids, as votes for them were sent.
-type Came = "scheduler";
+type Came = "scheduler" | "textSearch";
 // Every other feature the contract can vote for is on the list, and only those.
 const _everyFeature: Exclude<ComingFeatureId, Came> extends ComingId ? true : never = true;
 void _everyFeature;

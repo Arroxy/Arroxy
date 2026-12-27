@@ -3,10 +3,11 @@
 // links, sees the links found grouped by the site that claims each, ticks
 // what to look up, and looks the ticked ones up as one paste. The links no
 // known site claims start unticked, as the core marks them; a link you
-// have, or one already in Downloads, says so, as a pasted link does.
+// have, or one already in Downloads, says so, as a pasted link does. The lines
+// with no link are names to search for (SeveralNames.tsx).
 // Nothing is looked up before Look up; until then the draft is the
 // window's own.
-import { type DragEvent, useEffect, useId, useRef, useState } from "react";
+import { type DragEvent, useEffect, useId, useMemo, useRef, useState } from "react";
 import { ChevronRight, ClipboardList, FileUp, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -19,6 +20,8 @@ import { Pane } from "@/components/pane";
 import { type Plan, type PlanPayload, useStore } from "@/store";
 import { oneAtATime } from "@/view/oneAtATime";
 import { type Verdict, VerdictNote } from "@/screens/queue/PasteRow";
+import { NAMES_AT_ONCE, type PastedName } from "@arroxy/client/pasted-names";
+import { SeveralNames, useNameSearches } from "@/screens/queue/SeveralNames";
 import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
 import {
@@ -31,6 +34,7 @@ import {
   type SeveralFile,
   type SitePlans,
   tickedLinks,
+  tickedNames,
   tickedOf,
   turn,
   unsorted,
@@ -182,10 +186,17 @@ export function useSitePlans(links: ReadonlyArray<string>): {
   };
 }
 
+/** The names a Look up sends, the search they go to where the window knows it, and those left for the next one. */
+export type SeveralAsk = {
+  readonly names: ReadonlyArray<PastedName>;
+  readonly rest: ReadonlyArray<PastedName>;
+  readonly on: string | undefined;
+};
+
 /**
  * The composer, drawn into the side pane. `waiting`: how many links the
  * paste waiting in the bar holds, which Look up replaces. `onLookUp` looks
- * the ticked links up as one paste, and owns the draft and the pane from
+ * the ticked links and names up as one paste, leaving the names past what one look-up takes, and owns the draft and the pane from
  * then on (`useAddFlow`'s `lookUpSeveral`). `looking`: a look-up is on its way,
  * this composer's or an earlier one's, so Look up waits.
  */
@@ -193,6 +204,7 @@ export function SeveralLinksPane({
   draft,
   setDraft,
   waiting,
+  waitingNames,
   looking,
   caret,
   onCaret,
@@ -203,17 +215,20 @@ export function SeveralLinksPane({
   draft: SeveralDraft;
   setDraft: (d: SeveralDraft) => void;
   waiting: number;
+  /** Whether names are among them. */
+  waitingNames: boolean;
   looking: boolean;
   /** Where the box takes the caret, with focus, when text moved here from the link box; `onCaret` once it has. */
   caret: number | undefined;
   onCaret: () => void;
-  onLookUp: (links: ReadonlyArray<string>) => Promise<void>;
+  onLookUp: (links: ReadonlyArray<string>, names: SeveralAsk) => Promise<void>;
   onClose: () => void;
   /** Opens a task in Downloads, as a verdict's Show does. */
   show: (task: string) => void;
 }) {
   const x = useText();
-  const found = foundIn(draft);
+  const found = useMemo(() => foundIn(draft), [draft]);
+  const searches = useNameSearches(found.names.length > 0);
   const { plans, verdicts, failed, retry } = useSitePlans(found.links);
   const had = found.links.filter((l) => verdicts.get(l)?._tag === "had").length;
   const inDownloads = found.links.filter((l) =>
@@ -222,6 +237,8 @@ export function SeveralLinksPane({
   const groups = groupsOf(draft, found.links, plans);
   const sorting = unsorted(found.links, plans);
   const ticked = tickedLinks(draft, found.links, plans);
+  const asked = tickedNames(draft, found);
+  const sends = ticked.length + asked.names.length;
   const left = found.links.length - sorting - ticked.length;
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
   const box = useRef<HTMLTextAreaElement>(null);
@@ -248,9 +265,14 @@ export function SeveralLinksPane({
     void addFiles([...e.dataTransfer.files]);
   };
   const fileText = (f: SeveralFile) =>
-    x.t(f.unread ? "several.fileUnread" : "several.file", { name: f.name, count: f.links.length });
-  const lookUp = () => onLookUp(ticked);
-  const canLookUp = ticked.length > 0 && sorting === 0 && !looking;
+    f.names?.length
+      ? x.t("several.fileNames", { name: f.name, count: f.names.length })
+      : x.t(f.unread ? "several.fileUnread" : "several.file", {
+          name: f.name,
+          count: f.links.length,
+        });
+  const lookUp = () => onLookUp(ticked, { ...asked, on: searches?.on });
+  const canLookUp = sends > 0 && sorting === 0 && !looking;
   const fromFiles = found.links.length - found.typed;
   const summary = x.joined([
     x.t("several.found", { count: found.links.length }),
@@ -263,22 +285,27 @@ export function SeveralLinksPane({
           }),
         ]
       : []),
-    ...(found.noLink ? [x.t("several.noLink", { count: found.noLink })] : []),
     ...(had ? [x.t("several.had", { count: had })] : []),
     ...(inDownloads ? [x.t("several.inDownloads", { count: inDownloads })] : []),
   ]);
   // Every link is one you have, so Look up waits for a tick.
   const nothingNew =
     found.links.length > 0 &&
-    ticked.length === 0 &&
+    sends === 0 &&
     found.links.every((l) => plans.has(l) && isHad(plans.get(l)!));
-  const note = !found.links.length
-    ? x.t("several.empty")
-    : x.joined([
-        ...(nothingNew ? [x.t("pastePane.nothingNew")] : []),
-        ...(left > 0 && !nothingNew ? [x.t("several.left", { count: left })] : []),
-        ...(waiting > 0 ? [x.t("several.replaces", { count: waiting })] : []),
-      ]) || undefined;
+  const note =
+    !found.links.length && !found.names.length
+      ? x.t("several.empty")
+      : x.joined([
+          ...(nothingNew ? [x.t("pastePane.nothingNew")] : []),
+          ...(left > 0 && !nothingNew ? [x.t("several.left", { count: left })] : []),
+          ...(asked.rest.length
+            ? [x.t("several.namesRest", { most: NAMES_AT_ONCE, count: asked.rest.length })]
+            : []),
+          ...(waiting > 0
+            ? [x.t(waitingNames ? "several.replacesNames" : "several.replaces", { count: waiting })]
+            : []),
+        ]) || undefined;
   return (
     <Pane
       title={x.t("several.title")}
@@ -289,7 +316,11 @@ export function SeveralLinksPane({
       actions={
         <Button size="sm" disabled={!canLookUp} onClick={() => void lookUp()}>
           {looking ? <Spinner aria-hidden /> : <Search aria-hidden />}
-          {x.t("several.lookUp", { count: ticked.length })}
+          {asked.names.length === 0
+            ? x.t("several.lookUp", { count: sends })
+            : ticked.length === 0
+              ? x.t("several.lookUpNames", { count: sends })
+              : x.t("several.lookUpAll", { count: sends })}
         </Button>
       }
     >
@@ -354,7 +385,9 @@ export function SeveralLinksPane({
                 <Button
                   size="icon-xs"
                   variant="ghost"
-                  aria-label={x.t("several.dropFile", { name: f.name })}
+                  aria-label={x.t(f.names?.length ? "several.dropNames" : "several.dropFile", {
+                    name: f.name,
+                  })}
                   onClick={() =>
                     setDraft({ ...draft, files: draft.files.filter((g) => g.name !== f.name) })
                   }
@@ -390,7 +423,7 @@ export function SeveralLinksPane({
           <p role="status" className="text-xs text-muted-foreground">
             {summary}
           </p>
-        ) : draft.text.trim() ? (
+        ) : draft.text.trim() && !found.names.length && !found.tooLong ? (
           <p role="status" className="text-xs text-muted-foreground">
             {x.t("add.noLinks")}
           </p>
@@ -493,6 +526,14 @@ export function SeveralLinksPane({
               );
             })}
           </ul>
+        ) : null}
+        {found.names.length ? (
+          <SeveralNames draft={draft} setDraft={setDraft} found={found} searches={searches} />
+        ) : null}
+        {found.tooLong && !found.links.length ? (
+          <p role="status" className="text-xs text-muted-foreground">
+            {x.t("several.tooLong", { count: found.tooLong })}
+          </p>
         ) : null}
         <p className="text-xs text-muted-foreground">{x.t("several.nothingYet")}</p>
       </div>

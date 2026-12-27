@@ -44,6 +44,7 @@ import {
   StatusBar,
   Thumb,
   ToneIcon,
+  takenBy,
   useCountLine,
   useListLine,
   useStatusText,
@@ -1790,6 +1791,8 @@ function FinishedListRow({
   const said = statusText(s, byDay ? "timeOfDay" : "dateTime");
   const { done = 0, total, size } = head.downloads ?? {};
   const title = titleOf(head);
+  // A search that shows as the result it took says what to check of it, as that download would.
+  const told = takenBy(head) && rowNoticeOf(head);
   const record = useRecordCells();
   const chevron = <EntriesChevron open={open} onToggle={onToggle} />;
   // While a pick narrows the rows, its Remove takes what is left of it, read once it can be asked for.
@@ -1832,9 +1835,11 @@ function FinishedListRow({
           <StatusCell
             s={s}
             words={
-              done === 0
-                ? x.t(`table.is.${head.state._tag === "done" ? "finished" : "cancelled"}`)
-                : doneOf(done, total ?? done)
+              told
+                ? noticeInShort(x, told)
+                : done === 0
+                  ? x.t(`table.is.${head.state._tag === "done" ? "finished" : "cancelled"}`)
+                  : doneOf(done, total ?? done)
             }
           />
         ),
@@ -1858,9 +1863,32 @@ function FinishedListRow({
             </span>
           )}
         </span>
+        {told ? <ToldLine told={told} line={{ kind: "notice", c: told }} /> : null}
       </span>
       {end}
     </RowFrame>
+  );
+}
+
+/** The line under a finished row's state that says its notice `told`: in its own words, or why (`line`). */
+function ToldLine({
+  told,
+  line,
+}: {
+  told: Task["notices"][number];
+  line: React.ComponentProps<typeof CodedText>;
+}) {
+  const x = useText();
+  return (
+    <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+      <NoticeIcon code={told.code} className="size-3.5" />
+      {/* Cut where the row is narrow: whole under the pointer, as the state's words are. */}
+      <span className="truncate" title={x.code(line.kind, line.c)}>
+        <bdi dir={x.dir}>
+          <CodedText kind={line.kind} c={line.c} />
+        </bdi>
+      </span>
+    </span>
   );
 }
 
@@ -2504,17 +2532,7 @@ function TaskRow({
             </span>
           ) : null}
         </span>
-        {told && line ? (
-          <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-            <NoticeIcon code={told.code} className="size-3.5" />
-            {/* Cut where the row is narrow: whole under the pointer, as the state's words are. */}
-            <span className="truncate" title={x.code(line.kind, line.c)}>
-              <bdi dir={x.dir}>
-                <CodedText kind={line.kind} c={line.c} />
-              </bdi>
-            </span>
-          </span>
-        ) : null}
+        {told && line ? <ToldLine told={told} line={line} /> : null}
         {help ? <HelpLine help={help} /> : null}
         <StatusBar s={s} className="mt-1 pe-8" />
       </span>
