@@ -1,0 +1,1 @@
+An AV1 video that only needs a lower frame rate now stays AV1 on every computer, so its file is rarely larger than the download. Making it takes longer where no graphics card can.

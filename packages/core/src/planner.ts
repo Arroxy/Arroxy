@@ -2557,11 +2557,13 @@ export const convertTargets = { h264: "h264", h265: "hevc", av1: "av1" } as cons
 export type ConvertTarget = (typeof convertTargets)[keyof typeof convertTargets];
 /**
  * The codec a picture held in `codec` is made in when only its frame rate
- * makes Convert re-encode it.  H.264 and H.265 stay what they are.  Any other
- * is AV1 where a graphics card here makes it (`cards`), which is no larger;
- * else H.264, which plays everywhere, where the file type holds it and
+ * makes Convert re-encode it.  H.264, H.265 and AV1 stay what they are: a
+ * less efficient codec would make the file larger than the download.  Any
+ * other is AV1 where a graphics card here makes it (`cards`), which is no
+ * larger; else H.264, which plays everywhere, where the file type holds it and
  * nothing of the picture is lost (`deep`: HDR or more than 8 bits); else
- * H.265; and AV1 on the processor, the slowest, only where neither goes in.
+ * H.265; and AV1 on the processor, which fewer players take, only where
+ * neither goes in.
  */
 export const rateCodec = (
   codec: string | undefined,
@@ -2571,7 +2573,7 @@ export const rateCodec = (
     readonly container: string | undefined; // set by a layer, else `auto` or absent
   },
 ): ConvertTarget => {
-  if (codec === "hevc" || (codec === "h264" && !o.deep)) return codec;
+  if (codec === "hevc" || codec === "av1" || (codec === "h264" && !o.deep)) return codec;
   const holds = (to: ConvertTarget) =>
     o.container === undefined ||
     o.container === "auto" ||

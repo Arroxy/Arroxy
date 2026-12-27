@@ -2725,6 +2725,7 @@ describe("Convert", () => {
   });
   it.each([
     ["H.265 with its HDR", { codec: "hevc", ...hdr }, [], "hevc", 10],
+    ["AV1 where no card makes it", { codec: "av1", ...sdr }, ["h264"], "av1", 8],
     ["VP9 into a card's AV1", { codec: "vp9", ...sdr }, ["av1"], "av1", 8],
     ["VP9 into H.264 where no card makes AV1", { codec: "vp9", ...sdr }, ["h264"], "h264", 8],
     ["HDR VP9 into H.265, which keeps it", { codec: "vp9", ...hdr }, ["h264"], "hevc", 10],
@@ -3331,7 +3332,7 @@ describe("Convert on the graphics card", () => {
     }).pipe(Effect.scoped),
   );
 
-  // The processor's AV1 is the slowest of all, and nobody asked for AV1.
+  // The download is VP9 and nobody asked for AV1, which fewer players take.
   // oxlint-disable-next-line vitest/expect-expect -- oxlint can't see expects inside it.effect.each's Effect.gen
   it.effect.each([
     ["its trial", { failsTrial: ["av1_nvenc"] }, []],

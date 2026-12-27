@@ -3115,7 +3115,7 @@ export const makeMedia = Effect.fn(function* (
           const onCard = chosen !== undefined && encoderSpecs[chosen.encoder]?.on === "gpu";
           // A cap alone makes AV1 for its card, so where the card can't, the
           // picture is decided again without one, unless its file holds no other
-          // codec: the processor's AV1 is the slowest.
+          // codec, or is AV1 already.
           const processors =
             words?.to === undefined && encode?.codec === "av1" && using.includes("av1")
               ? decide(input, inspected, {
