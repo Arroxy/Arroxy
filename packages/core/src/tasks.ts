@@ -2732,13 +2732,15 @@ const REMOVE_DONE_AFTER = 5_000_000; // µs from a task's done end to its remova
 // The notices that keep no download from Remove finished downloads: each
 // says only what the user's own choices made of the file, or by what way
 // Arroxy got it there, with nothing they asked for missing and nothing left
-// to offer.  `site_proof_missing` says
-// only what may be missing, and can stand on every download of a site.  A
-// code not named here keeps its download, so a new notice stays in sight
-// until someone places it.
+// to offer.  `site_proof_missing` says only what may be missing, and can
+// stand on every download of a site.  `frame_rate_converted` keeps one whose
+// motion came out uneven, since it then warns that motion may stutter
+// (`onlyConfirms`).  A code not named here keeps its download, so a new
+// notice stays in sight until someone places it.
 const removedAnyway: ReadonlySet<keyof typeof notices> = new Set([
   "site_proof_missing",
   "picture_converted",
+  "frame_rate_converted",
   "picture_made_playable",
   "converted_larger",
   "converted_smaller",
@@ -2750,6 +2752,8 @@ const removedAnyway: ReadonlySet<keyof typeof notices> = new Set([
   "name_shortened",
   "started_over",
 ] as const);
+const onlyConfirms = (n: { readonly code: string; readonly motion: string | null }) =>
+  removedAnyway.has(n.code as keyof typeof notices) && n.motion !== "uneven";
 // The most sets' reaches this start holds, and the keys they may hold in
 // all (`keepReach`).  Beside them, those a live watch last sent are
 // pinned, counting against neither limit (`liveActions`).
@@ -17197,7 +17201,7 @@ export const makeTasks = (
   // REMOVE_DONE_AFTER after it ended, as its Remove would, if it is one
   // Remove takes (the verb table), not a list's, not a rework epoch (which
   // ends done even when it failed, its notice saying so), carries no
-  // notice of its epoch still shown but those `removedAnyway` names, and
+  // notice of its epoch still shown but those `onlyConfirms` passes, and
   // isn't seeding; a failed or cancelled task stays, and so does one that
   // ended before the switch went on.  No author is recorded, as for any removal.  One
   // remover, owned by Tasks, sleeps until the earliest one due; the
@@ -17221,10 +17225,10 @@ export const makeTasks = (
       if ((t.rework !== null && !remakes(t)) || isListTask(t) || seeding(t)) return false;
       const a = yield* addRow(t.add_key);
       if (a === undefined || !removeVerb.applies(factsOf(t, a, yield* queueRow))) return false;
-      const noted = yield* sql<{ code: string }>`
-        SELECT DISTINCT code FROM tasks_notices
+      const noted = yield* sql<{ code: string; motion: string | null }>`
+        SELECT DISTINCT code, params ->> 'motion' AS motion FROM tasks_notices
         WHERE task = ${t.id} AND epoch = ${t.epoch} AND dismissed IS NULL`;
-      return noted.every((n) => removedAnyway.has(n.code as keyof typeof notices));
+      return noted.every(onlyConfirms);
     });
   const removeDoneNudge = Latch.makeUnsafe(false);
   const nudgeRemoveDone = Effect.asVoid(removeDoneNudge.open);

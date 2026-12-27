@@ -898,7 +898,10 @@ const setup = Effect.gen(function* () {
     next?: {
       before: number;
       after: number;
-      notices: ReadonlyArray<"picture_converted" | "made_sdr" | "encoder_fallback">;
+      notices: ReadonlyArray<
+        "picture_converted" | "frame_rate_converted" | "made_sdr" | "encoder_fallback"
+      >;
+      motion?: "even" | "uneven"; // the lowered frame rate's, even when left out
     };
   } = {};
   const passRuns = yield* Queue.unbounded<{ step: StepRef; finish: Effect.Effect<void> }>();
@@ -1027,7 +1030,17 @@ const setup = Effect.gen(function* () {
                 ? ({ code, params: {} } as const)
                 : code === "picture_converted"
                   ? ({ code, params: { from: "vp9", to: "h264" } } as const)
-                  : ({ code, params: { encoder: "h264_videotoolbox" } } as const),
+                  : code === "frame_rate_converted"
+                    ? ({
+                        code,
+                        params: {
+                          to: 30,
+                          from: passConverted.next?.motion === "uneven" ? 50 : 60,
+                          why: "download",
+                          motion: passConverted.next?.motion ?? "even",
+                        },
+                      } as const)
+                    : ({ code, params: { encoder: "h264_videotoolbox" } } as const),
           ),
           ...(input.convert === undefined || passConverted.next === undefined
             ? {}
@@ -21917,38 +21930,46 @@ it.effect(
 );
 
 // Bug: any notice kept a download, so with Convert to H.264 on, no download
-// of a site that serves VP9 ever left the list.
+// of a site that serves VP9 ever left the list; nor, with a frame-rate
+// limit, did one brought down to it.
 it.effect(
-  "Remove finished downloads takes a download whose notices only say what its choices made, such as a picture converted to H.264 and made SDR",
+  "Remove finished downloads takes a download whose notices only say what its choices made, such as a picture converted to H.264, made SDR and brought down to the frame-rate limit, and keeps one whose motion may stutter from it",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
       yield* removeDone(h, true);
-      const url = "https://fake.test/vp9";
-      const { id } = yield* h.add({
-        inputs: [{ _tag: "link", url }],
-        choices: { "quality.codec": "h264", "convert.missing": true },
-      });
-      yield* h.probe(
-        video(
-          [
-            { id: "v1080", carries: ["picture"], height: 1080, videoCodec: "vp9", size: 10 },
-            { id: "a", carries: ["sound"], audioCodec: "opus", size: 10 },
-          ],
-          { link: url },
-        ),
-        "fake",
-        "vp9",
-      );
-      h.passConverted.next = { before: 10, after: 12, notices: ["picture_converted", "made_sdr"] };
-      yield* h.fetched(yield* Queue.take(h.fetches));
-      yield* h.until(id, (r) => r["state"]["_tag"] === "done");
-      const told = (yield* h.record(id))["notices"] as ReadonlyArray<Rec>;
-      expect(told.map((n) => n["code"])).toEqual(
-        expect.arrayContaining(["picture_converted", "made_sdr"]),
-      );
+      const converted = (name: string, motion: "even" | "uneven") =>
+        Effect.gen(function* () {
+          const url = `https://fake.test/${name}`;
+          const { id } = yield* h.add({
+            inputs: [{ _tag: "link", url }],
+            choices: { "quality.codec": "h264", "convert.missing": true },
+          });
+          yield* h.probe(
+            video(
+              [
+                { id: "v1080", carries: ["picture"], height: 1080, videoCodec: "vp9", size: 10 },
+                { id: "a", carries: ["sound"], audioCodec: "opus", size: 10 },
+              ],
+              { link: url },
+            ),
+            "fake",
+            name,
+          );
+          const notices = ["picture_converted", "frame_rate_converted", "made_sdr"] as const;
+          h.passConverted.next = { before: 10, after: 12, notices, motion };
+          yield* h.fetched(yield* Queue.take(h.fetches));
+          yield* h.until(id, (r) => r["state"]["_tag"] === "done");
+          const told = (yield* h.record(id))["notices"] as ReadonlyArray<Rec>;
+          expect(told.map((n) => n["code"])).toEqual(expect.arrayContaining([...notices]));
+          return id;
+        });
+      const stutters = yield* converted("uneven", "uneven");
+      yield* TestClock.adjust("1 second"); // so it is judged before the other goes
+      const even = yield* converted("vp9", "even");
       yield* TestClock.adjust("5 seconds");
-      yield* h.removed(id);
+      yield* h.removed(even);
+      expect(yield* stillListed(h, [stutters, even])).toEqual([stutters]);
     }),
 );
 
