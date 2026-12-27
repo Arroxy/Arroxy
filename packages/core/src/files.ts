@@ -714,6 +714,49 @@ export const makeFiles = (
       }).pipe(telling, Effect.retry({ while: askAgain(from) }));
     });
 
+  // Waits its turn (`FLUSHES`) before its own time starts.  Fails
+  // `LostBytes` for a file its drive lost some of, at each flush until the
+  // file is removed, cut or written anew here: though its caller gave up on
+  // the flush that said so, and under any name it got since.  Only this
+  // process knows of it.
+  const sync = (file: string): Effect.Effect<Flushed, unknown> =>
+    flushes.withPermits(1)(
+      checked(
+        [file],
+        noEmptyAnswer,
+        on(
+          file,
+          async () => {
+            const flushed = await fileOps.sync(file).catch((e: unknown) => {
+              if (e instanceof LostBytes && e.id !== undefined) lost.set(e.id, { error: e, file });
+              throw e;
+            });
+            // Looked at once this flush is over, since one still out beside
+            // it may have been told of the loss.
+            const loss = lost.size === 0 ? undefined : lost.get(await idOf(file));
+            if (loss !== undefined) throw loss.error;
+            return flushed;
+          },
+          { within: FLUSH_MS, flush: true },
+        ),
+      ),
+    );
+  // `sync`, asked again for about a second while another program holds the
+  // file on Windows, as a virus scanner does one just made (`onceLetGo`).
+  const stillHeld = { code: "EBUSY" };
+  const syncOnceLetGo = (file: string): Effect.Effect<Flushed, unknown> =>
+    onceLetGo(
+      platform,
+      Effect.flatMap(sync(file), (flushed) =>
+        flushed === "refused" ? Effect.fail<unknown>(stillHeld) : Effect.succeed(flushed),
+      ),
+    ).pipe(
+      Effect.catchIf(
+        (e) => e === stillHeld,
+        () => Effect.succeed("refused" as const),
+      ),
+    );
+
   // A folder named with a dot, as a download's work folder, is hidden on
   // Windows too, whose Explorer shows such names: other systems hide them.
   // One it can't mark stays shown: on a share that keeps no attributes, at
@@ -1187,34 +1230,8 @@ export const makeFiles = (
         () => true,
         on(a, () => fileOps.foldsCase(a, b)),
       ),
-    // Waits its turn (`FLUSHES`) before its own time starts.  Fails
-    // `LostBytes` for a file its drive lost some of, at each flush until the
-    // file is removed, cut or written anew here: though its caller gave up on
-    // the flush that said so, and under any name it got since.  Only this
-    // process knows of it.
-    sync: (file: string): Effect.Effect<Flushed, unknown> =>
-      flushes.withPermits(1)(
-        checked(
-          [file],
-          noEmptyAnswer,
-          on(
-            file,
-            async () => {
-              const flushed = await fileOps.sync(file).catch((e: unknown) => {
-                if (e instanceof LostBytes && e.id !== undefined)
-                  lost.set(e.id, { error: e, file });
-                throw e;
-              });
-              // Looked at once this flush is over, since one still out beside
-              // it may have been told of the loss.
-              const loss = lost.size === 0 ? undefined : lost.get(await idOf(file));
-              if (loss !== undefined) throw loss.error;
-              return flushed;
-            },
-            { within: FLUSH_MS, flush: true },
-          ),
-        ),
-      ),
+    sync,
+    syncOnceLetGo,
     // Puts the names these files have on their drives, so that a power cut, or
     // a drive pulled out right after, leaves them there: a rename alone may
     // stay in memory for half a minute.  Each folder is flushed once, however

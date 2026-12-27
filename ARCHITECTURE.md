@@ -1152,7 +1152,7 @@ A few rules describe features designed but not built yet, such as subscriptions,
   A stopped call can't tell a pause from a cancel; resuming makes the same call with the same folder, as after a crash.
   How far a partial file counts is the core's to say, never the file's length, which after a power cut covers bytes that were never written: a fetch's files are flushed and their lengths noted every few seconds and at its end, and cut back to the note before the next (`partials.ts`).
   The engine only names what it left and, for a stream, how many pieces its file holds (`Downloader.leaves`).
-  A step's file is flushed before it is recorded or named as finished.
+  A step's file is flushed before it is recorded or named as finished.  Library flushes it again before it takes its place, since on Windows another program may have held it, and keeps a person's old file beside the new one where another program holds that one all along.
   What an engine keeps across tasks, such as a server or a warm tool, lives in a scoped layer held while tasks need it, with one warm instance per identity and route.
   Everything a user chooses is known when the probe ends, so a torrent's probe fetches its metadata.
   Why: Tasks owns each task's state (`docs/adr/0005-engines-are-calls-core-owns-tasks.md`), and notes that live and die with their partial files never disagree with them, as a copy in the database could, and a 10,000-post gallery doesn't start a process per post.

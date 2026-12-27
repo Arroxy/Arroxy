@@ -2680,6 +2680,20 @@ export const makeLibrary = (
     readonly size: number;
   }
 
+  // Puts a finished file on its drive, before any link or rename makes it the
+  // library's, and answers what came of it: `lost` where the drive lost some of
+  // it, so that it goes and is made again as one gone, and `unsure` where
+  // another program holds it all along, as Windows lets one.  Asked though the
+  // step that made the file flushed it, since one may have held it then.
+  const putOnDrive = (file: string): Effect.Effect<"whole" | "lost" | "unsure", unknown> =>
+    disk.syncOnceLetGo(file).pipe(
+      Effect.map((flushed) => (flushed === "refused" ? "unsure" : "whole")),
+      Effect.catchIf(
+        (e) => e instanceof LostBytes,
+        (e) =>
+          Effect.as(Effect.logWarning("a drive lost some of a finished file", e), "lost" as const),
+      ),
+    );
   // Finishes the move a journal row records, as a crash may have left it,
   // and answers where the file is: placed at its name, or loose at its
   // work file (or at the name it was moving from); `missing` when it is
@@ -2723,12 +2737,7 @@ export const makeLibrary = (
       }
       const s = yield* disk.stat(f.at);
       if (s === undefined) return undefined;
-      // On the drive before any link or rename makes it the library's.  One
-      // whose bytes the drive lost goes, and is made again as one gone.
-      const flushed = yield* Effect.result(disk.sync(f.at));
-      if (flushed._tag === "Failure") {
-        if (!(flushed.failure instanceof LostBytes)) return yield* Effect.fail(flushed.failure);
-        yield* Effect.logWarning("a drive lost some of a finished file", flushed.failure);
+      if ((yield* putOnDrive(f.at)) === "lost") {
         yield* disk.remove(f.at);
         return undefined;
       }
@@ -3214,7 +3223,11 @@ export const makeLibrary = (
       };
       const s0 = yield* settleMove(j.task, f);
       if (s0 === undefined) return { _tag: "lost" } as const;
-      if (s0.placed) return { _tag: "placed", dest: s0.at } as const;
+      // One a crash left at its name counts only while it holds what was made.
+      if (s0.placed)
+        return (yield* disk.hash(s0.at)) === j.new_hash
+          ? ({ _tag: "placed", dest: s0.at } as const)
+          : ({ _tag: "lost" } as const);
       const g: Member = { f, ...s0 };
       const old = path.join(mount, j.old);
       const dir = path.dirname(old);
@@ -3261,8 +3274,15 @@ export const makeLibrary = (
   // isn't mounted is left for when it is.  A revoked one goes no further
   // than a crash had taken it.  `keeps`: whether a remade file, at this
   // journal's source, belongs to a newer replace, which may sit where this
-  // one's did, and is never removed.
-  const carry = (j: Journal, keeps?: Keeps): Effect.Effect<Finished, unknown> =>
+  // one's did, and is never removed.  `fresh`: the journal was written just now,
+  // so the remade file still holds what it says; after a crash or a power cut it
+  // may not, and is looked at first.  The old file goes only once the drive has
+  // the new one: where another program keeps Arroxy from asking, it is `kept`.
+  const carry = (
+    j: Journal,
+    keeps: Keeps | undefined,
+    fresh: boolean,
+  ): Effect.Effect<Finished, unknown> =>
     Effect.gen(function* () {
       const isKept = keeps?.({ volume: j.volume, within: j.source }) === true;
       const result = j.result;
@@ -3309,11 +3329,22 @@ export const makeLibrary = (
       const run = Effect.gen(function* () {
         aside = j.aside === null ? undefined : path.join(mount, j.aside);
         let mtime: number | undefined;
+        // The remade file, undefined once it left its work folder.  Before the
+        // old file is checked, as a flush can take minutes in which a person
+        // may change that one.
+        const remade =
+          j.revoked === 1 || !(yield* disk.exists(source))
+            ? undefined
+            : !fresh && (yield* disk.hash(source)) !== j.new_hash
+              ? "lost"
+              : yield* putOnDrive(source);
+        // The old file as it is checked, so that one changed since never goes.
+        const checked = yield* disk.stat(old);
         // Cut short while the old file was aside and its name free: it goes
-        // back when the replace was revoked or the remade file is gone, else
-        // the remade file takes the name.
+        // back when the replace was revoked or the remade file is gone or not
+        // whole, else the remade file takes the name.
         if (aside !== undefined && !(yield* disk.exists(old)) && (yield* disk.exists(aside))) {
-          if (j.revoked === 1 || !(yield* disk.exists(source))) {
+          if (remade === undefined || remade === "lost") {
             yield* disk.rename(aside, old);
             yield* disk.syncRenamed(old);
             return yield* drop(
@@ -3337,6 +3368,7 @@ export const makeLibrary = (
           const was = dest === old ? atDest : yield* hashIf(old);
           if (was === undefined) return yield* drop({ _tag: "refused", why: "not_found" } as const);
           if (was !== j.old_hash) return yield* drop({ _tag: "refused", why: "changed" } as const);
+          if (remade === "lost") return yield* drop({ _tag: "lost" } as const);
           if (j.dest === j.old) {
             const st = yield* disk.stat(source);
             if (st === undefined) return yield* drop({ _tag: "lost" } as const);
@@ -3428,13 +3460,22 @@ export const makeLibrary = (
         yield* writeDue(lists);
         // The records follow the remade file first, so a drive going now can't
         // leave them on the old one; then the old file goes to the trash; one
-        // the trash refuses, or takes none like it, stays beside the new
-        // one: Library never deletes a file of the user's for good.
+        // the trash refuses, or takes none like it, one changed since it was
+        // checked, or one whose new file may not be on the drive yet, stays
+        // beside the new one: Library never deletes a file of the user's for good.
         const old2 = aside ?? (dest !== old ? old : undefined);
         if (old2 !== undefined && (yield* disk.exists(old2))) {
-          const trashed = unnamed.has(result)
-            ? Exit.succeed("no_trash" as const)
-            : yield* Effect.exit(host.trash(old2));
+          const onDrive =
+            !unnamed.has(result) && (remade === "whole" || (yield* putOnDrive(dest)) === "whole");
+          // After that flush, which can take minutes too.
+          const still = yield* disk.stat(old2);
+          const edited =
+            atDest !== j.new_hash &&
+            (still?.size !== checked?.size || still?.mtime !== checked?.mtime);
+          const trashed =
+            !onDrive || edited
+              ? Exit.succeed("no_trash" as const)
+              : yield* Effect.exit(host.trash(old2));
           if (
             (trashed._tag === "Failure" || trashed.value === "no_trash") &&
             (yield* disk.exists(old2))
@@ -3483,14 +3524,18 @@ export const makeLibrary = (
   const unfinished = new Map<string, number>();
   const finishReplace = (result: string, keeps?: Keeps): Effect.Effect<Finished | undefined> =>
     finishJournal(result, keeps).pipe(inResult(result));
-  const finishJournal = (result: string, keeps?: Keeps): Effect.Effect<Finished | undefined> =>
+  const finishJournal = (
+    result: string,
+    keeps?: Keeps,
+    fresh = false,
+  ): Effect.Effect<Finished | undefined> =>
     Effect.gen(function* () {
       const j = (yield* sql<Journal>`
         SELECT result, task, volume, source, dest, old, old_hash, new_hash, size, arrived, record,
           revoked, aside
         FROM library_replacing WHERE result = ${result}`)[0];
       if (j === undefined) return undefined;
-      const ended = yield* givingUp(carry(j, keeps));
+      const ended = yield* givingUp(carry(j, keeps, fresh));
       if ((yield* sql`SELECT 1 FROM library_replacing WHERE result = ${result}`).length === 0)
         yield* wake(replacingKey(result));
       return j.revoked === 1 && ended._tag !== "offline" ? ({ _tag: "revoked" } as const) : ended;
@@ -11516,7 +11561,7 @@ export const makeLibrary = (
             VALUES (${result}, ${task}, ${f.volume}, ${made.within}, ${dest},
               ${f.path}, ${f.hash}, ${hash}, ${size},
               ${made.arrived === undefined ? null : JSON.stringify(made.arrived)}, ${JSON.stringify(record)})`;
-          const ended = (yield* finishJournal(result))!;
+          const ended = (yield* finishJournal(result, undefined, true))!;
           // Only a task's end revokes, and it waits for the task's delivery.
           if (ended._tag === "revoked") return yield* Effect.die("a replace revoked while it ran");
           return ended;

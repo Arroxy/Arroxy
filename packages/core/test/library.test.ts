@@ -1871,6 +1871,120 @@ it.effect(
     }),
 );
 
+// Bug: where another program had held the remade file as its pass flushed it, as
+// Windows lets one, it took the old one's name with no flush, and after a power cut
+// though it no longer held what was made.  The drive's answers are hand-written:
+// Node's EIO from fsync, and what `fileOps.sync` makes of a file it may not open.
+it.effect(
+  "a remade file that isn't whole on its drive never takes the old file's place, nor after a crash or a power cut: it goes, to be made again, and the old file stays; one another program holds takes it with the old file kept beside it, unless it was whole before",
+  () =>
+    Effect.gen(function* () {
+      for (const [what, ext, crashed] of [
+        ["lost", "mp4", false],
+        ["lost", "mkv", false],
+        ["lost", "mp4", true],
+        ["damaged", "mp4", true],
+        ["damaged", "mkv", true],
+        ["held", "mp4", false],
+        ["held", "mkv", false],
+        ["held once whole", "mp4", false],
+      ] as const) {
+        const { library, making, deliver, folder, dir } = yield* setup;
+        yield* library.begin(making("t1"), 1);
+        const d = yield* deliver("t1");
+        const old = d.files[0]!.path;
+        const made = remake(dir, ext);
+        const replaced = library.replace("t1", d.result, made, { ...reworked, container: ext });
+        if (crashed)
+          yield* ext === "mp4" ? crashAtPlace(old, replaced) : crashAtHash(old, replaced);
+        if (what === "damaged")
+          fs.writeFileSync(made.from, Buffer.alloc(fs.statSync(made.from).size));
+        const real = { ...fileOps };
+        // Windows waits for a program to let go.
+        fileOps.pause = () => Promise.resolve();
+        fileOps.sync = (file) =>
+          what === "held" || (what === "held once whole" && file !== made.from)
+            ? Promise.resolve("refused")
+            : what === "lost" && file === made.from
+              ? Promise.reject(new LostBytes(new Error("EIO: i/o error, fsync"), undefined))
+              : real.sync(file);
+        const ended = yield* (
+          crashed
+            ? Effect.map(library.settleReplacing(), (all) => all.map((r) => r.replaced))
+            : Effect.map(replaced, (r) => [r])
+        ).pipe(Effect.ensuring(Effect.sync(() => void Object.assign(fileOps, real))));
+        const texts = Object.fromEntries(
+          fs.readdirSync(folder).map((f) => [f, fs.readFileSync(path.join(folder, f), "utf8")]),
+        );
+        const beside = ext === "mp4" ? "One (2).mp4" : "One.mp4";
+        const at = { _tag: "replaced", path: path.join(folder, `One.${ext}`) };
+        const now = { [`One.${ext}`]: "remade with subtitles" };
+        expect({ what, ext, crashed, ended, texts }).toEqual({
+          what,
+          ext,
+          crashed,
+          ...(what === "held"
+            ? {
+                ended: [{ ...at, kept: path.join(folder, beside) }],
+                texts: { ...now, [beside]: "fetched" },
+              }
+            : what === "held once whole"
+              ? { ended: [at], texts: now }
+              : { ended: [{ _tag: "lost" }], texts: { "One.mp4": "fetched" } }),
+        });
+        expect(fs.existsSync(made.from)).toBe(false);
+      }
+    }),
+);
+
+// A flush can take minutes, in which a person may change the old file: before it was
+// checked, or after, where another program held the new file at the first flush and a
+// later one takes long.
+it.effect(
+  "a file its person changes while its remake is put on the drive never goes to the trash",
+  () =>
+    Effect.gen(function* () {
+      for (const [ext, at] of [
+        ["mp4", "first"],
+        ["mkv", "second"],
+        ["mp4", "last"],
+        ["mkv", "last"],
+      ] as const) {
+        const { library, making, deliver, folder, dir } = yield* setup;
+        yield* library.begin(making("t1"), 1);
+        const d = yield* deliver("t1");
+        const old = d.files[0]!.path;
+        const made = remake(dir, ext);
+        const aside = ext === "mp4" ? path.join(folder, "One (2).mp4") : old;
+        const real = { ...fileOps };
+        fileOps.pause = () => Promise.resolve();
+        let checked = false;
+        fileOps.hash = (file, ...rest) => {
+          if (file === old) checked = true;
+          return real.hash(file, ...rest);
+        };
+        fileOps.sync = (file) => {
+          const now = file !== made.from ? "last" : checked ? "second" : "first";
+          if (now === at) fs.writeFileSync(at === "last" ? aside : old, "edited since");
+          return now === at || now === "last" ? real.sync(file) : Promise.resolve("refused");
+        };
+        const ended = yield* library
+          .replace("t1", d.result, made, { ...reworked, container: ext })
+          .pipe(Effect.ensuring(Effect.sync(() => void Object.assign(fileOps, real))));
+        const kept = at === "first" ? old : aside;
+        expect({ ext, at, ended, text: fs.readFileSync(kept, "utf8") }).toEqual({
+          ext,
+          at,
+          ended:
+            at === "first"
+              ? { _tag: "refused", why: "changed" }
+              : { _tag: "replaced", path: path.join(folder, `One.${ext}`), kept },
+          text: "edited since",
+        });
+      }
+    }),
+);
+
 // The remade file's rename onto the old name failing, as an antivirus or a
 // permission can make it, leaves the old file where it was: it was only
 // aside meanwhile.
