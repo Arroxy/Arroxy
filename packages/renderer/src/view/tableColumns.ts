@@ -1,18 +1,20 @@
-// The columns of Downloads' table: which there are, which show, in what order
-// and how wide, kept for this device, with whether Downloads shows cards or
-// the table.  A column the person never touched follows the window's room: the
-// usual few, in little room without the channel, and in a wide window more.
+// The columns of a table, Downloads' or the Library's: which it has, which
+// show, in what order and how wide, kept for this device, with whether
+// Downloads shows cards or the table.  A column the person never touched
+// follows the window's room: the usual few, and in a wide window more.
 import type { DoneSort } from "./doneSort";
 
 export const columnIds = [
   "name",
   "type",
+  "length",
   "status",
   "progress",
   "size",
   "speed",
   "left",
   "channel",
+  "by",
   "site",
   "quality",
   "added",
@@ -29,12 +31,14 @@ export const columnSizes: Readonly<
 > = {
   name: { size: 220, min: 160 },
   type: { size: 96, min: 64 },
+  length: { size: 92, min: 64 },
   status: { size: 180, min: 120 },
   progress: { size: 88, min: 64 },
   size: { size: 84, min: 64 },
   speed: { size: 92, min: 72 },
   left: { size: 92, min: 72 },
   channel: { size: 120, min: 80 },
+  by: { size: 140, min: 80 },
   site: { size: 120, min: 72 },
   quality: { size: 104, min: 56 },
   added: { size: 140, min: 80 },
@@ -80,37 +84,81 @@ export const shareOf = (visible: Readonly<Record<ColumnId, boolean>>, width: num
   return Math.min(1.6, Math.max(1, (width * 16 - EDGES) / start));
 };
 
-const usual: ReadonlySet<ColumnId> = new Set(["name", "status", "size", "channel", "ended"]);
-/** Shown only once picked: a list of videos alone would say the same word in every row, and a running row's status says its percent. */
-const onRequest: ReadonlySet<ColumnId> = new Set(["type", "progress"]);
-
 /** Columns of figures, which line up at their end. */
 export const figures: ReadonlySet<ColumnId> = new Set(["progress", "size", "speed", "left"]);
 
-/**
- * The orders a column's heading gives, on the first press and on the next; a
- * column without any can't be sorted by: speed and time left would move rows
- * under the pointer, as progress doesn't, whose order stays as the press took it
- * (`progressTaken`), and the core has no order for the others.
- */
-export const columnSorts: Partial<Readonly<Record<ColumnId, readonly [DoneSort, DoneSort]>>> = {
-  name: ["name", "name_back"],
-  size: ["largest", "smallest"],
-  added: ["added", "added_oldest"],
-  ended: ["ended", "ended_oldest"],
-  site: ["site", "site_back"],
-  channel: ["channel", "channel_back"],
-  quality: ["best", "worst"],
-  status: ["status", "status_back"],
-  folder: ["folder", "folder_back"],
-  progress: ["furthest", "least"],
+/** One of the window's tables: `Sort`, the orders its headings give. */
+export type TableOf<Sort extends string> = {
+  /** Where this device keeps its layout. */
+  readonly key: string;
+  readonly ids: ReadonlyArray<ColumnId>;
+  /** Whether a column the person never touched shows in `width` rem of room. */
+  readonly starts: (id: ColumnId, width: number) => boolean;
+  /** The orders a column's heading gives, on the first press and on the next; a column without any can't be sorted by. */
+  readonly sorts: Partial<Readonly<Record<ColumnId, readonly [Sort, Sort]>>>;
 };
+
+const usual: ReadonlySet<ColumnId> = new Set(["name", "status", "size", "channel", "ended"]);
+/** Shown only once picked: a list of videos alone would say the same word in every row, and a running row's status says its percent. */
+const onRequest: ReadonlySet<ColumnId> = new Set(["type", "progress"]);
+/**
+ * Downloads'.  Speed and time left don't sort: they would move rows under the
+ * pointer, as progress doesn't, whose order stays as the press took it
+ * (`progressTaken`).  The core has no order for the others.
+ */
+export const downloadsTable: TableOf<DoneSort> = {
+  key: "arroxy.downloads.columns",
+  ids: columnIds.filter((id) => id !== "length" && id !== "by"),
+  starts: (id, width) =>
+    id === "channel"
+      ? width >= CHANNEL_ROOM
+      : usual.has(id) || (width >= WIDE_ROOM && !onRequest.has(id)),
+  sorts: {
+    name: ["name", "name_back"],
+    size: ["largest", "smallest"],
+    added: ["added", "added_oldest"],
+    ended: ["ended", "ended_oldest"],
+    site: ["site", "site_back"],
+    channel: ["channel", "channel_back"],
+    quality: ["best", "worst"],
+    status: ["status", "status_back"],
+    folder: ["folder", "folder_back"],
+    progress: ["furthest", "least"],
+  },
+};
+
+/** The orders of the Library's table: the core has no other for its things. */
+export const librarySorts = [
+  "newest",
+  "oldest",
+  "largest",
+  "smallest",
+  "name",
+  "name_back",
+] as const;
+export type LibrarySort = (typeof librarySorts)[number];
+/** From how much room, in rem, the Library's table starts with who made each thing. */
+const BY_ROOM = 66;
+/** The Library's. */
+export const libraryTable: TableOf<LibrarySort> = {
+  key: "arroxy.library.columns",
+  ids: ["name", "type", "length", "status", "by", "size", "site", "added"],
+  starts: (id, width) =>
+    id === "by" ? width >= BY_ROOM : id === "site" ? width >= WIDE_ROOM : true,
+  sorts: {
+    name: ["name", "name_back"],
+    size: ["largest", "smallest"],
+    added: ["newest", "oldest"],
+  },
+};
+
 /** The orders whose values go up the list's length, as `aria-sort` says it. */
-export const ascending: ReadonlySet<DoneSort> = new Set([
+export const ascending: ReadonlySet<DoneSort | LibrarySort> = new Set([
   "name",
   "smallest",
   "added_oldest",
   "ended_oldest",
+  "oldest",
   "site",
   "channel",
   "worst",
@@ -128,22 +176,24 @@ export type Layout = {
 export const untouched: Layout = { shown: {}, order: [], sizes: {} };
 
 /** Whether each column shows in `width` rem of room, at the usual text size. */
-export const visibleIn = (l: Layout, width: number): Record<ColumnId, boolean> => {
-  const starts = (id: ColumnId) =>
-    id === "channel"
-      ? width >= CHANNEL_ROOM
-      : usual.has(id) || (width >= WIDE_ROOM && !onRequest.has(id));
-  return Object.fromEntries(
-    columnIds.map((id) => [id, id === "name" || (l.shown[id] ?? starts(id))]),
+export const visibleIn = (
+  of: TableOf<string>,
+  l: Layout,
+  width: number,
+): Record<ColumnId, boolean> =>
+  Object.fromEntries(
+    columnIds.map((id) => [
+      id,
+      of.ids.includes(id) && (id === "name" || (l.shown[id] ?? of.starts(id, width))),
+    ]),
   ) as Record<ColumnId, boolean>;
-};
 
 /** Every column in order, one a later version adds beside the column it comes after. */
-export const orderIn = (l: Layout): ReadonlyArray<ColumnId> => {
+export const orderIn = (of: TableOf<string>, l: Layout): ReadonlyArray<ColumnId> => {
   const out: Array<ColumnId> = l.order.filter((id) => id !== "name");
-  for (const [i, id] of columnIds.entries()) {
+  for (const [i, id] of of.ids.entries()) {
     if (id === "name" || out.includes(id)) continue;
-    const before = columnIds.slice(0, i).findLast((b) => out.includes(b));
+    const before = of.ids.slice(0, i).findLast((b) => out.includes(b));
     out.splice(before === undefined ? 0 : out.indexOf(before) + 1, 0, id);
   }
   return ["name", ...out];
@@ -188,11 +238,10 @@ const keep = (key: string, value: unknown) => {
   }
 };
 
-const layoutKey = "arroxy.downloads.columns";
 /** The columns as last left on this device, without what this version doesn't know. */
-export const readLayout = (): Layout => {
-  const kept = read(layoutKey) as Partial<Record<keyof Layout, unknown>> | null;
-  const known = (id: string): id is ColumnId => (columnIds as ReadonlyArray<string>).includes(id);
+export const readLayout = (of: TableOf<string>): Layout => {
+  const kept = read(of.key) as Partial<Record<keyof Layout, unknown>> | null;
+  const known = (id: string): id is ColumnId => (of.ids as ReadonlyArray<string>).includes(id);
   const only = (of: unknown, type: "boolean" | "number") =>
     Object.fromEntries(
       Object.entries(typeof of === "object" && of !== null ? of : {}).filter(
@@ -207,7 +256,19 @@ export const readLayout = (): Layout => {
       : [],
   };
 };
-export const keepLayout = (l: Layout) => keep(layoutKey, l);
+export const keepLayout = (of: TableOf<string>, l: Layout) => keep(of.key, l);
+
+const libraryKey = "arroxy.library.view";
+/** How the Library shows: as pictures until the table is picked on this device, and what the table goes by. */
+export type LibraryLook = { readonly table: boolean; readonly sort: LibrarySort };
+export const readLibraryLook = (): LibraryLook => {
+  const kept = read(libraryKey) as Partial<Record<keyof LibraryLook, unknown>> | null;
+  return {
+    table: kept?.table === true,
+    sort: librarySorts.find((s) => s === kept?.sort) ?? "newest",
+  };
+};
+export const keepLibraryLook = (l: LibraryLook) => keep(libraryKey, l);
 
 export type View = "cards" | "table";
 const viewKey = "arroxy.downloads.view";

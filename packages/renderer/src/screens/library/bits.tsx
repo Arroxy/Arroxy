@@ -160,43 +160,54 @@ export function useItemWords() {
     midnight.setHours(0, 0, 0, 0);
     return at >= midnight ? x.t("library.today") : x.day(iso);
   };
+  const sort = (i: LibraryItem) => x.t(`library.sort.${sortOf(i)}`);
   /**
-   * An entry's second line. What is wrong with its files comes first and
-   * alone; then what of a list didn't arrive, or that it is gone at its
-   * site; else what it is, who made it and when it came.  `out` false
-   * leaves out that it was taken out, where everything shown is.
+   * What an entry stands out by: that it was taken out, unless `out` is
+   * false, where everything shown is; then what is wrong with its files,
+   * that it is gone at its site, or what of a list didn't arrive. `alone`:
+   * whether that leaves no room for what it is.
    */
-  const line = (i: LibraryItem, out = true): ReadonlyArray<Said> => {
+  const standing = (i: LibraryItem, out = true) => {
     const l = i.library;
-    const sort = { text: x.t(`library.sort.${sortOf(i)}`) };
     const found: Said[] =
       out && (l?.shown === "taken_out" || l?.shown === "inside_taken_out")
         ? [{ text: x.t("library.takenOut"), strong: true }]
         : [];
     const wrong = away(i);
-    if (wrong) return [...found, wrong];
-    if (i.gone)
+    if (wrong) return { said: [...found, wrong], alone: true, found };
+    if (i.gone) {
+      const gone = x.t("library.goneFrom", { site: x.name.site(i.ref.site) });
+      return { said: [...found, { text: gone, icon: CloudOff }], alone: true, found };
+    }
+    const lacks: Said[] = !isList(i)
+      ? []
+      : ([
+          ...(l?.missing
+            ? [{ text: x.t("library.missing", { count: l.missing }), strong: true }]
+            : []),
+          ...(l?.coming ? [{ text: x.t("library.coming", { count: l.coming }) }] : []),
+        ] as Said[]);
+    return { said: [...found, ...lacks], alone: false, found, lacks };
+  };
+  /** An entry's second line: what it stands out by, else what it is, who made it and when it came. */
+  const line = (i: LibraryItem, out = true): ReadonlyArray<Said> => {
+    const { said, alone, found, lacks = [] } = standing(i, out);
+    if (alone) return said;
+    const l = i.library;
+    const by = makerOf(i);
+    if (isList(i))
       return [
         ...found,
-        { text: x.t("library.goneFrom", { site: x.name.site(i.ref.site) }), icon: CloudOff },
+        { text: sort(i) },
+        ...(lacks.length > 0 ? lacks : by ? [{ text: by }] : []),
       ];
-    const by = makerOf(i);
-    if (isList(i)) {
-      const lacks: Said[] = [
-        ...(l?.missing
-          ? [{ text: x.t("library.missing", { count: l.missing }), strong: true }]
-          : []),
-        ...(l?.coming ? [{ text: x.t("library.coming", { count: l.coming }) }] : []),
-      ] as Said[];
-      return [...found, sort, ...(lacks.length > 0 ? lacks : by ? [{ text: by }] : [])];
-    }
     return [
       ...found,
-      by && l?.chip !== "documents" && l?.chip !== "files" ? { text: by } : sort,
+      { text: by && l?.chip !== "documents" && l?.chip !== "files" ? by : sort(i) },
       ...(l === undefined ? [] : [{ text: day(l.newest) }]),
     ];
   };
-  return { corner, line, away, count, day };
+  return { corner, line, standing, sort, away, count, day };
 }
 
 /** An entry's second line, its parts apart by a dot. */

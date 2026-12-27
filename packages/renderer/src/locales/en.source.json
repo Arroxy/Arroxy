@@ -567,6 +567,12 @@
         "text": "{count, plural, one {Getting the missing one} other {Getting the # missing}}",
         "note": "Message after the button that downloads all that is missing of a list, with the button Show, which opens Downloads."
       }
+    },
+    "viewAs": {
+      "pictures": {
+        "text": "Pictures",
+        "note": "Name and tooltip of the button that shows the Library as pictures, several side by side; the button beside it shows it as a table."
+      }
     }
   },
   "transcripts": {
@@ -2361,6 +2367,10 @@
       "text": "Type",
       "note": "Column heading in the downloads table: what the download is, such as Video or Audio only."
     },
+    "length": {
+      "text": "Length",
+      "note": "Column heading in the Library's table: how long the video or song is, or how much a playlist holds, such as 22 of 24."
+    },
     "status": {
       "text": "Status",
       "note": "Column heading in the downloads table: how far the download is or how it ended."
@@ -2384,6 +2394,10 @@
     "channel": {
       "text": "Channel",
       "note": "Column heading in the downloads table: who made or uploaded it, as the site names them."
+    },
+    "by": {
+      "text": "By",
+      "note": "Column heading in the Library's table: who made it, a channel or an artist."
     },
     "site": {
       "text": "Site",

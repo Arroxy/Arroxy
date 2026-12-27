@@ -1,7 +1,9 @@
 // The Library: every thing downloaded, once, a list as one entry with what
-// it has and lacks, newest first, as pictures; and a list's own page.  The
-// search stands in the top row, the chips and the filters over the pictures.
+// it has and lacks, as pictures, newest first, or as a table; and a list's own
+// page.  The search stands in the top row, the chips, the filters and the
+// switch between the two over the entries.
 import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { LayoutGrid, Table2 } from "lucide-react";
 import {
   type ChipOption,
   Chips,
@@ -9,39 +11,51 @@ import {
   FilterMenu,
   PickedChip,
 } from "@/components/filter-bar";
+import { ColumnHeads, useColumns } from "@/components/downloads-table";
 import { FindBox } from "@/components/find-box";
+import { Hinted } from "@/components/hint";
 import { Mascot } from "@/components/mascot";
 import { ScreenBar } from "@/components/page";
+import { useWidth } from "@/components/split";
 import { Button } from "@/components/ui/button";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useText } from "@/i18n";
-import { type LibraryItem, useCounts, useCountsOnce, usePaged } from "@/store";
+import { type LibraryItem, useCounts, useCountsOnce, usePaged, useTextSize } from "@/store";
 import {
   type Chip,
   chipCounts,
   everything,
   filtered,
+  inOrder,
+  itemOrder,
   keyOf,
   kinds,
-  newestFirst,
   pick,
   type Picked,
+  setLook,
   shownBy,
+  sortBy,
   underChips,
+  useLook,
   usePicked,
   withSpan,
 } from "@/view/libraryEntries";
 import type { At } from "@/view/nav";
 import { type Span, spans } from "@/view/span";
+import { libraryTable } from "@/view/tableColumns";
+import { EntryGrid } from "./EntryGrid";
 import { ListPage } from "./ListPage";
 import { PickedBar, PickedMenu } from "./PickedBar";
-import { PictureGrid } from "./PictureGrid";
 import { useItemActs } from "./useItemActs";
 import { usePicks } from "./usePicks";
+
+/** The least room, in rem, the table shows in: in less, the pictures. */
+const TABLE_ROOM = 45;
 
 export function LibraryScreen({ list }: { list: At["list"] }) {
   const picked = usePicked();
   // Followed on a list's page too, so what was read by then is there on the way back.
-  const read = usePaged<LibraryItem>(shownBy(picked), "newest");
+  const read = usePaged<LibraryItem>(shownBy(picked), itemOrder[sortBy(useLook())]);
   return list ? (
     <ListPage key={keyOf(list)} list={list} />
   ) : (
@@ -87,7 +101,15 @@ function Entries({
   }, [picked]);
   const groups = useCounts(underChips(picked), "chip");
   const counts = useMemo(() => (groups ? chipCounts(picked, groups) : undefined), [groups, picked]);
-  const items = useMemo(() => (read ? newestFirst(read.records, read.ahead) : []), [read]);
+  const look = useLook();
+  const sort = sortBy(look);
+  const [ref, width] = useWidth();
+  // Larger text needs more room for the same columns.
+  const room = width / (useTextSize() / 14);
+  const roomy = width === 0 || room >= TABLE_ROOM;
+  const table = look.table && roomy;
+  const columns = useColumns(libraryTable, room);
+  const items = useMemo(() => (read ? inOrder(read.records, read.ahead, sort) : []), [read, sort]);
   const rows = useMemo(
     () => items.map((i) => ({ key: keyOf(i.ref), ids: [keyOf(i.ref)] })),
     [items],
@@ -131,7 +153,13 @@ function Entries({
           cover="@max-lg/bar:inset-x-2 @max-lg/bar:inset-y-1.5 @max-lg/bar:ms-(--clear-start) @max-lg/bar:me-(--clear-end)"
         />
       </ScreenBar>
-      <div data-ground="stage" data-column="list" className="flex min-h-0 flex-1 flex-col">
+      <div
+        ref={ref}
+        data-ground="stage"
+        data-column="list"
+        data-table={table || undefined}
+        className="flex min-h-0 flex-1 flex-col"
+      >
         <div className="@container/bar relative flex min-h-9 items-start gap-2 px-4 pt-2 pb-3">
           {picks.bulk ? (
             <PickedBar
@@ -149,15 +177,30 @@ function Entries({
               </div>
               <div className="ms-auto flex items-center gap-2">
                 <FilterMenu on={filtered(picked)} useGroups={useGroups} />
+                {roomy ? <ViewSwitch table={table} /> : null}
               </div>
             </>
           )}
         </div>
         <PickedLine picked={picked} />
         {items.length > 0 ? (
-          <PictureGrid
-            // Another pick is another list, read from its top.
-            key={JSON.stringify(picked)}
+          <EntryGrid
+            // Another pick or order is another list, read from its top.
+            key={JSON.stringify([picked, table, sort])}
+            table={
+              table
+                ? {
+                    columns,
+                    heads: (
+                      <ColumnHeads
+                        columns={columns}
+                        sort={sort}
+                        onSort={(to) => setLook({ sort: to })}
+                      />
+                    ),
+                  }
+                : undefined
+            }
             items={items}
             rows={rows}
             acts={acts}
@@ -175,6 +218,32 @@ function Entries({
       </div>
       {dialog}
     </div>
+  );
+}
+
+/** Pictures or the table, as Downloads has its cards and its table. */
+function ViewSwitch({ table }: { table: boolean }) {
+  const x = useText();
+  const views = [
+    { key: "pictures", label: x.t("library.viewAs.pictures"), Icon: LayoutGrid },
+    { key: "table", label: x.t("queue.viewAs.table"), Icon: Table2 },
+  ];
+  return (
+    <ToggleGroup
+      value={[table ? "table" : "pictures"]}
+      onValueChange={(v) => v[0] && setLook({ table: v[0] === "table" })}
+      size="sm"
+      variant="outline"
+      spacing={0}
+      aria-label={x.t("queue.view")}
+      className="shrink-0"
+    >
+      {views.map(({ key, label, Icon }) => (
+        <Hinted key={key} hint={label} render={<ToggleGroupItem value={key} aria-label={label} />}>
+          <Icon aria-hidden />
+        </Hinted>
+      ))}
+    </ToggleGroup>
   );
 }
 

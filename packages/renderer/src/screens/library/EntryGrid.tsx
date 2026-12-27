@@ -1,7 +1,7 @@
-// The Library as pictures: as many side by side as there is room for, drawn
-// only near the view however many there are, read a page at a time as the
-// person nears the end.  Its place is kept while the person is on a list's
-// page or another screen.
+// The Library's entries, as pictures, as many side by side as there is room
+// for, or as the lines of a table: drawn only near the view however many
+// there are, read a page at a time as the person nears the end.  Its place is
+// kept while the person is on a list's page or another screen.
 import { useVirtualizer } from "@tanstack/react-virtual";
 import {
   type ReactNode,
@@ -12,6 +12,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { type Columns, TableCtx } from "@/components/downloads-table";
 import { ListGrid, rowKeyOf, rowOf, useDoubleClick } from "@/components/list-grid";
 import { OnSight } from "@/components/on-sight";
 import { useWidth } from "@/components/split";
@@ -22,6 +23,7 @@ import { keyOf, place } from "@/view/libraryEntries";
 import type { Row } from "@/view/selection";
 import { useItemPane } from "@/view/nav";
 import { ItemMenu } from "./ItemMenu";
+import { EntryLine } from "./EntryLine";
 import { Tile } from "./Tile";
 import { enter, useFileKeys } from "./keys";
 import type { ItemActs } from "./useItemActs";
@@ -34,8 +36,11 @@ const GAP = 8;
 // line's height before it is measured.
 const EDGE = 6;
 const WORDS = 36;
+// A line of the table before it is measured, at the usual text size, in px.
+const LINE = 32;
 
-export function PictureGrid({
+export function EntryGrid({
+  table,
   items,
   rows,
   acts,
@@ -47,6 +52,8 @@ export function PictureGrid({
   saysOut,
   bulkMenu,
 }: {
+  /** Its columns and their headings, for the table; else pictures. */
+  table: { readonly columns: Columns; readonly heads: ReactNode } | undefined;
   items: ReadonlyArray<LibraryItem>;
   /** The same, as the list's rows. */
   rows: ReadonlyArray<Row>;
@@ -71,19 +78,20 @@ export function PictureGrid({
   // Larger text needs larger pictures for the same words; a phone's width still holds two.
   const text = useTextSize() / 14;
   const least = NARROWEST * text;
-  const across = Math.max(2, Math.floor((width - 2 * 10 + GAP) / (least + GAP)));
+  const across = table ? 1 : Math.max(2, Math.floor((width - 2 * 10 + GAP) / (least + GAP)));
+  const gap = table ? 0 : GAP;
   const lines = Math.ceil(items.length / across);
   const [focusAt, setFocusAt] = useState<string>();
   const onFocusRow = useCallback((k: string | undefined) => setFocusAt(k), []);
   const at = useMemo(() => new Map(rows.map((r, i) => [r.key, i])), [rows]);
   const focused = Math.floor((at.get(focusAt ?? "") ?? -1) / across);
   const tile = (width - 20 - (across - 1) * GAP) / across;
-  const tall = (tile - 2 * EDGE) * (9 / 16) + 3 * EDGE + WORDS * text;
+  const tall = table ? LINE * text : (tile - 2 * EDGE) * (9 / 16) + 3 * EDGE + WORDS * text;
   const v = useVirtualizer({
     count: width === 0 ? 0 : lines,
     getScrollElement: () => grid.current,
     estimateSize: () => tall,
-    gap: GAP,
+    gap,
     paddingStart: 2,
     paddingEnd: 8,
     initialOffset: place.top,
@@ -109,7 +117,7 @@ export function PictureGrid({
     for (const el of grid.current?.querySelectorAll<HTMLElement>("[data-index]") ?? [])
       v.measureElement(el);
     if (was.current === across) return;
-    const first = Math.round((v.scrollOffset ?? 0) / (tall + GAP)) * was.current;
+    const first = Math.round((v.scrollOffset ?? 0) / (tall + gap)) * was.current;
     was.current = across;
     v.scrollToIndex(Math.floor(first / across), { align: "start" });
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- runs as the room changes
@@ -148,6 +156,15 @@ export function PictureGrid({
     const i = itemAt(el);
     if (i) (mod ? acts.reveal : acts.open)(i);
   });
+  // The same until a column shows, hides or moves, as every line reads it.
+  const { cells, visible } = table?.columns ?? {};
+  const shown = cells?.join();
+  const columns = useMemo(
+    () => (cells && visible ? { cells, visible } : undefined),
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- `shown` stands for both
+    [shown],
+  );
+  const Shown = table ? EntryLine : Tile;
   return (
     <div
       ref={box}
@@ -170,9 +187,14 @@ export function PictureGrid({
         elementRef={grid}
         rows={rows}
         {...(opened === undefined ? {} : { start: opened })}
-        columns={across}
-        rowCount={total ?? items.length}
-        className="min-h-0 flex-1 overflow-y-auto border-t border-transparent px-2.5 pb-4 transition-colors data-scrolled:border-border"
+        {...(table ? { style: table.columns.style } : { columns: across })}
+        rowCount={(total ?? items.length) + (table ? 1 : 0)}
+        className={cn(
+          "min-h-0 flex-1 pb-4",
+          table
+            ? "scroll-pt-8 overflow-auto px-2 *:min-w-[var(--cols-min)]"
+            : "overflow-y-auto border-t border-transparent px-2.5 transition-colors data-scrolled:border-border",
+        )}
         onPick={picks.pick}
         onAll={picks.selectAll}
         onClear={picks.clear}
@@ -185,40 +207,43 @@ export function PictureGrid({
         reveal={(key) => v.scrollToIndex(Math.floor((at.get(key) ?? 0) / across))}
       >
         {toTop === 0 ? <Kept grid={grid} /> : null}
-        <div role="presentation" className="relative" style={{ height: v.getTotalSize() }}>
-          {v.getVirtualItems().map((l) => (
-            <div
-              key={l.key}
-              ref={v.measureElement}
-              data-index={l.index}
-              role="presentation"
-              className="absolute inset-x-0 grid"
-              style={{
-                top: l.start,
-                gap: GAP,
-                gridTemplateColumns: `repeat(${across}, minmax(0, 1fr))`,
-              }}
-            >
-              {items.slice(l.index * across, (l.index + 1) * across).map((i, n) => {
-                const key = keyOf(i.ref);
-                return (
-                  <Tile
-                    key={key}
-                    item={i}
-                    acts={acts}
-                    picked={picks.picked(key)}
-                    on={pane.shown === key}
-                    bulk={picks.bulk}
-                    onPick={picks.pick}
-                    onPress={picks.press}
-                    saysOut={saysOut}
-                    place={l.index * across + n + 1}
-                  />
-                );
-              })}
-            </div>
-          ))}
-        </div>
+        {table?.heads}
+        <TableCtx.Provider value={columns}>
+          <div role="presentation" className="relative" style={{ height: v.getTotalSize() }}>
+            {v.getVirtualItems().map((l) => (
+              <div
+                key={l.key}
+                ref={v.measureElement}
+                data-index={l.index}
+                role="presentation"
+                className="absolute inset-x-0 grid"
+                style={{
+                  top: l.start,
+                  gap,
+                  gridTemplateColumns: `repeat(${across}, minmax(0, 1fr))`,
+                }}
+              >
+                {items.slice(l.index * across, (l.index + 1) * across).map((i, n) => {
+                  const key = keyOf(i.ref);
+                  return (
+                    <Shown
+                      key={key}
+                      item={i}
+                      acts={acts}
+                      picked={picks.picked(key)}
+                      on={pane.shown === key}
+                      bulk={picks.bulk}
+                      onPick={picks.pick}
+                      onPress={picks.press}
+                      saysOut={saysOut}
+                      place={l.index * across + n + 1}
+                    />
+                  );
+                })}
+              </div>
+            ))}
+          </div>
+        </TableCtx.Provider>
         {more ? <OnSight onSight={more} /> : null}
         {foot ? (
           <p className={cn("pt-3 text-center text-xs text-muted-foreground")}>{foot}</p>

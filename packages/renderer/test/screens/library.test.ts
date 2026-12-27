@@ -28,7 +28,7 @@ const bread = /^Making bread at home, /;
 const album = /^Dusk, 3 tracks, Album, Northern Lights$/;
 const maps = /^A short history of maps, Not found$/;
 
-test("the Library shows each thing downloaded once, a course as one that says a lesson didn't arrive; its page gets that lesson; what is taken out leaves, waits under Taken out and comes back; and the trash asks first, naming what stays", async () => {
+test("the Library shows each thing downloaded once, a course as one that says a lesson didn't arrive; its page gets that lesson; what is taken out leaves, waits under Taken out and comes back; the trash asks first, naming what stays; and as a table it goes by name both ways", async () => {
   const { page } = await journey(browser, "library");
   await page.getByRole("button", { name: "Library", exact: true }).click();
   await shows(page, course, bread, album, maps);
@@ -78,4 +78,13 @@ test("the Library shows each thing downloaded once, a course as one that says a 
   await question.getByRole("button", { name: "Keep it" }).click();
   await expect(question).toHaveCount(0);
   await expect(entries(page).filter({ hasText: "Watercolour" })).toHaveCount(1);
+
+  // As a table, a heading orders it, and the other way round.
+  await page.getByRole("button", { name: "Table", exact: true }).click();
+  const names = entries(page).filter({ hasNot: page.getByRole("columnheader") });
+  const head = page.getByRole("columnheader", { name: "Name", exact: true }).getByRole("button");
+  await head.click();
+  await expect(names).toHaveText([/^A short history/, /^Dusk/, /^Making bread/, /^Watercolour/]);
+  await head.click();
+  await expect(names).toHaveText([/^Watercolour/, /^Making bread/, /^Dusk/, /^A short history/]);
 });

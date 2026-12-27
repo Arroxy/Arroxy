@@ -1,7 +1,7 @@
-// Downloads as a table: the columns' state, their headings and the cells a
-// row draws in place of a card's lines.  The rows themselves, their picks,
-// keys and menus are the list's own (task-list.tsx), so both views do the
-// same things.  The columns' sizes, order and visibility are TanStack
+// Downloads, or the Library, as a table: the columns' state, their headings
+// and the cells a row draws.  The rows themselves, their picks, keys and menus
+// are the list's own (task-list.tsx, the Library's EntryGrid.tsx), so its views
+// do the same things.  The columns' sizes, order and visibility are TanStack
 // Table's; the headings and every row lay their cells out by one CSS
 // variable, so they always agree.
 import { createContext, type ReactNode, useContext, useMemo, useState } from "react";
@@ -33,14 +33,11 @@ import { useText } from "@/i18n";
 import { cn } from "@/lib/utils";
 // oxlint-disable-next-line no-restricted-imports -- the columns here read it, the rows' cells never
 import { useStore as useStoreInList } from "@/store";
-import type { DoneSort } from "@/view/doneSort";
 import {
   ascending,
   type CellId,
   type ColumnId,
-  columnIds,
   columnSizes,
-  columnSorts,
   figures,
   keepLayout,
   type Layout,
@@ -50,6 +47,7 @@ import {
   readLayout,
   shareOf,
   startOf,
+  type TableOf,
   untouched,
   visibleIn,
 } from "@/view/tableColumns";
@@ -66,26 +64,26 @@ const noRows: Array<Record<string, never>> = [];
 const STEP = 16;
 
 /** The columns of the table: what `TaskGrid` draws its rows by, and what their headings change. */
-export type Columns = ReturnType<typeof useColumns>;
+export type Columns<Sort extends string = string> = ReturnType<typeof useColumns<Sort>>;
 
-/** The table's columns as this device last left them, in `room` rem at the usual text size, which says how many show (`visibleIn`). */
-export function useColumns(room: number) {
+/** The columns of the table `of` as this device last left them, in `room` rem at the usual text size, which says how many show (`visibleIn`). */
+export function useColumns<Sort extends string>(of: TableOf<Sort>, room: number) {
   const x = useText();
   const { textSize, zoom } = useStoreInList().prefs;
   const scale = (zoom / 100) * (textSize / 14);
-  const [layout, setLayout] = useState(readLayout);
+  const [layout, setLayout] = useState(() => readLayout(of));
   const change = (to: Layout) => {
     setLayout(to);
-    keepLayout(to);
+    keepLayout(of, to);
   };
-  const visible = visibleIn(layout, room);
+  const visible = visibleIn(of, layout, room);
   // Room past what the columns start with goes to all of them alike, the name too.  A width the
   // person set leaves the share of the others as it is, so an edge follows the pointer that drags it.
   const share = Math.round(shareOf(visible, room) * 50) / 50;
   const statusStart = startOf("status", visible, room);
   const defs = useMemo(
     (): Array<ColumnDef<typeof features, Record<string, never>>> =>
-      columnIds.map((id) => ({
+      of.ids.map((id) => ({
         id,
         size: Math.round(
           (id === "status" ? statusStart : columnSizes[id].size) *
@@ -98,9 +96,9 @@ export function useColumns(room: number) {
         enableResizing: id !== "name",
         enableHiding: id !== "name",
       })),
-    [scale, share, statusStart],
+    [of, scale, share, statusStart],
   );
-  const order = orderIn(layout);
+  const order = orderIn(of, layout);
   const table = useTable({
     features,
     columns: defs,
@@ -132,7 +130,7 @@ export function useColumns(room: number) {
             ]),
           ),
         };
-        keepLayout(next);
+        keepLayout(of, next);
         return next;
       }),
   });
@@ -141,6 +139,7 @@ export function useColumns(room: number) {
   const widths = headers.filter((h) => h.column.id !== "name").map((h) => h.getSize());
   const least = Math.round(columnSizes.name.min * scale);
   return {
+    of,
     headers,
     /** The columns after the name, in order. */
     cells: cells as ReadonlyArray<CellId>,
@@ -264,14 +263,14 @@ export function useDoneOf() {
  * one of its start edge resizes it, and both have keys. After them, the menu
  * of columns.
  */
-export function ColumnHeads({
+export function ColumnHeads<Sort extends string>({
   columns,
   sort,
   onSort,
 }: {
-  columns: Columns;
-  sort: DoneSort;
-  onSort: (to: DoneSort) => void;
+  columns: Columns<Sort>;
+  sort: Sort;
+  onSort: (to: Sort) => void;
 }) {
   const x = useText();
   const [dragged, setDragged] = useState<ColumnId>();
@@ -283,9 +282,9 @@ export function ColumnHeads({
       <div role="row" aria-rowindex={1} className={cn(tableLine, "border-b px-2")}>
         {columns.headers.map((h) => {
           const id = h.column.id as ColumnId;
-          const sorts = columnSorts[id];
+          const sorts = columns.of.sorts[id];
           const on = sorts?.includes(sort) ?? false;
-          const up = ascending.has(sort);
+          const up = (ascending as ReadonlySet<string>).has(sort);
           const Arrow = up ? ArrowUp : ArrowDown;
           const name = x.t(`table.${id}`);
           return (
@@ -366,7 +365,7 @@ export function ColumnHeads({
   );
 }
 
-function ColumnsMenu({ columns }: { columns: Columns }) {
+function ColumnsMenu<Sort extends string>({ columns }: { columns: Columns<Sort> }) {
   const x = useText();
   return (
     <DropdownMenu>
@@ -383,7 +382,7 @@ function ColumnsMenu({ columns }: { columns: Columns }) {
       <DropdownMenuContent align="end" className="w-auto max-w-72 min-w-48">
         <DropdownMenuGroup>
           <DropdownMenuLabel>{x.t("table.columns")}</DropdownMenuLabel>
-          {columnIds
+          {columns.of.ids
             .filter((id) => id !== "name")
             .map((id) => (
               <DropdownMenuCheckboxItem

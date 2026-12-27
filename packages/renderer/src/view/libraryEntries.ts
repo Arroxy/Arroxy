@@ -6,9 +6,16 @@
 // The first view is Media: everything but plain files, which stand under
 // Files, apart.  A search looks through all the Library knows, inside lists
 // and among what was taken out too, and a hit says when it was taken out.
-import { type Entry, type LibraryItem, useOff } from "@/store";
+import { compareNames } from "@arroxy/contract/order";
+import { type Entry, type LibraryItem, type PageOrder, useOff } from "@/store";
 import { shared } from "@/lib/shared";
 import { type Span, startOf } from "./span.ts";
+import {
+  type LibraryLook,
+  type LibrarySort,
+  keepLibraryLook,
+  readLibraryLook,
+} from "./tableColumns";
 
 /** Whether this core has the Library: a release may turn it off until it is ready. */
 export const useLibraryOn = (): boolean => useOff()?.has("library") === false;
@@ -67,6 +74,27 @@ export const pick = (to: Partial<Picked>) => {
 };
 export const usePicked = narrowed.use;
 
+// As pictures or as the table, and what the table goes by, for every window's next life too.
+const look = shared(readLibraryLook());
+export const useLook = look.use;
+export const setLook = (to: Partial<LibraryLook>) => {
+  place.top = 0;
+  place.opened = undefined;
+  look.set({ ...look.get(), ...to });
+  keepLibraryLook(look.get());
+};
+/** The order shown: the pictures' is always the newest first. */
+export const sortBy = (l: LibraryLook): LibrarySort => (l.table ? l.sort : "newest");
+/** How `find` gives each order. */
+export const itemOrder: Readonly<Record<LibrarySort, PageOrder>> = {
+  newest: "newest",
+  oldest: { sort: "newest", reverse: true },
+  largest: "largest",
+  smallest: { sort: "largest", reverse: true },
+  name: "name",
+  name_back: { sort: "name", reverse: true },
+};
+
 const items = (where: object) => ({ _tag: "item" as const, where });
 /** What the picks leave, whatever the chip: the set the chips count by. */
 export const underChips = (p: Picked) =>
@@ -111,19 +139,43 @@ export const itemOfKey = (key: string): { readonly site: string; readonly id: st
   return { site, id };
 };
 
+// Two entries in the order the core pages them in, those alike the newest first; one without files last by size.
+const compareItems = (sort: LibrarySort) => (a: LibraryItem, b: LibraryItem) => {
+  const at = (i: LibraryItem) => Date.parse(i.library?.newest ?? "") || 0;
+  const newest = at(b) - at(a);
+  const size = (back: 1 | -1) => {
+    const [x, y] = [a.library?.size || undefined, b.library?.size || undefined];
+    return x === undefined || y === undefined
+      ? Number(x === undefined) - Number(y === undefined)
+      : (y - x) * back;
+  };
+  switch (sort) {
+    case "newest":
+      return newest;
+    case "oldest":
+      return -newest;
+    case "largest":
+      return size(1) || newest;
+    case "smallest":
+      return size(-1) || newest;
+    case "name":
+      return compareNames(a.message, b.message) || newest;
+    case "name_back":
+      return compareNames(b.message, a.message) || newest;
+  }
+};
 /**
- * The entries read so far, newest first.  One that joined since the pages
- * were read, and would stand after the last of them, waits for its page:
- * others not read yet belong before it.
+ * The entries read so far, in `sort`'s order.  One that joined since the
+ * pages were read, and would stand after the last of them, waits for its
+ * page: others not read yet belong before it.
  */
-export const newestFirst = (
+export const inOrder = (
   read: ReadonlyArray<LibraryItem>,
   ahead: { readonly last: LibraryItem; readonly joined: ReadonlySet<LibraryItem> } | undefined,
+  sort: LibrarySort,
 ): ReadonlyArray<LibraryItem> => {
-  const at = (i: LibraryItem) => i.library?.newest ?? "";
-  return read
-    .filter((i) => !(ahead?.joined.has(i) && at(i) < at(ahead.last)))
-    .toSorted((a, b) => (at(a) < at(b) ? 1 : at(a) > at(b) ? -1 : 0));
+  const by = compareItems(sort);
+  return read.filter((i) => !(ahead?.joined.has(i) && by(i, ahead.last) > 0)).toSorted(by);
 };
 
 /** Whether it holds things of its own page, as a playlist, an album or a course does. */

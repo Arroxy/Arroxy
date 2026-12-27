@@ -153,6 +153,9 @@
     "toast": {
       "takenOut": "{count, plural, one {“{title}” is taken out of the Library. Its files stay.} other {# taken out of the Library. Their files stay.}}",
       "getting": "{count, plural, one {Getting the missing one} other {Getting the # missing}}"
+    },
+    "viewAs": {
+      "pictures": "Pictures"
     }
   },
   "transcripts": {
@@ -656,12 +659,14 @@
     "headKeys": "Alt with an arrow key moves the column, Shift with one resizes it",
     "name": "Name",
     "type": "Type",
+    "length": "Length",
     "status": "Status",
     "progress": "Progress",
     "size": "Size",
     "speed": "Speed",
     "left": "Time left",
     "channel": "Channel",
+    "by": "By",
     "site": "Site",
     "quality": "Quality",
     "added": "Added",

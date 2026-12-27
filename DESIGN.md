@@ -627,6 +627,7 @@ A heading sorts only by what the core can order, and looks like one that sorts o
 By Status, rows that stand alike stand together, those that lack something or whose file is gone first among what finished, then those on a drive that isn't connected: one drive left at home would otherwise bury the few files that are gone.
 Progress has a column of its own only once picked, since the status says the percent. Its order is taken as the heading is pressed and stays until the next press, and a download that begins meanwhile goes last: ordered by the second, rows would change places under the pointer.
 Each column's edge is at its start, since the name takes what the others leave: the edge then follows the pointer.
+The Library has the same table in place of cards, with columns of its own beside its pictures: the pictures always go newest first, and the table by name, size or when added.
 Why: cards read best for a few downloads, and with thousands a person compares sizes, channels and dates.
 
 **Rows in view keep their place** when a download joins, ends or goes above them.

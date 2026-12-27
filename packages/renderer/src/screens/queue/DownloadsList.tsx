@@ -16,7 +16,14 @@ import { keepSort, readSort } from "@/view/doneSort";
 import { finishedRows, narrows, type Picked, withSpan } from "@/view/downloads";
 import { pick, usePicked } from "@/view/picked";
 import { isPicked } from "@/view/selection";
-import { keepHinted, keepView, readView, type View, WIDE_ROOM } from "@/view/tableColumns";
+import {
+  downloadsTable,
+  keepHinted,
+  keepView,
+  readView,
+  type View,
+  WIDE_ROOM,
+} from "@/view/tableColumns";
 import { bareWords, valueText } from "@/view/value";
 import { DownloadsBar, PickedLine, showAll } from "./DownloadsBar";
 import { AnyFile } from "./AnyFile";
@@ -78,7 +85,7 @@ export function useDownloadsList({
     if (to === "table") keepHinted();
   };
   const table = view === "table" && room >= TABLE_ROOM;
-  const columns = useColumns(room);
+  const columns = useColumns(downloadsTable, room);
   const shows = useDownloads({ picked, sort, table, selected, onSelect });
   // Find's words as typed.  The core is asked for them at once, and the list changes with its
   // answer, all in one redraw, or after `FIND_WAITS` without one, which shows that it waits.  While

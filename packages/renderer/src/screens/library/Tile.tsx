@@ -3,8 +3,7 @@
 import { memo, useRef, useState } from "react";
 import { MoreHorizontal } from "lucide-react";
 import { Hinted, isCut } from "@/components/hint";
-import { howOf, useListRow } from "@/components/list-grid";
-import { useLongPress } from "@/components/task-list";
+import { useListRow } from "@/components/list-grid";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DropdownMenu, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -15,6 +14,7 @@ import { isAway, isList, keyOf } from "@/view/libraryEntries";
 import type { How } from "@/view/selection";
 import { isPlain, ListMark, Picture, SaidLine, useItemWords } from "./bits";
 import { ItemMenu } from "./ItemMenu";
+import { useEntryPress } from "./useEntryPress";
 import type { ItemActs } from "./useItemActs";
 
 export type TileProps = {
@@ -49,12 +49,7 @@ export const Tile = memo(function Tile({
   const key = keyOf(item.ref);
   const said = line(item, saysOut);
   const count = corner(item);
-  const touched = useRef(false);
-  const long = useRef(false);
-  const longPress = useLongPress(() => {
-    long.current = true;
-    onPress(key);
-  });
+  const press = useEntryPress({ key, bulk, onPick, onPress });
   const name = useRef<HTMLSpanElement>(null);
   const [cut, setCut] = useState(false);
   const dim = isAway(item);
@@ -71,17 +66,7 @@ export const Tile = memo(function Tile({
         picked && "bg-primary/10 hover:bg-primary/15",
         on && "bg-primary/15 ring-1 ring-primary/40 ring-inset",
       )}
-      {...longPress}
-      onPointerDownCapture={(e) => {
-        long.current = false;
-        touched.current = e.pointerType === "touch";
-      }}
-      onClick={(e) => {
-        if ((e.target as HTMLElement).closest("button, [role=menuitem], [role=checkbox]")) return;
-        // The tap that ends a long-press picked it already.
-        if (long.current) return void (long.current = false);
-        onPick(key, touched.current && bulk ? "toggle" : howOf(e));
-      }}
+      {...press}
     >
       <div role="gridcell" className="flex min-w-0 flex-col gap-1.5">
         <div className="relative">
