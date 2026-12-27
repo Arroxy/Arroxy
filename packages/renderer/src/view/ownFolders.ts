@@ -51,7 +51,10 @@ export function useFolderActs() {
       if (r && "unsaved" in r) now().toast(unsavedToast(r.unsaved));
     },
     /** Looks through these for new, changed and gone files. */
-    sync: (folders: ReadonlyArray<OwnFolder>) =>
-      Promise.all(syncable(folders).map((f) => press(f, "sync_folder"))),
+    sync: (folders: ReadonlyArray<OwnFolder>) => {
+      const batch = syncable(folders).map((f) => ({ ref: f.ref, patch: { sync: true } }));
+      const all = { code: "sync_folder", message: "", call: { _tag: "edit", batch } };
+      return act(all as unknown as Action);
+    },
   };
 }

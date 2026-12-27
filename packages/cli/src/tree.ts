@@ -4,6 +4,7 @@
 // picks which action by code and params.
 
 import * as fs from "node:fs";
+import * as os from "node:os";
 import * as path from "node:path";
 import { Effect, Option, Schema, Stream } from "effect";
 import { Argument, Command, Flag, type GlobalFlag } from "effect/cli";
@@ -113,9 +114,32 @@ const kebab = (code: string) => code.replaceAll("_", "-");
 
 // The values a command's flags gave, with `--set`'s over them.
 const withSet = (given: Mutable, input: Obj) =>
-  Effect.map(setPairs(input["set"] as ReadonlyArray<string>), (pairs) => {
+  Effect.flatMap(setPairs(input["set"] as ReadonlyArray<string>), (pairs) => {
     for (const [k, v] of pairs) given[k] = overFlags(given[k], v);
-    return given;
+    return withFolders(given);
+  });
+
+// A filter whose folders of the person's own are named as `folderRef` takes
+// them.  One that isn't there is refused: it would read as an empty one.
+const withFolders = (where: Mutable) =>
+  Effect.gen(function* () {
+    const named = where["inFolder"];
+    if (!Array.isArray(named)) return where;
+    where["inFolder"] = yield* Effect.forEach(named as ReadonlyArray<string>, (word) =>
+      Effect.flatMap(foldersNamed(word), (those) =>
+        those.length === 1
+          ? Effect.succeed((those[0]!["ref"] as Obj)["id"])
+          : those.length > 1
+            ? severalFolders(word, those)
+            : Effect.andThen(
+                emit("error", { code: "not_found" }, () =>
+                  absentText("folder", { ref: { _tag: "own_folder", id: word } }, true),
+                ),
+                Effect.fail(new Exit({ code: exitCodes.failed })),
+              ),
+      ),
+    );
+    return where;
   });
 
 // A ref from its short form: one field takes the word, two `<first>/<second>`,
@@ -262,13 +286,14 @@ const refOf = (
   return usageSay("tree.namedWithRef", { words: wordsOf(nounOf(t.type)) });
 };
 
-// A folder of the person's own by its path as the shell reads it or its name,
-// which they know, as by the key `list` shows.
-const folderRef = (word: string) =>
+// The folders of the person's own that `word` names: the one with that key or
+// at that path, as the shell reads it or under the person's home, else each
+// of that name.
+const foldersNamed = (word: string) =>
   Effect.gen(function* () {
     const page = yield* send({ _tag: "find", of: { _tag: "own_folder", where: {} } });
     const folders = (page["records"] as ReadonlyArray<Obj> | undefined) ?? [];
-    const typed = path.resolve(word);
+    const typed = path.resolve(word.replace(/^~(?=[\\/]|$)/, () => os.homedir()));
     // The core keeps where the folder really is, past any link to it.
     const real = yield* Effect.sync(() => {
       try {
@@ -277,16 +302,23 @@ const folderRef = (word: string) =>
         return typed;
       }
     });
-    const by = (is: (f: Obj) => boolean) => {
-      const those = folders.filter(is);
-      return those.length === 1 ? (those[0]!["ref"] as Obj) : undefined;
-    };
-    return (
-      by((f) => f["path"] === typed || f["path"] === real) ??
-      by((f) => f["message"] === word) ??
-      ({ _tag: "own_folder", id: word } as Obj)
+    const one = folders.filter(
+      (f) => (f["ref"] as Obj)["id"] === word || f["path"] === typed || f["path"] === real,
     );
+    return one.length > 0 ? one : folders.filter((f) => f["message"] === word);
   });
+const severalFolders = (name: string, those: ReadonlyArray<Obj>) =>
+  usage(() =>
+    [say("tree.severalFolders", { name }), ...those.map((f) => `  ${String(f["path"])}`)].join(
+      "\n",
+    ),
+  );
+const folderRef = (word: string) =>
+  Effect.flatMap(foldersNamed(word), (those) =>
+    those.length > 1
+      ? severalFolders(word, those)
+      : Effect.succeed((those[0]?.["ref"] ?? { _tag: "own_folder", id: word }) as Obj),
+  );
 
 // A ref of several fields: its flags give any of them, and the word the last
 // required field they leave, such as a page's address or the words typed
@@ -1819,18 +1851,7 @@ const commandsFor = (view: SchemaView, t: TypeInfo, shelf?: Shelf) => {
           Effect.gen(function* () {
             const i = input as Obj;
             const w = yield* Wording;
-            const given = yield* withSet(flags.values(i), i);
-            const folders = given["inFolder"];
-            const typed = !Array.isArray(folders)
-              ? given
-              : {
-                  ...given,
-                  inFolder: yield* Effect.forEach(folders, (f) =>
-                    typeof f === "string"
-                      ? Effect.map(folderRef(f), (ref) => ref["id"])
-                      : Effect.succeed(f),
-                  ),
-                };
+            const typed = yield* withSet(flags.values(i), i);
             const task = Option.getOrUndefined(
               (i["task"] as Option.Option<string> | undefined) ?? Option.none(),
             );
@@ -2611,6 +2632,7 @@ const actionCommand = (
             choices[k] = overFlags(choices[k], v);
           else where[k] = overFlags(where[k], v);
         }
+        yield* withFolders(where);
         const given = i["ref"] as Option.Option<string> | ReadonlyArray<string>;
         const typed = Option.isOption(given) ? Option.toArray(given) : given;
         const asSet = ofSetAlone(t, a) && typed.length > 0;

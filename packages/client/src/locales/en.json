@@ -873,6 +873,7 @@
     "subtitles": "{count, plural, one {Reading the subtitles of # file} other {Reading the subtitles of # files}}",
     "subtitlesLeft": "{count, plural, one {Subtitles of # file not read yet} other {Subtitles of # files not read yet}}",
     "stopped": "Stopped. Sync goes on from there",
+    "cutShort": "Not read to the end. Sync goes on from there",
     "away": "Drive not connected",
     "gone": "This folder isn't there",
     "failed": "Couldn't be read. Sync tries again",
@@ -2178,7 +2179,8 @@
       "setAndUnset": "{flag} is both given a value and unset: give one of them",
       "unsetChoice": "{choice} is a choice, not one of your defaults: to unset it, run {command}",
       "notSet": "not set",
-      "newLinkNeeds": "{label} needs the new link: {command}"
+      "newLinkNeeds": "{label} needs the new link: {command}",
+      "severalFolders": "Several of your folders are called {name}. Name one by its path:"
     },
     "core": {
       "startDevDaemon": "Start this checkout's dev daemon: {command}",

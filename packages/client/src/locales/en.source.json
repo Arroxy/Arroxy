@@ -3182,6 +3182,10 @@
       "text": "Stopped. Sync goes on from there",
       "note": "Beside a folder in the Library's Folders and in the command line's `folder list` whose Sync the person stopped. Sync is the name of the button and of the command."
     },
+    "cutShort": {
+      "text": "Not read to the end. Sync goes on from there",
+      "note": "Beside a folder in the Library's Folders and in the command line's `folder list` whose reading was cut short as its drive was taken out; the drive is back. Sync is the name of the button and of the command."
+    },
     "away": {
       "text": "Drive not connected",
       "note": "Beside a folder in the Library's Folders and in the command line's `folder list` that lies on a drive or network share that isn't connected. Its things stay in the Library."
@@ -7419,6 +7423,10 @@
       "newLinkNeeds": {
         "text": "{label} needs the new link: {command}",
         "note": "Usage error of the command that gives a download a new link, when the link is missing. {label} is the action's name, New link…, and {command} the command as it should be typed, left in English."
+      },
+      "severalFolders": {
+        "text": "Several of your folders are called {name}. Name one by its path:",
+        "note": "Usage error of the command line's `folder` commands: the name a person typed fits more than one folder, whose paths follow, one a line."
       }
     },
     "core": {

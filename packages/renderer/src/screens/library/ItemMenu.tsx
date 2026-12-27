@@ -33,14 +33,23 @@ const onFile = [
   "get_lyrics",
 ];
 
-/** The entries of the result `id`: none until it is read. */
-function FileItems({ id, acts }: { id: string; acts: ItemActs }) {
+/** The entries of the result `id`, but for `without`: none until it is read. */
+function FileItems({
+  id,
+  acts,
+  without = [],
+}: {
+  id: string;
+  acts: ItemActs;
+  without?: ReadonlyArray<Action> | undefined;
+}) {
   const result = useResultNow(id);
   const label = useActionText();
   const pane = useActionPane();
   return onFile.flatMap((code) => {
     const a = (result?.actions as ReadonlyArray<Action> | undefined)?.find((k) => k.code === code);
     if (!result || a === undefined || a.unavailable !== undefined) return [];
+    if (without.some((k) => k.code === code)) return [];
     return (
       <DropdownMenuItem
         key={code}
@@ -83,7 +92,7 @@ export function ItemMenu({
   const x = useText();
   const label = useActionText();
   const found = isList(item) ? undefined : foundActions(item);
-  const result = isList(item) || found !== undefined ? undefined : resultOf(item);
+  const result = isList(item) ? undefined : resultOf(item);
   const get = actionOf(item, "get_missing");
   const out = actionOf(item, "take_out");
   const back = actionOf(item, "put_back");
@@ -104,7 +113,7 @@ export function ItemMenu({
         </DropdownMenuItem>
       ) : null}
       {found ? <FoundItems actions={found} acts={acts} /> : null}
-      {result === undefined ? null : <FileItems id={result} acts={acts} />}
+      {result === undefined ? null : <FileItems id={result} acts={acts} without={found} />}
       {get ? (
         <DropdownMenuItem onClick={() => acts.getMissing(item)}>
           <ActionIcon code="download_again" />

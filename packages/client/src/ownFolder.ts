@@ -40,6 +40,8 @@ export const folderStanding = (
   const { trouble } = f;
   if (trouble?.code === "not_there") return [{ ...say("gone"), strong: true }];
   if (trouble?.code === "failed") return [{ ...say("failed"), strong: true }];
+  // Its drive left as it was read, and is back.
+  if (trouble?.code === "drive_away" || f.toRead > 0) return [say("cutShort")];
   return [
     ...(f.synced === undefined ? [] : [say("synced", { when: time(f.synced) })]),
     ...(f.lastSync.new === 0 ? [say("nothingNew")] : some("new", f.lastSync.new)),

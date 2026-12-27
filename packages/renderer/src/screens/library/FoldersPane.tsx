@@ -2,7 +2,7 @@
 // side pane: how each stands, Sync for all of them, and Add a folder…, which
 // adds the picked one at once.  A folder's own row shows only what lies in it;
 // what is needed less often is in its menu.  Nothing here touches a file.
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useContext, useEffect, useRef, useState } from "react";
 import {
   Ellipsis,
   FolderOpen,
@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { folderStanding } from "@arroxy/client/ownFolder";
 import { ActionIcon } from "@/components/action-icon";
-import { Pane } from "@/components/pane";
+import { Pane, PaneForm } from "@/components/pane";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -38,6 +38,26 @@ export function FoldersPane({ onClose }: { onClose: () => void }) {
   const acts = useFolderActs();
   // Whose Take out is being asked about.
   const [asking, setAsking] = useState<string>();
+  const list = useRef<HTMLUListElement>(null);
+  // Where the focus goes once the question that held it is gone: the row it
+  // asked about, else the one that takes its place.
+  const [back, setBack] = useState<{ readonly id: string; readonly at: number }>();
+  useEffect(() => {
+    if (back === undefined || folders === undefined) return;
+    // Wherever else the person took it, it stays.
+    const lost = document.activeElement === null || document.activeElement === document.body;
+    const next = folders[Math.min(back.at, folders.length - 1)];
+    const row = folders.find((f) => f.ref.id === back.id) ?? next;
+    const at = row && list.current?.querySelector(`[data-folder="${row.ref.id}"] button`);
+    if (lost) (at instanceof HTMLElement ? at : list.current)?.focus();
+    // A row still there may be on its way out, and is followed until it is.
+    const later = setTimeout(() => setBack(undefined), 2000);
+    return () => clearTimeout(later);
+  }, [back, folders]);
+  const answered = (id: string) => {
+    setBack({ id, at: folders?.findIndex((f) => f.ref.id === id) ?? 0 });
+    setAsking(undefined);
+  };
   const add = (
     <Button size="sm" onClick={() => void acts.add()}>
       {x.t("library.folders.add")}
@@ -50,7 +70,7 @@ export function FoldersPane({ onClose }: { onClose: () => void }) {
       context={x.t("library.folders.promise")}
       closeLabel={x.t("library.folders.close")}
       onClose={onClose}
-      onEscape={() => (asking === undefined ? onClose() : setAsking(undefined))}
+      onEscape={() => (asking === undefined ? onClose() : answered(asking))}
       actions={
         some ? (
           <>
@@ -67,7 +87,7 @@ export function FoldersPane({ onClose }: { onClose: () => void }) {
         ) : undefined
       }
     >
-      <ul className="flex flex-col p-2">
+      <ul ref={list} tabIndex={-1} className="flex flex-col p-2 outline-none">
         <Downloads />
         {folders?.map((f) =>
           asking === f.ref.id ? (
@@ -75,13 +95,19 @@ export function FoldersPane({ onClose }: { onClose: () => void }) {
               key={f.ref.id}
               folder={f}
               onYes={() => {
-                setAsking(undefined);
+                answered(f.ref.id);
                 void acts.press(f, "remove_folder");
               }}
-              onNo={() => setAsking(undefined)}
+              onNo={() => answered(f.ref.id)}
             />
           ) : (
-            <Row key={f.ref.id} folder={f} acts={acts} onTakeOut={() => setAsking(f.ref.id)} />
+            <Row
+              key={f.ref.id}
+              folder={f}
+              acts={acts}
+              onTakeOut={() => setAsking(f.ref.id)}
+              onClose={onClose}
+            />
           ),
         )}
       </ul>
@@ -115,7 +141,7 @@ function Names({ name, count, children }: { name: string; count?: number; childr
   );
 }
 
-const there = { _tag: "result", where: { state: ["present", "offline", "not_found"] } };
+const there = { _tag: "result", where: { state: ["present", "offline"] } };
 /** What Arroxy downloaded, which is always in the Library. */
 function Downloads() {
   const x = useText();
@@ -134,16 +160,23 @@ function Row({
   folder: f,
   acts,
   onTakeOut,
+  onClose,
 }: {
   folder: OwnFolder;
   acts: ReturnType<typeof useFolderActs>;
   onTakeOut: () => void;
+  onClose: () => void;
 }) {
   const x = useText();
   const reveal = useReveal();
   const name = folderTitle(f);
   const only = usePicked().folder?.id === f.ref.id;
-  const show = () => pick({ folder: only ? undefined : { id: f.ref.id, name } });
+  const { page } = useContext(PaneForm);
+  const show = () => {
+    pick({ folder: only ? undefined : { id: f.ref.id, name } });
+    // A page covers what the pick shows.
+    if (page && !only) onClose();
+  };
   const goes = f.state === "looking" || f.state === "reading";
   const item = (code: string, icon: ReactNode, label: string) =>
     offers(f, code) ? (

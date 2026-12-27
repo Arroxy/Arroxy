@@ -513,6 +513,17 @@ function ThingFacts({
                     ...(found.length + files.length > 1 ? [x.bytes(f.size)] : []),
                   ])}
                 </span>
+                {/* The verbs above act on one file; each of several has its own here. */}
+                {found.length + files.length > 1 ? (
+                  <span className="flex flex-wrap gap-1 pt-1">
+                    {(f.actions as ReadonlyArray<Action>).map((a) => (
+                      <Button key={a.code} size="xs" variant="outline" onClick={() => acts.run(a)}>
+                        <ActionIcon code={a.code} />
+                        {label(a)}
+                      </Button>
+                    ))}
+                  </span>
+                ) : null}
               </li>
             ))}
           </ul>

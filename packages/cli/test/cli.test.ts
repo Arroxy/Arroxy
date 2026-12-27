@@ -2228,7 +2228,6 @@ it("a folder of the person's own is added, synced and taken out by the path its 
           ? folder
           : { dryRun: false, results: [], notices: [] },
     );
-    expect(r.code).toBe(0);
     return r;
   };
   const last = async (args: ReadonlyArray<string>) => (await sent(args)).calls.at(-1);
@@ -2246,6 +2245,10 @@ it("a folder of the person's own is added, synced and taken out by the path its 
   expect(await last(["library", "list", "--in-folder", typed])).toMatchObject({
     payload: { of: { where: { inFolder: ["d_1"] } } },
   });
+  // A name that fits none is refused, never read as a folder with nothing in it.
+  const typo = await sent(["library", "list", "--in-folder", "My vidoes"]);
+  expect(typo.code).toBe(1);
+  expect(typo.calls.map((c) => (c.payload["of"] as Obj)["_tag"])).toEqual(["own_folder"]);
   expect((await sent(["folder", "list"])).printed).toContain(
     `${own}  (3 files · nothing new · 1 not found)`,
   );

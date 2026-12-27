@@ -20,7 +20,15 @@ import { useWidth } from "@/components/split";
 import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useText } from "@/i18n";
-import { type LibraryItem, useCounts, useCountsOnce, useOff, usePaged, useTextSize } from "@/store";
+import {
+  type LibraryItem,
+  useCounts,
+  useCountsOnce,
+  useOff,
+  useOwnFolders,
+  usePaged,
+  useTextSize,
+} from "@/store";
 import { keyOf } from "@/view/itemKey";
 import {
   type Chip,
@@ -310,13 +318,30 @@ function useFilterGroups(picked: Picked): ReadonlyArray<FilterGroup> {
 }
 
 /** The filters picked, each a chip its ✕ takes off; under Taken out, what being there means. */
+/** Takes the pick of a folder off once the folder is out of the Library, whoever took it out. */
+function WhileThere({ id }: { id: string }) {
+  const folders = useOwnFolders();
+  const gone = folders?.every((f) => f.ref.id !== id) === true;
+  useEffect(() => {
+    if (gone) pick({ folder: undefined });
+  }, [gone]);
+  return null;
+}
+
 function PickedLine({ picked }: { picked: Picked }) {
   const x = useText();
   const nameOf = useLibrarySite();
   if (!filtered(picked)) return null;
-  const taken: ReadonlyArray<{ readonly name: string; readonly without: Partial<Picked> }> = [
-    ...(picked.folder ? [{ name: picked.folder.name, without: { folder: undefined } }] : []),
+  const taken: ReadonlyArray<{
+    readonly key: string;
+    readonly name: string;
+    readonly without: Partial<Picked>;
+  }> = [
+    ...(picked.folder
+      ? [{ key: "folder", name: picked.folder.name, without: { folder: undefined } }]
+      : []),
     ...picked.sites.map((site) => ({
+      key: `site ${site}`,
       name: nameOf(site),
       without: { sites: picked.sites.filter((k) => k !== site) },
     })),
@@ -324,17 +349,21 @@ function PickedLine({ picked }: { picked: Picked }) {
       ? []
       : [
           {
+            key: "span",
             name: x.t(`done.span.${picked.span}`),
             without: { span: "any", after: undefined } as const,
           },
         ]),
-    ...(picked.takenOut ? [{ name: x.t("library.takenOut"), without: { takenOut: false } }] : []),
+    ...(picked.takenOut
+      ? [{ key: "taken out", name: x.t("library.takenOut"), without: { takenOut: false } }]
+      : []),
   ];
   return (
     <div className="flex flex-wrap items-center gap-2 px-4 pb-3 text-xs text-muted-foreground">
       {taken.map((t) => (
-        <PickedChip key={t.name} name={t.name} onOff={() => pick({ ...t.without })} />
+        <PickedChip key={t.key} name={t.name} onOff={() => pick({ ...t.without })} />
       ))}
+      {picked.folder ? <WhileThere id={picked.folder.id} /> : null}
       {picked.takenOut ? <span>{x.t("library.takenOutHint")}</span> : null}
     </div>
   );
