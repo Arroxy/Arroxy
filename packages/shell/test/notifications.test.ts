@@ -17,17 +17,12 @@ it("opens macOS's Notifications pane, and nothing where the OS asks no permissio
 const os = (platform: string) => {
   const made: Array<{
     shown: Shown;
-    fire: (event: "click" | "close" | "show" | "failed") => void;
+    fire: (event: "click" | "close") => void;
   }> = [];
-  const waiting = new Set<() => void>();
   let clicks = 0;
   const toast = notifier({
     platform,
     clicked: () => void clicks++,
-    after: (_, f) => {
-      waiting.add(f);
-      return () => void waiting.delete(f);
-    },
     make: () => {
       const on = new Map<string, () => void>();
       let showing = false;
@@ -44,11 +39,7 @@ const os = (platform: string) => {
       return shown;
     },
   });
-  const passes = () => {
-    for (const f of waiting) f();
-    waiting.clear();
-  };
-  return { toast, made, passes, clicks: () => clicks };
+  return { toast, made, clicks: () => clicks };
 };
 
 it("a notification's click reaches the app, on Windows from the notification centre after its banner closed too", () => {
@@ -80,24 +71,4 @@ it("on Windows holds the newest 32 notifications, so a long run doesn't keep the
     const held = o.made.map((m) => o.toast.holds(m.shown));
     expect([platform, held]).toEqual([platform, o.made.map((_, i) => i >= 40 - kept)]);
   }
-});
-
-// Bug: macOS asks at the first notification whether Arroxy may send any, so
-// the minute before Sleep when done passed without a word.
-it("one macOS doesn't show, as it is off or still to be allowed, is told of once, so the app can say it another way", () => {
-  const o = os("darwin");
-  let unseen = 0;
-  const said = (ends: (n: (typeof o.made)[number]) => void) => {
-    unseen = 0;
-    o.toast.notify("Downloads are done", "The computer sleeps in a minute", () => void unseen++);
-    ends(o.made.at(-1)!);
-    o.passes();
-    return unseen;
-  };
-  expect(said((n) => n.fire("show"))).toBe(0);
-  expect(said((n) => n.fire("failed"))).toBe(1);
-  expect(said(() => {})).toBe(1);
-  // The person says no later on.
-  o.made.at(-1)!.fire("failed");
-  expect(unseen).toBe(1);
 });

@@ -21,17 +21,12 @@ export const openNotificationSettings = async (
 export interface Shown {
   on(event: "click", listener: () => void): unknown;
   on(event: "close", listener: () => void): unknown;
-  on(event: "show", listener: () => void): unknown;
-  on(event: "failed", listener: () => void): unknown;
   show(): void;
 }
 
 // How many notifications Windows' notifier holds at most; an older one's
 // click is lost.
 const HELD_ON_WINDOWS = 32;
-// How long macOS gets to show a notification: past that, it asks the person
-// first whether Arroxy may send any.
-const SHOWN_WITHIN = 5_000;
 
 /**
  * Shows a notification whose click calls `clicked`.  Electron hears a
@@ -39,24 +34,23 @@ const SHOWN_WITHIN = 5_000;
  * is clicked or closed.  On Windows a close doesn't let it go, as Windows
  * closes a notification for Electron when its banner times out into the
  * notification centre, where it can still be clicked; there the newest
- * `HELD_ON_WINDOWS` are held.  `unseen` is called once where macOS doesn't
- * show it, as notifications are off for Arroxy or the person hasn't said yet;
- * no other system asks, or says.
+ * `HELD_ON_WINDOWS` are held.  Nothing tells whether the person saw one:
+ * macOS 27 takes a notification without an error also while notifications
+ * are off for Arroxy or it still asks about them, so Electron sends `show`,
+ * never `failed`, and `getHistory` lists it.
  */
 export const notifier = (o: {
   readonly platform: string;
   readonly clicked: () => void;
   readonly make: (title: string, body: string) => Shown;
-  /** Runs `f` once `ms` have passed; returns its cancel. */
-  readonly after: (ms: number, f: () => void) => () => void;
 }): {
-  readonly notify: (title: string, body: string, unseen?: () => void) => void;
+  readonly notify: (title: string, body: string) => void;
   // Whether `n` is held now, so its click still comes.
   readonly holds: (n: Shown) => boolean;
 } => {
   const windows = o.platform === "win32";
   const held = new Set<Shown>();
-  const notify = (title: string, body: string, unseen?: () => void) => {
+  const notify = (title: string, body: string) => {
     const n = o.make(title, body);
     held.add(n);
     if (windows)
@@ -71,20 +65,6 @@ export const notifier = (o: {
     n.on("close", () => {
       if (!windows) held.delete(n);
     });
-    if (unseen !== undefined && o.platform === "darwin") {
-      let told = false;
-      const tell = () => {
-        if (!told) unseen();
-        told = true;
-      };
-      const cancel = o.after(SHOWN_WITHIN, tell);
-      n.on("show", cancel);
-      // At once where they are off, or once the person says no.
-      n.on("failed", () => {
-        cancel();
-        tell();
-      });
-    }
     n.show();
   };
   return { notify, holds: (n) => held.has(n) };

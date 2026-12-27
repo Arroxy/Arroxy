@@ -690,8 +690,10 @@ Settings, Tips turns them off, beside the way to the page.
 **Sleep when done sits under More, with a moon on the line while it is on, and its last minute is a bar on every screen.**
 Under More it is an item with a check, and where the core doesn't offer it, dimmed with why under its name.
 The moon's hint says what it still waits for, and pressing it turns Sleep when done off.
-The bar counts the last minute down where the update's bar stands, in its place, with Cancel, on every client; the app says it in a notification too while none of its windows has the keyboard, and opens its window on a Mac where notifications are off for Arroxy, or macOS still asks whether it may send any.
-Cancel takes the keyboard where nothing in the window has it, so Enter keeps the computer awake.
+The bar counts the last minute down where the update's bar stands, in its place, with Cancel, on every client; the app says it in a notification too while none of its windows has the keyboard. On a Mac it opens its window too, since macOS shows no notification until the person has allowed Arroxy's, and doesn't say so; so it does where the system can show none.
+Cancel takes the keyboard as the window comes to the front, so Enter keeps the computer awake, but not from a field, a dialog or an open menu; in a window in use it takes it only where nothing has it.
+For its first second, and while letters are typed, it leaves Enter and Space alone, since the window may come over an app someone is typing in.
+Once the bar is gone the keyboard goes back to where it was.
 Why: it is set now and then, not all day, so it takes no room while off; but a computer that sleeps under someone is worse than one that stays awake, so its last minute is where nobody at Arroxy can miss it.
 
 **An update shows twice: a bar to act on, an item that stays.**

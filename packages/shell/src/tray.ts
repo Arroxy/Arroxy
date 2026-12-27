@@ -100,7 +100,7 @@ export interface Presence {
 /**
  * The tray, where `icon` is given (the OS shows one), the progress and the
  * shortcut.  `show` opens the window, as a click on the icon does outside
- * macOS; `quit` is Quit; `restartToUpdate`
+ * macOS, and `showOver` opens it over the app in front; `quit` is Quit; `restartToUpdate`
  * installs the core's copy of the app's update through Quit, as the
  * window's Restart to update does, and throws why it couldn't.
  * `hotkeyChanged` hears each change of how the shortcut stands.
@@ -112,6 +112,7 @@ export interface Presence {
 export const presence = (opts: {
   readonly icon: string | undefined;
   readonly show: () => void;
+  readonly showOver: () => void;
   readonly quit: () => void;
   readonly restartToUpdate: () => Promise<void>;
   readonly hotkeyChanged: (state: HotkeyState) => void;
@@ -143,26 +144,25 @@ export const presence = (opts: {
   // macOS opens the icon's menu on a click, which a window as well would cover.
   // Windows opens it on a right click only, and Linux as its desktop does.
   if (process.platform !== "darwin") tray?.on("click", opts.show);
-  if (opts.balloons) tray?.on("balloon-click", opts.show);
+  if (opts.balloons) tray?.on("balloon-click", opts.showOver);
   const later = (ms: number, f: () => void) => {
     const t = setTimeout(f, ms);
     return () => clearTimeout(t);
   };
   const toast = notifier({
     platform: process.platform,
-    clicked: opts.show,
+    clicked: opts.showOver,
     make: (title, body) => new Notification({ title, body }),
-    after: later,
   });
   const notified = happened(opts.everNotified);
-  const notify = (title: string, body: string, unseen?: () => void) => {
+  const notify = (title: string, body: string) => {
     // Windows shows no balloon whose text is empty.
     if (opts.balloons)
       return tray?.displayBalloon(
         body === "" ? { title: "", content: title } : { title, content: body },
       );
-    if (!Notification.isSupported()) return unseen?.();
-    toast.notify(title, body, unseen);
+    if (!Notification.isSupported()) return;
+    toast.notify(title, body);
     notified.now();
   };
 
@@ -183,15 +183,18 @@ export const presence = (opts: {
         promisify(execFile)(file, [...args], { windowsHide: true }),
       ),
     failed: (why) => notify(say("notice.notSlept"), why),
-    // The window shows the countdown itself, but for a video over all of it;
-    // it opens for it where the system may show no notification of Arroxy's,
-    // unless the countdown is over by then.
+    // The window shows the countdown itself, but for a video over all of it.
+    // It opens for it where no notification can show, and always on a Mac,
+    // where one may go unseen and nothing says so (`notifier`).  There the
+    // notification comes too: another app in full screen may cover the window.
+    // A site's own popup in front counts as another app: it shows no countdown.
     soon: () => {
-      const seen = BrowserWindow.getFocusedWindow();
-      if (seen === null || !windows.has(seen) || seen.isFullScreen())
-        notify(say("notice.sleepSoon"), say("notice.sleepSoonBody"), () => {
-          if (queueSeen.sleepAt !== undefined) opts.show();
-        });
+      const front = BrowserWindow.getFocusedWindow();
+      const ours = front !== null && windows.has(front);
+      if (ours && !front.isFullScreen()) return;
+      const told = opts.balloons || Notification.isSupported();
+      if (!ours && (process.platform === "darwin" || !told)) opts.showOver();
+      notify(say("notice.sleepSoon"), say("notice.sleepSoonBody"));
     },
     wentOff: () => notify(say("notice.sleepOff"), ""),
   });

@@ -369,6 +369,19 @@ const show = () => {
   window.focus();
   gone?.shown();
 };
+// Shows the window over the app in front, which `show` alone doesn't do on a
+// Mac unless the person's own click asks for it.  macOS gives the keyboard only
+// to an app the person has used since it started; the window is on top anyway.
+// The keyboard goes to the window's own page, not to a site in Explore.
+const showOver = () => {
+  if (quitting) return;
+  show();
+  if (window?.isDestroyed() !== false) return;
+  window.webContents.focus();
+  if (process.platform !== "darwin") return;
+  window.showInactive();
+  app.focus({ steal: true });
+};
 
 // Stops the core for good, however the app ends (drain.ts, `stopHeld`).
 const stopCore = () =>
@@ -1066,6 +1079,7 @@ const main = async () => {
     xwayland: await xwayland,
     icon: path.join(assets, "tray.png"),
     show,
+    showOver,
     quit: () => void quit(),
     restartToUpdate: installUpdate,
     hotkeyChanged: (state) => {
