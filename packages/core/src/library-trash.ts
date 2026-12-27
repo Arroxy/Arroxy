@@ -1,8 +1,8 @@
 // Move to trash, for a thing of the Library or a whole list: the question a
 // person answers first, then the trashing (standing.ts has the rules).
 //
-// A result goes only if its question listed it, at the revision listed, and
-// the rules still take it, judged again under its lock just before its files
+// A result goes only if its question listed it, its files recorded as they were
+// then, and the rules still take it, judged again under its lock just before its files
 // go: what a list gained meanwhile, what the person added meanwhile and what
 // is downloading stays.  A trash cut short, by a client that goes or by a
 // crash, leaves the list with what wasn't reached, so trashing it again
@@ -15,6 +15,7 @@ import type { SqlClient } from "effect/sql";
 import { trashWont } from "./host.ts";
 import { itemKeyOf, itemOfKey } from "./hub.ts";
 import { randomId } from "./ids.ts";
+import { saidIn } from "./migrations/damaged-words.ts";
 import type {
   ItemKey,
   LeftFile,
@@ -157,6 +158,8 @@ interface Listed {
     readonly revision: string;
     readonly thing: string;
     readonly unknown: boolean;
+    // Its files as the question found them (`asListed`).
+    readonly files: ReadonlyArray<ResultFileView>;
     // Its files that go only for good, each on the person's yes to it.
     readonly forGood: ReadonlyArray<LeftFile>;
   }>;
@@ -171,6 +174,27 @@ interface Listed {
   // The own files a trash left of lists that ended, recorded nowhere else.
   readonly own: ReadonlyArray<OwnLeft>;
 }
+/**
+ * Whether a result's files are those listed, but for one gone missing since.
+ * Its revision moves for less, as when a transcript of it is made, which is no
+ * reason to leave it.
+ */
+const asListed = (
+  listed: ReadonlyArray<ResultFileView>,
+  now: ReadonlyArray<ResultFileView> | undefined,
+) =>
+  now?.length === listed.length &&
+  now.every((f, i) => {
+    const then = listed[i]!;
+    return (
+      f.path === then.path &&
+      f.volume === then.volume &&
+      f.hash === then.hash &&
+      f.size === then.size &&
+      f.mtime === then.mtime &&
+      (f.state === then.state || f.state === "not_found")
+    );
+  });
 // The questions a yes may still answer, and how many things one names.
 const QUESTIONS = 20;
 const NAMED = 100;
@@ -345,7 +369,7 @@ export const makeTrash = ({
           held.push({ id: r.id, revision, thing, unknown, files: stay });
           continue;
         }
-        results.push({ id: r.id, revision, thing, unknown, forGood: stay });
+        results.push({ id: r.id, revision, thing, unknown, files: v.files, forGood: stay });
         if (stay.length > 0) continue;
         for (const f of v.files)
           files.set(f.path, {
@@ -376,7 +400,7 @@ export const makeTrash = ({
       const named = [...stays].slice(0, NAMED);
       const titles = new Map(
         (yield* sql<ItemKey & { readonly title: string | null }>`
-          SELECT site, id, catalog ->> '$.title' AS title FROM library_items
+          SELECT site, id, ${sql.literal(saidIn("catalog", "$.title"))} AS title FROM library_items
           WHERE (site, id) IN ${among(named.map(([k]) => k))}`).map((r) => [itemKeyOf(r), r.title]),
       );
       return {
@@ -568,13 +592,25 @@ export const makeTrash = ({
       // that goes only for good without the yes to it.  One whose
       // file so went is the next to go, in the same step.
       const next = new Set<string>();
+      // The revision `r` goes at: as listed, or, in a list's trash, where what
+      // downloads is asked too (`stillTakes`), the one it moved to while its
+      // files stayed; none once they changed, or while a replace its drive cut
+      // short is still to record the file it put there.
+      const goesAt = (r: Listed["results"][number]) =>
+        Effect.gen(function* () {
+          const now = yield* viewOf(r.id);
+          if (now === undefined || now.revision === r.revision) return now?.revision;
+          if (!whole || !asListed(r.files, now.files)) return undefined;
+          const replacing = yield* sql`SELECT 1 FROM library_replacing WHERE result = ${r.id}`;
+          return replacing.length === 0 ? now.revision : undefined;
+        });
       const goesToo = (id: string) =>
         Effect.gen(function* () {
           const r = toGo.get(id);
           const goes =
             r !== undefined &&
             r.forGood.every((f) => agreed.has(f.path)) &&
-            (yield* viewOf(id))?.revision === r.revision &&
+            (yield* goesAt(r)) !== undefined &&
             (yield* stillTakes(r.thing));
           if (goes) next.add(id);
           return goes;
@@ -588,12 +624,18 @@ export const makeTrash = ({
               for (const id of next) {
                 const r = toGo.get(id);
                 if (r === undefined) continue;
-                const met = yield* remove(id, r.revision, "remove", at, {
-                  agreed: r.forGood.map((f) => f.path).filter((f) => agreed.has(f)),
-                  goesToo,
-                  trashTakes,
-                  still: stillTakes(r.thing),
-                });
+                const removes = (revision: string) =>
+                  remove(id, revision, "remove", at, {
+                    agreed: r.forGood.map((f) => f.path).filter((f) => agreed.has(f)),
+                    goesToo,
+                    trashTakes,
+                    still: stillTakes(r.thing),
+                  });
+                let met = yield* removes(r.revision);
+                if (met._tag === "changed_since") {
+                  const now = yield* goesAt(r);
+                  if (now !== undefined) met = yield* removes(now);
+                }
                 toGo.delete(id);
                 if (met._tag === "removed") {
                   removed++;
@@ -602,8 +644,13 @@ export const makeTrash = ({
                 }
                 left.push({ result: id, met });
                 const forGood = met._tag === "refused" ? met.files.filter(goesForGood) : [];
-                if (forGood.length > 0 && met._tag === "refused")
-                  asks.push({ ...r, revision: met.revision, forGood });
+                if (forGood.length > 0 && met._tag === "refused") {
+                  // Its files as this yes left them: one put back since isn't
+                  // among those the next yes takes.
+                  const now = yield* viewOf(id);
+                  const files = now?.revision === met.revision ? now.files : [];
+                  asks.push({ ...r, revision: met.revision, files, forGood });
+                }
               }
             }),
           );

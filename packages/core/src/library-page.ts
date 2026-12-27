@@ -8,7 +8,7 @@
 import { Effect } from "effect";
 import type { SqlClient, Statement } from "effect/sql";
 import type { ItemGroupKey, ItemWhere as ItemWhereSchema } from "@arroxy/contract/refs";
-import type { ItemKey } from "./library.ts";
+import { catalogOf, type ItemKey } from "./library.ts";
 import { itemKeyOf } from "./hub.ts";
 import { fromRfc3339 } from "./time.ts";
 
@@ -115,11 +115,10 @@ export const makeLibraryPage = (
             FROM library_items i WHERE ${sql.and(conds)}`;
           const holds = (r: (typeof rows)[number]) => {
             if (text === undefined) return true;
-            const catalog = JSON.parse(r.catalog) as { readonly [k: string]: unknown };
             const names = (JSON.parse(r.files ?? "[]") as ReadonlyArray<string>).map((p) =>
               p.slice(Math.max(p.lastIndexOf("/"), p.lastIndexOf("\\")) + 1),
             );
-            return [r.id, r.link, ...Object.values(catalog).flat(), ...names].some(
+            return [r.id, r.link, ...Object.values(catalogOf(r.catalog)).flat(), ...names].some(
               (h) => typeof h === "string" && h.toLowerCase().includes(text),
             );
           };

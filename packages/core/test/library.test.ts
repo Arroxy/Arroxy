@@ -5245,6 +5245,12 @@ it.effect(
 
       const q = yield* asks(h, "PL");
       expect(q).toMatchObject({ things: 1, files: 1, notFound: 0, staying: 2 });
+      // A look for its transcript that ends meanwhile is no reason to leave it.
+      yield* h.library.recordTranscript(
+        brought.result,
+        { _tag: "missing", reason: "no_captions" },
+        5 as Micros,
+      );
       expect(q.unknown).toBeUndefined();
       expect(q.stays.map((s) => [s.title, s.why]).toSorted()).toEqual([
         ["added", "direct"],
@@ -5533,7 +5539,7 @@ it.effect(
 );
 
 it.effect(
-  "a playlist's trash leaves none of the files given each other's names, but the one whose video the person added meanwhile",
+  "a playlist's trash leaves none of the small files given each other's names, but the one whose video the person added meanwhile",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -5555,6 +5561,22 @@ it.effect(
       yield* h.library.own(keyOf("fourth"), "added", 4 as Micros);
       yield* says(h, "PM", q.listed);
       expect(contentOf(at)).toBe("file t-fourth");
+    }),
+);
+
+it.effect(
+  "a video whose words a drive damaged ends neither a search of the Library nor the question of its playlist's trash",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      yield* keeping(h, "PL", ["whole", "damaged"]);
+      yield* gotFor(h, "whole");
+      yield* gotFor(h, "damaged", { own: true });
+      yield* h.db.sql`PRAGMA ignore_check_constraints = ON`;
+      yield* h.db.sql`UPDATE library_items SET catalog = '{"tit' WHERE id = 'damaged'`;
+      yield* h.db.sql`PRAGMA ignore_check_constraints = OFF`;
+      expect(yield* h.library.items.keys({ text: "damaged" })).toMatchObject([{ id: "damaged" }]);
+      expect(yield* asks(h, "PL")).toMatchObject({ things: 1, stays: [{ title: "damaged" }] });
     }),
 );
 

@@ -1437,7 +1437,7 @@ const whole = (n: number | undefined) => (n === undefined ? null : Math.max(0, M
 
 // Stored catalogs are read leniently: one a newer core wrote may hold
 // fields this one doesn't know, and only an object is a catalog.
-const catalogOf = (json: string): Catalog => {
+export const catalogOf = (json: string): Catalog => {
   try {
     const v: unknown = JSON.parse(json);
     return typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Catalog) : {};
@@ -4051,8 +4051,9 @@ export const makeLibrary = (
   // `id`'s.  At one place size and time tell alone, since a check writes the
   // ID of whatever file took a result's name.  `unread`: one another
   // may own that can't be read now.  `goesToo`: whether a result is about to
-  // be removed as well.  Its file goes with this one where it left its own
-  // place, since no removal comes to it here; at a place both record, the
+  // be removed as well.  A file of its that left its own place goes with this
+  // one where it is too small for a search to find it (`MIN_MATCH`), or was
+  // edited since and only its ID tells it; at a place both record, the
   // last of them takes it, so it is there still should that one stay, and a
   // look (`looking`), which can't tell the last, has each of them say how it
   // would go.  For a file as `id` recorded it, nearly every one, it asks by
@@ -4161,7 +4162,9 @@ export const makeLibrary = (
         if (out.has(file)) continue;
         const elsewhere = yield* recordedElsewhere(f, file, st);
         if (elsewhere === "unread") out.set(file, "unread");
-        else for (const o of elsewhere) if (!(yield* goesToo(o))) out.set(file, "others");
+        // It stays for its owner, whose search records it here; an owner
+        // removed before that leaves it on the disk.
+        else if (elsewhere.length > 0) out.set(file, "others");
         if (out.has(file)) continue;
         const alike = others.filter(
           (o) => asRecorded(o) || (o.file_id !== null && inoOf(o.file_id) === inoOf(st.id)),
