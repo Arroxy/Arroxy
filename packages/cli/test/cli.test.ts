@@ -10,7 +10,7 @@ import { PassThrough } from "node:stream";
 import { NodeServices } from "@effect/platform-node";
 import { Effect, Exit as EffectExit, Fiber, Stream } from "effect";
 import { TestClock } from "effect/testing";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Start } from "@arroxy/client/node/connect";
 import { catalogs } from "@arroxy/client/catalogs";
 import { ConnectError, Refused } from "@arroxy/client/session";
@@ -46,6 +46,15 @@ vi.mock("@arroxy/os/lock", async (original) => {
 });
 
 type Obj = { readonly [k: string]: unknown };
+
+// Every test here is in Kyiv's time zone, set before any of them formats a time:
+// the client keeps a date formatter for a minute, in the zone it was built in.
+const zone = process.env["TZ"];
+beforeAll(() => void (process.env["TZ"] = "Europe/Kyiv"));
+afterAll(() => {
+  if (zone === undefined) delete process.env["TZ"];
+  else process.env["TZ"] = zone;
+});
 
 // What a test set up outside this process's mocks, undone last first.
 const cleanups: Array<() => unknown> = [];
@@ -1124,47 +1133,40 @@ it("sends a speed limit typed as 5M as 5000000 bytes per second, by its command 
 
 // Kyiv is at +02:00 in December.
 it("add --start-at sends a day and time on this computer as the add's start time, ends as done while its download waits for it, saying when it starts, and refuses what is no time or already past, adding nothing", async () => {
-  const zone = process.env["TZ"];
-  process.env["TZ"] = "Europe/Kyiv";
-  try {
-    const at = "2099-12-08T00:00:00.000Z";
-    const ref = { _tag: "task", id: "t_a" };
-    const of = { _tag: "task", where: { ids: ["t_a"] } };
-    const wait = {
-      _tag: "held",
-      message: "Starts at",
-      hold: { code: "starts_at", message: "Starts at", params: { at }, movedBy: "arroxy" },
-    };
-    const args = ["add", "https://x.test/a", "--start-at"];
-    // Hand-written, modeled on AddReport and WaitAnswer (calls.ts).
-    const added = await run([...args, "2099-12-08 02:00"], (m) =>
-      m === "add"
+  const at = "2099-12-08T00:00:00.000Z";
+  const ref = { _tag: "task", id: "t_a" };
+  const of = { _tag: "task", where: { ids: ["t_a"] } };
+  const wait = {
+    _tag: "held",
+    message: "Starts at",
+    hold: { code: "starts_at", message: "Starts at", params: { at }, movedBy: "arroxy" },
+  };
+  const args = ["add", "https://x.test/a", "--start-at"];
+  // Hand-written, modeled on AddReport and WaitAnswer (calls.ts).
+  const added = await run([...args, "2099-12-08 02:00"], (m) =>
+    m === "add"
+      ? {
+          outcome: "created",
+          add: { _tag: "add", key: "k" },
+          tasks: [{ ref, input: 0, state: { _tag: "queued" } }],
+          skipped: [],
+          notices: [],
+        }
+      : m === "wait"
         ? {
-            outcome: "created",
-            add: { _tag: "add", key: "k" },
-            tasks: [{ ref, input: 0, state: { _tag: "queued" } }],
-            skipped: [],
-            notices: [],
+            settled: true,
+            groups: [{ key: { state: "queued", hold: "starts_at" }, count: 1, of }],
+            onPerson: { count: 0, of, tasks: [] },
           }
-        : m === "wait"
-          ? {
-              settled: true,
-              groups: [{ key: { state: "queued", hold: "starts_at" }, count: 1, of }],
-              onPerson: { count: 0, of, tasks: [] },
-            }
-          : { records: [{ ...task7, ref, name: "One", state: { _tag: "queued", wait } }] },
-    );
-    expect(added.calls[0]!.payload["schedule"]).toEqual({ _tag: "once", at });
-    expect(added.code).toBe(0);
-    expect(added.printed).toMatch(/Starts at .*2:00/);
-    for (const typed of ["tomorrow", "2026-12-08 02:00"]) {
-      const wrong = await run([...args, typed], () => ({}));
-      expect(wrong.code, typed).toBe(2);
-      expect(wrong.calls, typed).toEqual([]);
-    }
-  } finally {
-    if (zone === undefined) delete process.env["TZ"];
-    else process.env["TZ"] = zone;
+        : { records: [{ ...task7, ref, name: "One", state: { _tag: "queued", wait } }] },
+  );
+  expect(added.calls[0]!.payload["schedule"]).toEqual({ _tag: "once", at });
+  expect(added.code).toBe(0);
+  expect(added.printed).toMatch(/Starts at .*2:00/);
+  for (const typed of ["tomorrow", "2026-12-08 02:00"]) {
+    const wrong = await run([...args, typed], () => ({}));
+    expect(wrong.code, typed).toBe(2);
+    expect(wrong.calls, typed).toEqual([]);
   }
 });
 
@@ -7626,36 +7628,29 @@ it("a span's end typed as a date is a day on this computer: --ended-after starts
   const help = logged.join("\n");
   expect(help).toMatch(/--ended-after\b.*or a date, from the start of that day/);
   expect(help).toMatch(/--ended-before\b.*or a date, through the end of that day/);
-  const zone = process.env["TZ"];
-  process.env["TZ"] = "Europe/Kyiv";
-  try {
-    const ended = async (...flags: Array<string>) => {
-      const r = await run(["task", "list", ...flags], () => ({
-        _tag: "records",
-        records: [task7],
-      }));
-      expect(r.code).toBe(0);
-      return (r.calls[0]!.payload["of"] as { where: { ended: unknown } }).where.ended;
-    };
-    expect(await ended("--ended-after", "2026-10-25")).toEqual({
-      after: "2026-10-25T00:00:00+03:00",
-    });
-    expect(await ended("--ended-before", "2026-10-25")).toEqual({
-      before: "2026-10-26T00:00:00+02:00",
-    });
-    expect(await ended("--ended-after", "2026-11-01", "--ended-before", "2026-11-07")).toEqual({
-      after: "2026-11-01T00:00:00+02:00",
-      before: "2026-11-08T00:00:00+02:00",
-    });
-    // A full time goes as typed, and so does what is no date, for the core to judge.
-    expect(await ended("--ended-after", "2026-11-01T10:00:00Z")).toEqual({
-      after: "2026-11-01T10:00:00Z",
-    });
-    expect(await ended("--ended-before", "2026-02-30")).toEqual({ before: "2026-02-30" });
-  } finally {
-    if (zone === undefined) delete process.env["TZ"];
-    else process.env["TZ"] = zone;
-  }
+  const ended = async (...flags: Array<string>) => {
+    const r = await run(["task", "list", ...flags], () => ({
+      _tag: "records",
+      records: [task7],
+    }));
+    expect(r.code).toBe(0);
+    return (r.calls[0]!.payload["of"] as { where: { ended: unknown } }).where.ended;
+  };
+  expect(await ended("--ended-after", "2026-10-25")).toEqual({
+    after: "2026-10-25T00:00:00+03:00",
+  });
+  expect(await ended("--ended-before", "2026-10-25")).toEqual({
+    before: "2026-10-26T00:00:00+02:00",
+  });
+  expect(await ended("--ended-after", "2026-11-01", "--ended-before", "2026-11-07")).toEqual({
+    after: "2026-11-01T00:00:00+02:00",
+    before: "2026-11-08T00:00:00+02:00",
+  });
+  // A full time goes as typed, and so does what is no date, for the core to judge.
+  expect(await ended("--ended-after", "2026-11-01T10:00:00Z")).toEqual({
+    after: "2026-11-01T10:00:00Z",
+  });
+  expect(await ended("--ended-before", "2026-02-30")).toEqual({ before: "2026-02-30" });
 });
 
 // A bare boolean flag leaves the next word to the command, so a word
@@ -7919,12 +7914,6 @@ it("listed watch takes the task whose question lists the entries, as listed list
 });
 
 it("request list names each request by what was added, how many downloads it made and when, and request show lists its links as text", async () => {
-  const zone = process.env["TZ"];
-  process.env["TZ"] = "Europe/Kyiv";
-  cleanups.push(() => {
-    if (zone === undefined) delete process.env["TZ"];
-    else process.env["TZ"] = zone;
-  });
   // Hand-written, modeled on an add's record (records.ts, AddRecord), as
   // `arroxy --json request list` printed one on 2026-12-16.
   const request = (key: string, urls: ReadonlyArray<string>, count: number) => ({
