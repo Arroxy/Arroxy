@@ -45,7 +45,6 @@ import { readme, readmeAsked } from "@arroxy/dev/catalog";
 import { shippedLanguages } from "@arroxy/client/language";
 import { devToolsFolder } from "@arroxy/os/devTools";
 import { launch } from "../test/screens/window.ts";
-import { finishedVideo } from "./finished.ts";
 import {
   AGENTS_SIZE,
   agentsScreen,
@@ -56,11 +55,15 @@ import {
   editorGroup,
   explore,
   EXPLORE_WIDTH,
+  exploreBesideDownloads,
   lessons,
+  onlyFinished,
   pasteInList,
   profileEditor,
   profilePerLesson,
   sectionsLit,
+  VIDEO_MENU_SIZE,
+  videoMenu,
 } from "./screens.ts";
 import {
   appCss,
@@ -116,20 +119,6 @@ const converting = async (p: Page) => {
   return over(await rowNamed("Video codec"), await rowNamed(convert), speed);
 };
 
-// Downloads with only what finished.
-const onlyFinished = (p: Page) => p.getByRole("button", { name: /^Finished/ }).click();
-
-// Opens the menu of the finished video, all its actions on the file listed.
-const videoMenu = async (p: Page) => {
-  await onlyFinished(p);
-  await row(p, finishedVideo.title)
-    .getByRole("button", { name: `More for ${finishedVideo.title}` })
-    .click();
-  const menu = p.getByRole("menu");
-  await menu.getByRole("menuitem", { name: "SponsorBlock" }).waitFor();
-  return menu;
-};
-
 /** Each shot by its file's name. */
 const shots: Record<string, Shot> = {
   // The README's one picture of the whole app, its sidebar open, tall enough
@@ -148,7 +137,7 @@ const shots: Record<string, Shot> = {
   },
   // The finished downloads, the menu of the first open below it.
   done: {
-    size: { width: 766, height: 680 },
+    size: { width: 766, height: 700 },
     to: async (p) => {
       await onlyFinished(p);
       const title = readme.done.at(-1)!.title;
@@ -167,11 +156,10 @@ const shots: Record<string, Shot> = {
       await pointAway(p);
     },
   },
-  // What a finished video's menu does to its file, in a window tall enough for
-  // the languages whose longer words take two lines in it.
+  // What a finished video's menu does to its file.
   fileMenu: {
     scenario: "finished-video",
-    size: { width: 766, height: 920 },
+    size: VIDEO_MENU_SIZE,
     to: async (p) => {
       const menu = over(await held(await videoMenu(p)));
       await p.mouse.move(0, 0);
@@ -282,7 +270,7 @@ const shots: Record<string, Shot> = {
       await pointAway(p);
       const field = (name: string) => held(p.locator(`[data-found="${name}"]`));
       const length = await field("Length");
-      const lights = over(length, await field("Size"));
+      const lights = over(length, await field("Parts to keep"));
       return async () => {
         await scrolledTo(length);
         return lights();
@@ -308,6 +296,8 @@ const shots: Record<string, Shot> = {
         ),
       );
       await sidebar(p).getByRole("button", { name: "Sites" }).click();
+      // A site gets its profile in Settings, on the page Sites leads to.
+      await p.getByRole("button", { name: "Profiles for links…" }).click();
       for (const [site, profile] of [
         ["instagram.com", "Images"],
         ["tiktok.com", "For sharing"],
@@ -320,6 +310,7 @@ const shots: Record<string, Shot> = {
         await form.getByRole("button", { name: "Set", exact: true }).click();
         await form.waitFor({ state: "detached" });
       }
+      await sidebar(p).getByRole("button", { name: "Sites" }).click();
       await pointAway(p);
       const siteRow = (name: string) =>
         held(p.getByRole("listitem").filter({ has: p.getByText(name, { exact: true }) }));
@@ -353,7 +344,8 @@ const shots: Record<string, Shot> = {
     },
   },
   agents: { size: AGENTS_SIZE, to: agentsScreen },
-  explore: { size: { width: EXPLORE_WIDTH, height: 740 }, to: explore },
+  // With Downloads in its panel beside the page.
+  explore: { size: { width: EXPLORE_WIDTH, height: 740 }, to: exploreBesideDownloads },
   perItem: { to: profilePerLesson },
   // Wide enough for the links beside its choices in every language.
   editor: { size: { width: 980, height: 740 }, to: profileEditor },

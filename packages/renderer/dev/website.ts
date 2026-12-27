@@ -14,17 +14,20 @@ import path from "node:path";
 import { parseArgs } from "node:util";
 import { buildRenderer } from "@arroxy/dev/app";
 import { readme, readmeAsked } from "@arroxy/dev/catalog";
+import { devToolsFolder } from "@arroxy/os/devTools";
 import { launch } from "../test/screens/window.ts";
 import {
   AGENTS_SIZE,
   agentsScreen,
   askedAt,
   chaptersPicked,
-  explore,
   EXPLORE_WIDTH,
+  exploreBesideDownloads,
   pasteInList,
   profileEditor,
   profilePerLesson,
+  VIDEO_MENU_SIZE,
+  videoMenu,
 } from "./screens.ts";
 import {
   held,
@@ -46,19 +49,31 @@ const shots: Record<string, Shot> = {
   // The page's first picture, and the one it has instead on a phone, too
   // narrow for the sidebar.  Each height ends the window between two rows.
   main: {
-    size: { width: 1035, height: 690 },
+    size: { width: 1095, height: 730 },
     alone: true,
     sidebar: true,
     to: pasteInList,
   },
-  "home-screen": { size: { width: 680, height: 488 }, alone: true, to: pasteInList },
-  "explore-browsing": { size: { width: EXPLORE_WIDTH, height: 851 }, to: explore },
+  "home-screen": { size: { width: 680, height: 520 }, alone: true, to: pasteInList },
+  "explore-browsing": {
+    size: { width: EXPLORE_WIDTH, height: 851 },
+    to: exploreBesideDownloads,
+  },
   "downloading-in-parallel": {
     size: { width: 640, height: 710 },
     // The finished rows come last, and Feedback in the sidebar once the core says where it goes.
     to: async (p) => {
       await row(p, readme.done.at(-1)!.title).waitFor();
       await sidebar(p).getByRole("button", { name: "Feedback", exact: true }).waitFor();
+    },
+  },
+  // Needs a dev tools cache (`ARROXY_DEV_TOOLS`), as its video is made with the real tools.
+  "finished-video-menu": {
+    scenario: "finished-video",
+    size: VIDEO_MENU_SIZE,
+    to: async (p) => {
+      await videoMenu(p);
+      await p.mouse.move(0, 0);
     },
   },
   "profile-editor": { size: { width: 766, height: 800 }, to: profileEditor },
@@ -133,12 +148,20 @@ if (unknown.length > 0)
   throw new Error(
     `No such shot: ${unknown.join(", ")}; the shots are ${Object.keys(shots).join(", ")}`,
   );
+// Left out where there are no real tools to make its video with, unless named.
+const missing = (s: Shot) =>
+  only.length === 0 && s.scenario === "finished-video" && devToolsFolder() === undefined;
+const left = Object.keys(shots).filter((n) => missing(shots[n]!));
+if (left.length > 0)
+  console.log(`Not taken, as they need a dev tools cache (ARROXY_DEV_TOOLS): ${left.join(", ")}`);
 await buildRenderer();
 const browser = await launch();
 try {
   await takeAll(
     browser,
-    Object.entries(shots).filter(([n]) => only.length === 0 || only.includes(n)),
+    Object.entries(shots).filter(
+      ([n, s]) => (only.length === 0 || only.includes(n)) && !missing(s),
+    ),
     {
       themes: schemes,
       languages: languagesNamed(values.lang.split(",").filter((l) => l !== "")),

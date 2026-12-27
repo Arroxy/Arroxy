@@ -1,11 +1,13 @@
-// The ways to the screens of the demo (`readme`, `readme-asks`) that more
-// than one set of pictures shows, for a shot's `to` (shots.ts).
+// The ways to the screens that more than one set of pictures shows, for a
+// shot's `to` (shots.ts): the demo's (`readme`, `readme-asks`) and the finished
+// video's (`finished-video`).
 
 import * as fs from "node:fs";
 import path from "node:path";
 import type { Page } from "playwright";
 import { artwork, palettes } from "@arroxy/dev/artwork";
 import { readme, readmeAsked } from "@arroxy/dev/catalog";
+import { finishedVideo } from "./finished.ts";
 import { headed, over, pointAway, row, scrolledTo, sectionOf, sidebar } from "./shots.ts";
 
 /** Opens the pane of the download `title` asks about, once its Download says what it makes. */
@@ -49,8 +51,12 @@ export const EXPLORE_WIDTH = 1100;
  * its page view.  Answers the shot, which lays the page again wherever the
  * window's language moves it.
  */
-export const explore = async (p: Page): Promise<() => Promise<void>> => {
+export const explore = (p: Page) => exploreWith(p, false);
+/** The same, with Downloads in its panel beside the page. */
+export const exploreBesideDownloads = (p: Page) => exploreWith(p, true);
+const exploreWith = async (p: Page, downloads: boolean): Promise<() => Promise<void>> => {
   await sidebar(p).getByRole("button", { name: "Explore" }).first().click();
+  if (downloads) await p.getByRole("button", { name: /^Show Downloads/ }).click();
   // Off the sidebar, where a button's hint would cover the page, and an
   // address opens nothing under one.
   await pointAway(p);
@@ -196,4 +202,23 @@ export const agentsScreen = async (p: Page) => {
   await pointAway(p);
 };
 /** The window for `agentsScreen`, down to the row after both. */
-export const AGENTS_SIZE = { width: 766, height: 470 };
+export const AGENTS_SIZE = { width: 766, height: 520 };
+
+/** Leaves Downloads with only what finished. */
+export const onlyFinished = (p: Page) => p.getByRole("button", { name: /^Finished/ }).click();
+
+/** Opens the menu of the finished video (`finished-video`), all its actions on the file listed. */
+export const videoMenu = async (p: Page) => {
+  await onlyFinished(p);
+  await row(p, finishedVideo.title)
+    .getByRole("button", { name: `More for ${finishedVideo.title}` })
+    .click();
+  const menu = p.getByRole("menu");
+  await menu.getByRole("menuitem", { name: "SponsorBlock" }).waitFor();
+  return menu;
+};
+/**
+ * The window for `videoMenu`, tall enough for the languages whose longer words
+ * take two lines in it: a lower one cuts the menu off without an error.
+ */
+export const VIDEO_MENU_SIZE = { width: 766, height: 950 };
