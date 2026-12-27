@@ -3964,8 +3964,9 @@ export const makeMedia = Effect.fn(function* (
      * What a file the person had already says, by its own subtitles: those
      * `beside` it, each of which is read whole, else those `inside` it, whose
      * read may go through the whole file.  The first says best what it says
-     * (`Transcripts.keep`).  Those that hold no words, are too large or take
-     * over an hour are left out.  Fails with `Offline` once a drive is away.
+     * (`Transcripts.keep`).  Those that can't be read, hold no words, are too
+     * large or take over an hour are left out.  Fails with `Offline` once a
+     * drive is away.
      */
     ownText: (a: {
       readonly file: string;
@@ -3995,15 +3996,15 @@ export const makeMedia = Effect.fn(function* (
           });
         };
         for (const b of a.beside) {
-          const text = yield* Effect.result(captionText(host.files, b.file));
-          if (text._tag === "Failure") {
-            if (isOffline(text.failure)) return yield* Effect.fail(text.failure);
-            return { _tag: "later" } as const;
-          }
-          if (text.success === undefined) return { _tag: "later" } as const;
-          if (text.success === "too_large") continue;
-          const served = servedOf(b.file, text.success);
-          add(b.language, served, linesOf(served, text.success, {}));
+          const got = yield* Effect.result(captionText(host.files, b.file));
+          if (got._tag === "Failure" && isOffline(got.failure))
+            return yield* Effect.fail(got.failure);
+          const text = got._tag === "Success" ? got.success : undefined;
+          // One gone, closed to Arroxy or in an old code page, which reads as
+          // no words anyone wrote, holds up none of the others.
+          if (text === undefined || text === "too_large" || text.includes("\uFFFD")) continue;
+          const served = servedOf(b.file, text);
+          add(b.language, served, linesOf(served, text, {}));
         }
         const { inside } = a;
         if (texts.length > 0 || inside === undefined) return { _tag: "texts", texts } as const;

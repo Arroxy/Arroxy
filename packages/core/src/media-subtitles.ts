@@ -379,11 +379,18 @@ const shownAgain = (own: ReadonlyArray<string>, previous: ReadonlyArray<string>)
   }
   return 0;
 };
-/** Whether most cues begin with what the one before ended with, as those of rolling captions do and a person's rarely. */
+/**
+ * Whether cues are rolling captions: at least a third begin with what the one
+ * before ended with and go on with a line of their own, which a person's
+ * rarely do.  A sign drawn frame by frame repeats and never goes on.
+ */
 export const rolls = (cues: ReadonlyArray<Cue>): boolean => {
   const shown = [...cues].sort((a, b) => a.start - b.start).map(shownLines);
-  const again = shown.filter((own, i) => i > 0 && shownAgain(own, shown[i - 1]!) > 0);
-  return cues.length > 2 && again.length > cues.length / 2;
+  const on = shown.filter((own, i) => {
+    const again = i === 0 ? 0 : shownAgain(own, shown[i - 1]!);
+    return again > 0 && again < own.length;
+  });
+  return cues.length > 2 && on.length >= cues.length / 3;
 };
 // Rolling automatic captions, as YouTube's are, show each line again in
 // the next cue below the one that follows it, with a few milliseconds'

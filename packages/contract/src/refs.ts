@@ -602,10 +602,7 @@ export const ResultMany = tagged("result", { where: ResultWhere });
 // where they are marked.
 export const PassageWhere = annotate(
   struct({
-    result: reqDescribed(
-      arr(ResultId),
-      "Of the transcripts of these: results, or files in folders of the person's own, by their ids",
-    ),
+    result: reqDescribed(arr(ResultId), "Of the transcripts of these, by their ids"),
     from: optDescribed(Offset, "Ending after this time, in milliseconds from the start"),
     to: optDescribed(Offset, "Starting before this time, in milliseconds from the start"),
     text: optDescribed(OwnText, "Saying these words"),

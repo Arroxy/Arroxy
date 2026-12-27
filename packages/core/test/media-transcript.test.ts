@@ -60,6 +60,21 @@ describe("caption tracks as lines", () => {
       ]);
   });
 
+  // Hand-written, modeled on a typeset subtitle: a sign drawn frame by frame
+  // over what is said.
+  it("lose nothing said over a sign drawn frame by frame", () => {
+    const at = (s: number) => new Date(s * 1000).toISOString().slice(11, 23);
+    const cue = (from: number, to: number, text: string) =>
+      `${at(from)} --> ${at(to)}\n${text}\n\n`;
+    const frames = Array.from({ length: 24 }, (_, i) =>
+      cue(1 + i / 25, 1 + (i + 1) / 25, "STATION"),
+    );
+    const text = `WEBVTT\n\n${frames.join("")}${cue(1.2, 3, "Where are you going?")}`;
+    expect((linesOf("vtt", text, {}) as ReadonlyArray<Line>).map((l) => l.text)).toContain(
+      "Where are you going?",
+    );
+  });
+
   // Each note more doubled the ways this line was read in, so these took minutes, 40 an hour.
   it("read a line of many notes and one word at once", () => {
     const said = `${"♪".repeat(38)}la`;

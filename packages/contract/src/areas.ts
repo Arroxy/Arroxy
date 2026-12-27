@@ -121,6 +121,7 @@ export const areaParts: { readonly [S in Area]: Parts } = {
     refs: ["own_folder", "found_file"],
     fields: { item: ["found"], passage: ["found"] },
     where: { item: ["inFolder"] },
+    enums: { TranscriptSource: ["file"] },
     actions: ["sync_folder", "stop_sync", "forget_not_found", "read_again", "remove_folder"],
     codes: [
       "in_own_folder",
