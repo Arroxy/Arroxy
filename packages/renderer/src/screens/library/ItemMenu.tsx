@@ -14,6 +14,7 @@ import { useText } from "@/i18n";
 import { type Action, type LibraryItem, useResultNow } from "@/store";
 import { useActionText } from "@/view/action";
 import { isList, resultOf } from "@/view/libraryEntries";
+import { useActionPane } from "@/view/nav";
 import type { ItemActs } from "./useItemActs";
 
 /** The action of an item's with this code, as the core offers it now. */
@@ -23,10 +24,12 @@ export const actionOf = (i: Pick<LibraryItem, "actions">, code: string): Action 
 /** A result's actions a menu lists: on its file as it is, then those that say where it is. */
 const onFile = [
   "open_file",
+  "open_with",
   "show_folder",
   "find_it",
   "pick_result_file",
   "download_again",
+  "get_subtitles",
   "get_lyrics",
 ];
 
@@ -34,11 +37,20 @@ const onFile = [
 function FileItems({ id, acts }: { id: string; acts: ItemActs }) {
   const result = useResultNow(id);
   const label = useActionText();
+  const pane = useActionPane();
   return onFile.flatMap((code) => {
     const a = (result?.actions as ReadonlyArray<Action> | undefined)?.find((k) => k.code === code);
-    if (a === undefined || a.unavailable !== undefined) return [];
+    if (!result || a === undefined || a.unavailable !== undefined) return [];
     return (
-      <DropdownMenuItem key={code} onClick={() => acts.run(a)}>
+      <DropdownMenuItem
+        key={code}
+        // One that asks for a choice asks in the side pane.
+        onClick={() =>
+          a.slots === undefined || code === "pick_result_file"
+            ? acts.run(a)
+            : pane.show({ action: a, result })
+        }
+      >
         <ActionIcon code={code} />
         {label(a)}
       </DropdownMenuItem>

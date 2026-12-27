@@ -320,10 +320,11 @@ function ThingFacts({
   const pane = useActionPane();
   const offered = (result?.actions ?? []) as ReadonlyArray<Action>;
   const by = (code: string) => offered.find((a) => a.code === code && a.unavailable === undefined);
+  const asks = (code: string) => offered.filter((a) => a.code === code);
   const { copies, remakes, find } = fileActions(offered, result?.state);
   const main = by("open_file") ?? by("show_folder") ?? find[0] ?? by("download_again");
   const others = [
-    ...["show_folder", "download_again"].flatMap((code) => by(code) ?? []),
+    ...["open_with", "show_folder", "download_again"].flatMap((code) => by(code) ?? []),
     ...find,
   ].filter((a) => a !== main);
   const l = item.library;
@@ -351,7 +352,9 @@ function ThingFacts({
         ...others.map((a) => row(a)),
         ...(result === undefined
           ? []
-          : [...copies, ...remakes].map((a) => row(a, () => pane.show({ action: a, result })))),
+          : [...asks("get_subtitles"), ...copies, ...remakes].map((a) =>
+              row(a, () => pane.show({ action: a, result })),
+            )),
       ]}
     >
       {wrong ? <Fact label={x.t("library.fact.state")}>{wrong.text}</Fact> : null}
