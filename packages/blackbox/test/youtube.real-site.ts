@@ -28,9 +28,12 @@
 //   that shows them.  Measured signed in with yt-dlp 2026.10.26 on
 //   2026-11-16.  yt-dlp's own test video gHKT4uU8Zng (5 s) wasn't taken:
 //   it offers only H.264, up to 1080p.
-// - A song of some four minutes (LsGwByp4JYw) has its sound in 5.1 as well,
-//   AC-3 and E-AC-3 of 11 MB each, as `web_embedded` listed them in yt-dlp's
-//   issue 15847.
+// - "Big Buck Bunny" (aqz-KE-bpKQ, 2014), on the Blender Foundation's own
+//   channel and free to share, so likely to stay, has its sound in 5.1 as
+//   well: E-AC-3 and AC-3 of 30 MB each at 384 kbit/s, and AAC at 388.  Three
+//   people's published yt-dlp listings of 2026 (January, November and
+//   December, the last one without cookies) agree on them to the byte; no
+//   listing of ours has shown them yet, as YouTube asked it to sign in.
 
 import * as crypto from "node:crypto";
 import * as fs from "node:fs";
@@ -43,15 +46,16 @@ type Obj = { readonly [k: string]: any };
 const noticeCodes = (record: Obj) =>
   (record["notices"] as ReadonlyArray<Obj>).map((n) => n["code"] as string);
 // Why a task isn't done, such as a hold after YouTube refused: its state
-// and its notices.
+// and its notices, after a plain word where the video itself is gone, which
+// is no bug of Arroxy's.
 const notDone = (record: Obj) =>
-  `${JSON.stringify(record["state"])}; notices ${noticeCodes(record).join(", ")}`;
+  `${record["state"]["failure"]?.["code"] === "gone" ? "the test's video is gone, pick another (see the top of this file): " : ""}${JSON.stringify(record["state"])}; notices ${noticeCodes(record).join(", ")}`;
 
 const VIDEO = "https://www.youtube.com/watch?v=jNQXAC9IVRw";
 const VIDEO_SECONDS = 19;
 const SHORT = "https://www.youtube.com/watch?v=18NGQq7p3LY";
 const SHORT_SECONDS = 3;
-const SURROUND = "https://www.youtube.com/watch?v=LsGwByp4JYw";
+const SURROUND = "https://www.youtube.com/watch?v=aqz-KE-bpKQ";
 
 // One delivered file whose picture and sound each last as long as the
 // site's video, within a second; the cover a download embeds and any data
@@ -113,7 +117,7 @@ describe("anonymous", { tags: ["anonymous"] }, () => {
   );
 
   // YouTube gives its Dolby tracks to some clients only.  Where the offer
-  // has none, or the track doesn't come, the download takes stereo, so the
+  // has none, or the track doesn't come, the download takes another, so the
   // file alone tells.  The smallest picture keeps it small.
   it.live("surround sound arrives as Dolby with its six channels", () =>
     Effect.gen(function* () {
