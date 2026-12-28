@@ -52,6 +52,7 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
 ## Contents
 
 - [✨ What you can do](#features)
+- [🧰 Everything it does](#everything)
 - [📥 Install](#install)
 - [🚀 Use it](#use)
 - [🤖 Ask your AI agent](#agent)
@@ -74,57 +75,7 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
   </picture>
   </p>
 
-- **Save any file.** Paste a link that leads straight to a disk image, an app, an archive or a document, and Arroxy saves it as it is, under its own name. If the link stops working midway, Arroxy keeps what it has: give it a new link to the same file, and it continues from there, or starts over where the site can't continue a file.
-- **Browse inside the app.** Explore is a built-in browser: go to a page and download it with one click. Your downloads show in a panel beside the page.
-
-  <p>
-  <picture>
-    <source media="(prefers-color-scheme: light)" srcset="docs/readme/explore-light.webp">
-    <img src="docs/readme/explore-dark.webp" alt="Explore on a channel's Videos page, with the Download button beside the address and Downloads in a panel beside the page">
-  </picture>
-  </p>
-
-- **Sign in once** to download what your account can see, such as private videos. Arroxy can take the sign-in from a browser you use, from a cookies file or from Explore. A site can limit or ban an account that downloads a lot, so a spare account is the safer one to sign in with.
-- **Save how you like it as a profile**: video or sound only, quality, format, folder. Pick a profile per download, or set your defaults. **Just this once**, under the profile, changes a choice for what you're adding now and leaves the profile as it is.
-
-  <p>
-  <picture>
-    <source media="(prefers-color-scheme: light)" srcset="docs/readme/profiles-light.webp">
-    <img src="docs/readme/profiles-dark.webp" alt="The add bar's profile picker: the profiles in columns, for video, for TVs and for sound, subtitles or images alone">
-  </picture>
-  </p>
-
-  <p>
-  <picture>
-    <source media="(prefers-color-scheme: light)" srcset="docs/readme/editor-light.webp">
-    <img src="docs/readme/editor-dark.webp" alt="The 1080p video profile in Profiles: what to download, highest quality, subtitles and folder pinned at the top, and every other choice in sections below">
-  </picture>
-  </p>
-
-- **Download part of a video**, or choose which videos of a playlist or channel to take.
-
-  <p>
-  <picture>
-    <source media="(prefers-color-scheme: light)" srcset="docs/readme/part-light.webp">
-    <img src="docs/readme/part-dark.webp" alt="A drawing course that asks which part to take: its chapters on a timeline and in a list, or start and end times to type">
-  </picture>
-  </p>
-
-  <p>
-  <picture>
-    <source media="(prefers-color-scheme: light)" srcset="docs/readme/list-light.webp">
-    <img src="docs/readme/list-dark.webp" alt="A playlist that asks which of its videos to take: five lessons ticked, one profile for all of them, and Download 5 videos">
-  </picture>
-  </p>
-
-  <p>
-  <picture>
-    <source media="(prefers-color-scheme: light)" srcset="docs/readme/perItem-light.webp">
-    <img src="docs/readme/perItem-dark.webp" alt="The same playlist with a different profile for some: the first lesson in 4K video, two as Audio only, the rest in 1080p video">
-  </picture>
-  </p>
-
-- **Stay in control.** Pause, resume and retry downloads. When a download needs a decision from you, such as which quality, it asks and waits.
+- **Get the quality you want.** Up to 8K, with HDR when you prefer it, Dolby sound where a video has it, or just the sound as MP3. A profile picks for you, or a download asks which quality, sound and subtitles to take.
 
   <p>
   <picture>
@@ -147,6 +98,60 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
   </picture>
   </p>
 
+- **Download playlists, channels or part of a video.** Choose which videos of a playlist or channel to take, and give some a different profile.
+
+  <p>
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/readme/part-light.webp">
+    <img src="docs/readme/part-dark.webp" alt="A drawing course that asks which part to take: its chapters on a timeline and in a list, or start and end times to type">
+  </picture>
+  </p>
+
+  <p>
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/readme/list-light.webp">
+    <img src="docs/readme/list-dark.webp" alt="A playlist that asks which of its videos to take: five lessons ticked, one profile for all of them, and Download 5 videos">
+  </picture>
+  </p>
+
+  <p>
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/readme/perItem-light.webp">
+    <img src="docs/readme/perItem-dark.webp" alt="The same playlist with a different profile for some: the first lesson in 4K video, two as Audio only, the rest in 1080p video">
+  </picture>
+  </p>
+
+- **Browse inside the app.** Explore is a built-in browser: go to a page and download it with one click. Your downloads show in a panel beside the page.
+
+  <p>
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/readme/explore-light.webp">
+    <img src="docs/readme/explore-dark.webp" alt="Explore on a channel's Videos page, with the Download button beside the address and Downloads in a panel beside the page">
+  </picture>
+  </p>
+
+- **Sign in once** to download what your account can see, such as private videos. Arroxy can take the sign-in from a browser you use, from a cookies file or from Explore. A site can limit or ban an account that downloads a lot, so a spare account is the safer one to sign in with.
+
+- **Save how you like it as a profile**: video or sound only, quality, format, folder. Pick a profile per download, or set your defaults. **Just this once**, under the profile, changes a choice for what you're adding now and leaves the profile as it is.
+
+  <p>
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/readme/profiles-light.webp">
+    <img src="docs/readme/profiles-dark.webp" alt="The add bar's profile picker: the profiles in columns, for video, for TVs and for sound, subtitles or images alone">
+  </picture>
+  </p>
+
+  <p>
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/readme/editor-light.webp">
+    <img src="docs/readme/editor-dark.webp" alt="The 1080p video profile in Profiles: what to download, highest quality, subtitles and folder pinned at the top, and every other choice in sections below">
+  </picture>
+  </p>
+
+- **Save any file.** Paste a link that leads straight to a disk image, an app, an archive or a document, and Arroxy saves it as it is, under its own name. If the link stops working midway, Arroxy keeps what it has: give it a new link to the same file, and it continues from there, or starts over where the site can't continue a file.
+
+- **Stay in control.** Pause, resume and retry downloads. When a download needs a decision from you, it asks and waits.
+
 - **Change what you already downloaded.** The **…** menu of a finished video or song in **Downloads** has **Trim**, **Extract audio** and **Convert** (a video to H.264, H.265 or AV1), which make a copy beside the file. It can also even out the loudness, change the container, such as from MKV to MP4, or cut the sponsors out of a YouTube video; each of these changes the file itself, and the old one goes to the Recycle Bin or the trash.
 
   In a terminal, `arroxy result list` shows your files, and this makes a one-minute copy of one: `arroxy result trim <id> --section.range-from 0:30 --section.range-to 1:30`
@@ -165,30 +170,43 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
   </picture>
   </p>
 
+- **Use it from the command line**, from a script or from an AI agent's terminal, with the same downloads and the same choices as the app.
+- **Let your AI agent use it.** Ask Claude, Codex or another agent in your own words, and it downloads links and playlists with Arroxy, follows them to their files, and pauses or retries them: see [Ask your AI agent](#agent).
+
 - **Make it yours.** Eight themes: pick one for day and one for night, with your own accent colour, contrast, font and text size. Aurora has northern lights in dark and a sunny sea in light, and any theme can be glass.
 
   <p>
   <img src="docs/readme/themes.webp" alt="Downloads in seven of the themes: Aurora in dark and in light, and six more, each half dark and half light">
   </p>
 
-- **Use it from the command line**, from a script or from an AI agent's terminal, with the same downloads and the same choices as the app.
-- **Let your AI agent use it.** Ask Claude, Codex or another agent in your own words, and it downloads links and playlists with Arroxy, follows them to their files, and pauses or retries them: see [Ask your AI agent](#agent).
-
-### Everything it does
+## <a id="everything"></a>🧰 Everything it does
 
 <details open>
-<summary><strong>🆕 New since Arroxy 0.7</strong></summary>
+<summary><strong>⚡ Every day</strong></summary>
 
-- **Pictures and posts**, not only video and sound: gallery-dl joins yt-dlp, so image sites, galleries and social posts download too. When one downloader can't read a link, the next gets a turn.
-- **Files sorted for your media server**: pick a library type (Music, Podcasts, Shows, Films, Courses, Channels and more) and each download lands in its own folder with names to match, such as `Artist/Album/03 Title`, with `.nfo` info files and covers if you want them.
+- **Download from any app.** Copy a link and press Ctrl+Shift+D (⇧⌘D on a Mac): Arroxy downloads it without opening its window. You can change the keys; where a desktop allows no such shortcut, paste the link into Arroxy instead.
 
   <p>
   <picture>
-    <source media="(prefers-color-scheme: light)" srcset="docs/readme/library-light.webp">
-    <img src="docs/readme/library-dark.webp" alt="Where the Audio only profile's files go once its library type is Music: an album folder of artist and album, a file name of track number and title, and an example, An artist/An album/03 A track">
+    <source media="(prefers-color-scheme: light)" srcset="docs/readme/hotkey-light.webp">
+    <img src="docs/readme/hotkey-dark.webp" alt="The download shortcut, Ctrl+Shift+D on Windows and Linux and Shift+Cmd+D on macOS, beside the download it started in Downloads">
   </picture>
   </p>
 
+- **Copied links wait for you.** A link you copy in another app is put in the box for new downloads, ready to look up, with Undo.
+- **Paste anywhere** in the window with Ctrl+V (⌘V on a Mac), or paste any text, or drop a `.txt`, `.csv`, `.html` or bookmarks file, into **Several links**: links are grouped by site, and you untick what you don't want.
+- **It keeps going with the window closed**, in the notification area (the menu bar on a Mac), where your desktop has one, and can open when you log in.
+- **Nothing is lost on quit or update**: downloads pause and go on at the next start.
+- **Notifications** when a download needs you.
+
+</details>
+
+<details open>
+<summary><strong>🎞 Quality and formats</strong></summary>
+
+- Up to 8K, with the highest frame rate, and HDR when you prefer it.
+- **Choose the quality**: every size a video offers, by resolution and codec, SDR and HDR, with your profile's pick marked, and **Why this pick?** to see what decided it.
+- MP4, MKV or WebM, without converting when the site serves the codec.
 - **The codec you want, even when the site doesn't have it**: pick AV1, VP9, H.264 or H.265, and turn on **Convert when the site doesn't have it** to have Arroxy make H.264, H.265 or AV1 after the download, on your graphics card when it can. The profiles for TVs and for sharing do this already.
 
   **For one video, in Choose first:** pick a codec and tick Convert, and each size the site doesn't have in it says what Arroxy converts it from.
@@ -222,9 +240,49 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
   </p>
 
   </details>
+- **The highest frame rate you want**: where a site has only a higher one, Arroxy can bring it down to yours, in a new download or a finished one.
+- Conversion quality and speed in plain words, on the processor or the graphics card (NVIDIA, Intel, AMD, Apple).
+- Formats are marked for what they really are: AI-upscaled, enhanced bitrate, damaged or watermarked. AI-upscaled ones are passed over while another serves.
+- A notice when signing in would give a better quality or the original file.
 
+</details>
+
+<details>
+<summary><strong>🔊 Sound</strong></summary>
+
+- **Audio only** as MP3, M4A, Opus, FLAC or WAV, or as the site serves it; Best, Smallest file or Lossless.
+- Dolby and surround tracks when a video has them.
 - **Several sound languages in one file**, each its own track; by default, your language, else the original. AI-dubbed and audio-description tracks are passed over unless you ask for them.
+- **Stable volume** (the site's evened version) and **Even loudness**.
+- Square covers for music and podcasts.
+- **Songs tagged for your player**: albums stay together, the date is the day a song came out, where the site says it, and a music video from the artist's own channel can have just the song's title.
+
+</details>
+
+<details>
+<summary><strong>📝 Subtitles and extras</strong></summary>
+
+- Subtitles as SRT, WebVTT, ASS or LRC, made by people or automatic, in any language the video has, or exact tracks you tick.
+- **Where subtitles go**: inside the video, as separate files (beside it or in a subtitles folder), or both; **Only in Transcripts** keeps just their text, for the **Transcript** tab. **Subtitles only** downloads just them.
+- **Play with subtitles on**: most players then show the first language inside the video by themselves.
+- **SponsorBlock**: leave sponsor segments, intros and other parts in, mark them as chapters, or cut them out.
+- Part of a video: pick chapters on a timeline or type the times; cut at the nearest keyframe, or exactly.
+- Tags, chapters and the cover written into the file; the thumbnail and description as files if you want them.
+- **Lyrics** for songs, if you turn it on: from the song's own site where it has them, else looked up at [lrclib.net](https://lrclib.net); in the song's tags and as an `.lrc` file beside it. **Get lyrics from lrclib.net** adds them to a song you already have.
+- A playlist file (`.m3u`) beside a list's downloads.
+- **Read what a video says**: a finished video or audio download has a **Transcript** tab. Press **Get the transcript**, and Arroxy keeps the text of the captions on the site, with times, without downloading the video again. Find words in it, copy it, or save it as text or subtitles; your AI agent can read it too.
+- **Split a download into chapters**, each its own numbered file, and keep the whole one too if you want.
+
+</details>
+
+<details open>
+<summary><strong>📋 Playlists, channels and lists</strong></summary>
+
+- Playlists, channels (Videos, Shorts, Past live streams, Podcasts, Playlists), albums, mixes, liked videos, Watch later, search results, shows, feeds, galleries and posts.
+- A podcast's page on YouTube Music, or a channel's Podcasts tab, downloads each show into its own folder.
+- A list inside a list, such as a channel's playlists or an artist's albums, is looked through too.
 - **A video that's in a list** asks whether you want just that video or the whole list.
+- Choose how many, which and in what order; or tick them yourself, and give some a different profile.
 - **List filters**: keep only what's in a date range, a length or a language, leave live streams out or keep only them, or take just the first ones you don't have yet.
 
   <p>
@@ -233,54 +291,10 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
     <img src="docs/readme/filters-dark.webp" alt="A playlist's question with its list choices open: length, date, views, which of the channel's tabs, and the parts to keep">
   </picture>
   </p>
-
-- **The right profile for each link**: music and podcasts come as sound, pictures as images, a site gets the profile you give it, and every other link your usual one. **Settings › Profiles for links** lists which link gets what, for you to change. If you used Arroxy before 1.3, turn this choice by link on there first.
-- **Read what a video says**: a finished video or audio download has a **Transcript** tab. Press **Get the transcript**, and Arroxy keeps the text of the captions on the site, with times, without downloading the video again. Find words in it, copy it, or save it as text or subtitles; your AI agent can read it too.
-- **Can't reach a site?** When it gives no answer and a proxy app is running on your computer, Arroxy offers that proxy on the download. One press tries the site through it, and Arroxy switches only if the site answers.
-- **Sign-ins chosen per site**: where each site's sign-in comes from (a browser profile, a cookies file or Explore), and when it's used: only when required, also for a better file, or for every download.
-
-  <p>
-  <picture>
-    <source media="(prefers-color-scheme: light)" srcset="docs/readme/sites-light.webp">
-    <img src="docs/readme/sites-dark.webp" alt="Sites, with the three sites set there: YouTube's sign-in taken from Explore and used also for a better file, Instagram given the Images profile and TikTok the For sharing profile">
-  </picture>
-  </p>
-
-- **Downloads that wait and go on by themselves**: when the connection comes back, or when a video not out yet is released.
-- **Split a download into chapters**, each its own numbered file, and keep the whole one too if you want.
-- **Everything in one list**: what's running, what needs you and what's finished, by day, in **Downloads**. Filter it by site, kind or time, or see it as a table in a wide window.
-- **Your own tools**: use your own yt-dlp, gallery-dl or FFmpeg instead of the ones Arroxy sets up.
-
-  <p>
-  <picture>
-    <source media="(prefers-color-scheme: light)" srcset="docs/readme/tools-light.webp">
-    <img src="docs/readme/tools-dark.webp" alt="Tools Arroxy uses: yt-dlp, gallery-dl and FFmpeg, each with Use a file of your own, and a box for your own Tumblr key">
-  </picture>
-  </p>
-
-- **The `arroxy` command line**: see [Use it](#use).
-- **Your AI agent, through MCP**: connect Claude, Codex, VS Code, LM Studio or another agent with one line or from **Agents**, then ask it to download, follow or fix downloads for you: see [Ask your AI agent](#agent).
-- **Coming from Arroxy 0.7?** Arroxy brings your settings, profiles, downloads and Explore sign-ins over, and you choose what comes. Unfinished downloads wait paused, and some sites need a new sign-in. It only reads the old ones, and says how to go back.
-
-</details>
-
-<details open>
-<summary><strong>⚡ Every day</strong></summary>
-
-- **Download from any app.** Copy a link and press Ctrl+Shift+D (⇧⌘D on a Mac): Arroxy downloads it without opening its window. You can change the keys; where a desktop allows no such shortcut, paste the link into Arroxy instead.
-
-  <p>
-  <picture>
-    <source media="(prefers-color-scheme: light)" srcset="docs/readme/hotkey-light.webp">
-    <img src="docs/readme/hotkey-dark.webp" alt="The download shortcut, Ctrl+Shift+D on Windows and Linux and Shift+Cmd+D on macOS, beside the download it started in Downloads">
-  </picture>
-  </p>
-
-- **Copied links wait for you.** A link you copy in another app is put in the box for new downloads, ready to look up, with Undo.
-- **Paste anywhere** in the window with Ctrl+V (⌘V on a Mac), or paste any text, or drop a `.txt`, `.csv`, `.html` or bookmarks file, into **Several links**: links are grouped by site, and you untick what you don't want.
-- **It keeps going with the window closed**, in the notification area (the menu bar on a Mac), where your desktop has one, and can open when you log in.
-- **Nothing is lost on quit or update**: downloads pause and go on at the next start.
-- **Notifications** when a download needs you.
+- A line beside **Download** says what each video comes as, such as "up to 1080p, MP4".
+- **YouTube titles in your language**: when you choose from a playlist, channel or search, you see the titles uploaders wrote in the language you use Arroxy in, or in another you pick in Settings. Files keep the original title.
+- What you already have isn't downloaded again.
+- Long lists come in parts, with **List more** and **List all**; Arroxy asks before starting a very large number of downloads.
 
 </details>
 
@@ -299,65 +313,23 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
 
 </details>
 
-<details>
-<summary><strong>🎞 Quality and formats</strong></summary>
+<details open>
+<summary><strong>🌐 Sites</strong></summary>
 
-- Up to 8K, with the highest frame rate, and HDR when you prefer it.
-- **Choose the quality**: every size a video offers, by resolution and codec, SDR and HDR, with your profile's pick marked, and **Why this pick?** to see what decided it.
-- MP4, MKV or WebM, without converting when the site serves the codec.
-- **The highest frame rate you want**: where a site has only a higher one, Arroxy can bring it down to yours, in a new download or a finished one.
-- Conversion quality and speed in plain words, on the processor or the graphics card (NVIDIA, Intel, AMD, Apple).
-- Formats are marked for what they really are: AI-upscaled, enhanced bitrate, damaged or watermarked. AI-upscaled ones are passed over while another serves.
-- A notice when signing in would give a better quality or the original file.
+- Thousands of sites, as [yt-dlp](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) and [gallery-dl](https://github.com/mikf/gallery-dl/blob/master/docs/supportedsites.md) list them, with their own handling for YouTube, Bandcamp, Bluesky, DeviantArt, Facebook, Imgur, Instagram, MangaDex, Pixiv, Reddit, SoundCloud, TikTok, Tumblr, Vimeo and X.
+- **Pictures and posts**, not only video and sound: gallery-dl joins yt-dlp, so image sites, galleries and social posts download too. When one downloader can't read a link, the next gets a turn.
+- **Sign-ins chosen per site**: where each site's sign-in comes from (a browser profile, a cookies file or Explore), and when it's used: only when required, also for a better file, or for every download.
 
-</details>
-
-<details>
-<summary><strong>🔊 Sound</strong></summary>
-
-- **Audio only** as MP3, M4A, Opus, FLAC or WAV, or as the site serves it; Best, Smallest file or Lossless.
-- Dolby and surround tracks when a video has them.
-- **Stable volume** (the site's evened version) and **Even loudness**.
-- Square covers for music and podcasts.
-- **Songs tagged for your player**: albums stay together, the date is the day a song came out, where the site says it, and a music video from the artist's own channel can have just the song's title.
-
-</details>
-
-<details>
-<summary><strong>📝 Subtitles and extras</strong></summary>
-
-- Subtitles as SRT, WebVTT, ASS or LRC, made by people or automatic, in any language the video has, or exact tracks you tick.
-- **Where subtitles go**: inside the video, as separate files (beside it or in a subtitles folder), or both; **Only in Transcripts** keeps just their text, for the **Transcript** tab. **Subtitles only** downloads just them.
-- **Play with subtitles on**: most players then show the first language inside the video by themselves.
-- **SponsorBlock**: leave sponsor segments, intros and other parts in, mark them as chapters, or cut them out.
-- Part of a video: pick chapters on a timeline or type the times; cut at the nearest keyframe, or exactly.
-- Tags, chapters and the cover written into the file; the thumbnail and description as files if you want them.
-- **Lyrics** for songs, if you turn it on: from the song's own site where it has them, else looked up at [lrclib.net](https://lrclib.net); in the song's tags and as an `.lrc` file beside it. **Get lyrics from lrclib.net** adds them to a song you already have.
-- A playlist file (`.m3u`) beside a list's downloads.
-
-</details>
-
-<details>
-<summary><strong>📁 Where files go</strong></summary>
-
-- Each kind of download has its own folder, or all go to one.
-- File names your way, with fields such as title, uploader, date, resolution, list title, place in the list, show, season and episode, and folders per channel, album or show; or name one file yourself in **Choose first**.
-- A name already taken gets a new one; a long one is shortened to fit.
-- A folder on a drive that's offline or full makes downloads wait, not fail.
-
-</details>
-
-<details>
-<summary><strong>📋 Playlists, channels and lists</strong></summary>
-
-- Playlists, channels (Videos, Shorts, Past live streams, Podcasts, Playlists), albums, mixes, liked videos, Watch later, search results, shows, feeds, galleries and posts.
-- A podcast's page on YouTube Music, or a channel's Podcasts tab, downloads each show into its own folder.
-- A list inside a list, such as a channel's playlists or an artist's albums, is looked through too.
-- Choose how many, which and in what order; or tick them yourself, and give some a different profile.
-- A line beside **Download** says what each video comes as, such as "up to 1080p, MP4".
-- **YouTube titles in your language**: when you choose from a playlist, channel or search, you see the titles uploaders wrote in the language you use Arroxy in, or in another you pick in Settings. Files keep the original title.
-- What you already have isn't downloaded again.
-- Long lists come in parts, with **List more** and **List all**; Arroxy asks before starting a very large number of downloads.
+  <p>
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/readme/sites-light.webp">
+    <img src="docs/readme/sites-dark.webp" alt="Sites, with the three sites set there: YouTube's sign-in taken from Explore and used also for a better file, Instagram given the Images profile and TikTok the For sharing profile">
+  </picture>
+  </p>
+- **The pictures of a Facebook post**, all of them, or one photo by its link. Whole albums and profiles don't work yet.
+- A video embedded in a web page: paste the page, get the video.
+- Tracking parts are taken out of links.
+- When a site says no, Arroxy says why in plain words: a country block, copy protection, an age check, members only, removed.
 
 </details>
 
@@ -365,6 +337,7 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
 <summary><strong>🎛 Profiles</strong></summary>
 
 - Built-in profiles for video (Best quality, 4K down to 480p, AV1 for smaller files), for TVs, for sharing, Audio only, Subtitles only, Transcript, Images, Documents and Everything.
+- **The right profile for each link**: music and podcasts come as sound, pictures as images, a site gets the profile you give it, and every other link your usual one. **Settings › Profiles for links** lists which link gets what, for you to change. If you used Arroxy before 1.3, turn this choice by link on there first.
 - Make your own, group them, give them icons, duplicate, hide or reset a built-in one.
 - **Your defaults** fill what a profile leaves unset; any choice can be **Ask every time**.
 - The few choices you change often come first, and you can pin your own. Search finds the rest, even with a typo.
@@ -374,11 +347,30 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
 
 </details>
 
+<details open>
+<summary><strong>📁 Where files go</strong></summary>
+
+- **Files sorted for your media server**: pick a library type (Music, Podcasts, Shows, Films, Courses, Channels and more) and each download lands in its own folder with names to match, such as `Artist/Album/03 Title`, with `.nfo` info files and covers if you want them.
+
+  <p>
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/readme/library-light.webp">
+    <img src="docs/readme/library-dark.webp" alt="Where the Audio only profile's files go once its library type is Music: an album folder of artist and album, a file name of track number and title, and an example, An artist/An album/03 A track">
+  </picture>
+  </p>
+- Each kind of download has its own folder, or all go to one.
+- File names your way, with fields such as title, uploader, date, resolution, list title, place in the list, show, season and episode, and folders per channel, album or show; or name one file yourself in **Choose first**.
+- A name already taken gets a new one; a long one is shortened to fit.
+- A folder on a drive that's offline or full makes downloads wait, not fail.
+
+</details>
+
 <details>
 <summary><strong>⏯ Downloads and control</strong></summary>
 
 - Pause, resume, start now, put back in line, retry and cancel; or pause all downloads at once.
 - **Thousands of links or downloads at once**: paste, tick, pause, resume and remove them quickly; the window shows your first downloads while the rest still load.
+- **Everything in one list**: what's running, what needs you and what's finished, by day, in **Downloads**.
 - Search your downloads, and show them all or only those that need you, are in progress, finished or were cancelled; filter by site, by kind, or by when they ended.
 - Cards, or a table in a wide window: pick its columns, move and resize them, and sort by name, status, progress, size, quality, channel, site, folder or date.
 - Select several downloads and act on them together, such as changing the folder of those that haven't started.
@@ -391,6 +383,8 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
 - The exact size before a download starts, in the table, wherever its site gives it.
 - How long is left, for each download and for all of them together.
 - Every wait says why: a free download slot, the connection, a full or offline drive, a site asking to slow down, a sign-in.
+- **Downloads that wait and go on by themselves**: when the connection comes back, or when a video not out yet is released.
+- **Can't reach a site?** When it gives no answer and a proxy app is running on your computer, Arroxy offers that proxy on the download. One press tries the site through it, and Arroxy switches only if the site answers.
 - Retries by itself, waiting longer each time, and stops after a day of failing the same way, or sooner if the site's other downloads work; you choose how long it tries.
 - Downloads stuck for the same reason share one row, with one button for all of them; retry what failed with one click.
 - **Report this** on a failed download opens the feedback form, already about that download; no account needed.
@@ -418,18 +412,7 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
 
 </details>
 
-<details>
-<summary><strong>🌐 Sites</strong></summary>
-
-- Thousands of sites, as [yt-dlp](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) and [gallery-dl](https://github.com/mikf/gallery-dl/blob/master/docs/supportedsites.md) list them, with their own handling for YouTube, Bandcamp, Bluesky, DeviantArt, Facebook, Imgur, Instagram, MangaDex, Pixiv, Reddit, SoundCloud, TikTok, Tumblr, Vimeo and X.
-- **The pictures of a Facebook post**, all of them, or one photo by its link. Whole albums and profiles don't work yet.
-- A video embedded in a web page: paste the page, get the video.
-- Tracking parts are taken out of links.
-- When a site says no, Arroxy says why in plain words: a country block, copy protection, an age check, members only, removed.
-
-</details>
-
-<details>
+<details open>
 <summary><strong>⚙️ Settings and updates</strong></summary>
 
 - Connect like this computer, directly, or through a proxy (HTTP, HTTPS or SOCKS5).
@@ -439,10 +422,18 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
 - **A page of logs**: what failed, what Arroxy waited on and which tools it set up, so you can post a line of it as it is. It names sites, but no titles or links.
 - Arroxy looks for a newer version of itself every hour, and at once when you open **Updates and tools** in Settings.
 - What's new before you update and after it, including releases you missed; the tools update without a new Arroxy, checked against Arroxy's signature.
+- **Your own tools**: use your own yt-dlp, gallery-dl or FFmpeg instead of the ones Arroxy sets up.
+
+  <p>
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/readme/tools-light.webp">
+    <img src="docs/readme/tools-dark.webp" alt="Tools Arroxy uses: yt-dlp, gallery-dl and FFmpeg, each with Use a file of your own, and a box for your own Tumblr key">
+  </picture>
+  </p>
 
 </details>
 
-#### 💻 Not just another yt-dlp wrapper
+### 💻 Not just another yt-dlp wrapper
 
 Most download apps are a window that types a yt-dlp command for you. Arroxy isn't. A yt-dlp command runs once and is gone. Arroxy keeps every download in one queue that survives a restart, and the app, the `arroxy` command and your AI agent all share it. It spaces out requests so sites are less likely to block you, and waits and tries again by itself when they do. It hands a link to gallery-dl when yt-dlp can't read it, and it knows what you've already downloaded. When something fails, it tells you why and how to fix it, instead of leaving you with a wall of text. You get the same thousands of sites, without learning a page of flags.
 
@@ -476,6 +467,8 @@ Windows and Linux builds are for 64-bit Intel and AMD processors (x64).
   No `curl`? Use `wget -qO-` in its place.
 
 The installer, the Mac app and the AppImage update themselves; the no-install version can't, so it offers to switch you to the installed one or to download the new file; the `tar.gz` tells you where to get the new one, and the Flatpak updates with `flatpak update`.
+
+**Coming from Arroxy 0.7?** Arroxy brings your settings, profiles, downloads and Explore sign-ins over, and you choose what comes. Unfinished downloads wait paused, and some sites need a new sign-in. It only reads the old ones, and says how to go back.
 
 <details>
 <summary><strong><a id="windows-first-launch"></a>🪟 Windows first launch</strong></summary>
