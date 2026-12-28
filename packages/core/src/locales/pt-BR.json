@@ -169,6 +169,10 @@
       "usage-file-type": "Os relatórios de uso agora também podem informar o tipo dos outros arquivos que você baixou, como ZIP ou PDF, nunca o nome deles. Você pode desativá-los em Configurações.",
       "window-opens-first_lead": "Menos espera com uma lista longa.",
       "window-opens-first": "A janela agora mostra seus primeiros downloads enquanto os outros ainda carregam, em vez de esperar por todos. Uma linha na parte de baixo mostra quantos já foram carregados."
+    },
+    "v1_3_2": {
+      "complete-videos": "Corrigimos um erro que marcava alguns downloads de vídeo completos como curtos demais, inclusive quando uma faixa de legendas deixada de fora do arquivo durava mais que o vídeo.",
+      "music-missing": "Se uma lista indicar que uma faixa do YouTube Music está indisponível, o Arroxy pode verificar de novo se você permitir que ele entre na sua conta para obter arquivos melhores. São até quatro verificações com a conta por lista, incluindo novas tentativas."
     }
   }
 }

@@ -169,6 +169,10 @@
       "usage-file-type": "I report di utilizzo ora possono indicare anche il tipo degli altri file che hai scaricato, come ZIP o PDF, mai il loro nome. Puoi disattivarli in Impostazioni.",
       "window-opens-first_lead": "Meno attesa con un elenco lungo.",
       "window-opens-first": "La finestra ora mostra i tuoi primi download mentre gli altri si stanno ancora caricando, invece di aspettarli tutti. Una riga in basso indica quanti ne sono stati caricati."
+    },
+    "v1_3_2": {
+      "complete-videos": "Corretto un errore che segnalava come troppo brevi alcuni download di video completati, per esempio quando una traccia di sottotitoli esclusa dal file durava più del video.",
+      "music-missing": "Se un elenco indica che un brano di YouTube Music non è disponibile, Arroxy può controllare di nuovo se gli consenti di accedere per ottenere file migliori. Per ogni elenco sono consentiti fino a quattro controlli con accesso, inclusi i tentativi successivi."
     }
   }
 }

@@ -169,6 +169,10 @@
       "usage-file-type": "Usage reports can now also say which type of other file you downloaded, such as ZIP or PDF, never its name. You can turn them off in Settings.",
       "window-opens-first_lead": "Less waiting for a long list.",
       "window-opens-first": "The window now shows your first downloads while the rest still load, instead of waiting for all of them. A line at the bottom says how far it is."
+    },
+    "v1_3_2": {
+      "complete-videos": "Fixed an error that marked some complete video downloads as too short, including when a subtitle left out of the file ran longer than the video.",
+      "music-missing": "If a list says a YouTube Music track is missing, Arroxy can check again when you allow it to sign in for better files. Each list gets up to four signed-in checks, including retries."
     }
   }
 }

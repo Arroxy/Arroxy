@@ -32295,6 +32295,26 @@
       },
       "review": "ok",
       "back": "The window now shows the downloads at the top of the list first while the rest go on loading, instead of waiting for all of them to load. A line at the bottom shows how far loading has got."
+    },
+    "notes.v1_3_2.complete-videos": {
+      "hash": "01bcd5e8ca00fb93",
+      "meaning": "9286dad2c3f6eef5",
+      "review": "ok",
+      "terms": {
+        "download": "تنزيل",
+        "video": "فيديو",
+        "subtitles": "ترجمة"
+      }
+    },
+    "notes.v1_3_2.music-missing": {
+      "hash": "e4d9b9ae974018d3",
+      "meaning": "d26490ab2b618d2c",
+      "review": "ok",
+      "terms": {
+        "list": "قائمة",
+        "retry": "إعادة المحاولة",
+        "track": "مقطوعة"
+      }
     }
   },
   "glossary": {

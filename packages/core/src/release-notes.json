@@ -1,5 +1,18 @@
 [
   {
+    "version": "1.3.2",
+    "notes": [
+      {
+        "slug": "complete-videos",
+        "kind": "fix"
+      },
+      {
+        "slug": "music-missing",
+        "kind": "fix"
+      }
+    ]
+  },
+  {
     "version": "1.3.1",
     "notes": [
       {

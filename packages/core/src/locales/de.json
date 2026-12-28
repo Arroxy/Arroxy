@@ -169,6 +169,10 @@
       "usage-file-type": "Nutzungsberichte können jetzt auch den Typ anderer heruntergeladener Dateien angeben, etwa ZIP oder PDF, nie ihre Namen. Sie können die Berichte in den Einstellungen deaktivieren.",
       "window-opens-first_lead": "Weniger Warten bei einer langen Liste.",
       "window-opens-first": "Das Fenster zeigt jetzt Ihre ersten Downloads, während die übrigen noch geladen werden, statt auf alle zu warten. Eine Zeile unten zeigt, wie viele schon geladen sind."
+    },
+    "v1_3_2": {
+      "complete-videos": "Ein Fehler wurde behoben, durch den manche vollständig heruntergeladenen Videos als zu kurz galten, etwa wenn eine weggelassene Untertitelspur über das Videoende hinausreichte.",
+      "music-missing": "Wenn ein YouTube-Music-Titel in einer Liste als nicht verfügbar erscheint, kann Arroxy erneut nachsehen, sofern Sie die Anmeldung für bessere Dateien erlauben. Pro Liste sind bis zu vier Prüfungen mit Anmeldung möglich, einschließlich Wiederholungsversuchen."
     }
   }
 }

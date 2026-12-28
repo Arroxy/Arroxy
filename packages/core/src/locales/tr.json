@@ -169,6 +169,10 @@
       "usage-file-type": "Kullanım raporları artık indirdiğiniz başka dosyaların türünü de (örneğin ZIP veya PDF) bildirebilir, ama adlarını asla bildirmez. Raporları Ayarlar'dan kapatabilirsiniz.",
       "window-opens-first_lead": "Uzun listelerde daha az bekleme.",
       "window-opens-first": "Pencere artık tüm indirmelerin yüklenmesini beklemek yerine, geri kalanlar yüklenirken ilk indirmelerinizi gösteriyor. Alttaki bir satır kaçının yüklendiğini söylüyor."
+    },
+    "v1_3_2": {
+      "complete-videos": "Tamamen indirilen bazı videoların çok kısa olarak işaretlenmesine yol açan bir hata düzeltildi. Bu hata, dosyaya eklenmeyen bir altyazı videodan daha uzun olduğunda da ortaya çıkıyordu.",
+      "music-missing": "Bir liste bir YouTube Music parçasını kullanılamıyor olarak gösterirse, daha iyi dosyalar için oturum açmaya izin verdiğinizde Arroxy parçayı yeniden kontrol edebilir. Yeniden denemeler dahil, liste başına oturum açıkken en fazla dört kontrol yapılır."
     }
   }
 }

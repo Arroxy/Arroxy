@@ -34715,6 +34715,26 @@
       },
       "review": "ok",
       "back": "The first downloads now appear in the window while the rest load without waiting for the whole list. The bottom line shows how much has loaded."
+    },
+    "notes.v1_3_2.complete-videos": {
+      "hash": "01bcd5e8ca00fb93",
+      "meaning": "9286dad2c3f6eef5",
+      "review": "ok",
+      "terms": {
+        "download": "다운로드",
+        "video": "동영상",
+        "subtitles": "자막"
+      }
+    },
+    "notes.v1_3_2.music-missing": {
+      "hash": "e4d9b9ae974018d3",
+      "meaning": "d26490ab2b618d2c",
+      "review": "ok",
+      "terms": {
+        "list": "목록",
+        "retry": "다시 시도",
+        "track": "트랙"
+      }
     }
   },
   "glossary": {

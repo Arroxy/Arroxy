@@ -169,6 +169,10 @@
       "usage-file-type": "Statystyki użytkowania mogą teraz też podawać typ innych pobranych plików, na przykład ZIP lub PDF, nigdy ich nazwy. Możesz je wyłączyć w sekcji Ustawienia.",
       "window-opens-first_lead": "Mniej czekania przy długiej liście.",
       "window-opens-first": "Okno pokazuje teraz od razu pierwsze pobierania, gdy reszta listy jeszcze się wczytuje, zamiast czekać na całość. Wiersz na dole pokazuje, ile już wczytano."
+    },
+    "v1_3_2": {
+      "complete-videos": "Naprawiono błąd, przez który niektóre w całości pobrane filmy były uznawane za zbyt krótkie, między innymi gdy pominięta ścieżka napisów trwała dłużej niż film.",
+      "music-missing": "Gdy lista oznacza utwór z YouTube Music jako niedostępny, Arroxy może sprawdzić go ponownie, jeśli zezwolisz na logowanie w celu uzyskania lepszych plików. Każda lista ma do czterech sprawdzeń po zalogowaniu, wliczając ponowne próby."
     }
   }
 }

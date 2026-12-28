@@ -169,6 +169,10 @@
       "usage-file-type": "Gebruiksrapporten kunnen nu ook het type vermelden van andere bestanden die je hebt gedownload, zoals ZIP of PDF, nooit hun naam. Je kunt ze uitzetten in Instellingen.",
       "window-opens-first_lead": "Minder wachten op een lange lijst.",
       "window-opens-first": "Het venster toont nu je eerste downloads terwijl de rest nog wordt geladen, in plaats van op allemaal te wachten. Een regel onderaan laat zien hoeveel er al zijn geladen."
+    },
+    "v1_3_2": {
+      "complete-videos": "Een fout verholpen waardoor sommige volledig gedownloade video's als te kort werden aangemerkt, bijvoorbeeld als een weggelaten ondertitelspoor langer duurde dan de video.",
+      "music-missing": "Als een lijst meldt dat een nummer van YouTube Music niet beschikbaar is, kan Arroxy het opnieuw controleren als je aanmelden voor betere bestanden toestaat. Per lijst zijn er maximaal vier controles met aanmelding, inclusief nieuwe pogingen."
     }
   }
 }

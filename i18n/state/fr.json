@@ -35189,6 +35189,26 @@
       },
       "review": "ok",
       "back": "The window now shows the first downloads while the rest continue to load instead of waiting for all of them. The bottom line shows loading progress."
+    },
+    "notes.v1_3_2.complete-videos": {
+      "hash": "01bcd5e8ca00fb93",
+      "meaning": "9286dad2c3f6eef5",
+      "review": "ok",
+      "terms": {
+        "download": "téléchargement",
+        "video": "vidéo",
+        "subtitles": "sous-titres"
+      }
+    },
+    "notes.v1_3_2.music-missing": {
+      "hash": "e4d9b9ae974018d3",
+      "meaning": "d26490ab2b618d2c",
+      "review": "ok",
+      "terms": {
+        "list": "liste",
+        "retry": "réessayer",
+        "track": "piste"
+      }
     }
   },
   "glossary": {

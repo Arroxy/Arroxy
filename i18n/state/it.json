@@ -35193,6 +35193,26 @@
       },
       "review": "ok",
       "back": "The window shows your first downloads while the remainder are still loading, instead of waiting for all of them. A line at the bottom says how many have loaded."
+    },
+    "notes.v1_3_2.complete-videos": {
+      "hash": "01bcd5e8ca00fb93",
+      "meaning": "9286dad2c3f6eef5",
+      "review": "ok",
+      "terms": {
+        "download": "download",
+        "video": "video",
+        "subtitles": "sottotitoli"
+      }
+    },
+    "notes.v1_3_2.music-missing": {
+      "hash": "e4d9b9ae974018d3",
+      "meaning": "d26490ab2b618d2c",
+      "review": "ok",
+      "terms": {
+        "list": "elenco",
+        "retry": "riprova",
+        "track": "brano"
+      }
     }
   },
   "glossary": {

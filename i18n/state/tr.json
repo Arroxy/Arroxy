@@ -34567,6 +34567,26 @@
       },
       "review": "ok",
       "back": "The window shows your initial downloads while the rest continue loading rather than waiting for all. A line at the bottom says how many are loaded."
+    },
+    "notes.v1_3_2.complete-videos": {
+      "hash": "01bcd5e8ca00fb93",
+      "meaning": "9286dad2c3f6eef5",
+      "review": "ok",
+      "terms": {
+        "download": "İndirme",
+        "video": "Video",
+        "subtitles": "Altyazı"
+      }
+    },
+    "notes.v1_3_2.music-missing": {
+      "hash": "e4d9b9ae974018d3",
+      "meaning": "d26490ab2b618d2c",
+      "review": "ok",
+      "terms": {
+        "list": "Liste",
+        "retry": "Yeniden dene",
+        "track": "şarkı"
+      }
     }
   },
   "glossary": {

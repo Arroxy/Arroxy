@@ -169,6 +169,10 @@
       "usage-file-type": "Les rapports d’utilisation peuvent désormais aussi indiquer le type des autres fichiers que vous avez téléchargés, comme ZIP ou PDF, jamais leur nom. Vous pouvez les désactiver dans Paramètres.",
       "window-opens-first_lead": "Moins d’attente pour une longue liste.",
       "window-opens-first": "La fenêtre affiche désormais vos premiers téléchargements pendant que les autres se chargent encore, au lieu de les attendre tous. Une ligne en bas indique où en est le chargement."
+    },
+    "v1_3_2": {
+      "complete-videos": "Correction d’un problème qui signalait certains téléchargements vidéo complets comme trop courts, notamment lorsqu’une piste de sous-titres laissée de côté dépassait la fin de la vidéo.",
+      "music-missing": "Si une liste indique qu’un titre YouTube Music est indisponible, Arroxy peut vérifier à nouveau si vous l’autorisez à se connecter pour obtenir de meilleurs fichiers. Chaque liste bénéficie de quatre vérifications au maximum avec connexion, nouvelles tentatives comprises."
     }
   }
 }
