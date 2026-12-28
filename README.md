@@ -66,118 +66,116 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
 
 ## <a id="features"></a>✨ What you can do
 
-- **Paste a link, get the file.** Arroxy picks sensible choices for you, so an everyday download needs none. Every choice is one click away when you want it.
+**Paste a link, get the file.** Arroxy picks sensible choices for you, so an everyday download needs none. Every choice is one click away when you want it.
 
-  <p>
-  <picture>
-    <source media="(prefers-color-scheme: light)" srcset="docs/readme/paste-light.webp">
-    <img src="docs/readme/paste-dark.webp" alt="One pasted link with its Download button and profile, the video's quality choices up to 8K beside it, and downloads running and finished below">
-  </picture>
-  </p>
+<p>
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/readme/paste-light.webp">
+  <img src="docs/readme/paste-dark.webp" alt="One pasted link with its Download button and profile, the video's quality choices up to 8K beside it, and downloads running and finished below">
+</picture>
+</p>
 
-- **Download playlists, channels or part of a video.** Choose which videos of a playlist or channel to take, and give some a different profile.
+<table>
+<tr>
+<td width="50%">
+<h3>Playlists and channels</h3>
+<p>Take a whole playlist or channel, or only the videos you pick, and give some a different profile.</p>
+<p><a href="#g-lists">Playlists</a> →</p>
+</td>
+<td width="50%">
+<picture>
+<source media="(prefers-color-scheme: light)" srcset="docs/readme/tableList-light.webp">
+<img src="docs/readme/tableList-dark.webp" alt="A playlist with a different profile for some: the first lesson in 4K video, two as Audio only, the rest in 1080p video">
+</picture>
+</td>
+</tr>
+<tr>
+<td width="50%">
+<h3>Every quality, up to 8K</h3>
+<p>See every size a video offers, SDR and HDR, with how big its file is. Your profile picks for you, or you pick.</p>
+<p><a href="#g-quality">Quality</a> · <a href="#g-sound">Sound</a> →</p>
+</td>
+<td width="50%">
+<picture>
+<source media="(prefers-color-scheme: light)" srcset="docs/readme/tableQuality-light.webp">
+<img src="docs/readme/tableQuality-dark.webp" alt="A download that asks for its quality: every size the site offers by resolution and codec, SDR and HDR, your profile's pick marked">
+</picture>
+</td>
+</tr>
+<tr>
+<td width="50%">
+<h3>Browse inside the app</h3>
+<p>Explore is a built-in browser: go to a page and download it with one click. Your downloads show beside the page.</p>
+<p><a href="#g-explore">Explore</a> →</p>
+</td>
+<td width="50%">
+<picture>
+<source media="(prefers-color-scheme: light)" srcset="docs/readme/tableExplore-light.webp">
+<img src="docs/readme/tableExplore-dark.webp" alt="Explore on a channel's Videos page, with the Download button beside the address and Downloads in a panel beside the page">
+</picture>
+</td>
+</tr>
+<tr>
+<td width="50%">
+<h3>Part of a video</h3>
+<p>Pick chapters on a timeline, or type when to start and stop.</p>
+<p><a href="#g-extras">Parts and subtitles</a> →</p>
+</td>
+<td width="50%">
+<picture>
+<source media="(prefers-color-scheme: light)" srcset="docs/readme/tablePart-light.webp">
+<img src="docs/readme/tablePart-dark.webp" alt="A drawing course that asks which part to take: its chapters on a timeline and in a list, or start and end times to type">
+</picture>
+</td>
+</tr>
+<tr>
+<td width="50%">
+<h3>Profiles</h3>
+<p>Save how you like it: video or sound only, quality, format, folder. Then pick a profile for each download, or let each link get its own.</p>
+<p><a href="#g-profiles">Profiles</a> →</p>
+</td>
+<td width="50%">
+<picture>
+<source media="(prefers-color-scheme: light)" srcset="docs/readme/tableProfiles-light.webp">
+<img src="docs/readme/tableProfiles-dark.webp" alt="The 1080p video profile in Profiles: what to download, highest quality, subtitles and folder pinned at the top, and every other choice in sections below">
+</picture>
+</td>
+</tr>
+<tr>
+<td width="50%">
+<h3>Change what you downloaded</h3>
+<p>Trim a finished video, extract its sound or convert it, from its <strong>…</strong> menu in <strong>Downloads</strong>.</p>
+<p><a href="#g-finished">Finished downloads</a> →</p>
+</td>
+<td width="50%">
+<picture>
+<source media="(prefers-color-scheme: light)" srcset="docs/readme/fileConvert-light.webp">
+<img src="docs/readme/fileConvert-dark.webp" alt="Convert on a finished video: H.265 picked as the video codec, and a note that the copy goes beside the file, which stays as it is">
+</picture>
+</td>
+</tr>
+<tr>
+<td width="50%">
+<h3>Ask your AI agent</h3>
+<p>Ask Claude, Codex or another agent in your own words: it downloads with Arroxy and follows each download to its file.</p>
+<p><a href="#agent">Connect yours in a minute</a> →</p>
+</td>
+<td width="50%">
+<picture>
+<source media="(prefers-color-scheme: light)" srcset="docs/readme/agents-light.webp">
+<img src="docs/readme/agents-dark.webp" alt="Agents: a button each for Claude Desktop, Grok Build, VS Code, VSCodium, LM Studio and Kiro, and Copy prompt for coding agents such as Claude Code and Codex">
+</picture>
+</td>
+</tr>
+</table>
 
-  <p>
-  <picture>
-    <source media="(prefers-color-scheme: light)" srcset="docs/readme/perItem-light.webp">
-    <img src="docs/readme/perItem-dark.webp" alt="The same playlist with a different profile for some: the first lesson in 4K video, two as Audio only, the rest in 1080p video">
-  </picture>
-  </p>
-
-  <p>
-  <picture>
-    <source media="(prefers-color-scheme: light)" srcset="docs/readme/part-light.webp">
-    <img src="docs/readme/part-dark.webp" alt="A drawing course that asks which part to take: its chapters on a timeline and in a list, or start and end times to type">
-  </picture>
-  </p>
-
-  <p>
-  <picture>
-    <source media="(prefers-color-scheme: light)" srcset="docs/readme/list-light.webp">
-    <img src="docs/readme/list-dark.webp" alt="A playlist that asks which of its videos to take: five lessons ticked, one profile for all of them, and Download 5 videos">
-  </picture>
-  </p>
-
-- **Get the quality you want.** Up to 8K, with HDR when you prefer it, Dolby sound where a video has it, or just the sound as MP3. A profile picks for you, or a download asks which quality, sound and subtitles to take.
-
-  <p>
-  <picture>
-    <source media="(prefers-color-scheme: light)" srcset="docs/readme/quality-light.webp">
-    <img src="docs/readme/quality-dark.webp" alt="A download that asks for its quality: every size the site offers by resolution and codec, SDR and HDR, your profile's pick marked">
-  </picture>
-  </p>
-
-  <p>
-  <picture>
-    <source media="(prefers-color-scheme: light)" srcset="docs/readme/sound-light.webp">
-    <img src="docs/readme/sound-dark.webp" alt="A download that asks which sound to take, in seven languages with English the original, each track's bitrate and size, and which subtitles, in twelve languages written by people">
-  </picture>
-  </p>
-
-  <p>
-  <picture>
-    <source media="(prefers-color-scheme: light)" srcset="docs/readme/dolby-light.webp">
-    <img src="docs/readme/dolby-dark.webp" alt="A concert that asks which sound to take: Opus, AAC, Dolby Digital Plus and Dolby Digital tracks">
-  </picture>
-  </p>
-
-- **Browse inside the app.** Explore is a built-in browser: go to a page and download it with one click. Your downloads show in a panel beside the page.
-
-  <p>
-  <picture>
-    <source media="(prefers-color-scheme: light)" srcset="docs/readme/explore-light.webp">
-    <img src="docs/readme/explore-dark.webp" alt="Explore on a channel's Videos page, with the Download button beside the address and Downloads in a panel beside the page">
-  </picture>
-  </p>
+And more:
 
 - **Sign in once** to download what your account can see, such as private videos. Arroxy can take the sign-in from a browser you use, from a cookies file or from Explore. A site can limit or ban an account that downloads a lot, so a spare account is the safer one to sign in with.
-
-- **Save how you like it as a profile**: video or sound only, quality, format, folder. Pick a profile per download, or set your defaults. **Just this once**, under the profile, changes a choice for what you're adding now and leaves the profile as it is.
-
-  <p>
-  <picture>
-    <source media="(prefers-color-scheme: light)" srcset="docs/readme/profiles-light.webp">
-    <img src="docs/readme/profiles-dark.webp" alt="The add bar's profile picker: the profiles in columns, for video, for TVs and for sound, subtitles or images alone">
-  </picture>
-  </p>
-
-  <p>
-  <picture>
-    <source media="(prefers-color-scheme: light)" srcset="docs/readme/editor-light.webp">
-    <img src="docs/readme/editor-dark.webp" alt="The 1080p video profile in Profiles: what to download, highest quality, subtitles and folder pinned at the top, and every other choice in sections below">
-  </picture>
-  </p>
-
 - **Save any file.** Paste a link that leads straight to a disk image, an app, an archive or a document, and Arroxy saves it as it is, under its own name. If the link stops working midway, Arroxy keeps what it has: give it a new link to the same file, and it continues from there, or starts over where the site can't continue a file.
-
 - **Stay in control.** Pause, resume and retry downloads. When a download needs a decision from you, it asks and waits.
-
-- **Change what you already downloaded.** The **…** menu of a finished video or song in **Downloads** has **Trim**, **Extract audio** and **Convert** (a video to H.264, H.265 or AV1), which make a copy beside the file. It can also even out the loudness, change the container, such as from MKV to MP4, or cut the sponsors out of a YouTube video; each of these changes the file itself, and the old one goes to the Recycle Bin or the trash.
-
-  In a terminal, `arroxy result list` shows your files, and this makes a one-minute copy of one: `arroxy result trim <id> --section.range-from 0:30 --section.range-to 1:30`
-
-  <p>
-  <picture>
-    <source media="(prefers-color-scheme: light)" srcset="docs/readme/fileMenu-light.webp">
-    <img src="docs/readme/fileMenu-dark.webp" alt="A finished video's menu: Trim, Extract audio and Convert, and under Change this file, Loudness, Change container, Embed and SponsorBlock">
-  </picture>
-  </p>
-
-  <p>
-  <picture>
-    <source media="(prefers-color-scheme: light)" srcset="docs/readme/fileConvert-light.webp">
-    <img src="docs/readme/fileConvert-dark.webp" alt="Convert on a finished video: H.265 picked as the video codec, and a note that the copy goes beside the file, which stays as it is">
-  </picture>
-  </p>
-
 - **Use it from the command line**, from a script or from an AI agent's terminal, with the same downloads and the same choices as the app.
-- **Let your AI agent use it.** Ask Claude, Codex or another agent in your own words, and it downloads links and playlists with Arroxy, follows them to their files, and pauses or retries them: see [Ask your AI agent](#agent).
-
 - **Make it yours.** Eight themes: pick one for day and one for night, with your own accent colour, contrast, font and text size. Aurora has northern lights in dark and a sunny sea in light, and any theme can be glass.
-
-  <p>
-  <img src="docs/readme/themes.webp" alt="Downloads in seven of the themes: Aurora in dark and in light, and six more, each half dark and half light">
-  </p>
 
 ## <a id="everything"></a>🧰 Everything it does
 
@@ -202,10 +200,18 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
 </details>
 
 <details open>
-<summary><strong>🎞 Quality and formats</strong></summary>
+<summary><strong><a id="g-quality"></a>🎞 Quality and formats</strong></summary>
 
 - Up to 8K, with the highest frame rate, and HDR when you prefer it.
 - **Choose the quality**: every size a video offers, by resolution and codec, SDR and HDR, with your profile's pick marked, and **Why this pick?** to see what decided it.
+
+  <p>
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/readme/quality-light.webp">
+    <img src="docs/readme/quality-dark.webp" alt="A download that asks for its quality: every size the site offers by resolution and codec, SDR and HDR, your profile's pick marked">
+  </picture>
+  </p>
+
 - MP4, MKV or WebM, without converting when the site serves the codec.
 - **The codec you want, even when the site doesn't have it**: pick AV1, VP9, H.264 or H.265, and turn on **Convert when the site doesn't have it** to have Arroxy make H.264, H.265 or AV1 after the download, on your graphics card when it can. The profiles for TVs and for sharing do this already.
 
@@ -248,10 +254,25 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
 </details>
 
 <details>
-<summary><strong>🔊 Sound</strong></summary>
+<summary><strong><a id="g-sound"></a>🔊 Sound</strong></summary>
 
 - **Audio only** as MP3, M4A, Opus, FLAC or WAV, or as the site serves it; Best, Smallest file or Lossless.
 - Dolby and surround tracks when a video has them.
+
+  <p>
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/readme/sound-light.webp">
+    <img src="docs/readme/sound-dark.webp" alt="A download that asks which sound to take, in seven languages with English the original, each track's bitrate and size, and which subtitles, in twelve languages written by people">
+  </picture>
+  </p>
+
+  <p>
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/readme/dolby-light.webp">
+    <img src="docs/readme/dolby-dark.webp" alt="A concert that asks which sound to take: Opus, AAC, Dolby Digital Plus and Dolby Digital tracks">
+  </picture>
+  </p>
+
 - **Several sound languages in one file**, each its own track; by default, your language, else the original. AI-dubbed and audio-description tracks are passed over unless you ask for them.
 - **Stable volume** (the site's evened version) and **Even loudness**.
 - Square covers for music and podcasts.
@@ -260,13 +281,21 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
 </details>
 
 <details>
-<summary><strong>📝 Subtitles and extras</strong></summary>
+<summary><strong><a id="g-extras"></a>📝 Subtitles and extras</strong></summary>
 
 - Subtitles as SRT, WebVTT, ASS or LRC, made by people or automatic, in any language the video has, or exact tracks you tick.
 - **Where subtitles go**: inside the video, as separate files (beside it or in a subtitles folder), or both; **Only in Transcripts** keeps just their text, for the **Transcript** tab. **Subtitles only** downloads just them.
 - **Play with subtitles on**: most players then show the first language inside the video by themselves.
 - **SponsorBlock**: leave sponsor segments, intros and other parts in, mark them as chapters, or cut them out.
 - Part of a video: pick chapters on a timeline or type the times; cut at the nearest keyframe, or exactly.
+
+  <p>
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/readme/part-light.webp">
+    <img src="docs/readme/part-dark.webp" alt="A drawing course that asks which part to take: its chapters on a timeline and in a list, or start and end times to type">
+  </picture>
+  </p>
+
 - Tags, chapters and the cover written into the file; the thumbnail and description as files if you want them.
 - **Lyrics** for songs, if you turn it on: from the song's own site where it has them, else looked up at [lrclib.net](https://lrclib.net); in the song's tags and as an `.lrc` file beside it. **Get lyrics from lrclib.net** adds them to a song you already have.
 - A playlist file (`.m3u`) beside a list's downloads.
@@ -276,13 +305,28 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
 </details>
 
 <details open>
-<summary><strong>📋 Playlists, channels and lists</strong></summary>
+<summary><strong><a id="g-lists"></a>📋 Playlists, channels and lists</strong></summary>
 
 - Playlists, channels (Videos, Shorts, Past live streams, Podcasts, Playlists), albums, mixes, liked videos, Watch later, search results, shows, feeds, galleries and posts.
 - A podcast's page on YouTube Music, or a channel's Podcasts tab, downloads each show into its own folder.
 - A list inside a list, such as a channel's playlists or an artist's albums, is looked through too.
 - **A video that's in a list** asks whether you want just that video or the whole list.
 - Choose how many, which and in what order; or tick them yourself, and give some a different profile.
+
+  <p>
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/readme/list-light.webp">
+    <img src="docs/readme/list-dark.webp" alt="A playlist that asks which of its videos to take: five lessons ticked, one profile for all of them, and Download 5 videos">
+  </picture>
+  </p>
+
+  <p>
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/readme/perItem-light.webp">
+    <img src="docs/readme/perItem-dark.webp" alt="The same playlist with a different profile for some: the first lesson in 4K video, two as Audio only, the rest in 1080p video">
+  </picture>
+  </p>
+
 - **List filters**: keep only what's in a date range, a length or a language, leave live streams out or keep only them, or take just the first ones you don't have yet.
 
   <p>
@@ -299,9 +343,17 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
 </details>
 
 <details>
-<summary><strong>🧭 Explore</strong></summary>
+<summary><strong><a id="g-explore"></a>🧭 Explore</strong></summary>
 
 - Browse YouTube or any site inside Arroxy, and download the video, list or channel you're on with your profile; the arrow beside **Download** picks another.
+
+  <p>
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/readme/explore-light.webp">
+    <img src="docs/readme/explore-dark.webp" alt="Explore on a channel's Videos page, with the Download button beside the address and Downloads in a panel beside the page">
+  </picture>
+  </p>
+
 - Right-click a link on the page to download it.
 - Your downloads in a panel beside the page, on the right or the left, or over it.
 - The address bar opens a web address or searches, with the search engine you pick.
@@ -334,11 +386,28 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
 </details>
 
 <details>
-<summary><strong>🎛 Profiles</strong></summary>
+<summary><strong><a id="g-profiles"></a>🎛 Profiles</strong></summary>
 
 - Built-in profiles for video (Best quality, 4K down to 480p, AV1 for smaller files), for TVs, for sharing, Audio only, Subtitles only, Transcript, Images, Documents and Everything.
+
+  <p>
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/readme/profiles-light.webp">
+    <img src="docs/readme/profiles-dark.webp" alt="The add bar's profile picker: the profiles in columns, for video, for TVs and for sound, subtitles or images alone">
+  </picture>
+  </p>
+
 - **The right profile for each link**: music and podcasts come as sound, pictures as images, a site gets the profile you give it, and every other link your usual one. **Settings › Profiles for links** lists which link gets what, for you to change. If you used Arroxy before 1.3, turn this choice by link on there first.
 - Make your own, group them, give them icons, duplicate, hide or reset a built-in one.
+
+  <p>
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/readme/editor-light.webp">
+    <img src="docs/readme/editor-dark.webp" alt="The 1080p video profile in Profiles: what to download, highest quality, subtitles and folder pinned at the top, and every other choice in sections below">
+  </picture>
+  </p>
+
+- **Just this once**, under the profile, changes a choice for what you're adding now and leaves the profile as it is.
 - **Your defaults** fill what a profile leaves unset; any choice can be **Ask every time**.
 - The few choices you change often come first, and you can pin your own. Search finds the rest, even with a typo.
 - Every choice shows where it comes from: Automatic, your defaults, the profile, or this download.
@@ -393,12 +462,29 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
 </details>
 
 <details>
-<summary><strong>✅ Finished downloads</strong></summary>
+<summary><strong><a id="g-finished"></a>✅ Finished downloads</strong></summary>
 
 - They stay in **Downloads**, under the day they ended.
 - See today's or the last 7 or 30 days', and sort them by newest, oldest, largest or name.
 - Show in folder, open, copy the path or the link, open it at the site, download it again, or move its files to the Recycle Bin or the trash.
-- Trim, convert or change a finished file from its **…** menu.
+- **Change what you already downloaded.** The **…** menu of a finished video or song in **Downloads** has **Trim**, **Extract audio** and **Convert** (a video to H.264, H.265 or AV1), which make a copy beside the file. It can also even out the loudness, change the container, such as from MKV to MP4, or cut the sponsors out of a YouTube video; each of these changes the file itself, and the old one goes to the Recycle Bin or the trash.
+
+  In a terminal, `arroxy result list` shows your files, and this makes a one-minute copy of one: `arroxy result trim <id> --section.range-from 0:30 --section.range-to 1:30`
+
+  <p>
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/readme/fileMenu-light.webp">
+    <img src="docs/readme/fileMenu-dark.webp" alt="A finished video's menu: Trim, Extract audio and Convert, and under Change this file, Loudness, Change container, Embed and SponsorBlock">
+  </picture>
+  </p>
+
+  <p>
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/readme/fileConvert-light.webp">
+    <img src="docs/readme/fileConvert-dark.webp" alt="Convert on a finished video: H.265 picked as the video codec, and a note that the copy goes beside the file, which stays as it is">
+  </picture>
+  </p>
+
 - Finished downloads can leave the list after 5 seconds; their files stay.
 
 </details>
@@ -417,6 +503,11 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
 
 - Connect like this computer, directly, or through a proxy (HTTP, HTTPS or SOCKS5).
 - 16 languages, following your system's unless you pick one; light, dark or like the system; text and controls at the size you like.
+
+  <p>
+  <img src="docs/readme/themes.webp" alt="Downloads in seven of the themes: Aurora in dark and in light, and six more, each half dark and half light">
+  </p>
+
 - Settings search, and a way to put back Arroxy's own settings on this device.
 - **Reset Arroxy** clears what you tick: your settings, your own profiles, your sign-ins or the downloads list. Downloaded files stay.
 - **A page of logs**: what failed, what Arroxy waited on and which tools it set up, so you can post a line of it as it is. It names sites, but no titles or links.
