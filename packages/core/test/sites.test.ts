@@ -8671,6 +8671,55 @@ it.effect(
 const youtubeSid = { name: "SID", value: "v", domain: ".youtube.com", path: "/" };
 
 it.effect(
+  "with a better file chosen, a YouTube Music list shares four signed-in checks for missing tracks between its walk and the downloads it adds",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* setup;
+      yield* h.push("youtube", [youtubeSid]);
+      h.signInSettings.use = "better";
+      const gone = { _tag: "gone" } as const;
+      const album = "https://music.youtube.com/playlist?list=OLAK5uy_album";
+      yield* h.probe("album", album, { walk: walkOf([]).walk });
+      const listing = yield* h.call;
+      const header: ListHeader = { link: album, kind: "album", newestFirst: false };
+      yield* (listing.report as ProbeReport).list(header);
+      yield* h.finish(listing, {
+        ok: {
+          _tag: "probed",
+          probed: { offer: { ...offerOf(album), list: header }, data: {} },
+          appliedAtSite: [],
+        },
+      });
+      for (const id of ["a", "b", "c", "d", "e"]) {
+        yield* TestClock.adjust("1 minute");
+        const link = id === "b" ? watchLink(id) : watchLink(id).replace("www.", "music.");
+        const walk = id === "a" || id === "c";
+        const probe = walk
+          ? h.probe("album", link, { on: id })
+          : h.probe(id, link, { fromList: "album" });
+        expect(yield* probe).toEqual({ _tag: "started" });
+        const first = yield* h.call;
+        expect(first.run.cookies).toBeUndefined();
+        yield* Deferred.fail(first.end, gone);
+        const next = yield* Effect.raceFirst(h.call, h.end);
+        if (id === "e") {
+          expect(next).toMatchObject({ e: gone });
+          continue;
+        }
+        expect(next).toMatchObject({ e: { _tag: "hold", hold: { code: "pacing" } } });
+        yield* TestClock.adjust("1 minute");
+        expect(yield* probe).toEqual({ _tag: "started" });
+        const retry = yield* h.call;
+        expect(retry.run.cookies).toBeDefined();
+        const opens = id === "a" || id === "b";
+        expect(
+          (yield* h.finish(retry, opens ? { ok: probed(link) } : { error: gone })).e,
+        ).toMatchObject(opens ? { _tag: "done" } : gone);
+      }
+    }),
+);
+
+it.effect(
   "a gone own probe is final after one anonymous attempt where the site has no sign-in, its sign-in is Off, its rule doesn't say private items look missing, the step is an entry probe, the task was added by a list, or the probe started signed in",
   () =>
     Effect.gen(function* () {
@@ -8686,6 +8735,7 @@ it.effect(
       yield* h.probe("off", watchLink("o"));
       expect(yield* h.finish(yield* h.call, gone)).toMatchObject({ e: { _tag: "gone" } });
       h.signInSettings.mode = "auto";
+      h.signInSettings.use = "better";
       // An entry probe, which a walk runs for each entry: a walk's private
       // entries never each spend the account.
       yield* TestClock.adjust("1 minute");

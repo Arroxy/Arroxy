@@ -5180,6 +5180,10 @@ export const makeSites = Effect.fn(function* (deps: {
   const listOf = (s: StepRef, fromList: string | undefined) =>
     s.on === undefined ? fromList : s.task;
   const listAccounts = makeListAccounts();
+  // An album can list ordinary YouTube watch links. Its walk and the tasks
+  // it adds share a fixed allowance, even when many tracks fail at once.
+  const albums = new Set<string>();
+  const musicChecks = new Map<string, number>();
   // The account of the list step `s` is an entry of (`listOf`), if of one.
   const listAccountOf = (
     s: StepRef,
@@ -7227,9 +7231,8 @@ export const makeSites = Effect.fn(function* (deps: {
     // `e` as a turn of a probe's ladder: a downloader's own answer, a
     // wall's reason, or what is gone where an account may still see it: the
     // site said it is private, or, signed out, its rule says a private item
-    // reads as gone.  That is for the task's own probe alone: a walk's
-    // entries, and the tasks it added, never each spend the account, so
-    // their gone is gone.
+    // reads as gone. Only a given link gets the full ladder. Missing
+    // tracks in a music list have a separate limit below.
     const goneAnswer = (g: Gone) =>
       !givenLink(step, signed.fromList)
         ? undefined
@@ -7883,7 +7886,41 @@ export const makeSites = Effect.fn(function* (deps: {
         return yield* ladderEnded(turns, who);
       });
     }
-    if (e._tag === "gone") return Effect.as(logged, { _tag: "gone" } as const);
+    if (e._tag === "gone")
+      return Effect.gen(function* () {
+        yield* logged;
+        const gone = { _tag: "gone" } as const;
+        const list = listOf(step, signed.fromList);
+        if (
+          list === undefined ||
+          site !== "youtube" ||
+          signed.ladder === undefined ||
+          who?.identity !== "anonymous" ||
+          who.switched ||
+          e.part !== undefined ||
+          e.private === true ||
+          signed.watching === true
+        )
+          return gone;
+        const track = parseYoutubeLink(trailOf(id).link);
+        if (
+          track?.page.page !== "video" ||
+          track.page.video === undefined ||
+          track.podcast ||
+          (!track.music && !albums.has(list)) ||
+          (yield* signIns.useOf(site)) !== "better" ||
+          (yield* signIns.credential(site))._tag !== "signed_in"
+        )
+          return gone;
+        // Reserve before yielding. A retry goes through the usual account pacing.
+        const used = musicChecks.get(list) ?? 0;
+        if (used >= 4) return gone;
+        musicChecks.set(list, used + 1);
+        return yield* signInMayHelp(undefined, {
+          why: "unknown",
+          tried: [{ engine, identity: "anonymous", answer: "gone" }],
+        });
+      });
     switch (e.class._tag) {
       // A name the tool couldn't resolve fails the step when the link's
       // host doesn't exist (`hostNames.ts`, asked of the link's origin);
@@ -10660,6 +10697,14 @@ export const makeSites = Effect.fn(function* (deps: {
             const route = yield* settings.routeTo(link).pipe(Effect.orDie);
             const known = recognize(link);
             const site = known._tag === "link" ? known.site : "";
+            if (
+              walk !== undefined &&
+              step.on === undefined &&
+              known._tag === "link" &&
+              known.site === "youtube" &&
+              known.list?.kind === "album"
+            )
+              albums.add(step.task);
             // The item the probe asks for, which a fresh offer may answer and
             // a running probe of it leads for: the one given, else none when it
             // walks the list of a link that names an item in one.
