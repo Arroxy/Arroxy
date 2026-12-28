@@ -679,6 +679,25 @@ The Windows installer, the Linux install script and the Homebrew cask add the `a
 
 Your agent can use Arroxy on Windows, macOS and Linux.
 
+<p>
+<kbd><img src="docs/readme/marks/ClaudeCode.svg" alt="" width="16" height="16"> Claude Code</kbd> &nbsp;
+<kbd><img src="docs/readme/marks/Claude.svg" alt="" width="16" height="16"> Claude Desktop</kbd> &nbsp;
+<kbd><img src="docs/readme/marks/Codex.svg" alt="" width="16" height="16"> Codex</kbd> &nbsp;
+<kbd><img src="docs/readme/marks/GeminiCli.svg" alt="" width="16" height="16"> Gemini CLI</kbd> &nbsp;
+<kbd><picture><source media="(prefers-color-scheme: light)" srcset="docs/readme/marks/GitHubCopilot-light.svg"><img src="docs/readme/marks/GitHubCopilot-dark.svg" alt="" width="16" height="16"></picture> GitHub Copilot</kbd> &nbsp;
+<kbd><img src="docs/readme/marks/VSCode.svg" alt="" width="16" height="16"> VS Code</kbd> &nbsp;
+<kbd><img src="docs/readme/marks/VSCodium.svg" alt="" width="16" height="16"> VSCodium</kbd> &nbsp;
+<kbd><picture><source media="(prefers-color-scheme: light)" srcset="docs/readme/marks/LMStudio-light.svg"><img src="docs/readme/marks/LMStudio-dark.svg" alt="" width="16" height="16"></picture> LM Studio</kbd> &nbsp;
+<kbd><picture><source media="(prefers-color-scheme: light)" srcset="docs/readme/marks/Grok-light.svg"><img src="docs/readme/marks/Grok-dark.svg" alt="" width="16" height="16"></picture> Grok Build</kbd> &nbsp;
+<kbd><img src="docs/readme/marks/Devin.svg" alt="" width="16" height="16"> Devin Desktop</kbd> &nbsp;
+<kbd><img src="docs/readme/marks/Zed.svg" alt="" width="16" height="16"> Zed</kbd> &nbsp;
+<kbd><picture><source media="(prefers-color-scheme: light)" srcset="docs/readme/marks/Cline-light.svg"><img src="docs/readme/marks/Cline-dark.svg" alt="" width="16" height="16"></picture> Cline</kbd> &nbsp;
+<kbd><picture><source media="(prefers-color-scheme: light)" srcset="docs/readme/marks/OpenCode-light.svg"><img src="docs/readme/marks/OpenCode-dark.svg" alt="" width="16" height="16"></picture> OpenCode</kbd> &nbsp;
+<kbd><picture><source media="(prefers-color-scheme: light)" srcset="docs/readme/marks/Goose-light.svg"><img src="docs/readme/marks/Goose-dark.svg" alt="" width="16" height="16"></picture> Goose</kbd> &nbsp;
+<kbd><img src="docs/readme/marks/Kiro.svg" alt="" width="16" height="16"> Kiro</kbd> &nbsp;
+<kbd>+ any app that speaks MCP</kbd>
+</p>
+
 - **Claude Code**, **Codex** or another coding agent: paste this line into it. It adds Arroxy by itself and tells you whether to restart it, or asks you to install or update Arroxy first.
 
   ```text
