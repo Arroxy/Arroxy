@@ -20,6 +20,7 @@
 
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, posix, sep } from "node:path";
+import { outOfReach } from "./short.ts";
 
 /** Where the screens test files are, from the checkout's root. */
 export const SCREENS_TESTS = "packages/renderer/test/screens";
@@ -61,12 +62,14 @@ export const SHARED_WINDOW_CODE: ReadonlyArray<string> = [
  * What `SHARED_WINDOW_CODE` holds that no screen shares: a screen folder,
  * which calls for the files that show it; the strings, which call for the
  * files that show `strings` and every screen, as a test that reads a word
- * changes with it; and the screens test files, which call for themselves.  A file right in `SCREENS_SRC`,
+ * changes with it; the scripts that take the README's pictures, which no
+ * screen uses; and the screens test files, which call for themselves.  A file right in `SCREENS_SRC`,
  * in no folder, is shared.
  */
 const NOT_SHARED: ReadonlyArray<(path: string) => boolean> = [
   (p) => screenFolderOf(p) !== undefined,
   (p) => p.startsWith("packages/renderer/src/locales/"),
+  outOfReach,
   (p) => p.startsWith(`${SCREENS_TESTS}/`) && p.endsWith(".test.ts"),
 ];
 

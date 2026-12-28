@@ -4,12 +4,36 @@
 //
 // The list is of what is allowed, so a file nobody thought about gets the
 // full suite, and so does a stack with one such file in it.  A file goes on
-// it only when no package holds it and no shipped code reads it, which
-// short.test.ts checks; a test that reads one is found by its text and runs
+// it only when no shipped package holds it and no other code reads or imports
+// it, which short.test.ts checks; a test that reads one is found by its text and runs
 // in the short check (join-tests.ts, `readersIn`).  LICENSE isn't here: every
 // package holds it.
 
-/** The files, and the folders ending in `/`, that the app can't read: documents and the README's pictures. */
+// What takes the README's and the site's pictures, run by hand.  Not the whole
+// folder: Vite's config reads its core.ts, and `pnpm dev` its catalog.
+const CAPTURE = [
+  "finished.ts",
+  "frame.ts",
+  "readme-all.ts",
+  "readme-banner.html",
+  "readme-channel.html",
+  "readme-hotkey.html",
+  "readme-pages.ts",
+  "readme-themes.ts",
+  "readme-ways.html",
+  "readme-ways.ts",
+  "readme-words.json",
+  "readme.ts",
+  "screens.ts",
+  "shots.ts",
+  "website.ts",
+  "window-frame.html",
+].map((f) => `packages/renderer/dev/${f}`);
+
+/**
+ * The files, and the folders ending in `/`, that the app can't read: documents,
+ * the README's pictures and the scripts that take them.
+ */
 export const OUT_OF_REACH: ReadonlyArray<string> = [
   "README.md",
   "ARCHITECTURE.md",
@@ -19,9 +43,11 @@ export const OUT_OF_REACH: ReadonlyArray<string> = [
   "GLOSSARY.md",
   "build/banners/",
   "docs/",
+  ...CAPTURE,
 ];
 
-const outOfReach = (path: string): boolean =>
+/** Whether `path` is one of `OUT_OF_REACH`, or in one of its folders. */
+export const outOfReach = (path: string): boolean =>
   OUT_OF_REACH.some((o) => (o.endsWith("/") ? path.startsWith(o) : path === o));
 
 /**

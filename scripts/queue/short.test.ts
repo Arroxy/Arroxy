@@ -1,8 +1,8 @@
 import { existsSync, globSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, posix } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
-import { OUT_OF_REACH, shortFor } from "./short.ts";
+import { OUT_OF_REACH, outOfReach, shortFor } from "./short.ts";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 
@@ -12,6 +12,9 @@ it("a stack gets the short check only when the app can read none of the files it
     short: false,
     why: "the full suite runs: the app may read packages/core/src/tasks.ts",
   });
+  // What takes the README's pictures, but not what Vite's config reads beside it.
+  expect(shortFor(["README.md", "packages/renderer/dev/readme.ts"]).short).toBe(true);
+  expect(shortFor(["packages/renderer/dev/core.ts"]).short).toBe(false);
   // A name that only begins like a listed one, and a package's own README.
   expect(shortFor(["README.md.ts"]).short).toBe(false);
   expect(shortFor(["packages/renderer/README.md"]).short).toBe(false);
@@ -42,4 +45,26 @@ it("no shipped code, package build, CI step or release script names a file the s
   });
   expect(named).toEqual([]);
   for (const o of OUT_OF_REACH) expect(existsSync(join(root, o)), o).toBe(true);
+});
+
+it("no code the short check doesn't let through imports a file it does", () => {
+  const code = globSync(["packages/**/*.{ts,tsx,mts,js,mjs,cjs}", "scripts/**/*.{ts,mjs}"], {
+    cwd: root,
+    exclude: (f) => /(?:^|[\\/])(?:node_modules|dist)$/.test(f),
+  })
+    .map((f) => f.replaceAll("\\", "/"))
+    // A test that reads such a file runs in the short check too (join-tests.ts, `readersIn`).
+    .filter((f) => !outOfReach(f) && !/\.test\.tsx?$/.test(f));
+  expect(code.length).toBeGreaterThan(500);
+  const importing = code.flatMap((f) =>
+    [
+      ...readFileSync(join(root, f), "utf8").matchAll(
+        /(?:\bfrom|\bimport|\bimport\(|\brequire\(|\bnew URL\()\s*["'](\.{1,2}\/[^"']+)["']/g,
+      ),
+    ]
+      .map(([, to]) => posix.join(posix.dirname(f), to!))
+      .filter((to) => outOfReach(to) || outOfReach(`${to}.ts`))
+      .map((to) => `${f}: ${to}`),
+  );
+  expect(importing).toEqual([]);
 });
