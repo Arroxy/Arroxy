@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="build/banners/en-5ca9d735cf.jpg" alt="Arroxy. Paste a link, or just browse. A pasted link to a video in a playlist, offering the video or the whole playlist, beside Explore on a channel's page" width="1200">
+<img src="build/banners/en-58241024ae.jpg" alt="Arroxy. Paste a link, or just browse. A pasted link with its Download button and the video's quality choices up to 8K, in front of Explore on a channel's page" width="1200">
 
 # Arroxy
 

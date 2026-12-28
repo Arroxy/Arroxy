@@ -2,7 +2,7 @@
 
 <div align="center">
 
-<img src="../../build/banners/es-7588f3ff40.jpg" alt="Arroxy. Pega un enlace o solo navega. Un enlace recién pegado, de un video que está en una lista de reproducción, con la opción de descargar el video o la lista completa; al lado, Explorar en la página de un canal" width="1200">
+<img src="../../build/banners/es-8a4f64aa95.jpg" alt="Arroxy. Pega un enlace o solo navega. Un enlace recién pegado, de un video que está en una lista de reproducción, con la opción de descargar el video o la lista completa; al lado, Explorar en la página de un canal" width="1200">
 
 # Arroxy
 

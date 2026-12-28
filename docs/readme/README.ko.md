@@ -2,7 +2,7 @@
 
 <div align="center">
 
-<img src="../../build/banners/ko-a284cad3dc.jpg" alt="Arroxy. 링크를 붙여 넣거나 그냥 둘러보세요. 재생목록에 있는 동영상의 링크를 붙여 넣자 동영상만 받을지 재생목록 전체를 받을지 고르는 화면과, 채널 페이지를 연 ‘탐색’" width="1200">
+<img src="../../build/banners/ko-f3e879fb1c.jpg" alt="Arroxy. 링크를 붙여 넣거나 그냥 둘러보세요. 재생목록에 있는 동영상의 링크를 붙여 넣자 동영상만 받을지 재생목록 전체를 받을지 고르는 화면과, 채널 페이지를 연 ‘탐색’" width="1200">
 
 # Arroxy
 

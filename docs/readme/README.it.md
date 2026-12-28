@@ -2,7 +2,7 @@
 
 <div align="center">
 
-<img src="../../build/banners/it-4b66140380.jpg" alt="Arroxy. Incolla un link, oppure naviga. Un link incollato a un video di una playlist, con la scelta tra il video e tutta la playlist, accanto a Esplora aperto sulla pagina di un canale" width="1200">
+<img src="../../build/banners/it-2804f63546.jpg" alt="Arroxy. Incolla un link, oppure naviga. Un link incollato a un video di una playlist, con la scelta tra il video e tutta la playlist, accanto a Esplora aperto sulla pagina di un canale" width="1200">
 
 # Arroxy
 

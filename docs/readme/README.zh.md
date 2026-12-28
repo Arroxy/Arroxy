@@ -2,7 +2,7 @@
 
 <div align="center">
 
-<img src="../../build/banners/zh-Hans-87bbd1f106.jpg" alt="Arroxy。粘贴链接，或直接浏览。图中粘贴的链接指向播放列表中的一个视频，可以选择下载这个视频或整个播放列表；旁边是“探索”，打开着一个频道的页面" width="1200">
+<img src="../../build/banners/zh-Hans-1dc31bbce5.jpg" alt="Arroxy。粘贴链接，或直接浏览。图中粘贴的链接指向播放列表中的一个视频，可以选择下载这个视频或整个播放列表；旁边是“探索”，打开着一个频道的页面" width="1200">
 
 # Arroxy
 

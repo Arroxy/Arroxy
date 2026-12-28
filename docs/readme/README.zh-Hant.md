@@ -2,7 +2,7 @@
 
 <div align="center">
 
-<img src="../../build/banners/zh-Hant-41b0807d2d.jpg" alt="Arroxy。貼上連結，或直接瀏覽。圖中貼上的連結是播放清單裡的一部影片，可選擇下載這部影片或整份播放清單；旁邊是「探索」，正開著一個頻道的頁面" width="1200">
+<img src="../../build/banners/zh-Hant-994c49d1c2.jpg" alt="Arroxy。貼上連結，或直接瀏覽。圖中貼上的連結是播放清單裡的一部影片，可選擇下載這部影片或整份播放清單；旁邊是「探索」，正開著一個頻道的頁面" width="1200">
 
 # Arroxy
 

@@ -2,7 +2,7 @@
 
 <div align="center">
 
-<img src="../../build/banners/tr-4393d0751a.jpg" alt="Arroxy. Bağlantı yapıştırın ya da gezinin. Oynatma listesindeki bir videonun yapıştırılmış bağlantısı, video ile listenin tamamı arasında seçim, yanında da bir kanalın sayfasında Keşfet" width="1200">
+<img src="../../build/banners/tr-21439a0ec9.jpg" alt="Arroxy. Bağlantı yapıştırın ya da gezinin. Oynatma listesindeki bir videonun yapıştırılmış bağlantısı, video ile listenin tamamı arasında seçim, yanında da bir kanalın sayfasında Keşfet" width="1200">
 
 # Arroxy
 

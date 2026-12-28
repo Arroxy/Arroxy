@@ -2,7 +2,7 @@
 
 <div align="center">
 
-<img src="../../build/banners/pl-c22a7de874.jpg" alt="Arroxy. Wklej link albo przeglądaj. Wklejony link do filmu z playlisty, z wyborem między filmem a całą playlistą, a obok „Odkrywaj” na stronie kanału" width="1200">
+<img src="../../build/banners/pl-251b912ac2.jpg" alt="Arroxy. Wklej link albo przeglądaj. Wklejony link do filmu z playlisty, z wyborem między filmem a całą playlistą, a obok „Odkrywaj” na stronie kanału" width="1200">
 
 # Arroxy
 

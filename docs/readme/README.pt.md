@@ -2,7 +2,7 @@
 
 <div align="center">
 
-<img src="../../build/banners/pt-BR-1a561e29af.jpg" alt="Arroxy. Cole um link ou só navegue. Um link recém-colado, de um vídeo que está em uma playlist, com a opção de baixar o vídeo ou a playlist inteira; ao lado, a tela Explorar na página de um canal" width="1200">
+<img src="../../build/banners/pt-BR-24780a30ee.jpg" alt="Arroxy. Cole um link ou só navegue. Um link recém-colado, de um vídeo que está em uma playlist, com a opção de baixar o vídeo ou a playlist inteira; ao lado, a tela Explorar na página de um canal" width="1200">
 
 # Arroxy
 

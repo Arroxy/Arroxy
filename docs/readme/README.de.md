@@ -2,7 +2,7 @@
 
 <div align="center">
 
-<img src="../../build/banners/de-45a998bfc7.jpg" alt="Arroxy. Link einfügen oder stöbern. Ein eingefügter Link zu einem Video aus einer Playlist, mit der Wahl zwischen dem Video und der ganzen Playlist, daneben „Erkunden“ auf der Seite eines Kanals" width="1200">
+<img src="../../build/banners/de-75855fa1b2.jpg" alt="Arroxy. Link einfügen oder stöbern. Ein eingefügter Link zu einem Video aus einer Playlist, mit der Wahl zwischen dem Video und der ganzen Playlist, daneben „Erkunden“ auf der Seite eines Kanals" width="1200">
 
 # Arroxy
 

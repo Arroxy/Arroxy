@@ -2,7 +2,7 @@
 
 <div align="center">
 
-<img src="../../build/banners/nl-e1088712f2.jpg" alt="Arroxy. Plak een link of kijk rond. Een geplakte link naar een video uit een afspeellijst, met de keuze tussen de video en de hele afspeellijst, naast Verkennen op de pagina van een kanaal" width="1200">
+<img src="../../build/banners/nl-15fa39b881.jpg" alt="Arroxy. Plak een link of kijk rond. Een geplakte link naar een video uit een afspeellijst, met de keuze tussen de video en de hele afspeellijst, naast Verkennen op de pagina van een kanaal" width="1200">
 
 # Arroxy
 
