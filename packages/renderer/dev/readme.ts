@@ -127,6 +127,10 @@ const converting = async (p: Page) => {
   return over(await rowNamed("Video codec"), await rowNamed(convert), speed);
 };
 
+// The windows of the features' table, all of one shape (fileConvert's), so its
+// rows are of one height; the wider ones where a window is meant to be wide.
+const inTable = (width: number): Size => ({ width, height: Math.round((width * 560) / 766) });
+
 /** Each shot by its file's name. */
 const shots: Record<string, Shot> = {
   // Downloads with its sidebar open, tall enough for some of the finished
@@ -342,6 +346,38 @@ const shots: Record<string, Shot> = {
   },
   // Wide enough for the links beside its choices in every language.
   editor: { size: { width: 980, height: 740 }, to: profileEditor },
+  // The features' table: whole windows, nothing dimmed, since they are drawn small.
+  tableList: {
+    alone: true,
+    sidebar: true,
+    size: inTable(BESIDE_SIZE.width),
+    to: async (p) => {
+      await profilePerLesson(p);
+    },
+  },
+  tableQuality: {
+    scenario: "readme-asks",
+    size: inTable(766),
+    to: async (p) => {
+      const lights = await askedAt(p, readmeAsked.quality.title, "Picture");
+      return async () => {
+        await lights();
+      };
+    },
+  },
+  tableExplore: { size: inTable(EXPLORE_WIDTH), to: exploreBesideDownloads },
+  tablePart: {
+    scenario: "readme-asks",
+    alone: true,
+    size: inTable(766),
+    to: async (p) => {
+      const lights = await chaptersPicked(p);
+      return async () => {
+        await lights();
+      };
+    },
+  },
+  tableProfiles: { size: inTable(980), to: profileEditor },
   quality: {
     scenario: "readme-asks",
     size: { width: 766, height: 706 },
