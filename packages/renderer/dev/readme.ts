@@ -99,6 +99,10 @@ const banners = path.join(checkout, "build", "banners");
 // at this width the README shows the window at nearly its own size.
 const windowSize = { width: 766, height: 740 };
 
+// Wide enough for a question beside Downloads and the open sidebar, for the
+// pictures that show how the whole window is laid out.
+const wide = { width: 1440, height: 860 };
+
 // The app's narrowest window: the card's front window, and the shortcut
 // picture's row, so it fits beside the keys.
 const narrow = { width: 640, height: 700 };
@@ -124,8 +128,8 @@ const converting = async (p: Page) => {
 
 /** Each shot by its file's name. */
 const shots: Record<string, Shot> = {
-  // The README's one picture of the whole app, its sidebar open, tall enough
-  // for some of the finished downloads.
+  // Downloads with its sidebar open, tall enough for some of the finished
+  // downloads.
   downloads: {
     sidebar: true,
     size: { width: 936, height: 800 },
@@ -190,23 +194,19 @@ const shots: Record<string, Shot> = {
       return picker;
     },
   },
-  // Several links: a few links on one site, looked up.
-  several: {
+  // One pasted link, looked up: its Download, its choices beside it, and the
+  // downloads under way and finished below.
+  paste: {
     alone: true,
+    sidebar: true,
+    size: wide,
     to: async (p) => {
-      await p.getByRole("button", { name: "Several links", exact: true }).click();
-      const links = ["r-coast1", "r-coast2", "r-coast3", "r-coast4"].map(
-        (id) => `https://${readme.host}/item/${id}`,
-      );
-      await p
-        .getByRole("textbox", { name: "Links, or any text with links in it" })
-        .fill(links.join("\n"));
-      await p.getByRole("button", { name: /^Look up/ }).click();
-      const pasted = p.getByRole("list", { name: "Pasted links" });
-      await pasted.getByRole("listitem").filter({ hasText: "Tide pools at noon" }).waitFor();
-      // Off Look up, whose place Download takes, so no hint covers the pane.
+      const box = p.getByLabel("Links to download, or words to search for", { exact: true });
+      await box.fill(`https://${readme.host}/item/${readmeAsked.quality.id}`);
+      await box.press("Enter");
+      // The choices are in once Download says what it gets.
+      await p.getByText(/sound track.* · [\d.]+ [MG]B$/).waitFor();
       await pointAway(p);
-      return over(await held(pasted));
     },
   },
   // The download shortcut's running row of Downloads, cut from a narrow
@@ -338,7 +338,14 @@ const shots: Record<string, Shot> = {
   agents: { size: AGENTS_SIZE, to: agentsScreen },
   // With Downloads in its panel beside the page.
   explore: { size: { width: EXPLORE_WIDTH, height: 740 }, to: exploreBesideDownloads },
-  perItem: { to: profilePerLesson },
+  perItem: {
+    alone: true,
+    sidebar: true,
+    size: wide,
+    to: async (p) => {
+      await profilePerLesson(p);
+    },
+  },
   // Wide enough for the links beside its choices in every language.
   editor: { size: { width: 980, height: 740 }, to: profileEditor },
   quality: {
