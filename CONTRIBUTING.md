@@ -111,7 +111,7 @@ A playlist, a channel or Downloads can hold thousands of entries. Whatever lists
 
 # Docs
 
-- Most code changes need no doc change. Before adding a paragraph, ask what the next person to change the code would get wrong without it. No feature lists, file catalogs or PR summaries. The one exception is README's "What's coming" section: users see what is planned there as in the app's Coming group, and `packages/renderer/src/view/coming.ts` is the one list both are written from, which a test holds the section to.
+- Most code changes need no doc change. Before adding a paragraph, ask what the next person to change the code would get wrong without it. No feature lists, file catalogs or PR summaries.
 - When a documented decision changes, rewrite or remove the text. Don't append a second account. An ADR is the exception: a new one supersedes it.
 - Don't commit plans, research notes or scratch files. A merged PR is the implementation record.
 - Nothing in the repo points to what its readers can't open, such as a private decision or an item number: state the reason in words, or cite an ADR by its path or `ARCHITECTURE.md` by its section. `pnpm refs-check` refuses new ones.

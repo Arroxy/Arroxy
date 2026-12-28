@@ -57,7 +57,6 @@ Arroxy size zaman kazandırıyorsa bir ⭐ başkalarının da onu bulmasına yar
 - [📥 Yükleme](#install)
 - [🚀 Kullanım](#use)
 - [🤖 Yapay zekâ ajanınızdan isteyin](#agent)
-- [🗺 Sırada ne var?](#coming)
 - [🔒 Gizlilik](#privacy)
 - [💬 Yardım ve geri bildirim](#help)
 - [🤝 Katkıda bulunma](#contributing)
@@ -640,44 +639,6 @@ Flatpak ile (ajanınız kullanmadan önce Arroxy'yi açın):
 </details>
 
 <sub>En üstteki görselde yer alan filmler: <a href="https://video.blender.org/videos/watch/1ba07bbb-1456-4293-99a6-833fa450eda0">Singularity © Blender Studio, CC BY-SA</a> · <a href="https://video.blender.org/videos/watch/3d95fb3d-c866-42c8-9db1-fe82f48ccb95">Spring © Blender Foundation, CC BY</a> · <a href="https://video.blender.org/videos/watch/f507dfdc-e73e-45a4-9778-d758cbe1ce96">Cosmos Laundromat © Blender Foundation, CC BY</a></sub>
-
-## <a id="coming"></a>🗺 Sırada ne var?
-
-Arroxy'nin planları (büyük olasılıkla gelecekleri sırayla) ve oy verebileceğiniz birkaç fikir. Aynı liste uygulamanın kenar çubuğunda, Yaklaşanlar altında da var.
-
-### Yakında
-
-- **Kitaplık**: İndirdiğiniz her şey tek bir yerde
-
-### Planlananlar
-
-- **Abonelikler**: Bir kanalı veya oynatma listesini takip edin, yeni videolar size gelsin
-- **Canlı**: Canlı yayın kaydedin
-- **Uzaktan erişim**: Arroxy'yi telefonunuzdan veya başka bir bilgisayardan kullanın
-- **Kendi sunucunuzda**: Arroxy'yi bir NAS'ta veya ev sunucusunda çalıştırın
-- **Tarayıcı uzantısı**: Bulunduğunuz sayfayı Arroxy'ye gönderin
-- **Arama**: YouTube, YouTube Music ve diğer sitelerde arama yapın
-
-### Daha sonra
-
-Henüz tarih yok. Son altısı için henüz karar verilmedi: uygulamada vereceğiniz oy yardımcı olur.
-
-- **Stüdyo**: GIF yapın, kenarları kırpın, altyazıları görüntüye işleyin
-- **Otomasyonlar**: Bir indirmenin ardından bir işlem yapın
-- **Eklentiler**: Arroxy'nin yapabileceklerini genişletin
-- **Vokal ayırma**: Bir şarkıyı vokal ve müzik olarak ayırın
-- **Şarkı tanıma**: Hangi şarkı olduğunu öğrenin
-- **Özetler**: Bir videonun ne anlattığını izlemeden önce öğrenin
-- **Müzik servisleri**: Spotify oynatma listelerinizdeki şarkıları YouTube'dan indirin
-- **Kendi temalarınız**: Kendi temanızı oluşturun veya dosyadan bir tema ekleyin
-- **Torrentler**: Magnet bağlantılarından ve torrent dosyalarından indirin
-- **Bulut depolama**: Kendi bulut depolama alanlarınızdan indirin
-- **Altyazı düzenleyici**: Bir indirmenin altyazılarını düzeltin veya çevirin
-- **Video bilgileri**: Bir videonun açıklamasını ve yorumlarını video olmadan kaydedin
-- **Yazarak düzenleme**: Bir videoyla ne yapılacağını kendi sözlerinizle söyleyin
-- **Telegram**: Arroxy'yi Telegram'dan yönetin
-- **Dosya siteleri**: İnsanların bağlantıyla dosya paylaştığı sitelerden indirin
-- **Usenet**: Kendi hesabınızla Usenet'ten indirin
 
 ## <a id="privacy"></a>🔒 Gizlilik
 

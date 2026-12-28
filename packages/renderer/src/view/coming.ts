@@ -1,8 +1,7 @@
 // What is coming to Arroxy: the one list behind the sidebar's "Coming" group,
-// its icon rail menu, each entry's preview page and README's "What's coming"
-// section, which a test holds to this list. An entry's words are the catalog's
-// `coming.<id>.*` (its name, what it does and two points); a stage says how
-// near it is, never a date.
+// its icon rail menu and each entry's preview page. An entry's words are the
+// catalog's `coming.<id>.*` (its name, what it does and two points); a stage
+// says how near it is, never a date.
 import {
   AudioLines,
   Blocks,

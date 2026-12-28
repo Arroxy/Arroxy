@@ -57,7 +57,6 @@
 - [📥 安裝](#install)
 - [🚀 使用方式](#use)
 - [🤖 交給您的 AI 代理程式](#agent)
-- [🗺 即將推出](#coming)
 - [🔒 隱私權](#privacy)
 - [💬 說明與意見回饋](#help)
 - [🤝 參與貢獻](#contributing)
@@ -640,44 +639,6 @@ Arroxy 不必一直開著：收到代理程式的第一個請求就會啟動，�
 </details>
 
 <sub>頁面頂端圖片中的影片： <a href="https://video.blender.org/videos/watch/1ba07bbb-1456-4293-99a6-833fa450eda0">Singularity © Blender Studio, CC BY-SA</a> · <a href="https://video.blender.org/videos/watch/3d95fb3d-c866-42c8-9db1-fe82f48ccb95">Spring © Blender Foundation, CC BY</a> · <a href="https://video.blender.org/videos/watch/f507dfdc-e73e-45a4-9778-d758cbe1ce96">Cosmos Laundromat © Blender Foundation, CC BY</a></sub>
-
-## <a id="coming"></a>🗺 即將推出
-
-Arroxy 規劃中的功能，大致依推出的先後排列，另有幾個您可以投票支持的構想。應用程式側邊欄的「即將推出」也有同一份清單。
-
-### 近期
-
-- **媒體櫃**: 您下載過的所有內容，集中在一處
-
-### 已規劃
-
-- **訂閱**: 追蹤頻道或播放清單，取得最新內容
-- **直播**: 錄製直播
-- **遠端存取**: 在手機或其他電腦上使用 Arroxy
-- **自行架設**: 在 NAS 或家用伺服器上執行 Arroxy
-- **瀏覽器擴充功能**: 將您正在瀏覽的頁面傳送到 Arroxy
-- **線上搜尋**: 在 YouTube、YouTube Music 等網站上尋找影片和音樂
-
-### 日後
-
-目前還沒有確切日期。最後六項是否開發尚未決定，在應用程式中投票會有幫助。
-
-- **工作室**: 製作 GIF、裁切畫面、燒錄字幕
-- **自動化**: 在下載後執行動作
-- **外掛程式**: 擴充 Arroxy 的功能
-- **人聲分離**: 將歌曲分離為人聲和音樂
-- **歌曲辨識**: 找出這是哪首歌
-- **影片摘要**: 觀看之前，先了解影片在說什麼
-- **音樂服務**: 從 YouTube 取得您 Spotify 播放清單中的歌曲
-- **自訂佈景主題**: 製作自己的佈景主題，或從檔案新增
-- **BT 下載**: 透過磁力連結和種子檔案下載
-- **雲端空間**: 從您自己的雲端空間下載
-- **字幕編輯器**: 修正或翻譯下載的字幕
-- **影片資訊**: 只儲存影片的說明和留言，不儲存影片
-- **用文字編輯**: 用自己的話說出要對影片做什麼
-- **Telegram**: 從 Telegram 控制 Arroxy
-- **檔案分享網站**: 從以連結分享檔案的網站下載
-- **Usenet**: 用您自己的帳戶從 Usenet 下載
 
 ## <a id="privacy"></a>🔒 隱私權
 

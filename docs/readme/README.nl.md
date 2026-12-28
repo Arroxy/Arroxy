@@ -57,7 +57,6 @@ Video's, muziek en meer, van elke site in de lijsten van [yt-dlp](https://github
 - [📥 Installeren](#install)
 - [🚀 Gebruiken](#use)
 - [🤖 Vraag het je AI-agent](#agent)
-- [🗺 Op komst](#coming)
 - [🔒 Privacy](#privacy)
 - [💬 Hulp en feedback](#help)
 - [🤝 Bijdragen](#contributing)
@@ -640,44 +639,6 @@ Met de `tar.gz`, na de eerste start:
 </details>
 
 <sub>Films in de afbeelding bovenaan: <a href="https://video.blender.org/videos/watch/1ba07bbb-1456-4293-99a6-833fa450eda0">Singularity © Blender Studio, CC BY-SA</a> · <a href="https://video.blender.org/videos/watch/3d95fb3d-c866-42c8-9db1-fe82f48ccb95">Spring © Blender Foundation, CC BY</a> · <a href="https://video.blender.org/videos/watch/f507dfdc-e73e-45a4-9778-d758cbe1ce96">Cosmos Laundromat © Blender Foundation, CC BY</a></sub>
-
-## <a id="coming"></a>🗺 Op komst
-
-Wat er voor Arroxy gepland staat, in de volgorde waarin het er waarschijnlijk komt, en een paar ideeën waarop je kunt stemmen. Dezelfde lijst staat in de zijbalk van de app, onder Op komst.
-
-### Binnenkort
-
-- **Bibliotheek**: Alles wat je hebt gedownload, op één plek
-
-### Gepland
-
-- **Abonnementen**: Volg een kanaal of afspeellijst en ontvang de nieuwste video's
-- **Live**: Een livestream opnemen
-- **Externe toegang**: Gebruik Arroxy vanaf je telefoon of een andere computer
-- **Zelf hosten**: Draai Arroxy op een NAS of een thuisserver
-- **Browserextensie**: Stuur de pagina waarop je bent naar Arroxy
-- **Online zoeken**: Doorzoek YouTube, YouTube Music en meer
-
-### Later
-
-Er zijn nog geen datums bekend. Over de laatste zes is nog niets besloten: stemmen in de app helpt.
-
-- **Studio**: Gifs maken, beeld bijsnijden en ondertiteling inbranden
-- **Automatiseringen**: Iets doen na een download
-- **Plug-ins**: Geef Arroxy meer mogelijkheden
-- **Stemscheiding**: Splits een nummer in stem en muziek
-- **Nummerherkenning**: Ontdek welk nummer het is
-- **Samenvattingen**: Ontdek waar een video over gaat voordat je hem bekijkt
-- **Muziekdiensten**: Download de nummers van je Spotify-afspeellijsten vanaf YouTube
-- **Je eigen thema's**: Maak zelf een thema of voeg er een toe vanuit een bestand
-- **Torrents**: Download via magnetlinks en torrentbestanden
-- **Cloudopslag**: Download uit je eigen cloudopslag
-- **Ondertiteleditor**: Verbeter de ondertiteling van een download of vertaal die
-- **Info over een video**: Bewaar de beschrijving en reacties van een video zonder de video
-- **Bewerken met woorden**: Zeg in je eigen woorden wat er met een video moet gebeuren
-- **Telegram**: Bedien Arroxy vanuit Telegram
-- **Filehosters**: Download van sites waar mensen bestanden delen via een link
-- **Usenet**: Download van Usenet met je eigen account
 
 ## <a id="privacy"></a>🔒 Privacy
 

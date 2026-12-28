@@ -57,7 +57,6 @@ Filmy, muzyka i nie tylko, z każdej witryny z list [yt-dlp](https://github.com/
 - [📥 Instalacja](#install)
 - [🚀 Jak używać](#use)
 - [🤖 Poproś agenta AI](#agent)
-- [🗺 Co dalej](#coming)
 - [🔒 Prywatność](#privacy)
 - [💬 Pomoc i opinie](#help)
 - [🤝 Współtworzenie](#contributing)
@@ -640,44 +639,6 @@ Dla wersji `tar.gz`, po jej pierwszym uruchomieniu:
 </details>
 
 <sub>Filmy wymienione na grafice u góry strony: <a href="https://video.blender.org/videos/watch/1ba07bbb-1456-4293-99a6-833fa450eda0">Singularity © Blender Studio, CC BY-SA</a> · <a href="https://video.blender.org/videos/watch/3d95fb3d-c866-42c8-9db1-fe82f48ccb95">Spring © Blender Foundation, CC BY</a> · <a href="https://video.blender.org/videos/watch/f507dfdc-e73e-45a4-9778-d758cbe1ce96">Cosmos Laundromat © Blender Foundation, CC BY</a></sub>
-
-## <a id="coming"></a>🗺 Co dalej
-
-Plany Arroxy, w kolejności, w jakiej prawdopodobnie się pojawią, oraz kilka pomysłów, na które możesz zagłosować. Tę samą listę znajdziesz na pasku bocznym aplikacji, pod „Nadchodzące”.
-
-### Niedługo
-
-- **Biblioteka**: Wszystkie Twoje pobrane pliki w jednym miejscu
-
-### Zaplanowane
-
-- **Subskrypcje**: Obserwuj kanał lub playlistę i dostawaj nowości
-- **Na żywo**: Nagraj transmisję na żywo
-- **Dostęp zdalny**: Korzystaj z Arroxy na telefonie lub innym komputerze
-- **Własny serwer**: Uruchom Arroxy na serwerze NAS lub serwerze domowym
-- **Rozszerzenie**: Wyślij otwartą stronę do Arroxy
-- **Wyszukiwanie**: Szukaj w YouTube, YouTube Music i innych witrynach
-
-### Później
-
-Na razie bez dat. W sprawie sześciu ostatnich pozycji decyzja jeszcze nie zapadła: Twój głos w aplikacji pomoże ją podjąć.
-
-- **Studio**: Twórz GIF-y, kadruj i wtapiaj napisy w obraz
-- **Automatyzacje**: Zrób coś po zakończeniu pobierania
-- **Wtyczki**: Rozszerz możliwości Arroxy
-- **Oddzielanie wokalu**: Rozdziel piosenkę na głos i muzykę
-- **Rozpoznawanie muzyki**: Sprawdź, co to za piosenka
-- **Streszczenia**: Dowiedz się, o czym jest film, zanim go obejrzysz
-- **Serwisy muzyczne**: Pobieraj z YouTube utwory ze swoich playlist Spotify
-- **Własne motywy**: Stwórz swój motyw lub dodaj inny z pliku
-- **Torrenty**: Pobieraj z linków magnet i plików torrent
-- **Dyski w chmurze**: Pobieraj z własnych dysków w chmurze
-- **Edytor napisów**: Popraw napisy pobranego filmu lub je przetłumacz
-- **Informacje o filmie**: Zapisz opis i komentarze filmu bez samego filmu
-- **Edycja słowami**: Powiedz własnymi słowami, co zrobić z filmem
-- **Telegram**: Steruj Arroxy przez Telegram
-- **Hostingi plików**: Pobieraj z witryn, na których ludzie udostępniają pliki przez link
-- **Usenet**: Pobieraj z sieci Usenet za pomocą własnego konta
 
 ## <a id="privacy"></a>🔒 Prywatność
 

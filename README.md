@@ -56,7 +56,6 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
 - [📥 Install](#install)
 - [🚀 Use it](#use)
 - [🤖 Ask your AI agent](#agent)
-- [🗺 What's coming](#coming)
 - [🔒 Privacy](#privacy)
 - [💬 Help and feedback](#help)
 - [🤝 Contributing](#contributing)
@@ -813,44 +812,6 @@ With the `tar.gz`, after its first start:
 </details>
 
 <sub>Films in the picture at the top: <a href="https://video.blender.org/videos/watch/1ba07bbb-1456-4293-99a6-833fa450eda0">Singularity © Blender Studio, CC BY-SA</a> · <a href="https://video.blender.org/videos/watch/3d95fb3d-c866-42c8-9db1-fe82f48ccb95">Spring © Blender Foundation, CC BY</a> · <a href="https://video.blender.org/videos/watch/f507dfdc-e73e-45a4-9778-d758cbe1ce96">Cosmos Laundromat © Blender Foundation, CC BY</a></sub>
-
-## <a id="coming"></a>🗺 What's coming
-
-What Arroxy plans, in the order it is likely to arrive, and a few ideas you can vote for. The same list is in the app's sidebar, under Coming soon.
-
-### Soon
-
-- **Library**: Everything you've downloaded, in one place
-
-### Planned
-
-- **Subscriptions**: Follow a channel or playlist and get what's new
-- **Live**: Record a live stream
-- **Remote access**: Use Arroxy from your phone or another computer
-- **Self-hosting**: Run Arroxy on a NAS or a home server
-- **Browser extension**: Send the page you're on to Arroxy
-- **Search**: Search YouTube, YouTube Music and more
-
-### Later
-
-No dates yet. The last six aren't decided yet: a vote in the app helps.
-
-- **Studio**: Make GIFs, crop and burn in subtitles
-- **Automations**: Do something after a download
-- **Plugins**: Add what Arroxy can do
-- **Vocal separation**: Split a song into voice and music
-- **Song identification**: Find out what song it is
-- **Summaries**: Know what a video says before you watch it
-- **Music services**: Get your Spotify playlists from YouTube
-- **Your own themes**: Make your own, or add one from a file
-- **Torrents**: Download from magnet links and torrent files
-- **Cloud drives**: Download from your own cloud drives
-- **Subtitle editor**: Fix a download's subtitles, or translate them
-- **Video details**: Save a video's description and comments without the video
-- **Edit by asking**: Say in your own words what to do with a video
-- **Telegram**: Control Arroxy from Telegram
-- **File hosting sites**: Download from sites where people share files by link
-- **Usenet**: Download from Usenet with your own account
 
 ## <a id="privacy"></a>🔒 Privacy
 

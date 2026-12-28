@@ -57,7 +57,6 @@ Videos, Musik und mehr von jeder Website, die [yt-dlp](https://github.com/yt-dlp
 - [📥 Installieren](#install)
 - [🚀 Verwenden](#use)
 - [🤖 KI-Agenten beauftragen](#agent)
-- [🗺 Ausblick](#coming)
 - [🔒 Datenschutz](#privacy)
 - [💬 Hilfe und Feedback](#help)
 - [🤝 Mitwirken](#contributing)
@@ -640,44 +639,6 @@ Mit dem `tar.gz`, nach dem ersten Start:
 </details>
 
 <sub>Filme im Bild ganz oben: <a href="https://video.blender.org/videos/watch/1ba07bbb-1456-4293-99a6-833fa450eda0">Singularity © Blender Studio, CC BY-SA</a> · <a href="https://video.blender.org/videos/watch/3d95fb3d-c866-42c8-9db1-fe82f48ccb95">Spring © Blender Foundation, CC BY</a> · <a href="https://video.blender.org/videos/watch/f507dfdc-e73e-45a4-9778-d758cbe1ce96">Cosmos Laundromat © Blender Foundation, CC BY</a></sub>
-
-## <a id="coming"></a>🗺 Ausblick
-
-Was für Arroxy geplant ist, in der voraussichtlichen Reihenfolge, und einige Ideen, für die Sie stimmen können. Dieselbe Liste finden Sie in der Seitenleiste der App unter „Ausblick“.
-
-### Bald
-
-- **Bibliothek**: Alles, was Sie heruntergeladen haben, an einem Ort
-
-### Geplant
-
-- **Abonnements**: Folgen Sie einem Kanal oder einer Playlist und erhalten Sie alles Neue
-- **Live**: Einen Livestream aufnehmen
-- **Fernzugriff**: Arroxy von Ihrem Smartphone oder einem anderen Computer aus nutzen
-- **Self-Hosting**: Arroxy auf einem NAS oder Heimserver betreiben
-- **Browsererweiterung**: Die geöffnete Seite an Arroxy senden
-- **Online-Suche**: YouTube, YouTube Music und weitere Websites durchsuchen
-
-### Später
-
-Termine gibt es noch keine. Über die letzten sechs Punkte ist noch nicht entschieden: Eine Stimme in der App hilft bei der Entscheidung.
-
-- **Studio**: GIFs erstellen, das Bild zuschneiden und Untertitel einbrennen
-- **Automatisierungen**: Nach einem Download etwas ausführen
-- **Plugins**: Arroxy um neue Fähigkeiten erweitern
-- **Gesangstrennung**: Einen Song in Gesang und Musik aufteilen
-- **Songerkennung**: Herausfinden, welcher Song das ist
-- **Zusammenfassungen**: Schon vor dem Ansehen wissen, worum es in einem Video geht
-- **Musikdienste**: Die Songs Ihrer Spotify-Playlists von YouTube herunterladen
-- **Eigene Designs**: Ein Design selbst erstellen oder eines aus einer Datei hinzufügen
-- **Torrents**: Über Magnet-Links und Torrent-Dateien herunterladen
-- **Cloud-Speicher**: Aus Ihrem eigenen Cloud-Speicher herunterladen
-- **Untertitel-Editor**: Untertitel eines Downloads korrigieren oder übersetzen
-- **Videodetails**: Beschreibung und Kommentare eines Videos ohne das Video speichern
-- **Einfach sagen**: Sagen Sie in eigenen Worten, was mit einem Video geschehen soll
-- **Telegram**: Arroxy über Telegram steuern
-- **Filehoster**: Von Websites herunterladen, auf denen Dateien per Link geteilt werden
-- **Usenet**: Mit Ihrem eigenen Konto aus dem Usenet herunterladen
 
 ## <a id="privacy"></a>🔒 Datenschutz
 

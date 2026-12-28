@@ -57,7 +57,6 @@ Vídeos, música e mais, de todos os sites das listas do [yt-dlp](https://github
 - [📥 Instalação](#install)
 - [🚀 Como usar](#use)
 - [🤖 Peça ao seu agente de IA](#agent)
-- [🗺 O que vem por aí](#coming)
 - [🔒 Privacidade](#privacy)
 - [💬 Ajuda e feedback](#help)
 - [🤝 Como contribuir](#contributing)
@@ -640,44 +639,6 @@ Com o `tar.gz`, depois de iniciá-lo pela primeira vez:
 </details>
 
 <sub>Filmes na imagem do topo: <a href="https://video.blender.org/videos/watch/1ba07bbb-1456-4293-99a6-833fa450eda0">Singularity © Blender Studio, CC BY-SA</a> · <a href="https://video.blender.org/videos/watch/3d95fb3d-c866-42c8-9db1-fe82f48ccb95">Spring © Blender Foundation, CC BY</a> · <a href="https://video.blender.org/videos/watch/f507dfdc-e73e-45a4-9778-d758cbe1ce96">Cosmos Laundromat © Blender Foundation, CC BY</a></sub>
-
-## <a id="coming"></a>🗺 O que vem por aí
-
-O que o Arroxy planeja, na ordem em que deve chegar, e algumas ideias em que você pode votar. A mesma lista está na barra lateral do aplicativo, em A caminho.
-
-### Em breve
-
-- **Biblioteca**: Tudo o que você baixou, em um só lugar
-
-### Planejado
-
-- **Inscrições**: Acompanhe um canal ou uma playlist e receba as novidades
-- **Ao vivo**: Grave uma transmissão ao vivo
-- **Acesso remoto**: Use o Arroxy no seu celular ou em outro computador
-- **Hospedagem própria**: Rode o Arroxy em um NAS ou servidor doméstico
-- **Extensão (navegador)**: Envie a página em que você está para o Arroxy
-- **Pesquisa**: Pesquise no YouTube, no YouTube Music e em outros sites
-
-### Mais tarde
-
-Ainda não há datas. Os seis últimos itens ainda não estão decididos: um voto no aplicativo ajuda.
-
-- **Estúdio**: Crie GIFs, recorte o quadro e fixe legendas na imagem
-- **Automações**: Faça algo depois de um download
-- **Plugins**: Amplie o que o Arroxy pode fazer
-- **Separação de voz**: Separe a voz da música
-- **Identificar música**: Descubra que música é essa
-- **Resumos**: Saiba do que um vídeo trata antes de assistir a ele
-- **Serviços de música**: Baixe do YouTube as músicas das suas playlists do Spotify
-- **Seus próprios temas**: Crie o seu ou adicione um a partir de um arquivo
-- **Torrents**: Baixe a partir de links magnéticos e arquivos torrent
-- **Arquivos na nuvem**: Baixe do seu próprio armazenamento em nuvem
-- **Editor de legendas**: Corrija as legendas de um download ou traduza-as
-- **Dados do vídeo**: Salve a descrição e os comentários de um vídeo sem o vídeo
-- **Editar com palavras**: Diga com suas palavras o que fazer com um vídeo
-- **Telegram**: Controle o Arroxy pelo Telegram
-- **Sites de arquivos**: Baixe de sites onde as pessoas compartilham arquivos por link
-- **Usenet**: Baixe da Usenet com sua própria conta
 
 ## <a id="privacy"></a>🔒 Privacidade
 

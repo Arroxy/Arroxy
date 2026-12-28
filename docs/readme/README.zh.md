@@ -57,7 +57,6 @@
 - [📥 安装](#install)
 - [🚀 使用方法](#use)
 - [🤖 交给你的 AI 智能体](#agent)
-- [🗺 未来功能](#coming)
 - [🔒 隐私](#privacy)
 - [💬 帮助和反馈](#help)
 - [🤝 参与贡献](#contributing)
@@ -640,44 +639,6 @@ Arroxy 不必一直开着：收到智能体的第一个请求就会启动，不�
 </details>
 
 <sub>页面顶部图片中的影片： <a href="https://video.blender.org/videos/watch/1ba07bbb-1456-4293-99a6-833fa450eda0">Singularity © Blender Studio, CC BY-SA</a> · <a href="https://video.blender.org/videos/watch/3d95fb3d-c866-42c8-9db1-fe82f48ccb95">Spring © Blender Foundation, CC BY</a> · <a href="https://video.blender.org/videos/watch/f507dfdc-e73e-45a4-9778-d758cbe1ce96">Cosmos Laundromat © Blender Foundation, CC BY</a></sub>
-
-## <a id="coming"></a>🗺 未来功能
-
-Arroxy 计划推出的功能，大致按推出的先后排列，另有几个你可以投票支持的想法。应用侧边栏的“未来功能”中也有同样的列表。
-
-### 近期
-
-- **媒体库**: 你下载过的一切，尽在一处
-
-### 已计划
-
-- **订阅**: 关注频道或播放列表，获取新内容
-- **直播**: 录制直播
-- **远程访问**: 在手机或另一台电脑上使用 Arroxy
-- **自托管**: 在 NAS 或家庭服务器上运行 Arroxy
-- **浏览器扩展**: 把你正在浏览的页面发送到 Arroxy
-- **在线搜索**: 在 YouTube、YouTube Music 等网站上查找视频和音乐
-
-### 以后
-
-具体日期未定。最后六项是否开发尚未决定，在应用中投票有助于做出决定。
-
-- **工作室**: 制作 GIF、裁剪画面、烧录字幕
-- **自动化**: 下载后自动执行操作
-- **插件**: 扩展 Arroxy 的能力
-- **人声分离**: 把歌曲分成人声和伴奏
-- **歌曲识别**: 找出这是什么歌
-- **视频摘要**: 观看之前，先了解视频讲了什么
-- **音乐服务**: 从 YouTube 获取你 Spotify 播放列表中的歌曲
-- **自定义主题**: 制作自己的主题，或从文件添加主题
-- **BT 种子**: 通过磁力链接和种子文件下载
-- **网盘**: 从你自己的网盘下载
-- **字幕编辑器**: 修改或翻译下载的字幕
-- **视频信息**: 只保存视频的简介和评论，不保存视频
-- **用文字编辑**: 用自己的话说出要对视频做什么
-- **Telegram**: 在 Telegram 中控制 Arroxy
-- **文件分享网站**: 从通过链接分享文件的网站下载
-- **Usenet**: 用你自己的账号从 Usenet 下载
 
 ## <a id="privacy"></a>🔒 隐私
 

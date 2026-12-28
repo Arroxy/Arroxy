@@ -35,7 +35,7 @@ describe("readersOf", () => {
   // a template, a shared screens helper, and a catalog product code imports.
   const texts = new Map(
     Object.entries({
-      "packages/renderer/test/coming.test.ts": `const readme = readFileSync(new URL("../../../README.md", import.meta.url), "utf8");`,
+      "packages/renderer/test/agentLine.test.ts": `const readme = readFileSync(new URL("../../../README.md", import.meta.url), "utf8");`,
       "scripts/donate.test.ts": `const donate = fs.readFileSync(path.join(root, "DONATE.md"), "utf8");`,
       "scripts/i18n.test.ts": `fs.readFileSync(path.join(import.meta.dirname, "..", "i18n", "strict.json"), "utf8");`,
       "packages/os/test/region.test.ts":
@@ -56,7 +56,7 @@ describe("readersOf", () => {
   );
 
   it.each<[string, ReadonlyArray<string>, ReadonlyArray<string>]>([
-    ["a URL from the test's folder", ["README.md"], ["packages/renderer/test/coming.test.ts"]],
+    ["a URL from the test's folder", ["README.md"], ["packages/renderer/test/agentLine.test.ts"]],
     ["a join from the repo's root", ["DONATE.md"], ["scripts/donate.test.ts"]],
     ["a join from the test's folder", ["i18n/strict.json"], ["scripts/i18n.test.ts"]],
     [

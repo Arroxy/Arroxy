@@ -225,8 +225,8 @@ const importsFile = (at: string, text: string, path: string): boolean =>
  * they, or a file they import through any chain, import it or, being a
  * test's own code (`testSide`), name it in a string literal (`namesFile`).
  * `importClosure` follows only source, and `vitest related` no read, so
- * README.md reaches the test that holds README's What's coming to the app's
- * list only this way.  Source files in `changed` are left to those.
+ * README.md reaches the test that holds its line for a coding agent to the
+ * app's only this way.  Source files in `changed` are left to those.
  */
 export const readersOf = (
   texts: ReadonlyMap<string, string>,

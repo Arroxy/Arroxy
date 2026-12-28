@@ -35,8 +35,8 @@ describe("the renderer's source-scanning tests a change calls for", () => {
 });
 
 describe("the tests a change calls for that read a file from disk instead of importing it", () => {
-  it("include, for a change to README.md alone, the test that holds README's What's coming to the app's Coming list", () => {
-    expect(readingTests(root, ["README.md"])).toContain("packages/renderer/test/coming.test.ts");
+  it("include, for a change to README.md alone, the test that holds README's line for a coding agent to the app's", () => {
+    expect(readingTests(root, ["README.md"])).toContain("packages/renderer/test/agentLine.test.ts");
   });
 });
 

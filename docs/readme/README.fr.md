@@ -57,7 +57,6 @@ Vidéos, musique et plus encore, depuis tous les sites pris en charge par [yt-dl
 - [📥 Installation](#install)
 - [🚀 Utilisation](#use)
 - [🤖 Demandez à votre agent IA](#agent)
-- [🗺 À venir](#coming)
 - [🔒 Confidentialité](#privacy)
 - [💬 Aide et commentaires](#help)
 - [🤝 Contribuer](#contributing)
@@ -640,44 +639,6 @@ Avec le `tar.gz`, après son premier démarrage :
 </details>
 
 <sub>Films visibles dans l'image en haut de la page : <a href="https://video.blender.org/videos/watch/1ba07bbb-1456-4293-99a6-833fa450eda0">Singularity © Blender Studio, CC BY-SA</a> · <a href="https://video.blender.org/videos/watch/3d95fb3d-c866-42c8-9db1-fe82f48ccb95">Spring © Blender Foundation, CC BY</a> · <a href="https://video.blender.org/videos/watch/f507dfdc-e73e-45a4-9778-d758cbe1ce96">Cosmos Laundromat © Blender Foundation, CC BY</a></sub>
-
-## <a id="coming"></a>🗺 À venir
-
-Ce qui est prévu pour Arroxy, dans l'ordre d'arrivée probable, et quelques idées pour lesquelles vous pouvez voter. La même liste se trouve dans la barre latérale de l'application, sous « À venir ».
-
-### Bientôt
-
-- **Bibliothèque**: Tout ce que vous avez téléchargé, au même endroit
-
-### Prévu
-
-- **Abonnements**: Suivez une chaîne ou une playlist et recevez les nouveautés
-- **En direct**: Enregistrer une diffusion en direct
-- **Accès à distance**: Utilisez Arroxy depuis votre téléphone ou un autre ordinateur
-- **Auto-hébergement**: Faites tourner Arroxy sur un NAS ou un serveur domestique
-- **Extension navigateur**: Envoyez la page où vous êtes à Arroxy
-- **Recherche en ligne**: Cherchez sur YouTube, YouTube Music et d'autres sites
-
-### Plus tard
-
-Pas encore de dates. Les six dernières fonctionnalités ne sont pas encore décidées : un vote dans l'application aide à trancher.
-
-- **Studio**: Créez des GIF, recadrez l'image et incrustez les sous-titres
-- **Automatisations**: Faites quelque chose après un téléchargement
-- **Plugins**: Donnez de nouvelles capacités à Arroxy
-- **Séparation des voix**: Séparez la voix et la musique d'une chanson
-- **Identifier un titre**: Découvrez quelle chanson c'est
-- **Résumés**: Découvrez ce que dit une vidéo avant de la regarder
-- **Services de musique**: Téléchargez depuis YouTube les chansons de vos playlists Spotify
-- **Vos propres thèmes**: Créez un thème ou ajoutez-en un à partir d'un fichier
-- **Torrents**: Téléchargez à partir de liens magnet et de fichiers torrent
-- **Stockage cloud**: Téléchargez depuis votre propre stockage cloud
-- **Sous-titres à éditer**: Corrigez les sous-titres d'un téléchargement ou traduisez-les
-- **Infos sur la vidéo**: Enregistrez la description et les commentaires d'une vidéo sans la vidéo
-- **Éditer en le disant**: Dites avec vos propres mots quoi faire d'une vidéo
-- **Telegram**: Contrôlez Arroxy depuis Telegram
-- **Hébergeurs fichiers**: Téléchargez depuis les sites où l'on partage des fichiers par lien
-- **Usenet**: Téléchargez depuis Usenet avec votre propre compte
 
 ## <a id="privacy"></a>🔒 Confidentialité
 
