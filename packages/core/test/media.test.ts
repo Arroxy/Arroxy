@@ -1148,6 +1148,30 @@ const made = (d: ReturnType<typeof decide>) => {
   return d;
 };
 
+it("checks a remux against the video when a dropped subtitle runs on past it", () => {
+  const pass = made(
+    decide(
+      input({
+        files: [{ path: "/w/movie.mkv", parts: ["picture"] }],
+        parts: ["picture"],
+        made: "picture",
+      }),
+      [
+        {
+          duration: 12,
+          streams: [
+            { index: 0, kind: "picture", codec: "h264", duration: 5 },
+            { index: 1, kind: "subtitle", duration: 12 },
+          ],
+        },
+      ],
+    ),
+  );
+  expect(pass.whole).toBe(true);
+  expect(shortBy(pass.make.duration, 5)).toBeUndefined();
+  expect(shortBy(pass.make.duration, 3)).toEqual({ asked: 5, got: 3 });
+});
+
 // Bug: such a clip was delivered whole and untouched, under the cut's name.
 it("a clip that lacks the sound its site offered is cut and tagged with its picture alone, saying what it lacks, but never where that would drop a stream of the file", () => {
   const asked = one({

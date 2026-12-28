@@ -1810,21 +1810,28 @@ export const decide = (
     const keep = keepOf(file)?.map((k) => ({ ...k, to: Math.min(k.to ?? end, end) }));
     return keep === undefined ? end : (keptLength(keep) ?? end);
   };
-  // No whole file says how long the item is, so a cut of ranged ones is as
-  // long as the most any of them holds of it: each starts before the
-  // section does, and may end before it.
+  // A subtitle left out can run past the picture and sound. Where the
+  // remaining streams give their own lengths, check only what they cover.
+  const ends = inspected.map((i, file) => {
+    const dropped = i.streams.some(
+      (s) => s.kind === "subtitle" && !ownTaken.some((o) => o.file === file && o.stream === s),
+    );
+    if (!dropped) return i.duration;
+    const keptStreams = [...takes, ...ownTaken].filter((t) => t.file === file);
+    const last = Math.max(0, ...keptStreams.map((t) => t.stream.duration ?? Infinity));
+    return last > 0 && Number.isFinite(last) ? Math.min(last, i.duration ?? last) : i.duration;
+  });
+  // A ranged file starts before the section and may end before it.
   const mostKept = Math.max(
     0,
-    ...inspected.map((i, file) => {
-      const end = lengthOf([i]);
-      return end === undefined ? 0 : heldOf(file, end);
-    }),
+    ...ends.map((end, file) => (end === undefined ? 0 : heldOf(file, end * 1000))),
   );
+  const limited = ends.some((end, file) => end !== inspected[file]?.duration);
   const length =
-    (kept === undefined
-      ? durationMs
-      : durationMs === undefined && mostKept > 0
-        ? mostKept
+    (mostKept > 0 && (limited || durationMs === undefined)
+      ? mostKept
+      : kept === undefined
+        ? durationMs
         : keptLength(kept, durationMs)) ?? lengthOf(inspected);
   // Whether the pass keeps every picture and sound stream of its inputs, so
   // its file is as long as the longest input unless it is cut: only then is a

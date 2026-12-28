@@ -110,6 +110,7 @@ interface Probed {
     readonly index?: number;
     readonly codec_type?: string;
     readonly codec_name?: string;
+    readonly nb_frames?: string;
     readonly start_time?: string;
     readonly duration?: string;
     readonly width?: number;
@@ -344,6 +345,18 @@ const inPieces = (p: Probed) =>
 
 const inspectedOf = (p: Probed): Inspected | undefined => {
   if (!Array.isArray(p.streams)) return undefined;
+  // In an MP4 with an empty sample table (no frame count), FFmpeg
+  // takes the duration from the fragments' end timestamps. An indexed
+  // MP4 can start just as late and already give elapsed seconds.
+  const start = numberOf(p.format?.start_time) ?? 0;
+  const offset =
+    start > 0 &&
+    p.format?.format_name?.split(",").includes("mp4") &&
+    p.streams.every((s) => s.nb_frames === undefined)
+      ? start
+      : 0;
+  const elapsed = (end: number | undefined) =>
+    end !== undefined && end > offset ? end - offset : end;
   const streams = p.streams.flatMap((s): ReadonlyArray<Track> => {
     if (typeof s.index !== "number") return [];
     const kind: Track["kind"] =
@@ -360,7 +373,7 @@ const inspectedOf = (p: Probed): Inspected | undefined => {
       present<Track>({
         index: s.index,
         kind,
-        duration: lengthOf(s),
+        duration: elapsed(lengthOf(s)),
         codec:
           kind === "picture"
             ? videoCodec(s.codec_name)
@@ -408,7 +421,7 @@ const inspectedOf = (p: Probed): Inspected | undefined => {
   return present<Inspected>({
     container: p.format?.format_name,
     pieces: inPieces(p) ? true : undefined,
-    duration: numberOf(p.format?.duration),
+    duration: elapsed(numberOf(p.format?.duration)),
     bitrate: numberOf(p.format?.bit_rate),
     streams,
     song: songOf(p),

@@ -188,6 +188,24 @@ const inspectWith = (
 };
 
 describe("inspect", () => {
+  it.effect("counts elapsed time for a fragmented MP4 and keeps an indexed MP4's own length", () =>
+    Effect.gen(function* () {
+      const timing = { start_time: "1000", duration: "1060" };
+      const read = (index: object) =>
+        inspectWith(
+          probeOutput({
+            format: { ...timing, format_name: "mov,mp4,m4a,3gp,3g2,mj2" },
+            streams: [{ index: 0, codec_type: "video", ...timing, ...index }],
+          }),
+        ).inspected;
+      expect(yield* read({})).toMatchObject({ duration: 60, streams: [{ duration: 60 }] });
+      expect(yield* read({ nb_frames: "31800" })).toMatchObject({
+        duration: 1060,
+        streams: [{ duration: 1060 }],
+      });
+    }),
+  );
+
   it.effect("takes an attached cover picture as the cover, not the picture", () =>
     Effect.gen(function* () {
       const { streams } = yield* inspectWith(probeOutput(mp4WithCover)).inspected;
