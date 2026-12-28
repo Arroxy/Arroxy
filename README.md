@@ -75,6 +75,29 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
   </picture>
   </p>
 
+- **Download playlists, channels or part of a video.** Choose which videos of a playlist or channel to take, and give some a different profile.
+
+  <p>
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/readme/perItem-light.webp">
+    <img src="docs/readme/perItem-dark.webp" alt="The same playlist with a different profile for some: the first lesson in 4K video, two as Audio only, the rest in 1080p video">
+  </picture>
+  </p>
+
+  <p>
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/readme/part-light.webp">
+    <img src="docs/readme/part-dark.webp" alt="A drawing course that asks which part to take: its chapters on a timeline and in a list, or start and end times to type">
+  </picture>
+  </p>
+
+  <p>
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/readme/list-light.webp">
+    <img src="docs/readme/list-dark.webp" alt="A playlist that asks which of its videos to take: five lessons ticked, one profile for all of them, and Download 5 videos">
+  </picture>
+  </p>
+
 - **Get the quality you want.** Up to 8K, with HDR when you prefer it, Dolby sound where a video has it, or just the sound as MP3. A profile picks for you, or a download asks which quality, sound and subtitles to take.
 
   <p>
@@ -95,29 +118,6 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
   <picture>
     <source media="(prefers-color-scheme: light)" srcset="docs/readme/dolby-light.webp">
     <img src="docs/readme/dolby-dark.webp" alt="A concert that asks which sound to take: Opus, AAC, Dolby Digital Plus and Dolby Digital tracks">
-  </picture>
-  </p>
-
-- **Download playlists, channels or part of a video.** Choose which videos of a playlist or channel to take, and give some a different profile.
-
-  <p>
-  <picture>
-    <source media="(prefers-color-scheme: light)" srcset="docs/readme/part-light.webp">
-    <img src="docs/readme/part-dark.webp" alt="A drawing course that asks which part to take: its chapters on a timeline and in a list, or start and end times to type">
-  </picture>
-  </p>
-
-  <p>
-  <picture>
-    <source media="(prefers-color-scheme: light)" srcset="docs/readme/list-light.webp">
-    <img src="docs/readme/list-dark.webp" alt="A playlist that asks which of its videos to take: five lessons ticked, one profile for all of them, and Download 5 videos">
-  </picture>
-  </p>
-
-  <p>
-  <picture>
-    <source media="(prefers-color-scheme: light)" srcset="docs/readme/perItem-light.webp">
-    <img src="docs/readme/perItem-dark.webp" alt="The same playlist with a different profile for some: the first lesson in 4K video, two as Audio only, the rest in 1080p video">
   </picture>
   </p>
 
