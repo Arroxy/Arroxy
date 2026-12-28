@@ -8671,7 +8671,7 @@ it.effect(
 const youtubeSid = { name: "SID", value: "v", domain: ".youtube.com", path: "/" };
 
 it.effect(
-  "with a better file chosen, a YouTube Music list shares four signed-in checks for missing tracks between its walk and the downloads it adds",
+  "with a better file chosen, a YouTube Music list shares four signed-in checks for missing tracks, including network retries, between its walk and the downloads it adds",
   () =>
     Effect.gen(function* () {
       const h = yield* setup;
@@ -8690,7 +8690,7 @@ it.effect(
           appliedAtSite: [],
         },
       });
-      for (const id of ["a", "b", "c", "d", "e"]) {
+      for (const id of ["a", "b", "c", "d"]) {
         yield* TestClock.adjust("1 minute");
         const link = id === "b" ? watchLink(id) : watchLink(id).replace("www.", "music.");
         const walk = id === "a" || id === "c";
@@ -8702,19 +8702,28 @@ it.effect(
         expect(first.run.cookies).toBeUndefined();
         yield* Deferred.fail(first.end, gone);
         const next = yield* Effect.raceFirst(h.call, h.end);
-        if (id === "e") {
+        if (id === "d") {
           expect(next).toMatchObject({ e: gone });
           continue;
         }
         expect(next).toMatchObject({ e: { _tag: "hold", hold: { code: "pacing" } } });
         yield* TestClock.adjust("1 minute");
         expect(yield* probe).toEqual({ _tag: "started" });
-        const retry = yield* h.call;
+        let retry = yield* h.call;
+        if (id === "a" || id === "c") {
+          expect(retry.run.cookies).toBeDefined();
+          const error = failing({ _tag: "backoff", noAnswer: true });
+          expect((yield* h.finish(retry, { error })).e).toMatchObject({ _tag: "hold" });
+          yield* TestClock.adjust("1 minute");
+          expect(yield* probe).toEqual({ _tag: "started" });
+          if (id === "c") {
+            expect(yield* Effect.raceFirst(h.call, h.end)).toMatchObject({ e: gone });
+            continue;
+          }
+          retry = yield* h.call;
+        }
         expect(retry.run.cookies).toBeDefined();
-        const opens = id === "a" || id === "b";
-        expect(
-          (yield* h.finish(retry, opens ? { ok: probed(link) } : { error: gone })).e,
-        ).toMatchObject(opens ? { _tag: "done" } : gone);
+        expect((yield* h.finish(retry, { ok: probed(link) })).e).toMatchObject({ _tag: "done" });
       }
     }),
 );

@@ -722,7 +722,11 @@ A few rules describe features designed but not built yet, such as subscriptions,
   otherwise that wait too where the turns say so and no answer's code names a failure, else a failure: `not_read`, or the failure the last answer's code names, which Retry tries again.
   Before that rule, a downloader whose tool the system refused to run, which had no turn, ends the ladder `tool_refused` (`sites.ts`, `ladderEnded`), unless another brought the site's own word (a refusal, gone, an answer, a spent allowance) or was only stopped at a ceiling: it may have read what the others couldn't.
   Only the task's own probe goes signed in for a page read empty or not read, or an answer no rule knows. A list's entries and the tasks it adds normally go signed in only for a refusal or the site's wall, so a downloader that breaks never sends a whole list to the account.
-  YouTube Music can report a track as gone when an account can play it. With Also for a better file and a working sign-in, a list shares up to four paced signed-in checks for missing Music tracks, including ordinary YouTube links from an album. The count lasts until restart, even when a check succeeds.
+  YouTube Music can report a track as gone when an account can play it.
+  With Also for a better file and a working sign-in, a list shares up to four paced signed-in checks for missing Music tracks, including ordinary YouTube links from an album.
+  Each signed-in probe counts, including a retry after a network error.
+  Waiting for a turn costs nothing.
+  The count lasts until restart, even when a check succeeds.
   The wait for a sign-in carries why it is asked (`SignInWhy`: the site's own reason, or `unknown` where every downloader had its turn, or `expired`, `chosen`, `own_list`, or the account's reason above, with the hash of the sign-in it refused) and the turns before it (`Tried`), kept with the switch in `sites_identities.why` so the wait says the same after a restart;
   the failures this rule ends in carry the turns too, but those that say all there is to say: that nothing is there, or that the site gave only a preview.
   Of a refused link to a file it says `link_refused` or `link_refused_signed_in` instead, worked out as the hold is made and never kept (`saidOfLink`).

@@ -3676,6 +3676,9 @@ export interface SignInWhy {
   // signed-out offer, which stands when the sign-in can't give it
   // (`upgradeOf`), as after a restart or once the sign-in is gone.
   readonly upgrade?: true;
+  // A missing track's switch spends its list's allowance on each probe,
+  // including one after a backoff or a restart.
+  readonly musicCheck?: true;
   // How the item ends with no sign-in (`LadderEnd`'s `or`), gone or with this
   // failure, where a read of the browser was still to say whether the site has
   // one: it ends so once that read brought none, and forgets this once it
@@ -5184,6 +5187,7 @@ export const makeSites = Effect.fn(function* (deps: {
   // it adds share a fixed allowance, even when many tracks fail at once.
   const albums = new Set<string>();
   const musicChecks = new Map<string, number>();
+  const checksLeft = (list: string) => musicChecks.get(list) ?? 4;
   // The account of the list step `s` is an entry of (`listOf`), if of one.
   const listAccountOf = (
     s: StepRef,
@@ -7303,9 +7307,10 @@ export const makeSites = Effect.fn(function* (deps: {
         // the site refused this one, a sign-in other than it.
         const waitFor = (w: SignInWhy) =>
           Effect.gen(function* () {
-            const bare = (yield* whyOf(step, who.key))?.bare;
+            const { bare, musicCheck } = (yield* whyOf(step, who.key)) ?? {};
             yield* keepWho(step, who.key, "signed_in", at, {
               ...w,
+              ...(musicCheck ? { musicCheck } : {}),
               ...(w.refusedSignIn === undefined ? {} : { refusedAt: yield* stamped }),
               ...(bare === undefined ? {} : { bare }),
             });
@@ -7546,9 +7551,10 @@ export const makeSites = Effect.fn(function* (deps: {
                 WHERE json_extract(why, '$.wait.pace.key') = ${pace.key}`);
             const wait = yield* waitOf(waiting, true);
             if (wait.rounds >= ROUNDS) return notRead(site);
-            const { refusedSignIn, passed, bare } = (yield* whyOf(step, who.key)) ?? {};
+            const { refusedSignIn, passed, bare, musicCheck } = (yield* whyOf(step, who.key)) ?? {};
             yield* keepWho(step, who.key, as, at, {
               ...why,
+              ...(musicCheck ? { musicCheck } : {}),
               // One passed says nothing of this wait, which the same account's
               // next try may end.
               ...(refusedSignIn === undefined || passed === true ? {} : { refusedSignIn }),
@@ -7912,11 +7918,9 @@ export const makeSites = Effect.fn(function* (deps: {
           (yield* signIns.credential(site))._tag !== "signed_in"
         )
           return gone;
-        // Reserve before yielding. A retry goes through the usual account pacing.
-        const used = musicChecks.get(list) ?? 0;
-        if (used >= 4) return gone;
-        musicChecks.set(list, used + 1);
+        if (checksLeft(list) === 0) return gone;
         return yield* signInMayHelp(undefined, {
+          musicCheck: true,
           why: "unknown",
           tried: [{ engine, identity: "anonymous", answer: "gone" }],
         });
@@ -10393,6 +10397,19 @@ export const makeSites = Effect.fn(function* (deps: {
             walk === undefined
               ? undefined
               : yield* settings.titleLanguage(walk.language, walk.device).pipe(Effect.orDie);
+          // A pacing hold spends nothing. Check and charge together here,
+          // since other entries can take the last turn while this one waits.
+          const list = listOf(step, fromList);
+          if (
+            list !== undefined &&
+            site === "youtube" &&
+            identity._tag === "signed_in" &&
+            (yield* whyOf(step, who.key))?.musicCheck === true
+          ) {
+            const left = checksLeft(list);
+            if (left === 0) return yield* Effect.fail({ _tag: "gone" } as const);
+            musicChecks.set(list, left - 1);
+          }
           const exit = yield* Effect.exit(
             ceilinged(
               titleLanguage === undefined ? run : { ...run, titleLanguage },
