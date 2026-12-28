@@ -95,10 +95,15 @@ const setup = Effect.gen(function* () {
         }),
       told: () => Effect.void,
     });
+  // Each write has a time of its own: a file is told changed by its size and
+  // time, and two writes in a row can fall into one tick of a disk's clock.
+  let written = Date.now() - 86_400_000;
   const put = (name: string, text: string) => {
     const file = path.join(top, name);
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, text);
+    written += 1000;
+    fs.utimesSync(file, new Date(written), new Date(written));
     return file;
   };
   const rows = Effect.map(
