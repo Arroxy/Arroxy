@@ -20,10 +20,12 @@ import {
   AGENTS_SIZE,
   agentsScreen,
   askedAt,
+  BESIDE_SIZE,
   chaptersPicked,
   EXPLORE_WIDTH,
   exploreBesideDownloads,
   pasteInList,
+  pasteOne,
   profileEditor,
   profilePerLesson,
   VIDEO_MENU_SIZE,
@@ -44,27 +46,16 @@ import {
 // with no size of its own is the narrowest its words fit in.
 const windowSize = { width: 640, height: 600 };
 
-// The narrowest window that shows a question beside Downloads and the open
-// sidebar with its words still read at the page's width, in the shape of the
-// first picture's place.
-const wide = { width: 1180, height: 787 };
-
 /** Each shot by the name the site gives it. */
 const shots: Record<string, Shot> = {
   // The page's first picture: one pasted link, looked up, its choices beside
   // Downloads.  The one it has instead on a phone, too narrow for that, shows
   // a video in a playlist, and its height ends the window between two rows.
   main: {
-    size: wide,
+    size: BESIDE_SIZE,
     alone: true,
     sidebar: true,
-    to: async (p) => {
-      const box = p.getByLabel("Links to download, or words to search for", { exact: true });
-      await box.fill(`https://${readme.host}/item/${readmeAsked.quality.id}`);
-      await box.press("Enter");
-      await p.getByText(/sound track.* · [\d.]+ [MG]B$/).waitFor();
-      await pointAway(p);
-    },
+    to: pasteOne,
   },
   "home-screen": { size: { width: 680, height: 520 }, alone: true, to: pasteInList },
   "explore-browsing": {
@@ -90,7 +81,7 @@ const shots: Record<string, Shot> = {
   },
   "profile-editor": { size: { width: 766, height: 800 }, to: profileEditor },
   "per-item-playlist-profiles": {
-    size: wide,
+    size: BESIDE_SIZE,
     alone: true,
     sidebar: true,
     to: async (p) => {

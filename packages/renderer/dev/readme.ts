@@ -55,6 +55,7 @@ import {
   AGENTS_SIZE,
   agentsScreen,
   askedAt,
+  BESIDE_SIZE,
   chaptersPicked,
   choose,
   chooseVideo,
@@ -64,7 +65,7 @@ import {
   exploreBesideDownloads,
   lessons,
   onlyFinished,
-  pasteInList,
+  pasteOne,
   profileEditor,
   profilePerLesson,
   sectionsLit,
@@ -103,8 +104,8 @@ const windowSize = { width: 766, height: 740 };
 // pictures that show how the whole window is laid out.
 const wide = { width: 1440, height: 860 };
 
-// The app's narrowest window: the card's front window, and the shortcut
-// picture's row, so it fits beside the keys.
+// The app's narrowest window, for the shortcut picture's row, so it fits
+// beside the keys.
 const narrow = { width: 640, height: 700 };
 
 // Picks `option` of the choice `name` in `at`, a page or a pane of it.
@@ -200,14 +201,7 @@ const shots: Record<string, Shot> = {
     alone: true,
     sidebar: true,
     size: wide,
-    to: async (p) => {
-      const box = p.getByLabel("Links to download, or words to search for", { exact: true });
-      await box.fill(`https://${readme.host}/item/${readmeAsked.quality.id}`);
-      await box.press("Enter");
-      // The choices are in once Download says what it gets.
-      await p.getByText(/sound track.* · [\d.]+ [MG]B$/).waitFor();
-      await pointAway(p);
-    },
+    to: pasteOne,
   },
   // The download shortcut's running row of Downloads, cut from a narrow
   // window, so it fits beside the keys, where `besideKeys` lays it.
@@ -407,14 +401,13 @@ const besideKeys = (b: Browser, up: Up, scheme: Scheme, language: string, png: B
   );
 };
 
-// The smallest the card's slogan may get, in pixels of its 52, to be read at a phone's width.
+// The smallest the card's slogan may get, in pixels of its 54, to be read at a phone's width.
 const SMALLEST = 40;
 
 // The card in each of `languages`, as JPEG, and `big`, the PNG at twice its size that is made from:
-// the slogan's two ways in, as two dark windows of the app with the sidebar
-// collapsed, so they show mostly what each is about: Downloads just after a
-// paste of a video in a playlist, looked up, its row offering the video and
-// the playlist; and Explore on a channel's page.  Drawn at twice its pixels,
+// the slogan's two ways in, as two dark windows of the app: Downloads just
+// after a paste of a video's link, looked up, its choices beside it; and behind
+// it Explore on a channel's page.  The card's foot cuts both.  Drawn at twice its pixels,
 // so small text stays sharp in the JPEG.
 const cardsOf = async (
   b: Browser,
@@ -422,8 +415,7 @@ const cardsOf = async (
   languages: ReadonlyArray<string>,
 ): Promise<ReadonlyMap<string, { readonly big: Buffer; readonly jpg: Buffer }>> => {
   const dark = (shot: Shot, size: Size) => take(b, up, "dark", shot, { size, languages });
-  // Down to the end of a row, so the card cuts none.
-  const paste = await dark({ to: pasteInList }, { width: narrow.width, height: 672 });
+  const paste = await dark({ sidebar: true, to: pasteOne }, BESIDE_SIZE);
   const browse = await dark({ to: explore }, { width: EXPLORE_WIDTH, height: 780 });
   const mascot = fs.readFileSync(path.join(root, "src", "assets", "mascot", "main.png"));
   const cards = new Map<string, { big: Buffer; jpg: Buffer }>();
@@ -431,7 +423,8 @@ const cardsOf = async (
     const [first, second] = wordsIn(language).slogan;
     const slots = {
       MASCOT: pictureUrl("png", mascot),
-      HEAD: `${escaped(first)}<br><em>${escaped(second)}</em>`,
+      // Chinese and Japanese put no space between the slogan's halves.
+      HEAD: `${escaped(first)}${/^(zh|ja)/.test(language) ? "" : " "}<em>${escaped(second)}</em>`,
       BROWSE: pictureUrl("png", browse.get(language)!),
       PASTE: pictureUrl("png", paste.get(language)!),
     };
@@ -442,10 +435,14 @@ const cardsOf = async (
       "readme-banner.html",
       { language, scheme: "dark", size, slots },
       async (page) => {
-        // The slogan as large as the design has it, or as its longer line leaves room for.
+        // The slogan as large as the design has it, or as the card leaves room for.
         const fits = await page.locator(".head").evaluate((head) => {
           const full = parseFloat(getComputedStyle(head).fontSize);
-          const room = head.parentElement!.clientWidth;
+          const copy = getComputedStyle(head.parentElement!);
+          const room =
+            head.parentElement!.clientWidth -
+            parseFloat(copy.paddingLeft) -
+            parseFloat(copy.paddingRight);
           const px = Math.min(full, Math.floor((full * room) / head.getBoundingClientRect().width));
           head.style.fontSize = `${px}px`;
           return px;

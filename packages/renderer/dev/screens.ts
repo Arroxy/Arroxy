@@ -42,6 +42,23 @@ export const pasteInList = async (p: Page) => {
   await pointAway(p);
 };
 
+/** Pastes a link to one video, looked up: its Download, and in a window wide enough its choices beside it. */
+export const pasteOne = async (p: Page) => {
+  const box = p.getByLabel("Links to download, or words to search for", { exact: true });
+  await box.fill(`https://${readme.host}/item/${readmeAsked.quality.id}`);
+  await box.press("Enter");
+  // The choices are in once Download says what it gets.
+  await p.getByText(/sound track.* · [\d.]+ [MG]B$/).waitFor();
+  await pointAway(p);
+};
+
+/**
+ * The narrowest window that shows a question beside Downloads and the open
+ * sidebar, for a picture drawn smaller than the window, whose words must still
+ * be read.
+ */
+export const BESIDE_SIZE = { width: 1180, height: 787 };
+
 /** A window wide enough for Explore's bar, with the window's buttons in it, to keep to one line in every language. */
 export const EXPLORE_WIDTH = 1100;
 
