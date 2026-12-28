@@ -70,8 +70,8 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
 
   <p>
   <picture>
-    <source media="(prefers-color-scheme: light)" srcset="docs/readme/several-light.webp">
-    <img src="docs/readme/several-dark.webp" alt="Four links pasted at once: four videos of a channel looked up and ticked, one profile for all of them, and Download 4">
+    <source media="(prefers-color-scheme: light)" srcset="docs/readme/paste-light.webp">
+    <img src="docs/readme/paste-dark.webp" alt="One pasted link with its Download button and profile, the video's quality choices up to 8K beside it, and downloads running and finished below">
   </picture>
   </p>
 
