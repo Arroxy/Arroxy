@@ -131,6 +131,13 @@ const converting = async (p: Page) => {
 // rows are of one height; the wider ones where a window is meant to be wide.
 const inTable = (width: number): Size => ({ width, height: Math.round((width * 560) / 766) });
 
+// The row of Downloads that the shortcut's pictures lay by its keys.
+const startedRow = async (p: Page) => {
+  const running = await held(row(p, readme.running[0].title));
+  await pointAway(p);
+  return async () => (await running.boundingBox())!;
+};
+
 /** Each shot by its file's name. */
 const shots: Record<string, Shot> = {
   // Downloads with its sidebar open, tall enough for some of the finished
@@ -212,12 +219,9 @@ const shots: Record<string, Shot> = {
   hotkey: {
     cut: true,
     size: narrow,
-    to: async (p) => {
-      const running = await held(row(p, readme.running[0].title));
-      await pointAway(p);
-      return async () => (await running.boundingBox())!;
-    },
+    to: startedRow,
   },
+  tableHotkey: { cut: true, size: narrow, to: startedRow },
   // A profile's picture choices, converting to H.265.
   codec: {
     alone: true,
@@ -378,6 +382,35 @@ const shots: Record<string, Shot> = {
     },
   },
   tableProfiles: { size: inTable(980), to: profileEditor },
+  tableSound: {
+    scenario: "readme-asks",
+    size: inTable(766),
+    to: async (p) => {
+      const lights = await askedAt(p, readmeAsked.sound.title, "Sound", "Subtitles");
+      return async () => {
+        await lights();
+      };
+    },
+  },
+  // Audio only's library type set to Music, below where its files go then.
+  tableLibrary: {
+    alone: true,
+    size: inTable(980),
+    to: async (p) => {
+      await editorGroup(p, "Audio only", "Library");
+      await p.getByRole("combobox", { name: "Library type" }).click();
+      await p.getByRole("option", { name: /^Music/ }).click();
+      await p
+        .locator("main")
+        .getByRole("button", { name: /^Where files go\b/ })
+        .click();
+      await pointAway(p);
+      const files = await headed(p, "Where files go");
+      return async () => {
+        await scrolledTo(files);
+      };
+    },
+  },
   quality: {
     scenario: "readme-asks",
     size: { width: 766, height: 706 },
@@ -410,8 +443,15 @@ const shots: Record<string, Shot> = {
   part: { scenario: "readme-asks", alone: true, to: chaptersPicked },
 };
 
-// The download shortcut's picture: its keys beside `png`, the row it started.
-const besideKeys = (b: Browser, up: Up, scheme: Scheme, language: string, png: Buffer) => {
+// The download shortcut's picture: its keys beside `png`, the row it started, or `stacked` above it.
+const besideKeys = (
+  b: Browser,
+  up: Up,
+  scheme: Scheme,
+  language: string,
+  png: Buffer,
+  stacked: boolean,
+) => {
   const w = wordsIn(language);
   const { nav } = JSON.parse(
     fs.readFileSync(path.join(root, "src", "locales", `${language}.json`), "utf8"),
@@ -426,6 +466,7 @@ const besideKeys = (b: Browser, up: Up, scheme: Scheme, language: string, png: B
       // Wide enough for the picture, which takes its own width.
       size: { width: 1600, height: 760 },
       slots: {
+        SHAPE: stacked ? "stacked" : "",
         CTRL: escaped(w.ctrl),
         SHIFT: escaped(w.shift),
         DOWNLOADS: escaped(nav.queue),
@@ -590,7 +631,9 @@ try {
         browser,
         `${name}-${scheme}`,
         language,
-        name === "hotkey" ? await besideKeys(browser, up, scheme, language, png) : png,
+        name === "hotkey" || name === "tableHotkey"
+          ? await besideKeys(browser, up, scheme, language, png, name === "tableHotkey")
+          : png,
       );
     const look = { size: windowSize, save };
     if (english) await takeAll(browser, taken, { ...look, themes: schemes, languages: ["en"] });

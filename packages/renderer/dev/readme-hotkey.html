@@ -41,6 +41,19 @@
         gap: 28px;
         flex: none;
       }
+      /* The features' table's shape: the two systems' keys above the download. */
+      .stacked {
+        flex-direction: column;
+        gap: 20px;
+        padding: 32px;
+      }
+      .stacked .keys {
+        flex-direction: row;
+        gap: 48px;
+      }
+      .stacked .arrow {
+        transform: rotate(90deg);
+      }
       .system {
         font-size: 12px;
         font-weight: 600;
@@ -117,7 +130,7 @@
     </style>
   </head>
   <body>
-    <div class="frame">
+    <div class="frame {{SHAPE}}">
       <div class="keys">
         <div>
           <div class="system"><bdi>Windows · Linux</bdi></div>
