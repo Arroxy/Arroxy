@@ -103,6 +103,19 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
 </tr>
 <tr>
 <td width="50%">
+<h3>Any sound, any subtitles</h3>
+<p>Pick the language, Dolby or plain, or save just the sound as MP3. Subtitles come in any language the video has.</p>
+<p><a href="#g-sound">Sound</a> · <a href="#g-extras">Subtitles</a> →</p>
+</td>
+<td width="50%">
+<picture>
+<source media="(prefers-color-scheme: light)" srcset="docs/readme/tableSound-light.webp">
+<img src="docs/readme/tableSound-dark.webp" alt="A download that asks which sound to take, in seven languages with English the original, each track's bitrate and size, and which subtitles, in twelve languages written by people">
+</picture>
+</td>
+</tr>
+<tr>
+<td width="50%">
 <h3>Browse inside the app</h3>
 <p>Explore is a built-in browser: go to a page and download it with one click. Your downloads show beside the page.</p>
 <p><a href="#g-explore">Explore</a> →</p>
@@ -142,6 +155,19 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
 </tr>
 <tr>
 <td width="50%">
+<h3>Files sorted for your media server</h3>
+<p>Pick a library type, such as Music or Shows, and each download lands in the right folder under the right name.</p>
+<p><a href="#g-files">Where files go</a> →</p>
+</td>
+<td width="50%">
+<picture>
+<source media="(prefers-color-scheme: light)" srcset="docs/readme/tableLibrary-light.webp">
+<img src="docs/readme/tableLibrary-dark.webp" alt="Where the Audio only profile's files go once its library type is Music: an album folder of artist and album, and a file name that starts with the track number">
+</picture>
+</td>
+</tr>
+<tr>
+<td width="50%">
 <h3>Change what you downloaded</h3>
 <p>Trim a finished video, extract its sound or convert it, from its <strong>…</strong> menu in <strong>Downloads</strong>.</p>
 <p><a href="#g-finished">Finished downloads</a> →</p>
@@ -150,6 +176,19 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
 <picture>
 <source media="(prefers-color-scheme: light)" srcset="docs/readme/fileConvert-light.webp">
 <img src="docs/readme/fileConvert-dark.webp" alt="Convert on a finished video: H.265 picked as the video codec, and a note that the copy goes beside the file, which stays as it is">
+</picture>
+</td>
+</tr>
+<tr>
+<td width="50%">
+<h3>Download from any app</h3>
+<p>Copy a link and press Ctrl+Shift+D (⇧⌘D on a Mac). Arroxy downloads it without opening its window.</p>
+<p><a href="#g-daily">Every day</a> →</p>
+</td>
+<td width="50%">
+<picture>
+<source media="(prefers-color-scheme: light)" srcset="docs/readme/tableHotkey-light.webp">
+<img src="docs/readme/tableHotkey-dark.webp" alt="The download shortcut, Ctrl+Shift+D on Windows and Linux and Shift+Cmd+D on macOS, above the download it started in Downloads">
 </picture>
 </td>
 </tr>
@@ -166,6 +205,16 @@ Videos, music and more, from every site [yt-dlp](https://github.com/yt-dlp/yt-dl
 </picture>
 </td>
 </tr>
+<tr>
+<td width="50%">
+<h3>Make it yours</h3>
+<p>Eight themes, from Aurora's northern lights to glass: one for day, one for night, with your own accent colour and font.</p>
+<p><a href="#g-settings">Settings</a> →</p>
+</td>
+<td width="50%">
+<img src="docs/readme/themes.webp" alt="Downloads in seven of the themes: Aurora in dark and in light, and six more, each half dark and half light">
+</td>
+</tr>
 </table>
 
 And more:
@@ -174,12 +223,11 @@ And more:
 - **Save any file.** Paste a link that leads straight to a disk image, an app, an archive or a document, and Arroxy saves it as it is, under its own name. If the link stops working midway, Arroxy keeps what it has: give it a new link to the same file, and it continues from there, or starts over where the site can't continue a file.
 - **Stay in control.** Pause, resume and retry downloads. When a download needs a decision from you, it asks and waits.
 - **Use it from the command line**, from a script or from an AI agent's terminal, with the same downloads and the same choices as the app.
-- **Make it yours.** Eight themes: pick one for day and one for night, with your own accent colour, contrast, font and text size. Aurora has northern lights in dark and a sunny sea in light, and any theme can be glass.
 
 ## <a id="everything"></a>🧰 Everything it does
 
 <details open>
-<summary><strong>⚡ Every day</strong></summary>
+<summary><strong><a id="g-daily"></a>⚡ Every day</strong></summary>
 
 - **Download from any app.** Copy a link and press Ctrl+Shift+D (⇧⌘D on a Mac): Arroxy downloads it without opening its window. You can change the keys; where a desktop allows no such shortcut, paste the link into Arroxy instead.
 
@@ -416,7 +464,7 @@ And more:
 </details>
 
 <details open>
-<summary><strong>📁 Where files go</strong></summary>
+<summary><strong><a id="g-files"></a>📁 Where files go</strong></summary>
 
 - **Files sorted for your media server**: pick a library type (Music, Podcasts, Shows, Films, Courses, Channels and more) and each download lands in its own folder with names to match, such as `Artist/Album/03 Title`, with `.nfo` info files and covers if you want them.
 
@@ -498,9 +546,10 @@ And more:
 </details>
 
 <details open>
-<summary><strong>⚙️ Settings and updates</strong></summary>
+<summary><strong><a id="g-settings"></a>⚙️ Settings and updates</strong></summary>
 
 - Connect like this computer, directly, or through a proxy (HTTP, HTTPS or SOCKS5).
+- **Make it yours.** Eight themes: pick one for day and one for night, with your own accent colour, contrast, font and text size. Aurora has northern lights in dark and a sunny sea in light, and any theme can be glass.
 - 16 languages, following your system's unless you pick one; light, dark or like the system; text and controls at the size you like.
 
   <p>
