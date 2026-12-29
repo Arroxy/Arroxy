@@ -173,6 +173,9 @@
     "v1_3_2": {
       "complete-videos": "Naprawiono błąd, przez który niektóre w całości pobrane filmy były uznawane za zbyt krótkie, między innymi gdy pominięta ścieżka napisów trwała dłużej niż film.",
       "music-missing": "Gdy lista oznacza utwór z YouTube Music jako niedostępny, Arroxy może sprawdzić go ponownie, jeśli zezwolisz na logowanie w celu uzyskania lepszych plików. Każda lista ma do czterech sprawdzeń po zalogowaniu, wliczając ponowne próby."
+    },
+    "v1_3_3": {
+      "music-albums": "Albumy z YouTube Music, które w Twoim kraju można odtwarzać tylko z kontem, są teraz pobierane w całości, jeśli zezwolisz Arroxy na logowanie w celu uzyskania lepszych plików. Wcześniej większość ich utworów była oznaczana jako usunięta."
     }
   }
 }

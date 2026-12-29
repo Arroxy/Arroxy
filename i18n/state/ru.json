@@ -35117,6 +35117,17 @@
         "retry": "повторить",
         "track": "трек"
       }
+    },
+    "notes.v1_3_3.music-albums": {
+      "hash": "f81259a4b67276f8",
+      "meaning": "6ba2c406e2ba990e",
+      "terms": {
+        "download": "загрузка",
+        "track": "трек",
+        "account": "аккаунт"
+      },
+      "review": "ok",
+      "back": "YouTube Music albums that in your country are available only with an account now download whole if you allowed Arroxy to sign in to get files of better quality. Earlier most of their tracks were marked as removed."
     }
   },
   "glossary": {

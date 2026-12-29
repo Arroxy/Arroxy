@@ -34605,6 +34605,17 @@
         "retry": "再試行",
         "track": "トラック"
       }
+    },
+    "notes.v1_3_3.music-albums": {
+      "hash": "f81259a4b67276f8",
+      "meaning": "6ba2c406e2ba990e",
+      "terms": {
+        "download": "ダウンロード",
+        "track": "トラック",
+        "account": "アカウント"
+      },
+      "review": "ok",
+      "back": "YouTube Music albums that cannot be played without an account in the country you live in can now all be downloaded too, if you allow Arroxy to log in to get better files. Before, most tracks were shown as deleted."
     }
   },
   "glossary": {

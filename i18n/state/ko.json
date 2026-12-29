@@ -34735,6 +34735,17 @@
         "retry": "다시 시도",
         "track": "트랙"
       }
+    },
+    "notes.v1_3_3.music-albums": {
+      "hash": "f81259a4b67276f8",
+      "meaning": "6ba2c406e2ba990e",
+      "terms": {
+        "download": "다운로드",
+        "track": "트랙",
+        "account": "계정"
+      },
+      "review": "ok",
+      "back": "YouTube Music albums that play only with an account in the country you use are now downloaded in full too, if you allow Arroxy to log in to get better files. Previously most tracks were shown as deleted."
     }
   },
   "glossary": {

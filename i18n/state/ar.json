@@ -32315,6 +32315,17 @@
         "retry": "إعادة المحاولة",
         "track": "مقطوعة"
       }
+    },
+    "notes.v1_3_3.music-albums": {
+      "hash": "f81259a4b67276f8",
+      "meaning": "6ba2c406e2ba990e",
+      "terms": {
+        "download": "تنزيل",
+        "track": "مقطوعة",
+        "account": "حساب"
+      },
+      "review": "ok",
+      "back": "YouTube Music albums that do not work in your country except with an account are now downloaded in full when you allow Arroxy to sign in to get better files. Previously, most of their tracks appeared as deleted."
     }
   },
   "glossary": {

@@ -173,6 +173,9 @@
     "v1_3_2": {
       "complete-videos": "Tamamen indirilen bazı videoların çok kısa olarak işaretlenmesine yol açan bir hata düzeltildi. Bu hata, dosyaya eklenmeyen bir altyazı videodan daha uzun olduğunda da ortaya çıkıyordu.",
       "music-missing": "Bir liste bir YouTube Music parçasını kullanılamıyor olarak gösterirse, daha iyi dosyalar için oturum açmaya izin verdiğinizde Arroxy parçayı yeniden kontrol edebilir. Yeniden denemeler dahil, liste başına oturum açıkken en fazla dört kontrol yapılır."
+    },
+    "v1_3_3": {
+      "music-albums": "Ülkenizde yalnızca bir hesapla çalınabilen YouTube Music albümleri, daha iyi dosyalar için Arroxy'nin oturum açmasına izin verdiğinizde artık eksiksiz indiriliyor. Önceden bu albümlerdeki şarkıların çoğu kaldırılmış olarak gösteriliyordu."
     }
   }
 }

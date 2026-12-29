@@ -173,6 +173,9 @@
     "v1_3_2": {
       "complete-videos": "Een fout verholpen waardoor sommige volledig gedownloade video's als te kort werden aangemerkt, bijvoorbeeld als een weggelaten ondertitelspoor langer duurde dan de video.",
       "music-missing": "Als een lijst meldt dat een nummer van YouTube Music niet beschikbaar is, kan Arroxy het opnieuw controleren als je aanmelden voor betere bestanden toestaat. Per lijst zijn er maximaal vier controles met aanmelding, inclusief nieuwe pogingen."
+    },
+    "v1_3_3": {
+      "music-albums": "YouTube Music-albums die in jouw land alleen met een account te beluisteren zijn, worden nu helemaal gedownload als je Arroxy laat aanmelden voor betere bestanden. Eerder stonden de meeste nummers ervan als verwijderd aangegeven."
     }
   }
 }

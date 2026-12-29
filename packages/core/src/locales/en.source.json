@@ -641,6 +641,12 @@
         "text": "If a list says a YouTube Music track is missing, Arroxy can check again when you allow it to sign in for better files. Each list gets up to four signed-in checks, including retries.",
         "note": "A fix in Arroxy 1.3.2's release notes, shown in What's new as one bullet under its heading: one or two plain sentences."
       }
+    },
+    "v1_3_3": {
+      "music-albums": {
+        "text": "YouTube Music albums that play in your country only with an account now download in full when you let Arroxy sign in for better files. Before, most of their tracks were shown as removed.",
+        "note": "A fix in Arroxy 1.3.3's release notes, shown in What's new as one bullet under its heading: one or two plain sentences."
+      }
     }
   }
 }

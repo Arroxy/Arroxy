@@ -32439,6 +32439,17 @@
         "retry": "повторити",
         "track": "трек"
       }
+    },
+    "notes.v1_3_3.music-albums": {
+      "hash": "f81259a4b67276f8",
+      "meaning": "6ba2c406e2ba990e",
+      "terms": {
+        "download": "завантаження",
+        "track": "трек",
+        "account": "обліковий запис"
+      },
+      "review": "ok",
+      "back": "YouTube Music albums that play in your country only with an account are now downloaded completely if you allowed Arroxy to sign in to get better files. Earlier most of their tracks were marked as removed."
     }
   },
   "glossary": {

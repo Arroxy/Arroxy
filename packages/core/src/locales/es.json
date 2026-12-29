@@ -173,6 +173,9 @@
     "v1_3_2": {
       "complete-videos": "Se corrigió un error que marcaba como demasiado cortas algunas descargas de video completas, por ejemplo cuando una pista de subtítulos excluida del archivo duraba más que el video.",
       "music-missing": "Si una lista indica que una pista de YouTube Music no está disponible, Arroxy puede volver a comprobarlo si le permites iniciar sesión para obtener archivos mejores. Hay hasta cuatro comprobaciones con sesión iniciada por lista, incluidos los reintentos."
+    },
+    "v1_3_3": {
+      "music-albums": "Los álbumes de YouTube Music que en tu país solo se reproducen con una cuenta ahora se descargan completos si permites que Arroxy inicie sesión para obtener archivos mejores. Antes, la mayoría de sus pistas aparecían como eliminadas."
     }
   }
 }

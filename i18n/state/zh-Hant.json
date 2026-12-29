@@ -36797,6 +36797,17 @@
         "retry": "重試",
         "track": "曲目"
       }
+    },
+    "notes.v1_3_3.music-albums": {
+      "hash": "f81259a4b67276f8",
+      "meaning": "6ba2c406e2ba990e",
+      "terms": {
+        "download": "下載",
+        "track": "曲目",
+        "account": "帳戶"
+      },
+      "review": "ok",
+      "back": "Some YouTube Music albums can be played in your country or region only when signed in to an account. Now, as long as you allow Arroxy to sign in for better files, these albums can be downloaded in full. Earlier, most of their tracks were shown as removed."
     }
   },
   "glossary": {

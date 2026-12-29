@@ -173,6 +173,9 @@
     "v1_3_2": {
       "complete-videos": "Fixed an error that marked some complete video downloads as too short, including when a subtitle left out of the file ran longer than the video.",
       "music-missing": "If a list says a YouTube Music track is missing, Arroxy can check again when you allow it to sign in for better files. Each list gets up to four signed-in checks, including retries."
+    },
+    "v1_3_3": {
+      "music-albums": "YouTube Music albums that play in your country only with an account now download in full when you let Arroxy sign in for better files. Before, most of their tracks were shown as removed."
     }
   }
 }

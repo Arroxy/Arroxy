@@ -173,6 +173,9 @@
     "v1_3_2": {
       "complete-videos": "Corrigimos um erro que marcava alguns downloads de vídeo completos como curtos demais, inclusive quando uma faixa de legendas deixada de fora do arquivo durava mais que o vídeo.",
       "music-missing": "Se uma lista indicar que uma faixa do YouTube Music está indisponível, o Arroxy pode verificar de novo se você permitir que ele entre na sua conta para obter arquivos melhores. São até quatro verificações com a conta por lista, incluindo novas tentativas."
+    },
+    "v1_3_3": {
+      "music-albums": "Álbuns do YouTube Music que no seu país só tocam com uma conta agora são baixados por completo quando você permite que o Arroxy faça login para obter arquivos melhores. Antes, a maioria das faixas aparecia como removida."
     }
   }
 }

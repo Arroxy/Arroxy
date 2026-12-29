@@ -173,6 +173,9 @@
     "v1_3_2": {
       "complete-videos": "Correction d’un problème qui signalait certains téléchargements vidéo complets comme trop courts, notamment lorsqu’une piste de sous-titres laissée de côté dépassait la fin de la vidéo.",
       "music-missing": "Si une liste indique qu’un titre YouTube Music est indisponible, Arroxy peut vérifier à nouveau si vous l’autorisez à se connecter pour obtenir de meilleurs fichiers. Chaque liste bénéficie de quatre vérifications au maximum avec connexion, nouvelles tentatives comprises."
+    },
+    "v1_3_3": {
+      "music-albums": "Les albums YouTube Music qui, dans votre pays, ne peuvent être lus qu’avec un compte sont maintenant téléchargés en entier si vous autorisez Arroxy à se connecter pour obtenir de meilleurs fichiers. Avant, la plupart de leurs pistes étaient indiquées comme supprimées."
     }
   }
 }

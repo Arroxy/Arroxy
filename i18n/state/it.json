@@ -35213,6 +35213,17 @@
         "retry": "riprova",
         "track": "brano"
       }
+    },
+    "notes.v1_3_3.music-albums": {
+      "hash": "f81259a4b67276f8",
+      "meaning": "6ba2c406e2ba990e",
+      "terms": {
+        "download": "download",
+        "track": "brano",
+        "account": "account"
+      },
+      "review": "ok",
+      "back": "YouTube Music albums that in your country can be listened to only with an account are now downloaded in full, if you allow Arroxy to sign in to get better files. Before, most of their tracks came up as removed."
     }
   },
   "glossary": {
