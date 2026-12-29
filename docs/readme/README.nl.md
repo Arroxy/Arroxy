@@ -44,6 +44,7 @@ Geen advertenties, geen account, geen betaalde versie en geen gebruikslimieten.
 [![Release](https://img.shields.io/github/v/release/Arroxy/arroxy?label=Release&color=blueviolet)](https://github.com/Arroxy/arroxy/releases/latest) [![Licentie](https://img.shields.io/badge/licentie-AGPL--3.0--or--later-blue)](../../LICENSE) ![Talen](https://img.shields.io/badge/talen-16-blue)
 
 [![Word lid van de Discord-community](https://img.shields.io/badge/Word%20lid%20van%20de%20Discord--community-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/ueGvXwQH8y)
+[![Telegram](https://img.shields.io/badge/Telegram-26A5E4?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/arroxy_app)
 
 Bespaart Arroxy je tijd? Met een ⭐ help je anderen het te vinden.
 

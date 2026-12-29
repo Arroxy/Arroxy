@@ -44,6 +44,7 @@ Keine Werbung, kein Konto, keine Bezahlversion und keine Nutzungslimits.
 [![Release](https://img.shields.io/github/v/release/Arroxy/arroxy?label=Release&color=blueviolet)](https://github.com/Arroxy/arroxy/releases/latest) [![Lizenz](https://img.shields.io/badge/Lizenz-AGPL--3.0--or--later-blue)](../../LICENSE) ![Sprachen](https://img.shields.io/badge/Sprachen-16-blue)
 
 [![Der Discord-Community beitreten](https://img.shields.io/badge/Der%20Discord--Community%20beitreten-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/ueGvXwQH8y)
+[![Telegram](https://img.shields.io/badge/Telegram-26A5E4?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/arroxy_app)
 
 Wenn Arroxy Ihnen Zeit spart, hilft ein ⭐ anderen, es zu finden.
 

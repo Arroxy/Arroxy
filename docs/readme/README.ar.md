@@ -44,6 +44,7 @@
 [![الإصدار](https://img.shields.io/github/v/release/Arroxy/arroxy?label=Release&color=blueviolet)](https://github.com/Arroxy/arroxy/releases/latest) [![الترخيص](https://img.shields.io/badge/licence-AGPL--3.0--or--later-blue)](../../LICENSE) ![اللغات](https://img.shields.io/badge/languages-16-blue)
 
 [![Discord](https://img.shields.io/badge/Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white) **انضم إلى مجتمع Discord**](https://discord.gg/ueGvXwQH8y)
+[![Telegram](https://img.shields.io/badge/Telegram-26A5E4?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/arroxy_app)
 
 إذا كان Arroxy يوفّر وقتك، فنجمة ⭐ منك تساعد غيرك على العثور عليه.
 

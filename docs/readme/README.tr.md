@@ -44,6 +44,7 @@ Reklam yok, hesap yok, ücretli sürüm yok, kullanım sınırı yok.
 [![Sürüm](https://img.shields.io/github/v/release/Arroxy/arroxy?label=Sürüm&color=blueviolet)](https://github.com/Arroxy/arroxy/releases/latest) [![Lisans](https://img.shields.io/badge/lisans-AGPL--3.0--or--later-blue)](../../LICENSE) ![Diller](https://img.shields.io/badge/diller-16-blue)
 
 [![Discord topluluğuna katılın](https://img.shields.io/badge/Discord%20topluluğuna%20katılın-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/ueGvXwQH8y)
+[![Telegram](https://img.shields.io/badge/Telegram-26A5E4?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/arroxy_app)
 
 Arroxy size zaman kazandırıyorsa bir ⭐ başkalarının da onu bulmasına yardımcı olur.
 

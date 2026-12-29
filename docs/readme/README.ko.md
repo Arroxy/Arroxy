@@ -44,6 +44,7 @@ YouTube를 비롯한 수천 개 사이트를 지원하는 무료 오픈 소스 �
 [![릴리스](https://img.shields.io/github/v/release/Arroxy/arroxy?label=릴리스&color=blueviolet)](https://github.com/Arroxy/arroxy/releases/latest) [![라이선스](https://img.shields.io/badge/라이선스-AGPL--3.0--or--later-blue)](../../LICENSE) ![언어](https://img.shields.io/badge/언어-16-blue)
 
 [![Discord 커뮤니티 참여](https://img.shields.io/badge/Discord%20커뮤니티%20참여-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/ueGvXwQH8y)
+[![Telegram](https://img.shields.io/badge/Telegram-26A5E4?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/arroxy_app)
 
 Arroxy 덕분에 시간을 아꼈다면 ⭐를 눌러 주세요. 다른 사람들이 Arroxy를 찾는 데 도움이 됩니다.
 

@@ -42,6 +42,7 @@ No ads, no account, no paid tier and no usage limits.
 [![Release](https://img.shields.io/github/v/release/Arroxy/arroxy?label=Release&color=blueviolet)](https://github.com/Arroxy/arroxy/releases/latest) [![Licence](https://img.shields.io/badge/licence-AGPL--3.0--or--later-blue)](LICENSE) ![Languages](https://img.shields.io/badge/languages-16-blue)
 
 [![Join the Discord community](https://img.shields.io/badge/Join%20the%20Discord%20community-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/ueGvXwQH8y)
+[![Telegram](https://img.shields.io/badge/Telegram-26A5E4?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/arroxy_app)
 
 If Arroxy saves you time, a ⭐ helps others find it.
 

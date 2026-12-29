@@ -44,6 +44,7 @@
 [![發行版本](https://img.shields.io/github/v/release/Arroxy/arroxy?label=發行版本&color=blueviolet)](https://github.com/Arroxy/arroxy/releases/latest) [![授權條款](https://img.shields.io/badge/授權條款-AGPL--3.0--or--later-blue)](../../LICENSE) ![語言](https://img.shields.io/badge/語言-16-blue)
 
 [![加入 Discord 社群](https://img.shields.io/badge/加入%20Discord%20社群-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/ueGvXwQH8y)
+[![Telegram](https://img.shields.io/badge/Telegram-26A5E4?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/arroxy_app)
 
 如果 Arroxy 替您省下了時間，按個 ⭐ 就能讓更多人找到它。
 

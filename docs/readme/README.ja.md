@@ -44,6 +44,7 @@ YouTube をはじめ数千のサイトに対応した、無料でオープンソ
 [![リリース](https://img.shields.io/github/v/release/Arroxy/arroxy?label=リリース&color=blueviolet)](https://github.com/Arroxy/arroxy/releases/latest) [![ライセンス](https://img.shields.io/badge/ライセンス-AGPL--3.0--or--later-blue)](../../LICENSE) ![言語](https://img.shields.io/badge/言語-16-blue)
 
 [![Discord コミュニティに参加](https://img.shields.io/badge/Discord%20コミュニティに参加-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/ueGvXwQH8y)
+[![Telegram](https://img.shields.io/badge/Telegram-26A5E4?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/arroxy_app)
 
 Arroxy が時間の節約に役立ったら、⭐ を付けていただけると、ほかの人にも見つけてもらいやすくなります。
 

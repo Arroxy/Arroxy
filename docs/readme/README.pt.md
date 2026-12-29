@@ -44,6 +44,7 @@ Sem anúncios, sem conta, sem plano pago e sem limites de uso.
 [![Versão](https://img.shields.io/github/v/release/Arroxy/arroxy?label=Versão&color=blueviolet)](https://github.com/Arroxy/arroxy/releases/latest) [![Licença](https://img.shields.io/badge/licença-AGPL--3.0--or--later-blue)](../../LICENSE) ![Idiomas](https://img.shields.io/badge/idiomas-16-blue)
 
 [![Entre na comunidade do Discord](https://img.shields.io/badge/Entre%20na%20comunidade%20do%20Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/ueGvXwQH8y)
+[![Telegram](https://img.shields.io/badge/Telegram-26A5E4?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/arroxy_app)
 
 Se o Arroxy economiza o seu tempo, uma ⭐ ajuda outras pessoas a encontrá-lo.
 

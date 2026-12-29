@@ -44,6 +44,7 @@
 [![Реліз](https://img.shields.io/github/v/release/Arroxy/arroxy?label=Реліз&color=blueviolet)](https://github.com/Arroxy/arroxy/releases/latest) [![Ліцензія](https://img.shields.io/badge/ліцензія-AGPL--3.0--or--later-blue)](../../LICENSE) ![Мови](https://img.shields.io/badge/мови-16-blue)
 
 [![Приєднатися до спільноти в Discord](https://img.shields.io/badge/Приєднатися%20до%20спільноти%20в%20Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/ueGvXwQH8y)
+[![Telegram](https://img.shields.io/badge/Telegram-26A5E4?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/arroxy_app)
 
 Якщо Arroxy заощаджує ваш час, поставте ⭐: так його знайдуть й інші.
 
