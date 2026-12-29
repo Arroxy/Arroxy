@@ -3981,6 +3981,17 @@ export interface Tried {
 // the wait again: the site asked to slow down again, refused this network
 // again, gave no answer, or answered with an error.
 type TrialEnd = "slow_down" | "blocked" | "no_answer" | "server_error";
+// Whether a look-up that failed says anything of the item: not where it got no
+// answer or was told to come back later, was stopped at a ceiling, never ran,
+// or met a check of who asks.  A reader that broke counts, so one that breaks
+// on every item of a list doesn't go on asking.
+const saysOfItem = (e: DownloaderError): boolean => {
+  if (e._tag !== "engine_error") return e._tag === "gone";
+  const c = e.class;
+  if (c._tag === "downloader")
+    return !["too_many", "too_slow", "bot_check", "turned_away", "allowance"].includes(c.why);
+  return c._tag === "wall" || c._tag === "final";
+};
 // How an attempt's end settles what it tries for all at its site
 // (`Pass.tries`), the one place a trial's end is decided: it got
 // through, which ends each of them for every step; the site turned it
@@ -10764,13 +10775,7 @@ export const makeSites = Effect.fn(function* (deps: {
             yield* Effect.match(exit, {
               onSuccess: () => void musicMisses.delete(checked),
               onFailure: (e) => {
-                // No answer, or to ask later, says nothing of the track.
-                if (
-                  e._tag === "engine_error" &&
-                  (e.class._tag === "backoff" || e.class._tag === "cooldown")
-                )
-                  return;
-                musicMisses.set(checked, (musicMisses.get(checked) ?? 0) + 1);
+                if (saysOfItem(e)) musicMisses.set(checked, (musicMisses.get(checked) ?? 0) + 1);
               },
             });
           // One of the post's own videos asked for by its id leads nowhere else,

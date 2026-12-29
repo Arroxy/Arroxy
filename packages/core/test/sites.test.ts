@@ -9645,7 +9645,7 @@ it.effect(
 );
 
 it.effect(
-  "a YouTube Music list stops asking the account for missing tracks once four in a row are gone signed in too, not counting a request that got no answer",
+  "a YouTube Music list stops asking the account for missing tracks once four in a row are gone signed in too, not counting a request that got no answer or was stopped for its silence",
   () =>
     Effect.gen(function* () {
       const h = yield* goneAlbum;
@@ -9660,10 +9660,13 @@ it.effect(
       yield* misses(0, 3);
       const found = h.track("found", 3);
       expect(yield* h.signedOut(found)).toMatchObject(h.waits);
-      const error = failing({ _tag: "backoff", noAnswer: true });
-      expect((yield* h.finish(yield* h.signedIn(found), { error })).e).toMatchObject({
-        _tag: "hold",
-      });
+      for (const error of [
+        failing({ _tag: "backoff", noAnswer: true }),
+        failing({ _tag: "downloader", why: "too_slow" }),
+      ])
+        expect((yield* h.finish(yield* h.signedIn(found), { error })).e).toMatchObject({
+          _tag: "hold",
+        });
       const ok = { ok: probed(found.link) };
       expect((yield* h.finish(yield* h.signedIn(found), ok)).e).toMatchObject({ _tag: "done" });
       yield* misses(4, 3);
