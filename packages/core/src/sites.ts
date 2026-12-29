@@ -3676,8 +3676,8 @@ export interface SignInWhy {
   // signed-out offer, which stands when the sign-in can't give it
   // (`upgradeOf`), as after a restart or once the sign-in is gone.
   readonly upgrade?: true;
-  // A missing track's switch spends its list's allowance on each probe,
-  // including one after a backoff or a restart.
+  // The switch of a list's missing Music track, whose signed-in answer says
+  // whether the list goes on asking the account (`musicMisses`).
   readonly musicCheck?: true;
   // How the item ends with no sign-in (`LadderEnd`'s `or`), gone or with this
   // failure, where a read of the browser was still to say whether the site has
@@ -5183,11 +5183,14 @@ export const makeSites = Effect.fn(function* (deps: {
   const listOf = (s: StepRef, fromList: string | undefined) =>
     s.on === undefined ? fromList : s.task;
   const listAccounts = makeListAccounts();
-  // An album can list ordinary YouTube watch links. Its walk and the tasks
-  // it adds share a fixed allowance, even when many tracks fail at once.
+  // An album can list ordinary YouTube watch links.
   const albums = new Set<string>();
-  const musicChecks = new Map<string, number>();
-  const checksLeft = (list: string) => musicChecks.get(list) ?? 4;
+  // How many of a list's missing Music tracks in a row its walk and the tasks
+  // it adds didn't get signed in either.  Four end the asking, so a list of
+  // removed videos can't spend the account, while an album that plays only
+  // for an account comes whole.  Those already out then still finish.
+  const musicMisses = new Map<string, number>();
+  const asksAccount = (list: string) => (musicMisses.get(list) ?? 0) < 4;
   // The account of the list step `s` is an entry of (`listOf`), if of one.
   const listAccountOf = (
     s: StepRef,
@@ -7918,7 +7921,7 @@ export const makeSites = Effect.fn(function* (deps: {
           (yield* signIns.credential(site))._tag !== "signed_in"
         )
           return gone;
-        if (checksLeft(list) === 0) return gone;
+        if (!asksAccount(list)) return gone;
         return yield* signInMayHelp(undefined, {
           musicCheck: true,
           why: "unknown",
@@ -10397,19 +10400,15 @@ export const makeSites = Effect.fn(function* (deps: {
             walk === undefined
               ? undefined
               : yield* settings.titleLanguage(walk.language, walk.device).pipe(Effect.orDie);
-          // A pacing hold spends nothing. Check and charge together here,
-          // since other entries can take the last turn while this one waits.
-          const list = listOf(step, fromList);
-          if (
-            list !== undefined &&
+          const checked =
             site === "youtube" &&
             identity._tag === "signed_in" &&
             (yield* whyOf(step, who.key))?.musicCheck === true
-          ) {
-            const left = checksLeft(list);
-            if (left === 0) return yield* Effect.fail({ _tag: "gone" } as const);
-            musicChecks.set(list, left - 1);
-          }
+              ? listOf(step, fromList)
+              : undefined;
+          // Others may have ended the asking while this one waited its turn.
+          if (checked !== undefined && !asksAccount(checked))
+            return yield* Effect.fail({ _tag: "gone" } as const);
           const exit = yield* Effect.exit(
             ceilinged(
               titleLanguage === undefined ? run : { ...run, titleLanguage },
@@ -10443,6 +10442,19 @@ export const makeSites = Effect.fn(function* (deps: {
           );
           if (fault !== undefined) return yield* Effect.die(new CoreFault(fault));
           if (unkeyed !== undefined) return yield* Effect.fail(noKey("list", unkeyed));
+          if (checked !== undefined)
+            yield* Effect.match(exit, {
+              onSuccess: () => void musicMisses.delete(checked),
+              onFailure: (e) => {
+                // No answer, or to ask later, says nothing of the track.
+                if (
+                  e._tag === "engine_error" &&
+                  (e.class._tag === "backoff" || e.class._tag === "cooldown")
+                )
+                  return;
+                musicMisses.set(checked, (musicMisses.get(checked) ?? 0) + 1);
+              },
+            });
           // One of the post's own videos asked for by its id leads nowhere else,
           // nor does a try for a better file, whose signed-out offer stands.
           const to =

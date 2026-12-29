@@ -8670,61 +8670,100 @@ it.effect(
 // the task's own probe that ends gone is tried once signed in.
 const youtubeSid = { name: "SID", value: "v", domain: ".youtube.com", path: "/" };
 
+// A YouTube Music album read in full, whose tracks YouTube calls gone to
+// anyone signed out, as it does where it offers them to an account alone.
+const goneAlbum = Effect.gen(function* () {
+  const h = yield* setup;
+  yield* h.push("youtube", [youtubeSid]);
+  h.signInSettings.use = "better";
+  const gone = { _tag: "gone" } as const;
+  const album = "https://music.youtube.com/playlist?list=OLAK5uy_album";
+  yield* h.probe("album", album, { walk: walkOf([]).walk });
+  const listing = yield* h.call;
+  const header: ListHeader = { link: album, kind: "album", newestFirst: false };
+  yield* (listing.report as ProbeReport).list(header);
+  yield* h.finish(listing, {
+    ok: {
+      _tag: "probed",
+      probed: { offer: { ...offerOf(album), list: header }, data: {} },
+      appliedAtSite: [],
+    },
+  });
+  // A track as the walk's entry, or as a download the list added, under
+  // either of the links an album gives its tracks.
+  const track = (id: string, n: number) => {
+    const link = n % 3 === 0 ? watchLink(id) : watchLink(id).replace("www.", "music.");
+    const probe =
+      n % 2 === 0 ? h.probe("album", link, { on: id }) : h.probe(id, link, { fromList: "album" });
+    return { link, probe };
+  };
+  // Asks for it signed out, and says what follows its gone.
+  const signedOut = (t: ReturnType<typeof track>) =>
+    Effect.gen(function* () {
+      yield* TestClock.adjust("1 minute");
+      expect(yield* t.probe).toEqual({ _tag: "started" });
+      const first = yield* h.call;
+      expect(first.run.cookies).toBeUndefined();
+      return (yield* h.finish(first, { error: gone })).e;
+    });
+  // Its turn with the account, once the pacing lets it go.
+  const signedIn = (t: ReturnType<typeof track>) =>
+    Effect.gen(function* () {
+      yield* TestClock.adjust("1 minute");
+      expect(yield* t.probe).toEqual({ _tag: "started" });
+      const c = yield* h.call;
+      expect(c.run.cookies).toBeDefined();
+      return c;
+    });
+  const waits = { _tag: "hold", hold: { code: "pacing" } };
+  return { ...h, gone, track, signedOut, signedIn, waits };
+});
+
 it.effect(
-  "with a better file chosen, a YouTube Music list shares four signed-in checks for missing tracks, including network retries, between its walk and the downloads it adds",
+  "with a better file chosen, every track of a YouTube Music album that only the account may play comes signed in, however many there are, in the list and as a download",
   () =>
     Effect.gen(function* () {
-      const h = yield* setup;
-      yield* h.push("youtube", [youtubeSid]);
-      h.signInSettings.use = "better";
-      const gone = { _tag: "gone" } as const;
-      const album = "https://music.youtube.com/playlist?list=OLAK5uy_album";
-      yield* h.probe("album", album, { walk: walkOf([]).walk });
-      const listing = yield* h.call;
-      const header: ListHeader = { link: album, kind: "album", newestFirst: false };
-      yield* (listing.report as ProbeReport).list(header);
-      yield* h.finish(listing, {
-        ok: {
-          _tag: "probed",
-          probed: { offer: { ...offerOf(album), list: header }, data: {} },
-          appliedAtSite: [],
-        },
-      });
-      for (const id of ["a", "b", "c", "d"]) {
-        yield* TestClock.adjust("1 minute");
-        const link = id === "b" ? watchLink(id) : watchLink(id).replace("www.", "music.");
-        const walk = id === "a" || id === "c";
-        const probe = walk
-          ? h.probe("album", link, { on: id })
-          : h.probe(id, link, { fromList: "album" });
-        expect(yield* probe).toEqual({ _tag: "started" });
-        const first = yield* h.call;
-        expect(first.run.cookies).toBeUndefined();
-        yield* Deferred.fail(first.end, gone);
-        const next = yield* Effect.raceFirst(h.call, h.end);
-        if (id === "d") {
-          expect(next).toMatchObject({ e: gone });
-          continue;
-        }
-        expect(next).toMatchObject({ e: { _tag: "hold", hold: { code: "pacing" } } });
-        yield* TestClock.adjust("1 minute");
-        expect(yield* probe).toEqual({ _tag: "started" });
-        let retry = yield* h.call;
-        if (id === "a" || id === "c") {
-          expect(retry.run.cookies).toBeDefined();
-          const error = failing({ _tag: "backoff", noAnswer: true });
-          expect((yield* h.finish(retry, { error })).e).toMatchObject({ _tag: "hold" });
-          yield* TestClock.adjust("1 minute");
-          expect(yield* probe).toEqual({ _tag: "started" });
-          if (id === "c") {
-            expect(yield* Effect.raceFirst(h.call, h.end)).toMatchObject({ e: gone });
-            continue;
-          }
-          retry = yield* h.call;
-        }
-        expect(retry.run.cookies).toBeDefined();
-        expect((yield* h.finish(retry, { ok: probed(link) })).e).toMatchObject({ _tag: "done" });
+      const h = yield* goneAlbum;
+      for (let n = 0; n < 14; n++) {
+        const t = h.track(`t${n}`, n);
+        expect(yield* h.signedOut(t), `track ${n}`).toMatchObject(h.waits);
+        const c = yield* h.signedIn(t);
+        expect((yield* h.finish(c, { ok: probed(t.link) })).e).toMatchObject({ _tag: "done" });
       }
+    }),
+);
+
+it.effect(
+  "a YouTube Music list stops asking the account for missing tracks once four in a row are gone signed in too, not counting a request that got no answer",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* goneAlbum;
+      const misses = (from: number, count: number) =>
+        Effect.gen(function* () {
+          for (let n = from; n < from + count; n++) {
+            const t = h.track(`m${n}`, n);
+            expect(yield* h.signedOut(t), `track ${n}`).toMatchObject(h.waits);
+            expect((yield* h.finish(yield* h.signedIn(t), { error: h.gone })).e).toEqual(h.gone);
+          }
+        });
+      yield* misses(0, 3);
+      const found = h.track("found", 3);
+      expect(yield* h.signedOut(found)).toMatchObject(h.waits);
+      const error = failing({ _tag: "backoff", noAnswer: true });
+      expect((yield* h.finish(yield* h.signedIn(found), { error })).e).toMatchObject({
+        _tag: "hold",
+      });
+      const ok = { ok: probed(found.link) };
+      expect((yield* h.finish(yield* h.signedIn(found), ok)).e).toMatchObject({ _tag: "done" });
+      yield* misses(4, 3);
+      // Two more wait for the account when the fourth in a row ends the asking.
+      const [last, waiting] = [h.track("last", 7), h.track("waiting", 8)];
+      for (const t of [last, waiting]) expect(yield* h.signedOut(t)).toMatchObject(h.waits);
+      expect((yield* h.finish(yield* h.signedIn(last), { error: h.gone })).e).toEqual(h.gone);
+      yield* TestClock.adjust("1 minute");
+      yield* waiting.probe;
+      expect(yield* Effect.raceFirst(h.call, h.end)).toMatchObject({ e: h.gone });
+      expect(yield* h.signedOut(h.track("after", 9))).toEqual(h.gone);
     }),
 );
 
